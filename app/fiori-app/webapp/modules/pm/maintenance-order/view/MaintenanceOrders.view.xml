@@ -57,8 +57,13 @@
                             <ToolbarSpacer />
                             <SearchField
                                 id="pmMaintOrdersSearch"
+                                width="18rem"
                                 placeholder="{i18n>maintOrdersSearchPlaceholder}"
-                                search=".onSearch" />
+                                search=".onSearch">
+                                <layoutData>
+                                    <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="10rem" />
+                                </layoutData>
+                            </SearchField>
                             <Button
                                 id="pmMaintOrdersLoadMore"
                                 icon="sap-icon://download"
