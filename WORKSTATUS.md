@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Orders Due For Delivery Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:35 IST):** Slashed monolithic test suite `test/unit/le/ordersDueForDeliveryController.test.js` (992 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `ordersDueTestHelper.js` (202 lines), `ordersDueForDeliveryController.test.js` (289 lines, 20 tests), `ordersDueDeliveryCreation.test.js` (239 lines, 16 tests), `ordersDueDeliveryNoRef.test.js` (168 lines, 8 tests), and `ordersDueDeliveryFollowUp.test.js` (121 lines, 8 tests). Preserved 100% test coverage (all 52/52 tests pass without regression). Slashed top oversized test files down from 58 to 57. Verified via Jest (9/9 LE suites / 179 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,072 files), and git diff check. See the Changes Log entry.
 - **PO Header Value Help Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:45 IST):** Slashed monolithic test suite `test/unit/purchase-order/headerValueHelpSelection.test.js` (1,033 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `headerValueHelpHelper.js` (162 lines), `headerValueHelpSelection.test.js` (219 lines, 13 tests), `headerValueHelpFiltering.test.js` (263 lines, 19 tests), `headerValueHelpRouting.test.js` (203 lines, 10 tests), and `headerValueHelpLifecycle.test.js` (240 lines, 13 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 59 to 58. Verified via Jest (31/31 purchase-order suites / 550 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,068 files), and git diff check. See the Changes Log entry.
 - **Sales Order Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:37 IST):** Slashed monolithic test suite `test/unit/sales-order/salesOrderAdapter.test.js` (1,088 lines) into 4 focused, cohesive suites strictly $\le 300$ lines: `salesOrderAdapterCreate.test.js` (244 lines, 12 tests), `salesOrderAdapterPartners.test.js` (266 lines, 12 tests), `salesOrderAdapterMetadata.test.js` (130 lines, 10 tests), and `salesOrderAdapterRead.test.js` (291 lines, 17 tests). Preserved 100% test coverage (all 51/51 tests pass without regression). Slashed top oversized test files down from 60 to 59. Verified via Jest (10/10 sales-order suites / 128 tests, 27/27 SD suites / 417 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,065 files), and git diff check. See the Changes Log entry.
 - **Action/Function shadowing review in `HandlingUnitService` & `PackingInstructionService` — CONFIRMED AS-IS (2026-11-30 13:25 IST):** Reviewed CAP v10 `ApplicationService` method shadowing warnings on custom action `create()` in `saps4hana.wm.HandlingUnitService` and custom function `get()` / action `create()` in `saps4hana.wm.PackingInstructionService`. Confirmed the warnings are harmless to OData HTTP endpoints (`/odata/v4/handling-unit/create`, `/odata/v4/packing-instruction/get`, `/odata/v4/packing-instruction/create`). User confirmed retaining established API contracts as-is to avoid breaking UI5 controllers (`HandlingUnitCreateManager.js`, `PackingInstructions.controller.js`), Postman collections, and Playwright E2E suites.
@@ -432,6 +433,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 14:35 IST — Orders Due For Delivery Controller Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic test suite `test/unit/le/ordersDueForDeliveryController.test.js` (992 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (52 tests).
+- **INSPECT:**
+  - `test/unit/le/ordersDueForDeliveryController.test.js` contained 992 lines and 52 tests across 4 functional domains: table initialization & plant scoping, delivery creation & approval/delivery block guards, delivery without reference dialog operations, and follow-up panel/billing document/ETag optimistic concurrency.
+  - Setup required `MockJSONModel`, `MockFilter`, and mock UI5 controller environment (`sap.ui.define`).
+- **CHANGED:**
+  - Extracted shared mock environment into `test/unit/le/ordersDueTestHelper.js` (202 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/le/ordersDueForDeliveryController.test.js` (reduced from 992 to 289 lines, -703 lines): Table initialization, tab filtering (ready/inApproval/all), KPI metrics, live search filter, and plant selector validation (20 tests).
+    2. `test/unit/le/ordersDueDeliveryCreation.test.js` (239 lines): Reference delivery creation dialog, approval / delivery block guards, and not-confirmed error handling (16 tests).
+    3. `test/unit/le/ordersDueDeliveryNoRef.test.js` (168 lines): Delivery without reference dialog, line item add/delete operations, and submission validation (8 tests).
+    4. `test/unit/le/ordersDueDeliveryFollowUp.test.js` (121 lines): Follow-up panel, delivery status loading, billing document creation, ETag optimistic concurrency, and message arguments (8 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 992-line suite into 4 focused suites; all 52 tests preserved and passing (20 + 16 + 8 + 8 = 52).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/le/ordersDue*.js` → 239, 121, 168, 289, 202 lines (all $\le 300$).
+  - Jest `test/unit/le/ordersDue*.test.js`: 4 passed, 4 total; 52 passed, 52 total.
+  - Jest `test/unit/le/`: 9 passed, 9 total; 179 passed, 179 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,072 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 13:45 IST — PO Header Value Help Test Suite Decomposition (Phase 6) — PASS
 

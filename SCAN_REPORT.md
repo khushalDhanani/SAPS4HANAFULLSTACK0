@@ -466,7 +466,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     3. `headerValueHelpFiltering.test.js` (263 lines): DocType rules, i18n mismatch warnings, domestic ZDOM supplier/company filtering, and internal ZSTO plant filtering (19 tests PASS).
     4. `headerValueHelpRouting.test.js` (203 lines): Field resolution (`_resolveSourceField`, `data("field")`), line item routing, rendering hooks (`_whenRendered`), and error target scrolling (10 tests PASS).
     5. `headerValueHelpLifecycle.test.js` (240 lines): Error message config, custom text resolver, null-safe item deletion/calculation, fresh config reload, and default DocType consistency (13 tests PASS).
-  - All 55/55 tests verified passing without regression.
+  - `test/unit/le/ordersDueForDeliveryController.test.js` (992 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `ordersDueTestHelper.js` (202 lines): Shared `MockJSONModel`, `MockFilter`, `MockOutboundDeliveryService`, and UI5 mock environment loader.
+    2. `ordersDueForDeliveryController.test.js` (289 lines): Table initialization, KPI metrics, tab switching, search filter, and plant selector validation (20 tests PASS).
+    3. `ordersDueDeliveryCreation.test.js` (239 lines): Reference delivery creation dialog, approval / delivery block guards, and not-confirmed error handling (16 tests PASS).
+    4. `ordersDueDeliveryNoRef.test.js` (168 lines): Delivery without reference dialog, line item add/delete operations, and submission validation (8 tests PASS).
+    5. `ordersDueDeliveryFollowUp.test.js` (121 lines): Follow-up panel, delivery status loading, billing document creation, ETag optimistic concurrency, and message arguments (8 tests PASS).
+  - All 52/52 tests verified passing without regression.
 
 ---
 
