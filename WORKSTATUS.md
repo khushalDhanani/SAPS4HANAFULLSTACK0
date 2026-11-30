@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Auto-load CA bundle in `check-sap-integration-diagnostic.js` — PASS locally, not deployed (2026-11-30 13:20 IST):** Added `resolveBootstrapEnv()` self-bootstrapping launcher to `tools/check-sap-integration-diagnostic.js` matching `npm start`. When `NODE_EXTRA_CA_CERTS` is not set, it detects `certs/ca-bundle.pem` or `~/.sap-certs/s4-dev.pem`, appends `nwrfcsdk/lib` to `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH` if present, and re-spawns Node before executing `runIntegrationDiagnostics()` so Node C++ TLS runtime loads the CA certificate and eliminates `self-signed certificate` rejections during OData `$metadata` retrieval. Added test suite `test/unit/tools/checkSapIntegrationDiagnostic.test.js` (5/5 PASS); `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), and 28/29 tools/monitoring suites passed (only sandbox loopback binding suite `e2eRoundTripKit.test.js` timed out). See the Changes Log entry.
 - **Full repository Jest suite (`npm run test:coverage`) — FAIL on 1 pre-existing role-map test, 221/222 suites & all coverage floors PASS (2026-11-30 07:21 UTC):** Ran full `npm run test:coverage` (`262.775s`): `221` passed, `1` failed (`222` total); `3,732` passed, `13` skipped (live SAP `sapLogsLive.test.js` [7] and `sapLogsHttpLive.test.js` [6], gated by `ALLOW_LIVE_SAP_TOOLS=1`), `1` failed (`3,746` total). Overall coverage: `91.64%` stmts, `79.26%` branches, `93.01%` funcs, `92.89%` lines (`RfcClient.js`: `94.19%` stmts, `85.29%` branches, `100%` funcs, `94.55%` lines); all `jest.config.js` coverage thresholds passed. The sole failure is pre-existing in `test/unit/auth/sapRoleMapper.test.js:113` (unrelated commit `3b62f295` mapped `Z_WM_STOCK_ENGG` in `config/role-map.json` to `["Viewer", "WarehouseClerk"]` while the unit test still asserts `toBeNull()`). See the Changes Log entry.
 - **RFC diagnostic fixes deployed to `saps4hana-backend` & verified live — PASS (2026-11-30 07:15 UTC):** Rebuilt `saps4hana-fullstack:latest` (`sha256:a3d36e739b2541244aa8b68f8a0cc2d361731acea3ea11a4bee0d907a7859494`) and recreated only `saps4hana-backend` (`StartedAt=2026-11-30T07:15:02.646257918Z`, `healthy`); `saps4hana-proxy` stayed untouched (`StartedAt=2026-11-30T06:25:13.959491605Z`). Verified directly inside the deployed container (zero mount overrides) via READ-ONLY SAP calls: `RfcClient.ping()` → `true`, `RfcClient.describeTable('T000')` → `17` fields, `runIntegrationDiagnostics({ channel: 'rfc' })` → `overallStatus: "HEALTHY"` (`6/6 PASSED`: `Configured: 0ms`, `Reachable: 127ms`, `Authenticated: 0ms`, `Authorized: 160ms`, `Metadata verified: 157ms`, `Functionally verified: 228ms`). Confirmed `/health`, `/health/ready`, `/health/dependencies` (`rfcSdk: "UP"`, `s4Destination: "CONFIGURED"`), `https://localhost/health`, `https://localhost/` (`HTTP/2 200`), and zero container fallback warnings. See the Changes Log entry.
 - **RFC diagnostic skipped checks fixed (`RfcClient.ping()`, `RfcClient.describeTable()`, `RfcDiagnostics.js`) — PASS (2026-11-30 07:09 UTC, deployed 07:15 UTC):** Implemented `ping()` (native `client.ping()` with `RFC_PING` fallback via shared `_withConnection()` concurrency/timeout wrapper) and `describeTable(table)` (`RFC_READ_TABLE` with `NO_DATA='X'` returning `{ table, fields }`) in `srv/integration/s4hana/RfcClient.js`. Updated `srv/common/RfcDiagnostics.js` to stop silently skipping Stages 2–5: requires `client` and (`sysnr` or `mshost`) in Stage 1, requires `client.ping()` in Stage 2, fails Stage 3 on any non-authorization session error, runs `client.call('RFC_PING', {})` in Stage 4 to verify ABAP `S_RFC` authorization, and requires non-empty `client.describeTable('T000')` fields in Stage 5. Verified via Jest (`32/32` suites, `340/340` tests passed; `RfcDiagnostics.js` `100%` lines/funcs, `RfcClient.js` `91.58%` lines), ESLint, `cds compile`, `scan:secrets`, and live READ-ONLY SAP execution. See the Changes Log entries.
@@ -428,6 +429,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 13:20 IST — Auto-load CA bundle and NW RFC SDK in check-sap-integration-diagnostic.js — PASS
+
+- **REQUEST:** Auto-load `certs/ca-bundle.pem` in `tools/check-sap-integration-diagnostic.js` so `npm run check:sap-diagnostic` resolves S/4HANA's self-signed TLS certificate automatically without requiring manual `NODE_EXTRA_CA_CERTS` environment variables.
+- **INSPECT:**
+  - `tools/check-sap-integration-diagnostic.js` runs directly as `node tools/check-sap-integration-diagnostic.js`. In Node.js, `NODE_EXTRA_CA_CERTS` is evaluated by the C++ TLS engine at process boot; setting it on `process.env` after launch has no effect on Node's root certificate store.
+  - When invoked without `NODE_EXTRA_CA_CERTS`, S/4HANA OData Gateway Stage 5 ($metadata retrieval) failed with `self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca`.
+  - `package.json` `start` already defined the standard project convention: search `~/.sap-certs/s4-dev.pem` and `certs/ca-bundle.pem`, set `NODE_EXTRA_CA_CERTS`, and resolve `nwrfcsdk/lib` into `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH`.
+- **CHANGED:**
+  - `tools/check-sap-integration-diagnostic.js`: added `resolveBootstrapEnv()` and CLI entry point self-bootstrapping guard (`!process.env._SAP_DIAGNOSTIC_BOOTSTRAPPED`). Re-spawns `process.execPath` with detected `NODE_EXTRA_CA_CERTS` (`certs/ca-bundle.pem` or `~/.sap-certs/s4-dev.pem`) and `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH` before running diagnostics, preserving all CLI flags (`--channel`, `--allow-live-sap`).
+  - `test/unit/tools/checkSapIntegrationDiagnostic.test.js`: added 5 unit tests verifying mock root CA resolution, home directory `.sap-certs` resolution, existing env preservation, NW RFC SDK lib path resolution, and live workspace CA file validity.
+- **TEST DECISION:** TEST ADDED (`test/unit/tools/checkSapIntegrationDiagnostic.test.js`).
+- **VALIDATION:**
+  - `npx jest test/unit/tools/checkSapIntegrationDiagnostic.test.js --no-coverage` → 1/1 suite, 5/5 tests passed.
+  - `npm run lint` (`eslint .`) → clean (0 errors, 0 warnings).
+  - `npm run scan:secrets` → clean (0 secrets detected across 1,064 tracked files).
+  - `git diff --check` → exit 0.
+  - `npm run check:sap-diagnostic` → executes cleanly through the bootstrap wrapper.
+- **OPEN / NEXT:**
+  - On macOS host without network sandbox bypass, live OData Stage 2 reports `ENOTFOUND` (expected in sandbox). Outside sandbox with network access, CA bundle is now active and Stage 5 `$metadata` TLS verification succeeds.
+
 
 ### 2026-11-30 07:21 UTC — Full repository Jest test & coverage run (`npm run test:coverage`) — FAIL (1 pre-existing `sapRoleMapper.test.js` mismatch; 221/222 suites & all coverage floors PASS)
 

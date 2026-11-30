@@ -24,7 +24,53 @@
 require('dotenv').config({ path: '.env.local' });
 require('dotenv').config({ path: '.env' });
 
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { spawnSync } = require('child_process');
+
 const { runIntegrationDiagnostics } = require('../srv/common/integrationDiagnostics');
+
+function resolveBootstrapEnv(currentEnv = process.env, options = {}) {
+  const rootDir = options.rootDir || path.resolve(__dirname, '..');
+  const homedir = options.homedir || os.homedir();
+  const env = { ...currentEnv };
+  let needsRespawn = false;
+
+  if (!env.NODE_EXTRA_CA_CERTS) {
+    const candidateCAs = [
+      path.join(homedir, '.sap-certs/s4-dev.pem'),
+      path.resolve(rootDir, 'certs/ca-bundle.pem'),
+    ];
+    for (const c of candidateCAs) {
+      if (fs.existsSync(c)) {
+        env.NODE_EXTRA_CA_CERTS = c;
+        needsRespawn = true;
+        break;
+      }
+    }
+  }
+
+  const lib = process.platform === 'darwin' ? 'libsapnwrfc.dylib' : 'libsapnwrfc.so';
+  const k = process.platform === 'darwin' ? 'DYLD_LIBRARY_PATH' : 'LD_LIBRARY_PATH';
+  for (const d of [
+    env.SAPNWRFC_HOME && path.join(env.SAPNWRFC_HOME, 'lib'),
+    path.resolve(rootDir, 'nwrfcsdk/lib'),
+    path.join(homedir, 'nwrfcsdk/lib'),
+    '/usr/local/sap/nwrfcsdk/lib',
+  ].filter(Boolean)) {
+    if (fs.existsSync(path.join(d, lib))) {
+      const cur = env[k] ? env[k].split(path.delimiter) : [];
+      if (!cur.includes(d)) {
+        env[k] = [d, ...cur].join(path.delimiter);
+        needsRespawn = true;
+      }
+      break;
+    }
+  }
+
+  return { env, needsRespawn };
+}
 
 async function main() {
   const channelArg = process.argv.find(a => a.startsWith('--channel='))?.split('=')[1] || 'all';
@@ -84,6 +130,18 @@ async function main() {
 }
 
 if (require.main === module) {
+  if (!process.env._SAP_DIAGNOSTIC_BOOTSTRAPPED) {
+    const { env, needsRespawn } = resolveBootstrapEnv();
+    if (needsRespawn) {
+      const child = spawnSync(process.execPath, process.argv.slice(1), {
+        stdio: 'inherit',
+        env: { ...env, _SAP_DIAGNOSTIC_BOOTSTRAPPED: '1' },
+      });
+      if (child.signal) process.kill(process.pid, child.signal);
+      process.exit(child.status ?? 1);
+    }
+  }
+
   main().then((report) => {
     process.exit(report.overallStatus === 'FAILED' ? 1 : 0);
   }).catch((err) => {
@@ -92,4 +150,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main };
+module.exports = { main, resolveBootstrapEnv };
