@@ -507,6 +507,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `authServiceRoleMapping.test.js` (245 lines): Unlisted SAP users (`APP_ALLOW_ANY_SAP_USER`), default roles, BAPI/prefix role mapping, role-map fallback, proxy trust headers, and Admin restriction (11 tests PASS).
     5. `authServiceAutomaticRoles.test.js` (233 lines): Automatic SAP roles union, `APP_ADMIN_USERS` enforcement, startup configuration warnings, and JWT session token role verification across requests (15 tests PASS).
   - All 91/91 tests verified passing without regression.
+  - `test/unit/le/outboundDeliveryAdapter.test.js` (876 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `outboundDeliveryAdapterHelper.js` (38 lines): Shared mock client factory, TVSTZ test doubles, and adapter creator.
+    2. `outboundDeliveryAdapter.test.js` (273 lines): OData V2 date conversions, due orders retrieval, delivery block retention, approval status enrichment, cache lifecycle, quote escaping, and Gateway error propagation (17 tests PASS).
+    3. `outboundDeliveryAdapterScope.test.js` (249 lines): Plant resolution fail-closed behavior, non-admin user plant restriction tamper tests, Admin plant overrides, single & multiple shipping point filters, and plant authorization guards (14 tests PASS).
+    4. `outboundDeliveryAdapterShippingPoints.test.js` (158 lines): `C_ShippingPointVH` value help catalog queries, plant-scoped shipping point filtering, and TVSTZ RFC TTL caching and invalidation (8 tests PASS).
+    5. `outboundDeliveryAdapterCreate.test.js` (243 lines): `C_DelivWthRefQuickCreate` delivery creation, mandatory field validation, empty delivery ID handling, approval gate blocking, billing document creation, and `I_DeliveryDocument` status checks (16 tests PASS).
+  - All 55/55 tests verified passing without regression.
 
 ---
 

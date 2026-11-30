@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Outbound Delivery Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:45 IST):** Slashed monolithic test suite `test/unit/le/outboundDeliveryAdapter.test.js` (876 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `outboundDeliveryAdapterHelper.js` (38 lines), `outboundDeliveryAdapter.test.js` (273 lines, 17 tests), `outboundDeliveryAdapterScope.test.js` (249 lines, 14 tests), `outboundDeliveryAdapterShippingPoints.test.js` (158 lines, 8 tests), and `outboundDeliveryAdapterCreate.test.js` (243 lines, 16 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 52 to 51. Verified via Jest (4/4 outboundDeliveryAdapter suites / 55 tests passed; 12/12 LE suites / 179 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,095 files), and git diff check. See the Changes Log entry.
 - **Auth Service Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:35 IST):** Slashed monolithic test suite `test/unit/auth/authService.test.js` (937 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `authServiceHelper.js` (31 lines), `authService.test.js` (256 lines, 31 tests), `authServiceConnection.test.js` (217 lines, 34 tests), `authServiceRoleMapping.test.js` (245 lines, 11 tests), and `authServiceAutomaticRoles.test.js` (233 lines, 15 tests). Preserved 100% test coverage (all 91/91 tests pass without regression). Slashed top oversized test files down from 53 to 52. Verified via Jest (4/4 authService suites / 91 tests passed; 15/15 auth suites / 307 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,091 files), and git diff check. See the Changes Log entry.
 - **Purchase Orders Ask AI Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:20 IST):** Slashed monolithic test suite `test/unit/purchase-order/purchaseOrdersAskAI.test.js` (903 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `purchaseOrdersAskAIHelper.js` (104 lines), `purchaseOrdersAskAI.test.js` (225 lines, 14 tests), `purchaseOrdersAskAIStream.test.js` (282 lines, 18 tests), `purchaseOrdersAskAIIntent.test.js` (181 lines, 6 tests), and `purchaseOrdersAskAIDialog.test.js` (212 lines, 16 test blocks / 22 tests). Preserved 100% test coverage (all 54/54 tests pass without regression). Slashed top oversized test files down from 54 to 53. Verified via Jest (4/4 Ask AI suites / 54 tests passed; 34/34 purchase-order suites / 550 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,087 files), and git diff check. See the Changes Log entry.
 - **Admin Dashboard List Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:10 IST):** Slashed monolithic test suite `test/unit/admin/adminDashboardList.test.js` (908 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `adminDashboardListHelper.js` (132 lines), `adminDashboardList.test.js` (236 lines, 19 tests), `adminDashboardDetailPane.test.js` (272 lines, 26 tests), and `adminDashboardBulk.test.js` (281 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 55 to 54. Verified via Jest (26/26 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,084 files), and git diff check. See the Changes Log entry.
@@ -438,6 +439,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 15:45 IST — Outbound Delivery Adapter Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic integration adapter test suite `test/unit/le/outboundDeliveryAdapter.test.js` (876 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (55 tests).
+- **INSPECT:**
+  - `test/unit/le/outboundDeliveryAdapter.test.js` contained 876 lines and 55 tests across 4 functional domains: OData V2 date conversions and due orders enrichment, plant authorization guards and query tampering defenses, shipping point catalogs with RFC TVSTZ caching, and delivery creation with approval gates, billing document creation, and status inspection.
+  - Setup required `makeMockClient()` and common TVSTZ doubles.
+- **CHANGED:**
+  - Extracted shared mock environment and TVSTZ doubles into `test/unit/le/outboundDeliveryAdapterHelper.js` (38 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/le/outboundDeliveryAdapter.test.js` (reduced from 876 to 273 lines, -603 lines): Date conversions, due orders retrieval, delivery block retention, approval status enrichment, cache lifecycle, quote escaping, and Gateway error propagation (17 tests).
+    2. `test/unit/le/outboundDeliveryAdapterScope.test.js` (249 lines): Plant resolution fail-closed behavior, non-admin user plant restriction tamper tests, Admin plant overrides, single & multiple shipping point filters, and plant authorization guards (14 tests).
+    3. `test/unit/le/outboundDeliveryAdapterShippingPoints.test.js` (158 lines): `C_ShippingPointVH` value help catalog queries, plant-scoped shipping point filtering, and TVSTZ RFC TTL caching and invalidation (8 tests).
+    4. `test/unit/le/outboundDeliveryAdapterCreate.test.js` (243 lines): `C_DelivWthRefQuickCreate` delivery creation, mandatory field validation, empty delivery ID handling, approval gate blocking, billing document creation, and `I_DeliveryDocument` status checks (16 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 876-line suite into 4 focused suites; all 55 tests preserved and passing (17 + 14 + 8 + 16 = 55 tests).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/le/outboundDeliveryAdapter*.js` → 273, 243, 38, 249, 158 lines (all $\le 300$).
+  - Jest `test/unit/le/outboundDeliveryAdapter*.test.js`: 4 passed, 4 total; 55 passed, 55 total.
+  - Jest `test/unit/le/`: 12 passed, 12 total; 179 passed, 179 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,095 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 15:35 IST — Auth Service Test Suite Decomposition (Phase 6) — PASS
 
