@@ -487,6 +487,12 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `userManagementAdapterLock.test.js` (168 lines): User lock/unlock actions, commit handling, and fail-closed active RFC connection user self-lock guard across BTP destination and local modes (13 tests PASS).
     5. `userManagementAdapterPassword.test.js` (238 lines): UTC calendar math helpers, non-dialog user exemption, initial password detection, expiration/warning status calculation, and USR02 password expiry enrichment (19 tests PASS).
   - All 64/64 tests verified passing without regression.
+  - `test/unit/admin/adminDashboardList.test.js` (908 lines) successfully modularized into 3 focused suites $\le 300$ lines + 1 shared helper:
+    1. `adminDashboardListHelper.js` (132 lines): Shared UI5 controller mock factory (`makeController`), control spies, and module loader.
+    2. `adminDashboardList.test.js` (236 lines): Table management, approved SAP fields XML check, column sort toggling, row lock/unlock confirmation & execution, read-back verification, and list view filters/search (19 tests PASS).
+    3. `adminDashboardDetailPane.test.js` (272 lines): FCL column layout XML, deep-link query matching (`?search=`, `?action=`, `?filter=`), lock monitor status formatting, i18n bundle check, side pane detail fetching, and password/dictionary formatters (26 tests PASS).
+    4. `adminDashboardBulk.test.js` (281 lines): Bulk lock & unlock confirm dialog preview, concurrency throttling (5 max), error recovery, cancel mid-flight, retry failed, undo within 10s, email notification polling, and CSV export (19 tests PASS).
+  - All 64/64 tests verified passing without regression.
 
 ---
 

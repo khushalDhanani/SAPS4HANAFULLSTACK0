@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Admin Dashboard List Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:10 IST):** Slashed monolithic test suite `test/unit/admin/adminDashboardList.test.js` (908 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `adminDashboardListHelper.js` (132 lines), `adminDashboardList.test.js` (236 lines, 19 tests), `adminDashboardDetailPane.test.js` (272 lines, 26 tests), and `adminDashboardBulk.test.js` (281 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 55 to 54. Verified via Jest (26/26 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,084 files), and git diff check. See the Changes Log entry.
 - **User Management Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:00 IST):** Slashed monolithic test suite `test/unit/admin/UserManagementAdapter.test.js` (973 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `userManagementAdapterHelper.js` (53 lines), `UserManagementAdapter.test.js` (256 lines, 17 tests), `userManagementAdapterDetail.test.js` (269 lines, 15 tests), `userManagementAdapterLock.test.js` (168 lines, 13 tests), and `userManagementAdapterPassword.test.js` (238 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 56 to 55. Verified via Jest (24/24 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,080 files), and git diff check. See the Changes Log entry.
 - **Lock Notification Integration Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:45 IST):** Slashed monolithic integration test suite `test/integration/lockNotification.test.js` (977 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `lockNotificationHelper.js` (124 lines), `lockNotification.test.js` (246 lines, 18 tests), `lockNotificationResilience.test.js` (215 lines, 14 tests), `lockNotificationAppEvents.test.js` (242 lines, 15 tests), and `lockNotificationStatus.test.js` (164 lines, 10 tests). Preserved 100% test coverage (all 57/57 tests pass without regression). Slashed top oversized test files down from 57 to 56. Verified via Jest (4/4 suites / 57 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,076 files), and git diff check. See the Changes Log entry.
 - **Orders Due For Delivery Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:35 IST):** Slashed monolithic test suite `test/unit/le/ordersDueForDeliveryController.test.js` (992 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `ordersDueTestHelper.js` (202 lines), `ordersDueForDeliveryController.test.js` (289 lines, 20 tests), `ordersDueDeliveryCreation.test.js` (239 lines, 16 tests), `ordersDueDeliveryNoRef.test.js` (168 lines, 8 tests), and `ordersDueDeliveryFollowUp.test.js` (121 lines, 8 tests). Preserved 100% test coverage (all 52/52 tests pass without regression). Slashed top oversized test files down from 58 to 57. Verified via Jest (9/9 LE suites / 179 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,072 files), and git diff check. See the Changes Log entry.
@@ -435,6 +436,29 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 15:10 IST — Admin Dashboard List Controller Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic UI controller test suite `test/unit/admin/adminDashboardList.test.js` (908 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (64 tests).
+- **INSPECT:**
+  - `test/unit/admin/adminDashboardList.test.js` contained 908 lines and 64 tests across 3 core functional domains: table management & single-row actions (sorting, selection, search debounce, CSV export, XML field inspection), user detail side pane (FCL column layout, routing query matching, lock monitor status formatting, formatters, i18n checks), and bulk lock/unlock operations (preview, concurrency throttling, cancel/retry/undo, notification status polling).
+  - Setup required `Dashboard.controller.js` and `UserListLogic.js` factory initialization with UI5 mocks (`MockJSONModel`, `MockFilter`, `MockSorter`, `MockBaseController`).
+- **CHANGED:**
+  - Extracted shared mock environment and controller factory into `test/unit/admin/adminDashboardListHelper.js` (132 lines).
+  - Decomposed test suite into 3 focused modules strictly $\le 300$ lines:
+    1. `test/unit/admin/adminDashboardList.test.js` (reduced from 908 to 236 lines, -672 lines): Table management, approved SAP fields XML check, column sort toggling, row lock/unlock confirmation & execution, read-back verification, and list view filters/search (19 tests).
+    2. `test/unit/admin/adminDashboardDetailPane.test.js` (272 lines): FCL column layout XML, deep-link query matching (`?search=`, `?action=`, `?filter=`), lock monitor status formatting, i18n bundle check, side pane detail fetching, and password/dictionary formatters (26 tests).
+    3. `test/unit/admin/adminDashboardBulk.test.js` (281 lines): Bulk lock & unlock confirm dialog preview, concurrency throttling (5 max), error recovery, cancel mid-flight, retry failed, undo within 10s, email notification polling, and CSV export (19 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 908-line suite into 3 focused suites; all 64 tests preserved and passing (19 + 26 + 19 = 64).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/admin/adminDashboard*.js` → 236, 272, 281, 132 lines (all $\le 300$).
+  - Jest `test/unit/admin/adminDashboard*.test.js`: 3 passed, 3 total; 64 passed, 64 total.
+  - Jest `test/unit/admin/`: 26 passed, 26 total; 446 passed, 13 skipped, 0 failed.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,084 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 15:00 IST — User Management Adapter Test Suite Decomposition (Phase 6) — PASS
 
