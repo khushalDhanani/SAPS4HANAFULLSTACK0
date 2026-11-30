@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Purchase Orders Filter/Sort Test Suite Decomposition (Phase 6) — PASS (2026-11-30 16:45 IST):** Slashed monolithic test suite `test/unit/purchase-order/purchaseOrdersFilterSort.test.js` (714 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `purchaseOrdersFilterSortHelper.js` (199 lines), `purchaseOrdersFilterSort.test.js` (252 lines, 19 tests), `purchaseOrdersTableSort.test.js` (186 lines, 9 tests), and `purchaseOrdersMetricsKpi.test.js` (123 lines, 10 tests). Preserved 100% test coverage (all 38/38 tests pass without regression). Slashed top oversized test files down from 49 to 48. Verified via Jest (3/3 filter/sort suites / 38 tests passed; 36/36 purchase-order suites / 550 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,107 files), and git diff check. See the Changes Log entry.
 - **Dashboard Metrics Test Suite Decomposition (Phase 6) — PASS (2026-11-30 16:05 IST):** Slashed monolithic test suite `test/unit/dashboard/dashboardMetrics.test.js` (724 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `dashboardControllerHelper.js` (119 lines), `dashboardMetrics.test.js` (144 lines, 9 tests), `dashboardRouting.test.js` (160 lines, 11 tests), `dashboardViewBindings.test.js` (159 lines, 13 tests), and `dashboardAdapterMetrics.test.js` (230 lines, 12 tests). Preserved 100% test coverage (all 45/45 tests pass without regression). Slashed top oversized test files down from 50 to 49. Verified via Jest (4/4 dashboard suites / 45 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,103 files), and git diff check. See the Changes Log entry.
 - **Create Sales Inquiry Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:55 IST):** Slashed monolithic test suite `test/unit/sales-inquiry/createSalesInquiryController.test.js` (815 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `createSalesInquiryHelper.js` (234 lines), `createSalesInquiryController.test.js` (173 lines, 11 tests), `createSalesInquiryItems.test.js` (174 lines, 7 tests), `createSalesInquiryValidation.test.js` (100 lines, 5 tests), and `createSalesInquirySave.test.js` (246 lines, 11 tests). Preserved 100% test coverage (all 34/34 tests pass without regression). Slashed top oversized test files down from 51 to 50. Verified via Jest (5/5 createSalesInquiry suites / 48 tests passed; 19/19 sales-inquiry suites / 203 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,099 files), and git diff check. See the Changes Log entry.
 - **Outbound Delivery Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:45 IST):** Slashed monolithic test suite `test/unit/le/outboundDeliveryAdapter.test.js` (876 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `outboundDeliveryAdapterHelper.js` (38 lines), `outboundDeliveryAdapter.test.js` (273 lines, 17 tests), `outboundDeliveryAdapterScope.test.js` (249 lines, 14 tests), `outboundDeliveryAdapterShippingPoints.test.js` (158 lines, 8 tests), and `outboundDeliveryAdapterCreate.test.js` (243 lines, 16 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 52 to 51. Verified via Jest (4/4 outboundDeliveryAdapter suites / 55 tests passed; 12/12 LE suites / 179 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,095 files), and git diff check. See the Changes Log entry.
@@ -441,6 +442,29 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 16:45 IST — Purchase Orders Filter/Sort Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic purchase orders filter/sort test suite `test/unit/purchase-order/purchaseOrdersFilterSort.test.js` (714 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (38 tests).
+- **INSPECT:**
+  - `test/unit/purchase-order/purchaseOrdersFilterSort.test.js` contained 714 lines and 38 tests across 4 functional domains: filter criteria construction and global search combinations, column sorting and OData $orderby mappings, authentic procurement KPI metrics calculations and JSON extraction, and table updateFinished wiring and dual-environment 401 guidance.
+  - Setup required `MockFilter`, `FilterOperator`, `MockSorter`, `coreLibrary`, `mockODataClient`, `mockValueHelpService`, `MockBaseController`, and input/columns test doubles.
+- **CHANGED:**
+  - Extracted shared mock environment, controller loader, and setup factory into `test/unit/purchase-order/purchaseOrdersFilterSortHelper.js` (199 lines).
+  - Decomposed test suite into 3 focused modules strictly $\le 300$ lines:
+    1. `test/unit/purchase-order/purchaseOrdersFilterSort.test.js` (reduced from 714 to 252 lines, -462 lines): FilterBar initial state, individual field filtering (PO, Supplier, CompanyCode, PurchOrg, PurchGroup, DocType, CreationDate BT/EQ/GE, SAP status code, deletion code L, retired display keys, CreatedByUser), FilterBar clear action, and global search combination (19 tests).
+    2. `test/unit/purchase-order/purchaseOrdersTableSort.test.js` (186 lines): Column sorting toggle (CreationDate desc/asc), sort property switching, all columns OData $orderby mapping, state preservation on refresh, suggestion delegation, navigation to PO detail, and table wiring missing diagnostics (9 tests).
+    3. `test/unit/purchase-order/purchaseOrdersMetricsKpi.test.js` (123 lines): Authentic procurement KPI metrics (initial placeholders, supplierCount string JSON parsing, '-' fallbacks, event updateFinished handling, completeRate exclusion, server supplier count refresh), table updateFinished wiring, and dual-environment 401 guidance (10 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 714-line suite into 3 focused suites; all 38 tests preserved and passing (19 + 9 + 10 = 38 tests).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/purchase-order/purchaseOrdersFilterSort*.js test/unit/purchase-order/purchaseOrdersTableSort.test.js test/unit/purchase-order/purchaseOrdersMetricsKpi.test.js` → 252, 199, 186, 123 lines (all $\le 300$).
+  - Jest `test/unit/purchase-order/purchaseOrdersFilterSort.test.js test/unit/purchase-order/purchaseOrdersTableSort.test.js test/unit/purchase-order/purchaseOrdersMetricsKpi.test.js`: 3 passed, 3 total; 38 passed, 38 total.
+  - Jest `test/unit/purchase-order/`: 36 passed, 36 total; 550 passed, 550 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,107 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 16:05 IST — Dashboard Metrics Test Suite Decomposition (Phase 6) — PASS
 

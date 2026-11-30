@@ -528,6 +528,12 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `dashboardViewBindings.test.js` (159 lines): SalesInquiryAdapter sales/inquiry metrics queries & error handling, plus Dashboard view XML bindings & static assertions (13 tests PASS).
     5. `dashboardAdapterMetrics.test.js` (230 lines): PurchaseOrderAdapter live metrics retrieval (11 counts live, top=1 PO, null on fail, no counts, zero retention, destination propagation, caching, forceRefresh, clearMetricsCache, in-flight coalescing, negative TTL, fast-fail 401 probe) (12 tests PASS).
   - All 45/45 tests verified passing without regression across all 4 dashboard suites.
+  - `test/unit/purchase-order/purchaseOrdersFilterSort.test.js` (714 lines) successfully modularized into 3 focused suites $\le 300$ lines + 1 shared helper:
+    1. `purchaseOrdersFilterSortHelper.js` (199 lines): Shared `MockFilter`, `MockSorter`, `coreLibrary`, `mockODataClient`, `mockValueHelpService`, and `createTestContext` factory.
+    2. `purchaseOrdersFilterSort.test.js` (252 lines): FilterBar initial state, individual field filtering (PO, Supplier, CompanyCode, PurchOrg, PurchGroup, DocType, CreationDate BT/EQ/GE, SAP status code, deletion code L, retired display keys, CreatedByUser), FilterBar clear action, and global search combination (19 tests PASS).
+    3. `purchaseOrdersTableSort.test.js` (186 lines): Column sorting toggle (CreationDate desc/asc), sort property switching, all columns OData $orderby mapping, state preservation on refresh, suggestion delegation, navigation to PO detail, and table wiring missing diagnostics (9 tests PASS).
+    4. `purchaseOrdersMetricsKpi.test.js` (123 lines): Authentic procurement KPI metrics (initial placeholders, supplierCount string JSON parsing, '-' fallbacks, event updateFinished handling, completeRate exclusion, server supplier count refresh), table updateFinished wiring, and dual-environment 401 guidance (10 tests PASS).
+  - All 38/38 tests verified passing without regression (550/550 across all 36 purchase-order suites).
 
 ---
 
