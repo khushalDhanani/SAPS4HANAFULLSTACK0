@@ -104,13 +104,15 @@ describe('Unit: sapRoleMapper (Prefix-based SAP PFCG role mapping + optional rol
         for (const level of ['Z_PURCHASE_GROUP_L1', 'Z_PURCHASE_GROUP_L1_101_HOD', 'Z_PURCHASE_GROUP_L2', 'Z_PURCHASE_GROUP_L3']) {
           expect(mapRoles('U', [level], shipped, {})).toEqual(['Viewer', 'PurchasingManager']);
         }
-        expect(mapRoles('U', ['ZWM_WM_ALL'], shipped, {})).toEqual(['Viewer', 'WarehouseClerk']);
+        for (const wmRole of ['ZWM_WM_ALL', 'Z_WM_STOCK_ENGG']) {
+          expect(mapRoles('U', [wmRole], shipped, {})).toEqual(['Viewer', 'WarehouseClerk']);
+        }
       });
 
       it('unions the roles of a user who holds several group roles, and leaves other SAP roles out', () => {
         const roles = mapRoles('U', ['Z_GENERAL_ALL_TCODE', 'Z_SALES_GROUP_L3', 'Z_PURCHASE_GROUP_L2', 'ZSU53'], shipped, {});
         expect(roles.sort()).toEqual(['PurchasingManager', 'SalesRepresentative', 'Viewer']);
-        expect(mapRoles('U', ['Z_GENERAL_ALL_TCODE', 'ZSU53', 'Z_WM_STOCK_ENGG'], shipped, {})).toBeNull();
+        expect(mapRoles('U', ['Z_GENERAL_ALL_TCODE', 'ZSU53'], shipped, {})).toBeNull();
       });
 
       it('still cannot make anybody Admin, and the ZAPP_ prefix keeps working next to it', () => {
