@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Dashboard Metrics Test Suite Decomposition (Phase 6) — PASS (2026-11-30 16:05 IST):** Slashed monolithic test suite `test/unit/dashboard/dashboardMetrics.test.js` (724 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `dashboardControllerHelper.js` (119 lines), `dashboardMetrics.test.js` (144 lines, 9 tests), `dashboardRouting.test.js` (160 lines, 11 tests), `dashboardViewBindings.test.js` (159 lines, 13 tests), and `dashboardAdapterMetrics.test.js` (230 lines, 12 tests). Preserved 100% test coverage (all 45/45 tests pass without regression). Slashed top oversized test files down from 50 to 49. Verified via Jest (4/4 dashboard suites / 45 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,103 files), and git diff check. See the Changes Log entry.
 - **Create Sales Inquiry Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:55 IST):** Slashed monolithic test suite `test/unit/sales-inquiry/createSalesInquiryController.test.js` (815 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `createSalesInquiryHelper.js` (234 lines), `createSalesInquiryController.test.js` (173 lines, 11 tests), `createSalesInquiryItems.test.js` (174 lines, 7 tests), `createSalesInquiryValidation.test.js` (100 lines, 5 tests), and `createSalesInquirySave.test.js` (246 lines, 11 tests). Preserved 100% test coverage (all 34/34 tests pass without regression). Slashed top oversized test files down from 51 to 50. Verified via Jest (5/5 createSalesInquiry suites / 48 tests passed; 19/19 sales-inquiry suites / 203 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,099 files), and git diff check. See the Changes Log entry.
 - **Outbound Delivery Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:45 IST):** Slashed monolithic test suite `test/unit/le/outboundDeliveryAdapter.test.js` (876 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `outboundDeliveryAdapterHelper.js` (38 lines), `outboundDeliveryAdapter.test.js` (273 lines, 17 tests), `outboundDeliveryAdapterScope.test.js` (249 lines, 14 tests), `outboundDeliveryAdapterShippingPoints.test.js` (158 lines, 8 tests), and `outboundDeliveryAdapterCreate.test.js` (243 lines, 16 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 52 to 51. Verified via Jest (4/4 outboundDeliveryAdapter suites / 55 tests passed; 12/12 LE suites / 179 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,095 files), and git diff check. See the Changes Log entry.
 - **Auth Service Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:35 IST):** Slashed monolithic test suite `test/unit/auth/authService.test.js` (937 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `authServiceHelper.js` (31 lines), `authService.test.js` (256 lines, 31 tests), `authServiceConnection.test.js` (217 lines, 34 tests), `authServiceRoleMapping.test.js` (245 lines, 11 tests), and `authServiceAutomaticRoles.test.js` (233 lines, 15 tests). Preserved 100% test coverage (all 91/91 tests pass without regression). Slashed top oversized test files down from 53 to 52. Verified via Jest (4/4 authService suites / 91 tests passed; 15/15 auth suites / 307 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,091 files), and git diff check. See the Changes Log entry.
@@ -440,6 +441,29 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 16:05 IST — Dashboard Metrics Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic dashboard metrics test suite `test/unit/dashboard/dashboardMetrics.test.js` (724 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (45 tests).
+- **INSPECT:**
+  - `test/unit/dashboard/dashboardMetrics.test.js` contained 724 lines and 45 tests across 4 functional domains: SalesInquiryAdapter sales/inquiry metrics queries, Dashboard controller live figures and formatters, Dashboard controller routing & sign-in load timing with sidebar sections, and PurchaseOrderAdapter live metrics retrieval with caching, coalescing, and fast-fail probes.
+  - Setup required `MockJSONModel`, `MockBaseController`, `mockRouter`, `mockODataClient`, `mockMessageToast`, `mockAuthService`, and live SAP response doubles.
+- **CHANGED:**
+  - Extracted shared mock environment, controller loader, and setup factory into `test/unit/dashboard/dashboardControllerHelper.js` (119 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/dashboard/dashboardMetrics.test.js` (reduced from 724 to 144 lines, -580 lines): Controller live figures (neutral status on init, figures population, OData envelope, null retention, non-count rejection, error handling, backend error display, refresh clearing, formatters) (9 tests).
+    2. `test/unit/dashboard/dashboardRouting.test.js` (160 lines): Controller load vs. sign-in timing, sidebar sections, admin role restrictions, performance optimization, section switching vs return, tile route navigation, and error state transitions (11 tests).
+    3. `test/unit/dashboard/dashboardViewBindings.test.js` (159 lines): SalesInquiryAdapter sales/inquiry metrics queries & error handling, plus Dashboard view XML bindings & static assertions (13 tests).
+    4. `test/unit/dashboard/dashboardAdapterMetrics.test.js` (230 lines): PurchaseOrderAdapter live metrics retrieval (11 counts live, top=1 PO, null on fail, no counts, zero retention, destination propagation, caching, forceRefresh, clearMetricsCache, in-flight coalescing, negative TTL, fast-fail 401 probe) (12 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 724-line suite into 4 focused suites; all 45 tests preserved and passing (9 + 11 + 13 + 12 = 45 tests).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/dashboard/*.js` → 230, 119, 144, 160, 159 lines (all $\le 300$).
+  - Jest `test/unit/dashboard/`: 4 passed, 4 total; 45 passed, 45 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,103 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 15:55 IST — Create Sales Inquiry Controller Test Suite Decomposition (Phase 6) — PASS
 

@@ -521,6 +521,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `createSalesInquiryValidation.test.js` (100 lines): Incompletion log checks, missing mandatory header/item fields, unsupported warning fields, message popover interactions, and anchor delay (5 tests PASS).
     5. `createSalesInquirySave.test.js` (246 lines): Submission validation, save flow, success dialog navigation (Create Another, Display Inquiry, Close), backend rejection handling, double-submit protection, and partial creation recovery (11 tests PASS).
   - All 34/34 tests verified passing without regression (48/48 across all createSalesInquiry suites; 203/203 across all 19 sales-inquiry suites).
+  - `test/unit/dashboard/dashboardMetrics.test.js` (724 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `dashboardControllerHelper.js` (119 lines): Shared `MockJSONModel`, `MockBaseController`, `mockRouter`, `mockODataClient`, `mockMessageToast`, `mockAuthService`, and setup factory.
+    2. `dashboardMetrics.test.js` (144 lines): Controller live figures (neutral status on init, figures population, OData envelope, null retention, non-count rejection, error handling, backend error display, refresh clearing, formatters) (9 tests PASS).
+    3. `dashboardRouting.test.js` (160 lines): Controller load vs. sign-in timing, sidebar sections, admin role restrictions, performance optimization, section switching vs return, tile route navigation, and error state transitions (11 tests PASS).
+    4. `dashboardViewBindings.test.js` (159 lines): SalesInquiryAdapter sales/inquiry metrics queries & error handling, plus Dashboard view XML bindings & static assertions (13 tests PASS).
+    5. `dashboardAdapterMetrics.test.js` (230 lines): PurchaseOrderAdapter live metrics retrieval (11 counts live, top=1 PO, null on fail, no counts, zero retention, destination propagation, caching, forceRefresh, clearMetricsCache, in-flight coalescing, negative TTL, fast-fail 401 probe) (12 tests PASS).
+  - All 45/45 tests verified passing without regression across all 4 dashboard suites.
 
 ---
 
