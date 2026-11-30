@@ -480,6 +480,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `lockNotificationAppEvents.test.js` (242 lines): Fiori app lock context attribution, bulk lock settlement, immediate notification dispatch, and failure isolation (15 tests PASS).
     5. `lockNotificationStatus.test.js` (164 lines): Monitor status API (`getLockMonitor`), health metrics, email disabling/enabling, and bulk lock run status (10 tests PASS).
   - All 57/57 tests verified passing without regression.
+  - `test/unit/admin/UserManagementAdapter.test.js` (973 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `userManagementAdapterHelper.js` (53 lines): Shared `makeRfcCallMock`, `GETLIST_RESULT`, `DETAIL_RESULT`, and `makeAdapter` factory.
+    2. `UserManagementAdapter.test.js` (256 lines): SU01 user list mapping, client-side search filtering, pagination (`MAX_ROWS`), list caching/invalidation, and bounded connection pool scaling (17 tests PASS).
+    3. `userManagementAdapterDetail.test.js` (269 lines): User detail field mapping, password hash exclusion, lock flags evaluation, 404/502 handling, and USH02 global lock history cursor paging (15 tests PASS).
+    4. `userManagementAdapterLock.test.js` (168 lines): User lock/unlock actions, commit handling, and fail-closed active RFC connection user self-lock guard across BTP destination and local modes (13 tests PASS).
+    5. `userManagementAdapterPassword.test.js` (238 lines): UTC calendar math helpers, non-dialog user exemption, initial password detection, expiration/warning status calculation, and USR02 password expiry enrichment (19 tests PASS).
+  - All 64/64 tests verified passing without regression.
 
 ---
 

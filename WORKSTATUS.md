@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **User Management Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:00 IST):** Slashed monolithic test suite `test/unit/admin/UserManagementAdapter.test.js` (973 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `userManagementAdapterHelper.js` (53 lines), `UserManagementAdapter.test.js` (256 lines, 17 tests), `userManagementAdapterDetail.test.js` (269 lines, 15 tests), `userManagementAdapterLock.test.js` (168 lines, 13 tests), and `userManagementAdapterPassword.test.js` (238 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 56 to 55. Verified via Jest (24/24 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,080 files), and git diff check. See the Changes Log entry.
 - **Lock Notification Integration Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:45 IST):** Slashed monolithic integration test suite `test/integration/lockNotification.test.js` (977 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `lockNotificationHelper.js` (124 lines), `lockNotification.test.js` (246 lines, 18 tests), `lockNotificationResilience.test.js` (215 lines, 14 tests), `lockNotificationAppEvents.test.js` (242 lines, 15 tests), and `lockNotificationStatus.test.js` (164 lines, 10 tests). Preserved 100% test coverage (all 57/57 tests pass without regression). Slashed top oversized test files down from 57 to 56. Verified via Jest (4/4 suites / 57 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,076 files), and git diff check. See the Changes Log entry.
 - **Orders Due For Delivery Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:35 IST):** Slashed monolithic test suite `test/unit/le/ordersDueForDeliveryController.test.js` (992 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `ordersDueTestHelper.js` (202 lines), `ordersDueForDeliveryController.test.js` (289 lines, 20 tests), `ordersDueDeliveryCreation.test.js` (239 lines, 16 tests), `ordersDueDeliveryNoRef.test.js` (168 lines, 8 tests), and `ordersDueDeliveryFollowUp.test.js` (121 lines, 8 tests). Preserved 100% test coverage (all 52/52 tests pass without regression). Slashed top oversized test files down from 58 to 57. Verified via Jest (9/9 LE suites / 179 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,072 files), and git diff check. See the Changes Log entry.
 - **PO Header Value Help Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:45 IST):** Slashed monolithic test suite `test/unit/purchase-order/headerValueHelpSelection.test.js` (1,033 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `headerValueHelpHelper.js` (162 lines), `headerValueHelpSelection.test.js` (219 lines, 13 tests), `headerValueHelpFiltering.test.js` (263 lines, 19 tests), `headerValueHelpRouting.test.js` (203 lines, 10 tests), and `headerValueHelpLifecycle.test.js` (240 lines, 13 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 59 to 58. Verified via Jest (31/31 purchase-order suites / 550 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,068 files), and git diff check. See the Changes Log entry.
@@ -434,6 +435,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 15:00 IST — User Management Adapter Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic test suite `test/unit/admin/UserManagementAdapter.test.js` (973 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (64 tests).
+- **INSPECT:**
+  - `test/unit/admin/UserManagementAdapter.test.js` contained 973 lines and 64 tests across 5 domains: BAPI_USER_GETLIST mapping & connection scaling, USH02 global lock history cursor paging, BAPI_USER_GET_DETAIL field mapping & security sanitation, BAPI_USER_LOCK / UNLOCK actions & active connection user self-lock guard, and UTC password expiry calculation & USR02 enrichment.
+  - Setup required `makeRfcCallMock`, `GETLIST_RESULT`, `DETAIL_RESULT`, and `makeAdapter` mock factory.
+- **CHANGED:**
+  - Extracted shared fixture/mock setup into `test/unit/admin/userManagementAdapterHelper.js` (53 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/admin/UserManagementAdapter.test.js` (reduced from 973 to 256 lines, -717 lines): User list mapping, case-insensitive client search filtering, pagination (`MAX_ROWS`), list caching/invalidation, and bounded connection pool scaling (17 tests).
+    2. `test/unit/admin/userManagementAdapterDetail.test.js` (269 lines): User detail field mapping, password hash exclusion, lock flags evaluation, 404/502 handling, and USH02 global lock history cursor paging (15 tests).
+    3. `test/unit/admin/userManagementAdapterLock.test.js` (168 lines): User lock/unlock actions, commit handling, and fail-closed active RFC connection user self-lock guard across BTP destination and local modes (13 tests).
+    4. `test/unit/admin/userManagementAdapterPassword.test.js` (238 lines): UTC calendar math helpers, non-dialog user exemption, initial password detection, expiration/warning status calculation, and USR02 password expiry enrichment (19 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 973-line suite into 4 focused suites; all 64 tests preserved and passing (17 + 15 + 13 + 19 = 64).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/admin/userManagementAdapter*.js test/unit/admin/UserManagementAdapter.test.js` → 256, 269, 53, 168, 238 lines (all $\le 300$).
+  - Jest `test/unit/admin/userManagementAdapter*.test.js`: 4 passed, 4 total; 64 passed, 64 total.
+  - Jest `test/unit/admin/`: 24 passed, 24 total; 446 passed, 13 skipped, 0 failed.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,080 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 14:45 IST — Lock Notification Integration Test Suite Decomposition (Phase 6) — PASS
 
