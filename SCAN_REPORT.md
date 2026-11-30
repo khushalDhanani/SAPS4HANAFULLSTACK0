@@ -454,6 +454,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
 ### Phase 6: Automated Test Suite Decomposition & Verification (STATUS: IN PROGRESS)
 - Target: 60 test suites exceeding 300 lines (e.g. `salesOrderAdapter.test.js` [1,058], `headerValueHelpSelection.test.js` [1,033], `verifyShellScreens.e2e.js` [1,005]).
 - Action: Separate monolithic test files into focused test files grouped by happy path, boundary validation, and error recovery.
+- **Decomposition Progress**:
+  - `test/unit/sales-order/salesOrderAdapter.test.js` (1,088 lines) successfully modularized into 4 focused suites $\le 300$ lines:
+    1. `salesOrderAdapterCreate.test.js` (244 lines): OData Deep Insert payload, NetAmount/TaxAmount/Currency calculations, mandatory fields, error propagation (12 tests PASS).
+    2. `salesOrderAdapterPartners.test.js` (266 lines): Extension fields, ContactPerson via partner/header, read-back verification & ZIN refusal (12 tests PASS).
+    3. `salesOrderAdapterMetadata.test.js` (130 lines): LORD_ODATA_ORDER_SRV metadata capabilities/caching & resolveMaterial (10 tests PASS).
+    4. `salesOrderAdapterRead.test.js` (291 lines): `getSalesOrders`, CQN filter parsing, `getSalesOrder`, customer defaults & commercial value helps (17 tests PASS).
+  - All 51/51 tests verified passing without regression. Original 1,088-line monolith removed.
 
 ---
 

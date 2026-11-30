@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Sales Order Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:37 IST):** Slashed monolithic test suite `test/unit/sales-order/salesOrderAdapter.test.js` (1,088 lines) into 4 focused, cohesive suites strictly $\le 300$ lines: `salesOrderAdapterCreate.test.js` (244 lines, 12 tests), `salesOrderAdapterPartners.test.js` (266 lines, 12 tests), `salesOrderAdapterMetadata.test.js` (130 lines, 10 tests), and `salesOrderAdapterRead.test.js` (291 lines, 17 tests). Preserved 100% test coverage (all 51/51 tests pass without regression). Slashed top oversized test files down from 60 to 59. Verified via Jest (10/10 sales-order suites / 128 tests, 27/27 SD suites / 417 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,065 files), and git diff check. See the Changes Log entry.
 - **Action/Function shadowing review in `HandlingUnitService` & `PackingInstructionService` — CONFIRMED AS-IS (2026-11-30 13:25 IST):** Reviewed CAP v10 `ApplicationService` method shadowing warnings on custom action `create()` in `saps4hana.wm.HandlingUnitService` and custom function `get()` / action `create()` in `saps4hana.wm.PackingInstructionService`. Confirmed the warnings are harmless to OData HTTP endpoints (`/odata/v4/handling-unit/create`, `/odata/v4/packing-instruction/get`, `/odata/v4/packing-instruction/create`). User confirmed retaining established API contracts as-is to avoid breaking UI5 controllers (`HandlingUnitCreateManager.js`, `PackingInstructions.controller.js`), Postman collections, and Playwright E2E suites.
 - **Auto-load CA bundle in `check-sap-integration-diagnostic.js` — PASS locally, not deployed (2026-11-30 13:20 IST):** Added `resolveBootstrapEnv()` self-bootstrapping launcher to `tools/check-sap-integration-diagnostic.js` matching `npm start`. When `NODE_EXTRA_CA_CERTS` is not set, it detects `certs/ca-bundle.pem` or `~/.sap-certs/s4-dev.pem`, appends `nwrfcsdk/lib` to `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH` if present, and re-spawns Node before executing `runIntegrationDiagnostics()` so Node C++ TLS runtime loads the CA certificate and eliminates `self-signed certificate` rejections during OData `$metadata` retrieval. Added test suite `test/unit/tools/checkSapIntegrationDiagnostic.test.js` (5/5 PASS); `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), and 28/29 tools/monitoring suites passed (only sandbox loopback binding suite `e2eRoundTripKit.test.js` timed out). See the Changes Log entry.
 - **Full repository Jest suite (`npm run test:coverage`) — FAIL on 1 pre-existing role-map test, 221/222 suites & all coverage floors PASS (2026-11-30 07:21 UTC):** Ran full `npm run test:coverage` (`262.775s`): `221` passed, `1` failed (`222` total); `3,732` passed, `13` skipped (live SAP `sapLogsLive.test.js` [7] and `sapLogsHttpLive.test.js` [6], gated by `ALLOW_LIVE_SAP_TOOLS=1`), `1` failed (`3,746` total). Overall coverage: `91.64%` stmts, `79.26%` branches, `93.01%` funcs, `92.89%` lines (`RfcClient.js`: `94.19%` stmts, `85.29%` branches, `100%` funcs, `94.55%` lines); all `jest.config.js` coverage thresholds passed. The sole failure is pre-existing in `test/unit/auth/sapRoleMapper.test.js:113` (unrelated commit `3b62f295` mapped `Z_WM_STOCK_ENGG` in `config/role-map.json` to `["Viewer", "WarehouseClerk"]` while the unit test still asserts `toBeNull()`). See the Changes Log entry.
@@ -430,6 +431,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 13:37 IST — Sales Order Adapter Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic test suite `test/unit/sales-order/salesOrderAdapter.test.js` (1,088 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (51 tests).
+- **INSPECT:**
+  - `test/unit/sales-order/salesOrderAdapter.test.js` contained 1,088 lines and 51 tests across 5 main describe blocks: Deep Insert payload creation & validation, extension fields & partner handling, inquiry type guard on the order path, LORD_ODATA_ORDER_SRV metadata capabilities & caching, material resolution, OData worklist query & HTTP fallback, customer defaults, and commercial value helps (RFC payment terms & contact persons).
+  - Traced references: no build scripts or CI configs reference `salesOrderAdapter.test.js` directly; Jest automatically discovers all `*.test.js` files under `test/unit/sales-order/`.
+- **CHANGED:**
+  - Decomposed `test/unit/sales-order/salesOrderAdapter.test.js` into 4 cohesive suites strictly $\le 300$ lines:
+    1. `test/unit/sales-order/salesOrderAdapterCreate.test.js` (244 lines): Deep Insert atomic payload, NetAmount/TaxAmount/Currency calculations, empty PO number handling, required header/item field validation, SAP error propagation (12 tests).
+    2. `test/unit/sales-order/salesOrderAdapterPartners.test.js` (266 lines): Extension fields (`notTransmitted`), ContactPerson via partner/header, read-back verification & ZIN refusal guard on order path (12 tests).
+    3. `test/unit/sales-order/salesOrderAdapterMetadata.test.js` (130 lines): LORD_ODATA_ORDER_SRV metadata capabilities, error retry, caching, and `resolveMaterial` (10 tests).
+    4. `test/unit/sales-order/salesOrderAdapterRead.test.js` (291 lines): `getSalesOrders` remote/HTTP fallback with CQN filter translation, `getSalesOrder`, `getCustomerDefaults`, and RFC commercial value helps (`getPaymentTerms`, `getContactPersons`) (17 tests).
+  - Deleted original monolithic `test/unit/sales-order/salesOrderAdapter.test.js`.
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 1,088-line suite into 4 focused suites; all 51 tests preserved and passing (12 + 12 + 10 + 17 = 51).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/sales-order/salesOrderAdapter*.test.js` → 244, 266, 130, 291 lines (all $\le 300$).
+  - Jest `test/unit/sales-order/`: 10 passed, 10 total; 128 passed, 128 total.
+  - Jest `test/unit/sales-inquiry/` & `test/unit/sd/`: 27 passed, 27 total; 417 passed, 417 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,065 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 13:25 IST — Action/Function shadowing review in HandlingUnitService & PackingInstructionService — CONFIRMED AS-IS
 
