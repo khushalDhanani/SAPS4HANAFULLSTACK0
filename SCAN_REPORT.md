@@ -473,6 +473,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `ordersDueDeliveryNoRef.test.js` (168 lines): Delivery without reference dialog, line item add/delete operations, and submission validation (8 tests PASS).
     5. `ordersDueDeliveryFollowUp.test.js` (121 lines): Follow-up panel, delivery status loading, billing document creation, ETag optimistic concurrency, and message arguments (8 tests PASS).
   - All 52/52 tests verified passing without regression.
+  - `test/integration/lockNotification.test.js` (977 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `lockNotificationHelper.js` (124 lines): Shared SQLite cleanup, SAP RFC mock engine, `createLockNotificationEnv`, and state helpers.
+    2. `lockNotification.test.js` (246 lines): Core lock detection (admin, CUA, automatic, wrong password, short-lived locks) and deduplication across restarts (18 tests PASS).
+    3. `lockNotificationResilience.test.js` (215 lines): SAP read failures, USH02 stall recovery, SMTP mail retry & audit, flood guard, and non-overlapping tick concurrency (14 tests PASS).
+    4. `lockNotificationAppEvents.test.js` (242 lines): Fiori app lock context attribution, bulk lock settlement, immediate notification dispatch, and failure isolation (15 tests PASS).
+    5. `lockNotificationStatus.test.js` (164 lines): Monitor status API (`getLockMonitor`), health metrics, email disabling/enabling, and bulk lock run status (10 tests PASS).
+  - All 57/57 tests verified passing without regression.
 
 ---
 

@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Lock Notification Integration Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:45 IST):** Slashed monolithic integration test suite `test/integration/lockNotification.test.js` (977 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `lockNotificationHelper.js` (124 lines), `lockNotification.test.js` (246 lines, 18 tests), `lockNotificationResilience.test.js` (215 lines, 14 tests), `lockNotificationAppEvents.test.js` (242 lines, 15 tests), and `lockNotificationStatus.test.js` (164 lines, 10 tests). Preserved 100% test coverage (all 57/57 tests pass without regression). Slashed top oversized test files down from 57 to 56. Verified via Jest (4/4 suites / 57 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,076 files), and git diff check. See the Changes Log entry.
 - **Orders Due For Delivery Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:35 IST):** Slashed monolithic test suite `test/unit/le/ordersDueForDeliveryController.test.js` (992 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `ordersDueTestHelper.js` (202 lines), `ordersDueForDeliveryController.test.js` (289 lines, 20 tests), `ordersDueDeliveryCreation.test.js` (239 lines, 16 tests), `ordersDueDeliveryNoRef.test.js` (168 lines, 8 tests), and `ordersDueDeliveryFollowUp.test.js` (121 lines, 8 tests). Preserved 100% test coverage (all 52/52 tests pass without regression). Slashed top oversized test files down from 58 to 57. Verified via Jest (9/9 LE suites / 179 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,072 files), and git diff check. See the Changes Log entry.
 - **PO Header Value Help Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:45 IST):** Slashed monolithic test suite `test/unit/purchase-order/headerValueHelpSelection.test.js` (1,033 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `headerValueHelpHelper.js` (162 lines), `headerValueHelpSelection.test.js` (219 lines, 13 tests), `headerValueHelpFiltering.test.js` (263 lines, 19 tests), `headerValueHelpRouting.test.js` (203 lines, 10 tests), and `headerValueHelpLifecycle.test.js` (240 lines, 13 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 59 to 58. Verified via Jest (31/31 purchase-order suites / 550 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,068 files), and git diff check. See the Changes Log entry.
 - **Sales Order Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:37 IST):** Slashed monolithic test suite `test/unit/sales-order/salesOrderAdapter.test.js` (1,088 lines) into 4 focused, cohesive suites strictly $\le 300$ lines: `salesOrderAdapterCreate.test.js` (244 lines, 12 tests), `salesOrderAdapterPartners.test.js` (266 lines, 12 tests), `salesOrderAdapterMetadata.test.js` (130 lines, 10 tests), and `salesOrderAdapterRead.test.js` (291 lines, 17 tests). Preserved 100% test coverage (all 51/51 tests pass without regression). Slashed top oversized test files down from 60 to 59. Verified via Jest (10/10 sales-order suites / 128 tests, 27/27 SD suites / 417 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,065 files), and git diff check. See the Changes Log entry.
@@ -433,6 +434,29 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 14:45 IST — Lock Notification Integration Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic integration test suite `test/integration/lockNotification.test.js` (977 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (57 tests).
+- **INSPECT:**
+  - `test/integration/lockNotification.test.js` contained 977 lines and 57 integration tests verifying SAP user lock detection, USH02/USR02 delta tracking, restart watermark deduplication, SMTP retries/flood guard, Fiori app lock context attribution, and monitor health/metrics endpoints.
+  - Setup required `cds.test()`, SQLite DB cleanup, mock SAP RFC engine, and isolated module reload for restart testing.
+- **CHANGED:**
+  - Extracted shared environment setup into `test/integration/lockNotificationHelper.js` (124 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/integration/lockNotification.test.js` (reduced from 977 to 246 lines, -731 lines): Core lock detection (baseline, admin lock, CUA global lock, automatic/wrong-password lock, single-call batch reads, short-lived locks) and deduplication across process restarts (18 tests).
+    2. `test/integration/lockNotificationResilience.test.js` (215 lines): SAP read failures, USH02 stall recovery, SMTP mail retry & audit, flood guard, and non-overlapping tick concurrency (14 tests).
+    3. `test/integration/lockNotificationAppEvents.test.js` (242 lines): Fiori app lock context attribution, bulk lock settlement, immediate notification dispatch, and failure isolation (15 tests).
+    4. `test/integration/lockNotificationStatus.test.js` (164 lines): Monitor status API (`getLockMonitor`), health metrics, email disabling/enabling, and bulk lock run status (10 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 977-line suite into 4 focused suites; all 57 tests preserved and passing (18 + 14 + 15 + 10 = 57).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/integration/lockNotification*.js` → 246, 215, 242, 164, 124 lines (all $\le 300$).
+  - Jest `test/integration/lockNotification*.test.js`: 4 passed, 4 total; 57 passed, 57 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,076 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 14:35 IST — Orders Due For Delivery Controller Test Suite Decomposition (Phase 6) — PASS
 
