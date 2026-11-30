@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Purchase Orders Ask AI Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:20 IST):** Slashed monolithic test suite `test/unit/purchase-order/purchaseOrdersAskAI.test.js` (903 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `purchaseOrdersAskAIHelper.js` (104 lines), `purchaseOrdersAskAI.test.js` (225 lines, 14 tests), `purchaseOrdersAskAIStream.test.js` (282 lines, 18 tests), `purchaseOrdersAskAIIntent.test.js` (181 lines, 6 tests), and `purchaseOrdersAskAIDialog.test.js` (212 lines, 16 test blocks / 22 tests). Preserved 100% test coverage (all 54/54 tests pass without regression). Slashed top oversized test files down from 54 to 53. Verified via Jest (4/4 Ask AI suites / 54 tests passed; 34/34 purchase-order suites / 550 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,087 files), and git diff check. See the Changes Log entry.
 - **Admin Dashboard List Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:10 IST):** Slashed monolithic test suite `test/unit/admin/adminDashboardList.test.js` (908 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `adminDashboardListHelper.js` (132 lines), `adminDashboardList.test.js` (236 lines, 19 tests), `adminDashboardDetailPane.test.js` (272 lines, 26 tests), and `adminDashboardBulk.test.js` (281 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 55 to 54. Verified via Jest (26/26 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,084 files), and git diff check. See the Changes Log entry.
 - **User Management Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:00 IST):** Slashed monolithic test suite `test/unit/admin/UserManagementAdapter.test.js` (973 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `userManagementAdapterHelper.js` (53 lines), `UserManagementAdapter.test.js` (256 lines, 17 tests), `userManagementAdapterDetail.test.js` (269 lines, 15 tests), `userManagementAdapterLock.test.js` (168 lines, 13 tests), and `userManagementAdapterPassword.test.js` (238 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 56 to 55. Verified via Jest (24/24 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,080 files), and git diff check. See the Changes Log entry.
 - **Lock Notification Integration Test Suite Decomposition (Phase 6) — PASS (2026-11-30 14:45 IST):** Slashed monolithic integration test suite `test/integration/lockNotification.test.js` (977 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `lockNotificationHelper.js` (124 lines), `lockNotification.test.js` (246 lines, 18 tests), `lockNotificationResilience.test.js` (215 lines, 14 tests), `lockNotificationAppEvents.test.js` (242 lines, 15 tests), and `lockNotificationStatus.test.js` (164 lines, 10 tests). Preserved 100% test coverage (all 57/57 tests pass without regression). Slashed top oversized test files down from 57 to 56. Verified via Jest (4/4 suites / 57 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,076 files), and git diff check. See the Changes Log entry.
@@ -436,6 +437,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 15:20 IST — Purchase Orders Ask AI Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic UI controller test suite `test/unit/purchase-order/purchaseOrdersAskAI.test.js` (903 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (54 tests).
+- **INSPECT:**
+  - `test/unit/purchase-order/purchaseOrdersAskAI.test.js` contained 903 lines and 54 tests across 4 functional domains: prompt construction & row mapping, streaming & SSE parsing with OData fallback, procurement intent detection & PO navigation links, and dialog UI lifecycle with follow-up chips and security sanitization.
+  - Setup required `ControllerClass` mock loading, `mockPost`, `mockGet`, `mockFragmentLoad`, `mockAnnounce`, `MockFilter`, and `mkController` factory.
+- **CHANGED:**
+  - Extracted shared mock environment and controller factory into `test/unit/purchase-order/purchaseOrdersAskAIHelper.js` (104 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/purchase-order/purchaseOrdersAskAI.test.js` (reduced from 903 to 225 lines, -678 lines): Row mapping, system prompt construction, context bounds, table fallback, markdown HTML rendering, server-sorted top POs, completeness categorization, and aggregate calculations (14 tests).
+    2. `test/unit/purchase-order/purchaseOrdersAskAIStream.test.js` (282 lines): Streaming and SSE parsing (`_parseSSE`), truncation hints, OData fallback, PO number extraction, item/search term queries, status aggregations, and live SAP retrieval tagging (18 tests).
+    3. `test/unit/purchase-order/purchaseOrdersAskAIIntent.test.js` (181 lines): Procurement dimension detection (8 dimensions), retrieval plan building & validation against entity sets, grounding source attribution, and PO navigation link transformation (`onNavToPO`, `.aiPoLink`) (6 tests).
+    4. `test/unit/purchase-order/purchaseOrdersAskAIDialog.test.js` (212 lines): Dialog controls (`onAIClose`, `onAIClear`, `onAIFollowUp`, `onAIRetry`, `onAIStop`), fixed follow-up generation (`_generateFollowUps`), retry handling, markdown security sanitization, and security policy / untrusted data delimiters (16 test blocks, 22 assertions).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 903-line suite into 4 focused suites; all 54 tests preserved and passing (14 + 18 + 6 + 16 = 54 tests).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/purchase-order/purchaseOrdersAskAI*.js` → 225, 212, 104, 181, 282 lines (all $\le 300$).
+  - Jest `test/unit/purchase-order/purchaseOrdersAskAI*.test.js`: 4 passed, 4 total; 54 passed, 54 total.
+  - Jest `test/unit/purchase-order/`: 34 passed, 34 total; 550 passed, 550 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,087 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 15:10 IST — Admin Dashboard List Controller Test Suite Decomposition (Phase 6) — PASS
 

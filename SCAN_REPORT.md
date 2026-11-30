@@ -493,6 +493,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     3. `adminDashboardDetailPane.test.js` (272 lines): FCL column layout XML, deep-link query matching (`?search=`, `?action=`, `?filter=`), lock monitor status formatting, i18n bundle check, side pane detail fetching, and password/dictionary formatters (26 tests PASS).
     4. `adminDashboardBulk.test.js` (281 lines): Bulk lock & unlock confirm dialog preview, concurrency throttling (5 max), error recovery, cancel mid-flight, retry failed, undo within 10s, email notification polling, and CSV export (19 tests PASS).
   - All 64/64 tests verified passing without regression.
+  - `test/unit/purchase-order/purchaseOrdersAskAI.test.js` (903 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `purchaseOrdersAskAIHelper.js` (104 lines): Shared UI5 controller mock factory (`mkController`), `resetMocks`, and module loader.
+    2. `purchaseOrdersAskAI.test.js` (225 lines): Core prompt construction, row mapping, completeness categorization (`_classifyCompleteness`), aggregates, and evidence HTML badges (14 tests PASS).
+    3. `purchaseOrdersAskAIStream.test.js` (282 lines): SSE stream parsing (`_parseSSE`), truncation hints, OData action fallback, 10-digit PO extraction, batch item aggregates, and live SAP retrieval status (18 tests PASS).
+    4. `purchaseOrdersAskAIIntent.test.js` (181 lines): 8 procurement dimensions (`_detectProcurementIntents`), retrieval plan construction & validation, prompt intent embedding, and clickable PO navigation links (6 tests PASS).
+    5. `purchaseOrdersAskAIDialog.test.js` (212 lines): Dialog lifecycle controls (close, clear, stop, retry), follow-up chip suggestions (`_generateFollowUps`), security sanitization, and `<security_policy>` / `<untrusted_sap_data>` boundary delimiters (16 test definitions / 22 test cases PASS).
+  - All 54/54 tests verified passing without regression.
 
 ---
 
