@@ -500,6 +500,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `purchaseOrdersAskAIIntent.test.js` (181 lines): 8 procurement dimensions (`_detectProcurementIntents`), retrieval plan construction & validation, prompt intent embedding, and clickable PO navigation links (6 tests PASS).
     5. `purchaseOrdersAskAIDialog.test.js` (212 lines): Dialog lifecycle controls (close, clear, stop, retry), follow-up chip suggestions (`_generateFollowUps`), security sanitization, and `<security_policy>` / `<untrusted_sap_data>` boundary delimiters (16 test definitions / 22 test cases PASS).
   - All 54/54 tests verified passing without regression.
+  - `test/unit/auth/authService.test.js` (937 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `authServiceHelper.js` (31 lines): Shared environment cleanup (`resetAuthEnv`) and service handlers.
+    2. `authService.test.js` (256 lines): `getUserInfo` profile mapping, production & dev token issuer environment gates, and isolated local development password login (31 tests PASS).
+    3. `authServiceConnection.test.js` (217 lines): Built-in mocked users profile sanitization, SAP connection user (`S4_USERNAME`/`S4_PASSWORD`) sign-in prohibition, rate limiting/lockout throttle, and system label formatting (34 tests PASS).
+    4. `authServiceRoleMapping.test.js` (245 lines): Unlisted SAP users (`APP_ALLOW_ANY_SAP_USER`), default roles, BAPI/prefix role mapping, role-map fallback, proxy trust headers, and Admin restriction (11 tests PASS).
+    5. `authServiceAutomaticRoles.test.js` (233 lines): Automatic SAP roles union, `APP_ADMIN_USERS` enforcement, startup configuration warnings, and JWT session token role verification across requests (15 tests PASS).
+  - All 91/91 tests verified passing without regression.
 
 ---
 

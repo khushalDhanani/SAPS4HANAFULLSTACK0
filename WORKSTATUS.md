@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Auth Service Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:35 IST):** Slashed monolithic test suite `test/unit/auth/authService.test.js` (937 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `authServiceHelper.js` (31 lines), `authService.test.js` (256 lines, 31 tests), `authServiceConnection.test.js` (217 lines, 34 tests), `authServiceRoleMapping.test.js` (245 lines, 11 tests), and `authServiceAutomaticRoles.test.js` (233 lines, 15 tests). Preserved 100% test coverage (all 91/91 tests pass without regression). Slashed top oversized test files down from 53 to 52. Verified via Jest (4/4 authService suites / 91 tests passed; 15/15 auth suites / 307 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,091 files), and git diff check. See the Changes Log entry.
 - **Purchase Orders Ask AI Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:20 IST):** Slashed monolithic test suite `test/unit/purchase-order/purchaseOrdersAskAI.test.js` (903 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `purchaseOrdersAskAIHelper.js` (104 lines), `purchaseOrdersAskAI.test.js` (225 lines, 14 tests), `purchaseOrdersAskAIStream.test.js` (282 lines, 18 tests), `purchaseOrdersAskAIIntent.test.js` (181 lines, 6 tests), and `purchaseOrdersAskAIDialog.test.js` (212 lines, 16 test blocks / 22 tests). Preserved 100% test coverage (all 54/54 tests pass without regression). Slashed top oversized test files down from 54 to 53. Verified via Jest (4/4 Ask AI suites / 54 tests passed; 34/34 purchase-order suites / 550 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,087 files), and git diff check. See the Changes Log entry.
 - **Admin Dashboard List Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:10 IST):** Slashed monolithic test suite `test/unit/admin/adminDashboardList.test.js` (908 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `adminDashboardListHelper.js` (132 lines), `adminDashboardList.test.js` (236 lines, 19 tests), `adminDashboardDetailPane.test.js` (272 lines, 26 tests), and `adminDashboardBulk.test.js` (281 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 55 to 54. Verified via Jest (26/26 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,084 files), and git diff check. See the Changes Log entry.
 - **User Management Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:00 IST):** Slashed monolithic test suite `test/unit/admin/UserManagementAdapter.test.js` (973 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `userManagementAdapterHelper.js` (53 lines), `UserManagementAdapter.test.js` (256 lines, 17 tests), `userManagementAdapterDetail.test.js` (269 lines, 15 tests), `userManagementAdapterLock.test.js` (168 lines, 13 tests), and `userManagementAdapterPassword.test.js` (238 lines, 19 tests). Preserved 100% test coverage (all 64/64 tests pass without regression). Slashed top oversized test files down from 56 to 55. Verified via Jest (24/24 admin suites / 446 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,080 files), and git diff check. See the Changes Log entry.
@@ -437,6 +438,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 15:35 IST — Auth Service Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic backend auth service test suite `test/unit/auth/authService.test.js` (937 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (91 tests).
+- **INSPECT:**
+  - `test/unit/auth/authService.test.js` contained 937 lines and 91 tests across 4 functional domains: user info profile mapping & isolated local dev password authentication, built-in mocked user sanitation & connection user lockout throttling, unlisted SAP users & role mapping via BAPI/prefix, and automatic SAP roles union with startup configuration validation.
+  - Setup required `AuthServiceHandler`, `authAdapter`, `loginThrottle`, and comprehensive environment cleanup.
+- **CHANGED:**
+  - Extracted shared mock environment and cleanup logic into `test/unit/auth/authServiceHelper.js` (31 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/auth/authService.test.js` (reduced from 937 to 256 lines, -681 lines): `getUserInfo` profile mapping, production & dev token issuer environment gates, and isolated local development password login (31 tests).
+    2. `test/unit/auth/authServiceConnection.test.js` (217 lines): Built-in mocked users profile sanitization, SAP connection user (`S4_USERNAME`/`S4_PASSWORD`) sign-in prohibition, rate limiting/lockout throttle, and system label formatting (34 tests).
+    3. `test/unit/auth/authServiceRoleMapping.test.js` (245 lines): Unlisted SAP users (`APP_ALLOW_ANY_SAP_USER`), default roles, BAPI/prefix role mapping, role-map fallback, proxy trust headers, and Admin restriction (11 tests).
+    4. `test/unit/auth/authServiceAutomaticRoles.test.js` (233 lines): Automatic SAP roles union, `APP_ADMIN_USERS` enforcement, startup configuration warnings, and JWT session token role verification across requests (15 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 937-line suite into 4 focused suites; all 91 tests preserved and passing (31 + 34 + 11 + 15 = 91 tests).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/auth/authService*.js` → 256, 233, 217, 31, 245 lines (all $\le 300$).
+  - Jest `test/unit/auth/authService*.test.js`: 4 passed, 4 total; 91 passed, 91 total.
+  - Jest `test/unit/auth/`: 15 passed, 15 total; 307 passed, 307 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,091 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 15:20 IST — Purchase Orders Ask AI Test Suite Decomposition (Phase 6) — PASS
 
