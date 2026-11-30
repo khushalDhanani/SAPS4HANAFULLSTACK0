@@ -85,4 +85,14 @@ describe('Docker Configuration Integrity', () => {
     expect(text).not.toMatch(/JDOE|ASMITH|JSMITH|MADMIN|KHUSHAL/);
     expect(text).toContain("a role change in SAP applies at the user's next sign-in");
   });
+
+  test('standalone Docker config leaves S4_RFC_DESTINATION_NAME blank while preserving S4_DESTINATION_NAME', () => {
+    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
+    expect(compose).toContain('- S4_RFC_DESTINATION_NAME=${S4_RFC_DESTINATION_NAME:-}');
+    expect(compose).toContain('- S4_DESTINATION_NAME=${S4_DESTINATION_NAME:-S4HANA_PO_API}');
+
+    const envDockerExample = fs.readFileSync(path.join(rootDir, '.env.docker.example'), 'utf8');
+    expect(envDockerExample).toMatch(/^S4_RFC_DESTINATION_NAME=$/m);
+    expect(envDockerExample).toMatch(/^S4_DESTINATION_NAME=S4HANA_PO_API$/m);
+  });
 });
