@@ -294,12 +294,10 @@ class RfcClient {
   }
 
   /**
-   * Run several function modules on ONE connection (= one ABAP session / LUW), e.g.
-   * `session(async (call) => { await call('BAPI_HU_CREATE', ...); await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' }); })`.
-   * Enforces concurrency limits and timeout protection. On error or timeout, the connection is closed/discarded.
-   * A timeout of a call that was sent rejects with 504 / RFC_TIMEOUT / timedOut; a timeout before that with 503.
+   * Acquire a connection (pooled or direct) under concurrency and timeout guards, run `fn(client)`,
+   * and release or discard/close the connection on completion or error.
    */
-  async session(fn) {
+  async _withConnection(fn) {
     let noderfc;
     try {
       noderfc = this.loader();
@@ -315,23 +313,7 @@ class RfcClient {
       let isFaulted = false;
       try {
         client = await this._acquireConnection(noderfc, params);
-        const timeoutMs = this.timeoutMs;
-        let callSent = false;
-        const callWrapper = (fm, callParams = {}) => {
-          callSent = true;
-          const callPromise = client.call(fm, callParams);
-          if (timeoutMs > 0) {
-            return withTimeout(callPromise, timeoutMs, fm, timedOut);
-          }
-          return callPromise;
-        };
-
-        const sessionPromise = fn(callWrapper);
-        if (timeoutMs > 0) {
-          // Before the first call nothing reached SAP (503); afterwards the outcome is unknown (504).
-          return await withTimeout(sessionPromise, timeoutMs, 'session', (msg) => (callSent ? timedOut(msg) : unavailable(msg)));
-        }
-        return await sessionPromise;
+        return await fn(client);
       } catch (err) {
         isFaulted = true;
         throw err;
@@ -339,6 +321,68 @@ class RfcClient {
         await this._releaseConnection(client, isFaulted);
       }
     });
+  }
+
+  /**
+   * Run several function modules on ONE connection (= one ABAP session / LUW), e.g.
+   * `session(async (call) => { await call('BAPI_HU_CREATE', ...); await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' }); })`.
+   * Enforces concurrency limits and timeout protection. On error or timeout, the connection is closed/discarded.
+   * A timeout of a call that was sent rejects with 504 / RFC_TIMEOUT / timedOut; a timeout before that with 503.
+   */
+  async session(fn) {
+    return this._withConnection(async (client) => {
+      const timeoutMs = this.timeoutMs;
+      let callSent = false;
+      const callWrapper = (fm, callParams = {}) => {
+        callSent = true;
+        const callPromise = client.call(fm, callParams);
+        if (timeoutMs > 0) {
+          return withTimeout(callPromise, timeoutMs, fm, timedOut);
+        }
+        return callPromise;
+      };
+
+      const sessionPromise = fn(callWrapper);
+      if (timeoutMs > 0) {
+        // Before the first call nothing reached SAP (503); afterwards the outcome is unknown (504).
+        return await withTimeout(sessionPromise, timeoutMs, 'session', (msg) => (callSent ? timedOut(msg) : unavailable(msg)));
+      }
+      return await sessionPromise;
+    });
+  }
+
+  /** Verify gateway reachability and session authentication via native client.ping() (or RFC_PING fallback). */
+  async ping() {
+    return this._withConnection(async (client) => {
+      const op = typeof client.ping === 'function'
+        ? client.ping()
+        : client.call('RFC_PING', {});
+      if (this.timeoutMs > 0) {
+        return await withTimeout(op, this.timeoutMs, 'ping', timedOut);
+      }
+      return await op;
+    });
+  }
+
+  /** Read SAP DDIC table field metadata via RFC_READ_TABLE (NO_DATA = 'X'). */
+  async describeTable(table) {
+    const tableName = String(table || '').trim().toUpperCase();
+    if (!tableName) {
+      throw Object.assign(new Error('Table name is required for describeTable'), { status: 400 });
+    }
+    const res = await this.call('RFC_READ_TABLE', {
+      QUERY_TABLE: tableName,
+      NO_DATA: 'X',
+      FIELDS: []
+    });
+    const fields = (res && Array.isArray(res.FIELDS) ? res.FIELDS : []).map((f) => ({
+      name: String(f.FIELDNAME || '').trim(),
+      offset: Number(f.OFFSET || 0),
+      length: Number(f.LENGTH || 0),
+      type: String(f.TYPE || '').trim(),
+      text: String(f.FIELDTEXT || '').trim()
+    }));
+    return { table: tableName, fields };
   }
 
   /** One function module on its own connection. */

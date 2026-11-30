@@ -276,3 +276,107 @@ describe('RfcClient.readTable sorted paging', () => {
     });
   });
 });
+
+describe('RfcClient.ping and RfcClient.describeTable', () => {
+  const localEnv = {
+    S4_DESTINATION_URL: 'https://sap.local:44300',
+    S4_RFC_SYSNR: '00',
+    S4_CLIENT: '220',
+    S4_USERNAME: 'U',
+    S4_PASSWORD: 'P'
+  };
+
+  test('ping() invokes native client.ping() when available and closes the connection', async () => {
+    const mockClient = {
+      open: jest.fn(async () => {}),
+      ping: jest.fn(async () => true),
+      call: jest.fn(),
+      close: jest.fn(async () => {})
+    };
+    const rfc = new RfcClient(localEnv, () => ({ Client: jest.fn(() => mockClient) }));
+
+    await expect(rfc.ping()).resolves.toBe(true);
+    expect(mockClient.open).toHaveBeenCalledTimes(1);
+    expect(mockClient.ping).toHaveBeenCalledTimes(1);
+    expect(mockClient.call).not.toHaveBeenCalled();
+    expect(mockClient.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('ping() falls back to RFC_PING when client.ping is absent and enforces 504 timeout', async () => {
+    const fallbackClient = {
+      open: jest.fn(async () => {}),
+      call: jest.fn(async () => ({})),
+      close: jest.fn(async () => {})
+    };
+    const rfc = new RfcClient(localEnv, () => ({ Client: jest.fn(() => fallbackClient) }));
+    await expect(rfc.ping()).resolves.toEqual({});
+    expect(fallbackClient.call).toHaveBeenCalledWith('RFC_PING', {});
+
+    const hangingClient = {
+      open: jest.fn(async () => {}),
+      ping: jest.fn(() => new Promise(() => {})),
+      close: jest.fn(async () => {})
+    };
+    const timedRfc = new RfcClient({ ...localEnv, S4_RFC_TIMEOUT_MS: '25' }, () => ({ Client: jest.fn(() => hangingClient) }));
+    await expect(timedRfc.ping()).rejects.toMatchObject({ status: 504, code: 'RFC_TIMEOUT', timedOut: true });
+    expect(hangingClient.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('ping() bypasses timeout wrapper when S4_RFC_TIMEOUT_MS is non-positive', async () => {
+    const mockClient = {
+      open: jest.fn(async () => {}),
+      ping: jest.fn(async () => true),
+      close: jest.fn(async () => {})
+    };
+    const rfc = new RfcClient({ ...localEnv, S4_RFC_TIMEOUT_MS: '0' }, () => ({ Client: jest.fn(() => mockClient) }));
+    rfc.timeoutMs = 0;
+
+    await expect(rfc.ping()).resolves.toBe(true);
+    expect(mockClient.ping).toHaveBeenCalledTimes(1);
+  });
+
+  test('describeTable() queries RFC_READ_TABLE with NO_DATA=X and maps field metadata', async () => {
+    const rfc = new RfcClient(localEnv, noLoader);
+    jest.spyOn(rfc, 'call').mockResolvedValue({
+      FIELDS: [
+        { FIELDNAME: 'MANDT ', OFFSET: '000000', LENGTH: '000003', TYPE: 'C ', FIELDTEXT: 'Client ' },
+        { FIELDNAME: 'MTEXT ', OFFSET: '000003', LENGTH: '000025', TYPE: 'C', FIELDTEXT: 'Client name' }
+      ]
+    });
+
+    await expect(rfc.describeTable(' t000 ')).resolves.toEqual({
+      table: 'T000',
+      fields: [
+        { name: 'MANDT', offset: 0, length: 3, type: 'C', text: 'Client' },
+        { name: 'MTEXT', offset: 3, length: 25, type: 'C', text: 'Client name' }
+      ]
+    });
+    expect(rfc.call).toHaveBeenCalledWith('RFC_READ_TABLE', {
+      QUERY_TABLE: 'T000',
+      NO_DATA: 'X',
+      FIELDS: []
+    });
+  });
+
+  test('describeTable() rejects empty table names with status 400 and handles empty FIELDS', async () => {
+    const rfc = new RfcClient(localEnv, noLoader);
+    await expect(rfc.describeTable('   ')).rejects.toMatchObject({ status: 400 });
+
+    jest.spyOn(rfc, 'call').mockResolvedValue({});
+    await expect(rfc.describeTable('T000')).resolves.toEqual({ table: 'T000', fields: [] });
+  });
+
+  test('readTable() parses delimited WA rows and session() runs with timeout disabled when timeoutMs <= 0', async () => {
+    const mockClient = {
+      open: jest.fn(async () => {}),
+      call: jest.fn(async () => ({ DATA: [{ WA: '220|Pre-Test ' }] })),
+      close: jest.fn(async () => {})
+    };
+    const rfc = new RfcClient(localEnv, () => ({ Client: jest.fn(() => mockClient) }));
+    rfc.timeoutMs = 0;
+
+    await expect(rfc.readTable('T000', ['MANDT', 'MTEXT'], ["MANDT = '220'"])).resolves.toEqual([
+      { MANDT: '220', MTEXT: 'Pre-Test' }
+    ]);
+  });
+});

@@ -197,6 +197,130 @@ describe('Monitoring Finding MON-01: SAP Integration Diagnostics Engine', () => 
         RfcClient.isAvailable = origIsAvailable;
       }
     });
+
+    it('fails Stage 2 (Reachable) instead of skipping when rfcClient lacks ping()', async () => {
+      const { RfcClient } = require('../../../srv/integration/s4hana/RfcClient');
+      const origIsAvailable = RfcClient.isAvailable;
+      RfcClient.isAvailable = () => true;
+
+      try {
+        const mockRfc = {
+          resolveConnectionParams: jest.fn().mockResolvedValue({ client: '220', ashost: 'saps4.corp', sysnr: '00' }),
+          readTable: jest.fn()
+        };
+        const result = await diagnoseRfc({ rfcClient: mockRfc, env: { S4_CLIENT: '220' } });
+        expect(result.status).toBe('FAILED');
+        expect(result.stages[0].status).toBe('PASSED');
+        expect(result.stages[1]).toMatchObject({ stage: 'Reachable', status: 'FAILED', details: expect.stringMatching(/does not implement ping/) });
+        expect(result.stages.slice(2).every((s) => s.status === 'SKIPPED')).toBe(true);
+        expect(mockRfc.readTable).not.toHaveBeenCalled();
+      } finally {
+        RfcClient.isAvailable = origIsAvailable;
+      }
+    });
+
+    it('fails Stage 5 (Metadata verified) instead of skipping when rfcClient lacks describeTable()', async () => {
+      const { RfcClient } = require('../../../srv/integration/s4hana/RfcClient');
+      const origIsAvailable = RfcClient.isAvailable;
+      RfcClient.isAvailable = () => true;
+
+      try {
+        const mockRfc = {
+          resolveConnectionParams: jest.fn().mockResolvedValue({ client: '220', ashost: 'saps4.corp', sysnr: '00' }),
+          ping: jest.fn().mockResolvedValue(true),
+          call: jest.fn().mockResolvedValue({}),
+          readTable: jest.fn()
+        };
+        const result = await diagnoseRfc({ rfcClient: mockRfc, env: { S4_CLIENT: '220' } });
+        expect(result.status).toBe('FAILED');
+        expect(result.stages.slice(0, 4).every((s) => s.status === 'PASSED')).toBe(true);
+        expect(result.stages[4]).toMatchObject({ stage: 'Metadata verified', status: 'FAILED', details: expect.stringMatching(/does not implement describeTable/) });
+        expect(result.stages[5].status).toBe('SKIPPED');
+        expect(mockRfc.call).toHaveBeenCalledWith('RFC_PING', {});
+        expect(mockRfc.readTable).not.toHaveBeenCalled();
+      } finally {
+        RfcClient.isAvailable = origIsAvailable;
+      }
+    });
+
+    it('fails Stage 2 on RFC_COMMUNICATION_FAILURE, Stage 3 on RFC_LOGON_FAILURE, Stage 4 on RFC_NO_AUTHORITY, Stage 5 on empty fields, and Stage 6 on missing T000 row', async () => {
+      const { RfcClient } = require('../../../srv/integration/s4hana/RfcClient');
+      const origIsAvailable = RfcClient.isAvailable;
+      RfcClient.isAvailable = () => true;
+
+      try {
+        const base = () => ({
+          resolveConnectionParams: jest.fn().mockResolvedValue({ client: '220', ashost: 'saps4.corp', sysnr: '00' }),
+          ping: jest.fn().mockResolvedValue(true),
+          call: jest.fn().mockResolvedValue({}),
+          describeTable: jest.fn().mockResolvedValue({ fields: [{ name: 'MANDT' }] }),
+          readTable: jest.fn().mockResolvedValue([{ MANDT: '220', MTEXT: 'Pre-Test' }])
+        });
+
+        const netFail = base();
+        netFail.ping.mockRejectedValue(Object.assign(new Error("partner 'saps4.corp:3300' not reached"), { key: 'RFC_COMMUNICATION_FAILURE' }));
+        const r2 = await diagnoseRfc({ rfcClient: netFail, env: { S4_CLIENT: '220' } });
+        expect(r2.stages[1]).toMatchObject({ stage: 'Reachable', status: 'FAILED' });
+        expect(r2.stages[2].status).toBe('SKIPPED');
+
+        const authFail = base();
+        authFail.ping.mockRejectedValue(Object.assign(new Error('Name or password is incorrect'), { key: 'RFC_LOGON_FAILURE' }));
+        const r3 = await diagnoseRfc({ rfcClient: authFail, env: { S4_CLIENT: '220' } });
+        expect(r3.stages[1].status).toBe('PASSED');
+        expect(r3.stages[2]).toMatchObject({ stage: 'Authenticated', status: 'FAILED' });
+        expect(r3.stages[3].status).toBe('SKIPPED');
+
+        const authzFail = base();
+        authzFail.call.mockRejectedValue(Object.assign(new Error('No RFC authorization for RFC_PING'), { key: 'RFC_NO_AUTHORITY' }));
+        const r4 = await diagnoseRfc({ rfcClient: authzFail, env: { S4_CLIENT: '220' } });
+        expect(r4.stages[2].status).toBe('PASSED');
+        expect(r4.stages[3]).toMatchObject({ stage: 'Authorized', status: 'FAILED' });
+        expect(r4.stages[4].status).toBe('SKIPPED');
+
+        const emptyMeta = base();
+        emptyMeta.describeTable.mockResolvedValue({ fields: [] });
+        const r5 = await diagnoseRfc({ rfcClient: emptyMeta, env: { S4_CLIENT: '220' } });
+        expect(r5.stages[4]).toMatchObject({ stage: 'Metadata verified', status: 'FAILED' });
+        expect(r5.stages[5].status).toBe('SKIPPED');
+
+        const missingClient = base();
+        missingClient.readTable.mockResolvedValue([]);
+        const r6 = await diagnoseRfc({ rfcClient: missingClient, env: { S4_CLIENT: '220' } });
+        expect(r6.stages[4].status).toBe('PASSED');
+        expect(r6.stages[5]).toMatchObject({ stage: 'Functionally verified', status: 'FAILED', details: 'Client 220 not found in T000' });
+
+        // Additional Stage 1, 3, and 4 branches
+        const unavailableSdk = { isAvailable: () => false, resolveConnectionParams: jest.fn() };
+        const rSdk = await diagnoseRfc({ rfcClient: unavailableSdk, env: { S4_CLIENT: '220' } });
+        expect(rSdk.stages[0]).toMatchObject({ stage: 'Configured', status: 'FAILED' });
+
+        const missingSysnr = { isAvailable: () => true, resolveConnectionParams: jest.fn().mockResolvedValue({ client: '220', ashost: 'saps4.corp' }) };
+        const rSysnr = await diagnoseRfc({ rfcClient: missingSysnr, env: { S4_CLIENT: '220' } });
+        expect(rSysnr.stages[0]).toMatchObject({ stage: 'Configured', status: 'FAILED', details: expect.stringMatching(/sysnr/) });
+
+        const missingClientNum = { isAvailable: () => true, resolveConnectionParams: jest.fn().mockResolvedValue({ ashost: 'saps4.corp', sysnr: '00' }) };
+        const rClient = await diagnoseRfc({ rfcClient: missingClientNum, env: {} });
+        expect(rClient.stages[0]).toMatchObject({ stage: 'Configured', status: 'FAILED', details: expect.stringMatching(/client number/) });
+
+        const sessionErr = base();
+        sessionErr.ping.mockRejectedValue(new Error('Unexpected session failure'));
+        const rSessErr = await diagnoseRfc({ rfcClient: sessionErr, env: { S4_CLIENT: '220' } });
+        expect(rSessErr.stages[2]).toMatchObject({ stage: 'Authenticated', status: 'FAILED', details: expect.stringMatching(/session authentication failed/) });
+
+        const pingAuthzErr = base();
+        pingAuthzErr.ping.mockRejectedValue(Object.assign(new Error('No authority during connect'), { key: 'RFC_NO_AUTHORITY' }));
+        const rPingAuthz = await diagnoseRfc({ rfcClient: pingAuthzErr, env: { S4_CLIENT: '220' } });
+        expect(rPingAuthz.stages[2].status).toBe('PASSED');
+        expect(rPingAuthz.stages[3]).toMatchObject({ stage: 'Authorized', status: 'FAILED' });
+
+        const callUnexpectedErr = base();
+        callUnexpectedErr.call.mockRejectedValue(new Error('RFC_PING internal dump'));
+        const rCallErr = await diagnoseRfc({ rfcClient: callUnexpectedErr, env: { S4_CLIENT: '220' } });
+        expect(rCallErr.stages[3]).toMatchObject({ stage: 'Authorized', status: 'FAILED', details: 'RFC_PING internal dump' });
+      } finally {
+        RfcClient.isAvailable = origIsAvailable;
+      }
+    });
   });
 
   describe('Aggregated Diagnostics Runner', () => {
