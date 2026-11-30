@@ -514,6 +514,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     4. `outboundDeliveryAdapterShippingPoints.test.js` (158 lines): `C_ShippingPointVH` value help catalog queries, plant-scoped shipping point filtering, and TVSTZ RFC TTL caching and invalidation (8 tests PASS).
     5. `outboundDeliveryAdapterCreate.test.js` (243 lines): `C_DelivWthRefQuickCreate` delivery creation, mandatory field validation, empty delivery ID handling, approval gate blocking, billing document creation, and `I_DeliveryDocument` status checks (16 tests PASS).
   - All 55/55 tests verified passing without regression.
+  - `test/unit/sales-inquiry/createSalesInquiryController.test.js` (815 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `createSalesInquiryHelper.js` (234 lines): Shared `MockJSONModel`, `MockMessagePopover`, `MockFilter`, `mockSalesInquiryService`, `mockMessageBox`, and UI5 mock environment loader.
+    2. `createSalesInquiryController.test.js` (173 lines): Initialization, model reset, organizational data selection (InquiryType, SalesOrg, DistChannel, Division), customer derivations, commercial terms / validity dates, and cancel confirmation flow (11 tests PASS).
+    3. `createSalesInquiryItems.test.js` (174 lines): Line items management (add, delete, renumber), live calculation changes, material live change, material selection from master data, and fallback handling (7 tests PASS).
+    4. `createSalesInquiryValidation.test.js` (100 lines): Incompletion log checks, missing mandatory header/item fields, unsupported warning fields, message popover interactions, and anchor delay (5 tests PASS).
+    5. `createSalesInquirySave.test.js` (246 lines): Submission validation, save flow, success dialog navigation (Create Another, Display Inquiry, Close), backend rejection handling, double-submit protection, and partial creation recovery (11 tests PASS).
+  - All 34/34 tests verified passing without regression (48/48 across all createSalesInquiry suites; 203/203 across all 19 sales-inquiry suites).
 
 ---
 

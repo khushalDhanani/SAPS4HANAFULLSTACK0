@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **Create Sales Inquiry Controller Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:55 IST):** Slashed monolithic test suite `test/unit/sales-inquiry/createSalesInquiryController.test.js` (815 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `createSalesInquiryHelper.js` (234 lines), `createSalesInquiryController.test.js` (173 lines, 11 tests), `createSalesInquiryItems.test.js` (174 lines, 7 tests), `createSalesInquiryValidation.test.js` (100 lines, 5 tests), and `createSalesInquirySave.test.js` (246 lines, 11 tests). Preserved 100% test coverage (all 34/34 tests pass without regression). Slashed top oversized test files down from 51 to 50. Verified via Jest (5/5 createSalesInquiry suites / 48 tests passed; 19/19 sales-inquiry suites / 203 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,099 files), and git diff check. See the Changes Log entry.
 - **Outbound Delivery Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:45 IST):** Slashed monolithic test suite `test/unit/le/outboundDeliveryAdapter.test.js` (876 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `outboundDeliveryAdapterHelper.js` (38 lines), `outboundDeliveryAdapter.test.js` (273 lines, 17 tests), `outboundDeliveryAdapterScope.test.js` (249 lines, 14 tests), `outboundDeliveryAdapterShippingPoints.test.js` (158 lines, 8 tests), and `outboundDeliveryAdapterCreate.test.js` (243 lines, 16 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 52 to 51. Verified via Jest (4/4 outboundDeliveryAdapter suites / 55 tests passed; 12/12 LE suites / 179 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,095 files), and git diff check. See the Changes Log entry.
 - **Auth Service Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:35 IST):** Slashed monolithic test suite `test/unit/auth/authService.test.js` (937 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `authServiceHelper.js` (31 lines), `authService.test.js` (256 lines, 31 tests), `authServiceConnection.test.js` (217 lines, 34 tests), `authServiceRoleMapping.test.js` (245 lines, 11 tests), and `authServiceAutomaticRoles.test.js` (233 lines, 15 tests). Preserved 100% test coverage (all 91/91 tests pass without regression). Slashed top oversized test files down from 53 to 52. Verified via Jest (4/4 authService suites / 91 tests passed; 15/15 auth suites / 307 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,091 files), and git diff check. See the Changes Log entry.
 - **Purchase Orders Ask AI Test Suite Decomposition (Phase 6) — PASS (2026-11-30 15:20 IST):** Slashed monolithic test suite `test/unit/purchase-order/purchaseOrdersAskAI.test.js` (903 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `purchaseOrdersAskAIHelper.js` (104 lines), `purchaseOrdersAskAI.test.js` (225 lines, 14 tests), `purchaseOrdersAskAIStream.test.js` (282 lines, 18 tests), `purchaseOrdersAskAIIntent.test.js` (181 lines, 6 tests), and `purchaseOrdersAskAIDialog.test.js` (212 lines, 16 test blocks / 22 tests). Preserved 100% test coverage (all 54/54 tests pass without regression). Slashed top oversized test files down from 54 to 53. Verified via Jest (4/4 Ask AI suites / 54 tests passed; 34/34 purchase-order suites / 550 tests passed), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,087 files), and git diff check. See the Changes Log entry.
@@ -439,6 +440,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 15:55 IST — Create Sales Inquiry Controller Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic UI5 controller test suite `test/unit/sales-inquiry/createSalesInquiryController.test.js` (815 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (34 tests).
+- **INSPECT:**
+  - `test/unit/sales-inquiry/createSalesInquiryController.test.js` contained 815 lines and 34 tests across 4 functional domains: initialization & org data scoping, line items management & live calculations, incompletion log & message popover validation, and submission / save flow / error recovery.
+  - Setup required `MockJSONModel`, `mockMessageBox`, `mockMessageToast`, `MockMessagePopover`, `MockMessageItem`, `mockBusyIndicator`, `MockFilter`, `MockFilterOperator`, `mockValueHelpService`, `mockSalesInquiryService`, and `MockBaseController`.
+- **CHANGED:**
+  - Extracted shared mock environment, service doubles, and factory into `test/unit/sales-inquiry/createSalesInquiryHelper.js` (234 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/sales-inquiry/createSalesInquiryController.test.js` (reduced from 815 to 173 lines, -642 lines): Initialization, model reset, organizational data selection (InquiryType, SalesOrg, DistChannel, Division), customer derivations, commercial terms / validity dates, and cancel confirmation flow (11 tests).
+    2. `test/unit/sales-inquiry/createSalesInquiryItems.test.js` (174 lines): Line items management (add, delete, renumber), live calculation changes, material live change, material selection from master data, and fallback handling (7 tests).
+    3. `test/unit/sales-inquiry/createSalesInquiryValidation.test.js` (100 lines): Incompletion log checks, missing mandatory header/item fields, unsupported warning fields, message popover interactions, and anchor delay (5 tests).
+    4. `test/unit/sales-inquiry/createSalesInquirySave.test.js` (246 lines): Submission validation, save flow, success dialog navigation (Create Another, Display Inquiry, Close), backend rejection handling, double-submit protection, and partial creation recovery (11 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 815-line suite into 4 focused suites; all 34 tests preserved and passing (11 + 7 + 5 + 11 = 34 tests).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/sales-inquiry/createSalesInquiry*.js` → 173, 238, 234, 174, 246, 100 lines (all $\le 300$).
+  - Jest `test/unit/sales-inquiry/createSalesInquiry*.test.js`: 5 passed, 5 total; 48 passed, 48 total.
+  - Jest `test/unit/sales-inquiry/`: 19 passed, 19 total; 203 passed, 203 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,099 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 15:45 IST — Outbound Delivery Adapter Test Suite Decomposition (Phase 6) — PASS
 
