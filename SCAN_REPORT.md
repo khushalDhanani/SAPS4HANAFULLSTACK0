@@ -460,7 +460,13 @@ Phase 6: Documentation, Final Verification & Test Suite Decomposition [CURRENT]
     2. `salesOrderAdapterPartners.test.js` (266 lines): Extension fields, ContactPerson via partner/header, read-back verification & ZIN refusal (12 tests PASS).
     3. `salesOrderAdapterMetadata.test.js` (130 lines): LORD_ODATA_ORDER_SRV metadata capabilities/caching & resolveMaterial (10 tests PASS).
     4. `salesOrderAdapterRead.test.js` (291 lines): `getSalesOrders`, CQN filter parsing, `getSalesOrder`, customer defaults & commercial value helps (17 tests PASS).
-  - All 51/51 tests verified passing without regression. Original 1,088-line monolith removed.
+  - `test/unit/purchase-order/headerValueHelpSelection.test.js` (1,033 lines) successfully modularized into 4 focused suites $\le 300$ lines + 1 shared helper:
+    1. `headerValueHelpHelper.js` (162 lines): Shared `MockJSONModel` and UI5 controller mock environment loader.
+    2. `headerValueHelpSelection.test.js` (219 lines): Core header value help selection (DocType, CompanyCode, PurchOrg, PurchGrp, Currency, Incoterms) and 100-series group filter (13 tests PASS).
+    3. `headerValueHelpFiltering.test.js` (263 lines): DocType rules, i18n mismatch warnings, domestic ZDOM supplier/company filtering, and internal ZSTO plant filtering (19 tests PASS).
+    4. `headerValueHelpRouting.test.js` (203 lines): Field resolution (`_resolveSourceField`, `data("field")`), line item routing, rendering hooks (`_whenRendered`), and error target scrolling (10 tests PASS).
+    5. `headerValueHelpLifecycle.test.js` (240 lines): Error message config, custom text resolver, null-safe item deletion/calculation, fresh config reload, and default DocType consistency (13 tests PASS).
+  - All 55/55 tests verified passing without regression.
 
 ---
 

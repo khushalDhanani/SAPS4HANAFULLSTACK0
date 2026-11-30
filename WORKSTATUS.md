@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Current checkout:** `main`.
+- **PO Header Value Help Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:45 IST):** Slashed monolithic test suite `test/unit/purchase-order/headerValueHelpSelection.test.js` (1,033 lines) into 4 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `headerValueHelpHelper.js` (162 lines), `headerValueHelpSelection.test.js` (219 lines, 13 tests), `headerValueHelpFiltering.test.js` (263 lines, 19 tests), `headerValueHelpRouting.test.js` (203 lines, 10 tests), and `headerValueHelpLifecycle.test.js` (240 lines, 13 tests). Preserved 100% test coverage (all 55/55 tests pass without regression). Slashed top oversized test files down from 59 to 58. Verified via Jest (31/31 purchase-order suites / 550 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,068 files), and git diff check. See the Changes Log entry.
 - **Sales Order Adapter Test Suite Decomposition (Phase 6) — PASS (2026-11-30 13:37 IST):** Slashed monolithic test suite `test/unit/sales-order/salesOrderAdapter.test.js` (1,088 lines) into 4 focused, cohesive suites strictly $\le 300$ lines: `salesOrderAdapterCreate.test.js` (244 lines, 12 tests), `salesOrderAdapterPartners.test.js` (266 lines, 12 tests), `salesOrderAdapterMetadata.test.js` (130 lines, 10 tests), and `salesOrderAdapterRead.test.js` (291 lines, 17 tests). Preserved 100% test coverage (all 51/51 tests pass without regression). Slashed top oversized test files down from 60 to 59. Verified via Jest (10/10 sales-order suites / 128 tests, 27/27 SD suites / 417 tests), ESLint (0 errors, 0 warnings), secret scan (0 secrets across 1,065 files), and git diff check. See the Changes Log entry.
 - **Action/Function shadowing review in `HandlingUnitService` & `PackingInstructionService` — CONFIRMED AS-IS (2026-11-30 13:25 IST):** Reviewed CAP v10 `ApplicationService` method shadowing warnings on custom action `create()` in `saps4hana.wm.HandlingUnitService` and custom function `get()` / action `create()` in `saps4hana.wm.PackingInstructionService`. Confirmed the warnings are harmless to OData HTTP endpoints (`/odata/v4/handling-unit/create`, `/odata/v4/packing-instruction/get`, `/odata/v4/packing-instruction/create`). User confirmed retaining established API contracts as-is to avoid breaking UI5 controllers (`HandlingUnitCreateManager.js`, `PackingInstructions.controller.js`), Postman collections, and Playwright E2E suites.
 - **Auto-load CA bundle in `check-sap-integration-diagnostic.js` — PASS locally, not deployed (2026-11-30 13:20 IST):** Added `resolveBootstrapEnv()` self-bootstrapping launcher to `tools/check-sap-integration-diagnostic.js` matching `npm start`. When `NODE_EXTRA_CA_CERTS` is not set, it detects `certs/ca-bundle.pem` or `~/.sap-certs/s4-dev.pem`, appends `nwrfcsdk/lib` to `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH` if present, and re-spawns Node before executing `runIntegrationDiagnostics()` so Node C++ TLS runtime loads the CA certificate and eliminates `self-signed certificate` rejections during OData `$metadata` retrieval. Added test suite `test/unit/tools/checkSapIntegrationDiagnostic.test.js` (5/5 PASS); `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), and 28/29 tools/monitoring suites passed (only sandbox loopback binding suite `e2eRoundTripKit.test.js` timed out). See the Changes Log entry.
@@ -431,6 +432,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-11-30 13:45 IST — PO Header Value Help Test Suite Decomposition (Phase 6) — PASS
+
+- **REQUEST:** Decompose oversized monolithic test suite `test/unit/purchase-order/headerValueHelpSelection.test.js` (1,033 lines) into focused, highly cohesive test suites strictly $\le 300$ lines, while preserving 100% test coverage (55 tests).
+- **INSPECT:**
+  - `test/unit/purchase-order/headerValueHelpSelection.test.js` contained 1,033 lines and 55 tests across 8 describe/test groups: Core Header Value Help Selection, DocType rules & i18n mismatch warnings, Field Resolution & control routing, Rendering hooks & error navigation, Localization & error config, Defensive item deletion/calculation null-safety, Configuration loading & stale cache elimination, Domestic ZDOM & internal ZSTO supplier/company filtering, and Purchasing Group 100-series filtering.
+  - Setup required `MockJSONModel` and mock UI5 controller environment (`sap.ui.define`).
+- **CHANGED:**
+  - Extracted shared mock environment into `test/unit/purchase-order/headerValueHelpHelper.js` (162 lines).
+  - Decomposed test suite into 4 focused modules strictly $\le 300$ lines:
+    1. `test/unit/purchase-order/headerValueHelpSelection.test.js` (reduced from 1,033 to 219 lines, -814 lines): Core header value help selection (DocType, CompanyCode, PurchOrg, PurchGrp, Currency, Incoterms) and 100-series group filtering (13 tests).
+    2. `test/unit/purchase-order/headerValueHelpFiltering.test.js` (263 lines): DocType rules, i18n mismatch warnings, domestic ZDOM supplier/company filtering, and internal ZSTO plant filtering (19 tests).
+    3. `test/unit/purchase-order/headerValueHelpRouting.test.js` (203 lines): Field resolution (`_resolveSourceField`, `data("field")`), line item routing, rendering hooks (`_whenRendered`), and error target scrolling (10 tests).
+    4. `test/unit/purchase-order/headerValueHelpLifecycle.test.js` (240 lines): Error message config, custom text resolver, null-safe item deletion/calculation, fresh config reload, and default DocType consistency (13 tests).
+  - Updated `SCAN_REPORT.md` Phase 6 progress summary.
+- **TEST DECISION:** TEST UPDATED — Decomposed 1,033-line suite into 4 focused suites; all 55 tests preserved and passing (13 + 19 + 10 + 13 = 55).
+- **VALIDATION:**
+  - Line count verification: `wc -l test/unit/purchase-order/headerValueHelp*.js` → 263, 162, 240, 203, 219 lines (all $\le 300$).
+  - Jest `test/unit/purchase-order/headerValueHelp*.test.js`: 4 passed, 4 total; 55 passed, 55 total.
+  - Jest `test/unit/purchase-order/`: 31 passed, 31 total; 550 passed, 550 total.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run scan:secrets`: 0 secrets across 1,068 tracked files.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS**.
 
 ### 2026-11-30 13:37 IST — Sales Order Adapter Test Suite Decomposition (Phase 6) — PASS
 
