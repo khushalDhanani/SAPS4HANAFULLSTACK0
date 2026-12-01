@@ -200,15 +200,16 @@ function createControllerContext() {
     controller.getOwnerComponent = () => ({
         getRouter: () => mockRouter
     });
-    });
     return { controller, mockView, mockRouter, mockRoute, models };
 }
 
 module.exports = {
     ControllerClass,
-    mockMessageBox,
-    mockMessageToast,
-    mockCustomerReturnService,
-    mockSelectDialog,
+    MockJSONModel,
+    MockMessageBox,
+    MockMessageToast,
+    MockBusyIndicator,
+    MockCustomData,
+    MockCustomerReturnService,
     createControllerContext
 };

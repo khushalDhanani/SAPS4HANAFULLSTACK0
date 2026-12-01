@@ -1,18 +1,17 @@
 'use strict';
 
 const {
-    mockMessageBox,
-    mockMessageToast,
-    mockCustomerReturnService,
-    mockSelectDialog,
+    MockMessageToast,
+    MockCustomData,
+    MockCustomerReturnService,
     createControllerContext
 } = require('./createCustomerReturnHelper');
 
 describe('CreateCustomerReturn Controller — value help & items', () => {
-    let controller, mockView, mockRouter, mockRoute, models;
+    let controller, models;
 
     beforeEach(() => {
-        ({ controller, mockView, mockRouter, mockRoute, models } = createControllerContext());
+        ({ controller, models } = createControllerContext());
     });
 
     describe("Value Help Dialogs", () => {

@@ -1,18 +1,17 @@
 'use strict';
 
 const {
-    mockMessageBox,
-    mockMessageToast,
-    mockCustomerReturnService,
-    mockSelectDialog,
+    MockMessageBox,
+    MockBusyIndicator,
+    MockCustomerReturnService,
     createControllerContext
 } = require('./createCustomerReturnHelper');
 
 describe('CreateCustomerReturn Controller — submission', () => {
-    let controller, mockView, mockRouter, mockRoute, models;
+    let controller, mockRouter, models;
 
     beforeEach(() => {
-        ({ controller, mockView, mockRouter, mockRoute, models } = createControllerContext());
+        ({ controller, mockRouter, models } = createControllerContext());
     });
 
     describe("Create Return Submission", () => {

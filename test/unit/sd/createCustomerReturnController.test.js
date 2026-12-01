@@ -1,10 +1,8 @@
 'use strict';
 
 const {
-    mockMessageBox,
-    mockMessageToast,
-    mockCustomerReturnService,
-    mockSelectDialog,
+    MockJSONModel,
+    MockCustomerReturnService,
     createControllerContext
 } = require('./createCustomerReturnHelper');
 
