@@ -127,11 +127,13 @@ async function handleLockUser(service, req) {
           }
         } else {
           const fullName = userDetail?.fullName || '';
+          const ipAddress = req._.req?.ip || req.headers?.['x-forwarded-for'] || '';
           await lockNotifier.notifyAppLock({
             username: input.username,
             actor: context.actor,
             reason: input.reason,
             fullName,
+            ipAddress,
             change,
           });
         }

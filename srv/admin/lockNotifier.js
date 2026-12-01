@@ -147,6 +147,13 @@ async function pollOnce(adapter, { now = new Date(), retryDelays } = {}) {
         now,
         serviceUser,
       });
+      if (!event.ipAddress && typeof adapter.readLastLockIp === 'function') {
+        try {
+          event.ipAddress = (await adapter.readLastLockIp(lock.username)) || '';
+        } catch (e) {
+          LOG.warn('Lock IP not readable for', lock.username, e.message);
+        }
+      }
       events.push(event);
       eventKeys.add(`${event.username}|${event.lockedAt}`);
     }
@@ -171,7 +178,15 @@ async function pollOnce(adapter, { now = new Date(), retryDelays } = {}) {
     for (const change of reportableHistoryLocks) {
       const eventKey = `${change.username}|${change.lockedAt}`;
       const context = contextOf.get(change.username);
-      events.push(describeHistoryLock(change, { context, fullName: names.get(change.username), serviceUser, now }));
+      const event = describeHistoryLock(change, { context, fullName: names.get(change.username), serviceUser, now });
+      if (!event.ipAddress && typeof adapter.readLastLockIp === 'function') {
+        try {
+          event.ipAddress = (await adapter.readLastLockIp(change.username)) || '';
+        } catch (e) {
+          LOG.warn('Lock IP not readable for', change.username, e.message);
+        }
+      }
+      events.push(event);
       eventKeys.add(eventKey);
     }
   }

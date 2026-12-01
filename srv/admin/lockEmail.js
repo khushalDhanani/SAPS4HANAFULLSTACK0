@@ -10,6 +10,7 @@ const COLUMNS = [
   ['Locked By', 'lockedBy'],
   ['Source', 'source'],
   ['Reason', 'reason'],
+  ['IP / Terminal', 'ipAddress'],
 ];
 
 const escapeHtml = (value) => String(value ?? '')
@@ -54,6 +55,7 @@ function buildUserTableHtml(event) {
   const lockedBy = escapeHtml(event.lockedBy || '-');
   const source = escapeHtml(event.source || '-');
   const reason = escapeHtml(event.reason || '-');
+  const ipAddress = escapeHtml(event.ipAddress || '-');
   const detectedAt = escapeHtml(formatDetectedAt(event.detectedAt) || '-');
 
   return `                            <table role="presentation" width="100%" cellpadding="6" cellspacing="0"
@@ -119,6 +121,15 @@ function buildUserTableHtml(event) {
                                     </td>
                                     <td style="font-size:12px;color:#111827;">
                                         ${reason}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td style="font-size:12px;color:#6B7280;">
+                                        <strong>IP / Terminal</strong>
+                                    </td>
+                                    <td style="font-size:12px;color:#111827;">
+                                        ${ipAddress}
                                     </td>
                                 </tr>
 

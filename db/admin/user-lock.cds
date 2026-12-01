@@ -32,6 +32,7 @@ entity UserLockNotification {
     fullName       : String(255);
     source         : String(30);
     reason         : String(500);
+    ipAddress      : String(120);
     bulkRunId      : String(64);
     status         : String(20);   // pending | processing | sent | failed | recorded (detected while email was off; never mailed)
     attempts       : Integer;
