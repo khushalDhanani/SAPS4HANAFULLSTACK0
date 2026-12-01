@@ -68,7 +68,7 @@ function resolveUserStatus(u) {
 }
 
 /**
- * Builds HTML table rows for listed users.
+ * Builds a lockEmail-style key-value table for a single user.
  */
 function buildUserRowHtml(user) {
   const username = escapeHtml(user.username || '-');
@@ -83,19 +83,39 @@ function buildUserRowHtml(user) {
   const badge = statusBadge(status);
 
   return `
-    <tr style="border-bottom: 1px solid #E5E7EB;">
-      <td style="padding: 10px 8px; font-size: 12px; font-weight: bold; color: #111827;">${username}</td>
-      <td style="padding: 10px 8px; font-size: 12px; color: #374151;">${fullName}</td>
-      <td style="padding: 10px 8px; font-size: 12px; color: #6B7280; text-align: center;">${userType}</td>
-      <td style="padding: 10px 8px; font-size: 12px; color: #374151;">${lastChanged}</td>
-      <td style="padding: 10px 8px; font-size: 12px; color: #374151;">${expiresAt}</td>
-      <td style="padding: 10px 8px; font-size: 12px; font-weight: bold; color: ${days < 0 ? '#DC2626' : (days <= 3 ? '#DC2626' : '#D97706')}; text-align: center;">${days}</td>
-      <td style="padding: 10px 8px; font-size: 11px; text-align: center;">
-        <span style="display: inline-block; padding: 2px 8px; border-radius: 9999px; font-weight: bold; color: ${badge.color}; background-color: ${badge.bg};">
-          ${badge.label}
-        </span>
-      </td>
-    </tr>`;
+    <table role="presentation" width="100%" cellpadding="6" cellspacing="0"
+           style="background-color:#FAFAFA;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;margin-bottom:12px;">
+      <tr>
+        <td width="40%" style="font-size:12px;color:#6B7280;"><strong>Username</strong></td>
+        <td width="60%" style="font-size:12px;color:#111827;font-weight:bold;">${username}</td>
+      </tr>
+      <tr>
+        <td style="font-size:12px;color:#6B7280;"><strong>Full Name</strong></td>
+        <td style="font-size:12px;color:#111827;">${fullName}</td>
+      </tr>
+      <tr>
+        <td style="font-size:12px;color:#6B7280;"><strong>User Type</strong></td>
+        <td style="font-size:12px;color:#111827;">${userType}</td>
+      </tr>
+      <tr>
+        <td style="font-size:12px;color:#6B7280;"><strong>Last Changed</strong></td>
+        <td style="font-size:12px;color:#111827;">${lastChanged}</td>
+      </tr>
+      <tr>
+        <td style="font-size:12px;color:#6B7280;"><strong>Expires At</strong></td>
+        <td style="font-size:12px;color:#111827;">${expiresAt}</td>
+      </tr>
+      <tr>
+        <td style="font-size:12px;color:#6B7280;"><strong>Days Remaining</strong></td>
+        <td style="font-size:12px;font-weight:bold;color:${days < 0 || days <= 3 ? '#DC2626' : '#D97706'};">${days}</td>
+      </tr>
+      <tr>
+        <td style="font-size:12px;color:#6B7280;"><strong>Status</strong></td>
+        <td style="font-size:12px;">
+          <span style="display:inline-block;padding:2px 8px;border-radius:9999px;font-weight:bold;color:${badge.color};background-color:${badge.bg};">${badge.label}</span>
+        </td>
+      </tr>
+    </table>`;
 }
 
 /**

@@ -90,8 +90,14 @@ async function pollOnce(getAdapter, now = new Date()) {
       else counts.valid++;
     }
 
+    // Filter to Dialog users only (User Type 'A') for email notifications
+    const dialogUsers = users.filter((u) => {
+      const ut = u.userType ?? u.USTYP;
+      return ut === undefined || ut === null || String(ut).trim().toUpperCase() === 'A';
+    });
+
     // Persist snapshots and queue milestone alerts
-    await store.commitCycle({ users, cycleDate, nowIso });
+    await store.commitCycle({ users: dialogUsers, cycleDate, nowIso });
 
     let dispatchedAt = null;
     let dispatchedCount = 0;

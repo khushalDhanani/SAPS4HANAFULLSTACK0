@@ -255,4 +255,26 @@ describe('passwordExpiryNotifier pollOnce', () => {
       jest.useRealTimers();
     }
   });
+
+  test('filters commitCycle to Dialog users only (userType A)', async () => {
+    mockAdapter.readPasswordExpiryData.mockResolvedValue([
+      { username: 'DIALOG_USER', userType: 'A', pwdStatus: 'expiring_soon', pwdDaysRemaining: 3 },
+      { username: 'SYSTEM_USER', userType: 'B', pwdStatus: 'expired', pwdDaysRemaining: -1 },
+      { username: 'COMM_USER', USTYP: 'C', pwdStatus: 'expiring_soon', pwdDaysRemaining: 1 },
+      { username: 'SERVICE_USER', userType: 'S', pwdStatus: 'initial' }
+    ]);
+    const spy = jest.spyOn(store, 'commitCycle').mockResolvedValue({ queued: 1 });
+    const claimSpy = jest.spyOn(store, 'claimPendingEvents').mockResolvedValue([]);
+
+    try {
+      await notifier.pollOnce(() => mockAdapter);
+
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({
+        users: [{ username: 'DIALOG_USER', userType: 'A', pwdStatus: 'expiring_soon', pwdDaysRemaining: 3 }]
+      }));
+    } finally {
+      spy.mockRestore();
+      claimSpy.mockRestore();
+    }
+  });
 });
