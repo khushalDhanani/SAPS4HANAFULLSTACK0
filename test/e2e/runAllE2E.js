@@ -5,6 +5,7 @@ const path = require('path');
 const http = require('http');
 const evidence = require('./support/evidence');
 const { closeBrowser } = require('./support/screenCheck');
+const { basicAuth } = require('./support/basicAuth');
 const { startIsolatedServer, assertSapUnreachable } = require('./support/isolatedServer');
 
 const { verifyShellScreens } = require('./shell/verifyShellScreens.e2e');
@@ -74,6 +75,27 @@ async function checkServerHealth(urlStr) {
   });
 }
 
+/**
+ * Verifies Basic authentication with the target server before launching parallel Playwright suites.
+ * Prevents running 21 suites into HTTP 401 and triggering basicAuthThrottle (HTTP 429 lockout for 15 minutes).
+ */
+async function checkAuthPreflight(baseUrl) {
+  const target = (baseUrl || targetUrlArg).replace(/\/+$/, '');
+  const res = await fetch(`${target}/odata/v4/purchase-order/$metadata`, {
+    headers: { Authorization: basicAuth('khushal') }
+  }).catch((e) => ({ ok: false, status: 0, statusText: e.message }));
+  if (res.status === 401 || res.status === 429) {
+    return {
+      ok: false,
+      status: res.status,
+      message: res.status === 429
+        ? 'Auth preflight failed with HTTP 429 (Basic auth throttled). Restart the dev server or wait 15 minutes, and ensure LOCAL_DEV_PASSWORD matches between server and E2E.'
+        : 'Auth preflight failed with HTTP 401. Start the target dev server with NODE_ENV=development, matching LOCAL_DEV_PASSWORD (in .env or env), and CDS_CONFIG="$(node -p "require(\'./test/testUsers\').cdsConfig")".'
+    };
+  }
+  return { ok: true, status: res.status };
+}
+
 async function runSuitesAndSummarize(options) {
   const baseUrl = (options.baseUrl || targetUrlArg).replace(/\/+$/, '');
 
@@ -89,6 +111,14 @@ async function runSuitesAndSummarize(options) {
     console.error(`ERROR: Server is not running or not responding at ${baseUrl}.`);
     console.error('Please start the server before running Playwright E2E tests (e.g. npm start or cds watch).');
     process.exit(1);
+  }
+
+  if (!options.sapFree) {
+    const authCheck = await checkAuthPreflight(baseUrl);
+    if (!authCheck.ok) {
+      console.error(`ERROR: ${authCheck.message}`);
+      process.exit(1);
+    }
   }
 
   const testResultsDir = path.resolve(__dirname, '../../test-results');
@@ -233,4 +263,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { runAll, checkServerHealth, skippedSteps };
+module.exports = { runAll, checkServerHealth, checkAuthPreflight, skippedSteps };
