@@ -21,6 +21,12 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
     expect(res.ok).toBe(true);
   });
 
+  it('requires local backup directory backups/ to be ignored', () => {
+    const fs = require('fs');
+    const ignored = fs.readFileSync(require('path').resolve(__dirname, '../../../.gitignore'), 'utf8');
+    expect(ignored.split(/\r?\n/)).toContain('backups/');
+  });
+
   it('requires the generated sign-in list config/app-users.json to be ignored', () => {
     const fs = require('fs');
     const realRead = fs.readFileSync;

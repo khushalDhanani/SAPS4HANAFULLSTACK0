@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Current checkout:** `main`.
+- **Current checkout:** `main` (1 clean local commit ahead of `origin/main`, unpushed for user review).
+- **Backup/Healthcheck Commit Cleanup & `.gitignore` Hardening — PASS (2026-12-01 15:23 IST):** Reset local commit `21996c74` (`backup and health check`) back to `origin/main` (`cb9ffbd2`) without deleting local files, keeping `backups/*` (`config-2026-12-01-1137.tgz` containing `.env` and `certs/server.key`, `db.sqlite.2026-12-01-1134`, `env-before-prod`, `db-2026-12-01-1137.sqlite`, `health.log`) on disk only. Added `backups/` to `.gitignore`, restored `compose.yaml` from `compose.btp.yaml`, kept `backup.sh` and `healthcheck.sh`, and added a `.gitignore` regression test in `test/unit/tools/scanSecrets.test.js`. Verified `npm run scan:secrets` (0 secrets across 1,120 tracked files), `npm run lint` (0 errors, 0 warnings), `npx jest test/unit/tools/scanSecrets.test.js test/unit/tools/dockerConfig.test.js` (2/2 suites, 39/39 tests PASS), `bash -n backup.sh healthcheck.sh`, and `git diff --check`. Left `main` unpushed for user review.
 - **Lock Notification IP / Terminal Field — PARTIAL locally, not deployed (2026-12-01 15:10 IST):** Added `ipAddress : String(120)` to `UserLockNotification` in `db/admin/user-lock.cds`, rendered `IP / Terminal` in `srv/admin/lockEmail.js` (`COLUMNS` and `buildUserTableHtml`), wired `req._.req?.ip || req.headers?.['x-forwarded-for'] || ''` from `srv/admin/AdminUserLockHandler.js` through `srv/admin/LockAppContext.js` (`notifyAppLock`), and wired fail-safe `adapter.readLastLockIp?.(username)` lookup in `srv/admin/lockNotifier.js` for SAP-side and history locks. Verified `test/unit/admin/lockEmail.test.js` (13/13 PASS), `cds compile db/admin/user-lock.cds --to sql`, `npm run lint` (0 errors, 0 warnings), and `npm run scan:secrets` (0 secrets across 1,120 files). Integration suites `test/integration/lockNotification*.test.js` hit `connect EPERM 127.0.0.1` in the sandbox for HTTP-bound tests. Live SAP SM20 `readLastLockIp` implementation in `UserManagementAdapter` remains to be wired when ready for live SAP verification.
 - **Create Customer Return Controller Test Suite Decomposition (Phase 6) — PASS (2026-12-01 14:52 IST):** Decomposed monolithic test suite `test/unit/sd/createCustomerReturnController.test.js` (556 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `createCustomerReturnHelper.js` (215 lines), `createCustomerReturnController.test.js` (130 lines, 8 tests — lifecycle, navigation, form field changes), `createCustomerReturnValueHelp.test.js` (120 lines, 4 tests — value help dialogs & item management), and `createCustomerReturnSubmit.test.js` (146 lines, 6 tests — create return submission). Preserved 100% test coverage (all 18/18 tests pass without regression). Verified via Jest (3/3 suites / 18 tests passed), ESLint (0 errors, 0 warnings), and secret scan (0 secrets across 1,120 files).
 - **Customer Return Adapter Test Suite Decomposition (Phase 6) — PASS (2026-12-01 14:50 IST):** Decomposed monolithic test suite `test/unit/sd/customerReturnAdapter.test.js` (635 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `customerReturnAdapterHelper.js` (23 lines), `customerReturnAdapter.test.js` (248 lines, 15 tests — helpers and read operations), `customerReturnValueHelp.test.js` (203 lines, 10 tests — return reasons, customers, materials, plants, document types, reference documents), and `customerReturnCreate.test.js` (220 lines, 20 tests — createCustomerReturn and read-back verification). Preserved 100% test coverage (all 45/45 tests pass without regression). Verified via Jest (3/3 suites / 45 tests passed), ESLint (0 errors, 0 warnings), and secret scan (0 secrets across 1,111 files).
@@ -430,6 +431,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
 0. PM Maintenance Orders commit/deployment follow-up (2026-11-28): Restart `npm start` locally if an older process is running on `:4004`, review and commit the local E2E/baseline/doc updates (`MaintenanceOrders.view.xml`, `verifyPmScreens.e2e.js`, `a11y/baseline.json`, `performance/baseline.json`, `docs/e2e-coverage-matrix.md`, `WORKSTATUS.md`) when ready.
 1. Goods Receipt removal follow-up (2026-11-21, after the final audit): (a) push `feature01` (3 audit commits) for hosted CI; (b) before any deployment, approve or adjust the automatic drop of the attempt table's unique index and run the read-only inventory of `docs/decisions/goods-receipt-database-cleanup-plan.md` per environment; the table drop itself needs separate written approval; (c) have SAP Basis review `S_RFC` / `FUGR` / `V50I` and table `LIKP` for withdrawal from the technical user; (d) correct the function-group names in the technical user's role against the verified table in `docs/deployment/rfc-production-readiness.md`; (e) decide on the consumer-less shared utilities `BarcodeScanService.js` and `srv/common/batchUtils.js`; (f) update `AGENTS.md` line 96, which still describes `db/` as holding posting attempts; (g) run the SAP-connected browser E2E suites that were edited but not run.
 1. Phase 5 Complete (0 UI5 controllers exceed 300 lines). Proceed to Phase 6: Monolithic Automated Test Suites Modularization (60 test suites exceeding 300 lines, e.g. `salesOrderAdapter.test.js` [1,058], `headerValueHelpSelection.test.js` [1,033], `verifyShellScreens.e2e.js` [1,005]).
@@ -446,6 +448,28 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-01 15:23 IST — Backup/Healthcheck Commit Cleanup & `.gitignore` Hardening — PASS
+
+- **REQUEST:** Reconcile `main` with `origin/main`, remove sensitive backup artifacts (`backups/config-2026-12-01-1137.tgz`, `backups/db.sqlite.2026-12-01-1134`, `backups/env-before-prod`) from Git tracking while preserving them on disk, ignore `backups/` in `.gitignore`, revert the `compose.yaml` → `compose.btp.yaml` rename, keep `backup.sh` and `healthcheck.sh`, and leave `main` unpushed for review.
+- **INSPECT:**
+  - `git reflog` showed `git pull --rebase origin main` had already rebased local commit `53925002` onto `origin/main` (`cb9ffbd2`) as `21996c74`.
+  - `git show --stat 21996c74` and `tar -tzf backups/config-2026-12-01-1137.tgz` confirmed `21996c74` tracked `.env` and `certs/server.key` (inside `config-2026-12-01-1137.tgz`), `backups/env-before-prod` (110 lines), and `backups/db.sqlite.2026-12-01-1134`, which `tools/scan-secrets.js` did not catch because it skips binary files and checks `.env.local` / quoted patterns.
+  - `git grep -n "compose\.yaml"` confirmed `docs/deployment/docker.md` and `compose.sap-dev.yaml` rely on `compose.yaml`.
+- **CHANGED:**
+  - Reset `main` to `origin/main` (`cb9ffbd2`) via `git reset origin/main`, preserving `backups/*` on disk.
+  - Added `backups/` to `.gitignore` so local backup archives, SQLite snapshots, and env backups cannot be tracked.
+  - Restored `compose.yaml` from `compose.btp.yaml`.
+  - Kept `backup.sh` and `healthcheck.sh` for local commit.
+  - Added unit test `requires local backup directory backups/ to be ignored` in `test/unit/tools/scanSecrets.test.js`.
+- **TEST DECISION:** TEST UPDATED — Added `.gitignore` `backups/` regression test to `test/unit/tools/scanSecrets.test.js` and re-ran `test/unit/tools/dockerConfig.test.js`.
+- **VALIDATION:**
+  - `npm run scan:secrets`: 0 secrets across 1,120 tracked files; gitignore rules verified.
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npx jest test/unit/tools/scanSecrets.test.js test/unit/tools/dockerConfig.test.js`: 2 passed, 2 total; 39 passed, 39 total.
+  - `bash -n backup.sh healthcheck.sh`: exited 0.
+  - `git diff --check`: clean.
+- **FINAL STATUS:** **PASS** (local commit only; `main` left unpushed as requested).
 
 ### 2026-11-30 16:45 IST — Purchase Orders Filter/Sort Test Suite Decomposition (Phase 6) — PASS
 

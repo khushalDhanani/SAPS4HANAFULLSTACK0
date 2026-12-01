@@ -24,6 +24,8 @@ config/app-users.json
 !secrets/.gitkeep
 certs/*
 !certs/README.md
+# Local runtime, config, and DB backups (e.g. created by backup.sh)
+backups/
 sdk/
 nwrfcsdk/
 sapnwrfcsdk/
