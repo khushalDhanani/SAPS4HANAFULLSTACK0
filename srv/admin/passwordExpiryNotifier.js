@@ -187,6 +187,21 @@ async function pollOnce(getAdapter, now = new Date()) {
 
 /**
  * Starts the recurring password expiry check daemon.
+/**
+ * Returns milliseconds until the next occurrence of targetHour:00:00.000 local time.
+ */
+function msUntilNextRun(targetHour = 10, now = new Date()) {
+  const next = new Date(now.getTime());
+  next.setHours(targetHour, 0, 0, 0);
+  if (next.getTime() <= now.getTime()) {
+    next.setDate(next.getDate() + 1);
+  }
+  return next.getTime() - now.getTime();
+}
+
+/**
+ * Starts the daily 10:00 AM password expiry monitor daemon.
+ * Does NOT fire on server startup/restart.
  */
 function startJob(getAdapter) {
   if (timer) return;
@@ -207,15 +222,20 @@ function startJob(getAdapter) {
     return;
   }
 
-  LOG.info('Starting password expiry monitor daemon; interval:', interval, 'seconds');
-  timer = setInterval(() => {
-    pollOnce(getAdapter).catch((err) => LOG.error('Unhandled error in password expiry poll:', err.message));
-  }, interval * 1000);
+  const targetHour = Number(process.env.PWD_NOTIFY_HOUR ?? 10);
+  const scheduleNext = () => {
+    const delayMs = msUntilNextRun(targetHour);
+    LOG.info('Password expiry monitor scheduled for 10:00 AM daily; next run in', Math.round(delayMs / 1000), 'seconds');
+    timer = setTimeout(() => {
+      timer = null;
+      pollOnce(getAdapter)
+        .catch((err) => LOG.error('Unhandled error in password expiry poll:', err.message))
+        .finally(() => scheduleNext());
+    }, delayMs);
+    if (timer.unref) timer.unref();
+  };
 
-  // Run initial cycle shortly after startup (10s delay to let server bootstrap)
-  setTimeout(() => {
-    pollOnce(getAdapter).catch((err) => LOG.error('Initial password expiry poll error:', err.message));
-  }, 10 * 1000);
+  scheduleNext();
 }
 
 /**
@@ -223,7 +243,7 @@ function startJob(getAdapter) {
  */
 function stopJob() {
   if (timer) {
-    clearInterval(timer);
+    clearTimeout(timer);
     timer = null;
   }
 }
