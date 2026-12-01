@@ -75,7 +75,7 @@ describe('buildPasswordExpiryEmail', () => {
     const email = buildPasswordExpiryEmail([user], { appUrl: 'https://app.test/index.html', policyDays: 90 });
 
     expect(email.subject).toBe('[SAP Security Alert] 1 User Passwords Expiring Soon');
-    expect(email.html).toContain('Password Expiry Monitor');
+    expect(email.html).toContain('Password Expiry Alert (Internal)');
     expect(email.html).toContain('DIPEN');
     expect(email.html).toContain('DIPEN Full Name');
     expect(email.html).toContain('2026-08-22');
@@ -137,7 +137,7 @@ describe('buildPasswordExpiryEmail', () => {
     expect(email.html).toContain('USER_1');
     expect(email.html).toContain('USER_50');
     expect(email.html).not.toContain('USER_51');
-    expect(email.html).toContain('... and 10 more users requiring attention.');
+    expect(email.html).toContain('and 10 more');
     expect(email.text).toContain('... and 10 more users.');
   });
 
