@@ -41,6 +41,19 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     this.on('getUserDetail', this._handleGetUserDetail.bind(this));
     this.on('lockUser', this._handleLockUser.bind(this));
     this.on('unlockUser', this._handleUnlockUser.bind(this));
+    this.on('notifySapLock', async (req) => {
+      const { username, reason = '', ipAddress = '', lockedBy = '', fullName = '' } = req.data || {};
+      const cleanUser = String(username || '').trim().toUpperCase();
+      if (!cleanUser) return req.reject(400, 'username is required');
+      const status = await lockNotifier.notifyAppLock({
+        username: cleanUser,
+        actor: lockedBy || req.user?.id || 'SAP_GUI',
+        reason: reason || 'Locked in SAP',
+        fullName,
+        ipAddress: ipAddress || req._.req?.ip || req.headers?.['x-forwarded-for'] || '',
+      });
+      return { ok: true, username: cleanUser, message: `Lock notification ${status}` };
+    });
     this.on('getLockMonitor', () => lockNotifier.monitorStatus());
     this.on('getBulkLockEmailStatus', this._handleBulkLockEmailStatus.bind(this));
     this.on('getPasswordExpirySummary', this._handleGetPasswordExpirySummary.bind(this));

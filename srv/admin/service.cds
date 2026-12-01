@@ -118,6 +118,11 @@ service UserManagementService @(path: '/odata/v4/user-management') {
     action unlockUser(username: String, reason: String) returns ActionResult;
 
     /**
+     * Instant webhook for SAP ABAP to notify CAP immediately when a user is locked in SAP GUI/RFC.
+     */
+    action notifySapLock(username: String, reason: String, ipAddress: String, lockedBy: String, fullName: String) returns ActionResult;
+
+    /**
      * The lock monitor, for the SU01 header. State is off, starting, ok, failed, or stale.
      * emailEnabled is separate: detection runs without SMTP, and locks found then are stored but not mailed.
      */
