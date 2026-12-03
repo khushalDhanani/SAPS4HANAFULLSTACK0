@@ -25,4 +25,10 @@ service AuthService {
         token         : String;
         scopes        : array of String;
     };
+
+    // Destroys the server-side SAP session and clears the HttpOnly session cookie.
+    action logout() returns {
+        authenticated : Boolean;
+        message       : String;
+    };
 }

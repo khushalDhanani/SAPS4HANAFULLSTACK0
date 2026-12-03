@@ -1,0 +1,132 @@
+'use strict';
+
+const cds = require('@sap/cds');
+const sapSessionStore = require('../../auth/sapSessionStore');
+const { extractSessionId } = require('../../auth/sessionCookie');
+const { extractUserJwt } = require('./S4HttpUtils');
+
+function _unauthorized(message = 'Authentication required. Please sign in with your SAP credentials.') {
+  const err = new Error(message);
+  err.status = 401;
+  err.statusCode = 401;
+  err.code = 'SAP_SESSION_REQUIRED';
+  return err;
+}
+
+function getCurrentSessionId(options = {}) {
+  if (options.sapSessionId) return options.sapSessionId;
+  const ctx = cds.context;
+  if (!ctx) return null;
+  if (ctx.user && ctx.user.sapSessionId) return ctx.user.sapSessionId;
+  const rawReq = ctx.http && ctx.http.req;
+  if (rawReq) {
+    return rawReq.sapSessionId || extractSessionId(rawReq) || null;
+  }
+  return null;
+}
+
+/**
+ * Returns an isolated cache namespace for the current user session or system context.
+ * Prevents one user's cached SAP data from ever serving another user.
+ */
+function currentCacheScope(options = {}) {
+  const sid = getCurrentSessionId(options);
+  if (sid) return `sid:${sid}`;
+
+  const ctx = cds.context;
+  const user = ctx && ctx.user;
+  if (user && !user._is_anonymous && user.id) {
+    return `usr:${String(user.id).toUpperCase()}`;
+  }
+  if (ctx && ctx.http && ctx.http.req) {
+    return 'anon';
+  }
+  return 'sys';
+}
+
+/**
+ * Shared SAP credential resolver for all OData and RFC/BAPI calls.
+ *
+ * - User HTTP requests MUST have an active per-user SAP session (or BTP userJwt in production).
+ * - Missing or expired sessions reject with HTTP 401; never falls back to S4_USERNAME / S4_PASSWORD.
+ * - Background jobs / health / CLI (no HTTP request, or allowSystemCredentials: true) may use system credentials.
+ *
+ * @param {object} [options]
+ * @returns {{ mode: 'system'|'explicit'|'userJwt'|'session', username?: string, password?: string, sapClient?: string, sessionId?: string, userJwt?: string, destination?: object }}
+ */
+function resolveSapAuth(options = {}) {
+  const env = options.env || process.env;
+
+  if (options.allowSystemCredentials === true) {
+    return { mode: 'system' };
+  }
+
+  if (options.destination || (options.username && options.password)) {
+    return {
+      mode: 'explicit',
+      destination: options.destination,
+      username: options.username,
+      password: options.password,
+      sapClient: options.sapClient
+    };
+  }
+
+  // Keep BTP XSUAA userJwt forwarding working in production
+  const userJwt = extractUserJwt(options);
+  const isProd = String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
+  if (userJwt && isProd) {
+    return { mode: 'userJwt', userJwt };
+  }
+
+  const sid = getCurrentSessionId(options);
+  if (sid) {
+    const creds = sapSessionStore.getCredentials(sid);
+    if (!creds) {
+      throw _unauthorized('Your SAP session has expired. Please sign in again.');
+    }
+    return {
+      mode: 'session',
+      sessionId: creds.sessionId,
+      username: creds.username,
+      password: creds.password,
+      sapClient: creds.sapClient
+    };
+  }
+
+  // User request with no active SAP session: reject with 401 (no S4_USERNAME fallback)
+  const hasHttpRequest = Boolean(cds.context && cds.context.http && cds.context.http.req);
+  const isTestEnv = String(env.NODE_ENV || '').trim().toLowerCase() === 'test';
+  if (options.requireSession === true || (hasHttpRequest && !isTestEnv)) {
+    throw _unauthorized('Authentication required. Please sign in with your SAP credentials.');
+  }
+
+  // Non-HTTP background jobs / CLI / isolated unit tests
+  if (userJwt) {
+    return { mode: 'userJwt', userJwt };
+  }
+  return { mode: 'system' };
+}
+
+async function runRemoteService(service, query, options = {}) {
+  const sapAuth = resolveSapAuth(options);
+  if (sapAuth.mode === 'session' || (sapAuth.mode === 'explicit' && sapAuth.username && sapAuth.password)) {
+    const authHeader = 'Basic ' + Buffer.from(`${sapAuth.username}:${sapAuth.password}`).toString('base64');
+    if (typeof service.send === 'function') {
+      return service.send({
+        query,
+        headers: {
+          Authorization: authHeader,
+          ...(sapAuth.sapClient ? { 'sap-client': sapAuth.sapClient } : {})
+        }
+      });
+    }
+  }
+  return service.run(query);
+}
+
+module.exports = {
+  getCurrentSessionId,
+  currentCacheScope,
+  resolveSapAuth,
+  runRemoteService
+};

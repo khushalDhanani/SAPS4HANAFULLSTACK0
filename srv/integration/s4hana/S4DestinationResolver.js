@@ -7,6 +7,7 @@ const {
   extractUserJwt,
 } = require('./S4HttpUtils');
 const { S4HttpError, DESTINATION_NOT_CONFIGURED, DESTINATION_LOOKUP_FAILED } = require('./S4HttpErrors');
+const { resolveSapAuth } = require('./SapRequestContext');
 const LOG = require('../../common/logger')('s4-client');
 
 /**
@@ -25,17 +26,31 @@ const LOG = require('../../common/logger')('s4-client');
 async function resolveDestination(client, options = {}) {
   if (options.destination) return options.destination;
 
-  const userJwt = extractUserJwt(options);
-
   const env = client._env;
+  const sapAuth = resolveSapAuth({ ...options, env });
+  const userJwt = sapAuth.mode === 'userJwt' ? sapAuth.userJwt : extractUserJwt(options);
   const isProduction = String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
+
+  const applySessionCredentials = (dest) => {
+    if (!dest) return null;
+    if (sapAuth.mode === 'session' || (sapAuth.mode === 'explicit' && sapAuth.username && sapAuth.password)) {
+      return {
+        ...dest,
+        username: sapAuth.username,
+        password: sapAuth.password,
+        authentication: 'BasicAuthentication',
+        ...(sapAuth.sapClient ? { sapClient: sapAuth.sapClient } : {})
+      };
+    }
+    return dest;
+  };
 
   try {
     const dest = client.destinationName ? await client._getDestination({
       destinationName: client.destinationName,
       ...(userJwt ? { userJwt } : {}),
     }) : null;
-    if (dest && dest.url) return dest;
+    if (dest && dest.url) return applySessionCredentials(dest);
   } catch (err) {
     if (isProduction) {
       LOG.error(`Lookup of S/4HANA destination '${client.destinationName}' failed: ${err.message}`);
@@ -51,13 +66,13 @@ async function resolveDestination(client, options = {}) {
   if (isProduction) return null;
 
   if (env.S4_DESTINATION_URL) {
-    return {
+    return applySessionCredentials({
       url: stripTrailingSlashes(env.S4_DESTINATION_URL),
       username: env.S4_USERNAME,
       password: env.S4_PASSWORD,
       authentication: 'BasicAuthentication',
       ...(env.S4_CLIENT ? { sapClient: String(env.S4_CLIENT) } : {}),
-    };
+    });
   }
 
   const requires = client._cdsRequires() || {};
@@ -65,13 +80,13 @@ async function resolveDestination(client, options = {}) {
     const creds = requires[name]?.credentials;
     if (creds && creds.url) {
       const sapClient = creds.headers?.['sap-client'] || creds.client;
-      return {
+      return applySessionCredentials({
         url: originOf(creds.url),
         username: creds.username,
         password: creds.password,
         authentication: 'BasicAuthentication',
         ...(sapClient ? { sapClient: String(sapClient) } : {}),
-      };
+      });
     }
   }
 

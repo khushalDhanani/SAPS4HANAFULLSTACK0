@@ -9,6 +9,8 @@ const {
   parseAppUserRoles, parseAdminUsers, loadUsersFile
 } = require("./auth/appUsers");
 const { fetchAndMapRoles, createRfcFetchDetail } = require("./auth/sapRoleMapper");
+const sapSessionStore = require("./auth/sapSessionStore");
+const sessionCookie = require("./auth/sessionCookie");
 const LOG = require("./common/logger")("auth");
 
 /**
@@ -59,6 +61,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     this._fetchDetail = createRfcFetchDetail(process.env);
     this.on("getUserInfo", this._handleGetUserInfo.bind(this));
     this.on("login", this._handleLogin.bind(this));
+    this.on("logout", this._handleLogout.bind(this));
     await super.init();
   }
 
@@ -111,9 +114,25 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     };
   }
 
+  async _handleLogout(req) {
+    const oHttpReq = req.http?.req || req._?.req;
+    const oHttpRes = req.http?.res || req._?.res;
+    const sid = sessionCookie.extractSessionId(oHttpReq) || req.user?.sapSessionId || null;
+    if (sid) {
+      await sapSessionStore.destroySession(sid);
+    }
+    if (oHttpRes) {
+      sessionCookie.clearSessionCookie(oHttpReq, oHttpRes);
+    }
+    return {
+      authenticated: false,
+      message: "Signed out successfully."
+    };
+  }
+
   async _handleLogin(req) {
-    // Custom login is strictly disabled in deployed environments (production or without explicit dev token issuer)
-    if (process.env.NODE_ENV === "production" || !localTokenUtil.isDevTokenIssuerEnabled()) {
+    // Custom login is disabled in BTP XSUAA production, or when neither dev token issuer nor per-user SAP login is enabled
+    if (process.env.NODE_ENV === "production" || (!localTokenUtil.isDevTokenIssuerEnabled() && process.env.APP_ROLE !== "cap-local")) {
       return req.error(
         403,
         "Custom username/password authentication is disabled in deployed environments. Authentication is enforced via SAP BTP XSUAA Single Sign-On."
@@ -121,16 +140,30 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     }
 
     const { username, password } = req.data || {};
-    const sUser = (username || "").trim();
-    const sUserLower = sUser.toLowerCase();
-    const sPass = (password || "").trim();
-
-    if (!sUser) {
+    const sRawUser = String(username || "").trim();
+    if (!sRawUser) {
       return {
         authenticated: false,
         message: "Username is required."
       };
     }
+
+    const isTestProfile = process.env.NODE_ENV === "test" || Boolean(process.env.JEST_WORKER_ID);
+    const isCapLocal = process.env.APP_ROLE === "cap-local";
+    let sUser = sRawUser;
+    if (!isTestProfile && !isCapLocal) {
+      try {
+        sUser = sapSessionStore.normalizeSapUsername(sRawUser);
+      } catch (e) {
+        return {
+          authenticated: false,
+          message: e.message || "Invalid username or password."
+        };
+      }
+    }
+    const sUserLower = sUser.toLowerCase();
+    const sPass = (password || "").trim();
+
     if (!sPass) {
       return {
         authenticated: false,
@@ -138,16 +171,13 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       };
     }
 
-    // A local password exists only when LOCAL_DEV_PASSWORD is set; a username is never a password.
-    // It is one shared password that skips the SAP check, so it works only on a development server
-    // (NODE_ENV=development) or in the isolated Docker profile (APP_ROLE=cap-local), and never for a user who
-    // is set up as an administrator (APP_ADMIN_USERS, or an Admin entry in any list): an administrator always
-    // proves a password of their own to SAP.
-    const bLocalPasswordAllowed = process.env.NODE_ENV === "development" || process.env.APP_ROLE === "cap-local";
+    // LOCAL_DEV_PASSWORD bypasses SAP only in isolated cap-local or Jest unit tests (never in live SAP dev/QA).
+    const bLocalPasswordAllowed = isCapLocal || (process.env.NODE_ENV === "development" && Boolean(process.env.JEST_WORKER_ID));
     const sLocalDevPass = bLocalPasswordAllowed ? (process.env.LOCAL_DEV_PASSWORD || "").trim() : "";
     const bIsLocalDevPass = Boolean(sLocalDevPass) && localTokenUtil.timingSafeEqual(sPass, sLocalDevPass);
     const bConfiguredAdmin = holdsConfiguredAdmin(sUser, cds.env?.requires?.auth);
     const oHttpReq = req.http?.req || req._?.req;
+    const oHttpRes = req.http?.res || req._?.res;
     const sClientIp = oHttpReq?.ip || "";
     if (loginThrottle.proxyNotTrusted(oHttpReq)) {
       LOG.warn(
@@ -263,14 +293,49 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     }
     loginThrottle.recordSuccess(sUser);
 
-    const sCapitalized = sUser.charAt(0).toUpperCase() + sUser.slice(1);
+    const sCapitalized = sUser.charAt(0).toUpperCase() + sUser.slice(1).toLowerCase();
     const sInitials = sCapitalized.substring(0, 2).toUpperCase();
     const sTimestamp = new Date().toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
     });
 
-    const tokenObj = localTokenUtil.issueToken(sUser, devRoles, roleSource ? { roleSource } : {});
+    const aRoles = Array.isArray(devRoles) ? [...devRoles] : ["Viewer"];
+    const aScopes = aRoles.map(r => r.startsWith("$XSAPPNAME.") ? r : `$XSAPPNAME.${r}`);
+
+    // Create encrypted server-side SAP session and set HttpOnly cookie (never expose password to browser)
+    if (!isCapLocal) {
+      const sapClient = authResult.client || (process.env.S4_CLIENT && process.env.S4_CLIENT.trim()) || "";
+      const canCreateSapSession = !isTestProfile || (sUser.length <= 12 && /^[A-Za-z0-9_./-]+$/.test(sUser));
+      if (canCreateSapSession) {
+        const session = sapSessionStore.createSession({
+          username: sUser,
+          password: sPass,
+          sapClient,
+          roles: aRoles,
+          roleSource: roleSource || ""
+        });
+        if (oHttpRes) {
+          const maxAgeSec = Math.floor((session.expiresAt - Date.now()) / 1000);
+          sessionCookie.setSessionCookie(oHttpReq, oHttpRes, session.sessionId, maxAgeSec);
+        }
+      }
+      const tokenObj = isTestProfile
+        ? localTokenUtil.issueToken(sUser, aRoles, roleSource ? { roleSource } : {})
+        : { token: null, scopes: aScopes };
+      return {
+        authenticated: true,
+        message: authResult.message || "Authentication successful.",
+        username: isTestProfile ? sUser : sUser.toUpperCase(),
+        avatarInitials: sInitials,
+        system: authResult.system || s4Config.getSystemLabel(),
+        loginTimestamp: sTimestamp,
+        token: tokenObj.token,
+        scopes: tokenObj.scopes,
+      };
+    }
+
+    const tokenObj = localTokenUtil.issueToken(sUser, aRoles, roleSource ? { roleSource } : {});
 
     return {
       authenticated: true,

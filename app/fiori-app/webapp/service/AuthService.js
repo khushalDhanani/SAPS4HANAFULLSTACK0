@@ -238,6 +238,9 @@ sap.ui.define([
         },
 
         logout: function () {
+            if (ODataClient && typeof ODataClient.post === "function") {
+                Promise.resolve(ODataClient.post("/odata/v4/auth/logout", {})).catch(function () {});
+            }
             var sSaved = _storage.clear();
             this._oModel.setProperty("/isAuthenticated", false);
             this._oModel.setProperty("/user", null);

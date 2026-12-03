@@ -157,6 +157,7 @@ sap.ui.define([
 
             return fetch(CSRF_TOKEN_URL, {
                 method: "HEAD",
+                credentials: "same-origin",
                 headers: {
                     "X-CSRF-Token": "Fetch",
                     "Accept": "application/json"

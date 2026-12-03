@@ -17,6 +17,7 @@
  */
 
 const { RfcClient } = require('../RfcClient');
+const { currentCacheScope } = require('../SapRequestContext');
 const LOG = require('../../../common/logger')('user-management-adapter');
 
 const {
@@ -57,8 +58,12 @@ class UserManagementAdapter {
     this._listDetailConnections = options.listDetailConnections || LIST_DETAIL_CONNECTIONS;
   }
 
+  _scopedDetailKey(username) {
+    return `${currentCacheScope()}::${String(username || '').trim().toUpperCase()}`;
+  }
+
   _getCachedDetail(username) {
-    const key = String(username || '').trim().toUpperCase();
+    const key = this._scopedDetailKey(username);
     const hit = this._detailCache.get(key);
     if (hit && hit.expiresAt > Date.now()) {
       return hit.detail;
@@ -68,7 +73,7 @@ class UserManagementAdapter {
   }
 
   _setCachedDetail(username, detail) {
-    const key = String(username || '').trim().toUpperCase();
+    const key = this._scopedDetailKey(username);
     this._detailCache.set(key, {
       detail,
       expiresAt: Date.now() + this._detailCacheTtlMs,
@@ -78,7 +83,7 @@ class UserManagementAdapter {
   invalidateUserCache(username) {
     this._listCache.clear();
     if (username) {
-      this._detailCache.delete(String(username).trim().toUpperCase());
+      this._detailCache.delete(this._scopedDetailKey(username));
     } else {
       this._detailCache.clear();
     }
@@ -102,7 +107,7 @@ class UserManagementAdapter {
   async listUsers({ search = '', maxRows = 200, forceRefresh = false } = {}) {
     LOG.info('listUsers', { search: search || '(none)', maxRows, forceRefresh });
 
-    const cacheKey = `${search.trim().toLowerCase()}|${maxRows}`;
+    const cacheKey = `${currentCacheScope()}::${search.trim().toLowerCase()}|${maxRows}`;
     if (!forceRefresh) {
       const cached = this._listCache.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) {

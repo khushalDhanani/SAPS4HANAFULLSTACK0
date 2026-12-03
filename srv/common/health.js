@@ -39,7 +39,7 @@ async function checkDatabase() {
 async function checkS4Destination() {
   try {
     const { S4HttpClient } = require('../integration/s4hana/S4HttpClient');
-    return (await new S4HttpClient().resolveDestination()) ? 'CONFIGURED' : 'NOT_CONFIGURED';
+    return (await new S4HttpClient().resolveDestination({ allowSystemCredentials: true })) ? 'CONFIGURED' : 'NOT_CONFIGURED';
   } catch {
     return 'DOWN';
   }

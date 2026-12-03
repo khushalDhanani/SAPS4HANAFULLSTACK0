@@ -10,6 +10,8 @@
  */
 const REQUIRED_ENV = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT', 'S4_USERNAME', 'S4_PASSWORD'];
 const LOG = require('./logger')('rfc-client');
+const { resolveSapAuth } = require('./SapRequestContext');
+const sapSessionStore = require('../../auth/sapSessionStore');
 
 const unavailable = (msg) => Object.assign(new Error(msg), { status: 503 });
 // A call that was sent and got no answer in time. The timeout does not cancel the function module in SAP, so
@@ -80,37 +82,57 @@ class RfcClient {
     this._activeCount = 0;
     this._waitQueue = [];
     this._pool = null;
+    this._sessionPools = new Map();
   }
 
   /** Check whether all local environment connection variables are present. */
-  hasLocalConnectionParams() {
+  hasLocalConnectionParams(override = {}) {
+    const baseKeys = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT'];
+    const hasBase = baseKeys.every((k) => Boolean(this.env[k]));
+    if (override.username && override.password) return hasBase;
     return REQUIRED_ENV.every((k) => Boolean(this.env[k]));
   }
 
   /**
    * Connection parameters from the BTP RFC destination named by S4_RFC_DESTINATION_NAME (deployed environments),
    * otherwise from the local environment (development only; refused in production).
-   * Supports standard JCo properties, message server load balancing, gateway, and alias names.
+   * Enforces per-user SAP session credentials via SapRequestContext for user HTTP requests.
    */
-  async resolveConnectionParams() {
+  async resolveConnectionParams(options = {}) {
+    const sapAuth = resolveSapAuth({ ...options, env: this.env });
+    const sessionOverride = (sapAuth.mode === 'session' || (sapAuth.mode === 'explicit' && sapAuth.username && sapAuth.password))
+      ? { username: sapAuth.username, password: sapAuth.password, sapClient: sapAuth.sapClient, sessionId: sapAuth.sessionId }
+      : null;
+
+    const applySession = (params) => {
+      if (!sessionOverride) return params;
+      return {
+        ...params,
+        user: sessionOverride.username,
+        passwd: sessionOverride.password,
+        ...(sessionOverride.sapClient ? { client: sessionOverride.sapClient } : {}),
+        ...(sessionOverride.sessionId ? { _sessionId: sessionOverride.sessionId } : {})
+      };
+    };
+
     const destinationName = String(this.env.S4_RFC_DESTINATION_NAME || '').trim();
     const isProduction = String(this.env.NODE_ENV || '').toLowerCase() === 'production';
     if (!destinationName) {
-      if (isProduction) {
+      if (isProduction && !sessionOverride) {
         throw unavailable('RFC connection in production must come from a BTP RFC destination: set S4_RFC_DESTINATION_NAME (credentials in environment variables are not allowed)');
       }
-      return this.connectionParams();
+      return this.connectionParams(sessionOverride || {});
     }
     const cached = this._destinationParams;
-    if (cached && cached.expiresAt > Date.now()) return cached.params;
+    if (cached && cached.expiresAt > Date.now()) return applySession(cached.params);
     const getDestination = this._getDestination || require('@sap-cloud-sdk/connectivity').getDestination;
     let dest;
     try {
       dest = await getDestination({ destinationName });
     } catch (e) {
-      if (!isProduction && this.hasLocalConnectionParams()) {
+      if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' could not be read (${e.message}); falling back to local environment connection parameters.`);
-        return this.connectionParams();
+        return this.connectionParams(sessionOverride || {});
       }
       throw unavailable(`RFC destination '${destinationName}' could not be read from the Destination service: ${e.message}`);
     }
@@ -209,20 +231,24 @@ class RfcClient {
     }
   }
 
-  connectionParams() {
-    const missing = REQUIRED_ENV.filter((k) => !this.env[k]);
+  connectionParams(override = {}) {
+    const baseRequired = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT'];
+    const keysToCheck = (override.username && override.password) ? baseRequired : REQUIRED_ENV;
+    const missing = keysToCheck.filter((k) => !this.env[k]);
     if (missing.length) throw unavailable(`RFC connection not configured: set ${missing.join(', ')} in .env.local`);
-    return {
+    const params = {
       ashost: new URL(this.env.S4_DESTINATION_URL).hostname,
       sysnr: this.env.S4_RFC_SYSNR,
-      client: this.env.S4_CLIENT,
-      user: this.env.S4_USERNAME,
-      passwd: this.env.S4_PASSWORD,
+      client: override.sapClient || this.env.S4_CLIENT,
+      user: override.username || this.env.S4_USERNAME,
+      passwd: override.password || this.env.S4_PASSWORD,
       lang: 'EN',
       // NW RFC SDK trace level. Default '0' (off): otherwise the SDK drops an rfc*.trc file per connection
       // into the project root (38 MB seen). Set S4_RFC_TRACE=1..3 to re-enable while debugging RFC calls.
       trace: this.env.S4_RFC_TRACE || '0'
     };
+    if (override.sessionId) params._sessionId = override.sessionId;
+    return params;
   }
 
   /**
@@ -257,11 +283,33 @@ class RfcClient {
   }
 
   _getPool(noderfc, params) {
+    const sid = params && params._sessionId;
+    const cleanParams = { ...params };
+    delete cleanParams._sessionId;
+
+    if (sid) {
+      let pool = this._sessionPools.get(sid);
+      if (!pool) {
+        const low = parseInt(this.env.S4_RFC_POOL_LOW, 10) || 1;
+        const high = parseInt(this.env.S4_RFC_POOL_HIGH, 10) || parseInt(cleanParams.peak_limit, 10) || this.maxConcurrent;
+        pool = new noderfc.Pool({
+          connectionParameters: cleanParams,
+          poolOptions: { low, high }
+        });
+        this._sessionPools.set(sid, pool);
+        sapSessionStore.registerRfcCleanup(sid, async () => {
+          this._sessionPools.delete(sid);
+          if (typeof pool.closeAll === 'function') await pool.closeAll();
+        });
+      }
+      return pool;
+    }
+
     if (!this._pool) {
       const low = parseInt(this.env.S4_RFC_POOL_LOW, 10) || 2;
-      const high = parseInt(this.env.S4_RFC_POOL_HIGH, 10) || parseInt(params.peak_limit, 10) || this.maxConcurrent;
+      const high = parseInt(this.env.S4_RFC_POOL_HIGH, 10) || parseInt(cleanParams.peak_limit, 10) || this.maxConcurrent;
       this._pool = new noderfc.Pool({
-        connectionParameters: params,
+        connectionParameters: cleanParams,
         poolOptions: { low, high }
       });
     }
@@ -273,16 +321,20 @@ class RfcClient {
       const pool = this._getPool(noderfc, params);
       return await withTimeout(pool.acquire(), this.timeoutMs, 'pool acquire');
     }
-    const client = new noderfc.Client(params);
+    const cleanParams = { ...params };
+    delete cleanParams._sessionId;
+    const client = new noderfc.Client(cleanParams);
     await withTimeout(client.open(), this.timeoutMs, 'connection open');
     return client;
   }
 
-  async _releaseConnection(client, isFaulted) {
+  async _releaseConnection(client, isFaulted, params) {
     if (!client) return;
     try {
-      if (this.poolEnabled && this._pool && typeof this._pool.release === 'function' && !isFaulted) {
-        await this._pool.release(client);
+      const sid = params && params._sessionId;
+      const pool = sid ? this._sessionPools.get(sid) : this._pool;
+      if (this.poolEnabled && pool && typeof pool.release === 'function' && !isFaulted) {
+        await pool.release(client);
         return;
       }
       if (typeof client.close === 'function') {
@@ -297,7 +349,7 @@ class RfcClient {
    * Acquire a connection (pooled or direct) under concurrency and timeout guards, run `fn(client)`,
    * and release or discard/close the connection on completion or error.
    */
-  async _withConnection(fn) {
+  async _withConnection(fn, options = {}) {
     let noderfc;
     try {
       noderfc = this.loader();
@@ -306,19 +358,25 @@ class RfcClient {
       throw unavailable(`node-rfc is not available (${why}). Install the SAP NW RFC SDK, then run: npm install node-rfc`);
     }
 
-    const params = await this.resolveConnectionParams();
+    const params = await this.resolveConnectionParams(options);
+    const sid = params && params._sessionId;
 
     return this._withConcurrency(async () => {
       let client;
+      let unregisterCleanup = null;
       let isFaulted = false;
       try {
         client = await this._acquireConnection(noderfc, params);
+        if (sid && !this.poolEnabled && typeof client.close === 'function') {
+          unregisterCleanup = sapSessionStore.registerRfcCleanup(sid, () => client.close().catch(() => {}));
+        }
         return await fn(client);
       } catch (err) {
         isFaulted = true;
         throw err;
       } finally {
-        await this._releaseConnection(client, isFaulted);
+        if (unregisterCleanup) unregisterCleanup();
+        await this._releaseConnection(client, isFaulted, params);
       }
     });
   }
@@ -329,7 +387,7 @@ class RfcClient {
    * Enforces concurrency limits and timeout protection. On error or timeout, the connection is closed/discarded.
    * A timeout of a call that was sent rejects with 504 / RFC_TIMEOUT / timedOut; a timeout before that with 503.
    */
-  async session(fn) {
+  async session(fn, options = {}) {
     return this._withConnection(async (client) => {
       const timeoutMs = this.timeoutMs;
       let callSent = false;
@@ -348,7 +406,7 @@ class RfcClient {
         return await withTimeout(sessionPromise, timeoutMs, 'session', (msg) => (callSent ? timedOut(msg) : unavailable(msg)));
       }
       return await sessionPromise;
-    });
+    }, options);
   }
 
   /** Verify gateway reachability and session authentication via native client.ping() (or RFC_PING fallback). */
@@ -416,6 +474,12 @@ class RfcClient {
     if (this._pool && typeof this._pool.closeAll === 'function') {
       await this._pool.closeAll();
       this._pool = null;
+    }
+    for (const [sid, pool] of this._sessionPools.entries()) {
+      this._sessionPools.delete(sid);
+      if (pool && typeof pool.closeAll === 'function') {
+        await pool.closeAll().catch(() => {});
+      }
     }
   }
 }

@@ -98,8 +98,9 @@ class AuthAdapter {
     const sPass = password.trim();
     const sClient = options.client || (process.env.S4_CLIENT && process.env.S4_CLIENT.trim()) || s4Config.getClient();
 
-    const baseDest = options.destination || (await this._getDestination(options));
-    const baseUrl = options.baseUrl || (await this.resolveBaseUrl(options));
+    const lookupOpts = { ...options, username: sUser, password: sPass, sapClient: sClient };
+    const baseDest = options.destination || (await this._getDestination(lookupOpts));
+    const baseUrl = options.baseUrl || (await this.resolveBaseUrl(lookupOpts));
 
     if (!baseUrl) {
       LOG.error('S/4HANA destination URL is not configured.');
@@ -145,7 +146,30 @@ class AuthAdapter {
       // Server-side log only (the user sees the messages below): the HTTP status tells a wrong password (401) from
       // a refused catalog read (403) and from a connection problem. It names the user, never the password.
       const sWho = sUser.toLowerCase();
+      const rawMsg = String(
+        err.response?.headers?.['sap-message'] ||
+        err.response?.data?.error?.message?.value ||
+        err.response?.data?.error?.message ||
+        err.response?.data ||
+        ''
+      );
       if (status === 401) {
+        if (/lock|sperr/i.test(rawMsg)) {
+          LOG.warn(`S/4HANA sign-in check for '${sWho}': HTTP 401 (user locked)`);
+          return {
+            authenticated: false,
+            statusCode: status,
+            message: 'Your SAP user account is locked. Contact your SAP administrator (SU01).'
+          };
+        }
+        if (/expir|kennwort|password.*chang/i.test(rawMsg)) {
+          LOG.warn(`S/4HANA sign-in check for '${sWho}': HTTP 401 (password expired)`);
+          return {
+            authenticated: false,
+            statusCode: status,
+            message: 'Your SAP password has expired or must be changed in SAP GUI before signing in.'
+          };
+        }
         LOG.warn(`S/4HANA sign-in check for '${sWho}': HTTP 401 (SAP did not accept the user name and password)`);
         return {
           authenticated: false,
@@ -154,14 +178,11 @@ class AuthAdapter {
         };
       }
       if (status === 403) {
-        // Not a wrong password as far as this check can tell: SAP answered the request and refused access.
-        // Which cause applies (lock, missing authorization for the catalog service read above) is not verified
-        // against the SAP system, so the user is not told the password is wrong and is still refused.
         LOG.warn(`S/4HANA sign-in check for '${sWho}': HTTP 403 (SAP refused the read of the Gateway service catalog /IWFND/CATALOGSERVICE)`);
         return {
           authenticated: false,
           statusCode: status,
-          message: 'S/4HANA refused this sign-in (HTTP 403). The user may be locked, or may not be authorized for the SAP Gateway service catalog that the sign-in check reads. Contact your SAP administrator.'
+          message: 'S/4HANA refused this sign-in (HTTP 403). Your SAP account may be locked or missing authorization for /IWFND/CATALOGSERVICE.'
         };
       }
 

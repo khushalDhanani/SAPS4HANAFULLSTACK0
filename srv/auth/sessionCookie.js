@@ -1,0 +1,150 @@
+'use strict';
+
+const cds = require('@sap/cds');
+const sapSessionStore = require('./sapSessionStore');
+
+const SESSION_COOKIE_NAME = 'saps4_sid';
+const LOCALHOST_NAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+function parseCookies(cookieHeader) {
+  const cookies = Object.create(null);
+  if (!cookieHeader || typeof cookieHeader !== 'string') return cookies;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const name = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (name) cookies[name] = decodeURIComponent(val);
+  }
+  return cookies;
+}
+
+function extractSessionId(req) {
+  if (!req) return null;
+  if (req.sapSessionId) return req.sapSessionId;
+  const cookies = parseCookies(req.headers && req.headers.cookie);
+  const sid = cookies[SESSION_COOKIE_NAME];
+  return sid && /^[a-f0-9]{64}$/i.test(sid) ? sid : null;
+}
+
+function _requestHostname(req) {
+  const hostHeader = (req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '';
+  const first = String(hostHeader).split(',')[0].trim().toLowerCase();
+  if (!first) return String((req && req.hostname) || '').toLowerCase();
+  if (first.startsWith('[')) {
+    const end = first.indexOf(']');
+    return end > 0 ? first.slice(0, end + 1) : first;
+  }
+  return first.split(':')[0];
+}
+
+function isLocalhostRequest(req) {
+  const host = _requestHostname(req);
+  return LOCALHOST_NAMES.has(host);
+}
+
+function isHttpsRequest(req) {
+  if (!req) return false;
+  if (req.secure === true) return true;
+  if (req.connection && req.connection.encrypted) return true;
+  const proto = String((req.headers && req.headers['x-forwarded-proto']) || '').split(',')[0].trim().toLowerCase();
+  return proto === 'https';
+}
+
+/**
+ * Enforces HTTPS for all non-localhost requests (Requirement 8).
+ */
+function requireHttpsOutsideLocalhost(req, res, next) {
+  if (process.env.NODE_ENV === 'test') return next();
+  if (isLocalhostRequest(req) || isHttpsRequest(req)) return next();
+  return res.status(403).json({
+    error: {
+      code: 'HTTPS_REQUIRED',
+      message: 'HTTPS is required outside localhost.'
+    }
+  });
+}
+
+function _appendSetCookie(res, cookieStr) {
+  if (!res || typeof res.setHeader !== 'function') return;
+  const prev = typeof res.getHeader === 'function' ? res.getHeader('Set-Cookie') : undefined;
+  if (!prev) {
+    res.setHeader('Set-Cookie', cookieStr);
+  } else if (Array.isArray(prev)) {
+    res.setHeader('Set-Cookie', [...prev, cookieStr]);
+  } else {
+    res.setHeader('Set-Cookie', [String(prev), cookieStr]);
+  }
+}
+
+function _shouldSetSecureFlag(req) {
+  return isHttpsRequest(req) || !isLocalhostRequest(req);
+}
+
+function setSessionCookie(req, res, sessionId, maxAgeSeconds = 8 * 60 * 60) {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(sessionId)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.max(0, Math.floor(Number(maxAgeSeconds) || 0))}`
+  ];
+  if (_shouldSetSecureFlag(req)) parts.push('Secure');
+  _appendSetCookie(res, parts.join('; '));
+}
+
+function clearSessionCookie(req, res) {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0'
+  ];
+  if (_shouldSetSecureFlag(req)) parts.push('Secure');
+  _appendSetCookie(res, parts.join('; '));
+}
+
+/**
+ * Middleware: attaches req.user and req.sapSessionId from the HttpOnly saps4_sid cookie.
+ */
+function applySessionCookie(req, res, next) {
+  if (!req || req._sessionCookieApplied) return next();
+  req._sessionCookieApplied = true;
+  const sid = extractSessionId(req);
+  if (!sid) return next();
+
+  const session = sapSessionStore.getSession(sid);
+  if (!session) {
+    clearSessionCookie(req, res);
+    return next();
+  }
+
+  req.sapSessionId = sid;
+  if (!req.user || req.user._is_anonymous) {
+    const roleMap = {};
+    for (const r of session.roles) roleMap[r] = 1;
+    req.user = new cds.User({
+      id: session.username,
+      roles: roleMap,
+      attr: { logon_name: session.username },
+      sapSessionId: sid
+    });
+    req.user.sapSessionId = sid;
+  } else {
+    req.user.sapSessionId = sid;
+  }
+  return next();
+}
+
+module.exports = {
+  SESSION_COOKIE_NAME,
+  parseCookies,
+  extractSessionId,
+  isLocalhostRequest,
+  isHttpsRequest,
+  requireHttpsOutsideLocalhost,
+  setSessionCookie,
+  clearSessionCookie,
+  applySessionCookie
+};

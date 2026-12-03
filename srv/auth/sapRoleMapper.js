@@ -267,7 +267,7 @@ function createRfcFetchDetail(env = process.env) {
   }
 
   const { readUserDetail } = require('../integration/s4hana/admin/UserDetailReader');
-  return (username) => rfc.session((call) => readUserDetail(call, username));
+  return (username) => rfc.session((call) => readUserDetail(call, username), { allowSystemCredentials: true });
 }
 
 module.exports = {

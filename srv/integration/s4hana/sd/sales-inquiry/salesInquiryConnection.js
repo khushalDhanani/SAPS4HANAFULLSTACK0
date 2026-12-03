@@ -1,4 +1,5 @@
 const cds = require('@sap/cds');
+const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 
 /**
@@ -55,7 +56,7 @@ module.exports = {
       throw err;
     }
     try {
-      return await this.s4hanaWL.run(query);
+      return await runRemoteService(this.s4hanaWL, query);
     } catch (error) {
       LOG.error('Error reading data from WL service:', error.message);
       if (!error.status) error.status = 502;
@@ -72,7 +73,7 @@ module.exports = {
       throw err;
     }
     try {
-      return await this.s4hanaFS.run(query);
+      return await runRemoteService(this.s4hanaFS, query);
     } catch (error) {
       LOG.error('Error reading data from FS service:', error.message);
       const err = new Error(`Sales inquiry factsheet data could not be read from SAP S/4HANA: ${error.message}`);
@@ -90,7 +91,7 @@ module.exports = {
       throw err;
     }
     try {
-      return await this.s4hanaSO.run(query);
+      return await runRemoteService(this.s4hanaSO, query);
     } catch (error) {
       LOG.error('Error reading data from SO service:', error.message);
       if (!error.status) error.status = 502;

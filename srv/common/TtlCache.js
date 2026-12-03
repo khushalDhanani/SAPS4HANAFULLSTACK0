@@ -1,8 +1,12 @@
 'use strict';
 
+const { currentCacheScope } = require('../integration/s4hana/SapRequestContext');
+
 /**
  * Lightweight, in-memory TTL (Time-To-Live) cache with LRU eviction and
  * in-flight promise coalescing to eliminate cache stampedes.
+ * Keys are automatically scoped per user session so one user's cached SAP
+ * data never serves another user.
  */
 class TtlCache {
   /**
@@ -15,6 +19,10 @@ class TtlCache {
     this.maxEntries = Math.max(1, Number(maxEntries) || 1000);
     this.map = new Map();
     this.inFlight = new Map();
+  }
+
+  _scopedKey(key) {
+    return `${currentCacheScope()}::${String(key)}`;
   }
 
   /**
@@ -32,17 +40,18 @@ class TtlCache {
    * @returns {any} Value or undefined if not found or expired
    */
   get(key) {
-    const entry = this.map.get(key);
+    const sk = this._scopedKey(key);
+    const entry = this.map.get(sk);
     if (!entry) return undefined;
 
     if (Date.now() > entry.expiresAt) {
-      this.map.delete(key);
+      this.map.delete(sk);
       return undefined;
     }
 
     // Refresh insertion order for LRU behavior
-    this.map.delete(key);
-    this.map.set(key, entry);
+    this.map.delete(sk);
+    this.map.set(sk, entry);
     return entry.value;
   }
 
@@ -55,11 +64,12 @@ class TtlCache {
    * @returns {this}
    */
   set(key, value, ttlMs) {
+    const sk = this._scopedKey(key);
     const ttl = Math.max(1, Number(ttlMs) || this.defaultTtlMs);
     const expiresAt = Date.now() + ttl;
 
-    if (this.map.has(key)) {
-      this.map.delete(key);
+    if (this.map.has(sk)) {
+      this.map.delete(sk);
     } else if (this.map.size >= this.maxEntries) {
       // Evict oldest entry (first item in Map iterator)
       const oldestKey = this.map.keys().next().value;
@@ -68,7 +78,7 @@ class TtlCache {
       }
     }
 
-    this.map.set(key, { value, expiresAt });
+    this.map.set(sk, { value, expiresAt });
     return this;
   }
 
@@ -89,8 +99,9 @@ class TtlCache {
    * @returns {boolean}
    */
   delete(key) {
-    this.inFlight.delete(key);
-    return this.map.delete(key);
+    const sk = this._scopedKey(key);
+    this.inFlight.delete(sk);
+    return this.map.delete(sk);
   }
 
   /**
@@ -117,8 +128,9 @@ class TtlCache {
       return cached;
     }
 
-    if (this.inFlight.has(key)) {
-      return await this.inFlight.get(key);
+    const sk = this._scopedKey(key);
+    if (this.inFlight.has(sk)) {
+      return await this.inFlight.get(sk);
     }
 
     const promise = (async () => {
@@ -130,11 +142,11 @@ class TtlCache {
         }
         return val;
       } finally {
-        this.inFlight.delete(key);
+        this.inFlight.delete(sk);
       }
     })();
 
-    this.inFlight.set(key, promise);
+    this.inFlight.set(sk, promise);
     return await promise;
   }
 }

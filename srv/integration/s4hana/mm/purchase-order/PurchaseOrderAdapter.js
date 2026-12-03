@@ -3,6 +3,7 @@ const cds = require('@sap/cds');
 const LOG = require('../../../../common/logger')('purchase-order-adapter');
 const SessionContext = require('../../SessionContext');
 const { S4HttpClient, unansweredWrite } = require('../../S4HttpClient');
+const { runRemoteService } = require('../../SapRequestContext');
 const s4Config = require('../../s4Config');
 const TtlCache = require('../../../../common/TtlCache');
 
@@ -95,7 +96,7 @@ class PurchaseOrderAdapter {
   async readFsData(query) {
     await this.init();
     try {
-      return await this.s4hana.run(query);
+      return await runRemoteService(this.s4hana, query);
     } catch (error) {
       LOG.error('Error reading data from FS service:', error.message);
       throw error;
@@ -108,7 +109,7 @@ class PurchaseOrderAdapter {
       this.s4hanaMaint = await cds.connect.to('MM_PUR_PO_MAINT_V2_SRV');
     }
     try {
-      return await this.s4hanaMaint.run(query);
+      return await runRemoteService(this.s4hanaMaint, query);
     } catch (error) {
       LOG.error('Error reading data from Maint service:', error.message);
       throw error;

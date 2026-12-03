@@ -66,9 +66,6 @@ if (process.env.NODE_ENV !== 'production' && process.env.S4_DESTINATION_URL) {
     for (const service of ['C_PURCHASEORDER_FS_SRV', 'MM_PUR_PO_MAINT_V2_SRV', 'SD_F2370_INQY_WL_SRV', 'SD_F2369_INQY_FS_SRV', 'SD_F1873_SO_WL_SRV']) {
         const credentials = {
             url: `${process.env.S4_DESTINATION_URL}/sap/opu/odata/sap/${service}`,
-            authentication: 'BasicAuthentication',
-            username: process.env.S4_USERNAME,
-            password: process.env.S4_PASSWORD,
             headers: headers
         };
         cds.env.requires[service] = Object.assign(cds.env.requires[service] || { kind: 'odata-v2', model: `srv/external/${service}` }, { credentials });
@@ -86,6 +83,7 @@ if (process.env.NODE_ENV !== 'production' && process.env.S4_DESTINATION_URL) {
 }
 
 const localTokenUtil = require('./srv/auth/localTokenUtil');
+const sessionCookie = require('./srv/auth/sessionCookie');
 
 // Local development bootstrap handlers
 cds.on('bootstrap', (app) => {
@@ -136,6 +134,8 @@ cds.on('bootstrap', (app) => {
     // applyBearerToken caches the verified token on req._verifiedBearerToken to eliminate duplicate
     // HMAC computations when requests later proceed into the CAP OData middleware chain.
     // Full specification: docs/architecture/authentication-middleware-ordering.md
+    app.use(sessionCookie.requireHttpsOutsideLocalhost);
+    app.use(sessionCookie.applySessionCookie);
     app.use(localTokenUtil.applyBearerToken);
 
     // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
@@ -192,6 +192,7 @@ cds.on('serving', (srv) => {
 // ({ before: 'auth' }) evaluates declarative authorization annotations (@(requires: ...)).
 // Reuses req._verifiedBearerToken from Boundary 1 in O(1) time without redundant HMAC SHA-256 calculation.
 // Full specification: docs/architecture/authentication-middleware-ordering.md
+cds.middlewares.add(sessionCookie.applySessionCookie, { before: 'auth' });
 cds.middlewares.add(localTokenUtil.applyBearerToken, { before: 'auth' });
 
 // HTTP Basic with LOCAL_DEV_PASSWORD exists on a development server only (srv/auth/mockUserPasswords.js). There it
