@@ -61,6 +61,23 @@ async function roundTripMaintenanceNotification(baseUrl) {
             });
         });
 
+        await session.page.route('**/odata/v4/notification/getValueHelps*', async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    notificationTypes: [
+                        { code: 'M1', name: 'Maintenance Request', priorityType: 'PM', orderType: 'PM01', catalogProfile: '000000001' },
+                        { code: 'M2', name: 'Malfunction Report', priorityType: 'PM', orderType: 'PM02', catalogProfile: '000000001' }
+                    ],
+                    priorities: [
+                        { code: '1', name: '1-Very high', priorityType: 'PM', startOffset: 0, startUnit: 'D', endOffset: 1, endUnit: 'D', responseSummary: 'Required Start: +0d, Required End: +1d' },
+                        { code: '2', name: '2-High', priorityType: 'PM', startOffset: 0, startUnit: 'D', endOffset: 4, endUnit: 'D', responseSummary: 'Required Start: +0d, Required End: +4d' }
+                    ]
+                })
+            });
+        });
+
         await session.page.route('**/odata/v4/notification/createNotification', async (route) => {
             if (route.request().method() === 'POST') {
                 created = true;

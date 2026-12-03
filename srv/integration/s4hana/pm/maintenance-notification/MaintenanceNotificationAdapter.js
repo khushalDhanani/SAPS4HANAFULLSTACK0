@@ -8,7 +8,6 @@ const TtlCache = require('../../../../common/TtlCache');
 const { PM_NOTIFICATION_TYPES, PM_PRIORITIES } = require('./constants');
 
 const PLANT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant';
-const EQUIPMENT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_EquipmentStdVH';
 const TECH_OBJECT_VH_URL = '/sap/opu/odata/sap/EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject';
 const NOTIF_LIST_URL = '/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification';
 const NOTIF_LIST_SELECT = [
@@ -214,15 +213,79 @@ class MaintenanceNotificationAdapter {
     }
 
     /**
-     * Returns verified PM notification types and priorities.
+     * Returns live PM notification types (TQ80/TQ80_T where QMTYP='01') and
+     * priorities by priority type (T356/T356_T) from SAP S/4HANA (READ-ONLY).
      *
-     * @returns {{ notificationTypes: Array<object>, priorities: Array<object> }}
+     * @returns {Promise<{ notificationTypes: Array<object>, priorities: Array<object> }>}
      */
-    getValueHelps() {
-        return {
-            notificationTypes: Object.entries(PM_NOTIFICATION_TYPES).map(([code, name]) => ({ code, name })),
-            priorities: Object.entries(PM_PRIORITIES).map(([code, name]) => ({ code, name }))
-        };
+    async getValueHelps() {
+        const cacheKey = 'valueHelps:pm';
+        const cached = this._vhCache.get(cacheKey);
+        if (cached) return cached;
+
+        if (typeof this._rfc?.readTable !== 'function') {
+            return {
+                notificationTypes: Object.entries(PM_NOTIFICATION_TYPES).map(([code, name]) => ({
+                    code, name, priorityType: code === 'I1' ? '' : 'PM'
+                })),
+                priorities: Object.entries(PM_PRIORITIES).map(([code, name]) => ({
+                    code, name, priorityType: 'PM'
+                }))
+            };
+        }
+
+        const [tq80, tq80t, t356, t356t] = await Promise.all([
+            this._rfc.readTable('TQ80', ['QMART', 'QMTYP', 'RBNR', 'AUART', 'PARGR', 'STSMA', 'ARTPR'], ["QMTYP = '01'"]),
+            this._rfc.readTable('TQ80_T', ['QMART', 'QMARTX'], ["SPRAS = 'E'"]),
+            this._rfc.readTable('T356', ['ARTPR', 'PRIOK', 'TAGBN', 'EHTBG', 'TAGEN', 'EHTEN'], []),
+            this._rfc.readTable('T356_T', ['ARTPR', 'PRIOK', 'PRIOKX'], ["SPRAS = 'E'"])
+        ]);
+
+        const typeTextMap = new Map(tq80t.map((r) => [String(r.QMART || '').trim(), String(r.QMARTX || '').trim()]));
+        const notificationTypes = tq80.map((r) => {
+            const code = String(r.QMART || '').trim();
+            return {
+                code,
+                name: typeTextMap.get(code) || PM_NOTIFICATION_TYPES[code] || code,
+                priorityType: String(r.ARTPR || '').trim(),
+                orderType: String(r.AUART || '').trim(),
+                catalogProfile: String(r.RBNR || '').trim(),
+                partnerProcedure: String(r.PARGR || '').trim(),
+                statusProfile: String(r.STSMA || '').trim()
+            };
+        }).filter((t) => t.code).sort((a, b) => a.code.localeCompare(b.code));
+
+        const prioTextMap = new Map(t356t.map((r) => [
+            `${String(r.ARTPR || '').trim()}|${String(r.PRIOK || '').trim()}`,
+            String(r.PRIOKX || '').trim()
+        ]));
+        const usedPrioTypes = new Set(notificationTypes.map((t) => t.priorityType).filter(Boolean));
+        const priorities = t356
+            .filter((r) => usedPrioTypes.has(String(r.ARTPR || '').trim()))
+            .map((r) => {
+                const priorityType = String(r.ARTPR || '').trim();
+                const code = String(r.PRIOK || '').trim();
+                const startOffset = parseInt(r.TAGBN, 10) || 0;
+                const startUnit = r.EHTBG === 'H' ? 'H' : 'D';
+                const endOffset = parseInt(r.TAGEN, 10) || 0;
+                const endUnit = r.EHTEN === 'H' ? 'H' : 'D';
+                return {
+                    code,
+                    name: prioTextMap.get(`${priorityType}|${code}`) || PM_PRIORITIES[code] || code,
+                    priorityType,
+                    startOffset,
+                    startUnit,
+                    endOffset,
+                    endUnit,
+                    responseSummary: `Required Start: +${startOffset}${startUnit.toLowerCase()}, Required End: +${endOffset}${endUnit.toLowerCase()}`
+                };
+            })
+            .filter((p) => p.code)
+            .sort((a, b) => `${a.priorityType}|${a.code}`.localeCompare(`${b.priorityType}|${b.code}`));
+
+        const result = { notificationTypes, priorities };
+        this._vhCache.set(cacheKey, result);
+        return result;
     }
 
     /**
@@ -252,27 +315,46 @@ class MaintenanceNotificationAdapter {
     }
 
     /**
-     * Searches SAP Equipment (READ-ONLY) via EAM_ORDER_MONITOR/I_EquipmentStdVH.
+     * Searches SAP Equipment (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject,
+     * filtered by Plant when provided and returning its installed Functional Location.
      *
      * @param {string} [query]
-     * @returns {Promise<Array<{ code: string, name: string }>>}
+     * @param {string} [plant]
+     * @returns {Promise<Array<object>>}
      */
-    async searchEquipment(query = '') {
+    async searchEquipment(query = '', plant = '') {
         const q = String(query || '').trim();
-        const cacheKey = `equip:${q.toUpperCase()}`;
+        const p = String(plant || '').trim().toUpperCase();
+        const cacheKey = `equip:${p}:${q.toUpperCase()}`;
         const cached = this._vhCache.get(cacheKey);
         if (cached) return cached;
 
-        const parts = ['$select=Equipment,Equipment_Text', '$top=20', '$format=json'];
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_EQUI'";
+        if (p) {
+            const safePlant = odataString(p);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
         if (q) {
             const safe = odataString(q);
-            parts.push(`$filter=${encodeURIComponent(`substringof(${safe},Equipment) or substringof(${safe},Equipment_Text)`)}`);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},Equipment) or substringof(${safe},TechnicalObjectDescription))`;
         }
-        const res = await this._http.get(`${EQUIPMENT_VH_URL}?${parts.join('&')}`);
-        const rows = (res?.data?.d?.results || []).map((r) => ({
-            code: String(r.Equipment || '').trim(),
-            name: String(r.Equipment_Text || '').trim()
-        })).filter((r) => r.code);
+        const select = [
+            'Equipment', 'TechnicalObjectLabel', 'TechnicalObjectDescription',
+            'MaintenancePlant', 'MaintenancePlanningPlant',
+            'SuperiorTechnicalObjectLabel', 'SuperiorObjIsEquipOrFuncnlLoc', 'SuperiorTechnicalObjectName'
+        ].join(',');
+        const url = `${TECH_OBJECT_VH_URL}?$filter=${encodeURIComponent(filter)}&$select=${select}&$top=20&$format=json`;
+        const res = await this._http.get(url);
+        const rows = (res?.data?.d?.results || []).map((r) => {
+            const hasFl = r.SuperiorObjIsEquipOrFuncnlLoc === 'EAMS_FL';
+            return {
+                code: String(r.TechnicalObjectLabel || r.Equipment || '').trim(),
+                name: String(r.TechnicalObjectDescription || '').trim(),
+                plant: String(r.MaintenancePlant || r.MaintenancePlanningPlant || '').trim(),
+                functionalLocation: hasFl ? String(r.SuperiorTechnicalObjectLabel || '').trim() : '',
+                functionalLocationName: hasFl ? String(r.SuperiorTechnicalObjectName || '').trim() : ''
+            };
+        }).filter((r) => r.code);
         this._vhCache.set(cacheKey, rows);
         return rows;
     }
@@ -281,25 +363,32 @@ class MaintenanceNotificationAdapter {
      * Searches SAP Functional Locations (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject.
      *
      * @param {string} [query]
+     * @param {string} [plant]
      * @returns {Promise<Array<{ code: string, label: string, name: string }>>}
      */
-    async searchFunctionalLocations(query = '') {
+    async searchFunctionalLocations(query = '', plant = '') {
         const q = String(query || '').trim();
-        const cacheKey = `fl:${q.toUpperCase()}`;
+        const p = String(plant || '').trim().toUpperCase();
+        const cacheKey = `fl:${p}:${q.toUpperCase()}`;
         const cached = this._vhCache.get(cacheKey);
         if (cached) return cached;
 
         let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_FL'";
+        if (p) {
+            const safePlant = odataString(p);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
         if (q) {
             const safe = odataString(q);
             filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},TechnicalObject))`;
         }
-        const url = `${TECH_OBJECT_VH_URL}?$filter=${encodeURIComponent(filter)}&$select=TechnicalObject,TechnicalObjectLabel,TechnicalObjectDescription&$top=20&$format=json`;
+        const url = `${TECH_OBJECT_VH_URL}?$filter=${encodeURIComponent(filter)}&$select=TechnicalObject,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant&$top=20&$format=json`;
         const res = await this._http.get(url);
         const rows = (res?.data?.d?.results || []).map((r) => ({
             code: String(r.TechnicalObject || '').trim(),
             label: String(r.TechnicalObjectLabel || r.TechnicalObject || '').trim(),
-            name: String(r.TechnicalObjectDescription || '').trim()
+            name: String(r.TechnicalObjectDescription || '').trim(),
+            plant: String(r.MaintenancePlant || '').trim()
         })).filter((r) => r.code);
         this._vhCache.set(cacheKey, rows);
         return rows;

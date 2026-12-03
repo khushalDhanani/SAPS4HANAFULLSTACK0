@@ -457,6 +457,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-03 17:29 IST — PM Notification Create Form: Live SAP Value Helps & Dependencies — PASS locally
+
+- **Root Causes Found:**
+  1. `MaintenanceNotificationAdapter.getValueHelps()` returned hardcoded `PM_NOTIFICATION_TYPES` and `PM_PRIORITIES` instead of reading SAP `TQ80`/`TQ80_T` (`QMTYP='01'`) and `T356`/`T356_T`.
+  2. `CreateMaintenanceNotification.controller.js` had no selected-type/priority detail display, did not filter priorities by the type's `priorityType` (`ARTPR`), did not clear invalid priority on type change, and `_openValueHelp._fnVhConfirm` bypassed change/dependency handlers.
+  3. `emptyForm()` left `malfunctionStartDate` and `malfunctionStartTime` blank.
+  4. `searchEquipment` queried `EAM_ORDER_MONITOR/I_EquipmentStdVH`, which lacks plant and functional location fields; switched to `EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject` (`TechObjIsEquipOrFuncnlLoc eq 'EAMS_EQUI'`).
+  5. `CreateMaintenanceNotification.controller.js` read `auth>/username` instead of `auth>/user/username`, so `Reported By` never defaulted to the logged-in user.
+- **Files Changed:**
+  - `srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter.js` — Live `getValueHelps()` (`TQ80`, `TQ80_T`, `T356`, `T356_T`), plant-filtered `searchEquipment(query, plant)` returning `functionalLocation`, and plant-filtered `searchFunctionalLocations(query, plant)`.
+  - `srv/pm/maintenance-notification/service.cds` & `service.js` — Extended `ValueHelpOption` and `searchEquipment` / `searchFunctionalLocations` with `plant`.
+  - `app/fiori-app/webapp/modules/pm/maintenance-notification/view/CreateMaintenanceNotification.view.xml` & `controller/CreateMaintenanceNotification.controller.js` — Removed hardcoded type/priority lists, added live Type/Priority details (`ObjectStatus`), filtered priorities by Type's `priorityType` (clearing invalid priority), defaulted `malfunctionStartDate`/`malfunctionStartTime` to local date/time (no UTC shift), defaulted `reportedBy` from `auth>/user/username`, and wired Plant → Equipment → Functional Location cascading updates + loading/no-data/error states.
+  - `test/unit/pm/maintenance-notification/adapterAndService.test.js` & `test/e2e/pm/roundTripMaintenanceNotification.e2e.js` — Updated unit tests and E2E stub.
+- **Executed Validation:**
+  - `npx cds compile srv/ db/` → **PASS**; `npx jest test/unit/pm/ test/integration/maintenanceNotification.test.js` → **PASS** (`6/6` suites, `64/64` tests).
+  - `roundTripMaintenanceNotification.e2e.js` (dry-run) → **PASS**.
+  - Comprehensive Playwright Create form verification (defaults, page reload, Type/Priority refresh + `I1` clearing Priority, empty required validation, Plant `9999` No data, Plant `1120` Equipment VH + stale-response sequence guard, FL auto-fill & blank FL clear, `401` expired session, double-click = 1 POST, redirect) → **PASS**.
+  - Live SAP READ-ONLY adapter verification → **PASS** (`11` PM types from `TQ80`/`TQ80_T`, `4` PM priorities from `T356`/`T356_T`, `20` Plant `1120` equipment with `ALL_1120: true`, `0` equipment for Plant `9999`).
+  - `npm --prefix app/fiori-app run lint` (`ui5lint`) → **PASS**; `npm run lint` → **PASS**; `npm run scan:secrets` → **PASS**; `git diff --check` → **PASS**.
+- **Not Yet Tested:** Live SAP `createNotification` + `IW23` check using the new Plant `1120` / `M2` / `10002347` form fields in a signed-in browser session on `http://localhost:4004` (requires user sign-in on the restarted server).
+
 ### 2026-12-03 17:05 IST — PM Maintenance Notifications List & Create Responsive Fixes — PASS locally
 
 - **Reason:** Eliminate toolbar overflow clipping on `390x844` phone and `768x1024` tablet on `#/pm/maintenance-notifications` and polish wrapping on `#/pm/maintenance-notifications/create`.

@@ -146,7 +146,14 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
             }
         });
 
-        this.on('getValueHelps', () => adapter.getValueHelps());
+        this.on('getValueHelps', async (req) => {
+            try {
+                return await adapter.getValueHelps();
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return req.error(err.status || 502, err.message || 'Failed to load PM value helps from SAP');
+            }
+        });
         this.on('searchPlants', async (req) => {
             try {
                 return await adapter.searchPlants(req.data?.query || '');
@@ -157,7 +164,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
         });
         this.on('searchEquipment', async (req) => {
             try {
-                return await adapter.searchEquipment(req.data?.query || '');
+                return await adapter.searchEquipment(req.data?.query || '', req.data?.plant || '');
             } catch (err) {
                 throwIfTextMustShow(err);
                 return req.error(err.status || 502, err.message || 'Failed to search equipment');
@@ -165,7 +172,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
         });
         this.on('searchFunctionalLocations', async (req) => {
             try {
-                return await adapter.searchFunctionalLocations(req.data?.query || '');
+                return await adapter.searchFunctionalLocations(req.data?.query || '', req.data?.plant || '');
             } catch (err) {
                 throwIfTextMustShow(err);
                 return req.error(err.status || 502, err.message || 'Failed to search functional locations');

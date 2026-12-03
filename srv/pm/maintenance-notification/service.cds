@@ -105,9 +105,22 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
     };
 
     type ValueHelpOption {
-        code  : String(40);
-        label : String(40);
-        name  : String(80);
+        code                   : String(40);
+        label                  : String(40);
+        name                   : String(80);
+        priorityType           : String(2);
+        orderType              : String(4);
+        catalogProfile         : String(9);
+        partnerProcedure       : String(4);
+        statusProfile          : String(8);
+        startOffset            : Integer;
+        startUnit              : String(1);
+        endOffset              : Integer;
+        endUnit                : String(1);
+        responseSummary        : String(60);
+        plant                  : String(4);
+        functionalLocation     : String(40);
+        functionalLocationName : String(60);
     };
 
     type NotificationValueHelps {
@@ -191,10 +204,10 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
     function searchPlants(query: String(40)) returns array of ValueHelpOption;
 
     @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
-    function searchEquipment(query: String(40)) returns array of ValueHelpOption;
+    function searchEquipment(query: String(40), plant: String(4)) returns array of ValueHelpOption;
 
     @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
-    function searchFunctionalLocations(query: String(40)) returns array of ValueHelpOption;
+    function searchFunctionalLocations(query: String(40), plant: String(4)) returns array of ValueHelpOption;
 
     @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function searchUsers(query: String(40)) returns array of ValueHelpOption;

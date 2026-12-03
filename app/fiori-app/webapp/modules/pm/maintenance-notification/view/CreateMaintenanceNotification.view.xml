@@ -55,7 +55,7 @@
                     visible="{= !!${pmCreateNotifView>/successText} }"
                     class="sapUiSmallMarginBottom" />
 
-                <Panel headerText="{i18n>createMaintNotifFormHeader}" busy="{pmCreateNotifView>/busy}" busyIndicatorDelay="0">
+                <Panel headerText="{i18n>createMaintNotifFormHeader}" busy="{= ${pmCreateNotifView>/busy} || ${pmCreateNotifView>/valueHelpBusy} }" busyIndicatorDelay="0">
                     <f:Form id="pmCreateNotifForm" editable="true">
                         <f:layout>
                             <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
@@ -74,6 +74,7 @@
                                                 required="true"
                                                 showValueHelp="true"
                                                 valueHelpRequest=".onValueHelpNotifType"
+                                                change=".onNotifTypeChange"
                                                 showSuggestion="true"
                                                 startSuggestion="0"
                                                 suggestionItemSelected=".onSelectNotifType"
@@ -82,6 +83,14 @@
                                                     <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="" visible="{= !!${pmCreateNotifView>/selectedTypeInfo/summaryText} }">
+                                        <f:fields>
+                                            <ObjectStatus
+                                                id="pmNotifTypeInfo"
+                                                text="{pmCreateNotifView>/selectedTypeInfo/summaryText}"
+                                                state="Information" />
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifDescLabel}">
@@ -102,8 +111,10 @@
                                                 id="selMaintNotifPriority"
                                                 value="{pmCreateNotifView>/form/priority}"
                                                 maxLength="1"
+                                                enabled="{= ${pmCreateNotifView>/priorities}.length > 0 }"
                                                 showValueHelp="true"
                                                 valueHelpRequest=".onValueHelpPriority"
+                                                change=".onPriorityChange"
                                                 showSuggestion="true"
                                                 startSuggestion="0"
                                                 suggestionItemSelected=".onSelectPriority"
@@ -112,6 +123,14 @@
                                                     <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="" visible="{= !!${pmCreateNotifView>/selectedPriorityInfo/summaryText} }">
+                                        <f:fields>
+                                            <ObjectStatus
+                                                id="pmNotifPriorityInfo"
+                                                text="{pmCreateNotifView>/selectedPriorityInfo/summaryText}"
+                                                state="Information" />
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifBreakdownLabel}">
@@ -155,6 +174,7 @@
                                                 required="true"
                                                 showValueHelp="true"
                                                 valueHelpRequest=".onValueHelpPlant"
+                                                change=".onPlantChange"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
                                                 startSuggestion="0"
@@ -179,6 +199,7 @@
                                                 required="true"
                                                 showValueHelp="true"
                                                 valueHelpRequest=".onValueHelpEquipment"
+                                                change=".onEquipmentChange"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
                                                 startSuggestion="1"

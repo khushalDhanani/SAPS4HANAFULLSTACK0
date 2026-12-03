@@ -131,9 +131,43 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         const detail = await adapter.getNotificationDetail('000010000456');
         expect(detail.notificationNumber).toBe('000010000456');
 
-        const vh = adapter.getValueHelps();
+        const vh = await adapter.getValueHelps();
         expect(vh.notificationTypes.some((t) => t.code === 'M1')).toBe(true);
         expect(vh.priorities.map((p) => p.code)).toEqual(['1', '2', '3', '4']);
+    });
+
+    test('getValueHelps reads live SAP TQ80, TQ80_T, T356, and T356_T tables when readTable is available', async () => {
+        const rfc = {
+            session: jest.fn(),
+            readTable: jest.fn(async (table) => {
+                if (table === 'TQ80') return [{ QMART: 'M1', QMTYP: '01', RBNR: '000000001', AUART: 'PM01', PARGR: 'PM', STSMA: '', ARTPR: 'PM' }];
+                if (table === 'TQ80_T') return [{ QMART: 'M1', QMARTX: 'Maintenance Request' }];
+                if (table === 'T356') return [{ ARTPR: 'PM', PRIOK: '2', TAGBN: '00', EHTBG: '', TAGEN: '04', EHTEN: '10' }];
+                if (table === 'T356_T') return [{ ARTPR: 'PM', PRIOK: '2', PRIOKX: '2-High' }];
+                return [];
+            })
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        const vh = await adapter.getValueHelps();
+        expect(vh.notificationTypes).toEqual([{
+            code: 'M1',
+            name: 'Maintenance Request',
+            priorityType: 'PM',
+            orderType: 'PM01',
+            catalogProfile: '000000001',
+            partnerProcedure: 'PM',
+            statusProfile: ''
+        }]);
+        expect(vh.priorities).toEqual([{
+            code: '2',
+            name: '2-High',
+            priorityType: 'PM',
+            startOffset: 0,
+            startUnit: 'D',
+            endOffset: 4,
+            endUnit: 'D',
+            responseSummary: 'Required Start: +0d, Required End: +4d'
+        }]);
     });
 
     test('rolls back when BAPI_ALM_NOTIF_SAVE returns E/A/X', async () => {
@@ -223,17 +257,47 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         const httpClient = {
             get: jest.fn(async (url) => {
                 if (url.includes('I_Plant')) return { data: { d: { results: [{ Plant: '1120', PlantName: 'Genesis' }] } } };
-                if (url.includes('I_EquipmentStdVH')) return { data: { d: { results: [{ Equipment: '10000000', Equipment_Text: 'Pump' }] } } };
-                if (url.includes('C_ObjPgTechnicalObject')) {
-                    return { data: { d: { results: [{ TechnicalObject: '?010', TechnicalObjectLabel: '1120-P08-1', TechnicalObjectDescription: 'First Floor' }] } } };
+                if (url.includes('C_ObjPgTechnicalObject') && url.includes('EAMS_EQUI')) {
+                    return {
+                        data: {
+                            d: {
+                                results: [
+                                    {
+                                        Equipment: '10002347',
+                                        TechnicalObjectLabel: '10002347',
+                                        TechnicalObjectDescription: 'Reactor',
+                                        MaintenancePlant: '1120',
+                                        SuperiorObjIsEquipOrFuncnlLoc: 'EAMS_FL',
+                                        SuperiorTechnicalObjectLabel: '1120-P04-2-N001',
+                                        SuperiorTechnicalObjectName: 'Plant 4'
+                                    },
+                                    {
+                                        Equipment: '10002345',
+                                        TechnicalObjectLabel: '10002345',
+                                        TechnicalObjectDescription: 'Tank',
+                                        MaintenancePlant: '1120',
+                                        SuperiorObjIsEquipOrFuncnlLoc: '',
+                                        SuperiorTechnicalObjectLabel: ''
+                                    }
+                                ]
+                            }
+                        }
+                    };
+                }
+                if (url.includes('C_ObjPgTechnicalObject') && url.includes('EAMS_FL')) {
+                    return { data: { d: { results: [{ TechnicalObject: '?010', TechnicalObjectLabel: '1120-P08-1', TechnicalObjectDescription: 'First Floor', MaintenancePlant: '1120' }] } } };
                 }
                 return { data: { d: { results: [] } } };
             })
         };
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: { session: jest.fn() }, httpClient });
         expect(await adapter.searchPlants('1120')).toEqual([{ code: '1120', name: 'Genesis' }]);
-        expect(await adapter.searchEquipment('1000')).toEqual([{ code: '10000000', name: 'Pump' }]);
-        expect(await adapter.searchFunctionalLocations('1120')).toEqual([{ code: '?010', label: '1120-P08-1', name: 'First Floor' }]);
+        expect(await adapter.searchEquipment('1000', '1120')).toEqual([
+            { code: '10002347', name: 'Reactor', plant: '1120', functionalLocation: '1120-P04-2-N001', functionalLocationName: 'Plant 4' },
+            { code: '10002345', name: 'Tank', plant: '1120', functionalLocation: '', functionalLocationName: '' }
+        ]);
+        expect(httpClient.get.mock.calls[1][0]).toContain("MaintenancePlant%20eq%20'1120'");
+        expect(await adapter.searchFunctionalLocations('1120', '1120')).toEqual([{ code: '?010', label: '1120-P08-1', name: 'First Floor', plant: '1120' }]);
     });
 
     test('searchUsers queries BAPI_USER_GETLIST and filters by username or full name', async () => {
