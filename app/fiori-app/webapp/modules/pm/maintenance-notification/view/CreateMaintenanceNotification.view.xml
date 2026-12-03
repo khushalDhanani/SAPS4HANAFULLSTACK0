@@ -65,12 +65,23 @@
                                 <f:formElements>
                                     <f:FormElement label="{i18n>createMaintNotifTypeLabel}">
                                         <f:fields>
-                                            <Select
+                                            <Input
                                                 id="selMaintNotifType"
-                                                selectedKey="{pmCreateNotifView>/form/notificationType}"
-                                                items="{pmCreateNotifView>/notificationTypes}">
-                                                <core:Item key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code} - {pmCreateNotifView>name}" />
-                                            </Select>
+                                                value="{pmCreateNotifView>/form/notificationType}"
+                                                valueState="{pmCreateNotifView>/validation/notifTypeState}"
+                                                valueStateText="{pmCreateNotifView>/validation/notifTypeText}"
+                                                maxLength="4"
+                                                required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpNotifType"
+                                                showSuggestion="true"
+                                                startSuggestion="0"
+                                                suggestionItemSelected=".onSelectNotifType"
+                                                suggestionItems="{pmCreateNotifView>/notificationTypes}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifDescLabel}">
@@ -87,12 +98,20 @@
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifPriorityLabel}">
                                         <f:fields>
-                                            <Select
+                                            <Input
                                                 id="selMaintNotifPriority"
-                                                selectedKey="{pmCreateNotifView>/form/priority}"
-                                                items="{pmCreateNotifView>/priorities}">
-                                                <core:Item key="{pmCreateNotifView>code}" text="{pmCreateNotifView>name}" />
-                                            </Select>
+                                                value="{pmCreateNotifView>/form/priority}"
+                                                maxLength="1"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpPriority"
+                                                showSuggestion="true"
+                                                startSuggestion="0"
+                                                suggestionItemSelected=".onSelectPriority"
+                                                suggestionItems="{pmCreateNotifView>/priorities}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifBreakdownLabel}">

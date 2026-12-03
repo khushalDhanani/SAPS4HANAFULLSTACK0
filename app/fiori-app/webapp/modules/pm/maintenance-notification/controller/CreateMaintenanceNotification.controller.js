@@ -26,6 +26,8 @@ sap.ui.define([
 
     function emptyValidation() {
         return {
+            notifTypeState: "None",
+            notifTypeText: "",
             descriptionState: "None",
             descriptionText: "",
             plantState: "None",
@@ -169,9 +171,37 @@ sap.ui.define([
             }
         },
 
+        onSelectNotifType: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) {
+                this.getView().getModel("pmCreateNotifView").setProperty("/form/notificationType", oItem.getKey());
+            }
+        },
+
+        onSelectPriority: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) {
+                this.getView().getModel("pmCreateNotifView").setProperty("/form/priority", oItem.getKey());
+            }
+        },
+
         _openValueHelp: function (mCfg) {
             var oModel = this.getView().getModel("pmCreateNotifView");
             var fnLoad = function (sQuery, oDialog) {
+                if (mCfg.localProp) {
+                    var sNeedle = String(sQuery || "").trim().toLowerCase();
+                    var aAll = oModel.getProperty(mCfg.localProp) || [];
+                    var aFiltered = sNeedle
+                        ? aAll.filter(function (r) {
+                            return String(r.code || "").toLowerCase().includes(sNeedle) ||
+                                String(r.name || "").toLowerCase().includes(sNeedle);
+                        })
+                        : aAll;
+                    oModel.setProperty("/vhItems", aFiltered.map(function (r) {
+                        return Object.assign({ displayKey: mCfg.pickValue(r) }, r);
+                    }));
+                    return;
+                }
                 var sUrl = mCfg.path + "(query='" + encodeURIComponent(String(sQuery || "").trim()) + "')";
                 if (oDialog) { oDialog.setBusy(true); }
                 ODataClient.get(sUrl)
@@ -272,6 +302,25 @@ sap.ui.define([
             });
         },
 
+        onValueHelpNotifType: function () {
+            this._openValueHelp({
+                title: "Select Notification Type",
+                localProp: "/notificationTypes",
+                targetProp: "/form/notificationType",
+                clearStateProp: "/validation/notifTypeState",
+                pickValue: function (r) { return r.code || ""; }
+            });
+        },
+
+        onValueHelpPriority: function () {
+            this._openValueHelp({
+                title: "Select Priority",
+                localProp: "/priorities",
+                targetProp: "/form/priority",
+                pickValue: function (r) { return r.code || ""; }
+            });
+        },
+
         onNavBack: function () {
             this.getOwnerComponent().getRouter().navTo("dashboard", { section: "pm" });
         },
@@ -295,6 +344,13 @@ sap.ui.define([
         _validateForm: function (oForm) {
             var oVal = emptyValidation();
             var aErrors = [];
+
+            var sType = String(oForm.notificationType || "").trim().toUpperCase();
+            if (!sType) {
+                oVal.notifTypeState = "Error";
+                oVal.notifTypeText = "Notification Type is required.";
+                aErrors.push("Notification Type is required.");
+            }
 
             var sDesc = String(oForm.description || "").trim();
             if (!sDesc) {
