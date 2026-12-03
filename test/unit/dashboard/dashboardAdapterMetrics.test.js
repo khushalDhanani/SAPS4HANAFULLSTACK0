@@ -32,7 +32,8 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         'LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate': '1078',
         'SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797': '508',
         'SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg': '183',
-        'API_MAINTENANCEORDER;v=2/MaintenanceOrder': '125'
+        'API_MAINTENANCEORDER;v=2/MaintenanceOrder': '125',
+        'API_MAINTNOTIFICATION/MaintenanceNotification': '49662'
     };
 
     const liveSap = (overrides = {}) => jest.fn().mockImplementation((dest, config) => {
@@ -57,11 +58,11 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         jest.restoreAllMocks();
     });
 
-    test('getDashboardMetrics reads all 12 counts live from SAP and reports none unavailable', async () => {
+    test('getDashboardMetrics reads all 13 counts live from SAP and reports none unavailable', async () => {
         const mockExecute = liveSap();
         const metrics = await poAdapter.getDashboardMetrics({ destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute });
 
-        expect(mockExecute).toHaveBeenCalledTimes(12);
+        expect(mockExecute).toHaveBeenCalledTimes(13);
         expect(typeof metrics.asOf).toBe('string');
         expect(new Date(metrics.asOf).getTime()).not.toBeNaN();
         delete metrics.asOf; // read time, asserted above
@@ -78,6 +79,7 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
             customerInvoiceCount: 508,
             customerReturnCount: 183,
             maintenanceOrderCount: 125,
+            maintenanceNotificationCount: 49662,
             unavailable: []
         });
     });
@@ -136,24 +138,24 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, useCache: true };
 
         const metrics1 = await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(12);
+        expect(mockExecute).toHaveBeenCalledTimes(13);
 
         // Second call should return cached object without invoking executeHttpRequest
         const metrics2 = await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(12); // No new calls
+        expect(mockExecute).toHaveBeenCalledTimes(13); // No new calls
         expect(metrics2).toEqual(metrics1);
     });
 
-    test('forceRefresh re-reads all 12 counts, master data counts included', async () => {
+    test('forceRefresh re-reads all 13 counts, master data counts included', async () => {
         poAdapter.clearMetricsCache();
         const mockExecute = liveSap();
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, useCache: true };
 
         await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(12);
+        expect(mockExecute).toHaveBeenCalledTimes(13);
 
         await poAdapter.getDashboardMetrics({ ...opts, forceRefresh: true });
-        expect(mockExecute).toHaveBeenCalledTimes(24);
+        expect(mockExecute).toHaveBeenCalledTimes(26);
     });
 
     test('clearMetricsCache invalidates cached metrics', async () => {
@@ -162,14 +164,14 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, useCache: true };
 
         await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(12);
+        expect(mockExecute).toHaveBeenCalledTimes(13);
 
         poAdapter.clearMetricsCache();
         await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(24);
+        expect(mockExecute).toHaveBeenCalledTimes(26);
     });
 
-    test('coalesces concurrent in-flight getDashboardMetrics calls into a single batch of 12 requests', async () => {
+    test('coalesces concurrent in-flight getDashboardMetrics calls into a single batch of 13 requests', async () => {
         poAdapter.clearMetricsCache();
         let resolveExecute;
         const delayedExecution = new Promise((resolve) => { resolveExecute = resolve; });
@@ -187,8 +189,8 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         resolveExecute();
         const [m1, m2, m3] = await Promise.all([p1, p2, p3]);
 
-        // Only 12 calls executed total (1 single pass), not 3 * 12 = 36
-        expect(mockExecute).toHaveBeenCalledTimes(12);
+        // Only 13 calls executed total (1 single pass), not 3 * 13 = 39
+        expect(mockExecute).toHaveBeenCalledTimes(13);
         expect(m1).toEqual(m2);
         expect(m2).toEqual(m3);
         expect(m1.totalCount).toBe(2729);
@@ -200,26 +202,26 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: failMock, useCache: true, negativeTtlMs: 2000 };
 
         const metrics1 = await poAdapter.getDashboardMetrics(opts);
-        expect(failMock).toHaveBeenCalledTimes(12);
-        expect(metrics1.unavailable.length).toBe(12);
+        expect(failMock).toHaveBeenCalledTimes(13);
+        expect(metrics1.unavailable.length).toBe(13);
         expect(metrics1.error).toContain('500 Internal Server Error');
 
-        // Subsequent call within negative TTL should return cached failure without re-executing 12 calls
+        // Subsequent call within negative TTL should return cached failure without re-executing 13 calls
         const metrics2 = await poAdapter.getDashboardMetrics(opts);
-        expect(failMock).toHaveBeenCalledTimes(12); // No new calls!
+        expect(failMock).toHaveBeenCalledTimes(13); // No new calls!
         expect(metrics2).toEqual(metrics1);
     });
 
-    test('fast-fails on 401 Unauthorized probe and halts remaining 12 calls to avoid SU01 lockouts', async () => {
+    test('fast-fails on 401 Unauthorized probe and halts remaining 13 calls to avoid SU01 lockouts', async () => {
         poAdapter.clearMetricsCache();
         const authFailMock = jest.fn().mockRejectedValue(new Error('HTTP 401 Unauthorized: logon rejected'));
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: authFailMock, useCache: true };
 
         const metrics = await poAdapter.getDashboardMetrics(opts);
 
-        // Crucial: Only the 1st probe call executed, avoiding 12 more 401 errors
+        // Crucial: Only the 1st probe call executed, avoiding 13 more 401 errors
         expect(authFailMock).toHaveBeenCalledTimes(1);
-        expect(metrics.unavailable.length).toBe(12);
+        expect(metrics.unavailable.length).toBe(13);
         expect(metrics.error).toContain('HTTP 401 Unauthorized');
         expect(metrics.totalCount).toBeNull();
         expect(metrics.supplierCount).toBeNull();

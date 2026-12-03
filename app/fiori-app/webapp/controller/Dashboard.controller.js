@@ -70,7 +70,8 @@ sap.ui.define([
         "ordersDueCount",
         "customerInvoiceCount",
         "customerReturnCount",
-        "maintenanceOrderCount"
+        "maintenanceOrderCount",
+        "maintenanceNotificationCount"
     ];
 
     var SECTIONS = ["mm", "sd", "ewm", "pm"];

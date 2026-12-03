@@ -288,9 +288,10 @@
                                         header="{i18n>tileMaintNotifsTitle}"
                                         subheader="{i18n>tileMaintNotifsSub}"
                                         press=".onNavigateToMaintNotifs"
+                                        state="{path: 'dashboardView>/maintenanceNotificationCount', formatter: '.formatTileState'}"
                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileMaintNotifsUnit}">
-                                            <NumericContent icon="sap-icon://notification-2" valueColor="Neutral" />
+                                            <NumericContent value="{path: 'dashboardView>/maintenanceNotificationCount', formatter: '.formatMetricValue'}" icon="sap-icon://notification-2" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                 </HBox>

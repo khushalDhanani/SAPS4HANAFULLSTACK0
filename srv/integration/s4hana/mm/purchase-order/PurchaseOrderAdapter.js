@@ -18,7 +18,9 @@ const DASHBOARD_METRIC_KEYS = [
   'openReservationCount',
   'ordersDueCount',
   'customerInvoiceCount',
-  'customerReturnCount'
+  'customerReturnCount',
+  'maintenanceOrderCount',
+  'maintenanceNotificationCount'
 ];
 
 /**
@@ -302,7 +304,8 @@ class PurchaseOrderAdapter {
         ordersDueCount: () => fetchCount('/sap/opu/odata/sap/LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate?$inlinecount=allpages&$top=1'),
         customerInvoiceCount: () => fetchCount('/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$inlinecount=allpages&$top=1'),
         customerReturnCount: () => fetchCount('/sap/opu/odata/sap/SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg?$inlinecount=allpages&$top=1'),
-        maintenanceOrderCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder')
+        maintenanceOrderCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder'),
+        maintenanceNotificationCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification?$inlinecount=allpages&$top=1&$select=MaintenanceNotification')
       };
 
       const MASTER_DATA_METRIC_KEYS = new Set([
