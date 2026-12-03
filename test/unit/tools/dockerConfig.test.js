@@ -95,4 +95,11 @@ describe('Docker Configuration Integrity', () => {
     expect(envDockerExample).toMatch(/^S4_RFC_DESTINATION_NAME=$/m);
     expect(envDockerExample).toMatch(/^S4_DESTINATION_NAME=S4HANA_PO_API$/m);
   });
+
+  test('docker-compose.yml sets TZ and password expiry schedule defaults for container runs', () => {
+    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
+    expect(compose).toContain('- TZ=${TZ:-Asia/Kolkata}');
+    expect(compose).toContain('- PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}');
+    expect(compose).toContain('- PWD_NOTIFY_TZ=${PWD_NOTIFY_TZ:-Asia/Kolkata}');
+  });
 });

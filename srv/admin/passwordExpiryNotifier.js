@@ -8,6 +8,8 @@ const LOG = require('../common/logger')('password-expiry-notifier');
 const DEFAULT_INTERVAL_SEC = 86400; // 24 hours
 const DEFAULT_EXPIRATION_DAYS = 90;
 const DEFAULT_WARNING_DAYS = 14;
+const DEFAULT_NOTIFY_HOUR = 10;
+const DEFAULT_NOTIFY_TZ = 'Asia/Kolkata';
 
 const recipients = (env = process.env) =>
   String(env.PWD_NOTIFY_TO || env.LOCK_NOTIFY_TO || '')
@@ -31,6 +33,24 @@ const expirationDays = (env = process.env) =>
 
 const warningDays = (env = process.env) =>
   positiveInt(env.SAP_PASSWORD_WARNING_DAYS, DEFAULT_WARNING_DAYS);
+
+function notifyHour(env = process.env) {
+  const raw = env.PWD_NOTIFY_HOUR;
+  if (raw === undefined || String(raw).trim() === '') return DEFAULT_NOTIFY_HOUR;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 23 ? n : DEFAULT_NOTIFY_HOUR;
+}
+
+function notifyTimeZone(env = process.env) {
+  const candidate = String(env.PWD_NOTIFY_TZ || env.TZ || DEFAULT_NOTIFY_TZ).trim() || DEFAULT_NOTIFY_TZ;
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: candidate });
+    return candidate;
+  } catch {
+    LOG.warn('Invalid timezone configured for password expiry monitor, falling back to', DEFAULT_NOTIFY_TZ, ':', candidate);
+    return DEFAULT_NOTIFY_TZ;
+  }
+}
 
 const isWorker = () => (process.env.CF_INSTANCE_INDEX ?? '0') === '0';
 
@@ -192,88 +212,169 @@ async function pollOnce(getAdapter, now = new Date()) {
 }
 
 /**
- * Starts the recurring password expiry check daemon.
-/**
- * Returns milliseconds until the next occurrence of targetHour:00:00.000 local time.
+ * Extracts calendar and clock parts of a Date in the given IANA timezone.
  */
-function msUntilNextRun(targetHour = 10, now = new Date()) {
-  const next = new Date(now.getTime());
-  next.setHours(targetHour, 0, 0, 0);
-  if (next.getTime() <= now.getTime()) {
-    next.setDate(next.getDate() + 1);
-  }
-  return next.getTime() - now.getTime();
-}
+function getZonedParts(date, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date);
 
-/**
- * Starts the daily 10:00 AM password expiry monitor daemon.
- * Does NOT fire on server startup/restart.
- */
-function startJob(getAdapter) {
-  if (timer) return;
-  const interval = pollIntervalSec();
-  if (interval <= 0) {
-    LOG.info('Password expiry monitor daemon is disabled (PWD_POLL_INTERVAL_SEC=0)');
-    return;
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = Number(p.value);
   }
-
-  if (!isWorker()) {
-    LOG.info('Password expiry monitor disabled on secondary Cloud Foundry instance (CF_INSTANCE_INDEX != 0)');
-    return;
-  }
-
-  // The local Docker dev profile runs NODE_ENV=test; PASSWORD_EXPIRY_MONITOR_IN_TEST=1 lets the monitor run there.
-  if (process.env.NODE_ENV === 'test' && String(process.env.PASSWORD_EXPIRY_MONITOR_IN_TEST || '').trim() !== '1') {
-    LOG.info('Password expiry monitor daemon skipped in test environment');
-    return;
-  }
-
-  const targetHour = Number(process.env.PWD_NOTIFY_HOUR ?? 10);
-  const scheduleNext = () => {
-    const delayMs = msUntilNextRun(targetHour);
-    LOG.info('Password expiry monitor scheduled for 10:00 AM daily; next run in', Math.round(delayMs / 1000), 'seconds');
-    timer = setTimeout(() => {
-      timer = null;
-      pollOnce(getAdapter)
-        .catch((err) => LOG.error('Unhandled error in password expiry poll:', err.message))
-        .finally(() => scheduleNext());
-    }, delayMs);
-    if (timer.unref) timer.unref();
+  return {
+    year: map.year,
+    month: map.month,
+    day: map.day,
+    hour: map.hour,
+    minute: map.minute,
+    second: map.second
   };
-
-  scheduleNext();
 }
 
 /**
- * Stops the daemon.
+ * Converts a wall-clock date/time in `timeZone` to a UTC epoch timestamp in ms.
  */
-function stopJob() {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-  }
-}
+    function zonedWallTimeToUtcMs({ year, month, day, hour, minute = 0, second = 0 }, timeZone) {
+      const utcGuess = Date.UTC(year, month - 1, day, hour, minute, second, 0);
+      const zonedAtGuess = getZonedParts(new Date(utcGuess), timeZone);
+      const wallAtGuessUtc = Date.UTC(
+        zonedAtGuess.year,
+        zonedAtGuess.month - 1,
+        zonedAtGuess.day,
+        zonedAtGuess.hour,
+        zonedAtGuess.minute,
+        zonedAtGuess.second,
+        0
+      );
+      let targetUtc = utcGuess - (wallAtGuessUtc - utcGuess);
 
-function monitorStatus() {
-  return lastCycleStatus;
-}
+      // Refine once for DST transitions where offset at targetUtc differs from offset at utcGuess.
+      const zonedAtTarget = getZonedParts(new Date(targetUtc), timeZone);
+      const wallAtTargetUtc = Date.UTC(
+        zonedAtTarget.year,
+        zonedAtTarget.month - 1,
+        zonedAtTarget.day,
+        zonedAtTarget.hour,
+        zonedAtTarget.minute,
+        zonedAtTarget.second,
+        0
+      );
+      if (wallAtTargetUtc !== utcGuess) {
+        targetUtc -= wallAtTargetUtc - utcGuess;
+      }
+      return targetUtc;
+    }
 
-function _resetStatusForTest() {
-  lastCycleStatus = null;
-  running = false;
-}
+    /**
+     * Returns milliseconds until the next occurrence of targetHour:00:00.000 in the configured timezone.
+     */
+    function msUntilNextRun(targetHour = DEFAULT_NOTIFY_HOUR, now = new Date(), timeZone = notifyTimeZone()) {
+      const current = getZonedParts(now, timeZone);
+      let candidateMs = zonedWallTimeToUtcMs(
+        { year: current.year, month: current.month, day: current.day, hour: targetHour },
+        timeZone
+      );
+      if (candidateMs <= now.getTime()) {
+        const tomorrow = new Date(Date.UTC(current.year, current.month - 1, current.day + 1));
+        candidateMs = zonedWallTimeToUtcMs(
+          {
+            year: tomorrow.getUTCFullYear(),
+            month: tomorrow.getUTCMonth() + 1,
+            day: tomorrow.getUTCDate(),
+            hour: targetHour
+          },
+          timeZone
+        );
+      }
+      return candidateMs - now.getTime();
+    }
 
-module.exports = {
-  pollOnce,
-  startJob,
-  stopJob,
-  monitorStatus,
-  _resetStatusForTest,
-  isEnabled,
-  recipients,
-  pollIntervalSec,
-  expirationDays,
-  warningDays,
-  isWorker,
-  formatCycleDate
-};
+    /**
+     * Starts the daily 10:00 AM password expiry monitor daemon.
+     * Does NOT fire on server startup/restart.
+     */
+    function startJob(getAdapter) {
+      if (timer) return;
+      const interval = pollIntervalSec();
+      if (interval <= 0) {
+        LOG.info('Password expiry monitor daemon is disabled (PWD_POLL_INTERVAL_SEC=0)');
+        return;
+      }
+
+      if (!isWorker()) {
+        LOG.info('Password expiry monitor disabled on secondary Cloud Foundry instance (CF_INSTANCE_INDEX != 0)');
+        return;
+      }
+
+      // The local Docker dev profile runs NODE_ENV=test; PASSWORD_EXPIRY_MONITOR_IN_TEST=1 lets the monitor run there.
+      if (process.env.NODE_ENV === 'test' && String(process.env.PASSWORD_EXPIRY_MONITOR_IN_TEST || '').trim() !== '1') {
+        LOG.info('Password expiry monitor daemon skipped in test environment');
+        return;
+      }
+
+      const targetHour = notifyHour();
+      const timeZone = notifyTimeZone();
+      const scheduleNext = () => {
+        const delayMs = msUntilNextRun(targetHour, new Date(), timeZone);
+        LOG.info(
+          `Password expiry monitor scheduled for ${String(targetHour).padStart(2, '0')}:00 (${timeZone}) daily; next run in`,
+          Math.round(delayMs / 1000),
+          'seconds'
+        );
+        timer = setTimeout(() => {
+          timer = null;
+          pollOnce(getAdapter)
+            .catch((err) => LOG.error('Unhandled error in password expiry poll:', err.message))
+            .finally(() => scheduleNext());
+        }, delayMs);
+        if (timer.unref) timer.unref();
+      };
+
+      scheduleNext();
+    }
+
+    /**
+     * Stops the daemon.
+     */
+    function stopJob() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+
+    function monitorStatus() {
+      return lastCycleStatus;
+    }
+
+    function _resetStatusForTest() {
+      lastCycleStatus = null;
+      running = false;
+    }
+
+    module.exports = {
+      pollOnce,
+      startJob,
+      stopJob,
+      monitorStatus,
+      _resetStatusForTest,
+      isEnabled,
+      recipients,
+      pollIntervalSec,
+      expirationDays,
+      warningDays,
+      notifyHour,
+      notifyTimeZone,
+      msUntilNextRun,
+      isWorker,
+      formatCycleDate
+    };

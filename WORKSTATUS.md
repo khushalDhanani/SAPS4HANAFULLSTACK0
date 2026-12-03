@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Current checkout:** `main` (1 clean local commit ahead of `origin/main`, unpushed for user review).
+- **Current checkout:** `main` (uncommitted local changes for password expiry 10:00 AM timezone scheduling; 1 clean local commit ahead of `origin/main`).
+- **Password Expiry Daily 10:00 AM Scheduler Timezone & `PWD_NOTIFY_HOUR` Fix — PASS locally, not deployed (2026-12-03 10:59 IST):** Fixed `msUntilNextRun()` in `srv/admin/passwordExpiryNotifier.js` using OS local time (UTC in Docker/cloud containers, causing 10:00 AM to fire at 15:30 IST) and `Number(process.env.PWD_NOTIFY_HOUR ?? 10)` evaluating empty string `""` to `0` (midnight). Added `notifyHour()`, `notifyTimeZone()` (`PWD_NOTIFY_TZ` → `TZ` → `'Asia/Kolkata'`), and DST-safe IANA timezone scheduling in `msUntilNextRun()`. Added `TZ=${TZ:-Asia/Kolkata}`, `PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}`, and `PWD_NOTIFY_TZ=${PWD_NOTIFY_TZ:-Asia/Kolkata}` to `docker-compose.yml`, documented in `.env.example`, and added unit tests in `test/unit/admin/passwordExpiryNotifier.test.js` and `test/unit/tools/dockerConfig.test.js`. Verified via Jest (`2/2` suites, `36/36` tests PASS), `npm run lint` (0 errors, 0 warnings), `npm run scan:secrets` (0 secrets across 1,126 files), and `git diff --check`. Server rebuild/restart needed to apply on the running server.
 - **Handling Unit Adapter Test Suite Decomposition (Phase 6) — PASS (2026-12-01 17:55 IST):** Decomposed monolithic test suite `test/unit/wm/handlingUnitAdapter.test.js` (551 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `handlingUnitAdapterHelper.js` (40 lines), `handlingUnitAdapter.test.js` (274 lines, 23 tests — read paths: list, detail, hierarchy, valueHelp, statusKpis, serials, labels), `handlingUnitAdapterPlantAuth.test.js` (76 lines, 10 tests — plant authorization across all read paths and create), and `handlingUnitAdapterWrites.test.js` (176 lines, 20 tests — BAPI_HU_* writes, commits, and post-commit read-back resilience). Preserved 100% test coverage (all 53/53 tests pass without regression). Verified via Jest (3/3 suites / 53 tests passed), ESLint (0 errors, 0 warnings), and secret scan (0 secrets across 1,123 files).
 - **E2E Runner Auth Preflight (`test/e2e/runAllE2E.js`) — PASS (2026-12-01 17:52 IST):** Diagnosed 16/21 E2E failures on `/opt/sap` (`1028s` / `614s` timeouts) as `LOCAL_DEV_PASSWORD` / `NODE_ENV=development` mismatch causing `401` -> `basicAuthThrottle` `429` IP lockouts across parallel suites. Verified 20/21 suites pass against a temporary dev server with `NODE_ENV=development`, `LOCAL_DEV_PASSWORD`, and `CDS_CONFIG` (`customerInvoices` performance jitter `5760ms` vs `3765ms`). Added `checkAuthPreflight(baseUrl)` in `test/e2e/runAllE2E.js` to fail fast on `401`/`429` before launching parallel suites, plus unit tests in `test/unit/tools/e2eAuthPreflight.test.js` (3/3 PASS; 18/18 across runner suites) and verified `npm run test:e2e:sap-free` (6/6 PASS).
 - **Backup/Healthcheck Commit Cleanup & `.gitignore` Hardening — PASS (2026-12-01 15:23 IST):** Reset local commit `21996c74` (`backup and health check`) back to `origin/main` (`cb9ffbd2`) without deleting local files, keeping `backups/*` (`config-2026-12-01-1137.tgz` containing `.env` and `certs/server.key`, `db.sqlite.2026-12-01-1134`, `env-before-prod`, `db-2026-12-01-1137.sqlite`, `health.log`) on disk only. Added `backups/` to `.gitignore`, restored `compose.yaml` from `compose.btp.yaml`, kept `backup.sh` and `healthcheck.sh`, and added a `.gitignore` regression test in `test/unit/tools/scanSecrets.test.js`. Verified `npm run scan:secrets` (0 secrets across 1,120 tracked files), `npm run lint` (0 errors, 0 warnings), `npx jest test/unit/tools/scanSecrets.test.js test/unit/tools/dockerConfig.test.js` (2/2 suites, 39/39 tests PASS), `bash -n backup.sh healthcheck.sh`, and `git diff --check`. Left `main` unpushed for user review.
@@ -450,6 +451,25 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-03 10:59 IST — Password Expiry Daily 10:00 AM Scheduler Timezone & `PWD_NOTIFY_HOUR` Fix — PASS locally, not deployed
+
+- **REQUEST:** Diagnose and fix why the daily 10:00 AM password expiry notification schedule does not run at 10:00 AM on the server.
+- **INSPECT:**
+  - `srv/admin/passwordExpiryNotifier.js` (`msUntilNextRun`) used `next.setHours(targetHour, 0, 0, 0)`, which depends on the host/container OS timezone. Neither `Dockerfile` nor `docker-compose.yml` set `TZ`, so Linux/Docker containers defaulting to UTC scheduled `10:00` as `10:00 UTC` (`15:30 IST`).
+  - `Number(process.env.PWD_NOTIFY_HOUR ?? 10)` evaluated `""` to `0` (midnight) when `PWD_NOTIFY_HOUR=` was left empty.
+- **CHANGED:**
+  - `srv/admin/passwordExpiryNotifier.js`: Added `notifyHour()` (strict `0..23` integer parsing defaulting to `10` on empty/invalid values), `notifyTimeZone()` (`PWD_NOTIFY_TZ` → `TZ` → `'Asia/Kolkata'` with `Intl.DateTimeFormat` validation), and IANA timezone-aware `getZonedParts()`, `zonedWallTimeToUtcMs()`, and `msUntilNextRun()` independent of OS timezone; updated `startJob()` log output to include the target hour and timezone.
+  - `docker-compose.yml`: Added `TZ=${TZ:-Asia/Kolkata}`, `PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}`, and `PWD_NOTIFY_TZ=${PWD_NOTIFY_TZ:-Asia/Kolkata}` to `backend.environment`.
+  - `.env.example`: Documented `PWD_NOTIFY_HOUR=10` and `PWD_NOTIFY_TZ=Asia/Kolkata`.
+  - `test/unit/admin/passwordExpiryNotifier.test.js` & `test/unit/tools/dockerConfig.test.js`: Added unit tests for `notifyHour`, `notifyTimeZone`, `msUntilNextRun` across `Asia/Kolkata` and `UTC` (including year/month rollover), and Docker Compose timezone defaults.
+- **TEST IMPACT:** TEST ADDED (`test/unit/admin/passwordExpiryNotifier.test.js`, `test/unit/tools/dockerConfig.test.js`).
+- **VALIDATION:**
+  - `npx jest test/unit/admin/passwordExpiryNotifier.test.js test/unit/tools/dockerConfig.test.js`: PASS (`2/2` suites, `36/36` tests passed).
+  - `npm run lint`: PASS (0 errors, 0 warnings).
+  - `npm run scan:secrets`: PASS (0 secrets across 1,126 tracked files).
+  - `git diff --check`: PASS.
+- **NEXT ACTION:** Rebuild/restart the backend container/server so the updated scheduler takes effect, and confirm `Password expiry monitor scheduled for 10:00 (Asia/Kolkata) daily` in the startup logs (plus `SMTP_HOST` DNS resolution if email delivery is enabled).
 
 ### 2026-12-01 15:23 IST — Backup/Healthcheck Commit Cleanup & `.gitignore` Hardening — PASS
 

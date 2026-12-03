@@ -16,6 +16,9 @@ services:
     environment:
       - NODE_ENV=${NODE_ENV:-development}
       - PORT=4004
+      - TZ=${TZ:-Asia/Kolkata}
+      - PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}
+      - PWD_NOTIFY_TZ=${PWD_NOTIFY_TZ:-Asia/Kolkata}
       - S4_SYSTEM_NAME=${S4_SYSTEM_NAME:-S4HANA_DEV}
       - S4_DESTINATION_URL=${S4_DESTINATION_URL:-https://s4hana.your-company.com:44300}
       - S4_CLIENT=${S4_CLIENT:-220}

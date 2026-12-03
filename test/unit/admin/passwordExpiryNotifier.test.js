@@ -50,6 +50,36 @@ describe('passwordExpiryNotifier pure helpers', () => {
       const date = new Date(Date.UTC(2026, 10, 6)); // Nov 6, 2026
       expect(notifier.formatCycleDate(date)).toBe('20261106');
     });
+
+    test('notifyHour defaults to 10 for unset, empty, or invalid values and accepts 0..23', () => {
+      expect(notifier.notifyHour({})).toBe(10);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: '' })).toBe(10);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: '   ' })).toBe(10);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: 'abc' })).toBe(10);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: '-1' })).toBe(10);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: '24' })).toBe(10);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: '0' })).toBe(0);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: '9' })).toBe(9);
+      expect(notifier.notifyHour({ PWD_NOTIFY_HOUR: '23' })).toBe(23);
+    });
+
+    test('notifyTimeZone prefers PWD_NOTIFY_TZ, falls back to TZ, then Asia/Kolkata', () => {
+      expect(notifier.notifyTimeZone({})).toBe('Asia/Kolkata');
+      expect(notifier.notifyTimeZone({ TZ: 'UTC' })).toBe('UTC');
+      expect(notifier.notifyTimeZone({ TZ: 'UTC', PWD_NOTIFY_TZ: 'America/New_York' })).toBe('America/New_York');
+      expect(notifier.notifyTimeZone({ PWD_NOTIFY_TZ: 'Invalid/Timezone' })).toBe('Asia/Kolkata');
+    });
+
+    test('msUntilNextRun schedules 10:00 AM in the target timezone regardless of OS timezone', () => {
+      // 09:30 AM IST = 04:00:00Z -> 30 min until 10:00 AM IST (04:30:00Z)
+      expect(notifier.msUntilNextRun(10, new Date('2026-12-03T04:00:00.000Z'), 'Asia/Kolkata')).toBe(30 * 60 * 1000);
+      // Exactly 10:00 AM IST = 04:30:00Z -> 24h until next day 10:00 AM IST
+      expect(notifier.msUntilNextRun(10, new Date('2026-12-03T04:30:00.000Z'), 'Asia/Kolkata')).toBe(24 * 60 * 60 * 1000);
+      // Year/month rollover: Dec 31 10:30 AM IST (05:00Z) -> Jan 1 10:00 AM IST (04:30Z) = 23h 30m
+      expect(notifier.msUntilNextRun(10, new Date('2026-12-31T05:00:00.000Z'), 'Asia/Kolkata')).toBe(23.5 * 60 * 60 * 1000);
+      // UTC timezone: 09:00Z -> 1h until 10:00Z
+      expect(notifier.msUntilNextRun(10, new Date('2026-12-03T09:00:00.000Z'), 'UTC')).toBe(60 * 60 * 1000);
+    });
   });
 });
 
