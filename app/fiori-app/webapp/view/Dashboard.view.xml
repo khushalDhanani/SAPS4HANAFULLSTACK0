@@ -277,9 +277,10 @@
                                         header="{i18n>tileMaintOrdersTitle}"
                                         subheader="{i18n>tileMaintOrdersSub}"
                                         press=".onNavigateToMaintenanceOrders"
+                                        state="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatTileState'}"
                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
-                                        <TileContent>
-                                            <ImageContent src="sap-icon://technical-object" />
+                                        <TileContent unit="{i18n>tileMaintOrdersUnit}">
+                                            <NumericContent value="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://technical-object" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                 </HBox>

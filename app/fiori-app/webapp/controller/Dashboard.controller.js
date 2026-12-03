@@ -69,7 +69,8 @@ sap.ui.define([
         "openReservationCount",
         "ordersDueCount",
         "customerInvoiceCount",
-        "customerReturnCount"
+        "customerReturnCount",
+        "maintenanceOrderCount"
     ];
 
     var SECTIONS = ["mm", "sd", "ewm", "pm"];

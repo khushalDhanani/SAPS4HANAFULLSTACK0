@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Current checkout:** `main` (uncommitted local changes for password expiry 10:00 AM timezone scheduling; 1 clean local commit ahead of `origin/main`).
+- **Current checkout:** `main` (uncommitted local changes for PM Maintenance Orders dashboard tile count; pushed `f528b070` to `origin/main`).
+- **PM Dashboard Tile (`#/dashboard/pm`) Live Count — PARTIAL locally (unit-verified, browser E2E & live SAP check pending, not deployed) (2026-12-03 11:15 IST):** Added `maintenanceOrderCount` to `PurchaseOrderAdapter.getDashboardMetrics()` (`/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder`), added `"maintenanceOrderCount"` to `METRIC_KEYS` in `app/fiori-app/webapp/controller/Dashboard.controller.js`, replaced `<ImageContent>` on `#tileMaintOrders` in `app/fiori-app/webapp/view/Dashboard.view.xml` with `<TileContent unit="{i18n>tileMaintOrdersUnit}">` and `<NumericContent value="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatMetricValue'}" ... />` plus `state="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatTileState'}"`, and added `tileMaintOrdersUnit=Orders` to `i18n.properties` and `i18n_en.properties`. Updated `test/unit/dashboard/dashboardAdapterMetrics.test.js` (11 -> 12 metrics). Verified via Jest (`4/4` dashboard suites, `45/45` tests PASS), `npm run lint` (0 errors, 0 warnings), `npm run scan:secrets` (0 secrets across 1,126 files), and `git diff --check`. Browser E2E (`verifyShellScreens.e2e.js` / `verifyPmScreens.e2e.js`) and live SAP verification not yet run.
 - **Password Expiry Daily 10:00 AM Scheduler Timezone & `PWD_NOTIFY_HOUR` Fix — PASS locally, not deployed (2026-12-03 10:59 IST):** Fixed `msUntilNextRun()` in `srv/admin/passwordExpiryNotifier.js` using OS local time (UTC in Docker/cloud containers, causing 10:00 AM to fire at 15:30 IST) and `Number(process.env.PWD_NOTIFY_HOUR ?? 10)` evaluating empty string `""` to `0` (midnight). Added `notifyHour()`, `notifyTimeZone()` (`PWD_NOTIFY_TZ` → `TZ` → `'Asia/Kolkata'`), and DST-safe IANA timezone scheduling in `msUntilNextRun()`. Added `TZ=${TZ:-Asia/Kolkata}`, `PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}`, and `PWD_NOTIFY_TZ=${PWD_NOTIFY_TZ:-Asia/Kolkata}` to `docker-compose.yml`, documented in `.env.example`, and added unit tests in `test/unit/admin/passwordExpiryNotifier.test.js` and `test/unit/tools/dockerConfig.test.js`. Verified via Jest (`2/2` suites, `36/36` tests PASS), `npm run lint` (0 errors, 0 warnings), `npm run scan:secrets` (0 secrets across 1,126 files), and `git diff --check`. Server rebuild/restart needed to apply on the running server.
 - **Handling Unit Adapter Test Suite Decomposition (Phase 6) — PASS (2026-12-01 17:55 IST):** Decomposed monolithic test suite `test/unit/wm/handlingUnitAdapter.test.js` (551 lines) into 3 focused, cohesive suites strictly $\le 300$ lines + 1 shared helper: `handlingUnitAdapterHelper.js` (40 lines), `handlingUnitAdapter.test.js` (274 lines, 23 tests — read paths: list, detail, hierarchy, valueHelp, statusKpis, serials, labels), `handlingUnitAdapterPlantAuth.test.js` (76 lines, 10 tests — plant authorization across all read paths and create), and `handlingUnitAdapterWrites.test.js` (176 lines, 20 tests — BAPI_HU_* writes, commits, and post-commit read-back resilience). Preserved 100% test coverage (all 53/53 tests pass without regression). Verified via Jest (3/3 suites / 53 tests passed), ESLint (0 errors, 0 warnings), and secret scan (0 secrets across 1,123 files).
 - **E2E Runner Auth Preflight (`test/e2e/runAllE2E.js`) — PASS (2026-12-01 17:52 IST):** Diagnosed 16/21 E2E failures on `/opt/sap` (`1028s` / `614s` timeouts) as `LOCAL_DEV_PASSWORD` / `NODE_ENV=development` mismatch causing `401` -> `basicAuthThrottle` `429` IP lockouts across parallel suites. Verified 20/21 suites pass against a temporary dev server with `NODE_ENV=development`, `LOCAL_DEV_PASSWORD`, and `CDS_CONFIG` (`customerInvoices` performance jitter `5760ms` vs `3765ms`). Added `checkAuthPreflight(baseUrl)` in `test/e2e/runAllE2E.js` to fail fast on `401`/`429` before launching parallel suites, plus unit tests in `test/unit/tools/e2eAuthPreflight.test.js` (3/3 PASS; 18/18 across runner suites) and verified `npm run test:e2e:sap-free` (6/6 PASS).
@@ -451,6 +452,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-03 11:15 IST — PM Dashboard Tile (`#/dashboard/pm`) Live Count — PARTIAL locally (unit-verified, browser E2E & live SAP check pending, not deployed)
+
+- **REQUEST:** Fix missing count on `#/dashboard/pm` (`tileMaintOrders`).
+- **INSPECT:**
+  - `app/fiori-app/webapp/view/Dashboard.view.xml` (`#sectionPM` / `#tileMaintOrders`) rendered `<ImageContent src="sap-icon://technical-object" />` instead of `<NumericContent>` bound to `dashboardView`.
+  - `app/fiori-app/webapp/controller/Dashboard.controller.js` (`METRIC_KEYS`) and `srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter.js` (`getDashboardMetrics`) did not include a `maintenanceOrderCount` metric.
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js` already uses `/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder` with `$inlinecount=allpages`.
+- **CHANGED:**
+  - `srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter.js`: Added `maintenanceOrderCount` source to `getDashboardMetrics()` querying `/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder`.
+  - `app/fiori-app/webapp/controller/Dashboard.controller.js`: Added `"maintenanceOrderCount"` to `METRIC_KEYS`.
+  - `app/fiori-app/webapp/view/Dashboard.view.xml`: Updated `#tileMaintOrders` to bind `state` via `.formatTileState` and render `<TileContent unit="{i18n>tileMaintOrdersUnit}">` with `<NumericContent value="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://technical-object" valueColor="Neutral" />`.
+  - `app/fiori-app/webapp/i18n/i18n.properties` & `app/fiori-app/webapp/i18n/i18n_en.properties`: Added `tileMaintOrdersUnit=Orders`.
+  - `test/unit/dashboard/dashboardAdapterMetrics.test.js`: Updated `getDashboardMetrics` suite from 11 to 12 metrics including `API_MAINTENANCEORDER;v=2/MaintenanceOrder`.
+- **TEST IMPACT:** TEST UPDATED (`test/unit/dashboard/dashboardAdapterMetrics.test.js`).
+- **VALIDATION:**
+  - `npx jest test/unit/dashboard/`: PASS (`4/4` suites, `45/45` tests passed).
+  - `npm run lint`: PASS (0 errors, 0 warnings).
+  - `npm run scan:secrets`: PASS (0 secrets across 1,126 tracked files).
+  - `git diff --check`: PASS.
+- **NEXT ACTION:** Commit and push to `origin/main` (if deploying to the server) or run browser E2E (`verifyShellScreens.e2e.js` / `verifyPmScreens.e2e.js`) against a live SAP-connected CAP server to verify the rendered count on `#/dashboard/pm`.
 
 ### 2026-12-03 10:59 IST — Password Expiry Daily 10:00 AM Scheduler Timezone & `PWD_NOTIFY_HOUR` Fix — PASS locally, not deployed
 
