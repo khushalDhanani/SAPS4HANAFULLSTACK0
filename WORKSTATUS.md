@@ -457,6 +457,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-03 17:44 IST — PM Maintenance Notifications List: Remove Duplicate `By <user>` Subtitle — PASS locally
+
+- **Reason:** Avoid showing creator/reporter twice in `#/pm/maintenance-notifications` (once under Description as `By <user>` and once in the `Created By` column).
+- **Files Changed:**
+  - `app/fiori-app/webapp/modules/pm/maintenance-notification/view/MaintenanceNotifications.view.xml` — Replaced Description `<ObjectIdentifier>` (`By ${reportedBy}`) with `<Text text="{pmMaintNotifsView>description}" />`.
+- **Executed Validation:**
+  - `npm --prefix app/fiori-app run lint` (`ui5lint`) → **PASS** (0 findings); `npm run lint` → **PASS** (0 errors); `git diff --check` → **PASS**; `roundTripMaintenanceNotification.e2e.js` (dry-run) → **PASS**.
+
 ### 2026-12-03 17:38 IST — PM Create Form: Type/Priority Inline Placement, Clean Labels & Manual Equipment FL Lookup — PASS locally
 
 - **Reason:** Display concise Type details (`<Name> · Order Type: <AUART>`) and Priority details (`<Priority> · Required: <Start> – <End>`) directly below their respective fields, and auto-fill Functional Location on both ValueHelp and manual Equipment entry (with stale-response guard and no-location message).

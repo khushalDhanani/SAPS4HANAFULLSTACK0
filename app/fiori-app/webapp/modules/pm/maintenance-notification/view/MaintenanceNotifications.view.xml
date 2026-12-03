@@ -147,9 +147,7 @@
                                     title="{pmMaintNotifsView>notificationNumber}"
                                     text="{= ${pmMaintNotifsView>plant} ? 'Plant ' + ${pmMaintNotifsView>plant} : '' }" />
                                 <Text text="{pmMaintNotifsView>notificationType}" />
-                                <ObjectIdentifier
-                                    title="{pmMaintNotifsView>description}"
-                                    text="{= ${pmMaintNotifsView>reportedBy} ? 'By ' + ${pmMaintNotifsView>reportedBy} : '' }" />
+                                <Text text="{pmMaintNotifsView>description}" />
                                 <ObjectIdentifier
                                     title="{pmMaintNotifsView>technicalObjectDisplay}"
                                     text="{pmMaintNotifsView>technicalObjectDesc}" />
