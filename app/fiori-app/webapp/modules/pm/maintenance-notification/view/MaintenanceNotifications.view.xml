@@ -1,0 +1,169 @@
+<mvc:View
+    controllerName="saps4hana.fiori.modules.pm.maintenance-notification.controller.MaintenanceNotifications"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    displayBlock="true">
+
+    <Page id="pmMaintNotifsPage" showHeader="false" backgroundDesign="Solid" class="sapUiSizeCompact">
+        <content>
+            <VBox class="sapUiResponsiveMargin" width="auto">
+
+                <!-- Page header with Create Notification CTA -->
+                <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiTinyMarginBottom">
+                    <VBox>
+                        <Title text="{i18n>maintNotifsTitle}" level="H3" titleStyle="H4" />
+                        <Text text="{i18n>maintNotifsSubtitle}" class="textMuted" />
+                    </VBox>
+                    <Button
+                        id="btnMaintNotifsCreate"
+                        text="{i18n>maintNotifsCreateBtn}"
+                        type="Emphasized"
+                        icon="sap-icon://add"
+                        press=".onCreateNotification" />
+                </HBox>
+
+                <!-- KPI strip -->
+                <HBox
+                    id="pmMaintNotifsKpiRow"
+                    wrap="Wrap"
+                    alignItems="Baseline"
+                    class="huKpiStrip sapUiTinyMarginBottom"
+                    visible="{= ${pmMaintNotifsView>/busy} || ${pmMaintNotifsView>/totalCount} !== null }">
+                    <HBox alignItems="Baseline" class="huKpiItem">
+                        <Label text="{i18n>maintNotifsKpiTotal}" class="sapUiTinyText sapUiTinyMarginEnd textMuted" />
+                        <Text text="{path: 'pmMaintNotifsView>/totalCount', formatter: '.formatCount'}" class="fontBold" />
+                    </HBox>
+                </HBox>
+
+                <!-- Error banner -->
+                <MessageStrip
+                    id="pmMaintNotifsError"
+                    visible="{= !!${pmMaintNotifsView>/errorMessage} }"
+                    text="{pmMaintNotifsView>/errorMessage}"
+                    type="Error"
+                    showIcon="true"
+                    class="sapUiSmallMarginTop" />
+
+                <!-- Main table -->
+                <Table
+                    id="pmMaintNotifsTable"
+                    items="{pmMaintNotifsView>/items}"
+                    noDataText="{i18n>maintNotifsNoData}"
+                    sticky="ColumnHeaders,HeaderToolbar"
+                    busy="{pmMaintNotifsView>/busy}"
+                    busyIndicatorDelay="0"
+                    class="sapUiSmallMarginTop">
+                    <headerToolbar>
+                        <OverflowToolbar id="pmMaintNotifsFilterBar">
+                            <Title
+                                id="pmMaintNotifsTableTitle"
+                                text="{= ${pmMaintNotifsView>/filteredCount} !== null ? ${i18n>maintNotifsTitle} + ' (' + ${pmMaintNotifsView>/filteredCountDisplay} + ')' : ${i18n>maintNotifsTitle} }"
+                                level="H4" />
+                            <ToolbarSpacer />
+                            <SearchField
+                                id="pmMaintNotifsSearch"
+                                width="16rem"
+                                placeholder="{i18n>maintNotifsSearchPlaceholder}"
+                                search=".onSearch">
+                                <layoutData>
+                                    <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="10rem" />
+                                </layoutData>
+                            </SearchField>
+                            <Select
+                                id="selMaintNotifsStatus"
+                                selectedKey="{pmMaintNotifsView>/filters/status}"
+                                change=".onFilterChange"
+                                tooltip="{i18n>maintNotifsColStatus}">
+                                <core:Item key="" text="{i18n>maintNotifsAllStatuses}" />
+                                <core:Item key="1" text="{i18n>maintNotifsStatusOutstanding}" />
+                                <core:Item key="3" text="{i18n>maintNotifsStatusInProcess}" />
+                                <core:Item key="4" text="{i18n>maintNotifsStatusCompleted}" />
+                                <core:Item key="2" text="{i18n>maintNotifsStatusPostponed}" />
+                                <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
+                            </Select>
+                            <Select
+                                id="selMaintNotifsPriority"
+                                selectedKey="{pmMaintNotifsView>/filters/priority}"
+                                change=".onFilterChange"
+                                tooltip="{i18n>maintNotifsColPriority}">
+                                <core:Item key="" text="{i18n>maintNotifsAllPriorities}" />
+                                <core:Item key="1" text="1-Very high" />
+                                <core:Item key="2" text="2-High" />
+                                <core:Item key="3" text="3-Medium" />
+                                <core:Item key="4" text="4-Low" />
+                                <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
+                            </Select>
+                            <Button
+                                id="pmMaintNotifsLoadMore"
+                                icon="sap-icon://download"
+                                text="{i18n>maintNotifsLoadMore}"
+                                visible="{pmMaintNotifsView>/canLoadMore}"
+                                press=".onLoadMore"
+                                enabled="{= !${pmMaintNotifsView>/busy} }">
+                                <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
+                            </Button>
+                            <Button
+                                id="pmMaintNotifsRefresh"
+                                icon="sap-icon://refresh"
+                                tooltip="{i18n>maintNotifsRefreshTooltip}"
+                                press=".onRefresh"
+                                enabled="{= !${pmMaintNotifsView>/busy} }">
+                                <layoutData><OverflowToolbarLayoutData priority="High" /></layoutData>
+                            </Button>
+                        </OverflowToolbar>
+                    </headerToolbar>
+                    <columns>
+                        <Column>
+                            <Text text="{i18n>maintNotifsColNumber}" />
+                        </Column>
+                        <Column width="5rem">
+                            <Text text="{i18n>maintNotifsColType}" />
+                        </Column>
+                        <Column>
+                            <Text text="{i18n>maintNotifsColDesc}" />
+                        </Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="{i18n>maintNotifsColTechObj}" />
+                        </Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="{i18n>maintNotifsColPriority}" />
+                        </Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="{i18n>maintNotifsColStatus}" />
+                        </Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true">
+                            <Text text="{i18n>maintNotifsColCreatedDate}" />
+                        </Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem>
+                            <cells>
+                                <ObjectIdentifier
+                                    title="{pmMaintNotifsView>notificationNumber}"
+                                    text="{= ${pmMaintNotifsView>plant} ? 'Plant ' + ${pmMaintNotifsView>plant} : '' }" />
+                                <Text text="{pmMaintNotifsView>notificationType}" />
+                                <ObjectIdentifier
+                                    title="{pmMaintNotifsView>description}"
+                                    text="{= ${pmMaintNotifsView>reportedBy} ? 'By ' + ${pmMaintNotifsView>reportedBy} : '' }" />
+                                <ObjectIdentifier
+                                    title="{pmMaintNotifsView>technicalObjectDisplay}"
+                                    text="{pmMaintNotifsView>technicalObjectDesc}" />
+                                <ObjectStatus
+                                    text="{pmMaintNotifsView>priorityText}"
+                                    state="{path: 'pmMaintNotifsView>priority', formatter: '.formatPriorityState'}" />
+                                <ObjectStatus
+                                    text="{pmMaintNotifsView>statusText}"
+                                    state="{path: 'pmMaintNotifsView>status', formatter: '.formatStatusState'}" />
+                                <ObjectIdentifier
+                                    title="{pmMaintNotifsView>createdDate}"
+                                    text="{pmMaintNotifsView>createdTime}" />
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

@@ -6,7 +6,8 @@
 const { runScreens, openSession, openHash, closeBrowser } = require('../support/screenCheck');
 
 const STEPS = [
-    { name: 'Maintenance Orders list', hash: 'pm/maintenance-orders', route: 'maintenanceOrders', needsList: true, expectRows: true }
+    { name: 'Maintenance Orders list', hash: 'pm/maintenance-orders', route: 'maintenanceOrders', needsList: true, expectRows: true },
+    { name: 'Maintenance Notifications list', hash: 'pm/maintenance-notifications', route: 'maintenanceNotifications', needsList: true, expectRows: true }
 ];
 
 async function verifyPmFlow(baseUrl) {

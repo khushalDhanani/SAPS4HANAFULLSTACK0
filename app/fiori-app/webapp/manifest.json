@@ -312,6 +312,11 @@
           "target": "TargetMaintenanceOrders"
         },
         {
+          "name": "maintenanceNotifications",
+          "pattern": "pm/maintenance-notifications",
+          "target": "TargetMaintenanceNotifications"
+        },
+        {
           "name": "createMaintenanceNotification",
           "pattern": "pm/maintenance-notifications/create",
           "target": "TargetCreateMaintenanceNotification"
@@ -420,6 +425,11 @@
           "id": "maintenanceOrders",
           "name": "MaintenanceOrders",
           "path": "saps4hana.fiori.modules.pm.maintenance-order.view"
+        },
+        "TargetMaintenanceNotifications": {
+          "id": "maintenanceNotifications",
+          "name": "MaintenanceNotifications",
+          "path": "saps4hana.fiori.modules.pm.maintenance-notification.view"
         },
         "TargetCreateMaintenanceNotification": {
           "id": "createMaintenanceNotification",

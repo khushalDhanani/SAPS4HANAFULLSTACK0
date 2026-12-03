@@ -79,6 +79,30 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         createdDate        : String(10);
     };
 
+    type NotificationListItem {
+        notificationNumber     : String(12);
+        notificationType       : String(4);
+        description            : String(40);
+        equipment              : String(40);
+        functionalLocation     : String(40);
+        technicalObjectDisplay : String(85);
+        technicalObjectDesc    : String(60);
+        plant                  : String(4);
+        plantName              : String(40);
+        priority               : String(1);
+        priorityText           : String(30);
+        status                 : String(4);
+        statusText             : String(40);
+        createdDate            : String(10);
+        createdTime            : String(8);
+        reportedBy             : String(12);
+    };
+
+    type NotificationListResult {
+        totalCount : Integer;
+        items      : array of NotificationListItem;
+    };
+
     type ValueHelpOption {
         code  : String(40);
         label : String(40);
@@ -173,4 +197,13 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
 
     @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function searchUsers(query: String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    function list(
+        searchQuery : String(100),
+        status      : String(4),
+        priority    : String(1),
+        top         : Integer,
+        skip        : Integer
+    ) returns NotificationListResult;
 }

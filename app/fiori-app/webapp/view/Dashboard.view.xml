@@ -284,13 +284,13 @@
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile
-                                        id="tileCreateMaintNotif"
-                                        header="{i18n>tileCreateMaintNotifTitle}"
-                                        subheader="{i18n>tileCreateMaintNotifSub}"
-                                        press=".onNavigateToCreateMaintNotif"
+                                        id="tileMaintNotifs"
+                                        header="{i18n>tileMaintNotifsTitle}"
+                                        subheader="{i18n>tileMaintNotifsSub}"
+                                        press=".onNavigateToMaintNotifs"
                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
-                                        <TileContent unit="{i18n>tileCreateMaintNotifUnit}">
-                                            <NumericContent icon="sap-icon://add-activity" valueColor="Neutral" />
+                                        <TileContent unit="{i18n>tileMaintNotifsUnit}">
+                                            <NumericContent icon="sap-icon://notification-2" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                 </HBox>

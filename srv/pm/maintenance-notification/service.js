@@ -179,6 +179,14 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return req.error(err.status || 502, err.message || 'Failed to search SAP users');
             }
         });
+        this.on('list', async (req) => {
+            try {
+                return await adapter.listNotifications(req.data || {});
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return req.error(err.status || 502, err.message || 'Failed to list maintenance notifications');
+            }
+        });
 
         return super.init();
     }

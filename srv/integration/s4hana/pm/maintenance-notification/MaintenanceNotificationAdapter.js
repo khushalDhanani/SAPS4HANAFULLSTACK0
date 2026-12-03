@@ -10,6 +10,40 @@ const { PM_NOTIFICATION_TYPES, PM_PRIORITIES } = require('./constants');
 const PLANT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant';
 const EQUIPMENT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_EquipmentStdVH';
 const TECH_OBJECT_VH_URL = '/sap/opu/odata/sap/EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject';
+const NOTIF_LIST_URL = '/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification';
+const NOTIF_LIST_SELECT = [
+    'MaintenanceNotification',
+    'NotificationType',
+    'NotificationText',
+    'TechnicalObject',
+    'TechnicalObjectLabel',
+    'TechnicalObjectDescription',
+    'FunctionalLocation',
+    'FunctionalLocationLabelName',
+    'MaintenancePlanningPlant',
+    'PlantName',
+    'MaintPriority',
+    'MaintPriorityDesc',
+    'NotifProcessingPhase',
+    'NotifProcessingPhaseDesc',
+    'CreationDate',
+    'CreationTime',
+    'ReportedByUser'
+].join(',');
+
+function _parseODataDate(dateVal) {
+    if (!dateVal) return '';
+    const match = String(dateVal).match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
+    if (match) return new Date(parseInt(match[1], 10)).toISOString().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}/.test(String(dateVal))) return String(dateVal).slice(0, 10);
+    return '';
+}
+
+function _parseEdmTime(timeVal) {
+    if (!timeVal) return '';
+    const m = String(timeVal).match(/^PT(\d{2})H(\d{2})M(\d{2})S$/);
+    return m ? `${m[1]}:${m[2]}:${m[3]}` : '';
+}
 const { validateCreateNotification } = require('./validator');
 const {
     mapCreateInputToBapi,
@@ -292,6 +326,78 @@ class MaintenanceNotificationAdapter {
             ? allUsers.filter((u) => u.code.toUpperCase().includes(q) || u.name.toUpperCase().includes(q))
             : allUsers;
         return filtered.slice(0, 20);
+    }
+
+    /**
+     * Lists PM notifications from SAP S/4HANA API_MAINTNOTIFICATION (READ-ONLY).
+     *
+     * @param {object} [params]
+     * @param {string} [params.searchQuery]
+     * @param {string} [params.status]
+     * @param {string} [params.priority]
+     * @param {number} [params.top=25]
+     * @param {number} [params.skip=0]
+     * @returns {Promise<{ totalCount: number, items: Array<object> }>}
+     */
+    async listNotifications(params = {}) {
+        const top = Math.max(1, Math.min(parseInt(params.top, 10) || 25, 200));
+        const skip = Math.max(0, parseInt(params.skip, 10) || 0);
+
+        const clauses = [];
+        const status = String(params.status || '').trim();
+        if (status) clauses.push(`NotifProcessingPhase eq ${odataString(status)}`);
+
+        const priority = String(params.priority || '').trim();
+        if (priority) clauses.push(`MaintPriority eq ${odataString(priority)}`);
+
+        const q = String(params.searchQuery || '').trim();
+        if (q) {
+            const safe = odataString(q);
+            clauses.push(
+                `(substringof(${safe},MaintenanceNotification) or substringof(${safe},NotificationText) or substringof(${safe},TechnicalObjectLabel) or substringof(${safe},FunctionalLocationLabelName))`
+            );
+        }
+
+        const qsParts = [
+            `$select=${NOTIF_LIST_SELECT}`,
+            '$orderby=CreationDate desc,CreationTime desc',
+            `$top=${top}`,
+            `$skip=${skip}`,
+            '$inlinecount=allpages',
+            '$format=json'
+        ];
+        if (clauses.length > 0) {
+            qsParts.push(`$filter=${encodeURIComponent(clauses.join(' and '))}`);
+        }
+
+        const res = await this._http.get(`${NOTIF_LIST_URL}?${qsParts.join('&')}`);
+        const d = res?.data?.d || {};
+        const totalCount = d.__count !== undefined ? parseInt(d.__count, 10) : (d.results || []).length;
+        const items = (d.results || []).map((row) => {
+            const equip = String(row.TechnicalObjectLabel || row.TechnicalObject || '').trim();
+            const fl = String(row.FunctionalLocationLabelName || row.FunctionalLocation || '').trim();
+            const techDisplay = [equip, fl].filter(Boolean).join(' / ');
+            return {
+                notificationNumber: String(row.MaintenanceNotification || '').trim(),
+                notificationType: String(row.NotificationType || '').trim(),
+                description: String(row.NotificationText || '').trim(),
+                equipment: equip,
+                functionalLocation: fl,
+                technicalObjectDisplay: techDisplay,
+                technicalObjectDesc: String(row.TechnicalObjectDescription || '').trim(),
+                plant: String(row.MaintenancePlanningPlant || '').trim(),
+                plantName: String(row.PlantName || '').trim(),
+                priority: String(row.MaintPriority || '').trim(),
+                priorityText: String(row.MaintPriorityDesc || row.MaintPriority || '').trim(),
+                status: String(row.NotifProcessingPhase || '').trim(),
+                statusText: String(row.NotifProcessingPhaseDesc || row.NotifProcessingPhase || '').trim(),
+                createdDate: _parseODataDate(row.CreationDate),
+                createdTime: _parseEdmTime(row.CreationTime),
+                reportedBy: String(row.ReportedByUser || '').trim()
+            };
+        });
+
+        return { totalCount, items };
     }
 }
 

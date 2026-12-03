@@ -1,0 +1,156 @@
+sap.ui.define([
+    "saps4hana/fiori/controller/BaseController",
+    "sap/ui/model/json/JSONModel",
+    "saps4hana/fiori/service/ODataClient",
+    "sap/m/MessageToast"
+], function (BaseController, JSONModel, ODataClient, MessageToast) {
+    "use strict";
+
+    var BASE_PATH = "/odata/v4/notification";
+    var PAGE_SIZE = 25;
+
+    function encodeODataString(sVal) {
+        return "'" + encodeURIComponent(String(sVal || "").trim().replace(/'/g, "''")) + "'";
+    }
+
+    return BaseController.extend(
+        "saps4hana.fiori.modules.pm.maintenance-notification.controller.MaintenanceNotifications",
+        {
+            onInit: function () {
+                this._requestSeq = 0;
+                this.getView().setModel(new JSONModel({
+                    items: [],
+                    totalCount: null,
+                    filteredCount: null,
+                    filteredCountDisplay: "",
+                    canLoadMore: false,
+                    errorMessage: "",
+                    busy: false,
+                    filters: {
+                        status: "",
+                        priority: ""
+                    }
+                }), "pmMaintNotifsView");
+
+                var oComp = this.getOwnerComponent();
+                var oRouter = oComp && oComp.getRouter ? oComp.getRouter() : null;
+                if (oRouter && oRouter.getRoute("maintenanceNotifications")) {
+                    oRouter.getRoute("maintenanceNotifications").attachPatternMatched(this._onRouteMatched, this);
+                }
+            },
+
+            _onRouteMatched: function () {
+                this._loadData({ skip: 0, append: false });
+            },
+
+            _loadData: function (params) {
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                var bAppend = Boolean(params && params.append);
+                oModel.setProperty("/busy", true);
+                oModel.setProperty("/errorMessage", "");
+
+                var oSearch = this.byId("pmMaintNotifsSearch");
+                var sSearchQuery = oSearch ? oSearch.getValue().trim() : "";
+                var sStatus = oModel.getProperty("/filters/status") || "";
+                var sPriority = oModel.getProperty("/filters/priority") || "";
+
+                var oParams = Object.assign({
+                    top: PAGE_SIZE,
+                    skip: 0,
+                    searchQuery: sSearchQuery,
+                    status: sStatus,
+                    priority: sPriority
+                }, params);
+
+                var aParts = ["top=" + oParams.top, "skip=" + oParams.skip];
+                if (oParams.searchQuery) {
+                    aParts.push("searchQuery=" + encodeODataString(oParams.searchQuery));
+                }
+                if (oParams.status) {
+                    aParts.push("status=" + encodeODataString(oParams.status));
+                }
+                if (oParams.priority) {
+                    aParts.push("priority=" + encodeODataString(oParams.priority));
+                }
+
+                var sUrl = BASE_PATH + "/list(" + aParts.join(",") + ")";
+                var nReqId = ++this._requestSeq;
+                var that = this;
+
+                return ODataClient.get(sUrl).then(function (oResult) {
+                    if (nReqId !== that._requestSeq) {
+                        return;
+                    }
+                    var oData = oResult && oResult.value ? oResult.value : (oResult || {});
+                    var aNewItems = oData.items || [];
+                    var aExisting = bAppend ? (oModel.getProperty("/items") || []) : [];
+                    var aCombined = aExisting.concat(aNewItems);
+                    var nTotal = oData.totalCount !== undefined ? Number(oData.totalCount) : aCombined.length;
+
+                    oModel.setProperty("/items", aCombined);
+                    if (!oParams.searchQuery && !oParams.status && !oParams.priority) {
+                        oModel.setProperty("/totalCount", nTotal);
+                    }
+                    oModel.setProperty("/filteredCount", nTotal);
+                    oModel.setProperty("/filteredCountDisplay", Number(nTotal).toLocaleString());
+                    oModel.setProperty("/canLoadMore", aCombined.length < nTotal && aNewItems.length > 0);
+                    oModel.setProperty("/busy", false);
+                }).catch(function (oErr) {
+                    if (nReqId !== that._requestSeq) {
+                        return;
+                    }
+                    var sFallback = that.getText("maintNotifsLoadError", null, "Unable to load maintenance notifications from SAP S/4HANA.");
+                    oModel.setProperty("/errorMessage", (oErr && oErr.message) || sFallback);
+                    if (!bAppend) {
+                        oModel.setProperty("/items", []);
+                        oModel.setProperty("/filteredCount", null);
+                        oModel.setProperty("/canLoadMore", false);
+                    }
+                    oModel.setProperty("/busy", false);
+                });
+            },
+
+            onCreateNotification: function () {
+                this.getOwnerComponent().getRouter().navTo("createMaintenanceNotification");
+            },
+
+            onSearch: function () {
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onFilterChange: function () {
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onLoadMore: function () {
+                var aItems = this.getView().getModel("pmMaintNotifsView").getProperty("/items") || [];
+                this._loadData({ skip: aItems.length, append: true });
+            },
+
+            onRefresh: function () {
+                var that = this;
+                this._loadData({ skip: 0, append: false }).then(function () {
+                    MessageToast.show(that.getText("maintNotifsRefreshed", null, "Notifications refreshed."));
+                });
+            },
+
+            formatCount: function (vCount) {
+                return vCount !== null && vCount !== undefined ? Number(vCount).toLocaleString() : "-";
+            },
+
+            formatPriorityState: function (sPriority) {
+                if (sPriority === "1") { return "Error"; }
+                if (sPriority === "2") { return "Warning"; }
+                if (sPriority === "3") { return "Information"; }
+                return "None";
+            },
+
+            formatStatusState: function (sStatus) {
+                if (sStatus === "1") { return "Warning"; }
+                if (sStatus === "3") { return "Information"; }
+                if (sStatus === "4") { return "Success"; }
+                return "None";
+            }
+        }
+    );
+});

@@ -251,4 +251,52 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         expect(await adapter.searchUsers('reddy')).toEqual([{ code: 'VSREDDY', name: 'V S Reddy' }]);
         expect(rfc.call).toHaveBeenCalledTimes(1); // second call served from TtlCache
     });
+
+    test('listNotifications queries API_MAINTNOTIFICATION with filters, paging, and date parsing', async () => {
+        const httpClient = {
+            get: jest.fn().mockResolvedValue({
+                data: {
+                    d: {
+                        __count: '2',
+                        results: [{
+                            MaintenanceNotification: '10049728',
+                            NotificationType: 'M1',
+                            NotificationText: 'TEST-KHUSHAL',
+                            TechnicalObject: '000000000010000002',
+                            TechnicalObjectLabel: '10000002',
+                            TechnicalObjectDescription: 'Reactor',
+                            FunctionalLocationLabelName: '1120-P08-1',
+                            MaintenancePlanningPlant: '1120',
+                            MaintPriority: '1',
+                            MaintPriorityDesc: '1-Very high',
+                            NotifProcessingPhase: '1',
+                            NotifProcessingPhaseDesc: 'Outstanding',
+                            CreationDate: '/Date(1796256000000)/',
+                            CreationTime: 'PT12H40M00S',
+                            ReportedByUser: 'KHUSHAL'
+                        }]
+                    }
+                }
+            })
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: { session: jest.fn() }, httpClient });
+        const res = await adapter.listNotifications({ searchQuery: 'KHUSHAL', status: '1', priority: '1', top: 25, skip: 0 });
+        expect(res.totalCount).toBe(2);
+        expect(res.items[0]).toMatchObject({
+            notificationNumber: '10049728',
+            notificationType: 'M1',
+            description: 'TEST-KHUSHAL',
+            technicalObjectDisplay: '10000002 / 1120-P08-1',
+            priorityText: '1-Very high',
+            statusText: 'Outstanding',
+            createdDate: '2026-12-03',
+            createdTime: '12:40:00',
+            reportedBy: 'KHUSHAL'
+        });
+        const calledUrl = httpClient.get.mock.calls[0][0];
+        expect(calledUrl).toContain('API_MAINTNOTIFICATION/MaintenanceNotification');
+        expect(calledUrl).toContain('$orderby=CreationDate desc,CreationTime desc');
+        expect(calledUrl).toContain("NotifProcessingPhase%20eq%20'1'");
+        expect(calledUrl).toContain("MaintPriority%20eq%20'1'");
+    });
 });

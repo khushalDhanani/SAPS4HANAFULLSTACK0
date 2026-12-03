@@ -2,11 +2,12 @@ sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageBox",
+    "sap/m/MessageToast",
     "sap/m/SelectDialog",
     "sap/m/StandardListItem",
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageBox, SelectDialog, StandardListItem, uid, ODataClient) {
+], function (BaseController, JSONModel, MessageBox, MessageToast, SelectDialog, StandardListItem, uid, ODataClient) {
     "use strict";
 
     var DEFAULT_TYPES = [
@@ -322,7 +323,7 @@ sap.ui.define([
         },
 
         onNavBack: function () {
-            this.getOwnerComponent().getRouter().navTo("dashboard", { section: "pm" });
+            this.getOwnerComponent().getRouter().navTo("maintenanceNotifications");
         },
 
         onResetForm: function () {
@@ -420,6 +421,7 @@ sap.ui.define([
                 longText: String(oForm.longText || "").trim()
             };
 
+            var that = this;
             return ODataClient.post("/odata/v4/notification/createNotification", oPayload)
                 .then(function (res) {
                     var oResult = res && res.value ? res.value : res;
@@ -428,7 +430,8 @@ sap.ui.define([
                     oModel.setProperty("/createdNumber", sNum);
                     oModel.setProperty("/successText", sMsg);
                     oModel.setProperty("/form/requestKey", "pm-notif-" + uid());
-                    MessageBox.success(sMsg);
+                    MessageToast.show(sMsg, { closeOnBrowserNavigation: false });
+                    that.getOwnerComponent().getRouter().navTo("maintenanceNotifications");
                 })
                 .catch(function (err) {
                     var sErr = (err && err.message) || "Failed to create maintenance notification in SAP S/4HANA.";

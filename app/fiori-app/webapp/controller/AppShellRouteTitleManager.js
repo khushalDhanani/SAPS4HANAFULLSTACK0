@@ -54,6 +54,8 @@ sap.ui.define([], function () {
                     this._updateShell("maintenanceOrders");
                 } else if (sHash.indexOf("pm/maintenance-notifications/create") === 0) {
                     this._updateShell("createMaintenanceNotification");
+                } else if (sHash.indexOf("pm/maintenance-notifications") === 0) {
+                    this._updateShell("maintenanceNotifications");
                 }
             },
 
@@ -156,6 +158,10 @@ sap.ui.define([], function () {
                         break;
                     case "maintenanceOrders":
                         sTitle = oBundle ? oBundle.getText("maintOrdersShellTitle") : "Maintenance Orders";
+                        bShowNav = true;
+                        break;
+                    case "maintenanceNotifications":
+                        sTitle = oBundle ? oBundle.getText("maintNotifsTitle") : "Maintenance Notifications";
                         bShowNav = true;
                         break;
                     case "createMaintenanceNotification":
