@@ -1,0 +1,179 @@
+'use strict';
+
+const cds = require('@sap/cds');
+const { throwIfTextMustShow } = require('../../common/visibleError');
+const LOG = require('../../common/logger')('maintenance-notification-service');
+const MaintenanceNotificationAdapter = require('../../integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+
+const AUDIT_ENTITY = 'saps4hana.pm.NotificationAudit';
+
+/**
+ * CAP Service Handler for SAP PM Notification Creation (BAPI_ALM_NOTIF_CREATE).
+ */
+module.exports = class MaintenanceNotificationService extends cds.ApplicationService {
+    async init() {
+        const adapter = new MaintenanceNotificationAdapter();
+
+        const handleCreate = async (req) => {
+            const data = req.data || {};
+            const requestKey = String(data.requestId || data.requestKey || '').trim();
+            const responseRequestId = requestKey || cds.utils.uuid();
+            const userId = req.user?.id || 'anonymous';
+
+            try {
+                if (requestKey && cds.db) {
+                    const existing = await cds.db.run(
+                        cds.ql.SELECT.one.from(AUDIT_ENTITY).where({ requestKey })
+                    );
+                    if (existing) {
+                            if (existing.status === 'CREATED' && existing.notificationNumber) {
+                            return {
+                                success: true,
+                                notificationNumber: existing.notificationNumber,
+                                notificationType: existing.notificationType,
+                                status: 'CREATED',
+                                message: `Duplicate request ignored; SAP notification ${existing.notificationNumber} already created`,
+                                requestId: responseRequestId,
+                                sapMessages: []
+                            };
+                        }
+                        if (existing.status === 'PENDING') {
+                            return req.error(409, 'Notification creation for this requestKey is already in progress');
+                        }
+                        if (existing.status === 'UNCERTAIN_TIMEOUT') {
+                            const reconciled = await this._reconcileUncertain(adapter, existing, responseRequestId);
+                            if (reconciled) return reconciled;
+                            return req.error(409, 'Previous commit timed out and outcome in SAP is uncertain; verify in SAP before retrying with a new requestKey');
+                        }
+                    }
+
+                    const now = new Date().toISOString();
+                    await cds.db.run(
+                        cds.ql.UPSERT.into(AUDIT_ENTITY).entries({
+                            requestKey,
+                            requestId: responseRequestId,
+                            notificationType: String(data.notificationType || '').trim().toUpperCase().slice(0, 4),
+                            notificationNumber: '',
+                            status: 'PENDING',
+                            sapClassification: '',
+                            description: String(data.description || '').trim().slice(0, 40),
+                            plant: String(data.plant || data.planningPlant || '').trim().toUpperCase().slice(0, 4),
+                            equipment: String(data.equipment || '').trim().toUpperCase().slice(0, 18),
+                            functionalLocation: String(data.functionalLocation || '').trim().toUpperCase().slice(0, 30),
+                            sapMessages: '[]',
+                            errorCode: '',
+                            createdBy: userId,
+                            createdAt: now,
+                            completedAt: null,
+                            updatedAt: now
+                        })
+                    );
+                }
+
+                const result = await adapter.createNotification(data, {
+                    failOnWarning: Boolean(data.failOnWarning)
+                });
+
+                if (requestKey && cds.db) {
+                    const hasWarn = (result.sapMessages || []).some((m) => m.type === 'W');
+                    const completedTs = new Date().toISOString();
+                    await cds.db.run(
+                        cds.ql.UPDATE(AUDIT_ENTITY)
+                            .set({
+                                notificationNumber: result.notificationNumber,
+                                notificationType: result.notificationType,
+                                status: 'CREATED',
+                                sapClassification: hasWarn ? 'WARNING' : 'SUCCESS',
+                                sapMessages: JSON.stringify(result.sapMessages || []),
+                                errorCode: '',
+                                completedAt: completedTs,
+                                updatedAt: completedTs
+                            })
+                            .where({ requestKey })
+                    );
+                }
+
+                return {
+                    success: true,
+                    notificationNumber: result.notificationNumber,
+                    notificationType: result.notificationType,
+                    status: result.status,
+                    message: result.message,
+                    requestId: responseRequestId,
+                    sapMessages: result.sapMessages || []
+                };
+            } catch (err) {
+                throwIfTextMustShow(err);
+                if (requestKey && cds.db) {
+                    const status = err?.uncertainCommit ? 'UNCERTAIN_TIMEOUT' : 'FAILED';
+                    const sapMsgs = err?.sapMessages || [];
+                    const hasAbort = sapMsgs.some((m) => m.type === 'A' || m.type === 'X');
+                    const sapClassification = err?.uncertainCommit ? 'TIMEOUT' : (hasAbort ? 'ABORT' : 'ERROR');
+                    const completedTs = new Date().toISOString();
+                    await cds.db.run(
+                        cds.ql.UPDATE(AUDIT_ENTITY)
+                            .set({
+                                notificationNumber: String(err?.candidateNumber || ''),
+                                status,
+                                sapClassification,
+                                sapMessages: JSON.stringify(sapMsgs),
+                                errorCode: String(err?.code || err?.status || 'ERROR').slice(0, 60),
+                                completedAt: completedTs,
+                                updatedAt: completedTs
+                            })
+                            .where({ requestKey })
+                    ).catch((dbErr) => LOG.warn('Failed to update NotificationAudit:', dbErr.message));
+                }
+                return req.error(err.status || 500, err.message || 'SAP S/4HANA notification creation failed');
+            }
+        };
+
+        this.on('createNotification', handleCreate);
+        this.on('createPMNotification', handleCreate);
+
+        this.on('getNotificationDetail', async (req) => {
+            try {
+                const detail = await adapter.getNotificationDetail(req.data?.notificationNumber);
+                if (!detail) return req.error(404, 'Notification not found in SAP S/4HANA');
+                return detail;
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return req.error(err.status || 500, err.message || 'Failed to read notification detail');
+            }
+        });
+
+        this.on('getValueHelps', () => adapter.getValueHelps());
+
+        return super.init();
+    }
+
+    async _reconcileUncertain(adapter, existing, requestId) {
+        if (!existing.notificationNumber) return null;
+        try {
+            const detail = await adapter.getNotificationDetail(existing.notificationNumber);
+            if (detail && detail.notificationNumber) {
+                await cds.db.run(
+                    cds.ql.UPDATE(AUDIT_ENTITY)
+                        .set({
+                            status: 'CREATED',
+                            errorCode: '',
+                            updatedAt: new Date().toISOString()
+                        })
+                        .where({ requestKey: existing.requestKey })
+                );
+                return {
+                    success: true,
+                    notificationNumber: detail.notificationNumber,
+                    notificationType: detail.notificationType || existing.notificationType,
+                    status: 'CREATED',
+                    message: `Reconciled: SAP notification ${detail.notificationNumber} was committed`,
+                    requestId: requestId || existing.requestKey,
+                    sapMessages: []
+                };
+            }
+        } catch (err) {
+            LOG.warn('Reconciliation check for', existing.notificationNumber, 'did not confirm persistence:', err?.message || err);
+        }
+        return null;
+    }
+};

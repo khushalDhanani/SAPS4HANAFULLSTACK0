@@ -283,6 +283,16 @@
                                             <NumericContent value="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://technical-object" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
+                                    <GenericTile
+                                        id="tileCreateMaintNotif"
+                                        header="{i18n>tileCreateMaintNotifTitle}"
+                                        subheader="{i18n>tileCreateMaintNotifSub}"
+                                        press=".onNavigateToCreateMaintNotif"
+                                        class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                        <TileContent unit="{i18n>tileCreateMaintNotifUnit}">
+                                            <NumericContent icon="sap-icon://add-activity" valueColor="Neutral" />
+                                        </TileContent>
+                                    </GenericTile>
                                 </HBox>
                             </VBox>
                         </VBox>

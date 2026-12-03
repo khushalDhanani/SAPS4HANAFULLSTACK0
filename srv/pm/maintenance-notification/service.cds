@@ -1,0 +1,163 @@
+namespace saps4hana.pm;
+
+@(requires: 'authenticated-user')
+service MaintenanceNotificationService @(path: '/odata/v4/notification') {
+
+    type NotificationItemInput {
+        itemKey             : String(4);
+        itemSortNo          : String(4);
+        description         : String(40);
+        damageCodeGroup     : String(8);
+        damageCode          : String(4);
+        objectPartCodeGroup : String(8);
+        objectPartCode      : String(4);
+        equipment           : String(18);
+        functionalLocation  : String(30);
+    };
+
+    type NotificationCauseInput {
+        causeKey       : String(4);
+        causeSortNo    : String(4);
+        itemKey        : String(4);
+        causeText      : String(40);
+        causeCodeGroup : String(8);
+        causeCode      : String(4);
+    };
+
+    type NotificationActivityInput {
+        actKey       : String(4);
+        actSortNo    : String(4);
+        actText      : String(40);
+        actCodeGroup : String(8);
+        actCode      : String(4);
+    };
+
+    type NotificationTaskInput {
+        taskKey       : String(4);
+        taskSortNo    : String(4);
+        taskText      : String(40);
+        taskCodeGroup : String(8);
+        taskCode      : String(4);
+        partnerRole   : String(2);
+        partner       : String(12);
+    };
+
+    type NotificationPartnerInput {
+        partnerRole : String(2);
+        partner     : String(12);
+    };
+
+    type SapMessage {
+        type      : String(1);
+        id        : String(20);
+        number    : String(3);
+        message   : String(220);
+        field     : String(30);
+        parameter : String(32);
+    };
+
+    type CreateNotificationResult {
+        success            : Boolean;
+        notificationNumber : String(12);
+        notificationType   : String(4);
+        status             : String(24);
+        message            : String(255);
+        requestId          : String(100);
+        sapMessages        : array of SapMessage;
+    };
+
+    type NotificationDetail {
+        notificationNumber : String(12);
+        notificationType   : String(4);
+        description        : String(40);
+        equipment          : String(18);
+        functionalLocation : String(30);
+        priority           : String(1);
+        planningPlant      : String(4);
+        maintenancePlant   : String(4);
+        orderId            : String(12);
+        createdDate        : String(10);
+    };
+
+    type ValueHelpOption {
+        code : String(10);
+        name : String(60);
+    };
+
+    type NotificationValueHelps {
+        notificationTypes : array of ValueHelpOption;
+        priorities        : array of ValueHelpOption;
+    };
+
+    @(requires: ['Admin', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'])
+    action createNotification(
+        requestKey                : String(100),
+        requestId                 : String(100),
+        notificationType          : String(4),
+        description               : String(40),
+        equipment                 : String(18),
+        functionalLocation        : String(30),
+        priority                  : String(1),
+        plant                     : String(4),
+        planningPlant             : String(4),
+        maintenancePlant          : String(4),
+        plannerGroup              : String(3),
+        workCenter                : String(8),
+        reportedBy                : String(12),
+        orderId                   : String(12),
+        externalNumber            : String(12),
+        malfunctionStartDate      : String(10),
+        malfunctionStartTime      : String(8),
+        breakdown                 : Boolean,
+        breakdownIndicator        : Boolean,
+        longText                  : String,
+        taskDetermination         : Boolean,
+        dontCheckMandatoryPartner : Boolean,
+        sender                    : String(10),
+        failOnWarning             : Boolean,
+        items                     : array of NotificationItemInput,
+        causes                    : array of NotificationCauseInput,
+        activities                : array of NotificationActivityInput,
+        tasks                     : array of NotificationTaskInput,
+        partners                  : array of NotificationPartnerInput
+    ) returns CreateNotificationResult;
+
+    @(requires: ['Admin', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'])
+    action createPMNotification(
+        requestKey                : String(100),
+        requestId                 : String(100),
+        notificationType          : String(4),
+        description               : String(40),
+        equipment                 : String(18),
+        functionalLocation        : String(30),
+        priority                  : String(1),
+        plant                     : String(4),
+        planningPlant             : String(4),
+        maintenancePlant          : String(4),
+        plannerGroup              : String(3),
+        workCenter                : String(8),
+        reportedBy                : String(12),
+        orderId                   : String(12),
+        externalNumber            : String(12),
+        malfunctionStartDate      : String(10),
+        malfunctionStartTime      : String(8),
+        breakdown                 : Boolean,
+        breakdownIndicator        : Boolean,
+        longText                  : String,
+        taskDetermination         : Boolean,
+        dontCheckMandatoryPartner : Boolean,
+        sender                    : String(10),
+        failOnWarning             : Boolean,
+        items                     : array of NotificationItemInput,
+        causes                    : array of NotificationCauseInput,
+        activities                : array of NotificationActivityInput,
+        tasks                     : array of NotificationTaskInput,
+        partners                  : array of NotificationPartnerInput
+    ) returns CreateNotificationResult;
+
+    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    function getNotificationDetail(notificationNumber: String(12)) returns NotificationDetail;
+
+    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    function getValueHelps() returns NotificationValueHelps;
+}

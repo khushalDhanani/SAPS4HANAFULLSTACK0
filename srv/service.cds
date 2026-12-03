@@ -12,3 +12,5 @@ using from './wm/mib-label/service';
 using from './admin/service';
 using from './admin/sap-logs-service';
 using from './pm/maintenance-order/service';
+using from './pm/maintenance-notification/service';
+using from './pm/maintenance-notification/maintenance-service';

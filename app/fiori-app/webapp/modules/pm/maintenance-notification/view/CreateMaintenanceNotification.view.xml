@@ -1,0 +1,194 @@
+<mvc:View
+    controllerName="saps4hana.fiori.modules.pm.maintenance-notification.controller.CreateMaintenanceNotification"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form"
+    displayBlock="true">
+
+    <Page id="pmCreateNotifPage" showHeader="false" backgroundDesign="Solid" class="sapUiSizeCompact">
+        <content>
+            <VBox class="sapUiResponsiveMargin" width="auto">
+
+                <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                    <VBox>
+                        <Title text="{i18n>createMaintNotifTitle}" level="H3" titleStyle="H4" />
+                        <Text text="{i18n>createMaintNotifSubtitle}" class="textMuted" />
+                    </VBox>
+                    <HBox wrap="Wrap">
+                        <Button
+                            id="btnMaintNotifBack"
+                            text="{i18n>createMaintNotifBack}"
+                            type="Transparent"
+                            press=".onNavBack"
+                            class="sapUiTinyMarginEnd" />
+                        <Button
+                            id="btnMaintNotifReset"
+                            text="{i18n>createMaintNotifReset}"
+                            type="Default"
+                            press=".onResetForm"
+                            enabled="{= !${pmCreateNotifView>/busy} }"
+                            class="sapUiTinyMarginEnd" />
+                        <Button
+                            id="btnMaintNotifSubmit"
+                            text="{i18n>createMaintNotifSubmit}"
+                            type="Emphasized"
+                            icon="sap-icon://accept"
+                            press=".onSubmit"
+                            enabled="{= !${pmCreateNotifView>/busy} }" />
+                    </HBox>
+                </HBox>
+
+                <MessageStrip
+                    id="pmCreateNotifErrorStrip"
+                    text="{pmCreateNotifView>/errorText}"
+                    type="Error"
+                    showIcon="true"
+                    visible="{= !!${pmCreateNotifView>/errorText} }"
+                    class="sapUiSmallMarginBottom" />
+
+                <MessageStrip
+                    id="pmCreateNotifSuccessStrip"
+                    text="{pmCreateNotifView>/successText}"
+                    type="Success"
+                    showIcon="true"
+                    visible="{= !!${pmCreateNotifView>/successText} }"
+                    class="sapUiSmallMarginBottom" />
+
+                <Panel headerText="{i18n>createMaintNotifFormHeader}" busy="{pmCreateNotifView>/busy}" busyIndicatorDelay="0">
+                    <f:Form id="pmCreateNotifForm" editable="true">
+                        <f:layout>
+                            <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
+                        </f:layout>
+                        <f:formContainers>
+                            <f:FormContainer title="{i18n>createMaintNotifGeneralGroup}">
+                                <f:formElements>
+                                    <f:FormElement label="{i18n>createMaintNotifTypeLabel}">
+                                        <f:fields>
+                                            <Select
+                                                id="selMaintNotifType"
+                                                selectedKey="{pmCreateNotifView>/form/notificationType}"
+                                                items="{pmCreateNotifView>/notificationTypes}">
+                                                <core:Item key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code} - {pmCreateNotifView>name}" />
+                                            </Select>
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifDescLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintNotifDesc"
+                                                value="{pmCreateNotifView>/form/description}"
+                                                maxLength="40"
+                                                required="true"
+                                                placeholder="{i18n>createMaintNotifDescPlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifPriorityLabel}">
+                                        <f:fields>
+                                            <Select
+                                                id="selMaintNotifPriority"
+                                                selectedKey="{pmCreateNotifView>/form/priority}"
+                                                items="{pmCreateNotifView>/priorities}">
+                                                <core:Item key="{pmCreateNotifView>code}" text="{pmCreateNotifView>name}" />
+                                            </Select>
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifBreakdownLabel}">
+                                        <f:fields>
+                                            <CheckBox id="chkMaintNotifBreakdown" selected="{pmCreateNotifView>/form/breakdownIndicator}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifMalfDateLabel}">
+                                        <f:fields>
+                                            <DatePicker
+                                                id="dpMaintNotifMalfDate"
+                                                value="{pmCreateNotifView>/form/malfunctionStartDate}"
+                                                valueFormat="yyyy-MM-dd"
+                                                displayFormat="medium"
+                                                placeholder="yyyy-MM-dd" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifMalfTimeLabel}">
+                                        <f:fields>
+                                            <TimePicker
+                                                id="tpMaintNotifMalfTime"
+                                                value="{pmCreateNotifView>/form/malfunctionStartTime}"
+                                                valueFormat="HH:mm:ss"
+                                                displayFormat="HH:mm:ss"
+                                                placeholder="HH:mm:ss" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                </f:formElements>
+                            </f:FormContainer>
+
+                            <f:FormContainer title="{i18n>createMaintNotifTechObjGroup}">
+                                <f:formElements>
+                                    <f:FormElement label="{i18n>createMaintNotifPlantLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintNotifPlant"
+                                                value="{pmCreateNotifView>/form/plant}"
+                                                maxLength="4"
+                                                placeholder="{i18n>createMaintNotifPlantPlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifEquipLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintNotifEquip"
+                                                value="{pmCreateNotifView>/form/equipment}"
+                                                maxLength="18"
+                                                placeholder="{i18n>createMaintNotifEquipPlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifFuncLocLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintNotifFuncLoc"
+                                                value="{pmCreateNotifView>/form/functionalLocation}"
+                                                maxLength="30"
+                                                placeholder="{i18n>createMaintNotifFuncLocPlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifReportedByLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintNotifReportedBy"
+                                                value="{pmCreateNotifView>/form/reportedBy}"
+                                                maxLength="12"
+                                                placeholder="{i18n>createMaintNotifReportedByPlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                </f:formElements>
+                            </f:FormContainer>
+
+                            <f:FormContainer title="{i18n>createMaintNotifDetailsGroup}">
+                                <f:formElements>
+                                    <f:FormElement label="{i18n>createMaintNotifOrderLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintNotifOrder"
+                                                value="{pmCreateNotifView>/form/orderId}"
+                                                maxLength="12"
+                                                placeholder="{i18n>createMaintNotifOrderPlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                    <f:FormElement label="{i18n>createMaintNotifLongTextLabel}">
+                                        <f:fields>
+                                            <TextArea
+                                                id="txtMaintNotifLongText"
+                                                value="{pmCreateNotifView>/form/longText}"
+                                                rows="4"
+                                                placeholder="{i18n>createMaintNotifLongTextPlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+                                </f:formElements>
+                            </f:FormContainer>
+                        </f:formContainers>
+                    </f:Form>
+                </Panel>
+
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

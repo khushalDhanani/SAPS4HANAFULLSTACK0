@@ -23,3 +23,6 @@ using from './admin/user-lock';
 
 // Password expiry monitoring (snapshots, milestone tracking, health monitor)
 using from './admin/password-expiry';
+
+// PM Notification idempotency, reconciliation, and audit markers
+using from './pm/maintenance-notification';

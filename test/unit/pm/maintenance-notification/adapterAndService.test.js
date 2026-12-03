@@ -1,0 +1,220 @@
+'use strict';
+
+const MaintenanceNotificationAdapter = require('../../../../srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+
+describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
+    function makeRfc(callImpl) {
+        return {
+            call: jest.fn(callImpl),
+            session: jest.fn(async (fn) => fn(jest.fn(callImpl)))
+        };
+    }
+
+    test('executes CREATE -> SAVE -> COMMIT (WAIT=X) -> GET_DETAIL read-back in one session', async () => {
+        const calls = [];
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm, params) => {
+                calls.push({ fm, params });
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') {
+                    return { NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' }, RETURN: [] };
+                }
+                if (fm === 'BAPI_ALM_NOTIF_SAVE') {
+                    return { NOTIFHEADER: { NOTIF_NO: '000010000456' }, RETURN: [] };
+                }
+                if (fm === 'BAPI_TRANSACTION_COMMIT') {
+                    return { RETURN: {} };
+                }
+                if (fm === 'BAPI_ALM_NOTIF_GET_DETAIL') {
+                    return {
+                        NOTIFHEADER_EXPORT: {
+                            NOTIF_NO: '000010000456',
+                            NOTIF_TYPE: 'M1',
+                            SHORT_TEXT: 'Motor vibration',
+                            PLANPLANT: '1120'
+                        },
+                        RETURN: []
+                    };
+                }
+                return {};
+            }))
+        };
+
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        const result = await adapter.createNotification({
+            notificationType: 'M1',
+            description: 'Motor vibration',
+            plant: '1120'
+        });
+
+        expect(calls.map((c) => c.fm)).toEqual([
+            'BAPI_ALM_NOTIF_CREATE',
+            'BAPI_ALM_NOTIF_SAVE',
+            'BAPI_TRANSACTION_COMMIT',
+            'BAPI_ALM_NOTIF_GET_DETAIL'
+        ]);
+        expect(calls[1].params).toEqual({ NUMBER: '%00000000001' });
+        expect(calls[2].params).toEqual({ WAIT: 'X' });
+        expect(calls[3].params).toEqual({ NUMBER: '000010000456' });
+        expect(result.notificationNumber).toBe('000010000456');
+        expect(result.status).toBe('CREATED');
+    });
+
+    test('rolls back via BAPI_TRANSACTION_ROLLBACK when CREATE returns E/A/X', async () => {
+        const calls = [];
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm) => {
+                calls.push(fm);
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') {
+                    return { RETURN: [{ TYPE: 'E', ID: 'IM', NUMBER: '010', MESSAGE: 'Invalid equipment' }] };
+                }
+                return {};
+            }))
+        };
+
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test' }))
+            .rejects.toMatchObject({ status: 422, message: 'Invalid equipment' });
+        expect(calls).toEqual(['BAPI_ALM_NOTIF_CREATE', 'BAPI_TRANSACTION_ROLLBACK']);
+    });
+
+    test('rolls back when failOnWarning is enabled and CREATE returns W', async () => {
+        const calls = [];
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm) => {
+                calls.push(fm);
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') {
+                    return {
+                        NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' },
+                        RETURN: [{ TYPE: 'W', ID: 'IM', NUMBER: '020', MESSAGE: 'Minor warning' }]
+                    };
+                }
+                return {};
+            }))
+        };
+
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test' }, { failOnWarning: true }))
+            .rejects.toMatchObject({ status: 422, code: 'SAP_WARNING_REJECTED' });
+        expect(calls).toEqual(['BAPI_ALM_NOTIF_CREATE', 'BAPI_TRANSACTION_ROLLBACK']);
+    });
+
+    test('marks commit timeout with uncertainCommit=true and candidateNumber for reconciliation', async () => {
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm) => {
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') return { NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' }, RETURN: [] };
+                if (fm === 'BAPI_ALM_NOTIF_SAVE') return { NOTIFHEADER: { NOTIF_NO: '000010000999' }, RETURN: [] };
+                if (fm === 'BAPI_TRANSACTION_COMMIT') {
+                    throw Object.assign(new Error('RFC call to BAPI_TRANSACTION_COMMIT timed out'), {
+                        status: 504,
+                        code: 'RFC_TIMEOUT',
+                        timedOut: true
+                    });
+                }
+                return {};
+            }))
+        };
+
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test' }))
+            .rejects.toMatchObject({ status: 504, uncertainCommit: true, candidateNumber: '000010000999' });
+    });
+
+    test('getNotificationDetail and getValueHelps return expected shapes', async () => {
+        const rfc = makeRfc(async (fm) => {
+            if (fm === 'BAPI_ALM_NOTIF_GET_DETAIL') {
+                return { NOTIFHEADER_EXPORT: { NOTIF_NO: '000010000456', NOTIF_TYPE: 'M1', SHORT_TEXT: 'Test' }, RETURN: [] };
+            }
+            return {};
+        });
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        const detail = await adapter.getNotificationDetail('000010000456');
+        expect(detail.notificationNumber).toBe('000010000456');
+
+        const vh = adapter.getValueHelps();
+        expect(vh.notificationTypes.some((t) => t.code === 'M1')).toBe(true);
+        expect(vh.priorities.map((p) => p.code)).toEqual(['1', '2', '3', '4']);
+    });
+
+    test('rolls back when BAPI_ALM_NOTIF_SAVE returns E/A/X', async () => {
+        const calls = [];
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm) => {
+                calls.push(fm);
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') return { NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' }, RETURN: [] };
+                if (fm === 'BAPI_ALM_NOTIF_SAVE') {
+                    return { RETURN: [{ TYPE: 'E', ID: 'IM', NUMBER: '050', MESSAGE: 'Save failed in SAP' }] };
+                }
+                return {};
+            }))
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Save error' }))
+            .rejects.toMatchObject({ status: 422, message: 'Save failed in SAP' });
+        expect(calls).toEqual(['BAPI_ALM_NOTIF_CREATE', 'BAPI_ALM_NOTIF_SAVE', 'BAPI_TRANSACTION_ROLLBACK']);
+    });
+
+    test('fails safely when BAPI_TRANSACTION_COMMIT returns E/A/X', async () => {
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm) => {
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') return { NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' }, RETURN: [] };
+                if (fm === 'BAPI_ALM_NOTIF_SAVE') return { NOTIFHEADER: { NOTIF_NO: '000010000456' }, RETURN: [] };
+                if (fm === 'BAPI_TRANSACTION_COMMIT') {
+                    return { RETURN: [{ TYPE: 'E', ID: 'SY', NUMBER: '002', MESSAGE: 'Commit rejected' }] };
+                }
+                return {};
+            }))
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Commit error' }))
+            .rejects.toMatchObject({ status: 502, message: 'Commit rejected' });
+    });
+
+    test('preserves original error if BAPI_TRANSACTION_ROLLBACK itself fails', async () => {
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm) => {
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') {
+                    return { RETURN: [{ TYPE: 'E', ID: 'IM', NUMBER: '011', MESSAGE: 'Original CREATE error' }] };
+                }
+                if (fm === 'BAPI_TRANSACTION_ROLLBACK') {
+                    throw new Error('Rollback transport dropped');
+                }
+                return {};
+            }))
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Rollback fail' }))
+            .rejects.toMatchObject({ status: 422, message: 'Original CREATE error' });
+    });
+
+    test('propagates RFC connection failure cleanly', async () => {
+        const rfc = {
+            session: jest.fn().mockRejectedValue(Object.assign(new Error('RFC_COMMUNICATION_FAILURE'), { status: 503 }))
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Conn error' }))
+            .rejects.toMatchObject({ status: 503, message: 'RFC_COMMUNICATION_FAILURE' });
+    });
+
+    test('allows warning-only SAP response when failOnWarning is false and preserves warning', async () => {
+        const rfc = {
+            session: jest.fn(async (fn) => fn(async (fm) => {
+                if (fm === 'BAPI_ALM_NOTIF_CREATE') {
+                    return {
+                        NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' },
+                        RETURN: [{ TYPE: 'W', ID: 'IM', NUMBER: '021', MESSAGE: 'Non-blocking warning' }]
+                    };
+                }
+                if (fm === 'BAPI_ALM_NOTIF_SAVE') return { NOTIFHEADER: { NOTIF_NO: '000010000457' }, RETURN: [] };
+                if (fm === 'BAPI_TRANSACTION_COMMIT') return { RETURN: {} };
+                if (fm === 'BAPI_ALM_NOTIF_GET_DETAIL') {
+                    return { NOTIFHEADER_EXPORT: { NOTIF_NO: '000010000457', NOTIF_TYPE: 'M1', SHORT_TEXT: 'Warn ok' }, RETURN: [] };
+                }
+                return {};
+            }))
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
+        const res = await adapter.createNotification({ notificationType: 'M1', description: 'Warn ok' });
+        expect(res.notificationNumber).toBe('000010000457');
+        expect(res.sapMessages.some((m) => m.type === 'W' && m.message === 'Non-blocking warning')).toBe(true);
+    });
+});

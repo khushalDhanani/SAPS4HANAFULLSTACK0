@@ -72,6 +72,14 @@
           "annotations": [],
           "odataVersion": "4.0"
         }
+      },
+      "maintenanceNotificationService": {
+        "uri": "/odata/v4/notification/",
+        "type": "OData",
+        "settings": {
+          "annotations": [],
+          "odataVersion": "4.0"
+        }
       }
     }
   },
@@ -160,6 +168,13 @@
       },
       "maintenanceOrder": {
         "dataSource": "maintenanceOrderService",
+        "settings": {
+          "operationMode": "Server",
+          "autoExpandSelect": true
+        }
+      },
+      "maintenanceNotification": {
+        "dataSource": "maintenanceNotificationService",
         "settings": {
           "operationMode": "Server",
           "autoExpandSelect": true
@@ -295,6 +310,11 @@
           "name": "maintenanceOrders",
           "pattern": "pm/maintenance-orders",
           "target": "TargetMaintenanceOrders"
+        },
+        {
+          "name": "createMaintenanceNotification",
+          "pattern": "pm/maintenance-notifications/create",
+          "target": "TargetCreateMaintenanceNotification"
         }
       ],
       "targets": {
@@ -400,6 +420,11 @@
           "id": "maintenanceOrders",
           "name": "MaintenanceOrders",
           "path": "saps4hana.fiori.modules.pm.maintenance-order.view"
+        },
+        "TargetCreateMaintenanceNotification": {
+          "id": "createMaintenanceNotification",
+          "name": "CreateMaintenanceNotification",
+          "path": "saps4hana.fiori.modules.pm.maintenance-notification.view"
         }
       }
     }

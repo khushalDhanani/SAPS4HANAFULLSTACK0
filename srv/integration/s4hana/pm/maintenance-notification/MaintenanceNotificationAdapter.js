@@ -1,0 +1,185 @@
+'use strict';
+
+const LOG = require('../../../../common/logger')('maintenance-notification-adapter');
+const { RfcClient } = require('../../RfcClient');
+const { PM_NOTIFICATION_TYPES, PM_PRIORITIES } = require('./constants');
+const { validateCreateNotification } = require('./validator');
+const {
+    mapCreateInputToBapi,
+    classifyBapiReturn,
+    mapHeaderExportToDomain
+} = require('./mapper');
+
+function _buildSapError(stage, classified, fallbackStatus = 422) {
+    const first = classified.errors[0] || {};
+    const msg = classified.errors.map((e) => e.message).filter(Boolean).join('; ')
+        || `SAP ${stage} failed`;
+    const isAuth = /not authorized|no authorization|S_RFC/i.test(msg);
+    const status = classified.hasSystemAbort ? 502 : (isAuth ? 403 : fallbackStatus);
+    return Object.assign(new Error(msg), {
+        status,
+        code: first.id && first.number ? `${first.id}/${first.number}` : `SAP_${stage.toUpperCase()}_ERROR`,
+        sapMessages: classified.all
+    });
+}
+
+async function _safeRollback(call) {
+    try {
+        await call('BAPI_TRANSACTION_ROLLBACK', {});
+    } catch (rbErr) {
+        LOG.warn('BAPI_TRANSACTION_ROLLBACK failed:', rbErr?.message || rbErr);
+    }
+}
+
+class MaintenanceNotificationAdapter {
+    /**
+     * @param {object} [options]
+     * @param {RfcClient} [options.rfcClient]
+     */
+    constructor(options = {}) {
+        this._rfc = options.rfcClient || new RfcClient();
+    }
+
+    /**
+     * Executes the full PM Notification creation lifecycle inside one SAP RFC LUW session:
+     * validate -> BAPI_ALM_NOTIF_CREATE -> BAPI_ALM_NOTIF_SAVE -> BAPI_TRANSACTION_COMMIT (WAIT='X')
+     * -> BAPI_ALM_NOTIF_GET_DETAIL read-back confirmation.
+     *
+     * @param {object} rawInput
+     * @param {object} [options]
+     * @param {boolean} [options.failOnWarning=false]
+     * @returns {Promise<object>}
+     */
+    async createNotification(rawInput, options = {}) {
+        const input = validateCreateNotification(rawInput);
+        const bapiParams = mapCreateInputToBapi(input);
+        const failOnWarning = Boolean(options.failOnWarning);
+
+        return this._rfc.session(async (call) => {
+            // 1. BAPI_ALM_NOTIF_CREATE
+            const createRes = await call('BAPI_ALM_NOTIF_CREATE', bapiParams);
+            const createReturn = classifyBapiReturn(createRes?.RETURN);
+
+            if (createReturn.hasFailure) {
+                await _safeRollback(call);
+                throw _buildSapError('create', createReturn);
+            }
+            if (failOnWarning && createReturn.warnings.length > 0) {
+                await _safeRollback(call);
+                throw Object.assign(
+                    new Error(createReturn.warnings.map((w) => w.message).join('; ')),
+                    { status: 422, code: 'SAP_WARNING_REJECTED', sapMessages: createReturn.all }
+                );
+            }
+
+            const tempNumber = String(createRes?.NOTIFHEADER_EXPORT?.NOTIF_NO || '').trim();
+            if (!tempNumber) {
+                await _safeRollback(call);
+                throw Object.assign(
+                    new Error('BAPI_ALM_NOTIF_CREATE did not return a notification number'),
+                    { status: 502, code: 'SAP_MISSING_NOTIF_NO', sapMessages: createReturn.all }
+                );
+            }
+
+            // 2. BAPI_ALM_NOTIF_SAVE
+            const saveRes = await call('BAPI_ALM_NOTIF_SAVE', { NUMBER: tempNumber });
+            const saveReturn = classifyBapiReturn(saveRes?.RETURN);
+            if (saveReturn.hasFailure) {
+                await _safeRollback(call);
+                throw _buildSapError('save', saveReturn);
+            }
+
+            const savedNumber = String(saveRes?.NOTIFHEADER?.NOTIF_NO || tempNumber).trim();
+            if (!savedNumber || savedNumber.startsWith('%')) {
+                await _safeRollback(call);
+                throw Object.assign(
+                    new Error('BAPI_ALM_NOTIF_SAVE did not return a permanent SAP notification number'),
+                    { status: 502, code: 'SAP_UNCONFIRMED_NOTIF_NO', sapMessages: [...createReturn.all, ...saveReturn.all] }
+                );
+            }
+
+            // 3. BAPI_TRANSACTION_COMMIT (WAIT = 'X')
+            let commitRes;
+            try {
+                commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            } catch (commitErr) {
+                if (commitErr && (commitErr.timedOut || commitErr.code === 'RFC_TIMEOUT')) {
+                    commitErr.uncertainCommit = true;
+                    commitErr.candidateNumber = savedNumber;
+                }
+                throw commitErr;
+            }
+
+            const commitReturn = classifyBapiReturn(commitRes?.RETURN);
+            if (commitReturn.hasFailure) {
+                throw _buildSapError('commit', commitReturn, 502);
+            }
+
+            // 4. Read-back confirmation via BAPI_ALM_NOTIF_GET_DETAIL
+            let detailRes;
+            try {
+                detailRes = await call('BAPI_ALM_NOTIF_GET_DETAIL', { NUMBER: savedNumber });
+            } catch (readErr) {
+                throw Object.assign(
+                    new Error(`Notification ${savedNumber} committed but read-back verification failed: ${readErr?.message || readErr}`),
+                    { status: 502, code: 'SAP_READBACK_FAILED', candidateNumber: savedNumber }
+                );
+            }
+
+            const detailReturn = classifyBapiReturn(detailRes?.RETURN);
+            const confirmed = mapHeaderExportToDomain(detailRes?.NOTIFHEADER_EXPORT);
+            if (detailReturn.hasFailure || !confirmed) {
+                throw Object.assign(
+                    new Error(`Notification ${savedNumber} could not be confirmed by BAPI_ALM_NOTIF_GET_DETAIL`),
+                    { status: 502, code: 'SAP_READBACK_UNCONFIRMED', candidateNumber: savedNumber, sapMessages: detailReturn.all }
+                );
+            }
+
+            const allMessages = [...createReturn.all, ...saveReturn.all, ...commitReturn.all];
+            return {
+                success: true,
+                notificationNumber: confirmed.notificationNumber,
+                notificationType: confirmed.notificationType || input.notificationType,
+                status: 'CREATED',
+                message: `Notification ${confirmed.notificationNumber} created and verified in SAP S/4HANA`,
+                detail: confirmed,
+                sapMessages: allMessages
+            };
+        });
+    }
+
+    /**
+     * Reads a persisted PM notification from SAP S/4HANA (READ-ONLY).
+     * Also used for reconciling uncertain commit timeouts.
+     *
+     * @param {string} notificationNumber
+     * @returns {Promise<object|null>}
+     */
+    async getNotificationDetail(notificationNumber) {
+        const cleanNo = String(notificationNumber || '').trim();
+        if (!cleanNo) {
+            throw Object.assign(new Error('notificationNumber is required'), { status: 400 });
+        }
+
+        const res = await this._rfc.call('BAPI_ALM_NOTIF_GET_DETAIL', { NUMBER: cleanNo });
+        const ret = classifyBapiReturn(res?.RETURN);
+        if (ret.hasFailure) {
+            throw _buildSapError('read', ret, 404);
+        }
+        return mapHeaderExportToDomain(res?.NOTIFHEADER_EXPORT);
+    }
+
+    /**
+     * Returns verified PM notification types and priorities.
+     *
+     * @returns {{ notificationTypes: Array<object>, priorities: Array<object> }}
+     */
+    getValueHelps() {
+        return {
+            notificationTypes: Object.entries(PM_NOTIFICATION_TYPES).map(([code, name]) => ({ code, name })),
+            priorities: Object.entries(PM_PRIORITIES).map(([code, name]) => ({ code, name }))
+        };
+    }
+}
+
+module.exports = MaintenanceNotificationAdapter;

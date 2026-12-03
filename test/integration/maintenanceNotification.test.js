@@ -1,0 +1,181 @@
+'use strict';
+
+const cds = require('@sap/cds');
+
+jest.mock('../../srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+const MockAdapter = require('../../srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+
+const mockCreate = jest.fn();
+const mockGetDetail = jest.fn();
+const mockGetValueHelps = jest.fn(() => ({
+    notificationTypes: [{ code: 'M1', name: 'Maintenance Request' }],
+    priorities: [{ code: '1', name: '1-Very high' }]
+}));
+MockAdapter.mockImplementation(() => ({
+    createNotification: mockCreate,
+    getNotificationDetail: mockGetDetail,
+    getValueHelps: mockGetValueHelps
+}));
+
+cds.test(__dirname + '/../../');
+
+const AUDIT_ENTITY = 'saps4hana.pm.NotificationAudit';
+
+describe('Integration: MaintenanceNotificationService idempotency, reconciliation & CAP persistence', () => {
+    let srv;
+    let maintSrv;
+
+    beforeAll(async () => {
+        srv = await cds.connect.to('saps4hana.pm.MaintenanceNotificationService');
+        maintSrv = await cds.connect.to('saps4hana.pm.MaintenanceService');
+    });
+
+    beforeEach(async () => {
+        mockCreate.mockReset();
+        mockGetDetail.mockReset();
+        await cds.db.run(cds.ql.DELETE.from(AUDIT_ENTITY));
+    });
+
+    test('creates notification once and returns cached result on duplicate requestKey', async () => {
+        mockCreate.mockResolvedValueOnce({
+            success: true,
+            notificationNumber: '000010000777',
+            notificationType: 'M1',
+            status: 'CREATED',
+            message: 'Notification 000010000777 created and verified in SAP S/4HANA',
+            sapMessages: []
+        });
+
+        const reqData = {
+            requestKey: 'req-dup-1',
+            notificationType: 'M1',
+            description: 'Motor overheating',
+            plant: '1120'
+        };
+
+        const first = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+            .send('createNotification', reqData);
+        expect(first.notificationNumber).toBe('000010000777');
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+
+        const second = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+            .send('createNotification', reqData);
+        expect(second.notificationNumber).toBe('000010000777');
+        expect(second.message).toContain('Duplicate request ignored');
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
+
+    test('records UNCERTAIN_TIMEOUT on commit timeout and reconciles via BAPI_ALM_NOTIF_GET_DETAIL on retry', async () => {
+        const timeoutErr = Object.assign(new Error('Commit timed out'), {
+            status: 504,
+            code: 'RFC_TIMEOUT',
+            uncertainCommit: true,
+            candidateNumber: '000010000888'
+        });
+        mockCreate.mockRejectedValueOnce(timeoutErr);
+
+        const reqData = {
+            requestKey: 'req-timeout-1',
+            notificationType: 'M1',
+            description: 'Pump leak',
+            plant: '1120'
+        };
+
+        await expect(
+            srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+                .send('createNotification', reqData)
+        ).rejects.toThrow(/Commit timed out/);
+
+        const audit = await cds.db.run(cds.ql.SELECT.one.from(AUDIT_ENTITY).where({ requestKey: 'req-timeout-1' }));
+        expect(audit.status).toBe('UNCERTAIN_TIMEOUT');
+        expect(audit.sapClassification).toBe('TIMEOUT');
+        expect(audit.requestId).toBe('req-timeout-1');
+        expect(audit.completedAt).toBeTruthy();
+        expect(audit.notificationNumber).toBe('000010000888');
+
+        mockGetDetail.mockResolvedValueOnce({
+            notificationNumber: '000010000888',
+            notificationType: 'M1',
+            description: 'Pump leak'
+        });
+
+        const reconciled = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+            .send('createNotification', reqData);
+        expect(reconciled.notificationNumber).toBe('000010000888');
+        expect(reconciled.message).toContain('Reconciled');
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+
+        const updatedAudit = await cds.db.run(cds.ql.SELECT.one.from(AUDIT_ENTITY).where({ requestKey: 'req-timeout-1' }));
+        expect(updatedAudit.status).toBe('CREATED');
+    });
+
+    test('getValueHelps returns PM value helps', async () => {
+        const vh = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Viewer'] }) })
+            .send('getValueHelps');
+        expect(vh.notificationTypes[0].code).toBe('M1');
+    });
+
+    test('MaintenanceService.createPMNotification delegates and returns requestId', async () => {
+        mockCreate.mockResolvedValueOnce({
+            success: true,
+            notificationNumber: '000010000555',
+            notificationType: 'M1',
+            status: 'CREATED',
+            message: 'Notification 000010000555 created and verified in SAP S/4HANA',
+            sapMessages: []
+        });
+
+        const res = await maintSrv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+            .send('createPMNotification', {
+                requestId: 'req-maint-555',
+                notificationType: 'M1',
+                description: 'Alias endpoint test',
+                plant: '1120'
+            });
+        expect(res.notificationNumber).toBe('000010000555');
+        expect(res.requestId).toBe('req-maint-555');
+        expect(res.status).toBe('CREATED');
+    });
+
+    test('isolates concurrent requests with distinct requestKeys and rejects concurrent PENDING duplicate', async () => {
+        let releaseFirst;
+        const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+
+        mockCreate.mockImplementation(async (data) => {
+            if (data.requestKey === 'req-conc-1') {
+                await firstGate;
+                return { success: true, notificationNumber: '000010001111', notificationType: 'M1', status: 'CREATED', message: 'ok', sapMessages: [] };
+            }
+            return { success: true, notificationNumber: '000010002222', notificationType: 'M1', status: 'CREATED', message: 'ok', sapMessages: [] };
+        });
+
+        const p1 = srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+            .send('createNotification', { requestKey: 'req-conc-1', notificationType: 'M1', description: 'Concurrent 1' });
+        const p2 = srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+            .send('createNotification', { requestKey: 'req-conc-2', notificationType: 'M1', description: 'Concurrent 2' });
+
+        // Wait a tick for p1 to persist PENDING, then fire duplicate req-conc-1
+        await new Promise((r) => setTimeout(r, 20));
+        await expect(
+            srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+                .send('createNotification', { requestKey: 'req-conc-1', notificationType: 'M1', description: 'Concurrent 1' })
+        ).rejects.toThrow(/already in progress/);
+
+        releaseFirst();
+        const [r1, r2] = await Promise.all([p1, p2]);
+        expect(r1.notificationNumber).toBe('000010001111');
+        expect(r2.notificationNumber).toBe('000010002222');
+    });
+
+    test('rejects unauthorized Viewer and anonymous users on createNotification', async () => {
+        await expect(
+            srv.tx({ user: new cds.User({ id: 'viewer1', roles: ['Viewer'] }) })
+                .send('createNotification', { notificationType: 'M1', description: 'Unauthorized' })
+        ).rejects.toMatchObject({ code: 403 });
+
+        await expect(
+            srv.tx({ user: cds.User.anonymous })
+                .send('createNotification', { notificationType: 'M1', description: 'Unauthenticated' })
+        ).rejects.toMatchObject({ code: 401 });
+    });
+});
