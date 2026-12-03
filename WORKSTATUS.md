@@ -457,6 +457,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-03 17:38 IST — PM Create Form: Type/Priority Inline Placement, Clean Labels & Manual Equipment FL Lookup — PASS locally
+
+- **Reason:** Display concise Type details (`<Name> · Order Type: <AUART>`) and Priority details (`<Priority> · Required: <Start> – <End>`) directly below their respective fields, and auto-fill Functional Location on both ValueHelp and manual Equipment entry (with stale-response guard and no-location message).
+- **Files Changed:**
+  - `app/fiori-app/webapp/modules/pm/maintenance-notification/view/CreateMaintenanceNotification.view.xml` — Moved `#pmNotifTypeInfo` and `#pmNotifPriorityInfo` into their parent `<f:fields>` using `<f:ColumnElementData cellsSmall="12" cellsLarge="12" />` and added `#pmEquipFlInfo` below `#inpMaintNotifFuncLoc`.
+  - `app/fiori-app/webapp/modules/pm/maintenance-notification/controller/CreateMaintenanceNotification.controller.js` — Formatted Type and Priority details without repeating codes/catalog/priorityType, added `_equipLookupSeq` stale-response guard on manual `onEquipmentChange` lookup against SAP `searchEquipment`, and set `/equipmentFlInfo` when equipment has no installed Functional Location.
+- **Executed Validation:**
+  - Playwright verification + visual screenshots (`create-form-10002347.png`, `create-form-10002349.png`) → **PASS** (`Calibration Notifica · Order Type: ZCAL`, `Very high · Required: 3 Dec 2026 – 4 Dec 2026` directly below Priority, `10002347` → `1120-P04-2-N001`, `10002349` → blank + info message).
+  - Live SAP READ-ONLY check for `10002349` (`C_ObjPgTechnicalObject` & `BAPI_EQUI_GETDETAIL`) → confirmed `10002349` is in Plant `1120` with no installed Functional Location (`READ_FLOC: ""`).
+  - `npm --prefix app/fiori-app run lint` (`ui5lint`) → **PASS**; `npm run lint` → **PASS**; `git diff --check` → **PASS**.
+
 ### 2026-12-03 17:29 IST — PM Notification Create Form: Live SAP Value Helps & Dependencies — PASS locally
 
 - **Root Causes Found:**

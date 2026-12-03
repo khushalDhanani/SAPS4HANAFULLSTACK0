@@ -83,14 +83,15 @@
                                                     <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
                                                 </suggestionItems>
                                             </Input>
-                                        </f:fields>
-                                    </f:FormElement>
-                                    <f:FormElement label="" visible="{= !!${pmCreateNotifView>/selectedTypeInfo/summaryText} }">
-                                        <f:fields>
                                             <ObjectStatus
                                                 id="pmNotifTypeInfo"
                                                 text="{pmCreateNotifView>/selectedTypeInfo/summaryText}"
-                                                state="Information" />
+                                                state="Information"
+                                                visible="{= !!${pmCreateNotifView>/selectedTypeInfo/summaryText} }">
+                                                <layoutData>
+                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
+                                                </layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifDescLabel}">
@@ -123,14 +124,15 @@
                                                     <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
                                                 </suggestionItems>
                                             </Input>
-                                        </f:fields>
-                                    </f:FormElement>
-                                    <f:FormElement label="" visible="{= !!${pmCreateNotifView>/selectedPriorityInfo/summaryText} }">
-                                        <f:fields>
                                             <ObjectStatus
                                                 id="pmNotifPriorityInfo"
                                                 text="{pmCreateNotifView>/selectedPriorityInfo/summaryText}"
-                                                state="Information" />
+                                                state="Information"
+                                                visible="{= !!${pmCreateNotifView>/selectedPriorityInfo/summaryText} }">
+                                                <layoutData>
+                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
+                                                </layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifBreakdownLabel}">
@@ -235,6 +237,15 @@
                                                     <core:ListItem key="{pmCreateNotifView>label}" text="{pmCreateNotifView>label}" additionalText="{pmCreateNotifView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                id="pmEquipFlInfo"
+                                                text="{pmCreateNotifView>/equipmentFlInfo}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateNotifView>/equipmentFlInfo} }">
+                                                <layoutData>
+                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
+                                                </layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifReportedByLabel}">

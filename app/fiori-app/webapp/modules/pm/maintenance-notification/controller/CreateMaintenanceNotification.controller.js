@@ -24,10 +24,19 @@ sap.ui.define([
         return _pad2(d.getHours()) + ":" + _pad2(d.getMinutes()) + ":" + _pad2(d.getSeconds());
     }
 
-    function addLocalDays(iDays) {
+    var MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function _formatShortLocalDate(iDays) {
         var d = new Date();
         d.setDate(d.getDate() + (Number(iDays) || 0));
-        return d.getFullYear() + "-" + _pad2(d.getMonth() + 1) + "-" + _pad2(d.getDate());
+        return d.getDate() + " " + MONTHS_SHORT[d.getMonth()] + " " + d.getFullYear();
+    }
+
+    function _stripPriorityCodePrefix(sCode, sName) {
+        var sRaw = String(sName || "").trim();
+        if (!sRaw) { return String(sCode || "").trim(); }
+        var oRe = new RegExp("^" + String(sCode || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-:]\\s*", "i");
+        return sRaw.replace(oRe, "").trim() || sRaw;
     }
 
     function emptyValidation() {
@@ -68,6 +77,7 @@ sap.ui.define([
             this._suggestTimers = {};
             this._suggestSeq = {};
             this._vhSeq = 0;
+            this._equipLookupSeq = 0;
             this.getView().setModel(new JSONModel({
                 busy: false,
                 valueHelpBusy: false,
@@ -79,6 +89,7 @@ sap.ui.define([
                 priorities: [],
                 selectedTypeInfo: { summaryText: "" },
                 selectedPriorityInfo: { summaryText: "" },
+                equipmentFlInfo: "",
                 plantSuggestions: [],
                 equipmentSuggestions: [],
                 funcLocSuggestions: [],
@@ -175,11 +186,8 @@ sap.ui.define([
                 return;
             }
 
-            var aInfoParts = [oType.code + " — " + oType.name];
+            var aInfoParts = [oType.name || oType.code];
             if (oType.orderType) { aInfoParts.push("Order Type: " + oType.orderType); }
-            if (oType.catalogProfile) { aInfoParts.push("Catalog Profile: " + oType.catalogProfile); }
-            if (oType.priorityType) { aInfoParts.push("Priority Type: " + oType.priorityType); }
-            else { aInfoParts.push("No Priority Type"); }
             oModel.setProperty("/selectedTypeInfo", Object.assign({}, oType, { summaryText: aInfoParts.join(" · ") }));
 
             var aAllPrios = oModel.getProperty("/allPriorities") || [];
@@ -215,12 +223,14 @@ sap.ui.define([
                 return;
             }
 
-            var aParts = [oPrio.code + " — " + oPrio.name];
-            if (oPrio.responseSummary) { aParts.push(oPrio.responseSummary); }
+            var sLabel = _stripPriorityCodePrefix(oPrio.code, oPrio.name);
+            var aParts = [sLabel];
             if (oPrio.endUnit === "D" && typeof oPrio.endOffset === "number") {
-                var sReqStart = addLocalDays(oPrio.startUnit === "D" ? (oPrio.startOffset || 0) : 0);
-                var sReqEnd = addLocalDays(oPrio.endOffset);
-                aParts.push("Dates: " + sReqStart + " to " + sReqEnd);
+                var sReqStart = _formatShortLocalDate(oPrio.startUnit === "D" ? (oPrio.startOffset || 0) : 0);
+                var sReqEnd = _formatShortLocalDate(oPrio.endOffset);
+                aParts.push("Required: " + sReqStart + " – " + sReqEnd);
+            } else if (oPrio.responseSummary) {
+                aParts.push(oPrio.responseSummary);
             }
             oModel.setProperty("/selectedPriorityInfo", Object.assign({}, oPrio, { summaryText: aParts.join(" · ") }));
         },
@@ -234,6 +244,7 @@ sap.ui.define([
                 this._lastPlant = sNewPlant;
                 oModel.setProperty("/form/equipment", "");
                 oModel.setProperty("/form/functionalLocation", "");
+                oModel.setProperty("/equipmentFlInfo", "");
                 oModel.setProperty("/equipmentSuggestions", []);
                 oModel.setProperty("/funcLocSuggestions", []);
                 oModel.setProperty("/validation/techObjState", "None");
@@ -242,11 +253,19 @@ sap.ui.define([
         },
 
         _applyEquipmentSelection: function (oEquipRow) {
+            this._equipLookupSeq++;
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sCode = String((oEquipRow && oEquipRow.code) || "").trim().toUpperCase();
             var sFl = String((oEquipRow && oEquipRow.functionalLocation) || "").trim().toUpperCase();
             oModel.setProperty("/form/equipment", sCode);
             oModel.setProperty("/form/functionalLocation", sFl);
+            if (!sCode) {
+                oModel.setProperty("/equipmentFlInfo", "");
+            } else if (sFl) {
+                oModel.setProperty("/equipmentFlInfo", "Auto-filled from Equipment " + sCode);
+            } else {
+                oModel.setProperty("/equipmentFlInfo", "No Functional Location installed on this equipment. You can select one manually.");
+            }
             oModel.setProperty("/validation/techObjState", "None");
             oModel.setProperty("/validation/techObjText", "");
         },
@@ -316,16 +335,38 @@ sap.ui.define([
         onEquipmentChange: function (oEvent) {
             var sVal = String(oEvent.getParameter("value") || "").trim().toUpperCase();
             var oModel = this.getView().getModel("pmCreateNotifView");
+            var that = this;
+            var iSeq = ++this._equipLookupSeq;
             oModel.setProperty("/form/equipment", sVal);
+            oModel.setProperty("/form/functionalLocation", "");
+            oModel.setProperty("/equipmentFlInfo", "");
             if (!sVal) {
-                oModel.setProperty("/form/functionalLocation", "");
                 return;
             }
             var aSugg = oModel.getProperty("/equipmentSuggestions") || [];
             var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
             if (oMatch) {
                 this._applyEquipmentSelection(oMatch);
+                return;
             }
+            var sPlantSnapshot = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
+            var sUrl = "/odata/v4/notification/searchEquipment(query='" + encodeURIComponent(sVal) + "',plant='" + encodeURIComponent(sPlantSnapshot) + "')";
+            ODataClient.get(sUrl)
+                .then(function (res) {
+                    if (iSeq !== that._equipLookupSeq) { return; }
+                    if (String(oModel.getProperty("/form/equipment") || "").trim().toUpperCase() !== sVal) { return; }
+                    if (String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() !== sPlantSnapshot) { return; }
+                    var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                    var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+                    if (oFound) {
+                        that._applyEquipmentSelection(oFound);
+                    } else {
+                        oModel.setProperty("/equipmentFlInfo", "No Functional Location installed on this equipment. You can select one manually.");
+                    }
+                })
+                .catch(function () {
+                    if (iSeq !== that._equipLookupSeq) { return; }
+                });
         },
 
         onSuggestFuncLoc: function (oEvent) {
@@ -568,6 +609,7 @@ sap.ui.define([
             }
             this._lastPlant = "";
             oModel.setProperty("/form", oForm);
+            oModel.setProperty("/equipmentFlInfo", "");
             oModel.setProperty("/validation", emptyValidation());
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/successText", "");
