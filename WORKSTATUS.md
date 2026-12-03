@@ -471,6 +471,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - `npx jest test/unit/pm/ test/integration/maintenanceNotification.test.js test/unit/tools/e2eCoverageMatrix.test.js`: PASS (`7/7` suites, `69/69` tests passed).
   - `npm run lint` (0 errors), `ui5lint` (0 findings), `npm run scan:secrets` (0 secrets across 1,141 files), `git diff --check`: PASS.
   - `roundTripMaintenanceNotification.e2e.js` (dry-run against isolated server): PASS.
+  - `npm run test:e2e:sap-free`: PASS (`6/6` Playwright suites, including all 26 write-authorization checks).
+  - **Live Chrome DevTools Browser Test (`localhost:4004`, 2026-12-03 12:38 IST):** Verified mandatory field validation (Reset + empty submit blocked with inline `ValueState.Error` on Description, Plant, Equipment/Functional Location, Reported By; zero `POST` sent) and all 6 Value Help `SelectDialog`s (Notification Type [11], Priority [4], Plant [20+ via `searchPlants` 200], Equipment [20+ via `searchEquipment` 200], Functional Location [20+ via `searchFunctionalLocations` 200], Reported By [20+ via `searchUsers` 200]); 96/96 network requests `200`/`304`, 0 JS errors.
 - **NEXT ACTION:** Restart `npm start` on `:4004` to load the new suggestion endpoints locally, and commit/push when ready.
 
 ### 2026-12-03 11:36 IST — PM Notification Creation (`BAPI_ALM_NOTIF_CREATE`, PM only) — PASS locally & live SAP BAPI write+read-back verified (not deployed)
