@@ -188,9 +188,9 @@ class RfcClient {
     if (passwd) params.passwd = passwd;
 
     if (missing.length) {
-      if (!isProduction && this.hasLocalConnectionParams()) {
+      if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' lacks RFC properties (${missing.join(', ')}); falling back to local environment connection parameters.`);
-        return this.connectionParams();
+        return this.connectionParams(sessionOverride || {});
       }
       throw unavailable(`RFC destination '${destinationName}' lacks ${missing.join(', ')} (properties present: ${Object.keys(props).filter((k) => !/passwd|password/i.test(k)).join(', ') || 'none'})`);
     }
@@ -209,7 +209,7 @@ class RfcClient {
     params.trace = getProp(props, 'jco.client.trace', 'trace') || this.env.S4_RFC_TRACE || '0';
 
     this._destinationParams = { params, expiresAt: Date.now() + DESTINATION_PARAMS_TTL_MS };
-    return params;
+    return applySession(params);
   }
 
   /** Check if the native node-rfc module is available and can be loaded. */
