@@ -171,6 +171,14 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return req.error(err.status || 502, err.message || 'Failed to search functional locations');
             }
         });
+        this.on('searchUsers', async (req) => {
+            try {
+                return await adapter.searchUsers(req.data?.query || '');
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return req.error(err.status || 502, err.message || 'Failed to search SAP users');
+            }
+        });
 
         return super.init();
     }

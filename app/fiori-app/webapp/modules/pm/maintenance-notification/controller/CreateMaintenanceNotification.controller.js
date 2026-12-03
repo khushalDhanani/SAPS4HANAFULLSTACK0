@@ -2,9 +2,11 @@ sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageBox",
+    "sap/m/SelectDialog",
+    "sap/m/StandardListItem",
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageBox, uid, ODataClient) {
+], function (BaseController, JSONModel, MessageBox, SelectDialog, StandardListItem, uid, ODataClient) {
     "use strict";
 
     var DEFAULT_TYPES = [
@@ -66,6 +68,7 @@ sap.ui.define([
                 plantSuggestions: [],
                 equipmentSuggestions: [],
                 funcLocSuggestions: [],
+                reportedBySuggestions: [],
                 validation: emptyValidation(),
                 form: emptyForm()
             }), "pmCreateNotifView");
@@ -153,6 +156,120 @@ sap.ui.define([
             if (oItem) {
                 this.getView().getModel("pmCreateNotifView").setProperty("/form/functionalLocation", oItem.getKey());
             }
+        },
+
+        onSuggestReportedBy: function (oEvent) {
+            this._debouncedSuggest("reportedBy", "/odata/v4/notification/searchUsers", "/reportedBySuggestions", oEvent.getParameter("suggestValue"));
+        },
+
+        onSelectReportedBy: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) {
+                this.getView().getModel("pmCreateNotifView").setProperty("/form/reportedBy", oItem.getKey());
+            }
+        },
+
+        _openValueHelp: function (mCfg) {
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            var fnLoad = function (sQuery, oDialog) {
+                var sUrl = mCfg.path + "(query='" + encodeURIComponent(String(sQuery || "").trim()) + "')";
+                if (oDialog) { oDialog.setBusy(true); }
+                ODataClient.get(sUrl)
+                    .then(function (res) {
+                        var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                        oModel.setProperty("/vhItems", aRows.map(function (r) {
+                            return Object.assign({ displayKey: mCfg.pickValue(r) }, r);
+                        }));
+                    })
+                    .catch(function () {
+                        oModel.setProperty("/vhItems", []);
+                    })
+                    .finally(function () {
+                        if (oDialog) { oDialog.setBusy(false); }
+                    });
+            };
+
+            if (!this._oVhDialog) {
+                this._oVhDialog = new SelectDialog({
+                    items: {
+                        path: "pmCreateNotifView>/vhItems",
+                        template: new StandardListItem({
+                            title: "{pmCreateNotifView>displayKey}",
+                            description: "{pmCreateNotifView>name}"
+                        })
+                    }
+                });
+                this.getView().addDependent(this._oVhDialog);
+            }
+
+            var oDialog = this._oVhDialog;
+            oDialog.setTitle(mCfg.title);
+            oDialog.detachSearch(this._fnVhSearch);
+            oDialog.detachConfirm(this._fnVhConfirm);
+
+            this._fnVhSearch = function (oEvent) {
+                fnLoad(oEvent.getParameter("value"), oDialog);
+            };
+            this._fnVhConfirm = function (oEvent) {
+                var oSelected = oEvent.getParameter("selectedItem");
+                if (oSelected) {
+                    var oCtx = oSelected.getBindingContext("pmCreateNotifView");
+                    var oRow = oCtx && oCtx.getObject();
+                    if (oRow) {
+                        oModel.setProperty(mCfg.targetProp, mCfg.pickValue(oRow));
+                        if (mCfg.clearStateProp) {
+                            oModel.setProperty(mCfg.clearStateProp, "None");
+                        }
+                    }
+                }
+            };
+
+            oDialog.attachSearch(this._fnVhSearch);
+            oDialog.attachConfirm(this._fnVhConfirm);
+
+            oModel.setProperty("/vhItems", []);
+            oDialog.open("");
+            fnLoad("", oDialog);
+        },
+
+        onValueHelpPlant: function () {
+            this._openValueHelp({
+                title: "Select Plant",
+                path: "/odata/v4/notification/searchPlants",
+                targetProp: "/form/plant",
+                clearStateProp: "/validation/plantState",
+                pickValue: function (r) { return r.code || ""; }
+            });
+        },
+
+        onValueHelpEquipment: function () {
+            this._openValueHelp({
+                title: "Select Equipment",
+                path: "/odata/v4/notification/searchEquipment",
+                targetProp: "/form/equipment",
+                clearStateProp: "/validation/techObjState",
+                pickValue: function (r) { return r.code || ""; }
+            });
+        },
+
+        onValueHelpFuncLoc: function () {
+            this._openValueHelp({
+                title: "Select Functional Location",
+                path: "/odata/v4/notification/searchFunctionalLocations",
+                targetProp: "/form/functionalLocation",
+                clearStateProp: "/validation/techObjState",
+                pickValue: function (r) { return r.label || r.code || ""; }
+            });
+        },
+
+        onValueHelpReportedBy: function () {
+            this._openValueHelp({
+                title: "Select Reported By (SAP User)",
+                path: "/odata/v4/notification/searchUsers",
+                targetProp: "/form/reportedBy",
+                clearStateProp: "/validation/reportedByState",
+                pickValue: function (r) { return r.code || ""; }
+            });
         },
 
         onNavBack: function () {

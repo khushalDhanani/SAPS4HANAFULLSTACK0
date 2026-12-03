@@ -269,6 +269,30 @@ class MaintenanceNotificationAdapter {
         this._vhCache.set(cacheKey, rows);
         return rows;
     }
+
+    /**
+     * Searches SAP Users (READ-ONLY) via BAPI_USER_GETLIST (cached, client-side filtered).
+     *
+     * @param {string} [query]
+     * @returns {Promise<Array<{ code: string, name: string }>>}
+     */
+    async searchUsers(query = '') {
+        let allUsers = this._vhCache.get('users:all');
+        if (!allUsers) {
+            const res = await this._rfc.call('BAPI_USER_GETLIST', { MAX_ROWS: 500 });
+            allUsers = (res?.USERLIST || []).map((u) => ({
+                code: String(u.USERNAME || '').trim(),
+                name: String(u.FULLNAME || [u.FIRSTNAME, u.LASTNAME].filter(Boolean).join(' ') || u.USERNAME || '').trim()
+            })).filter((u) => u.code);
+            this._vhCache.set('users:all', allUsers);
+        }
+
+        const q = String(query || '').trim().toUpperCase();
+        const filtered = q
+            ? allUsers.filter((u) => u.code.toUpperCase().includes(q) || u.name.toUpperCase().includes(q))
+            : allUsers;
+        return filtered.slice(0, 20);
+    }
 }
 
 module.exports = MaintenanceNotificationAdapter;

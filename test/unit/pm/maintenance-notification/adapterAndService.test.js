@@ -235,4 +235,20 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         expect(await adapter.searchEquipment('1000')).toEqual([{ code: '10000000', name: 'Pump' }]);
         expect(await adapter.searchFunctionalLocations('1120')).toEqual([{ code: '?010', label: '1120-P08-1', name: 'First Floor' }]);
     });
+
+    test('searchUsers queries BAPI_USER_GETLIST and filters by username or full name', async () => {
+        const rfc = {
+            call: jest.fn().mockResolvedValue({
+                USERLIST: [
+                    { USERNAME: 'KHUSHAL', FULLNAME: 'Khushal Dhanani' },
+                    { USERNAME: 'VSREDDY', FULLNAME: 'V S Reddy' }
+                ]
+            }),
+            session: jest.fn()
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc, httpClient: { get: jest.fn() } });
+        expect(await adapter.searchUsers('khu')).toEqual([{ code: 'KHUSHAL', name: 'Khushal Dhanani' }]);
+        expect(await adapter.searchUsers('reddy')).toEqual([{ code: 'VSREDDY', name: 'V S Reddy' }]);
+        expect(rfc.call).toHaveBeenCalledTimes(1); // second call served from TtlCache
+    });
 });

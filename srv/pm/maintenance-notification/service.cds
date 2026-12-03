@@ -170,4 +170,7 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
 
     @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function searchFunctionalLocations(query: String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    function searchUsers(query: String(40)) returns array of ValueHelpOption;
 }

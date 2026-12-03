@@ -134,6 +134,8 @@
                                                 valueStateText="{pmCreateNotifView>/validation/plantText}"
                                                 maxLength="4"
                                                 required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpPlant"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
                                                 startSuggestion="0"
@@ -156,6 +158,8 @@
                                                 valueStateText="{pmCreateNotifView>/validation/techObjText}"
                                                 maxLength="18"
                                                 required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpEquipment"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
                                                 startSuggestion="1"
@@ -178,6 +182,8 @@
                                                 valueStateText="{pmCreateNotifView>/validation/techObjText}"
                                                 maxLength="30"
                                                 required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpFuncLoc"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
                                                 startSuggestion="1"
@@ -200,7 +206,19 @@
                                                 valueStateText="{pmCreateNotifView>/validation/reportedByText}"
                                                 maxLength="12"
                                                 required="true"
-                                                placeholder="{i18n>createMaintNotifReportedByPlaceholder}" />
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpReportedBy"
+                                                showSuggestion="true"
+                                                filterSuggests="false"
+                                                startSuggestion="1"
+                                                suggest=".onSuggestReportedBy"
+                                                suggestionItemSelected=".onSelectReportedBy"
+                                                suggestionItems="{pmCreateNotifView>/reportedBySuggestions}"
+                                                placeholder="{i18n>createMaintNotifReportedByPlaceholder}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
                                         </f:fields>
                                     </f:FormElement>
                                 </f:formElements>
