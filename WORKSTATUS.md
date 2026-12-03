@@ -457,6 +457,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-03 17:05 IST — PM Maintenance Notifications List & Create Responsive Fixes — PASS locally
+
+- **Reason:** Eliminate toolbar overflow clipping on `390x844` phone and `768x1024` tablet on `#/pm/maintenance-notifications` and polish wrapping on `#/pm/maintenance-notifications/create`.
+- **Files Changed:**
+  - `app/fiori-app/webapp/modules/pm/maintenance-notification/view/MaintenanceNotifications.view.xml` — Removed `wrapping="true"` / `OverflowToolbarLayoutData` from `#pmMaintNotifsTableTitle`, removed `shrinkable="true"` from `#pmMaintNotifsSearch` (`width="12rem"`, `priority="Low"`), set `sticky="ColumnHeaders"`, set `priority="Low"` on `#pmMaintNotifsRefresh`, added `popinDisplay="Inline"` across popin columns + `minScreenWidth="Tablet" demandPopin="true"` on `Type`, and added `sapUiTinyMarginTop` on `#btnMaintNotifsCreate`.
+  - `app/fiori-app/webapp/modules/pm/maintenance-notification/view/CreateMaintenanceNotification.view.xml` — Added `sapUiTinyMarginTop` on the wrapped header action buttons container.
+- **Executed Validation:**
+  - Playwright viewport check (`390x844` phone, `768x1024` tablet, `1440x900` desktop) on both routes → **PASS** (`overflowX: 0`, `clippedCount: 0` across all 6 route/viewport combinations).
+  - `roundTripMaintenanceNotification.e2e.js` (dry-run) → **PASS**.
+  - `npm --prefix app/fiori-app run lint` (`ui5lint`) → **PASS** (0 findings); `npm run lint` → **PASS** (0 errors); `git diff --check` → **PASS**.
+
 ### 2026-12-03 16:48 IST — PM Dashboard Maintenance Notifications Tile Live Count — PASS locally
 
 - **Reason:** Display live SAP count on `#tileMaintNotifs` in `#/dashboard/pm`.

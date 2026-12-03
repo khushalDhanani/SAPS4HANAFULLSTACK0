@@ -15,7 +15,7 @@
                         <Title text="{i18n>createMaintNotifTitle}" level="H3" titleStyle="H4" />
                         <Text text="{i18n>createMaintNotifSubtitle}" class="textMuted" />
                     </VBox>
-                    <HBox wrap="Wrap">
+                    <HBox wrap="Wrap" class="sapUiTinyMarginTop">
                         <Button
                             id="btnMaintNotifBack"
                             text="{i18n>createMaintNotifBack}"

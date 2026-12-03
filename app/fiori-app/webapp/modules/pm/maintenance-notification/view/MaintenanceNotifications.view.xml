@@ -20,7 +20,8 @@
                         text="{i18n>maintNotifsCreateBtn}"
                         type="Emphasized"
                         icon="sap-icon://add"
-                        press=".onCreateNotification" />
+                        press=".onCreateNotification"
+                        class="sapUiTinyMarginTop" />
                 </HBox>
 
                 <!-- KPI strip -->
@@ -50,7 +51,7 @@
                     id="pmMaintNotifsTable"
                     items="{pmMaintNotifsView>/items}"
                     noDataText="{i18n>maintNotifsNoData}"
-                    sticky="ColumnHeaders,HeaderToolbar"
+                    sticky="ColumnHeaders"
                     busy="{pmMaintNotifsView>/busy}"
                     busyIndicatorDelay="0"
                     class="sapUiSmallMarginTop">
@@ -63,11 +64,11 @@
                             <ToolbarSpacer />
                             <SearchField
                                 id="pmMaintNotifsSearch"
-                                width="16rem"
+                                width="12rem"
                                 placeholder="{i18n>maintNotifsSearchPlaceholder}"
                                 search=".onSearch">
                                 <layoutData>
-                                    <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="10rem" />
+                                    <OverflowToolbarLayoutData priority="Low" />
                                 </layoutData>
                             </SearchField>
                             <Select
@@ -109,7 +110,7 @@
                                 tooltip="{i18n>maintNotifsRefreshTooltip}"
                                 press=".onRefresh"
                                 enabled="{= !${pmMaintNotifsView>/busy} }">
-                                <layoutData><OverflowToolbarLayoutData priority="High" /></layoutData>
+                                <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
                             </Button>
                         </OverflowToolbar>
                     </headerToolbar>
@@ -117,25 +118,25 @@
                         <Column>
                             <Text text="{i18n>maintNotifsColNumber}" />
                         </Column>
-                        <Column width="5rem">
+                        <Column width="5rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColType}" />
                         </Column>
                         <Column>
                             <Text text="{i18n>maintNotifsColDesc}" />
                         </Column>
-                        <Column minScreenWidth="Tablet" demandPopin="true">
+                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColTechObj}" />
                         </Column>
-                        <Column minScreenWidth="Tablet" demandPopin="true">
+                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColPriority}" />
                         </Column>
-                        <Column minScreenWidth="Tablet" demandPopin="true">
+                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColStatus}" />
                         </Column>
-                        <Column minScreenWidth="Desktop" demandPopin="true">
+                        <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColCreatedDate}" />
                         </Column>
-                        <Column minScreenWidth="Desktop" demandPopin="true">
+                        <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColCreatedBy}" />
                         </Column>
                     </columns>
@@ -158,9 +159,7 @@
                                 <ObjectStatus
                                     text="{pmMaintNotifsView>statusText}"
                                     state="{path: 'pmMaintNotifsView>status', formatter: '.formatStatusState'}" />
-                                <ObjectIdentifier
-                                    title="{pmMaintNotifsView>createdDate}"
-                                    text="{pmMaintNotifsView>createdTime}" />
+                                <Text text="{= ${pmMaintNotifsView>createdTime} ? ${pmMaintNotifsView>createdDate} + ' ' + ${pmMaintNotifsView>createdTime} : ${pmMaintNotifsView>createdDate} }" />
                                 <Text text="{= ${pmMaintNotifsView>createdBy} || '-' }" />
                             </cells>
                         </ColumnListItem>
