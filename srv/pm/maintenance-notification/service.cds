@@ -95,6 +95,7 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         statusText             : String(40);
         createdDate            : String(10);
         createdTime            : String(8);
+        createdBy              : String(12);
         reportedBy             : String(12);
     };
 

@@ -34,6 +34,7 @@ async function roundTripMaintenanceNotification(baseUrl) {
                     statusText: 'Outstanding',
                     createdDate: '2026-12-03',
                     createdTime: '15:20:00',
+                    createdBy: 'SAPAETHER',
                     reportedBy: 'KHUSHAL'
                 });
             }
@@ -50,6 +51,7 @@ async function roundTripMaintenanceNotification(baseUrl) {
                 statusText: 'Outstanding',
                 createdDate: '2026-12-03',
                 createdTime: '12:40:00',
+                createdBy: 'SAPAETHER',
                 reportedBy: 'KHUSHAL'
             });
             await route.fulfill({

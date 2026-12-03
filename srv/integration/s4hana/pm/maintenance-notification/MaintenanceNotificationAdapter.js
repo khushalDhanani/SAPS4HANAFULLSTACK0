@@ -28,6 +28,7 @@ const NOTIF_LIST_SELECT = [
     'NotifProcessingPhaseDesc',
     'CreationDate',
     'CreationTime',
+    'CreatedByUser',
     'ReportedByUser'
 ].join(',');
 
@@ -354,7 +355,7 @@ class MaintenanceNotificationAdapter {
         if (q) {
             const safe = odataString(q);
             clauses.push(
-                `(substringof(${safe},MaintenanceNotification) or substringof(${safe},NotificationText) or substringof(${safe},TechnicalObjectLabel) or substringof(${safe},FunctionalLocationLabelName))`
+                `(substringof(${safe},MaintenanceNotification) or substringof(${safe},NotificationText) or substringof(${safe},TechnicalObjectLabel) or substringof(${safe},FunctionalLocationLabelName) or substringof(${safe},CreatedByUser))`
             );
         }
 
@@ -393,6 +394,7 @@ class MaintenanceNotificationAdapter {
                 statusText: String(row.NotifProcessingPhaseDesc || row.NotifProcessingPhase || '').trim(),
                 createdDate: _parseODataDate(row.CreationDate),
                 createdTime: _parseEdmTime(row.CreationTime),
+                createdBy: String(row.CreatedByUser || '').trim(),
                 reportedBy: String(row.ReportedByUser || '').trim()
             };
         });

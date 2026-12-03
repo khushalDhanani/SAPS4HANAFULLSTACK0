@@ -135,6 +135,9 @@
                         <Column minScreenWidth="Desktop" demandPopin="true">
                             <Text text="{i18n>maintNotifsColCreatedDate}" />
                         </Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true">
+                            <Text text="{i18n>maintNotifsColCreatedBy}" />
+                        </Column>
                     </columns>
                     <items>
                         <ColumnListItem>
@@ -158,6 +161,7 @@
                                 <ObjectIdentifier
                                     title="{pmMaintNotifsView>createdDate}"
                                     text="{pmMaintNotifsView>createdTime}" />
+                                <Text text="{= ${pmMaintNotifsView>createdBy} || '-' }" />
                             </cells>
                         </ColumnListItem>
                     </items>

@@ -273,6 +273,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
                             NotifProcessingPhaseDesc: 'Outstanding',
                             CreationDate: '/Date(1796256000000)/',
                             CreationTime: 'PT12H40M00S',
+                            CreatedByUser: 'SAPAETHER',
                             ReportedByUser: 'KHUSHAL'
                         }]
                     }
@@ -291,10 +292,12 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
             statusText: 'Outstanding',
             createdDate: '2026-12-03',
             createdTime: '12:40:00',
+            createdBy: 'SAPAETHER',
             reportedBy: 'KHUSHAL'
         });
         const calledUrl = httpClient.get.mock.calls[0][0];
         expect(calledUrl).toContain('API_MAINTNOTIFICATION/MaintenanceNotification');
+        expect(calledUrl).toContain('CreatedByUser');
         expect(calledUrl).toContain('$orderby=CreationDate desc,CreationTime desc');
         expect(calledUrl).toContain("NotifProcessingPhase%20eq%20'1'");
         expect(calledUrl).toContain("MaintPriority%20eq%20'1'");
