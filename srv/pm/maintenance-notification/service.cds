@@ -80,8 +80,9 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
     };
 
     type ValueHelpOption {
-        code : String(10);
-        name : String(60);
+        code  : String(40);
+        label : String(40);
+        name  : String(80);
     };
 
     type NotificationValueHelps {
@@ -160,4 +161,13 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
 
     @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function getValueHelps() returns NotificationValueHelps;
+
+    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    function searchPlants(query: String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    function searchEquipment(query: String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    function searchFunctionalLocations(query: String(40)) returns array of ValueHelpOption;
 }

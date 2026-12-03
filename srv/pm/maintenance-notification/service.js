@@ -70,7 +70,11 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                     );
                 }
 
-                const result = await adapter.createNotification(data, {
+                const payload = {
+                    ...data,
+                    reportedBy: String(data.reportedBy || (userId !== 'anonymous' ? userId : '')).trim()
+                };
+                const result = await adapter.createNotification(payload, {
                     failOnWarning: Boolean(data.failOnWarning)
                 });
 
@@ -143,6 +147,30 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
         });
 
         this.on('getValueHelps', () => adapter.getValueHelps());
+        this.on('searchPlants', async (req) => {
+            try {
+                return await adapter.searchPlants(req.data?.query || '');
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return req.error(err.status || 502, err.message || 'Failed to search plants');
+            }
+        });
+        this.on('searchEquipment', async (req) => {
+            try {
+                return await adapter.searchEquipment(req.data?.query || '');
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return req.error(err.status || 502, err.message || 'Failed to search equipment');
+            }
+        });
+        this.on('searchFunctionalLocations', async (req) => {
+            try {
+                return await adapter.searchFunctionalLocations(req.data?.query || '');
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return req.error(err.status || 502, err.message || 'Failed to search functional locations');
+            }
+        });
 
         return super.init();
     }

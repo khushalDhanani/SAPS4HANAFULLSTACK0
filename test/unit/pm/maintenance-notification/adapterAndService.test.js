@@ -43,7 +43,8 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         const result = await adapter.createNotification({
             notificationType: 'M1',
             description: 'Motor vibration',
-            plant: '1120'
+            plant: '1120',
+            equipment: '10000000'
         });
 
         expect(calls.map((c) => c.fm)).toEqual([
@@ -72,7 +73,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         };
 
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test' }))
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test', plant: '1120', equipment: '10000000' }))
             .rejects.toMatchObject({ status: 422, message: 'Invalid equipment' });
         expect(calls).toEqual(['BAPI_ALM_NOTIF_CREATE', 'BAPI_TRANSACTION_ROLLBACK']);
     });
@@ -93,7 +94,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         };
 
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test' }, { failOnWarning: true }))
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test', plant: '1120', equipment: '10000000' }, { failOnWarning: true }))
             .rejects.toMatchObject({ status: 422, code: 'SAP_WARNING_REJECTED' });
         expect(calls).toEqual(['BAPI_ALM_NOTIF_CREATE', 'BAPI_TRANSACTION_ROLLBACK']);
     });
@@ -115,7 +116,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         };
 
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test' }))
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Test', plant: '1120', equipment: '10000000' }))
             .rejects.toMatchObject({ status: 504, uncertainCommit: true, candidateNumber: '000010000999' });
     });
 
@@ -148,7 +149,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
             }))
         };
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Save error' }))
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Save error', plant: '1120', equipment: '10000000' }))
             .rejects.toMatchObject({ status: 422, message: 'Save failed in SAP' });
         expect(calls).toEqual(['BAPI_ALM_NOTIF_CREATE', 'BAPI_ALM_NOTIF_SAVE', 'BAPI_TRANSACTION_ROLLBACK']);
     });
@@ -165,7 +166,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
             }))
         };
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Commit error' }))
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Commit error', plant: '1120', equipment: '10000000' }))
             .rejects.toMatchObject({ status: 502, message: 'Commit rejected' });
     });
 
@@ -182,7 +183,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
             }))
         };
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Rollback fail' }))
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Rollback fail', plant: '1120', equipment: '10000000' }))
             .rejects.toMatchObject({ status: 422, message: 'Original CREATE error' });
     });
 
@@ -191,7 +192,7 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
             session: jest.fn().mockRejectedValue(Object.assign(new Error('RFC_COMMUNICATION_FAILURE'), { status: 503 }))
         };
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Conn error' }))
+        await expect(adapter.createNotification({ notificationType: 'M1', description: 'Conn error', plant: '1120', equipment: '10000000' }))
             .rejects.toMatchObject({ status: 503, message: 'RFC_COMMUNICATION_FAILURE' });
     });
 
@@ -213,8 +214,25 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
             }))
         };
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: rfc });
-        const res = await adapter.createNotification({ notificationType: 'M1', description: 'Warn ok' });
+        const res = await adapter.createNotification({ notificationType: 'M1', description: 'Warn ok', plant: '1120', equipment: '10000000' });
         expect(res.notificationNumber).toBe('000010000457');
         expect(res.sapMessages.some((m) => m.type === 'W' && m.message === 'Non-blocking warning')).toBe(true);
+    });
+
+    test('searchPlants, searchEquipment, and searchFunctionalLocations query SAP OData value helps', async () => {
+        const httpClient = {
+            get: jest.fn(async (url) => {
+                if (url.includes('I_Plant')) return { data: { d: { results: [{ Plant: '1120', PlantName: 'Genesis' }] } } };
+                if (url.includes('I_EquipmentStdVH')) return { data: { d: { results: [{ Equipment: '10000000', Equipment_Text: 'Pump' }] } } };
+                if (url.includes('C_ObjPgTechnicalObject')) {
+                    return { data: { d: { results: [{ TechnicalObject: '?010', TechnicalObjectLabel: '1120-P08-1', TechnicalObjectDescription: 'First Floor' }] } } };
+                }
+                return { data: { d: { results: [] } } };
+            })
+        };
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: { session: jest.fn() }, httpClient });
+        expect(await adapter.searchPlants('1120')).toEqual([{ code: '1120', name: 'Genesis' }]);
+        expect(await adapter.searchEquipment('1000')).toEqual([{ code: '10000000', name: 'Pump' }]);
+        expect(await adapter.searchFunctionalLocations('1120')).toEqual([{ code: '?010', label: '1120-P08-1', name: 'First Floor' }]);
     });
 });

@@ -22,6 +22,19 @@ sap.ui.define([
         { code: "4", name: "4-Low" }
     ];
 
+    function emptyValidation() {
+        return {
+            descriptionState: "None",
+            descriptionText: "",
+            plantState: "None",
+            plantText: "",
+            techObjState: "None",
+            techObjText: "",
+            reportedByState: "None",
+            reportedByText: ""
+        };
+    }
+
     function emptyForm() {
         return {
             requestKey: "pm-notif-" + uid(),
@@ -42,6 +55,7 @@ sap.ui.define([
 
     return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-notification.controller.CreateMaintenanceNotification", {
         onInit: function () {
+            this._suggestTimers = {};
             this.getView().setModel(new JSONModel({
                 busy: false,
                 errorText: "",
@@ -49,6 +63,10 @@ sap.ui.define([
                 createdNumber: "",
                 notificationTypes: DEFAULT_TYPES,
                 priorities: DEFAULT_PRIORITIES,
+                plantSuggestions: [],
+                equipmentSuggestions: [],
+                funcLocSuggestions: [],
+                validation: emptyValidation(),
                 form: emptyForm()
             }), "pmCreateNotifView");
 
@@ -62,6 +80,15 @@ sap.ui.define([
         _onRouteMatched: function () {
             var oModel = this.getView().getModel("pmCreateNotifView");
             oModel.setProperty("/errorText", "");
+            oModel.setProperty("/validation", emptyValidation());
+
+            var oComp = this.getOwnerComponent();
+            var oAuthModel = oComp && oComp.getModel ? oComp.getModel("auth") : null;
+            var sUser = oAuthModel && oAuthModel.getProperty ? String(oAuthModel.getProperty("/username") || "").trim().toUpperCase() : "";
+            if (sUser && !oModel.getProperty("/form/reportedBy")) {
+                oModel.setProperty("/form/reportedBy", sUser);
+            }
+
             ODataClient.get("/odata/v4/notification/getValueHelps()")
                 .then(function (res) {
                     var data = res && res.value ? res.value : res;
@@ -77,16 +104,112 @@ sap.ui.define([
                 });
         },
 
+        _debouncedSuggest: function (sKey, fnPath, sTargetProp, sQuery) {
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            if (this._suggestTimers[sKey]) {
+                clearTimeout(this._suggestTimers[sKey]);
+            }
+            this._suggestTimers[sKey] = setTimeout(function () {
+                var sUrl = fnPath + "(query='" + encodeURIComponent(String(sQuery || "").trim()) + "')";
+                ODataClient.get(sUrl)
+                    .then(function (res) {
+                        var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                        oModel.setProperty(sTargetProp, aRows);
+                    })
+                    .catch(function () {
+                        oModel.setProperty(sTargetProp, []);
+                    });
+            }, 180);
+        },
+
+        onSuggestPlant: function (oEvent) {
+            this._debouncedSuggest("plant", "/odata/v4/notification/searchPlants", "/plantSuggestions", oEvent.getParameter("suggestValue"));
+        },
+
+        onSelectPlant: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) {
+                this.getView().getModel("pmCreateNotifView").setProperty("/form/plant", oItem.getKey());
+            }
+        },
+
+        onSuggestEquipment: function (oEvent) {
+            this._debouncedSuggest("equipment", "/odata/v4/notification/searchEquipment", "/equipmentSuggestions", oEvent.getParameter("suggestValue"));
+        },
+
+        onSelectEquipment: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) {
+                this.getView().getModel("pmCreateNotifView").setProperty("/form/equipment", oItem.getKey());
+            }
+        },
+
+        onSuggestFuncLoc: function (oEvent) {
+            this._debouncedSuggest("funcLoc", "/odata/v4/notification/searchFunctionalLocations", "/funcLocSuggestions", oEvent.getParameter("suggestValue"));
+        },
+
+        onSelectFuncLoc: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) {
+                this.getView().getModel("pmCreateNotifView").setProperty("/form/functionalLocation", oItem.getKey());
+            }
+        },
+
         onNavBack: function () {
             this.getOwnerComponent().getRouter().navTo("dashboard", { section: "pm" });
         },
 
         onResetForm: function () {
             var oModel = this.getView().getModel("pmCreateNotifView");
-            oModel.setProperty("/form", emptyForm());
+            var oForm = emptyForm();
+            var oComp = this.getOwnerComponent();
+            var oAuthModel = oComp && oComp.getModel ? oComp.getModel("auth") : null;
+            var sUser = oAuthModel && oAuthModel.getProperty ? String(oAuthModel.getProperty("/username") || "").trim().toUpperCase() : "";
+            if (sUser) {
+                oForm.reportedBy = sUser;
+            }
+            oModel.setProperty("/form", oForm);
+            oModel.setProperty("/validation", emptyValidation());
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/successText", "");
             oModel.setProperty("/createdNumber", "");
+        },
+
+        _validateForm: function (oForm) {
+            var oVal = emptyValidation();
+            var aErrors = [];
+
+            var sDesc = String(oForm.description || "").trim();
+            if (!sDesc) {
+                oVal.descriptionState = "Error";
+                oVal.descriptionText = "Description is required.";
+                aErrors.push("Description is required.");
+            }
+
+            var sPlant = String(oForm.plant || "").trim().toUpperCase();
+            if (!sPlant) {
+                oVal.plantState = "Error";
+                oVal.plantText = "Plant is required.";
+                aErrors.push("Plant is required.");
+            }
+
+            var sEquip = String(oForm.equipment || "").trim().toUpperCase();
+            var sFuncLoc = String(oForm.functionalLocation || "").trim().toUpperCase();
+            if (!sEquip && !sFuncLoc) {
+                oVal.techObjState = "Error";
+                oVal.techObjText = "Equipment or Functional Location is required.";
+                aErrors.push("Either Equipment or Functional Location is required.");
+            }
+
+            var sReportedBy = String(oForm.reportedBy || "").trim().toUpperCase();
+            if (!sReportedBy) {
+                oVal.reportedByState = "Error";
+                oVal.reportedByText = "Reported By is required.";
+                aErrors.push("Reported By is required.");
+            }
+
+            this.getView().getModel("pmCreateNotifView").setProperty("/validation", oVal);
+            return aErrors;
         },
 
         onSubmit: function () {
@@ -96,11 +219,11 @@ sap.ui.define([
             }
 
             var oForm = oModel.getProperty("/form") || {};
-            var sDesc = String(oForm.description || "").trim();
-            if (!sDesc) {
-                var sMissing = "Description is required.";
-                oModel.setProperty("/errorText", sMissing);
-                MessageBox.error(sMissing);
+            var aErrors = this._validateForm(oForm);
+            if (aErrors.length > 0) {
+                var sErrMsg = aErrors.join(" ");
+                oModel.setProperty("/errorText", sErrMsg);
+                MessageBox.error(sErrMsg);
                 return Promise.resolve();
             }
 
@@ -111,7 +234,7 @@ sap.ui.define([
             var oPayload = {
                 requestKey: oForm.requestKey,
                 notificationType: oForm.notificationType,
-                description: sDesc,
+                description: String(oForm.description || "").trim(),
                 priority: oForm.priority,
                 plant: String(oForm.plant || "").trim().toUpperCase(),
                 equipment: String(oForm.equipment || "").trim().toUpperCase(),
@@ -131,7 +254,6 @@ sap.ui.define([
                     var sMsg = (oResult && oResult.message) || ("Notification " + sNum + " created in SAP S/4HANA.");
                     oModel.setProperty("/createdNumber", sNum);
                     oModel.setProperty("/successText", sMsg);
-                    // Rotate requestKey only after a confirmed SAP creation so accidental double-clicks are idempotent
                     oModel.setProperty("/form/requestKey", "pm-notif-" + uid());
                     MessageBox.success(sMsg);
                 })

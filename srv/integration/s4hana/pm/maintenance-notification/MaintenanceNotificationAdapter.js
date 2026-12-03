@@ -2,7 +2,14 @@
 
 const LOG = require('../../../../common/logger')('maintenance-notification-adapter');
 const { RfcClient } = require('../../RfcClient');
+const { S4HttpClient } = require('../../S4HttpClient');
+const { odataString } = require('../../../../common/filterUtils');
+const TtlCache = require('../../../../common/TtlCache');
 const { PM_NOTIFICATION_TYPES, PM_PRIORITIES } = require('./constants');
+
+const PLANT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant';
+const EQUIPMENT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_EquipmentStdVH';
+const TECH_OBJECT_VH_URL = '/sap/opu/odata/sap/EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject';
 const { validateCreateNotification } = require('./validator');
 const {
     mapCreateInputToBapi,
@@ -38,6 +45,8 @@ class MaintenanceNotificationAdapter {
      */
     constructor(options = {}) {
         this._rfc = options.rfcClient || new RfcClient();
+        this._http = options.httpClient || new S4HttpClient();
+        this._vhCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 100 });
     }
 
     /**
@@ -179,6 +188,86 @@ class MaintenanceNotificationAdapter {
             notificationTypes: Object.entries(PM_NOTIFICATION_TYPES).map(([code, name]) => ({ code, name })),
             priorities: Object.entries(PM_PRIORITIES).map(([code, name]) => ({ code, name }))
         };
+    }
+
+    /**
+     * Searches SAP Plants (READ-ONLY) via EAM_ORDER_MONITOR/I_Plant.
+     *
+     * @param {string} [query]
+     * @returns {Promise<Array<{ code: string, name: string }>>}
+     */
+    async searchPlants(query = '') {
+        const q = String(query || '').trim();
+        const cacheKey = `plants:${q.toUpperCase()}`;
+        const cached = this._vhCache.get(cacheKey);
+        if (cached) return cached;
+
+        const parts = ['$select=Plant,PlantName', '$top=20', '$format=json'];
+        if (q) {
+            const safe = odataString(q);
+            parts.push(`$filter=${encodeURIComponent(`substringof(${safe},Plant) or substringof(${safe},PlantName)`)}`);
+        }
+        const res = await this._http.get(`${PLANT_VH_URL}?${parts.join('&')}`);
+        const rows = (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.Plant || '').trim(),
+            name: String(r.PlantName || '').trim()
+        })).filter((r) => r.code);
+        this._vhCache.set(cacheKey, rows);
+        return rows;
+    }
+
+    /**
+     * Searches SAP Equipment (READ-ONLY) via EAM_ORDER_MONITOR/I_EquipmentStdVH.
+     *
+     * @param {string} [query]
+     * @returns {Promise<Array<{ code: string, name: string }>>}
+     */
+    async searchEquipment(query = '') {
+        const q = String(query || '').trim();
+        const cacheKey = `equip:${q.toUpperCase()}`;
+        const cached = this._vhCache.get(cacheKey);
+        if (cached) return cached;
+
+        const parts = ['$select=Equipment,Equipment_Text', '$top=20', '$format=json'];
+        if (q) {
+            const safe = odataString(q);
+            parts.push(`$filter=${encodeURIComponent(`substringof(${safe},Equipment) or substringof(${safe},Equipment_Text)`)}`);
+        }
+        const res = await this._http.get(`${EQUIPMENT_VH_URL}?${parts.join('&')}`);
+        const rows = (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.Equipment || '').trim(),
+            name: String(r.Equipment_Text || '').trim()
+        })).filter((r) => r.code);
+        this._vhCache.set(cacheKey, rows);
+        return rows;
+    }
+
+    /**
+     * Searches SAP Functional Locations (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject.
+     *
+     * @param {string} [query]
+     * @returns {Promise<Array<{ code: string, label: string, name: string }>>}
+     */
+    async searchFunctionalLocations(query = '') {
+        const q = String(query || '').trim();
+        const cacheKey = `fl:${q.toUpperCase()}`;
+        const cached = this._vhCache.get(cacheKey);
+        if (cached) return cached;
+
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_FL'";
+        if (q) {
+            const safe = odataString(q);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},TechnicalObject))`;
+        }
+        const url = `${TECH_OBJECT_VH_URL}?$filter=${encodeURIComponent(filter)}&$select=TechnicalObject,TechnicalObjectLabel,TechnicalObjectDescription&$top=20&$format=json`;
+        const res = await this._http.get(url);
+        const rows = (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.TechnicalObject || '').trim(),
+            label: String(r.TechnicalObjectLabel || r.TechnicalObject || '').trim(),
+            name: String(r.TechnicalObjectDescription || '').trim()
+        })).filter((r) => r.code);
+        this._vhCache.set(cacheKey, rows);
+        return rows;
     }
 }
 

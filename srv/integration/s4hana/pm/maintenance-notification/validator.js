@@ -98,11 +98,17 @@ function validateCreateNotification(input, options = {}) {
     const plant = _cleanStr(input.plant).toUpperCase();
     const planningPlant = _cleanStr(input.planningPlant).toUpperCase() || plant;
     const maintenancePlant = _cleanStr(input.maintenancePlant).toUpperCase() || plant;
+    if (!planningPlant && !maintenancePlant) {
+        throw _validationError('plant (planningPlant / maintenancePlant) is required', 'plant');
+    }
     if (planningPlant.length > DDIC_LIMITS.PLANPLANT) {
         throw _validationError(`planningPlant exceeds ${DDIC_LIMITS.PLANPLANT} characters`, 'planningPlant');
     }
     if (maintenancePlant.length > DDIC_LIMITS.MAINTPLANT) {
         throw _validationError(`maintenancePlant exceeds ${DDIC_LIMITS.MAINTPLANT} characters`, 'maintenancePlant');
+    }
+    if (!equipment && !functionalLocation) {
+        throw _validationError('Either equipment or functionalLocation is required', 'equipment');
     }
 
     const plannerGroup = _cleanStr(input.plannerGroup).toUpperCase();

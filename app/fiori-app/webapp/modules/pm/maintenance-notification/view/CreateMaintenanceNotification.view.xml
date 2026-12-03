@@ -78,6 +78,8 @@
                                             <Input
                                                 id="inpMaintNotifDesc"
                                                 value="{pmCreateNotifView>/form/description}"
+                                                valueState="{pmCreateNotifView>/validation/descriptionState}"
+                                                valueStateText="{pmCreateNotifView>/validation/descriptionText}"
                                                 maxLength="40"
                                                 required="true"
                                                 placeholder="{i18n>createMaintNotifDescPlaceholder}" />
@@ -128,8 +130,21 @@
                                             <Input
                                                 id="inpMaintNotifPlant"
                                                 value="{pmCreateNotifView>/form/plant}"
+                                                valueState="{pmCreateNotifView>/validation/plantState}"
+                                                valueStateText="{pmCreateNotifView>/validation/plantText}"
                                                 maxLength="4"
-                                                placeholder="{i18n>createMaintNotifPlantPlaceholder}" />
+                                                required="true"
+                                                showSuggestion="true"
+                                                filterSuggests="false"
+                                                startSuggestion="0"
+                                                suggest=".onSuggestPlant"
+                                                suggestionItemSelected=".onSelectPlant"
+                                                suggestionItems="{pmCreateNotifView>/plantSuggestions}"
+                                                placeholder="{i18n>createMaintNotifPlantPlaceholder}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifEquipLabel}">
@@ -137,8 +152,21 @@
                                             <Input
                                                 id="inpMaintNotifEquip"
                                                 value="{pmCreateNotifView>/form/equipment}"
+                                                valueState="{pmCreateNotifView>/validation/techObjState}"
+                                                valueStateText="{pmCreateNotifView>/validation/techObjText}"
                                                 maxLength="18"
-                                                placeholder="{i18n>createMaintNotifEquipPlaceholder}" />
+                                                required="true"
+                                                showSuggestion="true"
+                                                filterSuggests="false"
+                                                startSuggestion="1"
+                                                suggest=".onSuggestEquipment"
+                                                suggestionItemSelected=".onSelectEquipment"
+                                                suggestionItems="{pmCreateNotifView>/equipmentSuggestions}"
+                                                placeholder="{i18n>createMaintNotifEquipPlaceholder}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifFuncLocLabel}">
@@ -146,8 +174,21 @@
                                             <Input
                                                 id="inpMaintNotifFuncLoc"
                                                 value="{pmCreateNotifView>/form/functionalLocation}"
+                                                valueState="{pmCreateNotifView>/validation/techObjState}"
+                                                valueStateText="{pmCreateNotifView>/validation/techObjText}"
                                                 maxLength="30"
-                                                placeholder="{i18n>createMaintNotifFuncLocPlaceholder}" />
+                                                required="true"
+                                                showSuggestion="true"
+                                                filterSuggests="false"
+                                                startSuggestion="1"
+                                                suggest=".onSuggestFuncLoc"
+                                                suggestionItemSelected=".onSelectFuncLoc"
+                                                suggestionItems="{pmCreateNotifView>/funcLocSuggestions}"
+                                                placeholder="{i18n>createMaintNotifFuncLocPlaceholder}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>label}" text="{pmCreateNotifView>label}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifReportedByLabel}">
@@ -155,7 +196,10 @@
                                             <Input
                                                 id="inpMaintNotifReportedBy"
                                                 value="{pmCreateNotifView>/form/reportedBy}"
+                                                valueState="{pmCreateNotifView>/validation/reportedByState}"
+                                                valueStateText="{pmCreateNotifView>/validation/reportedByText}"
                                                 maxLength="12"
+                                                required="true"
                                                 placeholder="{i18n>createMaintNotifReportedByPlaceholder}" />
                                         </f:fields>
                                     </f:FormElement>

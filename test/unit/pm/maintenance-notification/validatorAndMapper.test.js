@@ -21,12 +21,16 @@ describe('PM Notification Validator & Mapper', () => {
             .toThrow(/description is required/);
         expect(() => validateCreateNotification({ notificationType: 'M1', description: 'A'.repeat(41) }))
             .toThrow(/SHORT_TEXT limit of 40/);
-        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', priority: '9' }))
+        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', plant: '1120', equipment: '10000025', priority: '9' }))
             .toThrow(/Invalid priority/);
-        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', equipment: 'E'.repeat(19) }))
+        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', plant: '1120', equipment: 'E'.repeat(19) }))
             .toThrow(/equipment exceeds 18 characters/);
-        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', functionalLocation: 'F'.repeat(31) }))
+        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', plant: '1120', functionalLocation: 'F'.repeat(31) }))
             .toThrow(/functionalLocation exceeds 30 characters/);
+        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', equipment: '10000025' }))
+            .toThrow(/plant .* is required/);
+        expect(() => validateCreateNotification({ notificationType: 'M1', description: 'Valid', plant: '1120' }))
+            .toThrow(/Either equipment or functionalLocation is required/);
     });
 
     test('normalizes valid PM payload and maps plant to PLANPLANT and MAINTPLANT', () => {
@@ -108,19 +112,23 @@ describe('PM Notification Validator & Mapper', () => {
         expect(() => validateCreateNotification({
             notificationType: 'M1',
             description: 'Bad date',
+            plant: '1120',
+            equipment: '10000025',
             malfunctionStartDate: '2026-02-30'
         })).toThrow(/not a valid calendar date/);
 
         expect(() => validateCreateNotification({
             notificationType: 'M1',
             description: 'Bad time',
+            plant: '1120',
+            equipment: '10000025',
             malfunctionStartTime: '25:00:00'
         })).toThrow(/not a valid time/);
 
         expect(() => validateCreateNotification(
-            { notificationType: 'M1', description: 'Missing plant' },
-            { requiredFields: ['maintenancePlant'] }
-        )).toThrow(/maintenancePlant is required by configured PM notification policy/);
+            { notificationType: 'M1', description: 'Missing priority', plant: '1120', equipment: '10000025' },
+            { requiredFields: ['priority'] }
+        )).toThrow(/priority is required by configured PM notification policy/);
 
         // Accepts equipment alone without functionalLocation, and maps date/time/breakdownIndicator
         const valid = validateCreateNotification({

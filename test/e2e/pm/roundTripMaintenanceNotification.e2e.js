@@ -59,13 +59,19 @@ async function roundTripMaintenanceNotification(baseUrl) {
             await session.settle();
         }
 
-        // 3. Fill form (press Tab to commit UI5 two-way bindings) and submit -> verify SAP-returned number rendered in success strip
+        // 3. Fill form (including mandatory Plant + Equipment; press Tab to commit UI5 two-way bindings) and submit
         const descInput = session.page.locator('[id$="--inpMaintNotifDesc"] input');
         await descInput.fill('Pump motor vibration test');
         await descInput.press('Tab');
         const plantInput = session.page.locator('[id$="--inpMaintNotifPlant"] input');
         await plantInput.fill('1120');
         await plantInput.press('Tab');
+        const equipInput = session.page.locator('[id$="--inpMaintNotifEquip"] input');
+        await equipInput.fill('10000000');
+        await equipInput.press('Tab');
+        const repInput = session.page.locator('[id$="--inpMaintNotifReportedBy"] input');
+        await repInput.fill('KHUSHAL');
+        await repInput.press('Tab');
         await session.settle();
         await session.page.click('[id$="--btnMaintNotifSubmit"]');
         await session.settle();
