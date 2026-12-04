@@ -32,9 +32,11 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
             delete process.env.APP_SAP_ROLE_PREFIX;
         });
 
-        it('an unlisted user gets the union of the ZAPP_ roles SAP returns, with no list configured', async () => {
+        it('an unlisted user gets the union of the role-map.json roles of their SAP roles, with no list configured', async () => {
             sapAccepts();
-            sapRoles('SAP_BC_ENDUSER', 'ZAPP_SALESMANAGER', 'zapp_WarehouseClerk', 'ZAPP_VIEWER', 'ZAPP_NOT_A_ROLE');
+            // config/role-map.json: Z_SALES_GROUP_L1 -> Viewer, SalesManager; ZWM_WM_ALL -> Viewer, WarehouseClerk.
+            // ZAPP_* names are not mapped by prefix any more.
+            sapRoles('SAP_BC_ENDUSER', 'Z_SALES_GROUP_L1', 'ZWM_WM_ALL', 'ZAPP_PURCHASINGMANAGER', 'ZAPP_NOT_A_ROLE');
 
             const res = await login('JSMITH');
             expect(res.authenticated).toBe(true);
@@ -43,11 +45,11 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
             expect(util.verifyToken(res.token).is('SalesManager')).toBe(true);
         });
 
-        it('follows APP_SAP_ROLE_PREFIX', async () => {
+        it('ignores APP_SAP_ROLE_PREFIX: no SAP role is mapped by a name pattern', async () => {
             process.env.APP_SAP_ROLE_PREFIX = 'YAETHER_';
             sapAccepts();
             sapRoles('ZAPP_SALESMANAGER', 'YAETHER_PURCHASINGMANAGER');
-            expect(roles(await login('JSMITH'))).toEqual(['PurchasingManager']);
+            expect(roles(await login('JSMITH'))).toEqual(['Viewer']);
         });
 
         it('a user without a matching SAP role gets only APP_DEFAULT_ROLES', async () => {
@@ -79,10 +81,10 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
 
         it('a ZAPP_Admin SAP role does not grant Admin', async () => {
             sapAccepts();
-            sapRoles('ZAPP_ADMIN', 'ZAPP_Admin', 'ZAPP_SALESMANAGER');
+            sapRoles('ZAPP_ADMIN', 'ZAPP_Admin', 'Z_SAP_BR_SALES_MANAGER');
 
             const res = await login('JSMITH');
-            expect(roles(res)).toEqual(['SalesManager']);
+            expect(roles(res)).toEqual(['Viewer', 'SalesManager']);
             const user = util.verifyToken(res.token);
             expect(user.is('Admin')).toBe(false);
             expect(user.is('SapLogsReader')).toBe(false);
@@ -91,10 +93,10 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
         it('Admin goes only to a user named in APP_ADMIN_USERS, on top of the SAP roles, and also when SAP cannot be asked', async () => {
             process.env.APP_ADMIN_USERS = 'boss, second_admin';
             sapAccepts();
-            sapRoles('ZAPP_SALESMANAGER');
+            sapRoles('Z_SAP_BR_SALES_MANAGER');
 
-            expect(roles(await login('BOSS'))).toEqual(['SalesManager', 'Admin', 'SapLogsReader']);
-            expect(roles(await login('JSMITH'))).toEqual(['SalesManager']);
+            expect(roles(await login('BOSS'))).toEqual(['Viewer', 'SalesManager', 'Admin', 'SapLogsReader']);
+            expect(roles(await login('JSMITH'))).toEqual(['Viewer', 'SalesManager']);
 
             service._fetchDetail = jest.fn().mockRejectedValue(new Error('RFC down'));
             const res = await login('Boss');
@@ -184,11 +186,11 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
         jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValueOnce({
             authenticated: true, message: 'Authentication successful.', system: 'DS4 - Client 220'
         });
-        service._fetchDetail = jest.fn().mockResolvedValue({ roles: [{ name: 'ZAPP_SALESMANAGER' }] });
+        service._fetchDetail = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_SAP_BR_SALES_MANAGER' }] });
 
         const res = await service._handleLogin({ data: { username: 'JSMITH', password: 'valid-sap-password' } });
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.SalesManager']);
+        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer', '$XSAPPNAME.SalesManager']);
 
         const user = util.verifyToken(res.token);
         expect(user).not.toBeNull();

@@ -79,7 +79,6 @@ sap.ui.define([
                 AuthService.syncModelHeaders(this.getOwnerComponent(), true);
             }
 
-            var bCanCreateDelivery = (AuthService && typeof AuthService.canCreateDelivery === "function") ? AuthService.canCreateDelivery() : true;
             var oViewModel = new JSONModel({
                 totalCount: "-",
                 readyCount: "-",
@@ -90,7 +89,6 @@ sap.ui.define([
                 inApprovalOrdersCount: "-",
                 displayCount: "-",
                 selectedTab: "ready",
-                canCreateDelivery: bCanCreateDelivery,
                 plant: "",
                 plantValueState: "None",
                 plantValueStateText: ""

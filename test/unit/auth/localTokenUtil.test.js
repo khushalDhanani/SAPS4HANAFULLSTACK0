@@ -65,6 +65,12 @@ describe('Unit: localTokenUtil (Harden Dev Token Issuer)', () => {
             expect(() => localTokenUtil.issueToken(null)).toThrow(/Username is required/i);
         });
 
+        it('issues Viewer only when no roles or an empty list is given (never a write role by default, audit M5)', () => {
+            for (const roles of [undefined, null, [], {}, 42]) {
+                expect(localTokenUtil.issueToken('someone', roles).scopes).toEqual(['$XSAPPNAME.Viewer']);
+            }
+        });
+
         it('should issue a valid JWT with standard XSUAA claims and verify it', () => {
             const tokenResult = localTokenUtil.issueToken('khushal', ['PurchasingManager', 'Viewer']);
             expect(tokenResult).toHaveProperty('token');

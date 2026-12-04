@@ -118,7 +118,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         expect(service._fetchDetail).toHaveBeenCalledWith('SALES_REP_1');
     });
 
-    it('maps SAP roles via prefix ZAPP_<ROLE> without role-map for APP_ALLOW_ANY_SAP_USER', async () => {
+    it('does not map a ZAPP_<ROLE> SAP role by prefix: without a role-map.json entry the user gets APP_DEFAULT_ROLES', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
@@ -138,7 +138,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         });
 
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.WarehouseClerk']);
+        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer']);
     });
 
     it('falls back to APP_DEFAULT_ROLES when BAPI fails or throws', async () => {

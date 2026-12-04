@@ -23,8 +23,7 @@
                             icon="sap-icon://add-document"
                             text="{i18n>btnCreateDeliveryNoRef}"
                             type="Emphasized"
-                            press=".onOpenCreateDeliveryNoRefDialog"
-                            visible="{= ${ordersDueView>/canCreateDelivery} !== false }"
+                            press=".onOpenCreateDeliveryNoRefDialog" tooltip="{= ${auth>/perm/leCreateDelivery} === true ? '' : ${i18n>noPerm_leCreateDelivery} }" enabled="{= ${auth>/perm/leCreateDelivery} === true }"
                             class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnRefreshOrdersDue"
@@ -112,7 +111,7 @@
                             <Label text="{i18n>dlvFollowUpBillingDate}" labelFor="dpBillingDate" />
                             <DatePicker id="dpBillingDate" value="{deliveryFollowUp>/billingDate}" valueFormat="yyyy-MM-dd" displayFormat="yyyy-MM-dd" width="10rem" placeholder="{i18n>dlvFollowUpBillingDatePlaceholder}" />
                         </VBox>
-                        <Button id="btnCreateBillingDocument" text="{i18n>btnCreateBillingDocument}" icon="sap-icon://sales-document" type="Emphasized" press=".onCreateBillingDocument" enabled="{deliveryFollowUp>/canBill}" />
+                        <Button id="btnCreateBillingDocument" text="{i18n>btnCreateBillingDocument}" icon="sap-icon://sales-document" type="Emphasized" press=".onCreateBillingDocument" tooltip="{= ${auth>/perm/leCreateBillingDocument} === true ? '' : ${i18n>noPerm_leCreateBillingDocument} }" enabled="{= ${auth>/perm/leCreateBillingDocument} === true &amp;&amp; ${deliveryFollowUp>/canBill} }" />
                     </HBox>
                     <Text text="{deliveryFollowUp>/statusText}" class="sapUiTinyMargin" visible="{= !!${deliveryFollowUp>/statusText} }" />
                     <Text text="{deliveryFollowUp>/lastResult}" class="sapUiTinyMargin" visible="{= !!${deliveryFollowUp>/lastResult} }" />
@@ -222,9 +221,8 @@
                                     icon="sap-icon://shipping-status"
                                     type="Emphasized"
                                     press=".onCreateDeliveryPress"
-                                    visible="{= ${ordersDueView>/canCreateDelivery} !== false }"
-                                    enabled="{= !%{outboundDelivery>DelivBlockReasonForSchedLine} &amp;&amp; %{outboundDelivery>SalesDocApprovalStatus} !== 'unknown' &amp;&amp; (%{outboundDelivery>SalesDocApprovalStatus} === 'B' || !%{outboundDelivery>SalesDocApprovalStatus}) }"
-                                    tooltip="{= ${outboundDelivery>DelivBlockReasonForSchedLine} ? ${i18n>tooltipOrderDeliveryBlocked} : (${outboundDelivery>SalesDocApprovalStatus} === 'unknown' ? ${i18n>tooltipOrderApprovalUnknown} : (${outboundDelivery>SalesDocApprovalStatus} === 'A' ? ${i18n>tooltipOrderInApproval} : (${outboundDelivery>SalesDocApprovalStatus} === 'C' ? ${i18n>tooltipOrderRejected} : (${outboundDelivery>SalesDocApprovalStatus} === 'D' ? ${i18n>tooltipOrderRework} : ${i18n>tooltipCreateDelivery})))) }" />
+                                    enabled="{= ${auth>/perm/leCreateDelivery} === true &amp;&amp; (!%{outboundDelivery>DelivBlockReasonForSchedLine} &amp;&amp; %{outboundDelivery>SalesDocApprovalStatus} !== 'unknown' &amp;&amp; (%{outboundDelivery>SalesDocApprovalStatus} === 'B' || !%{outboundDelivery>SalesDocApprovalStatus})) }"
+                                    tooltip="{= ${auth>/perm/leCreateDelivery} === true ? (${outboundDelivery>DelivBlockReasonForSchedLine} ? ${i18n>tooltipOrderDeliveryBlocked} : (${outboundDelivery>SalesDocApprovalStatus} === 'unknown' ? ${i18n>tooltipOrderApprovalUnknown} : (${outboundDelivery>SalesDocApprovalStatus} === 'A' ? ${i18n>tooltipOrderInApproval} : (${outboundDelivery>SalesDocApprovalStatus} === 'C' ? ${i18n>tooltipOrderRejected} : (${outboundDelivery>SalesDocApprovalStatus} === 'D' ? ${i18n>tooltipOrderRework} : ${i18n>tooltipCreateDelivery}))))) : ${i18n>noPerm_leCreateDelivery} }" />
                             </cells>
                         </ColumnListItem>
                     </items>

@@ -13,6 +13,7 @@
         class="sapUiSizeCompact">
         <content>
             <VBox class="sapUiResponsiveMargin">
+                <MessageStrip id="siCreateNoPermStrip" visible="{= ${auth>/perm/sdCreateSalesInquiry} !== true }" text="{i18n>noPerm_sdCreateSalesInquiry}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
                 <!-- Global Incompletion / Error Strip -->
                 <MessageStrip
                     id="createInquiryMessageStrip"
@@ -344,7 +345,7 @@
                 </HBox>
                 <Button id="btnCheckIncompletion" text="{i18n>salesInquiryBtnCheckIncompletion}" icon="sap-icon://survey" press=".onCheckIncompletion" type="Default" />
                 <Button id="btnCancelInquiry" text="{i18n>btnCancel}" press=".onCancel" type="Transparent" />
-                <Button id="btnSaveInquiry" text="{i18n>salesInquiryBtnSubmit}" icon="sap-icon://save" press=".onSave" type="Emphasized" enabled="{= !${newInquiry>/submitBlocked} }" />
+                <Button id="btnSaveInquiry" text="{i18n>salesInquiryBtnSubmit}" icon="sap-icon://save" press=".onSave" tooltip="{= ${auth>/perm/sdCreateSalesInquiry} === true ? '' : ${i18n>noPerm_sdCreateSalesInquiry} }" type="Emphasized" enabled="{= ${auth>/perm/sdCreateSalesInquiry} === true &amp;&amp; (!${newInquiry>/submitBlocked}) }" />
             </OverflowToolbar>
         </footer>
     </Page>

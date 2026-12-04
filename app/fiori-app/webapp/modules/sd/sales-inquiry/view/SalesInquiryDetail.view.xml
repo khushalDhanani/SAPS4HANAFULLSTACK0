@@ -71,7 +71,7 @@
                         text="{i18n>salesInquiryBtnCreate}"
                         icon="sap-icon://add"
                         type="Emphasized"
-                        press=".onCreateAnother" />
+                        press=".onCreateAnother" tooltip="{= ${auth>/perm/sdCreateSalesInquiry} === true ? '' : ${i18n>noPerm_sdCreateSalesInquiry} }" enabled="{= ${auth>/perm/sdCreateSalesInquiry} === true }" />
                 </uxap:actions>
             </uxap:ObjectPageDynamicHeaderTitle>
         </uxap:headerTitle>

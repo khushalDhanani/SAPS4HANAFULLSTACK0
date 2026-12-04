@@ -6,22 +6,19 @@
  * Maps a user's SAP PFCG activity-group names (AGR_NAME from BAPI_USER_GET_DETAIL ACTIVITYGROUPS)
  * to application roles.
  *
- * Mapping mechanism:
- *   1. Prefix match: by default, any SAP role matching ^ZAPP_(.+)$ whose suffix is a KNOWN_ROLE
- *      (case-insensitive, e.g. ZAPP_SalesManager or ZAPP_SALES_MANAGER) grants that application role.
- *      The prefix is configurable via APP_SAP_ROLE_PREFIX (default "ZAPP_").
- *   2. Optional role-map.json: entries in config/role-map.json override or augment the prefix convention for
- *      SAP roles with other names, as {"<SAP role name>": ["AppRole", ...]}. It holds only role names that
- *      exist in the connected SAP system (read from AGR_USERS), never samples; an empty file ({}) maps nothing.
+ * The one mapping is config/role-map.json: {"<SAP role name>": ["AppRole", ...]}, exact SAP role names only
+ * (no prefix or pattern matching). It holds only role names that exist in the connected SAP system, never samples.
  *
  * Rules enforced here:
- *   1. Result = union of all app roles mapped from the user's AGR_NAMEs.
+ *   1. Result = union of all app roles mapped from the user's AGR_NAMEs that are valid today (FROM_DAT/TO_DAT).
  *   2. If no AGR_NAME matches, return APP_DEFAULT_ROLES (never empty, never Admin).
- *   3. Admin is NEVER granted through role mapping (prefix or role-map.json). It is given only to the users
- *      named in APP_ADMIN_USERS (comma-separated SAP logon names, case-insensitive), whatever their SAP roles.
+ *   3. Admin is NEVER granted through role-map.json. It is given only to the users named in APP_ADMIN_USERS
+ *      or explicitly listed with Admin in APP_USER_ROLES / APP_USERS_FILE.
  *   4. If the BAPI call fails or times out, fall back to APP_DEFAULT_ROLES only.
  *      Never fail open to higher roles.
- *   5. All credentials are injected; none are logged.
+ *   5. The earliest end date (TO_DAT) of the mapped SAP roles is returned as validUntil, so a session built from
+ *      them ends when one of them runs out (srv/auth/sessionCookie.js).
+ *   6. All credentials are injected; none are logged.
  */
 
 const fs = require('fs');
@@ -30,46 +27,6 @@ const { KNOWN_ROLES, parseDefaultRoles, parseAdminUsers, applyAdminRule } = requ
 const LOG = require('../common/logger')('auth');
 
 const DEFAULT_ROLE_MAP_PATH = path.resolve(__dirname, '../../config/role-map.json');
-const DEFAULT_SAP_ROLE_PREFIX = 'ZAPP_';
-
-function escapeRegExp(string) {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Returns the configured SAP role prefix (default: "ZAPP_").
- *
- * @param {NodeJS.ProcessEnv} [env]
- * @returns {string}
- */
-function getSapRolePrefix(env = process.env) {
-  if (env.APP_SAP_ROLE_PREFIX !== undefined && env.APP_SAP_ROLE_PREFIX !== null) {
-    return String(env.APP_SAP_ROLE_PREFIX);
-  }
-  return DEFAULT_SAP_ROLE_PREFIX;
-}
-
-/**
- * Matches a suffix against KNOWN_ROLES (case-insensitive, with optional underscores).
- *
- * @param {string} suffix
- * @returns {string|null} canonical role name from KNOWN_ROLES, or null
- */
-function matchKnownRole(suffix) {
-  if (!suffix) return null;
-  // Admin is not a role an SAP role name can stand for: it comes from APP_ADMIN_USERS only.
-  const mappable = KNOWN_ROLES.filter((role) => role !== 'Admin');
-  const s = String(suffix).trim().toLowerCase();
-  for (const role of mappable) {
-    if (role.toLowerCase() === s) return role;
-  }
-  // Also check without underscores (e.g. SALES_MANAGER -> SalesManager)
-  const clean = s.replace(/_/g, '');
-  for (const role of mappable) {
-    if (role.toLowerCase() === clean) return role;
-  }
-  return null;
-}
 
 /**
  * Loads and validates optional config/role-map.json.
@@ -120,50 +77,37 @@ function loadRoleMap(mapPath = DEFAULT_ROLE_MAP_PATH, fsImpl = fs) {
   return parsed;
 }
 
+/** The app roles role-map.json gives one SAP role name, or null. */
+function mappedRolesOf(agr, map) {
+  const name = String(agr || '').trim();
+  if (!name) return null;
+  const mapped = map[name] || map[name.toUpperCase()] || null;
+  return Array.isArray(mapped) && mapped.length ? mapped : null;
+}
+
 /**
- * Maps an array of SAP AGR_NAMEs to app roles using prefix matching and optional role-map.json.
+ * Maps an array of SAP AGR_NAMEs to app roles through role-map.json (exact names only).
  *
- * Admin is never a result: not from the prefix (ZAPP_ADMIN) and not from role-map.json. Such an SAP role is
- * logged and otherwise ignored; Admin comes from APP_ADMIN_USERS only (appUsers.applyAdminRule).
+ * Admin is never a result. Such an entry is logged and otherwise ignored; Admin comes from APP_ADMIN_USERS or an
+ * explicit APP_USER_ROLES / APP_USERS_FILE entry only (appUsers.applyAdminRule).
  * Returns null when no AGR_NAME matched anything (caller should fall back to defaults).
  *
  * @param {string}   username  - SAP logon name (for the log entry)
  * @param {string[]} agrNames  - AGR_NAME values from BAPI_USER_GET_DETAIL ACTIVITYGROUPS
- * @param {Object|null} [roleMap] - optional loaded role map (SAP role -> app role[])
- * @param {NodeJS.ProcessEnv} [env]
+ * @param {Object|null} [roleMap] - loaded role map (SAP role -> app role[])
  * @returns {string[]|null}    - deduplicated app roles, or null if nothing matched
  */
-function mapRoles(username, agrNames, roleMap = null, env = process.env) {
-  const prefix = getSapRolePrefix(env);
+function mapRoles(username, agrNames, roleMap = null) {
   const adminClaims = [];
-  const prefixRegex = new RegExp(`^${escapeRegExp(prefix)}(.+)$`, 'i');
   const appRoles = new Set();
   const map = roleMap || {};
 
   for (const rawAgr of agrNames) {
-    const agr = String(rawAgr || '').trim();
-    if (!agr) continue;
-
-    // 1. Check optional role-map.json override first if present
-    const mapped = map[agr] || map[agr.toUpperCase()] || null;
-    if (Array.isArray(mapped) && mapped.length) {
-      for (const role of mapped) {
-        if (role === 'Admin') adminClaims.push(agr);
-        else if (KNOWN_ROLES.includes(role)) appRoles.add(role);
-      }
-      continue;
-    }
-
-    // 2. Prefix match: ^ZAPP_(.+)$
-    const match = agr.match(prefixRegex);
-    if (match) {
-      const suffix = match[1];
-      const matchedRole = matchKnownRole(suffix);
-      if (matchedRole) {
-        appRoles.add(matchedRole);
-      } else if (suffix.trim().toLowerCase() === 'admin') {
-        adminClaims.push(agr);
-      }
+    const mapped = mappedRolesOf(rawAgr, map);
+    if (!mapped) continue;
+    for (const role of mapped) {
+      if (role === 'Admin') adminClaims.push(String(rawAgr).trim());
+      else if (KNOWN_ROLES.includes(role)) appRoles.add(role);
     }
   }
 
@@ -220,38 +164,52 @@ function isRoleAssignmentValidToday(roleEntry, referenceDate = new Date()) {
 }
 
 /**
- * The roles of a user whose own password SAP has accepted and who has no override entry.
+ * Whether an SAP date bound (YYYYMMDD) lies before today. Null or empty means no end.
+ *
+ * @param {string|null} validUntil
+ * @param {Date|string} [referenceDate]
+ * @returns {boolean}
+ */
+function isSapDatePast(validUntil, referenceDate = new Date()) {
+  const bound = _normalizeSapDateBound(validUntil);
+  if (!bound) return false;
+  if (bound === 'INVALID') return true; // a bound that cannot be read ends the session rather than extending it
+  return bound < _formatLocalSapDate(referenceDate);
+}
+
+/**
+ * The roles of a user whose own password SAP has accepted and who has no override entry, with the date they stop
+ * being valid.
  *
  * Reads the user's SAP PFCG roles via BAPI_USER_GET_DETAIL and maps them to app roles (mapRoles).
  * Falls back to parseDefaultRoles() (never Admin, never empty) when:
  *   - The BAPI call throws for any reason, including a timeout (RfcClient) and RFC not being available.
- *   - No AGR_NAME in the response matched prefix or role map.
+ *   - No AGR_NAME in the response matched role-map.json.
  * Either case is logged as a warning that names the user. It never fails open to more roles.
  *
- * Admin is added last, and only for a user named in APP_ADMIN_USERS (appUsers.applyAdminRule): it does not
- * depend on the SAP role lookup, so an administrator stays one while RFC is down.
+ * Admin is added last, and only for a user allowed by appUsers.applyAdminRule: it does not depend on the SAP role
+ * lookup, so an administrator stays one while RFC is down.
  *
- * The roles go into the token at sign-in: a role change in SAP applies at the user's next sign-in.
+ * validUntil is the earliest TO_DAT (YYYYMMDD) of the SAP roles that produced the result, or null when none of
+ * them ends. The session built from these roles ends after that day.
  *
  * Never throws.
  *
  * @param {string} username          - SAP logon name (upper/lower case preserved from login)
- * @param {Function} fetchDetail     - async (username) => { roles: [{name: string}] }
- *                                     Inject from readUserDetail(rfcClient.call.bind(rfcClient), ...)
- *                                     or a mock in tests.
+ * @param {Function} fetchDetail     - async (username) => { roles: [{name, validFrom, validTo}] }
  * @param {NodeJS.ProcessEnv} [env]
  * @param {string} [mapPath]         - path override for tests
  * @param {object} [fsImpl]          - injectable fs for tests
- * @returns {Promise<string[]>}      - always resolves with a non-empty role array
+ * @returns {Promise<{roles: string[], validUntil: string|null}>}
  */
-async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPath, fsImpl) {
-  // Load optional role map if present; failure to read file falls back to prefix matching alone
+async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env, mapPath, fsImpl) {
+  const fallback = () => ({ roles: applyAdminRule(username, parseDefaultRoles(env), env), validUntil: null });
   let roleMap = null;
   try {
     const effectivePath = mapPath || env.ROLE_MAP_PATH || env.APP_ROLE_MAP_FILE || DEFAULT_ROLE_MAP_PATH;
     roleMap = module.exports.loadRoleMap(effectivePath, fsImpl);
   } catch (e) {
-    LOG.warn(`role-map.json could not be loaded: ${e.message}; continuing with prefix matching`);
+    LOG.warn(`role-map.json could not be loaded: ${e.message}; no SAP role is mapped`);
   }
 
   // Call the BAPI. Any error (RFC not configured, BAPI error, timeout) -> safe fallback.
@@ -262,7 +220,7 @@ async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPat
         `SAP roles of '${String(username).toLowerCase()}' could not be read (RFC is not available); ` +
         'using APP_DEFAULT_ROLES'
       );
-      return applyAdminRule(username, parseDefaultRoles(env), env);
+      return fallback();
     }
     detail = await fetchDetail(username);
   } catch (e) {
@@ -270,29 +228,41 @@ async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPat
       `BAPI_USER_GET_DETAIL for '${String(username).toLowerCase()}' failed: ${e.message}; ` +
       'falling back to APP_DEFAULT_ROLES'
     );
-    return applyAdminRule(username, parseDefaultRoles(env), env);
+    return fallback();
   }
 
-  const allRoles = (detail && detail.roles) || [];
-  const agrNames = allRoles
-    .filter((r) => isRoleAssignmentValidToday(r))
-    .map((r) => String((typeof r === 'string' ? r : r && r.name) || '').trim())
-    .filter(Boolean);
-  const mapped = mapRoles(username, agrNames, roleMap, env);
+  const validEntries = ((detail && detail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
+  const nameOf = (r) => String((typeof r === 'string' ? r : r && r.name) || '').trim();
+  const agrNames = validEntries.map(nameOf).filter(Boolean);
+  const mapped = mapRoles(username, agrNames, roleMap);
 
   if (!mapped) {
     LOG.warn(
-      `No SAP role matched prefix or role-map for '${String(username).toLowerCase()}' ` +
+      `No SAP role matched role-map.json for '${String(username).toLowerCase()}' ` +
       `(${agrNames.length} SAP role(s) checked); using APP_DEFAULT_ROLES`
     );
-    return applyAdminRule(username, parseDefaultRoles(env), env);
+    return fallback();
+  }
+
+  let validUntil = null;
+  for (const entry of validEntries) {
+    if (typeof entry === 'string' || !mappedRolesOf(nameOf(entry), roleMap || {})) continue;
+    const to = _normalizeSapDateBound(entry.validTo !== undefined ? entry.validTo : entry.TO_DAT);
+    if (to && to !== 'INVALID' && (!validUntil || to < validUntil)) validUntil = to;
   }
 
   LOG.info(
     `Mapped SAP roles for '${String(username).toLowerCase()}': [${mapped.join(', ')}] ` +
     `(from ${agrNames.length} SAP role(s))`
   );
-  return applyAdminRule(username, mapped, env);
+  return { roles: applyAdminRule(username, mapped, env), validUntil };
+}
+
+/**
+ * The roles only (see fetchAndMapRolesDetailed). Always resolves with a non-empty role array.
+ */
+async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPath, fsImpl) {
+  return (await fetchAndMapRolesDetailed(username, fetchDetail, env, mapPath, fsImpl)).roles;
 }
 
 /**
@@ -316,13 +286,12 @@ function createRfcFetchDetail(env = process.env) {
 }
 
 module.exports = {
-  DEFAULT_SAP_ROLE_PREFIX,
-  getSapRolePrefix,
-  matchKnownRole,
   loadRoleMap,
   mapRoles,
   parseAdminUsers,
   fetchAndMapRoles,
+  fetchAndMapRolesDetailed,
+  isSapDatePast,
   createRfcFetchDetail,
   isRoleAssignmentValidToday,
 };

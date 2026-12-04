@@ -15,6 +15,8 @@ const { batchParts } = require('./actionRoundTrip');
 const { createRequestTracker } = require('./requestTracker');
 
 // CAP users (package.json cds.requires.auth.users, test/testUsers.js); the UI session mirrors their roles.
+const { USERS: TEST_USERS } = require('../../testUsers');
+
 const USERS = {
     khushal: ['Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'],
     'test-viewer-1120': ['Viewer']
@@ -132,7 +134,7 @@ async function openSession({ baseUrl, user = 'khushal', allowWrites = [], contex
             });
             window.sessionStorage.setItem('saps4hana_fiori_auth_session', sessionData);
             window.localStorage.setItem('saps4hana_fiori_auth_session', sessionData);
-        }, [user, USERS[user] || []]);
+        }, [user, USERS[user] || (TEST_USERS[user] ? TEST_USERS[user].roles : [])]);
     }
 
     /**

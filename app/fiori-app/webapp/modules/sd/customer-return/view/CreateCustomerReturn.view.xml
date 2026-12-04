@@ -13,6 +13,7 @@
         showFooter="true">
         <content>
             <VBox class="sapUiResponsiveMargin">
+                <MessageStrip id="crCreateNoPermStrip" visible="{= ${auth>/perm/sdCreateCustomerReturn} !== true }" text="{i18n>noPerm_sdCreateCustomerReturn}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
                 <!-- Header Toolbar & Navigation -->
                 <HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginBottom" wrap="Wrap">
                     <HBox alignItems="Center">
@@ -34,8 +35,8 @@
                             text="{i18n>btnCreateInSAP}"
                             icon="sap-icon://save"
                             type="Emphasized"
-                            press=".onConfirmCreateReturn"
-                            enabled="{= !${createReturnModel>/submitBlocked} }"
+                            press=".onConfirmCreateReturn" tooltip="{= ${auth>/perm/sdCreateCustomerReturn} === true ? '' : ${i18n>noPerm_sdCreateCustomerReturn} }"
+                            enabled="{= ${auth>/perm/sdCreateCustomerReturn} === true &amp;&amp; (!${createReturnModel>/submitBlocked}) }"
                             class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnHeaderCancel"
@@ -257,8 +258,8 @@
                     text="{i18n>btnCreateInSAP}"
                     type="Emphasized"
                     icon="sap-icon://save"
-                    press=".onConfirmCreateReturn"
-                    enabled="{= !${createReturnModel>/submitBlocked} }" />
+                    press=".onConfirmCreateReturn" tooltip="{= ${auth>/perm/sdCreateCustomerReturn} === true ? '' : ${i18n>noPerm_sdCreateCustomerReturn} }"
+                    enabled="{= ${auth>/perm/sdCreateCustomerReturn} === true &amp;&amp; (!${createReturnModel>/submitBlocked}) }" />
                 <Button
                     id="btnFooterCancel"
                     text="{i18n>btnCancel}"

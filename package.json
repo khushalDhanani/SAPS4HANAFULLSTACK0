@@ -80,18 +80,6 @@
         "[development]": {
           "kind": "mocked",
           "users": {
-            "khushal": {
-              "roles": [
-                "Admin",
-                "Viewer",
-                "PurchasingManager",
-                "SalesRepresentative",
-                "SalesManager",
-                "WarehouseClerk",
-                "WarehouseManager",
-                "SapLogsReader"
-              ]
-            },
             "alice": false,
             "bob": false,
             "carol": false,

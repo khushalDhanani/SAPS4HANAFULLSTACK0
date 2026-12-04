@@ -23,7 +23,7 @@
                             text="{i18n>btnCreateReturn}"
                             icon="sap-icon://add"
                             type="Emphasized"
-                            press=".onCreateReturnPress"
+                            press=".onCreateReturnPress" tooltip="{= ${auth>/perm/sdCreateCustomerReturn} === true ? '' : ${i18n>noPerm_sdCreateCustomerReturn} }" enabled="{= ${auth>/perm/sdCreateCustomerReturn} === true }"
                             class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnRefreshReturns"

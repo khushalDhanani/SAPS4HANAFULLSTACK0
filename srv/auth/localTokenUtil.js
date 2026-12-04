@@ -82,13 +82,13 @@ function base64UrlDecode(str) {
  * Gated behind ENABLE_DEV_TOKEN_ISSUER=true and LOCAL_AUTH_SECRET.
  *
  * @param {string} username - Logon user ID
- * @param {string[]} [roles] - Application roles (e.g. ['PurchasingManager', 'Viewer'])
+ * @param {string[]} [roles] - Application roles (e.g. ['PurchasingManager', 'Viewer']); none given means Viewer only
  * @param {Object} [options]
  * @param {number} [options.expiresInSeconds] - Token expiration in seconds
  * @param {string} [options.roleSource] - 'sap' when the roles were mapped from SAP at sign-in (see currentRoles)
  * @returns {{ token: string, scopes: string[], expiresAt: number }}
  */
-function issueToken(username, roles = ['PurchasingManager', 'Viewer'], options = {}) {
+function issueToken(username, roles = ['Viewer'], options = {}) {
     const secret = getLocalDevSecret();
 
     if (!username || typeof username !== 'string') {
@@ -103,9 +103,9 @@ function issueToken(username, roles = ['PurchasingManager', 'Viewer'], options =
         aRoles = Object.keys(roles).filter(k => roles[k]);
     } else if (typeof roles === 'string') {
         aRoles = [roles];
-    } else {
-        aRoles = ['PurchasingManager', 'Viewer'];
     }
+    // A token is never issued with write roles nobody asked for: no or empty roles means Viewer only.
+    if (!aRoles.length) aRoles = ['Viewer'];
     if (aRoles.includes('Admin') && !aRoles.includes('SapLogsReader')) {
         aRoles.push('SapLogsReader');
     }
@@ -300,5 +300,6 @@ module.exports = {
     MIN_SECRET_LENGTH,
     LOCAL_DEV_AUDIENCE,
     ROLE_SOURCE_SAP,
+    currentRoles,
     timingSafeEqual
 };

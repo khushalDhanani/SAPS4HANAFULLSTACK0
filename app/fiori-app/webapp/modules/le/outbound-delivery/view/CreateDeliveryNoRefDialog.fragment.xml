@@ -166,8 +166,8 @@
                 id="btnConfirmDeliveryNoRef"
                 text="{i18n>btnCreateDelivery}"
                 type="Emphasized"
-                press=".onConfirmCreateDeliveryNoRef"
-                enabled="{= !${deliveryNoRefDialog>/submitBlocked} }" />
+                press=".onConfirmCreateDeliveryNoRef" tooltip="{= ${auth>/perm/leCreateDelivery} === true ? '' : ${i18n>noPerm_leCreateDelivery} }"
+                enabled="{= ${auth>/perm/leCreateDelivery} === true &amp;&amp; (!${deliveryNoRefDialog>/submitBlocked}) }" />
         </beginButton>
         <endButton>
             <Button

@@ -64,12 +64,10 @@ sap.ui.define([
             if (AuthService && typeof AuthService.syncModelHeaders === "function") {
                 AuthService.syncModelHeaders(this.getOwnerComponent(), true);
             }
-            var bCanCreateDelivery = (AuthService && typeof AuthService.canCreateDelivery === "function") ? AuthService.canCreateDelivery() : true;
             var oViewModel = new JSONModel({
                 totalCount: "-",
                 openCount: "-",
-                customerCount: "-",
-                canCreateDelivery: bCanCreateDelivery
+                customerCount: "-"
             });
             this.getView().setModel(oViewModel, "salesOrdersView");
 
@@ -90,12 +88,6 @@ sap.ui.define([
         _onRouteMatched: function () {
             if (AuthService && typeof AuthService.syncModelHeaders === "function") {
                 AuthService.syncModelHeaders(this.getOwnerComponent(), true);
-            }
-            if (AuthService && typeof AuthService.canCreateDelivery === "function") {
-                var oVm = this.getView().getModel("salesOrdersView");
-                if (oVm) {
-                    oVm.setProperty("/canCreateDelivery", AuthService.canCreateDelivery());
-                }
             }
             // The first match is the initial visit: onInit already requested the list and metrics
             if (!this._bRouteMatchedBefore) {

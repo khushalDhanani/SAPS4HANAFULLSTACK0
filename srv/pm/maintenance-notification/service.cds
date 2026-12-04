@@ -128,7 +128,7 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         priorities        : array of ValueHelpOption;
     };
 
-    @(requires: ['Admin', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'MaintenanceUser'])
+    @(requires: ['MaintenanceUser', 'Admin'])
     action createNotification(
         requestKey                : String(100),
         requestId                 : String(100),
@@ -161,7 +161,7 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         partners                  : array of NotificationPartnerInput
     ) returns CreateNotificationResult;
 
-    @(requires: ['Admin', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'MaintenanceUser'])
+    @(requires: ['MaintenanceUser', 'Admin'])
     action createPMNotification(
         requestKey                : String(100),
         requestId                 : String(100),

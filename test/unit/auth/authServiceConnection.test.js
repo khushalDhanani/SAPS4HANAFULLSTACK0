@@ -26,8 +26,10 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
             expect(users().verify(name, '').failed).toBeDefined();
         });
 
-        it('keeps only khushal', () => {
-            expect(Object.entries(config.requires.auth[profile].users).filter(([, v]) => v !== false).map(([k]) => k)).toEqual(['khushal']);
+        it('names no user in the development profile; the test profile keeps only its khushal fixture', () => {
+            // No user name in the development configuration (Admin comes from APP_ADMIN_USERS / APP_USERS_FILE only).
+            const expected = profile === '[test]' ? ['khushal'] : [];
+            expect(Object.entries(config.requires.auth[profile].users).filter(([, v]) => v !== false).map(([k]) => k)).toEqual(expected);
         });
     });
 

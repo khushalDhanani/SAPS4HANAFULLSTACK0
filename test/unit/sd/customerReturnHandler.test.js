@@ -205,6 +205,26 @@ describe('Unit: CustomerReturnService Handlers', () => {
       expect(customerReturnAdapter.createCustomerReturn).not.toHaveBeenCalled();
     });
 
+    test.each([['mock'], [undefined]])('no user name bypasses the role check: user id %s without a role is refused (audit M4)', async (id) => {
+      const req = {
+        data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101' },
+        user: { id, is: jest.fn().mockReturnValue(false) },
+        error: jest.fn()
+      };
+
+      await handlers['createCustomerReturn'](req);
+
+      expect(req.error).toHaveBeenCalledWith(403, expect.stringContaining('not authorized'));
+      expect(customerReturnAdapter.createCustomerReturn).not.toHaveBeenCalled();
+    });
+
+    test('a request without a user is refused', async () => {
+      const req = { data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101' }, error: jest.fn() };
+      await handlers['createCustomerReturn'](req);
+      expect(req.error).toHaveBeenCalledWith(403, expect.stringContaining('not authorized'));
+      expect(customerReturnAdapter.createCustomerReturn).not.toHaveBeenCalled();
+    });
+
     test('rejects missing SoldToParty with 400', async () => {
       const req = {
         data: { ReturnsOrderReason: '101' },

@@ -34,7 +34,7 @@
                         <OverflowToolbar>
                             <Title id="piCount" text="{= ${i18n>piListTitle} + ' (' + ${piView>/items}.length + ')' }" level="H2" />
                             <ToolbarSpacer />
-                            <Button id="piCreateBtn" icon="sap-icon://add" text="{i18n>piCreate}" type="Emphasized" press=".onOpenCreate" />
+                            <Button id="piCreateBtn" icon="sap-icon://add" text="{i18n>piCreate}" type="Emphasized" press=".onOpenCreate" tooltip="{= ${auth>/perm/wmPackingInstructionCreate} === true ? '' : ${i18n>noPerm_wmPackingInstructionCreate} }" enabled="{= ${auth>/perm/wmPackingInstructionCreate} === true }" />
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>
