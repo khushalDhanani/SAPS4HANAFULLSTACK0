@@ -90,6 +90,7 @@ sap.ui.define([
 
             // setup routing and route guard
             var oRouter = this.getRouter();
+            this._guardRoutes(oRouter);
             oRouter.attachRouteMatched(this._onRouteMatched, this);
 
             // Also listen for hash changes that the router might not fire routeMatched for
@@ -124,6 +125,46 @@ sap.ui.define([
                 that._redirectToLoginIfNeeded(bAuth, oRouter);
                 oRouter.initialize();
             });
+        },
+
+        /** The page a user who may not open a route is sent to; it is never refused, so there is no redirect loop. */
+        _sLandingRoute: "dashboard",
+
+        /**
+         * Page permission guard (audit step 5): a signed-in user who may not open a route's page (AuthService.canOpenRoute,
+         * from srv/auth/permissions.json) is sent to the dashboard with a message before the router creates the page,
+         * so the page never sends its reads. Wraps the router's parse(), which handles every hash the router sees
+         * (initialize() and each hash change). Signed-out users are left to the sign-in guard. The backend enforces
+         * every request anyway.
+         *
+         * @param {sap.ui.core.routing.Router} oRouter
+         */
+        _guardRoutes: function (oRouter) {
+            var that = this;
+            var fnParse = oRouter.parse;
+            oRouter.parse = function (sHash) {
+                var oInfo = typeof oRouter.getRouteInfoByHash === "function" ? oRouter.getRouteInfoByHash(sHash || "") : null;
+                var sRoute = oInfo && oInfo.name;
+                // login, the empty hash (default) and the landing page are never refused.
+                var bAlwaysOpen = !sRoute || sRoute === "login" || sRoute === "default" || sRoute === that._sLandingRoute;
+                if (!bAlwaysOpen && AuthService.isAuthenticated() && !AuthService.canOpenRoute(sRoute)) {
+                    that._refuseRoute(oRouter);
+                    return undefined;
+                }
+                return fnParse.apply(oRouter, arguments);
+            };
+        },
+
+        /** Tells the user the page is not open to their roles and replaces the hash by the dashboard. */
+        _refuseRoute: function (oRouter) {
+            var sMsg = "You don't have access to this page; ask your administrator.";
+            var oI18n = this.getModel("i18n");
+            var oBundle = oI18n && oI18n.getResourceBundle();
+            if (oBundle && typeof oBundle.getText === "function") {
+                sMsg = oBundle.getText("routeNoAccess") || sMsg;
+            }
+            MessageToast.show(sMsg);
+            oRouter.navTo(this._sLandingRoute, {}, true);
         },
 
         /** Replaces a signed-out deep link by the login route before the router creates any target view. */

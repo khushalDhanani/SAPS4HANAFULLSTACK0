@@ -7,7 +7,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { loadPermissions, actionRoles, readRoles } = require('../../../srv/auth/permissions');
+const { loadPermissions, actionRoles, readRoles, routeAccess } = require('../../../srv/auth/permissions');
 
 function fileWith(content) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'permissions-'));
@@ -18,8 +18,14 @@ function fileWith(content) {
 
 const valid = {
   actions: { mmCreatePurchaseOrder: { module: 'mm', roles: ['PurchasingManager'], backend: ['PurchaseOrderService.createPurchaseOrder'] } },
-  services: { PurchaseOrderService: { module: 'mm', read: ['Viewer', 'PurchasingManager', 'Admin'] } }
+  services: { PurchaseOrderService: { module: 'mm', read: ['Viewer', 'PurchasingManager', 'Admin'] } },
+  routes: {
+    login: { open: true },
+    purchaseOrders: { section: 'mm', service: 'PurchaseOrderService' },
+    createPurchaseOrder: { section: 'mm', service: 'PurchaseOrderService', action: 'mmCreatePurchaseOrder' }
+  }
 };
+const withRoute = (route) => ({ ...valid, routes: { ...valid.routes, x: route } });
 
 describe('srv/auth/permissions.json validation', () => {
   test('a valid file loads', () => {
@@ -31,7 +37,15 @@ describe('srv/auth/permissions.json validation', () => {
     ['Admin listed on an action', { ...valid, actions: { x: { module: 'mm', roles: ['Admin'], backend: ['S.a'] } } }, /Admin may always act/],
     ['an action without backend actions', { ...valid, actions: { x: { module: 'mm', roles: ['Viewer'] } } }, /backend is required/],
     ['a service with an unknown read role', { ...valid, services: { S: { module: 'mm', read: ['Everyone'] } } }, /known app roles/],
-    ['no services', { actions: {} }, /"actions" and "services" are required/]
+    ['no services', { actions: {} }, /"actions" and "services" are required/],
+    ['no routes', { actions: valid.actions, services: valid.services }, /"routes" is required/],
+    ['an open route naming a service', withRoute({ open: true, service: 'PurchaseOrderService' }), /is open and names no service/],
+    ['a route with an unknown service', withRoute({ section: 'mm', service: 'NoSuchService' }), /must name a service with read roles/],
+    ['a route without a section', withRoute({ service: 'PurchaseOrderService' }), /section is required/],
+    ['a route with an unknown action', withRoute({ section: 'mm', service: 'PurchaseOrderService', action: 'nope' }), /is not in "actions"/],
+    ['a create route whose action role cannot read the service',
+      { ...withRoute({ section: 'mm', service: 'PurchaseOrderService', action: 'y' }), actions: { ...valid.actions, y: { module: 'mm', roles: ['SalesManager'], backend: ['S.a'] } } },
+      /must also read PurchaseOrderService/]
   ])('refuses %s', (_case, content, message) => {
     expect(() => loadPermissions(fileWith(content))).toThrow(message);
   });
@@ -40,5 +54,14 @@ describe('srv/auth/permissions.json validation', () => {
     expect(actionRoles().sdCancelInvoice).toEqual(['SalesManager']);
     expect(readRoles('SapLogsService')).toEqual(['SapLogsReader']);
     expect(() => readRoles('NoSuchService')).toThrow(/no entry/);
+  });
+
+  test('routeAccess(): a read page takes its service read roles, a create page only the roles of its action (+ Admin), an open page none', () => {
+    const access = Object.fromEntries(routeAccess().map((r) => [r.route, r]));
+    expect(access.login).toEqual({ route: 'login', section: '', roles: [] });
+    expect(access.purchaseOrders.roles).toEqual(['Viewer', 'PurchasingManager', 'Admin']);
+    expect(access.createPurchaseOrder).toEqual({ route: 'createPurchaseOrder', section: 'mm', roles: ['PurchasingManager', 'Admin'] });
+    expect(access.wmQuarantineLabels.roles).not.toContain('Viewer');
+    expect(access.createMaintenanceNotification.roles.sort()).toEqual(['Admin', 'MaintenanceUser']);
   });
 });

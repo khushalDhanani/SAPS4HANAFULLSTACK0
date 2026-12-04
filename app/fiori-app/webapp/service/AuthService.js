@@ -128,17 +128,35 @@ sap.ui.define([
                 user: null,
                 rememberMe: true,
                 savedUsername: "",
-                perm: {}
+                perm: {},
+                route: {},
+                section: {}
             });
             this._setUser(null);
         },
 
-        /** Sets the signed-in user and the auth>/perm flags the views bind blocked actions to. */
+        /**
+         * Sets the signed-in user, the auth>/perm flags the views bind blocked actions to, and the auth>/route and
+         * auth>/section flags the dashboard tiles and the side navigation are bound to.
+         */
         _setUser: function (oUser) {
             this._oModel.setProperty("/user", oUser);
             var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
-            // Fail closed: without the role helper no action is allowed.
+            // Fail closed: without the role helper no action is allowed and no page may be opened.
             this._oModel.setProperty("/perm", (oHelper && typeof oHelper.permissions === "function") ? oHelper.permissions(oUser) : {});
+            this._oModel.setProperty("/route", (oHelper && typeof oHelper.routes === "function") ? oHelper.routes(oUser) : {});
+            this._oModel.setProperty("/section", (oHelper && typeof oHelper.sections === "function") ? oHelper.sections(oUser) : {});
+        },
+
+        /**
+         * Whether the current user may open the page of a route (AuthUserHelper.ROUTE_ACCESS). Fail closed.
+         *
+         * @param {string} sRoute
+         * @returns {boolean}
+         */
+        canOpenRoute: function (sRoute) {
+            var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
+            return Boolean(oHelper && typeof oHelper.canOpenRoute === "function" && oHelper.canOpenRoute(this.getCurrentUser(), sRoute));
         },
 
         /**
@@ -168,25 +186,34 @@ sap.ui.define([
         },
 
         /**
-         * Loads the write roles per action from the backend (srv/auth/permissions.json) and refreshes the auth>/perm
-         * flags. When it cannot be loaded, every action stays refused (fail closed); the backend enforces anyway.
+         * Loads the write roles per action and the roles per route from the backend (srv/auth/permissions.json) and
+         * refreshes the auth>/perm, auth>/route and auth>/section flags. When a list cannot be loaded, its actions or
+         * pages stay refused (fail closed); the backend enforces anyway.
          *
-         * @returns {Promise<boolean>} whether the list was loaded
+         * @returns {Promise<boolean>} whether both lists were loaded
          */
         loadPermissions: function () {
             var that = this;
             var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
-            if (!oHelper || typeof oHelper.setActionRoles !== "function" || !ODataClient || typeof ODataClient.get !== "function") {
+            if (!oHelper || typeof oHelper.setActionRoles !== "function" || typeof oHelper.setRouteAccess !== "function" ||
+                !ODataClient || typeof ODataClient.get !== "function") {
                 return Promise.resolve(false);
             }
-            return ODataClient.get("/odata/v4/auth/getPermissions()").then(function (oData) {
-                var aEntries = oData && (oData.value !== undefined ? oData.value : oData);
-                oHelper.setActionRoles(aEntries);
+            var fnLoad = function (sPath, fnApply, sWhat) {
+                return ODataClient.get(sPath).then(function (oData) {
+                    fnApply.call(oHelper, oData && (oData.value !== undefined ? oData.value : oData));
+                    return true;
+                }).catch(function (err) {
+                    if (Log && typeof Log.warning === "function") Log.warning("AuthService: " + sWhat + " could not be loaded and stay refused (" + (err && err.message) + ")");
+                    return false;
+                });
+            };
+            return Promise.all([
+                fnLoad("/odata/v4/auth/getPermissions()", oHelper.setActionRoles, "write permissions"),
+                fnLoad("/odata/v4/auth/getRouteAccess()", oHelper.setRouteAccess, "page permissions")
+            ]).then(function (aLoaded) {
                 that._setUser(that.getCurrentUser());
-                return true;
-            }).catch(function (err) {
-                if (Log && typeof Log.warning === "function") Log.warning("AuthService: permissions could not be loaded; every write action stays disabled (" + (err && err.message) + ")");
-                return false;
+                return aLoaded[0] && aLoaded[1];
             });
         },
 

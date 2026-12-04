@@ -10,7 +10,9 @@
  *   role check; a user with one must pass it (any answer except 401 and the role check's 403 — the call then fails at
  *   validation, plant scope or the dead S/4 endpoint). Viewer must also pass the read functions of every module.
  * UI (Playwright): for each role user, each module's blocked write button is disabled with its message and each
- * allowed one is enabled.
+ * allowed one is enabled. A page the user may not open (srv/auth/permissions.json "routes", audit step 5) sends the
+ * user back to the dashboard before the page sends any request to its service; the side navigation shows only the
+ * sections the user may open, and the dashboard hides tiles of closed pages and disables closed create entries.
  */
 
 const { basicAuth } = require('../support/basicAuth');
@@ -18,6 +20,11 @@ const { startIsolatedServer, assertSapUnreachable } = require('../support/isolat
 const { writeActions } = require('./verifyWriteAuthorization.e2e');
 const { USERS } = require('../../testUsers');
 const { openSession, openHash } = require('../support/screenCheck');
+const { routeAccess } = require('../../../srv/auth/permissions');
+
+const ROUTE_ROLES = Object.fromEntries(routeAccess().map((r) => [r.route, r.roles]));
+const mayOpen = (user, route) => USERS[user].roles.includes('Admin') || ROUTE_ROLES[route].length === 0 ||
+    USERS[user].roles.some((r) => ROUTE_ROLES[route].includes(r));
 
 const ROLE_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
 
@@ -34,21 +41,28 @@ const VIEWER_READS = [
 ];
 
 // UI: route, the write control (id suffix) and the UI action it is bound to.
+// route: the UI5 route of the hash; service: the path its page reads, which must see no request when the page is refused.
 const UI_CHECKS = [
-    { hash: 'mm/purchase-orders', control: 'btnCreatePO', action: 'PurchasingManager' },
-    { hash: 'sd/sales-orders', control: 'btnCreateOrder', action: 'Sales' },
-    { hash: 'sd/sales-inquiries', control: 'btnCreateInquiry', action: 'Sales' },
-    { hash: 'sd/returns', control: 'btnCreateReturn', action: 'Sales' },
+    { hash: 'mm/purchase-orders', route: 'purchaseOrders', control: 'btnCreatePO', action: 'PurchasingManager' },
+    { hash: 'sd/sales-orders', route: 'salesOrders', control: 'btnCreateOrder', action: 'Sales' },
+    { hash: 'sd/sales-inquiries', route: 'salesInquiries', control: 'btnCreateInquiry', action: 'Sales' },
+    { hash: 'sd/returns', route: 'customerReturns', control: 'btnCreateReturn', action: 'Sales' },
     // Enabled only once an invoice is selected, so only the blocked state is checked (audit 2026-12-04, step 1).
-    { hash: 'sd/invoices', control: 'btnToolbarRelease', action: 'SalesManager', blockedOnly: true },
-    { hash: 'sd/invoices', control: 'btnToolbarCancel', action: 'SalesManager', blockedOnly: true },
-    { hash: 'le/orders-due', control: 'btnCreateDeliveryNoRef', action: 'Delivery' },
-    { hash: 'wm/handling-unit', control: 'huCreateBtn', action: 'Warehouse' },
-    { hash: 'wm/packing-instruction', control: 'piCreateBtn', action: 'Warehouse' },
-    { hash: 'wm/quarantine-labels', control: 'qlPreview', action: 'Warehouse', strip: 'qlNoPermStrip' },
-    { hash: 'pm/maintenance-notifications', control: 'btnMaintNotifsCreate', action: 'Maintenance', strip: 'pmMaintNotifsNoPermStrip' },
-    { hash: 'mm/purchase-orders/create', control: 'btnSave', action: 'PurchasingManager', strip: 'poCreateNoPermStrip' }
+    { hash: 'sd/invoices', route: 'customerInvoices', control: 'btnToolbarRelease', action: 'SalesManager', blockedOnly: true },
+    { hash: 'sd/invoices', route: 'customerInvoices', control: 'btnToolbarCancel', action: 'SalesManager', blockedOnly: true },
+    { hash: 'le/orders-due', route: 'ordersDueForDelivery', control: 'btnCreateDeliveryNoRef', action: 'Delivery' },
+    { hash: 'wm/handling-unit', route: 'wmHandlingUnits', control: 'huCreateBtn', action: 'Warehouse' },
+    { hash: 'wm/packing-instruction', route: 'wmPackingInstructions', control: 'piCreateBtn', action: 'Warehouse' },
+    { hash: 'wm/quarantine-labels', route: 'wmQuarantineLabels', service: '/odata/v4/quarantine-label', control: 'qlPreview', action: 'Warehouse', strip: 'qlNoPermStrip' },
+    { hash: 'wm/mib-label', route: 'wmMibLabel', service: '/odata/v4/mib-label' },
+    { hash: 'pm/maintenance-notifications', route: 'maintenanceNotifications', control: 'btnMaintNotifsCreate', action: 'Maintenance', strip: 'pmMaintNotifsNoPermStrip' },
+    { hash: 'mm/purchase-orders/create', route: 'createPurchaseOrder', service: '/odata/v4/purchase-order', control: 'btnSave', action: 'PurchasingManager', strip: 'poCreateNoPermStrip' },
+    { hash: 'sd/sales-orders/create', route: 'createSalesOrder', service: '/odata/v4/sales-order' }
 ];
+// Dashboard (audit step 5): side navigation per section, tiles of read pages, create entries.
+const NAV_SECTIONS = { sideNavMM: 'mm', sideNavSD: 'sd', sideNavEWM: 'ewm', sideNavPM: 'pm' };
+const DASHBOARD_TILES = { tileQuarantineLabels: 'wmQuarantineLabels', tileMibLabel: 'wmMibLabel', tileMMActivePOs: 'purchaseOrders', tileMaintNotifs: 'maintenanceNotifications' };
+const DASHBOARD_CREATE = { btnMMCreatePO: 'createPurchaseOrder', tileSDCreateOrder: 'createSalesOrder', tileSDCreateInquiry: 'createSalesInquiry' };
 const UI_ROLES = {
     PurchasingManager: ['PurchasingManager'],
     Sales: ['SalesRepresentative', 'SalesManager'],
@@ -57,7 +71,7 @@ const UI_ROLES = {
     Warehouse: ['WarehouseClerk', 'WarehouseManager'],
     Maintenance: ['MaintenanceUser']
 };
-const UI_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-clerk-1120', 'test-maint'];
+const UI_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
 
 const rolesOf = (user) => USERS[user].roles;
 
@@ -122,8 +136,26 @@ async function verifyRoleMatrix(options = {}) {
             for (const user of UI_USERS) {
                 const session = await openSession({ baseUrl: server.baseUrl, user });
                 const errs = [];
+                const requests = [];
+                session.page.on('request', (req) => requests.push(req.url()));
                 try {
                     for (const c of UI_CHECKS) {
+                        if (!mayOpen(user, c.route)) {
+                            requests.length = 0;
+                            await openHash(session, c.hash);
+                            const hash = await session.page.evaluate(() => window.location.hash);
+                            if (!/^#\/?dashboard/.test(hash)) errs.push(`${c.hash}: page not refused (hash ${hash})`);
+                            // The dashboard the user lands on reads its own figures from purchase-order/getDashboardMetrics().
+                            const sent = requests.filter((u) => c.service && u.includes(c.service) && !u.includes('/getDashboardMetrics()'));
+                            const created = c.control && await session.page.evaluate((id) => {
+                                const Element = window.sap.ui.require('sap/ui/core/Element');
+                                return Element.registry.filter((e) => e.getId().endsWith(`--${id}`)).length > 0;
+                            }, c.control);
+                            if (created) errs.push(`${c.hash}: the refused page was created (control ${c.control} exists)`);
+                            if (sent.length) errs.push(`${c.hash}: refused page still sent ${sent.length} request(s) to ${c.service}: ${sent.join(", ")}`);
+                            continue;
+                        }
+                        if (!c.control) continue;
                         await openHash(session, c.hash);
                         const state = await session.page.evaluate(([control, strip]) => {
                             const Element = window.sap.ui.require('sap/ui/core/Element');
@@ -146,10 +178,34 @@ async function verifyRoleMatrix(options = {}) {
                         if (may && c.strip && state.strip) errs.push(`${c.hash}: permission banner shown to a user with the role`);
                         if (may && !c.strip && !c.blockedOnly && !state.enabled) errs.push(`${c.hash}: ${c.control} disabled for a user with the role`);
                     }
+                    await openHash(session, 'dashboard');
+                    const dash = await session.page.evaluate(([nav, tiles, create]) => {
+                        const Element = window.sap.ui.require('sap/ui/core/Element');
+                        const find = (id) => Element.registry.filter((e) => e.getId().endsWith(`--${id}`))[0];
+                        const out = {};
+                        [...Object.keys(nav), ...Object.keys(tiles)].forEach((id) => { const e = find(id); out[id] = e ? e.getVisible() : null; });
+                        Object.keys(create).forEach((id) => {
+                            const e = find(id);
+                            out[id] = e ? (e.getEnabled ? e.getEnabled() : e.getState() !== 'Disabled') : null;
+                        });
+                        const logs = find('sideNavSapLogs');
+                        const admin = find('sideNavAdministration');
+                        out.sapLogsNav = !!(logs && admin && admin.getVisible() && logs.getVisible());
+                        return out;
+                    }, [NAV_SECTIONS, DASHBOARD_TILES, DASHBOARD_CREATE]);
+                    for (const [id, section] of Object.entries(NAV_SECTIONS)) {
+                        const expected = Object.keys(ROUTE_ROLES).some((r) => routeAccess().find((e) => e.route === r).section === section && mayOpen(user, r));
+                        if (dash[id] !== expected) errs.push(`navigation ${id}: visible=${dash[id]}, expected ${expected}`);
+                    }
+                    for (const [id, route] of Object.entries({ ...DASHBOARD_TILES, ...DASHBOARD_CREATE })) {
+                        if (dash[id] !== mayOpen(user, route)) errs.push(`dashboard ${id}: ${id in DASHBOARD_TILES ? 'visible' : 'enabled'}=${dash[id]}, expected ${mayOpen(user, route)}`);
+                    }
+                    const logsExpected = rolesOf(user).some((r) => ['Admin', 'SapLogsReader'].includes(r));
+                    if (dash.sapLogsNav !== logsExpected) errs.push(`navigation SAP Logs: visible=${dash.sapLogsNav}, expected ${logsExpected}`);
                 } finally {
                     await session.close();
                 }
-                record(`UI ${user} [${rolesOf(user).join(', ')}]: write buttons on ${UI_CHECKS.length} screens follow the role`, errs, { user });
+                record(`UI ${user} [${rolesOf(user).join(', ')}]: pages, write buttons on ${UI_CHECKS.length} screens, navigation and dashboard follow the role`, errs, { user });
             }
         }
     } finally {
