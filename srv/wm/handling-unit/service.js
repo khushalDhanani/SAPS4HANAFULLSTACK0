@@ -1,13 +1,13 @@
 const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../common/visibleError');
 const HandlingUnitAdapter = require('../../integration/s4hana/wm/HandlingUnitAdapter');
-const plantScope = require('./plantScope');
+const { plantScope } = require('../../auth/scope');
 
 /** Thin CAP binding; validation, the SAP reads and the BAPI writes live in HandlingUnitAdapter. */
 module.exports = class HandlingUnitService extends cds.ApplicationService {
   async init() {
     const adapter = new HandlingUnitAdapter();
-    // Plant authorization (server-side; never from the browser) — see ./plantScope.
+    // Plant authorization (server-side; never from the browser) — see srv/auth/scope.js.
     const scope = (req) => plantScope(req.user);
     const run = (fn) => async (req) => {
       try {

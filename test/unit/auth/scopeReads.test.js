@@ -1,6 +1,6 @@
 'use strict';
 
-const { applyPlantScope, assertPlantsInScope, isPlantAllowed, plantScope } = require('../../../srv/wm/readScope');
+const { applyPlantScope, assertPlantsInScope, isPlantAllowed, plantScope } = require('../../../srv/auth/scope');
 
 const user = ({ admin = false, attr = {} } = {}) => ({
   attr,
@@ -37,7 +37,7 @@ describe('WM plant read scope', () => {
     expect(isPlantAllowed('1130', null)).toBe(true);
   });
 
-  // Rule from the comment on assertPlantsInScope (srv/wm/readScope.js:33): a plant that cannot be read refuses the action.
+  // Rule from the comment on assertPlantsInScope (srv/auth/scope.js): a plant that cannot be read refuses the action.
   describe('assertPlantsInScope', () => {
     const clerk1120 = user({ attr: { Plant: ['1120'] } });
     const sapError = (status) => Object.assign(new Error('SAP said no'), { status });

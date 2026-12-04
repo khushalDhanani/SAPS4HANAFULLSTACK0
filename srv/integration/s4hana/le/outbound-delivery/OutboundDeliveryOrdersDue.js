@@ -6,10 +6,7 @@ const { mapS4Error } = require('../../S4ErrorMapper');
 const { _parseODataV2Date } = require('./outboundDeliveryDateUtils');
 const { currentCacheScope } = require('../../SapRequestContext');
 
-let plantScope = null;
-try {
-  plantScope = require('../../../../wm/handling-unit/plantScope');
-} catch (_) {}
+const { plantScope, ownPlants } = require('../../../../auth/scope');
 
 class OutboundDeliveryOrdersDue {
   constructor(adapter) {
@@ -61,7 +58,7 @@ class OutboundDeliveryOrdersDue {
       // Determine authorized plants from authenticated user (server-side, never from browser)
       let authorizedPlants = null;
       if (user) {
-        authorizedPlants = plantScope ? plantScope(user) : (user.is && user.is('Admin') ? null : [].concat(user.attr?.Plant || []).map(p => String(p).trim().toUpperCase()).filter(Boolean));
+        authorizedPlants = plantScope(user);
       }
 
       // Extract requested plant from query or options
@@ -94,7 +91,7 @@ class OutboundDeliveryOrdersDue {
             ? requestedPlant
             : authorizedPlants[0];
         } else {
-          resolvedPlant = requestedPlant || (user.attr?.Plant && [].concat(user.attr.Plant).map(p => String(p).trim().toUpperCase()).filter(Boolean)[0]) || null;
+          resolvedPlant = requestedPlant || ownPlants(user)[0] || null;
         }
       } else {
         resolvedPlant = requestedPlant;

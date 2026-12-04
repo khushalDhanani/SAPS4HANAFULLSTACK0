@@ -1,5 +1,5 @@
 /** Unit tests for the server-side plant scope derived from the authenticated user. */
-const plantScope = require('../../../srv/wm/handling-unit/plantScope');
+const { plantScope } = require('../../../srv/auth/scope');
 
 const user = ({ admin = false, attr } = {}) => ({ is: (r) => admin && r === 'Admin', attr });
 

@@ -4,6 +4,7 @@ const LOG = require('../../../../common/logger')('outbound-delivery-adapter');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { sapKey } = require('../../sapKey');
 const { currentCacheScope } = require('../../SapRequestContext');
+const { ownPlants } = require('../../../../auth/scope');
 
 /** Cache key of a plant's shipping points: per SAP user session, so one user's SAP read never serves another. */
 function tvstzKey(cleanPlant) {
@@ -200,8 +201,8 @@ class OutboundDeliveryShippingPoints {
 
       // If plant is specified or derived from request context, filter to points valid in TVSTZ
       const plant = options.plant ||
-        (options.req?.user?.attr?.Plant && [].concat(options.req.user.attr.Plant)[0]) ||
-        (options.user?.attr?.Plant && [].concat(options.user.attr.Plant)[0]) ||
+        ownPlants(options.req?.user)[0] ||
+        ownPlants(options.user)[0] ||
         null;
 
       if (plant) {

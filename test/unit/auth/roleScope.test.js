@@ -13,8 +13,7 @@ const { loadRoleScope, scopeOfRoles, isUnrestricted } = require('../../../srv/au
 const { fetchAndMapRolesDetailed } = require('../../../srv/auth/sapRoleMapper');
 const sapSessionStore = require('../../../srv/auth/sapSessionStore');
 const { sessionAttr } = require('../../../srv/auth/sessionCookie');
-const plantScope = require('../../../srv/wm/handling-unit/plantScope');
-const { warehouseScope } = require('../../../srv/wm/mib-label/warehouseScope');
+const { plantScope, warehouseScope } = require('../../../srv/auth/scope');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const nonAdmin = (attr) => ({ is: () => false, attr });

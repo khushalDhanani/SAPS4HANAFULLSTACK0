@@ -5,7 +5,7 @@ const {
   isWarehouseAllowed,
   assertWarehouseAllowed,
   DEFAULT_PLANT_TO_WAREHOUSE
-} = require('../../../srv/wm/mib-label/warehouseScope');
+} = require('../../../srv/auth/scope');
 
 describe('SEC-01: MIB Label Authorization & Warehouse Scope', () => {
   describe('warehouseScope()', () => {

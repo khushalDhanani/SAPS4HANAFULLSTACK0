@@ -124,8 +124,10 @@ does this for every cache built on it, and the LE shipping-point and approval-st
 
 ## Plant and warehouse scope (`config/role-scope.json`, M7, 2026-12-04)
 
-Plant-scoped reads and writes (WM handling units, quarantine labels, LE deliveries: `srv/wm/handling-unit/plantScope.js`)
-and the MIB label screen (`srv/wm/mib-label/warehouseScope.js`) use the user's `Plant` and `WarehouseNumber` attributes.
+Plant-scoped reads and writes (WM handling units, quarantine labels, LE deliveries) and the MIB label screen use the
+user's `Plant` and `WarehouseNumber` attributes through one helper, `srv/auth/scope.js` (audit step 6, 2026-12-04;
+before, the rule lived in three WM files with copies in the LE code). No other backend file reads these attributes;
+`test/unit/auth/scopeOneHelper.test.js` fails if one does.
 For an SAP-mapped user they are set at sign-in from `config/role-scope.json`: the union, over the SAP roles valid
 today, of each role's `plants` and `warehouses`. `"*"` means every plant / warehouse. A role not in the file adds
 nothing; with no plant a non-Admin sees no plant-scoped data, and with plants but no warehouses the warehouses are
