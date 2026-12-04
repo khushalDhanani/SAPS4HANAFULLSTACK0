@@ -52,15 +52,22 @@ override gets the default roles; see `docs/deployment/rfc-production-readiness.m
 | `SalesManager` | `Z_SALES_GROUP_L1`, `Z_SAP_BR_SALES_MANAGER` | SD: inquiry, order, return, invoice release/cancel; LE: delivery, billing document |
 | `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3` | SD: inquiry, order, return; LE: delivery, billing document |
 | `WarehouseClerk` | `ZWM_WM_ALL`, `Z_WM_STOCK_ENGG` | WM: handling units, packing instructions, labels; LE: delivery |
-| `MaintenanceUser` | `Z_F1511A` | PM: create maintenance notification |
+| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` | PM: create maintenance notification |
 | `WarehouseManager` | **none** | same as WarehouseClerk; reachable only through `APP_USER_ROLES` / `APP_USERS_FILE` |
 | `SapLogsReader` | **none** | read SM21/SM20; given automatically with Admin, otherwise only through an override entry |
 | `Admin` | never mapped | everything; only `APP_ADMIN_USERS` or an explicit override entry |
 
 **Viewer fallback.** A user whose valid SAP roles include none of the names above signs in with `APP_DEFAULT_ROLES`
-(Viewer) and a warning naming the user is logged (`No SAP role matched role-map.json for ...`). Which SAP users are
-in that situation is **Not verified**: it needs a read-only lookup of the SAP role assignments (`AGR_USERS`), which
-has not been run. To give such users a module role, add their SAP role name to `config/role-map.json`.
+(Viewer) and a warning naming the user is logged (`No SAP role matched role-map.json for ...`). A READ-ONLY lookup
+on 2026-12-04 (`RFC_READ_TABLE` on `USR02` and `AGR_USERS`) found 219 dialog users who can sign in (unlocked, valid
+today, connection user excluded): 101 hold a mapped SAP role and **118 fall back to Viewer**. All 118 hold other SAP
+roles; the most common are `ZSU53`, `ZSAP_UI2_USER_700`, `Z_GENERAL_ALL_TCODE`, `Z_PROJECT_SYSTEM_L1/L3`, then
+`Z_PLANT_MAINTENANCE_GROUP_L2` (22), `Z_PM_L2_MECH` (11), `Z_SD_DISPATCH` / `Z_SD_DISPATCH_ASCL` (11 each),
+`ZSD_SHIPMENT`, `ZVL02N_FIORI`, `Z_SD_INVOICE` (9 each). Whether any of them should grant a module role is a business
+decision (**Not verified** from the role names alone). To give such users a module role, add the SAP role name to
+`config/role-map.json`.
+On 2026-12-04 the user decided to map `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` to `MaintenanceUser`. A READ-ONLY
+recount afterwards found 127 users with a mapped role (MaintenanceUser 74) and **92 falling back to Viewer**.
 
 The write roles per action are defined once in the CDS `@requires` annotations; the UI copy in
 `app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by

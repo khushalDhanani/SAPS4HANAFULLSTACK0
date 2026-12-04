@@ -89,7 +89,9 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
         for (const wmRole of ['ZWM_WM_ALL', 'Z_WM_STOCK_ENGG']) {
           expect(mapRoles('U', [wmRole], shipped)).toEqual(['Viewer', 'WarehouseClerk']);
         }
-        expect(mapRoles('U', ['Z_F1511A'], shipped)).toEqual(['Viewer', 'MaintenanceUser']);
+        for (const pmRole of ['Z_F1511A', 'Z_PLANT_MAINTENANCE_GROUP_L2', 'Z_PM_L2_MECH']) {
+          expect(mapRoles('U', [pmRole], shipped)).toEqual(['Viewer', 'MaintenanceUser']);
+        }
       });
 
       it('unions the roles of a user who holds several group roles, and leaves other SAP roles out', () => {

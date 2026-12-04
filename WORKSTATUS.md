@@ -440,7 +440,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Role audit follow-up (2026-12-04):** (a) review and commit the role/authorization changes; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) decide on M6 (per-module view roles) and M7 (Plant/WarehouseNumber source for SAP-login users — non-Admin WM/LE users currently see no data); (d) with a written "go", run the READ-ONLY `AGR_USERS` lookup to list users falling back to Viewer; (e) review the `.env` `APP_USER_ROLES` override for VSREDDY (cross-module write roles that bypass SAP mapping); (f) the 7 pre-existing failing Jest suites remain open.
+- **Role audit follow-up (2026-12-04):** (a) review and commit the role/authorization changes; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) decide on M6 (per-module view roles) and M7 (Plant/WarehouseNumber source for SAP-login users — non-Admin WM/LE users currently see no data); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) review the `.env` `APP_USER_ROLES` override for VSREDDY (cross-module write roles that bypass SAP mapping); (f) the 7 pre-existing failing Jest suites remain open.
 - **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
 0. PM Maintenance Orders commit/deployment follow-up (2026-11-28): Restart `npm start` locally if an older process is running on `:4004`, review and commit the local E2E/baseline/doc updates (`MaintenanceOrders.view.xml`, `verifyPmScreens.e2e.js`, `a11y/baseline.json`, `performance/baseline.json`, `docs/e2e-coverage-matrix.md`, `WORKSTATUS.md`) when ready.
 1. Goods Receipt removal follow-up (2026-11-21, after the final audit): (a) push `feature01` (3 audit commits) for hosted CI; (b) before any deployment, approve or adjust the automatic drop of the attempt table's unique index and run the read-only inventory of `docs/decisions/goods-receipt-database-cleanup-plan.md` per environment; the table drop itself needs separate written approval; (c) have SAP Basis review `S_RFC` / `FUGR` / `V50I` and table `LIKP` for withdrawal from the technical user; (d) correct the function-group names in the technical user's role against the verified table in `docs/deployment/rfc-production-readiness.md`; (e) decide on the consumer-less shared utilities `BarcodeScanService.js` and `srv/common/batchUtils.js`; (f) update `AGENTS.md` line 96, which still describes `db/` as holding posting attempts; (g) run the SAP-connected browser E2E suites that were edited but not run.
@@ -458,6 +458,28 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-04 10:40 IST — PM SAP roles mapped to MaintenanceUser — PARTIAL locally (not committed)
+
+- **Reason:** User request "Map PM roles", after the READ-ONLY lookup found `Z_PLANT_MAINTENANCE_GROUP_L2` (22) and `Z_PM_L2_MECH` (11) among the roles of users falling back to Viewer. Grants those users PM notification create (MaintenanceUser); what the SAP roles authorize inside SAP is **Not verified**.
+- **Files Changed:** `config/role-map.json` (2 entries: `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` → `["Viewer", "MaintenanceUser"]`), `test/unit/auth/sapRoleMapper.test.js` (shipped-map test covers the 3 PM roles), `docs/architecture/sign-in-and-roles.md` (role table, recount), `WORKSTATUS.md`.
+- **Test decision:** TEST UPDATED — `sapRoleMapper.test.js`.
+- **Executed:**
+  - `npx jest test/unit/auth` → 18/19 suites pass; the only failure is `authAdapter.test.js` (pre-existing baseline failure, unrelated).
+  - `npx jest` → 7 failed / 266 passed suites, 66 failed / 3,735 passed tests: identical to the baseline's 7 pre-existing failing suites; no new failures.
+  - `node test/e2e/negative/verifyRoleMatrix.e2e.js --api-only` → all PASS (isolated CAP server, SAP unreachable); role permissions unchanged (MaintenanceUser 3 of 26 write actions).
+  - `git diff --check` → clean.
+  - READ-ONLY recount (`RFC_READ_TABLE` on `USR02`, `AGR_USERS`; scratchpad script, no SAP write): 219 sign-in-capable users, 127 with a mapped role (MaintenanceUser 74, PurchasingManager 57, SalesRepresentative 39, SalesManager 18, WarehouseClerk 17), **92 fall back to Viewer** (was 118). `Z_PLANT_MAINTENANCE_GROUP_L2` 39 assigned / 39 valid today; `Z_PM_L2_MECH` 15 / 15; none ending within a month.
+- **Not verified:** a live sign-in by one of the newly mapped users (needs their password); UI role-matrix run not repeated (UI logic unchanged).
+- **Next:** commit and push to PR #9 after the user's go.
+
+### 2026-12-04 10:25 IST — READ-ONLY lookup: SAP users falling back to Viewer — PASS (read only, no SAP write)
+
+- **Reason:** Audit M1 follow-up; user gave the written "go" for the READ-ONLY lookup.
+- **Executed (READ-ONLY, `RFC_READ_TABLE` via `RfcClient`, local connection user, scripts in the session scratchpad, not in the repo):** `USR02` (BNAME, USTYP, UFLAG, GLTGV, GLTGB; 281 users: 271 dialog, 8 system, 2 service); `AGR_USERS` for the 11 `role-map.json` role names; full `AGR_USERS` (5,771 rows, paged with `GET_SORTED` — `ROWSKIPS` alone fails with SAIS/223 on this system).
+- **Result:** 219 dialog users can sign in (unlocked, valid today, connection user excluded). 101 hold a mapped SAP role (PurchasingManager 57, SalesRepresentative 39, MaintenanceUser 37, SalesManager 18, WarehouseClerk 17); **118 fall back to Viewer**. All mapped role assignments are valid today (0 expired, 0 future, none ending within a month). Most common SAP roles of the 118: `ZSU53` 108, `ZSAP_UI2_USER_700` 102, `Z_GENERAL_ALL_TCODE` 95, `Z_PROJECT_SYSTEM_L3` 94, `Z_PROJECT_SYSTEM_L1` 93, `Z_PLANT_MAINTENANCE_GROUP_L2` 22, `Z_QM_REPORTS` 18, `Z_PM_L2_MECH` 11, `Z_SD_DISPATCH` 11, `Z_SD_DISPATCH_ASCL` 11, `ZSD_SHIPMENT` 9, `ZVL02N_FIORI` 9, `Z_SD_INVOICE` 9. User names are kept out of the repo.
+- **Files Changed:** `docs/architecture/sign-in-and-roles.md` (Viewer fallback section), `WORKSTATUS.md`.
+- **Not changed:** `config/role-map.json` — mapping candidate roles (e.g. PM or dispatch roles) is a business decision; what those SAP roles authorize is **Not verified**.
 
 ### 2026-12-04 10:25 IST — Role & authorization fixes H1–H3, M1–M5 (approved after the 2026-12-04 audit) — PARTIAL locally
 
