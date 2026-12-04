@@ -460,6 +460,25 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 16:59 IST — Audit step 4: one permission source for UI and backend — PASS locally (not committed, not pushed)
+- **Also recorded:** PR #16 (`fix/module-permission-gaps` → `main`: sign-in fixes `f192e7be`, `619f286d` and audit steps 1–3 `1795a669`) opened 2026-12-04 after the user's explicit "Push and open PR"; hosted CI "Build, Test & Validate" pending when last read; not merged.
+- **Branch:** `feat/central-permissions`, on top of `fix/module-permission-gaps` (PR #16). Not committed.
+- **Decision (user):** "Audit step 4".
+- **CHANGED:**
+  - `srv/auth/permissions.json` (new) — write actions per module (roles, CDS actions) and the read roles of all 16 application services, equal to today's CDS `@requires` (no role changed).
+  - `srv/auth/permissions.js` (new) — loads and validates the file (known roles only, no Admin on actions, backend actions required); `actionRoles()`, `readRoles(service)`.
+  - `srv/auth-service.cds` / `.js` — `getPermissions()` returns the write actions and their roles (no user data; `AuthService` is `requires: 'any'`).
+  - `srv/ai/service.js` (`ALLOWED_AI_ROLES`) and `srv/admin/sapLogsService.js` (handler check) read their roles from the file.
+  - UI: `AuthUserHelper.js` has no role list any more (`ACTION_ROLES` empty until loaded, `setActionRoles`); `AuthService.js` `loadPermissions()` at `init` (the router starts after it), fail closed when it cannot load.
+  - Tests: `uiActionRolesMatchCds.test.js` renamed to `permissionsMatchCds.test.js` and extended to every entity, function and action of every application service (proved to fail when the file and CDS differ); new `permissionsFile.test.js`; `authUserHelperRoles.test.js` feeds the helper from the file.
+  - Docs: `docs/architecture/sign-in-and-roles.md`.
+- **Placement:** first created as `config/permissions.json`; `cds build --production` does not ship `config/` (checked: no `gen/srv/config`), so it was moved to `srv/auth/` and the built app loads it (`gen/srv/srv/auth/permissions.json`, 12 actions).
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+- **VALIDATION:** `npm test` 280 suites, 3840 passed, 13 skipped; ESLint exit 0; `ui5lint` no findings; `cds compile` OK; `cds build --production` OK; `npm run scan:secrets` 0; `git diff --check` clean; `npm run test:e2e:sap-free` 7/7 PASS (role matrix through the browser with the loaded list). No SAP call.
+- **NOT VERIFIED:** XSUAA/approuter deployment (that `/odata/v4/auth/getPermissions()` is routed there); live SAP.
+- **FINDING (not changed):** `config/role-map.json` and `config/role-scope.json` are not in the production build output either (`gen/srv` has no `config/`); in an MTA deployment the SAP role mapping would fall back to `APP_DEFAULT_ROLES`. Only relevant if the custom SAP sign-in is used there (it is refused when `NODE_ENV=production`).
+- **NEXT:** commit; decide on audit steps 5–7; merge PR #16 when CI is green and the user says go.
+
 ### 2026-12-04 16:47 IST — Module permission audit, approved steps 1–3 — PASS locally (not committed, not pushed)
 - **Branch:** `fix/module-permission-gaps`, on top of `fix/signin-accept-catalog-403` (`619f286d`) so the sign-in fixes stay in the running app. Not committed.
 - **Audit (user request, report only):** module-wise check of pages, actions, APIs, UI and backend checks, SAP role mapping. Backend: every app service requires a signed-in user and every entity/action carries `@requires` (compiled model, 0 missing); external SAP models are not served; SAP calls run with the user's own credentials. Findings reported to the user: SAP data access (`S_SERVICE`) does not follow app roles; invoice Release/Cancel without role check in the UI; no single permission source; module boundary overlaps; dispatch roles writing in WM and LE; Viewer vs. label pages; minor role-list gaps.

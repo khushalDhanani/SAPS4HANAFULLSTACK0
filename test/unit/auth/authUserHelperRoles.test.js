@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { actionRoles } = require('../../../srv/auth/permissions');
 
 /**
  * Frontend role evaluation (AuthUserHelper.hasAnyRole / canCreateDelivery).
@@ -11,6 +12,8 @@ function loadHelper() {
   let exported;
   const file = path.resolve(__dirname, '../../../app/fiori-app/webapp/service/AuthUserHelper.js');
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { sap: { ui: { define: (_names, factory) => { exported = factory(); } } } });
+  // The roles per action come from the backend (srv/auth/permissions.json), as AuthService.loadPermissions() applies them.
+  exported.setActionRoles(Object.entries(actionRoles()).map(([action, roles]) => ({ action, roles })));
   return exported;
 }
 

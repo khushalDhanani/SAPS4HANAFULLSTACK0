@@ -157,9 +157,36 @@ sap.ui.define([
             this._oComponent.setModel(this._oModel, "auth");
             var bRestored = this._restoreSession();
             this.syncModelHeaders(oComponent);
-            if (bRestored) return Promise.resolve(true);
-            return this.fetchCurrentUserInfo().then(function (oUser) {
+            var pPermissions = this.loadPermissions();
+            if (bRestored) return pPermissions.then(function () { return true; });
+            var that = this;
+            return Promise.all([pPermissions, this.fetchCurrentUserInfo()]).then(function (aResults) {
+                that._setUser(that.getCurrentUser());
+                var oUser = aResults[1];
                 return Boolean(oUser && oUser.username);
+            });
+        },
+
+        /**
+         * Loads the write roles per action from the backend (srv/auth/permissions.json) and refreshes the auth>/perm
+         * flags. When it cannot be loaded, every action stays refused (fail closed); the backend enforces anyway.
+         *
+         * @returns {Promise<boolean>} whether the list was loaded
+         */
+        loadPermissions: function () {
+            var that = this;
+            var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
+            if (!oHelper || typeof oHelper.setActionRoles !== "function" || !ODataClient || typeof ODataClient.get !== "function") {
+                return Promise.resolve(false);
+            }
+            return ODataClient.get("/odata/v4/auth/getPermissions()").then(function (oData) {
+                var aEntries = oData && (oData.value !== undefined ? oData.value : oData);
+                oHelper.setActionRoles(aEntries);
+                that._setUser(that.getCurrentUser());
+                return true;
+            }).catch(function (err) {
+                if (Log && typeof Log.warning === "function") Log.warning("AuthService: permissions could not be loaded; every write action stays disabled (" + (err && err.message) + ")");
+                return false;
             });
         },
 

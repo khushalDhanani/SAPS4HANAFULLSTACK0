@@ -84,23 +84,25 @@ sap.ui.define([], function () {
         },
 
         /**
-         * The one UI copy of the write roles per action. Admin may always act (hasAnyRole).
-         * It mirrors the CDS @requires of the backend actions, which always enforce;
-         * test/unit/auth/uiActionRolesMatchCds.test.js fails when the two differ.
+         * The write roles per action, received from the backend (AuthService.getPermissions(), which reads
+         * srv/auth/permissions.json, the one permission source). Admin may always act (hasAnyRole). Empty until
+         * loaded: every action is then refused (fail closed). The CDS @requires of the backend actions always enforce.
          */
-        ACTION_ROLES: {
-            mmCreatePurchaseOrder: ["PurchasingManager"],
-            sdCreateSalesInquiry: ["SalesRepresentative", "SalesManager"],
-            sdCreateSalesOrder: ["SalesRepresentative", "SalesManager"],
-            sdCreateCustomerReturn: ["SalesRepresentative", "SalesManager"],
-            sdReleaseInvoice: ["SalesManager"],
-            sdCancelInvoice: ["SalesManager"],
-            leCreateDelivery: ["SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager"],
-            leCreateBillingDocument: ["SalesRepresentative", "SalesManager"],
-            wmHandlingUnitWrite: ["WarehouseClerk", "WarehouseManager"],
-            wmPackingInstructionCreate: ["WarehouseClerk", "WarehouseManager"],
-            wmLabels: ["WarehouseClerk", "WarehouseManager"],
-            pmCreateNotification: ["MaintenanceUser"]
+        ACTION_ROLES: {},
+
+        /**
+         * Replaces ACTION_ROLES with the list from the backend.
+         *
+         * @param {Array<{action: string, roles: string[]}>} aEntries
+         */
+        setActionRoles: function (aEntries) {
+            var oRoles = {};
+            (Array.isArray(aEntries) ? aEntries : []).forEach(function (oEntry) {
+                if (oEntry && typeof oEntry.action === "string" && Array.isArray(oEntry.roles)) {
+                    oRoles[oEntry.action] = oEntry.roles.filter(function (r) { return typeof r === "string"; });
+                }
+            });
+            this.ACTION_ROLES = oRoles;
         },
 
         /**

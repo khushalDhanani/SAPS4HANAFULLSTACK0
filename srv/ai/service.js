@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const aiClient = require('../common/aiClient');
 const getLogger = require('../common/logger');
+const { readRoles } = require('../auth/permissions');
 
 const logger = getLogger('ai-service');
 const MAX_QUESTION_LENGTH = aiClient.num('AI_MAX_QUESTION_LENGTH', 8000);
@@ -82,15 +83,8 @@ function mapError(err) {
   return { status: err.status === 429 ? 429 : 502, message: `AI provider error: ${safeMsg}` };
 }
 
-const ALLOWED_AI_ROLES = Object.freeze([
-  'Viewer',
-  'PurchasingManager',
-  'SalesRepresentative',
-  'SalesManager',
-  'WarehouseClerk',
-  'WarehouseManager',
-  'Admin'
-]);
+// The roles of AIService in srv/auth/permissions.json, the one permission source (the CDS @requires match it).
+const ALLOWED_AI_ROLES = Object.freeze(readRoles('AIService'));
 
 function isAuthenticated(user) {
   return Boolean(
