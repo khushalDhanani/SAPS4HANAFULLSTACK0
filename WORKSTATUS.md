@@ -457,6 +457,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 11:30 IST — The 7 failing Jest suites fixed — PARTIAL (local Jest green; hosted CI not yet run)
+
+- **Reason:** The 7 suites (66 tests) that failed on `main` would turn CI red once the dependency gate passes (PR #10). Root causes inspected before changing anything:
+  - `unansweredSapWrite` (46), `unconfirmedSapResult` (9), `createPurchaseOrderFlow` (3): since `6d46936d` (per-user SAP sign-in) a user request outside `NODE_ENV=test` needs the user's own SAP session (`SapRequestContext.resolveSapAuth`); these production-mode tests had none and got 401 before the logic under test ran. **Test fix:** new `test/integration/support/sapSession.js` creates a session in `sapSessionStore` for the mocked test user (made-up password, SAP is doubled) and sends its `saps4_sid` cookie through `cds.test`'s `defaults.headers`.
+  - `serverLocalConfig` (5): `6d46936d` deliberately stopped putting the shared connection user and password on the local per-service credentials (INFERRED from the commit's purpose). **Test updated** to expect URL and `sap-client` only.
+  - `authAdapter` (1): `6d46936d` dropped "Contact your SAP administrator." from the 403 sign-in message. **Code fix:** hint restored in `srv/integration/s4hana/AuthAdapter.js` (the test is unchanged).
+  - `fioriAccessibility` (1): `selMaintNotifType` and `selMaintNotifPriority` had no name the rule recognises. **Code fix:** i18n placeholders.
+  - `uiConsistency` (1): literal `placeholder="yyyy-MM-dd"` in the PM create view (also a wrong hint, the field shows the medium format) and, found after that, literal priority filter texts `1-Very high` … `4-Low` in the PM list view. **Code fix:** i18n keys.
+- **Files Changed:** `test/integration/support/sapSession.js` (new), `test/integration/unansweredSapWrite.test.js`, `test/integration/unconfirmedSapResult.test.js`, `test/integration/purchase-order/createPurchaseOrderFlow.test.js`, `test/unit/serverLocalConfig.test.js`, `srv/integration/s4hana/AuthAdapter.js`, `app/fiori-app/webapp/modules/pm/maintenance-notification/view/CreateMaintenanceNotification.view.xml`, `.../MaintenanceNotifications.view.xml`, `app/fiori-app/webapp/i18n/i18n.properties`, `i18n_en.properties` (7 keys: `createMaintNotifTypePlaceholder`, `createMaintNotifPriorityPlaceholder`, `createMaintNotifMalfDatePlaceholder`, `maintNotifsPriority1`–`4`), `WORKSTATUS.md`.
+- **Test decision:** TEST UPDATED — the 4 test files above; EXISTING TEST SUFFICIENT for the code fixes (`authAdapter.test.js`, `fioriAccessibility.test.js`, `uiConsistency.test.js`).
+- **Executed:** `npx jest` on `fix/stale-jest-suites` → 271/271 suites, 3,784 passed, 13 skipped, 0 failed; same patch applied on `fix/role-authorization-audit` (PR #9) in a scratch worktree → 273/273 suites, 3,801 passed, 0 failed (worktree removed); `npm run lint` → exit 0; `cd app/fiori-app && npm run lint` → no findings; `git diff --check` → clean.
+- **Not verified:** the PM screens in a browser (only placeholder and filter texts changed; the PM Playwright suites were not run); hosted CI.
+- **Next:** commit on `fix/stale-jest-suites`, push, open a PR to `main`; merge order PR #10 → this → PR #9.
+
 ### 2026-12-03 17:44 IST — PM Maintenance Notifications List: Remove Duplicate `By <user>` Subtitle — PASS locally
 
 - **Reason:** Avoid showing creator/reporter twice in `#/pm/maintenance-notifications` (once under Description as `By <user>` and once in the `Created By` column).

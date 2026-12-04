@@ -14,6 +14,8 @@ const httpClient = require('@sap-cloud-sdk/http-client');
 
 const cdsTest = cds.test(__dirname + '/../../');
 cdsTest.defaults.auth = { username: 'khushal', password: '' };
+// Production mode needs the user's own SAP session to reach (the doubled) SAP.
+require('./support/sapSession').useSapSession(cdsTest);
 const { axios } = cdsTest;
 const returnAdapter = require('../../srv/integration/s4hana/sd/customer-return/CustomerReturnAdapter');
 const inquiryAdapter = require('../../srv/integration/s4hana/sd/sales-inquiry/SalesInquiryAdapter');
