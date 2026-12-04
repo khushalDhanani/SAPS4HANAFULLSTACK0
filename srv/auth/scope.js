@@ -19,34 +19,18 @@ const ALL = '*';
 const LGNUM_PATTERN = /^[A-Z0-9]{1,3}$/;
 
 /**
- * Mapping of SAP Plant (WERKS) to SAP Warehouse (LGNUM), copied from SAP table T320 (every plant with a warehouse;
- * READ-ONLY RFC_READ_TABLE, 154 rows, 2026-12-04, audit L4). Used only when a user has no warehouse attribute of their
- * own. Plant 1000 has no T320 row, so it maps to no warehouse. Update from T320 when SAP's WM assignment changes.
+ * The seven confirmed SAP Plant (WERKS) to Warehouse (LGNUM) pairs from T320 (READ-ONLY RFC_READ_TABLE, 2026-12-04,
+ * audit L4). Used only when a user has no warehouse attribute of their own. Plant 1000 has no T320 row and is not
+ * mapped.
  */
 const DEFAULT_PLANT_TO_WAREHOUSE = Object.freeze({
-  '0001': Object.freeze(['001', '005', '100', 'EWM']),
-  '0003': Object.freeze(['001', '100']),
   '1110': Object.freeze(['W10']),
   '1120': Object.freeze(['W01']),
   '1130': Object.freeze(['W12']),
-  '1140': Object.freeze(['W14']),
-  '1150': Object.freeze(['W15']),
-  '1160': Object.freeze(['W11']),
-  '1520': Object.freeze(['W03']),
   '1600': Object.freeze(['W01']),
   '1610': Object.freeze(['W02']),
-  '1620': Object.freeze(['W03']),
-  '1630': Object.freeze(['W04']),
   '1640': Object.freeze(['W05']),
-  '1900': Object.freeze(['W06']),
-  '1910': Object.freeze(['W07']),
-  '1930': Object.freeze(['W08']),
-  '2100': Object.freeze(['W26']),
-  '2600': Object.freeze(['W21']),
-  '2900': Object.freeze(['W22']),
-  '2910': Object.freeze(['W23']),
-  '2920': Object.freeze(['W24']),
-  '2930': Object.freeze(['W25'])
+  '2100': Object.freeze(['W26'])
 });
 
 const isAdmin = (user) => Boolean(user && typeof user.is === 'function' && user.is('Admin'));
