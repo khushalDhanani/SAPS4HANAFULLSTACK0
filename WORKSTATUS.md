@@ -487,6 +487,28 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **Not verified:** the PM screens in a browser (only placeholder and filter texts changed; the PM Playwright suites were not run); hosted CI.
 - **Next:** commit on `fix/stale-jest-suites`, push, open a PR to `main`; merge order PR #10 → this → PR #9.
 
+### 2026-12-04 11:05 IST — `tar` allowlisted in the dependency gate (user decision) — PARTIAL (local; hosted CI not yet run)
+
+- **Reason:** User chose "Allowlist until 2027-01-24" after the investigation below (no `tar` 8-compatible `@sap/cds`; tar 8 override breaks CAP `tar-lib`, `pacote`, `mbt`).
+- **Files Changed:** `tools/dependency-audit-allowlist.json` (entry `tar`, high, expires 2027-01-24, reason with evidence; remove once `@sap/cds` accepts `tar` >=8.0.2), `WORKSTATUS.md`.
+- **Test decision:** EXISTING TEST SUFFICIENT — `test/unit/tools/scanDependencies.test.js` (allowlist and expiry logic).
+- **Executed:** `npm run scan:dependencies` → Root SUCCESS (1 high allowlisted), Fiori App SUCCESS; `npx jest test/unit/tools/scanDependencies.test.js` → 8/8 pass; `npm run lint` → exit 0; `git diff --check` → clean.
+- **Not verified:** hosted CI after push; the later CI steps (Jest with coverage thresholds, E2E) that never ran past the gate may expose the 7 pre-existing failing Jest suites. Exploitability of the `tar` advisories in this app remains NOT VERIFIED.
+- **Next:** commit on `fix/tar-audit-gate`, push, open a PR to `main`, and read its CI.
+
+### 2026-12-04 10:55 IST — CI dependency gate blocked by `tar`: investigation, override rejected — BLOCKED (decision needed)
+
+- **Problem:** CI step "Dependency Vulnerability Audit" (`npm run scan:dependencies`) fails on every branch, `main` included: `tar` 7.5.22 is high severity (`<=8.0.1`, 20 GHSA advisories, symlink escape / PAX parsing / DoS) and has no allowlist entry. Reproduced locally on `fix/tar-audit-gate` (from `origin/main`).
+- **Findings (CONFIRMED by inspection/execution):**
+  - Production path: `@sap/cds@10.1.1` declares `tar` as an **optional peer** (`^7.5.6`). A production-only install (`npm ci --omit=dev`, scratch copy) does install `tar`.
+  - No upstream fix: latest `@sap/cds` 10.2.2 still has peer `tar ^7.5.6`; `@sap/cds-mtxs` 4.2.2 depends on `tar ^7`. Only `tar` 8.x is patched (8.1.2, Node >=22).
+  - CAP loads the npm `tar` package only on Windows (`@sap/cds/lib/utils/cds-utils.js`: `win32` → `tar-lib`, else `tar.js`, which spawns the system `tar`). Docker images are Linux (`node:22-bookworm-slim`). The app's own code (`srv/`) does not use `tar` or `cds.utils.tar`.
+  - The six allowlist entries that expired 2026-11-25 (body-parser, follow-redirects, http-cache-semantics, markdown-it, undici, zod) are no longer reported by the production audit; only `tar` (high) and `node-forge` (moderate) remain.
+- **Tried and rejected:** npm `overrides` `"tar": "^8.1.2"`. Gate passed, `cds compile`, `cds build --production`, lint and Jest (same 7 baseline failures) passed, clean `npm ci` resolved — but tar 8's `x()` returns a Promise instead of a writable stream (`TypeError: extract needs input or file`). That breaks CAP's `tar-lib` extract (`dest.on is not a function`, the Windows path), `pacote` `#extract` (used by `@ui5/cli`) and `mbt`'s `install.js`. Reverted `package.json` / `package-lock.json`, re-ran `npm ci` (tar back at 7.5.22).
+- **Not verified:** exploitability of the advisories in this app; `mbt validate` (the `mbt` binary is not installed locally — its install script is blocked by npm 12, pre-existing, not caused by this work).
+- **Files Changed:** `WORKSTATUS.md` only (no dependency change kept).
+- **Next:** user decision — allowlist `tar` in `tools/dependency-audit-allowlist.json` with the evidence above and an expiry, or keep the gate blocked until SAP ships a `tar` 8-compatible `@sap/cds`.
+
 ### 2026-12-03 17:44 IST — PM Maintenance Notifications List: Remove Duplicate `By <user>` Subtitle — PASS locally
 
 - **Reason:** Avoid showing creator/reporter twice in `#/pm/maintenance-notifications` (once under Description as `By <user>` and once in the `Created By` column).
