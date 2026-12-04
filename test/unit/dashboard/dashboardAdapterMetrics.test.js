@@ -212,6 +212,22 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         expect(metrics2).toEqual(metrics1);
     });
 
+    test('every metric refused with HTTP 403: says the SAP user is not authorized, not that SAP is unavailable', async () => {
+        poAdapter.clearMetricsCache();
+        const { SAP_NOT_AUTHORIZED_MESSAGE } = require('../../../srv/integration/s4hana/S4ErrorMapper');
+        const forbidden = jest.fn().mockRejectedValue(Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } }));
+        const metrics = await poAdapter.getDashboardMetrics({ destination: { url: 'https://mock.s4hana' }, executeHttpRequest: forbidden, useCache: false });
+
+        expect(metrics.unavailable.length).toBe(13);
+        expect(metrics.error).toBe(SAP_NOT_AUTHORIZED_MESSAGE);
+
+        const mixed = jest.fn()
+            .mockRejectedValueOnce(Object.assign(new Error('Request failed with status code 500'), { response: { status: 500 } }))
+            .mockRejectedValue(Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } }));
+        const mixedMetrics = await poAdapter.getDashboardMetrics({ destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mixed, useCache: false });
+        expect(mixedMetrics.error).toContain('SAP S/4HANA backend unavailable');
+    });
+
     test('fast-fails on 401 Unauthorized probe and halts remaining 13 calls to avoid SU01 lockouts', async () => {
         poAdapter.clearMetricsCache();
         const authFailMock = jest.fn().mockRejectedValue(new Error('HTTP 401 Unauthorized: logon rejected'));

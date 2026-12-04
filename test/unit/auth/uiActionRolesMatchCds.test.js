@@ -21,6 +21,7 @@ const BACKEND = {
   sdCreateSalesOrder: ['SalesOrderService.createSalesOrder'],
   sdCreateCustomerReturn: ['CustomerReturnService.createCustomerReturn'],
   sdReleaseInvoice: ['CustomerInvoiceService.releaseInvoiceToAccounting'],
+  sdCancelInvoice: ['CustomerInvoiceService.cancelBillingDocument'],
   leCreateDelivery: ['OutboundDeliveryService.createOutboundDelivery', 'OutboundDeliveryService.createDeliveryWithoutRef'],
   leCreateBillingDocument: ['OutboundDeliveryService.createBillingDocument'],
   wmHandlingUnitWrite: ['HandlingUnitService.create', 'HandlingUnitService.pack', 'HandlingUnitService.unpack', 'HandlingUnitService.remove'],

@@ -39,6 +39,9 @@ const UI_CHECKS = [
     { hash: 'sd/sales-orders', control: 'btnCreateOrder', action: 'Sales' },
     { hash: 'sd/sales-inquiries', control: 'btnCreateInquiry', action: 'Sales' },
     { hash: 'sd/returns', control: 'btnCreateReturn', action: 'Sales' },
+    // Enabled only once an invoice is selected, so only the blocked state is checked (audit 2026-12-04, step 1).
+    { hash: 'sd/invoices', control: 'btnToolbarRelease', action: 'SalesManager', blockedOnly: true },
+    { hash: 'sd/invoices', control: 'btnToolbarCancel', action: 'SalesManager', blockedOnly: true },
     { hash: 'le/orders-due', control: 'btnCreateDeliveryNoRef', action: 'Delivery' },
     { hash: 'wm/handling-unit', control: 'huCreateBtn', action: 'Warehouse' },
     { hash: 'wm/packing-instruction', control: 'piCreateBtn', action: 'Warehouse' },
@@ -49,6 +52,7 @@ const UI_CHECKS = [
 const UI_ROLES = {
     PurchasingManager: ['PurchasingManager'],
     Sales: ['SalesRepresentative', 'SalesManager'],
+    SalesManager: ['SalesManager'],
     Delivery: ['SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
     Warehouse: ['WarehouseClerk', 'WarehouseManager'],
     Maintenance: ['MaintenanceUser']
@@ -140,7 +144,7 @@ async function verifyRoleMatrix(options = {}) {
                         if (c.strip && state.strip !== !may) errs.push(`${c.hash}: banner ${c.strip} visible=${state.strip}, expected ${!may}`);
                         // An allowed button may still be disabled by its own state (e.g. busy, form not filled): only check the role part.
                         if (may && c.strip && state.strip) errs.push(`${c.hash}: permission banner shown to a user with the role`);
-                        if (may && !c.strip && !state.enabled) errs.push(`${c.hash}: ${c.control} disabled for a user with the role`);
+                        if (may && !c.strip && !c.blockedOnly && !state.enabled) errs.push(`${c.hash}: ${c.control} disabled for a user with the role`);
                     }
                 } finally {
                     await session.close();

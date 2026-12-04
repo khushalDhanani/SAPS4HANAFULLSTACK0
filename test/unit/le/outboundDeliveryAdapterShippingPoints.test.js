@@ -113,7 +113,7 @@ describe('Unit: OutboundDeliveryAdapter - Shipping Points & TVSTZ TTL Cache', ()
     });
 
     test('re-queries TVSTZ when cached entry has expired', async () => {
-      adapter._tvstzCache.set('1120', {
+      adapter._tvstzCache.set('sys::1120', {
         points: ['1112'],
         expiresAt: Date.now() - 500
       });
@@ -124,7 +124,7 @@ describe('Unit: OutboundDeliveryAdapter - Shipping Points & TVSTZ TTL Cache', ()
     });
 
     test('bypasses cache when forceRefresh: true is passed', async () => {
-      adapter._tvstzCache.set('1120', {
+      adapter._tvstzCache.set('sys::1120', {
         points: ['1112'],
         expiresAt: Date.now() + 60000
       });

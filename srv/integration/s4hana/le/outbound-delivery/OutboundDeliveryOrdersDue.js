@@ -4,6 +4,7 @@ const LOG = require('../../../../common/logger')('outbound-delivery-adapter');
 const { odataString, extractFilterParam } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { _parseODataV2Date } = require('./outboundDeliveryDateUtils');
+const { currentCacheScope } = require('../../SapRequestContext');
 
 let plantScope = null;
 try {
@@ -190,7 +191,9 @@ class OutboundDeliveryOrdersDue {
    */
   async _fetchApprovalStatusMap(so, options = {}) {
     const now = Date.now();
-    if (!so && !options.forceRefresh && (now - this._approvalCache.timestamp < this.cacheTtlMs)) {
+    // One cached map at a time, for the SAP user session that read it: another user's request reads SAP again.
+    const scope = currentCacheScope();
+    if (!so && !options.forceRefresh && this._approvalCache.scope === scope && (now - this._approvalCache.timestamp < this.cacheTtlMs)) {
       return this._approvalCache.map;
     }
 
@@ -211,7 +214,8 @@ class OutboundDeliveryOrdersDue {
       if (!so) {
         this._approvalCache = {
           timestamp: now,
-          map
+          map,
+          scope
         };
       }
       return map;

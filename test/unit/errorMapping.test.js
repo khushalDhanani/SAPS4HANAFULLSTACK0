@@ -126,6 +126,17 @@ describe('Unit: Error Mapping', () => {
             expect(mapped.message).toContain('No authorization');
         });
 
+        it('explains an HTTP 403 without SAP text as a missing SAP authorization, not as a raw HTTP error', () => {
+            const { SAP_NOT_AUTHORIZED_MESSAGE } = require('../../srv/integration/s4hana/S4ErrorMapper');
+            for (const data of [undefined, '<html><body>Forbidden</body></html>', {}]) {
+                const raw = Object.assign(new Error('Request failed with status code 403'), { response: { status: 403, data } });
+                const mapped = mapS4Error(raw);
+                expect(mapped.status).toBe(403);
+                expect(mapped.message).toBe(SAP_NOT_AUTHORIZED_MESSAGE);
+                expect(mapped.message).not.toContain('unavailable');
+            }
+        });
+
         it('should map missing resource errors to HTTP 404 Not Found', () => {
             const notFoundError = {
                 response: {

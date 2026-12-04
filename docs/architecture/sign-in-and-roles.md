@@ -97,6 +97,13 @@ Admin from an SAP role) and is recorded as a finding for SAP Basis.
 The write roles per action are defined once in the CDS `@requires` annotations; the UI copy in
 `app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by
 `test/unit/auth/uiActionRolesMatchCds.test.js`.
+Invoice cancel has its own UI action (`sdCancelInvoice`, SalesManager) since 2026-12-04; the Release and Cancel
+buttons of the invoice list, toolbar and rows, are disabled with a permission message for any other role.
+
+**Cached SAP data is per user.** SAP data is read with the signed-in user's own SAP credentials, so every cache holding
+it is kept per SAP user session (`currentCacheScope` in `srv/integration/s4hana/SapRequestContext.js`): `TtlCache`
+does this for every cache built on it, and the LE shipping-point and approval-status caches do it themselves
+(2026-12-04).
 
 ## Plant and warehouse scope (`config/role-scope.json`, M7, 2026-12-04)
 
@@ -164,3 +171,14 @@ the isolated Docker profile (`APP_ROLE=cap-local`). It is never accepted for an 
 The SAP answer to a sign-in check is logged on the server only: `HTTP 401` (SAP did not accept the user name
 and password), `HTTP 403` (SAP refused the read of the Gateway service catalog) or a connection error. The log
 names the user and never contains a password or token.
+
+An `HTTP 403` on the catalog read does not refuse the sign-in. SAP answers 401 for a wrong password, a locked user
+or an expired password; a 403 comes only after SAP has logged the user on, when the user has no authorization for
+the Gateway catalog `/IWFND/CATALOGSERVICE` (no Fiori/Gateway role; INFERRED from a user with a valid password,
+no lock and no such role, 2026-12-04). The user signs in with the roles mapped from their SAP roles. Every later
+SAP call runs with the user's own credentials, so SAP still decides what they may read or post; a screen backed by
+an OData service they are not authorized for shows SAP's 403 there.
+
+The password is sent to SAP, and kept for the session, exactly as typed: leading or trailing spaces are never
+trimmed, because SAP decides whether they belong to the password. Only an empty or all-blank password is refused
+without asking SAP.
