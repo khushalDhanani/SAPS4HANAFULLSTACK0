@@ -440,7 +440,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Role audit follow-up (2026-12-04):** (a) review and commit the role/authorization changes; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) decide on M6 (per-module view roles) and M7 (Plant/WarehouseNumber source for SAP-login users — non-Admin WM/LE users currently see no data); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) review the `.env` `APP_USER_ROLES` override for VSREDDY (cross-module write roles that bypass SAP mapping); (f) the 7 pre-existing failing Jest suites remain open.
+- **Role audit follow-up (2026-12-04):** (a) review and commit the role/authorization changes; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) decide on M6 (per-module view roles) and M7 (Plant/WarehouseNumber source for SAP-login users — non-Admin WM/LE users currently see no data); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
 - **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
 0. PM Maintenance Orders commit/deployment follow-up (2026-11-28): Restart `npm start` locally if an older process is running on `:4004`, review and commit the local E2E/baseline/doc updates (`MaintenanceOrders.view.xml`, `verifyPmScreens.e2e.js`, `a11y/baseline.json`, `performance/baseline.json`, `docs/e2e-coverage-matrix.md`, `WORKSTATUS.md`) when ready.
 1. Goods Receipt removal follow-up (2026-11-21, after the final audit): (a) push `feature01` (3 audit commits) for hosted CI; (b) before any deployment, approve or adjust the automatic drop of the attempt table's unique index and run the read-only inventory of `docs/decisions/goods-receipt-database-cleanup-plan.md` per environment; the table drop itself needs separate written approval; (c) have SAP Basis review `S_RFC` / `FUGR` / `V50I` and table `LIKP` for withdrawal from the technical user; (d) correct the function-group names in the technical user's role against the verified table in `docs/deployment/rfc-production-readiness.md`; (e) decide on the consumer-less shared utilities `BarcodeScanService.js` and `srv/common/batchUtils.js`; (f) update `AGENTS.md` line 96, which still describes `db/` as holding posting attempts; (g) run the SAP-connected browser E2E suites that were edited but not run.
@@ -458,6 +458,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-04 12:50 IST — VSREDDY override removed from local `.env` (user decision) — PARTIAL (running server not restarted)
+
+- **Reason:** User chose "Remove override" after the review below (the override added MM and WM write access that the user's SAP roles do not justify).
+- **Change:** local `.env` only (not in Git): `APP_USER_ROLES` no longer has the VSREDDY entry; it is now `{}` (it held no other user). One line changed; backup kept in the session scratchpad, outside the repo.
+- **Executed (repo code on `fix/role-authorization-audit`, no SAP call):** `parseAppUserRoles` → `{}` (valid); `getExplicitAppUserRoles('VSREDDY')` → `null`; `mapRoles` with `Z_SALES_GROUP_L1` → `Viewer, SalesManager`; `currentRoles` for a session issued from the old override (no `role_source`) → `null` (session ends on its next request); for an SAP-mapped session → `Viewer, SalesManager`.
+- **Not verified:** the running local server (PID on :4004) still holds the old environment until it is restarted; a live sign-in as that user (needs their password). On `main` (without PR #9) a running session keeps its old roles until it expires (H2).
+- **Next:** restart the local server (`npm start`).
+
+### 2026-12-04 12:40 IST — Review of the `.env` `APP_USER_ROLES` override for VSREDDY — PASS (read only, no change)
+
+- **Reason:** Open role-audit item (e): an explicit override wins over the SAP role mapping (`localTokenUtil.currentRoles`, `getExplicitAppUserRoles`).
+- **Executed:** read `.env` role keys without printing values other than role lists (`APP_USER_ROLES` set, `APP_USERS_FILE` set, `APP_ADMIN_USERS` unset, `APP_ALLOW_ANY_SAP_USER=true`, `APP_DEFAULT_ROLES=Viewer`); READ-ONLY `RFC_READ_TABLE` on `USR02` and `AGR_USERS` for that one user (scratchpad script, no SAP write).
+- **Result:**
+  - Override grants `Viewer, PurchasingManager, SalesManager, WarehouseClerk` (write in MM, SD, LE, WM).
+  - SAP: dialog user, not locked, no validity limits; 33 role assignments, all valid today; exactly one is in `role-map.json`: `Z_SALES_GROUP_L1` (20250101–99991231) → **`Viewer, SalesManager`**.
+  - No SAP role of the user is mapped to PurchasingManager or WarehouseClerk. The other 32 SAP roles are sales/billing/delivery Fiori roles and general roles; what they authorize in SAP is **Not verified**.
+  - The override therefore adds MM (PO create) and WM (handling unit, packing instruction, labels) write access that the SAP roles do not justify.
+- **Files Changed:** `WORKSTATUS.md` only. `.env` unchanged (local, not in Git).
+- **Next:** user decides: remove the override (SAP mapping gives `Viewer, SalesManager` at next sign-in) or keep it with a recorded business reason.
 
 ### 2026-12-04 12:25 IST — Hosted CI on PR #9 + #10 + #11 combined — PASS (CI)
 
