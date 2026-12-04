@@ -94,9 +94,14 @@ create authority is incidental (central contracts, supplier quotations, workflow
 grant `WarehouseClerk`. 5 fallback users hold `ZSAP_ALL` (full SAP access); it is not mapped (the app never derives
 Admin from an SAP role) and is recorded as a finding for SAP Basis.
 
-The write roles per action are defined once in the CDS `@requires` annotations; the UI copy in
-`app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by
-`test/unit/auth/uiActionRolesMatchCds.test.js`.
+**One permission source (`srv/auth/permissions.json`, 2026-12-04).** The file lists every module's write actions
+(the app roles that may perform them; Admin always may; the CDS actions they call) and the read roles of every CDS
+application service. The CDS `@requires` annotations enforce every request; `test/unit/auth/permissionsMatchCds.test.js`
+fails when any entity, function or action differs from the file, when a service is missing from it, or when a
+write action is open to Viewer. The UI holds no role list of its own: `AuthService.getPermissions()` serves the
+write actions, the UI loads them at start-up (`AuthService.loadPermissions`) and refuses every action until they
+are loaded. The AI service and the SAP log check read their roles from the same file. The file sits under `srv/`
+because the production build (`cds build --production`) ships `srv/` but not `config/`.
 Invoice cancel has its own UI action (`sdCancelInvoice`, SalesManager) since 2026-12-04; the Release and Cancel
 buttons of the invoice list, toolbar and rows, are disabled with a permission message for any other role.
 

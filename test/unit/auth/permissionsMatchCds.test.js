@@ -1,0 +1,169 @@
+'use strict';
+
+/**
+ * srv/auth/permissions.json is the one permission source for UI and backend (audit step 4, 2026-12-04; before that
+ * findings H1/H3: the UI copy of the write roles had to equal the CDS @requires). This test keeps every CDS
+ * @requires of the application services equal to the file:
+ *   - every write action: the roles of its UI action + Admin;
+ *   - every other entity, function and action (reads): the service's read roles;
+ *   - every application service is in the file, and every backend action named in the file exists.
+ * Also: Viewer never writes, each module role writes only in its own module, the UI holds no role list of its own
+ * (it receives the file through AuthService.getPermissions()), and every UI action is bound to a button that says
+ * why it is blocked.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const cds = require('@sap/cds');
+const { loadPermissions, DEFAULT_PATH } = require('../../../srv/auth/permissions');
+
+const ROOT = path.resolve(__dirname, '../../..');
+const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
+const PERMISSIONS = loadPermissions(DEFAULT_PATH);
+
+const MODULE_ROLES = {
+  mm: ['PurchasingManager'],
+  sd: ['SalesRepresentative', 'SalesManager'],
+  le: ['SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
+  wm: ['WarehouseClerk', 'WarehouseManager'],
+  pm: ['MaintenanceUser']
+};
+
+function loadHelper() {
+  let exported;
+  const file = path.join(WEBAPP, 'service/AuthUserHelper.js');
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), { sap: { ui: { define: (_n, factory) => { exported = factory(); } } } });
+  return exported;
+}
+
+const shortName = (qualified) => qualified.slice(qualified.lastIndexOf('.') + 1);
+
+/** The application services of the compiled model (not the imported SAP models, not AuthService). */
+function appServices(model) {
+  return Object.entries(model.definitions)
+    .filter(([, def]) => def.kind === 'service' && !def['@cds.external'])
+    .map(([name]) => name)
+    .filter((name) => !/(^|\.)AuthService$/.test(name));
+}
+
+/** Every entity, function and action of a service with the roles that apply to it. */
+function membersOf(model, serviceName) {
+  const service = model.definitions[serviceName];
+  return Object.entries(model.definitions)
+    .filter(([name, def]) => name.startsWith(`${serviceName}.`) && !name.slice(serviceName.length + 1).includes('.') &&
+      ['entity', 'function', 'action'].includes(def.kind))
+    .map(([name, def]) => ({ name: `${shortName(serviceName)}.${name.slice(serviceName.length + 1)}`, kind: def.kind,
+      roles: [].concat(def['@requires'] || service['@requires'] || []).sort() }));
+}
+
+describe('srv/auth/permissions.json matches the CDS @requires of every application service', () => {
+  const writes = new Map(); // 'Service.action' -> UI action
+  for (const [action, entry] of Object.entries(PERMISSIONS.actions)) for (const b of entry.backend) writes.set(b, action);
+  let model;
+  let services;
+  beforeAll(async () => {
+    model = await cds.load(path.join(ROOT, 'srv'));
+    services = appServices(model);
+  });
+
+  test('every application service is in the file, and every service in the file exists', () => {
+    const inModel = services.map(shortName).sort();
+    expect(inModel).toEqual(Object.keys(PERMISSIONS.services).sort());
+  });
+
+  test('every backend action named in the file exists in the model', () => {
+    const all = new Set(services.flatMap((s) => membersOf(model, s).map((m) => m.name)));
+    expect([...writes.keys()].filter((b) => !all.has(b))).toEqual([]);
+  });
+
+  test('every entity, function and action has the roles the file gives it', () => {
+    const mismatches = [];
+    for (const serviceName of services) {
+      const expectedRead = [...PERMISSIONS.services[shortName(serviceName)].read].sort();
+      for (const m of membersOf(model, serviceName)) {
+        const action = writes.get(m.name);
+        const expected = action ? [...PERMISSIONS.actions[action].roles, 'Admin'].sort() : expectedRead;
+        if (JSON.stringify(m.roles) !== JSON.stringify(expected)) {
+          mismatches.push(`${m.name} (${action ? `write ${action}` : 'read'}): CDS [${m.roles}] vs file [${expected}]`);
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  test('Viewer, SapLogsReader and authenticated-user may not perform any write action', () => {
+    for (const [action, entry] of Object.entries(PERMISSIONS.actions)) {
+      for (const role of ['Viewer', 'SapLogsReader', 'authenticated-user', 'any']) {
+        expect({ action, role, allowed: entry.roles.includes(role) }).toEqual({ action, role, allowed: false });
+      }
+    }
+  });
+
+  test('each module role writes only in its own module', () => {
+    for (const [action, entry] of Object.entries(PERMISSIONS.actions)) {
+      expect(action.slice(0, 2)).toBe(entry.module);
+      for (const role of entry.roles) {
+        expect({ action, role, allowed: MODULE_ROLES[entry.module].includes(role) }).toEqual({ action, role, allowed: true });
+      }
+    }
+  });
+
+  test('every action open to Viewer is a read-style action that changes nothing in SAP', () => {
+    const offenders = [];
+    for (const serviceName of services) {
+      // An Admin-only service (user management) is not opened to any module role, so its actions need no entry.
+      if (JSON.stringify(PERMISSIONS.services[shortName(serviceName)].read) === '["Admin"]') continue;
+      for (const m of membersOf(model, serviceName)) {
+        if (m.kind !== 'action' || writes.has(m.name)) continue;
+        const readOnly = /\.(askAI|chat|labels|checkATP|readMibStickerData|labelRows|listDocuments|listTransferOrders)$/.test(m.name);
+        if (!readOnly) offenders.push(`${m.name}: an action that is not in "actions" of srv/auth/permissions.json`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('the UI takes the write roles from the backend', () => {
+  const helper = loadHelper();
+
+  test('the UI holds no role list of its own: nothing is allowed before the list is loaded (fail closed)', () => {
+    expect(helper.ACTION_ROLES).toEqual({});
+    expect(helper.can({ scopes: ['Admin'] }, 'mmCreatePurchaseOrder')).toBe(false);
+  });
+
+  test('getPermissions() returns the actions of the file, and the UI applies them', async () => {
+    const AuthServiceHandler = require('../../../srv/auth-service');
+    const handler = new AuthServiceHandler();
+    const registered = {};
+    handler.on = (event, fn) => { registered[event] = fn; };
+    jest.spyOn(cds.ApplicationService.prototype, 'init').mockResolvedValue();
+    await handler.init();
+    const entries = await registered.getPermissions({});
+    expect(Object.fromEntries(entries.map((e) => [e.action, e.roles])))
+      .toEqual(Object.fromEntries(Object.entries(PERMISSIONS.actions).map(([a, e]) => [a, e.roles])));
+
+    helper.setActionRoles(entries);
+    expect(helper.can({ scopes: ['$XSAPPNAME.PurchasingManager'] }, 'mmCreatePurchaseOrder')).toBe(true);
+    expect(helper.can({ scopes: ['$XSAPPNAME.Viewer'] }, 'mmCreatePurchaseOrder')).toBe(false);
+    expect(helper.can({ scopes: ['Admin'] }, 'notAnAction')).toBe(false);
+    for (const action of Object.keys(PERMISSIONS.actions)) expect(helper.can({ scopes: ['$XSAPPNAME.Admin'] }, action)).toBe(true);
+    expect(Object.values(helper.permissions({ scopes: ['Viewer'] })).every((v) => v === false)).toBe(true);
+    jest.restoreAllMocks();
+  });
+
+  test('the views bind every UI action, each with its i18n message', () => {
+    const viewFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) return viewFiles(p);
+      return /\.(view|fragment)\.xml$/.test(e.name) ? [p] : [];
+    });
+    const xml = viewFiles(path.join(WEBAPP, 'modules')).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+    const i18n = fs.readFileSync(path.join(WEBAPP, 'i18n/i18n.properties'), 'utf8');
+    for (const action of Object.keys(PERMISSIONS.actions)) {
+      if (action === 'pmCreateNotification') continue; // PM views use their own canCreate model, fed by the same helper
+      expect({ action, bound: xml.includes(`\${auth>/perm/${action}} === true`) }).toEqual({ action, bound: true });
+      expect({ action, message: new RegExp(`^noPerm_${action}=.+`, 'm').test(i18n) }).toEqual({ action, message: true });
+    }
+  });
+});

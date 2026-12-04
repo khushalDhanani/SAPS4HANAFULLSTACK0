@@ -4,6 +4,7 @@ const cds = require('@sap/cds');
 const { SystemLogAdapter }       = require('../integration/s4hana/admin/SystemLogAdapter');
 const { SecurityAuditLogAdapter } = require('../integration/s4hana/admin/SecurityAuditLogAdapter');
 const LOG = require('../common/logger')('sap-logs-service');
+const { readRoles } = require('../auth/permissions');
 
 /** Default and boundary constants. */
 const DEFAULT_ROW_CAP          = 500;
@@ -64,7 +65,8 @@ function checkLogsReaderRole(req) {
   if (!req.user || !req.user.id || req.user.id === 'anonymous') {
     return req.reject(401, 'Authentication required');
   }
-  if (typeof req.user.is === 'function' && !req.user.is('SapLogsReader') && !req.user.is('Admin')) {
+  // srv/auth/permissions.json (SapLogsService) plus Admin, who always holds SapLogsReader.
+  if (typeof req.user.is === 'function' && !readRoles('SapLogsService').concat('Admin').some((r) => req.user.is(r))) {
     return req.reject(403, 'Forbidden: SapLogsReader role required');
   }
 }

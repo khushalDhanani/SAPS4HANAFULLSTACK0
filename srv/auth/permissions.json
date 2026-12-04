@@ -1,0 +1,35 @@
+{
+  "_comment": "The one permission source for UI and backend (audit step 4, 2026-12-04). 'actions': write actions per module, the app roles that may perform them (Admin always may) and the CDS service actions they call. 'services': the roles of every read (entity, function, read-style action) of each CDS application service, exactly as in its @requires. The CDS @requires annotations enforce; test/unit/auth/permissionsMatchCds.test.js fails when they differ from this file. The UI receives 'actions' through AuthService.getPermissions().",
+  "actions": {
+    "mmCreatePurchaseOrder": { "module": "mm", "roles": ["PurchasingManager"], "backend": ["PurchaseOrderService.createPurchaseOrder"] },
+    "sdCreateSalesInquiry": { "module": "sd", "roles": ["SalesRepresentative", "SalesManager"], "backend": ["SalesInquiryService.createSalesInquiry"] },
+    "sdCreateSalesOrder": { "module": "sd", "roles": ["SalesRepresentative", "SalesManager"], "backend": ["SalesOrderService.createSalesOrder"] },
+    "sdCreateCustomerReturn": { "module": "sd", "roles": ["SalesRepresentative", "SalesManager"], "backend": ["CustomerReturnService.createCustomerReturn"] },
+    "sdReleaseInvoice": { "module": "sd", "roles": ["SalesManager"], "backend": ["CustomerInvoiceService.releaseInvoiceToAccounting"] },
+    "sdCancelInvoice": { "module": "sd", "roles": ["SalesManager"], "backend": ["CustomerInvoiceService.cancelBillingDocument"] },
+    "leCreateDelivery": { "module": "le", "roles": ["SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager"], "backend": ["OutboundDeliveryService.createOutboundDelivery", "OutboundDeliveryService.createDeliveryWithoutRef"] },
+    "leCreateBillingDocument": { "module": "le", "roles": ["SalesRepresentative", "SalesManager"], "backend": ["OutboundDeliveryService.createBillingDocument"] },
+    "wmHandlingUnitWrite": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["HandlingUnitService.create", "HandlingUnitService.pack", "HandlingUnitService.unpack", "HandlingUnitService.remove"] },
+    "wmPackingInstructionCreate": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["PackingInstructionService.create"] },
+    "wmLabels": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["QuarantineLabelService.generateLabels", "MibLabelService.generateMibSticker"] },
+    "pmCreateNotification": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceNotificationService.createNotification", "MaintenanceNotificationService.createPMNotification", "MaintenanceService.createPMNotification"] }
+  },
+  "services": {
+    "PurchaseOrderService": { "module": "mm", "read": ["Viewer", "PurchasingManager", "Admin"] },
+    "SalesInquiryService": { "module": "sd", "read": ["Viewer", "SalesRepresentative", "SalesManager", "Admin"] },
+    "SalesOrderService": { "module": "sd", "read": ["Viewer", "SalesRepresentative", "SalesManager", "Admin"] },
+    "CustomerInvoiceService": { "module": "sd", "read": ["Viewer", "SalesRepresentative", "SalesManager", "Admin"] },
+    "CustomerReturnService": { "module": "sd", "read": ["Viewer", "SalesRepresentative", "SalesManager", "Admin"] },
+    "OutboundDeliveryService": { "module": "le", "read": ["Viewer", "SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "HandlingUnitService": { "module": "wm", "read": ["Viewer", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "PackingInstructionService": { "module": "wm", "read": ["Viewer", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "QuarantineLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
+    "MibLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
+    "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
+    "MaintenanceService": { "module": "pm", "read": [] },
+    "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "UserManagementService": { "module": "admin", "read": ["Admin"] },
+    "SapLogsService": { "module": "admin", "read": ["SapLogsReader"] }
+  }
+}
