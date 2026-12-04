@@ -95,7 +95,8 @@ class AuthAdapter {
     }
 
     const sUser = username.trim();
-    const sPass = password.trim();
+    // Sent exactly as typed (never trimmed): SAP decides whether spaces belong to the password.
+    const sPass = String(password);
     const sClient = options.client || (process.env.S4_CLIENT && process.env.S4_CLIENT.trim()) || s4Config.getClient();
 
     const lookupOpts = { ...options, username: sUser, password: sPass, sapClient: sClient };

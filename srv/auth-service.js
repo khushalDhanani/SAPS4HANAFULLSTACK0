@@ -183,9 +183,12 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       }
     }
     const sUserLower = sUser.toLowerCase();
-    const sPass = (password || "").trim();
+    // The password goes to SAP exactly as typed: SAP may accept leading or trailing spaces, so it is never trimmed.
+    // Only an empty or all-blank password is refused here. The trimmed copy serves the two comparisons below only.
+    const sPass = String(password || "");
+    const sPassTrimmed = sPass.trim();
 
-    if (!sPass) {
+    if (!sPassTrimmed) {
       return {
         authenticated: false,
         message: "Password is required."
@@ -195,7 +198,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     // LOCAL_DEV_PASSWORD bypasses SAP only in isolated cap-local or Jest unit tests (never in live SAP dev/QA).
     const bLocalPasswordAllowed = isCapLocal || (process.env.NODE_ENV === "development" && Boolean(process.env.JEST_WORKER_ID));
     const sLocalDevPass = bLocalPasswordAllowed ? (process.env.LOCAL_DEV_PASSWORD || "").trim() : "";
-    const bIsLocalDevPass = Boolean(sLocalDevPass) && localTokenUtil.timingSafeEqual(sPass, sLocalDevPass);
+    const bIsLocalDevPass = Boolean(sLocalDevPass) && localTokenUtil.timingSafeEqual(sPassTrimmed, sLocalDevPass);
     const bConfiguredAdmin = holdsConfiguredAdmin(sUser, cds.env?.requires?.auth);
     const oHttpReq = req.http?.req || req._?.req;
     const oHttpRes = req.http?.res || req._?.res;
@@ -226,7 +229,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     // application user: its name and its password are refused here, ahead of every branch and before SAP is asked.
     const sConnUser = (process.env.S4_USERNAME || "").trim().toLowerCase();
     const sConnPass = (process.env.S4_PASSWORD || "").trim();
-    if ((sConnUser && sUserLower === sConnUser) || (sConnPass && localTokenUtil.timingSafeEqual(sPass, sConnPass))) {
+    if ((sConnUser && sUserLower === sConnUser) || (sConnPass && localTokenUtil.timingSafeEqual(sPassTrimmed, sConnPass))) {
       LOG.warn(`login refused for ${sUserLower}: the name or the password of the SAP connection user was used`);
       return failed("Invalid username or password.");
     }

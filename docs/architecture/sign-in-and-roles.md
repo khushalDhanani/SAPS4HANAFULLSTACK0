@@ -171,3 +171,7 @@ the Gateway catalog `/IWFND/CATALOGSERVICE` (no Fiori/Gateway role; INFERRED fro
 no lock and no such role, 2026-12-04). The user signs in with the roles mapped from their SAP roles. Every later
 SAP call runs with the user's own credentials, so SAP still decides what they may read or post; a screen backed by
 an OData service they are not authorized for shows SAP's 403 there.
+
+The password is sent to SAP, and kept for the session, exactly as typed: leading or trailing spaces are never
+trimmed, because SAP decides whether they belong to the password. Only an empty or all-blank password is refused
+without asking SAP.

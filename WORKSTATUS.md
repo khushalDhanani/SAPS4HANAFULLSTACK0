@@ -460,6 +460,23 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 16:34 IST — Sign-in for every valid SAP user: investigation (READ-ONLY) and approved fixes 1 + 2 — PARTIAL (no live sign-in per user yet)
+- **Branch:** `fix/signin-accept-catalog-403`. Fix 1 (403 sign-in + "not authorized" message) is commit `f192e7be`; fix 2 below is not committed; nothing pushed.
+- **Request (user):** every valid SAP user who can use SAP GUI must be able to sign in; Phase 1 investigate only, Phase 2 after approval. The pasted user names were placeholders; the user chose "Scan all dialog users".
+- **Phase 1 (READ-ONLY `RFC_READ_TABLE` on `USR02` (no hash fields), `AGR_1251`, `AGR_USERS`, `USOBHASH`; no SAP write):** 281 users, 271 dialog; 220 dialog users unlocked and within validity; `PWDSTATE` 0: 206, 1 (initial): 2, 2 (expired): 3 (2 of them unlocked), 255: 60 (meaning Not verified; 9 logged on since November); all `CODVN` H; no `SECURITY_POLICY`; 36 admin-locked, 12 locked by failed logons, 3 validity ended; every user name passes the app name check. `USRACL` (SNC) not readable (`DA 131`); `SEC_POLICY_RT` not readable (`AD 718`). Count of users allowed to read the catalog: unreliable (KHUSHAL shows none but signs in; profile-based authorization such as `ZSAP_ALL` is not in `AGR_1251`), not reported. Backend log not read: the server writes to the user's own shell.
+- **App blockers found:** (1) HTTP 403 on `/IWFND/CATALOGSERVICE` refused sign-in (fixed earlier on this branch); (2) the password was trimmed (`srv/auth-service.js`, `AuthAdapter.js`), so a password with leading or trailing spaces reached SAP changed. Non-ASCII passwords: Not verified.
+- **Already correct:** a user with no mapped SAP role gets `APP_DEFAULT_ROLES` (Viewer); failed sign-ins are not retried (the app's own limit stops further SAP attempts).
+- **Decision (user):** "Approve fixes 1 and 2".
+- **CHANGED (fix 2):**
+  - `srv/auth-service.js` — the password goes to SAP and to the session as typed; an empty or all-blank password is refused; the trimmed copy is used only to refuse the SAP connection password and to compare `LOCAL_DEV_PASSWORD`.
+  - `srv/integration/s4hana/AuthAdapter.js` — the Basic credentials carry the untrimmed password.
+  - `test/unit/auth/passwordAsTyped.test.js` (new, 5 tests); `docs/architecture/sign-in-and-roles.md`.
+- **TEST DECISION:** TEST ADDED.
+- **VALIDATION:** `npm test` 278 suites, 3838 passed, 13 skipped; `npm run lint` no issues; `npm run scan:secrets` 0 findings; `git diff --check` clean; `npm run test:e2e:sap-free` 7/7 PASS.
+- **NOT VERIFIED:** live sign-in of affected and working users (the user enters the passwords); a password with spaces or non-ASCII characters against SAP; the running server needs a restart for fix 2.
+- **SAP-side actions (Basis):** assign roles with `S_SERVICE` for the app's OData services to users who should see data (e.g. KISHANSHIYAL has only `Z_F1511A`); users with an initial or expired password change it once in SAP GUI; locked or expired users are a Basis decision.
+- **NEXT:** restart `npm start`; the user signs in with the affected and the working users; push and open a PR.
+
 ### 2026-12-04 16:28 IST — "Not authorized in SAP" message for HTTP 403 instead of "backend unavailable" — PARTIAL (unit tests pass; not seen in the browser)
 - **Branch:** `fix/signin-accept-catalog-403`. Not committed.
 - **Problem (reported by the user):** after signing in, the user from the previous entry saw "SAP S/4HANA backend unavailable: Request failed with status code 403" on the dashboard and every page.
