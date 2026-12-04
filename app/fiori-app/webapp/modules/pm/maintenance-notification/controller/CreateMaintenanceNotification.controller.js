@@ -6,8 +6,9 @@ sap.ui.define([
     "sap/m/SelectDialog",
     "sap/m/StandardListItem",
     "sap/base/util/uid",
-    "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageBox, MessageToast, SelectDialog, StandardListItem, uid, ODataClient) {
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/AuthService"
+], function (BaseController, JSONModel, MessageBox, MessageToast, SelectDialog, StandardListItem, uid, ODataClient, AuthService) {
     "use strict";
 
     function _pad2(n) {
@@ -81,6 +82,7 @@ sap.ui.define([
             this.getView().setModel(new JSONModel({
                 busy: false,
                 valueHelpBusy: false,
+                canCreate: this._canCreateNotification(),
                 errorText: "",
                 successText: "",
                 createdNumber: "",
@@ -103,6 +105,37 @@ sap.ui.define([
             if (oRouter && oRouter.getRoute("createMaintenanceNotification")) {
                 oRouter.getRoute("createMaintenanceNotification").attachPatternMatched(this._onRouteMatched, this);
             }
+            var oAuthModel = AuthService && typeof AuthService.getModel === "function" ? AuthService.getModel() : null;
+            if (oAuthModel && typeof oAuthModel.bindProperty === "function") {
+                this._oAuthUserBinding = oAuthModel.bindProperty("/user");
+                this._oAuthUserBinding.attachChange(this._syncCreatePermission, this);
+            }
+        },
+
+        onExit: function () {
+            if (this._oAuthUserBinding) {
+                this._oAuthUserBinding.detachChange(this._syncCreatePermission, this);
+                this._oAuthUserBinding.destroy();
+                this._oAuthUserBinding = null;
+            }
+        },
+
+        _canCreateNotification: function () {
+            if (AuthService && typeof AuthService.canCreateMaintenanceNotification === "function") {
+                return AuthService.canCreateMaintenanceNotification();
+            }
+            return false;
+        },
+
+        _noPermissionMessage: function () {
+            return this.getText("createMaintNotifNoPermission", null, "You don't have permission to create notifications");
+        },
+
+        _syncCreatePermission: function () {
+            var oModel = this.getView() && this.getView().getModel ? this.getView().getModel("pmCreateNotifView") : null;
+            if (oModel) {
+                oModel.setProperty("/canCreate", this._canCreateNotification());
+            }
         },
 
         _getLoggedInUsername: function () {
@@ -114,6 +147,7 @@ sap.ui.define([
 
         _onRouteMatched: function () {
             var oModel = this.getView().getModel("pmCreateNotifView");
+            this._syncCreatePermission();
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/validation", emptyValidation());
 
@@ -671,6 +705,14 @@ sap.ui.define([
                 return Promise.resolve();
             }
 
+            this._syncCreatePermission();
+            if (!oModel.getProperty("/canCreate")) {
+                var sPermMsg = this._noPermissionMessage();
+                oModel.setProperty("/errorText", sPermMsg);
+                MessageBox.error(sPermMsg);
+                return Promise.resolve();
+            }
+
             var oForm = oModel.getProperty("/form") || {};
             var aErrors = this._validateForm(oForm);
             if (aErrors.length > 0) {
@@ -713,7 +755,9 @@ sap.ui.define([
                     that.getOwnerComponent().getRouter().navTo("maintenanceNotifications");
                 })
                 .catch(function (err) {
-                    var sErr = (err && err.message) || "Failed to create maintenance notification in SAP S/4HANA.";
+                    var sErr = (err && err.status === 403)
+                        ? that._noPermissionMessage()
+                        : ((err && err.message) || "Failed to create maintenance notification in SAP S/4HANA.");
                     oModel.setProperty("/errorText", sErr);
                     MessageBox.error(sErr);
                 })

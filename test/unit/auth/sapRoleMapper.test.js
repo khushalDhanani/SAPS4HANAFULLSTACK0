@@ -8,6 +8,7 @@ const {
   mapRoles,
   parseAdminUsers,
   fetchAndMapRoles,
+  isRoleAssignmentValidToday,
 } = require('../../../srv/auth/sapRoleMapper');
 
 describe('Unit: sapRoleMapper (Prefix-based SAP PFCG role mapping + optional role-map.json)', () => {
@@ -76,7 +77,7 @@ describe('Unit: sapRoleMapper (Prefix-based SAP PFCG role mapping + optional rol
 
     describe('the shipped config/role-map.json', () => {
       const shipped = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '../../../config/role-map.json'), 'utf8'));
-      const KNOWN = ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'];
+      const KNOWN = ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader', 'MaintenanceUser'];
 
       it('loads, grants known roles only, never Admin, and always Viewer next to the functional role', () => {
         expect(loadRoleMap()).toEqual(shipped);
@@ -107,6 +108,7 @@ describe('Unit: sapRoleMapper (Prefix-based SAP PFCG role mapping + optional rol
         for (const wmRole of ['ZWM_WM_ALL', 'Z_WM_STOCK_ENGG']) {
           expect(mapRoles('U', [wmRole], shipped, {})).toEqual(['Viewer', 'WarehouseClerk']);
         }
+        expect(mapRoles('U', ['Z_F1511A'], shipped, {})).toEqual(['Viewer', 'MaintenanceUser']);
       });
 
       it('unions the roles of a user who holds several group roles, and leaves other SAP roles out', () => {
@@ -312,6 +314,32 @@ describe('Unit: sapRoleMapper (Prefix-based SAP PFCG role mapping + optional rol
       } finally {
         warn.mockRestore();
       }
+    });
+
+    it('counts only SAP role assignments valid today (ignores expired and future-dated roles)', async () => {
+      const today = new Date();
+      const formatYmd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+      const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+
+      expect(isRoleAssignmentValidToday({ name: 'Z_F1511A', validFrom: '20250522', validTo: '99991231' }, today)).toBe(true);
+      expect(isRoleAssignmentValidToday({ name: 'Z_F1511A', validFrom: '00000000', validTo: '00000000' }, today)).toBe(true);
+      expect(isRoleAssignmentValidToday({ name: 'Z_F1511A', validFrom: '20200101', validTo: formatYmd(yesterday) }, today)).toBe(false);
+      expect(isRoleAssignmentValidToday({ name: 'Z_F1511A', validFrom: formatYmd(tomorrow), validTo: '99991231' }, today)).toBe(false);
+      expect(isRoleAssignmentValidToday({ name: 'Z_F1511A', validFrom: 'bad-date', validTo: '99991231' }, today)).toBe(false);
+
+      const fsImpl = makeFs(JSON.stringify({
+        Z_F1511A: ['Viewer', 'MaintenanceUser'],
+        Z_PURCHASE_GROUP_L1: ['Viewer', 'PurchasingManager']
+      }));
+      const mockFetch = jest.fn().mockResolvedValue({
+        roles: [
+          { name: 'Z_F1511A', validFrom: '20250522', validTo: formatYmd(yesterday) }, // expired
+          { name: 'Z_PURCHASE_GROUP_L1', validFrom: formatYmd(tomorrow), validTo: '99991231' } // future
+        ]
+      });
+      const roles = await fetchAndMapRoles('naresh', mockFetch, { APP_DEFAULT_ROLES: 'Viewer' }, '/fake/role-map.json', fsImpl);
+      expect(roles).toEqual(['Viewer']);
     });
   });
 });

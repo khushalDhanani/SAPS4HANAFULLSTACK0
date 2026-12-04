@@ -91,6 +91,24 @@ sap.ui.define([], function () {
          */
         canCreateDelivery: function (oUser) {
             return this.hasAnyRole(oUser, ["SalesRepresentative", "WarehouseClerk", "WarehouseManager", "SalesManager", "Admin"]);
+        },
+
+        /**
+         * Convenience helper to determine whether current user can create PM maintenance notifications.
+         *
+         * @param {object} oUser
+         * @returns {boolean}
+         */
+        canCreateMaintenanceNotification: function (oUser) {
+            return this.hasAnyRole(oUser, [
+                "Admin",
+                "PurchasingManager",
+                "SalesRepresentative",
+                "SalesManager",
+                "WarehouseClerk",
+                "WarehouseManager",
+                "MaintenanceUser"
+            ]);
         }
     };
 });

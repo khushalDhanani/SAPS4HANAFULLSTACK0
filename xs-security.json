@@ -34,6 +34,10 @@
     {
       "name": "$XSAPPNAME.SapLogsReader",
       "description": "Read access to SAP SM21 system logs and SM20 security audit logs"
+    },
+    {
+      "name": "$XSAPPNAME.MaintenanceUser",
+      "description": "Create maintenance notifications and read PM notification value helps"
     }
   ],
   "attributes": [
@@ -72,7 +76,8 @@
         "$XSAPPNAME.SalesManager",
         "$XSAPPNAME.WarehouseClerk",
         "$XSAPPNAME.WarehouseManager",
-        "$XSAPPNAME.SapLogsReader"
+        "$XSAPPNAME.SapLogsReader",
+        "$XSAPPNAME.MaintenanceUser"
       ]
     },
     {
@@ -131,6 +136,14 @@
       "scope-references": [
         "$XSAPPNAME.SapLogsReader"
       ]
+    },
+    {
+      "name": "MaintenanceUser",
+      "description": "Maintenance notification creation",
+      "scope-references": [
+        "$XSAPPNAME.Viewer",
+        "$XSAPPNAME.MaintenanceUser"
+      ]
     }
   ],
   "role-collections": [
@@ -188,6 +201,13 @@
       "description": "SAP S/4HANA Full-Stack: read access to SM21 and SM20 logs",
       "role-template-references": [
         "$XSAPPNAME.SapLogsReader"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_MaintenanceUser",
+      "description": "SAP S/4HANA Full-Stack: maintenance notification creation",
+      "role-template-references": [
+        "$XSAPPNAME.MaintenanceUser"
       ]
     }
   ],

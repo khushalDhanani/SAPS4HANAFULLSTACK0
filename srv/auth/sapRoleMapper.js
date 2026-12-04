@@ -178,6 +178,47 @@ function mapRoles(username, agrNames, roleMap = null, env = process.env) {
   return result.length ? result : null; // null = "no match"
 }
 
+function _formatLocalSapDate(refDate) {
+  if (typeof refDate === 'string' && /^\d{8}$/.test(refDate.trim())) {
+    return refDate.trim();
+  }
+  const d = refDate instanceof Date ? refDate : new Date();
+  if (Number.isNaN(d.getTime())) {
+    return _formatLocalSapDate(new Date());
+  }
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+function _normalizeSapDateBound(value) {
+  const s = String(value == null ? '' : value).trim().replace(/-/g, '');
+  if (!s || s === '00000000') return null;
+  if (!/^\d{8}$/.test(s)) return 'INVALID';
+  return s;
+}
+
+/**
+ * Returns true when an SAP role assignment from BAPI_USER_GET_DETAIL ACTIVITYGROUPS is valid today.
+ * Empty or '00000000' bounds are treated as unbounded (matching SAP DATS semantics).
+ *
+ * @param {object|string} roleEntry
+ * @param {Date|string} [referenceDate]
+ * @returns {boolean}
+ */
+function isRoleAssignmentValidToday(roleEntry, referenceDate = new Date()) {
+  if (!roleEntry) return false;
+  if (typeof roleEntry === 'string') return Boolean(roleEntry.trim());
+  const todayStr = _formatLocalSapDate(referenceDate);
+  const from = _normalizeSapDateBound(roleEntry.validFrom !== undefined ? roleEntry.validFrom : roleEntry.FROM_DAT);
+  const to = _normalizeSapDateBound(roleEntry.validTo !== undefined ? roleEntry.validTo : roleEntry.TO_DAT);
+  if (from === 'INVALID' || to === 'INVALID') return false;
+  if (from && from > todayStr) return false;
+  if (to && to < todayStr) return false;
+  return true;
+}
+
 /**
  * The roles of a user whose own password SAP has accepted and who has no override entry.
  *
@@ -232,7 +273,11 @@ async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPat
     return applyAdminRule(username, parseDefaultRoles(env), env);
   }
 
-  const agrNames = (detail && detail.roles || []).map((r) => String(r.name || '').trim()).filter(Boolean);
+  const allRoles = (detail && detail.roles) || [];
+  const agrNames = allRoles
+    .filter((r) => isRoleAssignmentValidToday(r))
+    .map((r) => String((typeof r === 'string' ? r : r && r.name) || '').trim())
+    .filter(Boolean);
   const mapped = mapRoles(username, agrNames, roleMap, env);
 
   if (!mapped) {
@@ -279,4 +324,5 @@ module.exports = {
   parseAdminUsers,
   fetchAndMapRoles,
   createRfcFetchDetail,
+  isRoleAssignmentValidToday,
 };

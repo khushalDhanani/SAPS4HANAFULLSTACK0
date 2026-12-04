@@ -21,6 +21,8 @@
                         type="Emphasized"
                         icon="sap-icon://add"
                         press=".onCreateNotification"
+                        enabled="{pmMaintNotifsView>/canCreate}"
+                        tooltip="{= ${pmMaintNotifsView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }"
                         class="sapUiTinyMarginTop" />
                 </HBox>
 
@@ -36,6 +38,15 @@
                         <Text text="{path: 'pmMaintNotifsView>/totalCount', formatter: '.formatCount'}" class="fontBold" />
                     </HBox>
                 </HBox>
+
+                <!-- Permission banner -->
+                <MessageStrip
+                    id="pmMaintNotifsNoPermStrip"
+                    visible="{= !${pmMaintNotifsView>/canCreate} }"
+                    text="{i18n>createMaintNotifNoPermission}"
+                    type="Warning"
+                    showIcon="true"
+                    class="sapUiSmallMarginTop" />
 
                 <!-- Error banner -->
                 <MessageStrip

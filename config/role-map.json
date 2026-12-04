@@ -8,5 +8,6 @@
   "Z_PURCHASE_GROUP_L2": ["Viewer", "PurchasingManager"],
   "Z_PURCHASE_GROUP_L3": ["Viewer", "PurchasingManager"],
   "ZWM_WM_ALL": ["Viewer", "WarehouseClerk"],
-  "Z_WM_STOCK_ENGG": ["Viewer", "WarehouseClerk"]
+  "Z_WM_STOCK_ENGG": ["Viewer", "WarehouseClerk"],
+  "Z_F1511A": ["Viewer", "MaintenanceUser"]
 }

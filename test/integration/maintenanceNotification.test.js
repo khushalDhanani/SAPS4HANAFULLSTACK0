@@ -177,5 +177,52 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             srv.tx({ user: cds.User.anonymous })
                 .send('createNotification', { notificationType: 'M1', description: 'Unauthenticated' })
         ).rejects.toMatchObject({ code: 401 });
+
+        await expect(
+            maintSrv.tx({ user: new cds.User({ id: 'viewer1', roles: ['Viewer'] }) })
+                .send('createPMNotification', { notificationType: 'M1', description: 'Unauthorized' })
+        ).rejects.toMatchObject({ code: 403 });
+    });
+
+    test('MaintenanceUser can create notifications and read PM value helps, but is denied other write access', async () => {
+        const maintUser = new cds.User({ id: 'naresh', roles: ['Viewer', 'MaintenanceUser'] });
+        const standaloneMaintUser = new cds.User({ id: 'pmonly', roles: ['MaintenanceUser'] });
+
+        const vh = await srv.tx({ user: standaloneMaintUser }).send('getValueHelps');
+        expect(vh.notificationTypes[0].code).toBe('M1');
+
+        mockCreate.mockResolvedValueOnce({
+            success: true,
+            notificationNumber: '000010000999',
+            notificationType: 'M1',
+            status: 'CREATED',
+            message: 'Notification 000010000999 created',
+            sapMessages: []
+        });
+        const res1 = await srv.tx({ user: maintUser })
+            .send('createNotification', { requestKey: 'req-mu-1', notificationType: 'M1', description: 'Bearing noise', plant: '1120' });
+        expect(res1.notificationNumber).toBe('000010000999');
+
+        mockCreate.mockResolvedValueOnce({
+            success: true,
+            notificationNumber: '000010001000',
+            notificationType: 'M1',
+            status: 'CREATED',
+            message: 'Notification 000010001000 created',
+            sapMessages: []
+        });
+        const res2 = await maintSrv.tx({ user: standaloneMaintUser })
+            .send('createPMNotification', { requestKey: 'req-mu-2', notificationType: 'M1', description: 'Valve leak', plant: '1120' });
+        expect(res2.notificationNumber).toBe('000010001000');
+
+        const poSrv = await cds.connect.to('PurchaseOrderService');
+        await expect(
+            poSrv.tx({ user: maintUser }).send('createPurchaseOrder', {})
+        ).rejects.toMatchObject({ code: 403 });
+
+        const soSrv = await cds.connect.to('SalesOrderService');
+        await expect(
+            soSrv.tx({ user: maintUser }).send('createSalesOrder', {})
+        ).rejects.toMatchObject({ code: 403 });
     });
 });

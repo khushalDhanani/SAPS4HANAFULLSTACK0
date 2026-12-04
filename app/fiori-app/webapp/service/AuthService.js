@@ -290,6 +290,22 @@ sap.ui.define([
                 return oHelper.canCreateDelivery(this.getCurrentUser());
             }
             return this.hasAnyRole(["SalesRepresentative", "WarehouseClerk", "WarehouseManager", "SalesManager", "Admin"]);
+        },
+
+        canCreateMaintenanceNotification: function () {
+            var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
+            if (oHelper && typeof oHelper.canCreateMaintenanceNotification === "function") {
+                return oHelper.canCreateMaintenanceNotification(this.getCurrentUser());
+            }
+            return this.hasAnyRole([
+                "Admin",
+                "PurchasingManager",
+                "SalesRepresentative",
+                "SalesManager",
+                "WarehouseClerk",
+                "WarehouseManager",
+                "MaintenanceUser"
+            ]);
         }
     });
 

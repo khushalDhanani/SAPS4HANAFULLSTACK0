@@ -32,4 +32,33 @@ describe('Unit: CDS roles match xs-security.json', () => {
   test('cancelBillingDocument stays limited to SalesManager and Admin', () => {
     expect(definitions['CustomerInvoiceService.cancelBillingDocument']['@requires']).toEqual(['SalesManager', 'Admin']);
   });
+
+  test('MaintenanceUser has PM notification create and reads only, and Viewer cannot create notifications', () => {
+    const createRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createNotification']['@requires'];
+    expect(createRoles).toContain('MaintenanceUser');
+    expect(createRoles).not.toContain('Viewer');
+
+    const createPmRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createPMNotification']['@requires'];
+    expect(createPmRoles).toContain('MaintenanceUser');
+    expect(createPmRoles).not.toContain('Viewer');
+
+    const aliasRoles = definitions['saps4hana.pm.MaintenanceService.createPMNotification']['@requires'];
+    expect(aliasRoles).toContain('MaintenanceUser');
+    expect(aliasRoles).not.toContain('Viewer');
+
+    for (const fnName of ['getNotificationDetail', 'getValueHelps', 'searchPlants', 'searchEquipment', 'searchFunctionalLocations', 'searchUsers', 'list']) {
+      expect(definitions[`saps4hana.pm.MaintenanceNotificationService.${fnName}`]['@requires']).toContain('MaintenanceUser');
+    }
+
+    const otherMaintenanceUserRefs = [];
+    const checkOther = (name, def) => {
+      if (name.startsWith('saps4hana.pm.MaintenanceNotificationService') || name.startsWith('saps4hana.pm.MaintenanceService')) return;
+      if ([].concat(def['@requires'] || []).includes('MaintenanceUser')) otherMaintenanceUserRefs.push(name);
+    };
+    for (const [name, def] of Object.entries(definitions)) {
+      checkOther(name, def);
+      for (const [action, actionDef] of Object.entries(def.actions || {})) checkOther(`${name}/${action}`, actionDef);
+    }
+    expect(otherMaintenanceUserRefs).toEqual([]);
+  });
 });

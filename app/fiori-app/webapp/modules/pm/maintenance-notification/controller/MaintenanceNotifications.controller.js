@@ -2,8 +2,9 @@ sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
     "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/AuthService",
     "sap/m/MessageToast"
-], function (BaseController, JSONModel, ODataClient, MessageToast) {
+], function (BaseController, JSONModel, ODataClient, AuthService, MessageToast) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/notification";
@@ -24,6 +25,7 @@ sap.ui.define([
                     filteredCount: null,
                     filteredCountDisplay: "",
                     canLoadMore: false,
+                    canCreate: this._canCreateNotification(),
                     errorMessage: "",
                     busy: false,
                     filters: {
@@ -37,9 +39,37 @@ sap.ui.define([
                 if (oRouter && oRouter.getRoute("maintenanceNotifications")) {
                     oRouter.getRoute("maintenanceNotifications").attachPatternMatched(this._onRouteMatched, this);
                 }
+                var oAuthModel = AuthService && typeof AuthService.getModel === "function" ? AuthService.getModel() : null;
+                if (oAuthModel && typeof oAuthModel.bindProperty === "function") {
+                    this._oAuthUserBinding = oAuthModel.bindProperty("/user");
+                    this._oAuthUserBinding.attachChange(this._syncCreatePermission, this);
+                }
+            },
+
+            onExit: function () {
+                if (this._oAuthUserBinding) {
+                    this._oAuthUserBinding.detachChange(this._syncCreatePermission, this);
+                    this._oAuthUserBinding.destroy();
+                    this._oAuthUserBinding = null;
+                }
+            },
+
+            _canCreateNotification: function () {
+                if (AuthService && typeof AuthService.canCreateMaintenanceNotification === "function") {
+                    return AuthService.canCreateMaintenanceNotification();
+                }
+                return false;
+            },
+
+            _syncCreatePermission: function () {
+                var oModel = this.getView() && this.getView().getModel ? this.getView().getModel("pmMaintNotifsView") : null;
+                if (oModel) {
+                    oModel.setProperty("/canCreate", this._canCreateNotification());
+                }
             },
 
             _onRouteMatched: function () {
+                this._syncCreatePermission();
                 this._loadData({ skip: 0, append: false });
             },
 

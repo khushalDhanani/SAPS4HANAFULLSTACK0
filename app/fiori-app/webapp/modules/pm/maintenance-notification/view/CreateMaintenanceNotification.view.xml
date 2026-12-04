@@ -35,9 +35,18 @@
                             type="Emphasized"
                             icon="sap-icon://accept"
                             press=".onSubmit"
-                            enabled="{= !${pmCreateNotifView>/busy} }" />
+                            enabled="{= !${pmCreateNotifView>/busy} &amp;&amp; ${pmCreateNotifView>/canCreate} }"
+                            tooltip="{= ${pmCreateNotifView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }" />
                     </HBox>
                 </HBox>
+
+                <MessageStrip
+                    id="pmCreateNotifNoPermStrip"
+                    text="{i18n>createMaintNotifNoPermission}"
+                    type="Error"
+                    showIcon="true"
+                    visible="{= !${pmCreateNotifView>/canCreate} }"
+                    class="sapUiSmallMarginBottom" />
 
                 <MessageStrip
                     id="pmCreateNotifErrorStrip"

@@ -33,7 +33,7 @@ const LOG = require('../common/logger')('auth');
 
 const KNOWN_ROLES = Object.freeze([
   'Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager',
-  'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'
+  'WarehouseClerk', 'WarehouseManager', 'SapLogsReader', 'MaintenanceUser'
 ]);
 
 /** Roles that APP_ALLOW_ANY_SAP_USER may never grant, even via APP_DEFAULT_ROLES. */

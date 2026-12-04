@@ -8,7 +8,7 @@ using { saps4hana.pm.MaintenanceNotificationService } from './service';
  */
 @(requires: 'authenticated-user')
 service MaintenanceService @(path: '/odata/v4/maintenance') {
-    @(requires: ['Admin', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'])
+    @(requires: ['Admin', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'MaintenanceUser'])
     action createPMNotification(
         requestKey                : String(100),
         requestId                 : String(100),
