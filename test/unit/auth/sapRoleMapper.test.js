@@ -83,7 +83,7 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
         for (const readOnly of ['Z_SAP_BR_SALES_MANAGER', 'Z_WM_STOCK_ENGG']) {
           expect(mapRoles('U', [readOnly], shipped)).toEqual(['Viewer']);
         }
-        for (const level of ['Z_SALES_GROUP_L2', 'Z_SALES_GROUP_L3']) {
+        for (const level of ['Z_SALES_GROUP_L2', 'Z_SALES_GROUP_L3', 'ZSD_CREAMS']) {
           expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'SalesRepresentative']);
         }
         for (const level of ['Z_PURCHASE_GROUP_L1', 'Z_PURCHASE_GROUP_L1_101_HOD', 'Z_PURCHASE_GROUP_L2', 'Z_PURCHASE_GROUP_L3']) {
@@ -92,7 +92,8 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
         for (const wmRole of ['ZWM_WM_ALL', 'Z_SD_DISPATCH', 'Z_SD_DISPATCH_ASCL']) {
           expect(mapRoles('U', [wmRole], shipped)).toEqual(['Viewer', 'WarehouseClerk']);
         }
-        for (const pmRole of ['Z_F1511A', 'Z_PLANT_MAINTENANCE_GROUP_L2', 'Z_PM_L2_MECH']) {
+        for (const pmRole of ['Z_F1511A', 'Z_PLANT_MAINTENANCE_GROUP_L2', 'Z_PM_L2_MECH', 'Z_PLANT_MAINTENANCE_GROUP_L3',
+          'Z_PM_GROUP_L1_8202', 'Z_PM_GROUP_L1_8203', 'Z_PM_GROUP_L1_ASCL', 'Z_PM_GROUP_L1_HW', 'Z_PM_GROUP_L1_PANOLI', 'Z_PM_L1_MNG', 'ZPP_PMREQ']) {
           expect(mapRoles('U', [pmRole], shipped)).toEqual(['Viewer', 'MaintenanceUser']);
         }
       });

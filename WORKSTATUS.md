@@ -459,6 +459,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 12:02 IST (system clock) — Viewer-fallback users reviewed; 8 PM roles and `ZSD_CREAMS` mapped (user decisions) — PARTIAL (local; hosted CI pending)
+
+- **Reason:** Open item "81 users fall back to Viewer" (user: "Review fallback users").
+- **Executed (READ-ONLY, no SAP write; counts only, user names stay in the session scratchpad):** refreshed the fallback list (`USR02`, `AGR_USERS`) → 81 of 219, holding 216 distinct SAP roles; `AGR_1251` read once per object (`M_BEST_BSA`, `V_VBAK_AAT`, `V_LIKP_VST`, `I_QMEL`) to find which of those roles hold create authority (PO 5 roles, sales document 6, delivery 48, notification 12); `AGR_USERS` per candidate role for fallback-user counts; `AGR_TEXTS`/`AGR_TCODES` for descriptions and menus; `AGR_1252` org levels of the roles to map.
+- **Decisions (user):** map `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202/8203/ASCL/HW/PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` → MaintenanceUser; `ZSD_CREAMS` → SalesRepresentative; map nothing else; record `ZSAP_ALL` (held by 5 fallback users) as a finding.
+- **Change:** `config/role-map.json` (+9 roles); `config/role-scope.json` (+9 roles, plants from their `AGR_1252` org levels, warehouses derived from plants); `docs/architecture/sign-in-and-roles.md` (role table, "Fallback users reviewed", scope table). Added to PR #14 (same role-map alignment).
+- **Test decision:** TEST UPDATED — `test/unit/auth/sapRoleMapper.test.js` (new roles in the SalesRepresentative and MaintenanceUser loops), `test/unit/auth/roleScope.test.js` (values of three new roles).
+- **Executed:** READ-ONLY recount with the new map → 219 sign-in-capable, 144 with a mapped role (MaintenanceUser 83, SalesRepresentative 40), **75 fall back to Viewer**; `npx jest test/unit/auth` → 20/20 suites, 362 passed.
+- **Findings, not acted on:** 5 fallback users hold `ZSAP_ALL` (full SAP access) in this SAP system — for SAP Basis to review; delivery create (`V_LIKP_VST` 01) is granted by 48 of the fallback roles, including `Z_GENERAL_ALL_TCODE` (61 fallback users) and QM roles.
+- **Not verified:** sign-in of a user who gains a role; whether the new holders' SAP authorizations cover every notification type the app offers; hosted CI.
+- **Executed (after the entry above):** `npx jest --ci --coverage` → 274/274 suites, 3,813 passed, 13 skipped, thresholds met; `npm run lint` → exit 0; `npm run test:e2e:sap-free` → 7/7 suites PASS; `git diff --check` → clean.
+- **Next:** push to PR #14 and read its CI; user merges.
+
 ### 2026-12-04 11:53 IST (system clock) — `Z_WM_STOCK_ENGG` and `Z_SAP_BR_SALES_MANAGER` mapped to Viewer only (user decision after the AGR_1251 check) — PARTIAL (local; not committed, hosted CI not run)
 
 - **Decisions (user, 2026-12-04):** `Z_WM_STOCK_ENGG` → Viewer only; `Z_SAP_BR_SALES_MANAGER` → Viewer only; `Z_F1511A` keeps `MaintenanceUser`; `Z_SD_DISPATCH` plant scope kept as is.

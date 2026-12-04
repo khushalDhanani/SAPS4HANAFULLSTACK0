@@ -7,11 +7,20 @@
   "Z_SALES_GROUP_L2": { "plants": ["*"], "warehouses": [] },
   "Z_SALES_GROUP_L3": { "plants": ["*"], "warehouses": [] },
   "Z_SAP_BR_SALES_MANAGER": { "plants": [], "warehouses": [] },
+  "ZSD_CREAMS": { "plants": ["1110", "1160"], "warehouses": [] },
   "Z_PURCHASE_GROUP_L1": { "plants": ["*"], "warehouses": ["*"] },
   "Z_PURCHASE_GROUP_L1_101_HOD": { "plants": ["*"], "warehouses": ["*"] },
   "Z_PURCHASE_GROUP_L2": { "plants": ["*"], "warehouses": ["*"] },
   "Z_PURCHASE_GROUP_L3": { "plants": ["*"], "warehouses": ["*"] },
   "Z_F1511A": { "plants": ["*"], "warehouses": [] },
   "Z_PLANT_MAINTENANCE_GROUP_L2": { "plants": [], "warehouses": [] },
-  "Z_PM_L2_MECH": { "plants": [], "warehouses": [] }
+  "Z_PM_L2_MECH": { "plants": [], "warehouses": [] },
+  "Z_PLANT_MAINTENANCE_GROUP_L3": { "plants": ["1110", "1120", "1130", "1140", "1150", "1160", "2100", "2120"], "warehouses": [] },
+  "Z_PM_GROUP_L1_8202": { "plants": ["1130"], "warehouses": [] },
+  "Z_PM_GROUP_L1_8203": { "plants": ["1120", "1500", "1520", "1600", "1610"], "warehouses": [] },
+  "Z_PM_GROUP_L1_ASCL": { "plants": ["2100", "2120"], "warehouses": [] },
+  "Z_PM_GROUP_L1_HW": { "plants": ["1110", "1160", "1510", "1630", "1640"], "warehouses": [] },
+  "Z_PM_GROUP_L1_PANOLI": { "plants": ["1140"], "warehouses": [] },
+  "Z_PM_L1_MNG": { "plants": [], "warehouses": [] },
+  "ZPP_PMREQ": { "plants": [], "warehouses": [] }
 }
