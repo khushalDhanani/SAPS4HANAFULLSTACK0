@@ -34,7 +34,7 @@ function checkRoles(where, roles) {
  * Reads and validates a permissions file.
  *
  * @param {string} [filePath]
- * @returns {{ actions: Object<string, {module: string, roles: string[], backend: string[]}>, services: Object<string, {module: string, read: string[]}>, routes: Object<string, {open?: boolean, section?: string, service?: string, action?: string}> }}
+ * @returns {{ actions: Object<string, {module: string, roles: string[], backend: string[], ui?: boolean}>, services: Object<string, {module: string, read: string[]}>, routes: Object<string, {open?: boolean, section?: string, service?: string, action?: string}> }}
  */
 function loadPermissions(filePath = DEFAULT_PATH) {
   const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -45,6 +45,7 @@ function loadPermissions(filePath = DEFAULT_PATH) {
     checkRoles(`actions.${name}.roles`, a && a.roles);
     if (a.roles.includes('Admin')) throw new Error(`srv/auth/permissions.json: actions.${name} lists Admin; Admin may always act`);
     if (!Array.isArray(a.backend) || a.backend.length === 0) throw new Error(`srv/auth/permissions.json: actions.${name}.backend is required`);
+    if (a.ui !== undefined && typeof a.ui !== 'boolean') throw new Error(`srv/auth/permissions.json: actions.${name}.ui must be true or false`);
   }
   for (const [name, s] of Object.entries(data.services)) checkRoles(`services.${name}.read`, s && s.read);
   if (!data.routes || typeof data.routes !== 'object') throw new Error('srv/auth/permissions.json: "routes" is required');

@@ -11,7 +11,8 @@
  *     Request body values can never tamper with business customizing.
  *   - Never reads business defaults from package.json or process.env.
  *   - Never falls back to silent defaults.
- *   - Per-key TTL cache (default 5 min).
+ *   - Per-key TTL cache (default 5 min), kept per SAP user session (currentCacheScope): the values are read with the
+ *     signed-in user's own SAP credentials, so one user's read never answers another (audit 2026-12-04, L2).
  *   - Resolves dynamically per request/document in strict order:
  *       1. Trusted server-side overrides
  *       2. Cached valid entry (per plant/warehouse key)
@@ -20,6 +21,7 @@
  */
 
 const { sapKey } = require('../integration/s4hana/sapKey');
+const { currentCacheScope } = require('../integration/s4hana/SapRequestContext');
 const { querySapCustomizing, applySapCustomizingData } = require('./BusinessConfigCustomizer');
 const { extractTrustedOverrides } = require('./BusinessConfigOverrides');
 
@@ -81,14 +83,14 @@ class BusinessConfigResolver {
   }
 
   /**
-   * Generates a per-key cache identifier.
+   * Generates a per-key cache identifier, scoped to the current SAP user session.
    * @private
    */
   _getCacheKey(plant, warehouse, fields, flow = '') {
     const pl = plant || '*';
     const wh = warehouse || '*';
     const f = Array.isArray(fields) && fields.length > 0 ? fields.slice().sort().join(',') : 'ALL';
-    return `${pl}|${wh}|${flow || '*'}|${f}`;
+    return `${currentCacheScope()}::${pl}|${wh}|${flow || '*'}|${f}`;
   }
 
   /**

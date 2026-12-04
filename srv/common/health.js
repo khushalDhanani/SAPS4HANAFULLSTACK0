@@ -72,13 +72,14 @@ function extractUser(req) {
   return null;
 }
 
+// Admin only (audit 2026-12-04, L3): a 'TechnicalUser' role was also accepted, though no role source defines it.
 function hasAdminRole(user) {
   if (!user) return false;
   if (typeof user.is === 'function') {
-    return user.is('Admin') || user.is('TechnicalUser');
+    return user.is('Admin');
   }
   if (Array.isArray(user.roles)) {
-    return user.roles.includes('Admin') || user.roles.includes('TechnicalUser');
+    return user.roles.includes('Admin');
   }
   return false;
 }

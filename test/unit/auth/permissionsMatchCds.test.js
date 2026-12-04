@@ -92,6 +92,11 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
     expect(mismatches).toEqual([]);
   });
 
+  test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {
+    expect(PERMISSIONS.actions.sdCheckAvailability).toMatchObject({ backend: ['SalesOrderService.checkATP'], ui: false });
+    expect(PERMISSIONS.actions.sdCheckAvailability.roles).not.toContain('Viewer');
+  });
+
   test('Viewer, SapLogsReader and authenticated-user may not perform any write action', () => {
     for (const [action, entry] of Object.entries(PERMISSIONS.actions)) {
       for (const role of ['Viewer', 'SapLogsReader', 'authenticated-user', 'any']) {
@@ -116,7 +121,7 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
       if (JSON.stringify(PERMISSIONS.services[shortName(serviceName)].read) === '["Admin"]') continue;
       for (const m of membersOf(model, serviceName)) {
         if (m.kind !== 'action' || writes.has(m.name)) continue;
-        const readOnly = /\.(askAI|chat|labels|checkATP|readMibStickerData|labelRows|listDocuments|listTransferOrders)$/.test(m.name);
+        const readOnly = /\.(askAI|chat|labels|readMibStickerData|labelRows|listDocuments|listTransferOrders)$/.test(m.name);
         if (!readOnly) offenders.push(`${m.name}: an action that is not in "actions" of srv/auth/permissions.json`);
       }
     }
@@ -217,6 +222,7 @@ describe('the UI takes the write roles from the backend', () => {
     const i18n = fs.readFileSync(path.join(WEBAPP, 'i18n/i18n.properties'), 'utf8');
     for (const action of Object.keys(PERMISSIONS.actions)) {
       if (action === 'pmCreateNotification') continue; // PM views use their own canCreate model, fed by the same helper
+      if (PERMISSIONS.actions[action].ui === false) continue; // no screen uses it (e.g. sdCheckAvailability)
       expect({ action, bound: xml.includes(`\${auth>/perm/${action}} === true`) }).toEqual({ action, bound: true });
       expect({ action, message: new RegExp(`^noPerm_${action}=.+`, 'm').test(i18n) }).toEqual({ action, message: true });
     }
