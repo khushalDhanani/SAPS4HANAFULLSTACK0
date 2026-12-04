@@ -124,6 +124,21 @@ function sessionRoles(session) {
 }
 
 /**
+ * The user attributes of a session: the logon name and, for an SAP-mapped user, the plant and warehouse scope fixed at
+ * sign-in from config/role-scope.json (M7). They feed srv/wm/handling-unit/plantScope.js and
+ * srv/wm/mib-label/warehouseScope.js; "*" means every plant / warehouse. No scope recorded -> no Plant attribute, so a
+ * non-Admin sees no plant-scoped data (fail closed).
+ */
+function sessionAttr(session) {
+  const attr = { logon_name: session.username };
+  if (session.scope) {
+    if (session.scope.plants.length) attr.Plant = [...session.scope.plants];
+    if (session.scope.warehouses.length) attr.WarehouseNumber = [...session.scope.warehouses];
+  }
+  return attr;
+}
+
+/**
  * Middleware: attaches req.user and req.sapSessionId from the HttpOnly saps4_sid cookie.
  */
 function applySessionCookie(req, res, next) {
@@ -155,7 +170,7 @@ function applySessionCookie(req, res, next) {
     req.user = new cds.User({
       id: session.username,
       roles: roleMap,
-      attr: { logon_name: session.username },
+      attr: sessionAttr(session),
       sapSessionId: sid
     });
     req.user.sapSessionId = sid;
@@ -175,5 +190,6 @@ module.exports = {
   setSessionCookie,
   clearSessionCookie,
   applySessionCookie,
-  sessionRoles
+  sessionRoles,
+  sessionAttr
 };

@@ -76,6 +76,31 @@ The write roles per action are defined once in the CDS `@requires` annotations; 
 `app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by
 `test/unit/auth/uiActionRolesMatchCds.test.js`.
 
+## Plant and warehouse scope (`config/role-scope.json`, M7, 2026-12-04)
+
+Plant-scoped reads and writes (WM handling units, quarantine labels, LE deliveries: `srv/wm/handling-unit/plantScope.js`)
+and the MIB label screen (`srv/wm/mib-label/warehouseScope.js`) use the user's `Plant` and `WarehouseNumber` attributes.
+For an SAP-mapped user they are set at sign-in from `config/role-scope.json`: the union, over the SAP roles valid
+today, of each role's `plants` and `warehouses`. `"*"` means every plant / warehouse. A role not in the file adds
+nothing; with no plant a non-Admin sees no plant-scoped data, and with plants but no warehouses the warehouses are
+derived from the plants (the app's plant-to-warehouse map). Admin is unrestricted. Users from `APP_USER_ROLES` /
+`APP_USERS_FILE` get no scope. `APP_ROLE_SCOPE_FILE=<path>` reads another file; a missing or invalid file gives no scope.
+
+Values seeded from SAP (READ-ONLY `AGR_1252` org levels and `AGR_1251` authorization values) and decided by the user:
+
+| SAP role | Plants | Warehouses |
+|---|---|---|
+| `ZWM_WM_ALL` | `*` (org level empty in SAP; decided: all) | `*` |
+| `Z_WM_STOCK_ENGG` | none (empty in SAP) | W01, W04, W12, W13, W15 |
+| `Z_SD_DISPATCH` | 1120, 1130, 1600, 1610 | W01, W02, W12, W13 |
+| `Z_SD_DISPATCH_ASCL` | 1110, 1120, 1130, 1600, 1610, 1640, 2100 | derived from plants (decided) |
+| `Z_SALES_GROUP_L1/L2/L3` | `*` | none |
+| `Z_PURCHASE_GROUP_*` | `*` | `*` |
+| `Z_F1511A` | `*` | none |
+| `Z_SAP_BR_SALES_MANAGER`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` | none (empty in SAP) | none |
+
+The scope is fixed for the session: a change to the file or to the user's SAP roles applies at the next sign-in.
+
 ## When a change applies
 
 A browser session (cookie) or a token is checked again on every request.

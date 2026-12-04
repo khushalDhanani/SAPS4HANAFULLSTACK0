@@ -203,7 +203,7 @@ function isSapDatePast(validUntil, referenceDate = new Date()) {
  * @returns {Promise<{roles: string[], validUntil: string|null}>}
  */
 async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env, mapPath, fsImpl) {
-  const fallback = () => ({ roles: applyAdminRule(username, parseDefaultRoles(env), env), validUntil: null });
+  const fallback = () => ({ roles: applyAdminRule(username, parseDefaultRoles(env), env), validUntil: null, scope: { plants: [], warehouses: [] } });
   let roleMap = null;
   try {
     const effectivePath = mapPath || env.ROLE_MAP_PATH || env.APP_ROLE_MAP_FILE || DEFAULT_ROLE_MAP_PATH;
@@ -255,7 +255,15 @@ async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env
     `Mapped SAP roles for '${String(username).toLowerCase()}': [${mapped.join(', ')}] ` +
     `(from ${agrNames.length} SAP role(s))`
   );
-  return { roles: applyAdminRule(username, mapped, env), validUntil };
+  // Plant / warehouse scope from config/role-scope.json (M7). A missing or broken file gives no scope (fail closed).
+  let scope = { plants: [], warehouses: [] };
+  try {
+    const { loadRoleScope, scopeOfRoles } = require('./roleScope');
+    scope = scopeOfRoles(agrNames, loadRoleScope(env.APP_ROLE_SCOPE_FILE || undefined));
+  } catch (e) {
+    LOG.warn(`role-scope.json could not be loaded: ${e.message}; no plant or warehouse scope`);
+  }
+  return { roles: applyAdminRule(username, mapped, env), validUntil, scope };
 }
 
 /**

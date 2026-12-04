@@ -216,6 +216,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     // that, so the per-request check (localTokenUtil.verifyToken) takes the roles from the token.
     let roleSource;
     let sRolesValidUntil = null;
+    // Plant / warehouse scope of an SAP-mapped user (config/role-scope.json, M7); none for a listed user.
+    let oScope = null;
 
     if (process.env.APP_ROLE === "cap-local") {
       // The isolated Docker profile has no SAP connectivity or SAP credentials.
@@ -251,7 +253,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           return { authenticated: false, message: authResult.message || "Invalid username or password." };
         }
         // SAP accepted the user; map roles via BAPI_USER_GET_DETAIL or fall back to default
-        ({ roles: devRoles, validUntil: sRolesValidUntil } = await fetchAndMapRolesDetailed(sUser, this._fetchDetail, process.env));
+        ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, this._fetchDetail, process.env));
         roleSource = localTokenUtil.ROLE_SOURCE_SAP;
         LOG.info(`login: ${sUserLower} not in explicit user source; roles assigned via SAP mapping / defaults`);
       } else if (bIsLocalDevPass) {
@@ -276,7 +278,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
             devRoles = explicit;
           } else {
             // Listed user without explicit APP_USER_ROLES / APP_USERS_FILE override: map from SAP!
-            ({ roles: devRoles, validUntil: sRolesValidUntil } = await fetchAndMapRolesDetailed(sUser, this._fetchDetail, process.env));
+            ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, this._fetchDetail, process.env));
             roleSource = localTokenUtil.ROLE_SOURCE_SAP;
           }
         }
@@ -315,7 +317,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           sapClient,
           roles: aRoles,
           roleSource: roleSource || "",
-          rolesValidUntil: sRolesValidUntil
+          rolesValidUntil: sRolesValidUntil,
+          scope: oScope
         });
         if (oHttpRes) {
           const maxAgeSec = Math.floor((session.expiresAt - Date.now()) / 1000);
