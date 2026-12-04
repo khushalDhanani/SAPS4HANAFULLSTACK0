@@ -459,6 +459,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 15:17 IST (system clock) — PR #14 merged into `main`; `main` merged into PR #15 — PARTIAL (hosted CI on #15 pending)
+
+- **Executed:** confirmed PR #14's checks all green on its head `c1b9354b` (run 47282439388), then `gh pr merge 14 --merge` (user: "Yes, merge #14") → merged as `0ebf8fb7`. Merged `origin/main` into `feat/pm-notification-type-auth`: conflict in `WORKSTATUS.md` only, both sides kept in time order (`0d356317`); `docs/architecture/sign-in-and-roles.md` merged without conflict.
+- **Validation on the combined code:** `npx jest --ci --coverage` → 276/276 suites, 3,829 passed, 13 skipped, thresholds met; `npm run lint` → exit 0; `npm run test:e2e:sap-free` → 7/7 suites PASS; `git diff --check` → clean.
+- **Not verified:** hosted CI on PR #15 after this push; CI on `main` at `0ebf8fb7`.
+- **Next:** read PR #15's CI; user decides on merging #15.
+
 ### 2026-12-04 15:10 IST (system clock) — PM notification create offers only the types the user's SAP authorizations allow — PARTIAL (local; not committed; live create with a disallowed type not run)
 
 - **Reason:** User: "Yes, limit types" after the READ-ONLY finding that the create form offered all 11 types to every MaintenanceUser. Decisions (user): check at sign-in via SAP; on failure no types with a clear message (fail closed).
