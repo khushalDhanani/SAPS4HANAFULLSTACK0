@@ -459,6 +459,56 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 12:04 IST (system clock) — READ-ONLY check: notification types offered by the app vs. the MaintenanceUser roles' SAP authorizations — PASS (read only; finding, no change)
+
+- **Executed (READ-ONLY, no SAP write):** `RFC_READ_TABLE` on `TQ80` (`QMTYP = '01'`, the list the app's create form offers: `MaintenanceNotificationAdapter.js`) and `AGR_1251` (`OBJECT = 'I_QMEL'`), for the 11 SAP roles mapped to `MaintenanceUser`.
+- **Result (CONFIRMED):** the app offers BD, CN, I1, JC, M1, M2, M3, OS, PD, PR, SD to every MaintenanceUser. With IW21, SAP allows: `Z_PLANT_MAINTENANCE_GROUP_L2` BD, CN, JC, M1–M3, PD, PR, SD; `Z_PM_L2_MECH` BD, CN, JC, PD, PR, SD; `Z_PLANT_MAINTENANCE_GROUP_L3` BD, JC, PD, PR, SD; the five `Z_PM_GROUP_L1_*` BD, JC, M1–M3, PD, PR, SD; `Z_PM_L1_MNG` PD only; `ZPP_PMREQ` BD only; **`Z_F1511A` none** (confirms the earlier INFERRED finding). **I1 and OS are allowed by no mapped role.**
+- **Impact (INFERRED, not tested):** a user can pick a type their SAP roles do not allow; SAP should then refuse the create with an authorization error (the write runs with the user's own SAP credentials).
+- **Files Changed:** `WORKSTATUS.md` only.
+- **Not verified:** the SAP error a user sees for a disallowed type (needs a live write and the user's go).
+- **Next (user decision):** keep as is, or limit the create form's type list to the types the signed-in user's SAP authorization allows (a separate change).
+
+### 2026-12-04 12:02 IST (system clock) — Viewer-fallback users reviewed; 8 PM roles and `ZSD_CREAMS` mapped (user decisions) — PARTIAL (local; hosted CI pending)
+
+- **Reason:** Open item "81 users fall back to Viewer" (user: "Review fallback users").
+- **Executed (READ-ONLY, no SAP write; counts only, user names stay in the session scratchpad):** refreshed the fallback list (`USR02`, `AGR_USERS`) → 81 of 219, holding 216 distinct SAP roles; `AGR_1251` read once per object (`M_BEST_BSA`, `V_VBAK_AAT`, `V_LIKP_VST`, `I_QMEL`) to find which of those roles hold create authority (PO 5 roles, sales document 6, delivery 48, notification 12); `AGR_USERS` per candidate role for fallback-user counts; `AGR_TEXTS`/`AGR_TCODES` for descriptions and menus; `AGR_1252` org levels of the roles to map.
+- **Decisions (user):** map `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202/8203/ASCL/HW/PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` → MaintenanceUser; `ZSD_CREAMS` → SalesRepresentative; map nothing else; record `ZSAP_ALL` (held by 5 fallback users) as a finding.
+- **Change:** `config/role-map.json` (+9 roles); `config/role-scope.json` (+9 roles, plants from their `AGR_1252` org levels, warehouses derived from plants); `docs/architecture/sign-in-and-roles.md` (role table, "Fallback users reviewed", scope table). Added to PR #14 (same role-map alignment).
+- **Test decision:** TEST UPDATED — `test/unit/auth/sapRoleMapper.test.js` (new roles in the SalesRepresentative and MaintenanceUser loops), `test/unit/auth/roleScope.test.js` (values of three new roles).
+- **Executed:** READ-ONLY recount with the new map → 219 sign-in-capable, 144 with a mapped role (MaintenanceUser 83, SalesRepresentative 40), **75 fall back to Viewer**; `npx jest test/unit/auth` → 20/20 suites, 362 passed.
+- **Findings, not acted on:** 5 fallback users hold `ZSAP_ALL` (full SAP access) in this SAP system — for SAP Basis to review; delivery create (`V_LIKP_VST` 01) is granted by 48 of the fallback roles, including `Z_GENERAL_ALL_TCODE` (61 fallback users) and QM roles.
+- **Not verified:** sign-in of a user who gains a role; whether the new holders' SAP authorizations cover every notification type the app offers; hosted CI.
+- **Executed (after the entry above):** `npx jest --ci --coverage` → 274/274 suites, 3,813 passed, 13 skipped, thresholds met; `npm run lint` → exit 0; `npm run test:e2e:sap-free` → 7/7 suites PASS; `git diff --check` → clean.
+- **Next:** push to PR #14 and read its CI; user merges.
+
+### 2026-12-04 11:53 IST (system clock) — `Z_WM_STOCK_ENGG` and `Z_SAP_BR_SALES_MANAGER` mapped to Viewer only (user decision after the AGR_1251 check) — PARTIAL (local; not committed, hosted CI not run)
+
+- **Decisions (user, 2026-12-04):** `Z_WM_STOCK_ENGG` → Viewer only; `Z_SAP_BR_SALES_MANAGER` → Viewer only; `Z_F1511A` keeps `MaintenanceUser`; `Z_SD_DISPATCH` plant scope kept as is.
+- **Change:** `config/role-map.json` — both roles now `["Viewer"]` (kept in the file, so their holders count as mapped and `role-scope.json` still covers every key). `docs/architecture/sign-in-and-roles.md` — role table and a new "Authorization values check" paragraph. Branch `fix/agr1251-role-mapping`.
+- **Test decision:** TEST UPDATED — `test/unit/auth/sapRoleMapper.test.js` (both roles expect `['Viewer']`; `Z_WM_STOCK_ENGG` removed from the WarehouseClerk loop); `test/unit/auth/authServiceAutomaticRoles.test.js` (its SalesManager example role changed from `Z_SAP_BR_SALES_MANAGER` to `Z_SALES_GROUP_L1`, assertions unchanged).
+- **Executed:** `npx jest test/unit/auth` → 20/20 suites, 362 passed; `npx jest --ci --coverage` → 274/274 suites, 3,813 passed, 13 skipped, thresholds met; `npm run lint` → exit 0; `npm run test:e2e:sap-free` → 7/7 suites PASS; `git diff --check` → clean.
+- **READ-ONLY recount (added after the PR opened):** `RFC_READ_TABLE` on `USR02` and `AGR_USERS` (counts only, no names): 219 sign-in-capable users, 138 with a mapped role (unchanged). Holders valid today: `Z_SAP_BR_SALES_MANAGER` 2, `Z_WM_STOCK_ENGG` 4. **4 users lose a write role:** 2 lose SalesManager (`Z_SAP_BR_SALES_MANAGER`), 2 lose WarehouseClerk (`Z_WM_STOCK_ENGG`); the other 2 `Z_WM_STOCK_ENGG` holders keep WarehouseClerk through another mapped role. Nobody falls back to the default roles because of this change.
+- **Not verified:** sign-in of an affected user; hosted CI.
+- **Next:** user reviews; commit and open a PR when asked; restart the local server to apply.
+
+### 2026-12-04 11:51 IST (system clock) — READ-ONLY `AGR_1251` check of the 15 mapped SAP roles — PASS (read only; decisions needed)
+
+- **Reason:** Open item "AGR_1251 authorization values not verified" (user: "AGR_1251 check").
+- **Executed (READ-ONLY, no SAP write):** `RFC_READ_TABLE` on `AGR_1251` with one condition `AGR_NAME = '<role>'` per role, paged; 13,376 non-deleted rows for the 15 roles in `config/role-map.json`. Script and output in the session scratchpad only (no user names, no secrets). Org-level placeholders (`$WERKS`, `$LGNUM`, ...) resolve through `AGR_1252`, already read for M7.
+- **Findings (CONFIRMED from the rows):**
+  - Purchasing `Z_PURCHASE_GROUP_L1`, `_L1_101_HOD`, `_L2`, `_L3` → `PurchasingManager`: `M_BEST_BSA/EKO/EKG/WRK` hold ACTVT 01 (create). Consistent.
+  - Sales `Z_SALES_GROUP_L1/L2/L3`: `V_VBAK_AAT`/`V_VBAK_VKO` ACTVT 01, `V_LIKP_VST` 01, `V_VBRK_FKA`/`V_VBRK_VKO` 01. Consistent with `SalesManager` / `SalesRepresentative`. L1 and L2/L3 differ little in these objects (L1 adds `V_LIKP_VST` 02; L2/L3 allow more order types); the Manager vs Representative split is not visible in these values.
+  - `ZWM_WM_ALL` → `WarehouseClerk`: `L_LGNUM` LGNUM `*`, 30 WM transactions in `L_TCODE`, `V_LIKP_VST` 01. Consistent; scope `*` matches.
+  - `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` → `WarehouseClerk`: `V_LIKP_VST` 01, `L_TCODE` incl. LPK1/LT03/LT04, `C_HU_PROD`, `M_MSEG_*`. Consistent. Explicit plants: `C_HU_PROD` 1110, 1120, 1130, 1600, 1610, 2100; `M_MSEG_WWA`/`M_MSEG_LGO` 1120, 1130, 1600, 1610, 1640. `role-scope.json` gives `Z_SD_DISPATCH` only 1120, 1130, 1600, 1610 (narrower than SAP, not wider).
+  - PM `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` → `MaintenanceUser`: `I_QMEL` QMART BD, CN, JC, PD, PR, SD with TCD IW21. Consistent for those notification types.
+  - **`Z_WM_STOCK_ENGG` → `WarehouseClerk`: mismatch.** Only `L_LGNUM`, `L_TCODE`/`S_TCODE` LX02, ZWM_STOCK, ZLX02_PFCG (stock display). No create/change authorization in SAP.
+  - **`Z_SAP_BR_SALES_MANAGER` → `SalesManager`: mismatch.** Only `S_SCOPE`, `S_SERVICE`, `S_TCODE` (Fiori app IDs); no sales, delivery or billing object. Its holders' sales authorization, if any, comes from other roles (Not verified).
+  - **`Z_F1511A` → `MaintenanceUser`: mismatch (INFERRED).** `I_QMEL` has TCD IW21 but QMART empty; an empty field value grants no notification type, so it gives no create authority by itself.
+- **Impact (INFERRED, not tested):** since per-user SAP sign-in, writes run with the user's own SAP credentials, so SAP should still refuse what the role does not allow; the app would show the action and the user would get an SAP authorization error.
+- **Files Changed:** `WORKSTATUS.md` only. No code or configuration change.
+- **Not verified:** the actual SAP result of a write by a holder of the three roles (would need a live write and the user's go); SAP authorizations from roles outside `role-map.json`.
+- **Next:** user decides for `Z_WM_STOCK_ENGG`, `Z_SAP_BR_SALES_MANAGER`, `Z_F1511A` (keep, or map to Viewer only) and whether to widen `Z_SD_DISPATCH` plants to the `C_HU_PROD` values.
+
 ### 2026-12-04 11:38 IST (system clock) — PR #12 (M7) merged into `main` — PASS (CI)
 
 - **Reason:** User: "Yes, merge #12" once CI was green.
