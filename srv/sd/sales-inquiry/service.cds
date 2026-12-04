@@ -6,7 +6,7 @@ using { MM_PUR_PO_MAINT_V2_SRV as maint } from '../../external/MM_PUR_PO_MAINT_V
 @(requires: 'authenticated-user')
 service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     entity SalesInquiries as projection on externalWL.C_InquiryWL_F2370 {
         key SalesInquiry,
         SalesInquiryType,
@@ -45,7 +45,7 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
     };
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     entity SalesInquiryItems as projection on externalFS.C_Inquiryitemfs {
         key SalesInquiry,
         key SalesInquiryItem,
@@ -66,7 +66,7 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
     };
 
     // Value Help Entities (Accessible to Viewers and Sales Roles)
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesInquiryTypeVH as projection on externalFS.I_SalesDocumentType {
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesInquiryTypeVH as projection on externalFS.I_SalesDocumentType {
         key SalesDocumentType,
         SalesDocumentType_Text,
         SalesDocumentType_Text as SalesDocumentTypeName : String(40),
@@ -82,14 +82,14 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         TextDeterminationProcedure,
         PartnerDeterminationProcedure
     };
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesOrganizationVH as projection on externalWL.I_SalesOrganization;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity DistributionChannelVH as projection on externalWL.C_Dischannelvaluehelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity DivisionVH as projection on externalWL.C_OrgDivisionValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesOfficeVH as projection on externalWL.C_SalesOfficeValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesGroupVH as projection on externalWL.C_SalesGroupValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SoldToPartyVH as projection on externalWL.C_SoldToValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity CustomerVH as projection on externalWL.I_Customer_VH;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity MaterialVH as projection on externalFS.I_Material {
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesOrganizationVH as projection on externalWL.I_SalesOrganization;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity DistributionChannelVH as projection on externalWL.C_Dischannelvaluehelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity DivisionVH as projection on externalWL.C_OrgDivisionValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesOfficeVH as projection on externalWL.C_SalesOfficeValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesGroupVH as projection on externalWL.C_SalesGroupValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SoldToPartyVH as projection on externalWL.C_SoldToValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity CustomerVH as projection on externalWL.I_Customer_VH;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity MaterialVH as projection on externalFS.I_Material {
         key Material,
         Material_Text,
         Material_Text as MaterialName : String(40),
@@ -97,10 +97,10 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         MaterialGroup,
         MaterialBaseUnit
     };
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity CurrencyVH as projection on externalWL.I_CurrencyStdVH;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity UnitOfMeasureVH as projection on externalPO.I_UnitOfMeasure;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity PlantVH as projection on maint.C_MM_PlantValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity ContactPersonVH {
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity CurrencyVH as projection on externalWL.I_CurrencyStdVH;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity UnitOfMeasureVH as projection on externalPO.I_UnitOfMeasure;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity PlantVH as projection on maint.C_MM_PlantValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity ContactPersonVH {
         key ContactPerson : String(10);
         Customer : String(10);
         FirstName : String(35);
@@ -152,10 +152,10 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         INCO2_L: String;
     }
 
-    @(requires: ['SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     action createSalesInquiry(header: InquiryHeader, items: array of InquiryItem) returns String;
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getCustomerDefaults(Customer: String, SalesOrganization: String, DistributionChannel: String, Division: String) returns {
         Customer: String;
         CustomerName: String;
@@ -181,7 +181,7 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
 
     // Which incompletion procedure Z1 fields the SAP inquiry creation service can currently accept.
     // False means the value cannot be sent from this application and must be maintained directly in SAP.
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getInquiryCreationCapabilities() returns {
         CustomerGroup2: Boolean;
         PortOfLoading: Boolean;
@@ -191,7 +191,7 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         service: String;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getSalesInquiryDefaults() returns {
         SalesInquiryType: String;
         SalesOrganization: String;
@@ -204,13 +204,13 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         derived: Boolean;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getSalesInquiryMetrics() returns {
         openInquiriesCount: Integer;
         totalInquiriesCount: Integer;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getSalesOrderMetrics() returns {
         openOrdersCount: Integer;
         totalOrdersCount: Integer;

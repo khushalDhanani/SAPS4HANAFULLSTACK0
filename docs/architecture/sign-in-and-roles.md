@@ -37,7 +37,7 @@ Decided once SAP has accepted the user's own password, in this order:
    `APP_DEFAULT_ROLES` (default `Viewer`, never Admin). A warning with the user name is logged. It never falls
    back to more roles.
 
-Application roles: `Viewer`, `PurchasingManager`, `SalesRepresentative`, `SalesManager`, `WarehouseClerk`,
+Application roles: `Viewer`, `PurchasingManager`, `SalesRepresentative`, `SalesRepresentativeNoBilling`, `SalesManager`, `WarehouseClerk`,
 `WarehouseManager`, `SapLogsReader`, `MaintenanceUser`, `Admin`.
 
 Step 3 needs RFC (SAP NW RFC SDK and `node-rfc`) in the running server. Without it every user without an
@@ -50,7 +50,8 @@ override gets the default roles; see `docs/deployment/rfc-production-readiness.m
 | `Viewer` | every entry below; `Z_SAP_BR_SALES_MANAGER` and `Z_WM_STOCK_ENGG` grant only Viewer; also every user who falls back to `APP_DEFAULT_ROLES` | none (read only) |
 | `PurchasingManager` | `Z_PURCHASE_GROUP_L1`, `Z_PURCHASE_GROUP_L1_101_HOD`, `Z_PURCHASE_GROUP_L2`, `Z_PURCHASE_GROUP_L3` | MM: create purchase order |
 | `SalesManager` | `Z_SALES_GROUP_L1` | SD: inquiry, order, return, invoice release/cancel; LE: delivery, billing document |
-| `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3`, `ZSD_CREAMS` | SD: inquiry, order, return; LE: delivery, billing document |
+| `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3` | SD: inquiry, order, return; LE: delivery, billing document |
+| `SalesRepresentativeNoBilling` | `ZSD_CREAMS` | SD: inquiry, order, return; LE: delivery; no billing document creation |
 | `WarehouseClerk` | `ZWM_WM_ALL`, `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` | WM: handling units, packing instructions, labels; LE: delivery |
 | `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH`, `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202`, `Z_PM_GROUP_L1_8203`, `Z_PM_GROUP_L1_ASCL`, `Z_PM_GROUP_L1_HW`, `Z_PM_GROUP_L1_PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` | PM: create maintenance notification |
 | `WarehouseManager` | **none** | same as WarehouseClerk; reachable only through `APP_USER_ROLES` / `APP_USERS_FILE` |
@@ -94,6 +95,10 @@ create authority is incidental (central contracts, supplier quotations, workflow
 grant `WarehouseClerk`. 5 fallback users hold `ZSAP_ALL` (full SAP access); it is not mapped (the app never derives
 Admin from an SAP role) and is recorded as a finding for SAP Basis.
 
+**M1 decision (2026-12-04).** The user later chose to map `ZSD_CREAMS` to `Viewer` plus
+`SalesRepresentativeNoBilling`: it retains the existing SalesRepresentative capabilities except billing document
+creation, which remains limited to `SalesRepresentative` and `SalesManager`.
+
 **One permission source (`srv/auth/permissions.json`, 2026-12-04).** The file lists every module's write actions
 (the app roles that may perform them; Admin always may; the CDS actions they call) and the read roles of every CDS
 application service. The CDS `@requires` annotations enforce every request; `test/unit/auth/permissionsMatchCds.test.js`
@@ -118,7 +123,7 @@ Invoice cancel has its own UI action (`sdCancelInvoice`, SalesManager) since 202
 buttons of the invoice list, toolbar and rows, are disabled with a permission message for any other role.
 
 **Audit phase 1 (2026-12-04).** `SalesOrderService.checkATP` POSTs SAP `LORD_ODATA_ORDER_SRV/CheckATP`, whose effect on
-the order is **Not verified**, so it is now limited to SalesRepresentative, SalesManager and Admin (action
+the order is **Not verified**, so it is now limited to SalesRepresentative, SalesRepresentativeNoBilling, SalesManager and Admin (action
 `sdCheckAvailability` in `srv/auth/permissions.json`, `"ui": false` because no screen uses it). The SAP integration
 diagnostics (`/admin/diagnostics/sap`, `/health/diagnostic`) accept Admin only; a `TechnicalUser` role that no role
 source defines no longer opens them.

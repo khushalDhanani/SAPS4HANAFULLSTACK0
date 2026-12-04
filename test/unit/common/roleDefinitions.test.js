@@ -33,6 +33,18 @@ describe('Unit: CDS roles match xs-security.json', () => {
     expect(definitions['CustomerInvoiceService.cancelBillingDocument']['@requires']).toEqual(['SalesManager', 'Admin']);
   });
 
+  test('SalesRepresentativeNoBilling has its own scope and no SalesRepresentative scope', () => {
+    const roleTemplate = xsSecurity['role-templates'].find((role) => role.name === 'SalesRepresentativeNoBilling');
+    expect(roleTemplate['scope-references']).toEqual([
+      '$XSAPPNAME.Viewer',
+      '$XSAPPNAME.SalesRepresentativeNoBilling'
+    ]);
+    expect(roleTemplate['scope-references']).not.toContain('$XSAPPNAME.SalesRepresentative');
+
+    const roleCollection = xsSecurity['role-collections'].find((role) => role.name === 'SAPS4HANA_SalesRepresentativeNoBilling');
+    expect(roleCollection['role-template-references']).toEqual(['$XSAPPNAME.SalesRepresentativeNoBilling']);
+  });
+
   test('MaintenanceUser has PM notification create and reads only, and Viewer cannot create notifications', () => {
     const createRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createNotification']['@requires'];
     expect(createRoles).toContain('MaintenanceUser');

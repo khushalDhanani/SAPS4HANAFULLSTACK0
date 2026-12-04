@@ -205,6 +205,20 @@ describe('Unit: CustomerReturnService Handlers', () => {
       expect(customerReturnAdapter.createCustomerReturn).not.toHaveBeenCalled();
     });
 
+    test('SalesRepresentativeNoBilling may create Customer Returns', async () => {
+      customerReturnAdapter.createCustomerReturn.mockResolvedValueOnce({ CustomerReturn: '4500099', Success: true });
+      const req = {
+        data: { SoldToParty: '10082', ReturnsOrderReason: '101' },
+        user: { is: jest.fn((role) => role === 'SalesRepresentativeNoBilling') },
+        error: jest.fn()
+      };
+
+      await handlers['createCustomerReturn'](req);
+
+      expect(req.error).not.toHaveBeenCalled();
+      expect(customerReturnAdapter.createCustomerReturn).toHaveBeenCalledTimes(1);
+    });
+
     test.each([['mock'], [undefined]])('no user name bypasses the role check: user id %s without a role is refused (audit M4)', async (id) => {
       const req = {
         data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101' },

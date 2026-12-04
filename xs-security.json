@@ -20,6 +20,10 @@
       "description": "Create and manage sales inquiries"
     },
     {
+      "name": "$XSAPPNAME.SalesRepresentativeNoBilling",
+      "description": "Sales operations without billing document creation"
+    },
+    {
       "name": "$XSAPPNAME.SalesManager",
       "description": "Manage sales inquiries"
     },
@@ -73,6 +77,7 @@
         "$XSAPPNAME.Admin",
         "$XSAPPNAME.PurchasingManager",
         "$XSAPPNAME.SalesRepresentative",
+        "$XSAPPNAME.SalesRepresentativeNoBilling",
         "$XSAPPNAME.SalesManager",
         "$XSAPPNAME.WarehouseClerk",
         "$XSAPPNAME.WarehouseManager",
@@ -94,6 +99,14 @@
       "scope-references": [
         "$XSAPPNAME.Viewer",
         "$XSAPPNAME.SalesRepresentative"
+      ]
+    },
+    {
+      "name": "SalesRepresentativeNoBilling",
+      "description": "Sales operations without billing document creation",
+      "scope-references": [
+        "$XSAPPNAME.Viewer",
+        "$XSAPPNAME.SalesRepresentativeNoBilling"
       ]
     },
     {
@@ -173,6 +186,13 @@
       "description": "SAP S/4HANA Full-Stack: sales inquiry processing",
       "role-template-references": [
         "$XSAPPNAME.SalesRepresentative"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_SalesRepresentativeNoBilling",
+      "description": "SAP S/4HANA Full-Stack: sales operations without billing document creation",
+      "role-template-references": [
+        "$XSAPPNAME.SalesRepresentativeNoBilling"
       ]
     },
     {

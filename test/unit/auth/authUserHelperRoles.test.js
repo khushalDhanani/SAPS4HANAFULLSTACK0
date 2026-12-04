@@ -64,6 +64,13 @@ describe('AuthUserHelper role evaluation', () => {
       expect(helper.canCreateDelivery(user(role))).toBe(true);
     });
 
+  test('SalesRepresentativeNoBilling keeps sales actions but cannot create billing documents', () => {
+    const sales = user('SalesRepresentativeNoBilling');
+    expect(helper.can(sales, 'sdCreateSalesInquiry')).toBe(true);
+    expect(helper.can(sales, 'leCreateDelivery')).toBe(true);
+    expect(helper.can(sales, 'leCreateBillingDocument')).toBe(false);
+  });
+
   test.each(['SapLogsReader', 'Viewer', 'PurchaseOrderCreator'])('%s may not create deliveries', (role) => {
     expect(helper.canCreateDelivery(user(role))).toBe(false);
   });
