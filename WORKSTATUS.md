@@ -457,6 +457,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 12:05 IST — Hosted CI on PR #10 + PR #11 combined — PASS (CI)
+
+- **Reason:** Prove the two PRs together turn CI green before merging (user: "Yes, test together").
+- **Executed:** temporary branch `tmp/ci-check-10-11` = `fix/stale-jest-suites` (d43d04ab) + merge of `origin/fix/tar-audit-gate` (1e4f3a20; `WORKSTATUS.md` conflict resolved by keeping both sides' entries); `gh workflow run ci.yml --ref tmp/ci-check-10-11` with the default inputs (SAP validation and full browser E2E off) → run 47273124157 **success**: "Build, Test & Validate" (secret scan, dependency gate, ESLint, UI5 lint, Jest with coverage thresholds, …) success; "Browser E2E, SAP-free suites (PR gate)" success; the two separately controlled SAP jobs skipped. Temporary branch deleted locally and on origin afterwards.
+- **Not verified:** PR #9 on top of both (expected to need `main` merged in after #10 and #11 land).
+- **Next:** user merges #10, then #11; then merge `main` into `fix/role-authorization-audit` (PR #9) and read its CI.
+
 ### 2026-12-04 11:45 IST — CI-only Jest failure and `srv/auth` coverage (from PR #10's first CI run) — PARTIAL (local; hosted CI pending)
 
 - **Observed (hosted CI, PR #10, gate now passing):** Jest step failed with the 7 known suites plus `test/unit/tools/checkSapIntegrationDiagnostic.test.js` ("returns a verified valid CA certificate file in actual workspace": `NODE_EXTRA_CA_CERTS` undefined) and `srv/auth` coverage below threshold (branches 79.52% < 81%, lines 88.61% < 90%, statements 86.54% < 87%).
