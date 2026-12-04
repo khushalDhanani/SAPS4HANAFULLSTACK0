@@ -459,6 +459,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 12:25 IST — Hosted CI on PR #9 + #10 + #11 combined — PASS (CI)
+
+- **Reason:** Prove the role authorization PR stays green on top of the dependency-gate (#10) and Jest (#11) fixes before merging.
+- **Executed:** temporary branch `tmp/ci-check-9-10-11` = `fix/role-authorization-audit` (43994ce1) + merges of `origin/fix/tar-audit-gate` and `origin/fix/stale-jest-suites` (only `WORKSTATUS.md` conflicted; both sides' entries kept in time order); local `npx jest` → 273/273 suites, 3,801 passed, 13 skipped; `gh workflow run ci.yml --ref tmp/ci-check-9-10-11` (default inputs, SAP jobs off) → run 47274229710 **success**: "Build, Test & Validate" and "Browser E2E, SAP-free suites (PR gate)" success; the two separately controlled SAP jobs skipped. Temporary branch deleted locally and on origin.
+- **Not verified:** live sign-in per role with real SAP users (needs their passwords); SAP-connected E2E.
+- **Next:** user merges #10, then #11, then #9 (#9 will need `main` merged in; expect a `WORKSTATUS.md` conflict, keep both sides).
+
 ### 2026-12-04 10:40 IST — PM SAP roles mapped to MaintenanceUser — PARTIAL locally (not committed)
 
 - **Reason:** User request "Map PM roles", after the READ-ONLY lookup found `Z_PLANT_MAINTENANCE_GROUP_L2` (22) and `Z_PM_L2_MECH` (11) among the roles of users falling back to Viewer. Grants those users PM notification create (MaintenanceUser); what the SAP roles authorize inside SAP is **Not verified**.
