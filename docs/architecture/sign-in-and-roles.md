@@ -47,12 +47,12 @@ override gets the default roles; see `docs/deployment/rfc-production-readiness.m
 
 | Application role | SAP roles that grant it | Module write access |
 | :--- | :--- | :--- |
-| `Viewer` | every entry below; also every user who falls back to `APP_DEFAULT_ROLES` | none (read only) |
+| `Viewer` | every entry below; `Z_SAP_BR_SALES_MANAGER` and `Z_WM_STOCK_ENGG` grant only Viewer; also every user who falls back to `APP_DEFAULT_ROLES` | none (read only) |
 | `PurchasingManager` | `Z_PURCHASE_GROUP_L1`, `Z_PURCHASE_GROUP_L1_101_HOD`, `Z_PURCHASE_GROUP_L2`, `Z_PURCHASE_GROUP_L3` | MM: create purchase order |
-| `SalesManager` | `Z_SALES_GROUP_L1`, `Z_SAP_BR_SALES_MANAGER` | SD: inquiry, order, return, invoice release/cancel; LE: delivery, billing document |
-| `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3` | SD: inquiry, order, return; LE: delivery, billing document |
-| `WarehouseClerk` | `ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` | WM: handling units, packing instructions, labels; LE: delivery |
-| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` | PM: create maintenance notification |
+| `SalesManager` | `Z_SALES_GROUP_L1` | SD: inquiry, order, return, invoice release/cancel; LE: delivery, billing document |
+| `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3`, `ZSD_CREAMS` | SD: inquiry, order, return; LE: delivery, billing document |
+| `WarehouseClerk` | `ZWM_WM_ALL`, `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` | WM: handling units, packing instructions, labels; LE: delivery |
+| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH`, `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202`, `Z_PM_GROUP_L1_8203`, `Z_PM_GROUP_L1_ASCL`, `Z_PM_GROUP_L1_HW`, `Z_PM_GROUP_L1_PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` | PM: create maintenance notification |
 | `WarehouseManager` | **none** | same as WarehouseClerk; reachable only through `APP_USER_ROLES` / `APP_USERS_FILE` |
 | `SapLogsReader` | **none** | read SM21/SM20; given automatically with Admin, otherwise only through an override entry |
 | `Admin` | never mapped | everything; only `APP_ADMIN_USERS` or an explicit override entry |
@@ -71,6 +71,28 @@ recount afterwards found 127 users with a mapped role (MaintenanceUser 74) and *
 On 2026-12-04 the user also decided to map `Z_SD_DISPATCH` and `Z_SD_DISPATCH_ASCL` to `WarehouseClerk` (their menus hold
 delivery, handling unit and packing instruction transactions; actual authorization values **Not verified**); `ZSD_SHIPMENT`
 stays unmapped. The READ-ONLY recount then found 138 users with a mapped role (WarehouseClerk 28) and **81 falling back to Viewer**.
+
+**Authorization values check (2026-12-04).** A READ-ONLY `RFC_READ_TABLE` on `AGR_1251` for every role above
+compared each role's SAP authorization values with the app role it grants. Purchasing (`M_BEST_*` create), sales
+(`V_VBAK_*`, `V_LIKP_VST`, `V_VBRK_*` create), `ZWM_WM_ALL`, the dispatch roles and the two PM L2 roles (`I_QMEL`
+with notification types) match. Two did not: `Z_WM_STOCK_ENGG` holds only stock display (LX02, ZWM_STOCK) and
+`Z_SAP_BR_SALES_MANAGER` holds only Fiori launchpad entries (`S_SCOPE`, `S_SERVICE`, `S_TCODE`). By the user's decision
+both now grant **Viewer only**; their holders are still counted as mapped, not as fallback. `Z_F1511A` keeps
+`MaintenanceUser` by the user's decision, although its `I_QMEL` notification type field is empty (its own create
+authority in SAP is **Not verified**). SAP still checks every write against the user's own SAP authorizations.
+
+**Fallback users reviewed (2026-12-04).** A READ-ONLY review of the 81 Viewer-fallback users (216 distinct SAP roles)
+read, per authorization object, which of their roles hold create authority for the app's write actions (`M_BEST_BSA`,
+`V_VBAK_AAT`, `V_LIKP_VST`, `I_QMEL`), then each candidate's description and menu (`AGR_TEXTS`, `AGR_TCODES`). By the
+user's decision: the PM roles `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202/8203/ASCL/HW/PANOLI`, `Z_PM_L1_MNG`
+and `ZPP_PMREQ` (menus with IW21, `I_QMEL` with notification types) now grant `MaintenanceUser`, and `ZSD_CREAMS`
+("CRAMS Sales Only": VA01, VA11, VA21, VL01N) grants `SalesRepresentative`; 6 fallback users gain a module role. A READ-ONLY recount afterwards found 144 users
+with a mapped role (MaintenanceUser 83, SalesRepresentative 40) and **75 falling back to Viewer**.
+Not mapped: `Z_VA11` (inquiries only), master-data apps `Z_F1602`/`Z_F3163`, and the four roles whose purchase-order
+create authority is incidental (central contracts, supplier quotations, workflows, project system). Delivery create
+(`V_LIKP_VST` 01) appears in 48 of these roles, including `Z_GENERAL_ALL_TCODE` and QM roles, so it was not used to
+grant `WarehouseClerk`. 5 fallback users hold `ZSAP_ALL` (full SAP access); it is not mapped (the app never derives
+Admin from an SAP role) and is recorded as a finding for SAP Basis.
 
 The write roles per action are defined once in the CDS `@requires` annotations; the UI copy in
 `app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by
@@ -98,6 +120,10 @@ Values seeded from SAP (READ-ONLY `AGR_1252` org levels and `AGR_1251` authoriza
 | `Z_PURCHASE_GROUP_*` | `*` | `*` |
 | `Z_F1511A` | `*` | none |
 | `Z_SAP_BR_SALES_MANAGER`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` | none (empty in SAP) | none |
+| `ZSD_CREAMS` | 1110, 1160 | derived from plants |
+| `Z_PLANT_MAINTENANCE_GROUP_L3` | 1110, 1120, 1130, 1140, 1150, 1160, 2100, 2120 | derived from plants |
+| `Z_PM_GROUP_L1_8202` / `_8203` / `_ASCL` / `_HW` / `_PANOLI` | 1130 / 1120, 1500, 1520, 1600, 1610 / 2100, 2120 / 1110, 1160, 1510, 1630, 1640 / 1140 | derived from plants |
+| `Z_PM_L1_MNG`, `ZPP_PMREQ` | none (empty in SAP) | none |
 
 The scope is fixed for the session: a change to the file or to the user's SAP roles applies at the next sign-in.
 
