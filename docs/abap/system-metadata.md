@@ -658,7 +658,7 @@ The function module never returns normally: it always raises one of its classic 
 | Result | `err.key` |
 |---|---|
 | authorized | `USER_IS_AUTHORIZED` |
-| not authorized | `USER_NOT_AUTHORIZED` (not observed: the RFC user holds SAP_ALL, so even `LGNUM='ZZZ'` returned `USER_IS_AUTHORIZED`) |
+| not authorized | `USER_NOT_AUTHORIZED` (not observed for the RFC user, which holds SAP_ALL; observed 2026-12-04 with `USER=<a PM user>`, `OBJECT='I_QMEL'`, `QMART='I1'`/`'OS'`, `TCD='IW21'`, READ-ONLY) |
 | other | `USER_DONT_EXIST`, `USER_IS_LOCKED` |
 
 Consequence for the adapter: treat `err.key === 'USER_IS_AUTHORIZED'` as success, `USER_NOT_AUTHORIZED` as HTTP 403, anything else as HTTP 502.

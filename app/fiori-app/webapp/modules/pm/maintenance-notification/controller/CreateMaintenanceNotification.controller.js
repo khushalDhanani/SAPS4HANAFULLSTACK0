@@ -86,6 +86,8 @@ sap.ui.define([
                 errorText: "",
                 successText: "",
                 createdNumber: "",
+                typesCheck: "",
+                typesBlocked: false,
                 notificationTypes: [],
                 allPriorities: [],
                 priorities: [],
@@ -187,6 +189,10 @@ sap.ui.define([
                     var aPrios = (data && Array.isArray(data.priorities)) ? data.priorities : [];
                     oModel.setProperty("/notificationTypes", aTypes);
                     oModel.setProperty("/allPriorities", aPrios);
+                    // Types limited by the user's SAP authorizations (checked at sign-in).
+                    var sCheck = String((data && data.notificationTypesCheck) || "");
+                    oModel.setProperty("/typesCheck", sCheck);
+                    oModel.setProperty("/typesBlocked", sCheck === "CHECK_FAILED" || sCheck === "NONE_ALLOWED");
 
                     var sCurrentType = String(oModel.getProperty("/form/notificationType") || "").trim().toUpperCase();
                     if (!sCurrentType && aTypes.length > 0) {

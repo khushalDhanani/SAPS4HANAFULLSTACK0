@@ -35,7 +35,7 @@
                             type="Emphasized"
                             icon="sap-icon://accept"
                             press=".onSubmit"
-                            enabled="{= !${pmCreateNotifView>/busy} &amp;&amp; ${pmCreateNotifView>/canCreate} }"
+                            enabled="{= !${pmCreateNotifView>/busy} &amp;&amp; ${pmCreateNotifView>/canCreate} &amp;&amp; !${pmCreateNotifView>/typesBlocked} }"
                             tooltip="{= ${pmCreateNotifView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }" />
                     </HBox>
                 </HBox>
@@ -46,6 +46,14 @@
                     type="Error"
                     showIcon="true"
                     visible="{= !${pmCreateNotifView>/canCreate} }"
+                    class="sapUiSmallMarginBottom" />
+
+                <MessageStrip
+                    id="pmCreateNotifTypesStrip"
+                    text="{= ${pmCreateNotifView>/typesCheck} === 'CHECK_FAILED' ? ${i18n>createMaintNotifTypesCheckFailed} : ${i18n>createMaintNotifTypesNoneAllowed} }"
+                    type="Warning"
+                    showIcon="true"
+                    visible="{= ${pmCreateNotifView>/canCreate} &amp;&amp; ${pmCreateNotifView>/typesBlocked} }"
                     class="sapUiSmallMarginBottom" />
 
                 <MessageStrip

@@ -124,8 +124,10 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
     };
 
     type NotificationValueHelps {
-        notificationTypes : array of ValueHelpOption;
-        priorities        : array of ValueHelpOption;
+        notificationTypes      : array of ValueHelpOption;
+        priorities             : array of ValueHelpOption;
+        // OK | NONE_ALLOWED | CHECK_FAILED (types limited by the SAP check at sign-in) | NOT_RESTRICTED
+        notificationTypesCheck : String(20);
     };
 
     @(requires: ['MaintenanceUser', 'Admin'])

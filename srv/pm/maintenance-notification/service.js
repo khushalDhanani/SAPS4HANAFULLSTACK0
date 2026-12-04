@@ -4,6 +4,7 @@ const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../common/visibleError');
 const LOG = require('../../common/logger')('maintenance-notification-service');
 const MaintenanceNotificationAdapter = require('../../integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+const { notificationTypeScope, allowsType } = require('./notificationTypeScope');
 
 const AUDIT_ENTITY = 'saps4hana.pm.NotificationAudit';
 
@@ -19,6 +20,15 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
             const requestKey = String(data.requestId || data.requestKey || '').trim();
             const responseRequestId = requestKey || cds.utils.uuid();
             const userId = req.user?.id || 'anonymous';
+
+            // The notification types SAP lets this user create, checked at sign-in (notificationTypeScope.js).
+            const typeScope = notificationTypeScope(req.user);
+            if (!allowsType(typeScope, data.notificationType)) {
+                const type = String(data.notificationType || '').trim().toUpperCase();
+                return req.error(403, typeScope.status === 'CHECK_FAILED'
+                    ? 'Your PM notification types could not be checked in SAP at sign-in. Sign in again.'
+                    : `Your SAP authorizations do not allow creating notification type ${type || '(none)'}.`);
+            }
 
             try {
                 if (requestKey && cds.db) {
@@ -148,7 +158,14 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
 
         this.on('getValueHelps', async (req) => {
             try {
-                return await adapter.getValueHelps();
+                const helps = await adapter.getValueHelps();
+                const typeScope = notificationTypeScope(req.user);
+                if (!typeScope) return { ...helps, notificationTypesCheck: 'NOT_RESTRICTED' };
+                const notificationTypes = (helps.notificationTypes || []).filter((t) => allowsType(typeScope, t.code));
+                const prioTypes = new Set(notificationTypes.map((t) => t.priorityType).filter(Boolean));
+                const priorities = (helps.priorities || []).filter((p) => prioTypes.has(p.priorityType));
+                const status = typeScope.status === 'OK' && !notificationTypes.length ? 'NONE_ALLOWED' : typeScope.status;
+                return { notificationTypes, priorities, notificationTypesCheck: status };
             } catch (err) {
                 throwIfTextMustShow(err);
                 return req.error(err.status || 502, err.message || 'Failed to load PM value helps from SAP');

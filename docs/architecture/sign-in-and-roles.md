@@ -101,6 +101,19 @@ Values seeded from SAP (READ-ONLY `AGR_1252` org levels and `AGR_1251` authoriza
 
 The scope is fixed for the session: a change to the file or to the user's SAP roles applies at the next sign-in.
 
+## PM notification types per user (2026-12-04)
+
+At sign-in, for a user who gets `MaintenanceUser` and not `Admin`, the server asks SAP which PM notification types
+(`TQ80`, `QMTYP = '01'`) the user may create: `AUTHORITY_CHECK` on `I_QMEL` (`QMART` = type, `TCD` = IW21) for that
+user, run with the connection user as the role lookup is
+(`MaintenanceNotificationAdapter.getAuthorizedNotificationTypes`). The answer covers all the user's SAP roles, mapped
+or not, and is kept with the session (user attributes `PmNotificationTypes`, `PmNotificationTypesCheck`).
+`getValueHelps` then offers only those types (and their priorities), and `createNotification` refuses any other type
+with 403. If the check fails, the user still signs in but may create no notification this session (fail closed; a
+warning naming the user is logged) and the create screen says to sign in again. Admin and users not signed in through
+the SAP session (BTP XSUAA, mocked or token users) are not limited here; SAP checks at create time in any case. The
+check costs about 0.5 s at sign-in (READ-ONLY live run, 2026-12-04).
+
 ## When a change applies
 
 A browser session (cookie) or a token is checked again on every request.

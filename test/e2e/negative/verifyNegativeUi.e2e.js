@@ -4,7 +4,9 @@
 /**
  * Tier B negative-path E2E, all behind the write guard (no SAP write possible):
  * B1 signed-out deep link → login; B2 empty-form double submit on every create screen → validation feedback and
- * no write request attempted; B3 simulated list read failure (mocked HTTP 500, not SAP) → load-error text, no crash.
+ * no write request attempted; B3 simulated list read failure (mocked HTTP 500, not SAP) → load-error text, no crash;
+ * B4 PM notification create when the user's SAP check at sign-in allowed no type or failed (value help mocked) →
+ * warning strip and Create disabled; with allowed types → no strip, Create enabled.
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -89,12 +91,45 @@ async function b3ListFailure(baseUrl, list) {
     }
 }
 
+const PM_TYPE_CASES = [
+    { name: 'check failed at sign-in', check: 'CHECK_FAILED', types: [], strip: /couldn't be checked/i, enabled: false },
+    { name: 'no type allowed', check: 'NONE_ALLOWED', types: [], strip: /don't allow creating any PM notification type/i, enabled: false },
+    { name: 'types allowed', check: 'OK', types: [{ code: 'BD', name: 'Breakdown', priorityType: 'PM' }], strip: null, enabled: true }
+];
+
+async function b4PmNotificationTypes(baseUrl, c) {
+    const session = await openSession({ baseUrl });
+    try {
+        await session.page.route('**/odata/v4/notification/getValueHelps*', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ notificationTypes: c.types, priorities: [], notificationTypesCheck: c.check })
+        }));
+        await openHash(session, 'pm/maintenance-notifications/create');
+        const errors = [];
+        const shown = await inspectScreen(session.page);
+        if (shown.route !== 'createMaintenanceNotification') return [`expected route createMaintenanceNotification, got ${shown.route}`];
+        const strip = session.page.locator('[id$="--pmCreateNotifTypesStrip"]');
+        const stripVisible = await strip.isVisible().catch(() => false);
+        const stripText = stripVisible ? await strip.innerText() : '';
+        if (c.strip && !(stripVisible && c.strip.test(stripText))) errors.push(`expected the types warning strip, got ${stripVisible ? `"${stripText}"` : 'none'}`);
+        if (!c.strip && stripVisible) errors.push(`unexpected types warning strip "${stripText}"`);
+        const enabled = await session.page.locator('[id$="--btnMaintNotifSubmit"]').first().isEnabled();
+        if (enabled !== c.enabled) errors.push(`Create button ${enabled ? 'enabled' : 'disabled'}, expected ${c.enabled ? 'enabled' : 'disabled'}`);
+        session.consoleErrors.filter((e) => e.startsWith('PAGEERROR')).forEach((e) => errors.push(`uncaught page error: ${e}`));
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
     const cases = [{ name: 'B1 signed-out deep link redirects to login', run: () => b1SignedOut(baseUrl) }]
         .concat(CREATE_SCREENS.map((s) => ({ name: `B2 ${s.name}: empty double submit`, run: () => b2EmptySubmit(baseUrl, s) })))
-        .concat(FAILING_LISTS.map((l) => ({ name: `B3 ${l.name}`, run: () => b3ListFailure(baseUrl, l) })));
+        .concat(FAILING_LISTS.map((l) => ({ name: `B3 ${l.name}`, run: () => b3ListFailure(baseUrl, l) })))
+        .concat(PM_TYPE_CASES.map((c) => ({ name: `B4 PM notification create, ${c.name}`, run: () => b4PmNotificationTypes(baseUrl, c) })));
     const errors = [];
     const details = [];
     for (const c of cases) {

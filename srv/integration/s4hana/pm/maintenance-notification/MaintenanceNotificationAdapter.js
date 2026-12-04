@@ -289,6 +289,48 @@ class MaintenanceNotificationAdapter {
     }
 
     /**
+     * The PM notification types (TQ80, QMTYP = '01') a given SAP user may create, from SAP's own authorization check
+     * (READ-ONLY): AUTHORITY_CHECK on I_QMEL with QMART = type and TCD = IW21, for that user, run with the connection
+     * user's credentials at sign-in (as the role lookup is). AUTHORITY_CHECK always ends in a classic exception
+     * (docs/abap/system-metadata.md sections 17 and 20): USER_IS_AUTHORIZED = allowed, USER_NOT_AUTHORIZED = not
+     * allowed; anything else (USER_DONT_EXIST, USER_IS_LOCKED, an RFC failure, a normal return) throws, so the caller
+     * can fail closed.
+     *
+     * @param {string} username - SAP user name
+     * @returns {Promise<string[]>} allowed type codes, sorted
+     */
+    async getAuthorizedNotificationTypes(username) {
+        const user = String(username || '').trim().toUpperCase();
+        if (!/^[A-Z0-9_./-]{1,12}$/.test(user)) {
+            throw Object.assign(new Error('A valid SAP user name is required'), { status: 400 });
+        }
+        return this._rfc.session(async (call) => {
+            const tq80 = await call('RFC_READ_TABLE', {
+                QUERY_TABLE: 'TQ80', DELIMITER: '|', FIELDS: [{ FIELDNAME: 'QMART' }], OPTIONS: [{ TEXT: "QMTYP = '01'" }]
+            });
+            const types = [...new Set((tq80?.DATA || []).map(({ WA }) => String(WA || '').trim()).filter(Boolean))].sort();
+            const allowed = [];
+            for (const type of types) {
+                let key;
+                try {
+                    await call('AUTHORITY_CHECK', {
+                        USER: user, OBJECT: 'I_QMEL', FIELD1: 'QMART', VALUE1: type, FIELD2: 'TCD', VALUE2: 'IW21'
+                    });
+                    key = 'RETURNED_NORMALLY';
+                } catch (err) {
+                    key = err && err.key;
+                    if (key !== 'USER_IS_AUTHORIZED' && key !== 'USER_NOT_AUTHORIZED') throw err;
+                }
+                if (key === 'USER_IS_AUTHORIZED') allowed.push(type);
+                else if (key !== 'USER_NOT_AUTHORIZED') {
+                    throw Object.assign(new Error(`AUTHORITY_CHECK gave no answer for notification type ${type}`), { status: 502 });
+                }
+            }
+            return allowed;
+        }, { allowSystemCredentials: true });
+    }
+
+    /**
      * Searches SAP Plants (READ-ONLY) via EAM_ORDER_MONITOR/I_Plant.
      *
      * @param {string} [query]

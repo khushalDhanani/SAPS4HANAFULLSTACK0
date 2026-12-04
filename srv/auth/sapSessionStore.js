@@ -34,6 +34,11 @@ function _decryptPassword(enc, key) {
   return decrypted.toString('utf8');
 }
 
+function _copyTypeCheck(check) {
+  if (!check || typeof check !== 'object') return null;
+  return { ok: check.ok === true, types: check.ok === true ? [].concat(check.types || []).map(String) : [] };
+}
+
 function _zeroBuffer(buf) {
   if (Buffer.isBuffer(buf)) buf.fill(0);
 }
@@ -95,6 +100,7 @@ class SapSessionStore {
     roleSource = '',
     rolesValidUntil = null,
     scope = null,
+    pmNotificationTypes = null,
     ttlMs = DEFAULT_MAX_TTL_MS,
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
     env = process.env
@@ -125,6 +131,9 @@ class SapSessionStore {
       scope: scope && typeof scope === 'object'
         ? { plants: [].concat(scope.plants || []).map(String), warehouses: [].concat(scope.warehouses || []).map(String) }
         : null,
+      // PM notification types SAP lets the user create, checked at sign-in for a MaintenanceUser:
+      // null = not checked (not applicable), { ok: true, types } = checked, { ok: false, types: [] } = check failed.
+      pmNotificationTypes: _copyTypeCheck(pmNotificationTypes),
       enc,
       key,
       createdAt: now,
@@ -143,6 +152,7 @@ class SapSessionStore {
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
       scope: record.scope,
+      pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
       expiresAt: record.expiresAt
     };
   }
@@ -172,6 +182,7 @@ class SapSessionStore {
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
       scope: record.scope ? { plants: [...record.scope.plants], warehouses: [...record.scope.warehouses] } : null,
+      pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
       createdAt: record.createdAt,
       lastAccessAt: record.lastAccessAt,
       expiresAt: record.expiresAt
