@@ -9,6 +9,7 @@
     <Page id="qlPage" class="sapUiSizeCompact">
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto" busy="{qlView>/busy}" busyIndicatorDelay="0">
+                <MessageStrip id="qlNoPermStrip" visible="{= ${auth>/perm/wmLabels} !== true }" text="{i18n>noPerm_wmLabels}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
 
                 <form:SimpleForm id="qlForm" editable="true" layout="ResponsiveGridLayout" columnsM="2" columnsL="2" columnsXL="2">
                     <form:content>
@@ -35,10 +36,10 @@
                         <Label />
                         <HBox id="qlButtons" wrap="Wrap">
                             <Button id="qlPreview" text="{i18n>qlPreview}" type="Emphasized" icon="sap-icon://pdf-attachment"
-                                press=".onPreview" enabled="{= !${qlView>/busy} }" class="sapUiTinyMarginEnd" />
+                                press=".onPreview" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }" enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${qlView>/busy}) }" class="sapUiTinyMarginEnd" />
                             <!-- App-drawn 4 x 6 label from SAP label data; the SAP PDF action above is unchanged -->
                             <Button id="ql4x6" text="{i18n>ql4x6Labels}" icon="sap-icon://bar-code"
-                                press=".on4x6Labels" enabled="{= !${qlView>/busy} }" />
+                                press=".on4x6Labels" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }" enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${qlView>/busy}) }" />
                         </HBox>
                     </form:content>
                 </form:SimpleForm>
@@ -64,8 +65,8 @@
                             </HBox>
                             <Label />
                             <HBox id="qlListButtons">
-                                <Button id="qlListGo" text="{i18n>qlListGo}" type="Emphasized" icon="sap-icon://search" press=".onListGo"
-                                    enabled="{= !${qlView>/busy} }" />
+                                <Button id="qlListGo" text="{i18n>qlListGo}" type="Emphasized" icon="sap-icon://search" press=".onListGo" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }"
+                                    enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${qlView>/busy}) }" />
                             </HBox>
                         </form:content>
                     </form:SimpleForm>

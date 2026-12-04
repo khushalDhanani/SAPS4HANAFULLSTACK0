@@ -91,9 +91,10 @@ describe('Unit: UserDetailReader.readUserDetail (BAPI_USER_GET_DETAIL)', () => {
     jest.spyOn(authLog, 'warn').mockImplementation(() => {});
     jest.spyOn(authLog, 'info').mockImplementation(() => {});
     const call = callWith(answer({ RETURN: [NOTICE] }));
-    const noRoleMap = { readFileSync: () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); } };
+    // SAP role names are mapped only through role-map.json (exact names)
+    const roleMap = { readFileSync: () => JSON.stringify({ ZAPP_SALESMANAGER: ['SalesManager'] }) };
 
-    const roles = await fetchAndMapRoles('JSMITH', (username) => reader.readUserDetail(call, username), {}, '/fake/role-map.json', noRoleMap);
+    const roles = await fetchAndMapRoles('JSMITH', (username) => reader.readUserDetail(call, username), {}, '/fake/role-map.json', roleMap);
     expect(roles).toEqual(['SalesManager']);
   });
 });

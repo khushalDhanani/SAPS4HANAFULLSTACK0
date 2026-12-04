@@ -71,12 +71,6 @@
                 if (AuthService && typeof AuthService.syncModelHeaders === "function") {
                     AuthService.syncModelHeaders(this.getOwnerComponent(), true);
                 }
-                if (AuthService && typeof AuthService.canCreateDelivery === "function") {
-                    var oVm = this.getView().getModel("ordersDueView");
-                    if (oVm) {
-                        oVm.setProperty("/canCreateDelivery", AuthService.canCreateDelivery());
-                    }
-                }
                 if (!this._getPlant()) {
                     return;
                 }

@@ -9,6 +9,7 @@
     <Page id="mibPage" class="sapUiSizeCompact">
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto" busy="{mibView>/busy}" busyIndicatorDelay="0">
+                <MessageStrip id="mibNoPermStrip" visible="{= ${auth>/perm/wmLabels} !== true }" text="{i18n>noPerm_wmLabels}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
 
                 <form:SimpleForm id="mibForm" editable="true" layout="ResponsiveGridLayout" columnsM="2" columnsL="2" columnsXL="2">
                     <form:content>
@@ -45,9 +46,9 @@
                         <Label />
                         <HBox id="mibButtons" wrap="Wrap">
                             <Button id="mibPreviewBtn" text="{i18n>mibPreviewBtn}" type="Emphasized" icon="sap-icon://pdf-attachment"
-                                press=".onPreview" enabled="{= !${mibView>/busy} }" class="sapUiTinyMarginEnd" />
+                                press=".onPreview" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }" enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${mibView>/busy}) }" class="sapUiTinyMarginEnd" />
                             <Button id="mib4x6Btn" text="{i18n>mib4x6Labels}" icon="sap-icon://bar-code"
-                                press=".on4x6Labels" enabled="{= !${mibView>/busy} }" />
+                                press=".on4x6Labels" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }" enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${mibView>/busy}) }" />
                         </HBox>
                     </form:content>
                 </form:SimpleForm>
@@ -71,8 +72,8 @@
                             </HBox>
                             <Label />
                             <HBox id="mibListButtons">
-                                <Button id="mibListGo" text="{i18n>mibListGo}" type="Emphasized" icon="sap-icon://search" press=".onListGo"
-                                    enabled="{= !${mibView>/busy} }" />
+                                <Button id="mibListGo" text="{i18n>mibListGo}" type="Emphasized" icon="sap-icon://search" press=".onListGo" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }"
+                                    enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${mibView>/busy}) }" />
                             </HBox>
                         </form:content>
                     </form:SimpleForm>

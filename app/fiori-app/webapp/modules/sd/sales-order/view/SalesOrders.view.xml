@@ -23,7 +23,7 @@
                             text="{i18n>salesOrderBtnCreate}"
                             icon="sap-icon://add"
                             type="Emphasized"
-                            press=".onNavigateToCreateSalesOrder"
+                            press=".onNavigateToCreateSalesOrder" tooltip="{= ${auth>/perm/sdCreateSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }" enabled="{= ${auth>/perm/sdCreateSalesOrder} === true }"
                             class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnRefreshOrders"
@@ -160,9 +160,8 @@
                                     icon="sap-icon://shipping-status"
                                     type="Transparent"
                                     press=".onCreateDeliveryPress"
-                                    visible="{= ${salesOrdersView>/canCreateDelivery} !== false }"
-                                    enabled="{= %{salesOrder>SalesDocApprovalStatus} !== 'unknown' &amp;&amp; (%{salesOrder>SalesDocApprovalStatus} === 'B' || !%{salesOrder>SalesDocApprovalStatus}) &amp;&amp; !%{salesOrder>DeliveryBlockReason} }"
-                                    tooltip="{= ${salesOrder>DeliveryBlockReason} ? ${i18n>tooltipOrderDeliveryBlocked} : (${salesOrder>SalesDocApprovalStatus} === 'unknown' ? ${i18n>tooltipOrderApprovalUnknown} : (${salesOrder>SalesDocApprovalStatus} === 'A' ? ${i18n>tooltipOrderInApproval} : (${salesOrder>SalesDocApprovalStatus} === 'C' ? ${i18n>tooltipOrderRejected} : (${salesOrder>SalesDocApprovalStatus} === 'D' ? ${i18n>tooltipOrderRework} : ${i18n>tooltipCreateDelivery})))) }" />
+                                    enabled="{= ${auth>/perm/leCreateDelivery} === true &amp;&amp; (%{salesOrder>SalesDocApprovalStatus} !== 'unknown' &amp;&amp; (%{salesOrder>SalesDocApprovalStatus} === 'B' || !%{salesOrder>SalesDocApprovalStatus}) &amp;&amp; !%{salesOrder>DeliveryBlockReason}) }"
+                                    tooltip="{= ${auth>/perm/leCreateDelivery} === true ? (${salesOrder>DeliveryBlockReason} ? ${i18n>tooltipOrderDeliveryBlocked} : (${salesOrder>SalesDocApprovalStatus} === 'unknown' ? ${i18n>tooltipOrderApprovalUnknown} : (${salesOrder>SalesDocApprovalStatus} === 'A' ? ${i18n>tooltipOrderInApproval} : (${salesOrder>SalesDocApprovalStatus} === 'C' ? ${i18n>tooltipOrderRejected} : (${salesOrder>SalesDocApprovalStatus} === 'D' ? ${i18n>tooltipOrderRework} : ${i18n>tooltipCreateDelivery}))))) : ${i18n>noPerm_leCreateDelivery} }" />
                             </cells>
                         </ColumnListItem>
                     </items>

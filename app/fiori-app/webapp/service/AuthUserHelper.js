@@ -84,13 +84,61 @@ sap.ui.define([], function () {
         },
 
         /**
+         * The one UI copy of the write roles per action. Admin may always act (hasAnyRole).
+         * It mirrors the CDS @requires of the backend actions, which always enforce;
+         * test/unit/auth/uiActionRolesMatchCds.test.js fails when the two differ.
+         */
+        ACTION_ROLES: {
+            mmCreatePurchaseOrder: ["PurchasingManager"],
+            sdCreateSalesInquiry: ["SalesRepresentative", "SalesManager"],
+            sdCreateSalesOrder: ["SalesRepresentative", "SalesManager"],
+            sdCreateCustomerReturn: ["SalesRepresentative", "SalesManager"],
+            sdReleaseInvoice: ["SalesManager"],
+            leCreateDelivery: ["SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager"],
+            leCreateBillingDocument: ["SalesRepresentative", "SalesManager"],
+            wmHandlingUnitWrite: ["WarehouseClerk", "WarehouseManager"],
+            wmPackingInstructionCreate: ["WarehouseClerk", "WarehouseManager"],
+            wmLabels: ["WarehouseClerk", "WarehouseManager"],
+            pmCreateNotification: ["MaintenanceUser"]
+        },
+
+        /**
+         * Whether the user may perform an action of ACTION_ROLES. An unknown action is refused (fail closed).
+         *
+         * @param {object} oUser
+         * @param {string} sAction
+         * @returns {boolean}
+         */
+        can: function (oUser, sAction) {
+            var aRoles = Object.prototype.hasOwnProperty.call(this.ACTION_ROLES, sAction) ? this.ACTION_ROLES[sAction] : null;
+            if (!aRoles) {
+                return false;
+            }
+            return this.hasAnyRole(oUser, aRoles.concat(["Admin"]));
+        },
+
+        /**
+         * Every action of ACTION_ROLES with whether the user may perform it, for the auth>/perm model binding.
+         *
+         * @param {object} oUser
+         * @returns {Object.<string, boolean>}
+         */
+        permissions: function (oUser) {
+            var that = this, oPerm = {};
+            Object.keys(this.ACTION_ROLES).forEach(function (sAction) {
+                oPerm[sAction] = that.can(oUser, sAction);
+            });
+            return oPerm;
+        },
+
+        /**
          * Convenience helper to determine whether current user can create deliveries.
          *
          * @param {object} oUser
          * @returns {boolean}
          */
         canCreateDelivery: function (oUser) {
-            return this.hasAnyRole(oUser, ["SalesRepresentative", "WarehouseClerk", "WarehouseManager", "SalesManager", "Admin"]);
+            return this.can(oUser, "leCreateDelivery");
         },
 
         /**
@@ -100,15 +148,7 @@ sap.ui.define([], function () {
          * @returns {boolean}
          */
         canCreateMaintenanceNotification: function (oUser) {
-            return this.hasAnyRole(oUser, [
-                "Admin",
-                "PurchasingManager",
-                "SalesRepresentative",
-                "SalesManager",
-                "WarehouseClerk",
-                "WarehouseManager",
-                "MaintenanceUser"
-            ]);
+            return this.can(oUser, "pmCreateNotification");
         }
     };
 });

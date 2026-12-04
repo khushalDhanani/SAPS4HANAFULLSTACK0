@@ -24,33 +24,66 @@ Decided once SAP has accepted the user's own password, in this order:
 
 1. **Admin** is given only to users named in `APP_ADMIN_USERS` (comma-separated SAP logon names,
    case-insensitive) or explicitly assigned `"Admin"` in `APP_USER_ROLES` / `APP_USERS_FILE` (e.g. `config/app-users.json`).
-   No default (`APP_DEFAULT_ROLES`), no SAP role (`ZAPP_*`), no `config/role-map.json` entry, and no `package.json` mocked user grants it.
+   No default (`APP_DEFAULT_ROLES`), no SAP role, no `config/role-map.json` entry, and no `package.json` mocked user grants it.
    A user named in `APP_ADMIN_USERS` gets Admin on top of the roles from steps 2 to 4, also while SAP cannot be asked for roles.
 2. **Optional override**: an entry for the user in `APP_USER_ROLES` or `APP_USERS_FILE`. Both are empty by
    default and never required. Assigning `"Admin"` there grants Admin immediately on every request (and hot-reloads from `APP_USERS_FILE` without restart).
 3. **SAP roles**: the user's SAP roles are read with `BAPI_USER_GET_DETAIL` (`ACTIVITYGROUPS[].AGR_NAME`).
-   An SAP role named `<APP_SAP_ROLE_PREFIX><Role>` (default prefix `ZAPP_`) grants the application role `<Role>`;
-   the part after the prefix is compared without regard to case and underscores, and Admin is excluded.
-   All matches are combined. `config/role-map.json` maps SAP roles with other names. It holds only role names that
-   exist in the connected SAP system; the current entries (2026-11-24) map the sales and purchase group roles and
-   `ZWM_WM_ALL`, each to `Viewer` plus one functional role. An empty file (`{}`) maps nothing.
+   Only role assignments valid today (`FROM_DAT`/`TO_DAT`) count. `config/role-map.json` is the one mapping: it maps
+   exact SAP role names to application roles. There is no prefix or pattern matching (the former `ZAPP_<Role>` /
+   `APP_SAP_ROLE_PREFIX` convention was removed on 2026-12-04). All matches are combined. The file holds only role
+   names that exist in the connected SAP system. An empty file (`{}`) maps nothing.
 4. **Defaults**: when no SAP role matches, or the BAPI call fails or times out, the user gets only
    `APP_DEFAULT_ROLES` (default `Viewer`, never Admin). A warning with the user name is logged. It never falls
    back to more roles.
 
 Application roles: `Viewer`, `PurchasingManager`, `SalesRepresentative`, `SalesManager`, `WarehouseClerk`,
-`WarehouseManager`, `SapLogsReader`, `Admin`.
+`WarehouseManager`, `SapLogsReader`, `MaintenanceUser`, `Admin`.
 
 Step 3 needs RFC (SAP NW RFC SDK and `node-rfc`) in the running server. Without it every user without an
 override gets the default roles; see `docs/deployment/rfc-production-readiness.md`.
 
+## Current SAP role mapping (`config/role-map.json`, 2026-12-04)
+
+| Application role | SAP roles that grant it | Module write access |
+| :--- | :--- | :--- |
+| `Viewer` | every entry below; also every user who falls back to `APP_DEFAULT_ROLES` | none (read only) |
+| `PurchasingManager` | `Z_PURCHASE_GROUP_L1`, `Z_PURCHASE_GROUP_L1_101_HOD`, `Z_PURCHASE_GROUP_L2`, `Z_PURCHASE_GROUP_L3` | MM: create purchase order |
+| `SalesManager` | `Z_SALES_GROUP_L1`, `Z_SAP_BR_SALES_MANAGER` | SD: inquiry, order, return, invoice release/cancel; LE: delivery, billing document |
+| `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3` | SD: inquiry, order, return; LE: delivery, billing document |
+| `WarehouseClerk` | `ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` | WM: handling units, packing instructions, labels; LE: delivery |
+| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` | PM: create maintenance notification |
+| `WarehouseManager` | **none** | same as WarehouseClerk; reachable only through `APP_USER_ROLES` / `APP_USERS_FILE` |
+| `SapLogsReader` | **none** | read SM21/SM20; given automatically with Admin, otherwise only through an override entry |
+| `Admin` | never mapped | everything; only `APP_ADMIN_USERS` or an explicit override entry |
+
+**Viewer fallback.** A user whose valid SAP roles include none of the names above signs in with `APP_DEFAULT_ROLES`
+(Viewer) and a warning naming the user is logged (`No SAP role matched role-map.json for ...`). A READ-ONLY lookup
+on 2026-12-04 (`RFC_READ_TABLE` on `USR02` and `AGR_USERS`) found 219 dialog users who can sign in (unlocked, valid
+today, connection user excluded): 101 hold a mapped SAP role and **118 fall back to Viewer**. All 118 hold other SAP
+roles; the most common are `ZSU53`, `ZSAP_UI2_USER_700`, `Z_GENERAL_ALL_TCODE`, `Z_PROJECT_SYSTEM_L1/L3`, then
+`Z_PLANT_MAINTENANCE_GROUP_L2` (22), `Z_PM_L2_MECH` (11), `Z_SD_DISPATCH` / `Z_SD_DISPATCH_ASCL` (11 each),
+`ZSD_SHIPMENT`, `ZVL02N_FIORI`, `Z_SD_INVOICE` (9 each). Whether any of them should grant a module role is a business
+decision (**Not verified** from the role names alone). To give such users a module role, add the SAP role name to
+`config/role-map.json`.
+On 2026-12-04 the user decided to map `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` to `MaintenanceUser`. A READ-ONLY
+recount afterwards found 127 users with a mapped role (MaintenanceUser 74) and **92 falling back to Viewer**.
+On 2026-12-04 the user also decided to map `Z_SD_DISPATCH` and `Z_SD_DISPATCH_ASCL` to `WarehouseClerk` (their menus hold
+delivery, handling unit and packing instruction transactions; actual authorization values **Not verified**); `ZSD_SHIPMENT`
+stays unmapped. The READ-ONLY recount then found 138 users with a mapped role (WarehouseClerk 28) and **81 falling back to Viewer**.
+
+The write roles per action are defined once in the CDS `@requires` annotations; the UI copy in
+`app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by
+`test/unit/auth/uiActionRolesMatchCds.test.js`.
+
 ## When a change applies
 
-The roles are written into the sign-in token (valid 24 hours at most).
+A browser session (cookie) or a token is checked again on every request.
 
 | Change | Applies |
 | :--- | :--- |
 | A role added or removed in SAP, a user locked in SAP | At the user's next sign-in. |
+| A mapped SAP role reaches its end date (`TO_DAT`) | The session ends after that day; the next sign-in maps the roles again. |
 | A user removed from `APP_ADMIN_USERS` | At once: Admin is checked against the list on every request. |
 | A user added to `APP_ADMIN_USERS` | At the user's next sign-in (at once for a user with an override entry). |
 | An override entry added, changed or removed | At once for the entry's roles; a user whose entry was removed signs in again. |

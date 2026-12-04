@@ -82,6 +82,7 @@ class SapSessionStore {
    * @param {string} [params.sapClient]
    * @param {string[]} [params.roles]
    * @param {string} [params.roleSource]
+   * @param {string|null} [params.rolesValidUntil] - YYYYMMDD after which the SAP-mapped roles are no longer valid
    * @param {number} [params.ttlMs]
    * @param {number} [params.idleTimeoutMs]
    * @param {NodeJS.ProcessEnv} [params.env]
@@ -92,6 +93,7 @@ class SapSessionStore {
     sapClient = '',
     roles = [],
     roleSource = '',
+    rolesValidUntil = null,
     ttlMs = DEFAULT_MAX_TTL_MS,
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
     env = process.env
@@ -117,6 +119,7 @@ class SapSessionStore {
       sapClient: String(sapClient || '').trim(),
       roles: Array.isArray(roles) ? [...roles] : [],
       roleSource: String(roleSource || ''),
+      rolesValidUntil: rolesValidUntil ? String(rolesValidUntil) : null,
       enc,
       key,
       createdAt: now,
@@ -133,6 +136,7 @@ class SapSessionStore {
       sapClient: record.sapClient,
       roles: record.roles,
       roleSource: record.roleSource,
+      rolesValidUntil: record.rolesValidUntil,
       expiresAt: record.expiresAt
     };
   }
@@ -160,6 +164,7 @@ class SapSessionStore {
       sapClient: record.sapClient,
       roles: [...record.roles],
       roleSource: record.roleSource,
+      rolesValidUntil: record.rolesValidUntil,
       createdAt: record.createdAt,
       lastAccessAt: record.lastAccessAt,
       expiresAt: record.expiresAt

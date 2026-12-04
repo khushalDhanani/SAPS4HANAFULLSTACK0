@@ -231,7 +231,7 @@
                                 id="btnCreatePO"
                                 text="{i18n>btnCreatePO}"
                                 type="Emphasized"
-                                press=".onCreatePO" />
+                                press=".onCreatePO" tooltip="{= ${auth>/perm/mmCreatePurchaseOrder} === true ? '' : ${i18n>noPerm_mmCreatePurchaseOrder} }" enabled="{= ${auth>/perm/mmCreatePurchaseOrder} === true }" />
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>

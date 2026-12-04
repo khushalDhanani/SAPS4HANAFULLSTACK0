@@ -23,7 +23,7 @@
                             text="{i18n>salesInquiryBtnCreate}"
                             icon="sap-icon://add"
                             type="Emphasized"
-                            press=".onNavigateToCreateInquiry"
+                            press=".onNavigateToCreateInquiry" tooltip="{= ${auth>/perm/sdCreateSalesInquiry} === true ? '' : ${i18n>noPerm_sdCreateSalesInquiry} }" enabled="{= ${auth>/perm/sdCreateSalesInquiry} === true }"
                             class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnRefreshInquiries"

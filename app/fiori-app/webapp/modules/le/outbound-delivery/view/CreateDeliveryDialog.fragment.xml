@@ -70,7 +70,7 @@
                 id="btnConfirmDelivery"
                 text="{i18n>btnCreateDelivery}"
                 type="Emphasized"
-                press=".onConfirmCreateDelivery" />
+                press=".onConfirmCreateDelivery" tooltip="{= ${auth>/perm/leCreateDelivery} === true ? '' : ${i18n>noPerm_leCreateDelivery} }" enabled="{= ${auth>/perm/leCreateDelivery} === true }" />
         </beginButton>
         <endButton>
             <Button

@@ -106,6 +106,24 @@ function clearSessionCookie(req, res) {
 }
 
 /**
+ * The roles a session grants on this request, or null when it may no longer be used.
+ *
+ * @param {{username: string, roles: string[], roleSource?: string, rolesValidUntil?: string|null}} session
+ * @returns {string[]|null}
+ */
+function sessionRoles(session) {
+  const { currentRoles } = require('./localTokenUtil');
+  const { isSapDatePast } = require('./sapRoleMapper');
+  const { isIsolatedTestProfile } = require('./mockUserPasswords');
+  if (session.rolesValidUntil && isSapDatePast(session.rolesValidUntil)) return null;
+  if (isIsolatedTestProfile(process.env)) return [...session.roles];
+  const roles = currentRoles({ user_name: session.username, role_source: session.roleSource || undefined }, session.roles);
+  if (!roles) return null;
+  if (roles.includes('Admin') && !roles.includes('SapLogsReader')) roles.push('SapLogsReader');
+  return roles;
+}
+
+/**
  * Middleware: attaches req.user and req.sapSessionId from the HttpOnly saps4_sid cookie.
  */
 function applySessionCookie(req, res, next) {
@@ -120,10 +138,20 @@ function applySessionCookie(req, res, next) {
     return next();
   }
 
+  // The roles of the session are checked again on every request, as for a token (localTokenUtil.currentRoles):
+  // a user taken off a sign-in list or out of APP_ADMIN_USERS loses access at once, not when the session ends,
+  // and a session whose SAP-mapped roles have passed their SAP end date (TO_DAT) is ended.
+  const roles = sessionRoles(session);
+  if (!roles) {
+    sapSessionStore.destroySession(sid).catch(() => {});
+    clearSessionCookie(req, res);
+    return next();
+  }
+
   req.sapSessionId = sid;
   if (!req.user || req.user._is_anonymous) {
     const roleMap = {};
-    for (const r of session.roles) roleMap[r] = 1;
+    for (const r of roles) roleMap[r] = 1;
     req.user = new cds.User({
       id: session.username,
       roles: roleMap,
@@ -146,5 +174,6 @@ module.exports = {
   requireHttpsOutsideLocalhost,
   setSessionCookie,
   clearSessionCookie,
-  applySessionCookie
+  applySessionCookie,
+  sessionRoles
 };

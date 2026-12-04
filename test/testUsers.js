@@ -17,7 +17,13 @@ const USERS = {
   'test-sales-1120': { roles: ['Viewer', 'SalesRepresentative'], attr: { Plant: ['1120'] } },
   'test-logs-reader': { roles: ['SapLogsReader'] },
   'test-logs-viewer': { roles: ['Viewer'] },
-  'test-admin': { roles: ['Admin', 'SapLogsReader'] }
+  'test-admin': { roles: ['Admin', 'SapLogsReader'] },
+  // One user per module role, for the role matrix (test/e2e/negative/verifyRoleMatrix.e2e.js)
+  'test-purchasing': { roles: ['Viewer', 'PurchasingManager'], attr: { Plant: ['1120'] } },
+  'test-sales-rep': { roles: ['Viewer', 'SalesRepresentative'], attr: { Plant: ['1120'] } },
+  'test-sales-mgr': { roles: ['Viewer', 'SalesManager'], attr: { Plant: ['1120'] } },
+  'test-wh-mgr': { roles: ['Viewer', 'WarehouseManager'], attr: { Plant: ['1120'], WarehouseNumber: ['W01'] } },
+  'test-maint': { roles: ['Viewer', 'MaintenanceUser'], attr: { Plant: ['1120'] } }
 };
 
 module.exports = { USERS, cdsConfig: JSON.stringify({ requires: { auth: { users: USERS } } }) };

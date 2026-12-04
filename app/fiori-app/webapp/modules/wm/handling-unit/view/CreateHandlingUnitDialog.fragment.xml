@@ -27,8 +27,8 @@
             </VBox>
         </content>
         <beginButton>
-            <Button id="huCreateSubmit" text="{i18n>huCreateSubmit}" type="Emphasized" press=".onSubmitCreate"
-                enabled="{= !${huCreate>/busy} &amp;&amp; !${huCreate>/submitBlocked} &amp;&amp; !!${huCreate>/packagingMaterial} &amp;&amp; !!${huCreate>/plant} &amp;&amp; !!${huCreate>/storageLocation} }" />
+            <Button id="huCreateSubmit" text="{i18n>huCreateSubmit}" type="Emphasized" press=".onSubmitCreate" tooltip="{= ${auth>/perm/wmHandlingUnitWrite} === true ? '' : ${i18n>noPerm_wmHandlingUnitWrite} }"
+                enabled="{= ${auth>/perm/wmHandlingUnitWrite} === true &amp;&amp; (!${huCreate>/busy} &amp;&amp; !${huCreate>/submitBlocked} &amp;&amp; !!${huCreate>/packagingMaterial} &amp;&amp; !!${huCreate>/plant} &amp;&amp; !!${huCreate>/storageLocation}) }" />
         </beginButton>
         <endButton>
             <Button id="huCreateCancel" text="{i18n>huCreateCancel}" press=".onCancelCreate" />

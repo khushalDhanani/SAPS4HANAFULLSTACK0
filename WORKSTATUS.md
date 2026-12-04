@@ -16,6 +16,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Role & authorization fixes H1–H3, M1–M5 (audit 2026-12-04) — PARTIAL locally, not committed, not deployed (2026-12-04 10:25 IST):** PM notification create is limited to `MaintenanceUser`/`Admin`; browser-session roles are re-checked on every request and end after the mapped SAP roles' `TO_DAT`; the UI disables every module write action from one map (`AuthUserHelper.ACTION_ROLES`, checked against CDS `@requires`) with a permission message; prefix (`ZAPP_`) mapping, the `mock` return bypass, the PurchasingManager token default and the development-profile user name are removed. Jest matches the pre-change baseline (same 7 pre-existing failing suites / 66 tests, none role-related); SAP-free E2E `7/7` PASS including the new role matrix (11 API + 6 UI checks). Not verified: live SAP sign-in per role (needs each user's own SAP password), which SAP users fall back to Viewer (needs read-only `AGR_USERS` lookup). Restart `npm start` to load the changes.
 - **Current checkout:** `main` (uncommitted local changes for Option 1 per-user SAP login + `Created By` column on PM Maintenance Notifications List Page).
 - **Per-User SAP Login (Option 1) — PASS locally (verified live SAP PM notification `10049730` created by `KHUSHAL`; 2nd user & OData create test pending user's second SAP login) (2026-12-03 16:43 IST):** Fixed `AuthAdapter.js` login destination lookup and `RfcClient.js` `S4_RFC_DESTINATION_NAME` fallback (`if (missing.length)`) + `applySession(params)` so RFC/BAPI calls use the logged-in user's session credentials. Verified live in Chrome on `http://localhost:4004` signed in as `KHUSHAL`: created SAP notification `10049730` (`TEST KHUSHAL SESSION FIX`), redirected to `#/pm/maintenance-notifications`, and confirmed **Created By = `KHUSHAL`** at the top of the table (zero console/HTTP errors across 95 requests). Added regression test in `test/unit/auth/sapSessionIsolation.test.js` (`7/7` PASS).
 - **PM Maintenance Notifications List Page (`Created By` column) — PASS locally (2026-12-03 16:09 IST):** Added SAP `CreatedByUser` (`createdBy`) to `MaintenanceNotificationAdapter.listNotifications` (`NOTIF_LIST_SELECT`, `substringof` search filter, and response mapping), `NotificationListItem` in `srv/pm/maintenance-notification/service.cds`, and the `Created By` column (`maintNotifsColCreatedBy`) in `MaintenanceNotifications.view.xml` + `i18n.properties` / `i18n_en.properties`. Verified via `cds compile`, Jest (`6/6` suites, `63/63` tests PASS), `eslint`, `ui5lint`, `scan:secrets`, `git diff --check`, `roundTripMaintenanceNotification.e2e.js` dry-run (`PASS`), and live SAP READ-ONLY Chromium check (`Created By` column rendered `SAPAETHER`, `NARESH`, `SAPAETHER`). Note: restart `npm start` if an older CAP process is running on `:4004`.
@@ -439,6 +440,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Role audit follow-up (2026-12-04):** (a) review and commit the role/authorization changes; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) decide on M6 (per-module view roles) and M7 (Plant/WarehouseNumber source for SAP-login users — non-Admin WM/LE users currently see no data); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
 - **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
 0. PM Maintenance Orders commit/deployment follow-up (2026-11-28): Restart `npm start` locally if an older process is running on `:4004`, review and commit the local E2E/baseline/doc updates (`MaintenanceOrders.view.xml`, `verifyPmScreens.e2e.js`, `a11y/baseline.json`, `performance/baseline.json`, `docs/e2e-coverage-matrix.md`, `WORKSTATUS.md`) when ready.
 1. Goods Receipt removal follow-up (2026-11-21, after the final audit): (a) push `feature01` (3 audit commits) for hosted CI; (b) before any deployment, approve or adjust the automatic drop of the attempt table's unique index and run the read-only inventory of `docs/decisions/goods-receipt-database-cleanup-plan.md` per environment; the table drop itself needs separate written approval; (c) have SAP Basis review `S_RFC` / `FUGR` / `V50I` and table `LIKP` for withdrawal from the technical user; (d) correct the function-group names in the technical user's role against the verified table in `docs/deployment/rfc-production-readiness.md`; (e) decide on the consumer-less shared utilities `BarcodeScanService.js` and `srv/common/batchUtils.js`; (f) update `AGENTS.md` line 96, which still describes `db/` as holding posting attempts; (g) run the SAP-connected browser E2E suites that were edited but not run.
@@ -456,6 +458,58 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-04 13:10 IST — Dispatch SAP roles mapped to WarehouseClerk (user decision) — PARTIAL locally (not committed)
+
+- **Reason:** User chose "Map dispatch roles" after the READ-ONLY review below. `ZSD_SHIPMENT` stays unmapped (Viewer).
+- **Files Changed:** `config/role-map.json` (`Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` → `["Viewer", "WarehouseClerk"]`), `test/unit/auth/sapRoleMapper.test.js` (shipped-map test covers both), `docs/architecture/sign-in-and-roles.md` (role table, recount), `WORKSTATUS.md`.
+- **Test decision:** TEST UPDATED — `sapRoleMapper.test.js`.
+- **Executed:**
+  - `npx jest test/unit/auth` → 349/350; the one failure is `authAdapter.test.js` (pre-existing on this branch; fixed by PR #11).
+  - `node test/e2e/negative/verifyRoleMatrix.e2e.js --api-only` → 11/11 PASS (isolated CAP server, SAP unreachable); WarehouseClerk still passes 13 of 26 write actions.
+  - `git diff --check` → clean.
+  - READ-ONLY recount (`RFC_READ_TABLE` on `USR02`, `AGR_USERS`; no SAP write): 219 sign-in-capable users, 138 with a mapped role (WarehouseClerk 28, was 17; MaintenanceUser 74, PurchasingManager 57, SalesRepresentative 39, SalesManager 18), **81 fall back to Viewer** (was 92). `Z_SD_DISPATCH` 14 / 14 valid today, `Z_SD_DISPATCH_ASCL` 14 / 14; none ending within a month.
+- **Not verified:** the roles' actual authorization values (`AGR_1251`); a live sign-in by a dispatch user (needs their password).
+- **Next:** commit and push to PR #9 after the user's go.
+
+### 2026-12-04 13:00 IST — READ-ONLY review of the dispatch/shipment SAP roles for `role-map.json` — PASS (read only, decision needed)
+
+- **Reason:** Open role-audit item: `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT` are among the most common roles of users who fall back to Viewer.
+- **Executed (READ-ONLY, `RFC_READ_TABLE` on `AGR_TEXTS`, `AGR_TCODES`, `AGR_USERS`; scratchpad script, no SAP write):**
+  - `Z_SD_DISPATCH` ("SD DISPATCH") and `Z_SD_DISPATCH_ASCL`: identical menus of 80 transactions, 14 users each valid today. Include delivery create/change (`VL01N`, `VL02N`, `VL06*`), handling units (`HU02`–`HU05`, `HUMO`, `COWBHUWE`), packing instructions (`POP1`–`POP3`), WM transfer orders (`LT03`–`LT21`), `MIGO`, shipments (`VT01N`–`VT03N`). No billing (`VF01`), no sales order create (`VA01`), no PO create (`ME21N`).
+  - `ZSD_SHIPMENT` ("SD DISPATCH"): 63 transactions, 12 users. Mostly shipments (`VT*`, `VI*`), collective delivery creation `VL10A`, pricing `VK11`, and `ME21N` (PO create). No handling unit or packing instruction transactions.
+- **Comparison with app write roles (INFERRED from menu transactions; actual `S_TCODE`/authorization values in `AGR_1251` were not read — Not verified):**
+  - Dispatch roles cover what `WarehouseClerk` writes in the app (LE delivery, WM handling units, packing instructions; labels Not verified) and nothing more (no billing). Candidate: `["Viewer", "WarehouseClerk"]`.
+  - `ZSD_SHIPMENT` matches no app role: delivery creation alone has no app role, and `WarehouseClerk` would add HU/packing write that the role does not hold; `ME21N` is not enough to justify `PurchasingManager` (MM PO create). Candidate: leave unmapped (Viewer).
+- **Files Changed:** `WORKSTATUS.md` only.
+- **Next:** user decides whether to map the two dispatch roles to `WarehouseClerk`.
+
+### 2026-12-04 12:50 IST — VSREDDY override removed from local `.env` (user decision) — PARTIAL (running server not restarted)
+
+- **Reason:** User chose "Remove override" after the review below (the override added MM and WM write access that the user's SAP roles do not justify).
+- **Change:** local `.env` only (not in Git): `APP_USER_ROLES` no longer has the VSREDDY entry; it is now `{}` (it held no other user). One line changed; backup kept in the session scratchpad, outside the repo.
+- **Executed (repo code on `fix/role-authorization-audit`, no SAP call):** `parseAppUserRoles` → `{}` (valid); `getExplicitAppUserRoles('VSREDDY')` → `null`; `mapRoles` with `Z_SALES_GROUP_L1` → `Viewer, SalesManager`; `currentRoles` for a session issued from the old override (no `role_source`) → `null` (session ends on its next request); for an SAP-mapped session → `Viewer, SalesManager`.
+- **Not verified:** the running local server (PID on :4004) still holds the old environment until it is restarted; a live sign-in as that user (needs their password). On `main` (without PR #9) a running session keeps its old roles until it expires (H2).
+- **Next:** restart the local server (`npm start`).
+
+### 2026-12-04 12:40 IST — Review of the `.env` `APP_USER_ROLES` override for VSREDDY — PASS (read only, no change)
+
+- **Reason:** Open role-audit item (e): an explicit override wins over the SAP role mapping (`localTokenUtil.currentRoles`, `getExplicitAppUserRoles`).
+- **Executed:** read `.env` role keys without printing values other than role lists (`APP_USER_ROLES` set, `APP_USERS_FILE` set, `APP_ADMIN_USERS` unset, `APP_ALLOW_ANY_SAP_USER=true`, `APP_DEFAULT_ROLES=Viewer`); READ-ONLY `RFC_READ_TABLE` on `USR02` and `AGR_USERS` for that one user (scratchpad script, no SAP write).
+- **Result:**
+  - Override grants `Viewer, PurchasingManager, SalesManager, WarehouseClerk` (write in MM, SD, LE, WM).
+  - SAP: dialog user, not locked, no validity limits; 33 role assignments, all valid today; exactly one is in `role-map.json`: `Z_SALES_GROUP_L1` (20250101–99991231) → **`Viewer, SalesManager`**.
+  - No SAP role of the user is mapped to PurchasingManager or WarehouseClerk. The other 32 SAP roles are sales/billing/delivery Fiori roles and general roles; what they authorize in SAP is **Not verified**.
+  - The override therefore adds MM (PO create) and WM (handling unit, packing instruction, labels) write access that the SAP roles do not justify.
+- **Files Changed:** `WORKSTATUS.md` only. `.env` unchanged (local, not in Git).
+- **Next:** user decides: remove the override (SAP mapping gives `Viewer, SalesManager` at next sign-in) or keep it with a recorded business reason.
+
+### 2026-12-04 12:25 IST — Hosted CI on PR #9 + #10 + #11 combined — PASS (CI)
+
+- **Reason:** Prove the role authorization PR stays green on top of the dependency-gate (#10) and Jest (#11) fixes before merging.
+- **Executed:** temporary branch `tmp/ci-check-9-10-11` = `fix/role-authorization-audit` (43994ce1) + merges of `origin/fix/tar-audit-gate` and `origin/fix/stale-jest-suites` (only `WORKSTATUS.md` conflicted; both sides' entries kept in time order); local `npx jest` → 273/273 suites, 3,801 passed, 13 skipped; `gh workflow run ci.yml --ref tmp/ci-check-9-10-11` (default inputs, SAP jobs off) → run 47274229710 **success**: "Build, Test & Validate" and "Browser E2E, SAP-free suites (PR gate)" success; the two separately controlled SAP jobs skipped. Temporary branch deleted locally and on origin.
+- **Not verified:** live sign-in per role with real SAP users (needs their passwords); SAP-connected E2E.
+- **Next:** user merges #10, then #11, then #9 (#9 will need `main` merged in; expect a `WORKSTATUS.md` conflict, keep both sides).
 
 ### 2026-12-04 12:05 IST — Hosted CI on PR #10 + PR #11 combined — PASS (CI)
 
@@ -508,6 +562,51 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **Not verified:** exploitability of the advisories in this app; `mbt validate` (the `mbt` binary is not installed locally — its install script is blocked by npm 12, pre-existing, not caused by this work).
 - **Files Changed:** `WORKSTATUS.md` only (no dependency change kept).
 - **Next:** user decision — allowlist `tar` in `tools/dependency-audit-allowlist.json` with the evidence above and an expiry, or keep the gate blocked until SAP ships a `tar` 8-compatible `@sap/cds`.
+
+### 2026-12-04 10:40 IST — PM SAP roles mapped to MaintenanceUser — PARTIAL locally (not committed)
+
+- **Reason:** User request "Map PM roles", after the READ-ONLY lookup found `Z_PLANT_MAINTENANCE_GROUP_L2` (22) and `Z_PM_L2_MECH` (11) among the roles of users falling back to Viewer. Grants those users PM notification create (MaintenanceUser); what the SAP roles authorize inside SAP is **Not verified**.
+- **Files Changed:** `config/role-map.json` (2 entries: `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` → `["Viewer", "MaintenanceUser"]`), `test/unit/auth/sapRoleMapper.test.js` (shipped-map test covers the 3 PM roles), `docs/architecture/sign-in-and-roles.md` (role table, recount), `WORKSTATUS.md`.
+- **Test decision:** TEST UPDATED — `sapRoleMapper.test.js`.
+- **Executed:**
+  - `npx jest test/unit/auth` → 18/19 suites pass; the only failure is `authAdapter.test.js` (pre-existing baseline failure, unrelated).
+  - `npx jest` → 7 failed / 266 passed suites, 66 failed / 3,735 passed tests: identical to the baseline's 7 pre-existing failing suites; no new failures.
+  - `node test/e2e/negative/verifyRoleMatrix.e2e.js --api-only` → all PASS (isolated CAP server, SAP unreachable); role permissions unchanged (MaintenanceUser 3 of 26 write actions).
+  - `git diff --check` → clean.
+  - READ-ONLY recount (`RFC_READ_TABLE` on `USR02`, `AGR_USERS`; scratchpad script, no SAP write): 219 sign-in-capable users, 127 with a mapped role (MaintenanceUser 74, PurchasingManager 57, SalesRepresentative 39, SalesManager 18, WarehouseClerk 17), **92 fall back to Viewer** (was 118). `Z_PLANT_MAINTENANCE_GROUP_L2` 39 assigned / 39 valid today; `Z_PM_L2_MECH` 15 / 15; none ending within a month.
+- **Not verified:** a live sign-in by one of the newly mapped users (needs their password); UI role-matrix run not repeated (UI logic unchanged).
+- **Next:** commit and push to PR #9 after the user's go.
+
+### 2026-12-04 10:25 IST — READ-ONLY lookup: SAP users falling back to Viewer — PASS (read only, no SAP write)
+
+- **Reason:** Audit M1 follow-up; user gave the written "go" for the READ-ONLY lookup.
+- **Executed (READ-ONLY, `RFC_READ_TABLE` via `RfcClient`, local connection user, scripts in the session scratchpad, not in the repo):** `USR02` (BNAME, USTYP, UFLAG, GLTGV, GLTGB; 281 users: 271 dialog, 8 system, 2 service); `AGR_USERS` for the 11 `role-map.json` role names; full `AGR_USERS` (5,771 rows, paged with `GET_SORTED` — `ROWSKIPS` alone fails with SAIS/223 on this system).
+- **Result:** 219 dialog users can sign in (unlocked, valid today, connection user excluded). 101 hold a mapped SAP role (PurchasingManager 57, SalesRepresentative 39, MaintenanceUser 37, SalesManager 18, WarehouseClerk 17); **118 fall back to Viewer**. All mapped role assignments are valid today (0 expired, 0 future, none ending within a month). Most common SAP roles of the 118: `ZSU53` 108, `ZSAP_UI2_USER_700` 102, `Z_GENERAL_ALL_TCODE` 95, `Z_PROJECT_SYSTEM_L3` 94, `Z_PROJECT_SYSTEM_L1` 93, `Z_PLANT_MAINTENANCE_GROUP_L2` 22, `Z_QM_REPORTS` 18, `Z_PM_L2_MECH` 11, `Z_SD_DISPATCH` 11, `Z_SD_DISPATCH_ASCL` 11, `ZSD_SHIPMENT` 9, `ZVL02N_FIORI` 9, `Z_SD_INVOICE` 9. User names are kept out of the repo.
+- **Files Changed:** `docs/architecture/sign-in-and-roles.md` (Viewer fallback section), `WORKSTATUS.md`.
+- **Not changed:** `config/role-map.json` — mapping candidate roles (e.g. PM or dispatch roles) is a business decision; what those SAP roles authorize is **Not verified**.
+
+### 2026-12-04 10:25 IST — Role & authorization fixes H1–H3, M1–M5 (approved after the 2026-12-04 audit) — PARTIAL locally
+
+- **Reason:** Phase 1 audit (no changes) found PM notification create open to unrelated module roles (H1), browser-session roles frozen for up to 8 h after removal (H2), most UI write actions not role-gated (H3), unmapped roles / Viewer fallback undocumented (M1), a `ZAPP_` prefix wildcard (M2), a user name in the development profile and login placeholder (M3), a `mock` user-name bypass in customer return (M4) and a PurchasingManager token default (M5). The user approved H1–H3 + M1–M5; M6–M8 were not approved and are unchanged.
+- **Files Changed:**
+  - H1: `srv/pm/maintenance-notification/service.cds`, `maintenance-service.cds` — `createNotification` / `createPMNotification` (both paths) now `@requires: ['MaintenanceUser', 'Admin']`.
+  - H2: `srv/auth/sessionCookie.js` (`sessionRoles`, per-request re-check via `localTokenUtil.currentRoles`, session ended after `rolesValidUntil`), `srv/auth/localTokenUtil.js` (exports `currentRoles`), `srv/auth/sapSessionStore.js` (`rolesValidUntil`), `srv/auth-service.js` (stores the earliest mapped `TO_DAT`), `srv/auth/sapRoleMapper.js` (`fetchAndMapRolesDetailed`, `isSapDatePast`).
+  - H3: `app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`, `can`, `permissions`), `service/AuthService.js` (`auth>/perm` model, `can`), 21 module views/fragments (write buttons bound to `auth>/perm/<action>` with permission tooltips; banners on PO/SO/inquiry/return create, quarantine and MIB pages), `i18n/i18n.properties` + `i18n_en.properties` (`noPerm_*`), `SalesOrders.controller.js`, `OrdersDueForDelivery.controller.js`, `OrdersDueTableManager.js` (removed superseded fail-open `canCreateDelivery` view properties).
+  - M1: `docs/architecture/sign-in-and-roles.md` (current SAP→app role table, unmapped `WarehouseManager`/`SapLogsReader`, Viewer fallback; affected users **Not verified**).
+  - M2: `srv/auth/sapRoleMapper.js` (prefix mapping, `getSapRolePrefix`, `matchKnownRole` removed; `config/role-map.json` exact names only), `.env.example`, `.env.docker.example`, `docker-compose.yml` (`APP_SAP_ROLE_PREFIX` removed).
+  - M3: `package.json` (`[development]` mocked user `khushal` removed; `[test]` fixture kept), login placeholder in both i18n files. Admin for KHUSHAL still comes from gitignored `config/app-users.json` (verified below).
+  - M4: `srv/sd/customer-return/handlers/customerReturn.handler.js` (`req.user.id !== 'mock'` bypass removed). M5: `srv/auth/localTokenUtil.js` (no/empty roles → Viewer).
+  - Tests: new `test/unit/auth/sessionRoleRecheck.test.js` (6), `test/unit/auth/uiActionRolesMatchCds.test.js` (17), `test/e2e/negative/verifyRoleMatrix.e2e.js` (registered sapFree in `runAllE2E.js`); updated `sapRoleMapper.test.js`, `authServiceAutomaticRoles.test.js`, `authServiceRoleMapping.test.js`, `authServiceConnection.test.js`, `UserDetailReader.test.js`, `dockerConfig.test.js`, `customerReturnHandler.test.js`, `localTokenUtil.test.js`, `e2eRunner.test.js`; `test/testUsers.js` (+5 module-role users), `test/e2e/support/screenCheck.js` (UI scopes from test users), `docs/e2e-coverage-matrix.md`.
+- **Test decision:** TEST ADDED + TEST UPDATED (above).
+- **Executed Validation:**
+  - Baseline before changes (`git stash`, `npx jest`): 7 failing suites / 66 failed tests (`fioriAccessibility`, `createPurchaseOrderFlow`, `unansweredSapWrite`, `unconfirmedSapResult`, `authAdapter`, `uiConsistency`, `serverLocalConfig`) — pre-existing, not role-related, not changed.
+  - After changes `npx jest`: the same 7 suites / 66 tests fail; all other suites PASS (new suites included; `e2eRunner`/`e2eCoverageMatrix` re-run `18/18` PASS after listing the new suite).
+  - `npm run lint` → PASS (exit 0); `npx ui5lint` (app/fiori-app) → PASS (0 findings); `cds compile srv/service.cds` → PASS; `npm run scan:secrets` → PASS (0 findings); `git diff --check` → PASS.
+  - `node test/e2e/negative/verifyRoleMatrix.e2e.js` → PASS (API: Admin 26/26 pass, Viewer 0/26, PurchasingManager 1, SalesRepresentative 6, SalesManager 8, WarehouseClerk 13, WarehouseManager 13, MaintenanceUser 3, SapLogsReader 0 — every other action 403; Viewer passes 8 module reads; UI: 6 users × 10 screens PASS).
+  - `npm run test:e2e:sap-free` → PASS (`7/7` suites).
+  - Admin lock-out check (local `.env` + `config/app-users.json`, READ-ONLY, no secrets printed): KHUSHAL `isAdminUser` = true and keeps Admin through the per-request session re-check.
+- **Not verified / Blocked:** live SAP sign-in per role in the real app (needs each user's own SAP password); SAP users currently falling back to Viewer (needs written go for READ-ONLY `AGR_USERS` lookup); token path (test profile only) still lives 24 h without the `TO_DAT` cut-off; dev-server suites (`verifyPlantIsolation`, LE/PM screen suites) not run.
+- **Assumptions:** sales and warehouse roles keep creating outbound deliveries (business decision, unchanged).
 
 ### 2026-12-03 17:44 IST — PM Maintenance Notifications List: Remove Duplicate `By <user>` Subtitle — PASS locally
 

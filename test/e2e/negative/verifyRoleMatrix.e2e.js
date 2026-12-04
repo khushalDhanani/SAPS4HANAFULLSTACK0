@@ -1,0 +1,163 @@
+'use strict';
+/* global window */
+
+/**
+ * Role matrix E2E against a private CAP server that cannot reach SAP (support/isolatedServer.js), so no request can
+ * write to SAP. Audit 2026-12-04 (H1, H3, M-items): least privilege per module, backend always enforces, UI disables.
+ *
+ * API (direct calls, Basic auth mock users of test/testUsers.js):
+ *   every application write action x every role user. A user without one of the action's roles must get 403 from the
+ *   role check; a user with one must pass it (any answer except 401 and the role check's 403 — the call then fails at
+ *   validation, plant scope or the dead S/4 endpoint). Viewer must also pass the read functions of every module.
+ * UI (Playwright): for each role user, each module's blocked write button is disabled with its message and each
+ * allowed one is enabled.
+ */
+
+const { basicAuth } = require('../support/basicAuth');
+const { startIsolatedServer, assertSapUnreachable } = require('../support/isolatedServer');
+const { writeActions } = require('./verifyWriteAuthorization.e2e');
+const { USERS } = require('../../testUsers');
+const { openSession, openHash } = require('../support/screenCheck');
+
+const ROLE_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
+
+// Reads every module must allow for a Viewer (role check passed = not 401/403).
+const VIEWER_READS = [
+    '/odata/v4/purchase-order/getDashboardMetrics()',
+    '/odata/v4/sales-order/getSalesOrderMetrics()',
+    '/odata/v4/customer-return/getReturnReasons()',
+    '/odata/v4/outbound-delivery/getPlantContext()',
+    '/odata/v4/handling-unit/valueHelp(kind=\'plant\')',
+    '/odata/v4/packing-instruction/list(externalName=\'X\')',
+    '/odata/v4/maintenance-order/getMetrics()',
+    '/odata/v4/notification/getValueHelps()'
+];
+
+// UI: route, the write control (id suffix) and the UI action it is bound to.
+const UI_CHECKS = [
+    { hash: 'mm/purchase-orders', control: 'btnCreatePO', action: 'PurchasingManager' },
+    { hash: 'sd/sales-orders', control: 'btnCreateOrder', action: 'Sales' },
+    { hash: 'sd/sales-inquiries', control: 'btnCreateInquiry', action: 'Sales' },
+    { hash: 'sd/returns', control: 'btnCreateReturn', action: 'Sales' },
+    { hash: 'le/orders-due', control: 'btnCreateDeliveryNoRef', action: 'Delivery' },
+    { hash: 'wm/handling-unit', control: 'huCreateBtn', action: 'Warehouse' },
+    { hash: 'wm/packing-instruction', control: 'piCreateBtn', action: 'Warehouse' },
+    { hash: 'wm/quarantine-labels', control: 'qlPreview', action: 'Warehouse', strip: 'qlNoPermStrip' },
+    { hash: 'pm/maintenance-notifications', control: 'btnMaintNotifsCreate', action: 'Maintenance', strip: 'pmMaintNotifsNoPermStrip' },
+    { hash: 'mm/purchase-orders/create', control: 'btnSave', action: 'PurchasingManager', strip: 'poCreateNoPermStrip' }
+];
+const UI_ROLES = {
+    PurchasingManager: ['PurchasingManager'],
+    Sales: ['SalesRepresentative', 'SalesManager'],
+    Delivery: ['SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
+    Warehouse: ['WarehouseClerk', 'WarehouseManager'],
+    Maintenance: ['MaintenanceUser']
+};
+const UI_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-clerk-1120', 'test-maint'];
+
+const rolesOf = (user) => USERS[user].roles;
+
+async function call(server, user, method, urlPath, body) {
+    const headers = { Authorization: basicAuth(user) };
+    if (body) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`${server.baseUrl}${urlPath}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const text = await res.text();
+    return { status: res.status, message: (text.match(/"message":"([^"]*)"/) || [])[1] || '' };
+}
+
+// CAP's own @requires refusal; a plant or validation 403 from a handler carries its own message.
+const isRoleRefusal = (r) => r.status === 403 && /^(Forbidden|)$|is lacking required roles/.test(r.message);
+
+async function verifyRoleMatrix(options = {}) {
+    console.log('\n=== Role matrix: API per role (isolated CAP server, no SAP reachable) and UI ===');
+    const server = await startIsolatedServer();
+    const errors = [];
+    const details = [];
+    const record = (name, errs, extra = {}) => {
+        console.log(`  [${errs.length ? 'FAIL' : 'PASS'}] ${name}`);
+        errs.slice(0, 20).forEach((e) => console.log(`      - ${e}`));
+        details.push({ case: name, status: errs.length ? 'FAIL' : 'PASS', errors: errs, ...extra });
+        errs.forEach((e) => errors.push(`${name}: ${e}`));
+    };
+    try {
+        const sap = await assertSapUnreachable(server);
+        console.log(`  SAP unreachable (SAP-backed read answered HTTP ${sap.status})`);
+
+        const actions = (await writeActions()).filter((a) => a.roles.length && !a.roles.includes('Viewer') && !a.roles.includes('authenticated-user'));
+        for (const user of ROLE_USERS) {
+            const errs = [];
+            let allowed = 0;
+            let refused = 0;
+            for (const a of actions) {
+                const expectAllowed = rolesOf(user).some((r) => a.roles.includes(r));
+                const r = await call(server, user, 'POST', a.path, {});
+                if (expectAllowed) {
+                    allowed++;
+                    if (r.status === 401 || isRoleRefusal(r)) errs.push(`${a.id}: HTTP ${r.status} ${r.message} (role ${a.roles.join('/')} should pass the role check)`);
+                } else {
+                    refused++;
+                    if (!isRoleRefusal(r)) errs.push(`${a.id}: HTTP ${r.status} ${r.message} (expected the role check's 403)`);
+                }
+            }
+            record(`API ${user} [${rolesOf(user).join(', ')}]: ${allowed} write actions pass the role check, ${refused} refused with 403`, errs, { user, allowed, refused });
+        }
+
+        const readErrs = [];
+        for (const user of ['test-viewer-1120', 'test-maint']) {
+            for (const url of VIEWER_READS) {
+                const r = await call(server, user, 'GET', url);
+                if (r.status === 401 || isRoleRefusal(r)) readErrs.push(`${user} GET ${url}: HTTP ${r.status} ${r.message}`);
+            }
+        }
+        record(`API reads: Viewer passes the role check on ${VIEWER_READS.length} module reads`, readErrs);
+
+        const logsOnly = await call(server, 'test-logs-reader', 'POST', '/odata/v4/purchase-order/createPurchaseOrder', {});
+        record('API SapLogsReader-only user cannot read or write business modules', isRoleRefusal(logsOnly) && isRoleRefusal(await call(server, 'test-logs-reader', 'GET', '/odata/v4/sales-order/getSalesOrderMetrics()')) ? [] : [`HTTP ${logsOnly.status}`]);
+
+        if (!options.apiOnly) {
+            for (const user of UI_USERS) {
+                const session = await openSession({ baseUrl: server.baseUrl, user });
+                const errs = [];
+                try {
+                    for (const c of UI_CHECKS) {
+                        await openHash(session, c.hash);
+                        const state = await session.page.evaluate(([control, strip]) => {
+                            const Element = window.sap.ui.require('sap/ui/core/Element');
+                            const find = (id) => Element.registry.filter((e) => e.getId().endsWith(`--${id}`))[0];
+                            const btn = find(control);
+                            const s = strip ? find(strip) : null;
+                            return {
+                                found: !!btn,
+                                enabled: btn ? btn.getEnabled() : null,
+                                tooltip: btn && btn.getTooltip ? String(btn.getTooltip() || '') : '',
+                                strip: s ? s.getVisible() : null
+                            };
+                        }, [c.control, c.strip || '']);
+                        const may = rolesOf(user).includes('Admin') || rolesOf(user).some((r) => UI_ROLES[c.action].includes(r));
+                        if (!state.found) { errs.push(`${c.hash}: control ${c.control} not found`); continue; }
+                        if (!may && state.enabled) errs.push(`${c.hash}: ${c.control} enabled for a user without the role`);
+                        if (!may && !/ask your administrator/i.test(state.tooltip) && c.control !== 'btnMaintNotifsCreate') errs.push(`${c.hash}: ${c.control} shows no permission message ("${state.tooltip}")`);
+                        if (c.strip && state.strip !== !may) errs.push(`${c.hash}: banner ${c.strip} visible=${state.strip}, expected ${!may}`);
+                        // An allowed button may still be disabled by its own state (e.g. busy, form not filled): only check the role part.
+                        if (may && c.strip && state.strip) errs.push(`${c.hash}: permission banner shown to a user with the role`);
+                        if (may && !c.strip && !state.enabled) errs.push(`${c.hash}: ${c.control} disabled for a user with the role`);
+                    }
+                } finally {
+                    await session.close();
+                }
+                record(`UI ${user} [${rolesOf(user).join(', ')}]: write buttons on ${UI_CHECKS.length} screens follow the role`, errs, { user });
+            }
+        }
+    } finally {
+        await server.stop();
+    }
+    return { status: errors.length ? 'FAIL' : 'PASS', errors, details };
+}
+
+if (require.main === module) {
+    verifyRoleMatrix({ apiOnly: process.argv.includes('--api-only') }).then((r) => {
+        require('../support/screenCheck').closeBrowser().finally(() => process.exit(r.status === 'PASS' ? 0 : 1));
+    });
+}
+
+module.exports = { verifyRoleMatrix };

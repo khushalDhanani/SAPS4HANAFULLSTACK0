@@ -78,7 +78,7 @@ describe('Docker Configuration Integrity', () => {
     const text = fs.readFileSync(path.join(rootDir, file), 'utf8');
     expect(text).toMatch(/^APP_ALLOW_ANY_SAP_USER=true$/m);
     expect(text).toMatch(/^APP_DEFAULT_ROLES=Viewer$/m);
-    expect(text).toMatch(/^APP_SAP_ROLE_PREFIX=ZAPP_$/m);
+    expect(text).not.toMatch(/APP_SAP_ROLE_PREFIX/);
     expect(text).toMatch(/^APP_ADMIN_USERS=$/m);
     expect(text).toMatch(/^APP_USER_ROLES=$/m);
     expect(text).toMatch(/^APP_USERS_FILE=$/m);

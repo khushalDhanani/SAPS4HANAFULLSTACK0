@@ -127,8 +127,29 @@ sap.ui.define([
                 isAuthenticated: false,
                 user: null,
                 rememberMe: true,
-                savedUsername: ""
+                savedUsername: "",
+                perm: {}
             });
+            this._setUser(null);
+        },
+
+        /** Sets the signed-in user and the auth>/perm flags the views bind blocked actions to. */
+        _setUser: function (oUser) {
+            this._oModel.setProperty("/user", oUser);
+            var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
+            // Fail closed: without the role helper no action is allowed.
+            this._oModel.setProperty("/perm", (oHelper && typeof oHelper.permissions === "function") ? oHelper.permissions(oUser) : {});
+        },
+
+        /**
+         * Whether the current user may perform an action of AuthUserHelper.ACTION_ROLES.
+         *
+         * @param {string} sAction
+         * @returns {boolean}
+         */
+        can: function (sAction) {
+            var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
+            return Boolean(oHelper && typeof oHelper.can === "function" && oHelper.can(this.getCurrentUser(), sAction));
         },
 
         init: function (oComponent) {
@@ -157,7 +178,7 @@ sap.ui.define([
                         scopes: oResult.scopes || []
                     };
                     that._oModel.setProperty("/isAuthenticated", true);
-                    that._oModel.setProperty("/user", oUserSession);
+                    that._setUser(oUserSession);
                     that.syncModelHeaders();
                     return oUserSession;
                 }
@@ -193,7 +214,7 @@ sap.ui.define([
             var oSession = _storage.load();
             if (oSession && oSession.user && oSession.user.username) {
                 this._oModel.setProperty("/isAuthenticated", true);
-                this._oModel.setProperty("/user", oSession.user);
+                this._setUser(oSession.user);
                 return true;
             }
             return false;
@@ -226,7 +247,7 @@ sap.ui.define([
                     };
                     _storage.save(oUserSession, bRememberMe);
                     that._oModel.setProperty("/isAuthenticated", true);
-                    that._oModel.setProperty("/user", oUserSession);
+                    that._setUser(oUserSession);
                     that._oModel.setProperty("/rememberMe", Boolean(bRememberMe));
                     if (bRememberMe) that._oModel.setProperty("/savedUsername", oUserSession.username);
                     that.syncModelHeaders();
@@ -243,7 +264,7 @@ sap.ui.define([
             }
             var sSaved = _storage.clear();
             this._oModel.setProperty("/isAuthenticated", false);
-            this._oModel.setProperty("/user", null);
+            this._setUser(null);
             this._oModel.setProperty("/savedUsername", sSaved);
             this._sLastSyncedAuthHeader = null;
             this.syncModelHeaders();
@@ -285,27 +306,11 @@ sap.ui.define([
         },
 
         canCreateDelivery: function () {
-            var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
-            if (oHelper && typeof oHelper.canCreateDelivery === "function") {
-                return oHelper.canCreateDelivery(this.getCurrentUser());
-            }
-            return this.hasAnyRole(["SalesRepresentative", "WarehouseClerk", "WarehouseManager", "SalesManager", "Admin"]);
+            return this.can("leCreateDelivery");
         },
 
         canCreateMaintenanceNotification: function () {
-            var oHelper = _resolveHelper(AuthUserHelper, "saps4hana/fiori/service/AuthUserHelper");
-            if (oHelper && typeof oHelper.canCreateMaintenanceNotification === "function") {
-                return oHelper.canCreateMaintenanceNotification(this.getCurrentUser());
-            }
-            return this.hasAnyRole([
-                "Admin",
-                "PurchasingManager",
-                "SalesRepresentative",
-                "SalesManager",
-                "WarehouseClerk",
-                "WarehouseManager",
-                "MaintenanceUser"
-            ]);
+            return this.can("pmCreateNotification");
         }
     });
 

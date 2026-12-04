@@ -25,8 +25,8 @@
             </VBox>
         </content>
         <beginButton>
-            <Button id="huPackSubmit" text="{i18n>huPackSubmit}" type="Emphasized" press=".onSubmitPack"
-                enabled="{= !${huPack>/busy} &amp;&amp; !!${huPack>/material} &amp;&amp; !!${huPack>/quantity} &amp;&amp; !!${huPack>/unit} &amp;&amp; !!${huPack>/plant} &amp;&amp; !!${huPack>/storageLocation} }" />
+            <Button id="huPackSubmit" text="{i18n>huPackSubmit}" type="Emphasized" press=".onSubmitPack" tooltip="{= ${auth>/perm/wmHandlingUnitWrite} === true ? '' : ${i18n>noPerm_wmHandlingUnitWrite} }"
+                enabled="{= ${auth>/perm/wmHandlingUnitWrite} === true &amp;&amp; (!${huPack>/busy} &amp;&amp; !!${huPack>/material} &amp;&amp; !!${huPack>/quantity} &amp;&amp; !!${huPack>/unit} &amp;&amp; !!${huPack>/plant} &amp;&amp; !!${huPack>/storageLocation}) }" />
         </beginButton>
         <endButton>
             <Button id="huPackCancel" text="{i18n>huPackCancel}" press=".onCancelPack" />

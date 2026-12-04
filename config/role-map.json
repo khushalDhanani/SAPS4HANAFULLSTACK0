@@ -9,5 +9,9 @@
   "Z_PURCHASE_GROUP_L3": ["Viewer", "PurchasingManager"],
   "ZWM_WM_ALL": ["Viewer", "WarehouseClerk"],
   "Z_WM_STOCK_ENGG": ["Viewer", "WarehouseClerk"],
-  "Z_F1511A": ["Viewer", "MaintenanceUser"]
+  "Z_SD_DISPATCH": ["Viewer", "WarehouseClerk"],
+  "Z_SD_DISPATCH_ASCL": ["Viewer", "WarehouseClerk"],
+  "Z_F1511A": ["Viewer", "MaintenanceUser"],
+  "Z_PLANT_MAINTENANCE_GROUP_L2": ["Viewer", "MaintenanceUser"],
+  "Z_PM_L2_MECH": ["Viewer", "MaintenanceUser"]
 }
