@@ -457,6 +457,36 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 12:05 IST — Hosted CI on PR #10 + PR #11 combined — PASS (CI)
+
+- **Reason:** Prove the two PRs together turn CI green before merging (user: "Yes, test together").
+- **Executed:** temporary branch `tmp/ci-check-10-11` = `fix/stale-jest-suites` (d43d04ab) + merge of `origin/fix/tar-audit-gate` (1e4f3a20; `WORKSTATUS.md` conflict resolved by keeping both sides' entries); `gh workflow run ci.yml --ref tmp/ci-check-10-11` with the default inputs (SAP validation and full browser E2E off) → run 47273124157 **success**: "Build, Test & Validate" (secret scan, dependency gate, ESLint, UI5 lint, Jest with coverage thresholds, …) success; "Browser E2E, SAP-free suites (PR gate)" success; the two separately controlled SAP jobs skipped. Temporary branch deleted locally and on origin afterwards.
+- **Not verified:** PR #9 on top of both (expected to need `main` merged in after #10 and #11 land).
+- **Next:** user merges #10, then #11; then merge `main` into `fix/role-authorization-audit` (PR #9) and read its CI.
+
+### 2026-12-04 11:45 IST — CI-only Jest failure and `srv/auth` coverage (from PR #10's first CI run) — PARTIAL (local; hosted CI pending)
+
+- **Observed (hosted CI, PR #10, gate now passing):** Jest step failed with the 7 known suites plus `test/unit/tools/checkSapIntegrationDiagnostic.test.js` ("returns a verified valid CA certificate file in actual workspace": `NODE_EXTRA_CA_CERTS` undefined) and `srv/auth` coverage below threshold (branches 79.52% < 81%, lines 88.61% < 90%, statements 86.54% < 87%).
+- **Root cause:** the diagnostic test reads the real workspace's CA bundle; `certs/*` is gitignored, so a CI checkout has none (passes only on a developer machine). The coverage shortfall comes from the failing tests: with all tests passing, `npx jest --runInBand --ci --coverage` reports no threshold failure.
+- **Change:** `test/unit/tools/checkSapIntegrationDiagnostic.test.js` — the workspace test runs only when `certs/ca-bundle.pem` or `~/.sap-certs/s4-dev.pem` exists (`it.skip` otherwise); the isolated-root tests still cover the lookup.
+- **Test decision:** TEST UPDATED — `checkSapIntegrationDiagnostic.test.js`.
+- **Executed:** that suite → 5/5 pass (with and without `certs/ca-bundle.pem`; `~/.sap-certs/s4-dev.pem` exists locally, so the skip path itself was not exercised here); `npx jest --runInBand --ci --coverage` → 271/271 suites, 3,784 passed, 13 skipped, no coverage threshold failure.
+- **Not verified:** the hosted CI run on PR #11.
+
+### 2026-12-04 11:30 IST — The 7 failing Jest suites fixed — PARTIAL (local Jest green; hosted CI not yet run)
+
+- **Reason:** The 7 suites (66 tests) that failed on `main` would turn CI red once the dependency gate passes (PR #10). Root causes inspected before changing anything:
+  - `unansweredSapWrite` (46), `unconfirmedSapResult` (9), `createPurchaseOrderFlow` (3): since `6d46936d` (per-user SAP sign-in) a user request outside `NODE_ENV=test` needs the user's own SAP session (`SapRequestContext.resolveSapAuth`); these production-mode tests had none and got 401 before the logic under test ran. **Test fix:** new `test/integration/support/sapSession.js` creates a session in `sapSessionStore` for the mocked test user (made-up password, SAP is doubled) and sends its `saps4_sid` cookie through `cds.test`'s `defaults.headers`.
+  - `serverLocalConfig` (5): `6d46936d` deliberately stopped putting the shared connection user and password on the local per-service credentials (INFERRED from the commit's purpose). **Test updated** to expect URL and `sap-client` only.
+  - `authAdapter` (1): `6d46936d` dropped "Contact your SAP administrator." from the 403 sign-in message. **Code fix:** hint restored in `srv/integration/s4hana/AuthAdapter.js` (the test is unchanged).
+  - `fioriAccessibility` (1): `selMaintNotifType` and `selMaintNotifPriority` had no name the rule recognises. **Code fix:** i18n placeholders.
+  - `uiConsistency` (1): literal `placeholder="yyyy-MM-dd"` in the PM create view (also a wrong hint, the field shows the medium format) and, found after that, literal priority filter texts `1-Very high` … `4-Low` in the PM list view. **Code fix:** i18n keys.
+- **Files Changed:** `test/integration/support/sapSession.js` (new), `test/integration/unansweredSapWrite.test.js`, `test/integration/unconfirmedSapResult.test.js`, `test/integration/purchase-order/createPurchaseOrderFlow.test.js`, `test/unit/serverLocalConfig.test.js`, `srv/integration/s4hana/AuthAdapter.js`, `app/fiori-app/webapp/modules/pm/maintenance-notification/view/CreateMaintenanceNotification.view.xml`, `.../MaintenanceNotifications.view.xml`, `app/fiori-app/webapp/i18n/i18n.properties`, `i18n_en.properties` (7 keys: `createMaintNotifTypePlaceholder`, `createMaintNotifPriorityPlaceholder`, `createMaintNotifMalfDatePlaceholder`, `maintNotifsPriority1`–`4`), `WORKSTATUS.md`.
+- **Test decision:** TEST UPDATED — the 4 test files above; EXISTING TEST SUFFICIENT for the code fixes (`authAdapter.test.js`, `fioriAccessibility.test.js`, `uiConsistency.test.js`).
+- **Executed:** `npx jest` on `fix/stale-jest-suites` → 271/271 suites, 3,784 passed, 13 skipped, 0 failed; same patch applied on `fix/role-authorization-audit` (PR #9) in a scratch worktree → 273/273 suites, 3,801 passed, 0 failed (worktree removed); `npm run lint` → exit 0; `cd app/fiori-app && npm run lint` → no findings; `git diff --check` → clean.
+- **Not verified:** the PM screens in a browser (only placeholder and filter texts changed; the PM Playwright suites were not run); hosted CI.
+- **Next:** commit on `fix/stale-jest-suites`, push, open a PR to `main`; merge order PR #10 → this → PR #9.
+
 ### 2026-12-04 11:05 IST — `tar` allowlisted in the dependency gate (user decision) — PARTIAL (local; hosted CI not yet run)
 
 - **Reason:** User chose "Allowlist until 2027-01-24" after the investigation below (no `tar` 8-compatible `@sap/cds`; tar 8 override breaks CAP `tar-lib`, `pacote`, `mbt`).

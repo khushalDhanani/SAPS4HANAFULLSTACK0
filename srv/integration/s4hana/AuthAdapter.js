@@ -182,7 +182,7 @@ class AuthAdapter {
         return {
           authenticated: false,
           statusCode: status,
-          message: 'S/4HANA refused this sign-in (HTTP 403). Your SAP account may be locked or missing authorization for /IWFND/CATALOGSERVICE.'
+          message: 'S/4HANA refused this sign-in (HTTP 403). Your SAP account may be locked or missing authorization for /IWFND/CATALOGSERVICE. Contact your SAP administrator.'
         };
       }
 
