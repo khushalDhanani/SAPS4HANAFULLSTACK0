@@ -2,7 +2,7 @@
 
 const cds = require('@sap/cds');
 const { MibLabelAdapter } = require('../../integration/s4hana/wm/MibLabelAdapter');
-const { warehouseScope, assertWarehouseAllowed } = require('./warehouseScope');
+const { warehouseScope, assertWarehouseAllowed } = require('../../auth/scope');
 
 /**
  * CAP Service Implementation for MibLabelService.

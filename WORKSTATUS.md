@@ -16,6 +16,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit step 6: one plant and warehouse scope helper (`srv/auth/scope.js`) — PASS locally, not committed, not pushed (2026-12-04 17:28 IST):** branch `refactor/one-scope-helper` from `main` (`073dd6f4`). Jest 281/281 suites, E2E 7/7. See the Changes Log entry.
 - **Role & authorization fixes H1–H3, M1–M5 (audit 2026-12-04) — PARTIAL locally, not committed, not deployed (2026-12-04 10:25 IST):** PM notification create is limited to `MaintenanceUser`/`Admin`; browser-session roles are re-checked on every request and end after the mapped SAP roles' `TO_DAT`; the UI disables every module write action from one map (`AuthUserHelper.ACTION_ROLES`, checked against CDS `@requires`) with a permission message; prefix (`ZAPP_`) mapping, the `mock` return bypass, the PurchasingManager token default and the development-profile user name are removed. Jest matches the pre-change baseline (same 7 pre-existing failing suites / 66 tests, none role-related); SAP-free E2E `7/7` PASS including the new role matrix (11 API + 6 UI checks). Not verified: live SAP sign-in per role (needs each user's own SAP password), which SAP users fall back to Viewer (needs read-only `AGR_USERS` lookup). Restart `npm start` to load the changes.
 - **Current checkout:** `main` (uncommitted local changes for Option 1 per-user SAP login + `Created By` column on PM Maintenance Notifications List Page).
 - **Per-User SAP Login (Option 1) — PASS locally (verified live SAP PM notification `10049730` created by `KHUSHAL`; 2nd user & OData create test pending user's second SAP login) (2026-12-03 16:43 IST):** Fixed `AuthAdapter.js` login destination lookup and `RfcClient.js` `S4_RFC_DESTINATION_NAME` fallback (`if (missing.length)`) + `applySession(params)` so RFC/BAPI calls use the logged-in user's session credentials. Verified live in Chrome on `http://localhost:4004` signed in as `KHUSHAL`: created SAP notification `10049730` (`TEST KHUSHAL SESSION FIX`), redirected to `#/pm/maintenance-notifications`, and confirmed **Created By = `KHUSHAL`** at the top of the table (zero console/HTTP errors across 95 requests). Added regression test in `test/unit/auth/sapSessionIsolation.test.js` (`7/7` PASS).
@@ -440,6 +441,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Audit step 6 (2026-12-04 17:28 IST):** commit `refactor/one-scope-helper` when the user asks, then push and PR on the user's go. PR #18 (step 5) is open; whichever merges second will need `WORKSTATUS.md` rebased (both add entries at the top). Then audit step 7 (SAP Basis `S_SERVICE` for the app's OData services — outside this repo). Open findings: the T320 plant-to-warehouse pairs are hard-coded in `srv/auth/scope.js` (not verified against SAP); `getPlantContext` lists `*` as a plant for a user whose Plant attribute is `*`.
 - **Sign-in with HTTP 403 on the Gateway catalog (2026-12-04 16:21 IST):** branch `fix/signin-accept-catalog-403`, not committed — sign-in works (user-confirmed); pages show SAP 403 because the user has no `S_SERVICE` for the app services (SAP Basis to assign roles); the 403 message now says "not authorized" (restart `npm start` to load it); then commit and open a PR. Open finding: dashboard metrics cache shared across users.
 - **Role audit follow-up (2026-12-04):** (a) DONE 2026-12-04: PRs #10, #11, #9 merged into `main`; PR #12 (M7) merged into `main` (`52abf9fb`); (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) M6 closed 2026-12-04 (user: Viewer keeps read access to all modules); M7 implemented 2026-12-04 on `fix/m7-plant-scope` (`config/role-scope.json`); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
 - **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
@@ -459,6 +461,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-04 17:28 IST — Audit step 6: one plant and warehouse scope helper — PASS locally (not committed, not pushed)
+- **Also recorded:** PR #17 (step 4) merged into `main` on the user's "Merge PR #17" (merge commit `073dd6f4`; required checks passed on head `b4a3cd34`). Step 5 rebased onto it (`38b71014`), pushed and opened as PR #18 on the user's "Yes, push and PR"; PR #18 CI had not started when last read. The step 5 changes log entry is on that branch, not here.
+- **Branch:** `refactor/one-scope-helper` from `origin/main` (`073dd6f4`); independent of step 5. Not committed.
+- **Decision (user):** "Audit step 6", then "Approve plan" (delete the old files, no pointer files).
+- **CHANGED:**
+  - `srv/auth/scope.js` (new) — the one helper: `ownPlants`, `plantScope`, `plantContext`, `applyPlantScope`, `isPlantAllowed`, `assertPlantsInScope`, `warehouseScope`, `isWarehouseAllowed`, `assertWarehouseAllowed`, `DEFAULT_PLANT_TO_WAREHOUSE`. Rules and messages copied unchanged.
+  - Removed: `srv/wm/handling-unit/plantScope.js`, `srv/wm/readScope.js`, `srv/wm/mib-label/warehouseScope.js` (no remaining import in `srv/`, `test/`, `app/`, `tools/`).
+  - Callers: WM handling-unit, quarantine-label and MIB services; LE outbound-delivery handler; `OutboundDeliveryOrdersDue.js` (the `try`-loaded WM import and its copied fallback rule, which ignored `*`, removed; own plants via `ownPlants`); `OutboundDeliveryShippingPoints.js` (first plant now trimmed and upper-cased — the only behaviour change); the two identical `getPlantContext` handlers now call `plantContext`.
+  - Comments in `srv/auth/roleScope.js` and `srv/auth/sessionCookie.js`; docs `docs/architecture/sign-in-and-roles.md`.
+  - Tests: `test/unit/wm/plantScope.test.js` → `test/unit/auth/scopePlants.test.js`, `test/unit/wm/readScope.test.js` → `test/unit/auth/scopeReads.test.js` (imports only); `roleScope.test.js`, `mibLabelAuthorization.test.js` imports; new `scopeOneHelper.test.js` (no other `srv/` file reads Plant/Warehouse attributes, old files gone, `ownPlants`, `plantContext`, shipping points use the clean plant).
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+- **VALIDATION:**
+  - Baseline before the change: WM, LE, roleScope and integration suites 71/71, 1030 tests passed.
+  - After: `npx jest --runInBand` 281/281 suites, 3845 passed, 13 skipped; WM+LE+auth+integration 95/95 suites, 1394 tests.
+  - `npx eslint .` exit 0; `npm run scan:secrets` 0; `git diff --check` clean; `cds build --production` OK (`srv/auth/scope.js` shipped, old files absent).
+  - `npm run test:e2e:sap-free` 7/7 PASS, including the plant-scope refusals (clerk of 1130 refused for plant 1120 HU pack and delivery without reference; refused when the plant cannot be read; clerk with no plant refused).
+  - No SAP call. UI not changed (ui5lint not needed).
+- **NOT VERIFIED:** live SAP users per plant.
+- **FINDINGS (not changed):** (1) the T320 plant-to-warehouse pairs (`1120`, `1000` → `W01`) are hard-coded and not verified against SAP; they belong in configuration; (2) `getPlantContext` lists `*` as a plant for a non-Admin whose Plant attribute is `*` (behaviour kept as it was).
+- **NEXT:** commit when the user asks; push and PR on the user's go; audit step 7.
 
 ### 2026-12-04 16:59 IST — Audit step 4: one permission source for UI and backend — PASS locally (not committed, not pushed)
 - **Also recorded:** PR #16 (`fix/module-permission-gaps` → `main`: sign-in fixes `f192e7be`, `619f286d` and audit steps 1–3 `1795a669`) opened 2026-12-04 after the user's explicit "Push and open PR"; hosted CI "Build, Test & Validate" pending when last read; not merged.

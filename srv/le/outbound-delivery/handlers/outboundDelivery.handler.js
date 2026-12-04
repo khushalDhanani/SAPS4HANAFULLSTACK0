@@ -2,7 +2,7 @@ const LOG = require('../../../common/logger')('outbound-delivery');
 const outboundDeliveryAdapter = require('../../../integration/s4hana/le/outbound-delivery/OutboundDeliveryAdapter');
 const deliveryNoRefAdapter = require('../../../integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter');
 const { applyPaging, extractFilterParam, extractIfMatch } = require('../../../common/filterUtils');
-const { plantScope, isPlantAllowed, assertPlantsInScope } = require('../../../wm/readScope');
+const { plantScope, plantContext, isPlantAllowed, assertPlantsInScope } = require('../../../auth/scope');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 
 /** SAP posts by delivery number, so the plants on the delivery decide. */
@@ -155,11 +155,7 @@ function registerOutboundDeliveryHandlers(srv) {
 
   // Function getPlantContext: the user's plants for the worklist plant selector. Same scope the adapter enforces;
   // an Admin (unrestricted) may still have a Plant attribute, which pre-selects it.
-  srv.on('getPlantContext', (req) => {
-    const scope = plantScope(req.user);
-    const own = [].concat(req.user?.attr?.Plant || []).map((p) => String(p).trim().toUpperCase()).filter(Boolean);
-    return { plants: scope === null ? own : scope, unrestricted: scope === null };
-  });
+  srv.on('getPlantContext', (req) => plantContext(req.user));
 
   // 6. Function getOrdersDueMetrics: counts over the full due set (same SAP read as the worklist, unpaged)
   srv.on('getOrdersDueMetrics', async (req) => {

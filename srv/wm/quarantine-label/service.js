@@ -1,6 +1,6 @@
 const cds = require('@sap/cds');
 const QuarantineLabelAdapter = require('../../integration/s4hana/wm/QuarantineLabelAdapter');
-const plantScope = require('../handling-unit/plantScope');
+const { plantScope, plantContext } = require('../../auth/scope');
 const { addPageCheck } = require('./labelOutput');
 
 /** Thin CAP binding; validation, plant authorization and the SAP calls live in QuarantineLabelAdapter. */
@@ -37,11 +37,7 @@ module.exports = class QuarantineLabelService extends cds.ApplicationService {
       }
     });
     // The user's plants for the selector; an Admin (unrestricted) may still have a Plant attribute, which pre-selects it
-    this.on('getPlantContext', (req) => {
-      const scope = plantScope(req.user);
-      const own = [].concat(req.user?.attr?.Plant || []).map((p) => String(p).trim().toUpperCase()).filter(Boolean);
-      return { plants: scope === null ? own : scope, unrestricted: scope === null };
-    });
+    this.on('getPlantContext', (req) => plantContext(req.user));
     return super.init();
   }
 };

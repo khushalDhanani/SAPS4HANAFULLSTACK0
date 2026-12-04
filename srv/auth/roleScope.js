@@ -4,7 +4,7 @@
  * Plant and warehouse scope of a user who signs in with SAP, from config/role-scope.json (audit item M7).
  *
  * The file names, per SAP role, the plants (WERKS) and warehouse numbers (LGNUM) its holders may see in the plant- and
- * warehouse-scoped screens (srv/wm/handling-unit/plantScope.js, srv/wm/mib-label/warehouseScope.js). "*" means every
+ * warehouse-scoped screens (srv/auth/scope.js). "*" means every
  * plant or warehouse, as in SAP. A user's scope is the union over the SAP roles valid today; a role that is not in the
  * file adds nothing, so a user with no listed role has no plant or warehouse (fail closed). Admin is unrestricted
  * regardless (plantScope / warehouseScope).
