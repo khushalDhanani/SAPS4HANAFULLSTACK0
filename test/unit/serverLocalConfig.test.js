@@ -40,14 +40,13 @@ describe('Unit: server.js local S/4 connection setup', () => {
         expect(cds.middlewares.before).toContain(require('../../srv/auth/basicAuthThrottle'));
     });
 
-    it.each(SERVICES)('gives %s its own URL and the shared logon', (service) => {
+    // Per-user SAP sign-in (6d46936d): a service call uses the signed-in user's own SAP session, so the shared
+    // connection user's name and password are not put on the services.
+    it.each(SERVICES)('gives %s its own URL and the SAP client, without the shared logon', (service) => {
         const required = cds.env.requires[service];
 
         expect(required.credentials).toEqual({
             url: `https://sap-host.invalid:44300/sap/opu/odata/sap/${service}`,
-            authentication: 'BasicAuthentication',
-            username: 'test-user',
-            password: 'test-password',
             headers: { 'sap-client': '999' }
         });
         expect(required.kind).toBe('odata-v2');

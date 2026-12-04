@@ -100,10 +100,10 @@
                                 change=".onFilterChange"
                                 tooltip="{i18n>maintNotifsColPriority}">
                                 <core:Item key="" text="{i18n>maintNotifsAllPriorities}" />
-                                <core:Item key="1" text="1-Very high" />
-                                <core:Item key="2" text="2-High" />
-                                <core:Item key="3" text="3-Medium" />
-                                <core:Item key="4" text="4-Low" />
+                                <core:Item key="1" text="{i18n>maintNotifsPriority1}" />
+                                <core:Item key="2" text="{i18n>maintNotifsPriority2}" />
+                                <core:Item key="3" text="{i18n>maintNotifsPriority3}" />
+                                <core:Item key="4" text="{i18n>maintNotifsPriority4}" />
                                 <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
                             </Select>
                             <Button

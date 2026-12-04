@@ -5,6 +5,8 @@ const draftResponse = require('../../fixtures/purchase-order/draftResponse.json'
 const activationResponse = require('../../fixtures/purchase-order/activationResponse.json');
 const cdsTest = cds.test(__dirname + '/../../../');
 cdsTest.defaults.auth = { username: 'khushal', password: '' };
+// Production mode needs the user's own SAP session to reach (the doubled) SAP.
+require('../support/sapSession').useSapSession(cdsTest);
 const { POST } = cdsTest;
 
 // Browser-side service -> real CAP action -> real adapter, with only the S/4 HTTP call doubled.
