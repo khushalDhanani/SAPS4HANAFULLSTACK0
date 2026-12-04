@@ -124,6 +124,43 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
   });
 });
 
+describe('srv/auth/permissions.json "routes" covers every UI5 route (audit step 5)', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(WEBAPP, 'manifest.json'), 'utf8'));
+  const routeNames = manifest['sap.ui5'].routing.routes.map((r) => r.name);
+
+  test('every manifest route is in the file, and every route in the file exists', () => {
+    expect(Object.keys(PERMISSIONS.routes).sort()).toEqual([...routeNames].sort());
+  });
+
+  test('only login, the empty hash and the dashboard are open to any signed-in user', () => {
+    expect(Object.keys(PERMISSIONS.routes).filter((r) => PERMISSIONS.routes[r].open).sort()).toEqual(['dashboard', 'default', 'login']);
+  });
+
+  test('every side navigation section of a page exists in the shell', () => {
+    const appView = fs.readFileSync(path.join(WEBAPP, 'view/App.view.xml'), 'utf8');
+    for (const r of Object.values(PERMISSIONS.routes).filter((e) => !e.open)) {
+      expect({ section: r.section, inNav: appView.includes(`visible="{auth>/section/${r.section}}"`) }).toEqual({ section: r.section, inNav: true });
+    }
+  });
+
+  test('every dashboard tile or button that opens a page is bound to that page permission', () => {
+    const controller = fs.readFileSync(path.join(ROOT, 'app/fiori-app/webapp/controller/Dashboard.controller.js'), 'utf8');
+    const handlerRoute = {};
+    for (const m of controller.matchAll(/(onNavigateTo\w+): function \(\) \{ this\.getOwnerComponent\(\)\.getRouter\(\)\.navTo\("(\w+)"\)/g)) handlerRoute[m[1]] = m[2];
+    const view = fs.readFileSync(path.join(ROOT, 'app/fiori-app/webapp/view/Dashboard.view.xml'), 'utf8');
+    const unbound = [];
+    let checked = 0;
+    for (const m of view.matchAll(/<(?:GenericTile|Button)\b[^<]*?press="\.(onNavigateTo\w+)"[^<]*/g)) {
+      const route = handlerRoute[m[1]];
+      if (!route) continue;
+      checked++;
+      if (!m[0].includes(`\${auth>/route/${route}}`) && !m[0].includes(`{auth>/route/${route}}`)) unbound.push(`${m[1]} -> ${route}`);
+    }
+    expect(checked).toBeGreaterThan(15);
+    expect(unbound).toEqual([]);
+  });
+});
+
 describe('the UI takes the write roles from the backend', () => {
   const helper = loadHelper();
 
@@ -149,6 +186,24 @@ describe('the UI takes the write roles from the backend', () => {
     expect(helper.can({ scopes: ['Admin'] }, 'notAnAction')).toBe(false);
     for (const action of Object.keys(PERMISSIONS.actions)) expect(helper.can({ scopes: ['$XSAPPNAME.Admin'] }, action)).toBe(true);
     expect(Object.values(helper.permissions({ scopes: ['Viewer'] })).every((v) => v === false)).toBe(true);
+
+    // Page permissions (audit step 5): the UI opens a page only for the roles getRouteAccess() gives it.
+    expect(helper.canOpenRoute({ scopes: ['Admin'] }, 'purchaseOrders')).toBe(false); // not loaded yet: fail closed
+    const routes = await registered.getRouteAccess({});
+    helper.setRouteAccess(routes);
+    const viewer = { scopes: ['$XSAPPNAME.Viewer'] };
+    const logsOnly = { scopes: ['SapLogsReader'] };
+    expect(helper.canOpenRoute(viewer, 'purchaseOrders')).toBe(true);
+    expect(helper.canOpenRoute(viewer, 'createPurchaseOrder')).toBe(false);
+    expect(helper.canOpenRoute(viewer, 'wmQuarantineLabels')).toBe(false);
+    expect(helper.canOpenRoute({ scopes: ['WarehouseClerk'] }, 'wmQuarantineLabels')).toBe(true);
+    expect(helper.canOpenRoute(viewer, 'notARoute')).toBe(false);
+    expect(helper.canOpenRoute(logsOnly, 'dashboard')).toBe(true);
+    expect(helper.canOpenRoute(null, 'dashboard')).toBe(false);
+    expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, ewm: false, pm: false });
+    expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, ewm: true, pm: true });
+    expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, ewm: false, pm: true });
+    for (const r of routes) expect(helper.canOpenRoute({ scopes: ['Admin'] }, r.route)).toBe(true);
     jest.restoreAllMocks();
   });
 

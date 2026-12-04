@@ -133,16 +133,19 @@ describe('App shell sidebar', () => {
     expect(toolPage.setSideExpanded).not.toHaveBeenCalled();
   });
 
-  test('Administration is an Admin-only group holding User Master, with i18n texts', () => {
+  // Audit step 5 (2026-12-04): the group also holds SAP Logs, so it shows for Admin and SapLogsReader; User Master
+  // inside it stays Admin-only.
+  test('Administration is a group for Admin and SapLogsReader holding an Admin-only User Master, with i18n texts', () => {
     const webapp = path.join(__dirname, '../../../app/fiori-app/webapp');
     const view = fs.readFileSync(path.join(webapp, 'view/App.view.xml'), 'utf8');
     const group = view.match(/<tnt:NavigationListItem id="sideNavAdministration"([^\n]*)>\s*<tnt:items>([\s\S]*?)<\/tnt:items>/);
     expect(group).not.toBeNull();
     expect(group[1]).toContain('selectable="false"');
-    expect(group[1]).toContain("visible=\"{path: 'auth>/user/scopes', formatter: '.isAdmin'}\"");
+    expect(group[1]).toContain("visible=\"{path: 'auth>/user/scopes', formatter: '.canReadLogs'}\"");
     expect(group[1]).toContain('text="{i18n>tabAdminTitle}"');
     expect(group[2]).toContain('id="sideNavUserMaster" key="user-master"');
     expect(group[2]).toContain('text="{i18n>tabUserMasterTitle}"');
+    expect(group[2]).toMatch(/id="sideNavUserMaster"[^\n]*visible="\{path: 'auth>\/user\/scopes', formatter: '\.isAdmin'\}"/);
     expect(view.split('id="sideNavUserMaster"')).toHaveLength(2);
     ['i18n.properties', 'i18n_en.properties'].forEach((file) => {
       const bundle = fs.readFileSync(path.join(webapp, 'i18n', file), 'utf8');

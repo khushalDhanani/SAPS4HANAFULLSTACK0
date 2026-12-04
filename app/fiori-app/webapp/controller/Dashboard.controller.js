@@ -137,7 +137,8 @@ sap.ui.define([
             var sSection = oEvent ? oEvent.getParameter("arguments").section : "";
             var bAllowed = sSection === "user-master" ? AuthService.hasAnyRole(["Admin"]) :
                 sSection === "sap-logs" ? AuthService.hasAnyRole(["Admin", "SapLogsReader"]) :
-                SECTIONS.indexOf(sSection) !== -1;
+                // A module section opens only when the user may open at least one of its pages (auth>/section, audit step 5).
+                (SECTIONS.indexOf(sSection) !== -1 && this.getOwnerComponent().getModel("auth").getProperty("/section/" + sSection) === true);
             this.getView().getModel("dashboardView").setProperty("/selectedTab", bAllowed ? sSection : "overview");
             if (sSection === "user-master" && bAllowed && !this._bAdminUsersLoaded) {
                 this._loadAdminUsers();

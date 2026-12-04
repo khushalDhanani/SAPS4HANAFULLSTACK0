@@ -135,6 +135,78 @@ sap.ui.define([], function () {
         },
 
         /**
+         * Every UI route with its dashboard section and the roles that may open its page, received from the backend
+         * (AuthService.getRouteAccess(), computed from srv/auth/permissions.json). An empty roles list means any
+         * signed-in user. Empty until loaded: every route is then refused (fail closed). The backend enforces anyway.
+         */
+        ROUTE_ACCESS: {},
+
+        /**
+         * Replaces ROUTE_ACCESS with the list from the backend.
+         *
+         * @param {Array<{route: string, section: string, roles: string[]}>} aEntries
+         */
+        setRouteAccess: function (aEntries) {
+            var oAccess = {};
+            (Array.isArray(aEntries) ? aEntries : []).forEach(function (oEntry) {
+                if (oEntry && typeof oEntry.route === "string" && Array.isArray(oEntry.roles)) {
+                    oAccess[oEntry.route] = {
+                        section: typeof oEntry.section === "string" ? oEntry.section : "",
+                        roles: oEntry.roles.filter(function (r) { return typeof r === "string"; })
+                    };
+                }
+            });
+            this.ROUTE_ACCESS = oAccess;
+        },
+
+        /**
+         * Whether the signed-in user may open the page of a route. An unknown route is refused (fail closed).
+         *
+         * @param {object} oUser
+         * @param {string} sRoute
+         * @returns {boolean}
+         */
+        canOpenRoute: function (oUser, sRoute) {
+            var oEntry = Object.prototype.hasOwnProperty.call(this.ROUTE_ACCESS, sRoute) ? this.ROUTE_ACCESS[sRoute] : null;
+            if (!oEntry || !oUser) {
+                return false;
+            }
+            return oEntry.roles.length === 0 || this.hasAnyRole(oUser, oEntry.roles);
+        },
+
+        /**
+         * Every route of ROUTE_ACCESS with whether the user may open it, for the auth>/route model binding.
+         *
+         * @param {object} oUser
+         * @returns {Object.<string, boolean>}
+         */
+        routes: function (oUser) {
+            var that = this, oRoutes = {};
+            Object.keys(this.ROUTE_ACCESS).forEach(function (sRoute) {
+                oRoutes[sRoute] = that.canOpenRoute(oUser, sRoute);
+            });
+            return oRoutes;
+        },
+
+        /**
+         * Every dashboard section of ROUTE_ACCESS with whether the user may open at least one of its pages, for the
+         * auth>/section model binding (side navigation and dashboard sections).
+         *
+         * @param {object} oUser
+         * @returns {Object.<string, boolean>}
+         */
+        sections: function (oUser) {
+            var that = this, oSections = {};
+            Object.keys(this.ROUTE_ACCESS).forEach(function (sRoute) {
+                var sSection = that.ROUTE_ACCESS[sRoute].section;
+                if (sSection) {
+                    oSections[sSection] = oSections[sSection] === true || that.canOpenRoute(oUser, sRoute);
+                }
+            });
+            return oSections;
+        },
+
+        /**
          * Convenience helper to determine whether current user can create deliveries.
          *
          * @param {object} oUser

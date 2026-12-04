@@ -20,6 +20,15 @@ service AuthService {
         roles  : array of String;
     };
 
+    // Every UI route with the app roles that may open its page (empty roles: any signed-in user), computed from
+    // srv/auth/permissions.json: the UI sends a user who may not open a page back to the dashboard and hides its
+    // tiles. Contains no user data. The CDS @requires of the services still enforce every request.
+    function getRouteAccess() returns array of {
+        route   : String;
+        section : String;
+        roles   : array of String;
+    };
+
     // Custom login action — strictly gated to local development when dev issuer is opted-in.
     // Disabled in deployed environments (HTTP 403) where XSUAA is enforced.
     action login(username : String, password : String) returns {

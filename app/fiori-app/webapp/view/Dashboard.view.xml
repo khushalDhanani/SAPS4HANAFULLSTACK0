@@ -41,7 +41,7 @@
                                     expanded="true">
                                     <HBox wrap="Wrap" alignItems="Center" class="dashboardTileContainer">
                                         <GenericTile
-                                            id="tileModuleMM"
+                                            id="tileModuleMM" visible="{auth>/route/purchaseOrders}"
                                             header="{i18n>dashboardModuleMM}"
                                             subheader="{i18n>dashboardModuleMMSub}"
                                             press=".onNavigateToPurchaseOrders"
@@ -53,7 +53,7 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileModuleSuppliers"
+                                            id="tileModuleSuppliers" visible="{auth>/route/purchaseOrders}"
                                             header="{i18n>dashboardKpiSuppliers}"
                                             subheader="{i18n>dashboardKpiSuppliersDesc}"
                                             press=".onNavigateToPurchaseOrders"
@@ -65,7 +65,7 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileOverviewSD"
+                                            id="tileOverviewSD" visible="{auth>/section/sd}"
                                             header="{i18n>tabSDTitle}"
                                             subheader="{i18n>dashOpenSalesOrders}"
                                             press=".onSelectTabSD"
@@ -77,7 +77,7 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileOverviewCreateSalesOrder"
+                                            id="tileOverviewCreateSalesOrder" state="{= ${auth>/route/createSalesOrder} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }"
                                             header="{i18n>dashCreateSalesOrder}"
                                             subheader="{i18n>dashNewOrderVA01}"
                                             press=".onNavigateToCreateSalesOrder"
@@ -88,7 +88,7 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileOverviewEWM"
+                                            id="tileOverviewEWM" visible="{auth>/section/ewm}"
                                             header="{i18n>tabEWMTitle}"
                                             subheader="{i18n>dashWarehouses}"
                                             press=".onSelectTabEWM"
@@ -100,7 +100,7 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileOverviewOrdersDueForDelivery"
+                                            id="tileOverviewOrdersDueForDelivery" visible="{auth>/route/ordersDueForDelivery}"
                                             header="{i18n>tileOrdersDueForDeliveryTitle}"
                                             subheader="{i18n>tileOrdersDueForDeliverySub}"
                                             press=".onNavigateToOrdersDueForDelivery"
@@ -112,7 +112,7 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileOverviewCustomerInvoices"
+                                            id="tileOverviewCustomerInvoices" visible="{auth>/route/customerInvoices}"
                                             header="{i18n>tileCustomerInvoicesTitle}"
                                             subheader="{i18n>tileCustomerInvoicesSub}"
                                             press=".onNavigateToCustomerInvoices"
@@ -124,7 +124,7 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileOverviewCustomerReturns"
+                                            id="tileOverviewCustomerReturns" visible="{auth>/route/customerReturns}"
                                             header="{i18n>tileCustomerReturnsTitle}"
                                             subheader="{i18n>tileCustomerReturnsSub}"
                                             press=".onNavigateToCustomerReturns"
@@ -149,18 +149,18 @@
                                         <Text text="{i18n>tabMMSubheading}" class="textMuted" />
                                     </VBox>
                                     <HBox wrap="Wrap" class="sapUiTinyMarginBottom dashboardTabActions">
-                                        <Button id="btnMMCreatePO" text="{i18n>dashboardModuleMMCreate}" icon="sap-icon://add" type="Emphasized" press=".onNavigateToCreatePO" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
-                                        <Button id="btnMMManagePOs" text="{i18n>dashboardModuleMMAction}" icon="sap-icon://open-folder" type="Default" press=".onNavigateToPurchaseOrders" class="sapUiTinyMarginBottom" />
+                                        <Button id="btnMMCreatePO" enabled="{= ${auth>/route/createPurchaseOrder} === true }" tooltip="{= ${auth>/route/createPurchaseOrder} === true ? '' : ${i18n>noPerm_mmCreatePurchaseOrder} }" text="{i18n>dashboardModuleMMCreate}" icon="sap-icon://add" type="Emphasized" press=".onNavigateToCreatePO" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+                                        <Button id="btnMMManagePOs" visible="{auth>/route/purchaseOrders}" text="{i18n>dashboardModuleMMAction}" icon="sap-icon://open-folder" type="Default" press=".onNavigateToPurchaseOrders" class="sapUiTinyMarginBottom" />
                                     </HBox>
                                 </HBox>
 
                                 <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
-                                    <GenericTile id="tileMMActivePOs" header="{i18n>dashboardModuleMM}" subheader="{i18n>dashboardModuleMMSub}" press=".onNavigateToPurchaseOrders" state="{path: 'dashboardView>/totalCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileMMActivePOs" visible="{auth>/route/purchaseOrders}" header="{i18n>dashboardModuleMM}" subheader="{i18n>dashboardModuleMMSub}" press=".onNavigateToPurchaseOrders" state="{path: 'dashboardView>/totalCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashboardKpiActivePOs}">
                                             <NumericContent value="{path: 'dashboardView>/totalCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileMMSuppliers" header="{i18n>dashboardKpiSuppliers}" subheader="{i18n>dashboardKpiSuppliersDesc}" press=".onNavigateToPurchaseOrders" state="{path: 'dashboardView>/supplierCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileMMSuppliers" visible="{auth>/route/purchaseOrders}" header="{i18n>dashboardKpiSuppliers}" subheader="{i18n>dashboardKpiSuppliersDesc}" press=".onNavigateToPurchaseOrders" state="{path: 'dashboardView>/supplierCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashSuppliers}">
                                             <NumericContent value="{path: 'dashboardView>/supplierCount', formatter: '.formatMetricValue'}" icon="sap-icon://supplier" valueColor="Neutral" />
                                         </TileContent>
@@ -178,47 +178,47 @@
                                 </VBox>
 
                                 <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
-                                    <GenericTile id="tileSDOpenOrders" header="{i18n>dashOpenSalesOrders}" subheader="{i18n>dashNotFullyProcessed}" press=".onNavigateToSalesOrders" state="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDOpenOrders" visible="{auth>/route/salesOrders}" header="{i18n>dashOpenSalesOrders}" subheader="{i18n>dashNotFullyProcessed}" press=".onNavigateToSalesOrders" state="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashOrders}">
                                             <NumericContent value="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDTotalOrders" header="{i18n>dashAllSalesOrders}" subheader="{i18n>dashSalesOrderWorklist}" press=".onNavigateToSalesOrders" state="{path: 'dashboardView>/totalSalesOrderCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDTotalOrders" visible="{auth>/route/salesOrders}" header="{i18n>dashAllSalesOrders}" subheader="{i18n>dashSalesOrderWorklist}" press=".onNavigateToSalesOrders" state="{path: 'dashboardView>/totalSalesOrderCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashOrders}">
                                             <NumericContent value="{path: 'dashboardView>/totalSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-document" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDCreateOrder" header="{i18n>dashCreateSalesOrder}" subheader="{i18n>dashNewSalesOrderVA01}" press=".onNavigateToCreateSalesOrder" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDCreateOrder" state="{= ${auth>/route/createSalesOrder} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }" header="{i18n>dashCreateSalesOrder}" subheader="{i18n>dashNewSalesOrderVA01}" press=".onNavigateToCreateSalesOrder" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashAction}">
                                             <NumericContent icon="sap-icon://add" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDInquiries" header="{i18n>dashSalesInquiries}" subheader="{i18n>dashManageSalesInquiries}" press=".onNavigateToSalesInquiries" state="{path: 'dashboardView>/salesInquiryCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDInquiries" visible="{auth>/route/salesInquiries}" header="{i18n>dashSalesInquiries}" subheader="{i18n>dashManageSalesInquiries}" press=".onNavigateToSalesInquiries" state="{path: 'dashboardView>/salesInquiryCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashInquiries}">
                                             <NumericContent value="{path: 'dashboardView>/salesInquiryCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer-and-supplier" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDCreateInquiry" header="{i18n>dashCreateInquiry}" subheader="{i18n>dashNewSalesInquiry}" press=".onNavigateToCreateSalesInquiry" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDCreateInquiry" state="{= ${auth>/route/createSalesInquiry} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesInquiry} === true ? '' : ${i18n>noPerm_sdCreateSalesInquiry} }" header="{i18n>dashCreateInquiry}" subheader="{i18n>dashNewSalesInquiry}" press=".onNavigateToCreateSalesInquiry" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashAction}">
                                             <NumericContent icon="sap-icon://add" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDCustomers" header="{i18n>dashCustomers}" subheader="{i18n>dashSalesCustomers}" state="{path: 'dashboardView>/customerCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDCustomers" visible="{auth>/route/salesOrders}" header="{i18n>dashCustomers}" subheader="{i18n>dashSalesCustomers}" state="{path: 'dashboardView>/customerCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashCustomers}">
                                             <NumericContent value="{path: 'dashboardView>/customerCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDOrdersDueForDelivery" header="{i18n>tileOrdersDueForDeliveryTitle}" subheader="{i18n>tileOrdersDueForDeliverySub}" press=".onNavigateToOrdersDueForDelivery" state="{path: 'dashboardView>/ordersDueCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDOrdersDueForDelivery" visible="{auth>/route/ordersDueForDelivery}" header="{i18n>tileOrdersDueForDeliveryTitle}" subheader="{i18n>tileOrdersDueForDeliverySub}" press=".onNavigateToOrdersDueForDelivery" state="{path: 'dashboardView>/ordersDueCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileOrdersDueForDeliveryUnit}">
                                             <NumericContent value="{path: 'dashboardView>/ordersDueCount', formatter: '.formatMetricValue'}" icon="sap-icon://shipping-status" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDCustomerInvoices" header="{i18n>tileCustomerInvoicesTitle}" subheader="{i18n>tileCustomerInvoicesSub}" press=".onNavigateToCustomerInvoices" state="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDCustomerInvoices" visible="{auth>/route/customerInvoices}" header="{i18n>tileCustomerInvoicesTitle}" subheader="{i18n>tileCustomerInvoicesSub}" press=".onNavigateToCustomerInvoices" state="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileCustomerInvoicesUnit}">
                                             <NumericContent value="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatMetricValue'}" icon="sap-icon://money-bills" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDCustomerReturns" header="{i18n>tileCustomerReturnsTitle}" subheader="{i18n>tileCustomerReturnsSub}" press=".onNavigateToCustomerReturns" state="{path: 'dashboardView>/customerReturnCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDCustomerReturns" visible="{auth>/route/customerReturns}" header="{i18n>tileCustomerReturnsTitle}" subheader="{i18n>tileCustomerReturnsSub}" press=".onNavigateToCustomerReturns" state="{path: 'dashboardView>/customerReturnCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileCustomerReturnsUnit}">
                                             <NumericContent value="{path: 'dashboardView>/customerReturnCount', formatter: '.formatMetricValue'}" icon="sap-icon://undo" valueColor="Neutral" />
                                         </TileContent>
@@ -240,22 +240,22 @@
 
 
                                 <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
-                                    <GenericTile id="tileHandlingUnits" header="{i18n>huTitle}" subheader="{i18n>huTileSub}" press=".onNavigateToHandlingUnits" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileHandlingUnits" visible="{auth>/route/wmHandlingUnits}" header="{i18n>huTitle}" subheader="{i18n>huTileSub}" press=".onNavigateToHandlingUnits" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>huTileUnit}">
                                             <NumericContent icon="sap-icon://pallet" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tilePackingInstructions" header="{i18n>piTitle}" subheader="{i18n>piTileSub}" press=".onNavigateToPackingInstructions" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tilePackingInstructions" visible="{auth>/route/wmPackingInstructions}" header="{i18n>piTitle}" subheader="{i18n>piTileSub}" press=".onNavigateToPackingInstructions" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>huTileUnit}">
                                             <NumericContent icon="sap-icon://product" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileQuarantineLabels" header="{i18n>qlTitle}" subheader="{i18n>qlTileSub}" press=".onNavigateToQuarantineLabels" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileQuarantineLabels" visible="{auth>/route/wmQuarantineLabels}" header="{i18n>qlTitle}" subheader="{i18n>qlTileSub}" press=".onNavigateToQuarantineLabels" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>qlTileUnit}">
                                             <NumericContent icon="sap-icon://print" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileMibLabel" header="{i18n>mibTileTitle}" subheader="{i18n>mibTileSub}" press=".onNavigateToMibLabel" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileMibLabel" visible="{auth>/route/wmMibLabel}" header="{i18n>mibTileTitle}" subheader="{i18n>mibTileSub}" press=".onNavigateToMibLabel" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>mibTileUnit}">
                                             <NumericContent icon="sap-icon://bar-code" valueColor="Neutral" />
                                         </TileContent>
@@ -273,7 +273,7 @@
                                 </VBox>
                                 <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
                                     <GenericTile
-                                        id="tileMaintOrders"
+                                        id="tileMaintOrders" visible="{auth>/route/maintenanceOrders}"
                                         header="{i18n>tileMaintOrdersTitle}"
                                         subheader="{i18n>tileMaintOrdersSub}"
                                         press=".onNavigateToMaintenanceOrders"
@@ -284,7 +284,7 @@
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile
-                                        id="tileMaintNotifs"
+                                        id="tileMaintNotifs" visible="{auth>/route/maintenanceNotifications}"
                                         header="{i18n>tileMaintNotifsTitle}"
                                         subheader="{i18n>tileMaintNotifsSub}"
                                         press=".onNavigateToMaintNotifs"
