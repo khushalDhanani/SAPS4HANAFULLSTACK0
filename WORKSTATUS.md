@@ -457,6 +457,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 11:45 IST — CI-only Jest failure and `srv/auth` coverage (from PR #10's first CI run) — PARTIAL (local; hosted CI pending)
+
+- **Observed (hosted CI, PR #10, gate now passing):** Jest step failed with the 7 known suites plus `test/unit/tools/checkSapIntegrationDiagnostic.test.js` ("returns a verified valid CA certificate file in actual workspace": `NODE_EXTRA_CA_CERTS` undefined) and `srv/auth` coverage below threshold (branches 79.52% < 81%, lines 88.61% < 90%, statements 86.54% < 87%).
+- **Root cause:** the diagnostic test reads the real workspace's CA bundle; `certs/*` is gitignored, so a CI checkout has none (passes only on a developer machine). The coverage shortfall comes from the failing tests: with all tests passing, `npx jest --runInBand --ci --coverage` reports no threshold failure.
+- **Change:** `test/unit/tools/checkSapIntegrationDiagnostic.test.js` — the workspace test runs only when `certs/ca-bundle.pem` or `~/.sap-certs/s4-dev.pem` exists (`it.skip` otherwise); the isolated-root tests still cover the lookup.
+- **Test decision:** TEST UPDATED — `checkSapIntegrationDiagnostic.test.js`.
+- **Executed:** that suite → 5/5 pass (with and without `certs/ca-bundle.pem`; `~/.sap-certs/s4-dev.pem` exists locally, so the skip path itself was not exercised here); `npx jest --runInBand --ci --coverage` → 271/271 suites, 3,784 passed, 13 skipped, no coverage threshold failure.
+- **Not verified:** the hosted CI run on PR #11.
+
 ### 2026-12-04 11:30 IST — The 7 failing Jest suites fixed — PARTIAL (local Jest green; hosted CI not yet run)
 
 - **Reason:** The 7 suites (66 tests) that failed on `main` would turn CI red once the dependency gate passes (PR #10). Root causes inspected before changing anything:
