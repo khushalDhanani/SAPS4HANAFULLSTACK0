@@ -225,4 +225,67 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             soSrv.tx({ user: maintUser }).send('createSalesOrder', {})
         ).rejects.toMatchObject({ code: 403 });
     });
+
+    describe('notification types limited by the SAP check at sign-in (user attributes from the SAP session)', () => {
+        const helps = {
+            notificationTypes: [
+                { code: 'BD', name: 'Breakdown', priorityType: 'PM' },
+                { code: 'I1', name: 'Internal', priorityType: '' },
+                { code: 'M1', name: 'Maintenance Request', priorityType: 'PM' }
+            ],
+            priorities: [{ code: '1', name: '1-Very high', priorityType: 'PM' }, { code: '9', name: 'Other', priorityType: 'ZZ' }]
+        };
+        const pmUser = (attr, roles = ['Viewer', 'MaintenanceUser']) => new cds.User({ id: 'pmuser', roles, attr });
+
+        test('getValueHelps returns only the allowed types and their priorities', async () => {
+            mockGetValueHelps.mockReturnValueOnce(helps);
+            const vh = await srv.tx({ user: pmUser({ PmNotificationTypesCheck: 'OK', PmNotificationTypes: ['BD'] }) }).send('getValueHelps');
+            expect(vh.notificationTypes.map((t) => t.code)).toEqual(['BD']);
+            expect(vh.priorities.map((p) => p.code)).toEqual(['1']);
+            expect(vh.notificationTypesCheck).toBe('OK');
+        });
+
+        test('getValueHelps returns no type, with the reason, when none is allowed or the check failed', async () => {
+            mockGetValueHelps.mockReturnValueOnce(helps);
+            const none = await srv.tx({ user: pmUser({ PmNotificationTypesCheck: 'OK', PmNotificationTypes: [] }) }).send('getValueHelps');
+            expect(none.notificationTypes).toEqual([]);
+            expect(none.notificationTypesCheck).toBe('NONE_ALLOWED');
+
+            mockGetValueHelps.mockReturnValueOnce(helps);
+            const failed = await srv.tx({ user: pmUser({ PmNotificationTypesCheck: 'FAILED', PmNotificationTypes: [] }) }).send('getValueHelps');
+            expect(failed.notificationTypes).toEqual([]);
+            expect(failed.notificationTypesCheck).toBe('CHECK_FAILED');
+        });
+
+        test('no restriction for Admin or a user without the sign-in check', async () => {
+            mockGetValueHelps.mockReturnValueOnce(helps);
+            const admin = await srv.tx({ user: pmUser({ PmNotificationTypesCheck: 'FAILED' }, ['Admin']) }).send('getValueHelps');
+            expect(admin.notificationTypes).toHaveLength(3);
+            expect(admin.notificationTypesCheck).toBe('NOT_RESTRICTED');
+
+            mockGetValueHelps.mockReturnValueOnce(helps);
+            const plain = await srv.tx({ user: pmUser({}) }).send('getValueHelps');
+            expect(plain.notificationTypes).toHaveLength(3);
+        });
+
+        test('createNotification refuses a type SAP does not allow (403) without calling SAP, and accepts an allowed one', async () => {
+            const allowedBd = pmUser({ PmNotificationTypesCheck: 'OK', PmNotificationTypes: ['BD'] });
+            await expect(srv.tx({ user: allowedBd })
+                .send('createNotification', { requestKey: 'req-type-1', notificationType: 'M1', description: 'Not allowed', plant: '1120' }))
+                .rejects.toMatchObject({ code: 403, message: expect.stringContaining('do not allow creating notification type M1') });
+
+            await expect(srv.tx({ user: pmUser({ PmNotificationTypesCheck: 'FAILED', PmNotificationTypes: [] }) })
+                .send('createNotification', { requestKey: 'req-type-2', notificationType: 'BD', description: 'Check failed', plant: '1120' }))
+                .rejects.toMatchObject({ code: 403, message: expect.stringContaining('could not be checked in SAP at sign-in') });
+            expect(mockCreate).not.toHaveBeenCalled();
+            expect(await cds.db.run(cds.ql.SELECT.from(AUDIT_ENTITY).where({ requestKey: { in: ['req-type-1', 'req-type-2'] } }))).toHaveLength(0);
+
+            mockCreate.mockResolvedValueOnce({
+                success: true, notificationNumber: '000010002000', notificationType: 'BD', status: 'CREATED', message: 'created', sapMessages: []
+            });
+            const ok = await srv.tx({ user: allowedBd })
+                .send('createNotification', { requestKey: 'req-type-3', notificationType: 'bd', description: 'Pump breakdown', plant: '1120' });
+            expect(ok.notificationNumber).toBe('000010002000');
+        });
+    });
 });

@@ -56,9 +56,30 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     return warnings;
   }
 
+  /**
+   * For a MaintenanceUser who is not Admin: the PM notification types SAP lets the user create, as
+   * { ok: true, types }; { ok: false, types: [] } when the check fails (fail closed, logged); null otherwise.
+   */
+  async _checkNotificationTypes(sUser, aRoles) {
+    if (!aRoles.includes("MaintenanceUser") || aRoles.includes("Admin")) return null;
+    try {
+      const types = await this._fetchNotificationTypes(sUser);
+      return { ok: true, types: Array.isArray(types) ? types : [] };
+    } catch (err) {
+      LOG.warn(`login: PM notification types of '${String(sUser).toLowerCase()}' could not be checked in SAP; none allowed this session: ${String(err && err.message || err).split("\n")[0]}`);
+      return { ok: false, types: [] };
+    }
+  }
+
   async init() {
     for (const sWarning of AuthServiceHandler.startupWarnings(process.env)) LOG.warn(sWarning);
     this._fetchDetail = createRfcFetchDetail(process.env);
+    // PM notification types the user may create, checked in SAP at sign-in (MaintenanceUser only).
+    this._fetchNotificationTypes = (sUser) => {
+      const MaintenanceNotificationAdapter = require("./integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter");
+      this._pmAdapter = this._pmAdapter || new MaintenanceNotificationAdapter();
+      return this._pmAdapter.getAuthorizedNotificationTypes(sUser);
+    };
     this.on("getUserInfo", this._handleGetUserInfo.bind(this));
     this.on("login", this._handleLogin.bind(this));
     this.on("logout", this._handleLogout.bind(this));
@@ -311,6 +332,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       const sapClient = authResult.client || (process.env.S4_CLIENT && process.env.S4_CLIENT.trim()) || "";
       const canCreateSapSession = !isTestProfile || (sUser.length <= 12 && /^[A-Za-z0-9_./-]+$/.test(sUser));
       if (canCreateSapSession) {
+        const pmNotificationTypes = await this._checkNotificationTypes(sUser, aRoles);
         const session = sapSessionStore.createSession({
           username: sUser,
           password: sPass,
@@ -318,7 +340,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           roles: aRoles,
           roleSource: roleSource || "",
           rolesValidUntil: sRolesValidUntil,
-          scope: oScope
+          scope: oScope,
+          pmNotificationTypes
         });
         if (oHttpRes) {
           const maxAgeSec = Math.floor((session.expiresAt - Date.now()) / 1000);

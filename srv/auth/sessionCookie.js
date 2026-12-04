@@ -135,6 +135,11 @@ function sessionAttr(session) {
     if (session.scope.plants.length) attr.Plant = [...session.scope.plants];
     if (session.scope.warehouses.length) attr.WarehouseNumber = [...session.scope.warehouses];
   }
+  // PM notification types checked in SAP at sign-in (srv/pm/maintenance-notification/notificationTypeScope.js).
+  if (session.pmNotificationTypes) {
+    attr.PmNotificationTypes = [...session.pmNotificationTypes.types];
+    attr.PmNotificationTypesCheck = session.pmNotificationTypes.ok ? 'OK' : 'FAILED';
+  }
   return attr;
 }
 
