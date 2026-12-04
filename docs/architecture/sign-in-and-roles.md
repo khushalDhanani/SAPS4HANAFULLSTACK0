@@ -51,7 +51,7 @@ override gets the default roles; see `docs/deployment/rfc-production-readiness.m
 | `PurchasingManager` | `Z_PURCHASE_GROUP_L1`, `Z_PURCHASE_GROUP_L1_101_HOD`, `Z_PURCHASE_GROUP_L2`, `Z_PURCHASE_GROUP_L3` | MM: create purchase order |
 | `SalesManager` | `Z_SALES_GROUP_L1`, `Z_SAP_BR_SALES_MANAGER` | SD: inquiry, order, return, invoice release/cancel; LE: delivery, billing document |
 | `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3` | SD: inquiry, order, return; LE: delivery, billing document |
-| `WarehouseClerk` | `ZWM_WM_ALL`, `Z_WM_STOCK_ENGG` | WM: handling units, packing instructions, labels; LE: delivery |
+| `WarehouseClerk` | `ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` | WM: handling units, packing instructions, labels; LE: delivery |
 | `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH` | PM: create maintenance notification |
 | `WarehouseManager` | **none** | same as WarehouseClerk; reachable only through `APP_USER_ROLES` / `APP_USERS_FILE` |
 | `SapLogsReader` | **none** | read SM21/SM20; given automatically with Admin, otherwise only through an override entry |
@@ -68,6 +68,9 @@ decision (**Not verified** from the role names alone). To give such users a modu
 `config/role-map.json`.
 On 2026-12-04 the user decided to map `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` to `MaintenanceUser`. A READ-ONLY
 recount afterwards found 127 users with a mapped role (MaintenanceUser 74) and **92 falling back to Viewer**.
+On 2026-12-04 the user also decided to map `Z_SD_DISPATCH` and `Z_SD_DISPATCH_ASCL` to `WarehouseClerk` (their menus hold
+delivery, handling unit and packing instruction transactions; actual authorization values **Not verified**); `ZSD_SHIPMENT`
+stays unmapped. The READ-ONLY recount then found 138 users with a mapped role (WarehouseClerk 28) and **81 falling back to Viewer**.
 
 The write roles per action are defined once in the CDS `@requires` annotations; the UI copy in
 `app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by

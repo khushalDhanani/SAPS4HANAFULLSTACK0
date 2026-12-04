@@ -86,7 +86,7 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
         for (const level of ['Z_PURCHASE_GROUP_L1', 'Z_PURCHASE_GROUP_L1_101_HOD', 'Z_PURCHASE_GROUP_L2', 'Z_PURCHASE_GROUP_L3']) {
           expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'PurchasingManager']);
         }
-        for (const wmRole of ['ZWM_WM_ALL', 'Z_WM_STOCK_ENGG']) {
+        for (const wmRole of ['ZWM_WM_ALL', 'Z_WM_STOCK_ENGG', 'Z_SD_DISPATCH', 'Z_SD_DISPATCH_ASCL']) {
           expect(mapRoles('U', [wmRole], shipped)).toEqual(['Viewer', 'WarehouseClerk']);
         }
         for (const pmRole of ['Z_F1511A', 'Z_PLANT_MAINTENANCE_GROUP_L2', 'Z_PM_L2_MECH']) {

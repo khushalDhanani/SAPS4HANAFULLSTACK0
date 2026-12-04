@@ -459,6 +459,31 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 13:10 IST — Dispatch SAP roles mapped to WarehouseClerk (user decision) — PARTIAL locally (not committed)
+
+- **Reason:** User chose "Map dispatch roles" after the READ-ONLY review below. `ZSD_SHIPMENT` stays unmapped (Viewer).
+- **Files Changed:** `config/role-map.json` (`Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` → `["Viewer", "WarehouseClerk"]`), `test/unit/auth/sapRoleMapper.test.js` (shipped-map test covers both), `docs/architecture/sign-in-and-roles.md` (role table, recount), `WORKSTATUS.md`.
+- **Test decision:** TEST UPDATED — `sapRoleMapper.test.js`.
+- **Executed:**
+  - `npx jest test/unit/auth` → 349/350; the one failure is `authAdapter.test.js` (pre-existing on this branch; fixed by PR #11).
+  - `node test/e2e/negative/verifyRoleMatrix.e2e.js --api-only` → 11/11 PASS (isolated CAP server, SAP unreachable); WarehouseClerk still passes 13 of 26 write actions.
+  - `git diff --check` → clean.
+  - READ-ONLY recount (`RFC_READ_TABLE` on `USR02`, `AGR_USERS`; no SAP write): 219 sign-in-capable users, 138 with a mapped role (WarehouseClerk 28, was 17; MaintenanceUser 74, PurchasingManager 57, SalesRepresentative 39, SalesManager 18), **81 fall back to Viewer** (was 92). `Z_SD_DISPATCH` 14 / 14 valid today, `Z_SD_DISPATCH_ASCL` 14 / 14; none ending within a month.
+- **Not verified:** the roles' actual authorization values (`AGR_1251`); a live sign-in by a dispatch user (needs their password).
+- **Next:** commit and push to PR #9 after the user's go.
+
+### 2026-12-04 13:00 IST — READ-ONLY review of the dispatch/shipment SAP roles for `role-map.json` — PASS (read only, decision needed)
+
+- **Reason:** Open role-audit item: `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT` are among the most common roles of users who fall back to Viewer.
+- **Executed (READ-ONLY, `RFC_READ_TABLE` on `AGR_TEXTS`, `AGR_TCODES`, `AGR_USERS`; scratchpad script, no SAP write):**
+  - `Z_SD_DISPATCH` ("SD DISPATCH") and `Z_SD_DISPATCH_ASCL`: identical menus of 80 transactions, 14 users each valid today. Include delivery create/change (`VL01N`, `VL02N`, `VL06*`), handling units (`HU02`–`HU05`, `HUMO`, `COWBHUWE`), packing instructions (`POP1`–`POP3`), WM transfer orders (`LT03`–`LT21`), `MIGO`, shipments (`VT01N`–`VT03N`). No billing (`VF01`), no sales order create (`VA01`), no PO create (`ME21N`).
+  - `ZSD_SHIPMENT` ("SD DISPATCH"): 63 transactions, 12 users. Mostly shipments (`VT*`, `VI*`), collective delivery creation `VL10A`, pricing `VK11`, and `ME21N` (PO create). No handling unit or packing instruction transactions.
+- **Comparison with app write roles (INFERRED from menu transactions; actual `S_TCODE`/authorization values in `AGR_1251` were not read — Not verified):**
+  - Dispatch roles cover what `WarehouseClerk` writes in the app (LE delivery, WM handling units, packing instructions; labels Not verified) and nothing more (no billing). Candidate: `["Viewer", "WarehouseClerk"]`.
+  - `ZSD_SHIPMENT` matches no app role: delivery creation alone has no app role, and `WarehouseClerk` would add HU/packing write that the role does not hold; `ME21N` is not enough to justify `PurchasingManager` (MM PO create). Candidate: leave unmapped (Viewer).
+- **Files Changed:** `WORKSTATUS.md` only.
+- **Next:** user decides whether to map the two dispatch roles to `WarehouseClerk`.
+
 ### 2026-12-04 12:50 IST — VSREDDY override removed from local `.env` (user decision) — PARTIAL (running server not restarted)
 
 - **Reason:** User chose "Remove override" after the review below (the override added MM and WM write access that the user's SAP roles do not justify).
