@@ -81,7 +81,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
 
         it('a ZAPP_Admin SAP role does not grant Admin', async () => {
             sapAccepts();
-            sapRoles('ZAPP_ADMIN', 'ZAPP_Admin', 'Z_SAP_BR_SALES_MANAGER');
+            sapRoles('ZAPP_ADMIN', 'ZAPP_Admin', 'Z_SALES_GROUP_L1');
 
             const res = await login('JSMITH');
             expect(roles(res)).toEqual(['Viewer', 'SalesManager']);
@@ -93,7 +93,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
         it('Admin goes only to a user named in APP_ADMIN_USERS, on top of the SAP roles, and also when SAP cannot be asked', async () => {
             process.env.APP_ADMIN_USERS = 'boss, second_admin';
             sapAccepts();
-            sapRoles('Z_SAP_BR_SALES_MANAGER');
+            sapRoles('Z_SALES_GROUP_L1');
 
             expect(roles(await login('BOSS'))).toEqual(['Viewer', 'SalesManager', 'Admin', 'SapLogsReader']);
             expect(roles(await login('JSMITH'))).toEqual(['Viewer', 'SalesManager']);
@@ -186,7 +186,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
         jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValueOnce({
             authenticated: true, message: 'Authentication successful.', system: 'DS4 - Client 220'
         });
-        service._fetchDetail = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_SAP_BR_SALES_MANAGER' }] });
+        service._fetchDetail = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_SALES_GROUP_L1' }] });
 
         const res = await service._handleLogin({ data: { username: 'JSMITH', password: 'valid-sap-password' } });
         expect(res.authenticated).toBe(true);

@@ -79,14 +79,17 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
 
       it('maps every module role to its own module only (least privilege)', () => {
         expect(mapRoles('U', ['Z_SALES_GROUP_L1'], shipped)).toEqual(['Viewer', 'SalesManager']);
-        expect(mapRoles('U', ['Z_SAP_BR_SALES_MANAGER'], shipped)).toEqual(['Viewer', 'SalesManager']);
+        // AGR_1251 check 2026-12-04: these two hold no create/change authorization in SAP -> Viewer only.
+        for (const readOnly of ['Z_SAP_BR_SALES_MANAGER', 'Z_WM_STOCK_ENGG']) {
+          expect(mapRoles('U', [readOnly], shipped)).toEqual(['Viewer']);
+        }
         for (const level of ['Z_SALES_GROUP_L2', 'Z_SALES_GROUP_L3']) {
           expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'SalesRepresentative']);
         }
         for (const level of ['Z_PURCHASE_GROUP_L1', 'Z_PURCHASE_GROUP_L1_101_HOD', 'Z_PURCHASE_GROUP_L2', 'Z_PURCHASE_GROUP_L3']) {
           expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'PurchasingManager']);
         }
-        for (const wmRole of ['ZWM_WM_ALL', 'Z_WM_STOCK_ENGG', 'Z_SD_DISPATCH', 'Z_SD_DISPATCH_ASCL']) {
+        for (const wmRole of ['ZWM_WM_ALL', 'Z_SD_DISPATCH', 'Z_SD_DISPATCH_ASCL']) {
           expect(mapRoles('U', [wmRole], shipped)).toEqual(['Viewer', 'WarehouseClerk']);
         }
         for (const pmRole of ['Z_F1511A', 'Z_PLANT_MAINTENANCE_GROUP_L2', 'Z_PM_L2_MECH']) {
