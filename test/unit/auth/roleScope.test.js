@@ -39,6 +39,17 @@ describe('config/role-scope.json (M7)', () => {
     expect(shipped.ZSD_CREAMS).toEqual({ plants: ['1110', '1160'], warehouses: [] });
     expect(shipped.ZPP_PMREQ).toEqual({ plants: [], warehouses: [] });
   });
+
+  test('keeps Z_SD_DISPATCH_ASCL pinned to W01 through the authenticated session scope', () => {
+    const roleScope = scopeOfRoles(['Z_SD_DISPATCH_ASCL'], shipped);
+    expect(roleScope).toEqual({
+      plants: ['1110', '1120', '1130', '1600', '1610', '1640', '2100'],
+      warehouses: ['W01']
+    });
+
+    const attr = sessionAttr({ username: 'ASCL', scope: roleScope });
+    expect(warehouseScope(nonAdmin(attr))).toEqual(['W01']);
+  });
 });
 
 describe('roleScope', () => {
@@ -119,10 +130,10 @@ describe('sign-in to request: the scope reaches plantScope and warehouseScope', 
     expect(warehouseScope(nonAdmin(attr))).toBeNull();
   });
 
-  test('plants without warehouses derive the warehouses from the plant map (Z_SD_DISPATCH_ASCL)', () => {
+  test('plants without an explicit warehouse derive the warehouses from the T320 map', () => {
     const attr = sessionAttr({ username: 'ASCL', scope: { plants: ['1120', '2100'], warehouses: [] } });
     expect(attr.WarehouseNumber).toBeUndefined();
-    expect(warehouseScope(nonAdmin(attr))).toEqual(['W01']);
+    expect(warehouseScope(nonAdmin(attr))).toEqual(['W01', 'W26']);
   });
 
   test('a session without a recorded scope has no Plant attribute (no plant-scoped data)', () => {
