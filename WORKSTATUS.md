@@ -440,7 +440,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Role audit follow-up (2026-12-04):** (a) review and commit the role/authorization changes; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) M6 closed 2026-12-04 (user: Viewer keeps read access to all modules); M7 implemented 2026-12-04 on `fix/m7-plant-scope` (`config/role-scope.json`); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
+- **Role audit follow-up (2026-12-04):** (a) DONE 2026-12-04: PRs #10, #11, #9 merged into `main`; PR #12 (M7) retargeted to `main`, awaiting CI and merge; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) M6 closed 2026-12-04 (user: Viewer keeps read access to all modules); M7 implemented 2026-12-04 on `fix/m7-plant-scope` (`config/role-scope.json`); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
 - **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
 0. PM Maintenance Orders commit/deployment follow-up (2026-11-28): Restart `npm start` locally if an older process is running on `:4004`, review and commit the local E2E/baseline/doc updates (`MaintenanceOrders.view.xml`, `verifyPmScreens.e2e.js`, `a11y/baseline.json`, `performance/baseline.json`, `docs/e2e-coverage-matrix.md`, `WORKSTATUS.md`) when ready.
 1. Goods Receipt removal follow-up (2026-11-21, after the final audit): (a) push `feature01` (3 audit commits) for hosted CI; (b) before any deployment, approve or adjust the automatic drop of the attempt table's unique index and run the read-only inventory of `docs/decisions/goods-receipt-database-cleanup-plan.md` per environment; the table drop itself needs separate written approval; (c) have SAP Basis review `S_RFC` / `FUGR` / `V50I` and table `LIKP` for withdrawal from the technical user; (d) correct the function-group names in the technical user's role against the verified table in `docs/deployment/rfc-production-readiness.md`; (e) decide on the consumer-less shared utilities `BarcodeScanService.js` and `srv/common/batchUtils.js`; (f) update `AGENTS.md` line 96, which still describes `db/` as holding posting attempts; (g) run the SAP-connected browser E2E suites that were edited but not run.
@@ -458,6 +458,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-04 11:31 IST (system clock) — PRs #10, #11, #9 merged into `main`; PR #12 retargeted to `main` — PARTIAL (hosted CI on #12 pending)
+
+- **Reason:** User asked me to merge the three PRs ("Yes, merge them") after their own merge attempts did not reach GitHub.
+- **Executed:**
+  - `gh pr merge 10 --merge` → merged.
+  - `gh pr merge 11 --merge` → refused (conflict in `WORKSTATUS.md`). Merged `origin/main` into `fix/stale-jest-suites` and kept both sides' entries in time order (`98ef61d0`). Then `npx jest --ci` → 271/271 suites, 3,784 passed, 13 skipped; `npm run scan:dependencies` → Root SUCCESS (1 high allowlisted: `tar`), Fiori App SUCCESS. Pushed and merged.
+  - `gh pr merge 9 --merge` → refused (conflict in `WORKSTATUS.md`). Merged `origin/main` into `fix/role-authorization-audit`, entries interleaved by time (`952e33a5`). Then `npx jest --ci` → 273/273 suites, 3,801 passed, 13 skipped. Pushed and merged (`e75fa69c` on `main`).
+  - `gh pr edit 12 --base main`; merged `origin/main` into `fix/m7-plant-scope` without conflict (`b2f19691`).
+  - On `fix/m7-plant-scope`: `npx jest --ci --coverage` → 274/274 suites, 3,813 passed, 13 skipped, coverage thresholds met; `npm run lint` → exit 0; `git diff --check` → clean; `npm run test:e2e:sap-free` → 7/7 suites PASS.
+- **Not verified:** hosted CI on `main` after the merges and on PR #12 after this push (the merges were made without waiting for hosted CI on the conflict-resolution commits; the earlier combined run 47274229710 covered the same code); `mbt validate` (binary not installed locally, pre-existing).
+- **Files Changed:** `WORKSTATUS.md` only (merge resolutions and this entry).
+- **Note:** several earlier 2026-12-04 entries carry clock times later than the system clock at this entry (e.g. 14:05 IST); they are left unchanged.
+- **Next:** read hosted CI on PR #12; user merges #12.
 
 ### 2026-12-04 14:05 IST — M6 decided: Viewer keeps read access to all modules — CLOSED (decision, no code change)
 
