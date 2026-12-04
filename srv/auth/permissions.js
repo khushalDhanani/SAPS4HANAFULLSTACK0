@@ -6,6 +6,10 @@
  * - actionRoles(): write action -> the app roles that may perform it (Admin always may). The UI receives it through
  *   AuthService.getPermissions() and disables a blocked action with its message.
  * - readRoles(service): the roles of every read of a CDS application service, as its @requires says.
+ * - routeAccess(): UI route -> the app roles that may open its page (audit step 5): the read roles of the service the
+ *   page reads, narrowed to the roles of its write action for a create page; an empty list for an 'open' route (any
+ *   signed-in user). Computed from 'services' and 'actions', so no role is listed twice. The UI receives it through
+ *   AuthService.getRouteAccess() and sends a user who may not open a page back to the dashboard.
  *
  * The CDS @requires annotations enforce every request; test/unit/auth/permissionsMatchCds.test.js fails when they
  * differ from this file. The file is read once and validated: an unknown role or a malformed entry stops the server
@@ -30,7 +34,7 @@ function checkRoles(where, roles) {
  * Reads and validates a permissions file.
  *
  * @param {string} [filePath]
- * @returns {{ actions: Object<string, {module: string, roles: string[], backend: string[]}>, services: Object<string, {module: string, read: string[]}> }}
+ * @returns {{ actions: Object<string, {module: string, roles: string[], backend: string[]}>, services: Object<string, {module: string, read: string[]}>, routes: Object<string, {open?: boolean, section?: string, service?: string, action?: string}> }}
  */
 function loadPermissions(filePath = DEFAULT_PATH) {
   const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -43,6 +47,23 @@ function loadPermissions(filePath = DEFAULT_PATH) {
     if (!Array.isArray(a.backend) || a.backend.length === 0) throw new Error(`srv/auth/permissions.json: actions.${name}.backend is required`);
   }
   for (const [name, s] of Object.entries(data.services)) checkRoles(`services.${name}.read`, s && s.read);
+  if (!data.routes || typeof data.routes !== 'object') throw new Error('srv/auth/permissions.json: "routes" is required');
+  for (const [name, r] of Object.entries(data.routes)) {
+    if (r && r.open === true) {
+      if (r.service || r.action) throw new Error(`srv/auth/permissions.json: routes.${name} is open and names no service or action`);
+      continue;
+    }
+    const service = r && data.services[r.service];
+    if (!service || service.read.length === 0) throw new Error(`srv/auth/permissions.json: routes.${name}.service must name a service with read roles`);
+    if (typeof r.section !== 'string' || !r.section) throw new Error(`srv/auth/permissions.json: routes.${name}.section is required`);
+    if (r.action !== undefined) {
+      const action = data.actions[r.action];
+      if (!action) throw new Error(`srv/auth/permissions.json: routes.${name}.action ${r.action} is not in "actions"`);
+      if (action.roles.some((role) => !service.read.includes(role))) {
+        throw new Error(`srv/auth/permissions.json: routes.${name}: every role of ${r.action} must also read ${r.service}`);
+      }
+    }
+  }
   return data;
 }
 
@@ -68,4 +89,18 @@ function readRoles(service) {
   return entry.read.slice();
 }
 
-module.exports = { DEFAULT_PATH, loadPermissions, actionRoles, readRoles };
+/**
+ * @returns {Array<{route: string, section: string, roles: string[]}>} every UI route with the app roles that may open
+ *   it; roles is empty for an open route (any signed-in user) and section is empty for it
+ */
+function routeAccess() {
+  const data = permissions();
+  return Object.entries(data.routes).map(([route, r]) => {
+    if (r.open) return { route, section: '', roles: [] };
+    const read = data.services[r.service].read;
+    const roles = r.action ? read.filter((role) => role === 'Admin' || data.actions[r.action].roles.includes(role)) : read.slice();
+    return { route, section: r.section, roles };
+  });
+}
+
+module.exports = { DEFAULT_PATH, loadPermissions, actionRoles, readRoles, routeAccess };

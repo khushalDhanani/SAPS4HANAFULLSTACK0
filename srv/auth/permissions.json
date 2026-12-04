@@ -1,5 +1,5 @@
 {
-  "_comment": "The one permission source for UI and backend (audit step 4, 2026-12-04). 'actions': write actions per module, the app roles that may perform them (Admin always may) and the CDS service actions they call. 'services': the roles of every read (entity, function, read-style action) of each CDS application service, exactly as in its @requires. The CDS @requires annotations enforce; test/unit/auth/permissionsMatchCds.test.js fails when they differ from this file. The UI receives 'actions' through AuthService.getPermissions().",
+  "_comment": "The one permission source for UI and backend (audit step 4, 2026-12-04). 'actions': write actions per module, the app roles that may perform them (Admin always may) and the CDS service actions they call. 'services': the roles of every read (entity, function, read-style action) of each CDS application service, exactly as in its @requires. The CDS @requires annotations enforce; test/unit/auth/permissionsMatchCds.test.js fails when they differ from this file. The UI receives 'actions' through AuthService.getPermissions(). 'routes' (audit step 5): every UI5 route of app/fiori-app/webapp/manifest.json with the service its page reads and, for a create page, its write action; 'open' routes need only a sign-in. Who may open a route is computed from 'services' and 'actions' (srv/auth/permissions.js routeAccess()), never listed twice; the UI receives it through AuthService.getRouteAccess() and sends a user who may not open a page back to the dashboard. 'section' is the dashboard section (side navigation key) the page belongs to.",
   "actions": {
     "mmCreatePurchaseOrder": { "module": "mm", "roles": ["PurchasingManager"], "backend": ["PurchaseOrderService.createPurchaseOrder"] },
     "sdCreateSalesInquiry": { "module": "sd", "roles": ["SalesRepresentative", "SalesManager"], "backend": ["SalesInquiryService.createSalesInquiry"] },
@@ -31,5 +31,31 @@
     "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
     "UserManagementService": { "module": "admin", "read": ["Admin"] },
     "SapLogsService": { "module": "admin", "read": ["SapLogsReader"] }
+  },
+  "routes": {
+    "login": { "open": true },
+    "default": { "open": true },
+    "dashboard": { "open": true },
+    "purchaseOrders": { "section": "mm", "service": "PurchaseOrderService" },
+    "createPurchaseOrder": { "section": "mm", "service": "PurchaseOrderService", "action": "mmCreatePurchaseOrder" },
+    "purchaseOrderDetail": { "section": "mm", "service": "PurchaseOrderService" },
+    "salesInquiries": { "section": "sd", "service": "SalesInquiryService" },
+    "createSalesInquiry": { "section": "sd", "service": "SalesInquiryService", "action": "sdCreateSalesInquiry" },
+    "salesInquiryDetail": { "section": "sd", "service": "SalesInquiryService" },
+    "salesOrders": { "section": "sd", "service": "SalesOrderService" },
+    "createSalesOrder": { "section": "sd", "service": "SalesOrderService", "action": "sdCreateSalesOrder" },
+    "ordersDueForDelivery": { "section": "sd", "service": "OutboundDeliveryService" },
+    "customerInvoices": { "section": "sd", "service": "CustomerInvoiceService" },
+    "customerReturns": { "section": "sd", "service": "CustomerReturnService" },
+    "createCustomerReturn": { "section": "sd", "service": "CustomerReturnService", "action": "sdCreateCustomerReturn" },
+    "wmHandlingUnitDetail": { "section": "ewm", "service": "HandlingUnitService" },
+    "wmHandlingUnits": { "section": "ewm", "service": "HandlingUnitService" },
+    "wmPackingInstructionDetail": { "section": "ewm", "service": "PackingInstructionService" },
+    "wmPackingInstructions": { "section": "ewm", "service": "PackingInstructionService" },
+    "wmQuarantineLabels": { "section": "ewm", "service": "QuarantineLabelService" },
+    "wmMibLabel": { "section": "ewm", "service": "MibLabelService" },
+    "maintenanceOrders": { "section": "pm", "service": "MaintenanceOrderService" },
+    "maintenanceNotifications": { "section": "pm", "service": "MaintenanceNotificationService" },
+    "createMaintenanceNotification": { "section": "pm", "service": "MaintenanceNotificationService", "action": "pmCreateNotification" }
   }
 }

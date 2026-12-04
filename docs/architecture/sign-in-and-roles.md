@@ -102,6 +102,18 @@ write action is open to Viewer. The UI holds no role list of its own: `AuthServi
 write actions, the UI loads them at start-up (`AuthService.loadPermissions`) and refuses every action until they
 are loaded. The AI service and the SAP log check read their roles from the same file. The file sits under `srv/`
 because the production build (`cds build --production`) ships `srv/` but not `config/`.
+
+**Pages per role (`routes` in `srv/auth/permissions.json`, audit step 5, 2026-12-04).** Every UI5 route names the
+service its page reads and, for a create page, its write action; `login`, the empty hash and `dashboard` are open to
+any signed-in user. Who may open a page is computed from the file (`routeAccess()`: the service's read roles, for a
+create page only the roles of its action plus Admin) and served by `AuthService.getRouteAccess()`. The UI wraps the
+router's `parse()`: a signed-in user who may not open a page is sent back to the dashboard with the message
+`routeNoAccess` before the page is created, so it sends no request. The side navigation shows a module only when the
+user may open one of its pages, the dashboard hides the tiles of closed pages and disables closed create entries
+with their `noPerm_*` message, and SAP Logs shows for SapLogsReader (User Master stays Admin-only). Examples: a Viewer
+cannot open the create pages or the Quarantine and MIB label pages; a SapLogsReader-only user sees Overview and SAP
+Logs. The backend still enforces every request; `permissionsMatchCds.test.js` fails when a manifest route is missing
+from the file or a dashboard tile is not bound to its page permission, and the role-matrix E2E checks every role.
 Invoice cancel has its own UI action (`sdCancelInvoice`, SalesManager) since 2026-12-04; the Release and Cancel
 buttons of the invoice list, toolbar and rows, are disabled with a permission message for any other role.
 

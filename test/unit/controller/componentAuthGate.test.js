@@ -66,3 +66,53 @@ test('signed out on the login route or an empty hash: no redirect loop', async (
     expect(initialize).toHaveBeenCalledTimes(1);
   }
 });
+
+/**
+ * Audit step 5 (2026-12-04): a signed-in user who may not open a page is sent to the dashboard with a message before
+ * the router creates the page, so the page never sends its reads. The guard wraps the router's parse().
+ */
+describe('page permission guard', () => {
+  function guarded({ authenticated, allowed }) {
+    const { Component, self, AuthService } = setup({ authResult: Promise.resolve(true), hash: '' });
+    const parse = jest.fn();
+    const routes = { 'wm/quarantine-labels': 'wmQuarantineLabels', 'mm/purchase-orders': 'purchaseOrders', dashboard: 'dashboard', 'dashboard/mm': 'dashboard', login: 'login', '': 'default' };
+    const router = {
+      parse,
+      getRouteInfoByHash: (h) => (h in routes ? { name: routes[h], arguments: {} } : undefined),
+      navTo: jest.fn()
+    };
+    AuthService.isAuthenticated = () => authenticated;
+    AuthService.canOpenRoute = jest.fn((r) => allowed.includes(r));
+    Component._guardRoutes.call(self, router);
+    return { router, parse, AuthService };
+  }
+
+  test('a page the user may not open is refused: no parse, back to the dashboard (replace)', () => {
+    const { router, parse } = guarded({ authenticated: true, allowed: ['purchaseOrders'] });
+    router.parse('wm/quarantine-labels');
+    expect(parse).not.toHaveBeenCalled();
+    expect(router.navTo).toHaveBeenCalledWith('dashboard', {}, true);
+  });
+
+  test('a page the user may open is parsed as usual', () => {
+    const { router, parse } = guarded({ authenticated: true, allowed: ['purchaseOrders'] });
+    router.parse('mm/purchase-orders');
+    expect(parse).toHaveBeenCalledWith('mm/purchase-orders');
+    expect(router.navTo).not.toHaveBeenCalled();
+  });
+
+  test('login, the empty hash and the dashboard are never refused, even before the page list is loaded', () => {
+    const { router, parse, AuthService } = guarded({ authenticated: true, allowed: [] });
+    ['login', '', 'dashboard', 'dashboard/mm', 'no/such/page'].forEach((h) => router.parse(h));
+    expect(parse).toHaveBeenCalledTimes(5);
+    expect(router.navTo).not.toHaveBeenCalled();
+    expect(AuthService.canOpenRoute).not.toHaveBeenCalled();
+  });
+
+  test('signed out: left to the sign-in guard', () => {
+    const { router, parse } = guarded({ authenticated: false, allowed: [] });
+    router.parse('wm/quarantine-labels');
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(router.navTo).not.toHaveBeenCalled();
+  });
+});

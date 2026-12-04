@@ -12,7 +12,7 @@ const { fetchAndMapRolesDetailed, createRfcFetchDetail } = require("./auth/sapRo
 const sapSessionStore = require("./auth/sapSessionStore");
 const sessionCookie = require("./auth/sessionCookie");
 const LOG = require("./common/logger")("auth");
-const { actionRoles } = require("./auth/permissions");
+const { actionRoles, routeAccess } = require("./auth/permissions");
 
 /**
  * CAP Authentication Service Handler
@@ -83,6 +83,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     };
     this.on("getUserInfo", this._handleGetUserInfo.bind(this));
     this.on("getPermissions", () => Object.entries(actionRoles()).map(([action, roles]) => ({ action, roles })));
+    this.on("getRouteAccess", () => routeAccess());
     this.on("login", this._handleLogin.bind(this));
     this.on("logout", this._handleLogout.bind(this));
     await super.init();
