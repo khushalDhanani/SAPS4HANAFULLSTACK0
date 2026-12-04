@@ -460,6 +460,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 16:47 IST — Module permission audit, approved steps 1–3 — PASS locally (not committed, not pushed)
+- **Branch:** `fix/module-permission-gaps`, on top of `fix/signin-accept-catalog-403` (`619f286d`) so the sign-in fixes stay in the running app. Not committed.
+- **Audit (user request, report only):** module-wise check of pages, actions, APIs, UI and backend checks, SAP role mapping. Backend: every app service requires a signed-in user and every entity/action carries `@requires` (compiled model, 0 missing); external SAP models are not served; SAP calls run with the user's own credentials. Findings reported to the user: SAP data access (`S_SERVICE`) does not follow app roles; invoice Release/Cancel without role check in the UI; no single permission source; module boundary overlaps; dispatch roles writing in WM and LE; Viewer vs. label pages; minor role-list gaps.
+- **Correction to the audit:** the audit called the dashboard and master-data caches shared across users. `TtlCache` already keys every entry by `currentCacheScope()` (`srv/common/TtlCache.js:24`), so those caches were per user. Only two LE caches did not use it.
+- **Decision (user):** "Approve steps 1–3".
+- **CHANGED:**
+  - Step 1 — `AuthUserHelper.js` new UI action `sdCancelInvoice` (SalesManager); `CustomerInvoices.view.xml` toolbar Release and Cancel and the row Cancel button are enabled only with the role and show `noPerm_sdReleaseInvoice` / `noPerm_sdCancelInvoice` otherwise; i18n (`i18n.properties`, `i18n_en.properties`); `uiActionRolesMatchCds.test.js` maps `sdCancelInvoice` to `CustomerInvoiceService.cancelBillingDocument`; `verifyRoleMatrix.e2e.js` checks both toolbar buttons (blocked state only, they need a selected invoice).
+  - Step 2 — `OutboundDeliveryShippingPoints.js` (TVSTZ cache key per SAP user session) and `OutboundDeliveryOrdersDue.js` (approval-status cache answers only the session that read it); new `test/unit/le/outboundDeliveryCacheIsolation.test.js` (fails without the fix, passes with it); `outboundDeliveryAdapterShippingPoints.test.js` seeds the scoped key.
+  - Step 3 — `test/integration/maintenanceNotification.test.js`: `createPMNotification` on both services (`/notification`, `/maintenance`) refuses a type SAP does not allow (403, no SAP call) and accepts an allowed one. Verified: the alias applies the limit.
+  - Docs: `docs/architecture/sign-in-and-roles.md`, `docs/e2e-coverage-matrix.md` (customerInvoices row).
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+- **VALIDATION:** `npm test` 279 suites, 3842 passed, 13 skipped; `npm run lint` no issues; `ui5lint` no findings; `npm run scan:secrets` 0; `git diff --check` clean; `npm run test:e2e:sap-free` 7/7 PASS (role matrix: 12 screens per user); the role-matrix UI check fails for the invoice toolbar buttons when the view change is removed. No SAP call made.
+- **NOT VERIFIED:** live SAP; the invoice page with real invoices selected per role; the other caches in `BusinessConfigResolver.js` (`_cache`, customizing by plant, not keyed per user) — not in the approved steps.
+- **NEXT:** commit; decide on audit steps 4–7 (central permission file, route guards/tiles, one scope helper, SAP Basis `S_SERVICE`).
+
 ### 2026-12-04 16:34 IST — Sign-in for every valid SAP user: investigation (READ-ONLY) and approved fixes 1 + 2 — PARTIAL (no live sign-in per user yet)
 - **Branch:** `fix/signin-accept-catalog-403`. Fix 1 (403 sign-in + "not authorized" message) is commit `f192e7be`; fix 2 below is not committed; nothing pushed.
 - **Request (user):** every valid SAP user who can use SAP GUI must be able to sign in; Phase 1 investigate only, Phase 2 after approval. The pasted user names were placeholders; the user chose "Scan all dialog users".

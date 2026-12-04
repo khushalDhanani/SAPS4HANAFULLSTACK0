@@ -97,6 +97,13 @@ Admin from an SAP role) and is recorded as a finding for SAP Basis.
 The write roles per action are defined once in the CDS `@requires` annotations; the UI copy in
 `app/fiori-app/webapp/service/AuthUserHelper.js` (`ACTION_ROLES`) is checked against them by
 `test/unit/auth/uiActionRolesMatchCds.test.js`.
+Invoice cancel has its own UI action (`sdCancelInvoice`, SalesManager) since 2026-12-04; the Release and Cancel
+buttons of the invoice list, toolbar and rows, are disabled with a permission message for any other role.
+
+**Cached SAP data is per user.** SAP data is read with the signed-in user's own SAP credentials, so every cache holding
+it is kept per SAP user session (`currentCacheScope` in `srv/integration/s4hana/SapRequestContext.js`): `TtlCache`
+does this for every cache built on it, and the LE shipping-point and approval-status caches do it themselves
+(2026-12-04).
 
 ## Plant and warehouse scope (`config/role-scope.json`, M7, 2026-12-04)
 

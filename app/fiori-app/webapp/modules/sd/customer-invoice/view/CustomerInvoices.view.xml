@@ -134,8 +134,8 @@
                                 text="{i18n>btnReleaseToAccounting}"
                                 icon="sap-icon://money-bills"
                                 type="Emphasized"
-                                enabled="{customerInvoicesView>/canReleaseSelected}"
-                                tooltip="{= ${customerInvoicesView>/canReleaseSelected} ? ${i18n>tooltipReleaseToAccounting} : ${i18n>tooltipSelectInvoiceToRelease} }"
+                                enabled="{= ${auth>/perm/sdReleaseInvoice} === true &amp;&amp; ${customerInvoicesView>/canReleaseSelected} === true }"
+                                tooltip="{= ${auth>/perm/sdReleaseInvoice} === true ? (${customerInvoicesView>/canReleaseSelected} ? ${i18n>tooltipReleaseToAccounting} : ${i18n>tooltipSelectInvoiceToRelease}) : ${i18n>noPerm_sdReleaseInvoice} }"
                                 press=".onToolbarReleasePress">
                                 <layoutData>
                                     <OverflowToolbarLayoutData priority="NeverOverflow" />
@@ -147,8 +147,8 @@
                                 text="{i18n>btnCancelInvoice}"
                                 icon="sap-icon://sys-cancel"
                                 type="Transparent"
-                                enabled="{customerInvoicesView>/canCancelSelected}"
-                                tooltip="{= ${customerInvoicesView>/canCancelSelected} ? ${i18n>tooltipCancelInvoice} : ${i18n>tooltipSelectInvoiceToCancel} }"
+                                enabled="{= ${auth>/perm/sdCancelInvoice} === true &amp;&amp; ${customerInvoicesView>/canCancelSelected} === true }"
+                                tooltip="{= ${auth>/perm/sdCancelInvoice} === true ? (${customerInvoicesView>/canCancelSelected} ? ${i18n>tooltipCancelInvoice} : ${i18n>tooltipSelectInvoiceToCancel}) : ${i18n>noPerm_sdCancelInvoice} }"
                                 press=".onToolbarCancelPress">
                                 <layoutData>
                                     <OverflowToolbarLayoutData priority="NeverOverflow" />
@@ -312,8 +312,8 @@
                                         id="btnCancelInvoice"
                                         icon="sap-icon://sys-cancel"
                                         type="Transparent"
-                                        enabled="{= %{customerInvoice>BillingDocumentIsCancelled} !== true &amp;&amp; %{customerInvoice>BillingDocumentIsCancelled} !== 'true' &amp;&amp; %{customerInvoice>AccountingTransferStatus} !== 'E' &amp;&amp; %{customerInvoice>SDDocumentCategory} !== 'N' }"
-                                        tooltip="{= (%{customerInvoice>BillingDocumentIsCancelled} === true || %{customerInvoice>BillingDocumentIsCancelled} === 'true' || %{customerInvoice>AccountingTransferStatus} === 'E' || %{customerInvoice>SDDocumentCategory} === 'N') ? ${i18n>tooltipInvoiceCancelled} : ${i18n>tooltipCancelInvoice} }"
+                                        enabled="{= ${auth>/perm/sdCancelInvoice} === true &amp;&amp; %{customerInvoice>BillingDocumentIsCancelled} !== true &amp;&amp; %{customerInvoice>BillingDocumentIsCancelled} !== 'true' &amp;&amp; %{customerInvoice>AccountingTransferStatus} !== 'E' &amp;&amp; %{customerInvoice>SDDocumentCategory} !== 'N' }"
+                                        tooltip="{= ${auth>/perm/sdCancelInvoice} === true ? ((%{customerInvoice>BillingDocumentIsCancelled} === true || %{customerInvoice>BillingDocumentIsCancelled} === 'true' || %{customerInvoice>AccountingTransferStatus} === 'E' || %{customerInvoice>SDDocumentCategory} === 'N') ? ${i18n>tooltipInvoiceCancelled} : ${i18n>tooltipCancelInvoice}) : ${i18n>noPerm_sdCancelInvoice} }"
                                         ariaLabelledBy="colActions"
                                         press=".onCancelInvoicePress" />
                                 </HBox>

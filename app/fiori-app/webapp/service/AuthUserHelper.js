@@ -94,6 +94,7 @@ sap.ui.define([], function () {
             sdCreateSalesOrder: ["SalesRepresentative", "SalesManager"],
             sdCreateCustomerReturn: ["SalesRepresentative", "SalesManager"],
             sdReleaseInvoice: ["SalesManager"],
+            sdCancelInvoice: ["SalesManager"],
             leCreateDelivery: ["SalesRepresentative", "SalesManager", "WarehouseClerk", "WarehouseManager"],
             leCreateBillingDocument: ["SalesRepresentative", "SalesManager"],
             wmHandlingUnitWrite: ["WarehouseClerk", "WarehouseManager"],

@@ -3,6 +3,12 @@
 const LOG = require('../../../../common/logger')('outbound-delivery-adapter');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { sapKey } = require('../../sapKey');
+const { currentCacheScope } = require('../../SapRequestContext');
+
+/** Cache key of a plant's shipping points: per SAP user session, so one user's SAP read never serves another. */
+function tvstzKey(cleanPlant) {
+  return `${currentCacheScope()}::${cleanPlant}`;
+}
 
 class OutboundDeliveryShippingPoints {
   constructor(adapter) {
@@ -52,8 +58,8 @@ class OutboundDeliveryShippingPoints {
       return await options.tvstzResolver(cleanPlant);
     }
 
-    if (!options.forceRefresh && this._tvstzCache && this._tvstzCache.has(cleanPlant)) {
-      const entry = this._tvstzCache.get(cleanPlant);
+    if (!options.forceRefresh && this._tvstzCache && this._tvstzCache.has(tvstzKey(cleanPlant))) {
+      const entry = this._tvstzCache.get(tvstzKey(cleanPlant));
       if (entry && entry.expiresAt > Date.now()) {
         return entry.points;
       }
@@ -88,7 +94,7 @@ class OutboundDeliveryShippingPoints {
 
     // An empty result may be an outage, so it is not cached.
     if (this._tvstzCache && points.length > 0) {
-      this._tvstzCache.set(cleanPlant, {
+      this._tvstzCache.set(tvstzKey(cleanPlant), {
         points,
         expiresAt: Date.now() + this.cacheTtlMs
       });
@@ -170,7 +176,7 @@ class OutboundDeliveryShippingPoints {
   getTvstzCacheEntry(plant) {
     if (!this._tvstzCache || !plant) return null;
     const cleanPlant = String(plant).trim().toUpperCase();
-    return this._tvstzCache.get(cleanPlant) || null;
+    return this._tvstzCache.get(tvstzKey(cleanPlant)) || null;
   }
 
   /**

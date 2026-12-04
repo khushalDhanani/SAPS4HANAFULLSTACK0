@@ -287,5 +287,22 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
                 .send('createNotification', { requestKey: 'req-type-3', notificationType: 'bd', description: 'Pump breakdown', plant: '1120' });
             expect(ok.notificationNumber).toBe('000010002000');
         });
+
+        test('the alias endpoints apply the same type limit: createPMNotification and /maintenance/createPMNotification', async () => {
+            const allowedBd = pmUser({ PmNotificationTypesCheck: 'OK', PmNotificationTypes: ['BD'] });
+            for (const [service, key] of [[srv, 'req-type-alias-1'], [maintSrv, 'req-type-alias-2']]) {
+                await expect(service.tx({ user: allowedBd })
+                    .send('createPMNotification', { requestKey: key, notificationType: 'M1', description: 'Not allowed', plant: '1120' }))
+                    .rejects.toMatchObject({ code: 403, message: expect.stringContaining('do not allow creating notification type M1') });
+            }
+            expect(mockCreate).not.toHaveBeenCalled();
+
+            mockCreate.mockResolvedValueOnce({
+                success: true, notificationNumber: '000010002001', notificationType: 'BD', status: 'CREATED', message: 'created', sapMessages: []
+            });
+            const ok = await maintSrv.tx({ user: allowedBd })
+                .send('createPMNotification', { requestKey: 'req-type-alias-3', notificationType: 'BD', description: 'Pump breakdown', plant: '1120' });
+            expect(ok.notificationNumber).toBe('000010002001');
+        });
     });
 });
