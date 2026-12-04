@@ -92,7 +92,10 @@ describe('check-sap-integration-diagnostic bootstrapping', () => {
     }
   });
 
-  it('returns a verified valid CA certificate file in actual workspace', () => {
+  // The CA bundle is local configuration (certs/* is gitignored), so a CI checkout has none; the isolated-root
+  // tests above cover the lookup itself. This one runs only where a bundle is actually present.
+  const localCa = [path.join(os.homedir(), '.sap-certs/s4-dev.pem'), path.join(rootDir, 'certs/ca-bundle.pem')].some((f) => fs.existsSync(f));
+  (localCa ? it : it.skip)('returns a verified valid CA certificate file in actual workspace', () => {
     const { env } = resolveBootstrapEnv({}, { rootDir });
     expect(env.NODE_EXTRA_CA_CERTS).toBeDefined();
     expect(fs.existsSync(env.NODE_EXTRA_CA_CERTS)).toBe(true);
