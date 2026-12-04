@@ -112,6 +112,12 @@ function _extractErrorCode(error) {
     return 'UNKNOWN';
 }
 
+/**
+ * Shown when SAP answers HTTP 403 without a message of its own: SAP is reachable and accepted the user, but the
+ * user's SAP roles do not allow this service or action (e.g. no S_SERVICE entry for the OData service).
+ */
+const SAP_NOT_AUTHORIZED_MESSAGE = 'SAP S/4HANA refused this request (HTTP 403): your SAP user is not authorized for this data or action. Ask your SAP administrator to assign the SAP role for it.';
+
 /** SAP rejects a posting whose date lies outside the open periods (materials or FI period). */
 const POSTING_PERIOD_CLOSED_REGEX = /Posting only possible in periods?\s+(.+?)\s+in company code\s+(\w+)/i;
 
@@ -286,6 +292,9 @@ function mapS4Error(error) {
         finalMessage = "SAP S/4HANA Backend Runtime Error: 'OBJECTS_OBJREF_NOT_ASSIGNED_NO' (CX_SY_REF_IS_INITIAL). The backend OData service API_WAREHOUSE_ORDER_TASK terminated abnormally during task creation. In this SAP S/4HANA instance, the service release status is DEPRECATED and transactional creation is not supported on this software stack.";
     } else if (sCodeUpper === 'CX_SADL_ENTITY_CUD_DISABLED' || sMessageLower.includes('cx_sadl_entity_cud_disabled')) {
         finalMessage = "SAP S/4HANA Backend Operation Disabled: Creating operations are disabled for this entity in the backend software stack (CX_SADL_ENTITY_CUD_DISABLED).";
+    } else if (status === 403 && httpStatus === 403 && !odataError?.message) {
+        // No SAP text (an empty, HTML or "Forbidden" body): say what the 403 means instead of the raw HTTP text.
+        finalMessage = SAP_NOT_AUTHORIZED_MESSAGE;
     } else if (sMessageLower.includes('all sap strategies exhausted')) {
         // Multi-strategy error — preserve the detailed breakdown
         finalMessage = message;
@@ -301,6 +310,7 @@ function mapS4Error(error) {
 }
 
 module.exports = {
+    SAP_NOT_AUTHORIZED_MESSAGE,
     extractS4ErrorMessage,
     mapS4Error
 };

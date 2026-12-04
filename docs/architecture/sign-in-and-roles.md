@@ -164,3 +164,10 @@ the isolated Docker profile (`APP_ROLE=cap-local`). It is never accepted for an 
 The SAP answer to a sign-in check is logged on the server only: `HTTP 401` (SAP did not accept the user name
 and password), `HTTP 403` (SAP refused the read of the Gateway service catalog) or a connection error. The log
 names the user and never contains a password or token.
+
+An `HTTP 403` on the catalog read does not refuse the sign-in. SAP answers 401 for a wrong password, a locked user
+or an expired password; a 403 comes only after SAP has logged the user on, when the user has no authorization for
+the Gateway catalog `/IWFND/CATALOGSERVICE` (no Fiori/Gateway role; INFERRED from a user with a valid password,
+no lock and no such role, 2026-12-04). The user signs in with the roles mapped from their SAP roles. Every later
+SAP call runs with the user's own credentials, so SAP still decides what they may read or post; a screen backed by
+an OData service they are not authorized for shows SAP's 403 there.

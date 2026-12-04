@@ -178,11 +178,18 @@ class AuthAdapter {
         };
       }
       if (status === 403) {
-        LOG.warn(`S/4HANA sign-in check for '${sWho}': HTTP 403 (SAP refused the read of the Gateway service catalog /IWFND/CATALOGSERVICE)`);
+        // SAP answers 401 for a wrong password, a locked user or an expired password. A 403 comes after SAP has
+        // logged the user on: the password is right, only the read of the Gateway catalog is not authorized (no
+        // Fiori/Gateway role). The catalog is not what the app needs, so the sign-in is accepted; every later SAP
+        // call still runs with the user's own credentials and SAP checks it.
+        LOG.warn(`S/4HANA sign-in check for '${sWho}': HTTP 403 (password accepted; SAP refused the read of the Gateway service catalog /IWFND/CATALOGSERVICE, sign-in continues)`);
         return {
-          authenticated: false,
+          authenticated: true,
           statusCode: status,
-          message: 'S/4HANA refused this sign-in (HTTP 403). Your SAP account may be locked or missing authorization for /IWFND/CATALOGSERVICE. Contact your SAP administrator.'
+          message: 'Authentication successful.',
+          catalogAuthorized: false,
+          system: s4Config.getSystemLabel(sClient, options.systemName),
+          client: sClient
         };
       }
 

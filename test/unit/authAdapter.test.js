@@ -97,22 +97,22 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
             expect(res.message).toContain('Invalid username or password');
         });
 
-        it('should return 403 when S/4 Gateway returns forbidden, without calling it a wrong password', async () => {
+        it('accepts the sign-in when SAP logs the user on but refuses the catalog read (HTTP 403)', async () => {
             const mockFetch = jest.fn().mockResolvedValueOnce({
                 ok: false,
                 status: 403
             });
 
-            const res = await authAdapter.validateCredentials('lockeduser', 'pass', {
+            const res = await authAdapter.validateCredentials('nocataloguser', 'pass', {
                 baseUrl: 'http://s4hana.example.corp:8000',
                 fetchFn: mockFetch
             });
 
-            expect(res.authenticated).toBe(false);
+            expect(res.authenticated).toBe(true);
             expect(res.statusCode).toBe(403);
-            expect(res.message).toContain('HTTP 403');
-            expect(res.message).toContain('SAP administrator');
-            expect(res.message).not.toContain('Invalid username or password');
+            expect(res.catalogAuthorized).toBe(false);
+            expect(res.client).toBe('220');
+            expect(res.message).toBe('Authentication successful.');
         });
 
         describe('server-side log of the SAP answer (the user sees none of it)', () => {
@@ -135,9 +135,9 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
                 expect(res.message).toBe('Invalid username or password. S/4HANA logon failed (check credentials or SU01 lock status).');
             });
 
-            it('logs HTTP 403 as a refused catalog read, not as 401', async () => {
+            it('logs HTTP 403 as a refused catalog read with the password accepted, not as 401', async () => {
                 await check(jest.fn().mockResolvedValueOnce({ ok: false, status: 403 }));
-                expect(warn).toHaveBeenCalledWith(expect.stringContaining("sign-in check for 'jsmith': HTTP 403"));
+                expect(warn).toHaveBeenCalledWith(expect.stringContaining("sign-in check for 'jsmith': HTTP 403 (password accepted"));
                 expect(warn).toHaveBeenCalledWith(expect.stringContaining('/IWFND/CATALOGSERVICE'));
                 expect(logged()).not.toContain('HTTP 401');
             });

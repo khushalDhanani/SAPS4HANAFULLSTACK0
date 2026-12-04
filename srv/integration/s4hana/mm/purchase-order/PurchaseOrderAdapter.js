@@ -6,6 +6,7 @@ const { S4HttpClient, unansweredWrite } = require('../../S4HttpClient');
 const { runRemoteService } = require('../../SapRequestContext');
 const s4Config = require('../../s4Config');
 const TtlCache = require('../../../../common/TtlCache');
+const { SAP_NOT_AUTHORIZED_MESSAGE } = require('../../S4ErrorMapper');
 
 const DASHBOARD_METRIC_KEYS = [
   'totalCount',
@@ -273,6 +274,7 @@ class PurchaseOrderAdapter {
 
       let lastError = null;
       let authFailed = false;
+      let allFailuresForbidden = true;
 
       // OData V2 $inlinecount (d.__count) or V4 @odata.count; null when SAP returned no count.
       const fetchCount = async (serviceRelPath) => {
@@ -284,6 +286,7 @@ class PurchaseOrderAdapter {
         } catch (err) {
           lastError = err.message || String(err);
           const status = err.response?.status || err.status;
+          if (status !== 403) allFailuresForbidden = false;
           if (status === 401 || String(lastError).includes('401')) {
             authFailed = true;
           }
@@ -351,9 +354,13 @@ class PurchaseOrderAdapter {
       // When these figures were read from SAP. A cached answer keeps its original asOf, so the screen can say how old it is.
       metrics.asOf = new Date().toISOString();
       if (unavailable.length === keys.length && lastError) {
-        metrics.error = lastError.includes('401')
-          ? `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system DS4 client ${s4Config.getClient()}.`
-          : `SAP S/4HANA backend unavailable: ${lastError}`;
+        if (lastError.includes('401')) {
+          metrics.error = `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system DS4 client ${s4Config.getClient()}.`;
+        } else if (allFailuresForbidden) {
+          metrics.error = SAP_NOT_AUTHORIZED_MESSAGE;
+        } else {
+          metrics.error = `SAP S/4HANA backend unavailable: ${lastError}`;
+        }
       }
 
       return metrics;

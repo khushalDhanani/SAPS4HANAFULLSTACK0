@@ -440,6 +440,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Sign-in with HTTP 403 on the Gateway catalog (2026-12-04 16:21 IST):** branch `fix/signin-accept-catalog-403`, not committed — sign-in works (user-confirmed); pages show SAP 403 because the user has no `S_SERVICE` for the app services (SAP Basis to assign roles); the 403 message now says "not authorized" (restart `npm start` to load it); then commit and open a PR. Open finding: dashboard metrics cache shared across users.
 - **Role audit follow-up (2026-12-04):** (a) DONE 2026-12-04: PRs #10, #11, #9 merged into `main`; PR #12 (M7) merged into `main` (`52abf9fb`); (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) M6 closed 2026-12-04 (user: Viewer keeps read access to all modules); M7 implemented 2026-12-04 on `fix/m7-plant-scope` (`config/role-scope.json`); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
 - **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
 0. PM Maintenance Orders commit/deployment follow-up (2026-11-28): Restart `npm start` locally if an older process is running on `:4004`, review and commit the local E2E/baseline/doc updates (`MaintenanceOrders.view.xml`, `verifyPmScreens.e2e.js`, `a11y/baseline.json`, `performance/baseline.json`, `docs/e2e-coverage-matrix.md`, `WORKSTATUS.md`) when ready.
@@ -458,6 +459,38 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-04 16:28 IST — "Not authorized in SAP" message for HTTP 403 instead of "backend unavailable" — PARTIAL (unit tests pass; not seen in the browser)
+- **Branch:** `fix/signin-accept-catalog-403`. Not committed.
+- **Problem (reported by the user):** after signing in, the user from the previous entry saw "SAP S/4HANA backend unavailable: Request failed with status code 403" on the dashboard and every page.
+- **Root cause (READ-ONLY lookups, `AGR_1251` + `USOBHASH`):** only one of the user's 10 roles (`Z_F1511A`) carries `S_SERVICE`, with 7 entries for SAP's Create Maintenance Request app (`UI_MAINTWORKREQUESTOVW_V2`, `CV_ATTACHMENT_SRV`, `CA_OC_OUTPUT_REQUEST_SRV`, `CA_FM_FEATURE_TOGGLE_STATUS_SRV`); none of the app's OData services. SAP refuses every read for this user, correctly; the message wrongly said SAP was unavailable. Access itself needs SAP Basis to assign roles with `S_SERVICE` for the services the user should read (not an app change).
+- **Decision (user):** "Yes, fix message".
+- **CHANGED:**
+  - `srv/integration/s4hana/S4ErrorMapper.js` — new `SAP_NOT_AUTHORIZED_MESSAGE`; `mapS4Error` uses it for an SAP HTTP 403 that carries no SAP OData message (an SAP authorization text, when present, is still shown).
+  - `srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter.js` — dashboard: when every metric failed and every failure was HTTP 403, `metrics.error` is that message; other failures keep "backend unavailable".
+  - Tests: `test/unit/errorMapping.test.js` (403 without SAP text, 3 body shapes), `test/unit/dashboard/dashboardAdapterMetrics.test.js` (all-403 and mixed 500/403).
+- **TEST DECISION:** TEST ADDED.
+- **VALIDATION:** `npm test` 277 suites, 3833 passed, 13 skipped; ESLint on the changed files: no issues; `git diff --check` clean. No SAP write; the lookups were READ-ONLY `RFC_READ_TABLE`.
+- **NOT VERIFIED:** the message in the browser for the affected user (restart `npm start` first); which pages pass the mapped message to the UI unchanged; browser E2E not run.
+- **FINDING (not changed):** the dashboard metrics cache key is the same for every signed-in user (`purchaseOrder.handler.js` calls `getDashboardMetrics()` without options, so the key ends in `default`), so with per-user SAP sessions one user may see another user's counts or 403 for up to 30 s (15 s for a failure). INFERRED from the code; not reproduced.
+- **NEXT:** restart the server and have the user check the message; SAP Basis to assign the roles; decide on the cache finding; commit and open a PR.
+
+### 2026-12-04 16:21 IST — Sign-in accepted when SAP refuses only the Gateway catalog read (HTTP 403) — PARTIAL (unit tests pass; live sign-in of the affected user not run)
+- **Branch:** `fix/signin-accept-catalog-403` (from `main` `2427fdba`). Not committed, not pushed.
+- **Also recorded (user: "With next change"):** PR #15 merged into `main` as `2427fdba`; hosted CI on `main` at `2427fdba` passed.
+- **Problem (reported by the user):** an SAP user could not sign in: "S/4HANA refused this sign-in (HTTP 403)… missing authorization for /IWFND/CATALOGSERVICE".
+- **Root cause:** `AuthAdapter.validateCredentials` checks the password with a GET on the Gateway catalog `/IWFND/CATALOGSERVICE` and treated HTTP 403 as a refused sign-in. READ-ONLY `USR02`/`AGR_USERS` for the user: not locked (`UFLAG` 0), no validity limits, `PWDSTATE` 0, logged on today, 10 valid roles (PM roles mapped to MaintenanceUser) and no Fiori/Gateway role. So SAP accepted the password and refused only the catalog read (INFERRED: the user's `S_SERVICE` authorization was not read; SAP answers 401, not 403, for a wrong password or a lock).
+- **Decision (user):** "Treat 403 as accepted".
+- **CHANGED:**
+  - `srv/integration/s4hana/AuthAdapter.js` — HTTP 403 on the catalog read returns `authenticated: true` (`catalogAuthorized: false`, system and client set) and logs a server warning naming the user; 401 handling unchanged. Roles still come from the SAP role mapping; every later SAP call runs with the user's own credentials.
+  - `test/unit/authAdapter.test.js` — the 403 case now expects an accepted sign-in; log assertion updated.
+  - `test/unit/auth/signInCatalog403.test.js` (new) — sign-in through `_handleLogin` with a 403 catalog answer: signed in, SAP roles read, no throttle failure; a 401 is still refused and counted.
+  - `docs/architecture/sign-in-and-roles.md` — "Server log" section explains the 403 behaviour.
+- **TEST DECISION:** TEST UPDATED + TEST ADDED.
+- **VALIDATION:** `npx jest test/unit` 246 suites, 3498 passed, 13 skipped; `npm test` 277 suites, 3831 passed, 13 skipped; ESLint on the changed files: no issues; `git diff --check` clean. No SAP call made for this change (the earlier user lookup was READ-ONLY `RFC_READ_TABLE`).
+- **NOT VERIFIED:** live sign-in of the affected user (needs their own password; restart `npm start` on this branch first); screens backed by OData services the user is not authorized for will show SAP's 403 there (expected, not tested); browser E2E not run (no E2E covers the 403 sign-in path).
+- **FINDING (not changed):** `srv/auth-service.js` lines 273 and 312 still count `statusCode === 403` as a failed attempt; the adapter no longer returns a failed 403, so those checks are now unused for this path.
+- **NEXT:** restart the server on this branch and have the user sign in; then commit and open a PR.
 
 ### 2026-12-04 15:17 IST (system clock) — PR #14 merged into `main`; `main` merged into PR #15 — PARTIAL (hosted CI on #15 pending)
 
