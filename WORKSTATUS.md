@@ -459,6 +459,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-04 12:04 IST (system clock) — READ-ONLY check: notification types offered by the app vs. the MaintenanceUser roles' SAP authorizations — PASS (read only; finding, no change)
+
+- **Executed (READ-ONLY, no SAP write):** `RFC_READ_TABLE` on `TQ80` (`QMTYP = '01'`, the list the app's create form offers: `MaintenanceNotificationAdapter.js`) and `AGR_1251` (`OBJECT = 'I_QMEL'`), for the 11 SAP roles mapped to `MaintenanceUser`.
+- **Result (CONFIRMED):** the app offers BD, CN, I1, JC, M1, M2, M3, OS, PD, PR, SD to every MaintenanceUser. With IW21, SAP allows: `Z_PLANT_MAINTENANCE_GROUP_L2` BD, CN, JC, M1–M3, PD, PR, SD; `Z_PM_L2_MECH` BD, CN, JC, PD, PR, SD; `Z_PLANT_MAINTENANCE_GROUP_L3` BD, JC, PD, PR, SD; the five `Z_PM_GROUP_L1_*` BD, JC, M1–M3, PD, PR, SD; `Z_PM_L1_MNG` PD only; `ZPP_PMREQ` BD only; **`Z_F1511A` none** (confirms the earlier INFERRED finding). **I1 and OS are allowed by no mapped role.**
+- **Impact (INFERRED, not tested):** a user can pick a type their SAP roles do not allow; SAP should then refuse the create with an authorization error (the write runs with the user's own SAP credentials).
+- **Files Changed:** `WORKSTATUS.md` only.
+- **Not verified:** the SAP error a user sees for a disallowed type (needs a live write and the user's go).
+- **Next (user decision):** keep as is, or limit the create form's type list to the types the signed-in user's SAP authorization allows (a separate change).
+
 ### 2026-12-04 12:02 IST (system clock) — Viewer-fallback users reviewed; 8 PM roles and `ZSD_CREAMS` mapped (user decisions) — PARTIAL (local; hosted CI pending)
 
 - **Reason:** Open item "81 users fall back to Viewer" (user: "Review fallback users").
