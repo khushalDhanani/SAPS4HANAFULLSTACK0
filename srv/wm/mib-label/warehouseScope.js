@@ -69,6 +69,10 @@ function warehouseScope(user, plantToWarehouseMap = DEFAULT_PLANT_TO_WAREHOUSE) 
   // 1. Check explicit user warehouse attributes (WarehouseNumber, Warehouse, LGNUM)
   const explicitWh = user.attr.WarehouseNumber || user.attr.Warehouse || user.attr.LGNUM;
   if (explicitWh !== undefined && explicitWh !== null) {
+    // "*" = every warehouse (config/role-scope.json, as SAP's own "*" authorization value).
+    if ([].concat(explicitWh).some((w) => String(w).trim() === '*')) {
+      return null;
+    }
     const warehouses = normalizeWarehouses(explicitWh);
     if (warehouses.length > 0) {
       return warehouses;

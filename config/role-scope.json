@@ -1,0 +1,17 @@
+{
+  "ZWM_WM_ALL": { "plants": ["*"], "warehouses": ["*"] },
+  "Z_WM_STOCK_ENGG": { "plants": [], "warehouses": ["W01", "W04", "W12", "W13", "W15"] },
+  "Z_SD_DISPATCH": { "plants": ["1120", "1130", "1600", "1610"], "warehouses": ["W01", "W02", "W12", "W13"] },
+  "Z_SD_DISPATCH_ASCL": { "plants": ["1110", "1120", "1130", "1600", "1610", "1640", "2100"], "warehouses": [] },
+  "Z_SALES_GROUP_L1": { "plants": ["*"], "warehouses": [] },
+  "Z_SALES_GROUP_L2": { "plants": ["*"], "warehouses": [] },
+  "Z_SALES_GROUP_L3": { "plants": ["*"], "warehouses": [] },
+  "Z_SAP_BR_SALES_MANAGER": { "plants": [], "warehouses": [] },
+  "Z_PURCHASE_GROUP_L1": { "plants": ["*"], "warehouses": ["*"] },
+  "Z_PURCHASE_GROUP_L1_101_HOD": { "plants": ["*"], "warehouses": ["*"] },
+  "Z_PURCHASE_GROUP_L2": { "plants": ["*"], "warehouses": ["*"] },
+  "Z_PURCHASE_GROUP_L3": { "plants": ["*"], "warehouses": ["*"] },
+  "Z_F1511A": { "plants": ["*"], "warehouses": [] },
+  "Z_PLANT_MAINTENANCE_GROUP_L2": { "plants": [], "warehouses": [] },
+  "Z_PM_L2_MECH": { "plants": [], "warehouses": [] }
+}

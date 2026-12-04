@@ -440,7 +440,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Role audit follow-up (2026-12-04):** (a) review and commit the role/authorization changes; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) decide on M6 (per-module view roles) and M7 (Plant/WarehouseNumber source for SAP-login users — non-Admin WM/LE users currently see no data); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
+- **Role audit follow-up (2026-12-04):** (a) DONE 2026-12-04: PRs #10, #11, #9 merged into `main`; PR #12 (M7) retargeted to `main`, awaiting CI and merge; (b) restart `npm start` and sign in with real SAP users of each module role to confirm the UI per role (not done: needs their own passwords); (c) M6 closed 2026-12-04 (user: Viewer keeps read access to all modules); M7 implemented 2026-12-04 on `fix/m7-plant-scope` (`config/role-scope.json`); (d) DONE 2026-12-04: 118 of 219 sign-in-capable users fall back to Viewer — PM roles `Z_PLANT_MAINTENANCE_GROUP_L2` and `Z_PM_L2_MECH` mapped to MaintenanceUser (fallback now 92) — decide on the rest (e.g. `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL`, `ZSD_SHIPMENT`), and commit/push the PM mapping to PR #9; (e) DONE 2026-12-04: VSREDDY override removed from `.env` (SAP mapping now gives Viewer, SalesManager) — restart the local server; (f) the 7 pre-existing failing Jest suites remain open.
 - **Ready to push `main` (2026-12-01):** Review the cleaned local commit (`backup.sh`, `healthcheck.sh`, `.gitignore` `backups/` rule, `scanSecrets.test.js`, `WORKSTATUS.md`) and run `git push origin main`. Local `backups/` files remain safely untracked on disk.
 0. PM Maintenance Orders commit/deployment follow-up (2026-11-28): Restart `npm start` locally if an older process is running on `:4004`, review and commit the local E2E/baseline/doc updates (`MaintenanceOrders.view.xml`, `verifyPmScreens.e2e.js`, `a11y/baseline.json`, `performance/baseline.json`, `docs/e2e-coverage-matrix.md`, `WORKSTATUS.md`) when ready.
 1. Goods Receipt removal follow-up (2026-11-21, after the final audit): (a) push `feature01` (3 audit commits) for hosted CI; (b) before any deployment, approve or adjust the automatic drop of the attempt table's unique index and run the read-only inventory of `docs/decisions/goods-receipt-database-cleanup-plan.md` per environment; the table drop itself needs separate written approval; (c) have SAP Basis review `S_RFC` / `FUGR` / `V50I` and table `LIKP` for withdrawal from the technical user; (d) correct the function-group names in the technical user's role against the verified table in `docs/deployment/rfc-production-readiness.md`; (e) decide on the consumer-less shared utilities `BarcodeScanService.js` and `srv/common/batchUtils.js`; (f) update `AGENTS.md` line 96, which still describes `db/` as holding posting attempts; (g) run the SAP-connected browser E2E suites that were edited but not run.
@@ -458,6 +458,56 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-04 11:31 IST (system clock) — PRs #10, #11, #9 merged into `main`; PR #12 retargeted to `main` — PARTIAL (hosted CI on #12 pending)
+
+- **Reason:** User asked me to merge the three PRs ("Yes, merge them") after their own merge attempts did not reach GitHub.
+- **Executed:**
+  - `gh pr merge 10 --merge` → merged.
+  - `gh pr merge 11 --merge` → refused (conflict in `WORKSTATUS.md`). Merged `origin/main` into `fix/stale-jest-suites` and kept both sides' entries in time order (`98ef61d0`). Then `npx jest --ci` → 271/271 suites, 3,784 passed, 13 skipped; `npm run scan:dependencies` → Root SUCCESS (1 high allowlisted: `tar`), Fiori App SUCCESS. Pushed and merged.
+  - `gh pr merge 9 --merge` → refused (conflict in `WORKSTATUS.md`). Merged `origin/main` into `fix/role-authorization-audit`, entries interleaved by time (`952e33a5`). Then `npx jest --ci` → 273/273 suites, 3,801 passed, 13 skipped. Pushed and merged (`e75fa69c` on `main`).
+  - `gh pr edit 12 --base main`; merged `origin/main` into `fix/m7-plant-scope` without conflict (`b2f19691`).
+  - On `fix/m7-plant-scope`: `npx jest --ci --coverage` → 274/274 suites, 3,813 passed, 13 skipped, coverage thresholds met; `npm run lint` → exit 0; `git diff --check` → clean; `npm run test:e2e:sap-free` → 7/7 suites PASS.
+- **Not verified:** hosted CI on `main` after the merges and on PR #12 after this push (the merges were made without waiting for hosted CI on the conflict-resolution commits; the earlier combined run 47274229710 covered the same code); `mbt validate` (binary not installed locally, pre-existing).
+- **Files Changed:** `WORKSTATUS.md` only (merge resolutions and this entry).
+- **Note:** several earlier 2026-12-04 entries carry clock times later than the system clock at this entry (e.g. 14:05 IST); they are left unchanged.
+- **Next:** read hosted CI on PR #12; user merges #12.
+
+### 2026-12-04 14:05 IST — M6 decided: Viewer keeps read access to all modules — CLOSED (decision, no code change)
+
+- **Decision (user, 2026-12-04):** "Keep Viewer reads all". Every signed-in user with Viewer may read MM, SD, LE, WM and PM; only write actions are separated per module (H1–H3). M6 is closed without a change.
+- **Files Changed:** `WORKSTATUS.md` only.
+
+### 2026-12-04 13:55 IST — M7: plant/warehouse scope for SAP sign-in users from `config/role-scope.json` — PARTIAL (local + combined tree; not committed, no live sign-in)
+
+- **Reason:** User chose "Central map per SAP role" for M7, with `ZWM_WM_ALL` plants = all, `"*"` = all plants, and `Z_SD_DISPATCH_ASCL` warehouses derived from its plants. Before this, every non-Admin SAP user had no `Plant` attribute and saw no plant-scoped WM/LE data.
+- **Files Changed:**
+  - `config/role-scope.json` (new): plants/warehouses per SAP role of `role-map.json`, seeded from the READ-ONLY `AGR_1252`/`AGR_1251` values (see the entry below) plus the user's decisions. Roles with empty SAP values (`Z_WM_STOCK_ENGG` plants, `Z_SAP_BR_SALES_MANAGER`, both PM roles) get none (fail closed).
+  - `srv/auth/roleScope.js` (new): `loadRoleScope` (validates codes), `scopeOfRoles` (union, `*` collapses), `isUnrestricted`.
+  - `srv/auth/sapRoleMapper.js`: `fetchAndMapRolesDetailed` also returns `scope` (empty on fallback or when the file cannot be loaded; `APP_ROLE_SCOPE_FILE` override).
+  - `srv/auth-service.js`: passes the scope of an SAP-mapped sign-in to `sapSessionStore.createSession`.
+  - `srv/auth/sapSessionStore.js`: stores and returns `scope`.
+  - `srv/auth/sessionCookie.js`: `sessionAttr` puts `Plant` / `WarehouseNumber` on the session user.
+  - `srv/wm/handling-unit/plantScope.js`, `srv/wm/mib-label/warehouseScope.js`: `"*"` → unrestricted.
+  - `.env.example`, `.env.docker.example`: comment on `role-scope.json` / `APP_ROLE_SCOPE_FILE`.
+  - `docs/architecture/sign-in-and-roles.md`: new section with the scope table.
+  - Tests: `test/unit/auth/roleScope.test.js` (new, 12 tests), `test/unit/auth/sapRoleMapper.test.js` (fallback now carries an empty scope).
+- **Test decision:** TEST ADDED — `roleScope.test.js`; TEST UPDATED — `sapRoleMapper.test.js`.
+- **Executed:**
+  - On `fix/m7-plant-scope` (stacked on PR #9): `npx jest` → only the 7 known suites fail (fixed by PR #11, not on this branch); `npx jest test/unit/auth` → 361/362 (`authAdapter`, fixed by #11); `npm run lint` → exit 0; `git diff --check` → clean; `verifyRoleMatrix.e2e.js --api-only` → 11/11 PASS.
+  - Same change on top of PR #10 + #11 in a scratch worktree (removed afterwards): `npx jest --ci --coverage --runInBand` → 274/274 suites, 3,813 passed, 13 skipped, no coverage threshold failure; `npm run test:e2e:sap-free` → 7/7 suites PASSED (write authorization, role matrix API + UI, negative UI paths, quarantine labels, MIB labels, Ask AI, administration menu).
+- **Not verified:** a live sign-in by a WarehouseClerk / dispatch user showing their plants' data (needs their password); the session scope against real SAP data; the token path (local dev JWT, test profile only) carries no scope.
+- **Next:** commit on `fix/m7-plant-scope`, push, open a PR stacked on PR #9 (or retarget to `main` once #9 is merged).
+
+### 2026-12-04 13:25 IST — M7 investigation: plant/warehouse scope for SAP sign-in users — PASS (read only, decision needed)
+
+- **Problem (CONFIRMED in code):** `srv/wm/handling-unit/plantScope.js` gives a non-Admin the plants in `req.user.attr.Plant` (empty → no plants, `srv/wm/readScope.js` adds `1 = 0`); `srv/wm/mib-label/warehouseScope.js` does the same for warehouse numbers. Nothing in `srv/auth/` or `srv/auth-service.js` sets these attributes for an SAP sign-in, so every non-Admin SAP user (e.g. the 28 WarehouseClerk users) sees no WM/LE plant-scoped data. Only mocked test users carry them.
+- **Executed (READ-ONLY, `RFC_READ_TABLE`; scratchpad scripts, no SAP write):**
+  - `USR05` user parameters: `WRK` (plant) set for 24 users (8 of 32 WarehouseClerk-role holders, 4 of 42 SalesRepresentative, 3 of 20 SalesManager); `LGN` (warehouse number) set for **0** users.
+  - `AGR_1251` / `AGR_1252` plant (`WERKS`) and warehouse (`LGNUM`) values of the mapped roles: `ZWM_WM_ALL` org levels empty (`LGNUM` `*` in its `L_LGNUM` values); `Z_WM_STOCK_ENGG` warehouses W01, W04, W12, W13, W15, no plant; `Z_SD_DISPATCH` plants 1120, 1130, 1600, 1610 and warehouses W01, W02, W12, W13; `Z_SD_DISPATCH_ASCL` org levels empty but explicit plants 1110–2100 in its authorization values; `Z_SALES_GROUP_L1/L2/L3` plant `*`; `Z_SAP_BR_SALES_MANAGER` none. (`RFC_READ_TABLE` refuses an `OR` in the `AGR_1252` WHERE clause as "suspicious"; one condition per call works.)
+- **Conclusion:** user parameters are too sparse to be the source; role authorization values exist but are mixed (explicit values, `*`, empty org levels). Which source defines a user's plant/warehouse scope is a business/security decision — UNKNOWN.
+- **Files Changed:** `WORKSTATUS.md` only.
+- **Next:** user chooses the M7 source (SAP role authorizations at sign-in, a central plant/warehouse map per SAP role, or SAP user parameters).
 
 ### 2026-12-04 13:10 IST — Dispatch SAP roles mapped to WarehouseClerk (user decision) — PARTIAL locally (not committed)
 

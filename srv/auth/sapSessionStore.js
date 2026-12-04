@@ -94,6 +94,7 @@ class SapSessionStore {
     roles = [],
     roleSource = '',
     rolesValidUntil = null,
+    scope = null,
     ttlMs = DEFAULT_MAX_TTL_MS,
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
     env = process.env
@@ -120,6 +121,10 @@ class SapSessionStore {
       roles: Array.isArray(roles) ? [...roles] : [],
       roleSource: String(roleSource || ''),
       rolesValidUntil: rolesValidUntil ? String(rolesValidUntil) : null,
+      // Plant / warehouse scope fixed at sign-in (config/role-scope.json); null = none recorded.
+      scope: scope && typeof scope === 'object'
+        ? { plants: [].concat(scope.plants || []).map(String), warehouses: [].concat(scope.warehouses || []).map(String) }
+        : null,
       enc,
       key,
       createdAt: now,
@@ -137,6 +142,7 @@ class SapSessionStore {
       roles: record.roles,
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
+      scope: record.scope,
       expiresAt: record.expiresAt
     };
   }
@@ -165,6 +171,7 @@ class SapSessionStore {
       roles: [...record.roles],
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
+      scope: record.scope ? { plants: [...record.scope.plants], warehouses: [...record.scope.warehouses] } : null,
       createdAt: record.createdAt,
       lastAccessAt: record.lastAccessAt,
       expiresAt: record.expiresAt

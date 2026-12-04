@@ -195,9 +195,9 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
       expect((await fetchAndMapRolesDetailed('jsmith', unbounded, {}, '/fake/role-map.json', map)).validUntil).toBe('99991231');
     });
 
-    it('has no end date on a fallback to APP_DEFAULT_ROLES', async () => {
+    it('has no end date and no plant / warehouse scope on a fallback to APP_DEFAULT_ROLES', async () => {
       const down = jest.fn().mockRejectedValue(new Error('RFC_TIMEOUT'));
-      expect(await fetchAndMapRolesDetailed('jsmith', down, {}, '/fake/role-map.json', map)).toEqual({ roles: ['Viewer'], validUntil: null });
+      expect(await fetchAndMapRolesDetailed('jsmith', down, {}, '/fake/role-map.json', map)).toEqual({ roles: ['Viewer'], validUntil: null, scope: { plants: [], warehouses: [] } });
     });
 
     it('falls back to APP_DEFAULT_ROLES when no SAP role is in role-map.json (ZAPP_ names included)', async () => {
