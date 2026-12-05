@@ -16,6 +16,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Repository branch cleanup — PASS (2026-12-05 13:36 IST):** all remaining screenshot-listed audit and feature branches had already been merged into `main`; their local and remote heads were deleted. Only `main` remains as a local branch and only `origin/main` remains as an origin-tracking branch.
 - **PR #21 merged into `main` — PASS locally and on GitHub (2026-12-05 13:30 IST):** merge commit `b6dc22ac` contains the combined L4 T320 mapping and M1 no-billing role. Temporary audit branches `fix/audit-l4-t320`, `fix/audit-phase1`, and `fix/audit-m1-zsd-creams-no-billing` were deleted after ancestry verification; the temporary M1 worktree was removed. Unrelated repository branches remain untouched. Post-merge workflow `47496612723` passed: Build/Test/Validate and SAP-free browser E2E passed; full-browser and non-production SAP validation jobs were skipped as separately controlled.
 - **Combined M1 and L4 branch — MERGED through PR #21 (2026-12-05 13:26 IST):** merge commit `4e554096` combined `fix/audit-phase1`/M1 commit `8a36f959` with `fix/audit-l4-t320`. Combined targeted validation passed 8 suites / 167 tests; no live SAP write or deployment. PR #21 was merged as `b6dc22ac`.
 - **Audit L4 T320 warehouse mapping + `Z_SD_DISPATCH_ASCL` W01 pin — PASS locally, not pushed or deployed (2026-12-04 18:06 IST):** on `fix/audit-l4-t320`, the map now contains only the seven requested T320 pairs and omits `1000`; ASCL remains explicitly pinned to `W01`. Targeted unit/integration tests and lint pass. See latest Changes Log entry. SAP runtime authorization is not verified.
@@ -469,6 +470,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-05 13:36 IST — Remove already-merging branches from screenshot — PASS
+- **Ancestry:** every listed local audit/feature branch tip was already contained in `origin/main`; no open PRs targeting `main` remained.
+- **Cleanup:** deleted 17 local and 16 remote merged heads. `main` is the only local branch; `origin/main` is the only remote-tracking branch.
+- **Validation:** `git fetch --prune origin`, branch listing, and `git status` confirmed cleanup.
 
 ### 2026-12-05 13:31 IST — Record post-merge CI success — PASS
 - **CI:** GitHub Actions workflow `47496612723` concluded SUCCESS.
