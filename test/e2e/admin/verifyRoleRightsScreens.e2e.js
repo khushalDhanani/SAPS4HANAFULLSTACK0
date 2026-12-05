@@ -1,5 +1,4 @@
 'use strict';
-/* global window */
 
 /**
  * SAP-free browser E2E for Admin Roles & Rights workspace (#/admin/role-rights).
