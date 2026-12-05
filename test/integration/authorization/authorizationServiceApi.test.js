@@ -10,6 +10,8 @@ const NS = 'saps4hana.authorization';
 
 describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
   let service;
+  const securityAdminUser = new cds.User({ id: 'TEST_SEC_ADMIN', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-secadmin-test' } });
+  const securityAuditorUser = new cds.User({ id: 'TEST_SEC_AUDITOR', roles: ['SecurityAuditor'], attr: { user_uuid: 'uuid-secauditor-test' } });
   const adminUser = new cds.User({ id: 'TEST_ADMIN', roles: ['Admin'], attr: { user_uuid: 'uuid-admin-test' } });
   const viewerUser = new cds.User({ id: 'TEST_VIEWER', roles: ['Viewer'], attr: { user_uuid: 'uuid-viewer-test' } });
 
@@ -27,12 +29,14 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     await cds.db.run(DELETE.from(`${NS}.Right`).where({ code: 'phaseCTestRight' }));
     await cds.db.run(DELETE.from(`${NS}.Role`).where({ code: 'PhaseCRole' }));
     await cds.db.run(DELETE.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }));
-    await cds.db.run(DELETE.from(`${NS}.AuthorizationAuditLog`).where({ actor: 'TEST_ADMIN' }));
+    await cds.db.run(DELETE.from(`${NS}.AuthorizationAuditLog`).where({ actor: { in: ['TEST_ADMIN', 'TEST_SEC_ADMIN'] } }));
   });
 
-  test('enforces Admin-only @requires on reads and actions', async () => {
+  test('enforces SecurityAdmin/SecurityAuditor @requires and blocks anonymous, Viewer, and business Admin', async () => {
     const asAnon = service.tx({ user: cds.User.anonymous });
     const asViewer = service.tx({ user: viewerUser });
+    const asBizAdmin = service.tx({ user: adminUser });
+    const asAuditor = service.tx({ user: securityAuditorUser });
 
     await expect(asAnon.read('Roles')).rejects.toMatchObject({ code: 401 });
     await expect(asViewer.read('Roles')).rejects.toMatchObject({ code: 403 });
@@ -40,10 +44,27 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     await expect(asViewer.send('upsertRole', { code: 'RogueRole', description: 'Blocked' })).rejects.toMatchObject({
       code: 403
     });
+
+    await expect(asBizAdmin.read('Roles')).rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.read('AuditLogs')).rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('getRoleMatrix')).rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('upsertRole', { code: 'RogueRole', description: 'Blocked' })).rejects.toMatchObject({
+      code: 403
+    });
+
+    const audRoles = await asAuditor.read('Roles');
+    expect(audRoles.length).toBeGreaterThanOrEqual(10);
+    await expect(asAuditor.send('getRoleMatrix')).resolves.toBeDefined();
+    await expect(asAuditor.send('upsertRole', { code: 'AuditWrite', description: 'Blocked' })).rejects.toMatchObject({
+      code: 403
+    });
+    await expect(asAuditor.send('setPolicyMode', { code: 'default', mode: 'shadow' })).rejects.toMatchObject({
+      code: 403
+    });
   });
 
-  test('rejects empty action payloads with HTTP 400 for Admin without mutating DB', async () => {
-    const asAdmin = service.tx({ user: adminUser });
+  test('rejects empty action payloads with HTTP 400 for SecurityAdmin without mutating DB', async () => {
+    const asSecAdmin = service.tx({ user: securityAdminUser });
     const actions = [
       'upsertRole',
       'grantRoleRight',
@@ -61,12 +82,12 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     ];
 
     for (const action of actions) {
-      await expect(asAdmin.send(action, {})).rejects.toMatchObject({ code: 400 });
+      await expect(asSecAdmin.send(action, {})).rejects.toMatchObject({ code: 400 });
     }
   });
 
   test('executes full role, right, assignment, scope, policy, and audit lifecycle cleanly', async () => {
-    const asAdmin = service.tx({ user: adminUser });
+    const asAdmin = service.tx({ user: securityAdminUser });
 
     const role = await asAdmin.send('upsertRole', { code: 'PhaseCRole', description: 'Phase C Test Role' });
     expect(role).toMatchObject({ code: 'PhaseCRole', description: 'Phase C Test Role' });
@@ -175,7 +196,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       resourceCode: 'PurchaseOrderService'
     })).toEqual({ deleted: true });
 
-    const logs = await asAdmin.read('AuditLogs').where({ actor: 'TEST_ADMIN' });
+    const logs = await asAdmin.read('AuditLogs').where({ actor: 'TEST_SEC_ADMIN' });
     expect(logs.length).toBeGreaterThanOrEqual(12);
   });
 });

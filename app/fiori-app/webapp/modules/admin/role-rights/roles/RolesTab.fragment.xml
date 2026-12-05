@@ -23,6 +23,8 @@
                     text="{i18n>roleRightsBtnSaveRole}"
                     type="Emphasized"
                     icon="sap-icon://save"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onUpsertRole" />
             </OverflowToolbar>
         </Panel>
@@ -54,12 +56,16 @@
                     text="{i18n>roleRightsBtnGrant}"
                     type="Accept"
                     icon="sap-icon://accept"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onGrantRoleRight" />
                 <Button
                     id="btnRevokeRoleRight"
                     text="{i18n>roleRightsBtnRevoke}"
                     type="Reject"
                     icon="sap-icon://decline"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onRevokeRoleRight" />
             </OverflowToolbar>
         </Panel>

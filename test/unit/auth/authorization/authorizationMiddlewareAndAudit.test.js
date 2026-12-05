@@ -107,6 +107,22 @@ describe('srv/auth/authorization/authorizationMiddleware', () => {
       isBatch: false
     });
 
+    expect(extractRequestTarget({ method: 'GET', originalUrl: '/odata/v4/authorization/Roles?$orderby=code' })).toEqual({
+      resource: 'AuthorizationService',
+      serviceName: 'AuthorizationService',
+      memberName: 'Roles',
+      operation: 'read',
+      isBatch: false
+    });
+
+    expect(extractRequestTarget({ method: 'POST', originalUrl: '/odata/v4/authorization/upsertRole' })).toEqual({
+      resource: 'AuthorizationService.upsertRole',
+      serviceName: 'AuthorizationService',
+      memberName: 'upsertRole',
+      operation: 'execute',
+      isBatch: false
+    });
+
     expect(extractRequestTarget({ method: 'GET', originalUrl: '/health/ready' }).resource).toBeNull();
     expect(extractRequestTarget(null).resource).toBeNull();
   });

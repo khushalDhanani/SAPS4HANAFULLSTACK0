@@ -231,6 +231,10 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
       expect(await fetchAndMapRoles('adminuser', down, { APP_ADMIN_USERS: 'adminuser' }, '/fake/role-map.json', map)).toEqual(['Viewer', 'Admin']);
       expect(await fetchAndMapRoles('regularuser', down, { APP_ADMIN_USERS: 'adminuser' }, '/fake/role-map.json', map)).toEqual(['Viewer']);
       expect(await fetchAndMapRoles('regularuser', null, { APP_ADMIN_USERS: 'adminuser', APP_DEFAULT_ROLES: 'SalesRepresentative' }, '/fake/role-map.json', map)).toEqual(['SalesRepresentative']);
+
+      const secMap = makeFs(JSON.stringify({ Z_SEC_ADMIN: ['SecurityAdmin'], Z_SEC_AUD: ['SecurityAuditor'], Z_SALES: ['Viewer', 'SalesManager'] }));
+      const secFetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_SEC_ADMIN' }, { name: 'Z_SEC_AUD' }] });
+      expect(await fetchAndMapRoles('regularuser', secFetch, {}, '/fake/sec-map.json', secMap)).toEqual(['Viewer']);
     });
 
     it('logs a warning that names the user when no role matches and when the BAPI fails, and never a password', async () => {

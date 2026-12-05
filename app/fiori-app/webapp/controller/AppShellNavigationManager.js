@@ -61,6 +61,10 @@ sap.ui.define([], function () {
                 return AuthService.hasAnyRole(["Admin", "SapLogsReader"]);
             },
 
+            canOpenAdminNav: function () {
+                return AuthService.hasAnyRole(["Admin", "SapLogsReader", "SecurityAdmin", "SecurityAuditor"]);
+            },
+
             onSideNavItemPress: function (oEvent) {
                 var oItem = oEvent.getParameter("item");
                 if (!oItem.getSelectable()) {

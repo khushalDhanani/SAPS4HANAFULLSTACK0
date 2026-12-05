@@ -123,6 +123,22 @@ describe('srv/auth/authorization/rightResolver', () => {
       operation: 'execute'
     });
 
+    const authRead = resolveStaticRequirement('AuthorizationService', 'GET');
+    expect(authRead).toEqual({
+      found: true,
+      rightCode: 'AuthorizationService',
+      requiredRoles: ['SecurityAdmin', 'SecurityAuditor'],
+      operation: 'read'
+    });
+
+    const authWrite = resolveStaticRequirement('AuthorizationService.upsertRole', 'POST');
+    expect(authWrite).toEqual({
+      found: true,
+      rightCode: 'AuthorizationService.write',
+      requiredRoles: ['SecurityAdmin'],
+      operation: 'execute'
+    });
+
     expect(resolveStaticRequirement('', 'read').found).toBe(false);
     expect(resolveStaticRequirement('UnknownService', 'read').found).toBe(false);
   });

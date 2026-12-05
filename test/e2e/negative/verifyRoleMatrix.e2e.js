@@ -24,10 +24,10 @@ const { openSession, openHash } = require('../support/screenCheck');
 const { routeAccess } = require('../../../srv/auth/permissions');
 
 const ROUTE_ROLES = Object.fromEntries(routeAccess().map((r) => [r.route, r.roles]));
-const mayOpen = (user, route) => USERS[user].roles.includes('Admin') || ROUTE_ROLES[route].length === 0 ||
+const mayOpen = (user, route) => ROUTE_ROLES[route].length === 0 ||
     USERS[user].roles.some((r) => ROUTE_ROLES[route].includes(r));
 
-const ROLE_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
+const ROLE_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
 
 // Reads every module must allow for a Viewer (role check passed = not 401/403).
 const VIEWER_READS = [
@@ -74,7 +74,7 @@ const UI_ROLES = {
     Warehouse: ['WarehouseClerk', 'WarehouseManager'],
     Maintenance: ['MaintenanceUser']
 };
-const UI_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
+const UI_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
 
 const rolesOf = (user) => USERS[user].roles;
 
@@ -198,7 +198,9 @@ async function verifyRoleMatrix(options = {}) {
                         });
                         const logs = find('sideNavSapLogs');
                         const admin = find('sideNavAdministration');
+                        const roleRights = find('sideNavRoleRights');
                         out.sapLogsNav = !!(logs && admin && admin.getVisible() && logs.getVisible());
+                        out.roleRightsNav = !!(roleRights && admin && admin.getVisible() && roleRights.getVisible());
                         const metricsNotice = find('dashboardMetricsError');
                         out.metricsNotice = metricsNotice ? {
                             visible: metricsNotice.getVisible(),
@@ -216,6 +218,8 @@ async function verifyRoleMatrix(options = {}) {
                     }
                     const logsExpected = rolesOf(user).some((r) => ['Admin', 'SapLogsReader'].includes(r));
                     if (dash.sapLogsNav !== logsExpected) errs.push(`navigation SAP Logs: visible=${dash.sapLogsNav}, expected ${logsExpected}`);
+                    const roleRightsExpected = mayOpen(user, 'roleRights');
+                    if (dash.roleRightsNav !== roleRightsExpected) errs.push(`navigation Roles & Rights: visible=${dash.roleRightsNav}, expected ${roleRightsExpected}`);
                     if (!mayOpen(user, 'purchaseOrders')) {
                         const metricsRequests = requests.filter((u) => u.includes('/odata/v4/purchase-order/getDashboardMetrics('));
                         if (metricsRequests.length) errs.push(`dashboard metrics requested without purchase-order route access: ${metricsRequests.length} request(s)`);

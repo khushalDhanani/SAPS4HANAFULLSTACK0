@@ -23,6 +23,7 @@ const DEFAULT_ODATA_SERVICE_SLUGS = Object.freeze({
   'quarantine-label': 'QuarantineLabelService',
   'mib-label': 'MibLabelService',
   'user-management': 'UserManagementService',
+  'authorization': 'AuthorizationService',
   'sap-logs': 'SapLogsService',
   'maintenance-order': 'MaintenanceOrderService',
   'notification': 'MaintenanceNotificationService',

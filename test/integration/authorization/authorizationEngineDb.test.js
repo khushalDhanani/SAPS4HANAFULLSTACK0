@@ -93,12 +93,55 @@ describe('Integration: authorization engine with seeded SQLite catalogue', () =>
       evaluationStatus: EVALUATION_STATUS.MISSING_ASSIGNMENTS
     });
 
-    const newRoleGrants = await cds.db.run(
-      cds.ql.SELECT.from(`${NS}.RoleRight`).where({
-        'role.code': { in: ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin'] }
-      })
-    );
-    expect(newRoleGrants).toEqual([]);
+    const [businessAdminGrants, secAuditorGrants, secAdminGrants] = await Promise.all([
+      cds.db.run(cds.ql.SELECT.from(`${NS}.RoleRight`).where({ 'role.code': 'BusinessAdmin' })),
+      cds.db.run(cds.ql.SELECT.from(`${NS}.RoleRight`).columns('right.code as rightCode').where({ 'role.code': 'SecurityAuditor' })),
+      cds.db.run(cds.ql.SELECT.from(`${NS}.RoleRight`).columns('right.code as rightCode').where({ 'role.code': 'SecurityAdmin' }))
+    ]);
+    expect(businessAdminGrants).toEqual([]);
+    expect(secAuditorGrants.map((r) => r.rightCode)).toEqual(['AuthorizationService']);
+    expect(secAdminGrants.map((r) => r.rightCode).sort()).toEqual([
+      'AuthorizationService',
+      'AuthorizationService.write'
+    ]);
+  });
+
+  test('separates Admin from SecurityAdmin/SecurityAuditor in DB right evaluation', async () => {
+    const readers = makeDbReaders(cds.db);
+    const engine = new AuthorizationEngine({
+      roleSource: 'database',
+      rightSource: 'database',
+      scopeSource: 'database',
+      ...readers
+    });
+    const { INSERT } = cds.ql;
+    createdPrincipals.push('uuid-sec-auditor', 'uuid-biz-admin');
+    await cds.db.run([
+      INSERT.into(`${NS}.UserRole`).entries({ principalId: 'uuid-sec-auditor', role_code: 'SecurityAuditor' }),
+      INSERT.into(`${NS}.UserRole`).entries({ principalId: 'uuid-biz-admin', role_code: 'Admin' })
+    ]);
+
+    const audRead = await engine.evaluate({
+      req: { user: { id: 'AUD1', attr: { user_uuid: 'uuid-sec-auditor' } } },
+      resource: 'AuthorizationService',
+      operation: 'read',
+      legacyAllowed: true
+    });
+    const audWrite = await engine.evaluate({
+      req: { user: { id: 'AUD1', attr: { user_uuid: 'uuid-sec-auditor' } } },
+      resource: 'AuthorizationService.upsertRole',
+      operation: 'execute',
+      legacyAllowed: false
+    });
+    const adminReadAuth = await engine.evaluate({
+      req: { user: { id: 'ADM1', attr: { user_uuid: 'uuid-biz-admin' } } },
+      resource: 'AuthorizationService',
+      operation: 'read',
+      legacyAllowed: false
+    });
+    expect(audRead.allowed).toBe(true);
+    expect(audWrite.allowed).toBe(false);
+    expect(adminReadAuth.allowed).toBe(false);
   });
 
   test('matches static permissions.json across services and actions using DB RoleRight/RightResource', async () => {

@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const cds = require('@sap/cds');
-const { resolveAppUser, getExplicitAppUserRoles, isAllowAnySapUser, isAdminUser, parseDefaultRoles, KNOWN_ROLES } = require('./appUsers');
+const { resolveAppUser, getExplicitAppUserRoles, isAllowAnySapUser, isAdminUser, parseDefaultRoles, KNOWN_ROLES, NEVER_DEFAULT_ROLES } = require('./appUsers');
 const { isIsolatedTestProfile } = require('./mockUserPasswords');
 
 const LOCAL_DEV_ISSUER = 'saps4hana-local-auth-service';
@@ -181,8 +181,13 @@ function currentRoles(payload, tokenRoles) {
 
     const adminAllowed = isAdminUser(payload.user_name, process.env);
     // SapLogsReader is added to an Admin token when it is issued, so it goes with a refused Admin.
-    const refused = !adminAllowed && tokenRoles.includes('Admin') ? ['Admin', 'SapLogsReader'] : [];
-    const roles = [...new Set(tokenRoles)].filter((r) => KNOWN_ROLES.includes(r) && !refused.includes(r));
+    // SecurityAdmin/SecurityAuditor never come from SAP-mapped tokens (explicit overrides already returned above).
+    const refused = new Set(
+      !adminAllowed && tokenRoles.includes('Admin')
+        ? [...NEVER_DEFAULT_ROLES, 'SapLogsReader']
+        : ['SecurityAdmin', 'SecurityAuditor']
+    );
+    const roles = [...new Set(tokenRoles)].filter((r) => KNOWN_ROLES.includes(r) && !refused.has(r));
     if (roles.length) return roles;
     try {
         return parseDefaultRoles(process.env);

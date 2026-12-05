@@ -73,4 +73,34 @@ describe('Unit: CDS roles match xs-security.json', () => {
     }
     expect(otherMaintenanceUserRefs).toEqual([]);
   });
+
+  test('SecurityAdmin and SecurityAuditor have separate XSUAA definitions and enforce AuthorizationService boundaries', () => {
+    const scopeNames = xsSecurity.scopes.map((s) => s.name);
+    expect(scopeNames).toContain('$XSAPPNAME.SecurityAdmin');
+    expect(scopeNames).toContain('$XSAPPNAME.SecurityAuditor');
+
+    const adminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'Admin');
+    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
+    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAuditor');
+
+    const secAdminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'SecurityAdmin');
+    expect(secAdminTemplate['scope-references']).toEqual(['$XSAPPNAME.SecurityAdmin', '$XSAPPNAME.SecurityAuditor']);
+    expect(secAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.Admin');
+
+    const secAuditorTemplate = xsSecurity['role-templates'].find((r) => r.name === 'SecurityAuditor');
+    expect(secAuditorTemplate['scope-references']).toEqual(['$XSAPPNAME.SecurityAuditor']);
+    expect(secAuditorTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
+
+    const secAdminCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_SecurityAdmin');
+    expect(secAdminCollection['role-template-references']).toEqual(['$XSAPPNAME.SecurityAdmin']);
+    const secAuditorCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_SecurityAuditor');
+    expect(secAuditorCollection['role-template-references']).toEqual(['$XSAPPNAME.SecurityAuditor']);
+
+    expect(definitions.AuthorizationService['@requires']).toEqual(['SecurityAdmin', 'SecurityAuditor']);
+    for (const [name, def] of Object.entries(definitions)) {
+      if (name.startsWith('AuthorizationService.') && def.kind === 'action') {
+        expect(def['@requires']).toEqual('SecurityAdmin');
+      }
+    }
+  });
 });

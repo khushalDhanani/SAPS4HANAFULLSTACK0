@@ -3,11 +3,11 @@ using { saps4hana.authorization as auth } from '../db/auth/authorization-schema'
 /**
  * AuthorizationService
  *
- * Admin-only CAP API for local role, right, scope, policy, and audit governance.
- * Mutations run exclusively through validated actions that enforce policy invariants and record
- * sanitized AuthorizationAuditLog entries.
+ * Security governance CAP API for local role, right, scope, policy, and audit governance.
+ * Read-only catalogue/audit queries allow SecurityAdmin and SecurityAuditor (not business Admin);
+ * mutating actions require SecurityAdmin and record sanitized AuthorizationAuditLog entries.
  */
-@(requires: 'Admin')
+@(requires: ['SecurityAdmin', 'SecurityAuditor'])
 service AuthorizationService @(path: '/odata/v4/authorization') {
     @readonly entity Roles          as projection on auth.Role;
     @readonly entity Modules        as projection on auth.Module;
@@ -48,21 +48,34 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
         scopes      : array of ScopeEntry;
     };
 
+    @(requires: 'SecurityAdmin')
     action upsertRole(code: String, description: String) returns Roles;
+    @(requires: 'SecurityAdmin')
     action grantRoleRight(roleCode: String, rightCode: String) returns RoleRights;
+    @(requires: 'SecurityAdmin')
     action revokeRoleRight(roleCode: String, rightCode: String) returns DeleteResult;
 
+    @(requires: 'SecurityAdmin')
     action upsertRight(code: String, operation: String, moduleCode: String, description: String) returns Rights;
+    @(requires: 'SecurityAdmin')
     action linkRightResource(rightCode: String, resourceCode: String) returns RightResources;
+    @(requires: 'SecurityAdmin')
     action unlinkRightResource(rightCode: String, resourceCode: String) returns DeleteResult;
 
+    @(requires: 'SecurityAdmin')
     action assignUserRole(principalId: String, roleCode: String) returns UserRoles;
+    @(requires: 'SecurityAdmin')
     action revokeUserRole(principalId: String, roleCode: String) returns DeleteResult;
 
+    @(requires: 'SecurityAdmin')
     action setRoleScope(roleCode: String, dimension: String, code: String) returns RoleScopes;
+    @(requires: 'SecurityAdmin')
     action removeRoleScope(roleCode: String, dimension: String, code: String) returns DeleteResult;
+    @(requires: 'SecurityAdmin')
     action setUserScope(principalId: String, dimension: String, code: String) returns UserScopes;
+    @(requires: 'SecurityAdmin')
     action removeUserScope(principalId: String, dimension: String, code: String) returns DeleteResult;
 
+    @(requires: 'SecurityAdmin')
     action setPolicyMode(code: String, mode: String, version: String, description: String, active: Boolean) returns Policies;
 }

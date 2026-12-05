@@ -19,6 +19,8 @@ const { USERS: TEST_USERS } = require('../../testUsers');
 
 const USERS = {
     khushal: ['Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'],
+    'test-security-admin': ['SecurityAdmin'],
+    'test-security-auditor': ['SecurityAuditor'],
     'test-viewer-1120': ['Viewer']
 };
 
@@ -26,10 +28,10 @@ const SERVICE_URL = /\/odata\/v4\/([^/?]+)\/([^?]*(?:\?.*)?)$/;
 const metaCache = new Map(); // `${baseUrl}|${service}` -> Promise<{ meta } | { error }>
 
 /** Service $metadata, fetched once per run with a GET (read-only). */
-function serviceMeta(baseUrl, service) {
-    const key = `${baseUrl}|${service}`;
+function serviceMeta(baseUrl, service, authUser = 'khushal') {
+    const key = `${baseUrl}|${service}|${authUser}`;
     if (!metaCache.has(key)) {
-        metaCache.set(key, fetch(`${baseUrl}/odata/v4/${service}/$metadata`, { headers: { Authorization: basicAuth('khushal') } })
+        metaCache.set(key, fetch(`${baseUrl}/odata/v4/${service}/$metadata`, { headers: { Authorization: basicAuth(authUser) } })
             .then(async (r) => (r.ok ? { meta: parseMetadata(await r.text()) } : { error: `HTTP ${r.status}` }), (e) => ({ error: e.message })));
     }
     return metaCache.get(key);
@@ -109,7 +111,7 @@ async function openSession({ baseUrl, user = 'khushal', allowWrites = [], contex
     const contractPending = [];
     /** Request-side contract (support/contract.js): the UI may only ask a CAP service for names its $metadata declares. */
     function contractCheck(service, path) {
-        contractPending.push(serviceMeta(baseUrl, service).then((m) => {
+        contractPending.push(serviceMeta(baseUrl, service, user || 'khushal').then((m) => {
             const errs = m.error ? [`$metadata of ${service} unavailable (${m.error})`] : checkRequest(m.meta, path);
             errs.forEach((e) => {
                 const msg = `CONTRACT: ${service}: ${e}`;

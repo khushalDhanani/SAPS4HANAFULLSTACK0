@@ -24,20 +24,20 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  'xs-security.json': '43049f869f73522ccd2656e702b494e49112c4fb03dd2964473cb554b19d8d13',
-  'srv/auth/permissions.json': '8a201bd5ac6d1ec8fa845006deebb6429f01890f2f6f73bed7816a620b63fa37',
-  'srv/auth/permissions.js': 'a544b26c8b54821b1c5e22b73589e54c211c003778156fd8b2eacbcb812f12d2',
+  'xs-security.json': 'b8fe8237e650a0724a27336bca9fb09e28b4efb068cc5cf0cca8543b26eb647f',
+  'srv/auth/permissions.json': '968bc53dbd782dbff10a110114c54a17d2da85eae91ef456b23f20fede6b8e85',
+  'srv/auth/permissions.js': '720810e458f020174d28be758b885401fd3e34a37ca2ad9a6187070966cc0463',
   'config/role-map.json': '791ef31ed4cd2d2120e38a29777de2d7b9ec17c3c1c6eb70d25b196f396783af',
   'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
-  'srv/auth/appUsers.js': '243c3e3e58dc64450ed1652edfa03c8f658a9c8e3a9cc89b1917b1fa44c4d1c9',
-  'srv/auth/sapRoleMapper.js': '71bde3a49462af7d978e403b43bcca325e6c6a2188149ccde85257193802d8f3',
+  'srv/auth/appUsers.js': '747a98165351264712aa61fb0684a613779dc654f75a80f2bfbe739c6a526b47',
+  'srv/auth/sapRoleMapper.js': '0083e9b78a2e89892a8c9831eded1ed43bff3957cf89c1c1e5a5a53e0c87bde6',
   'srv/auth/scope.js': 'f429569d81c439e7149702b5c32dd27d3c95a2318cebdb87ddcd1e8dcbcde9ff',
   'srv/auth/roleScope.js': '84637aa6360f083bc407f400c86661a2f9d371c12f1a6feac1cb870694b36191'
 };
 
 const SERVICE_REQUIRES_BASELINE = {
   AIService: ['Admin', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
-  AuthorizationService: ['Admin'],
+  AuthorizationService: ['SecurityAdmin', 'SecurityAuditor'],
   AuthService: ['any'],
   CustomerInvoiceService: ['authenticated-user'],
   CustomerReturnService: ['authenticated-user'],
@@ -121,10 +121,14 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
   test('every entity, function and action has the roles the file gives it', () => {
     const mismatches = [];
     for (const serviceName of services) {
-      const expectedRead = [...PERMISSIONS.services[shortName(serviceName)].read].sort();
+      const svcCfg = PERMISSIONS.services[shortName(serviceName)];
+      const expectedRead = [...svcCfg.read].sort();
+      const expectedWrite = Array.isArray(svcCfg.write) ? [...svcCfg.write].sort() : null;
       for (const m of membersOf(model, serviceName)) {
         const action = writes.get(m.name);
-        const expected = action ? [...PERMISSIONS.actions[action].roles, 'Admin'].sort() : expectedRead;
+        const expected = action
+          ? [...PERMISSIONS.actions[action].roles, 'Admin'].sort()
+          : (m.kind === 'action' && expectedWrite ? expectedWrite : expectedRead);
         if (JSON.stringify(m.roles) !== JSON.stringify(expected)) {
           mismatches.push(`${m.name} (${action ? `write ${action}` : 'read'}): CDS [${m.roles}] vs file [${expected}]`);
         }
@@ -180,8 +184,10 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
   test('every action open to Viewer is a read-style action that changes nothing in SAP', () => {
     const offenders = [];
     for (const serviceName of services) {
-      // An Admin-only service (user management) is not opened to any module role, so its actions need no entry.
-      if (JSON.stringify(PERMISSIONS.services[shortName(serviceName)].read) === '["Admin"]') continue;
+      const svcCfg = PERMISSIONS.services[shortName(serviceName)];
+      // Admin governance services (user management, authorization) are not opened to any module role.
+      if (JSON.stringify(svcCfg.read) === '["Admin"]') continue;
+      if (svcCfg.module === 'admin' && !svcCfg.read.includes('Viewer') && Array.isArray(svcCfg.write)) continue;
       for (const m of membersOf(model, serviceName)) {
         if (m.kind !== 'action' || writes.has(m.name)) continue;
         const readOnly = /\.(askAI|chat|labels|readMibStickerData|labelRows|listDocuments|listTransferOrders)$/.test(m.name);
@@ -271,8 +277,16 @@ describe('the UI takes the write roles from the backend', () => {
     expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: false });
     expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, ewm: true, pm: true, admin: false });
     expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, ewm: false, pm: true, admin: false });
-    expect(helper.sections({ scopes: ['Admin'] }).admin).toBe(true);
-    for (const r of routes) expect(helper.canOpenRoute({ scopes: ['Admin'] }, r.route)).toBe(true);
+    expect(helper.sections({ scopes: ['Admin'] }).admin).toBe(false);
+    expect(helper.sections({ scopes: ['SecurityAdmin'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
+    expect(helper.sections({ scopes: ['SecurityAuditor'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
+    expect(helper.canOpenRoute({ scopes: ['Admin'] }, 'roleRights')).toBe(false);
+    expect(helper.canOpenRoute({ scopes: ['SecurityAdmin'] }, 'roleRights')).toBe(true);
+    expect(helper.canOpenRoute({ scopes: ['SecurityAuditor'] }, 'roleRights')).toBe(true);
+    expect(helper.canOpenRoute({ scopes: ['SecurityAdmin'] }, 'purchaseOrders')).toBe(false);
+    for (const r of routes.filter((entry) => entry.route !== 'roleRights')) {
+      expect(helper.canOpenRoute({ scopes: ['Admin'] }, r.route)).toBe(true);
+    }
     jest.restoreAllMocks();
   });
 

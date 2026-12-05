@@ -40,6 +40,9 @@ function _buildStaticIndex(permissionsData) {
     for (const role of entry.read || []) {
       addRoleRight(role, service);
     }
+    for (const role of entry.write || []) {
+      addRoleRight(role, `${service}.write`);
+    }
   }
 
   for (const [actionCode, entry] of Object.entries(data.actions || {})) {
@@ -88,6 +91,15 @@ function resolveStaticRequirement(resource, operation = OPERATIONS.READ, permiss
       found: true,
       rightCode: serviceName,
       requiredRoles: [...service.read].sort(),
+      operation: normalizedOp
+    };
+  }
+
+  if (service && normalizedOp === OPERATIONS.EXECUTE && Array.isArray(service.write) && service.write.length) {
+    return {
+      found: true,
+      rightCode: `${serviceName}.write`,
+      requiredRoles: [...service.write].sort(),
       operation: normalizedOp
     };
   }

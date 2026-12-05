@@ -136,9 +136,11 @@ describe('app/fiori-app RoleRights UI modules', () => {
         return Ctrl;
       }
     };
+    const authMock = { hasAnyRole: jest.fn((roles) => Array.isArray(roles) && roles.includes('SecurityAdmin')) };
     const ControllerClass = loadUi5Module('controller/RoleRights.controller.js', {
       'saps4hana/fiori/controller/BaseController': BaseController,
       'sap/ui/model/json/JSONModel': MockJSONModel,
+      'saps4hana/fiori/service/AuthService': authMock,
       'saps4hana/fiori/modules/admin/role-rights/service/RoleRightsService': svcMock,
       'saps4hana/fiori/modules/admin/role-rights/users/UsersSection': UsersSection,
       'saps4hana/fiori/modules/admin/role-rights/roles/RolesSection': RolesSection,
@@ -233,5 +235,16 @@ describe('app/fiori-app RoleRights UI modules', () => {
     expect(vm.getProperty('/matrix')).toHaveLength(1);
     ctrl.onFilterAuditLogs();
     expect(vm.getProperty('/auditLogs')).toHaveLength(1);
+    expect(vm.getProperty('/canManage')).toBe(true);
+
+    // SecurityAuditor opens read-only: canManage=false, informational notice shown, mutations blocked
+    authMock.hasAnyRole.mockReturnValue(false);
+    await ctrl.onRefreshRoleRights();
+    expect(vm.getProperty('/canManage')).toBe(false);
+    expect(vm.getProperty('/noticeType')).toBe('Information');
+    expect(vm.getProperty('/noticeText')).toMatch(/SecurityAuditor/);
+    expect(await ctrl.onUpsertRole()).toBe(false);
+    expect(vm.getProperty('/noticeType')).toBe('Error');
+    expect(vm.getProperty('/noticeText')).toMatch(/SecurityAdmin/);
   });
 });

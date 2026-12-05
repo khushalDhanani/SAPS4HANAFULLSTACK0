@@ -38,6 +38,8 @@
                     text="{i18n>roleRightsBtnSavePolicy}"
                     type="Emphasized"
                     icon="sap-icon://save"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onSavePolicyMode" />
             </OverflowToolbar>
         </Panel>

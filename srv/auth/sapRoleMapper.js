@@ -23,7 +23,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { KNOWN_ROLES, parseDefaultRoles, parseAdminUsers, applyAdminRule } = require('./appUsers');
+const { KNOWN_ROLES, NEVER_DEFAULT_ROLES, parseDefaultRoles, parseAdminUsers, applyAdminRule } = require('./appUsers');
 const LOG = require('../common/logger')('auth');
 
 const DEFAULT_ROLE_MAP_PATH = path.resolve(__dirname, '../../config/role-map.json');
@@ -106,15 +106,15 @@ function mapRoles(username, agrNames, roleMap = null) {
     const mapped = mappedRolesOf(rawAgr, map);
     if (!mapped) continue;
     for (const role of mapped) {
-      if (role === 'Admin') adminClaims.push(String(rawAgr).trim());
+      if (NEVER_DEFAULT_ROLES.has(role)) adminClaims.push(String(rawAgr).trim());
       else if (KNOWN_ROLES.includes(role)) appRoles.add(role);
     }
   }
 
   if (adminClaims.length) {
     LOG.warn(
-      `SAP role(s) [${adminClaims.join(', ')}] of '${String(username || '').toLowerCase()}' do not grant Admin: ` +
-      'Admin is given only to the users named in APP_ADMIN_USERS'
+      `SAP role(s) [${adminClaims.join(', ')}] of '${String(username || '').toLowerCase()}' do not grant Admin/SecurityAdmin/SecurityAuditor: ` +
+      'Admin is given only to users named in APP_ADMIN_USERS or explicit overrides, and security governance roles require explicit XSUAA or override grants'
     );
   }
 

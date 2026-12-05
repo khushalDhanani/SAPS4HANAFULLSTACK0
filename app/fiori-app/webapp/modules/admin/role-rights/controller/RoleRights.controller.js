@@ -1,6 +1,7 @@
 sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
+    "saps4hana/fiori/service/AuthService",
     "saps4hana/fiori/modules/admin/role-rights/service/RoleRightsService",
     "saps4hana/fiori/modules/admin/role-rights/users/UsersSection",
     "saps4hana/fiori/modules/admin/role-rights/roles/RolesSection",
@@ -12,6 +13,7 @@ sap.ui.define([
 ], function (
     BaseController,
     JSONModel,
+    _AuthService,
     _RoleRightsService,
     _UsersSection,
     _RolesSection,
@@ -26,6 +28,7 @@ sap.ui.define([
     var isNode = typeof module !== "undefined" && module.exports;
     function req(mod, sPath) { return mod || (isNode ? require(sPath) : {}); }
 
+    var AuthService = req(_AuthService, "../../../../service/AuthService");
     var RoleRightsService = req(_RoleRightsService, "../service/RoleRightsService");
     var UsersSection = req(_UsersSection, "../users/UsersSection");
     var RolesSection = req(_RolesSection, "../roles/RolesSection");
@@ -38,6 +41,7 @@ sap.ui.define([
     function createInitialState() {
         return {
             busy: false,
+            canManage: false,
             selectedTab: "matrix",
             noticeText: "",
             noticeType: "Information",
@@ -70,13 +74,28 @@ sap.ui.define([
 
     var RoleRightsController = BaseController.extend("saps4hana.fiori.modules.admin.role-rights.controller.RoleRights", {
         onInit: function () {
-            this.getView().setModel(new JSONModel(createInitialState()), "roleRightsView");
+            var oModel = new JSONModel(createInitialState());
+            oModel.setProperty("/canManage", this._canManageAuthorization());
+            this.getView().setModel(oModel, "roleRightsView");
             var oOwner = typeof this.getOwnerComponent === "function" ? this.getOwnerComponent() : null;
             var oRouter = oOwner && typeof oOwner.getRouter === "function" ? oOwner.getRouter() : null;
             var oRoute = oRouter && typeof oRouter.getRoute === "function" ? oRouter.getRoute("roleRights") : null;
             if (oRoute && typeof oRoute.attachPatternMatched === "function") {
                 oRoute.attachPatternMatched(this._onRoleRightsMatched, this);
             }
+        },
+
+        _canManageAuthorization: function () {
+            return Boolean(AuthService && typeof AuthService.hasAnyRole === "function" && AuthService.hasAnyRole(["SecurityAdmin"]));
+        },
+
+        _syncCanManage: function () {
+            var oModel = this.getView().getModel("roleRightsView");
+            var bCanManage = this._canManageAuthorization();
+            if (oModel) {
+                oModel.setProperty("/canManage", bCanManage);
+            }
+            return bCanManage;
         },
 
         _text: function (sKey, sDefault, aArgs) {
@@ -102,6 +121,16 @@ sap.ui.define([
         },
 
         _clearNotice: function () {
+            if (!this._canManageAuthorization()) {
+                this._setNotice(
+                    "Information",
+                    this._text(
+                        "roleRightsReadOnlyNotice",
+                        "Read-only audit mode (SecurityAuditor). SecurityAdmin role is required to modify authorization settings."
+                    )
+                );
+                return;
+            }
             this._setNotice("Information", "");
         },
 
@@ -128,6 +157,13 @@ sap.ui.define([
         },
 
         _runMutation: function (fnMutation, sSuccessMessage) {
+            if (!this._syncCanManage()) {
+                this._setNotice(
+                    "Error",
+                    this._text("roleRightsErrWriteForbidden", "SecurityAdmin role is required to modify authorization settings.")
+                );
+                return Promise.resolve(false);
+            }
             var that = this;
             return this._runBusy(function () {
                 return fnMutation().then(function () {
@@ -140,6 +176,7 @@ sap.ui.define([
         },
 
         _onRoleRightsMatched: function (oEvent) {
+            this._syncCanManage();
             var oArgs = oEvent && oEvent.getParameter ? (oEvent.getParameter("arguments") || {}) : {};
             var oQuery = oArgs["?query"] || {};
             if (oQuery.tab) {
@@ -157,6 +194,7 @@ sap.ui.define([
         },
 
         onRefreshRoleRights: function () {
+            this._syncCanManage();
             var that = this;
             return this._runBusy(function () {
                 return that._loadAll().then(function () {

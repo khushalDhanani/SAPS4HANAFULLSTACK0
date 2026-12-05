@@ -74,10 +74,26 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
         });
 
         it('holdsConfiguredAdmin sees an administrator in every source', () => {
-            const env = { APP_USER_ROLES: '{"MADMIN":["Admin"],"CLERK":["Viewer"]}', APP_USERS_FILE: '/fake/users.json', APP_ADMIN_USERS: 'boss' };
-            const fsImpl = fileWith({ FADMIN: ['Admin'] });
-            for (const name of ['khushal', 'MADMIN', 'fadmin', 'Boss']) expect(holdsConfiguredAdmin(name, auth, env, fsImpl)).toBe(true);
+            const env = { APP_USER_ROLES: '{"MADMIN":["Admin"],"SECADMIN":["SecurityAdmin"],"CLERK":["Viewer"]}', APP_USERS_FILE: '/fake/users.json', APP_ADMIN_USERS: 'boss' };
+            const fsImpl = fileWith({ FADMIN: ['Admin'], AUDITOR: ['SecurityAuditor'] });
+            for (const name of ['khushal', 'MADMIN', 'fadmin', 'Boss', 'secadmin', 'auditor']) expect(holdsConfiguredAdmin(name, auth, env, fsImpl)).toBe(true);
             for (const name of ['clerk', 'stranger', '']) expect(holdsConfiguredAdmin(name, auth, env, fsImpl)).toBe(false);
+        });
+
+        it('keeps SecurityAdmin and SecurityAuditor isolated from Admin, mocks, and defaults', () => {
+            const mockWithSec = { users: { rogue: { roles: ['SecurityAdmin', 'SecurityAuditor', 'Viewer'] } } };
+            expect(resolveAppUser('rogue', mockWithSec, {})).toEqual(['Viewer']);
+            expect(resolveAppUser('khushal', auth, { APP_ADMIN_USERS: 'khushal' })).toEqual(['Viewer', 'Admin']);
+
+            const env = {
+                APP_USER_ROLES: '{"SECADMIN":["SecurityAdmin"],"SECAUD":["SecurityAuditor"]}',
+                APP_USERS_FILE: '/fake/users.json'
+            };
+            const fsImpl = fileWith({ FILEAUD: ['SecurityAuditor'] });
+            expect(resolveAppUser('secadmin', auth, env, fsImpl)).toEqual(['SecurityAdmin']);
+            expect(resolveAppUser('secaud', auth, env, fsImpl)).toEqual(['SecurityAuditor']);
+            expect(resolveAppUser('fileaud', auth, env, fsImpl)).toEqual(['SecurityAuditor']);
+            expect(getExplicitAppUserRoles('secadmin', env, fsImpl)).toEqual(['SecurityAdmin']);
         });
     });
 
@@ -286,8 +302,10 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
                 .toEqual(['Viewer', 'SalesManager']);
         });
 
-        it('throws when Admin is included', () => {
+        it('throws when Admin, SecurityAdmin, or SecurityAuditor is included', () => {
             expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'Admin' })).toThrow(/Admin/);
+            expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'SecurityAdmin' })).toThrow(/SecurityAdmin/);
+            expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'SecurityAuditor' })).toThrow(/SecurityAuditor/);
         });
 
         it('throws on an unknown role', () => {

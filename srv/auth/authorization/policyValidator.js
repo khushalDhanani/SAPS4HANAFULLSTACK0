@@ -7,8 +7,8 @@
 const { KNOWN_ROLES } = require('../appUsers');
 const { ALL } = require('../roleScope');
 
-const READ_ONLY_ROLES = new Set(['Viewer', 'SapLogsReader', 'authenticated-user', 'any']);
-const CATALOGUE_EXTRA_ROLES = new Set(['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']);
+const READ_ONLY_ROLES = new Set(['Viewer', 'SapLogsReader', 'SecurityAuditor', 'authenticated-user', 'any']);
+const CATALOGUE_EXTRA_ROLES = new Set(['BusinessAdmin']);
 
 const MODULE_WRITE_ROLES = Object.freeze({
   mm: Object.freeze(['PurchasingManager', 'Admin']),
@@ -83,6 +83,20 @@ function validateRoleRightAssignment({ roleCode, rightCode, operation, moduleCod
         error: `Role '${roleCheck.value}' cannot hold execute right '${rightCode}' in module '${moduleCode}'`
       };
     }
+  }
+
+  if (rightCode === 'AuthorizationService.write' && roleCheck.value !== 'SecurityAdmin') {
+    return {
+      valid: false,
+      error: `Role '${roleCheck.value}' cannot hold execute right '${rightCode}'; only SecurityAdmin may administer authorization`
+    };
+  }
+
+  if (rightCode === 'AuthorizationService' && roleCheck.value === 'Admin') {
+    return {
+      valid: false,
+      error: `Role 'Admin' cannot hold governance right '${rightCode}'; SecurityAdmin or SecurityAuditor role is required`
+    };
   }
 
   return { valid: true };
