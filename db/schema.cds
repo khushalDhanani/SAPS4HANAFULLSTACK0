@@ -26,3 +26,6 @@ using from './admin/password-expiry';
 
 // PM Notification idempotency, reconciliation, and audit markers
 using from './pm/maintenance-notification';
+
+// Local authorization metadata; runtime authorization remains XSUAA/CAP-driven.
+using from './security/authorization';

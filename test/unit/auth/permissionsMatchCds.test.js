@@ -15,12 +15,45 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const crypto = require('crypto');
 const cds = require('@sap/cds');
 const { loadPermissions, DEFAULT_PATH } = require('../../../srv/auth/permissions');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
+
+const SECURITY_BASELINE_DIGESTS = {
+  'xs-security.json': '43049f869f73522ccd2656e702b494e49112c4fb03dd2964473cb554b19d8d13',
+  'srv/auth/permissions.json': '3c8aae6b99c90d33c69bbdabb40d34d3936bdbac9c84507309a23ad5e62756d6',
+  'srv/auth/permissions.js': 'a544b26c8b54821b1c5e22b73589e54c211c003778156fd8b2eacbcb812f12d2',
+  'config/role-map.json': '791ef31ed4cd2d2120e38a29777de2d7b9ec17c3c1c6eb70d25b196f396783af',
+  'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
+  'srv/auth/appUsers.js': '243c3e3e58dc64450ed1652edfa03c8f658a9c8e3a9cc89b1917b1fa44c4d1c9',
+  'srv/auth/sapRoleMapper.js': '71bde3a49462af7d978e403b43bcca325e6c6a2188149ccde85257193802d8f3',
+  'srv/auth/scope.js': 'f429569d81c439e7149702b5c32dd27d3c95a2318cebdb87ddcd1e8dcbcde9ff',
+  'srv/auth/roleScope.js': '84637aa6360f083bc407f400c86661a2f9d371c12f1a6feac1cb870694b36191'
+};
+
+const SERVICE_REQUIRES_BASELINE = {
+  AIService: ['Admin', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
+  AuthService: ['any'],
+  CustomerInvoiceService: ['authenticated-user'],
+  CustomerReturnService: ['authenticated-user'],
+  PurchaseOrderService: ['authenticated-user'],
+  SalesInquiryService: ['authenticated-user'],
+  SalesOrderService: ['authenticated-user'],
+  SapLogsService: ['SapLogsReader'],
+  'saps4hana.le.OutboundDeliveryService': ['authenticated-user'],
+  'saps4hana.pm.MaintenanceNotificationService': ['authenticated-user'],
+  'saps4hana.pm.MaintenanceOrderService': ['authenticated-user'],
+  'saps4hana.pm.MaintenanceService': ['authenticated-user'],
+  'saps4hana.wm.HandlingUnitService': ['authenticated-user'],
+  'saps4hana.wm.MibLabelService': ['Admin', 'WarehouseClerk', 'WarehouseManager'],
+  'saps4hana.wm.PackingInstructionService': ['authenticated-user'],
+  'saps4hana.wm.QuarantineLabelService': ['authenticated-user'],
+  UserManagementService: ['Admin']
+};
 
 const MODULE_ROLES = {
   mm: ['PurchasingManager'],
@@ -45,6 +78,13 @@ function appServices(model) {
     .filter(([, def]) => def.kind === 'service' && !def['@cds.external'])
     .map(([name]) => name)
     .filter((name) => !/(^|\.)AuthService$/.test(name));
+}
+
+function serviceRequires(model) {
+  return Object.fromEntries(Object.entries(model.definitions)
+    .filter(([, def]) => def.kind === 'service' && def['@requires'])
+    .map(([name, def]) => [name, [].concat(def['@requires']).sort()])
+    .sort(([a], [b]) => a.localeCompare(b)));
 }
 
 /** Every entity, function and action of a service with the roles that apply to it. */
@@ -90,6 +130,21 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
       }
     }
     expect(mismatches).toEqual([]);
+  });
+
+  test('all service-level @requires declarations match the frozen security baseline', () => {
+    expect(serviceRequires(model)).toEqual(SERVICE_REQUIRES_BASELINE);
+  });
+
+  test('the security configuration and auth implementation files match the frozen baseline', () => {
+    const changed = Object.entries(SECURITY_BASELINE_DIGESTS)
+      .filter(([file, expected]) => {
+        const content = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
+        const actual = crypto.createHash('sha256').update(content).digest('hex');
+        return actual !== expected;
+      })
+      .map(([file]) => file);
+    expect(changed).toEqual([]);
   });
 
   test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {
