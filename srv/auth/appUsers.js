@@ -32,13 +32,13 @@ const fs = require('fs');
 const LOG = require('../common/logger')('auth');
 
 const KNOWN_ROLES = Object.freeze([
-  'Admin', 'SecurityAdmin', 'SecurityAuditor', 'Viewer', 'PurchasingManager', 'SalesRepresentative',
+  'Admin', 'SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'Viewer', 'PurchasingManager', 'SalesRepresentative',
   'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader',
   'MaintenanceUser'
 ]);
 
 /** Privileged roles that APP_ALLOW_ANY_SAP_USER, defaults, and mock configs may never grant. */
-const NEVER_DEFAULT_ROLES = new Set(['Admin', 'SecurityAdmin', 'SecurityAuditor']);
+const NEVER_DEFAULT_ROLES = new Set(['Admin', 'SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']);
 
 function rolesOf(config) {
   if (!config || !config.roles) return [];
@@ -233,7 +233,7 @@ function parseDefaultRoles(env = process.env) {
   }
   const safe = roles.filter((r) => !NEVER_DEFAULT_ROLES.has(r));
   if (safe.length !== roles.length) {
-    throw new Error('APP_DEFAULT_ROLES must not include Admin, SecurityAdmin, or SecurityAuditor; privileged roles are never granted to unlisted users');
+    throw new Error('APP_DEFAULT_ROLES must not include Admin, SecurityAdmin, SecurityAuditor, or BusinessAdmin; privileged roles are never granted to unlisted users');
   }
   return safe.length ? safe : ['Viewer'];
 }
@@ -291,7 +291,7 @@ function applyAdminRule(username, roles, env = process.env, fsImpl = fs) {
   const result = [...new Set(roles || [])].filter((role) => !NEVER_DEFAULT_ROLES.has(role));
   if (isAdminUser(username, env, fsImpl)) result.push('Admin');
   if (explicit) {
-    for (const secRole of ['SecurityAdmin', 'SecurityAuditor']) {
+    for (const secRole of ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']) {
       if (explicit.includes(secRole) && !result.includes(secRole)) result.push(secRole);
     }
   }

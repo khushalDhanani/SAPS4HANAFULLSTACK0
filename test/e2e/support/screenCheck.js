@@ -21,6 +21,7 @@ const USERS = {
     khushal: ['Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'],
     'test-security-admin': ['SecurityAdmin'],
     'test-security-auditor': ['SecurityAuditor'],
+    'test-business-admin': ['BusinessAdmin'],
     'test-viewer-1120': ['Viewer']
 };
 

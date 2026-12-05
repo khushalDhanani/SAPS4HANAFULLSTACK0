@@ -29,6 +29,7 @@ function normalizeOperation(operation) {
 function _buildStaticIndex(permissionsData) {
   const data = permissionsData || loadPermissions();
   const actionMap = new Map();
+  const delegatedMap = new Map();
   const roleRights = new Map();
 
   const addRoleRight = (role, right) => {
@@ -43,6 +44,19 @@ function _buildStaticIndex(permissionsData) {
     for (const role of entry.write || []) {
       addRoleRight(role, `${service}.write`);
     }
+    if (entry.delegatedWrite && Array.isArray(entry.delegatedWrite.roles) && Array.isArray(entry.delegatedWrite.actions)) {
+      const sortedDelegated = [...entry.delegatedWrite.roles].sort();
+      for (const role of sortedDelegated) {
+        addRoleRight(role, `${service}.delegateWrite`);
+      }
+      for (const act of entry.delegatedWrite.actions) {
+        delegatedMap.set(`${service}.${act}`, {
+          rightCode: `${service}.delegateWrite`,
+          roles: sortedDelegated,
+          module: entry.module
+        });
+      }
+    }
   }
 
   for (const [actionCode, entry] of Object.entries(data.actions || {})) {
@@ -55,7 +69,7 @@ function _buildStaticIndex(permissionsData) {
     }
   }
 
-  return { data, actionMap, roleRights };
+  return { data, actionMap, delegatedMap, roleRights };
 }
 
 /**
@@ -68,7 +82,7 @@ function _buildStaticIndex(permissionsData) {
  */
 function resolveStaticRequirement(resource, operation = OPERATIONS.READ, permissionsData) {
   const normalizedOp = normalizeOperation(operation);
-  const { data, actionMap } = _buildStaticIndex(permissionsData);
+  const { data, actionMap, delegatedMap } = _buildStaticIndex(permissionsData);
   const key = String(resource || '').trim();
   if (!key) {
     return { found: false, rightCode: null, requiredRoles: [], operation: normalizedOp };
@@ -80,6 +94,16 @@ function resolveStaticRequirement(resource, operation = OPERATIONS.READ, permiss
       found: true,
       rightCode: action.rightCode,
       requiredRoles: action.roles,
+      operation: normalizedOp
+    };
+  }
+
+  if (normalizedOp === OPERATIONS.EXECUTE && delegatedMap.has(key)) {
+    const delegated = delegatedMap.get(key);
+    return {
+      found: true,
+      rightCode: delegated.rightCode,
+      requiredRoles: delegated.roles,
       operation: normalizedOp
     };
   }

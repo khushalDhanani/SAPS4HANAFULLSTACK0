@@ -113,8 +113,8 @@ function mapRoles(username, agrNames, roleMap = null) {
 
   if (adminClaims.length) {
     LOG.warn(
-      `SAP role(s) [${adminClaims.join(', ')}] of '${String(username || '').toLowerCase()}' do not grant Admin/SecurityAdmin/SecurityAuditor: ` +
-      'Admin is given only to users named in APP_ADMIN_USERS or explicit overrides, and security governance roles require explicit XSUAA or override grants'
+      `SAP role(s) [${adminClaims.join(', ')}] of '${String(username || '').toLowerCase()}' do not grant Admin/SecurityAdmin/SecurityAuditor/BusinessAdmin: ` +
+      'Admin is given only to users named in APP_ADMIN_USERS or explicit overrides, and security governance/delegated roles require explicit XSUAA or override grants'
     );
   }
 

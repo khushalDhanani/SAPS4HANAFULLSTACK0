@@ -21,6 +21,7 @@ const USERS = {
   'test-admin': { roles: ['Admin', 'SapLogsReader'] },
   'test-security-admin': { roles: ['SecurityAdmin'] },
   'test-security-auditor': { roles: ['SecurityAuditor'] },
+  'test-business-admin': { roles: ['BusinessAdmin'] },
   // One user per module role, for the role matrix (test/e2e/negative/verifyRoleMatrix.e2e.js)
   'test-purchasing': { roles: ['Viewer', 'PurchasingManager'], attr: { Plant: ['1120'] } },
   'test-sales-rep': { roles: ['Viewer', 'SalesRepresentative'], attr: { Plant: ['1120'] } },

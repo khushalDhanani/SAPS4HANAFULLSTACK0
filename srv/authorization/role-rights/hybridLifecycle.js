@@ -12,7 +12,7 @@ const {
   ASSIGNMENT_STATUSES,
   validateHybridMetadata
 } = require('../../auth/authorization/policyValidator');
-const { rejectRequest } = require('./roleManagement');
+const { rejectRequest } = require('./sharedHelpers');
 
 function _uuid() {
   if (cds.utils && typeof cds.utils.uuid === 'function') {
@@ -114,6 +114,32 @@ async function upsertHybridRecord({
   return { record: saved || { ...existing, ...updateFields }, existed: true, meta };
 }
 
+async function findMatchingActiveHybridRecords({
+  req,
+  db,
+  entityName,
+  identityWhere,
+  data = {}
+}) {
+  const { SELECT } = cds.ql;
+  const filters = normalizeRevokeFilter(req, data);
+  const lookupWhere = {
+    ...identityWhere,
+    status: ASSIGNMENT_STATUSES.ACTIVE,
+    ...(filters.id ? { id: filters.id } : {}),
+    ...(filters.source
+      ? {
+          source: filters.source,
+          sapSystemId: filters.sapSystemId,
+          sapClient: filters.sapClient
+        }
+      : {})
+  };
+  const existingRows = await db.run(SELECT.from(entityName).where(lookupWhere));
+  const list = Array.isArray(existingRows) ? existingRows : (existingRows ? [existingRows] : []);
+  return { filters, lookupWhere, list };
+}
+
 async function revokeHybridRecords({
   req,
   db,
@@ -170,6 +196,7 @@ async function revokeHybridRecords({
 
 module.exports = {
   normalizeRevokeFilter,
+  findMatchingActiveHybridRecords,
   upsertHybridRecord,
   revokeHybridRecords
 };

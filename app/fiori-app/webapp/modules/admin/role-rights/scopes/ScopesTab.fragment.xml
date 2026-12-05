@@ -36,8 +36,8 @@
                     text="{i18n>roleRightsBtnAddScope}"
                     type="Emphasized"
                     icon="sap-icon://add"
-                    enabled="{= ${roleRightsView>/canManage} === true }"
-                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                    tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onSetRoleScope" />
             </OverflowToolbar>
         </Panel>
@@ -88,8 +88,8 @@
                         <Button
                             text="{i18n>roleRightsBtnRemove}"
                             type="Reject"
-                            enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
-                            tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                            enabled="{= (${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true) &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
+                            tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                             press=".onRemoveRoleScope" />
                     </cells>
                 </ColumnListItem>
@@ -127,8 +127,8 @@
                     text="{i18n>roleRightsBtnAddScope}"
                     type="Emphasized"
                     icon="sap-icon://add"
-                    enabled="{= ${roleRightsView>/canManage} === true }"
-                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                    tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onSetUserScope" />
             </OverflowToolbar>
         </Panel>
@@ -178,8 +178,8 @@
                         <Button
                             text="{i18n>roleRightsBtnRemove}"
                             type="Reject"
-                            enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
-                            tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                            enabled="{= (${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true) &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
+                            tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                             press=".onRemoveUserScope" />
                     </cells>
                 </ColumnListItem>

@@ -181,6 +181,58 @@ describe('srv/authorization/sqliteSchemaBootstrap', () => {
 
       const userScopes = await db.run('SELECT principalId, dimension, code, source, status FROM AuthorizationService_UserScopes');
       expect(userScopes).toEqual([{ principalId: 'uuid-legacy-1', dimension: 'WAREHOUSE', code: 'W01', source: 'MANUAL', status: 'ACTIVE' }]);
+
+      const changeRequests = await db.run('SELECT id, actionType, status FROM AuthorizationService_ChangeRequests');
+      expect(changeRequests).toEqual([]);
+    } finally {
+      if (db && typeof db.disconnect === 'function') await db.disconnect().catch(() => {});
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('additively creates AuthorizationChangeRequest and seeds SoD/BusinessAdmin links on pre-SoD v2 SQLite DBs', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-v2-sod-upgrade-'));
+    const dbFile = path.join(tmpDir, 'v2.sqlite');
+    let db;
+
+    try {
+      const v2Model = cds.linked(await cds.load([
+        path.join(ROOT, 'db/auth/authorization-schema.cds'),
+        path.join(ROOT, 'srv/authorization-service.cds')
+      ]));
+      const raw = new DatabaseSync(dbFile);
+      for (const stmt of cds.compile(v2Model).to.sql({ dialect: 'sqlite' })) {
+        if (/AuthorizationChangeRequest|ChangeRequests/i.test(stmt)) continue;
+        raw.exec(stmt);
+      }
+      raw.exec(`
+        INSERT INTO saps4hana_authorization_Module (code) VALUES ('admin');
+        INSERT INTO saps4hana_authorization_Role (code, description) VALUES ('SecurityAdmin', 'Sec Admin');
+        INSERT INTO saps4hana_authorization_Role (code, description) VALUES ('BusinessAdmin', 'Biz Admin');
+        INSERT INTO saps4hana_authorization_Right (code, operation, module_code, description) VALUES ('AuthorizationService', 'read', 'admin', 'Read');
+        INSERT INTO saps4hana_authorization_Right (code, operation, module_code, description) VALUES ('AuthorizationService.write', 'execute', 'admin', 'Write');
+        INSERT INTO saps4hana_authorization_Resource (code, module_code, kind) VALUES ('AuthorizationService.upsertRole', 'admin', 'action');
+        INSERT INTO saps4hana_authorization_RightResource (right_code, resource_code) VALUES ('AuthorizationService.write', 'AuthorizationService.upsertRole');
+        INSERT INTO saps4hana_authorization_RoleRight (role_code, right_code) VALUES ('SecurityAdmin', 'AuthorizationService.write');
+      `);
+      raw.close();
+
+      ({ db } = await connectTempSqlite(dbFile));
+      const res = await ensureAuthorizationSqliteSchema({ db, rootDir: ROOT, logger: { info: jest.fn() } });
+      expect(res.skipped).toBe(false);
+
+      const approveResource = await db.run(
+        "SELECT code FROM saps4hana_authorization_Resource WHERE code = 'AuthorizationService.approveChangeRequest'"
+      );
+      expect(approveResource).toEqual([{ code: 'AuthorizationService.approveChangeRequest' }]);
+
+      const bizRights = await db.run(
+        "SELECT right_code FROM saps4hana_authorization_RoleRight WHERE role_code = 'BusinessAdmin' ORDER BY right_code"
+      );
+      expect(bizRights).toEqual([
+        { right_code: 'AuthorizationService' },
+        { right_code: 'AuthorizationService.delegateWrite' }
+      ]);
     } finally {
       if (db && typeof db.disconnect === 'function') await db.disconnect().catch(() => {});
       fs.rmSync(tmpDir, { recursive: true, force: true });

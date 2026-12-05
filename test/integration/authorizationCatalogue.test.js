@@ -6,7 +6,7 @@ const cds = require('@sap/cds');
 const ROOT = path.resolve(__dirname, '../..');
 const permissions = require(path.join(ROOT, 'srv/auth/permissions.json'));
 const xsSecurity = require(path.join(ROOT, 'xs-security.json'));
-const dbOnlyRoles = ['BusinessAdmin'];
+const dbOnlyRoles = [];
 
 cds.test(ROOT);
 
@@ -17,11 +17,14 @@ function expectedRoleRights() {
   for (const [service, policy] of Object.entries(permissions.services)) {
     for (const role of policy.read) entries.push([role, service]);
     for (const role of policy.write || []) entries.push([role, `${service}.write`]);
+    for (const role of (policy.delegatedWrite && policy.delegatedWrite.roles) || []) {
+      entries.push([role, `${service}.delegateWrite`]);
+    }
   }
   for (const [permission, policy] of Object.entries(permissions.actions)) {
     for (const role of [...policy.roles, 'Admin']) entries.push([role, permission]);
   }
-  return entries.map(([role, right]) => `${role}|${right}`).sort();
+  return [...new Set(entries.map(([role, right]) => `${role}|${right}`))].sort();
 }
 
 function expectedResources(serviceWriteTargets = new Map()) {
@@ -47,6 +50,9 @@ function expectedRights() {
     if (Array.isArray(policy.write) && policy.write.length) {
       entries.push({ code: `${service}.write`, moduleCode: policy.module, operation: 'execute' });
     }
+    if (policy.delegatedWrite && Array.isArray(policy.delegatedWrite.roles) && policy.delegatedWrite.roles.length) {
+      entries.push({ code: `${service}.delegateWrite`, moduleCode: policy.module, operation: 'execute' });
+    }
   }
   for (const [permission, policy] of Object.entries(permissions.actions)) {
     entries.push({ code: permission, moduleCode: policy.module, operation: 'execute' });
@@ -61,6 +67,11 @@ function expectedRightResources(serviceWriteTargets = new Map()) {
     if (Array.isArray(policy.write) && policy.write.length) {
       for (const resource of serviceWriteTargets.get(service) || []) {
         entries.push([`${service}.write`, resource]);
+      }
+    }
+    if (policy.delegatedWrite && Array.isArray(policy.delegatedWrite.actions)) {
+      for (const action of policy.delegatedWrite.actions) {
+        entries.push([`${service}.delegateWrite`, `${service}.${action}`]);
       }
     }
   }
@@ -121,7 +132,7 @@ describe('authorization catalogue seeds', () => {
     expect(pairs(roleRights, 'roleCode', 'rightCode')).toEqual(expectedRoleRights());
   });
 
-  test('keeps UserRole empty, BusinessAdmin ungranted, Admin without governance rights, and SecurityAdmin/SecurityAuditor least-privileged', async () => {
+  test('keeps UserRole empty, BusinessAdmin strictly delegated, Admin without governance rights, and SecurityAdmin/SecurityAuditor least-privileged', async () => {
     const UserRole = 'saps4hana.authorization.UserRole';
     const RoleRight = 'saps4hana.authorization.RoleRight';
     const SELECT = cds.ql.SELECT;
@@ -131,13 +142,17 @@ describe('authorization catalogue seeds', () => {
     ]);
 
     expect(assignments).toEqual([]);
-    expect(roleRights.some((row) => dbOnlyRoles.includes(row.roleCode))).toBe(false);
+    expect(roleRights.filter((row) => row.roleCode === 'BusinessAdmin').map((row) => row.rightCode).sort()).toEqual([
+      'AuthorizationService',
+      'AuthorizationService.delegateWrite'
+    ]);
     expect(roleRights.some((row) => row.roleCode === 'Admin' && row.rightCode.startsWith('AuthorizationService'))).toBe(false);
     expect(roleRights.filter((row) => row.roleCode === 'SecurityAuditor').map((row) => row.rightCode)).toEqual([
       'AuthorizationService'
     ]);
     expect(roleRights.filter((row) => row.roleCode === 'SecurityAdmin').map((row) => row.rightCode).sort()).toEqual([
       'AuthorizationService',
+      'AuthorizationService.delegateWrite',
       'AuthorizationService.write'
     ]);
   });

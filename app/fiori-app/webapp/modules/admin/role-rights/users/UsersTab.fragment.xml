@@ -33,8 +33,8 @@
                     text="{i18n>roleRightsBtnAssign}"
                     type="Emphasized"
                     icon="sap-icon://add"
-                    enabled="{= ${roleRightsView>/canManage} === true }"
-                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                    tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onAssignUserRole" />
             </OverflowToolbar>
         </Panel>
@@ -67,8 +67,8 @@
                             text="{i18n>roleRightsBtnRevoke}"
                             type="Reject"
                             icon="sap-icon://delete"
-                            enabled="{= ${roleRightsView>/canManage} === true }"
-                            tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                            enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                            tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                             press=".onRevokeUserRole" />
                     </cells>
                 </ColumnListItem>

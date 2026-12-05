@@ -154,6 +154,10 @@ describe('App shell sidebar', () => {
     expect(controller.canOpenAdminNav()).toBe(true);
     expect(controller.isAdmin()).toBe(false);
     expect(controller.canReadLogs()).toBe(false);
+    mockAuthService.hasAnyRole.mockImplementation((roles) => roles.includes('BusinessAdmin'));
+    expect(controller.canOpenAdminNav()).toBe(true);
+    expect(controller.isAdmin()).toBe(false);
+    expect(controller.canReadLogs()).toBe(false);
     mockAuthService.hasAnyRole.mockReturnValue(false);
     ['i18n.properties', 'i18n_en.properties'].forEach((file) => {
       const bundle = fs.readFileSync(path.join(webapp, 'i18n', file), 'utf8');

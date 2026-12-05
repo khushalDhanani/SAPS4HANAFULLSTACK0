@@ -27,7 +27,7 @@ const ROUTE_ROLES = Object.fromEntries(routeAccess().map((r) => [r.route, r.role
 const mayOpen = (user, route) => ROUTE_ROLES[route].length === 0 ||
     USERS[user].roles.some((r) => ROUTE_ROLES[route].includes(r));
 
-const ROLE_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
+const ROLE_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
 
 // Reads every module must allow for a Viewer (role check passed = not 401/403).
 const VIEWER_READS = [
@@ -74,7 +74,7 @@ const UI_ROLES = {
     Warehouse: ['WarehouseClerk', 'WarehouseManager'],
     Maintenance: ['MaintenanceUser']
 };
-const UI_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
+const UI_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
 
 const rolesOf = (user) => USERS[user].roles;
 

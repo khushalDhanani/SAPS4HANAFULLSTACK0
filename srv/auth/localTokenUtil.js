@@ -181,11 +181,11 @@ function currentRoles(payload, tokenRoles) {
 
     const adminAllowed = isAdminUser(payload.user_name, process.env);
     // SapLogsReader is added to an Admin token when it is issued, so it goes with a refused Admin.
-    // SecurityAdmin/SecurityAuditor never come from SAP-mapped tokens (explicit overrides already returned above).
+    // SecurityAdmin/SecurityAuditor/BusinessAdmin never come from SAP-mapped tokens (explicit overrides already returned above).
     const refused = new Set(
       !adminAllowed && tokenRoles.includes('Admin')
         ? [...NEVER_DEFAULT_ROLES, 'SapLogsReader']
-        : ['SecurityAdmin', 'SecurityAuditor']
+        : ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']
     );
     const roles = [...new Set(tokenRoles)].filter((r) => KNOWN_ROLES.includes(r) && !refused.has(r));
     if (roles.length) return roles;

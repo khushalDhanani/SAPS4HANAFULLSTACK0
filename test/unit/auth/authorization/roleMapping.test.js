@@ -86,14 +86,14 @@ describe('srv/auth/authorization/roleMapping', () => {
     const activeDbRoles = new Set(Object.values(CAP_TO_DB_ROLE_MAP));
     const bizAdmin = new cds.User({
       id: 'admin-user',
-      roles: ['Admin', 'BusinessAdmin', 'RogueRole']
+      roles: ['Admin', 'RogueRole']
     });
 
     const result = mapCapRolesToDbRoles(
       {
         user: bizAdmin,
         headers: { 'x-roles': 'SecurityAdmin' },
-        data: { roles: ['SecurityAdmin'] }
+        data: { roles: ['SecurityAdmin', 'BusinessAdmin'] }
       },
       { activeDbRoles }
     );
@@ -106,11 +106,18 @@ describe('srv/auth/authorization/roleMapping', () => {
     });
     expect(result.mappedDbRoles).not.toContain('SecurityAdmin');
     expect(result.mappedDbRoles).not.toContain('SecurityAuditor');
+    expect(result.mappedDbRoles).not.toContain('BusinessAdmin');
     expect(result.mappedDbRoles).not.toContain('SapLogsReader');
     expect(result.rejectedClaims).toEqual([
-      { claim: 'BusinessAdmin', reason: 'UNMAPPED_CAP_ROLE' },
       { claim: 'RogueRole', reason: 'UNMAPPED_CAP_ROLE' }
     ]);
+
+    const delegated = new cds.User({ id: 'biz-admin-1', roles: ['BusinessAdmin'] });
+    expect(mapCapRolesToDbRoles({ user: delegated }, { activeDbRoles })).toMatchObject({
+      trusted: true,
+      capRoles: ['BusinessAdmin'],
+      mappedDbRoles: ['BusinessAdmin']
+    });
   });
 
   test('rejects CAP roles whose corresponding DB Role row does not exist or when DB catalogue is empty', () => {

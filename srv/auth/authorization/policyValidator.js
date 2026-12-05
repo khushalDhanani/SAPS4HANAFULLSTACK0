@@ -106,10 +106,24 @@ function validateRoleRightAssignment({ roleCode, rightCode, operation, moduleCod
     };
   }
 
-  if (rightCode === 'AuthorizationService' && roleCheck.value === 'Admin') {
+  if (rightCode === 'AuthorizationService.delegateWrite' && roleCheck.value !== 'SecurityAdmin' && roleCheck.value !== 'BusinessAdmin') {
     return {
       valid: false,
-      error: `Role 'Admin' cannot hold governance right '${rightCode}'; SecurityAdmin or SecurityAuditor role is required`
+      error: `Role '${roleCheck.value}' cannot hold execute right '${rightCode}'; only SecurityAdmin or BusinessAdmin may manage delegated assignments`
+    };
+  }
+
+  if (rightCode === 'AuthorizationService' && !['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin'].includes(roleCheck.value)) {
+    return {
+      valid: false,
+      error: `Role '${roleCheck.value}' cannot hold governance right '${rightCode}'; SecurityAdmin, SecurityAuditor, or BusinessAdmin role is required`
+    };
+  }
+
+  if (roleCheck.value === 'BusinessAdmin' && !['AuthorizationService', 'AuthorizationService.delegateWrite'].includes(rightCode)) {
+    return {
+      valid: false,
+      error: `Delegated role 'BusinessAdmin' cannot hold right '${rightCode}'; only AuthorizationService read and AuthorizationService.delegateWrite are permitted`
     };
   }
 

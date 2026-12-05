@@ -138,13 +138,14 @@ async function verifyRoleRightsScreens(options = {}) {
         if (rowCount < 10) matrixProblems.push(`expected >=10 roles in matrix, found ${rowCount}`);
         record('Role & Right Matrix loads seeded catalogue', matrixProblems);
 
-        const tabs = [
+    const tabs = [
             { id: 'tabRoleRightsUsers', checkSelector: '[id$="--btnLookupPrincipal"]' },
             { id: 'tabRoleRightsRoles', checkSelector: '[id$="--btnSaveRole"]' },
             { id: 'tabRoleRightsRights', checkSelector: '[id$="--btnSaveRight"]' },
             { id: 'tabRoleRightsScopes', checkSelector: '[id$="--btnSetRoleScope"]' },
             { id: 'tabRoleRightsAudit', checkSelector: '[id$="--tblAuthorizationAudit"]' },
             { id: 'tabRoleRightsPolicies', checkSelector: '[id$="--btnSavePolicyMode"]' },
+            { id: 'tabRoleRightsApprovals', checkSelector: '[id$="--tblChangeRequests"]' },
             { id: 'tabRoleRightsMatrix', checkSelector: '[id$="--tblRoleMatrix"]' }
         ];
         const tabProblems = [];
@@ -152,7 +153,7 @@ async function verifyRoleRightsScreens(options = {}) {
             await secAdminSession.page.click(`[id$="--${t.id}"]`);
             await secAdminSession.page.locator(t.checkSelector).waitFor({ timeout: 10000 });
         }
-        record('All 7 Roles & Rights tabs render cleanly for SecurityAdmin', tabProblems);
+        record('All 8 Roles & Rights tabs (including Approvals) render cleanly for SecurityAdmin', tabProblems);
 
         const validationProblems = [];
         await secAdminSession.page.click('[id$="--tabRoleRightsUsers"]');
@@ -176,6 +177,50 @@ async function verifyRoleRightsScreens(options = {}) {
         record('SecurityAdmin Roles & Rights workspace', [`${err.name}: ${err.message.split('\n')[0]}`]);
     } finally {
         await secAdminSession.close();
+    }
+
+    // Delegated BusinessAdmin: opens #/admin/role-rights with User/Scope assign enabled, Roles/Policies/Approve disabled, and 403 on governance/privileged APIs
+    const delegatedSession = await openSession({ baseUrl, user: 'test-business-admin' });
+    try {
+        await openHash(delegatedSession, 'dashboard');
+        const delProblems = [];
+        await delegatedSession.page.click('[id$="--sideNavAdministration"]');
+        const delNavItem = delegatedSession.page.locator('.sapMPopover').getByText('Roles & Rights', { exact: true });
+        await delNavItem.waitFor({ timeout: 10000 });
+        if (await delegatedSession.page.locator('.sapMPopover').getByText('User Master', { exact: true }).count()) {
+            delProblems.push('BusinessAdmin sees User Master in Administration menu');
+        }
+        await delNavItem.click();
+        await delegatedSession.settle();
+
+        const screen = await inspectScreen(delegatedSession.page);
+        if (screen.route !== 'roleRights') delProblems.push(`expected route roleRights for BusinessAdmin, got ${screen.route}`);
+        const noticeText = await delegatedSession.page.locator('[id$="--roleRightsNoticeStrip"]').innerText().catch(() => '');
+        if (!/BusinessAdmin/i.test(noticeText)) delProblems.push(`expected BusinessAdmin delegated notice strip, got '${noticeText}'`);
+
+        await delegatedSession.page.click('[id$="--tabRoleRightsRoles"]');
+        await delegatedSession.page.locator('[id$="--btnSaveRole"]').waitFor({ timeout: 10000 });
+        if (!(await delegatedSession.page.locator('[id$="--btnSaveRole"]').isDisabled())) {
+            delProblems.push('expected btnSaveRole disabled for BusinessAdmin');
+        }
+
+        await delegatedSession.page.click('[id$="--tabRoleRightsUsers"]');
+        await delegatedSession.page.locator('[id$="--btnAssignUserRole"]').waitFor({ timeout: 10000 });
+        if (await delegatedSession.page.locator('[id$="--btnAssignUserRole"]').isDisabled()) {
+            delProblems.push('expected btnAssignUserRole enabled for BusinessAdmin');
+        }
+
+        const upsertForbidden = await callAuthApi(baseUrl, 'test-business-admin', 'POST', '/odata/v4/authorization/upsertRole', { code: 'X' });
+        const approveForbidden = await callAuthApi(baseUrl, 'test-business-admin', 'POST', '/odata/v4/authorization/approveChangeRequest', { requestId: '00000000-0000-0000-0000-000000000000' });
+        const assignPrivForbidden = await callAuthApi(baseUrl, 'test-business-admin', 'POST', '/odata/v4/authorization/assignUserRole', { principalId: 'uuid-other', roleCode: 'SecurityAdmin' });
+        if (upsertForbidden.status !== 403) delProblems.push(`expected POST upsertRole 403 for BusinessAdmin, got HTTP ${upsertForbidden.status}`);
+        if (approveForbidden.status !== 403) delProblems.push(`expected POST approveChangeRequest 403 for BusinessAdmin, got HTTP ${approveForbidden.status}`);
+        if (assignPrivForbidden.status !== 403) delProblems.push(`expected POST assignUserRole(SecurityAdmin) 403 for BusinessAdmin, got HTTP ${assignPrivForbidden.status}`);
+        record('BusinessAdmin gets delegated user/scope UI only and receives 403 on security governance & privileged targets', delProblems);
+    } catch (err) {
+        record('BusinessAdmin delegated UI and API boundary check', [`${err.name}: ${err.message.split('\n')[0]}`]);
+    } finally {
+        await delegatedSession.close();
     }
 
     return { status: errors.length ? 'FAIL' : 'PASS', errors, details };

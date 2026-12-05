@@ -121,5 +121,20 @@ describe('authorization metadata CDS model', () => {
     expect(auditLog.elements.channel).toMatchObject({ type: 'cds.String', length: 30 });
     expect(auditLog.elements.decision).toMatchObject({ type: 'cds.String', length: 20 });
     expect(auditLog.elements.matched).toMatchObject({ type: 'cds.Boolean' });
+
+    const changeRequest = definitions['saps4hana.authorization.AuthorizationChangeRequest'];
+    expect(changeRequest.elements.id).toMatchObject({ key: true, type: 'cds.UUID' });
+    expect(changeRequest.elements.actionType).toMatchObject({ type: 'cds.String', length: 60, notNull: true });
+    expect(changeRequest.elements.status).toMatchObject({
+      type: 'cds.String',
+      length: 30,
+      notNull: true,
+      default: { val: 'PENDING_APPROVAL' }
+    });
+    expect(changeRequest.elements.requestedBy).toMatchObject({ type: 'cds.String', length: 255, notNull: true });
+    expect(changeRequest.elements.requestedPrincipalId).toMatchObject({ type: 'cds.String', length: 255 });
+    expect(changeRequest.elements.decidedBy).toMatchObject({ type: 'cds.String', length: 255 });
+    expect(changeRequest.elements.decidedPrincipalId).toMatchObject({ type: 'cds.String', length: 255 });
+    expect(changeRequest.elements.payload).toMatchObject({ type: 'cds.LargeString', notNull: true });
   });
 });

@@ -13,13 +13,14 @@ sap.ui.define([], function () {
         }
 
         return {
-            onLookupPrincipal: function () {
+            onLookupPrincipal: function (mOptions) {
                 var oModel = this.getView().getModel("roleRightsView");
                 var sPrincipalId = readPrincipal(this, oModel);
                 if (!sPrincipalId || sPrincipalId === "*" || sPrincipalId.toLowerCase() === "anonymous") {
                     this._setNotice("Error", this._text("roleRightsErrPrincipalRequired", "Enter a principal ID (such as an external user UUID, sub, or user ID; cannot be blank, '*', or 'anonymous')."));
                     return Promise.resolve(false);
                 }
+                var bKeepNotice = Boolean(mOptions && mOptions.keepNotice);
                 var that = this;
                 return this._runBusy(function () {
                     return RoleRightsService.getPrincipalAssignments(sPrincipalId).then(function (oResult) {
@@ -30,7 +31,9 @@ sap.ui.define([], function () {
                             roles: aRoles.map(function (sRole) { return { roleCode: sRole }; }),
                             scopes: aScopes
                         });
-                        that._clearNotice();
+                        if (!bKeepNotice) {
+                            that._clearNotice();
+                        }
                         return true;
                     });
                 });
@@ -57,9 +60,9 @@ sap.ui.define([], function () {
                 var that = this;
                 return this._runMutation(function () {
                     return RoleRightsService.assignUserRole({ principalId: sPrincipalId, roleCode: sRoleCode });
-                }, this._text("roleRightsMsgUserRoleAssigned", "Role assigned to principal.")).then(function (bOk) {
+                }, this._text("roleRightsMsgUserRoleAssigned", "Role assigned to principal."), { delegatedAllowed: true }).then(function (bOk) {
                     if (bOk) {
-                        return that.onLookupPrincipal();
+                        return that.onLookupPrincipal({ keepNotice: true });
                     }
                     return false;
                 });
@@ -77,9 +80,9 @@ sap.ui.define([], function () {
                 var that = this;
                 return this._runMutation(function () {
                     return RoleRightsService.revokeUserRole({ principalId: sPrincipalId, roleCode: sRoleCode });
-                }, this._text("roleRightsMsgUserRoleRevoked", "Role revoked from principal.")).then(function (bOk) {
+                }, this._text("roleRightsMsgUserRoleRevoked", "Role revoked from principal."), { delegatedAllowed: true }).then(function (bOk) {
                     if (bOk) {
-                        return that.onLookupPrincipal();
+                        return that.onLookupPrincipal({ keepNotice: true });
                     }
                     return false;
                 });

@@ -200,6 +200,60 @@ describe('srv/auth/authorization/policyValidator', () => {
         moduleCode: 'admin'
       }).valid
     ).toBe(true);
+
+    expect(
+      validateRoleRightAssignment({
+        roleCode: 'BusinessAdmin',
+        rightCode: 'AuthorizationService',
+        operation: 'read',
+        moduleCode: 'admin'
+      }).valid
+    ).toBe(true);
+
+    expect(
+      validateRoleRightAssignment({
+        roleCode: 'BusinessAdmin',
+        rightCode: 'AuthorizationService.delegateWrite',
+        operation: 'execute',
+        moduleCode: 'admin'
+      }).valid
+    ).toBe(true);
+
+    expect(
+      validateRoleRightAssignment({
+        roleCode: 'BusinessAdmin',
+        rightCode: 'AuthorizationService.write',
+        operation: 'execute',
+        moduleCode: 'admin'
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateRoleRightAssignment({
+        roleCode: 'Admin',
+        rightCode: 'AuthorizationService.delegateWrite',
+        operation: 'execute',
+        moduleCode: 'admin'
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateRoleRightAssignment({
+        roleCode: 'BusinessAdmin',
+        rightCode: 'SapLogsService',
+        operation: 'read',
+        moduleCode: 'admin'
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateRoleRightAssignment({
+        roleCode: 'BusinessAdmin',
+        rightCode: 'mmCreatePurchaseOrder',
+        operation: 'execute',
+        moduleCode: 'mm'
+      }).valid
+    ).toBe(false);
   });
 
   test('validates full policy snapshots and collects all invariant violations', () => {

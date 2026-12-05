@@ -50,6 +50,10 @@
     {
       "name": "$XSAPPNAME.SecurityAuditor",
       "description": "Read-only access to authorization roles, rights, policies, and audit logs"
+    },
+    {
+      "name": "$XSAPPNAME.BusinessAdmin",
+      "description": "Delegated administration of non-privileged business roles and organizational scopes"
     }
   ],
   "attributes": [
@@ -180,6 +184,13 @@
       "scope-references": [
         "$XSAPPNAME.SecurityAuditor"
       ]
+    },
+    {
+      "name": "BusinessAdmin",
+      "description": "Delegated business-role and organizational scope administration",
+      "scope-references": [
+        "$XSAPPNAME.BusinessAdmin"
+      ]
     }
   ],
   "role-collections": [
@@ -265,6 +276,13 @@
       "description": "SAP S/4HANA Full-Stack: read-only authorization and audit inspection",
       "role-template-references": [
         "$XSAPPNAME.SecurityAuditor"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_BusinessAdmin",
+      "description": "SAP S/4HANA Full-Stack: delegated business role and scope administration",
+      "role-template-references": [
+        "$XSAPPNAME.BusinessAdmin"
       ]
     }
   ],

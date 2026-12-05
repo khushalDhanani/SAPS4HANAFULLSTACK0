@@ -30,7 +30,22 @@
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "MaintenanceService": { "module": "pm", "read": [] },
     "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
-    "AuthorizationService": { "module": "admin", "read": ["SecurityAdmin", "SecurityAuditor"], "write": ["SecurityAdmin"] },
+    "AuthorizationService": {
+      "module": "admin",
+      "read": ["SecurityAdmin", "SecurityAuditor", "BusinessAdmin"],
+      "write": ["SecurityAdmin"],
+      "delegatedWrite": {
+        "roles": ["SecurityAdmin", "BusinessAdmin"],
+        "actions": [
+          "assignUserRole",
+          "revokeUserRole",
+          "setRoleScope",
+          "removeRoleScope",
+          "setUserScope",
+          "removeUserScope"
+        ]
+      }
+    },
     "UserManagementService": { "module": "admin", "read": ["Admin"] },
     "SapLogsService": { "module": "admin", "read": ["SapLogsReader"] }
   },

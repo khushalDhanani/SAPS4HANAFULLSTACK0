@@ -98,15 +98,19 @@ describe('Integration: authorization engine with seeded SQLite catalogue', () =>
       cds.db.run(cds.ql.SELECT.from(`${NS}.RoleRight`).columns('right.code as rightCode').where({ 'role.code': 'SecurityAuditor' })),
       cds.db.run(cds.ql.SELECT.from(`${NS}.RoleRight`).columns('right.code as rightCode').where({ 'role.code': 'SecurityAdmin' }))
     ]);
-    expect(businessAdminGrants).toEqual([]);
+    expect(businessAdminGrants.map((r) => r.right_code).sort()).toEqual([
+      'AuthorizationService',
+      'AuthorizationService.delegateWrite'
+    ]);
     expect(secAuditorGrants.map((r) => r.rightCode)).toEqual(['AuthorizationService']);
     expect(secAdminGrants.map((r) => r.rightCode).sort()).toEqual([
       'AuthorizationService',
+      'AuthorizationService.delegateWrite',
       'AuthorizationService.write'
     ]);
   });
 
-  test('separates Admin from SecurityAdmin/SecurityAuditor in DB right evaluation', async () => {
+  test('separates Admin and BusinessAdmin from SecurityAdmin/SecurityAuditor in DB right evaluation', async () => {
     const readers = makeDbReaders(cds.db);
     const engine = new AuthorizationEngine({
       roleSource: 'database',
@@ -115,10 +119,11 @@ describe('Integration: authorization engine with seeded SQLite catalogue', () =>
       ...readers
     });
     const { INSERT } = cds.ql;
-    createdPrincipals.push('uuid-sec-auditor', 'uuid-biz-admin');
+    createdPrincipals.push('uuid-sec-auditor', 'uuid-biz-admin', 'uuid-delegated-biz');
     await cds.db.run([
       INSERT.into(`${NS}.UserRole`).entries({ principalId: 'uuid-sec-auditor', role_code: 'SecurityAuditor' }),
-      INSERT.into(`${NS}.UserRole`).entries({ principalId: 'uuid-biz-admin', role_code: 'Admin' })
+      INSERT.into(`${NS}.UserRole`).entries({ principalId: 'uuid-biz-admin', role_code: 'Admin' }),
+      INSERT.into(`${NS}.UserRole`).entries({ principalId: 'uuid-delegated-biz', role_code: 'BusinessAdmin' })
     ]);
 
     const audRead = await engine.evaluate({
@@ -139,9 +144,30 @@ describe('Integration: authorization engine with seeded SQLite catalogue', () =>
       operation: 'read',
       legacyAllowed: false
     });
+    const bizDelegatedAssign = await engine.evaluate({
+      req: { user: { id: 'BIZ1', attr: { user_uuid: 'uuid-delegated-biz' } } },
+      resource: 'AuthorizationService.assignUserRole',
+      operation: 'execute',
+      legacyAllowed: true
+    });
+    const bizUpsertRole = await engine.evaluate({
+      req: { user: { id: 'BIZ1', attr: { user_uuid: 'uuid-delegated-biz' } } },
+      resource: 'AuthorizationService.upsertRole',
+      operation: 'execute',
+      legacyAllowed: false
+    });
+    const bizApproveChange = await engine.evaluate({
+      req: { user: { id: 'BIZ1', attr: { user_uuid: 'uuid-delegated-biz' } } },
+      resource: 'AuthorizationService.approveChangeRequest',
+      operation: 'execute',
+      legacyAllowed: false
+    });
     expect(audRead.allowed).toBe(true);
     expect(audWrite.allowed).toBe(false);
     expect(adminReadAuth.allowed).toBe(false);
+    expect(bizDelegatedAssign.allowed).toBe(true);
+    expect(bizUpsertRole.allowed).toBe(false);
+    expect(bizApproveChange.allowed).toBe(false);
   });
 
   test('matches static permissions.json across services and actions using DB RoleRight/RightResource', async () => {

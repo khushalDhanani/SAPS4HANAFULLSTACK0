@@ -387,20 +387,22 @@ describe('Unit: localTokenUtil - roles mapped from SAP at sign-in live in the to
         expect(onlyAdmin.is('SalesRepresentative')).toBe(true);
     });
 
-    test('SecurityAdmin and SecurityAuditor never come from SAP tokens or imply Admin, and honor explicit overrides', () => {
+    test('SecurityAdmin, SecurityAuditor, and BusinessAdmin never come from SAP tokens or imply Admin, and honor explicit overrides', () => {
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
         process.env.APP_ADMIN_USERS = 'boss';
-        const sapSpoof = util.verifyToken(util.issueToken('JSMITH', ['SecurityAdmin', 'SecurityAuditor', 'Viewer'], SAP).token);
+        const sapSpoof = util.verifyToken(util.issueToken('JSMITH', ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'Viewer'], SAP).token);
         expect(sapSpoof.is('SecurityAdmin')).toBe(false);
         expect(sapSpoof.is('SecurityAuditor')).toBe(false);
+        expect(sapSpoof.is('BusinessAdmin')).toBe(false);
         expect(sapSpoof.is('Viewer')).toBe(true);
 
         const adminTok = util.verifyToken(util.issueToken('boss', ['Admin'], SAP).token);
         expect(adminTok.is('Admin')).toBe(true);
         expect(adminTok.is('SecurityAdmin')).toBe(false);
         expect(adminTok.is('SecurityAuditor')).toBe(false);
+        expect(adminTok.is('BusinessAdmin')).toBe(false);
 
-        process.env.APP_USER_ROLES = '{"SECADMIN":["SecurityAdmin"],"SECAUD":["SecurityAuditor"]}';
+        process.env.APP_USER_ROLES = '{"SECADMIN":["SecurityAdmin"],"SECAUD":["SecurityAuditor"],"BIZADMIN":["BusinessAdmin"]}';
         const secAdminUser = util.verifyToken(util.issueToken('SECADMIN', ['SecurityAdmin']).token);
         expect(secAdminUser.is('SecurityAdmin')).toBe(true);
         expect(secAdminUser.is('Admin')).toBe(false);
@@ -408,5 +410,9 @@ describe('Unit: localTokenUtil - roles mapped from SAP at sign-in live in the to
         expect(secAudUser.is('SecurityAuditor')).toBe(true);
         expect(secAudUser.is('SecurityAdmin')).toBe(false);
         expect(secAudUser.is('Admin')).toBe(false);
+        const bizAdminUser = util.verifyToken(util.issueToken('BIZADMIN', ['BusinessAdmin']).token);
+        expect(bizAdminUser.is('BusinessAdmin')).toBe(true);
+        expect(bizAdminUser.is('SecurityAdmin')).toBe(false);
+        expect(bizAdminUser.is('Admin')).toBe(false);
     });
 });

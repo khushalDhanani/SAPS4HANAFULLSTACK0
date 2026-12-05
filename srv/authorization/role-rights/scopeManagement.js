@@ -1,39 +1,76 @@
 'use strict';
 
 /**
- * RoleScope and UserScope administration handlers.
+ * RoleScope and UserScope administration handlers with server-side SoD,
+ * self-escalation prevention, delegated BusinessAdmin boundaries, and 4-eyes approval.
  */
 
 const cds = require('@sap/cds');
-const { validatePrincipalId, validateScopeEntry } = require('../../auth/authorization/policyValidator');
+const {
+  validatePrincipalId,
+  validateScopeEntry,
+  validateHybridMetadata,
+  ASSIGNMENT_STATUSES
+} = require('../../auth/authorization/policyValidator');
+const { CHANGE_ACTION_TYPES } = require('../../auth/authorization/separationOfDuties');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
-const { rejectRequest, actorOf, requireText } = require('./roleManagement');
-const { upsertHybridRecord, revokeHybridRecords } = require('./hybridLifecycle');
+const { rejectRequest, requireText } = require('./sharedHelpers');
+const {
+  upsertHybridRecord,
+  revokeHybridRecords,
+  findMatchingActiveHybridRecords
+} = require('./hybridLifecycle');
+const {
+  executeWithSodAndApproval,
+  getRoleSensitivityInfo,
+  getPrincipalActiveRoles
+} = require('./sodGuard');
 
 const NS = 'saps4hana.authorization';
 
-async function setRoleScope(req, data = {}, deps = {}) {
+function _pickHybridGrantData(meta) {
+  return {
+    source: meta.source,
+    sapSystemId: meta.sapSystemId,
+    sapClient: meta.sapClient,
+    status: meta.status,
+    validFrom: meta.validFrom,
+    validTo: meta.validTo,
+    reason: meta.reason
+  };
+}
+
+function _pickHybridRevokeData(filters) {
+  return {
+    ...(filters.id ? { id: filters.id } : {}),
+    ...(filters.source
+      ? {
+          source: filters.source,
+          sapSystemId: filters.sapSystemId,
+          sapClient: filters.sapClient
+        }
+      : {}),
+    ...(filters.reason ? { reason: filters.reason } : {})
+  };
+}
+
+async function applySetRoleScope(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
   const { SELECT } = cds.ql;
-  const roleCode = requireText(req, data.roleCode, 'roleCode');
-  const scopeCheck = validateScopeEntry({
-    dimension: requireText(req, data.dimension, 'dimension'),
-    code: requireText(req, data.code, 'code')
-  });
-  if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
+  const { roleCode, dimension, code, grantData } = payload;
 
   const role = await db.run(SELECT.one.from(`${NS}.Role`).where({ code: roleCode }));
   if (!role) return rejectRequest(req, 404, `Role '${roleCode}' not found`);
 
-  const { dimension, code } = scopeCheck.value;
-  const who = actorOf(req);
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
+  const principalId = (actorInfo && actorInfo.principalId) || null;
   const result = await upsertHybridRecord({
     req,
     db,
     entityName: `${NS}.RoleScope`,
     identityWhere: { role_code: roleCode, dimension, code },
-    data,
-    actor: who.actor
+    data: grantData,
+    actor
   });
 
   if (deps.cache) deps.cache.bumpVersion();
@@ -41,8 +78,8 @@ async function setRoleScope(req, data = {}, deps = {}) {
     {
       channel: 'admin',
       eventType: 'policy_change',
-      principalId: who.principalId,
-      actor: who.actor,
+      principalId,
+      actor,
       resource: 'AuthorizationService.setRoleScope',
       operation: 'execute',
       decision: 'ALLOW',
@@ -66,24 +103,19 @@ async function setRoleScope(req, data = {}, deps = {}) {
   return result.record;
 }
 
-async function removeRoleScope(req, data = {}, deps = {}) {
+async function applyRemoveRoleScope(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
-  const roleCode = requireText(req, data.roleCode, 'roleCode');
-  const scopeCheck = validateScopeEntry({
-    dimension: requireText(req, data.dimension, 'dimension'),
-    code: requireText(req, data.code, 'code')
-  });
-  if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
+  const { roleCode, dimension, code, revokeData } = payload;
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
+  const principalId = (actorInfo && actorInfo.principalId) || null;
 
-  const { dimension, code } = scopeCheck.value;
-  const who = actorOf(req);
   const result = await revokeHybridRecords({
     req,
     db,
     entityName: `${NS}.RoleScope`,
     identityWhere: { role_code: roleCode, dimension, code },
-    data,
-    actor: who.actor
+    data: revokeData,
+    actor
   });
   if (!result.deleted) return { deleted: false };
 
@@ -92,8 +124,8 @@ async function removeRoleScope(req, data = {}, deps = {}) {
     {
       channel: 'admin',
       eventType: 'policy_change',
-      principalId: who.principalId,
-      actor: who.actor,
+      principalId,
+      actor,
       resource: 'AuthorizationService.removeRoleScope',
       operation: 'execute',
       decision: 'ALLOW',
@@ -108,27 +140,18 @@ async function removeRoleScope(req, data = {}, deps = {}) {
   return { deleted: true };
 }
 
-async function setUserScope(req, data = {}, deps = {}) {
+async function applySetUserScope(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
-  const principalCheck = validatePrincipalId(requireText(req, data.principalId, 'principalId'));
-  if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
+  const { principalId, dimension, code, grantData } = payload;
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
 
-  const scopeCheck = validateScopeEntry({
-    dimension: requireText(req, data.dimension, 'dimension'),
-    code: requireText(req, data.code, 'code')
-  });
-  if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
-
-  const principalId = principalCheck.value;
-  const { dimension, code } = scopeCheck.value;
-  const who = actorOf(req);
   const result = await upsertHybridRecord({
     req,
     db,
     entityName: `${NS}.UserScope`,
     identityWhere: { principalId, dimension, code },
-    data,
-    actor: who.actor
+    data: grantData,
+    actor
   });
 
   if (deps.cache) deps.cache.invalidatePrincipal(principalId);
@@ -137,7 +160,7 @@ async function setUserScope(req, data = {}, deps = {}) {
       channel: 'admin',
       eventType: 'policy_change',
       principalId,
-      actor: who.actor,
+      actor,
       resource: 'AuthorizationService.setUserScope',
       operation: 'execute',
       decision: 'ALLOW',
@@ -161,27 +184,18 @@ async function setUserScope(req, data = {}, deps = {}) {
   return result.record;
 }
 
-async function removeUserScope(req, data = {}, deps = {}) {
+async function applyRemoveUserScope(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
-  const principalCheck = validatePrincipalId(requireText(req, data.principalId, 'principalId'));
-  if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
+  const { principalId, dimension, code, revokeData } = payload;
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
 
-  const scopeCheck = validateScopeEntry({
-    dimension: requireText(req, data.dimension, 'dimension'),
-    code: requireText(req, data.code, 'code')
-  });
-  if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
-
-  const principalId = principalCheck.value;
-  const { dimension, code } = scopeCheck.value;
-  const who = actorOf(req);
   const result = await revokeHybridRecords({
     req,
     db,
     entityName: `${NS}.UserScope`,
     identityWhere: { principalId, dimension, code },
-    data,
-    actor: who.actor
+    data: revokeData,
+    actor
   });
   if (!result.deleted) return { deleted: false };
 
@@ -191,7 +205,7 @@ async function removeUserScope(req, data = {}, deps = {}) {
       channel: 'admin',
       eventType: 'policy_change',
       principalId,
-      actor: who.actor,
+      actor,
       resource: 'AuthorizationService.removeUserScope',
       operation: 'execute',
       decision: 'ALLOW',
@@ -206,7 +220,190 @@ async function removeUserScope(req, data = {}, deps = {}) {
   return { deleted: true };
 }
 
+async function setRoleScope(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: true,
+    resource: 'AuthorizationService.setRoleScope',
+    actionType: CHANGE_ACTION_TYPES.SET_ROLE_SCOPE,
+    prepareFn: async (_caller, db) => {
+      const roleCode = requireText(req, data.roleCode, 'roleCode');
+      const scopeCheck = validateScopeEntry({
+        dimension: requireText(req, data.dimension, 'dimension'),
+        code: requireText(req, data.code, 'code')
+      });
+      if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
+
+      const role = await db.run(cds.ql.SELECT.one.from(`${NS}.Role`).where({ code: roleCode }));
+      if (!role) return rejectRequest(req, 404, `Role '${roleCode}' not found`);
+
+      const metaCheck = validateHybridMetadata(data);
+      if (!metaCheck.valid) return rejectRequest(req, 400, metaCheck.error);
+      if (metaCheck.value.status !== ASSIGNMENT_STATUSES.ACTIVE) {
+        return rejectRequest(req, 400, 'Grant operations only accept status ACTIVE; use revoke/remove actions to revoke');
+      }
+
+      const { dimension, code } = scopeCheck.value;
+      const grantData = _pickHybridGrantData(metaCheck.value);
+      return {
+        targets: { targetRoleCode: roleCode },
+        payload: { roleCode, dimension, code, grantData },
+        requestReason: metaCheck.value.reason || `Set scope ${dimension}:${code} on role '${roleCode}'`,
+        stagedPreview: {
+          role_code: roleCode,
+          dimension,
+          code,
+          source: metaCheck.value.source,
+          status: 'PENDING_APPROVAL'
+        }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => {
+      const sensitivity = await getRoleSensitivityInfo(db, prepared.targets.targetRoleCode);
+      return { roleHoldsSensitiveRight: sensitivity.holdsSensitiveRight };
+    },
+    applyFn: (payload, actorInfo, innerDeps) => applySetRoleScope(payload, actorInfo, innerDeps, req)
+  });
+}
+
+async function removeRoleScope(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: true,
+    resource: 'AuthorizationService.removeRoleScope',
+    actionType: CHANGE_ACTION_TYPES.REMOVE_ROLE_SCOPE,
+    prepareFn: async (_caller, db) => {
+      const roleCode = requireText(req, data.roleCode, 'roleCode');
+      const scopeCheck = validateScopeEntry({
+        dimension: requireText(req, data.dimension, 'dimension'),
+        code: requireText(req, data.code, 'code')
+      });
+      if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
+
+      const { dimension, code } = scopeCheck.value;
+      const match = await findMatchingActiveHybridRecords({
+        req,
+        db,
+        entityName: `${NS}.RoleScope`,
+        identityWhere: { role_code: roleCode, dimension, code },
+        data
+      });
+
+      const revokeData = _pickHybridRevokeData(match.filters);
+      return {
+        targets: { targetRoleCode: roleCode },
+        payload: { roleCode, dimension, code, revokeData },
+        noopResult: match.list.length === 0 ? { deleted: false } : undefined,
+        requestReason: match.filters.reason || `Remove scope ${dimension}:${code} from role '${roleCode}'`,
+        stagedPreview: { deleted: false }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => {
+      const sensitivity = await getRoleSensitivityInfo(db, prepared.targets.targetRoleCode);
+      return { roleHoldsSensitiveRight: sensitivity.holdsSensitiveRight };
+    },
+    applyFn: (payload, actorInfo, innerDeps) => applyRemoveRoleScope(payload, actorInfo, innerDeps, req)
+  });
+}
+
+async function setUserScope(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: true,
+    resource: 'AuthorizationService.setUserScope',
+    actionType: CHANGE_ACTION_TYPES.SET_USER_SCOPE,
+    prepareFn: async () => {
+      const principalCheck = validatePrincipalId(requireText(req, data.principalId, 'principalId'));
+      if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
+
+      const scopeCheck = validateScopeEntry({
+        dimension: requireText(req, data.dimension, 'dimension'),
+        code: requireText(req, data.code, 'code')
+      });
+      if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
+
+      const metaCheck = validateHybridMetadata(data);
+      if (!metaCheck.valid) return rejectRequest(req, 400, metaCheck.error);
+      if (metaCheck.value.status !== ASSIGNMENT_STATUSES.ACTIVE) {
+        return rejectRequest(req, 400, 'Grant operations only accept status ACTIVE; use revoke/remove actions to revoke');
+      }
+
+      const principalId = principalCheck.value;
+      const { dimension, code } = scopeCheck.value;
+      const grantData = _pickHybridGrantData(metaCheck.value);
+      return {
+        targets: { targetPrincipalId: principalId },
+        payload: { principalId, dimension, code, grantData },
+        requestReason: metaCheck.value.reason || `Set scope ${dimension}:${code} for '${principalId}'`,
+        stagedPreview: {
+          principalId,
+          dimension,
+          code,
+          source: metaCheck.value.source,
+          status: 'PENDING_APPROVAL'
+        }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => {
+      const targetPrincipalRoles = await getPrincipalActiveRoles(db, prepared.targets.targetPrincipalId);
+      return { targetPrincipalRoles };
+    },
+    applyFn: (payload, actorInfo, innerDeps) => applySetUserScope(payload, actorInfo, innerDeps, req)
+  });
+}
+
+async function removeUserScope(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: true,
+    resource: 'AuthorizationService.removeUserScope',
+    actionType: CHANGE_ACTION_TYPES.REMOVE_USER_SCOPE,
+    prepareFn: async (_caller, db) => {
+      const principalCheck = validatePrincipalId(requireText(req, data.principalId, 'principalId'));
+      if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
+
+      const scopeCheck = validateScopeEntry({
+        dimension: requireText(req, data.dimension, 'dimension'),
+        code: requireText(req, data.code, 'code')
+      });
+      if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
+
+      const principalId = principalCheck.value;
+      const { dimension, code } = scopeCheck.value;
+      const match = await findMatchingActiveHybridRecords({
+        req,
+        db,
+        entityName: `${NS}.UserScope`,
+        identityWhere: { principalId, dimension, code },
+        data
+      });
+
+      const revokeData = _pickHybridRevokeData(match.filters);
+      return {
+        targets: { targetPrincipalId: principalId },
+        payload: { principalId, dimension, code, revokeData },
+        noopResult: match.list.length === 0 ? { deleted: false } : undefined,
+        requestReason: match.filters.reason || `Remove scope ${dimension}:${code} from '${principalId}'`,
+        stagedPreview: { deleted: false }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => {
+      const targetPrincipalRoles = await getPrincipalActiveRoles(db, prepared.targets.targetPrincipalId);
+      return { targetPrincipalRoles };
+    },
+    applyFn: (payload, actorInfo, innerDeps) => applyRemoveUserScope(payload, actorInfo, innerDeps, req)
+  });
+}
+
 module.exports = {
+  applySetRoleScope,
+  applyRemoveRoleScope,
+  applySetUserScope,
+  applyRemoveUserScope,
   setRoleScope,
   removeRoleScope,
   setUserScope,

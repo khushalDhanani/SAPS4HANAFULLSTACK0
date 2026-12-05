@@ -95,12 +95,37 @@ entity AuthorizationPolicy {
     updatedBy   : String(255);
 }
 
+/**
+ * Four-eyes approval request queue for security-sensitive authorization changes
+ * (privileged roles, security rights/resources, and authorization policy mode).
+ */
+entity AuthorizationChangeRequest {
+    key id               : UUID;
+    actionType           : String(60) not null;
+    status               : String(30) not null default 'PENDING_APPROVAL'; // PENDING_APPROVAL | APPROVED | REJECTED
+    targetPrincipalId    : String(255) default '';
+    targetRoleCode       : String(80) default '';
+    targetRightCode      : String(120) default '';
+    targetResourceCode   : String(180) default '';
+    targetPolicyCode     : String(80) default '';
+    payload              : LargeString not null;
+    sensitivityReason    : String(255);
+    requestedAt          : Timestamp not null;
+    requestedBy          : String(255) not null;
+    requestedPrincipalId : String(255) default '';
+    requestReason        : String(255);
+    decidedAt            : Timestamp;
+    decidedBy            : String(255);
+    decidedPrincipalId   : String(255);
+    decisionReason       : String(255);
+}
+
 /** Append-only sanitized audit log for shadow-mode comparisons and admin policy events. */
 entity AuthorizationAuditLog {
     key id         : UUID;
     occurredAt     : Timestamp;
     channel        : String(30);   // shadow | admin | engine
-    eventType      : String(40);   // decision | mismatch | role_change | policy_change
+    eventType      : String(40);   // decision | mismatch | role_change | policy_change | approval_requested | approval_decision | sod_denied
     principalId    : String(255);
     actor          : String(255);
     resource       : String(180);

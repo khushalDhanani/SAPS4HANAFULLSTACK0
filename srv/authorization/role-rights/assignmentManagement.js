@@ -1,40 +1,48 @@
 'use strict';
 
 /**
- * External-principal UserRole assignment management handlers.
+ * External-principal UserRole assignment management handlers with server-side SoD,
+ * self-escalation prevention, delegated BusinessAdmin boundaries, and 4-eyes approval.
  */
 
 const cds = require('@sap/cds');
-const { validatePrincipalId, isAssignmentEffective, ASSIGNMENT_STATUSES } = require('../../auth/authorization/policyValidator');
+const {
+  validatePrincipalId,
+  validateHybridMetadata,
+  isAssignmentEffective,
+  ASSIGNMENT_STATUSES
+} = require('../../auth/authorization/policyValidator');
+const { CHANGE_ACTION_TYPES } = require('../../auth/authorization/separationOfDuties');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
-const { rejectRequest, actorOf, requireText } = require('./roleManagement');
-const { upsertHybridRecord, revokeHybridRecords } = require('./hybridLifecycle');
+const { rejectRequest, requireText } = require('./sharedHelpers');
+const {
+  upsertHybridRecord,
+  revokeHybridRecords,
+  findMatchingActiveHybridRecords
+} = require('./hybridLifecycle');
+const { executeWithSodAndApproval, getRoleSensitivityInfo } = require('./sodGuard');
 
 const NS = 'saps4hana.authorization';
 
-async function assignUserRole(req, data = {}, deps = {}) {
+async function applyAssignUserRole(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
   const { SELECT } = cds.ql;
-  const rawPrincipal = requireText(req, data.principalId, 'principalId');
-  const principalCheck = validatePrincipalId(rawPrincipal);
-  if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
+  const { principalId, roleCode, grantData } = payload;
 
-  const roleCode = requireText(req, data.roleCode, 'roleCode');
   const role = await db.run(SELECT.one.from(`${NS}.Role`).where({ code: roleCode }));
   if (!role) return rejectRequest(req, 404, `Role '${roleCode}' not found`);
 
-  const principalId = principalCheck.value;
-  const who = actorOf(req);
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
   const result = await upsertHybridRecord({
     req,
     db,
     entityName: `${NS}.UserRole`,
     identityWhere: { principalId, role_code: roleCode },
     extraInsertFields: {
-      externalRoleName: typeof data.externalRoleName === 'string' ? data.externalRoleName.trim().slice(0, 80) : ''
+      externalRoleName: typeof grantData.externalRoleName === 'string' ? grantData.externalRoleName.trim().slice(0, 80) : ''
     },
-    data,
-    actor: who.actor
+    data: grantData,
+    actor
   });
 
   if (deps.cache) deps.cache.invalidatePrincipal(principalId);
@@ -43,7 +51,7 @@ async function assignUserRole(req, data = {}, deps = {}) {
       channel: 'admin',
       eventType: 'role_change',
       principalId,
-      actor: who.actor,
+      actor,
       resource: 'AuthorizationService.assignUserRole',
       operation: 'execute',
       decision: 'ALLOW',
@@ -67,23 +75,18 @@ async function assignUserRole(req, data = {}, deps = {}) {
   return result.record;
 }
 
-async function revokeUserRole(req, data = {}, deps = {}) {
+async function applyRevokeUserRole(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
-  const rawPrincipal = requireText(req, data.principalId, 'principalId');
-  const principalCheck = validatePrincipalId(rawPrincipal);
-  if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
-
-  const roleCode = requireText(req, data.roleCode, 'roleCode');
-  const principalId = principalCheck.value;
-  const who = actorOf(req);
+  const { principalId, roleCode, revokeData } = payload;
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
 
   const result = await revokeHybridRecords({
     req,
     db,
     entityName: `${NS}.UserRole`,
     identityWhere: { principalId, role_code: roleCode },
-    data,
-    actor: who.actor
+    data: revokeData,
+    actor
   });
   if (!result.deleted) return { deleted: false };
 
@@ -93,7 +96,7 @@ async function revokeUserRole(req, data = {}, deps = {}) {
       channel: 'admin',
       eventType: 'role_change',
       principalId,
-      actor: who.actor,
+      actor,
       resource: 'AuthorizationService.revokeUserRole',
       operation: 'execute',
       decision: 'ALLOW',
@@ -114,6 +117,112 @@ async function revokeUserRole(req, data = {}, deps = {}) {
   );
 
   return { deleted: true };
+}
+
+async function assignUserRole(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: true,
+    resource: 'AuthorizationService.assignUserRole',
+    actionType: CHANGE_ACTION_TYPES.ASSIGN_USER_ROLE,
+    prepareFn: async (_caller, db) => {
+      const rawPrincipal = requireText(req, data.principalId, 'principalId');
+      const principalCheck = validatePrincipalId(rawPrincipal);
+      if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
+
+      const roleCode = requireText(req, data.roleCode, 'roleCode');
+      const role = await db.run(cds.ql.SELECT.one.from(`${NS}.Role`).where({ code: roleCode }));
+      if (!role) return rejectRequest(req, 404, `Role '${roleCode}' not found`);
+
+      const metaCheck = validateHybridMetadata(data);
+      if (!metaCheck.valid) return rejectRequest(req, 400, metaCheck.error);
+      if (metaCheck.value.status !== ASSIGNMENT_STATUSES.ACTIVE) {
+        return rejectRequest(req, 400, 'Grant operations only accept status ACTIVE; use revoke/remove actions to revoke');
+      }
+
+      const principalId = principalCheck.value;
+      const grantData = {
+        source: metaCheck.value.source,
+        sapSystemId: metaCheck.value.sapSystemId,
+        sapClient: metaCheck.value.sapClient,
+        status: metaCheck.value.status,
+        validFrom: metaCheck.value.validFrom,
+        validTo: metaCheck.value.validTo,
+        externalRoleName: metaCheck.value.externalRoleName,
+        reason: metaCheck.value.reason
+      };
+
+      return {
+        targets: { targetPrincipalId: principalId, targetRoleCode: roleCode },
+        payload: { principalId, roleCode, grantData },
+        requestReason: metaCheck.value.reason || `Assign role '${roleCode}' to '${principalId}'`,
+        stagedPreview: {
+          principalId,
+          role_code: roleCode,
+          source: metaCheck.value.source,
+          sapSystemId: metaCheck.value.sapSystemId,
+          sapClient: metaCheck.value.sapClient,
+          status: 'PENDING_APPROVAL'
+        }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => {
+      const sensitivity = await getRoleSensitivityInfo(db, prepared.targets.targetRoleCode);
+      return { roleHoldsSensitiveRight: sensitivity.holdsSensitiveRight };
+    },
+    applyFn: (payload, actorInfo, innerDeps) => applyAssignUserRole(payload, actorInfo, innerDeps, req)
+  });
+}
+
+async function revokeUserRole(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: true,
+    resource: 'AuthorizationService.revokeUserRole',
+    actionType: CHANGE_ACTION_TYPES.REVOKE_USER_ROLE,
+    prepareFn: async (_caller, db) => {
+      const rawPrincipal = requireText(req, data.principalId, 'principalId');
+      const principalCheck = validatePrincipalId(rawPrincipal);
+      if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
+
+      const roleCode = requireText(req, data.roleCode, 'roleCode');
+      const principalId = principalCheck.value;
+      const match = await findMatchingActiveHybridRecords({
+        req,
+        db,
+        entityName: `${NS}.UserRole`,
+        identityWhere: { principalId, role_code: roleCode },
+        data
+      });
+
+      const revokeData = {
+        ...(match.filters.id ? { id: match.filters.id } : {}),
+        ...(match.filters.source
+          ? {
+              source: match.filters.source,
+              sapSystemId: match.filters.sapSystemId,
+              sapClient: match.filters.sapClient
+            }
+          : {}),
+        ...(match.filters.reason ? { reason: match.filters.reason } : {})
+      };
+
+      return {
+        targets: { targetPrincipalId: principalId, targetRoleCode: roleCode },
+        payload: { principalId, roleCode, revokeData },
+        noopResult: match.list.length === 0 ? { deleted: false } : undefined,
+        requestReason: match.filters.reason || `Revoke role '${roleCode}' from '${principalId}'`,
+        stagedPreview: { deleted: false }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => {
+      const sensitivity = await getRoleSensitivityInfo(db, prepared.targets.targetRoleCode);
+      return { roleHoldsSensitiveRight: sensitivity.holdsSensitiveRight };
+    },
+    applyFn: (payload, actorInfo, innerDeps) => applyRevokeUserRole(payload, actorInfo, innerDeps, req)
+  });
 }
 
 async function getPrincipalAssignments(req, data = {}, deps = {}) {
@@ -152,6 +261,8 @@ async function getPrincipalAssignments(req, data = {}, deps = {}) {
 }
 
 module.exports = {
+  applyAssignUserRole,
+  applyRevokeUserRole,
   assignUserRole,
   revokeUserRole,
   getPrincipalAssignments

@@ -60,6 +60,11 @@ sap.ui.define([
             return this.getClient().get(BASE_URL + "/AuditLogs?$orderby=occurredAt%20desc&$top=" + nTop).then(unwrap);
         },
 
+        getChangeRequests: function (iTop) {
+            var nTop = Number(iTop) > 0 ? Number(iTop) : 100;
+            return this.getClient().get(BASE_URL + "/ChangeRequests?$orderby=requestedAt%20desc&$top=" + nTop).then(unwrap);
+        },
+
         getRoleMatrix: function () {
             return this.getClient().get(BASE_URL + "/getRoleMatrix()").then(unwrap);
         },
@@ -123,6 +128,14 @@ sap.ui.define([
 
         setPolicyMode: function (oPayload) {
             return this.getClient().post(BASE_URL + "/setPolicyMode", oPayload);
+        },
+
+        approveChangeRequest: function (oPayload) {
+            return this.getClient().post(BASE_URL + "/approveChangeRequest", oPayload);
+        },
+
+        rejectChangeRequest: function (oPayload) {
+            return this.getClient().post(BASE_URL + "/rejectChangeRequest", oPayload);
         }
     };
 

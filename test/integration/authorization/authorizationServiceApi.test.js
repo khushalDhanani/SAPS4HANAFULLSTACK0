@@ -11,6 +11,8 @@ const NS = 'saps4hana.authorization';
 describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
   let service;
   const securityAdminUser = new cds.User({ id: 'TEST_SEC_ADMIN', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-secadmin-test' } });
+  const securityAdminUser2 = new cds.User({ id: 'TEST_SEC_ADMIN_2', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-secadmin-2-test' } });
+  const businessAdminUser = new cds.User({ id: 'TEST_BIZ_ADMIN', roles: ['BusinessAdmin'], attr: { user_uuid: 'uuid-bizadmin-test' } });
   const securityAuditorUser = new cds.User({ id: 'TEST_SEC_AUDITOR', roles: ['SecurityAuditor'], attr: { user_uuid: 'uuid-secauditor-test' } });
   const adminUser = new cds.User({ id: 'TEST_ADMIN', roles: ['Admin'], attr: { user_uuid: 'uuid-admin-test' } });
   const viewerUser = new cds.User({ id: 'TEST_VIEWER', roles: ['Viewer'], attr: { user_uuid: 'uuid-viewer-test' } });
@@ -21,15 +23,16 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
 
   afterEach(async () => {
     const { DELETE } = cds.ql;
-    await cds.db.run(DELETE.from(`${NS}.UserRole`).where({ principalId: 'uuid-test-principal' }));
-    await cds.db.run(DELETE.from(`${NS}.UserScope`).where({ principalId: 'uuid-test-principal' }));
+    await cds.db.run(DELETE.from(`${NS}.AuthorizationChangeRequest`).where({ requestedBy: { in: ['TEST_SEC_ADMIN', 'TEST_SEC_ADMIN_2', 'TEST_BIZ_ADMIN'] } }));
+    await cds.db.run(DELETE.from(`${NS}.UserRole`).where({ principalId: { in: ['uuid-test-principal', 'uuid-other-target'] } }));
+    await cds.db.run(DELETE.from(`${NS}.UserScope`).where({ principalId: { in: ['uuid-test-principal', 'uuid-other-target'] } }));
     await cds.db.run(DELETE.from(`${NS}.RoleScope`).where({ role_code: 'PhaseCRole' }));
     await cds.db.run(DELETE.from(`${NS}.RoleRight`).where({ role_code: 'PhaseCRole' }));
     await cds.db.run(DELETE.from(`${NS}.RightResource`).where({ right_code: 'phaseCTestRight' }));
     await cds.db.run(DELETE.from(`${NS}.Right`).where({ code: 'phaseCTestRight' }));
     await cds.db.run(DELETE.from(`${NS}.Role`).where({ code: 'PhaseCRole' }));
     await cds.db.run(DELETE.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }));
-    await cds.db.run(DELETE.from(`${NS}.AuthorizationAuditLog`).where({ actor: { in: ['TEST_ADMIN', 'TEST_SEC_ADMIN'] } }));
+    await cds.db.run(DELETE.from(`${NS}.AuthorizationAuditLog`).where({ actor: { in: ['TEST_ADMIN', 'TEST_SEC_ADMIN', 'TEST_SEC_ADMIN_2', 'TEST_BIZ_ADMIN'] } }));
   });
 
   test('enforces SecurityAdmin/SecurityAuditor @requires and blocks anonymous, Viewer, and business Admin', async () => {
@@ -146,20 +149,43 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     expect(userScope).toMatchObject({ principalId: 'uuid-test-principal', dimension: 'WAREHOUSE', code: 'W01' });
     await asAdmin.send('setUserScope', { principalId: 'uuid-test-principal', dimension: 'WAREHOUSE', code: 'W01' });
 
-    const policy = await asAdmin.send('setPolicyMode', {
+    const asSecAdmin2 = service.tx({ user: securityAdminUser2 });
+    const policyStaged = await asAdmin.send('setPolicyMode', {
       code: 'phaseCPolicy',
       mode: 'shadow',
       version: '1.1.0',
       description: 'Phase C shadow policy',
       active: true
     });
-    expect(policy).toMatchObject({ code: 'phaseCPolicy', mode: 'shadow', version: '1.1.0', active: true });
-    const policyUpdated = await asAdmin.send('setPolicyMode', {
+    expect(policyStaged).toMatchObject({
+      code: 'phaseCPolicy',
+      mode: 'shadow',
+      pendingApproval: true,
+      approvalStatus: 'PENDING_APPROVAL'
+    });
+    expect(await cds.db.run(cds.ql.SELECT.one.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }))).toBeFalsy();
+
+    // Requester cannot approve their own sensitive policy change
+    await expect(asAdmin.send('approveChangeRequest', { requestId: policyStaged.approvalRequestId }))
+      .rejects.toMatchObject({ code: 403 });
+
+    const approvedPolicyReq = await asSecAdmin2.send('approveChangeRequest', {
+      requestId: policyStaged.approvalRequestId,
+      reason: 'Second SecurityAdmin approved'
+    });
+    expect(approvedPolicyReq.status).toBe('APPROVED');
+    const policyRow = await cds.db.run(cds.ql.SELECT.one.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }));
+    expect(policyRow).toMatchObject({ code: 'phaseCPolicy', mode: 'shadow', version: '1.1.0', active: true });
+
+    const policyUpdateStaged = await asAdmin.send('setPolicyMode', {
       code: 'phaseCPolicy',
       mode: 'legacy',
       active: false
     });
-    expect(policyUpdated).toMatchObject({ code: 'phaseCPolicy', mode: 'legacy', active: false });
+    expect(policyUpdateStaged.pendingApproval).toBe(true);
+    await asSecAdmin2.send('approveChangeRequest', { requestId: policyUpdateStaged.approvalRequestId });
+    const policyUpdatedRow = await cds.db.run(cds.ql.SELECT.one.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }));
+    expect(policyUpdatedRow).toMatchObject({ code: 'phaseCPolicy', mode: 'legacy', active: false });
 
     const matrix = await asAdmin.send('getRoleMatrix');
     const createdEntry = matrix.find((entry) => entry.roleCode === 'PhaseCRole');
@@ -181,20 +207,20 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     expect(validation).toEqual({ valid: true, errors: [] });
 
     expect(await asAdmin.send('revokeUserRole', { principalId: 'uuid-test-principal', roleCode: 'PhaseCRole' }))
-      .toEqual({ deleted: true });
+      .toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
     expect(await asAdmin.send('removeUserScope', {
       principalId: 'uuid-test-principal',
       dimension: 'WAREHOUSE',
       code: 'W01'
-    })).toEqual({ deleted: true });
+    })).toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
     expect(await asAdmin.send('removeRoleScope', { roleCode: 'PhaseCRole', dimension: 'PLANT', code: '1120' }))
-      .toEqual({ deleted: true });
+      .toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
     expect(await asAdmin.send('revokeRoleRight', { roleCode: 'PhaseCRole', rightCode: 'phaseCTestRight' }))
-      .toEqual({ deleted: true });
+      .toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
     expect(await asAdmin.send('unlinkRightResource', {
       rightCode: 'phaseCTestRight',
       resourceCode: 'PurchaseOrderService'
-    })).toEqual({ deleted: true });
+    })).toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
 
     const logs = await asAdmin.read('AuditLogs').where({ actor: 'TEST_SEC_ADMIN' });
     expect(logs.length).toBeGreaterThanOrEqual(12);
@@ -274,7 +300,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       sapClient: '220',
       reason: 'Removed from PFCG'
     });
-    expect(revokedSap).toEqual({ deleted: true });
+    expect(revokedSap).toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
 
     const allUserRoles = await asAuditor.read('UserRoles').where({ principalId: 'uuid-test-principal' });
     expect(allUserRoles).toHaveLength(2);
@@ -313,5 +339,109 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     expect(matrix.find((m) => m.roleCode === 'PhaseCRole').scopes).toEqual([]);
     const afterExpiredScope = await asAuditor.send('getPrincipalAssignments', { principalId: 'uuid-test-principal' });
     expect(afterExpiredScope.scopes).toEqual([]);
+  });
+
+  test('enforces self-escalation prevention, BusinessAdmin delegation boundaries, and four-eyes approval for privileged grants', async () => {
+    const asSec1 = service.tx({ user: securityAdminUser });
+    const asSec2 = service.tx({ user: securityAdminUser2 });
+    const asBizAdmin = service.tx({ user: businessAdminUser });
+    const asAuditor = service.tx({ user: securityAuditorUser });
+
+    // 1. Self-escalation prevention (UUID, logon ID, and own held SecurityAdmin role)
+    await expect(asSec1.send('assignUserRole', { principalId: 'uuid-secadmin-test', roleCode: 'Admin' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asSec1.send('assignUserRole', { principalId: 'TEST_SEC_ADMIN', roleCode: 'Viewer' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asSec1.send('setUserScope', { principalId: 'uuid-secadmin-test', dimension: 'PLANT', code: '1120' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asSec1.send('grantRoleRight', { roleCode: 'SecurityAdmin', rightCode: 'AIService' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asSec1.send('setRoleScope', { roleCode: 'SecurityAdmin', dimension: 'PLANT', code: '1120' }))
+      .rejects.toMatchObject({ code: 403 });
+
+    // 2. BusinessAdmin delegated boundaries: allowed for non-privileged business roles/scopes of others, blocked on governance/privileged/self
+    await expect(asBizAdmin.send('upsertRole', { code: 'BizRogue', description: 'Blocked' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('grantRoleRight', { roleCode: 'Viewer', rightCode: 'AuthorizationService.write' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('assignUserRole', { principalId: 'uuid-other-target', roleCode: 'SecurityAdmin' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('assignUserRole', { principalId: 'uuid-other-target', roleCode: 'Admin' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('setRoleScope', { roleCode: 'Admin', dimension: 'PLANT', code: '1120' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('assignUserRole', { principalId: 'uuid-bizadmin-test', roleCode: 'Viewer' }))
+      .rejects.toMatchObject({ code: 403 });
+    await expect(asBizAdmin.send('approveChangeRequest', { requestId: '00000000-0000-0000-0000-000000000000' }))
+      .rejects.toMatchObject({ code: 403 });
+
+    const delegatedGrant = await asBizAdmin.send('assignUserRole', {
+      principalId: 'uuid-other-target',
+      roleCode: 'WarehouseClerk',
+      reason: 'Delegated warehouse onboarding'
+    });
+    expect(delegatedGrant).toMatchObject({
+      principalId: 'uuid-other-target',
+      role_code: 'WarehouseClerk',
+      pendingApproval: false,
+      approvalStatus: 'APPLIED'
+    });
+    const delegatedScope = await asBizAdmin.send('setUserScope', {
+      principalId: 'uuid-other-target',
+      dimension: 'PLANT',
+      code: '1120'
+    });
+    expect(delegatedScope).toMatchObject({
+      principalId: 'uuid-other-target',
+      dimension: 'PLANT',
+      code: '1120',
+      pendingApproval: false
+    });
+
+    // 3. Privileged role assignment stages PENDING_APPROVAL and applies only on distinct second SecurityAdmin approval
+    const stagedAdminGrant = await asSec1.send('assignUserRole', {
+      principalId: 'uuid-other-target',
+      roleCode: 'Admin',
+      reason: 'Promote target to Admin'
+    });
+    expect(stagedAdminGrant).toMatchObject({
+      principalId: 'uuid-other-target',
+      role_code: 'Admin',
+      pendingApproval: true,
+      approvalStatus: 'PENDING_APPROVAL'
+    });
+    const beforeApproval = await asAuditor.send('getPrincipalAssignments', { principalId: 'uuid-other-target' });
+    expect(beforeApproval.roles).toEqual(['WarehouseClerk']);
+
+    await expect(asSec1.send('approveChangeRequest', { requestId: stagedAdminGrant.approvalRequestId }))
+      .rejects.toMatchObject({ code: 403 });
+    await asSec2.send('approveChangeRequest', {
+      requestId: stagedAdminGrant.approvalRequestId,
+      reason: 'Verified change ticket'
+    });
+    const afterApproval = await asAuditor.send('getPrincipalAssignments', { principalId: 'uuid-other-target' });
+    expect(afterApproval.roles).toEqual(['Admin', 'WarehouseClerk']);
+
+    // Once target principal holds privileged role Admin, BusinessAdmin can no longer modify their UserScope
+    await expect(asBizAdmin.send('setUserScope', { principalId: 'uuid-other-target', dimension: 'PLANT', code: '1130' }))
+      .rejects.toMatchObject({ code: 403 });
+
+    // Reject flow preserves target unchanged
+    const stagedSecGrant = await asSec1.send('assignUserRole', {
+      principalId: 'uuid-test-principal',
+      roleCode: 'SecurityAdmin',
+      reason: 'Should be rejected'
+    });
+    expect(stagedSecGrant.pendingApproval).toBe(true);
+    const rejectedReq = await asSec2.send('rejectChangeRequest', {
+      requestId: stagedSecGrant.approvalRequestId,
+      reason: 'Insufficient justification'
+    });
+    expect(rejectedReq.status).toBe('REJECTED');
+    const rejectedPrincipal = await asAuditor.send('getPrincipalAssignments', { principalId: 'uuid-test-principal' });
+    expect(rejectedPrincipal.roles).toEqual([]);
+
+    const sodAudit = await asAuditor.read('AuditLogs').where({ eventType: 'sod_denied' });
+    expect(sodAudit.length).toBeGreaterThanOrEqual(5);
   });
 });

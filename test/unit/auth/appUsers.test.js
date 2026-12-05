@@ -80,20 +80,23 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
             for (const name of ['clerk', 'stranger', '']) expect(holdsConfiguredAdmin(name, auth, env, fsImpl)).toBe(false);
         });
 
-        it('keeps SecurityAdmin and SecurityAuditor isolated from Admin, mocks, and defaults', () => {
-            const mockWithSec = { users: { rogue: { roles: ['SecurityAdmin', 'SecurityAuditor', 'Viewer'] } } };
+        it('keeps SecurityAdmin, SecurityAuditor, and BusinessAdmin isolated from Admin, mocks, and defaults', () => {
+            const mockWithSec = { users: { rogue: { roles: ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'Viewer'] } } };
             expect(resolveAppUser('rogue', mockWithSec, {})).toEqual(['Viewer']);
             expect(resolveAppUser('khushal', auth, { APP_ADMIN_USERS: 'khushal' })).toEqual(['Viewer', 'Admin']);
 
             const env = {
-                APP_USER_ROLES: '{"SECADMIN":["SecurityAdmin"],"SECAUD":["SecurityAuditor"]}',
+                APP_USER_ROLES: '{"SECADMIN":["SecurityAdmin"],"SECAUD":["SecurityAuditor"],"BIZADMIN":["BusinessAdmin"]}',
                 APP_USERS_FILE: '/fake/users.json'
             };
-            const fsImpl = fileWith({ FILEAUD: ['SecurityAuditor'] });
+            const fsImpl = fileWith({ FILEAUD: ['SecurityAuditor'], FILEBIZ: ['BusinessAdmin'] });
             expect(resolveAppUser('secadmin', auth, env, fsImpl)).toEqual(['SecurityAdmin']);
             expect(resolveAppUser('secaud', auth, env, fsImpl)).toEqual(['SecurityAuditor']);
+            expect(resolveAppUser('bizadmin', auth, env, fsImpl)).toEqual(['BusinessAdmin']);
             expect(resolveAppUser('fileaud', auth, env, fsImpl)).toEqual(['SecurityAuditor']);
+            expect(resolveAppUser('filebiz', auth, env, fsImpl)).toEqual(['BusinessAdmin']);
             expect(getExplicitAppUserRoles('secadmin', env, fsImpl)).toEqual(['SecurityAdmin']);
+            expect(getExplicitAppUserRoles('bizadmin', env, fsImpl)).toEqual(['BusinessAdmin']);
         });
     });
 
@@ -302,10 +305,11 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
                 .toEqual(['Viewer', 'SalesManager']);
         });
 
-        it('throws when Admin, SecurityAdmin, or SecurityAuditor is included', () => {
+        it('throws when Admin, SecurityAdmin, SecurityAuditor, or BusinessAdmin is included', () => {
             expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'Admin' })).toThrow(/Admin/);
             expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'SecurityAdmin' })).toThrow(/SecurityAdmin/);
             expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'SecurityAuditor' })).toThrow(/SecurityAuditor/);
+            expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'BusinessAdmin' })).toThrow(/BusinessAdmin/);
         });
 
         it('throws on an unknown role', () => {

@@ -1,21 +1,31 @@
 'use strict';
 
+const cds = require('@sap/cds');
 const AuthorizationServiceHandler = require('../../../../srv/authorization-service');
 const { upsertRole, grantRoleRight, revokeRoleRight, getRoleMatrix } = require('../../../../srv/authorization/role-rights/roleManagement');
 const { upsertRight, linkRightResource, unlinkRightResource, validateCurrentPolicy } = require('../../../../srv/authorization/role-rights/rightsManagement');
 const { assignUserRole, revokeUserRole, getPrincipalAssignments } = require('../../../../srv/authorization/role-rights/assignmentManagement');
 const { setRoleScope, removeRoleScope, setUserScope, removeUserScope } = require('../../../../srv/authorization/role-rights/scopeManagement');
+const { approveChangeRequest, rejectChangeRequest } = require('../../../../srv/authorization/role-rights/changeApproval');
 
 function makeReq(overrides = {}) {
   const reject = jest.fn((status, message) => {
     const err = new Error(message);
     err.statusCode = status;
+    err.status = status;
     throw err;
   });
+  const roles = overrides.roles || ['SecurityAdmin'];
+  const id = overrides.id || 'SECADMIN1';
+  const attr = overrides.attr !== undefined ? overrides.attr : { user_uuid: 'uuid-secadmin-1' };
+  const extra = { ...overrides };
+  delete extra.roles;
+  delete extra.id;
+  delete extra.attr;
   return {
-    user: { id: 'ADMIN1', roles: ['Admin'], attr: { user_uuid: 'uuid-admin-1' } },
+    user: new cds.User({ id, roles, attr }),
     reject,
-    ...overrides
+    ...extra
   };
 }
 
@@ -69,7 +79,12 @@ describe('srv/authorization/role-rights unit handlers', () => {
     });
 
     const role = await upsertRole(req, { code: 'CustomRole', description: 'Updated' }, deps);
-    expect(role).toEqual({ code: 'CustomRole', description: 'Updated' });
+    expect(role).toMatchObject({
+      code: 'CustomRole',
+      description: 'Updated',
+      pendingApproval: false,
+      approvalStatus: 'APPLIED'
+    });
     expect(deps.cache.bumpVersion).toHaveBeenCalledTimes(1);
     expect(deps.audit).toHaveBeenCalledTimes(1);
 
@@ -149,46 +164,119 @@ describe('srv/authorization/role-rights unit handlers', () => {
       .toEqual({ deleted: false });
   });
 
-  test('AuthorizationServiceHandler validates setPolicyMode and persists updates', async () => {
+  test('AuthorizationServiceHandler stages setPolicyMode for 4-eyes approval and applies on distinct approver', async () => {
     const handler = new AuthorizationServiceHandler();
-    const deps = makeDeps(async (q) => (q.SELECT ? { code: 'default', mode: 'shadow' } : 1));
-    const req = makeReq();
+    const store = { reqRow: null, policy: null };
+    const deps = makeDeps(async (q) => {
+      if (q.INSERT && q.INSERT.into.ref[0].endsWith('.AuthorizationChangeRequest')) {
+        store.reqRow = q.INSERT.entries[0];
+        return 1;
+      }
+      if (q.SELECT && q.SELECT.from.ref[0].endsWith('.AuthorizationChangeRequest')) {
+        return store.reqRow;
+      }
+      if (q.UPDATE && q.UPDATE.entity.ref[0].endsWith('.AuthorizationChangeRequest')) {
+        Object.assign(store.reqRow, q.UPDATE.data);
+        return 1;
+      }
+      if (q.INSERT && q.INSERT.into.ref[0].endsWith('.AuthorizationPolicy')) {
+        store.policy = q.INSERT.entries[0];
+        return 1;
+      }
+      if (q.UPDATE && q.UPDATE.entity.ref[0].endsWith('.AuthorizationPolicy')) {
+        store.policy = { code: 'default', ...q.UPDATE.data };
+        return 1;
+      }
+      if (q.SELECT && q.SELECT.from.ref[0].endsWith('.AuthorizationPolicy')) {
+        return store.policy;
+      }
+      return [];
+    });
+    const requesterReq = makeReq({ id: 'SECADMIN1', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-secadmin-1' } });
+    const approverReq = makeReq({ id: 'SECADMIN2', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-secadmin-2' } });
 
-    await expect(handler._setPolicyMode(req, { code: 'default', mode: 'invalid' }, deps))
+    await expect(handler._setPolicyMode(requesterReq, { code: 'default', mode: 'invalid' }, deps))
       .rejects.toThrow("Unsupported policy mode 'invalid'");
 
-    const saved = await handler._setPolicyMode(
-      req,
+    const staged = await handler._setPolicyMode(
+      requesterReq,
       { code: 'default', mode: 'shadow', version: '2.0.0', description: 'Shadow mode', active: true },
       deps
     );
-    expect(saved).toEqual({ code: 'default', mode: 'shadow' });
+    expect(staged).toMatchObject({
+      code: 'default',
+      mode: 'shadow',
+      pendingApproval: true,
+      approvalStatus: 'PENDING_APPROVAL'
+    });
+    expect(deps.cache.bumpVersion).not.toHaveBeenCalled();
+
+    // Same SecurityAdmin cannot self-approve
+    await expect(approveChangeRequest(requesterReq, { requestId: staged.approvalRequestId }, deps))
+      .rejects.toMatchObject({ statusCode: 403 });
+
+    const approved = await approveChangeRequest(approverReq, { requestId: staged.approvalRequestId, reason: 'Peer review' }, deps);
+    expect(approved.status).toBe('APPROVED');
+    expect(store.policy).toMatchObject({ code: 'default', mode: 'shadow', version: '2.0.0', active: true });
     expect(deps.cache.bumpVersion).toHaveBeenCalledTimes(1);
-    expect(deps.audit).toHaveBeenCalledTimes(1);
+    expect(deps.audit).toHaveBeenCalled();
 
-    const noCacheHandler = new AuthorizationServiceHandler();
     const noCacheDeps = { db: { run: jest.fn(async (q) => (q.SELECT ? null : 1)) } };
-    await noCacheHandler._setPolicyMode(req, { code: 'p2', mode: 'legacy' }, noCacheDeps);
-
-    await expect(upsertRole(req, { code: 'NoCacheRole', description: 123 }, noCacheDeps)).resolves.toBeNull();
-    await upsertRight(req, { code: 'ncRight', operation: 'read', moduleCode: 'mm', description: 123 }, {
+    await expect(upsertRole(requesterReq, { code: 'NoCacheRole', description: 123 }, noCacheDeps)).resolves.toMatchObject({
+      pendingApproval: false,
+      approvalStatus: 'APPLIED'
+    });
+    await upsertRight(requesterReq, { code: 'ncRight', operation: 'read', moduleCode: 'mm', description: 123 }, {
       db: { run: jest.fn(async (q) => (q.SELECT && q.SELECT.from.ref[0].endsWith('.Module') ? { code: 'mm' } : null)) }
     });
-    await revokeRoleRight(req, { roleCode: 'R1', rightCode: 'R2' }, {
-      db: { run: jest.fn(async (q) => (q.SELECT ? { role_code: 'R1' } : 1)) }
+    await revokeRoleRight(requesterReq, { roleCode: 'R1', rightCode: 'R2' }, {
+      db: {
+        run: jest.fn(async (q) => {
+          const entity = q.SELECT && q.SELECT.from.ref[0];
+          if (entity && entity.endsWith('.RoleRight') && q.SELECT.where && q.SELECT.where.right_code) return { role_code: 'R1' };
+          return q.SELECT ? [] : 1;
+        })
+      }
     });
-    await unlinkRightResource(req, { rightCode: 'R1', resourceCode: 'Res1' }, {
-      db: { run: jest.fn(async (q) => (q.SELECT ? { right_code: 'R1' } : 1)) }
+    await unlinkRightResource(requesterReq, { rightCode: 'R1', resourceCode: 'Res1' }, {
+      db: {
+        run: jest.fn(async (q) => {
+          const entity = q.SELECT && q.SELECT.from.ref[0];
+          if (entity && entity.endsWith('.RightResource')) return { right_code: 'R1' };
+          return q.SELECT ? null : 1;
+        })
+      }
     });
-    await revokeUserRole(req, { principalId: 'uuid-1', roleCode: 'Viewer' }, {
-      db: { run: jest.fn(async (q) => (q.SELECT ? { principalId: 'uuid-1' } : 1)) }
+    await revokeUserRole(requesterReq, { principalId: 'uuid-1', roleCode: 'Viewer' }, {
+      db: {
+        run: jest.fn(async (q) => {
+          const entity = q.SELECT && q.SELECT.from.ref[0];
+          if (entity && entity.endsWith('.UserRole') && !q.SELECT.where.role_code) return [];
+          return q.SELECT ? { principalId: 'uuid-1' } : 1;
+        })
+      }
     });
-    await removeRoleScope(req, { roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1120' }, {
-      db: { run: jest.fn(async (q) => (q.SELECT ? { role_code: 'WarehouseClerk' } : 1)) }
+    await removeRoleScope(requesterReq, { roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1120' }, {
+      db: {
+        run: jest.fn(async (q) => {
+          const entity = q.SELECT && q.SELECT.from.ref[0];
+          if (entity && entity.endsWith('.RoleRight')) return [];
+          return q.SELECT ? { role_code: 'WarehouseClerk' } : 1;
+        })
+      }
     });
-    await removeUserScope(req, { principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' }, {
-      db: { run: jest.fn(async (q) => (q.SELECT ? { principalId: 'uuid-1' } : 1)) }
+    await removeUserScope(requesterReq, { principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' }, {
+      db: {
+        run: jest.fn(async (q) => {
+          const entity = q.SELECT && q.SELECT.from.ref[0];
+          if (entity && entity.endsWith('.UserRole')) return [];
+          return q.SELECT ? { principalId: 'uuid-1' } : 1;
+        })
+      }
     });
+    await expect(
+      rejectChangeRequest(approverReq, { requestId: 'missing-req' }, { db: { run: jest.fn(async () => null) } })
+    ).rejects.toMatchObject({ statusCode: 404 });
     await expect(getRoleMatrix({
       db: {
         run: jest.fn(async (q) => (q.SELECT.from.ref[0].endsWith('.Role') ? [{ code: 'EmptyRole' }] : []))
@@ -227,7 +315,8 @@ describe('srv/authorization/role-rights unit handlers', () => {
     const queries = [];
     const revokeDeps = makeDeps(async (q) => {
       queries.push(q);
-      if (q.SELECT) return [{ id: 'assign-1', status: 'ACTIVE' }];
+      if (q.SELECT && q.SELECT.from.ref[0].endsWith('.RoleRight')) return [];
+      if (q.SELECT && q.SELECT.from.ref[0].endsWith('.UserRole')) return [{ id: 'assign-1', status: 'ACTIVE' }];
       return 1;
     });
     const res = await revokeUserRole(
@@ -235,7 +324,7 @@ describe('srv/authorization/role-rights unit handlers', () => {
       { principalId: 'uuid-1', roleCode: 'SalesManager', source: 'SAP_SYNC', sapSystemId: 'DS4', sapClient: '220', reason: 'Offboarded' },
       revokeDeps
     );
-    expect(res).toEqual({ deleted: true });
+    expect(res).toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
     expect(queries.some((q) => q.UPDATE)).toBe(true);
     expect(queries.some((q) => q.DELETE)).toBe(false);
   });

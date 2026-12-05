@@ -1,49 +1,23 @@
 'use strict';
 
 /**
- * Role catalog and role-right administration handlers.
+ * Role catalog and role-right administration handlers with server-side SoD and approval checks.
  */
 
 const cds = require('@sap/cds');
-const { resolveIdentityContext } = require('../../auth/authorization/identityResolver');
 const { validateRoleRightAssignment, isAssignmentEffective } = require('../../auth/authorization/policyValidator');
+const { CHANGE_ACTION_TYPES, isPrivilegedRole, isSensitiveRight } = require('../../auth/authorization/separationOfDuties');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
+const { rejectRequest, actorOf, requireText } = require('./sharedHelpers');
+const { executeWithSodAndApproval, getRoleSensitivityInfo, isRightLinkedToSensitiveResource } = require('./sodGuard');
 
 const NS = 'saps4hana.authorization';
 const ROLE_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,79}$/;
 
-function rejectRequest(req, status, message) {
-  if (req && typeof req.reject === 'function') {
-    return req.reject(status, message);
-  }
-  const err = new Error(message);
-  err.statusCode = status;
-  err.status = status;
-  throw err;
-}
-
-function actorOf(req) {
-  const identity = resolveIdentityContext(req);
-  return {
-    actor: identity.runtimeIdentity || 'SYSTEM',
-    principalId: identity.principalId
-  };
-}
-
-function requireText(req, value, fieldName) {
-  const clean = typeof value === 'string' ? value.trim() : '';
-  if (!clean) rejectRequest(req, 400, `${fieldName} is required`);
-  return clean;
-}
-
-async function upsertRole(req, data = {}, deps = {}) {
+async function applyUpsertRole(payload, actorInfo, deps = {}) {
   const db = deps.db || cds.db;
   const { SELECT, INSERT, UPDATE } = cds.ql;
-  const code = requireText(req, data.code, 'code');
-  if (!ROLE_CODE_PATTERN.test(code)) {
-    return rejectRequest(req, 400, `Invalid role code '${code}'`);
-  }
-  const description = typeof data.description === 'string' ? data.description.trim().slice(0, 255) : '';
+  const { code, description } = payload;
 
   const existing = await db.run(SELECT.one.from(`${NS}.Role`).where({ code }));
   if (existing) {
@@ -53,13 +27,14 @@ async function upsertRole(req, data = {}, deps = {}) {
   }
 
   if (deps.cache) deps.cache.bumpVersion();
-  const who = actorOf(req);
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
+  const principalId = (actorInfo && actorInfo.principalId) || null;
   await (deps.audit || recordAuditEvent)(
     {
       channel: 'admin',
       eventType: 'role_change',
-      principalId: who.principalId,
-      actor: who.actor,
+      principalId,
+      actor,
       resource: 'AuthorizationService.upsertRole',
       operation: 'execute',
       decision: 'ALLOW',
@@ -74,11 +49,10 @@ async function upsertRole(req, data = {}, deps = {}) {
   return db.run(SELECT.one.from(`${NS}.Role`).where({ code }));
 }
 
-async function grantRoleRight(req, data = {}, deps = {}) {
+async function applyGrantRoleRight(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
   const { SELECT, INSERT } = cds.ql;
-  const roleCode = requireText(req, data.roleCode, 'roleCode');
-  const rightCode = requireText(req, data.rightCode, 'rightCode');
+  const { roleCode, rightCode } = payload;
 
   const [role, right] = await Promise.all([
     db.run(SELECT.one.from(`${NS}.Role`).where({ code: roleCode })),
@@ -87,7 +61,8 @@ async function grantRoleRight(req, data = {}, deps = {}) {
   if (!role) return rejectRequest(req, 404, `Role '${roleCode}' not found`);
   if (!right) return rejectRequest(req, 404, `Right '${rightCode}' not found`);
 
-  const allRoles = (await db.run(SELECT.from(`${NS}.Role`).columns('code'))).map((r) => r.code);
+  const allRolesRaw = await db.run(SELECT.from(`${NS}.Role`).columns('code'));
+  const allRoles = (Array.isArray(allRolesRaw) ? allRolesRaw : []).map((r) => r.code);
   const check = validateRoleRightAssignment({
     roleCode,
     rightCode,
@@ -105,13 +80,14 @@ async function grantRoleRight(req, data = {}, deps = {}) {
   }
 
   if (deps.cache) deps.cache.bumpVersion();
-  const who = actorOf(req);
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
+  const principalId = (actorInfo && actorInfo.principalId) || null;
   await (deps.audit || recordAuditEvent)(
     {
       channel: 'admin',
       eventType: 'role_change',
-      principalId: who.principalId,
-      actor: who.actor,
+      principalId,
+      actor,
       resource: 'AuthorizationService.grantRoleRight',
       operation: 'execute',
       decision: 'ALLOW',
@@ -126,11 +102,10 @@ async function grantRoleRight(req, data = {}, deps = {}) {
   return db.run(SELECT.one.from(`${NS}.RoleRight`).where({ role_code: roleCode, right_code: rightCode }));
 }
 
-async function revokeRoleRight(req, data = {}, deps = {}) {
+async function applyRevokeRoleRight(payload, actorInfo, deps = {}) {
   const db = deps.db || cds.db;
   const { SELECT, DELETE } = cds.ql;
-  const roleCode = requireText(req, data.roleCode, 'roleCode');
-  const rightCode = requireText(req, data.rightCode, 'rightCode');
+  const { roleCode, rightCode } = payload;
 
   const existing = await db.run(
     SELECT.one.from(`${NS}.RoleRight`).where({ role_code: roleCode, right_code: rightCode })
@@ -140,13 +115,14 @@ async function revokeRoleRight(req, data = {}, deps = {}) {
   await db.run(DELETE.from(`${NS}.RoleRight`).where({ role_code: roleCode, right_code: rightCode }));
   if (deps.cache) deps.cache.bumpVersion();
 
-  const who = actorOf(req);
+  const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
+  const principalId = (actorInfo && actorInfo.principalId) || null;
   await (deps.audit || recordAuditEvent)(
     {
       channel: 'admin',
       eventType: 'role_change',
-      principalId: who.principalId,
-      actor: who.actor,
+      principalId,
+      actor,
       resource: 'AuthorizationService.revokeRoleRight',
       operation: 'execute',
       decision: 'ALLOW',
@@ -159,6 +135,120 @@ async function revokeRoleRight(req, data = {}, deps = {}) {
   );
 
   return { deleted: true };
+}
+
+async function upsertRole(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: false,
+    resource: 'AuthorizationService.upsertRole',
+    actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE,
+    prepareFn: async () => {
+      const code = requireText(req, data.code, 'code');
+      if (!ROLE_CODE_PATTERN.test(code)) {
+        return rejectRequest(req, 400, `Invalid role code '${code}'`);
+      }
+      const description = typeof data.description === 'string' ? data.description.trim().slice(0, 255) : '';
+      return {
+        targets: { targetRoleCode: code },
+        payload: { code, description },
+        requestReason: `Upsert role '${code}'`,
+        stagedPreview: { code, description }
+      };
+    },
+    applyFn: applyUpsertRole
+  });
+}
+
+async function grantRoleRight(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: false,
+    resource: 'AuthorizationService.grantRoleRight',
+    actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT,
+    prepareFn: async (_caller, db) => {
+      const roleCode = requireText(req, data.roleCode, 'roleCode');
+      const rightCode = requireText(req, data.rightCode, 'rightCode');
+      const [role, right] = await Promise.all([
+        db.run(cds.ql.SELECT.one.from(`${NS}.Role`).where({ code: roleCode })),
+        db.run(cds.ql.SELECT.one.from(`${NS}.Right`).columns('code', 'operation', 'module.code as moduleCode').where({ code: rightCode }))
+      ]);
+      if (!role) return rejectRequest(req, 404, `Role '${roleCode}' not found`);
+      if (!right) return rejectRequest(req, 404, `Right '${rightCode}' not found`);
+
+      const allRolesRaw = await db.run(cds.ql.SELECT.from(`${NS}.Role`).columns('code'));
+      const allRoles = (Array.isArray(allRolesRaw) ? allRolesRaw : []).map((r) => r.code);
+      const check = validateRoleRightAssignment({
+        roleCode,
+        rightCode,
+        operation: right.operation,
+        moduleCode: right.moduleCode,
+        allowedRoles: allRoles
+      });
+      if (!check.valid) return rejectRequest(req, 400, check.error);
+
+      return {
+        targets: { targetRoleCode: roleCode, targetRightCode: rightCode },
+        payload: { roleCode, rightCode },
+        right,
+        requestReason: `Grant '${rightCode}' to role '${roleCode}'`,
+        stagedPreview: { role_code: roleCode, right_code: rightCode }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => ({
+      rightModuleCode: prepared.right && prepared.right.moduleCode,
+      rightLinkedToSensitiveResource: await isRightLinkedToSensitiveResource(db, prepared.targets.targetRightCode)
+    }),
+    applyFn: (payload, actorInfo, innerDeps) => applyGrantRoleRight(payload, actorInfo, innerDeps, req)
+  });
+}
+
+async function revokeRoleRight(req, data = {}, deps = {}) {
+  return executeWithSodAndApproval({
+    req,
+    deps,
+    allowBusinessAdmin: false,
+    resource: 'AuthorizationService.revokeRoleRight',
+    actionType: CHANGE_ACTION_TYPES.REVOKE_ROLE_RIGHT,
+    prepareFn: async (_caller, db) => {
+      const roleCode = requireText(req, data.roleCode, 'roleCode');
+      const rightCode = requireText(req, data.rightCode, 'rightCode');
+      const [existing, right] = await Promise.all([
+        db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where({ role_code: roleCode, right_code: rightCode })),
+        db.run(cds.ql.SELECT.one.from(`${NS}.Right`).columns('code', 'operation', 'module.code as moduleCode').where({ code: rightCode }))
+      ]);
+      return {
+        targets: { targetRoleCode: roleCode, targetRightCode: rightCode },
+        payload: { roleCode, rightCode },
+        right,
+        noopResult: !existing ? { deleted: false } : undefined,
+        requestReason: `Revoke '${rightCode}' from role '${roleCode}'`,
+        stagedPreview: { deleted: false }
+      };
+    },
+    buildSensitivityFn: async (prepared, _caller, db) => {
+      const rightCode = prepared.targets.targetRightCode;
+      const roleCode = prepared.targets.targetRoleCode;
+      if (isPrivilegedRole(roleCode) || isSensitiveRight({ code: rightCode, moduleCode: prepared.right && prepared.right.moduleCode })) {
+        return {
+          rightModuleCode: prepared.right && prepared.right.moduleCode,
+          rightLinkedToSensitiveResource: true
+        };
+      }
+      const [roleSensitivity, linkedSensitive] = await Promise.all([
+        getRoleSensitivityInfo(db, roleCode),
+        isRightLinkedToSensitiveResource(db, rightCode)
+      ]);
+      return {
+        rightModuleCode: prepared.right && prepared.right.moduleCode,
+        roleHoldsSensitiveRight: roleSensitivity.holdsSensitiveRight,
+        rightLinkedToSensitiveResource: linkedSensitive
+      };
+    },
+    applyFn: applyRevokeRoleRight
+  });
 }
 
 async function getRoleMatrix(deps = {}) {
@@ -197,6 +287,9 @@ module.exports = {
   rejectRequest,
   actorOf,
   requireText,
+  applyUpsertRole,
+  applyGrantRoleRight,
+  applyRevokeRoleRight,
   upsertRole,
   grantRoleRight,
   revokeRoleRight,

@@ -9,7 +9,8 @@ sap.ui.define([
     "saps4hana/fiori/modules/admin/role-rights/matrix/MatrixSection",
     "saps4hana/fiori/modules/admin/role-rights/scopes/ScopesSection",
     "saps4hana/fiori/modules/admin/role-rights/audit/AuditSection",
-    "saps4hana/fiori/modules/admin/role-rights/policies/PoliciesSection"
+    "saps4hana/fiori/modules/admin/role-rights/policies/PoliciesSection",
+    "saps4hana/fiori/modules/admin/role-rights/approvals/ApprovalsSection"
 ], function (
     BaseController,
     JSONModel,
@@ -21,7 +22,8 @@ sap.ui.define([
     _MatrixSection,
     _ScopesSection,
     _AuditSection,
-    _PoliciesSection
+    _PoliciesSection,
+    _ApprovalsSection
 ) {
     "use strict";
 
@@ -37,11 +39,13 @@ sap.ui.define([
     var ScopesSection = req(_ScopesSection, "../scopes/ScopesSection");
     var AuditSection = req(_AuditSection, "../audit/AuditSection");
     var PoliciesSection = req(_PoliciesSection, "../policies/PoliciesSection");
+    var ApprovalsSection = req(_ApprovalsSection, "../approvals/ApprovalsSection");
 
     function createInitialState() {
         return {
             busy: false,
             canManage: false,
+            canDelegateBusiness: false,
             selectedTab: "matrix",
             noticeText: "",
             noticeType: "Information",
@@ -54,6 +58,7 @@ sap.ui.define([
             userScopes: [],
             userRoles: [],
             policies: [],
+            changeRequests: [],
             auditLogsAll: [],
             auditLogs: [],
             matrixAll: [],
@@ -68,7 +73,8 @@ sap.ui.define([
             roleScopeForm: { roleCode: "", dimension: "PLANT", code: "" },
             userScopeForm: { principalId: "", dimension: "PLANT", code: "" },
             auditFilter: { search: "", channel: "ALL" },
-            policyForm: { code: "default", mode: "legacy", version: "1.0.0", description: "", active: true }
+            policyForm: { code: "default", mode: "legacy", version: "1.0.0", description: "", active: true },
+            approvalForm: { reason: "" }
         };
     }
 
@@ -76,6 +82,7 @@ sap.ui.define([
         onInit: function () {
             var oModel = new JSONModel(createInitialState());
             oModel.setProperty("/canManage", this._canManageAuthorization());
+            oModel.setProperty("/canDelegateBusiness", this._canDelegateBusinessAssignments());
             this.getView().setModel(oModel, "roleRightsView");
             var oOwner = typeof this.getOwnerComponent === "function" ? this.getOwnerComponent() : null;
             var oRouter = oOwner && typeof oOwner.getRouter === "function" ? oOwner.getRouter() : null;
@@ -89,11 +96,17 @@ sap.ui.define([
             return Boolean(AuthService && typeof AuthService.hasAnyRole === "function" && AuthService.hasAnyRole(["SecurityAdmin"]));
         },
 
+        _canDelegateBusinessAssignments: function () {
+            return Boolean(AuthService && typeof AuthService.hasAnyRole === "function" && AuthService.hasAnyRole(["SecurityAdmin", "BusinessAdmin"]));
+        },
+
         _syncCanManage: function () {
             var oModel = this.getView().getModel("roleRightsView");
             var bCanManage = this._canManageAuthorization();
+            var bCanDelegate = this._canDelegateBusinessAssignments();
             if (oModel) {
                 oModel.setProperty("/canManage", bCanManage);
+                oModel.setProperty("/canDelegateBusiness", bCanDelegate);
             }
             return bCanManage;
         },
@@ -121,7 +134,19 @@ sap.ui.define([
         },
 
         _clearNotice: function () {
-            if (!this._canManageAuthorization()) {
+            var bCanManage = this._canManageAuthorization();
+            var bCanDelegate = this._canDelegateBusinessAssignments();
+            if (!bCanManage && bCanDelegate) {
+                this._setNotice(
+                    "Information",
+                    this._text(
+                        "roleRightsDelegatedNotice",
+                        "Delegated business-admin mode (BusinessAdmin): you may assign or revoke non-privileged business roles and scopes for other principals; privileged roles, security rights, policies, and approvals require SecurityAdmin."
+                    )
+                );
+                return;
+            }
+            if (!bCanManage) {
                 this._setNotice(
                     "Information",
                     this._text(
@@ -156,19 +181,38 @@ sap.ui.define([
             });
         },
 
-        _runMutation: function (fnMutation, sSuccessMessage) {
-            if (!this._syncCanManage()) {
+        _runMutation: function (fnMutation, sSuccessMessage, mOptions) {
+            this._syncCanManage();
+            var oModel = this.getView().getModel("roleRightsView");
+            var bCanManage = Boolean(oModel && oModel.getProperty("/canManage"));
+            var bCanDelegate = Boolean(oModel && oModel.getProperty("/canDelegateBusiness"));
+            var bDelegatedAllowed = Boolean(mOptions && mOptions.delegatedAllowed);
+
+            if (!bCanManage && !(bDelegatedAllowed && bCanDelegate)) {
                 this._setNotice(
                     "Error",
-                    this._text("roleRightsErrWriteForbidden", "SecurityAdmin role is required to modify authorization settings.")
+                    bDelegatedAllowed
+                        ? this._text("roleRightsErrDelegateForbidden", "SecurityAdmin or BusinessAdmin role is required to manage assignments or scopes.")
+                        : this._text("roleRightsErrWriteForbidden", "SecurityAdmin role is required to modify authorization settings.")
                 );
                 return Promise.resolve(false);
             }
             var that = this;
             return this._runBusy(function () {
-                return fnMutation().then(function () {
+                return fnMutation().then(function (oResult) {
                     return that._loadAll().then(function () {
-                        that._setNotice("Success", sSuccessMessage);
+                        if (oResult && oResult.pendingApproval === true) {
+                            that._setNotice(
+                                "Warning",
+                                oResult.message || that._text(
+                                    "roleRightsMsgPendingApproval",
+                                    "Sensitive change submitted for second-administrator approval (Request {0}).",
+                                    [oResult.approvalRequestId || "-"]
+                                )
+                            );
+                        } else {
+                            that._setNotice("Success", sSuccessMessage);
+                        }
                         return true;
                     });
                 });
@@ -218,7 +262,8 @@ sap.ui.define([
                 RoleRightsService.getPolicies(),
                 RoleRightsService.getAuditLogs(100),
                 RoleRightsService.getRoleMatrix(),
-                typeof RoleRightsService.getUserRoles === "function" ? RoleRightsService.getUserRoles() : Promise.resolve([])
+                typeof RoleRightsService.getUserRoles === "function" ? RoleRightsService.getUserRoles() : Promise.resolve([]),
+                typeof RoleRightsService.getChangeRequests === "function" ? RoleRightsService.getChangeRequests(100) : Promise.resolve([])
             ]).then(function (aRes) {
                 var aRoles = aRes[0] || [];
                 var aModules = aRes[1] || [];
@@ -231,6 +276,7 @@ sap.ui.define([
                 var aAuditLogs = aRes[8] || [];
                 var aMatrix = that.formatMatrixRows(aRes[9] || []);
                 var aUserRoles = aRes[10] || [];
+                var aChangeRequests = aRes[11] || [];
 
                 oModel.setProperty("/roles", aRoles);
                 oModel.setProperty("/modules", aModules);
@@ -241,6 +287,7 @@ sap.ui.define([
                 oModel.setProperty("/userScopes", aUserScopes);
                 oModel.setProperty("/userRoles", aUserRoles);
                 oModel.setProperty("/policies", aPolicies);
+                oModel.setProperty("/changeRequests", aChangeRequests);
                 oModel.setProperty("/auditLogsAll", aAuditLogs);
                 oModel.setProperty("/auditLogs", aAuditLogs);
                 oModel.setProperty("/matrixAll", aMatrix);
@@ -291,7 +338,8 @@ sap.ui.define([
         MatrixSection.createMatrixSection({}),
         ScopesSection.createScopesSection({ RoleRightsService: RoleRightsService }),
         AuditSection.createAuditSection({}),
-        PoliciesSection.createPoliciesSection({ RoleRightsService: RoleRightsService })
+        PoliciesSection.createPoliciesSection({ RoleRightsService: RoleRightsService }),
+        ApprovalsSection.createApprovalsSection({ RoleRightsService: RoleRightsService })
     );
 
     return RoleRightsController;

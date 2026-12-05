@@ -85,7 +85,10 @@ describe('app/fiori-app RoleRights UI modules', () => {
     await svc.setUserScope({ principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' });
     await svc.removeUserScope({ principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' });
     await svc.setPolicyMode({ code: 'default', mode: 'shadow' });
-    expect(client.post).toHaveBeenCalledTimes(13);
+    await svc.getChangeRequests(25);
+    await svc.approveChangeRequest({ requestId: 'req-1', reason: 'Approved' });
+    await svc.rejectChangeRequest({ requestId: 'req-2', reason: 'Rejected' });
+    expect(client.post).toHaveBeenCalledTimes(15);
   });
 
   test('RoleRightsController loads initial state, handles all 7 section helpers, and validates inputs', async () => {
@@ -99,6 +102,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
       getUserScopes: jest.fn().mockResolvedValue([{ principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' }]),
       getUserRoles: jest.fn().mockResolvedValue([{ principalId: 'uuid-1', role_code: 'Viewer' }]),
       getPolicies: jest.fn().mockResolvedValue([{ code: 'default', mode: 'legacy', version: '1.0.0', active: true }]),
+      getChangeRequests: jest.fn().mockResolvedValue([{ id: 'chg-1', actionType: 'SET_POLICY_MODE', status: 'PENDING_APPROVAL', targetPolicyCode: 'default', requestedBy: 'SEC1' }]),
       getAuditLogs: jest.fn().mockResolvedValue([{ channel: 'admin', actor: 'ADMIN1', resource: 'Role', decision: 'ALLOW', matched: true }]),
       getRoleMatrix: jest.fn().mockResolvedValue([{ roleCode: 'Admin', description: 'Full', rights: ['AIService'], scopes: [{ dimension: 'PLANT', code: '*' }] }]),
       getPrincipalAssignments: jest.fn().mockResolvedValue({ principalId: 'uuid-1', roles: ['Viewer'], scopes: [] }),
@@ -115,7 +119,9 @@ describe('app/fiori-app RoleRights UI modules', () => {
       removeRoleScope: jest.fn().mockResolvedValue({ deleted: true }),
       setUserScope: jest.fn().mockResolvedValue({}),
       removeUserScope: jest.fn().mockResolvedValue({ deleted: true }),
-      setPolicyMode: jest.fn().mockResolvedValue({})
+      setPolicyMode: jest.fn().mockResolvedValue({}),
+      approveChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'APPROVED' }),
+      rejectChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'REJECTED' })
     };
 
     const UsersSection = loadUi5Module('users/UsersSection.js');
@@ -125,6 +131,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
     const ScopesSection = loadUi5Module('scopes/ScopesSection.js');
     const AuditSection = loadUi5Module('audit/AuditSection.js');
     const PoliciesSection = loadUi5Module('policies/PoliciesSection.js');
+    const ApprovalsSection = loadUi5Module('approvals/ApprovalsSection.js');
 
     let routeMatchedCb;
     const BaseController = {
@@ -148,7 +155,8 @@ describe('app/fiori-app RoleRights UI modules', () => {
       'saps4hana/fiori/modules/admin/role-rights/matrix/MatrixSection': MatrixSection,
       'saps4hana/fiori/modules/admin/role-rights/scopes/ScopesSection': ScopesSection,
       'saps4hana/fiori/modules/admin/role-rights/audit/AuditSection': AuditSection,
-      'saps4hana/fiori/modules/admin/role-rights/policies/PoliciesSection': PoliciesSection
+      'saps4hana/fiori/modules/admin/role-rights/policies/PoliciesSection': PoliciesSection,
+      'saps4hana/fiori/modules/admin/role-rights/approvals/ApprovalsSection': ApprovalsSection
     });
 
     const ctrl = new ControllerClass();
@@ -246,11 +254,49 @@ describe('app/fiori-app RoleRights UI modules', () => {
     ctrl.onFilterAuditLogs();
     expect(vm.getProperty('/auditLogs')).toHaveLength(1);
     expect(vm.getProperty('/canManage')).toBe(true);
+    expect(vm.getProperty('/changeRequests')).toHaveLength(1);
 
-    // SecurityAuditor opens read-only: canManage=false, informational notice shown, mutations blocked
+    // Staged approval notice stays visible across post-assign lookup
+    svcMock.assignUserRole.mockResolvedValueOnce({
+      pendingApproval: true,
+      approvalRequestId: 'req-pending-1',
+      message: 'Approval required'
+    });
+    vm.setProperty('/userForm/principalId', 'uuid-other');
+    vm.setProperty('/userForm/roleCode', 'Admin');
+    expect(await ctrl.onAssignUserRole()).toBe(true);
+    expect(vm.getProperty('/noticeType')).toBe('Warning');
+    expect(vm.getProperty('/noticeText')).toBe('Approval required');
+
+    // Approvals section handlers + formatters
+    expect(ctrl.formatApprovalStatusState('PENDING_APPROVAL')).toBe('Warning');
+    expect(ctrl.formatApprovalStatusState('APPROVED')).toBe('Success');
+    expect(ctrl.formatApprovalStatusState('REJECTED')).toBe('Error');
+    expect(ctrl.formatApprovalTarget({ targetPrincipalId: 'uuid-1', targetRoleCode: 'Admin' })).toBe('Principal: uuid-1 | Role: Admin');
+    expect(await ctrl.onApproveChangeRequest({})).toBe(false);
+    await ctrl.onApproveChangeRequest(ctxScope({ id: 'chg-1' }));
+    expect(svcMock.approveChangeRequest).toHaveBeenCalledWith({ requestId: 'chg-1', reason: '' });
+    await ctrl.onRejectChangeRequest(ctxScope({ id: 'chg-1' }));
+    expect(svcMock.rejectChangeRequest).toHaveBeenCalledWith({ requestId: 'chg-1', reason: '' });
+
+    // BusinessAdmin delegated mode: canDelegateBusiness=true, canManage=false
+    authMock.hasAnyRole.mockImplementation((roles) => Array.isArray(roles) && roles.includes('BusinessAdmin'));
+    await ctrl.onRefreshRoleRights();
+    expect(vm.getProperty('/canManage')).toBe(false);
+    expect(vm.getProperty('/canDelegateBusiness')).toBe(true);
+    expect(vm.getProperty('/noticeType')).toBe('Information');
+    expect(vm.getProperty('/noticeText')).toMatch(/BusinessAdmin/);
+    expect(await ctrl.onUpsertRole()).toBe(false);
+    expect(vm.getProperty('/noticeType')).toBe('Error');
+    vm.setProperty('/userForm/principalId', 'uuid-1');
+    vm.setProperty('/userForm/roleCode', 'Viewer');
+    expect(await ctrl.onAssignUserRole()).toBe(true);
+
+    // SecurityAuditor opens read-only: canManage=false, canDelegateBusiness=false, mutations blocked
     authMock.hasAnyRole.mockReturnValue(false);
     await ctrl.onRefreshRoleRights();
     expect(vm.getProperty('/canManage')).toBe(false);
+    expect(vm.getProperty('/canDelegateBusiness')).toBe(false);
     expect(vm.getProperty('/noticeType')).toBe('Information');
     expect(vm.getProperty('/noticeText')).toMatch(/SecurityAuditor/);
     expect(await ctrl.onUpsertRole()).toBe(false);

@@ -25,7 +25,7 @@ sap.ui.define([], function () {
                 }
                 return this._runMutation(function () {
                     return RoleRightsService.setRoleScope({ roleCode: sRoleCode, dimension: sDimension, code: sCode });
-                }, this._text("roleRightsMsgRoleScopeSaved", "Role scope saved."));
+                }, this._text("roleRightsMsgRoleScopeSaved", "Role scope saved."), { delegatedAllowed: true });
             },
 
             onRemoveRoleScope: function (oEvent) {
@@ -45,7 +45,7 @@ sap.ui.define([], function () {
                 }
                 return this._runMutation(function () {
                     return RoleRightsService.removeRoleScope(oPayload);
-                }, this._text("roleRightsMsgRoleScopeRemoved", "Role scope removed."));
+                }, this._text("roleRightsMsgRoleScopeRemoved", "Role scope removed."), { delegatedAllowed: true });
             },
 
             onSetUserScope: function () {
@@ -61,7 +61,7 @@ sap.ui.define([], function () {
                 }
                 return this._runMutation(function () {
                     return RoleRightsService.setUserScope({ principalId: sPrincipalId, dimension: sDimension, code: sCode });
-                }, this._text("roleRightsMsgUserScopeSaved", "User scope saved."));
+                }, this._text("roleRightsMsgUserScopeSaved", "User scope saved."), { delegatedAllowed: true });
             },
 
             onRemoveUserScope: function (oEvent) {
@@ -81,7 +81,7 @@ sap.ui.define([], function () {
                 }
                 return this._runMutation(function () {
                     return RoleRightsService.removeUserScope(oPayload);
-                }, this._text("roleRightsMsgUserScopeRemoved", "User scope removed."));
+                }, this._text("roleRightsMsgUserScopeRemoved", "User scope removed."), { delegatedAllowed: true });
             }
         };
     }

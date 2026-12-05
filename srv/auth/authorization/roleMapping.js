@@ -9,7 +9,7 @@
  *   2. Claims read from HTTP headers, query parameters, or request payloads are ignored.
  *   3. Only allowlisted CAP roles confirmed via `req.user.is(capRole)` are mapped, and only
  *      mapped DB roles that exist in `saps4hana.authorization.Role` are accepted.
- *   4. Business `Admin` never implies `SecurityAdmin`, `SecurityAuditor`, or `SapLogsReader`.
+ *   4. Business `Admin` never implies `SecurityAdmin`, `SecurityAuditor`, `BusinessAdmin`, or `SapLogsReader`.
  */
 
 const cds = require('@sap/cds');
@@ -29,13 +29,14 @@ const PRINCIPAL_TRUST_STATUS = Object.freeze({
 
 /**
  * Explicit server-side allowlist mapping authenticated CAP application roles to canonical DB Role.code.
- * Excluded intentionally: CAP pseudo-roles (`authenticated-user`, `any`), ungranted placeholders
- * (`BusinessAdmin`), and arbitrary custom scopes.
+ * Excluded intentionally: CAP pseudo-roles (`authenticated-user`, `any`) and arbitrary custom scopes.
+ * Business `BusinessAdmin` maps strictly to DB `BusinessAdmin` (delegated operational roles/scopes only).
  */
 const CAP_TO_DB_ROLE_MAP = Object.freeze({
   Admin: 'Admin',
   SecurityAdmin: 'SecurityAdmin',
   SecurityAuditor: 'SecurityAuditor',
+  BusinessAdmin: 'BusinessAdmin',
   Viewer: 'Viewer',
   PurchasingManager: 'PurchasingManager',
   SalesRepresentative: 'SalesRepresentative',

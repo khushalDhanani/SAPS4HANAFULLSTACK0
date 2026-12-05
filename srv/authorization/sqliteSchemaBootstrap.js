@@ -25,7 +25,8 @@ const EXPECTED_TABLES = Object.freeze([
   'saps4hana_authorization_RoleScope',
   'saps4hana_authorization_UserScope',
   'saps4hana_authorization_AuthorizationPolicy',
-  'saps4hana_authorization_AuthorizationAuditLog'
+  'saps4hana_authorization_AuthorizationAuditLog',
+  'saps4hana_authorization_AuthorizationChangeRequest'
 ]);
 
 const EXPECTED_VIEWS = Object.freeze([
@@ -39,7 +40,8 @@ const EXPECTED_VIEWS = Object.freeze([
   'AuthorizationService_RoleScopes',
   'AuthorizationService_UserScopes',
   'AuthorizationService_Policies',
-  'AuthorizationService_AuditLogs'
+  'AuthorizationService_AuditLogs',
+  'AuthorizationService_ChangeRequests'
 ]);
 
 const CATALOGUE_SEEDS = Object.freeze([
@@ -234,6 +236,51 @@ async function ensureAuthorizationSqliteSchema({
       }
     }
     seededEntities.push(seed.entity);
+  }
+
+  // Upgrade pre-SoD v2 SQLite DBs when AuthorizationChangeRequest is newly created so existing
+  // Resource / Right / RightResource / RoleRight tables receive approve/reject/BusinessAdmin links idempotently.
+  const changeRequestNewlyCreated = !existing.has('saps4hana_authorization_AuthorizationChangeRequest');
+  const upgradedTablesExisted =
+    existing.has('saps4hana_authorization_Resource') &&
+    existing.has('saps4hana_authorization_Right') &&
+    existing.has('saps4hana_authorization_RightResource') &&
+    existing.has('saps4hana_authorization_RoleRight');
+  if (changeRequestNewlyCreated && upgradedTablesExisted) {
+    const syncSpecs = [
+      {
+        table: 'saps4hana_authorization_Resource',
+        csvFile: 'saps4hana.authorization-Resource.csv',
+        match: (e) => String(e.code || '').startsWith('AuthorizationService.')
+      },
+      {
+        table: 'saps4hana_authorization_Right',
+        csvFile: 'saps4hana.authorization-Right.csv',
+        match: (e) => e.code === 'AuthorizationService.delegateWrite'
+      },
+      {
+        table: 'saps4hana_authorization_RightResource',
+        csvFile: 'saps4hana.authorization-RightResource.csv',
+        match: (e) => String(e.right_code || '').startsWith('AuthorizationService')
+      },
+      {
+        table: 'saps4hana_authorization_RoleRight',
+        csvFile: 'saps4hana.authorization-RoleRight.csv',
+        match: (e) => e.role_code === 'BusinessAdmin' || e.right_code === 'AuthorizationService.delegateWrite'
+      }
+    ];
+    for (const spec of syncSpecs) {
+      const entries = _parseSeedEntries(path.join(rootDir, 'db/data', spec.csvFile)).filter(spec.match);
+      if (entries.length === 0) continue;
+      const cols = Object.keys(entries[0]).filter((c) => SAFE_COL_RE.test(c));
+      if (cols.length === 0) continue;
+      const colList = cols.map((c) => `"${c}"`).join(', ');
+      const placeholders = cols.map(() => '?').join(', ');
+      const sql = `INSERT OR IGNORE INTO "${spec.table}" (${colList}) VALUES (${placeholders})`;
+      for (const entry of entries) {
+        await db.run(sql, cols.map((c) => (entry[c] === undefined ? null : entry[c])));
+      }
+    }
   }
 
   if (logger && typeof logger.info === 'function') {

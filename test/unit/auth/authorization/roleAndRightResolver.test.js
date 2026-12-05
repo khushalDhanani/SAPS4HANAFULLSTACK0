@@ -127,7 +127,7 @@ describe('srv/auth/authorization/rightResolver', () => {
     expect(authRead).toEqual({
       found: true,
       rightCode: 'AuthorizationService',
-      requiredRoles: ['SecurityAdmin', 'SecurityAuditor'],
+      requiredRoles: ['BusinessAdmin', 'SecurityAdmin', 'SecurityAuditor'],
       operation: 'read'
     });
 
@@ -136,6 +136,22 @@ describe('srv/auth/authorization/rightResolver', () => {
       found: true,
       rightCode: 'AuthorizationService.write',
       requiredRoles: ['SecurityAdmin'],
+      operation: 'execute'
+    });
+
+    const authApprove = resolveStaticRequirement('AuthorizationService.approveChangeRequest', 'POST');
+    expect(authApprove).toEqual({
+      found: true,
+      rightCode: 'AuthorizationService.write',
+      requiredRoles: ['SecurityAdmin'],
+      operation: 'execute'
+    });
+
+    const authDelegate = resolveStaticRequirement('AuthorizationService.assignUserRole', 'POST');
+    expect(authDelegate).toEqual({
+      found: true,
+      rightCode: 'AuthorizationService.delegateWrite',
+      requiredRoles: ['BusinessAdmin', 'SecurityAdmin'],
       operation: 'execute'
     });
 

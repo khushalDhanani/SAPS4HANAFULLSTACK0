@@ -7,7 +7,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { loadPermissions, actionRoles, readRoles, writeRoles, routeAccess } = require('../../../srv/auth/permissions');
+const { loadPermissions, actionRoles, readRoles, writeRoles, delegatedWriteConfig, routeAccess } = require('../../../srv/auth/permissions');
 
 function fileWith(content) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'permissions-'));
@@ -38,6 +38,9 @@ describe('srv/auth/permissions.json validation', () => {
     ['an action without backend actions', { ...valid, actions: { x: { module: 'mm', roles: ['Viewer'] } } }, /backend is required/],
     ['a service with an unknown read role', { ...valid, services: { S: { module: 'mm', read: ['Everyone'] } } }, /known app roles/],
     ['a service with an unknown write role', { ...valid, services: { S: { module: 'mm', read: ['Viewer'], write: ['Everyone'] } } }, /known app roles/],
+    ['a service with malformed delegatedWrite', { ...valid, services: { S: { module: 'mm', read: ['Viewer'], delegatedWrite: 'bad' } } }, /delegatedWrite must be an object/],
+    ['a service with Admin inside delegatedWrite.roles', { ...valid, services: { S: { module: 'mm', read: ['Viewer'], delegatedWrite: { roles: ['Admin'], actions: ['a'] } } } }, /must not grant Admin/],
+    ['a service with empty delegatedWrite.actions', { ...valid, services: { S: { module: 'mm', read: ['Viewer'], delegatedWrite: { roles: ['BusinessAdmin'], actions: [] } } } }, /non-empty list/],
     ['no services', { actions: {} }, /"actions" and "services" are required/],
     ['an action with a non-boolean ui flag', { ...valid, actions: { x: { module: 'mm', roles: ['Viewer'], backend: ['S.a'], ui: 'no' } } }, /ui must be true or false/],
     ['no routes', { actions: valid.actions, services: valid.services }, /"routes" is required/],
@@ -55,10 +58,16 @@ describe('srv/auth/permissions.json validation', () => {
   test('the project file gives each action its roles and each service its read roles', () => {
     expect(actionRoles().sdCancelInvoice).toEqual(['SalesManager']);
     expect(readRoles('SapLogsService')).toEqual(['SapLogsReader']);
-    expect(readRoles('AuthorizationService')).toEqual(['SecurityAdmin', 'SecurityAuditor']);
+    expect(readRoles('AuthorizationService')).toEqual(['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']);
     expect(writeRoles('AuthorizationService')).toEqual(['SecurityAdmin']);
+    expect(delegatedWriteConfig('AuthorizationService')).toEqual({
+      roles: ['SecurityAdmin', 'BusinessAdmin'],
+      actions: ['assignUserRole', 'revokeUserRole', 'setRoleScope', 'removeRoleScope', 'setUserScope', 'removeUserScope']
+    });
+    expect(delegatedWriteConfig('SapLogsService')).toBeNull();
     expect(() => readRoles('NoSuchService')).toThrow(/no entry/);
     expect(() => writeRoles('NoSuchService')).toThrow(/no entry/);
+    expect(() => delegatedWriteConfig('NoSuchService')).toThrow(/no entry/);
   });
 
   test('routeAccess(): a read page takes its service read roles, a create page only the roles of its action (+ Admin), an open page none', () => {
@@ -68,6 +77,6 @@ describe('srv/auth/permissions.json validation', () => {
     expect(access.createPurchaseOrder).toEqual({ route: 'createPurchaseOrder', section: 'mm', roles: ['PurchasingManager', 'Admin'] });
     expect(access.wmQuarantineLabels.roles).not.toContain('Viewer');
     expect(access.createMaintenanceNotification.roles.sort()).toEqual(['Admin', 'MaintenanceUser']);
-    expect(access.roleRights).toEqual({ route: 'roleRights', section: 'admin', roles: ['SecurityAdmin', 'SecurityAuditor'] });
+    expect(access.roleRights).toEqual({ route: 'roleRights', section: 'admin', roles: ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin'] });
   });
 });
