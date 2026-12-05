@@ -1,0 +1,185 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const cds = require('@sap/cds');
+const LOG = require('../common/logger')('authorization-bootstrap');
+
+const NS = 'saps4hana.authorization';
+
+const EXPECTED_TABLES = Object.freeze([
+  'saps4hana_authorization_Role',
+  'saps4hana_authorization_Module',
+  'saps4hana_authorization_Resource',
+  'saps4hana_authorization_Right',
+  'saps4hana_authorization_RoleRight',
+  'saps4hana_authorization_RightResource',
+  'saps4hana_authorization_UserRole',
+  'saps4hana_authorization_RoleScope',
+  'saps4hana_authorization_UserScope',
+  'saps4hana_authorization_AuthorizationPolicy',
+  'saps4hana_authorization_AuthorizationAuditLog'
+]);
+
+const EXPECTED_VIEWS = Object.freeze([
+  'AuthorizationService_Roles',
+  'AuthorizationService_Modules',
+  'AuthorizationService_Resources',
+  'AuthorizationService_Rights',
+  'AuthorizationService_RoleRights',
+  'AuthorizationService_RightResources',
+  'AuthorizationService_UserRoles',
+  'AuthorizationService_RoleScopes',
+  'AuthorizationService_UserScopes',
+  'AuthorizationService_Policies',
+  'AuthorizationService_AuditLogs'
+]);
+
+const CATALOGUE_SEEDS = Object.freeze([
+  {
+    entity: `${NS}.Module`,
+    tableName: 'saps4hana_authorization_Module',
+    csvFile: 'saps4hana.authorization-Module.csv'
+  },
+  {
+    entity: `${NS}.Role`,
+    tableName: 'saps4hana_authorization_Role',
+    csvFile: 'saps4hana.authorization-Role.csv'
+  },
+  {
+    entity: `${NS}.Resource`,
+    tableName: 'saps4hana_authorization_Resource',
+    csvFile: 'saps4hana.authorization-Resource.csv'
+  },
+  {
+    entity: `${NS}.Right`,
+    tableName: 'saps4hana_authorization_Right',
+    csvFile: 'saps4hana.authorization-Right.csv'
+  },
+  {
+    entity: `${NS}.RightResource`,
+    tableName: 'saps4hana_authorization_RightResource',
+    csvFile: 'saps4hana.authorization-RightResource.csv'
+  },
+  {
+    entity: `${NS}.RoleRight`,
+    tableName: 'saps4hana_authorization_RoleRight',
+    csvFile: 'saps4hana.authorization-RoleRight.csv'
+  }
+]);
+
+function _parseSeedEntries(csvPath) {
+  if (!fs.existsSync(csvPath)) return [];
+  const raw = fs.readFileSync(csvPath, 'utf8');
+  const parsed = cds.parse.csv(raw);
+  if (!Array.isArray(parsed) || parsed.length < 2) return [];
+  const [headers, ...rows] = parsed;
+  const entries = rows.map((row) =>
+    Object.fromEntries(headers.map((header, idx) => [header, row[idx] === undefined ? null : row[idx]]))
+  );
+  return entries;
+}
+
+function _toSafeAdditiveDdl(stmt) {
+  const sql = String(stmt || '').trim();
+  if (/^DROP\b/i.test(sql)) {
+    throw new Error('Destructive DDL is forbidden during authorization SQLite bootstrap');
+  }
+  return sql
+    .replace(/^CREATE TABLE\s+/i, 'CREATE TABLE IF NOT EXISTS ')
+    .replace(/^CREATE VIEW\s+/i, 'CREATE VIEW IF NOT EXISTS ');
+}
+
+function _ddlObjectName(sql) {
+  const match = String(sql || '').match(/^CREATE\s+(?:TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[\w.]+"?)/i);
+  return match ? match[1].replace(/^"|"$/g, '') : null;
+}
+
+async function _listExistingAuthorizationObjects(db) {
+  const rows = await db.run(
+    `SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND (name LIKE 'saps4hana_authorization_%' OR name LIKE 'AuthorizationService_%')`
+  );
+  if (!Array.isArray(rows)) return null;
+  return new Set(rows.map((row) => row.name));
+}
+
+async function _tableIsEmpty(db, tableName) {
+  const rows = await db.run(`SELECT COUNT(*) AS count FROM "${tableName}"`);
+  const count = Array.isArray(rows) && rows[0] ? Number(rows[0].count) : 0;
+  return count === 0;
+}
+
+/**
+ * Additively initializes missing saps4hana.authorization SQLite tables, AuthorizationService
+ * projection views, and catalogue seed rows without dropping existing tables or user data.
+ *
+ * @param {object} [options]
+ * @param {object} [options.db]
+ * @param {string} [options.rootDir]
+ * @param {object} [options.logger]
+ * @returns {Promise<{ skipped: boolean, reason: string, createdObjects: number, seededEntities: string[] }>}
+ */
+async function ensureAuthorizationSqliteSchema({
+  db = cds.db,
+  rootDir = path.resolve(__dirname, '../..'),
+  logger = LOG
+} = {}) {
+  if (!db || db.kind !== 'sqlite' || typeof db.run !== 'function') {
+    return { skipped: true, reason: 'NOT_SQLITE', createdObjects: 0, seededEntities: [] };
+  }
+
+  const existing = await _listExistingAuthorizationObjects(db);
+  if (!existing) {
+    return { skipped: true, reason: 'INVALID_PROBE', createdObjects: 0, seededEntities: [] };
+  }
+
+  const requiredObjects = [...EXPECTED_TABLES, ...EXPECTED_VIEWS];
+  if (requiredObjects.every((name) => existing.has(name))) {
+    return { skipped: true, reason: 'ALREADY_READY', createdObjects: 0, seededEntities: [] };
+  }
+
+  const modelPaths = [
+    path.join(rootDir, 'db/auth/authorization-schema.cds'),
+    path.join(rootDir, 'srv/authorization-service.cds')
+  ];
+  const authModel = cds.linked(await cds.load(modelPaths));
+  const ddlStatements = [...cds.compile(authModel).to.sql({ dialect: 'sqlite' })];
+
+  let createdObjects = 0;
+  for (const rawSql of ddlStatements) {
+    const safeSql = _toSafeAdditiveDdl(rawSql);
+    const objectName = _ddlObjectName(safeSql);
+    await db.run(safeSql);
+    if (objectName && !existing.has(objectName)) {
+      createdObjects += 1;
+    }
+  }
+
+  const { INSERT } = cds.ql;
+  const seededEntities = [];
+  for (const seed of CATALOGUE_SEEDS) {
+    if (existing.has(seed.tableName)) continue;
+    if (!(await _tableIsEmpty(db, seed.tableName))) continue;
+    const entries = _parseSeedEntries(path.join(rootDir, 'db/data', seed.csvFile));
+    if (entries.length === 0) continue;
+    const target = (authModel.definitions && authModel.definitions[seed.entity]) || seed.entity;
+    await db.run(INSERT.into(target).entries(entries));
+    seededEntities.push(seed.entity);
+  }
+
+  if (logger && typeof logger.info === 'function') {
+    logger.info(
+      `Initialized missing SQLite authorization objects (created: ${createdObjects}, seeded: ${seededEntities.length}).`
+    );
+  }
+
+  return { skipped: false, reason: 'INITIALIZED', createdObjects, seededEntities };
+}
+
+module.exports = {
+  EXPECTED_TABLES,
+  EXPECTED_VIEWS,
+  CATALOGUE_SEEDS,
+  _toSafeAdditiveDdl,
+  ensureAuthorizationSqliteSchema
+};

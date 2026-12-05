@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const { AuthorizationCache } = require('./auth/authorization/authorizationCache');
 const { recordAuditEvent } = require('./authorization/audit/authorizationAudit');
+const { ensureAuthorizationSqliteSchema } = require('./authorization/sqliteSchemaBootstrap');
 const {
   rejectRequest,
   actorOf,
@@ -36,7 +37,27 @@ const VALID_POLICY_MODES = new Set(['legacy', 'shadow', 'enforce']);
 module.exports = class AuthorizationServiceHandler extends cds.ApplicationService {
   async init() {
     this.cache = this.cache || new AuthorizationCache();
+    this._ensureSchema = () => {
+      if (!this._schemaPromise) {
+        const db = this.db || cds.db;
+        this._schemaPromise = ensureAuthorizationSqliteSchema({ db }).catch((err) => {
+          this._schemaPromise = null;
+          throw err;
+        });
+      }
+      return this._schemaPromise;
+    };
+
     const deps = () => ({ db: this.db || cds.db, cache: this.cache, audit: recordAuditEvent });
+
+    this.before('*', async () => {
+      await this._ensureSchema();
+    });
+    if (typeof cds.once === 'function') {
+      cds.once('served', () => {
+        this._ensureSchema().catch(() => {});
+      });
+    }
 
     this.on('getRoleMatrix', () => getRoleMatrix(deps()));
     this.on('validateCurrentPolicy', () => validateCurrentPolicy(deps()));
