@@ -1,0 +1,138 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <Panel headerText="{i18n>roleRightsRightUpsertPanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColRight}" />
+                <Input
+                    id="inputRightCode"
+                    value="{roleRightsView>/rightForm/code}"
+                    placeholder="{i18n>roleRightsRightCodePlaceholder}"
+                    width="14rem" />
+                <Label text="{i18n>roleRightsColOperation}" />
+                <Select
+                    id="selectRightOp"
+                    selectedKey="{roleRightsView>/rightForm/operation}"
+                    width="9rem">
+                    <items>
+                        <core:Item key="read" text="{i18n>roleRightsOpRead}" />
+                        <core:Item key="execute" text="{i18n>roleRightsOpExecute}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColModule}" />
+                <Select
+                    id="selectRightModule"
+                    selectedKey="{roleRightsView>/rightForm/moduleCode}"
+                    items="{roleRightsView>/modules}"
+                    width="9rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Button
+                    id="btnSaveRight"
+                    text="{i18n>roleRightsBtnSaveRight}"
+                    type="Emphasized"
+                    icon="sap-icon://save"
+                    press=".onUpsertRight" />
+                <ToolbarSpacer />
+                <Button
+                    id="btnValidatePolicy"
+                    text="{i18n>roleRightsBtnValidatePolicy}"
+                    icon="sap-icon://validate"
+                    press=".onValidateCurrentPolicy" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Panel headerText="{i18n>roleRightsLinkPanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColRight}" />
+                <Select
+                    id="selectLinkRightCode"
+                    selectedKey="{roleRightsView>/linkForm/rightCode}"
+                    items="{roleRightsView>/rights}"
+                    width="15rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColResource}" />
+                <Select
+                    id="selectLinkResourceCode"
+                    selectedKey="{roleRightsView>/linkForm/resourceCode}"
+                    items="{roleRightsView>/resources}"
+                    width="18rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Button
+                    id="btnLinkRightResource"
+                    text="{i18n>roleRightsBtnLink}"
+                    icon="sap-icon://chain-link"
+                    press=".onLinkRightResource" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblRightsCatalog"
+            items="{roleRightsView>/rights}"
+            noDataText="{i18n>roleRightsRightsEmpty}"
+            class="sapUiSmallMarginBottom">
+            <columns>
+                <Column width="16rem">
+                    <Text text="{i18n>roleRightsColRight}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColOperation}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColModule}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColDescription}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <ObjectIdentifier title="{roleRightsView>code}" />
+                        <Text text="{roleRightsView>operation}" />
+                        <Text text="{roleRightsView>module_code}" />
+                        <Text text="{roleRightsView>description}" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Table
+            id="tblRightResources"
+            items="{roleRightsView>/rightResources}"
+            noDataText="{i18n>roleRightsLinksEmpty}">
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsColRight}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColResource}" />
+                </Column>
+                <Column hAlign="End" width="9rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>right_code}" />
+                        <Text text="{roleRightsView>resource_code}" />
+                        <Button
+                            text="{i18n>roleRightsBtnUnlink}"
+                            type="Reject"
+                            press=".onUnlinkRightResource" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

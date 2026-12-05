@@ -25,7 +25,7 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': '43049f869f73522ccd2656e702b494e49112c4fb03dd2964473cb554b19d8d13',
-  'srv/auth/permissions.json': '3c8aae6b99c90d33c69bbdabb40d34d3936bdbac9c84507309a23ad5e62756d6',
+  'srv/auth/permissions.json': '8a201bd5ac6d1ec8fa845006deebb6429f01890f2f6f73bed7816a620b63fa37',
   'srv/auth/permissions.js': 'a544b26c8b54821b1c5e22b73589e54c211c003778156fd8b2eacbcb812f12d2',
   'config/role-map.json': '791ef31ed4cd2d2120e38a29777de2d7b9ec17c3c1c6eb70d25b196f396783af',
   'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
@@ -37,6 +37,7 @@ const SECURITY_BASELINE_DIGESTS = {
 
 const SERVICE_REQUIRES_BASELINE = {
   AIService: ['Admin', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
+  AuthorizationService: ['Admin'],
   AuthService: ['any'],
   CustomerInvoiceService: ['authenticated-user'],
   CustomerReturnService: ['authenticated-user'],
@@ -267,9 +268,10 @@ describe('the UI takes the write roles from the backend', () => {
     expect(helper.canOpenRoute(viewer, 'notARoute')).toBe(false);
     expect(helper.canOpenRoute(logsOnly, 'dashboard')).toBe(true);
     expect(helper.canOpenRoute(null, 'dashboard')).toBe(false);
-    expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, ewm: false, pm: false });
-    expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, ewm: true, pm: true });
-    expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, ewm: false, pm: true });
+    expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: false });
+    expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, ewm: true, pm: true, admin: false });
+    expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, ewm: false, pm: true, admin: false });
+    expect(helper.sections({ scopes: ['Admin'] }).admin).toBe(true);
     for (const r of routes) expect(helper.canOpenRoute({ scopes: ['Admin'] }, r.route)).toBe(true);
     jest.restoreAllMocks();
   });

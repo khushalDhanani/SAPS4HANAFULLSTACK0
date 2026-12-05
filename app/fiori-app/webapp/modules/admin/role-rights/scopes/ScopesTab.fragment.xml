@@ -1,0 +1,142 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <Panel headerText="{i18n>roleRightsRoleScopePanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColRole}" />
+                <Select
+                    id="selectRoleScopeRole"
+                    selectedKey="{roleRightsView>/roleScopeForm/roleCode}"
+                    items="{roleRightsView>/roles}"
+                    width="14rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColDimension}" />
+                <Select
+                    id="selectRoleScopeDimension"
+                    selectedKey="{roleRightsView>/roleScopeForm/dimension}"
+                    width="10rem">
+                    <items>
+                        <core:Item key="PLANT" text="{i18n>roleRightsDimPlant}" />
+                        <core:Item key="WAREHOUSE" text="{i18n>roleRightsDimWarehouse}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColScopeCode}" />
+                <Input
+                    id="inputRoleScopeCode"
+                    value="{roleRightsView>/roleScopeForm/code}"
+                    placeholder="{i18n>roleRightsScopeCodePlaceholder}"
+                    width="9rem" />
+                <Button
+                    id="btnSetRoleScope"
+                    text="{i18n>roleRightsBtnAddScope}"
+                    type="Emphasized"
+                    icon="sap-icon://add"
+                    press=".onSetRoleScope" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblRoleScopes"
+            items="{roleRightsView>/roleScopes}"
+            noDataText="{i18n>roleRightsRoleScopesEmpty}"
+            class="sapUiSmallMarginBottom">
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column width="10rem">
+                    <Text text="{i18n>roleRightsColDimension}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColScopeCode}" />
+                </Column>
+                <Column hAlign="End" width="9rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>role_code}" />
+                        <Text text="{roleRightsView>dimension}" />
+                        <Text text="{roleRightsView>code}" />
+                        <Button
+                            text="{i18n>roleRightsBtnRemove}"
+                            type="Reject"
+                            press=".onRemoveRoleScope" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Panel headerText="{i18n>roleRightsUserScopePanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsLabelPrincipalId}" />
+                <Input
+                    id="inputUserScopePrincipal"
+                    value="{roleRightsView>/userScopeForm/principalId}"
+                    placeholder="{i18n>roleRightsPrincipalPlaceholder}"
+                    width="15rem" />
+                <Label text="{i18n>roleRightsColDimension}" />
+                <Select
+                    id="selectUserScopeDimension"
+                    selectedKey="{roleRightsView>/userScopeForm/dimension}"
+                    width="10rem">
+                    <items>
+                        <core:Item key="PLANT" text="{i18n>roleRightsDimPlant}" />
+                        <core:Item key="WAREHOUSE" text="{i18n>roleRightsDimWarehouse}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColScopeCode}" />
+                <Input
+                    id="inputUserScopeCode"
+                    value="{roleRightsView>/userScopeForm/code}"
+                    placeholder="{i18n>roleRightsScopeCodePlaceholder}"
+                    width="9rem" />
+                <Button
+                    id="btnSetUserScope"
+                    text="{i18n>roleRightsBtnAddScope}"
+                    type="Emphasized"
+                    icon="sap-icon://add"
+                    press=".onSetUserScope" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblUserScopes"
+            items="{roleRightsView>/userScopes}"
+            noDataText="{i18n>roleRightsUserScopesEmpty}">
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsLabelPrincipalId}" />
+                </Column>
+                <Column width="10rem">
+                    <Text text="{i18n>roleRightsColDimension}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColScopeCode}" />
+                </Column>
+                <Column hAlign="End" width="9rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>principalId}" />
+                        <Text text="{roleRightsView>dimension}" />
+                        <Text text="{roleRightsView>code}" />
+                        <Button
+                            text="{i18n>roleRightsBtnRemove}"
+                            type="Reject"
+                            press=".onRemoveUserScope" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

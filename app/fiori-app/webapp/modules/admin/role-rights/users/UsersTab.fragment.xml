@@ -1,0 +1,72 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <Panel headerText="{i18n>roleRightsUsersPanelTitle}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsLabelPrincipalId}" />
+                <Input
+                    id="inputPrincipalId"
+                    value="{roleRightsView>/userForm/principalId}"
+                    placeholder="{i18n>roleRightsPrincipalPlaceholder}"
+                    width="18rem" />
+                <Button
+                    id="btnLookupPrincipal"
+                    text="{i18n>roleRightsBtnLookup}"
+                    icon="sap-icon://search"
+                    press=".onLookupPrincipal" />
+                <ToolbarSeparator />
+                <Label text="{i18n>roleRightsColRole}" />
+                <Select
+                    id="selectUserRoleCode"
+                    selectedKey="{roleRightsView>/userForm/roleCode}"
+                    items="{roleRightsView>/roles}"
+                    width="14rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Button
+                    id="btnAssignUserRole"
+                    text="{i18n>roleRightsBtnAssign}"
+                    type="Emphasized"
+                    icon="sap-icon://add"
+                    press=".onAssignUserRole" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblPrincipalRoles"
+            items="{roleRightsView>/selectedPrincipal/roles}"
+            noDataText="{i18n>roleRightsPrincipalRolesEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsPrincipalRolesHeading}" level="H4" />
+                    <ToolbarSpacer />
+                    <Text text="{roleRightsView>/selectedPrincipal/principalId}" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column hAlign="End" width="10rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>roleCode}" />
+                        <Button
+                            text="{i18n>roleRightsBtnRevoke}"
+                            type="Reject"
+                            icon="sap-icon://delete"
+                            press=".onRevokeUserRole" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

@@ -1,0 +1,79 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <Panel headerText="{i18n>roleRightsPolicyFormPanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColPolicyCode}" />
+                <Input
+                    id="inputPolicyCode"
+                    value="{roleRightsView>/policyForm/code}"
+                    placeholder="{i18n>roleRightsPolicyCodePlaceholder}"
+                    width="12rem" />
+                <Label text="{i18n>roleRightsColMode}" />
+                <Select
+                    id="selectPolicyMode"
+                    selectedKey="{roleRightsView>/policyForm/mode}"
+                    width="10rem">
+                    <items>
+                        <core:Item key="legacy" text="{i18n>roleRightsModeLegacy}" />
+                        <core:Item key="shadow" text="{i18n>roleRightsModeShadow}" />
+                        <core:Item key="enforce" text="{i18n>roleRightsModeEnforce}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColVersion}" />
+                <Input
+                    id="inputPolicyVersion"
+                    value="{roleRightsView>/policyForm/version}"
+                    placeholder="{i18n>roleRightsPolicyVersionPlaceholder}"
+                    width="8rem" />
+                <Label text="{i18n>roleRightsColActive}" />
+                <Switch
+                    id="switchPolicyActive"
+                    state="{roleRightsView>/policyForm/active}" />
+                <Button
+                    id="btnSavePolicyMode"
+                    text="{i18n>roleRightsBtnSavePolicy}"
+                    type="Emphasized"
+                    icon="sap-icon://save"
+                    press=".onSavePolicyMode" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblPolicies"
+            items="{roleRightsView>/policies}"
+            noDataText="{i18n>roleRightsPoliciesEmpty}">
+            <columns>
+                <Column width="12rem">
+                    <Text text="{i18n>roleRightsColPolicyCode}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColMode}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColVersion}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColActive}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColUpdatedBy}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <ObjectIdentifier title="{roleRightsView>code}" />
+                        <ObjectStatus
+                            text="{roleRightsView>mode}"
+                            state="{path: 'roleRightsView>mode', formatter: '.formatPolicyModeState'}" />
+                        <Text text="{roleRightsView>version}" />
+                        <Text text="{= ${roleRightsView>active} ? ${i18n>roleRightsFlagYes} : ${i18n>roleRightsFlagNo} }" />
+                        <Text text="{roleRightsView>updatedBy}" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

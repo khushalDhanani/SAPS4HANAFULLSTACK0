@@ -1,0 +1,82 @@
+sap.ui.define([], function () {
+    "use strict";
+
+    function isValidScopeCode(sDim, sCode) {
+        if (sCode === "*") {
+            return true;
+        }
+        return sDim === "PLANT" ? /^[A-Z0-9]{1,4}$/.test(sCode) : /^[A-Z0-9]{1,3}$/.test(sCode);
+    }
+
+    function createScopesSection(options) {
+        options = options || {};
+        var RoleRightsService = options.RoleRightsService;
+
+        return {
+            onSetRoleScope: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sRoleCode = String(oModel.getProperty("/roleScopeForm/roleCode") || "").trim();
+                var sDimension = String(oModel.getProperty("/roleScopeForm/dimension") || "PLANT").trim().toUpperCase();
+                var sCode = String(oModel.getProperty("/roleScopeForm/code") || "").trim().toUpperCase();
+                if (!sRoleCode || !sCode || !isValidScopeCode(sDimension, sCode)) {
+                    this._setNotice("Error", this._text("roleRightsErrScopeInput", "Role, dimension (PLANT/WAREHOUSE), and valid scope code are required."));
+                    return Promise.resolve(false);
+                }
+                return this._runMutation(function () {
+                    return RoleRightsService.setRoleScope({ roleCode: sRoleCode, dimension: sDimension, code: sCode });
+                }, this._text("roleRightsMsgRoleScopeSaved", "Role scope saved."));
+            },
+
+            onRemoveRoleScope: function (oEvent) {
+                var oCtx = oEvent && oEvent.getSource && oEvent.getSource().getBindingContext("roleRightsView");
+                var oModel = this.getView().getModel("roleRightsView");
+                var sRoleCode = oCtx ? String(oCtx.getProperty("role_code") || "").trim() : String(oModel.getProperty("/roleScopeForm/roleCode") || "").trim();
+                var sDimension = oCtx ? String(oCtx.getProperty("dimension") || "").trim() : String(oModel.getProperty("/roleScopeForm/dimension") || "").trim();
+                var sCode = oCtx ? String(oCtx.getProperty("code") || "").trim() : String(oModel.getProperty("/roleScopeForm/code") || "").trim();
+                if (!sRoleCode || !sDimension || !sCode) {
+                    this._setNotice("Error", this._text("roleRightsErrScopeInput", "Role, dimension (PLANT/WAREHOUSE), and valid scope code are required."));
+                    return Promise.resolve(false);
+                }
+                return this._runMutation(function () {
+                    return RoleRightsService.removeRoleScope({ roleCode: sRoleCode, dimension: sDimension, code: sCode });
+                }, this._text("roleRightsMsgRoleScopeRemoved", "Role scope removed."));
+            },
+
+            onSetUserScope: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sPrincipalId = String(oModel.getProperty("/userScopeForm/principalId") || "").trim();
+                var sDimension = String(oModel.getProperty("/userScopeForm/dimension") || "PLANT").trim().toUpperCase();
+                var sCode = String(oModel.getProperty("/userScopeForm/code") || "").trim().toUpperCase();
+                if (!sPrincipalId || sPrincipalId === "*" || sPrincipalId.toLowerCase() === "anonymous" || !isValidScopeCode(sDimension, sCode)) {
+                    this._setNotice("Error", this._text("roleRightsErrUserScopeInput", "Principal ID, dimension, and valid scope code are required."));
+                    return Promise.resolve(false);
+                }
+                return this._runMutation(function () {
+                    return RoleRightsService.setUserScope({ principalId: sPrincipalId, dimension: sDimension, code: sCode });
+                }, this._text("roleRightsMsgUserScopeSaved", "User scope saved."));
+            },
+
+            onRemoveUserScope: function (oEvent) {
+                var oCtx = oEvent && oEvent.getSource && oEvent.getSource().getBindingContext("roleRightsView");
+                var oModel = this.getView().getModel("roleRightsView");
+                var sPrincipalId = oCtx ? String(oCtx.getProperty("principalId") || "").trim() : String(oModel.getProperty("/userScopeForm/principalId") || "").trim();
+                var sDimension = oCtx ? String(oCtx.getProperty("dimension") || "").trim() : String(oModel.getProperty("/userScopeForm/dimension") || "").trim();
+                var sCode = oCtx ? String(oCtx.getProperty("code") || "").trim() : String(oModel.getProperty("/userScopeForm/code") || "").trim();
+                if (!sPrincipalId || !sDimension || !sCode) {
+                    this._setNotice("Error", this._text("roleRightsErrUserScopeInput", "Principal ID, dimension, and valid scope code are required."));
+                    return Promise.resolve(false);
+                }
+                return this._runMutation(function () {
+                    return RoleRightsService.removeUserScope({ principalId: sPrincipalId, dimension: sDimension, code: sCode });
+                }, this._text("roleRightsMsgUserScopeRemoved", "User scope removed."));
+            }
+        };
+    }
+
+    var isNode = typeof module !== "undefined" && module.exports;
+    var oExports = { createScopesSection: createScopesSection };
+    if (isNode) {
+        module.exports = oExports;
+    }
+    return oExports;
+});

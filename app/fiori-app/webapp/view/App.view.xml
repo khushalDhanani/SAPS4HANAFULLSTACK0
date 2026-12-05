@@ -28,6 +28,7 @@
                             <tnt:items>
                                 <tnt:NavigationListItem id="sideNavUserMaster" key="user-master" text="{i18n>tabUserMasterTitle}" tooltip="{i18n>tabUserMasterTooltip}" visible="{path: 'auth>/user/scopes', formatter: '.isAdmin'}" />
                                 <tnt:NavigationListItem id="sideNavSapLogs" key="sap-logs" icon="sap-icon://log" text="{i18n>tabSapLogsTitle}" tooltip="{i18n>tabSapLogsTooltip}" />
+                                <tnt:NavigationListItem id="sideNavRoleRights" key="role-rights" icon="sap-icon://role" text="{i18n>tabRoleRightsTitle}" tooltip="{i18n>tabRoleRightsTooltip}" visible="{auth>/section/admin}" />
                             </tnt:items>
                         </tnt:NavigationListItem>
                     </tnt:NavigationList>

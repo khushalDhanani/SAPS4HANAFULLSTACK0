@@ -30,6 +30,7 @@
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "MaintenanceService": { "module": "pm", "read": [] },
     "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "AuthorizationService": { "module": "admin", "read": ["Admin"] },
     "UserManagementService": { "module": "admin", "read": ["Admin"] },
     "SapLogsService": { "module": "admin", "read": ["SapLogsReader"] }
   },
@@ -57,6 +58,7 @@
     "wmMibLabel": { "section": "ewm", "service": "MibLabelService" },
     "maintenanceOrders": { "section": "pm", "service": "MaintenanceOrderService" },
     "maintenanceNotifications": { "section": "pm", "service": "MaintenanceNotificationService" },
-    "createMaintenanceNotification": { "section": "pm", "service": "MaintenanceNotificationService", "action": "pmCreateNotification" }
+    "createMaintenanceNotification": { "section": "pm", "service": "MaintenanceNotificationService", "action": "pmCreateNotification" },
+    "roleRights": { "section": "admin", "service": "AuthorizationService" }
   }
 }

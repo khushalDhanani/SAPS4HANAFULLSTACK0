@@ -63,8 +63,8 @@ function validateScopeEntry({ dimension, code } = {}) {
   return { valid: false, error: `Unsupported scope dimension '${dimension}'` };
 }
 
-function validateRoleRightAssignment({ roleCode, rightCode, operation, moduleCode } = {}) {
-  const roleCheck = validateRoleCode(roleCode);
+function validateRoleRightAssignment({ roleCode, rightCode, operation, moduleCode, allowedRoles } = {}) {
+  const roleCheck = validateRoleCode(roleCode, allowedRoles);
   if (!roleCheck.valid) return roleCheck;
 
   const op = String(operation || '').trim().toLowerCase();
@@ -97,6 +97,9 @@ function validateRoleRightAssignment({ roleCode, rightCode, operation, moduleCod
 function validatePolicySnapshot(snapshot = {}) {
   const errors = [];
   const rightsByCode = new Map();
+  const allowedRoles = Array.isArray(snapshot.roles) && snapshot.roles.length
+    ? snapshot.roles.map((r) => (typeof r === 'string' ? r : r && r.code)).filter(Boolean)
+    : undefined;
 
   for (const right of snapshot.rights || []) {
     if (!right || !right.code) {
@@ -112,13 +115,14 @@ function validatePolicySnapshot(snapshot = {}) {
       roleCode: link.roleCode,
       rightCode: link.rightCode,
       operation: link.operation || right.operation,
-      moduleCode: link.moduleCode || right.moduleCode
+      moduleCode: link.moduleCode || right.moduleCode,
+      allowedRoles
     });
     if (!check.valid) errors.push(check.error);
   }
 
   for (const scope of snapshot.roleScopes || []) {
-    const roleCheck = validateRoleCode(scope.roleCode);
+    const roleCheck = validateRoleCode(scope.roleCode, allowedRoles);
     if (!roleCheck.valid) errors.push(roleCheck.error);
     const scopeCheck = validateScopeEntry({ dimension: scope.dimension, code: scope.code });
     if (!scopeCheck.valid) errors.push(scopeCheck.error);
@@ -127,7 +131,7 @@ function validatePolicySnapshot(snapshot = {}) {
   for (const assignment of snapshot.userRoles || []) {
     const principalCheck = validatePrincipalId(assignment.principalId);
     if (!principalCheck.valid) errors.push(principalCheck.error);
-    const roleCheck = validateRoleCode(assignment.roleCode);
+    const roleCheck = validateRoleCode(assignment.roleCode, allowedRoles);
     if (!roleCheck.valid) errors.push(roleCheck.error);
   }
 

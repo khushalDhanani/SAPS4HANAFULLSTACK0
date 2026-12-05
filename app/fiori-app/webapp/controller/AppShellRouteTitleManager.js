@@ -2,7 +2,7 @@ sap.ui.define([], function () {
     "use strict";
 
     // First segment of a route pattern -> the dashboard section the sidebar highlights for that screen
-    var SECTION_BY_ROUTE_PREFIX = { mm: "mm", sd: "sd", le: "sd", wm: "ewm", pm: "pm" };
+    var SECTION_BY_ROUTE_PREFIX = { mm: "mm", sd: "sd", le: "sd", wm: "ewm", pm: "pm", admin: "role-rights" };
 
     function createAppShellRouteTitleManager() {
         return {
@@ -56,6 +56,8 @@ sap.ui.define([], function () {
                     this._updateShell("createMaintenanceNotification");
                 } else if (sHash.indexOf("pm/maintenance-notifications") === 0) {
                     this._updateShell("maintenanceNotifications");
+                } else if (sHash.indexOf("admin/role-rights") === 0) {
+                    this._updateShell("roleRights");
                 }
             },
 
@@ -166,6 +168,10 @@ sap.ui.define([], function () {
                         break;
                     case "createMaintenanceNotification":
                         sTitle = oBundle ? oBundle.getText("createMaintNotifTitle") : "Create Maintenance Notification";
+                        bShowNav = true;
+                        break;
+                    case "roleRights":
+                        sTitle = oBundle ? oBundle.getText("roleRightsTitle") : "Roles & Rights Governance";
                         bShowNav = true;
                         break;
                     case "login":

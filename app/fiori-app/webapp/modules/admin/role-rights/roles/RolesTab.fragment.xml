@@ -1,0 +1,87 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <Panel headerText="{i18n>roleRightsRoleUpsertPanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColRole}" />
+                <Input
+                    id="inputRoleCode"
+                    value="{roleRightsView>/roleForm/code}"
+                    placeholder="{i18n>roleRightsRoleCodePlaceholder}"
+                    width="14rem" />
+                <Label text="{i18n>roleRightsColDescription}" />
+                <Input
+                    id="inputRoleDescription"
+                    value="{roleRightsView>/roleForm/description}"
+                    placeholder="{i18n>roleRightsRoleDescPlaceholder}"
+                    width="18rem" />
+                <Button
+                    id="btnSaveRole"
+                    text="{i18n>roleRightsBtnSaveRole}"
+                    type="Emphasized"
+                    icon="sap-icon://save"
+                    press=".onUpsertRole" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Panel headerText="{i18n>roleRightsRoleRightPanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColRole}" />
+                <Select
+                    id="selectGrantRoleCode"
+                    selectedKey="{roleRightsView>/roleRightForm/roleCode}"
+                    items="{roleRightsView>/roles}"
+                    width="14rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColRight}" />
+                <Select
+                    id="selectGrantRightCode"
+                    selectedKey="{roleRightsView>/roleRightForm/rightCode}"
+                    items="{roleRightsView>/rights}"
+                    width="16rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Button
+                    id="btnGrantRoleRight"
+                    text="{i18n>roleRightsBtnGrant}"
+                    type="Accept"
+                    icon="sap-icon://accept"
+                    press=".onGrantRoleRight" />
+                <Button
+                    id="btnRevokeRoleRight"
+                    text="{i18n>roleRightsBtnRevoke}"
+                    type="Reject"
+                    icon="sap-icon://decline"
+                    press=".onRevokeRoleRight" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblRolesCatalog"
+            items="{roleRightsView>/roles}"
+            noDataText="{i18n>roleRightsRolesEmpty}">
+            <columns>
+                <Column width="16rem">
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColDescription}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <ObjectIdentifier title="{roleRightsView>code}" />
+                        <Text text="{roleRightsView>description}" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

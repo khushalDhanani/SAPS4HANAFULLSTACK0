@@ -67,7 +67,11 @@ sap.ui.define([], function () {
                     return;
                 }
                 var sKey = oItem.getKey();
-                this.getOwnerComponent().getRouter().navTo("dashboard", sKey === "overview" ? {} : { section: sKey });
+                if (sKey === "role-rights") {
+                    this.getOwnerComponent().getRouter().navTo("roleRights");
+                } else {
+                    this.getOwnerComponent().getRouter().navTo("dashboard", sKey === "overview" ? {} : { section: sKey });
+                }
                 if (Device.system.phone) {
                     this.byId("appToolPage").setSideExpanded(false);
                 }
