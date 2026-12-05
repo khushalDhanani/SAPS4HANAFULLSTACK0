@@ -8,12 +8,21 @@
 const cds = require('@sap/cds');
 const {
   CHANGE_ACTION_TYPES,
+  collectCallerIdentifiers,
   authorizeMutationCaller,
   checkSelfEscalation,
   evaluateDelegatedBoundary,
   classifyFourEyesRequirement,
-  verifyFourEyesApprover
+  verifyFourEyesApprover,
+  isSensitiveResource
 } = require('../../../../srv/auth/authorization/separationOfDuties');
+const { rejectRequest, actorOf } = require('../../../../srv/authorization/role-rights/sharedHelpers');
+const {
+  getPrincipalActiveRoles,
+  getRoleSensitivityInfo,
+  isRightLinkedToSensitiveResource,
+  safeAudit
+} = require('../../../../srv/authorization/role-rights/sodGuard');
 const { upsertRole, grantRoleRight, revokeRoleRight } = require('../../../../srv/authorization/role-rights/roleManagement');
 const { upsertRight, linkRightResource, unlinkRightResource } = require('../../../../srv/authorization/role-rights/rightsManagement');
 const { assignUserRole, revokeUserRole } = require('../../../../srv/authorization/role-rights/assignmentManagement');
@@ -189,8 +198,172 @@ describe('srv/auth/authorization/separationOfDuties & handler SoD enforcement', 
 
     const validOtherTarget = { ...requestRow, targetPrincipalId: 'uuid-target-3' };
     expect(verifyFourEyesApprover(validOtherTarget, caller2Distinct)).toEqual({ allowed: true });
+    expect(verifyFourEyesApprover(validOtherTarget, authorizeMutationCaller(makeCapReq({ id: 'B1', roles: ['BusinessAdmin'] }), { allowBusinessAdmin: true }))).toMatchObject({
+      allowed: false,
+      reason: 'APPROVER_LACKS_SECURITY_ADMIN'
+    });
+    expect(verifyFourEyesApprover({
+      actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT,
+      targetRoleCode: 'SecurityAdmin',
+      requestedBy: 'SEC1',
+      requestedPrincipalId: 'uuid-sec1'
+    }, caller2Distinct)).toMatchObject({ allowed: false, reason: 'SELF_ROLE_MUTATION_FORBIDDEN' });
+
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.SET_POLICY_MODE }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE, roleCode: 'Admin' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE, roleCode: 'Viewer' }).requiresApproval).toBe(false);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT, roleCode: 'Admin', rightCode: 'AIService' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.REVOKE_ROLE_RIGHT, roleCode: 'Viewer', rightCode: 'SapLogsService', rightModuleCode: 'admin' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT, roleCode: 'Viewer', rightCode: 'AIService', rightModuleCode: 'ai' }).requiresApproval).toBe(false);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_RIGHT, rightCode: 'AuthorizationService.write', rightModuleCode: 'admin' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_RIGHT, rightCode: 'customRead', rightModuleCode: 'mm' }).requiresApproval).toBe(false);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.LINK_RIGHT_RESOURCE, rightCode: 'SapLogsService', resourceCode: 'SapLogsService' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UNLINK_RIGHT_RESOURCE, rightCode: 'mmRead', resourceCode: 'PurchaseOrderService' }).requiresApproval).toBe(false);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.ASSIGN_USER_ROLE, roleCode: 'Admin' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.REVOKE_USER_ROLE, roleCode: 'Viewer', roleHoldsSensitiveRight: true }).requiresApproval).toBe(true);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.ASSIGN_USER_ROLE, roleCode: 'Viewer' }).requiresApproval).toBe(false);
-    expect(rejectChangeRequest).toBeDefined();
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.SET_ROLE_SCOPE, roleCode: 'Admin' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.REMOVE_ROLE_SCOPE, roleCode: 'Custom', roleHoldsSensitiveRight: true }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.SET_ROLE_SCOPE, roleCode: 'WarehouseClerk' }).requiresApproval).toBe(false);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.SET_USER_SCOPE, targetPrincipalHasPrivilegedRole: true }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.REMOVE_USER_SCOPE, targetPrincipalHasPrivilegedRole: false }).requiresApproval).toBe(false);
+    expect(classifyFourEyesRequirement({ actionType: 'UNKNOWN_OP' }).requiresApproval).toBe(true);
+  });
+
+  test('sensitive handlers stage PENDING_APPROVAL and approveChangeRequest / rejectChangeRequest handle all edge states', async () => {
+    const audits = [];
+    const req1 = makeCapReq({ id: 'SEC1', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-sec1' } });
+    const req2 = makeCapReq({ id: 'SEC2', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-sec2' } });
+    const store = new Map();
+    const whereVal = (w, col) => {
+      if (!w) return undefined;
+      if (!Array.isArray(w)) return w[col];
+      for (let i = 0; i < w.length; i += 1) {
+        if (w[i] && Array.isArray(w[i].ref) && w[i].ref[w[i].ref.length - 1] === col && w[i + 2]) {
+          return w[i + 2].val !== undefined ? w[i + 2].val : w[i + 2];
+        }
+      }
+      return undefined;
+    };
+    const deps = {
+      db: {
+        run: jest.fn(async (q) => {
+          if (q.INSERT && q.INSERT.into.ref[0].endsWith('.AuthorizationChangeRequest')) {
+            const row = q.INSERT.entries[0];
+            store.set(row.id, { ...row });
+            return 1;
+          }
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.AuthorizationChangeRequest')) {
+            return store.get(whereVal(q.SELECT.where, 'id')) || null;
+          }
+          if (q.UPDATE && q.UPDATE.entity.ref[0].endsWith('.AuthorizationChangeRequest')) {
+            const id = whereVal(q.UPDATE.where, 'id');
+            const cur = store.get(id);
+            if (cur && cur.status === 'PENDING_APPROVAL') Object.assign(cur, q.UPDATE.data);
+            return 1;
+          }
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.Role')) {
+            const code = whereVal(q.SELECT.where, 'code');
+            return code ? { code } : [{ code: 'Admin' }, { code: 'SapLogsReader' }];
+          }
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.Module')) return { code: 'admin' };
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.Right')) return { code: 'SapLogsService', operation: 'read', moduleCode: 'admin' };
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.Resource')) return { code: 'SapLogsService', moduleCode: 'admin' };
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.RightResource')) {
+            const rc = whereVal(q.SELECT.where, 'right_code');
+            return rc && !rc.list ? { right_code: 'SapLogsService', resource_code: 'SapLogsService' } : [];
+          }
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.RoleScope')) {
+            return whereVal(q.SELECT.where, 'role_code')
+              ? { id: 'rs-1', role_code: 'Admin', dimension: 'PLANT', code: '1120', status: 'ACTIVE' }
+              : [];
+          }
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.UserScope')) {
+            return whereVal(q.SELECT.where, 'principalId')
+              ? { id: 'us-1', principalId: 'uuid-priv', dimension: 'PLANT', code: '1120', status: 'ACTIVE' }
+              : [];
+          }
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.UserRole')) {
+            const pid = whereVal(q.SELECT.where, 'principalId');
+            const rc = whereVal(q.SELECT.where, 'role_code');
+            if (rc) return { id: 'ur-1', principalId: 'uuid-target', role_code: rc, status: 'ACTIVE' };
+            if (pid === 'uuid-priv') return [{ roleCode: 'Admin', status: 'ACTIVE' }];
+            return [];
+          }
+          if (q.SELECT && q.SELECT.from.ref[0].endsWith('.RoleRight')) {
+            return { role_code: 'Admin', right_code: 'SapLogsService', moduleCode: 'admin' };
+          }
+          return 1;
+        })
+      },
+      cache: { bumpVersion: jest.fn(), invalidatePrincipal: jest.fn() },
+      audit: jest.fn(async (ev) => { audits.push(ev); })
+    };
+
+    const s1 = await upsertRole(req1, { code: 'Admin', description: 'Updated Admin' }, deps);
+    const s2 = await upsertRight(req1, { code: 'SapLogsService', operation: 'read', moduleCode: 'admin' }, deps);
+    const s3 = await linkRightResource(req1, { rightCode: 'SapLogsService', resourceCode: 'SapLogsService' }, deps);
+    const s4 = await unlinkRightResource(req1, { rightCode: 'SapLogsService', resourceCode: 'SapLogsService' }, deps);
+    const s5 = await grantRoleRight(req1, { roleCode: 'Admin', rightCode: 'SapLogsService' }, deps);
+    const s6 = await revokeRoleRight(req1, { roleCode: 'Admin', rightCode: 'SapLogsService' }, deps);
+    const s7 = await assignUserRole(req1, { principalId: 'uuid-target', roleCode: 'Admin' }, deps);
+    const s8 = await revokeUserRole(req1, { principalId: 'uuid-target', roleCode: 'Admin' }, deps);
+    const s9 = await setRoleScope(req1, { roleCode: 'Admin', dimension: 'PLANT', code: '1120' }, deps);
+    const s10 = await removeRoleScope(req1, { roleCode: 'Admin', dimension: 'PLANT', code: '1120' }, deps);
+    const s11 = await setUserScope(req1, { principalId: 'uuid-priv', dimension: 'PLANT', code: '1120' }, deps);
+    const s12 = await removeUserScope(req1, { principalId: 'uuid-priv', dimension: 'PLANT', code: '1120' }, deps);
+
+    for (const staged of [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]) {
+      expect(staged.pendingApproval).toBe(true);
+      const decided = await approveChangeRequest(req2, { requestId: staged.approvalRequestId, reason: 'Approved' }, deps);
+      expect(decided.status).toBe('APPROVED');
+    }
+
+    // Re-approving an already approved request rejects with 409
+    await expect(approveChangeRequest(req2, { requestId: s1.approvalRequestId }, deps)).rejects.toMatchObject({ statusCode: 409 });
+
+    // Rejection flow
+    const pReject = await setPolicyMode(req1, { code: 'default', mode: 'legacy' }, deps);
+    const rejected = await rejectChangeRequest(req2, { requestId: pReject.approvalRequestId, reason: 'Keep enforce' }, deps);
+    expect(rejected.status).toBe('REJECTED');
+
+    // Unsupported actionType & corrupted JSON payload handling
+    store.set('bad-type', { id: 'bad-type', actionType: 'NO_SUCH_OP', status: 'PENDING_APPROVAL', requestedBy: 'SEC1', payload: '{}' });
+    await expect(approveChangeRequest(req2, { requestId: 'bad-type' }, deps)).rejects.toMatchObject({ statusCode: 400 });
+
+    store.set('bad-json', { id: 'bad-json', actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE, status: 'PENDING_APPROVAL', requestedBy: 'SEC1', payload: '{bad' });
+    await expect(approveChangeRequest(req2, { requestId: 'bad-json' }, deps)).rejects.toMatchObject({ statusCode: 500 });
+  });
+
+  test('sharedHelpers and sodGuard edge cases fail closed cleanly without masking denials', async () => {
+    expect(() => rejectRequest(null, 403, 'Direct deny')).toThrow('Direct deny');
+    expect(actorOf(null)).toEqual({ actor: 'SYSTEM', principalId: null });
+    expect(isSensitiveResource('')).toBe(false);
+    expect(evaluateDelegatedBoundary(null, {})).toEqual({ allowed: true });
+    expect([...collectCallerIdentifiers({ user: { id: 'system' } })]).toEqual([]);
+
+    expect(await getPrincipalActiveRoles(null, 'uuid-1')).toEqual([]);
+    expect(await getRoleSensitivityInfo(null, 'Viewer')).toEqual({ holdsSensitiveRight: false, rightCodes: [] });
+    expect(await isRightLinkedToSensitiveResource(null, 'R1')).toBe(false);
+
+    // Custom role holding an indirectly linked sensitive RightResource is treated as sensitive
+    const indirectDb = {
+      run: jest.fn(async (q) => {
+        const entity = q.SELECT && q.SELECT.from.ref[0];
+        if (entity && entity.endsWith('.RoleRight')) return [{ rightCode: 'customProxy', moduleCode: 'mm' }];
+        if (entity && entity.endsWith('.RightResource')) return [{ resourceCode: 'AuthorizationService.upsertRole' }];
+        return [];
+      })
+    };
+    expect(await getRoleSensitivityInfo(indirectDb, 'CustomProxyRole')).toEqual({
+      holdsSensitiveRight: true,
+      rightCodes: ['customProxy']
+    });
+    expect(await isRightLinkedToSensitiveResource(indirectDb, 'customProxy')).toBe(true);
+
+    // safeAudit swallows persistence exceptions cleanly
+    await expect(
+      safeAudit(async () => { throw new Error('audit db down'); }, { eventType: 'sod_denied' }, null)
+    ).resolves.toBeUndefined();
   });
 });
