@@ -1,0 +1,73 @@
+<mvc:View
+    controllerName="saps4hana.fiori.modules.admin.role-rights.controller.RoleRights"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    displayBlock="true">
+    <Page
+        id="roleRightsPage"
+        showHeader="false"
+        backgroundDesign="Solid"
+        busy="{roleRightsView>/busy}"
+        busyIndicatorDelay="0"
+        class="sapUiSizeCompact">
+        <content>
+            <VBox class="sapUiResponsiveMargin">
+                <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                    <VBox>
+                        <Title text="{i18n>roleRightsTitle}" level="H2" titleStyle="H3" />
+                        <Text text="{i18n>roleRightsSubtitle}" class="textMuted" />
+                    </VBox>
+                    <Button
+                        id="btnRoleRightsRefresh"
+                        text="{i18n>btnRefresh}"
+                        icon="sap-icon://refresh"
+                        type="Emphasized"
+                        press=".onRefreshRoleRights" />
+                </HBox>
+
+                <MessageStrip
+                    id="roleRightsNoticeStrip"
+                    text="{roleRightsView>/noticeText}"
+                    type="{roleRightsView>/noticeType}"
+                    showIcon="true"
+                    showCloseButton="true"
+                    visible="{= !!${roleRightsView>/noticeText} }"
+                    class="sapUiSmallMarginBottom" />
+
+                <IconTabBar
+                    id="roleRightsIconTabBar"
+                    selectedKey="{roleRightsView>/selectedTab}"
+                    select=".onTabSelect"
+                    headerBackgroundDesign="Transparent">
+                    <items>
+                        <IconTabFilter id="tabRoleRightsMatrix" key="matrix" icon="sap-icon://grid" text="{i18n>roleRightsTabMatrix}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.matrix.MatrixTab" type="XML" />
+                        </IconTabFilter>
+                        <IconTabFilter id="tabRoleRightsUsers" key="users" icon="sap-icon://person-placeholder" text="{i18n>roleRightsTabUsers}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.users.UsersTab" type="XML" />
+                        </IconTabFilter>
+                        <IconTabFilter id="tabRoleRightsRoles" key="roles" icon="sap-icon://role" text="{i18n>roleRightsTabRoles}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.roles.RolesTab" type="XML" />
+                        </IconTabFilter>
+                        <IconTabFilter id="tabRoleRightsRights" key="rights" icon="sap-icon://key" text="{i18n>roleRightsTabRights}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.rights.RightsTab" type="XML" />
+                        </IconTabFilter>
+                        <IconTabFilter id="tabRoleRightsScopes" key="scopes" icon="sap-icon://org-chart" text="{i18n>roleRightsTabScopes}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.scopes.ScopesTab" type="XML" />
+                        </IconTabFilter>
+                        <IconTabFilter id="tabRoleRightsAudit" key="audit" icon="sap-icon://history" text="{i18n>roleRightsTabAudit}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.audit.AuditTab" type="XML" />
+                        </IconTabFilter>
+                        <IconTabFilter id="tabRoleRightsPolicies" key="policies" icon="sap-icon://shield" text="{i18n>roleRightsTabPolicies}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.policies.PoliciesTab" type="XML" />
+                        </IconTabFilter>
+                        <IconTabFilter id="tabRoleRightsApprovals" key="approvals" icon="sap-icon://accept" text="{i18n>roleRightsTabApprovals}">
+                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.approvals.ApprovalsTab" type="XML" />
+                        </IconTabFilter>
+                    </items>
+                </IconTabBar>
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

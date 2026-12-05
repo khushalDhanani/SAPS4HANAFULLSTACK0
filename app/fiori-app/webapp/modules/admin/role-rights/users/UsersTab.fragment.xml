@@ -1,0 +1,142 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <Panel headerText="{i18n>roleRightsUsersPanelTitle}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsLabelPrincipalId}" />
+                <Input
+                    id="inputPrincipalId"
+                    value="{roleRightsView>/userForm/principalId}"
+                    valueLiveUpdate="true"
+                    submit=".onLookupPrincipal"
+                    placeholder="{i18n>roleRightsPrincipalPlaceholder}"
+                    width="18rem" />
+                <Button
+                    id="btnLookupPrincipal"
+                    text="{i18n>roleRightsBtnLookup}"
+                    icon="sap-icon://search"
+                    press=".onLookupPrincipal" />
+                <ToolbarSeparator />
+                <Label text="{i18n>roleRightsColRole}" />
+                <Select
+                    id="selectUserRoleCode"
+                    selectedKey="{roleRightsView>/userForm/roleCode}"
+                    items="{roleRightsView>/roles}"
+                    width="14rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Button
+                    id="btnAssignUserRole"
+                    text="{i18n>roleRightsBtnAssign}"
+                    type="Emphasized"
+                    icon="sap-icon://add"
+                    enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                    tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onAssignUserRole" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblPrincipalRoles"
+            items="{roleRightsView>/selectedPrincipal/roles}"
+            noDataText="{i18n>roleRightsPrincipalRolesEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsPrincipalRolesHeading}" level="H4" />
+                    <ToolbarSpacer />
+                    <Text text="{roleRightsView>/selectedPrincipal/principalId}" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column hAlign="End" width="10rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>roleCode}" />
+                        <Button
+                            text="{i18n>roleRightsBtnRevoke}"
+                            type="Reject"
+                            icon="sap-icon://delete"
+                            enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                            tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                            press=".onRevokeUserRole" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Table
+            id="tblAllUserRoles"
+            items="{roleRightsView>/userRoles}"
+            noDataText="{i18n>roleRightsAllUserRolesEmpty}">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsAllUserRolesHeading}" level="H4" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsLabelPrincipalId}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSource}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColSapSystem}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="10rem">
+                    <Text text="{i18n>roleRightsColValidFrom}" />
+                </Column>
+                <Column width="10rem">
+                    <Text text="{i18n>roleRightsColValidTo}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColGrantedBy}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColRevokedBy}" />
+                </Column>
+                <Column hAlign="End" width="9rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>principalId}" />
+                        <Text text="{roleRightsView>role_code}" />
+                        <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />
+                        <Text text="{= ${roleRightsView>sapSystemId} ? (${roleRightsView>sapSystemId} + (${roleRightsView>sapClient} ? '/' + ${roleRightsView>sapClient} : '')) : '-' }" />
+                        <ObjectStatus
+                            text="{= ${roleRightsView>status} || 'ACTIVE' }"
+                            state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>validFrom} || '-' }" />
+                        <Text text="{= ${roleRightsView>validTo} || '-' }" />
+                        <Text text="{= ${roleRightsView>grantedBy} || '-' }" />
+                        <Text text="{= ${roleRightsView>revokedBy} || '-' }" />
+                        <Button
+                            text="{i18n>roleRightsBtnInspect}"
+                            icon="sap-icon://search"
+                            press=".onInspectUserRole" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

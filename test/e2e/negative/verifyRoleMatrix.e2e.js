@@ -12,7 +12,8 @@
  * UI (Playwright): for each role user, each module's blocked write button is disabled with its message and each
  * allowed one is enabled. A page the user may not open (srv/auth/permissions.json "routes", audit step 5) sends the
  * user back to the dashboard before the page sends any request to its service; the side navigation shows only the
- * sections the user may open, and the dashboard hides tiles of closed pages and disables closed create entries.
+ * sections the user may open, the dashboard hides tiles of closed pages and disables closed create entries, and
+ * dashboard metrics are not requested without the purchase-order read route.
  */
 
 const { basicAuth } = require('../support/basicAuth');
@@ -23,10 +24,10 @@ const { openSession, openHash } = require('../support/screenCheck');
 const { routeAccess } = require('../../../srv/auth/permissions');
 
 const ROUTE_ROLES = Object.fromEntries(routeAccess().map((r) => [r.route, r.roles]));
-const mayOpen = (user, route) => USERS[user].roles.includes('Admin') || ROUTE_ROLES[route].length === 0 ||
+const mayOpen = (user, route) => ROUTE_ROLES[route].length === 0 ||
     USERS[user].roles.some((r) => ROUTE_ROLES[route].includes(r));
 
-const ROLE_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
+const ROLE_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
 
 // Reads every module must allow for a Viewer (role check passed = not 401/403).
 const VIEWER_READS = [
@@ -73,7 +74,7 @@ const UI_ROLES = {
     Warehouse: ['WarehouseClerk', 'WarehouseManager'],
     Maintenance: ['MaintenanceUser']
 };
-const UI_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
+const UI_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
 
 const rolesOf = (user) => USERS[user].roles;
 
@@ -132,7 +133,11 @@ async function verifyRoleMatrix(options = {}) {
         record(`API reads: Viewer passes the role check on ${VIEWER_READS.length} module reads`, readErrs);
 
         const logsOnly = await call(server, 'test-logs-reader', 'POST', '/odata/v4/purchase-order/createPurchaseOrder', {});
-        record('API SapLogsReader-only user cannot read or write business modules', isRoleRefusal(logsOnly) && isRoleRefusal(await call(server, 'test-logs-reader', 'GET', '/odata/v4/sales-order/getSalesOrderMetrics()')) ? [] : [`HTTP ${logsOnly.status}`]);
+        const logsMetrics = await call(server, 'test-logs-reader', 'GET', '/odata/v4/purchase-order/getDashboardMetrics()');
+        const logsSalesMetrics = await call(server, 'test-logs-reader', 'GET', '/odata/v4/sales-order/getSalesOrderMetrics()');
+        record('API SapLogsReader-only user cannot read or write business modules',
+            isRoleRefusal(logsOnly) && isRoleRefusal(logsMetrics) && isRoleRefusal(logsSalesMetrics)
+                ? [] : [`purchase-order write HTTP ${logsOnly.status}; dashboard metrics HTTP ${logsMetrics.status}; sales metrics HTTP ${logsSalesMetrics.status}`]);
 
         if (!options.apiOnly) {
             for (const user of UI_USERS) {
@@ -180,6 +185,7 @@ async function verifyRoleMatrix(options = {}) {
                         if (may && c.strip && state.strip) errs.push(`${c.hash}: permission banner shown to a user with the role`);
                         if (may && !c.strip && !c.blockedOnly && !state.enabled) errs.push(`${c.hash}: ${c.control} disabled for a user with the role`);
                     }
+                    requests.length = 0;
                     await openHash(session, 'dashboard');
                     const dash = await session.page.evaluate(([nav, tiles, create]) => {
                         const Element = window.sap.ui.require('sap/ui/core/Element');
@@ -192,7 +198,15 @@ async function verifyRoleMatrix(options = {}) {
                         });
                         const logs = find('sideNavSapLogs');
                         const admin = find('sideNavAdministration');
+                        const roleRights = find('sideNavRoleRights');
                         out.sapLogsNav = !!(logs && admin && admin.getVisible() && logs.getVisible());
+                        out.roleRightsNav = !!(roleRights && admin && admin.getVisible() && roleRights.getVisible());
+                        const metricsNotice = find('dashboardMetricsError');
+                        out.metricsNotice = metricsNotice ? {
+                            visible: metricsNotice.getVisible(),
+                            type: metricsNotice.getType(),
+                            text: metricsNotice.getText()
+                        } : null;
                         return out;
                     }, [NAV_SECTIONS, DASHBOARD_TILES, DASHBOARD_CREATE]);
                     for (const [id, section] of Object.entries(NAV_SECTIONS)) {
@@ -204,6 +218,16 @@ async function verifyRoleMatrix(options = {}) {
                     }
                     const logsExpected = rolesOf(user).some((r) => ['Admin', 'SapLogsReader'].includes(r));
                     if (dash.sapLogsNav !== logsExpected) errs.push(`navigation SAP Logs: visible=${dash.sapLogsNav}, expected ${logsExpected}`);
+                    const roleRightsExpected = mayOpen(user, 'roleRights');
+                    if (dash.roleRightsNav !== roleRightsExpected) errs.push(`navigation Roles & Rights: visible=${dash.roleRightsNav}, expected ${roleRightsExpected}`);
+                    if (!mayOpen(user, 'purchaseOrders')) {
+                        const metricsRequests = requests.filter((u) => u.includes('/odata/v4/purchase-order/getDashboardMetrics('));
+                        if (metricsRequests.length) errs.push(`dashboard metrics requested without purchase-order route access: ${metricsRequests.length} request(s)`);
+                        if (!dash.metricsNotice || !dash.metricsNotice.visible || dash.metricsNotice.type !== 'Information' ||
+                            !/role does not allow access/i.test(dash.metricsNotice.text)) {
+                            errs.push(`dashboard metrics notice is not informational for the restricted role: ${JSON.stringify(dash.metricsNotice)}`);
+                        }
+                    }
                 } finally {
                     await session.close();
                 }

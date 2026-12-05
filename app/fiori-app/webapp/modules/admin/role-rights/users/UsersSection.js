@@ -1,0 +1,99 @@
+sap.ui.define([], function () {
+    "use strict";
+
+    function createUsersSection(options) {
+        options = options || {};
+        var RoleRightsService = options.RoleRightsService;
+
+        function readPrincipal(oCtrl, oModel) {
+            if (typeof oCtrl._readInputValue === "function") {
+                return oCtrl._readInputValue(oModel, "/userForm/principalId", "inputPrincipalId");
+            }
+            return String(oModel.getProperty("/userForm/principalId") || "").trim();
+        }
+
+        return {
+            onLookupPrincipal: function (mOptions) {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sPrincipalId = readPrincipal(this, oModel);
+                if (!sPrincipalId || sPrincipalId === "*" || sPrincipalId.toLowerCase() === "anonymous") {
+                    this._setNotice("Error", this._text("roleRightsErrPrincipalRequired", "Enter a principal ID (such as an external user UUID, sub, or user ID; cannot be blank, '*', or 'anonymous')."));
+                    return Promise.resolve(false);
+                }
+                var bKeepNotice = Boolean(mOptions && mOptions.keepNotice);
+                var that = this;
+                return this._runBusy(function () {
+                    return RoleRightsService.getPrincipalAssignments(sPrincipalId).then(function (oResult) {
+                        var aRoles = (oResult && Array.isArray(oResult.roles)) ? oResult.roles : [];
+                        var aScopes = (oResult && Array.isArray(oResult.scopes)) ? oResult.scopes : [];
+                        oModel.setProperty("/selectedPrincipal", {
+                            principalId: (oResult && oResult.principalId) || sPrincipalId,
+                            roles: aRoles.map(function (sRole) { return { roleCode: sRole }; }),
+                            scopes: aScopes
+                        });
+                        if (!bKeepNotice) {
+                            that._clearNotice();
+                        }
+                        return true;
+                    });
+                });
+            },
+
+            onInspectUserRole: function (oEvent) {
+                var oCtx = oEvent && oEvent.getSource && oEvent.getSource().getBindingContext("roleRightsView");
+                var sPrincipalId = oCtx ? String(oCtx.getProperty("principalId") || "").trim() : "";
+                if (!sPrincipalId) {
+                    return Promise.resolve(false);
+                }
+                this.getView().getModel("roleRightsView").setProperty("/userForm/principalId", sPrincipalId);
+                return this.onLookupPrincipal();
+            },
+
+            onAssignUserRole: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sPrincipalId = readPrincipal(this, oModel);
+                var sRoleCode = String(oModel.getProperty("/userForm/roleCode") || "").trim();
+                if (!sPrincipalId || sPrincipalId === "*" || sPrincipalId.toLowerCase() === "anonymous" || !sRoleCode) {
+                    this._setNotice("Error", this._text("roleRightsErrUserRoleInput", "Principal ID and role code are required."));
+                    return Promise.resolve(false);
+                }
+                var that = this;
+                return this._runMutation(function () {
+                    return RoleRightsService.assignUserRole({ principalId: sPrincipalId, roleCode: sRoleCode });
+                }, this._text("roleRightsMsgUserRoleAssigned", "Role assigned to principal."), { delegatedAllowed: true }).then(function (bOk) {
+                    if (bOk) {
+                        return that.onLookupPrincipal({ keepNotice: true });
+                    }
+                    return false;
+                });
+            },
+
+            onRevokeUserRole: function (oEvent) {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sPrincipalId = String(oModel.getProperty("/selectedPrincipal/principalId") || readPrincipal(this, oModel) || "").trim();
+                var oCtx = oEvent && oEvent.getSource && oEvent.getSource().getBindingContext("roleRightsView");
+                var sRoleCode = oCtx ? String(oCtx.getProperty("roleCode") || "").trim() : String(oModel.getProperty("/userForm/roleCode") || "").trim();
+                if (!sPrincipalId || !sRoleCode) {
+                    this._setNotice("Error", this._text("roleRightsErrUserRoleInput", "Principal ID and role code are required."));
+                    return Promise.resolve(false);
+                }
+                var that = this;
+                return this._runMutation(function () {
+                    return RoleRightsService.revokeUserRole({ principalId: sPrincipalId, roleCode: sRoleCode });
+                }, this._text("roleRightsMsgUserRoleRevoked", "Role revoked from principal."), { delegatedAllowed: true }).then(function (bOk) {
+                    if (bOk) {
+                        return that.onLookupPrincipal({ keepNotice: true });
+                    }
+                    return false;
+                });
+            }
+        };
+    }
+
+    var isNode = typeof module !== "undefined" && module.exports;
+    var oExports = { createUsersSection: createUsersSection };
+    if (isNode) {
+        module.exports = oExports;
+    }
+    return oExports;
+});

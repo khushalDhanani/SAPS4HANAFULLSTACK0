@@ -165,6 +165,30 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             expect(AuthService.getModel().getProperty('/savedUsername')).toBe('CB9980000001');
         });
 
+        test('sends SAP password exactly as entered', async () => {
+            mockODataClient.post.mockResolvedValue({
+                authenticated: true,
+                username: 'CB9980000001',
+                token: null
+            });
+            const password = '  ValidPassword123!  ';
+
+            await AuthService.login('CB9980000001', password, false);
+
+            expect(mockODataClient.post).toHaveBeenCalledWith('/odata/v4/auth/login', {
+                username: 'CB9980000001',
+                password
+            });
+        });
+
+        test('rejects an all-whitespace password without sending a login request', async () => {
+            await expect(AuthService.login('CB9980000001', '   ', false)).rejects.toMatchObject({
+                code: 'REQUIRED_FIELDS'
+            });
+
+            expect(mockODataClient.post).not.toHaveBeenCalled();
+        });
+
         test('when rememberMe is false, session is in sessionStorage, localStorage has NO token and NO username hint', async () => {
             const validToken = createJwt({ exp: Math.floor(Date.now() / 1000) + 3600, user_name: 'KHUSHAL' });
             mockODataClient.post.mockResolvedValue({

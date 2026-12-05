@@ -61,13 +61,21 @@ sap.ui.define([], function () {
                 return AuthService.hasAnyRole(["Admin", "SapLogsReader"]);
             },
 
+            canOpenAdminNav: function () {
+                return AuthService.hasAnyRole(["Admin", "SapLogsReader", "SecurityAdmin", "SecurityAuditor", "BusinessAdmin"]);
+            },
+
             onSideNavItemPress: function (oEvent) {
                 var oItem = oEvent.getParameter("item");
                 if (!oItem.getSelectable()) {
                     return;
                 }
                 var sKey = oItem.getKey();
-                this.getOwnerComponent().getRouter().navTo("dashboard", sKey === "overview" ? {} : { section: sKey });
+                if (sKey === "role-rights") {
+                    this.getOwnerComponent().getRouter().navTo("roleRights");
+                } else {
+                    this.getOwnerComponent().getRouter().navTo("dashboard", sKey === "overview" ? {} : { section: sKey });
+                }
                 if (Device.system.phone) {
                     this.byId("appToolPage").setSideExpanded(false);
                 }

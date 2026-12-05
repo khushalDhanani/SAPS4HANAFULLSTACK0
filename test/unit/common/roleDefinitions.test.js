@@ -73,4 +73,56 @@ describe('Unit: CDS roles match xs-security.json', () => {
     }
     expect(otherMaintenanceUserRefs).toEqual([]);
   });
+
+  test('SecurityAdmin, SecurityAuditor, and BusinessAdmin have separate XSUAA definitions and enforce AuthorizationService boundaries', () => {
+    const scopeNames = xsSecurity.scopes.map((s) => s.name);
+    expect(scopeNames).toContain('$XSAPPNAME.SecurityAdmin');
+    expect(scopeNames).toContain('$XSAPPNAME.SecurityAuditor');
+    expect(scopeNames).toContain('$XSAPPNAME.BusinessAdmin');
+
+    const adminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'Admin');
+    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
+    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAuditor');
+    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.BusinessAdmin');
+
+    const secAdminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'SecurityAdmin');
+    expect(secAdminTemplate['scope-references']).toEqual(['$XSAPPNAME.SecurityAdmin', '$XSAPPNAME.SecurityAuditor']);
+    expect(secAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.Admin');
+    expect(secAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.BusinessAdmin');
+
+    const secAuditorTemplate = xsSecurity['role-templates'].find((r) => r.name === 'SecurityAuditor');
+    expect(secAuditorTemplate['scope-references']).toEqual(['$XSAPPNAME.SecurityAuditor']);
+    expect(secAuditorTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
+
+    const bizAdminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'BusinessAdmin');
+    expect(bizAdminTemplate['scope-references']).toEqual(['$XSAPPNAME.BusinessAdmin']);
+    expect(bizAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
+    expect(bizAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.Admin');
+
+    const secAdminCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_SecurityAdmin');
+    expect(secAdminCollection['role-template-references']).toEqual(['$XSAPPNAME.SecurityAdmin']);
+    const secAuditorCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_SecurityAuditor');
+    expect(secAuditorCollection['role-template-references']).toEqual(['$XSAPPNAME.SecurityAuditor']);
+    const bizAdminCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_BusinessAdmin');
+    expect(bizAdminCollection['role-template-references']).toEqual(['$XSAPPNAME.BusinessAdmin']);
+
+    expect(definitions.AuthorizationService['@requires']).toEqual(['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']);
+    const delegatedActions = new Set([
+      'AuthorizationService.assignUserRole',
+      'AuthorizationService.revokeUserRole',
+      'AuthorizationService.setRoleScope',
+      'AuthorizationService.removeRoleScope',
+      'AuthorizationService.setUserScope',
+      'AuthorizationService.removeUserScope'
+    ]);
+    for (const [name, def] of Object.entries(definitions)) {
+      if (name.startsWith('AuthorizationService.') && def.kind === 'action') {
+        if (delegatedActions.has(name)) {
+          expect(def['@requires']).toEqual(['SecurityAdmin', 'BusinessAdmin']);
+        } else {
+          expect(def['@requires']).toEqual('SecurityAdmin');
+        }
+      }
+    }
+  });
 });

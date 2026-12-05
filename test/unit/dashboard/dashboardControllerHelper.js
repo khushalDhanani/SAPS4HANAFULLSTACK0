@@ -63,14 +63,19 @@ const initDashboardController = () => {
     return DashboardControllerClass;
 };
 
-const makeController = (oViewModel) => {
+const makeController = (oViewModel, bCanReadDashboardMetrics = true) => {
     const Controller = initDashboardController();
     const controller = new Controller();
     controller.getView = () => ({
         getModel: (name) => (name === 'dashboardView' ? oViewModel : null),
         setModel: jest.fn()
     });
-    controller.getOwnerComponent = () => ({ getRouter: () => mockRouter, getModel: () => null });
+    controller.getOwnerComponent = () => ({
+        getRouter: () => mockRouter,
+        getModel: (name) => name === 'auth' && typeof bCanReadDashboardMetrics === 'boolean'
+            ? { getProperty: (path) => path === '/route/purchaseOrders' ? bCanReadDashboardMetrics : undefined }
+            : null
+    });
     return controller;
 };
 

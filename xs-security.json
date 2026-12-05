@@ -42,6 +42,18 @@
     {
       "name": "$XSAPPNAME.MaintenanceUser",
       "description": "Create maintenance notifications and read PM notification value helps"
+    },
+    {
+      "name": "$XSAPPNAME.SecurityAdmin",
+      "description": "Administer authorization roles, rights, scopes, policies, and principal assignments"
+    },
+    {
+      "name": "$XSAPPNAME.SecurityAuditor",
+      "description": "Read-only access to authorization roles, rights, policies, and audit logs"
+    },
+    {
+      "name": "$XSAPPNAME.BusinessAdmin",
+      "description": "Delegated administration of non-privileged business roles and organizational scopes"
     }
   ],
   "attributes": [
@@ -157,6 +169,28 @@
         "$XSAPPNAME.Viewer",
         "$XSAPPNAME.MaintenanceUser"
       ]
+    },
+    {
+      "name": "SecurityAdmin",
+      "description": "Security and authorization governance administration",
+      "scope-references": [
+        "$XSAPPNAME.SecurityAdmin",
+        "$XSAPPNAME.SecurityAuditor"
+      ]
+    },
+    {
+      "name": "SecurityAuditor",
+      "description": "Read-only audit and inspection of authorization policies",
+      "scope-references": [
+        "$XSAPPNAME.SecurityAuditor"
+      ]
+    },
+    {
+      "name": "BusinessAdmin",
+      "description": "Delegated business-role and organizational scope administration",
+      "scope-references": [
+        "$XSAPPNAME.BusinessAdmin"
+      ]
     }
   ],
   "role-collections": [
@@ -228,6 +262,27 @@
       "description": "SAP S/4HANA Full-Stack: maintenance notification creation",
       "role-template-references": [
         "$XSAPPNAME.MaintenanceUser"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_SecurityAdmin",
+      "description": "SAP S/4HANA Full-Stack: security and authorization governance administration",
+      "role-template-references": [
+        "$XSAPPNAME.SecurityAdmin"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_SecurityAuditor",
+      "description": "SAP S/4HANA Full-Stack: read-only authorization and audit inspection",
+      "role-template-references": [
+        "$XSAPPNAME.SecurityAuditor"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_BusinessAdmin",
+      "description": "SAP S/4HANA Full-Stack: delegated business role and scope administration",
+      "role-template-references": [
+        "$XSAPPNAME.BusinessAdmin"
       ]
     }
   ],

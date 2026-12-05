@@ -1,0 +1,138 @@
+namespace saps4hana.authorization;
+
+/** Application role catalog; this model does not replace XSUAA role assignment. */
+entity Role {
+    key code    : String(80);
+    description : String(255);
+}
+
+entity Module {
+    key code : String(40);
+}
+
+/** CAP service or service action named by the existing permission source. */
+entity Resource {
+    key code : String(180);
+    module   : Association to Module;
+    kind     : String(20);
+}
+
+/** Permission catalog for future local role-right administration. */
+entity Right {
+    key code    : String(120);
+    operation   : String(20);
+    module      : Association to Module;
+    description : String(255);
+}
+
+/** A role may contain a right once. */
+entity RoleRight {
+    key role  : Association to Role;
+    key right : Association to Right;
+}
+
+/** A permission may apply to one or more CAP resources. */
+entity RightResource {
+    key right    : Association to Right;
+    key resource : Association to Resource;
+}
+
+/**
+ * Hybrid provenance, system/client identity, validity window, status, and grant/revoke audit
+ * metadata shared across user role assignments and organizational scope grants/overrides.
+ */
+aspect HybridAssignmentProvenance {
+    source       : String(20) default 'MANUAL';  // SAP_SYNC | MANUAL
+    sapSystemId  : String(20) default '';        // SAP SID (e.g. DS4) for SAP_SYNC rows
+    sapClient    : String(10) default '';        // SAP client (e.g. 220) for SAP_SYNC rows
+    status       : String(20) default 'ACTIVE';  // ACTIVE | REVOKED | EXPIRED
+    validFrom    : Timestamp;
+    validTo      : Timestamp;
+    grantedAt    : Timestamp;
+    grantedBy    : String(255);
+    grantReason  : String(255);
+    revokedAt    : Timestamp;
+    revokedBy    : String(255);
+    revokeReason : String(255);
+    lastSyncedAt : Timestamp;
+}
+
+/**
+ * Hybrid principal-to-role assignments with source differentiation (SAP_SYNC vs MANUAL) and
+ * non-destructive lifecycle history.
+ */
+entity UserRole : HybridAssignmentProvenance {
+    key id           : UUID;
+    principalId      : String(255) not null;
+    role             : Association to Role not null;
+    externalRoleName : String(80) default ''; // SAP PFCG AGR_NAME when source='SAP_SYNC'
+}
+
+/** Organizational scope defaults mapped to a role (e.g., PLANT, WAREHOUSE) with hybrid history. */
+entity RoleScope : HybridAssignmentProvenance {
+    key id    : UUID;
+    role      : Association to Role not null;
+    dimension : String(30) not null;
+    code      : String(20) not null;
+}
+
+/** Direct organizational scope overrides assigned to a canonical principal with hybrid history. */
+entity UserScope : HybridAssignmentProvenance {
+    key id      : UUID;
+    principalId : String(255) not null;
+    dimension   : String(30) not null;
+    code        : String(20) not null;
+}
+
+/** Policy configuration metadata and version tracking for role-rights governance. */
+entity AuthorizationPolicy {
+    key code    : String(80);
+    mode        : String(30);   // legacy | shadow | enforce
+    active      : Boolean;
+    version     : String(40);
+    description : String(255);
+    updatedAt   : Timestamp;
+    updatedBy   : String(255);
+}
+
+/**
+ * Four-eyes approval request queue for security-sensitive authorization changes
+ * (privileged roles, security rights/resources, and authorization policy mode).
+ */
+entity AuthorizationChangeRequest {
+    key id               : UUID;
+    actionType           : String(60) not null;
+    status               : String(30) not null default 'PENDING_APPROVAL'; // PENDING_APPROVAL | APPROVED | REJECTED
+    targetPrincipalId    : String(255) default '';
+    targetRoleCode       : String(80) default '';
+    targetRightCode      : String(120) default '';
+    targetResourceCode   : String(180) default '';
+    targetPolicyCode     : String(80) default '';
+    payload              : LargeString not null;
+    sensitivityReason    : String(255);
+    requestedAt          : Timestamp not null;
+    requestedBy          : String(255) not null;
+    requestedPrincipalId : String(255) default '';
+    requestReason        : String(255);
+    decidedAt            : Timestamp;
+    decidedBy            : String(255);
+    decidedPrincipalId   : String(255);
+    decisionReason       : String(255);
+}
+
+/** Append-only sanitized audit log for shadow-mode comparisons and admin policy events. */
+entity AuthorizationAuditLog {
+    key id         : UUID;
+    occurredAt     : Timestamp;
+    channel        : String(30);   // shadow | admin | engine
+    eventType      : String(40);   // decision | mismatch | role_change | policy_change | approval_requested | approval_decision | sod_denied
+    principalId    : String(255);
+    actor          : String(255);
+    resource       : String(180);
+    operation      : String(30);
+    decision       : String(20);   // ALLOW | DENY | UNRESOLVED
+    legacyDecision : String(20);   // ALLOW | DENY | NOT_EVALUATED
+    matched        : Boolean;
+    reason         : String(255);
+    details        : LargeString;
+}

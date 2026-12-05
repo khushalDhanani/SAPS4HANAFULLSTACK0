@@ -4,6 +4,7 @@ const cds = require('@sap/cds');
 const aiClient = require('../common/aiClient');
 const getLogger = require('../common/logger');
 const { readRoles } = require('../auth/permissions');
+const { authorizeExpressRequest } = require('../auth/authorization/capEnforcer');
 
 const logger = getLogger('ai-service');
 const MAX_QUESTION_LENGTH = aiClient.num('AI_MAX_QUESTION_LENGTH', 8000);
@@ -112,9 +113,14 @@ async function streamHandler(req, res) {
     logger.warn('streamHandler: rejected unauthenticated request');
     return res.status(401).json({ error: 'Unauthorized' });
   }
-  if (!isAuthorized(user)) {
-    logger.warn(`streamHandler: rejected unauthorized user ${user.id} (lacks operational role)`);
-    return res.status(403).json({ error: 'Forbidden' });
+  const authResult = await authorizeExpressRequest({
+    req: { ...req, user },
+    res,
+    resource: 'AIService',
+    operation: 'read'
+  });
+  if (!authResult.allowed) {
+    return;
   }
 
   let input;

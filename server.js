@@ -18,6 +18,7 @@ require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
+const { authorizeCapRequest } = require('./srv/auth/authorization/capEnforcer');
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
@@ -173,18 +174,21 @@ cds.on('bootstrap', (app) => {
     });
 });
 
-// Ensure CAP service request context inherits verified user from Express in local development
+// Propagate verified Express users in non-production and enforce active DB authorization
+// (RoleRight / RightResource and populated DB scopes) at every CAP service/action boundary.
 cds.on('serving', (srv) => {
-    if (process.env.NODE_ENV !== 'production') {
-        srv.prepend(() => {
-            srv.before('*', (req) => {
+    if (!(srv instanceof cds.ApplicationService)) return;
+    srv.prepend(() => {
+        srv.before('*', async (req) => {
+            if (process.env.NODE_ENV !== 'production') {
                 const rawReq = req._?.req;
                 if (rawReq?.user && (!req.user || req.user._is_anonymous)) {
                     req.user = rawReq.user;
                 }
-            });
+            }
+            await authorizeCapRequest({ srv, req });
         });
-    }
+    });
 });
 
 // Finding DEBT-02 (Boundary 2 - CAP Protocol Middleware Chain):

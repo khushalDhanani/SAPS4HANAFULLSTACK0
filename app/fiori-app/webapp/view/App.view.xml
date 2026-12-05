@@ -24,10 +24,11 @@
                         <tnt:NavigationListItem id="sideNavSD" key="sd" icon="sap-icon://sales-order" text="{i18n>tabSDTitle}" tooltip="{i18n>tabSDTooltip}" visible="{auth>/section/sd}" />
                         <tnt:NavigationListItem id="sideNavEWM" key="ewm" icon="sap-icon://inventory" text="{i18n>tabEWMTitle}" tooltip="{i18n>tabEWMTooltip}" visible="{auth>/section/ewm}" />
                         <tnt:NavigationListItem id="sideNavPM" key="pm" icon="sap-icon://wrench" text="{i18n>tabPMTitle}" tooltip="{i18n>tabPMTooltip}" visible="{auth>/section/pm}" />
-                        <tnt:NavigationListItem id="sideNavAdministration" icon="sap-icon://group" text="{i18n>tabAdminTitle}" tooltip="{i18n>tabAdminTooltip}" selectable="false" visible="{path: 'auth>/user/scopes', formatter: '.canReadLogs'}">
+                        <tnt:NavigationListItem id="sideNavAdministration" icon="sap-icon://group" text="{i18n>tabAdminTitle}" tooltip="{i18n>tabAdminTooltip}" selectable="false" visible="{path: 'auth>/user/scopes', formatter: '.canOpenAdminNav'}">
                             <tnt:items>
                                 <tnt:NavigationListItem id="sideNavUserMaster" key="user-master" text="{i18n>tabUserMasterTitle}" tooltip="{i18n>tabUserMasterTooltip}" visible="{path: 'auth>/user/scopes', formatter: '.isAdmin'}" />
-                                <tnt:NavigationListItem id="sideNavSapLogs" key="sap-logs" icon="sap-icon://log" text="{i18n>tabSapLogsTitle}" tooltip="{i18n>tabSapLogsTooltip}" />
+                                <tnt:NavigationListItem id="sideNavSapLogs" key="sap-logs" icon="sap-icon://log" text="{i18n>tabSapLogsTitle}" tooltip="{i18n>tabSapLogsTooltip}" visible="{path: 'auth>/user/scopes', formatter: '.canReadLogs'}" />
+                                <tnt:NavigationListItem id="sideNavRoleRights" key="role-rights" icon="sap-icon://role" text="{i18n>tabRoleRightsTitle}" tooltip="{i18n>tabRoleRightsTooltip}" visible="{auth>/section/admin}" />
                             </tnt:items>
                         </tnt:NavigationListItem>
                     </tnt:NavigationList>

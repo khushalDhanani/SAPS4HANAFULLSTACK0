@@ -320,6 +320,11 @@
           "name": "createMaintenanceNotification",
           "pattern": "pm/maintenance-notifications/create",
           "target": "TargetCreateMaintenanceNotification"
+        },
+        {
+          "name": "roleRights",
+          "pattern": "admin/role-rights",
+          "target": "TargetRoleRights"
         }
       ],
       "targets": {
@@ -435,6 +440,11 @@
           "id": "createMaintenanceNotification",
           "name": "CreateMaintenanceNotification",
           "path": "saps4hana.fiori.modules.pm.maintenance-notification.view"
+        },
+        "TargetRoleRights": {
+          "id": "roleRights",
+          "name": "RoleRights",
+          "path": "saps4hana.fiori.modules.admin.role-rights.view"
         }
       }
     }
