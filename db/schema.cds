@@ -28,4 +28,4 @@ using from './admin/password-expiry';
 using from './pm/maintenance-notification';
 
 // Local authorization metadata; runtime authorization remains XSUAA/CAP-driven.
-using from './security/authorization';
+using from './auth/authorization-schema';

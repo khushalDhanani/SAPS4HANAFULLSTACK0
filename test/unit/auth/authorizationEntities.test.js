@@ -69,4 +69,34 @@ describe('authorization metadata CDS model', () => {
       target: 'saps4hana.authorization.Resource'
     });
   });
+
+  test('defines role/user scope, policy metadata, and audit log entities', () => {
+    const roleScope = definitions['saps4hana.authorization.RoleScope'];
+    const userScope = definitions['saps4hana.authorization.UserScope'];
+    const policy = definitions['saps4hana.authorization.AuthorizationPolicy'];
+    const auditLog = definitions['saps4hana.authorization.AuthorizationAuditLog'];
+
+    expect(roleScope.elements.role).toMatchObject({
+      key: true,
+      type: 'cds.Association',
+      target: 'saps4hana.authorization.Role'
+    });
+    expect(roleScope.elements.dimension).toMatchObject({ key: true, type: 'cds.String', length: 30 });
+    expect(roleScope.elements.code).toMatchObject({ key: true, type: 'cds.String', length: 20 });
+
+    expect(userScope.elements.principalId).toMatchObject({ key: true, type: 'cds.String', length: 255 });
+    expect(userScope.elements.dimension).toMatchObject({ key: true, type: 'cds.String', length: 30 });
+    expect(userScope.elements.code).toMatchObject({ key: true, type: 'cds.String', length: 20 });
+
+    expect(policy.elements.code).toMatchObject({ key: true, type: 'cds.String', length: 80 });
+    expect(policy.elements.mode).toMatchObject({ type: 'cds.String', length: 30 });
+    expect(policy.elements.active).toMatchObject({ type: 'cds.Boolean' });
+    expect(policy.elements.version).toMatchObject({ type: 'cds.String', length: 40 });
+
+    expect(auditLog.elements.id).toMatchObject({ key: true, type: 'cds.UUID' });
+    expect(auditLog.elements.occurredAt).toMatchObject({ type: 'cds.Timestamp' });
+    expect(auditLog.elements.channel).toMatchObject({ type: 'cds.String', length: 30 });
+    expect(auditLog.elements.decision).toMatchObject({ type: 'cds.String', length: 20 });
+    expect(auditLog.elements.matched).toMatchObject({ type: 'cds.Boolean' });
+  });
 });
