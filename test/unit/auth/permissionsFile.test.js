@@ -38,6 +38,7 @@ describe('srv/auth/permissions.json validation', () => {
     ['an action without backend actions', { ...valid, actions: { x: { module: 'mm', roles: ['Viewer'] } } }, /backend is required/],
     ['a service with an unknown read role', { ...valid, services: { S: { module: 'mm', read: ['Everyone'] } } }, /known app roles/],
     ['no services', { actions: {} }, /"actions" and "services" are required/],
+    ['an action with a non-boolean ui flag', { ...valid, actions: { x: { module: 'mm', roles: ['Viewer'], backend: ['S.a'], ui: 'no' } } }, /ui must be true or false/],
     ['no routes', { actions: valid.actions, services: valid.services }, /"routes" is required/],
     ['an open route naming a service', withRoute({ open: true, service: 'PurchaseOrderService' }), /is open and names no service/],
     ['a route with an unknown service', withRoute({ section: 'mm', service: 'NoSuchService' }), /must name a service with read roles/],

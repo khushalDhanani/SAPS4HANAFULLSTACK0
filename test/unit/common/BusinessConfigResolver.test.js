@@ -1,5 +1,7 @@
 'use strict';
 
+const cds = require('@sap/cds');
+
 const fs = require('fs');
 const path = require('path');
 const businessConfigResolver = require('../../../srv/common/BusinessConfigResolver');
@@ -256,6 +258,28 @@ describe('Unit: BusinessConfigResolver (Hardened)', () => {
       expect(resolver.getCacheEntry('1120', 'W01', resolver.FLOW_REQUIRED_FIELDS['delivery'], 'delivery')).toBeTruthy();
       await resolver.resolve({ plant: '1120', warehouse: 'W01', flow: 'delivery' }); // served from cache
       expect(sap).toHaveBeenCalledTimes(2);
+    });
+
+    // Audit 2026-12-04, L2: the values are read with the signed-in user's own SAP credentials, so the cache is per
+    // SAP user session; one user's read never answers another user.
+    test('cache is kept per SAP user session: user A\'s entry answers A again but never user B', async () => {
+      const sap = jest.fn().mockResolvedValue(customizingW01);
+      const resolver = new BusinessConfigResolver({ sapCustomizing: sap, ttlMs: 60000 });
+      const asUser = (id) => { cds.context = { user: { id, sapSessionId: `sid-${id}` } }; };
+      try {
+        asUser('USERA');
+        await resolver.resolve({ plant: '1120', warehouse: 'W01', flow: 'delivery' });
+        await resolver.resolve({ plant: '1120', warehouse: 'W01', flow: 'delivery' });
+        expect(sap).toHaveBeenCalledTimes(1);
+        asUser('USERB');
+        await resolver.resolve({ plant: '1120', warehouse: 'W01', flow: 'delivery' });
+        expect(sap).toHaveBeenCalledTimes(2);
+        expect(resolver.getCacheSize()).toBe(2);
+        resolver.invalidate('1120');
+        expect(resolver.getCacheSize()).toBe(0);
+      } finally {
+        cds.context = undefined;
+      }
     });
   });
 

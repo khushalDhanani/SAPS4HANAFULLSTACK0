@@ -52,7 +52,12 @@ describe('Integration: Separately Controlled SAP Integration Diagnostics (/admin
       if (auth.includes('Bearer admin-token')) {
         req.user = {
           id: 'admin-user',
-          is: (role) => role === 'Admin' || role === 'TechnicalUser'
+          is: (role) => role === 'Admin'
+        };
+      } else if (auth.includes('Bearer technical-token')) {
+        req.user = {
+          id: 'technical-user',
+          is: (role) => role === 'TechnicalUser'
         };
       } else if (auth.includes('Bearer viewer-token')) {
         req.user = {
@@ -110,6 +115,16 @@ describe('Integration: Separately Controlled SAP Integration Diagnostics (/admin
         error: 'FORBIDDEN',
         requiredRole: 'Admin'
       });
+      expect(mockDiagnosticsRunner).not.toHaveBeenCalled();
+    });
+
+    // Audit 2026-12-04, L3: no role source defines TechnicalUser, so it opens nothing.
+    it('rejects a user holding only a TechnicalUser role with 403', async () => {
+      const res = await get('/admin/diagnostics/sap', {
+        Authorization: 'Bearer technical-token'
+      });
+      expect(res.status).toBe(403);
+      expect(res.data).toMatchObject({ error: 'FORBIDDEN', requiredRole: 'Admin' });
       expect(mockDiagnosticsRunner).not.toHaveBeenCalled();
     });
   });

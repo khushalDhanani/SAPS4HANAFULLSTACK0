@@ -19,12 +19,18 @@ const ALL = '*';
 const LGNUM_PATTERN = /^[A-Z0-9]{1,3}$/;
 
 /**
- * Authoritative default mapping of SAP Plant (WERKS) to SAP Warehouse (LGNUM), reflecting configuration from SAP
- * table T320. Used only when a user has no warehouse attribute of their own.
+ * The seven confirmed SAP Plant (WERKS) to Warehouse (LGNUM) pairs from T320 (READ-ONLY RFC_READ_TABLE, 2026-12-04,
+ * audit L4). Used only when a user has no warehouse attribute of their own. Plant 1000 has no T320 row and is not
+ * mapped.
  */
 const DEFAULT_PLANT_TO_WAREHOUSE = Object.freeze({
+  '1110': Object.freeze(['W10']),
   '1120': Object.freeze(['W01']),
-  '1000': Object.freeze(['W01'])
+  '1130': Object.freeze(['W12']),
+  '1600': Object.freeze(['W01']),
+  '1610': Object.freeze(['W02']),
+  '1640': Object.freeze(['W05']),
+  '2100': Object.freeze(['W26'])
 });
 
 const isAdmin = (user) => Boolean(user && typeof user.is === 'function' && user.is('Admin'));

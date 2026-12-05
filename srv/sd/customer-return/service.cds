@@ -2,7 +2,7 @@
 service CustomerReturnService @(path: '/odata/v4/customer-return') {
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     entity CustomerReturns {
         key CustomerReturn                     : String(10);
             CustomerReturnType                 : String(4);
@@ -32,7 +32,7 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
     };
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     entity CustomerReturnItems {
         key CustomerReturn         : String(10);
         key CustomerReturnItem     : String(6);
@@ -59,7 +59,7 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
             GoodsMovementType      : String(3);
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getReturnMetrics() returns {
         totalReturns        : Integer;
         totalNetValue       : Decimal(15, 2);
@@ -68,13 +68,13 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
         otherReasonsCount   : Integer;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getReturnReasons() returns array of {
         ReasonCode : String(3);
         ReasonText : String(40);
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getCustomers(
         search : String,
         top    : Integer
@@ -83,7 +83,7 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
         CustomerName : String(80);
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getMaterials(
         search : String,
         top    : Integer
@@ -92,19 +92,19 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
         Material_Text : String(40);
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getPlants() returns array of {
         Plant     : String(4);
         PlantName : String(30);
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getDocumentTypes() returns array of {
         CustomerReturnType      : String(4);
         CustomerReturnType_Text : String(40);
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getReferenceDocuments(
         search : String,
         top    : Integer
@@ -119,7 +119,7 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
         DocumentDate           : Date;
     };
 
-    @(requires: ['SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     action createCustomerReturn(
         CustomerReturnType          : String(4),
         SoldToParty                 : String(10),

@@ -29,13 +29,26 @@ describe('config/role-scope.json (M7)', () => {
   test('holds the values decided on 2026-12-04', () => {
     expect(shipped.ZWM_WM_ALL).toEqual({ plants: ['*'], warehouses: ['*'] });
     expect(shipped.Z_SD_DISPATCH).toEqual({ plants: ['1120', '1130', '1600', '1610'], warehouses: ['W01', 'W02', 'W12', 'W13'] });
-    expect(shipped.Z_SD_DISPATCH_ASCL.warehouses).toEqual([]); // derived from its plants (warehouseScope)
+    // Pinned to W01 (user, 2026-12-04, audit L4): its SAP $LGNUM is empty, and deriving from its 7 plants through the
+    // corrected T320 map would widen it to 6 warehouses.
+    expect(shipped.Z_SD_DISPATCH_ASCL.warehouses).toEqual(['W01']);
     expect(shipped.Z_SALES_GROUP_L1.plants).toEqual(['*']);
     expect(shipped.Z_PM_L2_MECH).toEqual({ plants: [], warehouses: [] });
     // 2026-12-04, roles added after the AGR_1251 check: plants from their AGR_1252 org levels.
     expect(shipped.Z_PM_GROUP_L1_8202).toEqual({ plants: ['1130'], warehouses: [] });
     expect(shipped.ZSD_CREAMS).toEqual({ plants: ['1110', '1160'], warehouses: [] });
     expect(shipped.ZPP_PMREQ).toEqual({ plants: [], warehouses: [] });
+  });
+
+  test('keeps Z_SD_DISPATCH_ASCL pinned to W01 through the authenticated session scope', () => {
+    const roleScope = scopeOfRoles(['Z_SD_DISPATCH_ASCL'], shipped);
+    expect(roleScope).toEqual({
+      plants: ['1110', '1120', '1130', '1600', '1610', '1640', '2100'],
+      warehouses: ['W01']
+    });
+
+    const attr = sessionAttr({ username: 'ASCL', scope: roleScope });
+    expect(warehouseScope(nonAdmin(attr))).toEqual(['W01']);
   });
 });
 
@@ -117,10 +130,10 @@ describe('sign-in to request: the scope reaches plantScope and warehouseScope', 
     expect(warehouseScope(nonAdmin(attr))).toBeNull();
   });
 
-  test('plants without warehouses derive the warehouses from the plant map (Z_SD_DISPATCH_ASCL)', () => {
+  test('plants without an explicit warehouse derive the warehouses from the T320 map', () => {
     const attr = sessionAttr({ username: 'ASCL', scope: { plants: ['1120', '2100'], warehouses: [] } });
     expect(attr.WarehouseNumber).toBeUndefined();
-    expect(warehouseScope(nonAdmin(attr))).toEqual(['W01']);
+    expect(warehouseScope(nonAdmin(attr))).toEqual(['W01', 'W26']);
   });
 
   test('a session without a recorded scope has no Plant attribute (no plant-scoped data)', () => {

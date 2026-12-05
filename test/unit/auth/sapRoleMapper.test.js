@@ -57,7 +57,7 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
 
     describe('the shipped config/role-map.json', () => {
       const shipped = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '../../../config/role-map.json'), 'utf8'));
-      const KNOWN = ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader', 'MaintenanceUser'];
+      const KNOWN = ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader', 'MaintenanceUser'];
 
       it('loads, grants known roles only, never Admin, and always Viewer next to the functional role', () => {
         expect(loadRoleMap()).toEqual(shipped);
@@ -83,9 +83,10 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
         for (const readOnly of ['Z_SAP_BR_SALES_MANAGER', 'Z_WM_STOCK_ENGG']) {
           expect(mapRoles('U', [readOnly], shipped)).toEqual(['Viewer']);
         }
-        for (const level of ['Z_SALES_GROUP_L2', 'Z_SALES_GROUP_L3', 'ZSD_CREAMS']) {
+        for (const level of ['Z_SALES_GROUP_L2', 'Z_SALES_GROUP_L3']) {
           expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'SalesRepresentative']);
         }
+        expect(mapRoles('U', ['ZSD_CREAMS'], shipped)).toEqual(['Viewer', 'SalesRepresentativeNoBilling']);
         for (const level of ['Z_PURCHASE_GROUP_L1', 'Z_PURCHASE_GROUP_L1_101_HOD', 'Z_PURCHASE_GROUP_L2', 'Z_PURCHASE_GROUP_L3']) {
           expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'PurchasingManager']);
         }

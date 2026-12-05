@@ -6,7 +6,7 @@
 #   - username: SAP logon name, 1-40 chars, letters/digits/@._-  (case-insensitive)
 #   - roles: single role or quoted comma-list
 #   - Lines starting with # are ignored
-#   - Roles: Admin, Viewer, PurchasingManager, SalesRepresentative, SalesManager,
+#   - Roles: Admin, Viewer, PurchasingManager, SalesRepresentative, SalesRepresentativeNoBilling, SalesManager,
 #            WarehouseClerk, WarehouseManager, SapLogsReader
 #
 username,roles

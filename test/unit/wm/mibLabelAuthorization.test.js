@@ -59,9 +59,8 @@ describe('SEC-01: MIB Label Authorization & Warehouse Scope', () => {
 
     it('does NOT treat Plant attribute as warehouse number (maps via authoritative table)', () => {
       // Plant '1120' is a 4-char WERKS code; it must never be treated as a warehouse code directly.
-      // Instead, it maps via DEFAULT_PLANT_TO_WAREHOUSE: '1120' -> ['W01'].
+      // Instead, it maps via DEFAULT_PLANT_TO_WAREHOUSE (SAP T320): '1120' -> ['W01'].
       expect(DEFAULT_PLANT_TO_WAREHOUSE['1120']).toEqual(['W01']);
-      expect(DEFAULT_PLANT_TO_WAREHOUSE['1000']).toEqual(['W01']);
       const user = {
         is: () => false,
         attr: { Plant: ['1120'] }
@@ -69,6 +68,23 @@ describe('SEC-01: MIB Label Authorization & Warehouse Scope', () => {
       const scope = warehouseScope(user);
       expect(scope).toEqual(['W01']);
       expect(scope).not.toContain('1120');
+    });
+
+    it('holds only the seven SAP T320 pairs confirmed READ-ONLY on 2026-12-04; plant 1000 has none', () => {
+      expect(DEFAULT_PLANT_TO_WAREHOUSE).toEqual({
+        '1110': ['W10'],
+        '1120': ['W01'],
+        '1130': ['W12'],
+        '1600': ['W01'],
+        '1610': ['W02'],
+        '1640': ['W05'],
+        '2100': ['W26']
+      });
+      expect(DEFAULT_PLANT_TO_WAREHOUSE['1000']).toBeUndefined();
+      expect(Object.isFrozen(DEFAULT_PLANT_TO_WAREHOUSE) && Object.isFrozen(DEFAULT_PLANT_TO_WAREHOUSE['1600'])).toBe(true);
+      expect(warehouseScope({ is: () => false, attr: { Plant: ['1000'] } })).toEqual([]);
+      expect(warehouseScope({ is: () => false, attr: { Plant: ['1110', '1120', '1130', '1600', '1610', '1640', '2100'] } }))
+        .toEqual(['W10', 'W01', 'W12', 'W02', 'W05', 'W26']);
     });
 
     it('maps multiple plants via authoritative configuration mapping', () => {
