@@ -1,0 +1,224 @@
+'use strict';
+
+/**
+ * Live CAP framework-level proof of database-enforced authorization at the CAP service,
+ * action, $batch, Express streaming, and populated DB scope boundaries.
+ *
+ * Proves that revoking or modifying DB RoleRight / RightResource / RoleScope / UserScope
+ * via AuthorizationService immediately overrides static CDS @requires outcomes in live HTTP calls.
+ */
+
+const path = require('path');
+const cds = require('@sap/cds');
+const connectivity = require('@sap-cloud-sdk/connectivity');
+const httpClient = require('@sap-cloud-sdk/http-client');
+const aiClient = require('../../../srv/common/aiClient');
+const { resetSharedAuthorizationCache } = require('../../../srv/auth/authorization/authorizationCache');
+
+const ROOT = path.resolve(__dirname, '../../..');
+const { axios } = cds.test(ROOT);
+
+const NS = 'saps4hana.authorization';
+const SEC_ADMIN = { auth: { username: 'test-security-admin', password: '' }, validateStatus: () => true };
+const PURCHASING = { auth: { username: 'test-purchasing', password: '' }, validateStatus: () => true };
+const VIEWER_1120 = { auth: { username: 'test-viewer-1120', password: '' }, validateStatus: () => true };
+const CLERK_1120 = { auth: { username: 'test-clerk-1120', password: '' }, validateStatus: () => true };
+
+describe('Integration: active DB authorization enforcement at CAP boundary', () => {
+  const revokedGrants = [];
+  const unlinkedResources = [];
+  const createdRoleScopes = [];
+  const createdUserScopes = [];
+
+  beforeEach(() => {
+    jest.spyOn(connectivity, 'getDestination').mockResolvedValue({ url: 'https://s4.example.test', sapClient: '220' });
+    jest.spyOn(httpClient, 'executeHttpRequest').mockResolvedValue({
+      status: 200,
+      headers: {},
+      data: { d: { results: [] } }
+    });
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    const { DELETE } = cds.ql;
+
+    for (const [roleCode, rightCode] of revokedGrants.splice(0)) {
+      await axios.post('/odata/v4/authorization/grantRoleRight', { roleCode, rightCode }, SEC_ADMIN);
+    }
+    for (const [rightCode, resourceCode] of unlinkedResources.splice(0)) {
+      await axios.post('/odata/v4/authorization/linkRightResource', { rightCode, resourceCode }, SEC_ADMIN);
+    }
+    for (const s of createdRoleScopes.splice(0)) {
+      await axios.post('/odata/v4/authorization/removeRoleScope', s, SEC_ADMIN);
+    }
+    for (const s of createdUserScopes.splice(0)) {
+      await cds.db.run(DELETE.from(`${NS}.UserScope`).where(s));
+    }
+    resetSharedAuthorizationCache();
+  });
+
+  test('revoking DB RoleRight immediately blocks CAP reads and write actions even when @requires matches', async () => {
+    const beforeRead = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', VIEWER_1120);
+    expect(beforeRead.status).not.toBe(401);
+    expect(beforeRead.status).not.toBe(403);
+
+    const revokeRead = await axios.post(
+      '/odata/v4/authorization/revokeRoleRight',
+      { roleCode: 'Viewer', rightCode: 'PurchaseOrderService' },
+      SEC_ADMIN
+    );
+    expect(revokeRead.status).toBe(200);
+    revokedGrants.push(['Viewer', 'PurchaseOrderService']);
+
+    const afterRevokeRead = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', VIEWER_1120);
+    expect(afterRevokeRead.status).toBe(403);
+
+    const revokeWrite = await axios.post(
+      '/odata/v4/authorization/revokeRoleRight',
+      { roleCode: 'PurchasingManager', rightCode: 'mmCreatePurchaseOrder' },
+      SEC_ADMIN
+    );
+    expect(revokeWrite.status).toBe(200);
+    revokedGrants.push(['PurchasingManager', 'mmCreatePurchaseOrder']);
+
+    const afterRevokeWrite = await axios.post(
+      '/odata/v4/purchase-order/createPurchaseOrder',
+      { header: { CompanyCode: '1000', PurchasingOrganization: '1000', PurchasingGroup: '001', Supplier: '100001' }, items: [] },
+      PURCHASING
+    );
+    expect(afterRevokeWrite.status).toBe(403);
+
+    // Re-granting immediately restores access via shared cache invalidation
+    await axios.post(
+      '/odata/v4/authorization/grantRoleRight',
+      { roleCode: 'Viewer', rightCode: 'PurchaseOrderService' },
+      SEC_ADMIN
+    );
+    revokedGrants.splice(revokedGrants.findIndex(([role, rc]) => role === 'Viewer' && rc === 'PurchaseOrderService'), 1);
+
+    const restoredRead = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', VIEWER_1120);
+    expect(restoredRead.status).not.toBe(403);
+  });
+
+  test('missing RightResource link fails closed on write action even when RoleRight remains', async () => {
+    const unlinkRes = await axios.post(
+      '/odata/v4/authorization/unlinkRightResource',
+      { rightCode: 'mmCreatePurchaseOrder', resourceCode: 'PurchaseOrderService.createPurchaseOrder' },
+      SEC_ADMIN
+    );
+    expect(unlinkRes.status).toBe(200);
+    unlinkedResources.push(['mmCreatePurchaseOrder', 'PurchaseOrderService.createPurchaseOrder']);
+
+    const res = await axios.post(
+      '/odata/v4/purchase-order/createPurchaseOrder',
+      { header: { CompanyCode: '1000', PurchasingOrganization: '1000', PurchasingGroup: '001', Supplier: '100001' }, items: [] },
+      PURCHASING
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test('enforces DB rights inside OData $batch sub-requests and keeps AuthService exempt', async () => {
+    const boundary = 'batch_test_auth_1';
+    const buildBatchBody = () => [
+      `--${boundary}`,
+      'Content-Type: application/http',
+      'Content-Transfer-Encoding: binary',
+      '',
+      'GET getDashboardMetrics() HTTP/1.1',
+      '',
+      '',
+      `--${boundary}--`
+    ].join('\r\n');
+
+    const headers = { 'Content-Type': `multipart/mixed; boundary=${boundary}` };
+    const allowedBatch = await axios.post('/odata/v4/purchase-order/$batch', buildBatchBody(), {
+      ...VIEWER_1120,
+      headers
+    });
+    expect(allowedBatch.status).toBe(200);
+    expect(String(allowedBatch.data)).not.toContain('403 Forbidden');
+
+    await axios.post(
+      '/odata/v4/authorization/revokeRoleRight',
+      { roleCode: 'Viewer', rightCode: 'PurchaseOrderService' },
+      SEC_ADMIN
+    );
+    revokedGrants.push(['Viewer', 'PurchaseOrderService']);
+
+    const revokedBatch = await axios.post('/odata/v4/purchase-order/$batch', buildBatchBody(), {
+      ...VIEWER_1120,
+      headers
+    });
+    expect(revokedBatch.status).toBe(200);
+    expect(String(revokedBatch.data)).toContain('403 Forbidden');
+
+    const authInfo = await axios.get('/odata/v4/auth/getUserInfo()', VIEWER_1120);
+    expect(authInfo.status).toBe(200);
+  });
+
+  test('enforces DB AIService right on POST /ai/chat/stream Express SSE endpoint', async () => {
+    jest.spyOn(aiClient, 'chatStream').mockImplementation(async function* () {
+      yield 'hello';
+      return { model: 'test-model', finishReason: 'stop' };
+    });
+
+    const beforeRevoke = await axios.post(
+      '/ai/chat/stream',
+      { messages: [{ role: 'user', content: 'hi' }] },
+      VIEWER_1120
+    );
+    expect(beforeRevoke.status).toBe(200);
+
+    await axios.post(
+      '/odata/v4/authorization/revokeRoleRight',
+      { roleCode: 'Viewer', rightCode: 'AIService' },
+      SEC_ADMIN
+    );
+    revokedGrants.push(['Viewer', 'AIService']);
+
+    const streamSpy = jest.spyOn(aiClient, 'chatStream');
+    streamSpy.mockClear();
+    const afterRevoke = await axios.post(
+      '/ai/chat/stream',
+      { messages: [{ role: 'user', content: 'hi' }] },
+      VIEWER_1120
+    );
+    expect(afterRevoke.status).toBe(403);
+    expect(streamSpy).not.toHaveBeenCalled();
+  });
+
+  test('enforces populated DB RoleScope and UserScope boundaries before service handlers run', async () => {
+    const scopeRes = await axios.post(
+      '/odata/v4/authorization/setRoleScope',
+      { roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1130' },
+      SEC_ADMIN
+    );
+    expect(scopeRes.status).toBe(200);
+    createdRoleScopes.push({ roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1130' });
+
+    // test-clerk-1120 has runtime attr Plant=['1120'], but populated DB RoleScope restricts WarehouseClerk to 1130!
+    const deniedByDbRoleScope = await axios.post(
+      '/odata/v4/quarantine-label/listDocuments',
+      { Plant: '1120', DateFrom: '2026-11-01', DateTo: '2026-11-05' },
+      CLERK_1120
+    );
+    expect(deniedByDbRoleScope.status).toBe(403);
+    expect(deniedByDbRoleScope.data?.error?.message).toBe('Access denied by authorization scope');
+
+    // UserScope also enforces principal-level restrictions cleanly
+    const { INSERT } = cds.ql;
+    await cds.db.run(INSERT.into(`${NS}.UserScope`).entries({ principalId: 'uuid-live-user-scope', dimension: 'WAREHOUSE', code: 'W99' }));
+    createdUserScopes.push({ principalId: 'uuid-live-user-scope', dimension: 'WAREHOUSE', code: 'W99' });
+
+    const huSrv = await cds.connect.to('saps4hana.wm.HandlingUnitService');
+    const clerkUserWithUuid = new cds.User({
+      id: 'CLERK_UUID',
+      roles: ['WarehouseClerk'],
+      attr: { user_uuid: 'uuid-live-user-scope' }
+    });
+    await expect(
+      huSrv.tx({ user: clerkUserWithUuid }).send('detail', { handlingUnitExternalID: '100', warehouse: 'W01' })
+    ).rejects.toMatchObject({ code: 403, message: 'Access denied by authorization scope' });
+  });
+});

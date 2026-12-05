@@ -1,7 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
-const { AuthorizationCache } = require('./auth/authorization/authorizationCache');
+const { getSharedAuthorizationCache } = require('./auth/authorization/authorizationCache');
 const { recordAuditEvent } = require('./authorization/audit/authorizationAudit');
 const { ensureAuthorizationSqliteSchema } = require('./authorization/sqliteSchemaBootstrap');
 const {
@@ -36,7 +36,7 @@ const VALID_POLICY_MODES = new Set(['legacy', 'shadow', 'enforce']);
 
 module.exports = class AuthorizationServiceHandler extends cds.ApplicationService {
   async init() {
-    this.cache = this.cache || new AuthorizationCache();
+    this.cache = this.cache || getSharedAuthorizationCache();
     this._ensureSchema = () => {
       if (!this._schemaPromise) {
         const db = this.db || cds.db;

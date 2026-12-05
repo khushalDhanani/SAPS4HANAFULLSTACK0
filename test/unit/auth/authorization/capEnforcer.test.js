@@ -1,0 +1,220 @@
+'use strict';
+
+const cds = require('@sap/cds');
+const {
+  resolveCapOperation,
+  extractScopeRequests,
+  authorizeCapRequest,
+  authorizeExpressRequest,
+  installCapDbAuthorization
+} = require('../../../../srv/auth/authorization/capEnforcer');
+const { resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
+
+describe('srv/auth/authorization/capEnforcer', () => {
+  afterEach(() => {
+    resetSharedAuthorizationCache();
+  });
+
+  test('maps CAP services, read functions, audited read-style actions, and mutating actions fail-closed', () => {
+    expect(resolveCapOperation({ name: 'AuthService' }, { event: 'getPermissions' })).toMatchObject({
+      exempt: true,
+      reason: 'EXEMPT_SERVICE'
+    });
+    expect(resolveCapOperation({ name: 'C_PURCHASEORDER_FS_SRV' }, { event: 'READ' })).toMatchObject({
+      exempt: true,
+      reason: 'EXTERNAL_PROXY_SERVICE'
+    });
+    expect(resolveCapOperation({ name: 'PurchaseOrderService' }, { event: '$metadata' })).toMatchObject({
+      exempt: true,
+      reason: 'METADATA'
+    });
+
+    const poSrv = {
+      name: 'saps4hana.mm.PurchaseOrderService',
+      operations: {
+        createPurchaseOrder: { kind: 'action' },
+        getDashboardMetrics: { kind: 'function' }
+      }
+    };
+    expect(resolveCapOperation(poSrv, { event: 'READ', target: { name: 'PurchaseOrders' } })).toEqual({
+      exempt: false,
+      serviceName: 'PurchaseOrderService',
+      resource: 'PurchaseOrderService',
+      operation: 'read'
+    });
+    expect(resolveCapOperation(poSrv, { event: 'getDashboardMetrics' })).toEqual({
+      exempt: false,
+      serviceName: 'PurchaseOrderService',
+      resource: 'PurchaseOrderService',
+      operation: 'read'
+    });
+    expect(resolveCapOperation(poSrv, { event: 'createPurchaseOrder' })).toEqual({
+      exempt: false,
+      serviceName: 'PurchaseOrderService',
+      resource: 'PurchaseOrderService.createPurchaseOrder',
+      operation: 'execute'
+    });
+    expect(resolveCapOperation(poSrv, { event: 'CREATE', target: { name: 'PurchaseOrders' } })).toEqual({
+      exempt: false,
+      serviceName: 'PurchaseOrderService',
+      resource: 'PurchaseOrderService.PurchaseOrders',
+      operation: 'execute'
+    });
+
+    // Audited read-style actions remain mapped explicitly; any unknown action fails closed as execute
+    const huSrv = {
+      name: 'saps4hana.wm.HandlingUnitService',
+      operations: {
+        labels: { kind: 'action' },
+        create: { kind: 'action' },
+        undocumentedAction: { kind: 'action' }
+      }
+    };
+    expect(resolveCapOperation(huSrv, { event: 'labels' })).toEqual({
+      exempt: false,
+      serviceName: 'HandlingUnitService',
+      resource: 'HandlingUnitService',
+      operation: 'read'
+    });
+    expect(resolveCapOperation(huSrv, { event: 'create' })).toEqual({
+      exempt: false,
+      serviceName: 'HandlingUnitService',
+      resource: 'HandlingUnitService.create',
+      operation: 'execute'
+    });
+    expect(resolveCapOperation(huSrv, { event: 'undocumentedAction' })).toEqual({
+      exempt: false,
+      serviceName: 'HandlingUnitService',
+      resource: 'HandlingUnitService.undocumentedAction',
+      operation: 'execute'
+    });
+
+    const umSrv = {
+      name: 'UserManagementService',
+      operations: {
+        lockUser: { kind: 'action' },
+        newDangerousAction: { kind: 'action' }
+      }
+    };
+    expect(resolveCapOperation(umSrv, { event: 'lockUser' })).toEqual({
+      exempt: false,
+      serviceName: 'UserManagementService',
+      resource: 'UserManagementService',
+      operation: 'read'
+    });
+    expect(resolveCapOperation(umSrv, { event: 'newDangerousAction' })).toEqual({
+      exempt: false,
+      serviceName: 'UserManagementService',
+      resource: 'UserManagementService.newDangerousAction',
+      operation: 'execute'
+    });
+  });
+
+  test('extracts PLANT and WAREHOUSE scope requests from data payloads and CQN WHERE predicates', () => {
+    const dims = new Set(['PLANT', 'WAREHOUSE']);
+
+    expect(
+      extractScopeRequests(
+        'HandlingUnitService.create',
+        { data: { plant: ' 1120 ' }, query: {} },
+        dims
+      )
+    ).toEqual([{ dimension: 'PLANT', value: '1120' }]);
+
+    expect(
+      extractScopeRequests(
+        'MibLabelService',
+        { data: { WarehouseNumber: 'w01' } },
+        dims
+      )
+    ).toEqual([{ dimension: 'WAREHOUSE', value: 'W01' }]);
+
+    expect(
+      extractScopeRequests(
+        'OutboundDeliveryService',
+        {
+          query: {
+            SELECT: {
+              where: [
+                { ref: ['Plant'] }, '=', { val: '1130' },
+                'and',
+                { xpr: [{ ref: ['Plant'] }, 'in', { list: [{ val: '1120' }, { val: '1130' }] }] }
+              ]
+            }
+          }
+        },
+        dims
+      )
+    ).toEqual([
+      { dimension: 'PLANT', value: '1130' },
+      { dimension: 'PLANT', value: '1120' }
+    ]);
+
+    // Dimensions without populated DB rows do not emit requests
+    expect(
+      extractScopeRequests('HandlingUnitService.create', { data: { plant: '1120' } }, new Set())
+    ).toEqual([]);
+  });
+
+  test('authorizeCapRequest fails closed when DB unavailable, DB throws, or mapping missing', async () => {
+    const poSrv = {
+      name: 'PurchaseOrderService',
+      operations: { createPurchaseOrder: { kind: 'action' } }
+    };
+    const makeReq = (user) => ({
+      event: 'createPurchaseOrder',
+      user,
+      data: {},
+      reject: jest.fn((code, msg) => {
+        const err = new Error(msg);
+        err.code = code;
+        throw err;
+      })
+    });
+
+    await expect(
+      authorizeCapRequest({ srv: poSrv, req: makeReq(new cds.User({ id: 'pm1', roles: ['PurchasingManager'] })), db: null })
+    ).rejects.toMatchObject({ code: 403, message: 'Forbidden' });
+
+    const brokenDb = {
+      kind: 'hana',
+      run: jest.fn().mockRejectedValue(new Error('DB connection lost'))
+    };
+    await expect(
+      authorizeCapRequest({ srv: poSrv, req: makeReq(new cds.User({ id: 'pm1', roles: ['PurchasingManager'] })), db: brokenDb })
+    ).rejects.toMatchObject({ code: 403, message: 'Forbidden' });
+
+    await expect(
+      authorizeCapRequest({ srv: poSrv, req: makeReq(cds.User.anonymous), db: brokenDb })
+    ).rejects.toMatchObject({ code: 401, message: 'Unauthorized' });
+  });
+
+  test('authorizeExpressRequest rejects unauthenticated 401 and unavailable DB 403 fail-closed', async () => {
+    const makeRes = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn() });
+
+    const rAnon = makeRes();
+    const resAnon = await authorizeExpressRequest({
+      req: { user: cds.User.anonymous },
+      res: rAnon,
+      resource: 'AIService',
+      db: null
+    });
+    expect(resAnon.statusCode).toBe(401);
+    expect(rAnon.status).toHaveBeenCalledWith(401);
+
+    const rNoDb = makeRes();
+    const resNoDb = await authorizeExpressRequest({
+      req: { user: new cds.User({ id: 'v1', roles: ['Viewer'] }) },
+      res: rNoDb,
+      resource: 'AIService',
+      db: null
+    });
+    expect(resNoDb.statusCode).toBe(403);
+    expect(rNoDb.status).toHaveBeenCalledWith(403);
+  });
+
+  test('installCapDbAuthorization skips non-ApplicationService and AuthService cleanly', () => {
+    expect(installCapDbAuthorization({ name: 'AuthService' })).toBe(false);
+    expect(installCapDbAuthorization({ name: 'C_PURCHASEORDER_FS_SRV' })).toBe(false);
+  });
+});

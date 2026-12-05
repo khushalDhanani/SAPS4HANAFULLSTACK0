@@ -181,4 +181,49 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       evaluationStatus: EVALUATION_STATUS.EVALUATED
     });
   });
+
+  test('defaults AuthorizationEngine mode to enforce and enforces mapped CAP roles against DB grants', async () => {
+    const cds = require('@sap/cds');
+    const defaultEngine = new AuthorizationEngine();
+    expect(defaultEngine.mode).toBe(ENGINE_MODES.ENFORCE);
+
+    const mappedEngine = new AuthorizationEngine({
+      roleSource: 'mapped',
+      rightSource: 'database',
+      scopeSource: 'database',
+      readActiveDbRoles: jest.fn().mockResolvedValue(['PurchasingManager', 'Viewer']),
+      readMatchingGrants: jest.fn(async (roles, resource, operation) => {
+        if (roles.includes('PurchasingManager') && resource === 'PurchaseOrderService.createPurchaseOrder' && operation === 'execute') {
+          return [{ roleCode: 'PurchasingManager', rightCode: 'mmCreatePurchaseOrder', resourceCode: resource }];
+        }
+        return [];
+      }),
+      readRoleScopes: async () => [],
+      readUserScopes: async () => []
+    });
+
+    // Synthetic plain object without CAP User provenance must be rejected even if role strings look valid.
+    const forged = await mappedEngine.evaluate({
+      req: { user: { id: 'pm1', roles: ['PurchasingManager'], is: () => true } },
+      resource: 'PurchaseOrderService.createPurchaseOrder',
+      operation: 'execute'
+    });
+    expect(forged).toMatchObject({
+      mode: ENGINE_MODES.ENFORCE,
+      allowed: false,
+      evaluationStatus: EVALUATION_STATUS.UNTRUSTED_PRINCIPAL
+    });
+
+    const authentic = await mappedEngine.evaluate({
+      req: { user: new cds.User({ id: 'pm1', roles: ['PurchasingManager'] }) },
+      resource: 'PurchaseOrderService.createPurchaseOrder',
+      operation: 'execute'
+    });
+    expect(authentic).toMatchObject({
+      mode: ENGINE_MODES.ENFORCE,
+      allowed: true,
+      evaluationStatus: EVALUATION_STATUS.EVALUATED,
+      effectiveRoles: ['PurchasingManager']
+    });
+  });
 });

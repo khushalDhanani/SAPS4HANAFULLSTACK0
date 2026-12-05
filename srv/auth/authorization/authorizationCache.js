@@ -83,6 +83,34 @@ class AuthorizationCache {
   }
 }
 
+let sharedAuthorizationCache = null;
+
+/**
+ * Returns the process-wide shared authorization cache so governance mutations (RoleRight, Right,
+ * RightResource, RoleScope, UserScope) invalidate live CAP enforcement immediately.
+ *
+ * @returns {AuthorizationCache}
+ */
+function getSharedAuthorizationCache() {
+  if (!sharedAuthorizationCache) {
+    sharedAuthorizationCache = new AuthorizationCache();
+  }
+  return sharedAuthorizationCache;
+}
+
+/**
+ * Resets cached entries and bumps policy version on the shared cache singleton cleanly
+ * while preserving object identity across live CAP services.
+ */
+function resetSharedAuthorizationCache() {
+  if (sharedAuthorizationCache) {
+    sharedAuthorizationCache.bumpVersion();
+    sharedAuthorizationCache.clear();
+  }
+}
+
 module.exports = {
-  AuthorizationCache
+  AuthorizationCache,
+  getSharedAuthorizationCache,
+  resetSharedAuthorizationCache
 };

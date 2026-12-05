@@ -157,13 +157,25 @@ async function ensureAuthorizationSqliteSchema({
 
   const { INSERT } = cds.ql;
   const seededEntities = [];
+  const SAFE_COL_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
   for (const seed of CATALOGUE_SEEDS) {
     if (existing.has(seed.tableName)) continue;
     if (!(await _tableIsEmpty(db, seed.tableName))) continue;
     const entries = _parseSeedEntries(path.join(rootDir, 'db/data', seed.csvFile));
     if (entries.length === 0) continue;
-    const target = (authModel.definitions && authModel.definitions[seed.entity]) || seed.entity;
-    await db.run(INSERT.into(target).entries(entries));
+    const hasModelEntity = Boolean(db.model && db.model.definitions && db.model.definitions[seed.entity]);
+    if (hasModelEntity) {
+      await db.run(INSERT.into(db.model.definitions[seed.entity]).entries(entries));
+    } else {
+      const cols = Object.keys(entries[0]).filter((c) => SAFE_COL_RE.test(c));
+      if (cols.length === 0) continue;
+      const colList = cols.map((c) => `"${c}"`).join(', ');
+      const placeholders = cols.map(() => '?').join(', ');
+      const sql = `INSERT INTO "${seed.tableName}" (${colList}) VALUES (${placeholders})`;
+      for (const entry of entries) {
+        await db.run(sql, cols.map((c) => (entry[c] === undefined ? null : entry[c])));
+      }
+    }
     seededEntities.push(seed.entity);
   }
 

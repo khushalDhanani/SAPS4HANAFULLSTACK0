@@ -1,11 +1,15 @@
 'use strict';
 
 /**
- * Non-enforcing shadow authorization observer middleware for Express/CAP protocol layers.
+ * DIAGNOSTIC ONLY — Non-enforcing shadow authorization observer middleware.
  *
- * Observes HTTP outcomes (including pre-handler @requires 401/403 rejections) via res.once('finish')
- * without modifying response status codes or headers, and tags OData $batch requests explicitly so
- * sub-request boundaries are never silently misrepresented as evaluated.
+ * IMPORTANT: This module never enforces authorization and must never be treated as active
+ * enforcement. Live request enforcement runs exclusively at the CAP service/action boundary via
+ * `srv/auth/authorization/capEnforcer.js` and `AuthorizationEngine` (`mode: 'enforce'`).
+ *
+ * Observes HTTP outcomes (including pre-handler @requires / capEnforcer 401/403 rejections) via
+ * res.once('finish') without modifying response status codes or headers, and tags OData $batch
+ * requests explicitly so sub-request boundaries are never silently misrepresented as evaluated.
  */
 
 const { recordAuditEvent } = require('../../authorization/audit/authorizationAudit');
