@@ -16,7 +16,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Combined M1 and L4 branch — merge in progress (2026-12-05 13:20 IST):** `fix/audit-phase1` was fast-forwarded with M1 commit `8a36f959`, then merged into `fix/audit-l4-t320`; resolving the WORKSTATUS conflict and completing the merge commit. L4 and M1 code changes are present together only on this branch.
+- **Combined M1 and L4 branch — PASS locally, merge committed (2026-12-05 13:20 IST):** merge commit `4e554096` combines `fix/audit-phase1`/M1 commit `8a36f959` with `fix/audit-l4-t320`. Combined targeted validation passed 8 suites / 167 tests; no live SAP write or deployment. L4 and M1 code changes are present together only on this branch.
 - **Audit L4 T320 warehouse mapping + `Z_SD_DISPATCH_ASCL` W01 pin — PASS locally, not pushed or deployed (2026-12-04 18:06 IST):** on `fix/audit-l4-t320`, the map now contains only the seven requested T320 pairs and omits `1000`; ASCL remains explicitly pinned to `W01`. Targeted unit/integration tests and lint pass. See latest Changes Log entry. SAP runtime authorization is not verified.
 - **M1 `ZSD_CREAMS` no-billing app role — PARTIAL, locally implemented and validated on `fix/audit-m1-zsd-creams-no-billing` (2026-12-04 18:20 IST):** selected mapping is Viewer + `SalesRepresentativeNoBilling`. Local tests confirm existing sales actions and customer-return handler access remain available while billing creation is denied. Deployment and target-environment XSUAA role assignment are not verified; no SAP write.
 - **Audit phase 1 fixes (L1 `checkATP` sales roles only, L2 per-user business config cache, L3 diagnostics Admin only) — PASS locally, not committed, not pushed (2026-12-04 17:44 IST):** branch `fix/audit-phase1` from `main` (`a5ab91b9`). Jest 280/280 suites, E2E 7/7. See the Changes Log entry.
@@ -468,6 +468,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-05 13:20 IST — Merge M1 into combined L4 branch — PASS locally
+- **Merge:** `fix/audit-phase1` was fast-forwarded with M1 commit `8a36f959`, then merged into `fix/audit-l4-t320` as merge commit `4e554096`.
+- **Conflict:** `WORKSTATUS.md` had overlapping current-status and change-log entries; resolved by retaining both L4 and M1 entries and recording that L4 and M1 are combined on `fix/audit-l4-t320`.
+- **TEST DECISION:** EXISTING TESTS SUFFICIENT — both branches already have focused authorization coverage.
+- **Validation:** combined targeted Jest command covering L4 warehouse scope and M1 role authorization — 8 suites / 167 tests passed. `git diff --check HEAD^ HEAD` passed; worktree clean.
+- **NOT RUN:** SAP-free E2E after the merge, live SAP, deployment, and push. M1 SAP-free E2E passed 7/7 before merge, and L4 targeted tests passed before merge.
+- **Next:** push only on the user's explicit GitHub request; no live SAP write or deployment has been authorized.
 
 ### 2026-12-04 18:06 IST — Narrow L4 map to seven confirmed pairs — PASS locally, not pushed/deployed
 - **Decision (user):** L4 must contain the seven confirmed T320 pairs and omit plant `1000`. Keep `Z_SD_DISPATCH_ASCL` pinned to `W01`. M1 role-mapping decision and live release authorization were not provided; no M1 changes or SAP writes.
