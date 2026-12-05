@@ -51,6 +51,7 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
     }
     for (const s of createdRoleScopes.splice(0)) {
       await axios.post('/odata/v4/authorization/removeRoleScope', s, SEC_ADMIN);
+      await cds.db.run(DELETE.from(`${NS}.RoleScope`).where({ role_code: s.roleCode, dimension: s.dimension, code: s.code }));
     }
     for (const s of createdUserScopes.splice(0)) {
       await cds.db.run(DELETE.from(`${NS}.UserScope`).where(s));
@@ -220,5 +221,46 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
     await expect(
       huSrv.tx({ user: clerkUserWithUuid }).send('detail', { handlingUnitExternalID: '100', warehouse: 'W01' })
     ).rejects.toMatchObject({ code: 403, message: 'Access denied by authorization scope' });
+  });
+
+  test('ignores REVOKED or expired DB scope history rows during CAP enforcement', async () => {
+    const { INSERT } = cds.ql;
+    await cds.db.run(
+      INSERT.into(`${NS}.RoleScope`).entries([
+        {
+          role_code: 'WarehouseClerk',
+          dimension: 'PLANT',
+          code: '1130',
+          source: 'SAP_SYNC',
+          sapSystemId: 'DS4',
+          sapClient: '220',
+          status: 'REVOKED',
+          revokedAt: '2026-12-01T00:00:00Z',
+          revokedBy: 'TEST_SEC_ADMIN'
+        },
+        {
+          role_code: 'WarehouseClerk',
+          dimension: 'PLANT',
+          code: '1130',
+          source: 'MANUAL',
+          sapSystemId: '',
+          sapClient: '',
+          status: 'ACTIVE',
+          validFrom: '2020-01-01T00:00:00Z',
+          validTo: '2021-01-01T00:00:00Z',
+          grantedBy: 'TEST_SEC_ADMIN'
+        }
+      ])
+    );
+    createdRoleScopes.push({ roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1130' });
+    resetSharedAuthorizationCache();
+
+    // Neither the REVOKED SAP_SYNC scope nor the expired MANUAL scope restricts Plant 1120 at CAP pre-handler
+    const res = await axios.post(
+      '/odata/v4/quarantine-label/listDocuments',
+      { Plant: '1120', DateFrom: '2026-11-01', DateTo: '2026-11-05' },
+      CLERK_1120
+    );
+    expect(res.status).not.toBe(403);
   });
 });

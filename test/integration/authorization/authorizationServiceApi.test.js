@@ -199,4 +199,119 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     const logs = await asAdmin.read('AuditLogs').where({ actor: 'TEST_SEC_ADMIN' });
     expect(logs.length).toBeGreaterThanOrEqual(12);
   });
+
+  test('distinguishes SAP_SYNC from MANUAL grants, enforces validity windows, and preserves revocation history', async () => {
+    const asSecAdmin = service.tx({ user: securityAdminUser });
+    const asAuditor = service.tx({ user: securityAuditorUser });
+
+    await asSecAdmin.send('upsertRole', { code: 'PhaseCRole', description: 'Hybrid lifecycle test' });
+
+    const sapGrant = await asSecAdmin.send('assignUserRole', {
+      principalId: 'uuid-test-principal',
+      roleCode: 'PhaseCRole',
+      source: 'SAP_SYNC',
+      sapSystemId: 'ds4',
+      sapClient: '220',
+      externalRoleName: 'Z_PHASE_C',
+      validFrom: '2026-01-01T00:00:00Z',
+      validTo: '2099-12-31T23:59:59Z',
+      reason: 'PFCG nightly sync'
+    });
+    expect(sapGrant).toMatchObject({
+      principalId: 'uuid-test-principal',
+      role_code: 'PhaseCRole',
+      source: 'SAP_SYNC',
+      sapSystemId: 'DS4',
+      sapClient: '220',
+      externalRoleName: 'Z_PHASE_C',
+      status: 'ACTIVE',
+      grantedBy: 'TEST_SEC_ADMIN'
+    });
+    expect(sapGrant.id).toBeTruthy();
+    expect(sapGrant.lastSyncedAt).toBeTruthy();
+
+    const manualGrant = await asSecAdmin.send('assignUserRole', {
+      principalId: 'uuid-test-principal',
+      roleCode: 'PhaseCRole',
+      source: 'MANUAL',
+      reason: 'Emergency break-glass'
+    });
+    expect(manualGrant).toMatchObject({
+      principalId: 'uuid-test-principal',
+      role_code: 'PhaseCRole',
+      source: 'MANUAL',
+      sapSystemId: '',
+      sapClient: '',
+      status: 'ACTIVE',
+      grantedBy: 'TEST_SEC_ADMIN',
+      grantReason: 'Emergency break-glass'
+    });
+    expect(manualGrant.id).not.toBe(sapGrant.id);
+
+    // Reject missing SAP identity for SAP_SYNC and reversed validity bounds
+    await expect(
+      asSecAdmin.send('assignUserRole', {
+        principalId: 'uuid-test-principal',
+        roleCode: 'PhaseCRole',
+        source: 'SAP_SYNC'
+      })
+    ).rejects.toMatchObject({ code: 400 });
+    await expect(
+      asSecAdmin.send('assignUserRole', {
+        principalId: 'uuid-test-principal',
+        roleCode: 'PhaseCRole',
+        validFrom: '2026-12-10T00:00:00Z',
+        validTo: '2026-12-01T00:00:00Z'
+      })
+    ).rejects.toMatchObject({ code: 400 });
+
+    // Revoking only SAP_SYNC keeps MANUAL grant ACTIVE while preserving the REVOKED SAP_SYNC history row
+    const revokedSap = await asSecAdmin.send('revokeUserRole', {
+      principalId: 'uuid-test-principal',
+      roleCode: 'PhaseCRole',
+      source: 'SAP_SYNC',
+      sapSystemId: 'DS4',
+      sapClient: '220',
+      reason: 'Removed from PFCG'
+    });
+    expect(revokedSap).toEqual({ deleted: true });
+
+    const allUserRoles = await asAuditor.read('UserRoles').where({ principalId: 'uuid-test-principal' });
+    expect(allUserRoles).toHaveLength(2);
+    const sapRow = allUserRoles.find((r) => r.source === 'SAP_SYNC');
+    const manualRow = allUserRoles.find((r) => r.source === 'MANUAL');
+    expect(sapRow).toMatchObject({
+      status: 'REVOKED',
+      grantedBy: 'TEST_SEC_ADMIN',
+      revokedBy: 'TEST_SEC_ADMIN',
+      revokeReason: 'Removed from PFCG'
+    });
+    expect(sapRow.revokedAt).toBeTruthy();
+    expect(manualRow.status).toBe('ACTIVE');
+
+    // Active principal summary continues returning PhaseCRole due to active MANUAL grant
+    const afterSapRevoke = await asAuditor.send('getPrincipalAssignments', { principalId: 'uuid-test-principal' });
+    expect(afterSapRevoke.roles).toEqual(['PhaseCRole']);
+
+    // Expired RoleScope and UserScope rows are excluded from active lookups while preserved in table projections
+    await asSecAdmin.send('setRoleScope', {
+      roleCode: 'PhaseCRole',
+      dimension: 'PLANT',
+      code: '1120',
+      validFrom: '2020-01-01T00:00:00Z',
+      validTo: '2021-01-01T00:00:00Z'
+    });
+    await asSecAdmin.send('setUserScope', {
+      principalId: 'uuid-test-principal',
+      dimension: 'WAREHOUSE',
+      code: 'W01',
+      validFrom: '2020-01-01T00:00:00Z',
+      validTo: '2021-01-01T00:00:00Z'
+    });
+
+    const matrix = await asAuditor.send('getRoleMatrix');
+    expect(matrix.find((m) => m.roleCode === 'PhaseCRole').scopes).toEqual([]);
+    const afterExpiredScope = await asAuditor.send('getPrincipalAssignments', { principalId: 'uuid-test-principal' });
+    expect(afterExpiredScope.scopes).toEqual([]);
+  });
 });

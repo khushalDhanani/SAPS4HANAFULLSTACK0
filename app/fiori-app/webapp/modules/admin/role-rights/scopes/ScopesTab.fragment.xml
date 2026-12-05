@@ -51,13 +51,25 @@
                 <Column>
                     <Text text="{i18n>roleRightsColRole}" />
                 </Column>
-                <Column width="10rem">
+                <Column width="8rem">
                     <Text text="{i18n>roleRightsColDimension}" />
                 </Column>
-                <Column width="8rem">
+                <Column width="7rem">
                     <Text text="{i18n>roleRightsColScopeCode}" />
                 </Column>
-                <Column hAlign="End" width="9rem">
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSource}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSapSystem}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColGrantedBy}" />
+                </Column>
+                <Column hAlign="End" width="8rem">
                     <Text text="{i18n>roleRightsColAction}" />
                 </Column>
             </columns>
@@ -67,10 +79,16 @@
                         <Text text="{roleRightsView>role_code}" />
                         <Text text="{roleRightsView>dimension}" />
                         <Text text="{roleRightsView>code}" />
+                        <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />
+                        <Text text="{= ${roleRightsView>sapSystemId} ? (${roleRightsView>sapSystemId} + (${roleRightsView>sapClient} ? '/' + ${roleRightsView>sapClient} : '')) : '-' }" />
+                        <ObjectStatus
+                            text="{= ${roleRightsView>status} || 'ACTIVE' }"
+                            state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>grantedBy} || '-' }" />
                         <Button
                             text="{i18n>roleRightsBtnRemove}"
                             type="Reject"
-                            enabled="{= ${roleRightsView>/canManage} === true }"
+                            enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
                             tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                             press=".onRemoveRoleScope" />
                     </cells>
@@ -123,13 +141,25 @@
                 <Column>
                     <Text text="{i18n>roleRightsLabelPrincipalId}" />
                 </Column>
-                <Column width="10rem">
+                <Column width="8rem">
                     <Text text="{i18n>roleRightsColDimension}" />
                 </Column>
-                <Column width="8rem">
+                <Column width="7rem">
                     <Text text="{i18n>roleRightsColScopeCode}" />
                 </Column>
-                <Column hAlign="End" width="9rem">
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSource}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSapSystem}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColGrantedBy}" />
+                </Column>
+                <Column hAlign="End" width="8rem">
                     <Text text="{i18n>roleRightsColAction}" />
                 </Column>
             </columns>
@@ -139,10 +169,16 @@
                         <Text text="{roleRightsView>principalId}" />
                         <Text text="{roleRightsView>dimension}" />
                         <Text text="{roleRightsView>code}" />
+                        <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />
+                        <Text text="{= ${roleRightsView>sapSystemId} ? (${roleRightsView>sapSystemId} + (${roleRightsView>sapClient} ? '/' + ${roleRightsView>sapClient} : '')) : '-' }" />
+                        <ObjectStatus
+                            text="{= ${roleRightsView>status} || 'ACTIVE' }"
+                            state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>grantedBy} || '-' }" />
                         <Button
                             text="{i18n>roleRightsBtnRemove}"
                             type="Reject"
-                            enabled="{= ${roleRightsView>/canManage} === true }"
+                            enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
                             tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                             press=".onRemoveUserScope" />
                     </cells>

@@ -9,6 +9,7 @@
 
 const { plantScope, warehouseScope, plantContext } = require('../scope');
 const { ALL, isUnrestricted } = require('../roleScope');
+const { isAssignmentEffective } = require('./policyValidator');
 
 const DIMENSIONS = Object.freeze({
   PLANT: 'PLANT',
@@ -77,7 +78,9 @@ async function resolveDbScope({ roles = [], principalId = null, readRoleScopes, 
 
   const plantRaw = [];
   const warehouseRaw = [];
+  const now = new Date();
   for (const row of rows) {
+    if (!isAssignmentEffective(row, now)) continue;
     const dim = String((row && row.dimension) || '').trim().toUpperCase();
     if (dim === DIMENSIONS.PLANT) plantRaw.push(row.code);
     if (dim === DIMENSIONS.WAREHOUSE) warehouseRaw.push(row.code);

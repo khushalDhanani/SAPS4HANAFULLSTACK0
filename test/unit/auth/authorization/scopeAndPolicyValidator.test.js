@@ -10,6 +10,8 @@ const {
   validateRoleCode,
   validatePrincipalId,
   validateScopeEntry,
+  validateHybridMetadata,
+  isAssignmentEffective,
   validateRoleRightAssignment,
   validatePolicySnapshot
 } = require('../../../../srv/auth/authorization/policyValidator');
@@ -217,5 +219,45 @@ describe('srv/auth/authorization/policyValidator', () => {
     });
     expect(invalidSnap.valid).toBe(false);
     expect(invalidSnap.errors.length).toBeGreaterThanOrEqual(5);
+  });
+
+  test('validates hybrid provenance metadata and evaluates status/validity windows', () => {
+    expect(validateHybridMetadata()).toMatchObject({
+      valid: true,
+      value: { source: 'MANUAL', sapSystemId: '', sapClient: '', status: 'ACTIVE' }
+    });
+    expect(validateHybridMetadata({
+      source: 'SAP_SYNC',
+      sapSystemId: 'ds4',
+      sapClient: '220',
+      externalRoleName: 'Z_SALES_GROUP_L1',
+      validFrom: '2026-01-01T00:00:00Z',
+      validTo: '2027-01-01T00:00:00Z'
+    })).toMatchObject({
+      valid: true,
+      value: {
+        source: 'SAP_SYNC',
+        sapSystemId: 'DS4',
+        sapClient: '220',
+        externalRoleName: 'Z_SALES_GROUP_L1',
+        status: 'ACTIVE'
+      }
+    });
+
+    expect(validateHybridMetadata({ source: 'ORACLE' }).valid).toBe(false);
+    expect(validateHybridMetadata({ source: 'SAP_SYNC', sapClient: '220' }).valid).toBe(false);
+    expect(validateHybridMetadata({ source: 'SAP_SYNC', sapSystemId: 'DS4', sapClient: '22' }).valid).toBe(false);
+    expect(validateHybridMetadata({ source: 'MANUAL', sapSystemId: 'DS4' }).valid).toBe(false);
+    expect(validateHybridMetadata({ source: 'MANUAL', externalRoleName: 'Z_FOO' }).valid).toBe(false);
+    expect(validateHybridMetadata({ validFrom: 'not-a-date' }).valid).toBe(false);
+    expect(validateHybridMetadata({ validFrom: '2026-06-01T00:00:00Z', validTo: '2026-05-01T00:00:00Z' }).valid).toBe(false);
+
+    const now = new Date('2026-12-05T12:00:00Z');
+    expect(isAssignmentEffective({ status: 'ACTIVE' }, now)).toBe(true);
+    expect(isAssignmentEffective({ status: 'REVOKED' }, now)).toBe(false);
+    expect(isAssignmentEffective({ status: 'EXPIRED' }, now)).toBe(false);
+    expect(isAssignmentEffective({ status: 'ACTIVE', validFrom: '2026-12-06T00:00:00Z' }, now)).toBe(false);
+    expect(isAssignmentEffective({ status: 'ACTIVE', validTo: '2026-12-04T23:59:59Z' }, now)).toBe(false);
+    expect(isAssignmentEffective({ status: 'ACTIVE', validFrom: '2026-12-01T00:00:00Z', validTo: '2026-12-10T00:00:00Z' }, now)).toBe(true);
   });
 });

@@ -2,10 +2,17 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const cds = require('@sap/cds');
 const LOG = require('../common/logger')('authorization-bootstrap');
 
 const NS = 'saps4hana.authorization';
+
+const HYBRID_UPGRADE_TARGETS = Object.freeze({
+  saps4hana_authorization_UserRole: 'AuthorizationService_UserRoles',
+  saps4hana_authorization_RoleScope: 'AuthorizationService_RoleScopes',
+  saps4hana_authorization_UserScope: 'AuthorizationService_UserScopes'
+});
 
 const EXPECTED_TABLES = Object.freeze([
   'saps4hana_authorization_Role',
@@ -97,10 +104,19 @@ function _ddlObjectName(sql) {
 
 async function _listExistingAuthorizationObjects(db) {
   const rows = await db.run(
-    `SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND (name LIKE 'saps4hana_authorization_%' OR name LIKE 'AuthorizationService_%')`
+    `SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'view') AND (name LIKE 'saps4hana_authorization_%' OR name LIKE 'AuthorizationService_%')`
   );
   if (!Array.isArray(rows)) return null;
-  return new Set(rows.map((row) => row.name));
+  const map = new Map();
+  for (const row of rows) {
+    if (row && row.name) map.set(row.name, row.sql || null);
+  }
+  return map;
+}
+
+function _needsHybridUpgrade(sqlText) {
+  if (typeof sqlText !== 'string' || !sqlText.trim()) return false;
+  return !/\bsource\b/i.test(sqlText) || !/\bstatus\b/i.test(sqlText) || !/\bsapSystemId\b/i.test(sqlText);
 }
 
 async function _tableIsEmpty(db, tableName) {
@@ -112,12 +128,7 @@ async function _tableIsEmpty(db, tableName) {
 /**
  * Additively initializes missing saps4hana.authorization SQLite tables, AuthorizationService
  * projection views, and catalogue seed rows without dropping existing tables or user data.
- *
- * @param {object} [options]
- * @param {object} [options.db]
- * @param {string} [options.rootDir]
- * @param {object} [options.logger]
- * @returns {Promise<{ skipped: boolean, reason: string, createdObjects: number, seededEntities: string[] }>}
+ * Also upgrades pre-hybrid v1 UserRole/RoleScope/UserScope tables non-destructively when needed.
  */
 async function ensureAuthorizationSqliteSchema({
   db = cds.db,
@@ -128,14 +139,36 @@ async function ensureAuthorizationSqliteSchema({
     return { skipped: true, reason: 'NOT_SQLITE', createdObjects: 0, seededEntities: [] };
   }
 
-  const existing = await _listExistingAuthorizationObjects(db);
-  if (!existing) {
+  const existingMap = await _listExistingAuthorizationObjects(db);
+  if (!existingMap) {
     return { skipped: true, reason: 'INVALID_PROBE', createdObjects: 0, seededEntities: [] };
   }
 
+  const existing = new Set(existingMap.keys());
+  const legacyTablesToUpgrade = Object.keys(HYBRID_UPGRADE_TARGETS).filter(
+    (tableName) => existing.has(tableName) && _needsHybridUpgrade(existingMap.get(tableName))
+  );
+
   const requiredObjects = [...EXPECTED_TABLES, ...EXPECTED_VIEWS];
-  if (requiredObjects.every((name) => existing.has(name))) {
+  if (requiredObjects.every((name) => existing.has(name)) && legacyTablesToUpgrade.length === 0) {
     return { skipped: true, reason: 'ALREADY_READY', createdObjects: 0, seededEntities: [] };
+  }
+
+  const preservedLegacyRows = new Map();
+  if (legacyTablesToUpgrade.length > 0) {
+    const suffix = `${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    for (const tableName of legacyTablesToUpgrade) {
+      const rows = await db.run(`SELECT * FROM "${tableName}"`);
+      preservedLegacyRows.set(tableName, Array.isArray(rows) ? rows : []);
+      await db.run(`ALTER TABLE "${tableName}" RENAME TO "${tableName}__v1_${suffix}"`);
+      existing.delete(tableName);
+
+      const viewName = HYBRID_UPGRADE_TARGETS[tableName];
+      if (viewName && existing.has(viewName)) {
+        await db.run(`DROP VIEW IF EXISTS "${viewName}"`);
+        existing.delete(viewName);
+      }
+    }
   }
 
   const modelPaths = [
@@ -152,6 +185,30 @@ async function ensureAuthorizationSqliteSchema({
     await db.run(safeSql);
     if (objectName && !existing.has(objectName)) {
       createdObjects += 1;
+    }
+  }
+
+  if (preservedLegacyRows.size > 0) {
+    const nowIso = new Date().toISOString();
+    for (const [tableName, rows] of preservedLegacyRows.entries()) {
+      for (const row of rows) {
+        if (tableName === 'saps4hana_authorization_UserRole') {
+          await db.run(
+            `INSERT INTO "${tableName}" ("id", "principalId", "role_code", "externalRoleName", "source", "sapSystemId", "sapClient", "status", "grantedAt", "grantedBy") VALUES (?, ?, ?, '', 'MANUAL', '', '', 'ACTIVE', ?, 'LEGACY_MIGRATION')`,
+            [crypto.randomUUID(), row.principalId, row.role_code, nowIso]
+          );
+        } else if (tableName === 'saps4hana_authorization_RoleScope') {
+          await db.run(
+            `INSERT INTO "${tableName}" ("id", "role_code", "dimension", "code", "source", "sapSystemId", "sapClient", "status", "grantedAt", "grantedBy") VALUES (?, ?, ?, ?, 'MANUAL', '', '', 'ACTIVE', ?, 'LEGACY_MIGRATION')`,
+            [crypto.randomUUID(), row.role_code, row.dimension, row.code, nowIso]
+          );
+        } else if (tableName === 'saps4hana_authorization_UserScope') {
+          await db.run(
+            `INSERT INTO "${tableName}" ("id", "principalId", "dimension", "code", "source", "sapSystemId", "sapClient", "status", "grantedAt", "grantedBy") VALUES (?, ?, ?, ?, 'MANUAL', '', '', 'ACTIVE', ?, 'LEGACY_MIGRATION')`,
+            [crypto.randomUUID(), row.principalId, row.dimension, row.code, nowIso]
+          );
+        }
+      }
     }
   }
 

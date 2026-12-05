@@ -230,6 +230,16 @@ describe('app/fiori-app RoleRights UI modules', () => {
     expect(ctrl.formatAuditState('DENY')).toBe('Error');
     expect(ctrl.formatAuditMatchedText(false)).toBe('Mismatch');
     expect(ctrl.formatPolicyModeState('shadow')).toBe('Warning');
+    expect(ctrl.formatAssignmentStatusState('ACTIVE')).toBe('Success');
+    expect(ctrl.formatAssignmentStatusState('REVOKED')).toBe('Error');
+    expect(ctrl.formatAssignmentStatusState('EXPIRED')).toBe('Warning');
+    expect(ctrl.formatAssignmentStatusState('OTHER')).toBe('None');
+
+    const ctxScope = (map) => ({ getSource: () => ({ getBindingContext: () => ({ getProperty: (k) => map[k] }) }) });
+    await ctrl.onRemoveRoleScope(ctxScope({ id: 'rs-1', role_code: 'Admin', dimension: 'PLANT', code: '1120' }));
+    expect(svcMock.removeRoleScope).toHaveBeenLastCalledWith({ id: 'rs-1', roleCode: 'Admin', dimension: 'PLANT', code: '1120' });
+    await ctrl.onRemoveUserScope(ctxScope({ id: 'us-1', principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' }));
+    expect(svcMock.removeUserScope).toHaveBeenLastCalledWith({ id: 'us-1', principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' });
 
     ctrl.onSearchMatrix({ getParameter: () => 'admin' });
     expect(vm.getProperty('/matrix')).toHaveLength(1);

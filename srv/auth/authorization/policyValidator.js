@@ -21,6 +21,20 @@ const MODULE_WRITE_ROLES = Object.freeze({
 const PLANT_PATTERN = /^[A-Z0-9]{1,4}$/;
 const WAREHOUSE_PATTERN = /^[A-Z0-9]{1,3}$/;
 
+const ASSIGNMENT_SOURCES = Object.freeze({
+  SAP_SYNC: 'SAP_SYNC',
+  MANUAL: 'MANUAL'
+});
+
+const ASSIGNMENT_STATUSES = Object.freeze({
+  ACTIVE: 'ACTIVE',
+  REVOKED: 'REVOKED',
+  EXPIRED: 'EXPIRED'
+});
+
+const SAP_SYSTEM_ID_PATTERN = /^[A-Z0-9_]{2,20}$/;
+const SAP_CLIENT_PATTERN = /^[0-9]{3}$/;
+
 function validateRoleCode(code, allowedRoles = [...KNOWN_ROLES, ...CATALOGUE_EXTRA_ROLES]) {
   const clean = typeof code === 'string' ? code.trim() : '';
   if (!clean) return { valid: false, error: 'Role code is required' };
@@ -102,6 +116,116 @@ function validateRoleRightAssignment({ roleCode, rightCode, operation, moduleCod
   return { valid: true };
 }
 
+function _parseOptionalTimestamp(raw, fieldName) {
+  if (raw === undefined || raw === null || raw === '') return { valid: true, value: null };
+  const date = raw instanceof Date ? raw : new Date(String(raw).trim());
+  const ms = date.getTime();
+  if (!Number.isFinite(ms)) {
+    return { valid: false, error: `Invalid ${fieldName} timestamp '${raw}'` };
+  }
+  return { valid: true, value: date.toISOString(), ms };
+}
+
+/**
+ * Validates hybrid assignment provenance, SAP system/client identity, status, and validity window.
+ * Enforces that SAP_SYNC rows always carry verified SAP SID + 3-digit client identity and that
+ * MANUAL rows never spoof SAP_SYNC origin without SAP_SYNC source.
+ */
+function validateHybridMetadata(input = {}, { requireSourceExplicit = false } = {}) {
+  const rawSource = typeof input.source === 'string' && input.source.trim()
+    ? input.source.trim().toUpperCase()
+    : (requireSourceExplicit ? '' : ASSIGNMENT_SOURCES.MANUAL);
+
+  if (rawSource !== ASSIGNMENT_SOURCES.SAP_SYNC && rawSource !== ASSIGNMENT_SOURCES.MANUAL) {
+    return {
+      valid: false,
+      error: `Invalid assignment source '${input.source}'; expected SAP_SYNC or MANUAL`
+    };
+  }
+
+  const sapSystemId = typeof input.sapSystemId === 'string' ? input.sapSystemId.trim().toUpperCase() : '';
+  const sapClient = typeof input.sapClient === 'string' ? input.sapClient.trim() : '';
+
+  if (rawSource === ASSIGNMENT_SOURCES.SAP_SYNC) {
+    if (!SAP_SYSTEM_ID_PATTERN.test(sapSystemId)) {
+      return { valid: false, error: 'sapSystemId (e.g. DS4) is required for SAP_SYNC assignments' };
+    }
+    if (!SAP_CLIENT_PATTERN.test(sapClient)) {
+      return { valid: false, error: '3-digit sapClient (e.g. 220) is required for SAP_SYNC assignments' };
+    }
+  } else if (sapSystemId || sapClient) {
+    return {
+      valid: false,
+      error: 'sapSystemId and sapClient may only be supplied when source is SAP_SYNC'
+    };
+  }
+
+  const status = typeof input.status === 'string' && input.status.trim()
+    ? input.status.trim().toUpperCase()
+    : ASSIGNMENT_STATUSES.ACTIVE;
+  if (!Object.values(ASSIGNMENT_STATUSES).includes(status)) {
+    return {
+      valid: false,
+      error: `Invalid assignment status '${input.status}'; expected ACTIVE, REVOKED, or EXPIRED`
+    };
+  }
+
+  const fromCheck = _parseOptionalTimestamp(input.validFrom, 'validFrom');
+  if (!fromCheck.valid) return fromCheck;
+  const toCheck = _parseOptionalTimestamp(input.validTo, 'validTo');
+  if (!toCheck.valid) return toCheck;
+
+  if (fromCheck.ms !== undefined && toCheck.ms !== undefined && toCheck.ms < fromCheck.ms) {
+    return { valid: false, error: 'validTo cannot be earlier than validFrom' };
+  }
+
+  const externalRoleName = typeof input.externalRoleName === 'string'
+    ? input.externalRoleName.trim().slice(0, 80)
+    : '';
+  if (rawSource === ASSIGNMENT_SOURCES.MANUAL && externalRoleName) {
+    return { valid: false, error: 'externalRoleName may only be supplied when source is SAP_SYNC' };
+  }
+
+  const reason = typeof input.reason === 'string' ? input.reason.trim().slice(0, 255) : '';
+
+  return {
+    valid: true,
+    value: {
+      source: rawSource,
+      sapSystemId,
+      sapClient,
+      status,
+      validFrom: fromCheck.value,
+      validTo: toCheck.value,
+      externalRoleName,
+      reason
+    }
+  };
+}
+
+/**
+ * Checks whether a role assignment or scope record is currently effective (ACTIVE status and within
+ * validFrom / validTo boundaries). Rejects REVOKED, EXPIRED, not-yet-valid, and expired entries.
+ */
+function isAssignmentEffective(record, now = new Date()) {
+  if (!record || typeof record !== 'object') return false;
+  if (record.status !== undefined && record.status !== null) {
+    if (String(record.status).trim().toUpperCase() !== ASSIGNMENT_STATUSES.ACTIVE) {
+      return false;
+    }
+  }
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  if (record.validFrom) {
+    const fromMs = Date.parse(record.validFrom);
+    if (!Number.isFinite(fromMs) || nowMs < fromMs) return false;
+  }
+  if (record.validTo) {
+    const toMs = Date.parse(record.validTo);
+    if (!Number.isFinite(toMs) || nowMs > toMs) return false;
+  }
+  return true;
+}
+
 /**
  * Validates a complete authorization policy snapshot and returns structured errors.
  *
@@ -140,6 +264,10 @@ function validatePolicySnapshot(snapshot = {}) {
     if (!roleCheck.valid) errors.push(roleCheck.error);
     const scopeCheck = validateScopeEntry({ dimension: scope.dimension, code: scope.code });
     if (!scopeCheck.valid) errors.push(scopeCheck.error);
+    if (scope.source !== undefined || scope.status !== undefined || scope.sapSystemId !== undefined || scope.sapClient !== undefined || scope.validFrom !== undefined || scope.validTo !== undefined) {
+      const metaCheck = validateHybridMetadata(scope);
+      if (!metaCheck.valid) errors.push(metaCheck.error);
+    }
   }
 
   for (const assignment of snapshot.userRoles || []) {
@@ -147,6 +275,10 @@ function validatePolicySnapshot(snapshot = {}) {
     if (!principalCheck.valid) errors.push(principalCheck.error);
     const roleCheck = validateRoleCode(assignment.roleCode, allowedRoles);
     if (!roleCheck.valid) errors.push(roleCheck.error);
+    if (assignment.source !== undefined || assignment.status !== undefined || assignment.sapSystemId !== undefined || assignment.sapClient !== undefined || assignment.validFrom !== undefined || assignment.validTo !== undefined || assignment.externalRoleName !== undefined) {
+      const metaCheck = validateHybridMetadata(assignment);
+      if (!metaCheck.valid) errors.push(metaCheck.error);
+    }
   }
 
   return { valid: errors.length === 0, errors };
@@ -156,9 +288,13 @@ module.exports = {
   READ_ONLY_ROLES,
   CATALOGUE_EXTRA_ROLES,
   MODULE_WRITE_ROLES,
+  ASSIGNMENT_SOURCES,
+  ASSIGNMENT_STATUSES,
   validateRoleCode,
   validatePrincipalId,
   validateScopeEntry,
+  validateHybridMetadata,
+  isAssignmentEffective,
   validateRoleRightAssignment,
   validatePolicySnapshot
 };

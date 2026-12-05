@@ -22,6 +22,7 @@ const LOG = require('../../common/logger')('auth');
 const { ensureAuthorizationSqliteSchema } = require('../../authorization/sqliteSchemaBootstrap');
 const { getSharedAuthorizationCache } = require('./authorizationCache');
 const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./authorizationEngine');
+const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
 
@@ -362,36 +363,51 @@ function _buildDbReaders(db, cache) {
     readRoleScopes: async (roles) => {
       const roleList = [...new Set((roles || []).map((r) => String(r || '').trim()).filter(Boolean))].sort();
       if (roleList.length === 0) return [];
-      return cache.getOrSet('role-scopes', '__catalog__', roleList.join(','), async () => {
+      const raw = await cache.getOrSet('role-scopes', '__catalog__', roleList.join(','), async () => {
         if (useSqliteFallback('RoleScope')) {
           const placeholders = roleList.map(() => '?').join(', ');
           return _runDetachedRead(db, (runner) =>
             runner.run(
-              `SELECT dimension, code FROM saps4hana_authorization_RoleScope WHERE role_code IN (${placeholders})`,
+              `SELECT dimension, code, status, validFrom, validTo FROM saps4hana_authorization_RoleScope WHERE role_code IN (${placeholders})`,
               roleList
             )
           );
         }
         const entity = await _resolveAuthEntity(db, 'RoleScope');
         return _runDetachedRead(db, (runner) =>
-          runner.run(SELECT.from(entity).columns('dimension', 'code').where({ role_code: { in: roleList } }))
+          runner.run(
+            SELECT.from(entity)
+              .columns('dimension', 'code', 'status', 'validFrom', 'validTo')
+              .where({ role_code: { in: roleList } })
+          )
         );
       });
+      const now = new Date();
+      return (raw || []).filter((r) => isAssignmentEffective(r, now));
     },
     readUserScopes: async (principalId) => {
       const cleanId = String(principalId || '').trim();
       if (!cleanId) return [];
-      return cache.getOrSet('user-scopes', cleanId, 'all', async () => {
+      const raw = await cache.getOrSet('user-scopes', cleanId, 'all', async () => {
         if (useSqliteFallback('UserScope')) {
           return _runDetachedRead(db, (runner) =>
-            runner.run('SELECT dimension, code FROM saps4hana_authorization_UserScope WHERE principalId = ?', [cleanId])
+            runner.run(
+              'SELECT dimension, code, status, validFrom, validTo FROM saps4hana_authorization_UserScope WHERE principalId = ?',
+              [cleanId]
+            )
           );
         }
         const entity = await _resolveAuthEntity(db, 'UserScope');
         return _runDetachedRead(db, (runner) =>
-          runner.run(SELECT.from(entity).columns('dimension', 'code').where({ principalId: cleanId }))
+          runner.run(
+            SELECT.from(entity)
+              .columns('dimension', 'code', 'status', 'validFrom', 'validTo')
+              .where({ principalId: cleanId })
+          )
         );
       });
+      const now = new Date();
+      return (raw || []).filter((r) => isAssignmentEffective(r, now));
     }
   };
 }

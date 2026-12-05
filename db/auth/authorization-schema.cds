@@ -37,24 +37,51 @@ entity RightResource {
     key resource : Association to Resource;
 }
 
-/** Assignments reference external principals without assuming a username format. */
-entity UserRole {
-    key principalId : String(255);
-    key role        : Association to Role;
+/**
+ * Hybrid provenance, system/client identity, validity window, status, and grant/revoke audit
+ * metadata shared across user role assignments and organizational scope grants/overrides.
+ */
+aspect HybridAssignmentProvenance {
+    source       : String(20) default 'MANUAL';  // SAP_SYNC | MANUAL
+    sapSystemId  : String(20) default '';        // SAP SID (e.g. DS4) for SAP_SYNC rows
+    sapClient    : String(10) default '';        // SAP client (e.g. 220) for SAP_SYNC rows
+    status       : String(20) default 'ACTIVE';  // ACTIVE | REVOKED | EXPIRED
+    validFrom    : Timestamp;
+    validTo      : Timestamp;
+    grantedAt    : Timestamp;
+    grantedBy    : String(255);
+    grantReason  : String(255);
+    revokedAt    : Timestamp;
+    revokedBy    : String(255);
+    revokeReason : String(255);
+    lastSyncedAt : Timestamp;
 }
 
-/** Organizational scope defaults mapped to a role (e.g., PLANT, WAREHOUSE). */
-entity RoleScope {
-    key role      : Association to Role;
-    key dimension : String(30);
-    key code      : String(20);
+/**
+ * Hybrid principal-to-role assignments with source differentiation (SAP_SYNC vs MANUAL) and
+ * non-destructive lifecycle history.
+ */
+entity UserRole : HybridAssignmentProvenance {
+    key id           : UUID;
+    principalId      : String(255) not null;
+    role             : Association to Role not null;
+    externalRoleName : String(80) default ''; // SAP PFCG AGR_NAME when source='SAP_SYNC'
 }
 
-/** Direct organizational scope overrides assigned to a canonical external principal. */
-entity UserScope {
-    key principalId : String(255);
-    key dimension   : String(30);
-    key code        : String(20);
+/** Organizational scope defaults mapped to a role (e.g., PLANT, WAREHOUSE) with hybrid history. */
+entity RoleScope : HybridAssignmentProvenance {
+    key id    : UUID;
+    role      : Association to Role not null;
+    dimension : String(30) not null;
+    code      : String(20) not null;
+}
+
+/** Direct organizational scope overrides assigned to a canonical principal with hybrid history. */
+entity UserScope : HybridAssignmentProvenance {
+    key id      : UUID;
+    principalId : String(255) not null;
+    dimension   : String(30) not null;
+    code        : String(20) not null;
 }
 
 /** Policy configuration metadata and version tracking for role-rights governance. */

@@ -195,4 +195,48 @@ describe('srv/authorization/role-rights unit handlers', () => {
       }
     })).resolves.toEqual([{ roleCode: 'EmptyRole', description: '', rights: [], scopes: [] }]);
   });
+
+  test('assignmentManagement enforces hybrid metadata validation and non-destructive revocation updates', async () => {
+    const req = makeReq();
+    const deps = makeDeps(async (q) => {
+      if (q.SELECT && q.SELECT.from.ref[0].endsWith('.Role')) return { code: 'SalesManager' };
+      return null;
+    });
+
+    await expect(
+      assignUserRole(req, { principalId: 'uuid-1', roleCode: 'SalesManager', source: 'SAP_SYNC' }, deps)
+    ).rejects.toThrow(/sapSystemId/);
+
+    await expect(
+      assignUserRole(
+        req,
+        {
+          principalId: 'uuid-1',
+          roleCode: 'SalesManager',
+          validFrom: '2026-10-01T00:00:00Z',
+          validTo: '2026-09-01T00:00:00Z'
+        },
+        deps
+      )
+    ).rejects.toThrow(/validTo cannot be earlier than validFrom/);
+
+    await expect(
+      revokeUserRole(req, { principalId: 'uuid-1', roleCode: 'SalesManager', sapSystemId: 'DS4' }, deps)
+    ).rejects.toThrow(/source=SAP_SYNC is required/);
+
+    const queries = [];
+    const revokeDeps = makeDeps(async (q) => {
+      queries.push(q);
+      if (q.SELECT) return [{ id: 'assign-1', status: 'ACTIVE' }];
+      return 1;
+    });
+    const res = await revokeUserRole(
+      req,
+      { principalId: 'uuid-1', roleCode: 'SalesManager', source: 'SAP_SYNC', sapSystemId: 'DS4', sapClient: '220', reason: 'Offboarded' },
+      revokeDeps
+    );
+    expect(res).toEqual({ deleted: true });
+    expect(queries.some((q) => q.UPDATE)).toBe(true);
+    expect(queries.some((q) => q.DELETE)).toBe(false);
+  });
 });

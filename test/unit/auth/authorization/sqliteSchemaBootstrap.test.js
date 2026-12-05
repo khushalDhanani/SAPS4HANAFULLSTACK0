@@ -137,4 +137,53 @@ describe('srv/authorization/sqliteSchemaBootstrap', () => {
     await Promise.all([beforeStar(), beforeStar(), beforeStar()]);
     expect(probeCalls).toBe(2);
   });
+
+  test('non-destructively upgrades pre-hybrid v1 SQLite assignment and scope tables preserving legacy rows', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-hybrid-upgrade-'));
+    const dbFile = path.join(tmpDir, 'v1.sqlite');
+    const logger = { info: jest.fn() };
+    let db;
+
+    try {
+      const raw = new DatabaseSync(dbFile);
+      raw.exec(`
+        CREATE TABLE saps4hana_authorization_Role (code NVARCHAR(80) PRIMARY KEY, description NVARCHAR(255));
+        CREATE TABLE saps4hana_authorization_UserRole (principalId NVARCHAR(255) NOT NULL, role_code NVARCHAR(80) NOT NULL, PRIMARY KEY(principalId, role_code));
+        CREATE TABLE saps4hana_authorization_RoleScope (role_code NVARCHAR(80) NOT NULL, dimension NVARCHAR(30) NOT NULL, code NVARCHAR(20) NOT NULL, PRIMARY KEY(role_code, dimension, code));
+        CREATE TABLE saps4hana_authorization_UserScope (principalId NVARCHAR(255) NOT NULL, dimension NVARCHAR(30) NOT NULL, code NVARCHAR(20) NOT NULL, PRIMARY KEY(principalId, dimension, code));
+        CREATE VIEW AuthorizationService_UserRoles AS SELECT principalId, role_code FROM saps4hana_authorization_UserRole;
+        CREATE VIEW AuthorizationService_RoleScopes AS SELECT role_code, dimension, code FROM saps4hana_authorization_RoleScope;
+        CREATE VIEW AuthorizationService_UserScopes AS SELECT principalId, dimension, code FROM saps4hana_authorization_UserScope;
+        INSERT INTO saps4hana_authorization_Role (code, description) VALUES ('Viewer', 'Read only');
+        INSERT INTO saps4hana_authorization_UserRole (principalId, role_code) VALUES ('uuid-legacy-1', 'Viewer');
+        INSERT INTO saps4hana_authorization_RoleScope (role_code, dimension, code) VALUES ('Viewer', 'PLANT', '1120');
+        INSERT INTO saps4hana_authorization_UserScope (principalId, dimension, code) VALUES ('uuid-legacy-1', 'WAREHOUSE', 'W01');
+      `);
+      raw.close();
+
+      ({ db } = await connectTempSqlite(dbFile));
+      const res = await ensureAuthorizationSqliteSchema({ db, rootDir: ROOT, logger });
+      expect(res.skipped).toBe(false);
+
+      const userRoles = await db.run('SELECT id, principalId, role_code, source, status, grantedBy FROM AuthorizationService_UserRoles');
+      expect(userRoles).toHaveLength(1);
+      expect(userRoles[0]).toMatchObject({
+        principalId: 'uuid-legacy-1',
+        role_code: 'Viewer',
+        source: 'MANUAL',
+        status: 'ACTIVE',
+        grantedBy: 'LEGACY_MIGRATION'
+      });
+      expect(userRoles[0].id).toBeTruthy();
+
+      const roleScopes = await db.run('SELECT role_code, dimension, code, source, status FROM AuthorizationService_RoleScopes');
+      expect(roleScopes).toEqual([{ role_code: 'Viewer', dimension: 'PLANT', code: '1120', source: 'MANUAL', status: 'ACTIVE' }]);
+
+      const userScopes = await db.run('SELECT principalId, dimension, code, source, status FROM AuthorizationService_UserScopes');
+      expect(userScopes).toEqual([{ principalId: 'uuid-legacy-1', dimension: 'WAREHOUSE', code: 'W01', source: 'MANUAL', status: 'ACTIVE' }]);
+    } finally {
+      if (db && typeof db.disconnect === 'function') await db.disconnect().catch(() => {});
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

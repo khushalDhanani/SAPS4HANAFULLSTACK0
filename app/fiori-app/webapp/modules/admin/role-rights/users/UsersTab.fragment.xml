@@ -91,7 +91,28 @@
                 <Column>
                     <Text text="{i18n>roleRightsColRole}" />
                 </Column>
-                <Column hAlign="End" width="10rem">
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSource}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColSapSystem}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="10rem">
+                    <Text text="{i18n>roleRightsColValidFrom}" />
+                </Column>
+                <Column width="10rem">
+                    <Text text="{i18n>roleRightsColValidTo}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColGrantedBy}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColRevokedBy}" />
+                </Column>
+                <Column hAlign="End" width="9rem">
                     <Text text="{i18n>roleRightsColAction}" />
                 </Column>
             </columns>
@@ -100,6 +121,15 @@
                     <cells>
                         <Text text="{roleRightsView>principalId}" />
                         <Text text="{roleRightsView>role_code}" />
+                        <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />
+                        <Text text="{= ${roleRightsView>sapSystemId} ? (${roleRightsView>sapSystemId} + (${roleRightsView>sapClient} ? '/' + ${roleRightsView>sapClient} : '')) : '-' }" />
+                        <ObjectStatus
+                            text="{= ${roleRightsView>status} || 'ACTIVE' }"
+                            state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>validFrom} || '-' }" />
+                        <Text text="{= ${roleRightsView>validTo} || '-' }" />
+                        <Text text="{= ${roleRightsView>grantedBy} || '-' }" />
+                        <Text text="{= ${roleRightsView>revokedBy} || '-' }" />
                         <Button
                             text="{i18n>roleRightsBtnInspect}"
                             icon="sap-icon://search"

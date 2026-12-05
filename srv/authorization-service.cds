@@ -63,18 +63,74 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     action unlinkRightResource(rightCode: String, resourceCode: String) returns DeleteResult;
 
     @(requires: 'SecurityAdmin')
-    action assignUserRole(principalId: String, roleCode: String) returns UserRoles;
+    action assignUserRole(
+        principalId      : String,
+        roleCode         : String,
+        source           : String,
+        sapSystemId      : String,
+        sapClient        : String,
+        validFrom        : Timestamp,
+        validTo          : Timestamp,
+        externalRoleName : String,
+        reason           : String
+    ) returns UserRoles;
     @(requires: 'SecurityAdmin')
-    action revokeUserRole(principalId: String, roleCode: String) returns DeleteResult;
+    action revokeUserRole(
+        principalId : String,
+        roleCode    : String,
+        id          : UUID,
+        source      : String,
+        sapSystemId : String,
+        sapClient   : String,
+        reason      : String
+    ) returns DeleteResult;
 
     @(requires: 'SecurityAdmin')
-    action setRoleScope(roleCode: String, dimension: String, code: String) returns RoleScopes;
+    action setRoleScope(
+        roleCode    : String,
+        dimension   : String,
+        code        : String,
+        source      : String,
+        sapSystemId : String,
+        sapClient   : String,
+        validFrom   : Timestamp,
+        validTo     : Timestamp,
+        reason      : String
+    ) returns RoleScopes;
     @(requires: 'SecurityAdmin')
-    action removeRoleScope(roleCode: String, dimension: String, code: String) returns DeleteResult;
+    action removeRoleScope(
+        roleCode    : String,
+        dimension   : String,
+        code        : String,
+        id          : UUID,
+        source      : String,
+        sapSystemId : String,
+        sapClient   : String,
+        reason      : String
+    ) returns DeleteResult;
     @(requires: 'SecurityAdmin')
-    action setUserScope(principalId: String, dimension: String, code: String) returns UserScopes;
+    action setUserScope(
+        principalId : String,
+        dimension   : String,
+        code        : String,
+        source      : String,
+        sapSystemId : String,
+        sapClient   : String,
+        validFrom   : Timestamp,
+        validTo     : Timestamp,
+        reason      : String
+    ) returns UserScopes;
     @(requires: 'SecurityAdmin')
-    action removeUserScope(principalId: String, dimension: String, code: String) returns DeleteResult;
+    action removeUserScope(
+        principalId : String,
+        dimension   : String,
+        code        : String,
+        id          : UUID,
+        source      : String,
+        sapSystemId : String,
+        sapClient   : String,
+        reason      : String
+    ) returns DeleteResult;
 
     @(requires: 'SecurityAdmin')
     action setPolicyMode(code: String, mode: String, version: String, description: String, active: Boolean) returns Policies;

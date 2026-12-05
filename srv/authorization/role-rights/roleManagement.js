@@ -6,7 +6,7 @@
 
 const cds = require('@sap/cds');
 const { resolveIdentityContext } = require('../../auth/authorization/identityResolver');
-const { validateRoleRightAssignment } = require('../../auth/authorization/policyValidator');
+const { validateRoleRightAssignment, isAssignmentEffective } = require('../../auth/authorization/policyValidator');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
 
 const NS = 'saps4hana.authorization';
@@ -164,10 +164,11 @@ async function revokeRoleRight(req, data = {}, deps = {}) {
 async function getRoleMatrix(deps = {}) {
   const db = deps.db || cds.db;
   const { SELECT } = cds.ql;
+  const now = deps.now || new Date();
   const [roles, roleRights, roleScopes] = await Promise.all([
     db.run(SELECT.from(`${NS}.Role`).columns('code', 'description').orderBy('code')),
     db.run(SELECT.from(`${NS}.RoleRight`).columns('role.code as roleCode', 'right.code as rightCode')),
-    db.run(SELECT.from(`${NS}.RoleScope`).columns('role.code as roleCode', 'dimension', 'code'))
+    db.run(SELECT.from(`${NS}.RoleScope`).columns('role.code as roleCode', 'dimension', 'code', 'status', 'validFrom', 'validTo'))
   ]);
 
   const rightsByRole = new Map();
@@ -177,16 +178,16 @@ async function getRoleMatrix(deps = {}) {
   }
 
   const scopesByRole = new Map();
-  for (const row of roleScopes) {
-    if (!scopesByRole.has(row.roleCode)) scopesByRole.set(row.roleCode, []);
-    scopesByRole.get(row.roleCode).push({ dimension: row.dimension, code: row.code });
+  for (const row of roleScopes.filter((s) => isAssignmentEffective(s, now))) {
+    if (!scopesByRole.has(row.roleCode)) scopesByRole.set(row.roleCode, new Map());
+    scopesByRole.get(row.roleCode).set(`${row.dimension}:${row.code}`, { dimension: row.dimension, code: row.code });
   }
 
   return roles.map((role) => ({
     roleCode: role.code,
     description: role.description || '',
     rights: (rightsByRole.get(role.code) || []).sort(),
-    scopes: (scopesByRole.get(role.code) || []).sort((a, b) =>
+    scopes: [...((scopesByRole.get(role.code) && scopesByRole.get(role.code).values()) || [])].sort((a, b) =>
       `${a.dimension}:${a.code}`.localeCompare(`${b.dimension}:${b.code}`)
     )
   }));

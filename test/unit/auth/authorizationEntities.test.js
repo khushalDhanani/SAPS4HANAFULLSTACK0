@@ -37,7 +37,7 @@ describe('authorization metadata CDS model', () => {
     });
   });
 
-  test('uses composite role-right and principal-role assignments', () => {
+  test('uses composite role-right links and hybrid principal-role assignments', () => {
     const roleRight = definitions['saps4hana.authorization.RoleRight'];
     const rightResource = definitions['saps4hana.authorization.RightResource'];
     const userRole = definitions['saps4hana.authorization.UserRole'];
@@ -52,12 +52,24 @@ describe('authorization metadata CDS model', () => {
       type: 'cds.Association',
       target: 'saps4hana.authorization.Right'
     });
-    expect(userRole.elements.principalId).toMatchObject({ key: true, type: 'cds.String', length: 255 });
+    expect(userRole.elements.id).toMatchObject({ key: true, type: 'cds.UUID' });
+    expect(userRole.elements.principalId).toMatchObject({ type: 'cds.String', length: 255, notNull: true });
     expect(userRole.elements.role).toMatchObject({
-      key: true,
       type: 'cds.Association',
       target: 'saps4hana.authorization.Role'
     });
+    expect(userRole.elements.externalRoleName).toMatchObject({ type: 'cds.String', length: 80 });
+    expect(userRole.elements.source).toMatchObject({ type: 'cds.String', length: 20, default: { val: 'MANUAL' } });
+    expect(userRole.elements.sapSystemId).toMatchObject({ type: 'cds.String', length: 20 });
+    expect(userRole.elements.sapClient).toMatchObject({ type: 'cds.String', length: 10 });
+    expect(userRole.elements.status).toMatchObject({ type: 'cds.String', length: 20, default: { val: 'ACTIVE' } });
+    expect(userRole.elements.validFrom).toMatchObject({ type: 'cds.Timestamp' });
+    expect(userRole.elements.validTo).toMatchObject({ type: 'cds.Timestamp' });
+    expect(userRole.elements.grantedAt).toMatchObject({ type: 'cds.Timestamp' });
+    expect(userRole.elements.grantedBy).toMatchObject({ type: 'cds.String', length: 255 });
+    expect(userRole.elements.revokedAt).toMatchObject({ type: 'cds.Timestamp' });
+    expect(userRole.elements.revokedBy).toMatchObject({ type: 'cds.String', length: 255 });
+    expect(userRole.elements.lastSyncedAt).toMatchObject({ type: 'cds.Timestamp' });
     expect(rightResource.elements.right).toMatchObject({
       key: true,
       type: 'cds.Association',
@@ -70,23 +82,34 @@ describe('authorization metadata CDS model', () => {
     });
   });
 
-  test('defines role/user scope, policy metadata, and audit log entities', () => {
+  test('defines hybrid role/user scope, policy metadata, and audit log entities', () => {
     const roleScope = definitions['saps4hana.authorization.RoleScope'];
     const userScope = definitions['saps4hana.authorization.UserScope'];
     const policy = definitions['saps4hana.authorization.AuthorizationPolicy'];
     const auditLog = definitions['saps4hana.authorization.AuthorizationAuditLog'];
 
+    expect(roleScope.elements.id).toMatchObject({ key: true, type: 'cds.UUID' });
     expect(roleScope.elements.role).toMatchObject({
-      key: true,
       type: 'cds.Association',
       target: 'saps4hana.authorization.Role'
     });
-    expect(roleScope.elements.dimension).toMatchObject({ key: true, type: 'cds.String', length: 30 });
-    expect(roleScope.elements.code).toMatchObject({ key: true, type: 'cds.String', length: 20 });
+    expect(roleScope.elements.dimension).toMatchObject({ type: 'cds.String', length: 30, notNull: true });
+    expect(roleScope.elements.code).toMatchObject({ type: 'cds.String', length: 20, notNull: true });
+    expect(roleScope.elements.source).toMatchObject({ type: 'cds.String', length: 20, default: { val: 'MANUAL' } });
+    expect(roleScope.elements.sapSystemId).toMatchObject({ type: 'cds.String', length: 20 });
+    expect(roleScope.elements.sapClient).toMatchObject({ type: 'cds.String', length: 10 });
+    expect(roleScope.elements.status).toMatchObject({ type: 'cds.String', length: 20, default: { val: 'ACTIVE' } });
+    expect(roleScope.elements.grantedBy).toMatchObject({ type: 'cds.String', length: 255 });
+    expect(roleScope.elements.revokedBy).toMatchObject({ type: 'cds.String', length: 255 });
 
-    expect(userScope.elements.principalId).toMatchObject({ key: true, type: 'cds.String', length: 255 });
-    expect(userScope.elements.dimension).toMatchObject({ key: true, type: 'cds.String', length: 30 });
-    expect(userScope.elements.code).toMatchObject({ key: true, type: 'cds.String', length: 20 });
+    expect(userScope.elements.id).toMatchObject({ key: true, type: 'cds.UUID' });
+    expect(userScope.elements.principalId).toMatchObject({ type: 'cds.String', length: 255, notNull: true });
+    expect(userScope.elements.dimension).toMatchObject({ type: 'cds.String', length: 30, notNull: true });
+    expect(userScope.elements.code).toMatchObject({ type: 'cds.String', length: 20, notNull: true });
+    expect(userScope.elements.source).toMatchObject({ type: 'cds.String', length: 20, default: { val: 'MANUAL' } });
+    expect(userScope.elements.status).toMatchObject({ type: 'cds.String', length: 20, default: { val: 'ACTIVE' } });
+    expect(userScope.elements.validFrom).toMatchObject({ type: 'cds.Timestamp' });
+    expect(userScope.elements.validTo).toMatchObject({ type: 'cds.Timestamp' });
 
     expect(policy.elements.code).toMatchObject({ key: true, type: 'cds.String', length: 80 });
     expect(policy.elements.mode).toMatchObject({ type: 'cds.String', length: 30 });

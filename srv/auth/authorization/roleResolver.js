@@ -9,11 +9,21 @@
 
 const { KNOWN_ROLES } = require('../appUsers');
 const { PRINCIPAL_STATUS } = require('./identityResolver');
+const { isAssignmentEffective } = require('./policyValidator');
 
-function _normalizeRoles(roles) {
+function _normalizeRoles(roles, now = new Date()) {
   const seen = new Set();
   const out = [];
   for (const role of roles || []) {
+    if (typeof role === 'object' && role !== null) {
+      if (!isAssignmentEffective(role, now)) continue;
+      const roleName = typeof role.roleCode === 'string' ? role.roleCode : (typeof role.code === 'string' ? role.code : '');
+      const trimmed = roleName.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      out.push(trimmed);
+      continue;
+    }
     if (typeof role !== 'string') continue;
     const trimmed = role.trim();
     if (!trimmed || seen.has(trimmed)) continue;

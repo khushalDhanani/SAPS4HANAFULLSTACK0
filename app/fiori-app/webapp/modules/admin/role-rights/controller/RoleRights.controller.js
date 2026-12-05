@@ -266,6 +266,20 @@ sap.ui.define([
                     oModel.setProperty("/rightForm/moduleCode", aModules[0].code);
                 }
             });
+        },
+
+        formatAssignmentStatusState: function (sStatus) {
+            var sVal = String(sStatus || "ACTIVE").trim().toUpperCase();
+            if (sVal === "ACTIVE") {
+                return "Success";
+            }
+            if (sVal === "REVOKED") {
+                return "Error";
+            }
+            if (sVal === "EXPIRED") {
+                return "Warning";
+            }
+            return "None";
         }
     });
 

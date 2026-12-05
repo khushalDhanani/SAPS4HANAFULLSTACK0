@@ -151,8 +151,32 @@ async function validateCurrentPolicy(deps = {}) {
     db.run(SELECT.from(`${NS}.Role`).columns('code')),
     db.run(SELECT.from(`${NS}.Right`).columns('code', 'operation', 'module.code as moduleCode')),
     db.run(SELECT.from(`${NS}.RoleRight`).columns('role.code as roleCode', 'right.code as rightCode')),
-    db.run(SELECT.from(`${NS}.RoleScope`).columns('role.code as roleCode', 'dimension', 'code')),
-    db.run(SELECT.from(`${NS}.UserRole`).columns('principalId', 'role.code as roleCode'))
+    db.run(
+      SELECT.from(`${NS}.RoleScope`).columns(
+        'role.code as roleCode',
+        'dimension',
+        'code',
+        'source',
+        'sapSystemId',
+        'sapClient',
+        'status',
+        'validFrom',
+        'validTo'
+      )
+    ),
+    db.run(
+      SELECT.from(`${NS}.UserRole`).columns(
+        'principalId',
+        'role.code as roleCode',
+        'source',
+        'sapSystemId',
+        'sapClient',
+        'status',
+        'validFrom',
+        'validTo',
+        'externalRoleName'
+      )
+    )
   ]);
 
   return validatePolicySnapshot({ roles, rights, roleRights, roleScopes, userRoles });
