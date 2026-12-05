@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Phase 4 shadow authorization — BLOCKED (2026-12-05 14:55 IST):** no authorization runtime changes made. Phase 3 still has no approved `UserRole` assignments or canonical `principalId` mapping. CAP's built-in `@requires` check runs in the protocol middleware before service handlers; a handler-only comparison would miss rejected requests. Do not query an empty assignment set as if it were the future engine or infer database principals from mutable logon-name/email fallbacks. Existing authorization remains authoritative and unchanged.
-- **Phase 3 Roles & Rights assignment comparison — PARTIAL (2026-12-05 14:50 IST):** created [roles-rights-assignment-comparison.md](docs/audits/roles-rights-assignment-comparison.md) from checked-in XSUAA, role-map, role-scope, override, and catalogue sources. Static map/scope keys and app-role targets match; 24 report rows were checked against source files, and 4 targeted suites (93 tests) passed. Actual deployed XSUAA memberships, SAP PFCG user assignments, runtime override values, and production `UserRole` contents remain unknown. No user assignments were proposed or migrated; Admin was not converted to SecurityAdmin.
+- **Phase 3 Roles & Rights assignment comparison — PARTIAL; assignment migration BLOCKED (2026-12-05 15:00 IST):** the [comparison report](docs/audits/roles-rights-assignment-comparison.md) includes checked-in XSUAA, role-map, role-scope, override, and catalogue sources plus a historical 2026-12-04 SAP read-only aggregate (219 sign-in-capable users; 138 mapped, 81 Viewer fallback). The aggregate has no user-to-role rows. Static map/scope keys and app-role targets match; actual deployed XSUAA memberships, current SAP PFCG user assignments, runtime override values, production `UserRole` contents, and the canonical `principalId` source remain unknown. No user assignments were proposed or migrated; Admin was not converted to SecurityAdmin.
 - **Phase 2 authorization catalogue — PASS locally (2026-12-05 14:50 IST):** seeded the existing app-role catalogue plus SecurityAdmin, SecurityAuditor, and BusinessAdmin; 28 rights, 7 modules, 36 resources, 35 right-resource links, and 113 existing-policy role-right links. Test-profile in-memory deployment and source-parity tests passed. The three new roles have no grants, and `UserRole` is empty; old Admin user assignments were not migrated.
 - **Phase 1 authorization metadata — PASS locally (2026-12-05 14:42 IST):** added an additive CDS model for roles, rights, role-right links, and external-principal role assignments. Test-profile in-memory SQLite deployment, generated SQLite DDL, 19 targeted tests, CAP compile, and lint passed. No authorization runtime, SAP integration, security baseline, or seeded assignment changed; production deployment and identity mapping remain unverified.
 - **Phase 0 security baseline guard — PASS locally (2026-12-05 14:35 IST):** `permissionsMatchCds.test.js` now freezes the nine listed security source/config files and all compiled service-level CDS `@requires`; the protected source files remain unchanged. The focused test (17 tests), `npx cds compile srv/`, and `npm run lint` passed. CAP MCP `search_model` failed to compile the model; the service annotations were enumerated with local `cds.load` as fallback.
@@ -488,6 +488,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-05 15:00 IST — Stop Phase 3 migration at missing-evidence gate — BLOCKED
+
+- **Plan/scope:** determine whether assignment migration can proceed using available, approved evidence; do not infer principals or assignments.
+- **Changed:** updated this status to mark user-assignment migration BLOCKED. The user was unavailable to provide row-level source evidence or confirm the canonical `principalId` mapping. No code, database, or runtime authorization changes were made.
+- **Test decision:** TEST NOT POSSIBLE — no executable migration was implemented because its required inputs and identity key are unavailable.
+- **Validation:** `git diff --check` passed; no application tests were run because no executable migration was implemented.
+- **Next:** obtain target-identified, sanitized read-only assignment exports and the authoritative principal key; compare all sources; obtain explicit approval for each mismatch and separate written authorization for any target database write.
+
+### 2026-12-05 14:59 IST — Add historical SAP assignment aggregate to Phase 3 report — PARTIAL
+
+- **Plan/scope:** incorporate any repository-backed SAP PFCG assignment evidence into the read-only comparison without treating aggregate counts as user-level migration input.
+- **Changed:** updated [roles-rights-assignment-comparison.md](docs/audits/roles-rights-assignment-comparison.md) to record the historical 2026-12-04 read-only SAP aggregate documented in [sign-in-and-roles.md](docs/architecture/sign-in-and-roles.md): 219 eligible dialog users, 138 with mapped roles, and 81 Viewer-fallback users. The source does not include user-to-role rows, so no database assignments were inferred.
+- **Test decision:** TEST NOT POSSIBLE — documentation-only evidence update; no executable behavior changed.
+- **Validation:** `git diff --check` passed; manually verified the added source citation resolves to the stated 2026-12-04 aggregate at `docs/architecture/sign-in-and-roles.md:63`. No code tests were run because this was documentation-only.
+- **Limitations / next:** this historical aggregate is not a current user-level export and cannot be loaded into `UserRole`. Obtain target-identified row-level assignment evidence and approve the canonical `principalId` mapping before any migration.
 
 ### 2026-12-05 14:55 IST — Assess Phase 4 shadow authorization readiness — BLOCKED
 
