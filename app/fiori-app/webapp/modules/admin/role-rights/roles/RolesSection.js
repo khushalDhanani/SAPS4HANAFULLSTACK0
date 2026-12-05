@@ -8,8 +8,9 @@ sap.ui.define([], function () {
         return {
             onUpsertRole: function () {
                 var oModel = this.getView().getModel("roleRightsView");
-                var sCode = String(oModel.getProperty("/roleForm/code") || "").trim();
-                var sDescription = String(oModel.getProperty("/roleForm/description") || "").trim();
+                var fnRead = this._readInputValue;
+                var sCode = fnRead ? fnRead.call(this, oModel, "/roleForm/code", "inputRoleCode") : String(oModel.getProperty("/roleForm/code") || "").trim();
+                var sDescription = fnRead ? fnRead.call(this, oModel, "/roleForm/description", "inputRoleDescription") : String(oModel.getProperty("/roleForm/description") || "").trim();
                 if (!/^[A-Za-z][A-Za-z0-9_]{1,79}$/.test(sCode)) {
                     this._setNotice("Error", this._text("roleRightsErrRoleCode", "Enter a valid role code (letters, digits, underscore)."));
                     return Promise.resolve(false);

@@ -8,6 +8,8 @@
                 <Input
                     id="inputPrincipalId"
                     value="{roleRightsView>/userForm/principalId}"
+                    valueLiveUpdate="true"
+                    submit=".onLookupPrincipal"
                     placeholder="{i18n>roleRightsPrincipalPlaceholder}"
                     width="18rem" />
                 <Button
@@ -64,6 +66,40 @@
                             type="Reject"
                             icon="sap-icon://delete"
                             press=".onRevokeUserRole" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Table
+            id="tblAllUserRoles"
+            items="{roleRightsView>/userRoles}"
+            noDataText="{i18n>roleRightsAllUserRolesEmpty}">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsAllUserRolesHeading}" level="H4" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsLabelPrincipalId}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column hAlign="End" width="10rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>principalId}" />
+                        <Text text="{roleRightsView>role_code}" />
+                        <Button
+                            text="{i18n>roleRightsBtnInspect}"
+                            icon="sap-icon://search"
+                            press=".onInspectUserRole" />
                     </cells>
                 </ColumnListItem>
             </items>

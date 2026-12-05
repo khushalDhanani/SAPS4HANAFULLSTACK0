@@ -62,6 +62,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
     await svc.getRightResources();
     await svc.getRoleScopes();
     await svc.getUserScopes();
+    await svc.getUserRoles();
     await svc.getPolicies();
     await svc.getAuditLogs(50);
     await svc.getRoleMatrix();
@@ -96,6 +97,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
       getRightResources: jest.fn().mockResolvedValue([{ right_code: 'PurchaseOrderService', resource_code: 'PurchaseOrderService' }]),
       getRoleScopes: jest.fn().mockResolvedValue([{ role_code: 'WarehouseClerk', dimension: 'PLANT', code: '1120' }]),
       getUserScopes: jest.fn().mockResolvedValue([{ principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' }]),
+      getUserRoles: jest.fn().mockResolvedValue([{ principalId: 'uuid-1', role_code: 'Viewer' }]),
       getPolicies: jest.fn().mockResolvedValue([{ code: 'default', mode: 'legacy', version: '1.0.0', active: true }]),
       getAuditLogs: jest.fn().mockResolvedValue([{ channel: 'admin', actor: 'ADMIN1', resource: 'Role', decision: 'ALLOW', matched: true }]),
       getRoleMatrix: jest.fn().mockResolvedValue([{ roleCode: 'Admin', description: 'Full', rights: ['AIService'], scopes: [{ dimension: 'PLANT', code: '*' }] }]),
@@ -165,11 +167,30 @@ describe('app/fiori-app RoleRights UI modules', () => {
     const vm = models.roleRightsView;
     expect(vm.getProperty('/selectedTab')).toBe('roles');
     expect(vm.getProperty('/matrix')).toHaveLength(1);
+    expect(vm.getProperty('/userRoles')).toEqual([{ principalId: 'uuid-1', role_code: 'Viewer' }]);
     expect(vm.getProperty('/matrix/0/scopesSummary')).toBe('PLANT: *');
 
     // Validation failure paths
     expect(await ctrl.onLookupPrincipal()).toBe(false);
     expect(vm.getProperty('/noticeType')).toBe('Error');
+    ctrl.onTabSelect({ getParameter: () => 'users' });
+    expect(vm.getProperty('/noticeText')).toBe('');
+
+    // Uncommitted Input control value is synced on Lookup without requiring prior focus blur
+    ctrl.byId = (id) => (id === 'inputPrincipalId' ? { getValue: () => '  uuid-live-1  ' } : null);
+    expect(await ctrl.onLookupPrincipal()).toBe(true);
+    expect(svcMock.getPrincipalAssignments).toHaveBeenLastCalledWith('uuid-live-1');
+    expect(vm.getProperty('/userForm/principalId')).toBe('uuid-live-1');
+    ctrl.byId = undefined;
+
+    // Clicking Inspect on a UserRoles row looks up that principal cleanly
+    expect(await ctrl.onInspectUserRole({
+      getSource: () => ({ getBindingContext: () => ({ getProperty: () => 'uuid-row-2' }) })
+    })).toBe(true);
+    expect(svcMock.getPrincipalAssignments).toHaveBeenLastCalledWith('uuid-row-2');
+    expect(await ctrl.onInspectUserRole({})).toBe(false);
+
+    vm.setProperty('/userForm/principalId', '');
     expect(await ctrl.onUpsertRole()).toBe(false);
     expect(await ctrl.onSetRoleScope()).toBe(false);
     expect(await ctrl.onSetUserScope()).toBe(false);

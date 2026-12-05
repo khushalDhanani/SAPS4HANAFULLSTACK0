@@ -8,7 +8,7 @@ sap.ui.define([], function () {
         return {
             onUpsertRight: function () {
                 var oModel = this.getView().getModel("roleRightsView");
-                var sCode = String(oModel.getProperty("/rightForm/code") || "").trim();
+                var sCode = this._readInputValue ? this._readInputValue(oModel, "/rightForm/code", "inputRightCode") : String(oModel.getProperty("/rightForm/code") || "").trim();
                 var sOperation = String(oModel.getProperty("/rightForm/operation") || "read").trim().toLowerCase();
                 var sModuleCode = String(oModel.getProperty("/rightForm/moduleCode") || "").trim();
                 var sDescription = String(oModel.getProperty("/rightForm/description") || "").trim();

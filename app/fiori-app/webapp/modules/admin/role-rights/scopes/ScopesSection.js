@@ -17,7 +17,8 @@ sap.ui.define([], function () {
                 var oModel = this.getView().getModel("roleRightsView");
                 var sRoleCode = String(oModel.getProperty("/roleScopeForm/roleCode") || "").trim();
                 var sDimension = String(oModel.getProperty("/roleScopeForm/dimension") || "PLANT").trim().toUpperCase();
-                var sCode = String(oModel.getProperty("/roleScopeForm/code") || "").trim().toUpperCase();
+                var sRawCode = this._readInputValue ? this._readInputValue(oModel, "/roleScopeForm/code", "inputRoleScopeCode") : String(oModel.getProperty("/roleScopeForm/code") || "").trim();
+                var sCode = sRawCode.toUpperCase();
                 if (!sRoleCode || !sCode || !isValidScopeCode(sDimension, sCode)) {
                     this._setNotice("Error", this._text("roleRightsErrScopeInput", "Role, dimension (PLANT/WAREHOUSE), and valid scope code are required."));
                     return Promise.resolve(false);
@@ -44,9 +45,11 @@ sap.ui.define([], function () {
 
             onSetUserScope: function () {
                 var oModel = this.getView().getModel("roleRightsView");
-                var sPrincipalId = String(oModel.getProperty("/userScopeForm/principalId") || "").trim();
+                var fnRead = this._readInputValue;
+                var sPrincipalId = fnRead ? fnRead.call(this, oModel, "/userScopeForm/principalId", "inputUserScopePrincipal") : String(oModel.getProperty("/userScopeForm/principalId") || "").trim();
                 var sDimension = String(oModel.getProperty("/userScopeForm/dimension") || "PLANT").trim().toUpperCase();
-                var sCode = String(oModel.getProperty("/userScopeForm/code") || "").trim().toUpperCase();
+                var sRawCode = fnRead ? fnRead.call(this, oModel, "/userScopeForm/code", "inputUserScopeCode") : String(oModel.getProperty("/userScopeForm/code") || "").trim();
+                var sCode = sRawCode.toUpperCase();
                 if (!sPrincipalId || sPrincipalId === "*" || sPrincipalId.toLowerCase() === "anonymous" || !isValidScopeCode(sDimension, sCode)) {
                     this._setNotice("Error", this._text("roleRightsErrUserScopeInput", "Principal ID, dimension, and valid scope code are required."));
                     return Promise.resolve(false);

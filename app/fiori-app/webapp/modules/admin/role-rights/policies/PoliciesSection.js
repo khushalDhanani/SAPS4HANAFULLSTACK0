@@ -18,9 +18,11 @@ sap.ui.define([], function () {
 
             onSavePolicyMode: function () {
                 var oModel = this.getView().getModel("roleRightsView");
-                var sCode = String(oModel.getProperty("/policyForm/code") || "").trim();
+                var fnRead = this._readInputValue;
+                var sCode = fnRead ? fnRead.call(this, oModel, "/policyForm/code", "inputPolicyCode") : String(oModel.getProperty("/policyForm/code") || "").trim();
                 var sMode = String(oModel.getProperty("/policyForm/mode") || "legacy").trim().toLowerCase();
-                var sVersion = String(oModel.getProperty("/policyForm/version") || "1.0.0").trim();
+                var sVersionRaw = fnRead ? fnRead.call(this, oModel, "/policyForm/version", "inputPolicyVersion") : String(oModel.getProperty("/policyForm/version") || "").trim();
+                var sVersion = sVersionRaw || "1.0.0";
                 var sDescription = String(oModel.getProperty("/policyForm/description") || "").trim();
                 var bActive = oModel.getProperty("/policyForm/active") !== false;
 

@@ -8,12 +8,14 @@
                 <Input
                     id="inputRoleCode"
                     value="{roleRightsView>/roleForm/code}"
+                    valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsRoleCodePlaceholder}"
                     width="14rem" />
                 <Label text="{i18n>roleRightsColDescription}" />
                 <Input
                     id="inputRoleDescription"
                     value="{roleRightsView>/roleForm/description}"
+                    valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsRoleDescPlaceholder}"
                     width="18rem" />
                 <Button

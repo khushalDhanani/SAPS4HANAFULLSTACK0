@@ -74,14 +74,22 @@ async function verifyRoleRightsScreens(options = {}) {
 
         const validationProblems = [];
         await adminSession.page.click('[id$="--tabRoleRightsUsers"]');
+        await adminSession.page.locator('[id$="--tblAllUserRoles"]').waitFor({ timeout: 10000 });
         await adminSession.page.click('[id$="--btnLookupPrincipal"]');
         await adminSession.settle();
         const noticeVisible = await adminSession.page.locator('[id$="--roleRightsNoticeStrip"]').isVisible();
         if (!noticeVisible) validationProblems.push('expected validation notice for empty principal lookup');
+
+        await adminSession.page.fill('[id$="--inputPrincipalId"] input', 'uuid-e2e-readonly');
+        await adminSession.page.click('[id$="--btnLookupPrincipal"]');
+        await adminSession.settle();
+        const noticeAfterValid = await adminSession.page.locator('[id$="--roleRightsNoticeStrip"]').isVisible();
+        if (noticeAfterValid) validationProblems.push('validation notice stayed visible after valid principal lookup');
+
         if (adminSession.blocked.length) validationProblems.push(`write guard blocked ${adminSession.blocked.length} request(s)`);
         if (adminSession.consoleErrors.length) validationProblems.push(`console errors: ${adminSession.consoleErrors.join('; ')}`);
         if (adminSession.networkErrors.length) validationProblems.push(`network errors: ${adminSession.networkErrors.join('; ')}`);
-        record('Empty lookup fails closed client-side with zero write or console errors', validationProblems);
+        record('Empty lookup fails closed and valid principal lookup succeeds cleanly', validationProblems);
     } catch (err) {
         record('Admin Roles & Rights workspace', [`${err.name}: ${err.message.split('\n')[0]}`]);
     } finally {

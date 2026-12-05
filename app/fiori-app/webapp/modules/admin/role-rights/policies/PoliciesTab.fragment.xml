@@ -8,6 +8,7 @@
                 <Input
                     id="inputPolicyCode"
                     value="{roleRightsView>/policyForm/code}"
+                    valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsPolicyCodePlaceholder}"
                     width="12rem" />
                 <Label text="{i18n>roleRightsColMode}" />
@@ -25,6 +26,7 @@
                 <Input
                     id="inputPolicyVersion"
                     value="{roleRightsView>/policyForm/version}"
+                    valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsPolicyVersionPlaceholder}"
                     width="8rem" />
                 <Label text="{i18n>roleRightsColActive}" />

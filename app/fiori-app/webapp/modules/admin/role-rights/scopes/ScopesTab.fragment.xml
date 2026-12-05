@@ -28,6 +28,7 @@
                 <Input
                     id="inputRoleScopeCode"
                     value="{roleRightsView>/roleScopeForm/code}"
+                    valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsScopeCodePlaceholder}"
                     width="9rem" />
                 <Button
@@ -79,6 +80,7 @@
                 <Input
                     id="inputUserScopePrincipal"
                     value="{roleRightsView>/userScopeForm/principalId}"
+                    valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsPrincipalPlaceholder}"
                     width="15rem" />
                 <Label text="{i18n>roleRightsColDimension}" />
@@ -95,6 +97,7 @@
                 <Input
                     id="inputUserScopeCode"
                     value="{roleRightsView>/userScopeForm/code}"
+                    valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsScopeCodePlaceholder}"
                     width="9rem" />
                 <Button

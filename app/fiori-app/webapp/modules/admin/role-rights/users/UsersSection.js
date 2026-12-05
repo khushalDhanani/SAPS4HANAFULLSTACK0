@@ -5,12 +5,19 @@ sap.ui.define([], function () {
         options = options || {};
         var RoleRightsService = options.RoleRightsService;
 
+        function readPrincipal(oCtrl, oModel) {
+            if (typeof oCtrl._readInputValue === "function") {
+                return oCtrl._readInputValue(oModel, "/userForm/principalId", "inputPrincipalId");
+            }
+            return String(oModel.getProperty("/userForm/principalId") || "").trim();
+        }
+
         return {
             onLookupPrincipal: function () {
                 var oModel = this.getView().getModel("roleRightsView");
-                var sPrincipalId = String(oModel.getProperty("/userForm/principalId") || "").trim();
+                var sPrincipalId = readPrincipal(this, oModel);
                 if (!sPrincipalId || sPrincipalId === "*" || sPrincipalId.toLowerCase() === "anonymous") {
-                    this._setNotice("Error", this._text("roleRightsErrPrincipalRequired", "Enter a valid canonical principal ID."));
+                    this._setNotice("Error", this._text("roleRightsErrPrincipalRequired", "Enter a principal ID (such as an external user UUID, sub, or user ID; cannot be blank, '*', or 'anonymous')."));
                     return Promise.resolve(false);
                 }
                 var that = this;
@@ -29,9 +36,19 @@ sap.ui.define([], function () {
                 });
             },
 
+            onInspectUserRole: function (oEvent) {
+                var oCtx = oEvent && oEvent.getSource && oEvent.getSource().getBindingContext("roleRightsView");
+                var sPrincipalId = oCtx ? String(oCtx.getProperty("principalId") || "").trim() : "";
+                if (!sPrincipalId) {
+                    return Promise.resolve(false);
+                }
+                this.getView().getModel("roleRightsView").setProperty("/userForm/principalId", sPrincipalId);
+                return this.onLookupPrincipal();
+            },
+
             onAssignUserRole: function () {
                 var oModel = this.getView().getModel("roleRightsView");
-                var sPrincipalId = String(oModel.getProperty("/userForm/principalId") || "").trim();
+                var sPrincipalId = readPrincipal(this, oModel);
                 var sRoleCode = String(oModel.getProperty("/userForm/roleCode") || "").trim();
                 if (!sPrincipalId || sPrincipalId === "*" || sPrincipalId.toLowerCase() === "anonymous" || !sRoleCode) {
                     this._setNotice("Error", this._text("roleRightsErrUserRoleInput", "Principal ID and role code are required."));
@@ -50,7 +67,7 @@ sap.ui.define([], function () {
 
             onRevokeUserRole: function (oEvent) {
                 var oModel = this.getView().getModel("roleRightsView");
-                var sPrincipalId = String(oModel.getProperty("/selectedPrincipal/principalId") || oModel.getProperty("/userForm/principalId") || "").trim();
+                var sPrincipalId = String(oModel.getProperty("/selectedPrincipal/principalId") || readPrincipal(this, oModel) || "").trim();
                 var oCtx = oEvent && oEvent.getSource && oEvent.getSource().getBindingContext("roleRightsView");
                 var sRoleCode = oCtx ? String(oCtx.getProperty("roleCode") || "").trim() : String(oModel.getProperty("/userForm/roleCode") || "").trim();
                 if (!sPrincipalId || !sRoleCode) {

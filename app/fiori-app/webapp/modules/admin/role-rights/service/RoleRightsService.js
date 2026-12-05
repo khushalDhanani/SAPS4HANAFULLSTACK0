@@ -47,6 +47,10 @@ sap.ui.define([
             return this.getClient().get(BASE_URL + "/UserScopes").then(unwrap);
         },
 
+        getUserRoles: function () {
+            return this.getClient().get(BASE_URL + "/UserRoles?$orderby=principalId").then(unwrap);
+        },
+
         getPolicies: function () {
             return this.getClient().get(BASE_URL + "/Policies?$orderby=code").then(unwrap);
         },

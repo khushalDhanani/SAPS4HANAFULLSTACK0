@@ -48,6 +48,7 @@ sap.ui.define([
             rightResources: [],
             roleScopes: [],
             userScopes: [],
+            userRoles: [],
             policies: [],
             auditLogsAll: [],
             auditLogs: [],
@@ -104,6 +105,16 @@ sap.ui.define([
             this._setNotice("Information", "");
         },
 
+        _readInputValue: function (oModel, sPath, sControlId) {
+            var oControl = (sControlId && typeof this.byId === "function") ? this.byId(sControlId) : null;
+            if (oControl && typeof oControl.getValue === "function") {
+                var sLiveValue = String(oControl.getValue() || "").trim();
+                oModel.setProperty(sPath, sLiveValue);
+                return sLiveValue;
+            }
+            return String(oModel.getProperty(sPath) || "").trim();
+        },
+
         _runBusy: function (fnTask) {
             var oModel = this.getView().getModel("roleRightsView");
             oModel.setProperty("/busy", true);
@@ -141,6 +152,7 @@ sap.ui.define([
             var sKey = oEvent && oEvent.getParameter ? oEvent.getParameter("key") : "";
             if (sKey) {
                 this.getView().getModel("roleRightsView").setProperty("/selectedTab", sKey);
+                this._clearNotice();
             }
         },
 
@@ -167,7 +179,8 @@ sap.ui.define([
                 RoleRightsService.getUserScopes(),
                 RoleRightsService.getPolicies(),
                 RoleRightsService.getAuditLogs(100),
-                RoleRightsService.getRoleMatrix()
+                RoleRightsService.getRoleMatrix(),
+                typeof RoleRightsService.getUserRoles === "function" ? RoleRightsService.getUserRoles() : Promise.resolve([])
             ]).then(function (aRes) {
                 var aRoles = aRes[0] || [];
                 var aModules = aRes[1] || [];
@@ -179,6 +192,7 @@ sap.ui.define([
                 var aPolicies = aRes[7] || [];
                 var aAuditLogs = aRes[8] || [];
                 var aMatrix = that.formatMatrixRows(aRes[9] || []);
+                var aUserRoles = aRes[10] || [];
 
                 oModel.setProperty("/roles", aRoles);
                 oModel.setProperty("/modules", aModules);
@@ -187,6 +201,7 @@ sap.ui.define([
                 oModel.setProperty("/rightResources", aRightResources);
                 oModel.setProperty("/roleScopes", aRoleScopes);
                 oModel.setProperty("/userScopes", aUserScopes);
+                oModel.setProperty("/userRoles", aUserRoles);
                 oModel.setProperty("/policies", aPolicies);
                 oModel.setProperty("/auditLogsAll", aAuditLogs);
                 oModel.setProperty("/auditLogs", aAuditLogs);
