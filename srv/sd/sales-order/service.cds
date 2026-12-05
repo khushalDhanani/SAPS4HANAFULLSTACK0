@@ -7,7 +7,7 @@ using { MM_PUR_PO_MAINT_V2_SRV as maint } from '../../external/MM_PUR_PO_MAINT_V
 @(requires: 'authenticated-user')
 service SalesOrderService @(path: '/odata/v4/sales-order') {
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     entity SalesOrders as projection on externalSO.C_SalesOrderWl_F1873 {
         key SalesOrder,
         SalesOrderType,
@@ -44,19 +44,19 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
     };
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     entity SalesOrderItems as projection on externalSO.C_SalesDocumentItemWl;
 
     // Value Help Entities (Accessible to Viewers and Sales Roles)
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesOrderTypeVH as projection on externalSO.C_SalesOrderTypeVH_F1873;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesOrganizationVH as projection on externalWL.I_SalesOrganization;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity DistributionChannelVH as projection on externalWL.C_Dischannelvaluehelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity DivisionVH as projection on externalWL.C_OrgDivisionValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesOfficeVH as projection on externalWL.C_SalesOfficeValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SalesGroupVH as projection on externalWL.C_SalesGroupValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity SoldToPartyVH as projection on externalWL.C_SoldToValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity CustomerVH as projection on externalWL.I_Customer_VH;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity MaterialVH as projection on externalFS.I_Material {
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesOrderTypeVH as projection on externalSO.C_SalesOrderTypeVH_F1873;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesOrganizationVH as projection on externalWL.I_SalesOrganization;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity DistributionChannelVH as projection on externalWL.C_Dischannelvaluehelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity DivisionVH as projection on externalWL.C_OrgDivisionValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesOfficeVH as projection on externalWL.C_SalesOfficeValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SalesGroupVH as projection on externalWL.C_SalesGroupValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity SoldToPartyVH as projection on externalWL.C_SoldToValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity CustomerVH as projection on externalWL.I_Customer_VH;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity MaterialVH as projection on externalFS.I_Material {
         key Material,
         Material_Text,
         Material_Text as MaterialName : String(40),
@@ -64,12 +64,12 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
         MaterialGroup,
         MaterialBaseUnit
     };
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity CurrencyVH as projection on externalWL.I_CurrencyStdVH;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity UnitOfMeasureVH as projection on externalPO.I_UnitOfMeasure;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity PlantVH as projection on maint.C_MM_PlantValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity PaymentTermsVH as projection on maint.C_MM_PaymentTermValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity IncotermsClassificationVH as projection on maint.C_MM_IncotermValueHelp;
-    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin']) entity ContactPersonVH {
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity CurrencyVH as projection on externalWL.I_CurrencyStdVH;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity UnitOfMeasureVH as projection on externalPO.I_UnitOfMeasure;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity PlantVH as projection on maint.C_MM_PlantValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity PaymentTermsVH as projection on maint.C_MM_PaymentTermValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity IncotermsClassificationVH as projection on maint.C_MM_IncotermValueHelp;
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity ContactPersonVH {
         key ContactPerson : String(10);
         Customer : String(10);
         FirstName : String(35);
@@ -122,10 +122,10 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
         INCO2_L: String;
     }
 
-    @(requires: ['SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     action createSalesOrder(header: OrderHeader, items: array of OrderItem) returns String;
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getCustomerDefaults(Customer: String, SalesOrganization: String, DistributionChannel: String, Division: String) returns {
         Customer: String;
         CustomerName: String;
@@ -149,7 +149,7 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
         derived: Boolean;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getSalesOrderDefaults() returns {
         SalesOrderType: String;
         SalesOrganization: String;
@@ -163,7 +163,7 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
         derived: Boolean;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getSalesOrderMetrics() returns {
         openOrdersCount: Integer;
         totalOrdersCount: Integer;
@@ -171,7 +171,7 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
 
     // Sales roles only (audit 2026-12-04, L1): POSTs SAP LORD_ODATA_ORDER_SRV/CheckATP, whose effect on the order in
     // SAP is Not verified, so Viewer may not call it. No screen uses it (srv/auth/permissions.json "ui": false).
-    @(requires: ['SalesRepresentative', 'SalesManager', 'Admin'])
+    @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     action checkATP(SalesOrderID: String, ItemID: String) returns {
         RequestedQty: Decimal;
         ConfirmedQty: Decimal;

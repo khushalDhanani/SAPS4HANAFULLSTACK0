@@ -32,7 +32,7 @@ const fs = require('fs');
 const LOG = require('../common/logger')('auth');
 
 const KNOWN_ROLES = Object.freeze([
-  'Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager',
+  'Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager',
   'WarehouseClerk', 'WarehouseManager', 'SapLogsReader', 'MaintenanceUser'
 ]);
 

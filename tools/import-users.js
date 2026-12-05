@@ -30,7 +30,7 @@ const fs = require('fs');
 const path = require('path');
 
 const KNOWN_ROLES = new Set([
-  'Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager',
+  'Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager',
   'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'
 ]);
 

@@ -210,7 +210,7 @@ function registerCustomerReturnHandlers(srv) {
       }
 
       // Check user authorization
-      const allowedRoles = ['SalesRepresentative', 'SalesManager', 'Admin'];
+      const allowedRoles = ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'];
       const hasRole = allowedRoles.some(r => req.user?.is(r));
       if (!hasRole) {
         return req.error(403, 'User not authorized to create Customer Returns in S/4HANA.');

@@ -26,7 +26,7 @@ const ROUTE_ROLES = Object.fromEntries(routeAccess().map((r) => [r.route, r.role
 const mayOpen = (user, route) => USERS[user].roles.includes('Admin') || ROUTE_ROLES[route].length === 0 ||
     USERS[user].roles.some((r) => ROUTE_ROLES[route].includes(r));
 
-const ROLE_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
+const ROLE_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
 
 // Reads every module must allow for a Viewer (role check passed = not 401/403).
 const VIEWER_READS = [
@@ -51,6 +51,7 @@ const UI_CHECKS = [
     { hash: 'sd/invoices', route: 'customerInvoices', control: 'btnToolbarRelease', action: 'SalesManager', blockedOnly: true },
     { hash: 'sd/invoices', route: 'customerInvoices', control: 'btnToolbarCancel', action: 'SalesManager', blockedOnly: true },
     { hash: 'le/orders-due', route: 'ordersDueForDelivery', control: 'btnCreateDeliveryNoRef', action: 'Delivery' },
+    { hash: 'le/orders-due', route: 'ordersDueForDelivery', control: 'btnCreateBillingDocument', action: 'Billing', blockedOnly: true },
     { hash: 'wm/handling-unit', route: 'wmHandlingUnits', control: 'huCreateBtn', action: 'Warehouse' },
     { hash: 'wm/packing-instruction', route: 'wmPackingInstructions', control: 'piCreateBtn', action: 'Warehouse' },
     { hash: 'wm/quarantine-labels', route: 'wmQuarantineLabels', service: '/odata/v4/quarantine-label', control: 'qlPreview', action: 'Warehouse', strip: 'qlNoPermStrip' },
@@ -65,13 +66,14 @@ const DASHBOARD_TILES = { tileQuarantineLabels: 'wmQuarantineLabels', tileMibLab
 const DASHBOARD_CREATE = { btnMMCreatePO: 'createPurchaseOrder', tileSDCreateOrder: 'createSalesOrder', tileSDCreateInquiry: 'createSalesInquiry' };
 const UI_ROLES = {
     PurchasingManager: ['PurchasingManager'],
-    Sales: ['SalesRepresentative', 'SalesManager'],
+    Sales: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager'],
     SalesManager: ['SalesManager'],
-    Delivery: ['SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
+    Billing: ['SalesRepresentative', 'SalesManager'],
+    Delivery: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
     Warehouse: ['WarehouseClerk', 'WarehouseManager'],
     Maintenance: ['MaintenanceUser']
 };
-const UI_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
+const UI_USERS = ['test-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
 
 const rolesOf = (user) => USERS[user].roles;
 

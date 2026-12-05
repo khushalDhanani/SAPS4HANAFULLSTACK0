@@ -15,6 +15,7 @@ const USERS = {
   'test-clerk-w01': { roles: ['Viewer', 'WarehouseClerk'], attr: { WarehouseNumber: ['W01'] } },
   'test-clerk-w02': { roles: ['Viewer', 'WarehouseClerk'], attr: { WarehouseNumber: ['W02'] } },
   'test-sales-1120': { roles: ['Viewer', 'SalesRepresentative'], attr: { Plant: ['1120'] } },
+  'test-sales-nobilling': { roles: ['Viewer', 'SalesRepresentativeNoBilling'], attr: { Plant: ['1110', '1160'] } },
   'test-logs-reader': { roles: ['SapLogsReader'] },
   'test-logs-viewer': { roles: ['Viewer'] },
   'test-admin': { roles: ['Admin', 'SapLogsReader'] },

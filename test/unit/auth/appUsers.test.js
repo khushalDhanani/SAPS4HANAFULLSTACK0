@@ -88,8 +88,9 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
     });
 
     it('allows a user listed in APP_USER_ROLES with exactly the listed roles', () => {
-        const env = { APP_USER_ROLES: '{"JSmith":["Viewer","SalesManager"],"clerk":[]}' };
+        const env = { APP_USER_ROLES: '{"JSmith":["Viewer","SalesManager"],"cream":["Viewer","SalesRepresentativeNoBilling"],"clerk":[]}' };
         expect(resolveAppUser('jsmith', auth, env)).toEqual(['Viewer', 'SalesManager']);
+        expect(resolveAppUser('cream', auth, env)).toEqual(['Viewer', 'SalesRepresentativeNoBilling']);
         expect(resolveAppUser('CLERK', auth, env)).toEqual(['Viewer']);
         expect(resolveAppUser('other', auth, env)).toBeNull();
     });

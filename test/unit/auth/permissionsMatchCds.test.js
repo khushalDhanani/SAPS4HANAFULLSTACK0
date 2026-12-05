@@ -24,8 +24,8 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const MODULE_ROLES = {
   mm: ['PurchasingManager'],
-  sd: ['SalesRepresentative', 'SalesManager'],
-  le: ['SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
+  sd: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager'],
+  le: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
   wm: ['WarehouseClerk', 'WarehouseManager'],
   pm: ['MaintenanceUser']
 };
@@ -95,6 +95,13 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
   test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {
     expect(PERMISSIONS.actions.sdCheckAvailability).toMatchObject({ backend: ['SalesOrderService.checkATP'], ui: false });
     expect(PERMISSIONS.actions.sdCheckAvailability.roles).not.toContain('Viewer');
+  });
+
+  test('SalesRepresentativeNoBilling keeps sales actions but is excluded from billing creation', () => {
+    expect(PERMISSIONS.actions.sdCreateSalesInquiry.roles).toContain('SalesRepresentativeNoBilling');
+    expect(PERMISSIONS.actions.leCreateDelivery.roles).toContain('SalesRepresentativeNoBilling');
+    expect(PERMISSIONS.actions.leCreateBillingDocument.roles).not.toContain('SalesRepresentativeNoBilling');
+    expect(PERMISSIONS.actions.leCreateBillingDocument.roles).toContain('SalesRepresentative');
   });
 
   test('Viewer, SapLogsReader and authenticated-user may not perform any write action', () => {

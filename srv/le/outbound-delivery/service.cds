@@ -4,7 +4,7 @@ namespace saps4hana.le;
 service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     entity OrdersDueForDelivery {
         key SalesOrder                  : String(10);
         key SalesOrderItem              : String(6);
@@ -24,7 +24,7 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
     };
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     entity ShippingPointVH {
         key ShippingPoint          : String(4);
             ShippingPointName      : String(30);
@@ -32,20 +32,20 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
             ActiveDepartureCountry : String(3);
     };
 
-    @(requires: ['SalesRepresentative', 'WarehouseClerk', 'WarehouseManager', 'SalesManager', 'Admin'])
+    @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'WarehouseClerk', 'WarehouseManager', 'SalesManager', 'Admin'])
     action createOutboundDelivery(
         SalesOrder   : String,
         ShippingPoint: String,
         DeliveryDate : Date
     ) returns String;
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function getDefaultShippingPoint() returns {
         ShippingPoint : String;
         ShippingPoints: array of String;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function getDeliveryStatus(DeliveryDocument : String) returns {
         DeliveryDocument             : String;
         DeliveryDocumentType         : String;
@@ -59,7 +59,7 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
         ActualGoodsMovementDate      : String;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function getBillingDocumentTypes(DeliveryDocument : String) returns array of {
         BillingDocumentType     : String;
         BillingDocumentTypeName : String;
@@ -73,7 +73,7 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
         Messages        : array of { MessageType : String; MessageId : String; Message : String; };
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function getOrdersDueMetrics(Plant : String(4)) returns {
         scheduleLineCount     : Integer;
         readyToDeliverCount   : Integer;
@@ -85,14 +85,14 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
     };
 
     // Plants of the current user for the worklist plant selector (server-side scope; unrestricted = Admin)
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function getPlantContext() returns {
         plants       : array of String;
         unrestricted : Boolean;
     };
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     entity DeliveryWithoutRefTypes {
         key DeliveryDocumentType         : String(4);
             DeliveryDocumentTypeName     : String(20);
@@ -101,7 +101,7 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
     };
 
     @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     entity DeliveryWithoutRefShipToParties {
         key Customer     : String(10);
             CustomerName : String(80);
@@ -115,7 +115,7 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
         DeliveryQuantityUnit   : String;
     };
 
-    @(requires: ['SalesRepresentative', 'WarehouseClerk', 'WarehouseManager', 'SalesManager', 'Admin'])
+    @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'WarehouseClerk', 'WarehouseManager', 'SalesManager', 'Admin'])
     action createDeliveryWithoutRef(
         ShippingPoint         : String,
         DeliveryDocumentType  : String,
@@ -138,7 +138,7 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
         ItemCount             : Integer;
     };
 
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function getDeliveryWithoutRef(OutboundDelivery : String) returns {
         OutboundDelivery             : String;
         ShippingPoint                : String;
