@@ -109,6 +109,8 @@ function setupCreatePOEnvironment() {
                         mockValueHelpService,
                         mockPurchaseOrderService
                     );
+                } else if (deps.length === 0) {
+                    factory();
                 }
             }
         }
