@@ -97,7 +97,7 @@ describe('Unit: Dashboard view binds only live figures', () => {
     const controllerSource = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/controller/Dashboard.controller.js'), 'utf8');
     const metricKeys = [...controllerSource.match(/var METRIC_KEYS = \[([\s\S]*?)\];/)[1].matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
     const nonMetricModelKeys = [
-        'selectedTab', 'metricsError'
+        'selectedTab', 'metricsError', 'metricsMessageType'
     ];
 
     test('every dashboardView binding is a live SAP metric or a status field', () => {

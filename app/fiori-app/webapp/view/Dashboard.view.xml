@@ -20,7 +20,7 @@
                 <MessageStrip
                     id="dashboardMetricsError"
                     text="{dashboardView>/metricsError}"
-                    type="Error"
+                    type="{dashboardView>/metricsMessageType}"
                     showIcon="true"
                     visible="{= !!${dashboardView>/metricsError} }"
                     class="sapUiSmallMarginBottom" />

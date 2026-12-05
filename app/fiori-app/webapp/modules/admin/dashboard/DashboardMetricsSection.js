@@ -24,8 +24,20 @@ function createDashboardMetricsSection(deps) {
                 return Promise.resolve();
             }
             var that = this;
+            var oOwnerComponent = typeof this.getOwnerComponent === "function" ? this.getOwnerComponent() : null;
+            var oAuthModel = oOwnerComponent && typeof oOwnerComponent.getModel === "function" ? oOwnerComponent.getModel("auth") : null;
+            var bCanReadMetrics = oAuthModel && typeof oAuthModel.getProperty === "function" &&
+                oAuthModel.getProperty("/route/purchaseOrders") === true;
             METRIC_KEYS.forEach(function (sKey) { oViewModel.setProperty("/" + sKey, undefined); });
             oViewModel.setProperty("/metricsError", "");
+            oViewModel.setProperty("/metricsMessageType", "Error");
+
+            if (!bCanReadMetrics) {
+                METRIC_KEYS.forEach(function (sKey) { oViewModel.setProperty("/" + sKey, null); });
+                oViewModel.setProperty("/metricsError", this._text("dashboardMetricsNoPermission", "Your role does not allow access to dashboard metrics."));
+                oViewModel.setProperty("/metricsMessageType", "Information");
+                return Promise.resolve();
+            }
 
             return ODataClient.get("/odata/v4/purchase-order/getDashboardMetrics()")
                 .then(function (res) {

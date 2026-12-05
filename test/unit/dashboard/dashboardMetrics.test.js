@@ -101,6 +101,7 @@ describe('Unit: Dashboard Controller live figures', () => {
         expect(mockODataClient.get).toHaveBeenCalledTimes(1);
         controller.METRIC_KEYS.forEach((key) => expect(oViewModel.getProperty('/' + key)).toBeNull());
         expect(oViewModel.getProperty('/metricsError')).toContain('destination not found');
+        expect(oViewModel.getProperty('/metricsMessageType')).toBe('Error');
     });
 
     test('displays backend error message in metricsError when all figures are unavailable in resolved payload', async () => {
@@ -115,6 +116,18 @@ describe('Unit: Dashboard Controller live figures', () => {
 
         await controller._loadMetrics();
         expect(oViewModel.getProperty('/metricsError')).toContain('HTTP 401 Unauthorized');
+    });
+
+    test.each([false, null])('does not request metrics when route permission is %s and shows a neutral notice', async (routePermission) => {
+        const oViewModel = new MockJSONModel({});
+        const controller = makeController(oViewModel, routePermission);
+
+        await controller._loadMetrics();
+
+        expect(mockODataClient.get).not.toHaveBeenCalled();
+        controller.METRIC_KEYS.forEach((key) => expect(oViewModel.getProperty('/' + key)).toBeNull());
+        expect(oViewModel.getProperty('/metricsError')).toMatch(/role does not allow access/i);
+        expect(oViewModel.getProperty('/metricsMessageType')).toBe('Information');
     });
 
     test('a refresh clears previous figures back to "loading" before the new call resolves', async () => {

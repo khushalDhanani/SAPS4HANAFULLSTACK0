@@ -281,8 +281,8 @@ sap.ui.define([
         login: function (sUsername, sPassword, bRememberMe) {
             var that = this;
             return new Promise(function (resolve, reject) {
-                var sUser = (sUsername || "").trim(), sPass = (sPassword || "").trim();
-                if (!sUser || !sPass) {
+                var sUser = (sUsername || "").trim(), sPass = (sPassword || "");
+                if (!sUser || !sPass.trim()) {
                     reject({ code: "REQUIRED_FIELDS", message: "Username and password are required." });
                     return;
                 }

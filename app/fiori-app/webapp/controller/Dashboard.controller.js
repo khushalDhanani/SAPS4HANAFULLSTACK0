@@ -91,7 +91,9 @@ sap.ui.define([
                 lockMonitor: { text: "", state: "None" }, noDataText: this._text("adminNoUsers", "No SAP users found."),
                 selectedUser: null, detailBusy: false, detailError: ""
             }), "adminView");
-            this.getView().setModel(new JSONModel({ selectedTab: "overview", metricsError: "" }), "dashboardView");
+            this.getView().setModel(new JSONModel({
+                selectedTab: "overview", metricsError: "", metricsMessageType: "Error"
+            }), "dashboardView");
 
             if (SapLogsLogic && typeof SapLogsLogic.createModel === "function") {
                 this._oSapLogsModel = SapLogsLogic.createModel();
