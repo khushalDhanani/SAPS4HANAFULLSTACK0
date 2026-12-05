@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Combined M1 and L4 branch — PASS locally, pushed, PR #21 open (2026-12-05 13:26 IST):** merge commit `4e554096` combines `fix/audit-phase1`/M1 commit `8a36f959` with `fix/audit-l4-t320`. Combined targeted validation passed 8 suites / 167 tests; no live SAP write or deployment. Branch `fix/audit-l4-t320` is pushed and PR #21 is open against `main`.
+- **PR #21 merged into `main` — PASS locally and on GitHub (2026-12-05 13:30 IST):** merge commit `b6dc22ac` contains the combined L4 T320 mapping and M1 no-billing role. Temporary audit branches `fix/audit-l4-t320`, `fix/audit-phase1`, and `fix/audit-m1-zsd-creams-no-billing` were deleted after ancestry verification; the temporary M1 worktree was removed. Unrelated repository branches remain untouched.
+- **Combined M1 and L4 branch — MERGED through PR #21 (2026-12-05 13:26 IST):** merge commit `4e554096` combined `fix/audit-phase1`/M1 commit `8a36f959` with `fix/audit-l4-t320`. Combined targeted validation passed 8 suites / 167 tests; no live SAP write or deployment. PR #21 was merged as `b6dc22ac`.
 - **Audit L4 T320 warehouse mapping + `Z_SD_DISPATCH_ASCL` W01 pin — PASS locally, not pushed or deployed (2026-12-04 18:06 IST):** on `fix/audit-l4-t320`, the map now contains only the seven requested T320 pairs and omits `1000`; ASCL remains explicitly pinned to `W01`. Targeted unit/integration tests and lint pass. See latest Changes Log entry. SAP runtime authorization is not verified.
 - **M1 `ZSD_CREAMS` no-billing app role — PARTIAL, locally implemented and validated on `fix/audit-m1-zsd-creams-no-billing` (2026-12-04 18:20 IST):** selected mapping is Viewer + `SalesRepresentativeNoBilling`. Local tests confirm existing sales actions and customer-return handler access remain available while billing creation is denied. Deployment and target-environment XSUAA role assignment are not verified; no SAP write.
 - **Audit phase 1 fixes (L1 `checkATP` sales roles only, L2 per-user business config cache, L3 diagnostics Admin only) — PASS locally, not committed, not pushed (2026-12-04 17:44 IST):** branch `fix/audit-phase1` from `main` (`a5ab91b9`). Jest 280/280 suites, E2E 7/7. See the Changes Log entry.
@@ -468,6 +469,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-05 13:30 IST — Merge PR #21 and clean temporary audit branches — PASS
+- **GitHub:** PR #21 merged into `main` as merge commit `b6dc22ac`.
+- **Cleanup:** deleted remote and local `fix/audit-l4-t320`, `fix/audit-phase1`, and `fix/audit-m1-zsd-creams-no-billing`; removed the temporary M1 worktree. No unrelated branches were deleted.
+- **Validation:** verified M1 commit `8a36f959` and L4 commit `4d9ac10a` are ancestors of `origin/main`; PR state is MERGED; `main` fast-forwarded locally; remote temporary heads check clean.
+- **NOT RUN:** CI completion was not waited for by the user's explicit instruction. No live SAP write or deployment.
+- **Next:** continue on `main`; unrelated historical and feature branches remain available until separately reviewed.
 
 ### 2026-12-05 13:26 IST — Push combined branch and open PR #21 — PASS
 - **GitHub:** pushed `fix/audit-l4-t320` to `origin`; PR #21 opened against `main`: `Audit fixes: L4 T320 map and M1 ZSD_CREAMS no-billing role`.
