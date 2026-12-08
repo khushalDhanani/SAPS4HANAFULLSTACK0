@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **WORKSTATUS rotation (2026-12-08 11:31 IST):** the full previous Current Status, Next Steps and Changes Log (through the 2026-12-08 14:20 IST entry) moved verbatim to [WORKSTATUS-archive-2026-12-08.md](docs/archive/WORKSTATUS-archive-2026-12-08.md). The 2026-12-08 status items and all Next Steps are carried forward below unchanged; older status items are in the archive.
-- **F13: local bearer tokens accepted only where sign-in issues them — PARTIAL; uncommitted (2026-12-08 14:45 IST):** full Jest (304 suites) and 8 SAP-free E2E suites pass. Not run on a self-hosted instance.
+- **F4/F8 decision note — PARTIAL; uncommitted (2026-12-08 15:05 IST):** [docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md](docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md) sets out options and 4 open business decisions. No code or configuration changed.
+- **F13: local bearer tokens accepted only where sign-in issues them — PARTIAL; committed in `4968faf8` (2026-12-08 14:45 IST):** full Jest (304 suites) and 8 SAP-free E2E suites pass. Not run on a self-hosted instance.
 - **F11/F18: plant scope on LE delivery reads and shipping point scope on no-ref delivery creation — PARTIAL; committed in `650547ce` (2026-12-08 14:20 IST):** unit and full Jest suites and the 8 SAP-free E2E suites pass. No live SAP run: the LE screen and round-trip suites need SAP.
 - **F5: CSRF token now validated on cookie-session writes — PARTIAL; committed in `fe04c232` (2026-12-08 13:45 IST):** `srv/auth/csrf.js` plus `server.js` wiring; the AI chat stream sends the token. Full Jest suite and all 8 SAP-free E2E suites pass. A browser run with a real cookie session (self-hosted sign-in) is NOT VERIFIED: the E2E suites use Basic auth.
 - **F7: the `UserManagementService` right is labelled as allowing SAP user lock/unlock — PARTIAL; committed in `b5d62956` (2026-12-08 13:10 IST):** seed description and `capEnforcer.js` comment only; no authorization behavior change. Existing databases need a SecurityAdmin `upsertRight` to show the text.
@@ -36,6 +37,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **F4/F8 (2026-12-08 15:05 IST):** answer the 4 decisions in the note. The recommendation is F8-B (drop Viewer from mappings that have a business role) now, and F4-B (scope per app role) before any BTP go-live. A fresh READ-ONLY recount of users who fall back to Viewer needs a written go.
 - **F13 (2026-12-08 14:45 IST):** commit. On a self-hosted instance, confirm that browser sign-in still works with the session cookie. Decide separately whether the session encryption key should get its own secret instead of `LOCAL_AUTH_SECRET`.
 - **F11/F18 (2026-12-08 14:20 IST):** commit. With a server connected to SAP, sign in as a plant-restricted user and open the status/billing of a delivery of another plant (READ-ONLY; expect 403). Run `node test/e2e/runAllE2E.js --only=le` (READ-ONLY suites only; the write guard stays on).
 - **F5 (2026-12-08 13:45 IST):** commit. Then, on a self-hosted instance (local Docker or `/opt/sap` after an authorized deployment), sign in with an SAP user and run one harmless write path (e.g. the AI chat, or the lock dialog with invalid input) to confirm the browser sends the token. Expect existing sessions to need a token re-fetch after a backend restart; the frontend retry handles it.
@@ -81,6 +83,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 15:05 IST — F4/F8 decision note — PARTIAL; uncommitted
+
+- **Change:** added `docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md`. Documentation only.
+- **Evidence (read):**
+  - `config/role-map.json`: every entry includes Viewer; `Z_SAP_BR_SALES_MANAGER` and `Z_WM_STOCK_ENGG` map to Viewer only.
+  - `config/role-scope.json`; `srv/auth/roleScope.js` and `srv/auth/sapRoleMapper.js`: scope is a union over the user's roles.
+  - `srv/auth/permissions.json`: Viewer reads 11 business services; `MaintenanceUser` reads only `MaintenanceNotificationService`.
+  - Last fallback count: 75 of 219, on 2026-12-04, from `docs/archive/WORKSTATUS-archive-2026-12-08.md:1298`.
+- **Commands:** `git diff --check`, `npm run scan:secrets`. No SAP call.
+- **TEST DECISION:** EXISTING SUFFICIENT — documentation change; no code touched.
+- **Not verified:** the current fallback count; per-service SAP read filtering in self-hosted mode.
 
 ### 2026-12-08 14:45 IST — F13: accept local bearer tokens only where sign-in issues them — PARTIAL; uncommitted
 
