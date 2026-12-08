@@ -130,6 +130,8 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 #### F13 — Bearer tokens accepted in self-hosted mode though the login never issues them
 - **CONFIRMED:** outside tests the login returns `token: null` and uses the cookie (`srv/auth-service.js:357-359`), yet `srv/auth/localTokenUtil.js:206-262` still accepts HMAC-signed tokens. The same `LOCAL_AUTH_SECRET` derives the session password-encryption key (`srv/auth/sapSessionStore.js:14-20`).
 - **Impact:** if the secret leaked, any identity (including an `APP_ADMIN_USERS` name → Admin) could be forged for app-local data. SAP calls would still fail without a session.
+- **Resolution (2026-12-08):** `verifyToken` now accepts a token only where sign-in issues one: the test profile, and `APP_ROLE=cap-local`. Both rules use `localTokenUtil.tokensIssuedAtSignIn()`, and `auth-service.js` issues tokens by the same helper. Self-hosted SAP mode refuses every bearer token.
+- **Open (not changed):** the session password-encryption key is still derived from `LOCAL_AUTH_SECRET`.
 
 #### F14 — Roles & Rights grants can only remove access, never add it
 - **CONFIRMED:** CAP `@requires` and the database check must both pass (`server.js:179-191`); `UserRole` rows are not used for access (`capEnforcer.js:41`, `ROLE_SOURCE = 'mapped'`).

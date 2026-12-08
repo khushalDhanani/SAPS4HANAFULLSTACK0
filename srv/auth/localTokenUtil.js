@@ -43,6 +43,19 @@ function isDevTokenIssuerEnabled() {
 }
 
 /**
+ * Whether sign-in hands out bearer tokens in this process, and so whether verifyToken may accept one (audit F13,
+ * 2026-12-08). Only the test profile and the cap-local dev stack (APP_ROLE=cap-local, whose approuter forwards the
+ * token) issue them. Self-hosted SAP mode signs users in with the session cookie only and returns no token, so a bearer
+ * token there could only be forged with LOCAL_AUTH_SECRET and is refused.
+ *
+ * @returns {boolean}
+ */
+function tokensIssuedAtSignIn() {
+    const isTestProfile = process.env.NODE_ENV === 'test' || Boolean(process.env.JEST_WORKER_ID);
+    return isDevTokenIssuerEnabled() && (isTestProfile || process.env.APP_ROLE === 'cap-local');
+}
+
+/**
  * Resolves the signing secret for local dev tokens.
  * Throws if the dev token issuer is not explicitly enabled or secret is missing.
  *
@@ -204,7 +217,7 @@ function currentRoles(payload, tokenRoles) {
  * @returns {import('@sap/cds').User|null}
  */
 function verifyToken(token) {
-    if (!isDevTokenIssuerEnabled()) return null;
+    if (!tokensIssuedAtSignIn()) return null;
     if (!token || typeof token !== 'string') return null;
 
     const parts = token.trim().split('.');
@@ -302,6 +315,7 @@ module.exports = {
     verifyToken,
     applyBearerToken,
     isDevTokenIssuerEnabled,
+    tokensIssuedAtSignIn,
     MIN_SECRET_LENGTH,
     LOCAL_DEV_AUDIENCE,
     ROLE_SOURCE_SAP,

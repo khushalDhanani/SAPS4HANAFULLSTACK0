@@ -354,7 +354,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           sessionCookie.setSessionCookie(oHttpReq, oHttpRes, session.sessionId, maxAgeSec);
         }
       }
-      const tokenObj = isTestProfile
+      // Same rule verifyToken accepts tokens by (localTokenUtil.tokensIssuedAtSignIn, audit F13).
+      const tokenObj = localTokenUtil.tokensIssuedAtSignIn()
         ? localTokenUtil.issueToken(sUser, aRoles, roleSource ? { roleSource } : {})
         : { token: null, scopes: aScopes };
       return {
