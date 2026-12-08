@@ -223,6 +223,31 @@ describe('UserManagementService._handleUnlockUser', () => {
     await svc._handleUnlockUser(req);
     expect(req.reject).toHaveBeenCalledWith(400, expect.any(String));
   });
+
+  test.each([
+    ['the XSUAA logon name', { id: 'alice.smith@example.test', attr: { logon_name: 'alice' } }],
+    ['the email name when no logon name is set', { id: 'someone-else', attr: { email: 'alice@example.test' } }],
+    ['the CAP id when no attributes are set', { id: 'alice' }],
+  ])('refuses self-unlock (403) when the caller is identified by %s (audit F6)', async (_name, user) => {
+    const req = makeReq({ username: 'ALICE' });
+    req.user = user;
+
+    await svc._handleUnlockUser(req);
+
+    expect(req.reject).toHaveBeenCalledWith(403, "Cannot unlock user 'ALICE': you cannot unlock your own user");
+    expect(mockUnlockUser).not.toHaveBeenCalled();
+  });
+
+  test('unlocks another user', async () => {
+    mockUnlockUser.mockResolvedValue({ status: 'success' });
+    const req = makeReq({ username: 'ALICE' });
+    req.user = { id: 'bob@example.test', attr: { logon_name: 'BOB' } };
+
+    await svc._handleUnlockUser(req);
+
+    expect(mockUnlockUser).toHaveBeenCalledWith('ALICE');
+    expect(req.reject).not.toHaveBeenCalled();
+  });
 });
 
 // ── getPasswordExpirySummary ──────────────────────────────────────────────────

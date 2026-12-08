@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **F12: explicit `NODE_ENV=production` for `saps4hana-srv` in `mta.yaml` — PARTIAL; uncommitted (2026-12-08 12:20 IST):** guard test added and passing, `mbt validate -x paths` passes for the base file and the dev/test/prod extensions. Not deployed; the BTP runtime value is NOT VERIFIED until the next `cf deploy`.
+- **F6: `unlockUser` refuses the caller's own SAP user — PARTIAL; uncommitted (2026-12-08 12:45 IST):** server refusal (403, no SAP call) and Unlock hidden for the caller's own row. Unit, integration and SAP-free E2E checks pass. The live shell E2E suite was not run (no local server with SAP).
+- **F12: explicit `NODE_ENV=production` for `saps4hana-srv` in `mta.yaml` — PARTIAL; committed in `6fe54429` (2026-12-08 12:20 IST):** guard test added and passing, `mbt validate -x paths` passes for the base file and the dev/test/prod extensions. Not deployed; the BTP runtime value is NOT VERIFIED until the next `cf deploy`.
 - **F24 minimum-role proposal — PARTIAL; committed in `18803ae7` (2026-12-08 12:05 IST):** [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) lists the four READ-ONLY things the self-hosted connection user does and proposes a role for SAP Basis. Authorization object values are Not verified; no SAP change made.
 - **RBAC audit live read-only checks 1–4 — committed in `0f439102` (2026-12-08 11:40 IST):** `/opt/sap` confirmed running `NODE_ENV=development` with `ENABLE_DEV_TOKEN_ISSUER=true` and `APP_ALLOW_ANY_SAP_USER=true` behind Caddy on public 443 (F3, F8 CONFIRMED live). New High finding F24: the self-hosted SAP connection user holds the `SAP_ALL` profile. BTP checks BLOCKED (no `cf` access). No SAP write.
 - **RBAC & security audit report (Phases 1–3) — committed in `98a9f050` (2026-12-08 11:00 IST):** read-only audit written up in [docs/audits/rbac-security-audit-2026-12-08.md](docs/audits/rbac-security-audit-2026-12-08.md): 23 findings (3 High: F1 SAP calls on BTP run as the technical user, F2 XSUAA `Admin` bundles conflicting duties, F3 self-hosted Docker runs `NODE_ENV=development` on public 443). No code or configuration changed; no SAP/BTP/`/opt/sap` call made. Deployment-dependent findings NOT VERIFIED.
@@ -493,6 +494,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **F6 (2026-12-08 12:45 IST):** commit the self-unlock change. With a local server signed in to SAP, run `node test/e2e/runAllE2E.js --only=shell` (READ-ONLY; write guard on) to cover the admin user detail pane in the browser.
 - **F12 (2026-12-08 12:20 IST):** commit the `mta.yaml` change with its test; after the next authorized BTP deployment, check that `saps4hana-srv` reports `NODE_ENV=production` (`cf env saps4hana-srv`, read-only).
 - **F24 (2026-12-08 12:05 IST):** hand the minimum-role proposal to SAP Basis; they trace, build and apply it in a non-production client first. Then re-run check 4 (READ-ONLY) to confirm `SAP_ALL` is gone, and confirm sign-in role mapping, PM notification types and the lock monitor still work.
 - **RBAC audit follow-ups after live checks (2026-12-08 11:40 IST):** (1) review and commit the updated report and this entry; (2) SAP Basis to remove `SAP_ALL` and admin roles from the self-hosted connection user (F24) — an SAP change outside this repo; (3) install and log in to `cf`, or read the BTP cockpit, to check the destination auth type and `NODE_ENV` (F1, F12).
@@ -533,6 +535,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 12:45 IST — F6: refuse self-unlock of SAP users — PARTIAL; uncommitted
+
+- **Change:**
+  - `srv/admin/AdminUserLockHandler.js`: `handleUnlockUser` refuses the caller's own SAP user with 403 ("Cannot unlock user 'X': you cannot unlock your own user"), before any SAP call. The refusal is audited as `refused` through `executeLockChange`. It uses the same identity rule as lock (`protectionReason` 'self').
+  - Comments only: `srv/admin/protectedUsers.js`, `srv/admin/service.cds`.
+  - UI: `fragment/UserDetailPane.fragment.xml` and `view/Dashboard.view.xml` hide Unlock when `protectedReason` is `self`. Bulk selection already excluded protected users.
+- **Reason:** RBAC audit F6, with the user's decisions: refuse self only, keep the recovery of System/Service/connection users, leave `notifySapLock` as is (F17 documented only).
+- **Audit corrections:** F6's "lock of the connection user" was a false positive (the adapter refuses it); F17 clarified as the ABAP webhook design. Both recorded in `docs/audits/rbac-security-audit-2026-12-08.md`.
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+  - Added: `test/unit/admin/UserManagementService.test.js` (self-unlock refused for 3 identity forms; another user unlocked); `test/integration/userManagement.test.js` (self-unlock 403 with no SAP call; connection user still unlockable).
+  - Updated: `test/unit/admin/adminDashboardDetailPane.test.js` (Unlock binding).
+- **Validation run:**
+  - `npx jest test/unit/admin test/integration/userManagement.test.js test/integration/lockNotificationAppEvents.test.js` → 29/29 suites, 513 passed, 13 skipped. The skips are in existing suites; this change didn't add them.
+  - The first run failed: a quote in a new test name broke the file, and the detail-pane binding test still expected the old Unlock binding. Both fixed, then re-run as above.
+  - `npx ui5lint` on the two changed views → no findings.
+  - `node test/e2e/runAllE2E.js --sap-free --only=negative` → 5/5 suites PASS (includes write authorization and the role matrix).
+- **Not run / NOT VERIFIED:**
+  - `--sap-free --only=shell` matches no suite: the shell suite is not SAP-free, and no local server ran on 4004, so the admin pane's browser E2E was not run.
+  - No SAP call made; the real self-unlock round trip is unverified (it is a refusal, so no SAP write would happen).
+  - `docs/e2e-coverage-matrix.md` unchanged: E2E evidence did not change.
 
 ### 2026-12-08 12:20 IST — F12: explicit NODE_ENV=production for the deployed CAP server — PARTIAL; uncommitted
 

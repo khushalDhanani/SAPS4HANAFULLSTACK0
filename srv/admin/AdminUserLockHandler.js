@@ -11,6 +11,7 @@ const RUN_ID = /^[\w-]{1,64}$/;
 
 const PROTECTED_MESSAGES = {
   self: (username) => `Cannot lock user '${username}': you cannot lock your own user`,
+  selfUnlock: (username) => `Cannot unlock user '${username}': you cannot unlock your own user`,
   type: (username) => `Cannot lock user '${username}': System and Service users are protected`,
 };
 
@@ -146,13 +147,18 @@ async function handleLockUser(service, req) {
 }
 
 /**
- * unlockUser(username, reason?) — unlock SAP user account.
+ * unlockUser(username, reason?) — unlock SAP user account, but never the caller's own (separation of duties, audit
+ * F6, 2026-12-08). System, Service and connection users may still be unlocked, so they can be recovered from the app.
  */
 async function handleUnlockUser(service, req) {
   const input = service._lockInput(req);
   if (!input) return undefined;
 
   const result = await service._changeLock(req, 'unlock', async () => {
+    const context = await service._protectionContext(req);
+    if (protectionReason({ username: input.username }, context) === 'self') {
+      throw Object.assign(new Error(PROTECTED_MESSAGES.selfUnlock(input.username)), { status: 403 });
+    }
     const res = await service._getAdapter().unlockUser(input.username);
     return res;
   }, input);

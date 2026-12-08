@@ -114,6 +114,7 @@ service UserManagementService @(path: '/odata/v4/user-management') {
     /**
      * Unlock an SAP user account.
      * Backed by BAPI_USER_UNLOCK + BAPI_TRANSACTION_COMMIT in a single session.
+     * Refuses the caller's own user; System, Service and connection users may be unlocked so they can be recovered.
      */
     action unlockUser(username: String, reason: String) returns ActionResult;
 

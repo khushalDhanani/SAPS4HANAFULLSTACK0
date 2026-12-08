@@ -81,6 +81,10 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 #### F6 — `unlockUser` has no protections; `lockUser` permits locking the SAP connection user
 - **CONFIRMED:** `srv/admin/AdminUserLockHandler.js:148-159` — unlock has no self, system-user or service-user check. The lock path (`:84-95`) blocks `self` and `type` but lets `connection` through (`blocked !== 'connection'`), and `PROTECTED_MESSAGES` has no `connection` entry (`srv/admin/protectedUsers.js`).
 - **Impact:** an Admin can unlock any SAP user (including users locked by SAP security) and can lock the technical user, which stops every SAP call on BTP. **INFERRED:** that allowing the connection user is unintended — confirm intent.
+- **Correction and resolution (2026-12-08):**
+  - **Lock of the connection user — false positive.** The handler passes `connection` on, but `UserManagementAdapter.lockUser` refuses the active RFC connection user with 403 before any SAP call. This is covered by `test/integration/userManagement.test.js` ("refuses the RFC connection user in any case with 403").
+  - **Unlock of protected users — deliberate.** Unlocking protected users is the recovery path, pinned by the test "allows unlocking a protected user, so it can be recovered" (2026-11-05).
+  - **Remaining gap, now fixed:** self-unlock. With the user's decision, `unlockUser` now refuses the caller's own SAP user (403, before any SAP call), and the UI hides Unlock for that row. System, Service and connection users can still be unlocked.
 
 #### F7 — SAP user lock/unlock/notify are recorded as "read" in the database permissions model
 - **CONFIRMED:** `srv/auth/authorization/capEnforcer.js:68-72` maps `UserManagementService.lockUser`, `unlockUser`, `notifySapLock` to `(UserManagementService, read)`.
@@ -126,6 +130,9 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 
 #### F17 — Weak audit trail for SAP user lock/unlock
 - **CONFIRMED:** `srv/admin/audit.js` writes to the application log only (not persisted, not tamper-evident). `notifySapLock` takes `lockedBy`, `ipAddress`, `fullName` from the caller (`srv/admin/service.js:44-55`), so lock-alert content can be supplied by any Admin.
+- **Clarification (2026-12-08):**
+  - `notifySapLock` is declared as a webhook for SAP ABAP (`srv/admin/service.cds:120-123`), so these caller-supplied fields are by design. Whether an ABAP caller exists is NOT VERIFIED.
+  - Remaining risk: any Admin can send a misleading lock alert. Left unchanged by the user's decision.
 
 #### F18 — `createDeliveryWithoutRef` checks the header plant but not the shipping point
 - **CONFIRMED:** `outboundDelivery.handler.js:221-227` versus `createOutboundDelivery` at `:92-93`. **NOT VERIFIED:** whether SAP rejects a shipping point that does not belong to the plant.

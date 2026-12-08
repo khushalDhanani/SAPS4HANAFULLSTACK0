@@ -724,7 +724,7 @@
                                                                         text="{i18n>adminBtnUnlockUser}"
                                                                         type="Emphasized"
                                                                         icon="sap-icon://unlocked"
-                                                                        visible="{= ${adminView>detailsAvailable} &amp;&amp; ${adminView>isLocked} === true }"
+                                                                        visible="{= ${adminView>detailsAvailable} &amp;&amp; ${adminView>isLocked} === true &amp;&amp; ${adminView>protectedReason} !== 'self' }"
                                                                         press=".onUnlockUser" />
                                                                 </HBox>
                                                             </cells>

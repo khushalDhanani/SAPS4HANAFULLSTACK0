@@ -377,6 +377,25 @@ describe('Integration: SU01 user management', () => {
             expect(calls.map((c) => c.fm)).toEqual(['BAPI_USER_UNLOCK', 'BAPI_TRANSACTION_COMMIT']);
         });
 
+        it('allows unlocking the RFC connection user, so it can be recovered', async () => {
+            const calls = stubRfc(UNLOCK_OK);
+
+            const res = await axios.post(`${BASE}/unlockUser`, { username: 'CONNECTED_ADMIN' }, ADMIN);
+
+            expect(res.status).toBe(200);
+            expect(calls.map((c) => c.fm)).toEqual(['BAPI_USER_UNLOCK', 'BAPI_TRANSACTION_COMMIT']);
+        });
+
+        it("refuses unlocking the caller's own user with 403, and nothing reaches SAP (audit F6)", async () => {
+            const calls = stubRfc(UNLOCK_OK);
+
+            const res = await axios.post(`${BASE}/unlockUser`, { username: ' Khushal ' }, ADMIN);
+
+            expect(res.status).toBe(403);
+            expect(res.data.error.message).toBe("Cannot unlock user 'KHUSHAL': you cannot unlock your own user");
+            expect(calls).toEqual([]);
+        });
+
         it('trims and upper-cases the username, unlocks, commits with WAIT and reports the user', async () => {
             const calls = stubRfc(UNLOCK_OK);
 
