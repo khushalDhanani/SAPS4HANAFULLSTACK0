@@ -118,3 +118,6 @@ SalesRepresentativeNoBilling,DashboardService
 Viewer,DashboardService
 WarehouseClerk,DashboardService
 WarehouseManager,DashboardService
+MaintenanceViewer,MaintenanceOrderService
+MaintenanceViewer,MaintenanceNotificationService
+MaintenanceViewer,DashboardService

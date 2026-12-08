@@ -24,12 +24,12 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  'xs-security.json': 'd08f6bdcbaa4c44878163bd9b8f8399520a938e2b7f2b8f8546acf6cb5d6192f',
-  'srv/auth/permissions.json': '058b573c9f17072caf62efcfb39600bd099c2293ae9aee30bf28c18cd9dd3ce7',
+  'xs-security.json': 'b4441a1328672d05b7cfe08edee2af2c50a56acea68a5edc8c0d8bb98d73f36d',
+  'srv/auth/permissions.json': 'da4808d5e922c8ae537de163fdc67ad4a1a74551b09572f0b40259e6531e0b60',
   'srv/auth/permissions.js': '4dd2383a184788d85b965e927f3406fccfb0b0aeed87496087216714dd6918c6',
   'config/role-map.json': '71561241f9a267b8cd97b5135d621e0d2230f9298a8bdf7f148572e004b60e4d',
   'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
-  'srv/auth/appUsers.js': '639778fc406956e72e297134560a5c069bb70b3aeade89e8e28f30c1487848da',
+  'srv/auth/appUsers.js': '672cf6e7b01c1640344fc800dd818c29f5ac86e4e7bd04fff510ccb557554c44',
   'srv/auth/sapRoleMapper.js': '28d0ffe26cb300db1e138f48f41089b40b6ec5e2d7f8f89ea214a57612a0bc8c',
   'srv/auth/scope.js': 'b2dfe0b5ea4a6fdc3a4c87f533ae36b933d64a4c68c218accea9a5383c8e8805',
   'srv/auth/roleScope.js': '84637aa6360f083bc407f400c86661a2f9d371c12f1a6feac1cb870694b36191'
@@ -40,7 +40,7 @@ const SERVICE_REQUIRES_BASELINE = {
   AuthorizationService: ['BusinessAdmin', 'SecurityAdmin', 'SecurityAuditor'],
   AuthService: ['any'],
   CustomerInvoiceService: ['authenticated-user'],
-  DashboardService: ['Admin', 'MaintenanceUser', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
+  DashboardService: ['Admin', 'MaintenanceUser', 'MaintenanceViewer', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
   CustomerReturnService: ['authenticated-user'],
   PurchaseOrderService: ['authenticated-user'],
   SalesInquiryService: ['authenticated-user'],
@@ -164,6 +164,18 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
       .map(([service]) => service)
       .sort();
     expect(readable).toEqual(['AIService', 'DashboardService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
+  });
+
+  test('MaintenanceViewer reads maintenance orders, notifications and the dashboard, and holds no action (PM access fix 1, 2026-12-08)', () => {
+    const readable = Object.entries(PERMISSIONS.services)
+      .filter(([, entry]) => (entry.read || []).includes('MaintenanceViewer'))
+      .map(([service]) => service)
+      .sort();
+    expect(readable).toEqual(['DashboardService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
+    const actions = Object.entries(PERMISSIONS.actions)
+      .filter(([, entry]) => (entry.roles || []).includes('MaintenanceViewer'))
+      .map(([action]) => action);
+    expect(actions).toEqual([]);
   });
 
   test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {

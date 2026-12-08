@@ -2,6 +2,7 @@ code,description
 Admin,Full access
 BusinessAdmin,Delegated business-role and organizational scope administration
 MaintenanceUser,Maintenance notification creation
+MaintenanceViewer,Maintenance orders and notifications (display)
 PurchasingManager,Purchasing operations
 SalesManager,Sales management
 SalesRepresentative,Sales inquiry processing

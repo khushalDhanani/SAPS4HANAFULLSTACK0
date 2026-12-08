@@ -195,6 +195,18 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         expect(r2.notificationNumber).toBe('000010002222');
     });
 
+    test('MaintenanceViewer reads PM value helps but is refused every notification create path', async () => {
+        const viewer = new cds.User({ id: 'pmviewer', roles: ['MaintenanceViewer'] });
+        const vh = await srv.tx({ user: viewer }).send('getValueHelps');
+        expect(vh.notificationTypes[0].code).toBe('M1');
+
+        const data = { requestKey: 'req-pmviewer-1', notificationType: 'M1', description: 'Viewer must not create' };
+        await expect(srv.tx({ user: viewer }).send('createNotification', data)).rejects.toMatchObject({ code: 403 });
+        await expect(srv.tx({ user: viewer }).send('createPMNotification', data)).rejects.toMatchObject({ code: 403 });
+        await expect(maintSrv.tx({ user: viewer }).send('createPMNotification', data)).rejects.toMatchObject({ code: 403 });
+        expect(mockCreate).not.toHaveBeenCalled();
+    });
+
     test('rejects unauthorized Viewer and anonymous users on createNotification', async () => {
         await expect(
             srv.tx({ user: new cds.User({ id: 'viewer1', roles: ['Viewer'] }) })

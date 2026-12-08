@@ -17,8 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **PM access Fix 4 — PARTIAL locally; uncommitted (`2026-12-08 16:03 IST`):** `RFC_READ_TABLE` `NOT_AUTHORIZED` (confirmed exception, READ-ONLY) now answers 403 `SAP_FORBIDDEN` naming the table and the refused SAP user; no technical-user fallback. New tests pass; full Jest only the 4 pre-existing failures. Live refusal with a real PM user NOT VERIFIED.
-- **PM access Fix 3 — PARTIAL locally; uncommitted (`2026-12-08 15:58 IST`):** SAP refusals now answer with `SAP_FORBIDDEN` / `SAP_UNAUTHORIZED` / `SAP_UNAVAILABLE` / `SAP_ERROR` through shared `srv/common/sapRequestError.js` (50 call sites, 13 files); app refusals unchanged. New/updated tests pass; full Jest only the 4 pre-existing failures; SAP-free E2E 8/8. No SAP call.
+- **PM access Fix 1 — PARTIAL locally; uncommitted (`2026-12-08 16:13 IST`):** new read-only `MaintenanceViewer` (PM orders, notifications, dashboard; no create, no AI), derived from SAP PM display authorization (IW23/IW29/IW33/IW39, confirmed in TSTCT). Dry run of the real sync on a DB copy: 9 users get it (2 new PM display-only), MaintenanceUser unchanged at 90. Full Jest only the 4 pre-existing failures; SAP-free E2E 8/8 incl. role matrix. BTP role collection and project DB pending.
+- **PM access Fix 4 — PARTIAL locally; committed in `8e0a876a` (`2026-12-08 16:03 IST`):** `RFC_READ_TABLE` `NOT_AUTHORIZED` (confirmed exception, READ-ONLY) now answers 403 `SAP_FORBIDDEN` naming the table and the refused SAP user; no technical-user fallback. New tests pass; full Jest only the 4 pre-existing failures; SAP-free E2E 8/8. Live refusal with a real PM user NOT VERIFIED.
+- **PM access Fix 3 — PARTIAL locally; committed in `9c36d6a7` (`2026-12-08 15:58 IST`):** SAP refusals now answer with `SAP_FORBIDDEN` / `SAP_UNAUTHORIZED` / `SAP_UNAVAILABLE` / `SAP_ERROR` through shared `srv/common/sapRequestError.js` (50 call sites, 13 files); app refusals unchanged. New/updated tests pass; full Jest only the 4 pre-existing failures; SAP-free E2E 8/8. No SAP call.
 - **PM role-based access audit — READ-ONLY, findings only (`2026-12-08 15:45 IST`):** app `MaintenanceUser` (90 users) matches SAP notification-create authorization exactly; gaps are design-level (no read-only PM role, `ZSAP_ALL_DISPLAY` derives create, SAP vs CAP 403 share a status, value helps need table-read authorization, local `APP_DEFAULT_ROLES=Viewer`). No change made.
 - **Project-wide CAP + SAP authorization / OData 403 fixes — PARTIAL locally; uncommitted (`2026-12-08 15:40 IST`):** catalogue reconciliation with a seed ledger (shipped grants reach existing DBs; revocations by any path stay), new `DashboardService` with per-module metric permission and per-metric SAP status, `PurchaseOrderService.getDashboardMetrics` removed, JWT warning noise removed. Unit 270/274 (4 pre-existing), integration 34/34, SAP-free E2E 8/8 (after one fixed failure), lint/UI5 lint/CDS/secret scan clean. No SAP call; server restart and live SAP 403 diagnosis (SAP Basis) pending.
 - **Universal SAP → Fiori RBAC root-cause fixes 1–6 — PARTIAL locally; uncommitted (`2026-12-08 16:45 IST`):** one grant source (capability sync), sign-in and HTTP fallback revoke-only, fail-closed org scope (unscoped grants dropped, AGR_1252 failure aborts), Viewer fallback removed (user decision). Unit/guard/tool 105/105, integration 8/8, SAP-free E2E 8/8, lint/CDS/secret scan clean; full Jest has 4 pre-existing failures. Live RFC sync and `:4004` sign-in NOT VERIFIED.
@@ -54,7 +55,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **PM access fixes (`2026-12-08 15:47 IST`; Fix 3 done locally `15:58 IST`, Fix 4 `16:03 IST`, both uncommitted):** review/commit Fix 3 + Fix 4; implement Fix 1 (`MaintenanceViewer`); SAP Basis grants PM users display on `TQ80`, `TQ80_T`, `T356`, `T356_T` if the new 403 appears; user removes `APP_DEFAULT_ROLES` from local `.env` and restarts; SAP Basis reviews `ZSAP_ALL_DISPLAY`, `Z_F4072`/`Z_F4513` (`I_QMEL` without `QMART`) and confirms notification type `BD`.
+- **PM access fixes (`2026-12-08 15:47 IST`; Fix 3 committed in `9c36d6a7`, Fix 4 in `8e0a876a`, Fix 1 done locally `2026-12-08 16:13 IST`, uncommitted):** review/commit Fix 1; restart `:4004` and run one sync; on BTP assign `SAPS4HANA_MaintenanceViewer` after deploy; SAP Basis grants PM users display on `TQ80`, `TQ80_T`, `T356`, `T356_T` if the new 403 appears; user removes `APP_DEFAULT_ROLES` from local `.env` and restarts; SAP Basis reviews `ZSAP_ALL_DISPLAY`, `Z_F4072`/`Z_F4513` (`I_QMEL` without `QMART`) and confirms notification type `BD`.
 - **CAP + SAP authorization fixes (`2026-12-08 15:40 IST`):** (1) review and commit; (2) restart `:4004` and check the log for `Authorization catalogue reconciled`, then confirm `MaintenanceUser|AIService`, `MaintenanceUser|MaintenanceOrderService` and the 9 `DashboardService` RoleRight rows (READ-ONLY query); (3) sign in as a MaintenanceUser-only and a sales user and open the dashboard (expect only their figures); (4) for each remaining SAP 403, SAP Basis runs SU53/ST01 for that user and assigns `S_SERVICE` / backend roles in PFCG (no app change); (5) confirm the `S4HANA_DEV` destination authentication type on BTP. Supersedes the F8-B manual `grantRoleRight` step and catalogue-seed follow-up (3) below.
 - **RBAC root-cause fixes (`2026-12-08 16:45 IST`):** (1) review and commit; (2) on an RFC-capable non-production host with `APP_USER_ROLE_SOURCE=database`, run one READ-ONLY full sync and review `SCOPE_UNRESOLVED` warnings with SAP Basis (fix in PFCG, not the app); (3) tell users that formerly-Viewer users and name-mapped HTTP grants lose access; (4) fix the 4 pre-existing failing suites separately. Audit entry `16:10 IST` is resolved by this entry (decision: remove Viewer).
 - **Universal SAP PFCG → Custom Fiori RBAC Synchronization (`2026-12-08 13:50 IST`):** (1) on a Linux/Docker or BTP CF runtime with SAP NW RFC SDK installed (`RfcClient.isAvailable() === true`), run a READ-ONLY full + delta sync against SAP to verify live `USR02`/`AGR_AGRS`/`UST04`/`AGR_1251`/`AGR_TCODES`/`AGR_1252` extraction and `SapSyncRun` status `completed`; (2) restart local `:4004` (`npm start`) and verify `#/admin/role-rights` **Users** (`PrincipalIdentityMaps`, `SapSyncRuns`, `capabilitiesSummary`) and **Scopes** (`roleCode`, 12 org dimensions, `<= SAP` clamp guard) interactively; (3) install `mbt` and run `npm run validate:mta` (failed here because `mbt` binary is missing); (4) review and commit the `v1-RoleRightFix` changes, keeping `APP_USER_ROLE_SOURCE=mapped` in production until NW RFC SDK and BTP `PrincipalIdentityMap` rows are verified and cutover is explicitly approved.
@@ -112,7 +113,48 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-08 16:03 IST — PM access Fix 4: SAP refusing a table read answers 403 SAP_FORBIDDEN naming the table (user identity kept) — PARTIAL locally; uncommitted
+### 2026-12-08 16:13 IST — PM access Fix 1: read-only `MaintenanceViewer` role, derived from SAP PM display authorization — PARTIAL locally; uncommitted
+
+- **Problem (audit gap 1):** PM had only `MaintenanceUser` (create). An SAP user who may only display PM orders and notifications had no PM role in the app (the Viewer fallback was removed earlier).
+- **Evidence (READ-ONLY SAP call, technical user, `2026-12-08 16:13 IST`):** `RFC_READ_TABLE` on `TSTCT` (`SPRSL = 'E'`, `IW2*`/`IW3*`/`IW5*`/`IW6*`): IW23 Display PM Notification, IW29 Display Notifications, IW33 Display Maintenance Order, IW39 Display PM orders. IW53 and IW59 are service notifications and are excluded. No write.
+- **Change:**
+  - **Rights:** `MaintenanceViewer` reads `MaintenanceOrderService`, `MaintenanceNotificationService` (read functions only) and `DashboardService`. It has no action, so `pmCreateNotification` and all create endpoints stay `MaintenanceUser`/`Admin`, and no `AIService`.
+  - **Files:**
+    - `xs-security.json` (scope, role template, role collection `SAPS4HANA_MaintenanceViewer`, Admin template);
+    - CDS `@requires` on 7 notification and 2 order read functions and on `DashboardService`;
+    - `srv/auth/permissions.json`;
+    - seed `Role.csv` (+1 row) and `RoleRight.csv` (+3 rows);
+    - `appUsers.js` `KNOWN_ROLES` (so the sync may grant it), `roleMapping.js`, `policyValidator.js` (`READ_ONLY_ROLES`), `separationOfDuties.js` (delegable business role).
+  - **Derivation (`sapCapabilityMatrix.js`):** per SAP role, when MaintenanceUser is not derived, MaintenanceViewer is derived from either:
+    - `I_QMEL` TCD IW23/IW29; or
+    - a held IW23/IW29/IW33/IW39 transaction plus a PM object (`I_SWERK`/`I_IWERK`/`I_AUART`/`I_QMEL`).
+
+    Scope dimensions and fail-closed org scope work as for MaintenanceUser.
+  - **No UI change:** routes come from `permissions.json`, so a MaintenanceViewer opens the PM order and notification lists but not the create page, and the create button is gated by `pmCreateNotification`.
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+  - Added `test/unit/auth/authorization/pmCapabilityDerivation.test.js` (11 tests).
+  - Added a MaintenanceViewer test in `test/integration/maintenanceNotification.test.js`: reads value helps; `createNotification`, `createPMNotification` and the `/maintenance` alias are all refused with 403.
+  - Added the mock user `test-maint-viewer` (`test/testUsers.js`) to the role-matrix E2E (all write actions refused; PM and dashboard reads pass; SD/WM reads refused; UI checks).
+  - Updated `permissionsMatchCds.test.js`: frozen digests of `xs-security.json`, `permissions.json` and `appUsers.js` changed deliberately; DashboardService baseline; new test pinning MaintenanceViewer rights and no actions.
+- **Executed:**
+  - Derivation test: 11/11. `permissionsMatchCds`: 19/19. `maintenanceNotification` integration: 16/16.
+  - Full `npx jest`: 310/314 suites, 4145 passed, 4 failed, 13 skipped. The 4 failures are the same pre-existing ones (`roleDefinitions` SalesRepNoBilling, `uiConsistency`, `notificationTypeAuth`, `rfcClientDestination`).
+  - `npm run test:integration`: 34/34 suites, 355 tests.
+  - `npx cds compile srv/ --to sql`: OK. ESLint on changed files: 0. `scan:secrets`: 0. `git diff --check`: clean.
+  - `mbt validate -x paths` (global `/opt/homebrew/bin/mbt`): exit 0. `npm run validate:mta` fails at `check:mbt` (local `mbt` package binary missing; same as before this change).
+  - `npm run test:e2e:sap-free` (outside sandbox): 8/8 suites passed, 0 failed. The role matrix includes `test-maint-viewer`: 0 of 45 write actions pass the role check (all 403); PM and dashboard reads pass and other modules are refused; UI pages, write buttons on 15 screens, navigation and dashboard follow the role.
+- **Business dry run (READ-ONLY toward SAP; writes only to a scratch copy of `db.sqlite`, not the project DB):**
+  - Catalogue reconciliation added the `MaintenanceViewer` Role row and its 3 RoleRight rows to the existing DB copy.
+  - The real `syncAllSapUsersAndRoles` in `mode: 'full'` (`rfc_full`, 281 users, 0 warnings): MaintenanceUser unchanged at 90; MaintenanceViewer granted to 9 users. 7 of them also hold MaintenanceUser through another SAP role; 2 gain PM display-only access.
+  - The granting SAP roles are `ZPM_GUI_FIORI` (6 users) and `ZMM_PUR_STR_ENG_8203` (3 users). All 9 have role-bound scope (`PLANT`, `MAINT_PLANT`, `WORK_PLANT`); 0 `SCOPE_UNRESOLVED`.
+- **NOT VERIFIED / pending:**
+  - The project `db.sqlite` is unchanged: it gets the rows at the next server start (catalogue reconciliation) and the next sync.
+  - BTP: the `SAPS4HANA_MaintenanceViewer` role collection exists only after the next deploy and must be assigned there.
+  - No browser sign-in as a real display-only SAP user.
+- **Assumption (least privilege):** MaintenanceViewer gets no AI assistant (`AIService`); add it only if wanted.
+- **Next:** review and commit; restart `:4004` and check the `Authorization catalogue reconciled` log line; run one sync; SAP Basis reviews `ZMM_PUR_STR_ENG_8203` holding PM display (correct per SAP, but an MM role).
+
+### 2026-12-08 16:03 IST — PM access Fix 4: SAP refusing a table read answers 403 SAP_FORBIDDEN naming the table (user identity kept) — PARTIAL locally; committed in `8e0a876a`
 
 - **Problem (audit gap 4):** PM value helps read `TQ80`, `TQ80_T`, `T356` and `T356_T` with `RFC_READ_TABLE` under the user's own SAP session. When SAP refused the read, the raw node-rfc error had no status, so the user saw 502 "Failed to load PM value helps" with no reason given.
 - **Evidence (READ-ONLY SAP call, technical user, `2026-12-08 16:03 IST`):** `RFC_READ_TABLE` on `FUNCT` for `FUNCNAME = 'RFC_READ_TABLE'`, `KIND = 'X'`. The exceptions are `DATA_BUFFER_EXCEEDED`, `FIELD_NOT_VALID`, `NOT_AUTHORIZED` ("User not authorized to access QUERY_TABLE"), `OPTION_NOT_VALID`, `TABLE_NOT_AVAILABLE` and `TABLE_WITHOUT_DATA`. node-rfc reports a classic exception as `ABAPError` with `key` = the exception name; this is the same shape the adapter already relies on for `AUTHORITY_CHECK` (`docs/abap/system-metadata.md:661-664`). No write.
@@ -131,14 +173,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - Full `npx jest`: 309/313 suites, 4132 passed, 4 failed, 13 skipped. The 4 failures are the same pre-existing ones (`roleDefinitions`, `uiConsistency`, `notificationTypeAuth`, `rfcClientDestination`).
   - `npm run test:integration`: 34/34 suites, 354 tests.
   - ESLint on the changed files: 0. `npm run scan:secrets`: 0. `git diff --check`: clean.
-  - SAP-free E2E: see the result line below.
+  - `npm run test:e2e:sap-free` (outside sandbox): 8/8 suites passed, 0 failed.
 - **NOT VERIFIED:**
   - No live run with a real PM user who lacks table authorization. That needs that user's own SAP session, and none was used.
   - A missing `S_RFC` authorization for `RFC_READ_TABLE` itself is not reclassified: its node-rfc error shape was not observed in this repo or in SAP (`RfcDiagnostics.js` only matches the text `RFC_NO_AUTHORITY`), so it still answers 502 `SAP_UNAVAILABLE`.
 - **Finding (not changed, out of scope):** `getValueHelps` caches the result under a single key (`valueHelps:pm`) for all users. A user whose SAP session may not read TQ80 still gets the cached list if another user loaded it within the TTL. The data is configuration (types and priorities), not user data; review separately.
 - **Next:** Fix 1 (`MaintenanceViewer`). SAP Basis grants the PM users display on `TQ80`, `TQ80_T`, `T356`, `T356_T` if the 403 appears.
 
-### 2026-12-08 15:58 IST — PM access Fix 3: SAP refusals carry SAP_* error codes (all modules, shared helper) — PARTIAL locally; uncommitted
+### 2026-12-08 15:58 IST — PM access Fix 3: SAP refusals carry SAP_* error codes (all modules, shared helper) — PARTIAL locally; committed in `9c36d6a7`
 
 - **Problem (audit gap 3):** handlers answered both SAP's refusal and the app's own refusal with `req.error(err.status, err.message)`, so a SAP 403 and a CAP/DB-rights 403 looked the same to the UI and support.
 - **Change:**

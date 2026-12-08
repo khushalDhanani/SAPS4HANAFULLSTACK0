@@ -44,6 +44,10 @@
       "description": "Create maintenance notifications and read PM notification value helps"
     },
     {
+      "name": "$XSAPPNAME.MaintenanceViewer",
+      "description": "Display PM maintenance orders and notifications (no create)"
+    },
+    {
       "name": "$XSAPPNAME.SecurityAdmin",
       "description": "Administer authorization roles, rights, scopes, policies, and principal assignments"
     },
@@ -94,7 +98,8 @@
         "$XSAPPNAME.WarehouseClerk",
         "$XSAPPNAME.WarehouseManager",
         "$XSAPPNAME.SapLogsReader",
-        "$XSAPPNAME.MaintenanceUser"
+        "$XSAPPNAME.MaintenanceUser",
+        "$XSAPPNAME.MaintenanceViewer"
       ]
     },
     {
@@ -161,6 +166,13 @@
       "description": "Maintenance notification creation",
       "scope-references": [
         "$XSAPPNAME.MaintenanceUser"
+      ]
+    },
+    {
+      "name": "MaintenanceViewer",
+      "description": "Maintenance orders and notifications (display)",
+      "scope-references": [
+        "$XSAPPNAME.MaintenanceViewer"
       ]
     },
     {
@@ -255,6 +267,13 @@
       "description": "SAP S/4HANA Full-Stack: maintenance notification creation",
       "role-template-references": [
         "$XSAPPNAME.MaintenanceUser"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_MaintenanceViewer",
+      "description": "SAP S/4HANA Full-Stack: maintenance orders and notifications (display)",
+      "role-template-references": [
+        "$XSAPPNAME.MaintenanceViewer"
       ]
     },
     {

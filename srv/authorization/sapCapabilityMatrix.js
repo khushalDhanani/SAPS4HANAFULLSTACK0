@@ -43,6 +43,7 @@ const ROLE_SCOPE_DIMENSIONS = Object.freeze({
   WarehouseManager: Object.freeze(['PLANT', 'WAREHOUSE', 'SHIPPING_POINT']),
   WarehouseClerk: Object.freeze(['PLANT', 'WAREHOUSE', 'SHIPPING_POINT']),
   MaintenanceUser: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
+  MaintenanceViewer: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
   Viewer: Object.freeze(['PLANT', 'WAREHOUSE'])
 });
 
@@ -77,6 +78,7 @@ const JUSTIFYING_OBJECTS = Object.freeze({
   WarehouseManager: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02', '06']]]),
   WarehouseClerk: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02']]]),
   MaintenanceUser: Object.freeze([['I_QMEL', null], ['I_SWERK', null], ['I_IWERK', null], ['I_AUART', null]]),
+  MaintenanceViewer: Object.freeze([['I_QMEL', null], ['I_SWERK', null], ['I_IWERK', null], ['I_AUART', null]]),
   Viewer: null // explicit role-map.json Viewer: every tracked instance of the role
 });
 
@@ -85,6 +87,13 @@ const WM_EXECUTION_TCODES = new Set([
 ]);
 const WM_MANAGER_TCODES = new Set(['HU02', 'HUMO', 'LT10', 'LS24', 'LS02N']);
 const PM_CREATE_TCODES = new Set(['IW21', 'IW22', 'F1511A']);
+/**
+ * Display transactions of what the app shows for PM (texts read from TSTCT, READ-ONLY, 2026-12-08): IW23 Display PM
+ * Notification, IW29 Display Notifications, IW33 Display Maintenance Order, IW39 Display PM orders. Service
+ * notifications (IW53/IW59) are another module and are not included.
+ */
+const PM_NOTIF_DISPLAY_TCODES = Object.freeze(['IW23', 'IW29']);
+const PM_DISPLAY_TCODES = new Set([...PM_NOTIF_DISPLAY_TCODES, 'IW33', 'IW39']);
 const SALES_CREATE_TCODES = new Set(['VA01', 'VA02', 'VA11', 'VA12', 'VA21', 'VA22']);
 const BILLING_WRITE_TCODES = new Set(['VF01', 'VF02', 'VF04', 'VF11', 'VFX3']);
 const PO_WRITE_TCODES = new Set(['ME21N', 'ME22N', 'ME21', 'ME22']);
@@ -365,6 +374,14 @@ function deriveCapabilitiesForSapRole({
     const pmTcodeCreate = _tcodeMatches(heldTcodes, PM_CREATE_TCODES);
     if (pmQmelCreate || (pmTcodeCreate && pmPlantOrOrder)) {
       derivedRoles.push('MaintenanceUser');
+    } else {
+      // 4b. PM display only (read-only role): display authorization on notifications, or a PM display
+      // transaction held together with a PM authorization object. Never granted with MaintenanceUser.
+      const pmQmelDisplay = hasObjectAuth(indexed, 'I_QMEL', [{ field: 'TCD', anyOf: PM_NOTIF_DISPLAY_TCODES }]);
+      const pmTcodeDisplay = _tcodeMatches(heldTcodes, PM_DISPLAY_TCODES);
+      if (pmQmelDisplay || (pmTcodeDisplay && pmPlantOrOrder)) {
+        derivedRoles.push('MaintenanceViewer');
+      }
     }
   }
 

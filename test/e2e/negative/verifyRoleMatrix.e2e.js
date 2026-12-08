@@ -28,7 +28,7 @@ const ROUTE_ROLES = Object.fromEntries(routeAccess().map((r) => [r.route, r.role
 const mayOpen = (user, route) => ROUTE_ROLES[route].length === 0 ||
     USERS[user].roles.some((r) => ROUTE_ROLES[route].includes(r));
 
-const ROLE_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-logs-reader'];
+const ROLE_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-sales-mgr', 'test-clerk-1120', 'test-wh-mgr', 'test-maint', 'test-maint-viewer', 'test-logs-reader'];
 
 // Reads every module must allow for a Viewer (role check passed = not 401/403).
 const VIEWER_READS = [
@@ -75,7 +75,7 @@ const UI_ROLES = {
     Warehouse: ['WarehouseClerk', 'WarehouseManager'],
     Maintenance: ['MaintenanceUser']
 };
-const UI_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-logs-reader'];
+const UI_USERS = ['test-admin', 'test-security-admin', 'test-security-auditor', 'test-business-admin', 'test-viewer-1120', 'test-purchasing', 'test-sales-rep', 'test-sales-nobilling', 'test-clerk-1120', 'test-maint', 'test-maint-viewer', 'test-logs-reader'];
 
 const rolesOf = (user) => USERS[user].roles;
 
@@ -132,6 +132,18 @@ async function verifyRoleMatrix(options = {}) {
             }
         }
         record(`API reads: Viewer passes the role check on ${VIEWER_READS.length} module reads`, readErrs);
+
+        // MaintenanceViewer (PM display only, PM access fix 1): PM and dashboard reads pass, other modules are refused.
+        const pmViewerErrs = [];
+        for (const url of ['/odata/v4/maintenance-order/getMetrics()', '/odata/v4/notification/getValueHelps()', '/odata/v4/dashboard/getDashboardMetrics()']) {
+            const r = await call(server, 'test-maint-viewer', 'GET', url);
+            if (r.status === 401 || isRoleRefusal(r)) pmViewerErrs.push(`GET ${url}: HTTP ${r.status} ${r.message} (should pass the role check)`);
+        }
+        for (const url of ['/odata/v4/sales-order/getSalesOrderMetrics()', '/odata/v4/customer-return/getReturnReasons()', '/odata/v4/handling-unit/valueHelp(kind=\'plant\')']) {
+            const r = await call(server, 'test-maint-viewer', 'GET', url);
+            if (!isRoleRefusal(r)) pmViewerErrs.push(`GET ${url}: HTTP ${r.status} ${r.message} (expected the role check's 403)`);
+        }
+        record('API MaintenanceViewer reads PM and the dashboard, and no other module', pmViewerErrs);
 
         const logsOnly = await call(server, 'test-logs-reader', 'POST', '/odata/v4/purchase-order/createPurchaseOrder', {});
         const logsMetrics = await call(server, 'test-logs-reader', 'GET', '/odata/v4/dashboard/getDashboardMetrics()');

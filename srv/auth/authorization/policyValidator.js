@@ -7,7 +7,7 @@
 const { KNOWN_ROLES } = require('../appUsers');
 const { ALL } = require('../roleScope');
 
-const READ_ONLY_ROLES = new Set(['Viewer', 'SapLogsReader', 'SecurityAuditor', 'authenticated-user', 'any']);
+const READ_ONLY_ROLES = new Set(['Viewer', 'MaintenanceViewer', 'SapLogsReader', 'SecurityAuditor', 'authenticated-user', 'any']);
 const CATALOGUE_EXTRA_ROLES = new Set(['BusinessAdmin']);
 
 const MODULE_WRITE_ROLES = Object.freeze({

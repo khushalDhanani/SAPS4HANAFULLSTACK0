@@ -49,7 +49,8 @@ const CAP_TO_DB_ROLE_MAP = Object.freeze({
   WarehouseClerk: 'WarehouseClerk',
   WarehouseManager: 'WarehouseManager',
   SapLogsReader: 'SapLogsReader',
-  MaintenanceUser: 'MaintenanceUser'
+  MaintenanceUser: 'MaintenanceUser',
+  MaintenanceViewer: 'MaintenanceViewer'
 });
 
 const PSEUDO_ROLES = new Set(['authenticated-user', 'any', 'system-user', 'internal-user']);
