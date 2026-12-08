@@ -28,7 +28,9 @@ Admin,wmLabels
 Admin,wmPackingInstructionCreate
 BusinessAdmin,AuthorizationService
 BusinessAdmin,AuthorizationService.delegateWrite
+MaintenanceUser,AIService
 MaintenanceUser,MaintenanceNotificationService
+MaintenanceUser,MaintenanceOrderService
 MaintenanceUser,pmCreateNotification
 PurchasingManager,AIService
 PurchasingManager,MaintenanceNotificationService

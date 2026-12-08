@@ -43,17 +43,17 @@ Application roles: `Viewer`, `PurchasingManager`, `SalesRepresentative`, `SalesR
 Step 3 needs RFC (SAP NW RFC SDK and `node-rfc`) in the running server. Without it every user without an
 override gets the default roles; see `docs/deployment/rfc-production-readiness.md`.
 
-## Current SAP role mapping (`config/role-map.json`, 2026-12-04)
+## Current SAP role mapping (`config/role-map.json`, 2026-12-08)
 
 | Application role | SAP roles that grant it | Module write access |
 | :--- | :--- | :--- |
-| `Viewer` | every entry below; `Z_SAP_BR_SALES_MANAGER` and `Z_WM_STOCK_ENGG` grant only Viewer; also every user who falls back to `APP_DEFAULT_ROLES` | none (read only) |
+| `Viewer` | only `Z_SAP_BR_SALES_MANAGER` and `Z_WM_STOCK_ENGG`, and every user who falls back to `APP_DEFAULT_ROLES`. Since 2026-12-08 (audit F8) no entry that grants a business role also grants Viewer | none (read only) |
 | `PurchasingManager` | `Z_PURCHASE_GROUP_L1`, `Z_PURCHASE_GROUP_L1_101_HOD`, `Z_PURCHASE_GROUP_L2`, `Z_PURCHASE_GROUP_L3` | MM: create purchase order |
 | `SalesManager` | `Z_SALES_GROUP_L1` | SD: inquiry, order, return, invoice release/cancel; LE: delivery, billing document |
 | `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3` | SD: inquiry, order, return; LE: delivery, billing document |
 | `SalesRepresentativeNoBilling` | `ZSD_CREAMS` | SD: inquiry, order, return; LE: delivery; no billing document creation |
 | `WarehouseClerk` | `ZWM_WM_ALL`, `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` | WM: handling units, packing instructions, labels; LE: delivery |
-| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH`, `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202`, `Z_PM_GROUP_L1_8203`, `Z_PM_GROUP_L1_ASCL`, `Z_PM_GROUP_L1_HW`, `Z_PM_GROUP_L1_PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` | PM: create maintenance notification |
+| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH`, `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202`, `Z_PM_GROUP_L1_8203`, `Z_PM_GROUP_L1_ASCL`, `Z_PM_GROUP_L1_HW`, `Z_PM_GROUP_L1_PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` | PM: create maintenance notification; reads maintenance notifications, maintenance orders and the AI service (audit F8, 2026-12-08) |
 | `WarehouseManager` | **none** | same as WarehouseClerk; reachable only through `APP_USER_ROLES` / `APP_USERS_FILE` |
 | `SapLogsReader` | **none** | read SM21/SM20; given automatically with Admin, otherwise only through an override entry |
 | `Admin` | never mapped | everything; only `APP_ADMIN_USERS` or an explicit override entry |
@@ -98,6 +98,17 @@ Admin from an SAP role) and is recorded as a finding for SAP Basis.
 **M1 decision (2026-12-04).** The user later chose to map `ZSD_CREAMS` to `Viewer` plus
 `SalesRepresentativeNoBilling`: it retains the existing SalesRepresentative capabilities except billing document
 creation, which remains limited to `SalesRepresentative` and `SalesManager`.
+
+**Viewer only on its own (audit F8, 2026-12-08).** Every SAP role that grants a business role used to grant `Viewer`
+too, so every mapped user could read purchasing, billing, delivery, warehouse and maintenance data. By the user's
+decision the 22 entries that grant a business role no longer include `Viewer`; a mapped user reads only the services
+listed for their roles in `srv/auth/permissions.json`. `MaintenanceUser`, which read only maintenance notifications,
+also reads `MaintenanceOrderService` and `AIService` (permissions, CDS `@requires`, and the seeded `RoleRight` rows).
+Unchanged: the two Viewer-only entries and the `APP_DEFAULT_ROLES` fallback (decision F8-C: keep Viewer for now).
+`test/unit/auth/sapRoleMapper.test.js` fails when an entry grants Viewer together with another role. Signed-in users
+keep their old roles until they sign in again. A database whose authorization catalogue was seeded before this change
+does not get the two new `RoleRight` rows (the seed runs only on an empty catalogue); a SecurityAdmin adds them with
+`grantRoleRight`.
 
 **One permission source (`srv/auth/permissions.json`, 2026-12-04).** The file lists every module's write actions
 (the app roles that may perform them; Admin always may; the CDS actions they call) and the read roles of every CDS

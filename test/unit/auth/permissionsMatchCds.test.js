@@ -25,9 +25,9 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': '9e13347a3bbe427c8c9d65be07676f6c834318737141cb2c7241011d3528004d',
-  'srv/auth/permissions.json': '45b10e744f1eda9790198915b0a38eed150e8e451ea9fd59a4c7df58885a44b3',
+  'srv/auth/permissions.json': '1fd20e923438384cd2fc5e6c60bfc675e35c054620088ae8ba8e2d4ab9253e0e',
   'srv/auth/permissions.js': '4dd2383a184788d85b965e927f3406fccfb0b0aeed87496087216714dd6918c6',
-  'config/role-map.json': '791ef31ed4cd2d2120e38a29777de2d7b9ec17c3c1c6eb70d25b196f396783af',
+  'config/role-map.json': '71561241f9a267b8cd97b5135d621e0d2230f9298a8bdf7f148572e004b60e4d',
   'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
   'srv/auth/appUsers.js': '52319c4360592376c93b796a62f6d81326960b30681b63e863e56cd507d7f43c',
   'srv/auth/sapRoleMapper.js': '4fce41972f6d7ad1c2ac5bb48e46563d0eaba7fc02085627e3ebb94f2fc1eabc',
@@ -36,7 +36,7 @@ const SECURITY_BASELINE_DIGESTS = {
 };
 
 const SERVICE_REQUIRES_BASELINE = {
-  AIService: ['Admin', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
+  AIService: ['Admin', 'MaintenanceUser', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
   AuthorizationService: ['BusinessAdmin', 'SecurityAdmin', 'SecurityAuditor'],
   AuthService: ['any'],
   CustomerInvoiceService: ['authenticated-user'],
@@ -155,6 +155,14 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
       })
       .map(([file]) => file);
     expect(changed).toEqual([]);
+  });
+
+  test('MaintenanceUser reads maintenance orders, notifications and AI, and no other business module (audit F8, 2026-12-08)', () => {
+    const readable = Object.entries(PERMISSIONS.services)
+      .filter(([, entry]) => (entry.read || []).includes('MaintenanceUser'))
+      .map(([service]) => service)
+      .sort();
+    expect(readable).toEqual(['AIService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
   });
 
   test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {

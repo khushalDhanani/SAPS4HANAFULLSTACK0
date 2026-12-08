@@ -1,7 +1,7 @@
 # F4 / F8 — Decision note: role-bound scope and the default Viewer role
 
 Date: 2026-12-08. Source findings: F4 and F8 in [rbac-security-audit-2026-12-08.md](rbac-security-audit-2026-12-08.md).
-Status: **options for a business decision**. No code or configuration has been changed.
+Status: **decided 2026-12-08** (see [Decisions taken](#decisions-taken)). F8-B is implemented; F8-C and F4 are deferred.
 
 ## F4 — Plant and warehouse scope is a union over all of a user's SAP roles
 
@@ -51,6 +51,15 @@ Status: **options for a business decision**. No code or configuration has been c
 2. F8-C: should unmapped SAP users get no access, or keep `Viewer` for now?
 3. F4: per-role scope (B) now, or deferred until BTP?
 4. For mocked and XSUAA users with a user-level `Plant`/`WarehouseNumber` attribute, should that attribute keep applying to all their roles?
+
+## Decisions taken (2026-12-08)
+
+The user answered decisions 1–3:
+
+1. **F8-B: yes.** Viewer is removed from every `role-map.json` entry that also grants a business role (22 entries). `MaintenanceUser` also reads maintenance orders and the AI service (`MaintenanceOrderService`, `AIService`), and nothing more. Implemented the same day; see `docs/architecture/sign-in-and-roles.md` and the `WORKSTATUS.md` entry of 2026-12-08 11:50 IST (real clock time).
+2. **F8-C: keep Viewer for now** for unmapped users (`APP_DEFAULT_ROLES=Viewer` unchanged).
+3. **F4: per-role scope (B) before any BTP go-live.** Not implemented.
+4. Not answered: still open, and only relevant once F4-B is built.
 
 ## Not verified
 

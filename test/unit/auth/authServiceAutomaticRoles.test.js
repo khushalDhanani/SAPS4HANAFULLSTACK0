@@ -34,13 +34,13 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
 
         it('an unlisted user gets the union of the role-map.json roles of their SAP roles, with no list configured', async () => {
             sapAccepts();
-            // config/role-map.json: Z_SALES_GROUP_L1 -> Viewer, SalesManager; ZWM_WM_ALL -> Viewer, WarehouseClerk.
+            // config/role-map.json: Z_SALES_GROUP_L1 -> SalesManager; ZWM_WM_ALL -> WarehouseClerk (no Viewer since audit F8).
             // ZAPP_* names are not mapped by prefix any more.
             sapRoles('SAP_BC_ENDUSER', 'Z_SALES_GROUP_L1', 'ZWM_WM_ALL', 'ZAPP_PURCHASINGMANAGER', 'ZAPP_NOT_A_ROLE');
 
             const res = await login('JSMITH');
             expect(res.authenticated).toBe(true);
-            expect(roles(res).sort()).toEqual(['SalesManager', 'Viewer', 'WarehouseClerk']);
+            expect(roles(res).sort()).toEqual(['SalesManager', 'WarehouseClerk']);
             expect(service._fetchDetail).toHaveBeenCalledWith('JSMITH');
             expect(util.verifyToken(res.token).is('SalesManager')).toBe(true);
         });
@@ -84,7 +84,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
             sapRoles('ZAPP_ADMIN', 'ZAPP_Admin', 'Z_SALES_GROUP_L1');
 
             const res = await login('JSMITH');
-            expect(roles(res)).toEqual(['Viewer', 'SalesManager']);
+            expect(roles(res)).toEqual(['SalesManager']);
             const user = util.verifyToken(res.token);
             expect(user.is('Admin')).toBe(false);
             expect(user.is('SapLogsReader')).toBe(false);
@@ -95,8 +95,8 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
             sapAccepts();
             sapRoles('Z_SALES_GROUP_L1');
 
-            expect(roles(await login('BOSS'))).toEqual(['Viewer', 'SalesManager', 'Admin', 'SapLogsReader']);
-            expect(roles(await login('JSMITH'))).toEqual(['Viewer', 'SalesManager']);
+            expect(roles(await login('BOSS'))).toEqual(['SalesManager', 'Admin', 'SapLogsReader']);
+            expect(roles(await login('JSMITH'))).toEqual(['SalesManager']);
 
             service._fetchDetail = jest.fn().mockRejectedValue(new Error('RFC down'));
             const res = await login('Boss');
@@ -190,7 +190,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
 
         const res = await service._handleLogin({ data: { username: 'JSMITH', password: 'valid-sap-password' } });
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer', '$XSAPPNAME.SalesManager']);
+        expect(res.scopes).toEqual(['$XSAPPNAME.SalesManager']);
 
         const user = util.verifyToken(res.token);
         expect(user).not.toBeNull();

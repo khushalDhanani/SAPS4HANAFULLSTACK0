@@ -26,10 +26,10 @@
     "PackingInstructionService": { "module": "wm", "read": ["Viewer", "WarehouseClerk", "WarehouseManager", "Admin"] },
     "QuarantineLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
     "MibLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
-    "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "MaintenanceService": { "module": "pm", "read": [] },
-    "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin"] },
+    "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "AuthorizationService": {
       "module": "admin",
       "read": ["SecurityAdmin", "SecurityAuditor", "BusinessAdmin"],

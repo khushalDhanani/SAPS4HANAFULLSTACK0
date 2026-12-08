@@ -102,6 +102,7 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 - **CONFIRMED:** every entry in `config/role-map.json` includes `Viewer`; `APP_DEFAULT_ROLES` defaults to `Viewer` (`srv/auth/appUsers.js:226-239`); `APP_ALLOW_ANY_SAP_USER=true` in `.env.docker.example:70`; `srv/auth/permissions.json` gives `Viewer` read on MM, SD (including invoices), LE, WM, PM and AI.
 - **CONFIRMED (live, 2026-12-08):** the `/opt/sap` backend runs with `APP_ALLOW_ANY_SAP_USER=true` and `APP_DEFAULT_ROLES=Viewer`.
 - **Impact:** a maintenance-only user, or any SAP user with a valid password, sees purchasing and billing data. In self-hosted mode SAP filters reads by the user's own authorizations (NOT VERIFIED per service); on BTP there is no such filter (F1).
+- **Resolution (2026-12-08, partial):** decisions in [f4-f8-scope-and-viewer-options-2026-12-08.md](f4-f8-scope-and-viewer-options-2026-12-08.md). Viewer removed from the 22 role-map entries that also grant a business role, and `MaintenanceUser` now reads maintenance orders and AI. Still open by decision: unmapped users keep the Viewer fallback, and the two Viewer-only mappings stay. F4 (scope per role) is deferred to before BTP go-live.
 
 #### F9 — Self-hosted Admin and SecurityAdmin come from host configuration, outside governance
 - **CONFIRMED:** `srv/auth/appUsers.js:266-304` — `Admin` from `APP_ADMIN_USERS` or an explicit list entry; `SecurityAdmin`/`SecurityAuditor`/`BusinessAdmin` only from `APP_USER_ROLES`/`APP_USERS_FILE`; the file is re-read on every request (`:146`).

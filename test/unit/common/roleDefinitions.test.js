@@ -45,7 +45,7 @@ describe('Unit: CDS roles match xs-security.json', () => {
     expect(roleCollection['role-template-references']).toEqual(['$XSAPPNAME.SalesRepresentativeNoBilling']);
   });
 
-  test('MaintenanceUser has PM notification create and reads only, and Viewer cannot create notifications', () => {
+  test('MaintenanceUser has PM notification create, PM and AI reads only, and Viewer cannot create notifications', () => {
     const createRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createNotification']['@requires'];
     expect(createRoles).toContain('MaintenanceUser');
     expect(createRoles).not.toContain('Viewer');
@@ -71,7 +71,14 @@ describe('Unit: CDS roles match xs-security.json', () => {
       checkOther(name, def);
       for (const [action, actionDef] of Object.entries(def.actions || {})) checkOther(`${name}/${action}`, actionDef);
     }
-    expect(otherMaintenanceUserRefs).toEqual([]);
+    // Audit F8 (2026-12-08): MaintenanceUser also reads maintenance orders and the AI service, and nothing else.
+    expect(otherMaintenanceUserRefs.sort()).toEqual([
+      'AIService',
+      'AIService.askAI',
+      'AIService.chat',
+      'saps4hana.pm.MaintenanceOrderService.getMetrics',
+      'saps4hana.pm.MaintenanceOrderService.list',
+    ]);
   });
 
   test('SecurityAdmin, SecurityAuditor, and BusinessAdmin have separate XSUAA definitions and enforce AuthorizationService boundaries', () => {

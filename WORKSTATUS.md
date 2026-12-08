@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **WORKSTATUS rotation (2026-12-08 11:31 IST):** the full previous Current Status, Next Steps and Changes Log (through the 2026-12-08 14:20 IST entry) moved verbatim to [WORKSTATUS-archive-2026-12-08.md](docs/archive/WORKSTATUS-archive-2026-12-08.md). The 2026-12-08 status items and all Next Steps are carried forward below unchanged; older status items are in the archive.
-- **F4/F8 decision note — PARTIAL; uncommitted (2026-12-08 15:05 IST):** [docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md](docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md) sets out options and 4 open business decisions. No code or configuration changed.
+- **F8-B: Viewer no longer granted with a business role; MaintenanceUser reads maintenance orders and AI — PARTIAL; uncommitted (2026-12-08 11:50 IST):** 22 `config/role-map.json` entries lose Viewer; `MaintenanceUser` added to `MaintenanceOrderService` and `AIService` in `permissions.json`, CDS `@requires` and the seeded `RoleRight` rows. Full Jest (304 suites) and SAP-free E2E 8/8 pass. Not run on a self-hosted instance; existing databases need a SecurityAdmin `grantRoleRight` for the two new rights. Note: the entries from 12:05 to 15:05 IST below carry timestamps ahead of the real clock (they were written between about 11:00 and 11:40 IST); not rewritten.
+- **F4/F8 decision note — committed in `0019dea1` (entry stamped 2026-12-08 15:05 IST):** [docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md](docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md); decisions now recorded in it (F8-B yes, F8-C keep Viewer for now, F4-B before BTP go-live, decision 4 open).
 - **F13: local bearer tokens accepted only where sign-in issues them — PARTIAL; committed in `4968faf8` (2026-12-08 14:45 IST):** full Jest (304 suites) and 8 SAP-free E2E suites pass. Not run on a self-hosted instance.
 - **F11/F18: plant scope on LE delivery reads and shipping point scope on no-ref delivery creation — PARTIAL; committed in `650547ce` (2026-12-08 14:20 IST):** unit and full Jest suites and the 8 SAP-free E2E suites pass. No live SAP run: the LE screen and round-trip suites need SAP.
 - **F5: CSRF token now validated on cookie-session writes — PARTIAL; committed in `fe04c232` (2026-12-08 13:45 IST):** `srv/auth/csrf.js` plus `server.js` wiring; the AI chat stream sends the token. Full Jest suite and all 8 SAP-free E2E suites pass. A browser run with a real cookie session (self-hosted sign-in) is NOT VERIFIED: the E2E suites use Basic auth.
@@ -37,7 +38,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **F4/F8 (2026-12-08 15:05 IST):** answer the 4 decisions in the note. The recommendation is F8-B (drop Viewer from mappings that have a business role) now, and F4-B (scope per app role) before any BTP go-live. A fresh READ-ONLY recount of users who fall back to Viewer needs a written go.
+- **F8-B (2026-12-08 11:50 IST):** commit. On each existing database (`/opt/sap` SQLite, BTP HANA), a SecurityAdmin grants `MaintenanceUser` → `MaintenanceOrderService` and `MaintenanceUser` → `AIService` with `grantRoleRight` (may be staged for four-eyes approval); without it the DB layer refuses those reads for MaintenanceUser-only users. Users keep their old roles until they sign in again. After deployment, sign in as a mapped non-maintenance user and confirm that the Purchasing module is hidden (READ-ONLY). The AI chat is only in the PO screen, so MaintenanceUser gets the AI API but no UI entry (F19).
+- **F4 (decided 2026-12-08):** implement per-role scope (option B) before any BTP go-live. **F8-C:** revisit the Viewer fallback for unmapped users after a fresh READ-ONLY recount (needs a written go).
 - **F13 (2026-12-08 14:45 IST):** commit. On a self-hosted instance, confirm that browser sign-in still works with the session cookie. Decide separately whether the session encryption key should get its own secret instead of `LOCAL_AUTH_SECRET`.
 - **F11/F18 (2026-12-08 14:20 IST):** commit. With a server connected to SAP, sign in as a plant-restricted user and open the status/billing of a delivery of another plant (READ-ONLY; expect 403). Run `node test/e2e/runAllE2E.js --only=le` (READ-ONLY suites only; the write guard stays on).
 - **F5 (2026-12-08 13:45 IST):** commit. Then, on a self-hosted instance (local Docker or `/opt/sap` after an authorized deployment), sign in with an SAP user and run one harmless write path (e.g. the AI chat, or the lock dialog with invalid input) to confirm the browser sends the token. Expect existing sessions to need a token re-fetch after a backend restart; the frontend retry handles it.
@@ -83,6 +85,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 11:50 IST — F8-B: drop Viewer from business-role mappings; MaintenanceUser reads maintenance orders and AI — PARTIAL; uncommitted
+
+- **Decisions (user, 2026-12-08):** F8-B yes; MaintenanceUser reads "Orders and AI"; F8-C keep Viewer for unmapped users for now; F4-B before BTP go-live.
+- **Change:**
+  - `config/role-map.json`: Viewer removed from the 22 entries that also grant a business role. `Z_SAP_BR_SALES_MANAGER` and `Z_WM_STOCK_ENGG` still map to Viewer only.
+  - `srv/auth/permissions.json`: `MaintenanceUser` added to the read roles of `MaintenanceOrderService` and `AIService`.
+  - `srv/pm/maintenance-order/service.cds` (`list`, `getMetrics`) and `srv/ai/service.cds` (service, `askAI`, `chat`): `@requires` add `MaintenanceUser`.
+  - `srv/authorization/seed/saps4hana.authorization-RoleRight.csv`: rows `MaintenanceUser,AIService` and `MaintenanceUser,MaintenanceOrderService`.
+  - Docs: `docs/architecture/sign-in-and-roles.md` (mapping table and new "Viewer only on its own" paragraph); F8 resolution in `docs/audits/rbac-security-audit-2026-12-08.md`; decisions in `docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md`.
+- **Tests:**
+  - `test/unit/auth/sapRoleMapper.test.js`: every entry grants Viewer only on its own; business mappings expected without Viewer.
+  - `test/unit/auth/authServiceAutomaticRoles.test.js`: expected roles and XSUAA scopes without Viewer.
+  - `test/unit/auth/permissionsMatchCds.test.js`: AIService baseline adds MaintenanceUser; security digests of `role-map.json` and `permissions.json` deliberately updated; new test that MaintenanceUser reads exactly `AIService`, `MaintenanceNotificationService` and `MaintenanceOrderService`.
+  - `test/unit/common/roleDefinitions.test.js`: MaintenanceUser outside PM notifications is now exactly the AI service and the two maintenance order functions.
+- **TEST DECISION:** TEST UPDATED (and one test added).
+- **Commands and results:**
+  - `npx jest test/unit/auth test/unit/admin test/integration/authorization test/unit/guard`: 78 suites, 1023 passed, 13 skipped.
+  - First full `npx jest --runInBand`: 1 failed (`roleDefinitions.test.js`, expected no MaintenanceUser outside PM notifications), 303 suites passed. Test updated.
+  - `npx jest test/unit/common/roleDefinitions.test.js test/unit/auth`: 44 suites, 535 passed.
+  - Second full `npx jest --runInBand`: 304 suites passed; 4041 passed, 13 skipped.
+  - `git diff --check`: clean. `npm run scan:secrets`: 0 findings in 1244 tracked files.
+  - `npm run test:e2e:sap-free`: PASS, 8 passed, 0 failed (run twice).
+- **Not verified:** self-hosted sign-in with a real SAP user after the change; existing-DB `RoleRight` grants (runtime SecurityAdmin action, not run); no SAP call made.
 
 ### 2026-12-08 15:05 IST — F4/F8 decision note — PARTIAL; uncommitted
 

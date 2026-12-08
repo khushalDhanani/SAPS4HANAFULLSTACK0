@@ -59,13 +59,14 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
       const shipped = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '../../../config/role-map.json'), 'utf8'));
       const KNOWN = ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader', 'MaintenanceUser'];
 
-      it('loads, grants known roles only, never Admin, and always Viewer next to the functional role', () => {
+      it('loads, grants known roles only, never Admin, and Viewer only on its own (audit F8, 2026-12-08)', () => {
         expect(loadRoleMap()).toEqual(shipped);
         for (const [sapRole, appRoles] of Object.entries(shipped)) {
           expect(sapRole).toMatch(/^[A-Z0-9_:/-]+$/);
           expect(sapRole).not.toMatch(/[*?]/); // no wildcards
           expect(appRoles).not.toContain('Admin');
-          expect(appRoles).toContain('Viewer');
+          // A business mapping reads its own module only; Viewer stays for the read-only SAP roles alone.
+          if (appRoles.includes('Viewer')) expect(appRoles).toEqual(['Viewer']);
           for (const role of appRoles) expect(KNOWN).toContain(role);
         }
       });
@@ -78,36 +79,36 @@ describe('Unit: sapRoleMapper (exact SAP role names through config/role-map.json
       });
 
       it('maps every module role to its own module only (least privilege)', () => {
-        expect(mapRoles('U', ['Z_SALES_GROUP_L1'], shipped)).toEqual(['Viewer', 'SalesManager']);
+        expect(mapRoles('U', ['Z_SALES_GROUP_L1'], shipped)).toEqual(['SalesManager']);
         // AGR_1251 check 2026-12-04: these two hold no create/change authorization in SAP -> Viewer only.
         for (const readOnly of ['Z_SAP_BR_SALES_MANAGER', 'Z_WM_STOCK_ENGG']) {
           expect(mapRoles('U', [readOnly], shipped)).toEqual(['Viewer']);
         }
         for (const level of ['Z_SALES_GROUP_L2', 'Z_SALES_GROUP_L3']) {
-          expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'SalesRepresentative']);
+          expect(mapRoles('U', [level], shipped)).toEqual(['SalesRepresentative']);
         }
-        expect(mapRoles('U', ['ZSD_CREAMS'], shipped)).toEqual(['Viewer', 'SalesRepresentativeNoBilling']);
+        expect(mapRoles('U', ['ZSD_CREAMS'], shipped)).toEqual(['SalesRepresentativeNoBilling']);
         for (const level of ['Z_PURCHASE_GROUP_L1', 'Z_PURCHASE_GROUP_L1_101_HOD', 'Z_PURCHASE_GROUP_L2', 'Z_PURCHASE_GROUP_L3']) {
-          expect(mapRoles('U', [level], shipped)).toEqual(['Viewer', 'PurchasingManager']);
+          expect(mapRoles('U', [level], shipped)).toEqual(['PurchasingManager']);
         }
         for (const wmRole of ['ZWM_WM_ALL', 'Z_SD_DISPATCH', 'Z_SD_DISPATCH_ASCL']) {
-          expect(mapRoles('U', [wmRole], shipped)).toEqual(['Viewer', 'WarehouseClerk']);
+          expect(mapRoles('U', [wmRole], shipped)).toEqual(['WarehouseClerk']);
         }
         for (const pmRole of ['Z_F1511A', 'Z_PLANT_MAINTENANCE_GROUP_L2', 'Z_PM_L2_MECH', 'Z_PLANT_MAINTENANCE_GROUP_L3',
           'Z_PM_GROUP_L1_8202', 'Z_PM_GROUP_L1_8203', 'Z_PM_GROUP_L1_ASCL', 'Z_PM_GROUP_L1_HW', 'Z_PM_GROUP_L1_PANOLI', 'Z_PM_L1_MNG', 'ZPP_PMREQ']) {
-          expect(mapRoles('U', [pmRole], shipped)).toEqual(['Viewer', 'MaintenanceUser']);
+          expect(mapRoles('U', [pmRole], shipped)).toEqual(['MaintenanceUser']);
         }
       });
 
       it('unions the roles of a user who holds several group roles, and leaves other SAP roles out', () => {
         const roles = mapRoles('U', ['Z_GENERAL_ALL_TCODE', 'Z_SALES_GROUP_L3', 'Z_PURCHASE_GROUP_L2', 'ZSU53'], shipped);
-        expect(roles.sort()).toEqual(['PurchasingManager', 'SalesRepresentative', 'Viewer']);
+        expect(roles.sort()).toEqual(['PurchasingManager', 'SalesRepresentative']);
         expect(mapRoles('U', ['Z_GENERAL_ALL_TCODE', 'ZSU53'], shipped)).toBeNull();
       });
 
       it('cannot make anybody Admin, and ZAPP_ names next to it grant nothing', () => {
-        expect(mapRoles('U', ['Z_SALES_GROUP_L1', 'ZAPP_ADMIN'], shipped)).toEqual(['Viewer', 'SalesManager']);
-        expect(mapRoles('U', ['ZAPP_WAREHOUSEMANAGER', 'Z_PURCHASE_GROUP_L1'], shipped)).toEqual(['Viewer', 'PurchasingManager']);
+        expect(mapRoles('U', ['Z_SALES_GROUP_L1', 'ZAPP_ADMIN'], shipped)).toEqual(['SalesManager']);
+        expect(mapRoles('U', ['ZAPP_WAREHOUSEMANAGER', 'Z_PURCHASE_GROUP_L1'], shipped)).toEqual(['PurchasingManager']);
       });
     });
 
