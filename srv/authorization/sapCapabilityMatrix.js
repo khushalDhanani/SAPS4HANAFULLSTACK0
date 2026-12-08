@@ -14,6 +14,15 @@
  *   3. Binds organizational scopes strictly per derived CAP role (F4) — never flattening `*` across modules.
  *   4. Uses exact authorization instance (`OBJECT` + `AUTH`) evaluation so `ACTVT` from one auth instance
  *      cannot combine with unrelated fields from another instance.
+ *   5. Fail-closed org scope: an authorization instance whose organizational field is unmaintained (empty, or a
+ *      `$VAR` org level with no AGR_1252 value) grants nothing, and a derived role whose organizational scope
+ *      cannot be resolved from SAP (AGR_1252 org levels or literal org values of the justifying AGR_1251
+ *      instances) is NOT granted (warning `SCOPE_UNRESOLVED`), because an empty scope would otherwise read as
+ *      unrestricted downstream.
+ *
+ * Field -> dimension names follow the AGR_1252 `$VARBL` names already mapped in SapAuthorizationReader.js
+ * (`$WERKS` -> WERKS, ...). That the literal AGR_1251 auth fields of the tracked objects carry these exact field
+ * names is standard SAP but **Not verified** against a live AGR_1251 read in this environment.
  */
 
 const { ALL } = require('../auth/roleScope');
@@ -35,6 +44,40 @@ const ROLE_SCOPE_DIMENSIONS = Object.freeze({
   WarehouseClerk: Object.freeze(['PLANT', 'WAREHOUSE', 'SHIPPING_POINT']),
   MaintenanceUser: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
   Viewer: Object.freeze(['PLANT', 'WAREHOUSE'])
+});
+
+/** AGR_1251 organizational auth fields -> app scope dimension (see header note 5). */
+const ORG_FIELD_TO_DIMENSION = Object.freeze({
+  WERKS: 'PLANT',
+  LGNUM: 'WAREHOUSE',
+  BUKRS: 'COMPANY_CODE',
+  EKORG: 'PURCH_ORG',
+  EKGRP: 'PURCH_GROUP',
+  VKORG: 'SALES_ORG',
+  VTWEG: 'DIST_CHANNEL',
+  SPART: 'DIVISION',
+  VSTEL: 'SHIPPING_POINT',
+  SWERK: 'MAINT_PLANT',
+  IWERK: 'WORK_PLANT',
+  QMART: 'PM_NOTIF_TYPE'
+});
+
+/** Authorization instances that justify each derived role; their org values bound the role's scope. */
+const JUSTIFYING_OBJECTS = Object.freeze({
+  PurchasingManager: Object.freeze([
+    ['M_BEST_WRK', ['01', '02']], ['M_BEST_EKO', ['01', '02']], ['M_BEST_BSA', ['01', '02']], ['M_BEST_EKG', ['01', '02']]
+  ]),
+  SalesManager: Object.freeze([
+    ['V_VBAK_VKO', ['01', '02']], ['V_VBAK_AAT', ['01', '02']], ['V_VBRK_VKO', ['01', '02', '06', '19']], ['V_VBRK_FKA', ['01', '02', '06', '19']]
+  ]),
+  SalesRepresentative: Object.freeze([
+    ['V_VBAK_VKO', ['01', '02']], ['V_VBAK_AAT', ['01', '02']], ['V_VBRK_VKO', ['01', '02']], ['V_VBRK_FKA', ['01', '02']]
+  ]),
+  SalesRepresentativeNoBilling: Object.freeze([['V_VBAK_VKO', ['01', '02']], ['V_VBAK_AAT', ['01', '02']]]),
+  WarehouseManager: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02', '06']]]),
+  WarehouseClerk: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02']]]),
+  MaintenanceUser: Object.freeze([['I_QMEL', null], ['I_SWERK', null], ['I_IWERK', null], ['I_AUART', null]]),
+  Viewer: null // explicit role-map.json Viewer: every tracked instance of the role
 });
 
 const WM_EXECUTION_TCODES = new Set([
@@ -86,6 +129,79 @@ function indexAuthEntries(entries = []) {
     });
   }
   return byObject;
+}
+
+function _orgScopeDims(orgScope = {}) {
+  const dims = { ...((orgScope && orgScope.dimensions) || {}) };
+  if (!dims.PLANT && Array.isArray(orgScope && orgScope.plants) && orgScope.plants.length) dims.PLANT = orgScope.plants;
+  if (!dims.WAREHOUSE && Array.isArray(orgScope && orgScope.warehouses) && orgScope.warehouses.length) dims.WAREHOUSE = orgScope.warehouses;
+  return dims;
+}
+
+/**
+ * Resolves the usable values of one org field row: a literal, `*`, a `LOW..HIGH` range, or a `$VAR` org level
+ * resolved through AGR_1252. Empty / `''` / unresolved `$VAR` give no value (unmaintained = no authorization).
+ */
+function _resolveOrgRowValues(row, orgDims) {
+  const low = row.low;
+  if (!low || low === "''") return [];
+  if (low.startsWith('$')) {
+    const dim = ORG_FIELD_TO_DIMENSION[low.slice(1)];
+    const vals = dim ? orgDims[dim] : null;
+    return Array.isArray(vals) ? vals.map(_norm).filter(Boolean) : [];
+  }
+  if (low === '*') return ['*'];
+  if (row.high && row.high !== low) return [`${low}..${row.high}`];
+  return [low];
+}
+
+/** An instance is usable only when every org field it carries has at least one maintained value. */
+function _instanceUsable(fieldRows, orgDims) {
+  const orgFields = new Set(fieldRows.filter((r) => ORG_FIELD_TO_DIMENSION[r.field]).map((r) => r.field));
+  for (const field of orgFields) {
+    const ok = fieldRows.some((r) => r.field === field && _resolveOrgRowValues(r, orgDims).length > 0);
+    if (!ok) return false;
+  }
+  return true;
+}
+
+/** Copy of the index without instances whose org fields are unmaintained (fail closed, header note 5). */
+function _usableIndex(indexed, orgDims) {
+  const out = new Map();
+  for (const [object, authMap] of indexed.entries()) {
+    const kept = new Map();
+    for (const [auth, rows] of authMap.entries()) {
+      if (_instanceUsable(rows, orgDims)) kept.set(auth, rows);
+    }
+    if (kept.size > 0) out.set(object, kept);
+  }
+  return out;
+}
+
+/** Org dimension values carried by the instances that justify `capRole`. */
+function _justifyingOrgValues(indexed, capRole, orgDims) {
+  const spec = JUSTIFYING_OBJECTS[capRole];
+  const pairs = spec || [...indexed.keys()].map((o) => [o, null]);
+  const out = {};
+  for (const [object, actvts] of pairs) {
+    const authMap = indexed.get(object);
+    if (!authMap) continue;
+    for (const rows of authMap.values()) {
+      if (actvts) {
+        const acts = rows.filter((r) => r.field === 'ACTVT');
+        if (!actvts.some((a) => acts.some((r) => _matchPattern(a, r.low, r.high)))) continue;
+      }
+      for (const r of rows) {
+        const dim = ORG_FIELD_TO_DIMENSION[r.field];
+        if (!dim) continue;
+        for (const v of _resolveOrgRowValues(r, orgDims)) {
+          if (!out[dim]) out[dim] = new Set();
+          out[dim].add(v);
+        }
+      }
+    }
+  }
+  return Object.fromEntries(Object.entries(out).map(([d, set]) => [d, [...set]]));
 }
 
 /**
@@ -185,9 +301,11 @@ function deriveCapabilitiesForSapRole({
   entries = [],
   tcodes = [],
   orgScope = {},
-  roleMap = null
+  roleMap = null,
+  warnings = null
 } = {}) {
-  const indexed = indexAuthEntries(entries);
+  const orgDims = _orgScopeDims(orgScope);
+  const indexed = _usableIndex(indexAuthEntries(entries), orgDims);
   const heldTcodes = extractAllowedTcodes(indexed, tcodes);
   const hasCapabilityData = indexed.size > 0 || (tcodes && tcodes.length > 0);
   const derivedRoles = [];
@@ -262,16 +380,25 @@ function deriveCapabilitiesForSapRole({
     derivedRoles.push('Viewer');
   }
 
-  const pmTypes = extractAuthFieldValues(indexed, 'I_QMEL', 'QMART')
-    .filter((v) => v && v !== '*');
-
   const grants = [];
   for (const capRole of derivedRoles) {
     if (PRIVILEGED_NON_SYNC_ROLES.has(capRole)) continue;
+    // Role scope = AGR_1252 org levels of the role ∪ org values of the instances that justify it.
+    const merged = { ...orgDims };
+    for (const [dim, vals] of Object.entries(_justifyingOrgValues(indexed, capRole, orgDims))) {
+      merged[dim] = [...new Set([...(merged[dim] || []), ...vals])];
+    }
+    const pmTypes = merged.PM_NOTIF_TYPE || [];
+    delete merged.PM_NOTIF_TYPE;
+    const dimensions = _collectOrgDimensionsForRole(capRole, { dimensions: merged }, pmTypes);
+    if (Object.keys(dimensions).length === 0) {
+      if (Array.isArray(warnings)) warnings.push(`SCOPE_UNRESOLVED:${upperAgr}->${capRole}`);
+      continue;
+    }
     grants.push({
       roleCode: capRole,
       externalRoleName: upperAgr,
-      dimensions: _collectOrgDimensionsForRole(capRole, orgScope, pmTypes),
+      dimensions,
       evidence: {
         objects: [...indexed.keys()].sort(),
         tcodes: [...heldTcodes].sort()
@@ -295,6 +422,7 @@ function deriveUserCapabilities({
 } = {}) {
   const byCapRole = new Map();
   const evidenceRoles = new Set();
+  const warnings = [];
 
   for (const entry of validEntries || []) {
     const agrName = _norm(entry && entry.name);
@@ -309,17 +437,23 @@ function deriveUserCapabilities({
         entries: capData.entries || [],
         tcodes: capData.tcodes || [],
         orgScope,
-        roleMap
+        roleMap,
+        warnings
       });
     } else if (roleMap) {
       // Legacy fallback only when test reader does not expose AGR_1251 capability reader
       const mapped = roleMap[agrName] || roleMap[entry.name] || [];
       for (const capRole of mapped) {
         if (!PRIVILEGED_NON_SYNC_ROLES.has(capRole)) {
+          const dimensions = _collectOrgDimensionsForRole(capRole, orgScope, []);
+          if (Object.keys(dimensions).length === 0) {
+            warnings.push(`SCOPE_UNRESOLVED:${agrName}->${capRole}`);
+            continue;
+          }
           roleGrants.push({
             roleCode: capRole,
             externalRoleName: agrName,
-            dimensions: _collectOrgDimensionsForRole(capRole, orgScope, []),
+            dimensions,
             evidence: { objects: [], tcodes: [] }
           });
         }
@@ -387,6 +521,7 @@ function deriveUserCapabilities({
   return {
     roles,
     roleScopes,
+    warnings: [...new Set(warnings)].sort(),
     summary: [...evidenceRoles].sort().join('; ')
   };
 }
@@ -394,6 +529,7 @@ function deriveUserCapabilities({
 module.exports = {
   PRIVILEGED_NON_SYNC_ROLES,
   ROLE_SCOPE_DIMENSIONS,
+  ORG_FIELD_TO_DIMENSION,
   deriveCapabilitiesForSapRole,
   deriveUserCapabilities,
   indexAuthEntries,

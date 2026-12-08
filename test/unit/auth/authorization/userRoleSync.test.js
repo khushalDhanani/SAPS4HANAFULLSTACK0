@@ -295,8 +295,20 @@ describe('srv/authorization/userRoleSync', () => {
     });
     expect(recovered.ok).toBe(true);
     expect(recovered.transport).toBe('http_userservice');
-    expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual(['PurchasingManager']);
+    // Default HTTP fallback is directory-only: no AGR_1251 evidence, so no role is granted by SAP role name.
+    expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual([]);
     expect((await readSapUserDirectoryEntry(db, 'HTTP_USER')).directoryStatus).toBe('HTTP_PARTIAL');
+
+    // Name-based HTTP grants only with an explicit non-production opt-in.
+    const optedIn = await runSyncCycle({
+      db,
+      reader: httpReader,
+      env: { S4_CLIENT: '220', SAP_HTTP_FALLBACK_MODE: 'mapped_unverified' },
+      mode: 'full',
+      respectBackoff: false
+    });
+    expect(optedIn.ok).toBe(true);
+    expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual(['PurchasingManager']);
   });
 
   test('syncSapScopesToUserScopes writes and revokes SAP_SYNC scopes cleanly', async () => {

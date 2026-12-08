@@ -101,7 +101,7 @@ function base64UrlDecode(str) {
  * @param {string} [options.roleSource] - 'sap' when the roles were mapped from SAP at sign-in (see currentRoles)
  * @returns {{ token: string, scopes: string[], expiresAt: number }}
  */
-function issueToken(username, roles = ['Viewer'], options = {}) {
+function issueToken(username, roles = [], options = {}) {
     const secret = getLocalDevSecret();
 
     if (!username || typeof username !== 'string') {
@@ -117,8 +117,7 @@ function issueToken(username, roles = ['Viewer'], options = {}) {
     } else if (typeof roles === 'string') {
         aRoles = [roles];
     }
-    // A token is never issued with write roles nobody asked for: no or empty roles means Viewer only.
-    if (!aRoles.length) aRoles = ['Viewer'];
+    // A token is never issued with roles nobody asked for: no or empty roles means no business role (fail closed).
     if (aRoles.includes('Admin') && !aRoles.includes('SapLogsReader')) {
         aRoles.push('SapLogsReader');
     }
@@ -205,7 +204,7 @@ function currentRoles(payload, tokenRoles) {
     try {
         return parseDefaultRoles(process.env);
     } catch {
-        return ['Viewer']; // a malformed APP_DEFAULT_ROLES is reported at startup
+        return []; // a malformed APP_DEFAULT_ROLES is reported at startup; fail closed
     }
 }
 

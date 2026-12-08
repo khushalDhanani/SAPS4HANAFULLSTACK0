@@ -74,7 +74,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         expect(res.token).toBeUndefined();
     });
 
-    it('uses default ["Viewer"] when APP_ALLOW_ANY_SAP_USER=true and APP_DEFAULT_ROLES is unset', async () => {
+    it('grants no role (no Viewer fallback) when APP_ALLOW_ANY_SAP_USER=true and APP_DEFAULT_ROLES is unset', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
@@ -90,7 +90,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         });
 
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer']);
+        expect(res.scopes).toEqual([]);
     });
 
     it('maps SAP roles via BAPI_USER_GET_DETAIL and role-map.json for APP_ALLOW_ANY_SAP_USER', async () => {
@@ -138,7 +138,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         });
 
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer']);
+        expect(res.scopes).toEqual([]);
     });
 
     it('falls back to APP_DEFAULT_ROLES when BAPI fails or throws', async () => {

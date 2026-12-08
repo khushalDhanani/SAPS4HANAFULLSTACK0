@@ -267,7 +267,7 @@ async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env
 }
 
 /**
- * The roles only (see fetchAndMapRolesDetailed). Always resolves with a non-empty role array.
+ * The roles only (see fetchAndMapRolesDetailed). Resolves with the mapped roles; empty when nothing maps (no Viewer fallback).
  */
 async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPath, fsImpl) {
   return (await fetchAndMapRolesDetailed(username, fetchDetail, env, mapPath, fsImpl)).roles;

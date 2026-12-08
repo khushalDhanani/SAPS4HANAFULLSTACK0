@@ -9,8 +9,6 @@ const {
   parseAppUserRoles, parseAdminUsers, loadUsersFile
 } = require("./auth/appUsers");
 const {
-  loadRoleMap,
-  mapRoles,
   isRoleAssignmentValidToday,
   fetchAndMapRolesDetailed,
   createRfcFetchDetail
@@ -19,9 +17,8 @@ const { userRoleAssignmentsEnforced, prepareAuthorizationDatabase } = require(".
 const { getSharedAuthorizationCache } = require("./auth/authorization/authorizationCache");
 const {
   normalizePrincipalId,
-  syncSapRolesToUserRoles,
-  readEffectiveUserRoles,
-  _resolveDefaultSyncRoles
+  reconcileSapRolesAtSignIn,
+  readEffectiveUserRoles
 } = require("./authorization/userRoleSync");
 const sapSessionStore = require("./auth/sapSessionStore");
 const sessionCookie = require("./auth/sessionCookie");
@@ -363,39 +360,26 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       minute: "2-digit",
     });
 
-    let aRoles = Array.isArray(devRoles) ? [...devRoles] : ["Viewer"];
+    let aRoles = Array.isArray(devRoles) ? [...devRoles] : [];
     const db = cds.db || this.db;
     if (userRoleAssignmentsEnforced() && db && typeof db.run === "function") {
       await prepareAuthorizationDatabase(db);
       const principalId = normalizePrincipalId(sUser);
       const cache = getSharedAuthorizationCache();
       if (!isCapLocal && !bIsLocalDevPass) {
-        let loadedMap = null;
-        try {
-          loadedMap = loadRoleMap(process.env.ROLE_MAP_PATH || process.env.APP_ROLE_MAP_FILE || undefined);
-        } catch {
-          loadedMap = null;
+        // One source of truth: grants come only from the capability-driven SAP sync (AGR_1251/AGR_TCODES/AGR_1252).
+        // Sign-in never maps roles by SAP role name; it only revokes SAP_SYNC roles whose source SAP role is gone.
+        if (sapLookupSucceeded) {
+          const validSapEntries = ((sapDetail && sapDetail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
+          await reconcileSapRolesAtSignIn({
+            db,
+            principalId,
+            validEntries: validSapEntries,
+            sapSystemId: process.env.S4_SYSTEM_NAME || "",
+            sapClient: authResult.client || process.env.S4_CLIENT || "",
+            cache
+          });
         }
-        const defaultRoles = _resolveDefaultSyncRoles(process.env);
-        const validSapEntries = ((sapDetail && sapDetail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
-        const agrNames = validSapEntries
-          .map((r) => String((typeof r === "string" ? r : r && r.name) || "").trim())
-          .filter(Boolean);
-        const strictMappedRoles = sapLookupSucceeded
-          ? (mapRoles(principalId, agrNames, loadedMap || {}) || [])
-          : aRoles;
-        await syncSapRolesToUserRoles({
-          db,
-          principalId,
-          validEntries: validSapEntries,
-          roleMap: loadedMap || {},
-          mappedRoles: strictMappedRoles,
-          defaultRoles,
-          sapSystemId: process.env.S4_SYSTEM_NAME || "",
-          sapClient: authResult.client || process.env.S4_CLIENT || "",
-          sapLookupSucceeded,
-          cache
-        });
         // Do NOT overwrite live SAP AGR_1252 / capability-derived UserScope rows at login with static role-scope.json.
         // Background / on-demand SAP sync (SapAuthorizationReader -> AGR_1252) owns SAP_SYNC UserScope rows.
         // Only check SapUserDirectory lifecycle blocking if a directory entry already exists.

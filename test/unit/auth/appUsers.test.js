@@ -39,9 +39,9 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
         });
 
         it('a user left without a role gets APP_DEFAULT_ROLES, never Admin', () => {
-            expect(applyAdminRule('jsmith', ['Admin'], {})).toEqual(['Viewer']);
+            expect(applyAdminRule('jsmith', ['Admin'], {})).toEqual([]);
             expect(applyAdminRule('jsmith', ['Admin'], { APP_DEFAULT_ROLES: 'SalesRepresentative' })).toEqual(['SalesRepresentative']);
-            expect(applyAdminRule('jsmith', ['Admin'], { APP_DEFAULT_ROLES: 'Admin' })).toEqual(['Viewer']);
+            expect(applyAdminRule('jsmith', ['Admin'], { APP_DEFAULT_ROLES: 'Admin' })).toEqual([]);
         });
 
         it('an Admin entry in APP_USER_ROLES or APP_USERS_FILE grants Admin without APP_ADMIN_USERS', () => {
@@ -110,7 +110,7 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
         const env = { APP_USER_ROLES: '{"JSmith":["Viewer","SalesManager"],"cream":["Viewer","SalesRepresentativeNoBilling"],"clerk":[]}' };
         expect(resolveAppUser('jsmith', auth, env)).toEqual(['Viewer', 'SalesManager']);
         expect(resolveAppUser('cream', auth, env)).toEqual(['Viewer', 'SalesRepresentativeNoBilling']);
-        expect(resolveAppUser('CLERK', auth, env)).toEqual(['Viewer']);
+        expect(resolveAppUser('CLERK', auth, env)).toBeNull(); // listed with no role: not permitted (no Viewer fallback)
         expect(resolveAppUser('other', auth, env)).toBeNull();
     });
 
@@ -148,11 +148,11 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
             expect(resolveAppUser('stranger', {}, env, fsImpl)).toBeNull();
         });
 
-        it('falls back to ["Viewer"] for an empty roles array in the file', () => {
+        it('gives no role (no Viewer fallback) for an empty roles array in the file', () => {
             const fsImpl = makeFs('{"NOROLESUSER":[]}');
             const env = { APP_USERS_FILE: '/fake/users.json' };
             const result = loadUsersFile(env, fsImpl).get('norolesuser');
-            expect(result).toEqual(['Viewer']);
+            expect(result).toEqual([]);
         });
 
         it('throws on invalid JSON in the file', () => {
@@ -296,8 +296,8 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
     });
 
     describe('parseDefaultRoles', () => {
-        it('returns ["Viewer"] when APP_DEFAULT_ROLES is unset', () => {
-            expect(parseDefaultRoles({})).toEqual(['Viewer']);
+        it('returns [] when APP_DEFAULT_ROLES is unset (no Viewer fallback)', () => {
+            expect(parseDefaultRoles({})).toEqual([]);
         });
 
         it('parses a comma-separated list of valid roles', () => {

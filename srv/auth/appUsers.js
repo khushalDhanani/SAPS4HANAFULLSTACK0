@@ -76,7 +76,7 @@ function parseAppUserRoles(env = process.env) {
     if (!Array.isArray(value) || unknown.length) {
       throw new Error(`APP_USER_ROLES: roles of '${name}' must be a list drawn from ${KNOWN_ROLES.join(', ')}`);
     }
-    users.set(user, roles.length ? roles : ['Viewer']);
+    users.set(user, roles);
   }
   return users;
 }
@@ -87,7 +87,7 @@ function parseAppUserRoles(env = process.env) {
  *
  * @param {string[]} roles
  * @param {string} context – for error messages
- * @returns {string[]} deduplicated, known roles; falls back to ['Viewer'] when empty
+ * @returns {string[]} deduplicated, known roles; empty when none are listed (no Viewer fallback)
  */
 function validateRoles(roles, context) {
   const unknown = roles.filter((r) => !KNOWN_ROLES.includes(r));
@@ -95,7 +95,7 @@ function validateRoles(roles, context) {
     throw new Error(`${context}: unknown role(s) ${unknown.join(', ')}; allowed: ${KNOWN_ROLES.join(', ')}`);
   }
   const deduped = [...new Set(roles)];
-  return deduped.length ? deduped : ['Viewer'];
+  return deduped;
 }
 
 /**
@@ -218,14 +218,14 @@ function usersFileOrNobody(env, fsImpl) {
 
 /**
  * Parses APP_DEFAULT_ROLES (comma-separated string). Never includes Admin.
- * Returns ['Viewer'] when the var is unset or empty.
+ * Returns [] when the var is unset or empty: no role is granted by default (fail closed).
  *
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {string[]}
  */
 function parseDefaultRoles(env = process.env) {
   const raw = String(env.APP_DEFAULT_ROLES || '').trim();
-  if (!raw) return ['Viewer'];
+  if (!raw) return [];
   const roles = raw.split(',').map((r) => r.trim()).filter(Boolean);
   const unknown = roles.filter((r) => !KNOWN_ROLES.includes(r));
   if (unknown.length) {
@@ -235,7 +235,7 @@ function parseDefaultRoles(env = process.env) {
   if (safe.length !== roles.length) {
     throw new Error('APP_DEFAULT_ROLES must not include Admin, SecurityAdmin, SecurityAuditor, or BusinessAdmin; privileged roles are never granted to unlisted users');
   }
-  return safe.length ? safe : ['Viewer'];
+  return safe;
 }
 
 /**
@@ -283,7 +283,7 @@ function isAdminUser(username, env = process.env, fsImpl = fs) {
  * @param {string[]} roles - roles from a list, the SAP role lookup or the defaults
  * @param {NodeJS.ProcessEnv} [env]
  * @param {object} [fsImpl]
- * @returns {string[]} non-empty
+ * @returns {string[]} may be empty (no default role)
  */
 function applyAdminRule(username, roles, env = process.env, fsImpl = fs) {
   const user = String(username || '').trim().toLowerCase();
@@ -299,7 +299,7 @@ function applyAdminRule(username, roles, env = process.env, fsImpl = fs) {
   try {
     return parseDefaultRoles(env);
   } catch {
-    return ['Viewer']; // a malformed APP_DEFAULT_ROLES is reported at startup
+    return []; // a malformed APP_DEFAULT_ROLES is reported at startup; fail closed
   }
 }
 

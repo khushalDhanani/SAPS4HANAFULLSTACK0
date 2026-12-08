@@ -68,3 +68,34 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 - `PrincipalIdentityMap` links external XSUAA/email subjects (`(origin, externalSubject)`) to `(sapSystemId, sapClient, sapUsername)`.
 - `SapSyncState` coordinates scheduled/manual runs via `claimOwner` / `claimExpiresAt` DB leases; every run logs immutable telemetry and counts in `SapSyncRun`.
 - **Rollback Strategy (`APP_USER_ROLE_SOURCE`):** Setting `APP_USER_ROLE_SOURCE=mapped` (the production default when unset) immediately reverts runtime role evaluation to verified XSUAA role collections without rolling back DB schema migrations. `hybrid` or `database` enables DB-authoritative `UserRole` and `PrincipalIdentityMap` evaluation once SAP NW RFC SDK and identity mappings are verified.
+
+## 3. Root-cause fixes (`v3`, 2026-12-08)
+
+### What changed
+
+| # | Root cause | Fix |
+| --- | --- | --- |
+| 1 | Sign-in synced roles by SAP role **name** (`role-map.json`), competing with the capability-driven sync | Sign-in only runs `reconcileSapRolesAtSignIn` (revoke-only). Grants come only from `syncAllSapUsersAndRoles` (AGR_1251 / AGR_TCODES / AGR_1252). |
+| 2 | HTTP USERSERVICE fallback granted by role name by default outside production; those rows were never revoked later | `SAP_HTTP_FALLBACK_MODE` defaults to `directory_only` everywhere: lifecycle + revoke-only. A verified `SAP_SYNC` role stays only while one of its source SAP roles is still assigned; rows granted by the unverified HTTP mapping are revoked. `mapped_unverified` needs an explicit opt-in and is refused in production. |
+| 3 | A derived role with no resolvable org scope was granted and read as unrestricted | An auth instance whose org field is empty or an unresolved `$VAR` grants nothing; role scope = AGR_1252 org levels ∪ org values of the **justifying** (write) instances; a role with no scope is not granted (`syncWarnings: SCOPE_UNRESOLVED:<AGR>-><role>`). |
+| 4 | AGR_1252 read failure continued the sync with unscoped grants | Sync aborts with `SAP_ORG_SCOPE_READ_FAILED`; the last verified state is kept and the scheduler retries with backoff. |
+| 5 | (suspected) manual scope exceeding SAP | No change needed: a dimension SAP leaves unset is not checked, so a manual scope there only narrows access (pinned by a test). |
+| 6 | Viewer fallback for users without a role | Removed: unset `APP_DEFAULT_ROLES`, an empty listed role set, and an empty token give **no** role. A user listed with an empty role list may no longer sign in. `APP_DEFAULT_ROLES` set explicitly is still honoured (never privileged roles). |
+
+The literal AGR_1251 org field names (`WERKS`, `EKORG`, `EKGRP`, `VKORG`, `VTWEG`, `SPART`, `VSTEL`, `LGNUM`, `SWERK`, `IWERK`, `QMART`) follow the AGR_1252 `$VARBL` names already in `SapAuthorizationReader.js`; that the tracked objects carry exactly these fields is **Not verified** against a live AGR_1251 read here.
+
+Unchanged by design: `APP_USER_ROLE_SOURCE=mapped` (production default) still takes roles from XSUAA / sign-in mapping; this sync drives access only in `database` / `hybrid` mode.
+
+### Migration
+
+1. Deploy to a non-production instance with `APP_USER_ROLE_SOURCE=database` and an RFC-capable runtime (NW RFC SDK + `node-rfc`).
+2. Run one READ-ONLY full sync (`AuthorizationService.triggerSapSync`), then check `SapSyncRun` (`ok`) and `SapUserDirectory.syncWarnings` for `SCOPE_UNRESOLVED` entries. Each one is a SAP role whose org levels need maintenance in PFCG (SAP is the source of truth), not an app override.
+3. Expect, and communicate, these access changes: users without a justified SAP role (formerly Viewer) see no business modules; name-mapped HTTP grants are revoked on hosts without RFC; roles without SAP org scope disappear until PFCG is fixed.
+4. Only after review, switch the target environment from `mapped` to `database`/`hybrid` (separate approval).
+
+### Rollback
+
+- Access engine: `APP_USER_ROLE_SOURCE=mapped` (instant; no data change).
+- HTTP name-based grants (non-production only): `SAP_HTTP_FALLBACK_MODE=mapped_unverified`.
+- Viewer default: set `APP_DEFAULT_ROLES=Viewer`.
+- Code: revert the `v3` commit. Revoked `SAP_SYNC` rows are re-granted by the next full sync once the code or SAP data justifies them; nothing is deleted (revocations are status changes and audited).

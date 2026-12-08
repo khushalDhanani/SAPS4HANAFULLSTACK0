@@ -29,8 +29,8 @@ const SECURITY_BASELINE_DIGESTS = {
   'srv/auth/permissions.js': '4dd2383a184788d85b965e927f3406fccfb0b0aeed87496087216714dd6918c6',
   'config/role-map.json': '71561241f9a267b8cd97b5135d621e0d2230f9298a8bdf7f148572e004b60e4d',
   'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
-  'srv/auth/appUsers.js': '52319c4360592376c93b796a62f6d81326960b30681b63e863e56cd507d7f43c',
-  'srv/auth/sapRoleMapper.js': '4fce41972f6d7ad1c2ac5bb48e46563d0eaba7fc02085627e3ebb94f2fc1eabc',
+  'srv/auth/appUsers.js': '639778fc406956e72e297134560a5c069bb70b3aeade89e8e28f30c1487848da',
+  'srv/auth/sapRoleMapper.js': '28d0ffe26cb300db1e138f48f41089b40b6ec5e2d7f8f89ea214a57612a0bc8c',
   'srv/auth/scope.js': 'b2dfe0b5ea4a6fdc3a4c87f533ae36b933d64a4c68c218accea9a5383c8e8805',
   'srv/auth/roleScope.js': '84637aa6360f083bc407f400c86661a2f9d371c12f1a6feac1cb870694b36191'
 };

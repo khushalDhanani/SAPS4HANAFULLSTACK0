@@ -251,6 +251,69 @@ function _deriveDesiredSapScopes({ validEntries = [], roleMap = {}, agrScopeMap 
   return out;
 }
 
+const HTTP_UNVERIFIED_GRANT_REASON = 'HTTP_USERSERVICE_UNVERIFIED (lifecycle/AGR_1251 unverified)';
+
+/**
+ * Revoke-only reconciliation when SAP gives the user's current role list but no AGR_1251/AGR_1252 evidence
+ * (HTTP USERSERVICE in directory-only mode, or BAPI_USER_GET_DETAIL at sign-in). Returns the ACTIVE SAP_SYNC
+ * roles that stay justified: granted from verified capabilities (not the unverified HTTP name mapping) and at
+ * least one of their source SAP roles (`externalRoleName`) is still assigned and valid. Everything else is
+ * revoked by the caller; nothing new is granted.
+ */
+function retainedSyncRoles(existingRows = [], currentAgrNames = []) {
+  const current = new Set((currentAgrNames || []).map((n) => String(n || '').trim().toUpperCase()).filter(Boolean));
+  const keep = new Set();
+  for (const row of existingRows || []) {
+    if (!row || !row.role_code) continue;
+    if (String(row.source || '').toUpperCase() !== ASSIGNMENT_SOURCES.SAP_SYNC) continue;
+    if (String(row.status || '').toUpperCase() !== ASSIGNMENT_STATUSES.ACTIVE) continue;
+    if (String(row.grantReason || '') === HTTP_UNVERIFIED_GRANT_REASON) continue;
+    const sources = String(row.externalRoleName || '').split(',').map((n) => n.trim().toUpperCase()).filter(Boolean);
+    if (sources.some((n) => current.has(n))) keep.add(row.role_code);
+  }
+  return [...keep].sort();
+}
+
+/**
+ * Sign-in reconciliation: revoke-only against the SAP role list read at sign-in. Grants come only from the
+ * capability-driven sync (`syncAllSapUsersAndRoles`), so sign-in never maps roles by name.
+ */
+async function reconcileSapRolesAtSignIn({
+  db = cds.db,
+  principalId,
+  validEntries = [],
+  sapSystemId = '',
+  sapClient = '',
+  cache = null,
+  audit = recordAuditEvent,
+  now = new Date()
+} = {}) {
+  const cleanPrincipal = normalizePrincipalId(principalId);
+  if (!db || typeof db.run !== 'function' || !cleanPrincipal) {
+    return { granted: [], revoked: [], keptManual: [] };
+  }
+  const agrNames = (validEntries || [])
+    .filter((e) => isRoleAssignmentValidToday(e, now instanceof Date ? now : new Date(now)))
+    .map((e) => String((typeof e === 'string' ? e : e && e.name) || '').trim())
+    .filter(Boolean);
+  return _runPrivileged(db, async (runner) => {
+    const rows = (await runner.run(cds.ql.SELECT.from(`${NS}.UserRole`).where({ principalId: cleanPrincipal }))) || [];
+    return _syncRolesInRunner(runner, db, {
+      cleanPrincipal,
+      mappedRoles: retainedSyncRoles(rows, agrNames),
+      defaultRoles: [],
+      sapSystemId,
+      sapClient,
+      sapLookupSucceeded: true,
+      retainOnly: true,
+      preloadedRows: rows,
+      cache,
+      audit,
+      now
+    });
+  });
+}
+
 async function _safeAudit(auditFn, event, db) {
   try {
     await (auditFn || recordAuditEvent)(event, { db });
@@ -500,6 +563,7 @@ async function _syncRolesInRunner(runner, db, {
   blockReason = '',
   validDbRoles = null,
   preloadedRows = null,
+  retainOnly = false,
   cache = null,
   audit = recordAuditEvent,
   now = new Date()
@@ -570,7 +634,8 @@ async function _syncRolesInRunner(runner, db, {
   const keptManual = [...manualActiveRoles];
   const syncReason = grantReasonOverride || 'Synchronized from SAP PFCG capabilities';
 
-  for (const roleCode of desiredSyncRoles) {
+  // retainOnly: revoke-only reconciliation (no capability evidence available): never grant or rewrite rows.
+  for (const roleCode of (retainOnly ? [] : desiredSyncRoles)) {
     if (manualActiveRoles.has(roleCode) || manualRevokedRoles.has(roleCode) || manualRestrictedRoles.has(roleCode)) continue;
     const agrMeta = _extractMatchingAgrMetadata(validEntries, roleMap, roleCode, derivedRoleMetaMap);
     const activeSync = syncActiveByRole.get(roleCode);
@@ -1003,8 +1068,10 @@ async function syncAllSapUsersAndRoles({
   const defaultRoles = _resolveDefaultSyncRoles(env);
   const isProd = String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
   const strictRfcSync = String(env.SAP_STRICT_RFC_SYNC || '').trim().toLowerCase() === 'true';
-  const httpFallbackMode = String(env.SAP_HTTP_FALLBACK_MODE || (isProd || strictRfcSync ? 'directory_only' : 'mapped_unverified')).trim().toLowerCase();
-  const allowHttpRoleGrants = !isProd && !strictRfcSync && httpFallbackMode !== 'directory_only' && httpFallbackMode !== 'fail_closed';
+  // Default everywhere: 'directory_only' (lifecycle + revoke-only). Name-based HTTP grants ('mapped_unverified')
+  // carry no AGR_1251/AGR_1252 evidence, so they need an explicit opt-in and are never allowed in production.
+  const httpFallbackMode = String(env.SAP_HTTP_FALLBACK_MODE || 'directory_only').trim().toLowerCase();
+  const allowHttpRoleGrants = !isProd && !strictRfcSync && httpFallbackMode === 'mapped_unverified';
 
   let roleMap = {};
   try {
@@ -1121,9 +1188,12 @@ async function syncAllSapUsersAndRoles({
           try {
             agrScopeMap = await reader.readRoleOrgScopesViaRfc(allSapRoles);
             scopeLookupSucceeded = true;
-          } catch {
-            agrScopeMap = new Map();
-            scopeLookupSucceeded = false;
+          } catch (scopeErr) {
+            // Without AGR_1252 new grants would carry no org scope (read as unrestricted) and `$VAR` instances
+            // could not be resolved: abort and keep the last verified state; the scheduler retries with backoff.
+            const err = new Error(`SAP AGR_1252 org-level read failed; aborting sync (SAP_ORG_SCOPE_READ_FAILED): ${scopeErr && scopeErr.message}`);
+            err.code = 'SAP_ORG_SCOPE_READ_FAILED';
+            throw err;
           }
         } else {
           scopeLookupSucceeded = true;
@@ -1218,10 +1288,11 @@ async function syncAllSapUsersAndRoles({
             if (allowHttpRoleGrants) {
               mappedRoles = mapRoles(principalId, agrNames, roleMap) || [];
               desiredScopes = _deriveDesiredSapScopes({ validEntries, roleMap, agrScopeMap, snapshotScopes }, nowDate);
-              grantReasonOverride = 'HTTP_USERSERVICE_UNVERIFIED (lifecycle/AGR_1251 unverified)';
+              grantReasonOverride = HTTP_UNVERIFIED_GRANT_REASON;
               syncWarnings = 'HTTP_PARTIAL_CAPABILITY_UNVERIFIED';
             } else {
-              mappedRoles = [];
+              // Revoke-only: keep verified SAP_SYNC roles whose source SAP role is still assigned.
+              mappedRoles = retainedSyncRoles(rolesByPrincipal.get(principalId) || [], agrNames);
               desiredScopes = [];
               syncWarnings = 'RFC_REQUIRED_FOR_AUTO_GRANTS';
             }
@@ -1236,9 +1307,11 @@ async function syncAllSapUsersAndRoles({
             mappedRoles = derived.roles.map((r) => r.roleCode);
             desiredScopes = derived.roleScopes;
             capabilitiesDerivedCount += derived.roles.length;
+            const warnList = [...(derived.warnings || [])];
             if (profiles.includes('SAP_ALL')) {
-              syncWarnings = 'SAP_ALL_PROFILE_DETECTED_NO_AUTO_ESCALATION';
+              warnList.unshift('SAP_ALL_PROFILE_DETECTED_NO_AUTO_ESCALATION');
             }
+            syncWarnings = warnList.join('; ').slice(0, 500);
           } else {
             mappedRoles = mapRoles(principalId, agrNames, roleMap) || [];
             desiredScopes = _deriveDesiredSapScopes({ validEntries, roleMap, agrScopeMap, snapshotScopes }, nowDate);
@@ -1300,7 +1373,8 @@ async function syncAllSapUsersAndRoles({
           defaultRoles: (transport === 'http_userservice' && !allowHttpRoleGrants) ? [] : defaultRoles,
           sapSystemId: normSid,
           sapClient: normClient,
-          sapLookupSucceeded: transport !== 'http_userservice' || allowHttpRoleGrants,
+          sapLookupSucceeded: true,
+          retainOnly: transport === 'http_userservice' && !allowHttpRoleGrants,
           accountBlocked: dirBlocked,
           blockReason: dirBlocked ? `SAP directory status is ${dirRes.nextStatus}` : '',
           validDbRoles,
@@ -1583,6 +1657,9 @@ module.exports = {
   isSapUserLifecycleBlocked,
   seedConfiguredLocalUserRoles,
   syncSapRolesToUserRoles,
+  reconcileSapRolesAtSignIn,
+  retainedSyncRoles,
+  HTTP_UNVERIFIED_GRANT_REASON,
   syncSapScopesToUserScopes,
   syncAllSapUsersAndRoles,
   readSapUserDirectoryEntry,

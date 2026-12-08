@@ -65,9 +65,9 @@ describe('Unit: localTokenUtil (Harden Dev Token Issuer)', () => {
             expect(() => localTokenUtil.issueToken(null)).toThrow(/Username is required/i);
         });
 
-        it('issues Viewer only when no roles or an empty list is given (never a write role by default, audit M5)', () => {
+        it('issues no role when no roles or an empty list is given (no Viewer fallback, audit M5)', () => {
             for (const roles of [undefined, null, [], {}, 42]) {
-                expect(localTokenUtil.issueToken('someone', roles).scopes).toEqual(['$XSAPPNAME.Viewer']);
+                expect(localTokenUtil.issueToken('someone', roles).scopes).toEqual([]);
             }
         });
 
