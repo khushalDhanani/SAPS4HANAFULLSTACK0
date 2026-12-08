@@ -64,6 +64,10 @@ const READ_ONLY_ACTION_RESOURCES = Object.freeze({
  * Explicitly enumerated actions governed by the parent service's coarse DB right
  * (`UserManagementService` -> `Admin` only). Any newly added action outside this allowlist
  * defaults to `${Service}.${action}` (`execute`) and fails closed until seeded in DB.
+ * These three are SAP writes (user lock/unlock) behind a right whose operation reads "read" (audit F7, 2026-12-08). They
+ * stay mapped here because the catalogue seed never reaches an existing database and no AuthorizationService action
+ * creates a Resource row, so a switch to `execute` would refuse every lock. Instead, the right's seed description says
+ * it allows lock and unlock; on an existing database a SecurityAdmin sets the same text with `upsertRight`.
  */
 const SERVICE_WIDE_RIGHT_ACTIONS = Object.freeze({
   'UserManagementService.lockUser': Object.freeze({ resource: 'UserManagementService', operation: 'read' }),

@@ -48,6 +48,14 @@ describe('srv/authorization/catalogueSeed', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  test('the UserManagementService right says it allows SAP user lock and unlock (audit F7)', () => {
+    const rights = parseSeedEntries(seedFilePath(ROOT, 'saps4hana.authorization-Right.csv'));
+    const right = rights.find((r) => r.code === 'UserManagementService');
+    expect(right).toMatchObject({ operation: 'read', module_code: 'admin' });
+    expect(right.description).toMatch(/lock and unlock/);
+    expect(right.description.length).toBeLessThanOrEqual(255);
+  });
+
   test('seed CSVs are kept out of db/data so HANA never owns the catalogue as .hdbtabledata', () => {
     for (const seed of CATALOGUE_SEEDS) {
       expect(fs.existsSync(path.join(ROOT, 'db', 'data', seed.csvFile))).toBe(false);

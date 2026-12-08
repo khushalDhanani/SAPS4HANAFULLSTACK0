@@ -89,6 +89,9 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 #### F7 — SAP user lock/unlock/notify are recorded as "read" in the database permissions model
 - **CONFIRMED:** `srv/auth/authorization/capEnforcer.js:68-72` maps `UserManagementService.lockUser`, `unlockUser`, `notifySapLock` to `(UserManagementService, read)`.
 - **Impact:** the Roles & Rights matrix shows a "read" right that allows locking SAP users, which misleads access reviews. Not a bypass today, because the service requires `Admin`.
+- **Resolution (2026-12-08, user's decision: label, no switch):** a switch to `execute` rights would make every lock and unlock fail with 403 on existing databases. The seed runs only on an empty catalogue (`srv/authorization/catalogueSeed.js`), and `linkRightResource` answers 404 for an unknown resource, with no action to create one (`rightsManagement.js:73`). Instead:
+  - The seed description of the `UserManagementService` right now states it allows SAP user lock/unlock and lock notifications; the Rights tab shows it.
+  - Existing databases keep an empty description until a SecurityAdmin sets it with `upsertRight`.
 
 #### F8 — Every SAP-mapped user receives `Viewer`, and `Viewer` reads every module
 - **CONFIRMED:** every entry in `config/role-map.json` includes `Viewer`; `APP_DEFAULT_ROLES` defaults to `Viewer` (`srv/auth/appUsers.js:226-239`); `APP_ALLOW_ANY_SAP_USER=true` in `.env.docker.example:70`; `srv/auth/permissions.json` gives `Viewer` read on MM, SD (including invoices), LE, WM, PM and AI.

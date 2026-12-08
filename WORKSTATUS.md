@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **F6: `unlockUser` refuses the caller's own SAP user — PARTIAL; uncommitted (2026-12-08 12:45 IST):** server refusal (403, no SAP call) and Unlock hidden for the caller's own row. Unit, integration and SAP-free E2E checks pass. The live shell E2E suite was not run (no local server with SAP).
+- **F7: the `UserManagementService` right is labelled as allowing SAP user lock/unlock — PARTIAL; uncommitted (2026-12-08 13:10 IST):** seed description and `capEnforcer.js` comment only; no authorization behavior change. Existing databases need a SecurityAdmin `upsertRight` to show the text.
+- **F6: `unlockUser` refuses the caller's own SAP user — PARTIAL; committed in `f4b8a376` (2026-12-08 12:45 IST):** server refusal (403, no SAP call) and Unlock hidden for the caller's own row. Unit, integration and SAP-free E2E checks pass. The live shell E2E suite was not run (no local server with SAP).
 - **F12: explicit `NODE_ENV=production` for `saps4hana-srv` in `mta.yaml` — PARTIAL; committed in `6fe54429` (2026-12-08 12:20 IST):** guard test added and passing, `mbt validate -x paths` passes for the base file and the dev/test/prod extensions. Not deployed; the BTP runtime value is NOT VERIFIED until the next `cf deploy`.
 - **F24 minimum-role proposal — PARTIAL; committed in `18803ae7` (2026-12-08 12:05 IST):** [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) lists the four READ-ONLY things the self-hosted connection user does and proposes a role for SAP Basis. Authorization object values are Not verified; no SAP change made.
 - **RBAC audit live read-only checks 1–4 — committed in `0f439102` (2026-12-08 11:40 IST):** `/opt/sap` confirmed running `NODE_ENV=development` with `ENABLE_DEV_TOKEN_ISSUER=true` and `APP_ALLOW_ANY_SAP_USER=true` behind Caddy on public 443 (F3, F8 CONFIRMED live). New High finding F24: the self-hosted SAP connection user holds the `SAP_ALL` profile. BTP checks BLOCKED (no `cf` access). No SAP write.
@@ -494,6 +495,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **F7 (2026-12-08 13:10 IST):** commit the label. On each existing database (BTP HANA, `/opt/sap` SQLite), a SecurityAdmin sets the `UserManagementService` right's description with `upsertRight` (code `UserManagementService`, operation `read`, module `admin`). This may be staged for four-eyes approval.
 - **F6 (2026-12-08 12:45 IST):** commit the self-unlock change. With a local server signed in to SAP, run `node test/e2e/runAllE2E.js --only=shell` (READ-ONLY; write guard on) to cover the admin user detail pane in the browser.
 - **F12 (2026-12-08 12:20 IST):** commit the `mta.yaml` change with its test; after the next authorized BTP deployment, check that `saps4hana-srv` reports `NODE_ENV=production` (`cf env saps4hana-srv`, read-only).
 - **F24 (2026-12-08 12:05 IST):** hand the minimum-role proposal to SAP Basis; they trace, build and apply it in a non-production client first. Then re-run check 4 (READ-ONLY) to confirm `SAP_ALL` is gone, and confirm sign-in role mapping, PM notification types and the lock monitor still work.
@@ -535,6 +537,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 13:10 IST — F7: label the UserManagementService right as allowing SAP user lock/unlock — PARTIAL; uncommitted
+
+- **Change:**
+  - `srv/authorization/seed/saps4hana.authorization-Right.csv`: description for `UserManagementService` ("Read SAP users; also allows SAP user lock and unlock and lock notifications (lockUser/unlockUser/notifySapLock)").
+  - `srv/auth/authorization/capEnforcer.js`: comment on `SERVICE_WIDE_RIGHT_ACTIONS` explaining why the mapping stays.
+  - Test added in `test/unit/auth/authorization/catalogueSeed.test.js`.
+- **Reason:** RBAC audit F7, user's decision "label it; no switch". Switching to `execute` rights would refuse every lock/unlock on existing databases: the seed only fills an empty catalogue, and there is no action to create a Resource row (`rightsManagement.js:73` answers 404).
+- **TEST DECISION:** TEST ADDED — "the UserManagementService right says it allows SAP user lock and unlock (audit F7)".
+- **Validation run:**
+  - `npx jest test/unit/auth test/integration/authorization test/integration/userManagement.test.js` → 47/47 suites, 561 passed.
+  - `node test/e2e/runAllE2E.js --sap-free --only=RoleRights` → Roles & Rights admin UI PASSED.
+  - `git diff --check` → OK.
+- **Not verified:** existing databases still show an empty description (the seed does not reach them); no `upsertRight` run anywhere.
+- **Housekeeping:** F6 Current Status now cites commit `f4b8a376`.
 
 ### 2026-12-08 12:45 IST — F6: refuse self-unlock of SAP users — PARTIAL; uncommitted
 

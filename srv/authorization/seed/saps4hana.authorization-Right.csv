@@ -26,7 +26,7 @@ sdCreateCustomerReturn,execute,sd,
 sdCreateSalesInquiry,execute,sd,
 sdCreateSalesOrder,execute,sd,
 sdReleaseInvoice,execute,sd,
-UserManagementService,read,admin,
+UserManagementService,read,admin,Read SAP users; also allows SAP user lock and unlock and lock notifications (lockUser/unlockUser/notifySapLock)
 wmHandlingUnitWrite,execute,wm,
 wmLabels,execute,wm,
 wmPackingInstructionCreate,execute,wm,
