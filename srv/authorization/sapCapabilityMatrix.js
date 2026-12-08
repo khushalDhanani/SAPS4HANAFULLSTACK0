@@ -356,14 +356,17 @@ function _collectOrgDimensionsForRole(capRole, roleOrgScope = {}, pmTypes = []) 
   return result;
 }
 
-function _hasServiceMatch(roleGatewayServices, expectedSet) {
+function _hasServiceMatch(roleGatewayServices, expectedSet, patternRe = null) {
   if (!roleGatewayServices || roleGatewayServices.size === 0) return false;
   if (roleGatewayServices.has('*')) return true;
   for (const svc of roleGatewayServices) {
     if (expectedSet.has(svc)) return true;
+    if (patternRe && patternRe.test(svc)) return true;
   }
   return false;
 }
+
+const SD_SERVICE_PREFIX_RE = /^Z?(?:SD_|LORD_|UI_SALES|C_SALES|FAR_CUSTOMER)/;
 
 /**
  * Interprets a single SAP PFCG role's `AGR_1251` entries, TCodes, `S_SERVICE` grants, and `AGR_1252` org levels
@@ -405,7 +408,7 @@ function deriveCapabilitiesForSapRole({
     const salesDocWrite =
       hasObjectAuth(indexed, 'V_VBAK_VKO', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'V_VBAK_AAT', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
-    const hasSdEntrypoint = _tcodeMatches(heldTcodes, SALES_CREATE_TCODES) || _hasServiceMatch(roleGatewayServices, SD_SERVICE_IDS);
+    const hasSdEntrypoint = _tcodeMatches(heldTcodes, SALES_CREATE_TCODES) || _hasServiceMatch(roleGatewayServices, SD_SERVICE_IDS, SD_SERVICE_PREFIX_RE);
     const billingCreate =
       hasObjectAuth(indexed, 'V_VBRK_VKO', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'V_VBRK_FKA', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
@@ -518,12 +521,17 @@ function deriveUserCapabilities({
   const warnings = [];
   const heldGatewayServices = new Set();
   let sawServiceScan = evaluateServiceReadiness === true;
+  let sawServiceScanFailed = false;
 
   for (const entry of validEntries || []) {
     const agrName = _norm(entry && entry.name);
     if (!agrName) continue;
     const capData = capabilityMap.get(agrName) || { entries: [], tcodes: [] };
     const orgScope = agrScopeMap.get(agrName) || {};
+    if (capData.serviceAuthScanWarning) {
+      sawServiceScanFailed = true;
+      warnings.push(capData.serviceAuthScanWarning);
+    }
     if (capData.serviceAuthScanned) sawServiceScan = true;
     for (const svc of capData.gatewayServices || []) {
       const cleanSvc = _norm(svc);
@@ -531,7 +539,7 @@ function deriveUserCapabilities({
     }
     for (const rawEntry of capData.entries || []) {
       if (_norm(rawEntry && rawEntry.object) === 'S_SERVICE' && _norm(rawEntry && rawEntry.field) === 'SRV_NAME') {
-        sawServiceScan = true;
+        if (!sawServiceScanFailed) sawServiceScan = true;
         const low = _norm(rawEntry.low);
         if (low && low !== "''") heldGatewayServices.add(low);
       }
@@ -625,7 +633,7 @@ function deriveUserCapabilities({
     });
   }
 
-  if ((sawServiceScan || requireSServiceForSync) && roles.length > 0) {
+  if (!sawServiceScanFailed && (sawServiceScan || requireSServiceForSync) && roles.length > 0) {
     const readiness = evaluateUserSapReadiness({
       derivedRoles: roles.map((r) => r.roleCode),
       heldGatewayServices,

@@ -421,27 +421,33 @@ class SapAuthorizationReader {
   /**
    * Resolves SAP S_SERVICE SRV_NAME hash tokens via `USOBHASH` (`PGMID = 'R3TR'`, `OBJECT IN ('IWSG', 'IWSV')`)
    * to actual SAP Gateway technical service IDs (e.g. `ZAPI_MAINTNOTIFICATION_0001`) and external service names.
+   * Sets `ok: false` if any `USOBHASH` query fails so callers fail closed without mistaking a read failure for empty grants.
    */
   async readServiceHashesViaRfc(hashNames = []) {
     const cleanHashes = [...new Set(
       (hashNames || []).map((h) => String(h || '').trim().toUpperCase()).filter((h) => h && h !== '*')
     )];
     const resolved = new Map();
-    if (cleanHashes.length === 0) return resolved;
+    if (cleanHashes.length === 0) return { resolved, ok: true };
 
+    let ok = true;
     for (let i = 0; i < cleanHashes.length; i += 25) {
       const batch = cleanHashes.slice(i, i + 25);
-      const rows = await readPagedTable(this._rfc, {
-        table: 'USOBHASH',
-        fields: ['NAME', 'PGMID', 'OBJECT', 'OBJ_NAME'],
-        where: buildOrWhere('NAME', batch),
-        pageSize: this._pageSize,
-        getSorted: false,
-        retryDelays: this._retryDelays
-      }).catch((err) => {
+      let rows = [];
+      try {
+        rows = await readPagedTable(this._rfc, {
+          table: 'USOBHASH',
+          fields: ['NAME', 'PGMID', 'OBJECT', 'OBJ_NAME'],
+          where: buildOrWhere('NAME', batch),
+          pageSize: this._pageSize,
+          getSorted: false,
+          retryDelays: this._retryDelays
+        });
+      } catch (err) {
+        ok = false;
         LOG.warn('USOBHASH read failed; S_SERVICE hashes unresolved:', err.message);
-        return [];
-      });
+        continue;
+      }
 
       for (const row of rows || []) {
         const hash = String(row.NAME || '').trim().toUpperCase();
@@ -462,7 +468,7 @@ class SapAuthorizationReader {
       }
     }
 
-    return resolved;
+    return { resolved, ok };
   }
 
   /**
@@ -548,8 +554,14 @@ class SapAuthorizationReader {
     }
 
     if (allSrvHashes.size > 0) {
-      const hashMap = await this.readServiceHashesViaRfc([...allSrvHashes]);
-      for (const [role, srvTokens] of rawSrvNamesByRole.entries()) {
+      const { resolved: hashMap, ok: usobhashOk } = await this.readServiceHashesViaRfc([...allSrvHashes]);
+      for (const [role, capEntry] of capMap.entries()) {
+        if (!usobhashOk) {
+          capEntry.serviceAuthScanned = false;
+          capEntry.serviceAuthScanWarning = 'USOBHASH_READ_UNAVAILABLE';
+        }
+        const srvTokens = rawSrvNamesByRole.get(role);
+        if (!srvTokens) continue;
         const out = new Set();
         for (const token of srvTokens) {
           if (token === '*') {
@@ -560,7 +572,7 @@ class SapAuthorizationReader {
             out.add(token);
           }
         }
-        capMap.get(role).gatewayServices = [...out].sort();
+        capEntry.gatewayServices = [...out].sort();
       }
     } else {
       for (const [role, srvTokens] of rawSrvNamesByRole.entries()) {

@@ -1,3 +1,4 @@
+const cds = require('@sap/cds');
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const { runRemoteService, currentCacheScope } = require('../../SapRequestContext');
 const s4Config = require('../../s4Config');
@@ -281,9 +282,10 @@ module.exports = {
     if (cached) return cached;
 
     try {
+      const { SELECT } = cds.ql;
       const raw = await runRemoteService(
         target,
-        SELECT.from(entityName).columns('UnitCode', 'ISOCode', 'ExternalCode', 'Text')
+        SELECT.from(entityName).columns('UnitCode', 'ISOCode', 'ExternalCode', 'Text').limit(500)
       );
       const list = Array.isArray(raw) ? raw : (raw?.value || raw?.d?.results || []);
       const mapped = list

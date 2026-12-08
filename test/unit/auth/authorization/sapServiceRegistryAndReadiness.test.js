@@ -202,4 +202,42 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     });
     expect(listAllODataServices().length).toBeGreaterThanOrEqual(25);
   });
+
+  test('USOBHASH failure keeps serviceAuthScanned=false so enforce mode never wipes roles on hash-read error, and SD Fiori prefixes derive cleanly', async () => {
+    const reader = new SapAuthorizationReader({
+      rfcClient: {
+        isAvailable: () => true,
+        readTable: jest.fn(async (table) => {
+          if (table === 'AGR_1251') {
+            return [
+              { AGR_NAME: 'Z_F3893', OBJECT: 'S_SERVICE', AUTH: 'A1', FIELD: 'SRV_NAME', LOW: 'HASH_FAIL_1', HIGH: '', DELETED: '' },
+              { AGR_NAME: 'Z_F3893', OBJECT: 'V_VBAK_VKO', AUTH: 'B1', FIELD: 'ACTVT', LOW: '01', HIGH: '', DELETED: '' },
+              { AGR_NAME: 'Z_F3893', OBJECT: 'V_VBAK_VKO', AUTH: 'B1', FIELD: 'VKORG', LOW: '1000', HIGH: '', DELETED: '' }
+            ];
+          }
+          if (table === 'USOBHASH') {
+            throw Object.assign(new Error('NOT_AUTHORIZED USOBHASH'), { status: 403 });
+          }
+          return [];
+        })
+      },
+      retryDelays: [0]
+    });
+
+    const caps = await reader.readRoleCapabilitiesViaRfc(['Z_F3893']);
+    expect(caps.get('Z_F3893').serviceAuthScanned).toBe(false);
+    expect(caps.get('Z_F3893').serviceAuthScanWarning).toBe('USOBHASH_READ_UNAVAILABLE');
+
+    // SD Fiori service prefix matches without VA01 GUI TCode, and enforce mode stays safe when USOBHASH failed
+    caps.get('Z_F3893').gatewayServices = ['ZSD_F3893_SO_SRV_0001'];
+    const capRes = deriveUserCapabilities({
+      validEntries: [{ name: 'Z_F3893', validFrom: '20260101', validTo: '99991231' }],
+      capabilityMap: caps,
+      agrScopeMap: new Map([['Z_F3893', { dimensions: { PLANT: ['1000'], SALES_ORG: ['1000'] } }]]),
+      hasCapabilityReader: true,
+      requireSServiceForSync: true
+    });
+    expect(capRes.roles.map((r) => r.roleCode)).toEqual(['SalesRepresentativeNoBilling']);
+    expect(capRes.warnings).toContain('USOBHASH_READ_UNAVAILABLE');
+  });
 });
