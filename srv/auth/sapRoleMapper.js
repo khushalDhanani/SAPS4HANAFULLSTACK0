@@ -30,7 +30,7 @@ const DEFAULT_ROLE_MAP_PATH = path.resolve(__dirname, '../../config/role-map.jso
 
 /**
  * Loads and validates optional config/role-map.json.
- * Returns null when the file is absent (feature is off / prefix matching alone used).
+ * Returns null when the file is absent (no SAP role is mapped; APP_DEFAULT_ROLES applies).
  * Throws on malformed JSON or an unknown app role if the file exists.
  *
  * @param {string} [mapPath] - path override for tests
@@ -65,6 +65,10 @@ function loadRoleMap(mapPath = DEFAULT_ROLE_MAP_PATH, fsImpl = fs) {
     if (!Array.isArray(appRoles)) {
       throw new Error(`role-map.json: value for '${agrName}' must be an array of app role names`);
     }
+    // SAP AGR_NAMEs are upper case; one documented normalization (upper case) instead of a case-insensitive alias.
+    if (agrName !== agrName.trim().toUpperCase()) {
+      throw new Error(`role-map.json: SAP role '${agrName}' must be written exactly in upper case`);
+    }
     const unknown = appRoles.filter((r) => !KNOWN_ROLES.includes(r));
     if (unknown.length) {
       throw new Error(
@@ -81,7 +85,7 @@ function loadRoleMap(mapPath = DEFAULT_ROLE_MAP_PATH, fsImpl = fs) {
 function mappedRolesOf(agr, map) {
   const name = String(agr || '').trim();
   if (!name) return null;
-  const mapped = map[name] || map[name.toUpperCase()] || null;
+  const mapped = map[name.toUpperCase()] || null; // keys are validated upper case (loadRoleMap)
   return Array.isArray(mapped) && mapped.length ? mapped : null;
 }
 
@@ -267,7 +271,8 @@ async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env
 }
 
 /**
- * The roles only (see fetchAndMapRolesDetailed). Resolves with the mapped roles; empty when nothing maps (no Viewer fallback).
+ * The roles only (see fetchAndMapRolesDetailed). Resolves with the mapped roles, or APP_DEFAULT_ROLES when nothing maps
+ * (empty when APP_DEFAULT_ROLES is unset).
  */
 async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPath, fsImpl) {
   return (await fetchAndMapRolesDetailed(username, fetchDetail, env, mapPath, fsImpl)).roles;

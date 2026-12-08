@@ -11,6 +11,7 @@ const {
   seedFilePath,
   parseSeedEntries,
   LEDGER_REASON,
+  SUPERSEDED_ROLE_DESCRIPTIONS,
   ensureAuthorizationCatalogueSeeded
 } = require('../../../../srv/authorization/catalogueSeed');
 
@@ -126,6 +127,23 @@ describe('srv/authorization/catalogueSeed', () => {
     const again = await ensureAuthorizationCatalogueSeeded({ db, rootDir: seedDir, logger: null });
     expect(again.reconciled).toEqual({});
     expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(where))).toBeFalsy();
+  });
+
+  test('an existing database with a superseded role description gets the registry description; an admin-edited one is kept (role audit D6)', async () => {
+    await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
+    const role = `${NS}.Role`;
+    await db.run(cds.ql.UPDATE(role).set({ description: SUPERSEDED_ROLE_DESCRIPTIONS.SalesRepresentative }).where({ code: 'SalesRepresentative' }));
+    await db.run(cds.ql.UPDATE(role).set({ description: 'Edited by our SecurityAdmin' }).where({ code: 'Viewer' }));
+
+    const result = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
+    expect(result.reconciled).toEqual({ RoleDescription: ['SalesRepresentative'] });
+    const shipped = Object.fromEntries(parseSeedEntries(seedFilePath(ROOT, 'saps4hana.authorization-Role.csv')).map((r) => [r.code, r.description]));
+    expect((await db.run(cds.ql.SELECT.one.from(role).where({ code: 'SalesRepresentative' }))).description).toBe(shipped.SalesRepresentative);
+    expect((await db.run(cds.ql.SELECT.one.from(role).where({ code: 'Viewer' }))).description).toBe('Edited by our SecurityAdmin');
+    const audit = await db.run(cds.ql.SELECT.from(`${NS}.AuthorizationAuditLog`).where({ reason: 'CATALOGUE_SEED_RECONCILED' }));
+    expect(JSON.parse(audit[audit.length - 1].details)).toEqual({ RoleDescription: ['SalesRepresentative'] });
+
+    expect((await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null })).reconciled).toEqual({});
   });
 
   test('a database seeded before the ledger: present rows are recorded, an audited revocation is not re-added, a missing unrevoked row is', async () => {

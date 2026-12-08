@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const cds = require('@sap/cds');
 const { resolveAppUser, getExplicitAppUserRoles, isAllowAnySapUser, isAdminUser, parseDefaultRoles, KNOWN_ROLES, NEVER_DEFAULT_ROLES } = require('./appUsers');
 const { isIsolatedTestProfile } = require('./mockUserPasswords');
+const { withImpliedRoles } = require('./permissions');
 
 const LOCAL_DEV_ISSUER = 'saps4hana-local-auth-service';
 // Tokens are for this application only (`aud`), and one that claims to be issued or valid in the future is refused.
@@ -118,9 +119,8 @@ function issueToken(username, roles = [], options = {}) {
         aRoles = [roles];
     }
     // A token is never issued with roles nobody asked for: no or empty roles means no business role (fail closed).
-    if (aRoles.includes('Admin') && !aRoles.includes('SapLogsReader')) {
-        aRoles.push('SapLogsReader');
-    }
+    // Implied roles (Admin -> SapLogsReader) come from the role registry only.
+    aRoles = withImpliedRoles(aRoles);
     const aScopes = aRoles.map(r => `$XSAPPNAME.${r}`);
     const now = Math.floor(Date.now() / 1000);
     const exp = now + (options.expiresInSeconds || LOCAL_DEV_EXPIRY_SECONDS);
@@ -259,9 +259,7 @@ function verifyToken(token) {
         aRoles = currentRoles(payload, aRoles);
         if (!aRoles) return null;
     }
-    if (aRoles.includes('Admin') && !aRoles.includes('SapLogsReader')) {
-        aRoles.push('SapLogsReader');
-    }
+    aRoles = withImpliedRoles(aRoles);
 
     const attr = {
         logon_name: payload.user_name,

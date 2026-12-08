@@ -32,6 +32,38 @@ const CATALOGUE_SEEDS = Object.freeze([
   { entity: `${NS}.RoleRight`, tableName: 'saps4hana_authorization_RoleRight', csvFile: 'saps4hana.authorization-RoleRight.csv' }
 ].map(Object.freeze));
 
+/**
+ * Role descriptions shipped before the role audit (2026-12-08, D6) that did not match the role's rights. A database
+ * that still holds exactly the old text gets the description of the seed (= srv/auth/permissions.json "roles"); a
+ * description an admin changed since is left alone. Only Role.description changes, never a code, right or grant.
+ */
+const SUPERSEDED_ROLE_DESCRIPTIONS = Object.freeze({
+  Admin: 'Full access',
+  MaintenanceUser: 'Maintenance notification creation',
+  PurchasingManager: 'Purchasing operations',
+  SalesManager: 'Sales management',
+  SalesRepresentative: 'Sales inquiry processing',
+  SalesRepresentativeNoBilling: 'Sales operations without billing document creation',
+  Viewer: 'Read-only access',
+  WarehouseClerk: 'Warehouse goods movements and task execution',
+  WarehouseManager: 'Warehouse management'
+});
+
+async function _refreshSupersededRoleDescriptions(tx, defs, rootDir) {
+  const { SELECT, UPDATE } = cds.ql;
+  const shipped = new Map(parseSeedEntries(seedFilePath(rootDir, 'saps4hana.authorization-Role.csv')).map((r) => [r.code, r.description]));
+  const updated = [];
+  for (const [code, oldText] of Object.entries(SUPERSEDED_ROLE_DESCRIPTIONS)) {
+    const target = shipped.get(code);
+    if (!target || target === oldText) continue;
+    const row = await tx.run(SELECT.one.from(defs[`${NS}.Role`]).columns('code', 'description').where({ code }));
+    if (!row || row.description !== oldText) continue;
+    await tx.run(UPDATE(defs[`${NS}.Role`]).set({ description: target }).where({ code, description: oldText }));
+    updated.push(code);
+  }
+  return updated;
+}
+
 function seedFilePath(rootDir, csvFile) {
   return path.join(rootDir, SEED_RELATIVE_DIR, csvFile);
 }
@@ -193,6 +225,9 @@ async function _reconcileUpdatedCatalogue(tx, defs, rootDir) {
     })
   );
 
+  const describedRoles = await _refreshSupersededRoleDescriptions(tx, defs, rootDir);
+  if (describedRoles.length > 0) inserted.RoleDescription = describedRoles;
+
   if (Object.keys(inserted).length > 0) {
     const { recordAuditEvent } = require('./audit/authorizationAudit');
     await recordAuditEvent({
@@ -235,7 +270,7 @@ async function ensureAuthorizationCatalogueSeeded({
     } else if (empty.length === 0) {
       const inserted = await db.tx(privileged, (tx) => _reconcileUpdatedCatalogue(tx, defs, rootDir));
       if (Object.keys(inserted).length > 0 && logger && typeof logger.info === 'function') {
-        logger.info(`Authorization catalogue reconciled with ${SEED_RELATIVE_DIR}: added ${JSON.stringify(inserted)}`);
+        logger.info(`Authorization catalogue reconciled with ${SEED_RELATIVE_DIR}: added or updated ${JSON.stringify(inserted)}`);
       }
       return { seeded: false, reason: 'CATALOGUE_PRESENT', counts: before, reconciled: inserted };
     }
@@ -282,5 +317,6 @@ module.exports = {
   seedFilePath,
   parseSeedEntries,
   LEDGER_REASON,
+  SUPERSEDED_ROLE_DESCRIPTIONS,
   ensureAuthorizationCatalogueSeeded
 };

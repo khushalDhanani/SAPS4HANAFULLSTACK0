@@ -32,6 +32,7 @@ const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./auth
 const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
 const { resolveDbScope } = require('./scopeResolver');
+const { withImpliedRoles } = require('../permissions');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
 
@@ -68,11 +69,7 @@ function userRoleAssignmentsEnforced(env = process.env) {
 }
 
 function _withImpliedRoles(roles) {
-  const out = [...new Set((roles || []).filter(Boolean))];
-  if (out.includes('Admin') && !out.includes('SapLogsReader')) {
-    out.push('SapLogsReader');
-  }
-  return out.sort();
+  return withImpliedRoles(roles).sort();
 }
 
 /**

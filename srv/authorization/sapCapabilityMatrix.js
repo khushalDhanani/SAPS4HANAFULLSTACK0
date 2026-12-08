@@ -96,7 +96,29 @@ const PM_NOTIF_DISPLAY_TCODES = Object.freeze(['IW23', 'IW29']);
 const PM_DISPLAY_TCODES = new Set([...PM_NOTIF_DISPLAY_TCODES, 'IW33', 'IW39']);
 const SALES_CREATE_TCODES = new Set(['VA01', 'VA02', 'VA11', 'VA12', 'VA21', 'VA22']);
 const BILLING_WRITE_TCODES = new Set(['VF01', 'VF02', 'VF04', 'VF11', 'VFX3']);
-const PO_WRITE_TCODES = new Set(['ME21N', 'ME22N', 'ME21', 'ME22']);
+
+/** Column length of UserRole.externalRoleName (db/auth/authorization-schema.cds). */
+const EXTERNAL_ROLE_NAME_MAX = 2000;
+
+/**
+ * The SAP roles that justify one app role, as stored in UserRole.externalRoleName: sorted, comma-separated, and only
+ * whole names. Before the role audit (2026-12-08, D10) the list was cut at 80 characters, so a name could be stored
+ * half and sign-in reconciliation (retainedSyncRoles) could not match it. A list longer than the column keeps the
+ * names that fit whole; dropping a name can only make reconciliation revoke, never keep, a role.
+ *
+ * @param {Iterable<string>} names
+ * @returns {string}
+ */
+function joinExternalRoleNames(names) {
+  const sorted = [...new Set([...(names || [])].map((n) => String(n || '').trim()).filter(Boolean))].sort();
+  let out = '';
+  for (const name of sorted) {
+    const next = out ? `${out},${name}` : name;
+    if (next.length > EXTERNAL_ROLE_NAME_MAX) break;
+    out = next;
+  }
+  return out;
+}
 
 function _norm(value) {
   return String(value == null ? '' : value).trim().toUpperCase();
@@ -326,7 +348,7 @@ function deriveCapabilitiesForSapRole({
       || hasObjectAuth(indexed, 'M_BEST_EKO', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'M_BEST_BSA', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'M_BEST_EKG', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
-    if (poWriteAuth || (_tcodeMatches(heldTcodes, PO_WRITE_TCODES) && poWriteAuth)) {
+    if (poWriteAuth) {
       derivedRoles.push('PurchasingManager');
     }
 
@@ -387,7 +409,7 @@ function deriveCapabilitiesForSapRole({
 
   // Respect explicit Viewer-only entries in config/role-map.json only when no write role was derived.
   const upperAgr = _norm(agrName);
-  const explicitMapped = roleMap && (roleMap[upperAgr] || roleMap[agrName]);
+  const explicitMapped = roleMap && roleMap[upperAgr];
   if (
     derivedRoles.length === 0
     && Array.isArray(explicitMapped)
@@ -459,7 +481,7 @@ function deriveUserCapabilities({
       });
     } else if (roleMap) {
       // Legacy fallback only when test reader does not expose AGR_1251 capability reader
-      const mapped = roleMap[agrName] || roleMap[entry.name] || [];
+      const mapped = roleMap[agrName] || []; // agrName is upper case, as are role-map.json keys
       for (const capRole of mapped) {
         if (!PRIVILEGED_NON_SYNC_ROLES.has(capRole)) {
           const dimensions = _collectOrgDimensionsForRole(capRole, orgScope, []);
@@ -527,7 +549,7 @@ function deriveUserCapabilities({
     }
     roles.push({
       roleCode: bucket.roleCode,
-      externalRoleName: [...bucket.agrNames].sort().join(',').slice(0, 80),
+      externalRoleName: joinExternalRoleNames(bucket.agrNames),
       validFromYmd: bucket.minFrom,
       validToYmd: bucket.unboundedTo ? '' : bucket.maxTo,
       dimensions: dimObj
@@ -544,6 +566,8 @@ function deriveUserCapabilities({
 }
 
 module.exports = {
+  EXTERNAL_ROLE_NAME_MAX,
+  joinExternalRoleNames,
   PRIVILEGED_NON_SYNC_ROLES,
   ROLE_SCOPE_DIMENSIONS,
   ORG_FIELD_TO_DIMENSION,

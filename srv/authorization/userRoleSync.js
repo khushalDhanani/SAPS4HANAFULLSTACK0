@@ -34,6 +34,7 @@ const { isRoleAssignmentValidToday, loadRoleMap, mapRoles } = require('../auth/s
 const { loadRoleScope } = require('../auth/roleScope');
 const {
   deriveUserCapabilities,
+  joinExternalRoleNames,
   PRIVILEGED_NON_SYNC_ROLES
 } = require('./sapCapabilityMatrix');
 const {
@@ -176,7 +177,7 @@ function _extractMatchingAgrMetadata(validEntries, roleMap, targetRole, derivedR
   if (derivedRoleMetaMap && derivedRoleMetaMap.has(targetRole)) {
     const derived = derivedRoleMetaMap.get(targetRole);
     return {
-      externalRoleName: String(derived.externalRoleName || '').slice(0, 80),
+      externalRoleName: joinExternalRoleNames(String(derived.externalRoleName || '').split(',')),
       validFrom: _sapDateToIso(derived.validFromYmd, { endOfDay: false }),
       validTo: derived.validToYmd ? _sapDateToIso(derived.validToYmd, { endOfDay: true }) : null
     };
@@ -190,7 +191,7 @@ function _extractMatchingAgrMetadata(validEntries, roleMap, targetRole, derivedR
     if (!isRoleAssignmentValidToday(entry)) continue;
     const agrName = String((typeof entry === 'string' ? entry : entry && entry.name) || '').trim();
     if (!agrName) continue;
-    const mapped = map[agrName] || map[agrName.toUpperCase()] || [];
+    const mapped = map[agrName.toUpperCase()] || []; // role-map.json keys are upper case (loadRoleMap)
     if (!Array.isArray(mapped) || !mapped.includes(targetRole)) continue;
     matchedAgrs.push(agrName);
     if (typeof entry !== 'string') {
@@ -207,7 +208,7 @@ function _extractMatchingAgrMetadata(validEntries, roleMap, targetRole, derivedR
     }
   }
   return {
-    externalRoleName: matchedAgrs.join(', ').slice(0, 80),
+    externalRoleName: joinExternalRoleNames(matchedAgrs),
     validFrom: minFrom,
     validTo: unboundedTo ? null : maxTo
   };
@@ -466,6 +467,11 @@ async function _upsertDirectoryRow(runner, db, entry, existingOverride = undefin
 /**
  * Seeds initial `UserRole` rows for users configured in `APP_ADMIN_USERS`, `APP_USER_ROLES`, or `APP_USERS_FILE`
  * only when the principal has zero existing `UserRole` rows (any status).
+ *
+ * The seed is also revoked when the configuration no longer grants it (role audit 2026-12-08, D14): an ACTIVE row that
+ * this seed created (`grantedBy` LOCAL_CONFIG_SEED) whose role the user no longer has in the configuration becomes
+ * REVOKED (history kept, audited). Rows granted or re-granted by an administrator, and SAP_SYNC rows, are never
+ * touched. When a configuration source cannot be read, nothing is revoked (an unreadable file is not a removal).
  */
 async function seedConfiguredLocalUserRoles({
   db = cds.db,
@@ -476,16 +482,17 @@ async function seedConfiguredLocalUserRoles({
   now = new Date()
 } = {}) {
   if (!db || typeof db.run !== 'function') return { seededUsers: [] };
-  const { SELECT, INSERT } = cds.ql;
+  const { SELECT, INSERT, UPDATE } = cds.ql;
   return _runPrivileged(db, async (runner) => {
     const usernames = new Set();
+    let configComplete = true;
     for (const u of parseAdminUsers(env)) usernames.add(u);
     try {
       for (const u of parseAppUserRoles(env).keys()) usernames.add(u);
-    } catch { /* startup validation reports malformed APP_USER_ROLES */ }
+    } catch { configComplete = false; /* startup validation reports malformed APP_USER_ROLES */ }
     try {
       for (const u of loadUsersFile(env).keys()) usernames.add(u);
-    } catch { /* startup validation reports unreadable APP_USERS_FILE */ }
+    } catch { configComplete = false; /* startup validation reports unreadable APP_USERS_FILE */ }
 
     const connUser = String(env.S4_USERNAME || '').trim().toLowerCase();
     const validDbRoles = await _activeDbRoleSetFromRunner(runner, db);
@@ -544,7 +551,42 @@ async function seedConfiguredLocalUserRoles({
       seededUsers.push({ principalId, roles: grantable });
     }
 
-    return { seededUsers };
+    const revokedSeeds = [];
+    if (configComplete) {
+      const seededRows = (await runner.run(
+        SELECT.from(`${NS}.UserRole`).columns('id', 'principalId', 'role_code')
+          .where({ grantedBy: 'LOCAL_CONFIG_SEED', source: ASSIGNMENT_SOURCES.MANUAL, status: ASSIGNMENT_STATUSES.ACTIVE })
+      )) || [];
+      for (const row of seededRows) {
+        const configured = resolveAppUser(String(row.principalId || '').toLowerCase(), authConfig, env) || [];
+        if (configured.includes(row.role_code)) continue;
+        await runner.run(
+          UPDATE(`${NS}.UserRole`).set({
+            status: ASSIGNMENT_STATUSES.REVOKED,
+            revokedAt: nowIso,
+            revokedBy: 'LOCAL_CONFIG_SEED',
+            revokeReason: 'No longer granted by APP_ADMIN_USERS / APP_USER_ROLES / APP_USERS_FILE'
+          }).where({ id: row.id, status: ASSIGNMENT_STATUSES.ACTIVE })
+        );
+        if (cache) cache.invalidatePrincipal(row.principalId);
+        await _safeAudit(audit, {
+          channel: 'admin',
+          eventType: 'role_change',
+          principalId: row.principalId,
+          actor: 'LOCAL_CONFIG_SEED',
+          resource: 'AuthorizationService.seedLocalUserRoles',
+          operation: 'execute',
+          decision: 'ALLOW',
+          legacyDecision: 'ALLOW',
+          matched: true,
+          reason: 'LOCAL_CONFIG_SEED_REVOKED',
+          details: { principalId: row.principalId, role: row.role_code }
+        }, runner);
+        revokedSeeds.push({ principalId: row.principalId, role: row.role_code });
+      }
+    }
+
+    return { seededUsers, revokedSeeds };
   });
 }
 

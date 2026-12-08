@@ -23,7 +23,7 @@ const {
 const sapSessionStore = require("./auth/sapSessionStore");
 const sessionCookie = require("./auth/sessionCookie");
 const LOG = require("./common/logger")("auth");
-const { actionRoles, routeAccess } = require("./auth/permissions");
+const { actionRoles, routeAccess, withImpliedRoles } = require("./auth/permissions");
 
 /**
  * CAP Authentication Service Handler
@@ -285,7 +285,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       // Role resolution once SAP has accepted the user's own password (docs/architecture/sign-in-and-roles.md):
       //   1. Admin only for a user named in APP_ADMIN_USERS;
       //   2. an override entry in APP_USER_ROLES / APP_USERS_FILE, when there is one;
-      //   3. otherwise the user's SAP roles (ZAPP_<Role>, optional role-map.json);
+      //   3. otherwise the user's SAP roles, mapped by exact name through config/role-map.json ('mapped' mode only;
+      //      database/hybrid mode replaces these roles with the SAP_SYNC rows below);
       //   4. otherwise, or when SAP cannot be asked, APP_DEFAULT_ROLES.
       // A known user (any list, APP_ADMIN_USERS) may sign in whatever APP_ALLOW_ANY_SAP_USER says.
       devRoles = resolveAppUser(sUser, cds.env?.requires?.auth);
@@ -390,10 +391,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         }
       }
       const dbRoles = await readEffectiveUserRoles(db, principalId, cache);
-      aRoles = [...dbRoles];
-      if (aRoles.includes("Admin") && !aRoles.includes("SapLogsReader")) {
-        aRoles.push("SapLogsReader");
-      }
+      // Implied roles (Admin -> SapLogsReader) come from the role registry only (srv/auth/permissions.json "roles").
+      aRoles = withImpliedRoles([...dbRoles]);
     }
     const aScopes = aRoles.map(r => r.startsWith("$XSAPPNAME.") ? r : `$XSAPPNAME.${r}`);
 

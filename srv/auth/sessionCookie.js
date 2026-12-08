@@ -119,8 +119,7 @@ function sessionRoles(session) {
   if (isIsolatedTestProfile(process.env)) return [...session.roles];
   const roles = currentRoles({ user_name: session.username, role_source: session.roleSource || undefined }, session.roles);
   if (!roles) return null;
-  if (roles.includes('Admin') && !roles.includes('SapLogsReader')) roles.push('SapLogsReader');
-  return roles;
+  return require('./permissions').withImpliedRoles(roles);
 }
 
 /**

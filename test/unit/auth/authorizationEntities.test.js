@@ -58,7 +58,7 @@ describe('authorization metadata CDS model', () => {
       type: 'cds.Association',
       target: 'saps4hana.authorization.Role'
     });
-    expect(userRole.elements.externalRoleName).toMatchObject({ type: 'cds.String', length: 80 });
+    expect(userRole.elements.externalRoleName).toMatchObject({ type: 'cds.String', length: 2000 }); // whole SAP role names (role audit D10)
     expect(userRole.elements.source).toMatchObject({ type: 'cds.String', length: 20, default: { val: 'MANUAL' } });
     expect(userRole.elements.sapSystemId).toMatchObject({ type: 'cds.String', length: 20 });
     expect(userRole.elements.sapClient).toMatchObject({ type: 'cds.String', length: 10 });

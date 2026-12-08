@@ -65,6 +65,38 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'NARESH')).toEqual([]);
   });
 
+  test('a configured role removed from the configuration is revoked; other grants and unreadable files revoke nothing (role audit D14)', async () => {
+    const usersFile = path.join(tmpDir, 'app-users.json');
+    fs.writeFileSync(usersFile, JSON.stringify({ USERA: ['Admin', 'SecurityAdmin'], USERB: ['Admin'] }));
+    const env = { APP_USERS_FILE: usersFile };
+    await seedConfiguredLocalUserRoles({ db, env, audit: jest.fn() });
+    // An administrator grants USERB a role by hand: never touched by the seed.
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedAt, grantedBy) " +
+      "VALUES ('manual-1', 'USERB', 'SecurityAuditor', '', 'MANUAL', '', '', 'ACTIVE', '2026-12-08T00:00:00Z', 'SECADMIN')"
+    );
+
+    // A broken file is not a removal: nothing is revoked.
+    fs.writeFileSync(usersFile, '{ not json');
+    expect((await seedConfiguredLocalUserRoles({ db, env, audit: jest.fn() })).revokedSeeds).toEqual([]);
+    expect(await readEffectiveUserRoles(db, 'USERA')).toEqual(['Admin', 'SecurityAdmin']);
+
+    // USERA loses SecurityAdmin, USERB is removed from the file.
+    fs.writeFileSync(usersFile, JSON.stringify({ USERA: ['Admin'] }));
+    const audit = jest.fn();
+    const result = await seedConfiguredLocalUserRoles({ db, env, audit });
+    expect(result.revokedSeeds).toEqual(expect.arrayContaining([
+      { principalId: 'USERA', role: 'SecurityAdmin' },
+      { principalId: 'USERB', role: 'Admin' }
+    ]));
+    expect(result.revokedSeeds).toHaveLength(2);
+    expect(await readEffectiveUserRoles(db, 'USERA')).toEqual(['Admin']);
+    expect(await readEffectiveUserRoles(db, 'USERB')).toEqual(['SecurityAuditor']);
+    expect(audit.mock.calls.filter(([e]) => e.reason === 'LOCAL_CONFIG_SEED_REVOKED')).toHaveLength(2);
+    const history = await db.run("SELECT status, revokedBy FROM saps4hana_authorization_UserRole WHERE principalId = 'USERB' AND role_code = 'Admin'");
+    expect(history).toEqual([{ status: 'REVOKED', revokedBy: 'LOCAL_CONFIG_SEED' }]);
+  });
+
   test('syncSapRolesToUserRoles grants non-privileged SAP_SYNC roles, respects manual revocations, and revokes removed SAP roles', async () => {
     const roleMap = {
       Z_PURCHASE_GROUP_L1: ['PurchasingManager'],

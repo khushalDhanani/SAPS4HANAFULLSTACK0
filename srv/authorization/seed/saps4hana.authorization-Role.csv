@@ -1,15 +1,15 @@
 code,description
-Admin,Full access
+Admin,Business super-user: all business module reads and writes plus SAP user lock/unlock and SAP log reading (no authorization governance)
 BusinessAdmin,Delegated business-role and organizational scope administration
-MaintenanceUser,Maintenance notification creation
+MaintenanceUser,Read maintenance orders and notifications and create maintenance notifications
 MaintenanceViewer,Maintenance orders and notifications (display)
-PurchasingManager,Purchasing operations
-SalesManager,Sales management
-SalesRepresentative,Sales inquiry processing
-SalesRepresentativeNoBilling,Sales operations without billing document creation
+PurchasingManager,Read and create purchase orders
+SalesManager,Sales representative rights plus customer invoice release and cancellation
+SalesRepresentative,Sales inquiries / orders / returns / outbound deliveries and billing document creation
+SalesRepresentativeNoBilling,Sales inquiries / orders / returns / outbound deliveries without billing document creation
 SapLogsReader,Read SAP system and security audit logs
 SecurityAdmin,Security and authorization governance administration
 SecurityAuditor,Read-only authorization and audit inspection
-Viewer,Read-only access
-WarehouseClerk,Warehouse goods movements and task execution
-WarehouseManager,Warehouse management
+Viewer,Read-only access to purchasing / sales / delivery / warehouse / maintenance data plus AI and dashboard (explicit grants only)
+WarehouseClerk,Handling units / packing instructions / quarantine and MIB labels and outbound delivery creation
+WarehouseManager,Same rights as WarehouseClerk today (no distinct right) - retirement candidate

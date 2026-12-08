@@ -65,7 +65,7 @@ entity UserRole : HybridAssignmentProvenance {
     key id           : UUID;
     principalId      : String(255) not null;
     role             : Association to Role not null;
-    externalRoleName : String(80) default ''; // SAP PFCG AGR_NAME when source='SAP_SYNC'
+    externalRoleName : String(2000) default ''; // SAP PFCG AGR_NAMEs (comma-separated, whole names) that justify this SAP_SYNC row
 }
 
 /** Organizational scope defaults mapped to a role (e.g., PLANT, WAREHOUSE) with hybrid history. */

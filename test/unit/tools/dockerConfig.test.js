@@ -79,7 +79,7 @@ describe('Docker Configuration Integrity', () => {
   test.each(['.env.example', '.env.docker.example'])('%s needs no user list: automatic roles are set up, without sample users', (file) => {
     const text = fs.readFileSync(path.join(rootDir, file), 'utf8');
     expect(text).toMatch(/^APP_ALLOW_ANY_SAP_USER=true$/m);
-    expect(text).toMatch(/^APP_DEFAULT_ROLES=Viewer$/m);
+    expect(text).toMatch(/^APP_DEFAULT_ROLES=$/m); // no blanket Viewer (role audit 2026-12-08)
     expect(text).not.toMatch(/APP_SAP_ROLE_PREFIX/);
     expect(text).toMatch(/^APP_ADMIN_USERS=$/m);
     expect(text).toMatch(/^APP_USER_ROLES=$/m);
