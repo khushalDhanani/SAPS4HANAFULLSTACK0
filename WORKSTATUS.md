@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **F24 minimum-role proposal — PARTIAL; uncommitted (2026-12-08 12:05 IST):** [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) lists the four READ-ONLY things the self-hosted connection user does and proposes a role for SAP Basis. Authorization object values are Not verified; no SAP change made.
+- **F12: explicit `NODE_ENV=production` for `saps4hana-srv` in `mta.yaml` — PARTIAL; uncommitted (2026-12-08 12:20 IST):** guard test added and passing, `mbt validate -x paths` passes for the base file and the dev/test/prod extensions. Not deployed; the BTP runtime value is NOT VERIFIED until the next `cf deploy`.
+- **F24 minimum-role proposal — PARTIAL; committed in `18803ae7` (2026-12-08 12:05 IST):** [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) lists the four READ-ONLY things the self-hosted connection user does and proposes a role for SAP Basis. Authorization object values are Not verified; no SAP change made.
 - **RBAC audit live read-only checks 1–4 — committed in `0f439102` (2026-12-08 11:40 IST):** `/opt/sap` confirmed running `NODE_ENV=development` with `ENABLE_DEV_TOKEN_ISSUER=true` and `APP_ALLOW_ANY_SAP_USER=true` behind Caddy on public 443 (F3, F8 CONFIRMED live). New High finding F24: the self-hosted SAP connection user holds the `SAP_ALL` profile. BTP checks BLOCKED (no `cf` access). No SAP write.
 - **RBAC & security audit report (Phases 1–3) — committed in `98a9f050` (2026-12-08 11:00 IST):** read-only audit written up in [docs/audits/rbac-security-audit-2026-12-08.md](docs/audits/rbac-security-audit-2026-12-08.md): 23 findings (3 High: F1 SAP calls on BTP run as the technical user, F2 XSUAA `Admin` bundles conflicting duties, F3 self-hosted Docker runs `NODE_ENV=development` on public 443). No code or configuration changed; no SAP/BTP/`/opt/sap` call made. Deployment-dependent findings NOT VERIFIED.
 - **DB RoleScope / UserScope now narrow the rows WM/LE services return (scan finding #5) — PASS locally; uncommitted (2026-12-08 10:49 IST):** before, populated DB scopes were only compared with a plant/warehouse named in the request, so a request with no plant filter passed and the handler filtered rows by the BTP/SAP attributes alone. Now `capEnforcer` records the caller's effective DB plant/warehouse limits per request (new [dbScopeContext.js](srv/auth/dbScopeContext.js)) and [scope.js](srv/auth/scope.js) `plantScope` / `warehouseScope` (and so `plantContext`) return the intersection with the attribute scope; a `*` attribute becomes the DB list; no DB rows → unchanged; Admin unrestricted. DB scopes only narrow. Applies to the four plant/warehouse-scoped services (OutboundDelivery, HandlingUnit, QuarantineLabel, MibLabel); MM, SD and PM still have no app row filtering (unchanged gap). Frozen baseline digest of `srv/auth/scope.js` deliberately updated.
@@ -492,6 +493,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **F12 (2026-12-08 12:20 IST):** commit the `mta.yaml` change with its test; after the next authorized BTP deployment, check that `saps4hana-srv` reports `NODE_ENV=production` (`cf env saps4hana-srv`, read-only).
 - **F24 (2026-12-08 12:05 IST):** hand the minimum-role proposal to SAP Basis; they trace, build and apply it in a non-production client first. Then re-run check 4 (READ-ONLY) to confirm `SAP_ALL` is gone, and confirm sign-in role mapping, PM notification types and the lock monitor still work.
 - **RBAC audit follow-ups after live checks (2026-12-08 11:40 IST):** (1) review and commit the updated report and this entry; (2) SAP Basis to remove `SAP_ALL` and admin roles from the self-hosted connection user (F24) — an SAP change outside this repo; (3) install and log in to `cf`, or read the BTP cockpit, to check the destination auth type and `NODE_ENV` (F1, F12).
 - **RBAC audit follow-ups (2026-12-08 11:00 IST):** (1) review and commit `docs/audits/rbac-security-audit-2026-12-08.md` with this entry; (2) decide on recommendations 1–3 (principal propagation or app-level MM/SD/PM org scope; split XSUAA `Admin`; production profile for self-hosted and explicit `NODE_ENV=production` in `mta.yaml`); (3) with written approval, run the READ-ONLY runtime checks listed under "Not verified" in the report.
@@ -531,6 +533,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 12:20 IST — F12: explicit NODE_ENV=production for the deployed CAP server — PARTIAL; uncommitted
+
+- **Change:** `mta.yaml` — added `NODE_ENV: production` (with a comment) to the `saps4hana-srv` module `properties`. Added `test/unit/guard/mtaProductionProfile.test.js`.
+- **Reason:** RBAC audit F12. Only the CAP `[production]` profile uses XSUAA `jwt` auth (`[development]`/`[test]` are `mocked`), and `srv/common/productionGuard.js` only runs under `NODE_ENV=production`. Until now the deployed value depended on the Cloud Foundry buildpack default (INFERRED, never verified). The change applies to every space (dev, test, prod); all of them authenticate through XSUAA. No extension sets `NODE_ENV`.
+- **TEST DECISION:** TEST ADDED — `test/unit/guard/mtaProductionProfile.test.js`. It checks that the srv module sets `NODE_ENV: production`, that the `[production]` auth kind is `jwt`, and that no `mta/extensions/*/*.mtaext` sets `NODE_ENV` to another value.
+- **Validation run:**
+  - `npx jest test/unit/guard test/integration/health.test.js` → 5/5 suites, 27 passed.
+  - `mbt validate -x paths`, for the base file and with each of `mta/extensions/{dev,test,prod}/*.mtaext` → exit 0.
+  - Plain `mbt validate` reports only missing build-output paths (`gen/srv`, `gen`, `gen/db`): they don't exist before `cds build`, and the change does not cause them.
+  - `git diff --check` → OK; `npm run scan:secrets` → 0 findings (1,239 files).
+- **Housekeeping:** the F24 proposal was committed separately in `18803ae7`; its Current Status entry now says so.
+- **Not run / NOT VERIFIED:** no `cds build`, `mbt build` or deployment; the deployed BTP value of `NODE_ENV`; browser E2E (N/A — deployment configuration, no UI route).
 
 ### 2026-12-08 12:05 IST — F24 minimum-role proposal for the connection user — PARTIAL; uncommitted
 
