@@ -210,13 +210,14 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     const validation = await asAdmin.send('validateCurrentPolicy');
     expect(validation).toEqual({ valid: true, errors: [] });
 
-    expect(await asAdmin.send('revokeUserRole', { principalId: 'uuid-test-principal', roleCode: 'PhaseCRole' }))
-      .toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
+    // Scope first: once the principal has no active UserRole its roles are unverifiable (finding #3).
     expect(await asAdmin.send('removeUserScope', {
       principalId: 'uuid-test-principal',
       dimension: 'WAREHOUSE',
       code: 'W01'
     })).toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
+    expect(await asAdmin.send('revokeUserRole', { principalId: 'uuid-test-principal', roleCode: 'PhaseCRole' }))
+      .toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
     expect(await asAdmin.send('removeRoleScope', { roleCode: 'PhaseCRole', dimension: 'PLANT', code: '1120' }))
       .toMatchObject({ deleted: true, pendingApproval: false, approvalStatus: 'APPLIED' });
     expect(await asAdmin.send('revokeRoleRight', { roleCode: 'PhaseCRole', rightCode: 'phaseCTestRight' }))
@@ -378,6 +379,18 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       .rejects.toMatchObject({ code: 403 });
     await expect(asBizAdmin.send('approveChangeRequest', { requestId: '00000000-0000-0000-0000-000000000000' }))
       .rejects.toMatchObject({ code: 403 });
+
+    // Finding #3: before the target has any active UserRole its roles are unverifiable (it may be privileged in BTP/SAP):
+    // BusinessAdmin is refused, and a SecurityAdmin change is staged for second-SecurityAdmin approval.
+    await expect(asBizAdmin.send('setUserScope', { principalId: 'uuid-other-target', dimension: 'PLANT', code: '1120' }))
+      .rejects.toMatchObject({ code: 403, message: expect.stringMatching(/cannot be verified/) });
+    const unverifiedTargetScope = await asSec1.send('setUserScope', {
+      principalId: 'uuid-unverified-target',
+      dimension: 'PLANT',
+      code: '1120'
+    });
+    expect(unverifiedTargetScope).toMatchObject({ pendingApproval: true, approvalStatus: 'PENDING_APPROVAL' });
+    expect(unverifiedTargetScope.message).toMatch(/cannot be verified/);
 
     const delegatedGrant = await asBizAdmin.send('assignUserRole', {
       principalId: 'uuid-other-target',

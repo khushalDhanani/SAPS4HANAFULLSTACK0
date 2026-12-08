@@ -209,7 +209,8 @@ function evaluateDelegatedBoundary(caller, {
   actionType,
   targetRoleCode,
   roleHoldsSensitiveRight = false,
-  targetPrincipalRoles = []
+  targetPrincipalRoles = [],
+  targetPrincipalRolesVerified = true
 } = {}) {
   if (!caller || !caller.isDelegatedOnly) return { allowed: true };
 
@@ -243,6 +244,17 @@ function evaluateDelegatedBoundary(caller, {
     actionType === CHANGE_ACTION_TYPES.SET_USER_SCOPE ||
     actionType === CHANGE_ACTION_TYPES.REMOVE_USER_SCOPE
   ) {
+    // Fail closed: without verifiable roles for the target (no active UserRole rows until the UserRole cutover),
+    // the target may hold privileged BTP/SAP roles that this server cannot see.
+    if (!targetPrincipalRolesVerified) {
+      return {
+        allowed: false,
+        status: 403,
+        reason: 'DELEGATED_TARGET_ROLES_UNVERIFIED',
+        error: 'BusinessAdmin cannot change scopes of a principal whose roles cannot be verified (no active UserRole ' +
+          'assignments); ask a SecurityAdmin to make this change'
+      };
+    }
     const blockedRole = (targetPrincipalRoles || []).find((r) => isPrivilegedRole(r) || !DELEGATED_BUSINESS_ROLES.has(_norm(r)));
     if (blockedRole) {
       return {
@@ -268,7 +280,8 @@ function classifyFourEyesRequirement({
   resourceCode,
   roleHoldsSensitiveRight = false,
   rightLinkedToSensitiveResource = false,
-  targetPrincipalHasPrivilegedRole = false
+  targetPrincipalHasPrivilegedRole = false,
+  targetPrincipalRolesVerified = true
 } = {}) {
   switch (actionType) {
     case CHANGE_ACTION_TYPES.SET_POLICY_MODE:
@@ -340,6 +353,13 @@ function classifyFourEyesRequirement({
         return {
           requiresApproval: true,
           reason: 'Modifying organizational scope of a privileged principal requires second-SecurityAdmin approval'
+        };
+      }
+      if (!targetPrincipalRolesVerified) {
+        return {
+          requiresApproval: true,
+          reason: 'Modifying organizational scope of a principal whose roles cannot be verified (no active UserRole ' +
+            'assignments) requires second-SecurityAdmin approval'
         };
       }
       return { requiresApproval: false, reason: null };

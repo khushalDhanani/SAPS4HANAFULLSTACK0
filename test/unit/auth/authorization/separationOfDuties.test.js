@@ -176,6 +176,27 @@ describe('srv/auth/authorization/separationOfDuties & handler SoD enforcement', 
     expect(audits.every((a) => a.eventType === 'sod_denied' && a.decision === 'DENY')).toBe(true);
   });
 
+  test('user-scope changes fail closed when the target principal roles cannot be verified (finding #3)', () => {
+    const bizAdmin = { isDelegatedOnly: true };
+    for (const actionType of [CHANGE_ACTION_TYPES.SET_USER_SCOPE, CHANGE_ACTION_TYPES.REMOVE_USER_SCOPE]) {
+      expect(evaluateDelegatedBoundary(bizAdmin, { actionType, targetPrincipalRoles: [], targetPrincipalRolesVerified: false }))
+        .toMatchObject({ allowed: false, status: 403, reason: 'DELEGATED_TARGET_ROLES_UNVERIFIED' });
+      expect(evaluateDelegatedBoundary(bizAdmin, { actionType, targetPrincipalRoles: ['WarehouseClerk'], targetPrincipalRolesVerified: true }))
+        .toEqual({ allowed: true });
+      // SecurityAdmin is not delegated-only, so the boundary does not apply
+      expect(evaluateDelegatedBoundary({ isDelegatedOnly: false }, { actionType, targetPrincipalRolesVerified: false }))
+        .toEqual({ allowed: true });
+
+      expect(classifyFourEyesRequirement({ actionType, targetPrincipalRolesVerified: false }))
+        .toMatchObject({ requiresApproval: true, reason: expect.stringMatching(/cannot be verified/) });
+      expect(classifyFourEyesRequirement({ actionType, targetPrincipalRolesVerified: true }))
+        .toEqual({ requiresApproval: false, reason: null });
+    }
+    // Callers that do not pass the flag keep today's behaviour (verified by default)
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.SET_USER_SCOPE }))
+      .toEqual({ requiresApproval: false, reason: null });
+  });
+
   test('verifyFourEyesApprover blocks requester self-approval and self-escalation by distinct approver', () => {
     const req1 = makeCapReq({ id: 'SEC1', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-sec1' } });
     const caller1 = authorizeMutationCaller(req1);

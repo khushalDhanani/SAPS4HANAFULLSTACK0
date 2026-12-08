@@ -349,7 +349,8 @@ async function setUserScope(req, data = {}, deps = {}) {
     },
     buildSensitivityFn: async (prepared, _caller, db) => {
       const targetPrincipalRoles = await getPrincipalActiveRoles(db, prepared.targets.targetPrincipalId);
-      return { targetPrincipalRoles };
+      // Roles are verifiable only from active UserRole rows; none means unknown (possibly privileged in BTP/SAP).
+      return { targetPrincipalRoles, targetPrincipalRolesVerified: targetPrincipalRoles.length > 0 };
     },
     applyFn: (payload, actorInfo, innerDeps) => applySetUserScope(payload, actorInfo, innerDeps, req)
   });
@@ -393,7 +394,8 @@ async function removeUserScope(req, data = {}, deps = {}) {
     },
     buildSensitivityFn: async (prepared, _caller, db) => {
       const targetPrincipalRoles = await getPrincipalActiveRoles(db, prepared.targets.targetPrincipalId);
-      return { targetPrincipalRoles };
+      // Roles are verifiable only from active UserRole rows; none means unknown (possibly privileged in BTP/SAP).
+      return { targetPrincipalRoles, targetPrincipalRolesVerified: targetPrincipalRoles.length > 0 };
     },
     applyFn: (payload, actorInfo, innerDeps) => applyRemoveUserScope(payload, actorInfo, innerDeps, req)
   });

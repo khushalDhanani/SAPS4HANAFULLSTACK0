@@ -279,7 +279,8 @@ async function executeWithSodAndApproval({
     actionType,
     targetRoleCode: targets.targetRoleCode,
     roleHoldsSensitiveRight: Boolean(sensitivityCtx.roleHoldsSensitiveRight),
-    targetPrincipalRoles: sensitivityCtx.targetPrincipalRoles || []
+    targetPrincipalRoles: sensitivityCtx.targetPrincipalRoles || [],
+    targetPrincipalRolesVerified: sensitivityCtx.targetPrincipalRolesVerified !== false
   });
   if (!delegatedCheck.allowed) {
     return auditAndReject(req, caller, {
@@ -309,7 +310,8 @@ async function executeWithSodAndApproval({
     resourceCode: targets.targetResourceCode,
     roleHoldsSensitiveRight: Boolean(sensitivityCtx.roleHoldsSensitiveRight),
     rightLinkedToSensitiveResource: Boolean(sensitivityCtx.rightLinkedToSensitiveResource),
-    targetPrincipalHasPrivilegedRole
+    targetPrincipalHasPrivilegedRole,
+    targetPrincipalRolesVerified: sensitivityCtx.targetPrincipalRolesVerified !== false
   });
 
   if (fourEyes.requiresApproval) {
