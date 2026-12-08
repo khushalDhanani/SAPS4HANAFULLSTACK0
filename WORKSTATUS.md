@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Local `Admin` access granted to `KHUSHAL` and `NARESH` — PARTIAL locally (restart `:4004`, remote `/opt/sap` & BTP XSUAA external, 2026-12-08 11:55 IST):** per user choices (`Admin` only, keeping `SecurityAdmin` / Roles & Rights separated; local workspace + instructions for remote Docker `/opt/sap` and BTP XSUAA), updated the local gitignored `.env` `APP_ADMIN_USERS` setting (values not shown) to include both `KHUSHAL` and `NARESH`; `config/app-users.json` remains `{}`. Auth + secret-scan unit suites (4/4 suites, 104 passed) and non-secret `.env` role/session checks pass; live SAP sign-in after restarting local `:4004` is NOT VERIFIED, and remote `/opt/sap` / BTP XSUAA require separate operator updates outside this workspace.
 - **WORKSTATUS rotation (2026-12-08 11:31 IST):** the full previous Current Status, Next Steps and Changes Log (through the 2026-12-08 14:20 IST entry) moved verbatim to [WORKSTATUS-archive-2026-12-08.md](docs/archive/WORKSTATUS-archive-2026-12-08.md). The 2026-12-08 status items and all Next Steps are carried forward below unchanged; older status items are in the archive.
 - **F8-B: Viewer no longer granted with a business role; MaintenanceUser reads maintenance orders and AI — PARTIAL; uncommitted (2026-12-08 11:50 IST):** 22 `config/role-map.json` entries lose Viewer; `MaintenanceUser` added to `MaintenanceOrderService` and `AIService` in `permissions.json`, CDS `@requires` and the seeded `RoleRight` rows. Full Jest (304 suites) and SAP-free E2E 8/8 pass. Not run on a self-hosted instance; existing databases need a SecurityAdmin `grantRoleRight` for the two new rights. Note: the entries from 12:05 to 15:05 IST below carry timestamps ahead of the real clock (they were written between about 11:00 and 11:40 IST); not rewritten.
 - **F4/F8 decision note — committed in `0019dea1` (entry stamped 2026-12-08 15:05 IST):** [docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md](docs/audits/f4-f8-scope-and-viewer-options-2026-12-08.md); decisions now recorded in it (F8-B yes, F8-C keep Viewer for now, F4-B before BTP go-live, decision 4 open).
@@ -38,6 +39,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Local/remote `Admin` access for `KHUSHAL` and `NARESH` (2026-12-08 11:55 IST):** restart any running local `:4004` server (`npm start`) so the updated local `.env` is loaded, then test sign-in with `KHUSHAL` and `NARESH` using their own SAP passwords (`LOCAL_DEV_PASSWORD` is blocked for `Admin`). On remote self-hosted Docker (`/opt/sap`), update `APP_ADMIN_USERS` in that host's `.env` and recreate the backend container (`docker compose -f docker-compose.yml up -d` or `--profile tls`); on BTP XSUAA, assign role collection `SAPS4HANA_Admin` to both users in SAP BTP Cockpit.
 - **F8-B (2026-12-08 11:50 IST):** commit. On each existing database (`/opt/sap` SQLite, BTP HANA), a SecurityAdmin grants `MaintenanceUser` → `MaintenanceOrderService` and `MaintenanceUser` → `AIService` with `grantRoleRight` (may be staged for four-eyes approval); without it the DB layer refuses those reads for MaintenanceUser-only users. Users keep their old roles until they sign in again. After deployment, sign in as a mapped non-maintenance user and confirm that the Purchasing module is hidden (READ-ONLY). The AI chat is only in the PO screen, so MaintenanceUser gets the AI API but no UI entry (F19).
 - **F4 (decided 2026-12-08):** implement per-role scope (option B) before any BTP go-live. **F8-C:** revisit the Viewer fallback for unmapped users after a fresh READ-ONLY recount (needs a written go).
 - **F13 (2026-12-08 14:45 IST):** commit. On a self-hosted instance, confirm that browser sign-in still works with the session cookie. Decide separately whether the session encryption key should get its own secret instead of `LOCAL_AUTH_SECRET`.
@@ -85,6 +87,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 11:55 IST — Grant Admin access to KHUSHAL and NARESH locally — PARTIAL locally (server restart & remote environments external)
+
+- **Decisions (user, 2026-12-08):** `Admin` only (full access to all Fiori business modules, User Master, and SAP Logs; keep `SecurityAdmin` / `#/role-rights` separated); apply to local workspace plus provide setup instructions for remote self-hosted Docker (`/opt/sap`) and BTP XSUAA.
+- **CHANGED (local, gitignored, values not shown):** updated `.env` `APP_ADMIN_USERS` to include `KHUSHAL` and `NARESH`; kept `config/app-users.json` as `{}` and left all tracked repository source/config files unchanged.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/auth/appUsers.test.js`, `test/unit/auth/sapRoleMapper.test.js`, `test/unit/auth/adminImpliesSapLogsReader.test.js`, `test/unit/tools/scanSecrets.test.js` (and `test/unit/guard/noGiQueueGuard.test.js` for `WORKSTATUS.md`). No code changed.
+- **Commands and results (prior to `WORKSTATUS.md` update):**
+  - Non-secret Node verification with `.env` loaded: `parseAdminUsers` includes `khushal` and `naresh`; `isAdminUser` and `holdsConfiguredAdmin` return `true` for both; `resolveAppUser` returns `["Admin"]` for both; `AuthService.startupWarnings` returns `0` warnings (neither user conflicts with `S4_USERNAME`); `sessionRoles` resolves `["Viewer", "Admin", "SapLogsReader"]` for both; `loadUsersFile` returns `0` entries.
+  - `npx jest test/unit/auth/appUsers.test.js test/unit/auth/sapRoleMapper.test.js test/unit/auth/adminImpliesSapLogsReader.test.js test/unit/tools/scanSecrets.test.js --runInBand`: 4 suites passed, 104 tests passed.
+  - Post-`WORKSTATUS.md` validation: `npm run scan:secrets` (0 findings in 1244 tracked files), `npx jest test/unit/guard/noGiQueueGuard.test.js --runInBand` (1/1 passed), `git diff --check` (clean), `git status --short` (`M WORKSTATUS.md` only).
+- **Not verified:** live browser/SAP sign-in as `KHUSHAL` and `NARESH` after restarting a local server on `:4004`; actual SAP PFCG authorizations held by `KHUSHAL` and `NARESH` in S/4HANA; remote `/opt/sap` and BTP XSUAA configurations (external to this workspace).
 
 ### 2026-12-08 11:50 IST — F8-B: drop Viewer from business-role mappings; MaintenanceUser reads maintenance orders and AI — PARTIAL; uncommitted
 
