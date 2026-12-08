@@ -2,6 +2,7 @@ const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../common/visibleError');
 const HandlingUnitAdapter = require('../../integration/s4hana/wm/HandlingUnitAdapter');
 const { plantScope } = require('../../auth/scope');
+const { rejectWithSapError } = require('../../common/sapRequestError');
 
 /** Thin CAP binding; validation, the SAP reads and the BAPI writes live in HandlingUnitAdapter. */
 module.exports = class HandlingUnitService extends cds.ApplicationService {
@@ -14,7 +15,7 @@ module.exports = class HandlingUnitService extends cds.ApplicationService {
         return await fn(req.data || {}, req);
       } catch (err) {
         throwIfTextMustShow(err);
-        return req.error(err.status || 500, err.message || 'SAP S/4HANA request failed');
+        return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'SAP S/4HANA request failed' });
       }
     };
     this.on('list', run((data, req) => adapter.list({ ...data, allowedPlants: scope(req) })));

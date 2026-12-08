@@ -65,16 +65,29 @@ describe('srv/dashboard/service (DashboardService.getDashboardMetrics)', () => {
   });
 
   test.each([
-    [401, 401],
-    [403, 403],
-    [500, 503],
-    [502, 503]
-  ])('an SAP %s is reported as HTTP %s, never as fabricated figures', async (sapStatus, expected) => {
+    [401, 401, 'SAP_UNAUTHORIZED'],
+    [403, 403, 'SAP_FORBIDDEN'],
+    [500, 503, 'SAP_UNAVAILABLE'],
+    [502, 503, 'SAP_UNAVAILABLE']
+  ])('an SAP %s is reported as HTTP %s (%s), never as fabricated figures', async (sapStatus, expected, code) => {
     const err = Object.assign(new Error(`SAP ${sapStatus}`), { response: { status: sapStatus, data: {} } });
     const adapter = { getDashboardMetrics: jest.fn().mockRejectedValue(err) };
     const req = { user: { id: 'U1' }, error: jest.fn().mockReturnValue('ERR') };
     const out = await getDashboardMetrics(req, { adapter, readableResources: readable('PurchaseOrderService') });
     expect(out).toBe('ERR');
-    expect(req.error).toHaveBeenCalledWith(expected, expect.stringMatching(/^Dashboard metrics are not available/));
+    expect(req.error).toHaveBeenCalledWith({
+      status: expected,
+      code,
+      message: expect.stringMatching(/^Dashboard metrics are not available/)
+    });
+  });
+
+  test('a failure of the application itself (no SAP response) keeps a plain status, without an SAP code', async () => {
+    const readableResources = jest.fn().mockRejectedValue(Object.assign(new Error('DB down'), { status: 500 }));
+    const adapter = { getDashboardMetrics: jest.fn() };
+    const req = { user: { id: 'U1' }, error: jest.fn().mockReturnValue('ERR') };
+    await getDashboardMetrics(req, { adapter, readableResources });
+    expect(adapter.getDashboardMetrics).not.toHaveBeenCalled();
+    expect(req.error).toHaveBeenCalledWith(503, expect.stringMatching(/^Dashboard metrics are not available/));
   });
 });

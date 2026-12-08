@@ -95,7 +95,7 @@ function assertResultOk(res, mblnr, mjahr) {
   const result = String(res.EV_RESULT || '').trim();
   const message = String(res.EV_MESSAGE || '').trim();
   if (result !== 'OK') {
-    throw httpError(RESULT_STATUS[result] || 502, message || `SAP returned ${result || 'no result'} for ${mblnr}/${mjahr}.`);
+    throw Object.assign(httpError(RESULT_STATUS[result] || 502, message || `SAP returned ${result || 'no result'} for ${mblnr}/${mjahr}.`), { sapOrigin: true });
   }
 }
 

@@ -4,6 +4,7 @@ const deliveryNoRefAdapter = require('../../../integration/s4hana/le/delivery-no
 const { applyPaging, extractFilterParam, extractIfMatch } = require('../../../common/filterUtils');
 const { plantScope, plantContext, isPlantAllowed, assertPlantsInScope } = require('../../../auth/scope');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /** SAP posts by delivery number, so the plants on the delivery decide. */
 const assertDeliveryInScope = (req) => assertPlantsInScope(
@@ -69,7 +70,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Failed to read due orders: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -80,7 +81,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return applyPaging(shippingPoints, req);
     } catch (err) {
       LOG.error(`Failed to read shipping points: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -115,7 +116,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Error in createOutboundDelivery (${err.status || 500}): ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -136,7 +137,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return status;
     } catch (err) {
       LOG.error(`getDeliveryStatus failed: ${err.message}`);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
@@ -146,7 +147,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return await outboundDeliveryAdapter.getBillingDocumentTypes(req.data?.DeliveryDocument);
     } catch (err) {
       LOG.error(`getBillingDocumentTypes failed: ${err.message}`);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
@@ -162,7 +163,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`createBillingDocument failed: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
@@ -206,7 +207,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Failed to compute orders-due metrics: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
@@ -217,7 +218,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return applyPaging(types, req);
     } catch (err) {
       LOG.error(`Failed to read delivery types without ref: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -227,7 +228,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return applyPaging(parties, req);
     } catch (err) {
       LOG.error(`Failed to read ship-to parties: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -267,7 +268,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Error in createDeliveryWithoutRef (${err.status || 500}): ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -279,7 +280,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return await deliveryNoRefAdapter.getDeliveryWithoutRef(deliveryId);
     } catch (err) {
       LOG.error(`getDeliveryWithoutRef failed: ${err.message}`);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 }

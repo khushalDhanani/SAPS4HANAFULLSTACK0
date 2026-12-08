@@ -118,6 +118,7 @@ class OutboundDeliveryCreator {
       const error = new Error(sapErr.message);
       error.status = sapErr.status;
       error.statusCode = sapErr.status;
+      error.sapOrigin = sapErr.sapOrigin;
       error.code = sapErr.code;
       error.details = sapErr.details;
       throw error;

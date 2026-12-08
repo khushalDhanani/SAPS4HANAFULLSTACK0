@@ -1,3 +1,5 @@
+const { isSapOrigin } = require('./S4HttpErrors');
+
 /**
  * S4ErrorMapper
  * Extracts and formats user-friendly error messages and maps them to semantic
@@ -133,9 +135,16 @@ const POSTING_PERIOD_CLOSED_REGEX = /Posting only possible in periods?\s+(.+?)\s
  * - 500: Actual internal application failure
  *
  * @param {Error|Object} error
- * @returns {{ status: number, message: string, code: string, details: Array<any> }}
+ * @returns {{ status: number, message: string, code: string, details: Array<any>, sapOrigin: boolean }}
  */
 function mapS4Error(error) {
+    const mapped = _classifyS4Error(error);
+    // Carried so a handler can tell SAP's refusal from the application's own (see srv/common/sapRequestError.js).
+    if (mapped !== error) mapped.sapOrigin = isSapOrigin(error);
+    return mapped;
+}
+
+function _classifyS4Error(error) {
     if (!error) {
         return {
             status: 500,

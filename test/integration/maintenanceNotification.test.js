@@ -115,6 +115,24 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         expect(vh.notificationTypes[0].code).toBe('M1');
     });
 
+    test('a SAP 403 on value helps is answered as status 403 with code SAP_FORBIDDEN', async () => {
+        const { S4HttpError } = require('../../srv/integration/s4hana/S4HttpErrors');
+        mockGetValueHelps.mockRejectedValueOnce(new S4HttpError('S/4HANA refused the table read', { status: 403 }));
+        await expect(
+            srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Viewer'] }) }).send('getValueHelps')
+        ).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN', message: 'S/4HANA refused the table read' });
+    });
+
+    test('an application 403 raised in the handler keeps a plain status code (no SAP code)', async () => {
+        mockGetValueHelps.mockRejectedValueOnce(
+            Object.assign(new Error('Plant 9999 is outside your authorized plants'), { status: 403 })
+        );
+        const err = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Viewer'] }) })
+            .send('getValueHelps').catch((e) => e);
+        expect(err).toMatchObject({ code: 403, message: 'Plant 9999 is outside your authorized plants' });
+        expect(String(err.code)).not.toMatch(/^SAP_/);
+    });
+
     test('MaintenanceService.createPMNotification delegates and returns requestId', async () => {
         mockCreate.mockResolvedValueOnce({
             success: true,

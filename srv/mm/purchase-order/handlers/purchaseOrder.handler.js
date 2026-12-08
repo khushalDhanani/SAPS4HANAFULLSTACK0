@@ -7,6 +7,7 @@ const { normalizePurchaseOrderData } = require('../mapping/purchaseOrder.mapper'
 const { mapToS4Payload } = require('../../../integration/s4hana/mm/purchase-order/PurchaseOrderMapper');
 const { mapS4Error } = require('../../../integration/s4hana/S4ErrorMapper');
 const { resolveUserIdentity } = require('../../../auth/userIdentity');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /**
  * Registers Purchase Order business handlers on the CAP service.
@@ -68,7 +69,7 @@ function registerPurchaseOrderHandlers(srv) {
             throwIfTextMustShow(error);
             const sapError = mapS4Error(error);
             LOG.error(`Error creating PO (${sapError.status}):`, sapError.message);
-            req.error(sapError.status, `Failed to create Purchase Order: ${sapError.message}`);
+            rejectWithSapError(req, sapError, { prefix: 'Failed to create Purchase Order: ' });
         }
     });
 

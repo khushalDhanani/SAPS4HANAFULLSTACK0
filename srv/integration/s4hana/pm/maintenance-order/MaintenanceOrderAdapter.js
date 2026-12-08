@@ -161,6 +161,8 @@ function _toAdapterError(err, context) {
     const out = new Error(mapped.message || err?.message || 'SAP S/4HANA request failed');
     out.status = status;
     out.code = mapped.code || err?.code || 'S4_ERROR';
+    out.sapOrigin = mapped.sapOrigin;
+    if (err) out.cause = err;
     return out;
 }
 

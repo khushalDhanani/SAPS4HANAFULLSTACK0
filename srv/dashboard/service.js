@@ -4,6 +4,7 @@ const cds = require('@sap/cds');
 const purchaseOrderAdapter = require('../integration/s4hana/mm/purchase-order/PurchaseOrderAdapter');
 const { mapS4Error } = require('../integration/s4hana/S4ErrorMapper');
 const { readableResources } = require('../auth/authorization/capEnforcer');
+const { rejectWithSapError } = require('../common/sapRequestError');
 
 /**
  * Which CAP service read right unlocks each dashboard metric. A metric is read from SAP only when the caller
@@ -43,7 +44,7 @@ async function getDashboardMetrics(req, deps = {}) {
   } catch (error) {
     const sapError = mapS4Error(error);
     const status = sapError.status >= 500 ? 503 : sapError.status;
-    return req.error(status, `Dashboard metrics are not available: ${sapError.message}`);
+    return rejectWithSapError(req, sapError, { status, prefix: 'Dashboard metrics are not available: ' });
   }
 }
 

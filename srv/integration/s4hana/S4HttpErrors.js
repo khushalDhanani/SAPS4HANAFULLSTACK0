@@ -98,6 +98,25 @@ function toS4HttpError(err, method, path) {
   });
 }
 
+/** Codes of failures that happen before S/4HANA is reached (no destination): not an answer from SAP. */
+const NOT_FROM_SAP_CODES = new Set([DESTINATION_NOT_CONFIGURED, DESTINATION_LOOKUP_FAILED]);
+
+/**
+ * True when the error (or an error in its cause chain) is S/4HANA's own answer or the failure to reach it:
+ * an S4HttpError, an HTTP response from SAP, a node-rfc ABAP or RFC library error, or an error an adapter
+ * marked with sapOrigin. Lets a handler tell "SAP refused" apart from the application's own 401/403.
+ */
+function isSapOrigin(err) {
+  let e = err;
+  for (let depth = 0; e && typeof e === 'object' && depth < 6; depth += 1, e = e.cause) {
+    if (NOT_FROM_SAP_CODES.has(e.code)) return false;
+    if (e.sapOrigin === true) return true;
+    if (e instanceof S4HttpError || e.name === 'ABAPError' || e.name === 'RfcLibError') return true;
+    if (Number.isInteger(e.response?.status)) return true;
+  }
+  return false;
+}
+
 module.exports = {
   DESTINATION_NOT_CONFIGURED,
   DESTINATION_LOOKUP_FAILED,
@@ -109,4 +128,5 @@ module.exports = {
   unansweredWrite,
   sapMessageOf,
   toS4HttpError,
+  isSapOrigin,
 };

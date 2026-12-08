@@ -70,13 +70,13 @@ class MibLabelAdapter {
         IV_BNAME1: bname1,
       });
     } catch (e) {
-      throw httpError(502, `SAP RFC ${FUNCTION_NAME} call failed: ${e.message}`);
+      throw Object.assign(httpError(502, `SAP RFC ${FUNCTION_NAME} call failed: ${e.message}`), { cause: e });
     }
 
     const result = String(res && res.EV_RESULT || '').trim();
     const message = String(res && res.EV_MESSAGE || '').trim();
     if (result !== 'OK') {
-      throw httpError(RESULT_STATUS[result] || 502, message || `SAP returned ${result || 'unknown error'} for TO ${tanum}.`);
+      throw Object.assign(httpError(RESULT_STATUS[result] || 502, message || `SAP returned ${result || 'unknown error'} for TO ${tanum}.`), { sapOrigin: true });
     }
 
     const pdfBuffer = Buffer.isBuffer(res.EV_PDF)

@@ -5,6 +5,7 @@ const { throwIfTextMustShow } = require('../../common/visibleError');
 const LOG = require('../../common/logger')('maintenance-notification-service');
 const MaintenanceNotificationAdapter = require('../../integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
 const { notificationTypeScope, allowsType } = require('./notificationTypeScope');
+const { rejectWithSapError } = require('../../common/sapRequestError');
 
 const AUDIT_ENTITY = 'saps4hana.pm.NotificationAudit';
 
@@ -138,7 +139,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                             .where({ requestKey })
                     ).catch((dbErr) => LOG.warn('Failed to update NotificationAudit:', dbErr.message));
                 }
-                return req.error(err.status || 500, err.message || 'SAP S/4HANA notification creation failed');
+                return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'SAP S/4HANA notification creation failed' });
             }
         };
 
@@ -152,7 +153,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return detail;
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 500, err.message || 'Failed to read notification detail');
+                return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to read notification detail' });
             }
         });
 
@@ -168,7 +169,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return { notificationTypes, priorities, notificationTypesCheck: status };
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 502, err.message || 'Failed to load PM value helps from SAP');
+                return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to load PM value helps from SAP' });
             }
         });
         this.on('searchPlants', async (req) => {
@@ -176,7 +177,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return await adapter.searchPlants(req.data?.query || '');
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 502, err.message || 'Failed to search plants');
+                return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to search plants' });
             }
         });
         this.on('searchEquipment', async (req) => {
@@ -184,7 +185,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return await adapter.searchEquipment(req.data?.query || '', req.data?.plant || '');
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 502, err.message || 'Failed to search equipment');
+                return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to search equipment' });
             }
         });
         this.on('searchFunctionalLocations', async (req) => {
@@ -192,7 +193,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return await adapter.searchFunctionalLocations(req.data?.query || '', req.data?.plant || '');
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 502, err.message || 'Failed to search functional locations');
+                return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to search functional locations' });
             }
         });
         this.on('searchUsers', async (req) => {
@@ -200,7 +201,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return await adapter.searchUsers(req.data?.query || '');
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 502, err.message || 'Failed to search SAP users');
+                return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to search SAP users' });
             }
         });
         this.on('list', async (req) => {
@@ -208,7 +209,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                 return await adapter.listNotifications(req.data || {});
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 502, err.message || 'Failed to list maintenance notifications');
+                return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to list maintenance notifications' });
             }
         });
 

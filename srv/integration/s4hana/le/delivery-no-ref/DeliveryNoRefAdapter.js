@@ -48,6 +48,7 @@ function _toError(mapped) {
   err.statusCode = mapped.status;
   err.code = mapped.code;
   err.details = mapped.details;
+  err.sapOrigin = mapped.sapOrigin;
   return err;
 }
 
