@@ -464,8 +464,26 @@ class RfcClient {
       ...(rowCount > 0 && getSorted ? { GET_SORTED: 'X' } : {}),
       ...(rowSkips > 0 ? { ROWSKIPS: rowSkips } : {})
     }, options);
+    const fieldMeta = Array.isArray(res.FIELDS) ? res.FIELDS : [];
+    const offsetMap = new Map();
+    for (const meta of fieldMeta) {
+      const name = String((meta && meta.FIELDNAME) || '').trim();
+      const offset = Number(meta && meta.OFFSET);
+      const length = Number(meta && meta.LENGTH);
+      if (name && Number.isFinite(offset) && offset >= 0 && Number.isFinite(length) && length > 0) {
+        offsetMap.set(name, { offset, length });
+      }
+    }
+    const useFixedOffsets = offsetMap.size === fields.length;
     return (res.DATA || []).map(({ WA }) => {
-      const vals = WA.split('|');
+      const line = String(WA || '');
+      if (useFixedOffsets) {
+        return Object.fromEntries(fields.map((f) => {
+          const { offset, length } = offsetMap.get(f);
+          return [f, line.slice(offset, offset + length).trim()];
+        }));
+      }
+      const vals = line.split('|');
       return Object.fromEntries(fields.map((f, i) => [f, (vals[i] || '').trim()]));
     });
   }

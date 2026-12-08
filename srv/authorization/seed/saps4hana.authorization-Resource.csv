@@ -5,9 +5,11 @@ AuthorizationService.approveChangeRequest,admin,action
 AuthorizationService.assignUserRole,admin,action
 AuthorizationService.grantRoleRight,admin,action
 AuthorizationService.linkRightResource,admin,action
+AuthorizationService.reconcilePrincipalIdentity,admin,action
 AuthorizationService.rejectChangeRequest,admin,action
 AuthorizationService.removeRoleScope,admin,action
 AuthorizationService.removeUserScope,admin,action
+AuthorizationService.revokePrincipalIdentity,admin,action
 AuthorizationService.revokeRoleRight,admin,action
 AuthorizationService.revokeUserRole,admin,action
 AuthorizationService.setPolicyMode,admin,action
@@ -52,3 +54,6 @@ SalesOrderService.checkATP,sd,action
 SalesOrderService.createSalesOrder,sd,action
 SapLogsService,admin,service
 UserManagementService,admin,service
+UserManagementService.lockUser,admin,action
+UserManagementService.notifySapLock,admin,action
+UserManagementService.unlockUser,admin,action

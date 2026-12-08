@@ -91,12 +91,14 @@ function registerHealth(app, {
   cacheMs = CACHE_MS,
   now = Date.now,
   diagnosticsRunner = null,
-  startupLog = process.env.NODE_ENV === 'test' ? null : LOG
+  startupLog = process.env.NODE_ENV === 'test' ? null : LOG,
+  includePublic = true,
+  includeDiagnostics = true
 } = {}) {
   let cached = null;
 
   // Say it once at startup instead of on the first RFC call: mta.yaml alone does not install the SAP NW RFC SDK.
-  if (startupLog && typeof checks.rfcSdk === 'function' && checks.rfcSdk() !== 'UP') {
+  if (includePublic && startupLog && typeof checks.rfcSdk === 'function' && checks.rfcSdk() !== 'UP') {
     startupLog.warn('SAP NW RFC SDK / node-rfc is not loadable in this runtime: every RFC-based function will answer 503. '
       + 'See docs/deployment/rfc-production-readiness.md and run `npm run check:rfc-runtime`.');
   }
@@ -115,24 +117,26 @@ function registerHealth(app, {
 
   const send = (res, code, body) => res.set('Cache-Control', 'no-store').status(code).json(body);
 
-  app.get('/health/live', (_req, res) => send(res, 200, { status: 'UP' }));
+  if (includePublic) {
+    app.get('/health/live', (_req, res) => send(res, 200, { status: 'UP' }));
 
-  app.get('/health/ready', async (_req, res) => {
-    const up = (await dependencies()).database === 'UP';
-    send(res, up ? 200 : 503, { status: up ? 'UP' : 'DOWN' });
-  });
-
-  app.get('/health/dependencies', async (_req, res) => {
-    const deps = await dependencies();
-    const degraded = deps.database !== 'UP' || deps.s4Destination !== 'CONFIGURED' || deps.rfcSdk !== 'UP';
-    send(res, 200, {
-      status: degraded ? 'DEGRADED' : 'UP',
-      dependencies: deps,
-      checkedAt: new Date(cached.at).toISOString(),
-      diagnosticsEndpoint: '/admin/diagnostics/sap',
-      note: 'Unauthenticated dependency health reports local configuration and SDK state only (sapOData is NOT_CHECKED to prevent service account lockouts). For full 6-stage live SAP connectivity and persistence verification, use the authenticated integration diagnostic endpoint with an approved technical identity.'
+    app.get('/health/ready', async (_req, res) => {
+      const up = (await dependencies()).database === 'UP';
+      send(res, up ? 200 : 503, { status: up ? 'UP' : 'DOWN' });
     });
-  });
+
+    app.get('/health/dependencies', async (_req, res) => {
+      const deps = await dependencies();
+      const degraded = deps.database !== 'UP' || deps.s4Destination !== 'CONFIGURED' || deps.rfcSdk !== 'UP';
+      send(res, 200, {
+        status: degraded ? 'DEGRADED' : 'UP',
+        dependencies: deps,
+        checkedAt: new Date(cached.at).toISOString(),
+        diagnosticsEndpoint: '/admin/diagnostics/sap',
+        note: 'Unauthenticated dependency health reports local configuration and SDK state only (sapOData is NOT_CHECKED to prevent service account lockouts). For full 6-stage live SAP connectivity and persistence verification, use the authenticated integration diagnostic endpoint with an approved technical identity.'
+      });
+    });
+  }
 
   // Separately controlled, authenticated integration diagnostic endpoint (Finding MON-01)
   const handleDiagnostics = async (req, res) => {
@@ -145,7 +149,19 @@ function registerHealth(app, {
       });
     }
 
-    if (!hasAdminRole(user)) {
+    if (cds.db && typeof cds.db.run === 'function') {
+      const { authorizeExpressRequest } = require('../auth/authorization/capEnforcer');
+      const authResult = await authorizeExpressRequest({
+        req: { ...req, user },
+        res,
+        resource: 'UserManagementService',
+        operation: 'read',
+        db: cds.db
+      });
+      if (!authResult || !authResult.allowed) {
+        return undefined;
+      }
+    } else if (!hasAdminRole(user)) {
       return send(res, 403, {
         error: 'FORBIDDEN',
         message: 'SAP integration diagnostics require an approved technical identity with the Admin role.',
@@ -167,8 +183,10 @@ function registerHealth(app, {
     }
   };
 
-  app.get('/admin/diagnostics/sap', handleDiagnostics);
-  app.get('/health/diagnostic', handleDiagnostics);
+  if (includeDiagnostics) {
+    app.get('/admin/diagnostics/sap', handleDiagnostics);
+    app.get('/health/diagnostic', handleDiagnostics);
+  }
 }
 
 module.exports = {

@@ -20,7 +20,6 @@ const { getSharedAuthorizationCache } = require("./auth/authorization/authorizat
 const {
   normalizePrincipalId,
   syncSapRolesToUserRoles,
-  syncSapScopesToUserScopes,
   readEffectiveUserRoles,
   _resolveDefaultSyncRoles
 } = require("./authorization/userRoleSync");
@@ -397,25 +396,13 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           sapLookupSucceeded,
           cache
         });
-        if (sapLookupSucceeded && loadedMap) {
-          let snapshotScopes = {};
-          try {
-            const { loadRoleScope } = require("./auth/roleScope");
-            snapshotScopes = loadRoleScope(process.env.APP_ROLE_SCOPE_FILE || undefined) || {};
-          } catch {
-            snapshotScopes = {};
-          }
-          await syncSapScopesToUserScopes({
-            db,
-            principalId,
-            validEntries: validSapEntries,
-            roleMap: loadedMap,
-            snapshotScopes,
-            sapSystemId: process.env.S4_SYSTEM_NAME || "",
-            sapClient: authResult.client || process.env.S4_CLIENT || "",
-            scopeLookupSucceeded: true,
-            cache
-          });
+        // Do NOT overwrite live SAP AGR_1252 / capability-derived UserScope rows at login with static role-scope.json.
+        // Background / on-demand SAP sync (SapAuthorizationReader -> AGR_1252) owns SAP_SYNC UserScope rows.
+        // Only check SapUserDirectory lifecycle blocking if a directory entry already exists.
+        const { readSapUserDirectoryEntry, isSapUserLifecycleBlocked } = require("./authorization/userRoleSync");
+        const existingDir = await readSapUserDirectoryEntry(db, principalId);
+        if (isSapUserLifecycleBlocked(existingDir)) {
+          return { authenticated: false, message: "Your SAP user account is locked, expired, non-dialog, or deleted." };
         }
       }
       const dbRoles = await readEffectiveUserRoles(db, principalId, cache);

@@ -62,6 +62,8 @@ sap.ui.define([
             userRoles: [],
             sapUsersAll: [],
             sapUsers: [],
+            sapSyncRuns: [],
+            principalIdentities: [],
             sapSyncSummary: "",
             policies: [],
             changeRequests: [],
@@ -72,12 +74,13 @@ sap.ui.define([
             selectedPrincipal: { principalId: "", directoryStatus: "", fullName: "", roles: [], scopes: [] },
             policyValidation: { valid: true, errors: [] },
             userForm: { principalId: "", roleCode: "" },
+            identityForm: { origin: "xsuaa", externalSubject: "", sapUsername: "", verifiedEmail: "" },
             roleForm: { code: "", description: "" },
             roleRightForm: { roleCode: "", rightCode: "" },
             rightForm: { code: "", operation: "read", moduleCode: "mm", description: "" },
             linkForm: { rightCode: "", resourceCode: "" },
             roleScopeForm: { roleCode: "", dimension: "PLANT", code: "" },
-            userScopeForm: { principalId: "", dimension: "PLANT", code: "" },
+            userScopeForm: { principalId: "", roleCode: "", dimension: "PLANT", code: "" },
             userFilter: { search: "", roleCode: "ALL", source: "ALL", status: "ALL" },
             sapDirectoryFilter: { search: "", status: "ALL" },
             scopeFilter: { search: "", status: "ALL" },
@@ -282,7 +285,9 @@ sap.ui.define([
                 typeof RoleRightsService.getUserRoles === "function" ? RoleRightsService.getUserRoles() : Promise.resolve([]),
                 typeof RoleRightsService.getChangeRequests === "function" ? RoleRightsService.getChangeRequests(100) : Promise.resolve([]),
                 typeof RoleRightsService.getSapUsers === "function" ? RoleRightsService.getSapUsers() : Promise.resolve([]),
-                typeof RoleRightsService.getSapSyncStates === "function" ? RoleRightsService.getSapSyncStates() : Promise.resolve([])
+                typeof RoleRightsService.getSapSyncStates === "function" ? RoleRightsService.getSapSyncStates() : Promise.resolve([]),
+                typeof RoleRightsService.getSapSyncRuns === "function" ? RoleRightsService.getSapSyncRuns(25) : Promise.resolve([]),
+                typeof RoleRightsService.getPrincipalIdentities === "function" ? RoleRightsService.getPrincipalIdentities() : Promise.resolve([])
             ]).then(function (aRes) {
                 var aRoles = aRes[0] || [];
                 var aModules = aRes[1] || [];
@@ -298,6 +303,8 @@ sap.ui.define([
                 var aChangeRequests = aRes[11] || [];
                 var aSapUsers = aRes[12] || [];
                 var aSyncStates = aRes[13] || [];
+                var aSyncRuns = aRes[14] || [];
+                var aIdentities = aRes[15] || [];
 
                 oModel.setProperty("/roles", aRoles);
                 oModel.setProperty("/modules", aModules);
@@ -311,6 +318,8 @@ sap.ui.define([
                 oModel.setProperty("/userRoles", aUserRoles);
                 oModel.setProperty("/sapUsersAll", aSapUsers);
                 oModel.setProperty("/sapUsers", aSapUsers);
+                oModel.setProperty("/sapSyncRuns", aSyncRuns);
+                oModel.setProperty("/principalIdentities", aIdentities);
                 oModel.setProperty("/sapSyncSummary", that._formatSapSyncSummary(aSyncStates[0], aSapUsers.length));
                 if (typeof that.onFilterSapUsers === "function") {
                     that.onFilterSapUsers();

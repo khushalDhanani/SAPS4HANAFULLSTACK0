@@ -18,8 +18,24 @@ const MODULE_WRITE_ROLES = Object.freeze({
   pm: Object.freeze(['MaintenanceUser', 'Admin'])
 });
 
-const PLANT_PATTERN = /^[A-Z0-9]{1,4}$/;
-const WAREHOUSE_PATTERN = /^[A-Z0-9]{1,3}$/;
+const PLANT_PATTERN = /^[A-Z0-9*]{1,4}$/;
+const WAREHOUSE_PATTERN = /^[A-Z0-9*]{1,3}$/;
+const EXTENDED_SCOPE_PATTERN = /^[A-Z0-9_*./-]{1,20}$/;
+
+const SUPPORTED_SCOPE_DIMENSIONS = Object.freeze([
+  'PLANT',
+  'WAREHOUSE',
+  'COMPANY_CODE',
+  'PURCH_ORG',
+  'PURCH_GROUP',
+  'SALES_ORG',
+  'DIST_CHANNEL',
+  'DIVISION',
+  'SHIPPING_POINT',
+  'MAINT_PLANT',
+  'WORK_PLANT',
+  'PM_NOTIF_TYPE'
+]);
 
 const ASSIGNMENT_SOURCES = Object.freeze({
   SAP_SYNC: 'SAP_SYNC',
@@ -61,15 +77,28 @@ function validateScopeEntry({ dimension, code } = {}) {
   if (!val) return { valid: false, error: `Scope code is required for dimension '${dim}'` };
 
   if (dim === 'PLANT') {
-    if (val !== ALL && !PLANT_PATTERN.test(val)) {
+    if (val !== ALL && !PLANT_PATTERN.test(val) && !EXTENDED_SCOPE_PATTERN.test(val)) {
+      return { valid: false, error: `Invalid PLANT scope code '${code}'` };
+    }
+    if (val !== ALL && val.length > 4 && !val.includes('..')) {
       return { valid: false, error: `Invalid PLANT scope code '${code}'` };
     }
     return { valid: true, value: { dimension: dim, code: val } };
   }
 
   if (dim === 'WAREHOUSE') {
-    if (val !== ALL && !WAREHOUSE_PATTERN.test(val)) {
+    if (val !== ALL && !WAREHOUSE_PATTERN.test(val) && !val.includes('..')) {
       return { valid: false, error: `Invalid WAREHOUSE scope code '${code}'` };
+    }
+    if (val !== ALL && val.includes('..') && !EXTENDED_SCOPE_PATTERN.test(val)) {
+      return { valid: false, error: `Invalid WAREHOUSE scope code '${code}'` };
+    }
+    return { valid: true, value: { dimension: dim, code: val } };
+  }
+
+  if (SUPPORTED_SCOPE_DIMENSIONS.includes(dim)) {
+    if (val !== ALL && !EXTENDED_SCOPE_PATTERN.test(val)) {
+      return { valid: false, error: `Invalid ${dim} scope code '${code}'` };
     }
     return { valid: true, value: { dimension: dim, code: val } };
   }

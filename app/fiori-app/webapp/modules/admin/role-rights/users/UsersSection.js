@@ -136,7 +136,7 @@ sap.ui.define([], function () {
                     if (!sSearch) {
                         return true;
                     }
-                    var sHaystack = [oUser.principalId, oUser.username, oUser.fullName, oUser.userType, oUser.directoryStatus, oUser.syncSource]
+                    var sHaystack = [oUser.principalId, oUser.username, oUser.fullName, oUser.email, oUser.userType, oUser.directoryStatus, oUser.syncSource, oUser.capabilitiesSummary, oUser.sapProfiles, oUser.syncWarnings]
                         .filter(Boolean)
                         .join(" ")
                         .toLowerCase();
@@ -196,6 +196,36 @@ sap.ui.define([], function () {
                 return this._runMutation(function () {
                     return RoleRightsService.triggerSapSync({ mode: "full" });
                 }, this._text("roleRightsMsgSapSyncDone", "SAP S/4HANA user directory and role synchronization completed."));
+            },
+
+            onReconcilePrincipalIdentity: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sOrigin = String(oModel.getProperty("/identityForm/origin") || "xsuaa").trim();
+                var sSub = this._readInputValue(oModel, "/identityForm/externalSubject", "inputIdentityExternalSubject");
+                var sSapUser = this._readInputValue(oModel, "/identityForm/sapUsername", "inputIdentitySapUsername").toUpperCase();
+                var sEmail = String(oModel.getProperty("/identityForm/verifiedEmail") || "").trim();
+                if (!sSub || !sSapUser) {
+                    this._setNotice("Error", this._text("roleRightsErrIdentityRequired", "External subject (XSUAA UUID/sub) and SAP Username are required."));
+                    return Promise.resolve(false);
+                }
+                return this._runMutation(function () {
+                    return RoleRightsService.reconcilePrincipalIdentity({
+                        origin: sOrigin,
+                        externalSubject: sSub,
+                        sapUsername: sSapUser,
+                        verifiedEmail: sEmail
+                    });
+                }, this._text("roleRightsMsgIdentityReconciled", "Principal identity mapping saved ({0} -> {1}).", [sSub, sSapUser]));
+            },
+
+            onRevokePrincipalIdentity: function (oEvent) {
+                var oRow = oEvent && oEvent.getSource ? oEvent.getSource().getBindingContext("roleRightsView").getObject() : null;
+                if (!oRow || !oRow.id) {
+                    return Promise.resolve(false);
+                }
+                return this._runMutation(function () {
+                    return RoleRightsService.revokePrincipalIdentity({ id: oRow.id, reason: "Revoked via Roles & Rights UI" });
+                }, this._text("roleRightsMsgIdentityRevoked", "Principal identity mapping revoked."));
             }
         };
     }

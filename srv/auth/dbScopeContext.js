@@ -14,6 +14,7 @@
  */
 
 const contexts = new WeakMap();
+const dimContexts = new WeakMap();
 
 const _isObject = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
 
@@ -24,21 +25,40 @@ function _cleanList(list) {
 
 /**
  * @param {object} user  the CAP request user (req.user)
- * @param {{ plants?: string[]|null, warehouses?: string[]|null }|null} scope
+ * @param {{ plants?: string[]|null, warehouses?: string[]|null, dimensions?: object|null }|null} scope
  */
 function setDbScope(user, scope) {
   if (!_isObject(user)) return;
   if (!scope) {
     contexts.delete(user);
+    dimContexts.delete(user);
     return;
   }
   const plants = _cleanList(scope.plants);
   const warehouses = _cleanList(scope.warehouses);
   if (plants === null && warehouses === null) {
     contexts.delete(user);
-    return;
+  } else {
+    contexts.set(user, Object.freeze({ plants, warehouses }));
   }
-  contexts.set(user, Object.freeze({ plants, warehouses }));
+
+  if (scope.dimensions && typeof scope.dimensions === 'object') {
+    const cleanDims = {};
+    for (const [dim, val] of Object.entries(scope.dimensions)) {
+      const cleanDim = String(dim || '').trim().toUpperCase();
+      if (!cleanDim || !val || val.unrestricted) continue;
+      if (Array.isArray(val.codes)) {
+        cleanDims[cleanDim] = Object.freeze(_cleanList(val.codes) || []);
+      }
+    }
+    if (Object.keys(cleanDims).length > 0) {
+      dimContexts.set(user, Object.freeze(cleanDims));
+    } else {
+      dimContexts.delete(user);
+    }
+  } else {
+    dimContexts.delete(user);
+  }
 }
 
 /**
@@ -49,8 +69,19 @@ function getDbScope(user) {
   return _isObject(user) ? contexts.get(user) || null : null;
 }
 
-function clearDbScope(user) {
-  if (_isObject(user)) contexts.delete(user);
+function getDbDimensionScope(user, dimension) {
+  if (!_isObject(user)) return null;
+  const dims = dimContexts.get(user);
+  if (!dims) return null;
+  const key = String(dimension || '').trim().toUpperCase();
+  return Object.prototype.hasOwnProperty.call(dims, key) ? dims[key] : null;
 }
 
-module.exports = { setDbScope, getDbScope, clearDbScope };
+function clearDbScope(user) {
+  if (_isObject(user)) {
+    contexts.delete(user);
+    dimContexts.delete(user);
+  }
+}
+
+module.exports = { setDbScope, getDbScope, getDbDimensionScope, clearDbScope };

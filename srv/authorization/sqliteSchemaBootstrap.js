@@ -26,7 +26,9 @@ const EXPECTED_TABLES = Object.freeze([
   'saps4hana_authorization_AuthorizationAuditLog',
   'saps4hana_authorization_AuthorizationChangeRequest',
   'saps4hana_authorization_SapUserDirectory',
-  'saps4hana_authorization_SapSyncState'
+  'saps4hana_authorization_SapSyncState',
+  'saps4hana_authorization_SapSyncRun',
+  'saps4hana_authorization_PrincipalIdentityMap'
 ]);
 
 const EXPECTED_VIEWS = Object.freeze([
@@ -43,7 +45,20 @@ const EXPECTED_VIEWS = Object.freeze([
   'AuthorizationService_AuditLogs',
   'AuthorizationService_ChangeRequests',
   'AuthorizationService_SapUsers',
-  'AuthorizationService_SapSyncStates'
+  'AuthorizationService_SapSyncStates',
+  'AuthorizationService_SapSyncRuns',
+  'AuthorizationService_PrincipalIdentityMaps'
+]);
+
+const ADDITIVE_COLUMN_UPGRADES = Object.freeze([
+  { table: 'saps4hana_authorization_UserScope', view: 'AuthorizationService_UserScopes', column: 'role_code', typeSql: "NVARCHAR(80) DEFAULT ''" },
+  { table: 'saps4hana_authorization_SapUserDirectory', view: 'AuthorizationService_SapUsers', column: 'email', typeSql: "NVARCHAR(255) DEFAULT ''" },
+  { table: 'saps4hana_authorization_SapUserDirectory', view: 'AuthorizationService_SapUsers', column: 'sapProfiles', typeSql: "NVARCHAR(500) DEFAULT ''" },
+  { table: 'saps4hana_authorization_SapUserDirectory', view: 'AuthorizationService_SapUsers', column: 'capabilitiesSummary', typeSql: "NCLOB DEFAULT ''" },
+  { table: 'saps4hana_authorization_SapUserDirectory', view: 'AuthorizationService_SapUsers', column: 'syncWarnings', typeSql: "NVARCHAR(500) DEFAULT ''" },
+  { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'claimOwner', typeSql: "NVARCHAR(120) DEFAULT ''" },
+  { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'claimExpiresAt', typeSql: 'NVARCHAR(255)' },
+  { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'capabilitiesDerived', typeSql: 'INTEGER DEFAULT 0' }
 ]);
 
 function _toSafeAdditiveDdl(stmt) {
@@ -109,8 +124,26 @@ async function ensureAuthorizationSqliteSchema({
   );
 
   const requiredObjects = [...EXPECTED_TABLES, ...EXPECTED_VIEWS];
-  if (requiredObjects.every((name) => existing.has(name)) && legacyTablesToUpgrade.length === 0) {
+  const refreshedViews = new Set();
+  for (const spec of ADDITIVE_COLUMN_UPGRADES) {
+    if (!existing.has(spec.table)) continue;
+    const ddlSql = existingMap.get(spec.table);
+    if (typeof ddlSql !== 'string' || !ddlSql.trim()) continue;
+    const hasCol = new RegExp(`["\`\\[]?\\b${spec.column}\\b["\`\\]]?`, 'i').test(ddlSql);
+    if (hasCol) continue;
+    await db.run(`ALTER TABLE "${spec.table}" ADD COLUMN "${spec.column}" ${spec.typeSql}`);
+    if (spec.view) refreshedViews.add(spec.view);
+  }
+
+  if (requiredObjects.every((name) => existing.has(name)) && legacyTablesToUpgrade.length === 0 && refreshedViews.size === 0) {
     return { skipped: true, reason: 'ALREADY_READY', createdObjects: 0, seededEntities: [] };
+  }
+
+  for (const viewName of refreshedViews) {
+    if (existing.has(viewName)) {
+      await db.run(`DROP VIEW IF EXISTS "${viewName}"`);
+      existing.delete(viewName);
+    }
   }
 
   const preservedLegacyRows = new Map();

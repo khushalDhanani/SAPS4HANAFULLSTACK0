@@ -31,6 +31,7 @@ const { getSharedAuthorizationCache } = require('./authorizationCache');
 const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./authorizationEngine');
 const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
+const { resolveDbScope } = require('./scopeResolver');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
 
@@ -41,19 +42,20 @@ const EXEMPT_SERVICES = new Set(['AuthService']);
 
 /**
  * Baseline transitional role source ('mapped'). Effective runtime role source:
- *   - production (BTP XSUAA): 'mapped' until target BTP exports/cutover;
- *   - test/Jest: 'mapped' unless APP_USER_ROLE_SOURCE is set explicitly;
- *   - local/self-hosted development: 'database' (UserRole authoritative).
+ *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database') in any environment (allows prod DB/hybrid cutover or instant rollback to 'mapped');
+ *   - production default when unset: 'mapped';
+ *   - test/Jest default when unset: 'mapped';
+ *   - local/self-hosted development default when unset: 'database' (UserRole authoritative).
  */
 const ROLE_SOURCE = 'mapped';
 
 /** @returns {'mapped'|'hybrid'|'database'} */
 function effectiveRoleSource(env = process.env) {
-  if (env.NODE_ENV === 'production') return 'mapped';
   const override = String(env.APP_USER_ROLE_SOURCE || '').trim().toLowerCase();
   if (override === 'mapped' || override === 'hybrid' || override === 'database') {
     return override;
   }
+  if (env.NODE_ENV === 'production') return 'mapped';
   if (env.NODE_ENV === 'test' || env.JEST_WORKER_ID) return 'mapped';
   if (env.NODE_ENV === 'development') return 'database';
   return ROLE_SOURCE;
@@ -89,33 +91,62 @@ const READ_ONLY_ACTION_RESOURCES = Object.freeze({
 });
 
 /**
- * Explicitly enumerated actions governed by the parent service's coarse DB right
- * (`UserManagementService` -> `Admin` only). Any newly added action outside this allowlist
- * defaults to `${Service}.${action}` (`execute`) and fails closed until seeded in DB.
- * These three are SAP writes (user lock/unlock) behind a right whose operation reads "read" (audit F7, 2026-12-08). They
- * stay mapped here because the catalogue seed never reaches an existing database and no AuthorizationService action
- * creates a Resource row, so a switch to `execute` would refuse every lock. Instead, the right's seed description says
- * it allows lock and unlock; on an existing database a SecurityAdmin sets the same text with `upsertRight`.
+ * Legacy empty map: UserManagementService write actions (`lockUser`, `unlockUser`, `notifySapLock`)
+ * are governed cleanly as `'execute'` writes on `${Service}.${action}` -> `UserManagementService.write`.
  */
-const SERVICE_WIDE_RIGHT_ACTIONS = Object.freeze({
-  'UserManagementService.lockUser': Object.freeze({ resource: 'UserManagementService', operation: 'read' }),
-  'UserManagementService.unlockUser': Object.freeze({ resource: 'UserManagementService', operation: 'read' }),
-  'UserManagementService.notifySapLock': Object.freeze({ resource: 'UserManagementService', operation: 'read' })
+const SERVICE_WIDE_RIGHT_ACTIONS = Object.freeze({});
+
+const SERVICE_ORG_DIMENSIONS = Object.freeze({
+  PurchaseOrderService: Object.freeze(['PLANT', 'COMPANY_CODE', 'PURCH_ORG', 'PURCH_GROUP']),
+  SalesInquiryService: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
+  SalesOrderService: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
+  CustomerInvoiceService: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION']),
+  CustomerReturnService: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
+  OutboundDeliveryService: Object.freeze(['PLANT', 'SHIPPING_POINT', 'SALES_ORG']),
+  HandlingUnitService: Object.freeze(['PLANT', 'WAREHOUSE']),
+  PackingInstructionService: Object.freeze(['PLANT', 'WAREHOUSE']),
+  QuarantineLabelService: Object.freeze(['PLANT']),
+  MibLabelService: Object.freeze(['WAREHOUSE']),
+  MaintenanceOrderService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT']),
+  MaintenanceNotificationService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
+  MaintenanceService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE'])
 });
 
 const PLANT_SCOPED_SERVICES = new Set([
+  'PurchaseOrderService',
+  'SalesInquiryService',
+  'SalesOrderService',
+  'CustomerInvoiceService',
+  'CustomerReturnService',
   'OutboundDeliveryService',
   'HandlingUnitService',
-  'QuarantineLabelService'
+  'PackingInstructionService',
+  'QuarantineLabelService',
+  'MaintenanceOrderService',
+  'MaintenanceNotificationService',
+  'MaintenanceService'
 ]);
 
 const WAREHOUSE_SCOPED_SERVICES = new Set([
   'HandlingUnitService',
+  'PackingInstructionService',
   'MibLabelService'
 ]);
 
-const PLANT_FIELD_NAMES = new Set(['plant', 'werk', 'werks', 'planningplant', 'maintenanceplant']);
-const WAREHOUSE_FIELD_NAMES = new Set(['warehouse', 'warehousenumber', 'lgnum']);
+const DIMENSION_FIELD_NAMES = Object.freeze({
+  PLANT: new Set(['plant', 'werk', 'werks', 'productionplant', 'maintenanceplant', 'planningplant']),
+  WAREHOUSE: new Set(['warehouse', 'warehousenumber', 'lgnum']),
+  COMPANY_CODE: new Set(['companycode', 'bukrs']),
+  PURCH_ORG: new Set(['purchasingorganization', 'purchorg', 'ekorg']),
+  PURCH_GROUP: new Set(['purchasinggroup', 'purchgroup', 'ekgrp']),
+  SALES_ORG: new Set(['salesorganization', 'salesorg', 'vkorg']),
+  DIST_CHANNEL: new Set(['distributionchannel', 'distchannel', 'vtweg']),
+  DIVISION: new Set(['division', 'organizationdivision', 'spart']),
+  SHIPPING_POINT: new Set(['shippingpoint', 'vstel']),
+  MAINT_PLANT: new Set(['maintenanceplant', 'swerk']),
+  WORK_PLANT: new Set(['planningplant', 'maintenanceplanningplant', 'iwerk']),
+  PM_NOTIF_TYPE: new Set(['notificationtype', 'qmart'])
+});
 
 const READ_ENTITY_EVENTS = new Set(['READ']);
 
@@ -229,6 +260,8 @@ function _extractDataFieldValues(obj, targetFieldSet, outValues, depth = 0) {
   for (const [key, value] of Object.entries(obj)) {
     if (targetFieldSet.has(key.trim().toLowerCase())) {
       _addScopeValues(outValues, value);
+    } else if (value && typeof value === 'object') {
+      _extractDataFieldValues(value, targetFieldSet, outValues, depth + 1);
     }
   }
 }
@@ -247,26 +280,22 @@ function extractScopeRequests(serviceName, req, populatedDimensions) {
   const rawShort = _shortName(serviceName);
   const dotIdx = String(serviceName || '').lastIndexOf('.');
   const candidate = dotIdx > 0 ? String(serviceName).slice(0, dotIdx).split('.').pop() : rawShort;
-  const shortService = PLANT_SCOPED_SERVICES.has(rawShort) || WAREHOUSE_SCOPED_SERVICES.has(rawShort)
+  const shortService = SERVICE_ORG_DIMENSIONS[rawShort]
     ? rawShort
-    : candidate;
+    : (SERVICE_ORG_DIMENSIONS[candidate] ? candidate : '');
+  if (!shortService) return [];
+  const allowedServiceDims = SERVICE_ORG_DIMENSIONS[shortService];
   const requests = [];
 
-  if (populatedDimensions.has('PLANT') && PLANT_SCOPED_SERVICES.has(shortService)) {
-    const plants = new Set();
-    _extractDataFieldValues(req && req.data, PLANT_FIELD_NAMES, plants);
-    _extractFromWhere(req && req.query && req.query.SELECT && req.query.SELECT.where, PLANT_FIELD_NAMES, plants);
-    for (const value of plants) {
-      requests.push({ dimension: 'PLANT', value });
-    }
-  }
-
-  if (populatedDimensions.has('WAREHOUSE') && WAREHOUSE_SCOPED_SERVICES.has(shortService)) {
-    const warehouses = new Set();
-    _extractDataFieldValues(req && req.data, WAREHOUSE_FIELD_NAMES, warehouses);
-    _extractFromWhere(req && req.query && req.query.SELECT && req.query.SELECT.where, WAREHOUSE_FIELD_NAMES, warehouses);
-    for (const value of warehouses) {
-      requests.push({ dimension: 'WAREHOUSE', value });
+  for (const dim of allowedServiceDims) {
+    if (!populatedDimensions.has(dim)) continue;
+    const fieldSet = DIMENSION_FIELD_NAMES[dim];
+    if (!fieldSet) continue;
+    const vals = new Set();
+    _extractDataFieldValues(req && req.data, fieldSet, vals);
+    _extractFromWhere(req && req.query && req.query.SELECT && req.query.SELECT.where, fieldSet, vals);
+    for (const value of vals) {
+      requests.push({ dimension: dim, value });
     }
   }
 
@@ -458,7 +487,7 @@ function _buildDbReaders(db, cache) {
           const placeholders = roleList.map(() => '?').join(', ');
           return _runDetachedRead(db, (runner) =>
             runner.run(
-              `SELECT dimension, code, status, validFrom, validTo FROM saps4hana_authorization_RoleScope WHERE role_code IN (${placeholders})`,
+              `SELECT role_code, dimension, code, source, status, validFrom, validTo, revokedBy FROM saps4hana_authorization_RoleScope WHERE role_code IN (${placeholders})`,
               roleList
             )
           );
@@ -467,7 +496,7 @@ function _buildDbReaders(db, cache) {
         return _runDetachedRead(db, (runner) =>
           runner.run(
             SELECT.from(entity)
-              .columns('dimension', 'code', 'status', 'validFrom', 'validTo')
+              .columns('role_code', 'dimension', 'code', 'source', 'status', 'validFrom', 'validTo', 'revokedBy')
               .where({ role_code: { in: roleList } })
           )
         );
@@ -478,26 +507,27 @@ function _buildDbReaders(db, cache) {
     readUserScopes: async (principalId) => {
       const cleanId = String(principalId || '').trim();
       if (!cleanId) return [];
-      const raw = await cache.getOrSet('user-scopes', cleanId, 'all', async () => {
+      const upperId = cleanId.toUpperCase();
+      const raw = await cache.getOrSet('user-scopes', upperId, 'all', async () => {
         if (useSqliteFallback('UserScope')) {
           return _runDetachedRead(db, (runner) =>
             runner.run(
-              'SELECT dimension, code, status, validFrom, validTo FROM saps4hana_authorization_UserScope WHERE principalId = ?',
-              [cleanId]
+              'SELECT role_code, dimension, code, source, status, validFrom, validTo, revokedBy FROM saps4hana_authorization_UserScope WHERE UPPER(principalId) = ?',
+              [upperId]
             )
           );
         }
         const entity = await _resolveAuthEntity(db, 'UserScope');
-        return _runDetachedRead(db, (runner) =>
+        const rows = await _runDetachedRead(db, (runner) =>
           runner.run(
             SELECT.from(entity)
-              .columns('dimension', 'code', 'status', 'validFrom', 'validTo')
-              .where({ principalId: cleanId })
+              .columns('principalId', 'role_code', 'dimension', 'code', 'source', 'status', 'validFrom', 'validTo', 'revokedBy')
+              .where({ principalId: upperId === cleanId ? cleanId : { in: [cleanId, upperId] } })
           )
         );
+        return rows || [];
       });
-      const now = new Date();
-      return (raw || []).filter((r) => isAssignmentEffective(r, now));
+      return raw || [];
     },
     readUserRoles: async (principalId) => {
       const roles = await readEffectiveUserRoles(db, principalId, cache);
@@ -507,6 +537,43 @@ function _buildDbReaders(db, cache) {
       const cleanId = String(principalId || '').trim().toUpperCase();
       if (!cleanId) return null;
       return cache.getOrSet('sap-user-dir', cleanId, 'row', () => readSapUserDirectoryEntry(db, cleanId));
+    },
+    resolvePrincipalAlias: async (identity, user = null) => {
+      const subject = identity && identity.principalId ? String(identity.principalId).trim() : '';
+      if (!subject) return null;
+      const attr = (user && user.attr) || {};
+      const verifiedEmail = attr.email_verified === true && attr.email ? String(attr.email).trim().toLowerCase() : '';
+      return cache.getOrSet('principal-alias', subject, verifiedEmail || '__direct__', async () => {
+        if (!_hasCqnModelEntity(db, 'PrincipalIdentityMap') && db.kind !== 'sqlite') {
+          return subject;
+        }
+        try {
+          if (useSqliteFallback('PrincipalIdentityMap')) {
+            const rows = await _runDetachedRead(db, (runner) =>
+              runner.run(
+                "SELECT sapUsername FROM saps4hana_authorization_PrincipalIdentityMap WHERE status = 'ACTIVE' AND (externalSubject = ? OR (verifiedEmail != '' AND LOWER(verifiedEmail) = ?)) LIMIT 1",
+                [subject, verifiedEmail]
+              )
+            );
+            const hit = Array.isArray(rows) && rows[0] && rows[0].sapUsername;
+            return hit ? String(hit).trim().toUpperCase() : subject;
+          }
+          const entity = await _resolveAuthEntity(db, 'PrincipalIdentityMap');
+          const hitBySub = await _runDetachedRead(db, (runner) =>
+            runner.run(SELECT.one.from(entity).columns('sapUsername').where({ externalSubject: subject, status: 'ACTIVE' }))
+          );
+          if (hitBySub && hitBySub.sapUsername) return String(hitBySub.sapUsername).trim().toUpperCase();
+          if (verifiedEmail) {
+            const hitByEmail = await _runDetachedRead(db, (runner) =>
+              runner.run(SELECT.one.from(entity).columns('sapUsername').where({ verifiedEmail, status: 'ACTIVE' }))
+            );
+            if (hitByEmail && hitByEmail.sapUsername) return String(hitByEmail.sapUsername).trim().toUpperCase();
+          }
+        } catch {
+          // Optional mapping table unavailable on stripped mocks
+        }
+        return subject;
+      });
     }
   };
 }
@@ -530,59 +597,52 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const readers = _buildDbReaders(db, cache);
   const roleSource = effectiveRoleSource();
 
-  // Determine whether DB scopes are populated for this caller so Choice 1 preserves existing
-  // runtime plant/warehouse behavior while RoleScope/UserScope remain empty, and actively enforces
-  // DB scope boundaries whenever RoleScope or UserScope rows are populated.
   const activeRoles = await cache.getOrSet('db-roles', '__catalog__', 'active', async () => {
     const rows = await readers.readActiveDbRoles();
     return [...new Set(rows || [])];
   });
   const identity = resolveIdentityContext(req);
+  const effectivePrincipal = identity.principalStatus === 'RESOLVED' && identity.principalId
+    ? await readers.resolvePrincipalAlias(identity, req && req.user)
+    : null;
+  const resolvedIdentity = effectivePrincipal
+    ? { ...identity, principalId: effectivePrincipal }
+    : identity;
+
   let scopeRoles = [];
+  if (resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId) {
+    const dirRow = await readers.readSapUserDirectory(resolvedIdentity.principalId);
+    if (isSapUserLifecycleBlocked(dirRow)) {
+      return {
+        allowed: false,
+        evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
+        reason: `SAP_USER_${String(dirRow.directoryStatus || 'LOCKED').toUpperCase()}`,
+        identity: resolvedIdentity
+      };
+    }
+  }
+
   if (roleSource === 'database') {
-    if (identity.principalStatus === 'RESOLVED' && identity.principalId) {
-      const dirRow = await readers.readSapUserDirectory(identity.principalId);
-      if (isSapUserLifecycleBlocked(dirRow)) {
-        return {
-          allowed: false,
-          evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
-          reason: `SAP_USER_${String(dirRow.directoryStatus || 'LOCKED').toUpperCase()}`,
-          identity
-        };
-      }
-      scopeRoles = await readers.readUserRoles(identity.principalId);
+    if (resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId) {
+      scopeRoles = await readers.readUserRoles(resolvedIdentity.principalId);
     }
   } else {
     const preMap = mapCapRolesToDbRoles(req, { activeDbRoles: activeRoles });
     if (preMap.trusted) {
       scopeRoles = preMap.mappedDbRoles;
-      if (roleSource === 'hybrid' && identity.principalStatus === 'RESOLVED' && identity.principalId) {
-        const dbRoles = await readers.readUserRoles(identity.principalId);
+      if (roleSource === 'hybrid' && resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId) {
+        const dbRoles = await readers.readUserRoles(resolvedIdentity.principalId);
         scopeRoles = [...new Set([...scopeRoles, ...dbRoles])];
       }
     }
   }
 
-  const populatedDimensions = new Set();
-  let dbScope = null;
-  if (scopeRoles.length > 0) {
-    const [roleScopeRows, userScopeRows] = await Promise.all([
-      readers.readRoleScopes(scopeRoles),
-      identity.principalId ? readers.readUserScopes(identity.principalId) : []
-    ]);
-    for (const row of [...(roleScopeRows || []), ...(userScopeRows || [])]) {
-      const dim = String((row && row.dimension) || '').trim().toUpperCase();
-      if (dim) populatedDimensions.add(dim);
-    }
-    dbScope = _rowScope(scopeRoles, [...(roleScopeRows || []), ...(userScopeRows || [])]);
-  }
-
-  const scopeRequests = extractScopeRequests(serviceName || resource, req, populatedDimensions);
   const engine = new AuthorizationEngine({
     mode: ENGINE_MODES.ENFORCE,
     roleSource,
     rightSource: 'database',
     scopeSource: 'database',
+    resolvePrincipalId: () => resolvedIdentity.principalId,
     readActiveDbRoles: readers.readActiveDbRoles,
     readUserRoles: readers.readUserRoles,
     readMatchingGrants: readers.readMatchingGrants,
@@ -591,6 +651,35 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
     cache
   });
 
+  // Evaluate rights & F4 matchedRoles first without scope checks, then compute per-role F4 clamped scopes
+  let rightProbe;
+  if (scopeRoles.length > 0) {
+    const matchingGrants = await readers.readMatchingGrants(scopeRoles, resource, operation);
+    const matchedRoles = [...new Set((matchingGrants || []).map((g) => g.roleCode).filter(Boolean))].sort();
+    rightProbe = matchedRoles.length > 0 ? matchedRoles : scopeRoles;
+  } else {
+    rightProbe = scopeRoles;
+  }
+
+  const populatedDimensions = new Set();
+  let dbScope = null;
+  if (scopeRoles.length > 0) {
+    const resolvedDb = await resolveDbScope({
+      roles: scopeRoles,
+      matchedRoles: rightProbe,
+      principalId: resolvedIdentity.principalId,
+      readRoleScopes: readers.readRoleScopes,
+      readUserScopes: readers.readUserScopes
+    });
+    for (const [dim, dimInfo] of Object.entries(resolvedDb.dimensions || {})) {
+      if (dimInfo && (dimInfo.explicitlyRevoked || (Array.isArray(dimInfo.codes) && dimInfo.codes.length > 0))) {
+        populatedDimensions.add(dim);
+      }
+    }
+    dbScope = _rowScopeFromResolved(rightProbe, resolvedDb);
+  }
+
+  const scopeRequests = extractScopeRequests(serviceName || resource, req, populatedDimensions);
   const evaluation = await engine.evaluate({
     req,
     resource,
@@ -601,10 +690,26 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
 }
 
 /**
- * The row filter of the caller's effective DB RoleScope / UserScope rows (scan finding #5): per dimension the codes
- * the caller is limited to, or null when there is no limit (no rows, a "*" row, or the Admin role). Recorded on the
- * request user for srv/auth/scope.js; readers already drop REVOKED and expired rows.
+ * Computes clamped DB row filter from `resolveDbScope` output (never returning null when `explicitlyRevoked` is true).
  */
+function _rowScopeFromResolved(effectiveRoles, resolvedDb) {
+  if (Array.isArray(effectiveRoles) && effectiveRoles.includes('Admin')) return null;
+  if (!resolvedDb || !resolvedDb.dimensions) return null;
+  const dims = resolvedDb.dimensions;
+  const limitDim = (dim) => {
+    const info = dims[dim];
+    if (!info) return null;
+    if (info.explicitlyRevoked) return [];
+    if (info.unrestricted) return null;
+    return Array.isArray(info.codes) ? info.codes : null;
+  };
+  return {
+    plants: limitDim('PLANT'),
+    warehouses: limitDim('WAREHOUSE'),
+    dimensions: dims
+  };
+}
+
 function _rowScope(mappedDbRoles, rows) {
   if (mappedDbRoles.includes('Admin')) return null;
   const codes = { PLANT: new Set(), WAREHOUSE: new Set() };
@@ -673,6 +778,77 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
 
   setDbScope(req.user, evaluation.dbScope);
   return evaluation;
+}
+
+function _rowMatchesAllowed(row, allowedByDim) {
+  if (!row || typeof row !== 'object') return true;
+  for (const [dim, allowedList] of Object.entries(allowedByDim)) {
+    if (!Array.isArray(allowedList)) continue;
+    const fieldSet = DIMENSION_FIELD_NAMES[dim];
+    if (!fieldSet) continue;
+    const foundValues = new Set();
+    _extractDataFieldValues(row, fieldSet, foundValues, 0);
+    if (foundValues.size === 0) continue;
+    for (const v of foundValues) {
+      const ok = allowedList.some((pat) => {
+        if (pat === '*') return true;
+        if (pat.includes('..')) {
+          const [low, high] = pat.split('..');
+          return v >= low && v <= high;
+        }
+        if (pat.includes('*')) {
+          const esc = pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+          return new RegExp(`^${esc}$`).test(v);
+        }
+        return v === pat;
+      });
+      if (!ok) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Post-handler result scope filter enforcing DB-derived org bounds across MM/SD/LE/WM/PM read responses.
+ */
+function filterCapResultByScope({ srv, req, result } = {}) {
+  if (result === null || result === undefined || typeof result !== 'object') return result;
+  const user = req && req.user;
+  if (!user || (typeof user.is === 'function' && user.is('Admin'))) return result;
+
+  const { getDbScope, getDbDimensionScope } = require('../dbScopeContext');
+  const serviceName = _shortName((srv && srv.name) || (req && req.target && req.target._service && req.target._service.name));
+  const dims = SERVICE_ORG_DIMENSIONS[serviceName];
+  if (!dims || dims.length === 0) return result;
+
+  const baseDb = getDbScope(user);
+  const allowedByDim = {};
+  let hasAnyLimit = false;
+  for (const dim of dims) {
+    let list = getDbDimensionScope(user, dim);
+    if (list === null && dim === 'PLANT' && baseDb && Array.isArray(baseDb.plants)) list = baseDb.plants;
+    if (list === null && dim === 'WAREHOUSE' && baseDb && Array.isArray(baseDb.warehouses)) list = baseDb.warehouses;
+    if (Array.isArray(list)) {
+      allowedByDim[dim] = list;
+      hasAnyLimit = true;
+    }
+  }
+  if (!hasAnyLimit) return result;
+
+  if (Array.isArray(result)) {
+    return result.filter((row) => _rowMatchesAllowed(row, allowedByDim));
+  }
+  if (Array.isArray(result.items)) {
+    const filtered = result.items.filter((row) => _rowMatchesAllowed(row, allowedByDim));
+    return { ...result, items: filtered, ...(typeof result.totalCount === 'number' ? { totalCount: filtered.length } : {}) };
+  }
+  if (Array.isArray(result.value)) {
+    return { ...result, value: result.value.filter((row) => _rowMatchesAllowed(row, allowedByDim)) };
+  }
+  if (!_rowMatchesAllowed(result, allowedByDim)) {
+    return _rejectCapOrExpress(req, null, 403, 'Access denied by authorization scope');
+  }
+  return result;
 }
 
 /**
@@ -782,40 +958,38 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
       try {
         await prepareAuthorizationDatabase(targetDb);
         const readers = _buildDbReaders(targetDb, targetCache);
-        const dirRow = await readers.readSapUserDirectory(identity.principalId);
+        const resolvedPrincipal = await readers.resolvePrincipalAlias(identity, req.user);
+        const dirRow = await readers.readSapUserDirectory(resolvedPrincipal);
         if (isSapUserLifecycleBlocked(dirRow)) {
           blockedStatus = String(dirRow.directoryStatus || 'LOCKED').toUpperCase();
           effectiveRoles = [];
           nextAttr.Plant = [];
           nextAttr.WarehouseNumber = [];
+          nextAttr.PmNotificationTypes = [];
+          nextAttr.PmNotificationTypesCheck = 'OK';
         } else {
-          effectiveRoles = _withImpliedRoles(await readEffectiveUserRoles(targetDb, identity.principalId, targetCache));
+          effectiveRoles = _withImpliedRoles(await readEffectiveUserRoles(targetDb, resolvedPrincipal, targetCache));
           if (effectiveRoles.length > 0 && !effectiveRoles.includes('Admin')) {
-            const [roleScopeRows, userScopeRows] = await Promise.all([
-              readers.readRoleScopes(effectiveRoles),
-              readers.readUserScopes(identity.principalId)
-            ]);
-            const allScopeRows = [...(roleScopeRows || []), ...(userScopeRows || [])];
-            const plantSet = new Set();
-            const whSet = new Set();
-            let hasPlantRow = false;
-            let hasWhRow = false;
-            for (const row of allScopeRows) {
-              const dim = String((row && row.dimension) || '').trim().toUpperCase();
-              const code = String((row && row.code) || '').trim().toUpperCase();
-              if (dim === 'PLANT' && code) {
-                hasPlantRow = true;
-                plantSet.add(code);
-              } else if (dim === 'WAREHOUSE' && code) {
-                hasWhRow = true;
-                whSet.add(code);
+            const resolvedDb = await resolveDbScope({
+              roles: effectiveRoles,
+              principalId: resolvedPrincipal,
+              readRoleScopes: readers.readRoleScopes,
+              readUserScopes: readers.readUserScopes
+            });
+            const plantInfo = resolvedDb.dimensions && resolvedDb.dimensions.PLANT;
+            const whInfo = resolvedDb.dimensions && resolvedDb.dimensions.WAREHOUSE;
+            const pmInfo = resolvedDb.dimensions && resolvedDb.dimensions.PM_NOTIF_TYPE;
+            if (plantInfo) {
+              nextAttr.Plant = plantInfo.explicitlyRevoked ? [] : (plantInfo.unrestricted ? ['*'] : plantInfo.codes);
+            }
+            if (whInfo) {
+              nextAttr.WarehouseNumber = whInfo.explicitlyRevoked ? [] : (whInfo.unrestricted ? ['*'] : whInfo.codes);
+            }
+            if (pmInfo) {
+              if (!pmInfo.unrestricted) {
+                nextAttr.PmNotificationTypes = pmInfo.codes;
+                nextAttr.PmNotificationTypesCheck = 'OK';
               }
-            }
-            if (hasPlantRow) {
-              nextAttr.Plant = plantSet.has('*') ? ['*'] : [...plantSet].sort();
-            }
-            if (hasWhRow) {
-              nextAttr.WarehouseNumber = whSet.has('*') ? ['*'] : [...whSet].sort();
             }
           }
         }
@@ -856,6 +1030,7 @@ module.exports = {
   extractScopeRequests,
   resolveCapOperation,
   authorizeCapRequest,
+  filterCapResultByScope,
   authorizeExpressRequest,
   installCapDbAuthorization
 };

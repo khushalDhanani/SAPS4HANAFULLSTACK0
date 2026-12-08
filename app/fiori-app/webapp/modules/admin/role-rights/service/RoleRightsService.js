@@ -148,6 +148,23 @@ sap.ui.define([
 
         triggerSapSync: function (oPayload) {
             return this.getClient().post(BASE_URL + "/triggerSapSync", oPayload || { mode: "full" });
+        },
+
+        getSapSyncRuns: function (iTop) {
+            var nTop = iTop || 25;
+            return this.getClient().get(BASE_URL + "/SapSyncRuns?$orderby=startedAt%20desc&$top=" + nTop).then(unwrap);
+        },
+
+        getPrincipalIdentities: function () {
+            return this.getClient().get(BASE_URL + "/PrincipalIdentityMaps?$orderby=sapUsername&$top=500").then(unwrap);
+        },
+
+        reconcilePrincipalIdentity: function (oPayload) {
+            return this.getClient().post(BASE_URL + "/reconcilePrincipalIdentity", oPayload);
+        },
+
+        revokePrincipalIdentity: function (oPayload) {
+            return this.getClient().post(BASE_URL + "/revokePrincipalIdentity", oPayload);
         }
     };
 

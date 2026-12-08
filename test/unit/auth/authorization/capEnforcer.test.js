@@ -99,8 +99,8 @@ describe('srv/auth/authorization/capEnforcer', () => {
     expect(resolveCapOperation(umSrv, { event: 'lockUser' })).toEqual({
       exempt: false,
       serviceName: 'UserManagementService',
-      resource: 'UserManagementService',
-      operation: 'read'
+      resource: 'UserManagementService.lockUser',
+      operation: 'execute'
     });
     expect(resolveCapOperation(umSrv, { event: 'newDangerousAction' })).toEqual({
       exempt: false,

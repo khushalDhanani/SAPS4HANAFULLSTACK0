@@ -58,25 +58,57 @@ describe('srv/auth/authorization/scopeResolver', () => {
       reason: 'UNRESTRICTED_PLANT'
     });
 
+    // Manual UserScope rows intersect with (clamp <=) RoleScope / SAP_SYNC ceilings rather than widening them
     const clerkDb = await resolveDbScope({
       roles: ['WarehouseClerk'],
       principalId: 'uuid-2',
       readRoleScopes: async () => [
-        { dimension: 'PLANT', code: '1120' },
-        { dimension: 'WAREHOUSE', code: 'w01' }
+        { role_code: 'WarehouseClerk', dimension: 'PLANT', code: '1120' },
+        { role_code: 'WarehouseClerk', dimension: 'WAREHOUSE', code: 'w01' }
       ],
       readUserScopes: async () => [
         { dimension: 'PLANT', code: '*' },
         { dimension: 'WAREHOUSE', code: 'W12' }
       ]
     });
-    expect(clerkDb).toEqual({
-      plants: ['*'],
-      plantsUnrestricted: true,
-      warehouses: ['W01', 'W12'],
+    expect(clerkDb).toMatchObject({
+      plants: ['1120'],
+      plantsUnrestricted: false,
+      warehouses: [],
       warehousesUnrestricted: false,
       source: 'database'
     });
+
+    // Manually revoking the last UserScope fails closed (`explicitlyRevoked: true`, `codes: []`)
+    const revokedDb = await resolveDbScope({
+      roles: ['WarehouseClerk'],
+      principalId: 'uuid-revoked',
+      readRoleScopes: async () => [],
+      readUserScopes: async () => [
+        { dimension: 'PLANT', code: '1120', source: 'SAP_SYNC', status: 'REVOKED', revokedBy: 'KHUSHAL' }
+      ]
+    });
+    expect(revokedDb.plants).toEqual([]);
+    expect(revokedDb.plantsUnrestricted).toBe(false);
+    expect(revokedDb.dimensions.PLANT).toEqual({
+      codes: [],
+      unrestricted: false,
+      explicitlyRevoked: true
+    });
+
+    // F4 per-role binding: SalesManager PLANT:* must not leak into WarehouseClerk matched action
+    const f4Clerk = await resolveDbScope({
+      roles: ['SalesManager', 'WarehouseClerk'],
+      matchedRoles: ['WarehouseClerk'],
+      principalId: 'uuid-f4',
+      readRoleScopes: async () => [],
+      readUserScopes: async () => [
+        { role_code: 'SalesManager', dimension: 'PLANT', code: '*', source: 'SAP_SYNC', status: 'ACTIVE' },
+        { role_code: 'WarehouseClerk', dimension: 'PLANT', code: '1120', source: 'SAP_SYNC', status: 'ACTIVE' }
+      ]
+    });
+    expect(f4Clerk.plants).toEqual(['1120']);
+    expect(f4Clerk.plantsUnrestricted).toBe(false);
   });
 
   test('evaluates scope access fail-closed across valid, missing, and unknown inputs', () => {

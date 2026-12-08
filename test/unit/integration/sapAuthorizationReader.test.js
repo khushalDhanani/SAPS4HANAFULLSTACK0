@@ -69,7 +69,11 @@ describe('srv/integration/s4hana/admin/SapAuthorizationReader', () => {
     expect(roles.get('JSMITH').map((r) => r.name)).toEqual(['Z_COMP_WM', 'Z_SD_DISPATCH']);
 
     const scopes = await reader.readRoleOrgScopesViaRfc(['Z_SD_DISPATCH']);
-    expect(scopes.get('Z_SD_DISPATCH')).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'] });
+    expect(scopes.get('Z_SD_DISPATCH')).toEqual({
+      plants: ['1120', '1130'],
+      warehouses: ['W01'],
+      dimensions: { PLANT: ['1120', '1130'], WAREHOUSE: ['W01'] }
+    });
     expect(readCalls.some((c) => c.table === 'USR02')).toBe(true);
   });
 

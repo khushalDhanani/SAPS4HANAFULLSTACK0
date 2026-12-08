@@ -30,8 +30,30 @@ const DEFAULT_HTTP_CONCURRENCY = Math.min(20, Math.max(1, Number(process.env.SAP
 const DEFAULT_RETRY_DELAYS_MS = [250, 750];
 const MAX_TABLE_CALLS = 10000;
 
-const PLANT_PATTERN = /^[A-Z0-9]{1,4}$/;
-const WAREHOUSE_PATTERN = /^[A-Z0-9]{1,3}$/;
+const PLANT_PATTERN = /^[A-Z0-9*]{1,4}$/;
+const WAREHOUSE_PATTERN = /^[A-Z0-9*]{1,3}$/;
+const ORG_VALUE_PATTERN = /^[A-Z0-9_*./-]{1,20}$/;
+
+const AGR1252_VARBL_TO_DIMENSION = Object.freeze({
+  '$WERKS': 'PLANT',
+  '$LGNUM': 'WAREHOUSE',
+  '$BUKRS': 'COMPANY_CODE',
+  '$EKORG': 'PURCH_ORG',
+  '$EKGRP': 'PURCH_GROUP',
+  '$VKORG': 'SALES_ORG',
+  '$VTWEG': 'DIST_CHANNEL',
+  '$SPART': 'DIVISION',
+  '$VSTEL': 'SHIPPING_POINT',
+  '$SWERK': 'MAINT_PLANT',
+  '$IWERK': 'WORK_PLANT'
+});
+
+const TRACKED_AUTH_OBJECTS = Object.freeze([
+  'M_BEST_BSA', 'M_BEST_EKO', 'M_BEST_WRK', 'M_BEST_EKG', 'M_BANF_BSA',
+  'V_VBAK_AAT', 'V_VBAK_VKO', 'V_VBRK_VKO', 'V_VBRK_FKA', 'V_LIKP_VST',
+  'L_LGNUM', 'L_TCODE', 'I_QMEL', 'I_AUART', 'I_SWERK', 'I_IWERK',
+  'S_TCODE', 'S_SERVICE', 'S_USER_GRP', 'S_ADMI_FCD', 'RSAU_LOG'
+]);
 
 function sleep(ms) {
   if (!ms || ms <= 0) return Promise.resolve();
@@ -44,9 +66,56 @@ function sleep(ms) {
 function isTransientError(err) {
   const status = Number(err && (err.status || err.statusCode || err.response?.status));
   if ([429, 502, 503, 504].includes(status)) return true;
-  const code = String((err && err.code) || '').toUpperCase();
-  if (['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'EAI_AGAIN', 'RFC_TIMEOUT'].includes(code)) return true;
+  const code = String((err && (err.code || err.key || err.name)) || '').toUpperCase();
+  if ([
+    'ETIMEDOUT',
+    'ECONNRESET',
+    'ECONNREFUSED',
+    'EAI_AGAIN',
+    'RFC_TIMEOUT',
+    'RFC_COMMUNICATION_FAILURE',
+    'RFC_ABAP_RUNTIME_FAILURE'
+  ].includes(code)) {
+    return true;
+  }
   return Boolean(err && err.timedOut === true);
+}
+
+function expandAgrRangeOrPattern(dimension, lowRaw, highRaw) {
+  const low = String(lowRaw || '').trim().toUpperCase();
+  const high = String(highRaw || '').trim().toUpperCase();
+  if (!low || low === "''") return [];
+  if (low === '*') return ['*'];
+
+  const isValidCode = (val) => {
+    if (dimension === 'PLANT') return PLANT_PATTERN.test(val);
+    if (dimension === 'WAREHOUSE') return WAREHOUSE_PATTERN.test(val);
+    return ORG_VALUE_PATTERN.test(val);
+  };
+
+  if (!high || high === low) {
+    return isValidCode(low) ? [low] : [];
+  }
+
+  // Expand bounded numeric ranges cleanly (e.g. 1110..1130 -> up to 50 values)
+  if (/^\d+$/.test(low) && /^\d+$/.test(high) && low.length === high.length) {
+    const start = Number(low);
+    const end = Number(high);
+    if (Number.isInteger(start) && Number.isInteger(end) && end >= start && (end - start) <= 50) {
+      const expanded = [];
+      for (let n = start; n <= end; n += 1) {
+        const val = String(n).padStart(low.length, '0');
+        if (isValidCode(val)) expanded.push(val);
+      }
+      if (expanded.length > 0) return expanded;
+    }
+  }
+
+  const bounds = `${low}..${high}`;
+  if (bounds.length <= 20 && ORG_VALUE_PATTERN.test(low) && ORG_VALUE_PATTERN.test(high)) {
+    return [bounds];
+  }
+  return [low, high].filter(isValidCode);
 }
 
 async function withRetries(fn, { retryDelays = DEFAULT_RETRY_DELAYS_MS } = {}) {
@@ -151,58 +220,89 @@ class SapAuthorizationReader {
   }
 
   /**
-   * Reads USR02 (named non-hash columns only) and USER_ADDR full names via RFC_READ_TABLE.
-   * When 1..25 usernames are passed (incremental USH02 delta), filters SAP directly via OR batches.
+   * Reads USR02 (named non-hash columns only), USER_ADDR full names, and optional UST04 profiles.
+   * Batches OR WHERE clauses in chunks of <=25 when explicit usernames are supplied.
    */
   async readAllUsersViaRfc({ usernames = [] } = {}) {
     const usr02Fields = ['BNAME', 'USTYP', 'UFLAG', 'GLTGV', 'GLTGB', 'TRDAT', 'LTIME'];
-    const where = Array.isArray(usernames) && usernames.length > 0 && usernames.length <= 25
-      ? buildOrWhere('BNAME', usernames)
-      : [];
-    const [usrRows, addrRows] = await Promise.all([
-      readPagedTable(this._rfc, {
-        table: 'USR02',
-        fields: usr02Fields,
-        where,
-        pageSize: this._pageSize,
-        getSorted: true,
-        retryDelays: this._retryDelays
-      }),
-      readPagedTable(this._rfc, {
-        table: 'USER_ADDR',
-        fields: ['BNAME', 'NAME_TEXTC'],
-        where,
-        pageSize: this._pageSize,
-        getSorted: true,
-        retryDelays: this._retryDelays
-      }).catch((err) => {
-        LOG.warn('USER_ADDR read failed; continuing without full names:', err.message);
-        return [];
-      })
-    ]);
+    const cleanNames = Array.isArray(usernames) ? [...new Set(usernames.map((u) => String(u || '').trim().toUpperCase()).filter(Boolean))] : [];
+    const batches = cleanNames.length > 0
+      ? Array.from({ length: Math.ceil(cleanNames.length / 25) }, (_, idx) => cleanNames.slice(idx * 25, (idx + 1) * 25))
+      : [null];
+
+    const usrRows = [];
+    const addrRows = [];
+    const profileRows = [];
+    for (const batch of batches) {
+      const where = batch ? buildOrWhere('BNAME', batch) : [];
+      const [uRows, aRows, pRows] = await Promise.all([
+        readPagedTable(this._rfc, {
+          table: 'USR02',
+          fields: usr02Fields,
+          where,
+          pageSize: this._pageSize,
+          getSorted: true,
+          retryDelays: this._retryDelays
+        }),
+        readPagedTable(this._rfc, {
+          table: 'USER_ADDR',
+          fields: ['BNAME', 'NAME_TEXTC'],
+          where,
+          pageSize: this._pageSize,
+          getSorted: true,
+          retryDelays: this._retryDelays
+        }).catch((err) => {
+          LOG.warn('USER_ADDR read failed; continuing without full names:', err.message);
+          return [];
+        }),
+        readPagedTable(this._rfc, {
+          table: 'UST04',
+          fields: ['BNAME', 'PROFN'],
+          where,
+          pageSize: this._pageSize,
+          getSorted: true,
+          retryDelays: this._retryDelays
+        }).catch(() => [])
+      ]);
+      usrRows.push(...(uRows || []));
+      addrRows.push(...(aRows || []));
+      profileRows.push(...(pRows || []));
+    }
 
     const nameMap = new Map();
-    for (const row of addrRows || []) {
+    for (const row of addrRows) {
       const bname = String(row.BNAME || '').trim().toUpperCase();
       if (bname) nameMap.set(bname, String(row.NAME_TEXTC || '').trim());
     }
 
+    const profileMap = new Map();
+    for (const row of profileRows) {
+      const bname = String(row.BNAME || '').trim().toUpperCase();
+      const profn = String(row.PROFN || '').trim().toUpperCase();
+      if (!bname || !profn) continue;
+      if (!profileMap.has(bname)) profileMap.set(bname, new Set());
+      profileMap.get(bname).add(profn);
+    }
+
     const users = [];
     const seen = new Set();
-    for (const row of usrRows || []) {
+    for (const row of usrRows) {
       const username = String(row.BNAME || '').trim().toUpperCase();
       if (!username || seen.has(username)) continue;
       seen.add(username);
       const uflag = Number(row.UFLAG) || 0;
+      const profiles = profileMap.has(username) ? [...profileMap.get(username)].sort() : [];
       users.push({
         username,
         fullName: nameMap.get(username) || '',
+        email: '',
         userType: String(row.USTYP || '').trim().toUpperCase(),
         uflag,
         isLocked: uflag !== 0,
         validFrom: String(row.GLTGV || '').trim(),
         validTo: String(row.GLTGB || '').trim(),
         lastLogonDate: String(row.TRDAT || '').trim(),
+        profiles,
         lifecycleVerified: true
       });
     }
@@ -212,7 +312,7 @@ class SapAuthorizationReader {
   /**
    * Reads incremental USH02 user-master change records after the given cursor.
    */
-  async readUserMasterDeltaViaRfc(cursor = null) {
+  async readUserMasterDeltaViaRfc(cursor = null, options = {}) {
     const rfcAdapter = {
       readTable: (table, fields, where, rowCount, rowSkips, getSorted) =>
         withRetries(
@@ -220,59 +320,78 @@ class SapAuthorizationReader {
           { retryDelays: this._retryDelays }
         )
     };
-    return readUSH02(rfcAdapter, cursor);
+    return readUSH02(rfcAdapter, cursor, options);
   }
 
   /**
-   * Reads active PFCG user-role assignments (`AGR_USERS`) and expands composite roles (`AGR_AGRS`) best-effort.
-   * Rows with `EXCLUDE = 'X'` are ignored cleanly.
+   * Reads active PFCG user-role assignments (`AGR_USERS`) and expands composite roles (`AGR_AGRS`) transitively.
+   * Fails closed on AGR_AGRS errors so partial composite expansion never silently drops roles.
    */
   async readUserRolesViaRfc({ usernames = [] } = {}) {
     const rolesByUser = new Map();
     const fields = ['UNAME', 'AGR_NAME', 'FROM_DAT', 'TO_DAT', 'EXCLUDE'];
+    const cleanNames = Array.isArray(usernames) ? [...new Set(usernames.map((u) => String(u || '').trim().toUpperCase()).filter(Boolean))] : [];
 
-    let agrUserRows = [];
-    if (Array.isArray(usernames) && usernames.length > 0 && usernames.length <= 25) {
-      const where = buildOrWhere('UNAME', usernames);
-      agrUserRows = await readPagedTable(this._rfc, {
-        table: 'AGR_USERS',
-        fields,
-        where,
-        pageSize: this._pageSize,
-        getSorted: true,
-        retryDelays: this._retryDelays
-      });
+    const agrUserRows = [];
+    if (cleanNames.length > 0) {
+      for (let i = 0; i < cleanNames.length; i += 25) {
+        const batch = cleanNames.slice(i, i + 25);
+        const batchRows = await readPagedTable(this._rfc, {
+          table: 'AGR_USERS',
+          fields,
+          where: buildOrWhere('UNAME', batch),
+          pageSize: this._pageSize,
+          getSorted: true,
+          retryDelays: this._retryDelays
+        });
+        agrUserRows.push(...(batchRows || []));
+      }
     } else {
-      agrUserRows = await readPagedTable(this._rfc, {
+      const rows = await readPagedTable(this._rfc, {
         table: 'AGR_USERS',
         fields,
         pageSize: this._pageSize,
         getSorted: true,
         retryDelays: this._retryDelays
       });
+      agrUserRows.push(...(rows || []));
     }
 
     const compositeChildren = new Map();
-    try {
-      const compRows = await readPagedTable(this._rfc, {
-        table: 'AGR_AGRS',
-        fields: ['AGR_NAME', 'CHILD_AGR'],
-        pageSize: this._pageSize,
-        getSorted: true,
-        retryDelays: this._retryDelays
-      });
-      for (const row of compRows || []) {
-        const parent = String(row.AGR_NAME || '').trim().toUpperCase();
-        const child = String(row.CHILD_AGR || '').trim().toUpperCase();
-        if (!parent || !child) continue;
-        if (!compositeChildren.has(parent)) compositeChildren.set(parent, []);
-        compositeChildren.get(parent).push(child);
-      }
-    } catch (err) {
-      LOG.warn('AGR_AGRS composite role expansion unavailable; using direct AGR_USERS rows:', err.message);
+    const compRows = await readPagedTable(this._rfc, {
+      table: 'AGR_AGRS',
+      fields: ['AGR_NAME', 'CHILD_AGR'],
+      pageSize: this._pageSize,
+      getSorted: true,
+      retryDelays: this._retryDelays
+    });
+    for (const row of compRows || []) {
+      const parent = String(row.AGR_NAME || '').trim().toUpperCase();
+      const child = String(row.CHILD_AGR || '').trim().toUpperCase();
+      if (!parent || !child) continue;
+      if (!compositeChildren.has(parent)) compositeChildren.set(parent, []);
+      compositeChildren.get(parent).push(child);
     }
 
-    for (const row of agrUserRows || []) {
+    const expandTransitiveChildren = (rootRole) => {
+      const expanded = [];
+      const visited = new Set([rootRole]);
+      const queue = [{ name: rootRole, depth: 0 }];
+      while (queue.length > 0) {
+        const { name, depth } = queue.shift();
+        if (depth >= 10) continue;
+        const directChildren = compositeChildren.get(name) || [];
+        for (const child of directChildren) {
+          if (visited.has(child)) continue;
+          visited.add(child);
+          expanded.push(child);
+          queue.push({ name: child, depth: depth + 1 });
+        }
+      }
+      return expanded;
+    };
+
+    for (const row of agrUserRows) {
       if (String(row.EXCLUDE || '').trim().toUpperCase() === 'X') continue;
       const uname = String(row.UNAME || '').trim().toUpperCase();
       const agrName = String(row.AGR_NAME || '').trim().toUpperCase();
@@ -281,19 +400,18 @@ class SapAuthorizationReader {
       const baseEntry = {
         name: agrName,
         validFrom: String(row.FROM_DAT || '').trim(),
-        validTo: String(row.TO_DAT || '').trim()
+        validTo: String(row.TO_DAT || '').trim(),
+        viaComposite: ''
       };
       rolesByUser.get(uname).push(baseEntry);
 
-      const children = compositeChildren.get(agrName);
-      if (children) {
-        for (const childAgr of children) {
-          rolesByUser.get(uname).push({
-            name: childAgr,
-            validFrom: baseEntry.validFrom,
-            validTo: baseEntry.validTo
-          });
-        }
+      for (const childAgr of expandTransitiveChildren(agrName)) {
+        rolesByUser.get(uname).push({
+          name: childAgr,
+          validFrom: baseEntry.validFrom,
+          validTo: baseEntry.validTo,
+          viaComposite: agrName
+        });
       }
     }
 
@@ -301,13 +419,79 @@ class SapAuthorizationReader {
   }
 
   /**
-   * Reads `AGR_1252` organizational levels (`$WERKS`, `$LGNUM`) per SAP role.
-   * Returns `Map<roleNameUpper, { plants: string[], warehouses: string[] }>`.
+   * Reads `AGR_1251` authorization objects/fields/values and optional `AGR_TCODES` menus for SAP single roles.
+   */
+  async readRoleCapabilitiesViaRfc(roleNames = []) {
+    const cleanRoles = [...new Set((roleNames || []).map((r) => String(r || '').trim().toUpperCase()).filter(Boolean))];
+    const capMap = new Map();
+    for (const role of cleanRoles) {
+      capMap.set(role, { entries: [], tcodes: [] });
+    }
+    if (cleanRoles.length === 0) return capMap;
+
+    const authObjWhere = buildOrWhere('OBJECT', TRACKED_AUTH_OBJECTS);
+    for (let i = 0; i < cleanRoles.length; i += 20) {
+      const batch = cleanRoles.slice(i, i + 20);
+      const roleWhere = buildOrWhere('AGR_NAME', batch);
+      const combinedWhere = roleWhere.concat(['AND'], authObjWhere);
+      const [authRows, tcodeRows] = await Promise.all([
+        readPagedTable(this._rfc, {
+          table: 'AGR_1251',
+          fields: ['AGR_NAME', 'OBJECT', 'AUTH', 'FIELD', 'LOW', 'HIGH', 'DELETED'],
+          where: combinedWhere,
+          pageSize: this._pageSize,
+          getSorted: true,
+          retryDelays: this._retryDelays
+        }),
+        readPagedTable(this._rfc, {
+          table: 'AGR_TCODES',
+          fields: ['AGR_NAME', 'TCODE', 'EXCLUDE'],
+          where: roleWhere,
+          pageSize: this._pageSize,
+          getSorted: true,
+          retryDelays: this._retryDelays
+        }).catch(() => [])
+      ]);
+
+      for (const r of authRows || []) {
+        if (String(r.DELETED || '').trim().toUpperCase() === 'X') continue;
+        const role = String(r.AGR_NAME || '').trim().toUpperCase();
+        if (!role || !capMap.has(role)) continue;
+        capMap.get(role).entries.push({
+          object: String(r.OBJECT || '').trim().toUpperCase(),
+          auth: String(r.AUTH || '').trim().toUpperCase(),
+          field: String(r.FIELD || '').trim().toUpperCase(),
+          low: String(r.LOW || '').trim(),
+          high: String(r.HIGH || '').trim()
+        });
+      }
+
+      for (const t of tcodeRows || []) {
+        if (String(t.EXCLUDE || '').trim().toUpperCase() === 'X') continue;
+        const role = String(t.AGR_NAME || '').trim().toUpperCase();
+        const tcode = String(t.TCODE || '').trim().toUpperCase();
+        if (role && tcode && capMap.has(role) && !capMap.get(role).tcodes.includes(tcode)) {
+          capMap.get(role).tcodes.push(tcode);
+        }
+      }
+    }
+
+    return capMap;
+  }
+
+  /**
+   * Reads `AGR_1252` organizational levels (`$WERKS`, `$LGNUM`, `$BUKRS`, `$EKORG`, `$EKGRP`,
+   * `$VKORG`, `$VTWEG`, `$SPART`, `$VSTEL`, `$SWERK`, `$IWERK`) per SAP role, honoring `HIGH` ranges
+   * and wildcards. Initializes an empty entry for every queried role so empty AGR_1252 never falls back to JSON.
    */
   async readRoleOrgScopesViaRfc(roleNames = []) {
     const cleanRoles = [...new Set((roleNames || []).map((r) => String(r || '').trim().toUpperCase()).filter(Boolean))];
     const scopeMap = new Map();
     if (cleanRoles.length === 0) return scopeMap;
+
+    const emptyBucket = () => Object.fromEntries(Object.values(AGR1252_VARBL_TO_DIMENSION).map((dim) => [dim, new Set()]));
+    const temp = new Map();
+    for (const role of cleanRoles) temp.set(role, emptyBucket());
 
     const rows = [];
     for (let i = 0; i < cleanRoles.length; i += 20) {
@@ -323,27 +507,28 @@ class SapAuthorizationReader {
       rows.push(...batchRows);
     }
 
-    const temp = new Map();
     for (const r of rows) {
       const role = String(r.AGR_NAME || '').trim().toUpperCase();
       const varbl = String(r.VARBL || '').trim().toUpperCase();
-      const low = String(r.LOW || '').trim().toUpperCase();
-      if (!role || !low) continue;
-      if (!temp.has(role)) temp.set(role, { plants: new Set(), warehouses: new Set() });
+      const dim = AGR1252_VARBL_TO_DIMENSION[varbl];
+      if (!role || !dim) continue;
+      if (!temp.has(role)) temp.set(role, emptyBucket());
       const bucket = temp.get(role);
-
-      if (varbl === '$WERKS' && (low === '*' || PLANT_PATTERN.test(low))) {
-        bucket.plants.add(low);
-      } else if (varbl === '$LGNUM' && (low === '*' || WAREHOUSE_PATTERN.test(low))) {
-        bucket.warehouses.add(low);
-      }
+      const codes = expandAgrRangeOrPattern(dim, r.LOW, r.HIGH);
+      for (const code of codes) bucket[dim].add(code);
     }
 
     const collapse = (set) => (set.has('*') ? ['*'] : [...set].sort());
     for (const [role, bucket] of temp.entries()) {
+      const dimensions = {};
+      for (const dim of Object.values(AGR1252_VARBL_TO_DIMENSION)) {
+        const vals = collapse(bucket[dim]);
+        if (vals.length > 0) dimensions[dim] = vals;
+      }
       scopeMap.set(role, {
-        plants: collapse(bucket.plants),
-        warehouses: collapse(bucket.warehouses)
+        plants: collapse(bucket.PLANT),
+        warehouses: collapse(bucket.WAREHOUSE),
+        dimensions
       });
     }
     return scopeMap;
@@ -356,7 +541,7 @@ class SapAuthorizationReader {
    */
   async readAllUsersAndRolesViaHttp({ pageSize = DEFAULT_HTTP_PAGE_SIZE } = {}) {
     const users = [];
-    for (let skip = 0; skip < 10000; skip += pageSize) {
+    for (let skip = 0; skip < 100000; skip += pageSize) {
       const path = `/sap/opu/odata/iwfnd/USERSERVICE/UserCollection?$select=username,firstname,lastname,fullname&$top=${pageSize}&$skip=${skip}&$format=json`;
       const resp = await withRetries(
         () => this._http.get(path, { allowSystemCredentials: true, headers: { Accept: 'application/json' } }),
@@ -418,6 +603,9 @@ module.exports = {
   DEFAULT_HTTP_PAGE_SIZE,
   DEFAULT_HTTP_CONCURRENCY,
   DEFAULT_RETRY_DELAYS_MS,
+  AGR1252_VARBL_TO_DIMENSION,
+  TRACKED_AUTH_OBJECTS,
+  expandAgrRangeOrPattern,
   formatODataDateToYmd,
   buildOrWhere,
   readPagedTable,

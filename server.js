@@ -18,7 +18,7 @@ require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
-const { authorizeCapRequest, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
+const { authorizeCapRequest, filterCapResultByScope, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
@@ -101,8 +101,8 @@ cds.on('bootstrap', (app) => {
     app.get('/health', (req, res) => {
         res.set('Cache-Control', 'no-store').status(200).json({ status: 'UP' });
     });
-    // /health/live, /health/ready and /health/dependencies; /health above stays as the process-level check.
-    require('./srv/common/health').registerHealth(app);
+    // /health/live, /health/ready and /health/dependencies; authenticated diagnostics mount after auth middlewares.
+    require('./srv/common/health').registerHealth(app, { includeDiagnostics: false });
 
     // Set Permissions-Policy header to eliminate Chromium 'unload is not allowed' violation warnings
     app.use((req, res, next) => {
@@ -138,6 +138,9 @@ cds.on('bootstrap', (app) => {
     // session cookie must present it (srv/auth/csrf.js).
     app.use(csrf.issueCsrfToken);
     app.use(csrf.verifyCsrfToken);
+
+    // Mount authenticated SAP diagnostics behind session cookie, bearer token, DB user roles, and capEnforcer.
+    require('./srv/common/health').registerHealth(app, { includePublic: false });
 
     // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
     const express = require('express');
@@ -188,6 +191,7 @@ cds.on('serving', (srv) => {
             }
             await authorizeCapRequest({ srv, req });
         });
+        srv.after('*', (results, req) => filterCapResultByScope({ srv, req, result: results }));
     });
 });
 

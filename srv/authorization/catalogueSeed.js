@@ -59,14 +59,41 @@ async function _catalogueCounts(tx, defs) {
   return counts;
 }
 
+async function _reconcileUpdatedCatalogue(tx, defs, rootDir) {
+  const { SELECT, INSERT, DELETE } = cds.ql;
+  const authoritativeEntries = [
+    { entity: `${NS}.Resource`, csv: 'saps4hana.authorization-Resource.csv', keyCols: ['code'], match: (e) => String(e.code || '').startsWith('AuthorizationService.') || String(e.code || '').startsWith('UserManagementService.') },
+    { entity: `${NS}.Right`, csv: 'saps4hana.authorization-Right.csv', keyCols: ['code'], match: (e) => e.code === 'UserManagementService.write' },
+    { entity: `${NS}.RightResource`, csv: 'saps4hana.authorization-RightResource.csv', keyCols: ['right_code', 'resource_code'], match: (e) => String(e.resource_code || '').startsWith('AuthorizationService.') || e.right_code === 'UserManagementService.write' },
+    { entity: `${NS}.RoleRight`, csv: 'saps4hana.authorization-RoleRight.csv', keyCols: ['role_code', 'right_code'], match: (e) => e.right_code === 'UserManagementService.write' }
+  ];
+
+  for (const spec of authoritativeEntries) {
+    const entries = parseSeedEntries(seedFilePath(rootDir, spec.csv)).filter(spec.match);
+    if (!entries.length) continue;
+    const existingRows = await tx.run(SELECT.from(defs[spec.entity]));
+    const existingKeys = new Set(
+      (existingRows || []).map((row) => spec.keyCols.map((k) => String(row[k] || '')).join('|'))
+    );
+    const missing = entries.filter((entry) => !existingKeys.has(spec.keyCols.map((k) => String(entry[k] || '')).join('|')));
+    if (missing.length > 0) {
+      await tx.run(INSERT.into(defs[spec.entity]).entries(missing));
+    }
+  }
+
+  // Enforce Decision A2 cross-module PM isolation: remove stale non-PM read rights on MaintenanceOrderService / MaintenanceNotificationService
+  await tx.run(
+    DELETE.from(defs[`${NS}.RoleRight`]).where({
+      role_code: { in: ['PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'WarehouseClerk', 'WarehouseManager'] },
+      right_code: { in: ['MaintenanceOrderService', 'MaintenanceNotificationService'] }
+    })
+  );
+}
+
 /**
  * Seeds the authorization catalogue when, and only when, all six catalogue tables are empty.
- *
- * @param {object} [options]
- * @param {object} [options.db] - connected CAP database service (default cds.db)
- * @param {string} [options.rootDir] - project (or built gen/srv) root holding srv/authorization/seed
- * @param {object} [options.logger]
- * @returns {Promise<{ seeded: boolean, reason: string, counts?: object, seededEntities?: string[] }>}
+ * Applies non-destructive, idempotent catalogue upgrades (missing new action resources + PM isolation)
+ * without overwriting custom runtime grants.
  */
 async function ensureAuthorizationCatalogueSeeded({
   db = cds.db,
@@ -83,6 +110,8 @@ async function ensureAuthorizationCatalogueSeeded({
     const empty = CATALOGUE_SEEDS.filter((seed) => before[seed.entity] === 0).map((seed) => seed.entity);
     if (empty.length > 0 && logger && typeof logger.warn === 'function') {
       logger.warn(`Authorization catalogue is partially populated; not re-seeding. Empty: ${empty.join(', ')}`);
+    } else if (empty.length === 0) {
+      await db.tx(privileged, (tx) => _reconcileUpdatedCatalogue(tx, defs, rootDir));
     }
     return { seeded: false, reason: 'CATALOGUE_PRESENT', counts: before };
   }

@@ -23,6 +23,7 @@ Admin,sdCreateSalesInquiry
 Admin,sdCreateSalesOrder
 Admin,sdReleaseInvoice
 Admin,UserManagementService
+Admin,UserManagementService.write
 Admin,wmHandlingUnitWrite
 Admin,wmLabels
 Admin,wmPackingInstructionCreate
@@ -33,8 +34,6 @@ MaintenanceUser,MaintenanceNotificationService
 MaintenanceUser,MaintenanceOrderService
 MaintenanceUser,pmCreateNotification
 PurchasingManager,AIService
-PurchasingManager,MaintenanceNotificationService
-PurchasingManager,MaintenanceOrderService
 PurchasingManager,mmCreatePurchaseOrder
 PurchasingManager,PurchaseOrderService
 SalesManager,AIService
@@ -42,8 +41,6 @@ SalesManager,CustomerInvoiceService
 SalesManager,CustomerReturnService
 SalesManager,leCreateBillingDocument
 SalesManager,leCreateDelivery
-SalesManager,MaintenanceNotificationService
-SalesManager,MaintenanceOrderService
 SalesManager,OutboundDeliveryService
 SalesManager,SalesInquiryService
 SalesManager,SalesOrderService
@@ -58,14 +55,10 @@ SalesRepresentative,CustomerInvoiceService
 SalesRepresentative,CustomerReturnService
 SalesRepresentative,leCreateBillingDocument
 SalesRepresentative,leCreateDelivery
-SalesRepresentative,MaintenanceNotificationService
-SalesRepresentative,MaintenanceOrderService
 SalesRepresentativeNoBilling,AIService
 SalesRepresentativeNoBilling,CustomerInvoiceService
 SalesRepresentativeNoBilling,CustomerReturnService
 SalesRepresentativeNoBilling,leCreateDelivery
-SalesRepresentativeNoBilling,MaintenanceNotificationService
-SalesRepresentativeNoBilling,MaintenanceOrderService
 SalesRepresentativeNoBilling,OutboundDeliveryService
 SalesRepresentativeNoBilling,SalesInquiryService
 SalesRepresentativeNoBilling,SalesOrderService
@@ -99,8 +92,6 @@ Viewer,SalesOrderService
 WarehouseClerk,AIService
 WarehouseClerk,HandlingUnitService
 WarehouseClerk,leCreateDelivery
-WarehouseClerk,MaintenanceNotificationService
-WarehouseClerk,MaintenanceOrderService
 WarehouseClerk,MibLabelService
 WarehouseClerk,OutboundDeliveryService
 WarehouseClerk,PackingInstructionService
@@ -111,8 +102,6 @@ WarehouseClerk,wmPackingInstructionCreate
 WarehouseManager,AIService
 WarehouseManager,HandlingUnitService
 WarehouseManager,leCreateDelivery
-WarehouseManager,MaintenanceNotificationService
-WarehouseManager,MaintenanceOrderService
 WarehouseManager,MibLabelService
 WarehouseManager,OutboundDeliveryService
 WarehouseManager,PackingInstructionService

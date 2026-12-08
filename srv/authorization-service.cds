@@ -24,10 +24,13 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     @readonly entity ChangeRequests as projection on auth.AuthorizationChangeRequest;
     @readonly entity SapUsers       as projection on auth.SapUserDirectory;
     @readonly entity SapSyncStates  as projection on auth.SapSyncState;
+    @readonly entity SapSyncRuns    as projection on auth.SapSyncRun;
+    @readonly entity PrincipalIdentityMaps as projection on auth.PrincipalIdentityMap;
 
     type ScopeEntry {
         dimension : String;
         code      : String;
+        roleCode  : String;
     }
 
     type DeleteResult {
@@ -129,6 +132,7 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     type UserScopeMutationResult {
         id                : UUID;
         principalId       : String;
+        role_code         : String;
         dimension         : String;
         code              : String;
         source            : String;
@@ -261,6 +265,7 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     @(requires: ['SecurityAdmin', 'BusinessAdmin'])
     action setUserScope(
         principalId : String,
+        roleCode    : String,
         dimension   : String,
         code        : String,
         source      : String,
@@ -273,6 +278,7 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     @(requires: ['SecurityAdmin', 'BusinessAdmin'])
     action removeUserScope(
         principalId : String,
+        roleCode    : String,
         dimension   : String,
         code        : String,
         id          : UUID,
@@ -291,4 +297,16 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     action rejectChangeRequest(requestId: UUID, reason: String) returns ChangeRequests;
     @(requires: 'SecurityAdmin')
     action triggerSapSync(mode: String) returns SapSyncResult;
+    @(requires: 'SecurityAdmin')
+    action reconcilePrincipalIdentity(
+        origin          : String,
+        externalSubject : String,
+        sapUsername     : String,
+        verifiedEmail   : String,
+        sapSystemId     : String,
+        sapClient       : String,
+        notes           : String
+    ) returns PrincipalIdentityMaps;
+    @(requires: 'SecurityAdmin')
+    action revokePrincipalIdentity(id: UUID, reason: String) returns DeleteResult;
 }

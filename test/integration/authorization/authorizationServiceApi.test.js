@@ -204,7 +204,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       principalId: 'uuid-test-principal',
       enforced: false,
       roles: ['PhaseCRole'],
-      scopes: [{ dimension: 'WAREHOUSE', code: 'W01' }]
+      scopes: [{ dimension: 'WAREHOUSE', code: 'W01', roleCode: '' }]
     });
 
     const validation = await asAdmin.send('validateCurrentPolicy');

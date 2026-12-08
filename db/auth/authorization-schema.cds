@@ -80,6 +80,7 @@ entity RoleScope : HybridAssignmentProvenance {
 entity UserScope : HybridAssignmentProvenance {
     key id      : UUID;
     principalId : String(255) not null;
+    role_code   : String(80) default '';  // Empty = principal restriction across roles; set = F4 per-role scope
     dimension   : String(30) not null;
     code        : String(20) not null;
 }
@@ -143,27 +144,49 @@ entity AuthorizationAuditLog {
  * non-dialog, or removed from SAP.
  */
 entity SapUserDirectory {
-    key principalId   : String(255);
-    username          : String(80) not null;
-    fullName          : String(255) default '';
-    userType          : String(10) default '';   // A=Dialog, B=System, C=Comm, S=Service, L=Reference
-    uflag             : Integer default 0;
-    isLocked          : Boolean default false;
-    validFrom         : String(20) default '';   // GLTGV YYYYMMDD
-    validTo           : String(20) default '';   // GLTGB YYYYMMDD
-    isExpired         : Boolean default false;
-    existsInSap       : Boolean default true;
-    directoryStatus   : String(30) not null default 'ACTIVE'; // ACTIVE | LOCKED | EXPIRED | NON_DIALOG | DELETED | HTTP_PARTIAL
-    lifecycleVerified : Boolean default true;
-    sapSystemId       : String(20) default '';
-    sapClient         : String(10) default '';
-    lastSapModDate    : String(14) default '';
-    syncSource        : String(20) default '';   // RFC_FULL | RFC_DELTA | HTTP_USERSERVICE
-    lastSyncedAt      : Timestamp;
+    key principalId     : String(255);
+    username            : String(80) not null;
+    fullName            : String(255) default '';
+    email               : String(255) default '';
+    userType            : String(10) default '';   // A=Dialog, B=System, C=Comm, S=Service, L=Reference
+    uflag               : Integer default 0;
+    isLocked            : Boolean default false;
+    validFrom           : String(20) default '';   // GLTGV YYYYMMDD
+    validTo             : String(20) default '';   // GLTGB YYYYMMDD
+    isExpired           : Boolean default false;
+    existsInSap         : Boolean default true;
+    directoryStatus     : String(30) not null default 'ACTIVE'; // ACTIVE | LOCKED | EXPIRED | NON_DIALOG | DELETED | HTTP_PARTIAL
+    lifecycleVerified   : Boolean default true;
+    sapSystemId         : String(20) default '';
+    sapClient           : String(10) default '';
+    sapProfiles         : String(500) default '';
+    capabilitiesSummary : LargeString default '';
+    syncWarnings        : String(500) default '';
+    lastSapModDate      : String(14) default '';
+    syncSource          : String(20) default '';   // RFC_FULL | RFC_DELTA | HTTP_USERSERVICE
+    lastSyncedAt        : Timestamp;
 }
 
 /**
- * Durable incremental cursor, retry/backoff state, and health metrics for scheduled SAP user/role sync.
+ * Reconciles external IdP / XSUAA canonical subjects (user_uuid / xs_user_id / sub / verified email)
+ * with SAP S/4HANA master usernames (BNAME) and clients.
+ */
+entity PrincipalIdentityMap {
+    key id          : UUID;
+    origin          : String(80) not null default 'xsuaa';
+    externalSubject : String(255) not null;
+    verifiedEmail   : String(255) default '';
+    sapSystemId     : String(20) default '';
+    sapClient       : String(10) default '';
+    sapUsername     : String(80) not null;
+    status          : String(30) not null default 'ACTIVE'; // ACTIVE | REVOKED
+    verifiedAt      : Timestamp;
+    verifiedBy      : String(255) default '';
+    notes           : String(255) default '';
+}
+
+/**
+ * Durable incremental cursor, distributed scheduler lease, retry/backoff state, and health metrics.
  */
 entity SapSyncState {
     key id              : String(60);            // 'sap-user-sync'
@@ -174,12 +197,36 @@ entity SapSyncState {
     lastFullSyncAt      : Timestamp;
     lastStatus          : String(30) default 'idle'; // idle | running | ok | degraded | failed
     lastTransport       : String(30) default '';     // rfc_full | rfc_delta | http_userservice | none
+    claimOwner          : String(120) default '';
+    claimExpiresAt      : Timestamp;
     consecutiveFailures : Integer default 0;
     nextRetryAt         : Timestamp;
     lastError           : String(500) default '';
     usersScanned        : Integer default 0;
     rolesSynced         : Integer default 0;
     scopesSynced        : Integer default 0;
+    capabilitiesDerived : Integer default 0;
     revokedUsers        : Integer default 0;
+    durationMs          : Integer default 0;
+}
+
+/**
+ * Immutable historical execution log for scheduled and on-demand SAP synchronization runs.
+ */
+entity SapSyncRun {
+    key id              : UUID;
+    startedAt           : Timestamp not null;
+    finishedAt          : Timestamp;
+    mode                : String(30) not null default 'auto';
+    transport           : String(30) not null default '';
+    status              : String(30) not null default 'running';
+    actor               : String(255) default '';
+    usersScanned        : Integer default 0;
+    rolesSynced         : Integer default 0;
+    scopesSynced        : Integer default 0;
+    capabilitiesDerived : Integer default 0;
+    revokedUsers        : Integer default 0;
+    warnings            : String(1000) default '';
+    errorMessage        : String(500) default '';
     durationMs          : Integer default 0;
 }

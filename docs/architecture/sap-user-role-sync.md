@@ -42,4 +42,29 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
      - `syncAllSapUsersAndRoles` preloads `Role`, `SapUserDirectory`, `UserRole`, and `UserScope` in batch queries and skips no-op SQL `UPDATE` statements for unchanged directory, role, and scope rows.
    - Administration UX (`#/admin/role-rights` → **Users** & **Scopes** tabs):
      - Typeahead `showSuggestion` suggestions on `Principal ID` inputs, one-click Inspect/Manage from **Synchronized SAP User Directory**, and client-side search + status/source filters with `Clear` and `growing` pagination across **Synchronized SAP User Directory**, **All User Role Assignments**, and **User Scopes** tables.
-   - SecurityAdmins can also trigger on-demand sync and inspect `SapUsers` / `SapSyncStates` in **Administration → Roles & Rights → Users**.
+   - SecurityAdmins can also trigger on-demand sync and inspect `SapUsers`, `SapSyncStates`, `SapSyncRuns`, `PrincipalIdentityMaps`, `capabilitiesSummary`, and `syncWarnings` in **Administration → Roles & Rights → Users**.
+
+## 2. Universal PFCG Capability Engine & Security Guarantees (`v2`, 2026-12-08)
+
+### Root Causes Identified & Resolved
+- **Capability discovery beyond role names:** Live Gateway `/iwfnd/USERSERVICE` exposes assigned role names/descriptions only (no `USR02.UFLAG`/`USTYP`/`GLTGV`/`GLTGB`, `AGR_AGRS`, `AGR_1251`, or `AGR_1252`), and `ZUSER_MENU` is unauthorized (`403 /IWFND/MED/170`). Automatic capability grants in production therefore require NW RFC (`RfcClient.readTable` with byte-offset/length slicing from `FIELDS`), failing closed on HTTP-only hosts (`RFC_REQUIRED_FOR_AUTO_GRANTS`).
+- **Least-privilege catalogue & PM isolation:** Stripped `$XSAPPNAME.Viewer` from business role templates in `xs-security.json`, isolated `MaintenanceOrderService` and `MaintenanceNotificationService` from cross-module PO/Sales/WM roles, reclassified `UserManagementService` lock/unlock/notify actions under `UserManagementService.write`, and enforced `/admin/diagnostics/sap` and `/health/diagnostic` via `capEnforcer`.
+- **Login & lifecycle safety:** Removed legacy `login.loadRoleScope()` overwrite of synced `AGR_1252` scopes and enforced `SapUserDirectory` block/expiry checks at both sign-in and middleware execution (`AUTH_SAP_ACCOUNT_BLOCKED`).
+
+### Capability Derivation (`srv/authorization/sapCapabilityMatrix.js`)
+- Evaluates `AGR_1251` per `(OBJECT, AUTH)` instance (`DELETED !== 'X'`, highest active `TO_DAT` precedence) alongside `AGR_TCODES` and resolved `AGR_AGRS` composites:
+  - **Purchasing:** `M_BEST_BSA`/`M_BEST_EKO`/`M_BEST_EKG`/`M_BEST_WRK` + `ME21N`/`ME22N` -> `PurchasingManager`.
+  - **Sales & Billing:** `V_VBAK_VKO`/`V_VBAK_AAT` + `V_VBRK_FKA`/`V_VBRK_VKO` -> `SalesManager`, `SalesRepresentative`, or `SalesRepresentativeNoBilling` (explicitly withholding billing create when `V_VBRK_*` or `VF01` is absent). `V_LIKP_VST` alone does not grant Sales access.
+  - **Warehouse & Handling Units:** `L_LGNUM` + LE/WM delivery/HU/TO objects (`V_LIKP_VST`, `S_LE_HU`/`L_HU`, `L_TA_*`, `VL32N`/`LT01`/`HU02`) -> `WarehouseManager` or `WarehouseClerk`; display-only `LX02` / QM stock inspection does not escalate.
+  - **Plant Maintenance:** `I_AUART` + `I_SWERK` -> `MaintenanceUser`; `I_QMEL`/`I_INGRP`/`I_TCODE` alone remain read-only.
+  - **Non-escalation:** `SAP_ALL`, `SAP_NEW`, and `PRIVILEGED_NON_SYNC_ROLES` (`Admin`, `SecurityAdmin`, `Auditor`, `SapLogsReader`, `UserAdmin`, `RoleAdmin`) are never auto-granted from SAP sync.
+
+### Organizational Scope Isolation, Clamping & Fail-Closed Revocation
+- **12 Org Dimensions (`AGR_1252`):** `PLANT`, `WAREHOUSE`, `COMPANY_CODE`, `PURCH_ORG`, `PURCH_GROUP`, `SALES_ORG`, `DIST_CHANNEL`, `DIVISION`, `SHIPPING_POINT`, `MAINT_PLANT`, `WORK_PLANT`, and `PM_NOTIF_TYPE` (including `LOW`/`HIGH` range expansion).
+- **Per-Role Scope Isolation (F4):** `UserScope.role_code` binds SAP-synced org scopes to the granting role; `resolveDbScope` evaluates only scopes matching active resource roles so `SalesManager` `PLANT:*` never widens `WarehouseClerk` operations.
+- **Clamping & Revocation:** Manual `UserScope` rows are intersected (`SAP_SYNC ∩ MANUAL`) and validated at write time in `scopeManagement.js` so manual grants cannot exceed the active SAP ceiling (`403`). When a dimension or role right is removed in SAP, sync writes `explicitlyRevoked = true` / revokes `UserRole` immediately (`EMPTY_SAP_SNAPSHOT_ABORTED` protects against accidental full-wipe on empty SAP responses).
+
+### XSUAA Identity Reconciliation, Distributed Lease & Rollback Strategy
+- `PrincipalIdentityMap` links external XSUAA/email subjects (`(origin, externalSubject)`) to `(sapSystemId, sapClient, sapUsername)`.
+- `SapSyncState` coordinates scheduled/manual runs via `claimOwner` / `claimExpiresAt` DB leases; every run logs immutable telemetry and counts in `SapSyncRun`.
+- **Rollback Strategy (`APP_USER_ROLE_SOURCE`):** Setting `APP_USER_ROLE_SOURCE=mapped` (the production default when unset) immediately reverts runtime role evaluation to verified XSUAA role collections without rolling back DB schema migrations. `hybrid` or `database` enables DB-authoritative `UserRole` and `PrincipalIdentityMap` evaluation once SAP NW RFC SDK and identity mappings are verified.

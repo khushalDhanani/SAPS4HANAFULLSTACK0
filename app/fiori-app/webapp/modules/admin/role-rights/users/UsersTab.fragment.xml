@@ -194,6 +194,9 @@
                 <Column width="9rem">
                     <Text text="{i18n>roleRightsColStatus}" />
                 </Column>
+                <Column minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColSapCapabilities}" />
+                </Column>
                 <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
                     <Text text="{i18n>roleRightsColSyncSource}" />
                 </Column>
@@ -213,6 +216,7 @@
                         <ObjectStatus
                             text="{roleRightsView>directoryStatus}"
                             state="{path: 'roleRightsView>directoryStatus', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>capabilitiesSummary} || ${roleRightsView>syncWarnings} || ${roleRightsView>sapProfiles} || '-' }" />
                         <Text text="{= ${roleRightsView>syncSource} || '-' }" />
                         <Text text="{= ${roleRightsView>lastSyncedAt} || '-' }" />
                         <Button
@@ -324,6 +328,115 @@
                             text="{i18n>roleRightsBtnInspect}"
                             icon="sap-icon://search"
                             press=".onInspectUserRole" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Panel headerText="{i18n>roleRightsIdentityPanelHeading}" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColExternalSubject}" />
+                <Input
+                    id="inputIdentityExternalSubject"
+                    value="{roleRightsView>/identityForm/externalSubject}"
+                    valueLiveUpdate="true"
+                    placeholder="{i18n>roleRightsExternalSubjectPlaceholder}"
+                    width="15rem" />
+                <Label text="{i18n>roleRightsColSapUsername}" />
+                <Input
+                    id="inputIdentitySapUsername"
+                    value="{roleRightsView>/identityForm/sapUsername}"
+                    valueLiveUpdate="true"
+                    placeholder="{i18n>roleRightsSapUsernamePlaceholder}"
+                    width="10rem" />
+                <Label text="{i18n>roleRightsColVerifiedEmail}" />
+                <Input
+                    id="inputIdentityEmail"
+                    value="{roleRightsView>/identityForm/verifiedEmail}"
+                    valueLiveUpdate="true"
+                    placeholder="user@company.com"
+                    width="14rem" />
+                <Button
+                    id="btnReconcileIdentity"
+                    text="{i18n>roleRightsBtnReconcileIdentity}"
+                    type="Emphasized"
+                    icon="sap-icon://chain-link"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onReconcilePrincipalIdentity" />
+            </OverflowToolbar>
+            <Table
+                id="tblPrincipalIdentities"
+                items="{roleRightsView>/principalIdentities}"
+                growing="true"
+                growingThreshold="15"
+                noDataText="{i18n>roleRightsIdentitiesEmpty}">
+                <columns>
+                    <Column width="7rem"><Text text="Origin" /></Column>
+                    <Column><Text text="{i18n>roleRightsColExternalSubject}" /></Column>
+                    <Column width="10rem"><Text text="{i18n>roleRightsColSapUsername}" /></Column>
+                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>roleRightsColVerifiedEmail}" /></Column>
+                    <Column width="7rem"><Text text="{i18n>roleRightsColStatus}" /></Column>
+                    <Column hAlign="End" width="8rem"><Text text="{i18n>roleRightsColAction}" /></Column>
+                </columns>
+                <items>
+                    <ColumnListItem>
+                        <cells>
+                            <Text text="{roleRightsView>origin}" />
+                            <Text text="{roleRightsView>externalSubject}" />
+                            <ObjectIdentifier title="{roleRightsView>sapUsername}" />
+                            <Text text="{= ${roleRightsView>verifiedEmail} || '-' }" />
+                            <ObjectStatus
+                                text="{roleRightsView>status}"
+                                state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                            <Button
+                                text="{i18n>roleRightsBtnRevoke}"
+                                type="Reject"
+                                enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; ${roleRightsView>status} === 'ACTIVE' }"
+                                press=".onRevokePrincipalIdentity" />
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </Panel>
+
+        <Table
+            id="tblSapSyncRuns"
+            items="{roleRightsView>/sapSyncRuns}"
+            growing="true"
+            growingThreshold="10"
+            noDataText="{i18n>roleRightsSapSyncRunsEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsSapSyncRunsHeading}" level="H4" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column width="12rem"><Text text="{i18n>roleRightsColLastSynced}" /></Column>
+                <Column width="8rem"><Text text="Mode" /></Column>
+                <Column width="10rem"><Text text="{i18n>roleRightsColSyncSource}" /></Column>
+                <Column width="8rem"><Text text="{i18n>roleRightsColStatus}" /></Column>
+                <Column width="6rem"><Text text="Users" /></Column>
+                <Column width="6rem"><Text text="Roles" /></Column>
+                <Column width="6rem"><Text text="Scopes" /></Column>
+                <Column width="6rem"><Text text="ms" /></Column>
+                <Column minScreenWidth="Desktop" demandPopin="true"><Text text="Warnings / Error" /></Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>startedAt}" />
+                        <Text text="{roleRightsView>mode}" />
+                        <Text text="{roleRightsView>transport}" />
+                        <ObjectStatus
+                            text="{roleRightsView>status}"
+                            state="{= ${roleRightsView>status} === 'ok' ? 'Success' : (${roleRightsView>status} === 'degraded' ? 'Warning' : 'Error') }" />
+                        <Text text="{roleRightsView>usersScanned}" />
+                        <Text text="{roleRightsView>rolesSynced}" />
+                        <Text text="{roleRightsView>scopesSynced}" />
+                        <Text text="{roleRightsView>durationMs}" />
+                        <Text text="{= ${roleRightsView>errorMessage} || ${roleRightsView>warnings} || '-' }" />
                     </cells>
                 </ColumnListItem>
             </items>

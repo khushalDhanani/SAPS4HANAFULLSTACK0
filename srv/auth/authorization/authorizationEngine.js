@@ -79,13 +79,17 @@ class AuthorizationEngine {
     );
   }
 
-  async _resolvePrincipalScopes(req, identity, effectiveRoles) {
+  async _resolvePrincipalScopes(req, identity, effectiveRoles, matchedRoles = null) {
     if (this.scopeSource === 'database') {
       const principalKey = identity.principalId || identity.runtimeIdentity || 'anonymous';
-      const cacheKey = effectiveRoles.join(',');
+      const scopeRoleKey = Array.isArray(matchedRoles) && matchedRoles.length > 0
+        ? matchedRoles.slice().sort().join(',')
+        : effectiveRoles.join(',');
+      const cacheKey = `${principalKey}:${scopeRoleKey}`;
       return this.cache.getOrSet('scopes', principalKey, cacheKey, () =>
         resolveDbScope({
           roles: effectiveRoles,
+          matchedRoles,
           principalId: identity.principalId,
           readRoleScopes: this.readRoleScopes,
           readUserScopes: this.readUserScopes
@@ -190,7 +194,7 @@ class AuthorizationEngine {
         });
       }
 
-      const scopes = await this._resolvePrincipalScopes(req, identity, mappedState.effectiveRoles);
+      const scopes = await this._resolvePrincipalScopes(req, identity, mappedState.effectiveRoles, rightCheck.matchedRoles);
       const scopeChecks = (scopeRequests || []).map((sr) => ({
         dimension: sr.dimension,
         value: sr.value,
@@ -277,7 +281,7 @@ class AuthorizationEngine {
       });
     }
 
-    const scopes = await this._resolvePrincipalScopes(req, identity, roleState.effectiveRoles);
+    const scopes = await this._resolvePrincipalScopes(req, identity, roleState.effectiveRoles, rightCheck.matchedRoles);
     const scopeChecks = (scopeRequests || []).map((sr) => ({
       dimension: sr.dimension,
       value: sr.value,

@@ -118,7 +118,7 @@ describe('srv/auth/authorization/rightResolver', () => {
     const adminOp = resolveStaticRequirement('UserManagementService.lockUser', 'POST');
     expect(adminOp).toEqual({
       found: true,
-      rightCode: 'UserManagementService',
+      rightCode: 'UserManagementService.write',
       requiredRoles: ['Admin'],
       operation: 'execute'
     });

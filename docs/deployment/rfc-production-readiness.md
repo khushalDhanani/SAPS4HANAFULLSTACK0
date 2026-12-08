@@ -241,3 +241,7 @@ ALLOW_LIVE_SAP_TOOLS=1 node tools/rfc-preflight.js --allow-live-sap
 - `network`: SAP host unreachable (`RFC_COMMUNICATION_FAILURE`, timeout, or port 33XX closed).
 - `client`: Connected, but specified SAP client does not exist in `T000`.
 - `ok`: Successful read-only read from `T000`.
+
+### Step 5: Universal PFCG Capability Synchronization & Rollback
+- **Automatic role/capability grants:** Full `SAP_SYNC` capability derivation (`USR02`, `AGR_USERS`, `AGR_AGRS`, `UST04`, `AGR_1251`, `AGR_TCODES`, `AGR_1252`) requires `RfcClient.isAvailable() === true` (NW RFC SDK present). HTTP-only Gateway fallback (`/iwfnd/USERSERVICE`) does not expose `USR02` flags/validity or `AGR_1251`/`AGR_1252` and is rejected for automatic role grants in production (`RFC_REQUIRED_FOR_AUTO_GRANTS`).
+- **Rollback:** Setting `APP_USER_ROLE_SOURCE=mapped` (the production default when unset) reverts runtime role evaluation back to verified XSUAA role collections immediately without schema rollback.

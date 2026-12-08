@@ -252,32 +252,40 @@ async function getPrincipalAssignments(req, data = {}, deps = {}) {
   const principalCheck = validatePrincipalId(rawPrincipal);
   if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
 
-  const principalId = principalCheck.value;
+  const cleanInput = principalCheck.value;
+  const upperId = cleanInput.toUpperCase();
+  const idMatch = cleanInput === upperId ? cleanInput : { in: [cleanInput, upperId] };
   const now = deps.now || new Date();
   const [roles, scopes] = await Promise.all([
     db.run(
       SELECT.from(`${NS}.UserRole`)
-        .columns('role.code as roleCode', 'status', 'validFrom', 'validTo')
-        .where({ principalId, status: ASSIGNMENT_STATUSES.ACTIVE })
+        .columns('principalId', 'role.code as roleCode', 'status', 'validFrom', 'validTo')
+        .where({ principalId: idMatch, status: ASSIGNMENT_STATUSES.ACTIVE })
     ),
     db.run(
       SELECT.from(`${NS}.UserScope`)
-        .columns('dimension', 'code', 'status', 'validFrom', 'validTo')
-        .where({ principalId, status: ASSIGNMENT_STATUSES.ACTIVE })
+        .columns('principalId', 'role_code', 'dimension', 'code', 'status', 'validFrom', 'validTo')
+        .where({ principalId: idMatch, status: ASSIGNMENT_STATUSES.ACTIVE })
     )
   ]);
+
+  const resolvedPrincipal = (roles && roles[0] && roles[0].principalId)
+    || (scopes && scopes[0] && scopes[0].principalId)
+    || cleanInput;
 
   const activeRoles = [...new Set((roles || []).filter((r) => isAssignmentEffective(r, now)).map((r) => r.roleCode))];
   const scopePairs = new Map();
   for (const row of (scopes || []).filter((s) => isAssignmentEffective(s, now))) {
-    scopePairs.set(`${row.dimension}:${row.code}`, { dimension: row.dimension, code: row.code });
+    const roleCode = String(row.role_code || '').trim();
+    const key = `${roleCode}:${row.dimension}:${row.code}`;
+    scopePairs.set(key, { dimension: row.dimension, code: row.code, roleCode });
   }
 
   return {
-    principalId,
+    principalId: resolvedPrincipal,
     enforced: userRoleAssignmentsEnforced(),
     roles: activeRoles.sort(),
-    scopes: [...scopePairs.values()].sort((a, b) => `${a.dimension}:${a.code}`.localeCompare(`${b.dimension}:${b.code}`))
+    scopes: [...scopePairs.values()].sort((a, b) => `${a.dimension}:${a.code}:${a.roleCode || ''}`.localeCompare(`${b.dimension}:${b.code}:${b.roleCode || ''}`))
   };
 }
 

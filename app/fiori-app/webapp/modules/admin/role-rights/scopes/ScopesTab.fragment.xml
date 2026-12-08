@@ -22,6 +22,16 @@
                     <items>
                         <core:Item key="PLANT" text="{i18n>roleRightsDimPlant}" />
                         <core:Item key="WAREHOUSE" text="{i18n>roleRightsDimWarehouse}" />
+                        <core:Item key="COMPANY_CODE" text="COMPANY_CODE" />
+                        <core:Item key="PURCH_ORG" text="PURCH_ORG" />
+                        <core:Item key="PURCH_GROUP" text="PURCH_GROUP" />
+                        <core:Item key="SALES_ORG" text="SALES_ORG" />
+                        <core:Item key="DIST_CHANNEL" text="DIST_CHANNEL" />
+                        <core:Item key="DIVISION" text="DIVISION" />
+                        <core:Item key="SHIPPING_POINT" text="SHIPPING_POINT" />
+                        <core:Item key="MAINT_PLANT" text="MAINT_PLANT" />
+                        <core:Item key="WORK_PLANT" text="WORK_PLANT" />
+                        <core:Item key="PM_NOTIF_TYPE" text="PM_NOTIF_TYPE" />
                     </items>
                 </Select>
                 <Label text="{i18n>roleRightsColScopeCode}" />
@@ -125,6 +135,16 @@
                     <items>
                         <core:Item key="PLANT" text="{i18n>roleRightsDimPlant}" />
                         <core:Item key="WAREHOUSE" text="{i18n>roleRightsDimWarehouse}" />
+                        <core:Item key="COMPANY_CODE" text="COMPANY_CODE" />
+                        <core:Item key="PURCH_ORG" text="PURCH_ORG" />
+                        <core:Item key="PURCH_GROUP" text="PURCH_GROUP" />
+                        <core:Item key="SALES_ORG" text="SALES_ORG" />
+                        <core:Item key="DIST_CHANNEL" text="DIST_CHANNEL" />
+                        <core:Item key="DIVISION" text="DIVISION" />
+                        <core:Item key="SHIPPING_POINT" text="SHIPPING_POINT" />
+                        <core:Item key="MAINT_PLANT" text="MAINT_PLANT" />
+                        <core:Item key="WORK_PLANT" text="WORK_PLANT" />
+                        <core:Item key="PM_NOTIF_TYPE" text="PM_NOTIF_TYPE" />
                     </items>
                 </Select>
                 <Label text="{i18n>roleRightsColScopeCode}" />
@@ -184,6 +204,9 @@
                 <Column>
                     <Text text="{i18n>roleRightsLabelPrincipalId}" />
                 </Column>
+                <Column width="9rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
                 <Column width="8rem">
                     <Text text="{i18n>roleRightsColDimension}" />
                 </Column>
@@ -210,6 +233,7 @@
                 <ColumnListItem>
                     <cells>
                         <Text text="{roleRightsView>principalId}" />
+                        <Text text="{= ${roleRightsView>role_code} || '*' }" />
                         <Text text="{roleRightsView>dimension}" />
                         <Text text="{roleRightsView>code}" />
                         <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />

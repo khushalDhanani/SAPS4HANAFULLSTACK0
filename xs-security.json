@@ -101,7 +101,6 @@
       "name": "PurchasingManager",
       "description": "Purchasing operations",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.PurchasingManager"
       ]
     },
@@ -109,7 +108,6 @@
       "name": "SalesRepresentative",
       "description": "Sales inquiry processing",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.SalesRepresentative"
       ]
     },
@@ -117,7 +115,6 @@
       "name": "SalesRepresentativeNoBilling",
       "description": "Sales operations without billing document creation",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.SalesRepresentativeNoBilling"
       ]
     },
@@ -125,7 +122,6 @@
       "name": "SalesManager",
       "description": "Sales management",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.SalesRepresentative",
         "$XSAPPNAME.SalesManager"
       ]
@@ -134,7 +130,6 @@
       "name": "WarehouseClerk",
       "description": "Warehouse goods movements and task execution",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.WarehouseClerk"
       ],
       "attribute-references": [
@@ -146,7 +141,6 @@
       "name": "WarehouseManager",
       "description": "Warehouse management",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.WarehouseClerk",
         "$XSAPPNAME.WarehouseManager"
       ],
@@ -166,7 +160,6 @@
       "name": "MaintenanceUser",
       "description": "Maintenance notification creation",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.MaintenanceUser"
       ]
     },

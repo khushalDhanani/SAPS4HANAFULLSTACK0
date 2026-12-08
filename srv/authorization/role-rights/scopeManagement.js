@@ -142,14 +142,15 @@ async function applyRemoveRoleScope(payload, actorInfo, deps = {}, req = null) {
 
 async function applySetUserScope(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
-  const { principalId, dimension, code, grantData } = payload;
+  const { principalId, roleCode = '', dimension, code, grantData } = payload;
   const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
+  const cleanRoleCode = String(roleCode || '').trim();
 
   const result = await upsertHybridRecord({
     req,
     db,
     entityName: `${NS}.UserScope`,
-    identityWhere: { principalId, dimension, code },
+    identityWhere: { principalId, role_code: cleanRoleCode, dimension, code },
     data: grantData,
     actor
   });
@@ -169,6 +170,7 @@ async function applySetUserScope(payload, actorInfo, deps = {}, req = null) {
       reason: result.existed ? 'USER_SCOPE_UPDATED' : 'USER_SCOPE_SET',
       details: {
         principalId,
+        roleCode: cleanRoleCode,
         dimension,
         code,
         source: result.meta.source,
@@ -186,14 +188,16 @@ async function applySetUserScope(payload, actorInfo, deps = {}, req = null) {
 
 async function applyRemoveUserScope(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
-  const { principalId, dimension, code, revokeData } = payload;
+  const { principalId, roleCode = '', dimension, code, revokeData } = payload;
   const actor = (actorInfo && actorInfo.actor) || 'SYSTEM';
+  const identityWhere = { principalId, dimension, code };
+  if (roleCode) identityWhere.role_code = String(roleCode).trim();
 
   const result = await revokeHybridRecords({
     req,
     db,
     entityName: `${NS}.UserScope`,
-    identityWhere: { principalId, dimension, code },
+    identityWhere,
     data: revokeData,
     actor
   });
@@ -315,7 +319,7 @@ async function setUserScope(req, data = {}, deps = {}) {
     allowBusinessAdmin: true,
     resource: 'AuthorizationService.setUserScope',
     actionType: CHANGE_ACTION_TYPES.SET_USER_SCOPE,
-    prepareFn: async () => {
+    prepareFn: async (_caller, db) => {
       const principalCheck = validatePrincipalId(requireText(req, data.principalId, 'principalId'));
       if (!principalCheck.valid) return rejectRequest(req, 400, principalCheck.error);
 
@@ -332,14 +336,31 @@ async function setUserScope(req, data = {}, deps = {}) {
       }
 
       const principalId = principalCheck.value;
+      const roleCode = String((data && (data.roleCode || data.role_code)) || '').trim();
       const { dimension, code } = scopeCheck.value;
+
+      // Enforce <= SAP upper bound on MANUAL user scope writes whenever SAP_SYNC scopes exist for the principal+dimension
+      if (metaCheck.value.source === 'MANUAL' && db) {
+        const rawSapRows = await db.run(
+          cds.ql.SELECT.from(`${NS}.UserScope`)
+            .columns('role_code', 'code', 'status')
+            .where({ principalId: principalId.toUpperCase(), dimension, source: 'SAP_SYNC', status: ASSIGNMENT_STATUSES.ACTIVE })
+        ).catch(() => []);
+        const sapRows = Array.isArray(rawSapRows) ? rawSapRows : [];
+        const relevantSap = sapRows.filter((r) => !r.role_code || !roleCode || r.role_code === roleCode);
+        if (relevantSap.length > 0 && !relevantSap.some((r) => r.code === '*' || r.code === code)) {
+          return rejectRequest(req, 403, `Manual user scope ${dimension}:${code} exceeds active SAP authorization ceiling (${relevantSap.map((r) => r.code).join(', ')})`);
+        }
+      }
+
       const grantData = _pickHybridGrantData(metaCheck.value);
       return {
         targets: { targetPrincipalId: principalId },
-        payload: { principalId, dimension, code, grantData },
+        payload: { principalId, roleCode, dimension, code, grantData },
         requestReason: metaCheck.value.reason || `Set scope ${dimension}:${code} for '${principalId}'`,
         stagedPreview: {
           principalId,
+          role_code: roleCode,
           dimension,
           code,
           source: metaCheck.value.source,
@@ -374,19 +395,22 @@ async function removeUserScope(req, data = {}, deps = {}) {
       if (!scopeCheck.valid) return rejectRequest(req, 400, scopeCheck.error);
 
       const principalId = principalCheck.value;
+      const roleCode = String((data && (data.roleCode || data.role_code)) || '').trim();
       const { dimension, code } = scopeCheck.value;
+      const identityWhere = { principalId, dimension, code };
+      if (roleCode) identityWhere.role_code = roleCode;
       const match = await findMatchingActiveHybridRecords({
         req,
         db,
         entityName: `${NS}.UserScope`,
-        identityWhere: { principalId, dimension, code },
+        identityWhere,
         data
       });
 
       const revokeData = _pickHybridRevokeData(match.filters);
       return {
         targets: { targetPrincipalId: principalId },
-        payload: { principalId, dimension, code, revokeData },
+        payload: { principalId, roleCode, dimension, code, revokeData },
         noopResult: match.list.length === 0 ? { deleted: false } : undefined,
         requestReason: match.filters.reason || `Remove scope ${dimension}:${code} from '${principalId}'`,
         stagedPreview: { deleted: false }

@@ -24,8 +24,8 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  'xs-security.json': '9e13347a3bbe427c8c9d65be07676f6c834318737141cb2c7241011d3528004d',
-  'srv/auth/permissions.json': '1fd20e923438384cd2fc5e6c60bfc675e35c054620088ae8ba8e2d4ab9253e0e',
+  'xs-security.json': 'd08f6bdcbaa4c44878163bd9b8f8399520a938e2b7f2b8f8546acf6cb5d6192f',
+  'srv/auth/permissions.json': 'fcb88ae290d32543aa8023d3085c2229ecff04d264554e892968e30105913c45',
   'srv/auth/permissions.js': '4dd2383a184788d85b965e927f3406fccfb0b0aeed87496087216714dd6918c6',
   'config/role-map.json': '71561241f9a267b8cd97b5135d621e0d2230f9298a8bdf7f148572e004b60e4d',
   'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
