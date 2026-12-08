@@ -25,6 +25,7 @@ const { getSharedAuthorizationCache } = require('./authorizationCache');
 const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./authorizationEngine');
 const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
+const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
 
 const NS = 'saps4hana.authorization';
@@ -480,6 +481,7 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   });
   const preMap = mapCapRolesToDbRoles(req, { activeDbRoles: activeRoles });
   const populatedDimensions = new Set();
+  let dbScope = null;
   if (preMap.trusted && preMap.mappedDbRoles.length > 0) {
     const identity = resolveIdentityContext(req);
     const [roleScopeRows, userScopeRows] = await Promise.all([
@@ -490,6 +492,7 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
       const dim = String((row && row.dimension) || '').trim().toUpperCase();
       if (dim) populatedDimensions.add(dim);
     }
+    dbScope = _rowScope(preMap.mappedDbRoles, [...(roleScopeRows || []), ...(userScopeRows || [])]);
   }
 
   const scopeRequests = extractScopeRequests(serviceName || resource, req, populatedDimensions);
@@ -505,12 +508,30 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
     cache
   });
 
-  return engine.evaluate({
+  const evaluation = await engine.evaluate({
     req,
     resource,
     operation,
     scopeRequests
   });
+  return evaluation && evaluation.allowed ? { ...evaluation, dbScope } : evaluation;
+}
+
+/**
+ * The row filter of the caller's effective DB RoleScope / UserScope rows (scan finding #5): per dimension the codes
+ * the caller is limited to, or null when there is no limit (no rows, a "*" row, or the Admin role). Recorded on the
+ * request user for srv/auth/scope.js; readers already drop REVOKED and expired rows.
+ */
+function _rowScope(mappedDbRoles, rows) {
+  if (mappedDbRoles.includes('Admin')) return null;
+  const codes = { PLANT: new Set(), WAREHOUSE: new Set() };
+  for (const row of rows) {
+    const dim = String((row && row.dimension) || '').trim().toUpperCase();
+    const code = String((row && row.code) || '').trim().toUpperCase();
+    if (codes[dim] && code) codes[dim].add(code);
+  }
+  const limit = (set) => (set.size === 0 || set.has('*') ? null : [...set].sort());
+  return { plants: limit(codes.PLANT), warehouses: limit(codes.WAREHOUSE) };
 }
 
 /**
@@ -520,6 +541,7 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
 async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAuthorizationCache() } = {}) {
   const target = resolveCapOperation(srv, req);
   if (target.exempt) return { allowed: true, exempt: true, reason: target.reason };
+  clearDbScope(req && req.user);
 
   const principalCheck = verifyAuthenticatedPrincipal(req);
   if (principalCheck.status === PRINCIPAL_TRUST_STATUS.UNAUTHENTICATED) {
@@ -566,6 +588,7 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
     return _rejectCapOrExpress(req, null, 403, message);
   }
 
+  setDbScope(req.user, evaluation.dbScope);
   return evaluation;
 }
 
@@ -586,6 +609,7 @@ async function authorizeExpressRequest({
     return { allowed: false, statusCode: 401, reason: 'UNAUTHENTICATED' };
   }
 
+  clearDbScope(req.user);
   if (!db || typeof db.run !== 'function') {
     LOG.warn(`capEnforcer express guard denied ${resource}: authorization database unavailable`);
     _rejectCapOrExpress(null, res, 403, 'Forbidden');
@@ -620,6 +644,7 @@ async function authorizeExpressRequest({
     return { allowed: false, statusCode, evaluation };
   }
 
+  setDbScope(req.user, evaluation.dbScope);
   return evaluation;
 }
 

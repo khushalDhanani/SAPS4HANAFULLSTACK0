@@ -9,11 +9,16 @@
  * srv/auth/sessionCookie.js), a mock or XSUAA user from its own attributes. "*" means every plant or warehouse, as
  * SAP's own "*" authorization value. MM, SD and PM have no plant scope in the app; they rely on SAP's own checks.
  *
+ * Database RoleScope / UserScope rows (srv/auth/dbScopeContext.js, recorded by capEnforcer before each handler)
+ * narrow both scopes further: the result is the intersection, and a "*" attribute becomes the DB list. With no DB
+ * rows for a dimension the attribute scope applies unchanged (scan finding #5, 2026-12-08).
+ *
  * Until 2026-12-04 this lived in srv/wm/handling-unit/plantScope.js, srv/wm/readScope.js and
  * srv/wm/mib-label/warehouseScope.js, with copies in the LE outbound delivery code.
  */
 
 const { httpError } = require('../integration/s4hana/sapKey');
+const { getDbScope } = require('./dbScopeContext');
 
 const ALL = '*';
 const LGNUM_PATTERN = /^[A-Z0-9]{1,3}$/;
@@ -34,6 +39,19 @@ const DEFAULT_PLANT_TO_WAREHOUSE = Object.freeze({
 });
 
 const isAdmin = (user) => Boolean(user && typeof user.is === 'function' && user.is('Admin'));
+
+/**
+ * Narrows an attribute scope by the DB scope of one dimension. null = unrestricted on that side.
+ *
+ * @param {string[]|null} attributeScope
+ * @param {string[]|null|undefined} dbScope
+ * @returns {string[]|null}
+ */
+function narrowByDbScope(attributeScope, dbScope) {
+  if (!Array.isArray(dbScope)) return attributeScope;
+  if (attributeScope === null) return [...dbScope];
+  return attributeScope.filter((code) => dbScope.includes(code));
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Plants
@@ -62,8 +80,7 @@ function ownPlants(user) {
 function plantScope(user) {
   if (isAdmin(user)) return null;
   const plants = ownPlants(user);
-  if (plants.includes(ALL)) return null;
-  return plants;
+  return narrowByDbScope(plants.includes(ALL) ? null : plants, getDbScope(user)?.plants);
 }
 
 /**
@@ -164,6 +181,10 @@ function normalizeWarehouses(rawValues) {
  */
 function warehouseScope(user, plantToWarehouseMap = DEFAULT_PLANT_TO_WAREHOUSE) {
   if (isAdmin(user)) return null;
+  return narrowByDbScope(attributeWarehouseScope(user, plantToWarehouseMap), getDbScope(user)?.warehouses);
+}
+
+function attributeWarehouseScope(user, plantToWarehouseMap) {
   if (!user || !user.attr) return [];
 
   // 1. Explicit user warehouse attributes (WarehouseNumber, Warehouse, LGNUM)
@@ -228,6 +249,7 @@ function assertWarehouseAllowed(warehouse, allowedWarehouses) {
 
 module.exports = {
   ownPlants,
+  narrowByDbScope,
   plantScope,
   plantContext,
   applyPlantScope,

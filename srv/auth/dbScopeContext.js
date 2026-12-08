@@ -1,0 +1,56 @@
+'use strict';
+
+/**
+ * The database plant / warehouse scope of the request user (scan finding #5, 2026-12-08).
+ *
+ * srv/auth/authorization/capEnforcer.js reads the effective RoleScope / UserScope rows of the caller before every
+ * CAP handler and records the result here, keyed by the request's user object. srv/auth/scope.js reads it back so
+ * plantScope / warehouseScope narrow the rows a service returns, not only the plant or warehouse a request names.
+ *
+ * A dimension is recorded only when DB rows exist for it:
+ *   plants / warehouses: string[] -> the DB codes (upper-case) the user is limited to
+ *   null / missing                -> no DB limit for that dimension ("*" row, Admin, or no rows)
+ * DB scopes only narrow: they never widen what the legacy XSUAA / config/role-scope.json attributes allow.
+ */
+
+const contexts = new WeakMap();
+
+const _isObject = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
+
+function _cleanList(list) {
+  if (!Array.isArray(list)) return null;
+  return [...new Set(list.map((code) => String(code || '').trim().toUpperCase()).filter(Boolean))];
+}
+
+/**
+ * @param {object} user  the CAP request user (req.user)
+ * @param {{ plants?: string[]|null, warehouses?: string[]|null }|null} scope
+ */
+function setDbScope(user, scope) {
+  if (!_isObject(user)) return;
+  if (!scope) {
+    contexts.delete(user);
+    return;
+  }
+  const plants = _cleanList(scope.plants);
+  const warehouses = _cleanList(scope.warehouses);
+  if (plants === null && warehouses === null) {
+    contexts.delete(user);
+    return;
+  }
+  contexts.set(user, Object.freeze({ plants, warehouses }));
+}
+
+/**
+ * @param {object} user
+ * @returns {{ plants: string[]|null, warehouses: string[]|null }|null}
+ */
+function getDbScope(user) {
+  return _isObject(user) ? contexts.get(user) || null : null;
+}
+
+function clearDbScope(user) {
+  if (_isObject(user)) contexts.delete(user);
+}
+
+module.exports = { setDbScope, getDbScope, clearDbScope };

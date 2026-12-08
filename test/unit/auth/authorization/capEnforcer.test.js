@@ -189,6 +189,22 @@ describe('srv/auth/authorization/capEnforcer', () => {
     ).rejects.toMatchObject({ code: 401, message: 'Unauthorized' });
   });
 
+  test('a denied request drops any DB row scope left on the user object (finding #5)', async () => {
+    const { setDbScope, getDbScope } = require('../../../../srv/auth/dbScopeContext');
+    const qlSrv = { name: 'saps4hana.wm.QuarantineLabelService', operations: { listDocuments: { kind: 'action' } } };
+    const user = new cds.User({ id: 'clerk1', roles: ['WarehouseClerk'] });
+    setDbScope(user, { plants: ['1130'] });
+    const req = { event: 'listDocuments', user, data: {}, reject: jest.fn((code, msg) => { throw Object.assign(new Error(msg), { code }); }) };
+    await expect(authorizeCapRequest({ srv: qlSrv, req, db: null })).rejects.toMatchObject({ code: 403 });
+    expect(getDbScope(user)).toBeNull();
+
+    const expressUser = new cds.User({ id: 'clerk2', roles: ['WarehouseClerk'] });
+    setDbScope(expressUser, { warehouses: ['W12'] });
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+    await authorizeExpressRequest({ req: { user: expressUser }, res, resource: 'AIService', db: null });
+    expect(getDbScope(expressUser)).toBeNull();
+  });
+
   test('authorizeExpressRequest rejects unauthenticated 401 and unavailable DB 403 fail-closed', async () => {
     const makeRes = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn() });
 

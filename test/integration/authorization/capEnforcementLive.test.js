@@ -223,6 +223,30 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
     ).rejects.toMatchObject({ code: 403, message: 'Access denied by authorization scope' });
   });
 
+  test('populated DB RoleScope narrows the plants a service filters rows by, not only the requested plant (finding #5)', async () => {
+    const plantContext = async () => {
+      const res = await axios.get('/odata/v4/quarantine-label/getPlantContext()', CLERK_1120);
+      expect(res.status).toBe(200);
+      return { plants: res.data.plants, unrestricted: res.data.unrestricted };
+    };
+
+    // No DB rows: the runtime Plant attribute (1120) applies unchanged.
+    expect(await plantContext()).toEqual({ plants: ['1120'], unrestricted: false });
+
+    // DB limits WarehouseClerk to 1130: the attribute plant 1120 is outside it, so the user filters by no plant at all,
+    // even on a request that names no plant (before finding #5 the handler still filtered by 1120).
+    const add1130 = await axios.post('/odata/v4/authorization/setRoleScope', { roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1130' }, SEC_ADMIN);
+    expect(add1130.status).toBe(200);
+    createdRoleScopes.push({ roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1130' });
+    expect(await plantContext()).toEqual({ plants: [], unrestricted: false });
+
+    // DB adds 1120: the intersection is 1120 again; DB 1130 never widens the user beyond the attribute.
+    const add1120 = await axios.post('/odata/v4/authorization/setRoleScope', { roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1120' }, SEC_ADMIN);
+    expect(add1120.status).toBe(200);
+    createdRoleScopes.push({ roleCode: 'WarehouseClerk', dimension: 'PLANT', code: '1120' });
+    expect(await plantContext()).toEqual({ plants: ['1120'], unrestricted: false });
+  });
+
   test('ignores REVOKED or expired DB scope history rows during CAP enforcement', async () => {
     const { INSERT } = cds.ql;
     await cds.db.run(
