@@ -56,8 +56,11 @@ sap.ui.define([
             rights: [],
             rightResources: [],
             roleScopes: [],
+            userScopesAll: [],
             userScopes: [],
+            userRolesAll: [],
             userRoles: [],
+            sapUsersAll: [],
             sapUsers: [],
             sapSyncSummary: "",
             policies: [],
@@ -75,6 +78,9 @@ sap.ui.define([
             linkForm: { rightCode: "", resourceCode: "" },
             roleScopeForm: { roleCode: "", dimension: "PLANT", code: "" },
             userScopeForm: { principalId: "", dimension: "PLANT", code: "" },
+            userFilter: { search: "", roleCode: "ALL", source: "ALL", status: "ALL" },
+            sapDirectoryFilter: { search: "", status: "ALL" },
+            scopeFilter: { search: "", status: "ALL" },
             auditFilter: { search: "", channel: "ALL" },
             policyForm: { code: "default", mode: "legacy", version: "1.0.0", description: "", active: true },
             approvalForm: { reason: "" }
@@ -299,10 +305,22 @@ sap.ui.define([
                 oModel.setProperty("/rights", aRights);
                 oModel.setProperty("/rightResources", aRightResources);
                 oModel.setProperty("/roleScopes", aRoleScopes);
+                oModel.setProperty("/userScopesAll", aUserScopes);
                 oModel.setProperty("/userScopes", aUserScopes);
+                oModel.setProperty("/userRolesAll", aUserRoles);
                 oModel.setProperty("/userRoles", aUserRoles);
+                oModel.setProperty("/sapUsersAll", aSapUsers);
                 oModel.setProperty("/sapUsers", aSapUsers);
                 oModel.setProperty("/sapSyncSummary", that._formatSapSyncSummary(aSyncStates[0], aSapUsers.length));
+                if (typeof that.onFilterSapUsers === "function") {
+                    that.onFilterSapUsers();
+                }
+                if (typeof that.onFilterUserRoles === "function") {
+                    that.onFilterUserRoles();
+                }
+                if (typeof that.onFilterUserScopes === "function") {
+                    that.onFilterUserScopes();
+                }
                 oModel.setProperty("/policies", aPolicies);
                 oModel.setProperty("/changeRequests", aChangeRequests);
                 oModel.setProperty("/auditLogsAll", aAuditLogs);

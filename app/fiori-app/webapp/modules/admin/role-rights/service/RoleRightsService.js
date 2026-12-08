@@ -44,11 +44,11 @@ sap.ui.define([
         },
 
         getUserScopes: function () {
-            return this.getClient().get(BASE_URL + "/UserScopes").then(unwrap);
+            return this.getClient().get(BASE_URL + "/UserScopes?$orderby=principalId&$top=1000").then(unwrap);
         },
 
         getUserRoles: function () {
-            return this.getClient().get(BASE_URL + "/UserRoles?$orderby=principalId").then(unwrap);
+            return this.getClient().get(BASE_URL + "/UserRoles?$orderby=principalId&$top=1000").then(unwrap);
         },
 
         getPolicies: function () {
@@ -139,7 +139,7 @@ sap.ui.define([
         },
 
         getSapUsers: function () {
-            return this.getClient().get(BASE_URL + "/SapUsers?$orderby=principalId").then(unwrap);
+            return this.getClient().get(BASE_URL + "/SapUsers?$orderby=principalId&$top=1000").then(unwrap);
         },
 
         getSapSyncStates: function () {

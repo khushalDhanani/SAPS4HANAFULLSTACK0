@@ -88,7 +88,10 @@ describe('app/fiori-app RoleRights UI modules', () => {
     await svc.getChangeRequests(25);
     await svc.approveChangeRequest({ requestId: 'req-1', reason: 'Approved' });
     await svc.rejectChangeRequest({ requestId: 'req-2', reason: 'Rejected' });
-    expect(client.post).toHaveBeenCalledTimes(15);
+    await svc.getSapUsers();
+    await svc.getSapSyncStates();
+    await svc.triggerSapSync({ mode: 'full' });
+    expect(client.post).toHaveBeenCalledTimes(16);
   });
 
   test('RoleRightsController loads initial state, handles all 7 section helpers, and validates inputs', async () => {
@@ -121,7 +124,13 @@ describe('app/fiori-app RoleRights UI modules', () => {
       removeUserScope: jest.fn().mockResolvedValue({ deleted: true }),
       setPolicyMode: jest.fn().mockResolvedValue({}),
       approveChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'APPROVED' }),
-      rejectChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'REJECTED' })
+      rejectChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'REJECTED' }),
+      getSapUsers: jest.fn().mockResolvedValue([
+        { principalId: 'KISHANSHIYAL', username: 'KISHANSHIYAL', fullName: 'Kishan Shiyal', userType: 'A', directoryStatus: 'ACTIVE', syncSource: 'RFC_FULL' },
+        { principalId: 'LOCKED1', username: 'LOCKED1', fullName: 'Locked User', userType: 'A', directoryStatus: 'LOCKED', syncSource: 'RFC_FULL' }
+      ]),
+      getSapSyncStates: jest.fn().mockResolvedValue([{ id: 'sap-user-sync', lastStatus: 'ok', lastTransport: 'rfc_full', usersScanned: 2 }]),
+      triggerSapSync: jest.fn().mockResolvedValue({ ok: true, transport: 'rfc_full', usersScanned: 2 })
     };
 
     const UsersSection = loadUi5Module('users/UsersSection.js');
@@ -253,6 +262,38 @@ describe('app/fiori-app RoleRights UI modules', () => {
     expect(vm.getProperty('/matrix')).toHaveLength(1);
     ctrl.onFilterAuditLogs();
     expect(vm.getProperty('/auditLogs')).toHaveLength(1);
+    // UX search & filter handlers for SAP directory, user roles, and user scopes
+    expect(vm.getProperty('/sapUsers')).toHaveLength(2);
+    vm.setProperty('/sapDirectoryFilter/search', 'kishan');
+    ctrl.onFilterSapUsers();
+    expect(vm.getProperty('/sapUsers')).toHaveLength(1);
+    expect(vm.getProperty('/sapUsers')[0].principalId).toBe('KISHANSHIYAL');
+    ctrl.onClearSapUserFilters();
+    expect(vm.getProperty('/sapUsers')).toHaveLength(2);
+    vm.setProperty('/sapDirectoryFilter/status', 'LOCKED');
+    ctrl.onFilterSapUsers();
+    expect(vm.getProperty('/sapUsers')).toHaveLength(1);
+    ctrl.onClearSapUserFilters();
+
+    vm.setProperty('/userFilter/search', 'uuid-1');
+    vm.setProperty('/userFilter/source', 'MANUAL');
+    ctrl.onFilterUserRoles();
+    expect(vm.getProperty('/userRoles')).toHaveLength(1);
+    ctrl.onClearUserRoleFilters();
+    expect(vm.getProperty('/userRoles')).toHaveLength(1);
+
+    vm.setProperty('/scopeFilter/search', 'W01');
+    ctrl.onFilterUserScopes();
+    expect(vm.getProperty('/userScopes')).toHaveLength(1);
+    ctrl.onClearUserScopeFilters();
+    expect(vm.getProperty('/userScopes')).toHaveLength(1);
+
+    await ctrl.onSelectPrincipalSuggestion({ getParameter: () => ({ getKey: () => 'KISHANSHIYAL' }) });
+    expect(vm.getProperty('/userForm/principalId')).toBe('KISHANSHIYAL');
+    expect(vm.getProperty('/userScopeForm/principalId')).toBe('KISHANSHIYAL');
+    expect(await ctrl.onTriggerSapSync()).toBe(true);
+    expect(svcMock.triggerSapSync).toHaveBeenCalledWith({ mode: 'full' });
+
     expect(vm.getProperty('/canManage')).toBe(true);
     expect(vm.getProperty('/changeRequests')).toHaveLength(1);
 

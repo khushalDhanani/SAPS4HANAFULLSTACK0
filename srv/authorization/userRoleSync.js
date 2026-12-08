@@ -276,11 +276,37 @@ async function readSapUserDirectoryEntry(db, principalId) {
   });
 }
 
-async function _upsertDirectoryRow(runner, db, entry) {
+function _sameIso(a, b) {
+  return String(a || '') === String(b || '');
+}
+
+function _directoryUnchanged(existing, merged) {
+  return (
+    String(existing.username || '') === String(merged.username || '') &&
+    String(existing.fullName || '') === String(merged.fullName || '') &&
+    String(existing.userType || '') === String(merged.userType || '') &&
+    Number(existing.uflag || 0) === Number(merged.uflag || 0) &&
+    Boolean(existing.isLocked) === Boolean(merged.isLocked) &&
+    String(existing.validFrom || '') === String(merged.validFrom || '') &&
+    String(existing.validTo || '') === String(merged.validTo || '') &&
+    Boolean(existing.isExpired) === Boolean(merged.isExpired) &&
+    Boolean(existing.existsInSap) === Boolean(merged.existsInSap) &&
+    String(existing.directoryStatus || '') === String(merged.directoryStatus || '') &&
+    Boolean(existing.lifecycleVerified) === Boolean(merged.lifecycleVerified) &&
+    String(existing.sapSystemId || '') === String(merged.sapSystemId || '') &&
+    String(existing.sapClient || '') === String(merged.sapClient || '') &&
+    String(existing.lastSapModDate || '') === String(merged.lastSapModDate || '') &&
+    String(existing.syncSource || '') === String(merged.syncSource || '')
+  );
+}
+
+async function _upsertDirectoryRow(runner, db, entry, existingOverride = undefined) {
   const { SELECT, INSERT, UPDATE } = cds.ql;
-  const existing = db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)
-    ? ((await runner.run('SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE principalId = ? LIMIT 1', [entry.principalId])) || [])[0]
-    : await runner.run(SELECT.one.from(`${NS}.SapUserDirectory`).where({ principalId: entry.principalId }));
+  const existing = existingOverride !== undefined
+    ? existingOverride
+    : (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)
+        ? ((await runner.run('SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE principalId = ? LIMIT 1', [entry.principalId])) || [])[0] || null
+        : await runner.run(SELECT.one.from(`${NS}.SapUserDirectory`).where({ principalId: entry.principalId })));
 
   if (!existing) {
     await runner.run(INSERT.into(`${NS}.SapUserDirectory`).entries(entry));
@@ -289,6 +315,8 @@ async function _upsertDirectoryRow(runner, db, entry) {
 
   // If HTTP partial sync lacks lifecycle fields, preserve known verified RFC/Auth lock or expiry status.
   const merged = { ...entry };
+  merged.fullName = merged.fullName || existing.fullName || '';
+  merged.lastSapModDate = merged.lastSapModDate || existing.lastSapModDate || '';
   if (!entry.lifecycleVerified && existing.lifecycleVerified) {
     merged.userType = existing.userType;
     merged.uflag = existing.uflag;
@@ -308,10 +336,18 @@ async function _upsertDirectoryRow(runner, db, entry) {
     }).directoryStatus;
   }
 
+  if (_directoryUnchanged(existing, merged)) {
+    return {
+      previousStatus: existing.directoryStatus,
+      nextStatus: merged.directoryStatus,
+      changed: false
+    };
+  }
+
   await runner.run(
     UPDATE(`${NS}.SapUserDirectory`).set({
       username: merged.username,
-      fullName: merged.fullName || existing.fullName || '',
+      fullName: merged.fullName,
       userType: merged.userType,
       uflag: merged.uflag,
       isLocked: merged.isLocked,
@@ -323,7 +359,7 @@ async function _upsertDirectoryRow(runner, db, entry) {
       lifecycleVerified: merged.lifecycleVerified,
       sapSystemId: merged.sapSystemId,
       sapClient: merged.sapClient,
-      lastSapModDate: merged.lastSapModDate || existing.lastSapModDate || '',
+      lastSapModDate: merged.lastSapModDate,
       syncSource: merged.syncSource,
       lastSyncedAt: merged.lastSyncedAt
     }).where({ principalId: entry.principalId })
@@ -432,6 +468,8 @@ async function _syncRolesInRunner(runner, db, {
   sapLookupSucceeded = false,
   accountBlocked = false,
   blockReason = '',
+  validDbRoles = null,
+  preloadedRows = null,
   cache = null,
   audit = recordAuditEvent,
   now = new Date()
@@ -441,16 +479,18 @@ async function _syncRolesInRunner(runner, db, {
   const nowIso = nowDate.toISOString();
   const normSid = _normalizeSapSystemId(sapSystemId);
   const normClient = _normalizeSapClient(sapClient);
-  const validDbRoles = await _activeDbRoleSetFromRunner(runner, db);
+  const allowedDbRoles = validDbRoles || (await _activeDbRoleSetFromRunner(runner, db));
 
   const safeMapped = accountBlocked
     ? []
-    : [...new Set((mappedRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && validDbRoles.has(r)))];
+    : [...new Set((mappedRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && allowedDbRoles.has(r)))];
   const safeDefaults = accountBlocked
     ? []
-    : [...new Set((defaultRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && validDbRoles.has(r)))];
+    : [...new Set((defaultRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && allowedDbRoles.has(r)))];
 
-  const existingRows = await runner.run(SELECT.from(`${NS}.UserRole`).where({ principalId: cleanPrincipal })) || [];
+  const existingRows = Array.isArray(preloadedRows)
+    ? preloadedRows
+    : (await runner.run(SELECT.from(`${NS}.UserRole`).where({ principalId: cleanPrincipal })) || []);
   const manualActiveRoles = new Set();
   const manualRevokedRoles = new Set();
   const syncActiveByRole = new Map();
@@ -500,16 +540,24 @@ async function _syncRolesInRunner(runner, db, {
     const inactiveSync = syncInactiveByRole.get(roleCode);
 
     if (activeSync) {
-      await runner.run(
-        UPDATE(`${NS}.UserRole`).set({
-          externalRoleName: agrMeta.externalRoleName,
-          sapSystemId: normSid,
-          sapClient: normClient,
-          validFrom: agrMeta.validFrom,
-          validTo: agrMeta.validTo,
-          lastSyncedAt: nowIso
-        }).where({ id: activeSync.id })
-      );
+      const metaUnchanged =
+        String(activeSync.externalRoleName || '') === String(agrMeta.externalRoleName || '') &&
+        String(activeSync.sapSystemId || '') === normSid &&
+        String(activeSync.sapClient || '') === normClient &&
+        _sameIso(activeSync.validFrom, agrMeta.validFrom) &&
+        _sameIso(activeSync.validTo, agrMeta.validTo);
+      if (!metaUnchanged) {
+        await runner.run(
+          UPDATE(`${NS}.UserRole`).set({
+            externalRoleName: agrMeta.externalRoleName,
+            sapSystemId: normSid,
+            sapClient: normClient,
+            validFrom: agrMeta.validFrom,
+            validTo: agrMeta.validTo,
+            lastSyncedAt: nowIso
+          }).where({ id: activeSync.id })
+        );
+      }
     } else if (inactiveSync && (!inactiveSync.revokedBy || inactiveSync.revokedBy === ASSIGNMENT_SOURCES.SAP_SYNC)) {
       await runner.run(
         UPDATE(`${NS}.UserRole`).set({
@@ -647,6 +695,7 @@ async function _syncScopesInRunner(runner, db, {
   scopeLookupSucceeded = false,
   accountBlocked = false,
   blockReason = '',
+  preloadedRows = null,
   cache = null,
   audit = recordAuditEvent,
   now = new Date()
@@ -657,7 +706,9 @@ async function _syncScopesInRunner(runner, db, {
   const normSid = _normalizeSapSystemId(sapSystemId);
   const normClient = _normalizeSapClient(sapClient);
 
-  const existingRows = await runner.run(SELECT.from(`${NS}.UserScope`).where({ principalId: cleanPrincipal })) || [];
+  const existingRows = Array.isArray(preloadedRows)
+    ? preloadedRows
+    : (await runner.run(SELECT.from(`${NS}.UserScope`).where({ principalId: cleanPrincipal })) || []);
   const manualActiveByKey = new Set();
   const manualRevokedByKey = new Set();
   const syncActiveByKey = new Map();
@@ -705,13 +756,15 @@ async function _syncScopesInRunner(runner, db, {
     const activeSync = syncActiveByKey.get(key);
     const inactiveSync = syncInactiveByKey.get(key);
     if (activeSync) {
-      await runner.run(
-        UPDATE(`${NS}.UserScope`).set({
-          sapSystemId: normSid,
-          sapClient: normClient,
-          lastSyncedAt: nowIso
-        }).where({ id: activeSync.id })
-      );
+      if (String(activeSync.sapSystemId || '') !== normSid || String(activeSync.sapClient || '') !== normClient) {
+        await runner.run(
+          UPDATE(`${NS}.UserScope`).set({
+            sapSystemId: normSid,
+            sapClient: normClient,
+            lastSyncedAt: nowIso
+          }).where({ id: activeSync.id })
+        );
+      }
     } else if (inactiveSync && (!inactiveSync.revokedBy || inactiveSync.revokedBy === ASSIGNMENT_SOURCES.SAP_SYNC)) {
       await runner.run(
         UPDATE(`${NS}.UserScope`).set({
@@ -933,10 +986,16 @@ async function syncAllSapUsersAndRoles({
       }
 
       if (forceFull || deltaRows.length > 0) {
+        const deltaUsers = [...deltaByUser.keys()];
+        const targetedDelta = !forceFull && deltaUsers.length > 0 && deltaUsers.length <= 25;
         transport = forceFull ? 'rfc_full' : 'rfc_delta';
-        isFullSnapshot = true;
-        users = await reader.readAllUsersViaRfc();
-        rolesByUser = await reader.readUserRolesViaRfc();
+        isFullSnapshot = !targetedDelta;
+        users = targetedDelta
+          ? await reader.readAllUsersViaRfc({ usernames: deltaUsers })
+          : await reader.readAllUsersViaRfc();
+        rolesByUser = targetedDelta
+          ? await reader.readUserRolesViaRfc({ usernames: deltaUsers })
+          : await reader.readUserRolesViaRfc();
 
         // Advance USH02 cursor on initial/full baseline cleanly when delta wasn't already queried
         if (forceFull) {
@@ -1028,6 +1087,34 @@ async function syncAllSapUsersAndRoles({
 
   await _runPrivileged(db, async (runner) => {
     const seenPrincipals = new Set();
+    const { SELECT } = cds.ql;
+
+    // Preload catalogue & existing tables in 4 batch queries instead of per-user N+1 queries.
+    const [validDbRoles, allDirRows, allUserRoles, allUserScopes] = await Promise.all([
+      _activeDbRoleSetFromRunner(runner, db),
+      runner.run(SELECT.from(`${NS}.SapUserDirectory`)),
+      runner.run(SELECT.from(`${NS}.UserRole`)),
+      runner.run(SELECT.from(`${NS}.UserScope`))
+    ]);
+    const dirByPrincipal = new Map();
+    for (const d of allDirRows || []) {
+      const pid = normalizePrincipalId(d && d.principalId);
+      if (pid) dirByPrincipal.set(pid, d);
+    }
+    const rolesByPrincipal = new Map();
+    for (const r of allUserRoles || []) {
+      const pid = normalizePrincipalId(r && r.principalId);
+      if (!pid) continue;
+      if (!rolesByPrincipal.has(pid)) rolesByPrincipal.set(pid, []);
+      rolesByPrincipal.get(pid).push(r);
+    }
+    const scopesByPrincipal = new Map();
+    for (const s of allUserScopes || []) {
+      const pid = normalizePrincipalId(s && s.principalId);
+      if (!pid) continue;
+      if (!scopesByPrincipal.has(pid)) scopesByPrincipal.set(pid, []);
+      scopesByPrincipal.get(pid).push(s);
+    }
 
     for (const userRecord of users) {
       const principalId = normalizePrincipalId(userRecord.username);
@@ -1064,7 +1151,7 @@ async function syncAllSapUsersAndRoles({
         lastSapModDate: String(userRecord.lastSapModDate || ''),
         syncSource: transport.toUpperCase(),
         lastSyncedAt: nowIso
-      });
+      }, dirByPrincipal.get(principalId) || null);
 
       const effectiveBlocked = BLOCKED_DIRECTORY_STATUSES.has(dirRes.nextStatus);
       if (dirRes.changed && effectiveBlocked) {
@@ -1099,6 +1186,8 @@ async function syncAllSapUsersAndRoles({
         sapLookupSucceeded: true,
         accountBlocked: effectiveBlocked,
         blockReason: effectiveBlocked ? `SAP directory status is ${dirRes.nextStatus}` : '',
+        validDbRoles,
+        preloadedRows: rolesByPrincipal.get(principalId) || [],
         cache,
         audit,
         now: nowDate
@@ -1117,6 +1206,7 @@ async function syncAllSapUsersAndRoles({
         scopeLookupSucceeded,
         accountBlocked: effectiveBlocked,
         blockReason: effectiveBlocked ? `SAP directory status is ${dirRes.nextStatus}` : '',
+        preloadedRows: scopesByPrincipal.get(principalId) || [],
         cache,
         audit,
         now: nowDate
@@ -1136,11 +1226,8 @@ async function syncAllSapUsersAndRoles({
     }
 
     if (isFullSnapshot) {
-      const existingDirs = db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)
-        ? await runner.run('SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE existsInSap = 1')
-        : await runner.run(cds.ql.SELECT.from(`${NS}.SapUserDirectory`).where({ existsInSap: true }));
-
-      for (const dir of existingDirs || []) {
+      for (const dir of dirByPrincipal.values()) {
+        if (dir.existsInSap === false) continue;
         const pid = normalizePrincipalId(dir.principalId);
         if (!pid || seenPrincipals.has(pid)) continue;
         await runner.run(
@@ -1158,6 +1245,8 @@ async function syncAllSapUsersAndRoles({
           sapSystemId: normSid,
           sapClient: normClient,
           sapLookupSucceeded: true,
+          validDbRoles,
+          preloadedRows: rolesByPrincipal.get(pid) || [],
           cache,
           audit,
           now: nowDate
@@ -1169,6 +1258,7 @@ async function syncAllSapUsersAndRoles({
           sapSystemId: normSid,
           sapClient: normClient,
           scopeLookupSucceeded: true,
+          preloadedRows: scopesByPrincipal.get(pid) || [],
           cache,
           audit,
           now: nowDate

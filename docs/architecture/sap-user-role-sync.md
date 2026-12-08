@@ -34,6 +34,12 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
    - Configuration env vars:
      - `SAP_SYNC_INTERVAL_SEC` (default `120`; set `0` to disable background polling)
      - `SAP_SYNC_FULL_INTERVAL_MS` (default `300000` / 5 min full `USR02`+`AGR_USERS`+`AGR_1252` reconcile between `USH02` delta checks)
+     - `SAP_SYNC_HTTP_CONCURRENCY` (default `10`, max `20`; page size `200` on `/iwfnd/USERSERVICE` HTTP fallback)
      - `SAP_SYNC_ALLOW_HTTP_FALLBACK` (default `true`; set `false` to require NW RFC SDK strictly)
      - `APP_STRICT_SAP_ROLES` (default `true`; keeps unmapped users at zero access)
+   - Sync performance optimizations:
+     - Incremental `RFC_READ_TABLE` delta queries (`USH02` changes ≤ 25 users) fetch only affected `BNAME` rows via `OR`-batched `OPTIONS` instead of full-table scans.
+     - `syncAllSapUsersAndRoles` preloads `Role`, `SapUserDirectory`, `UserRole`, and `UserScope` in batch queries and skips no-op SQL `UPDATE` statements for unchanged directory, role, and scope rows.
+   - Administration UX (`#/admin/role-rights` → **Users** & **Scopes** tabs):
+     - Typeahead `showSuggestion` suggestions on `Principal ID` inputs, one-click Inspect/Manage from **Synchronized SAP User Directory**, and client-side search + status/source filters with `Clear` and `growing` pagination across **Synchronized SAP User Directory**, **All User Role Assignments**, and **User Scopes** tables.
    - SecurityAdmins can also trigger on-demand sync and inspect `SapUsers` / `SapSyncStates` in **Administration → Roles & Rights → Users**.

@@ -27,10 +27,11 @@ sap.ui.define([], function () {
                         var aRoles = (oResult && Array.isArray(oResult.roles)) ? oResult.roles : [];
                         var aScopes = (oResult && Array.isArray(oResult.scopes)) ? oResult.scopes : [];
                         var sResolvedId = (oResult && oResult.principalId) || sPrincipalId;
-                        var aSapUsers = oModel.getProperty("/sapUsers") || [];
+                        var aSapUsers = oModel.getProperty("/sapUsersAll") || oModel.getProperty("/sapUsers") || [];
                         var oDirMatch = aSapUsers.find(function (u) {
                             return String((u && u.principalId) || "").trim().toUpperCase() === String(sResolvedId).trim().toUpperCase();
                         });
+                        oModel.setProperty("/userScopeForm/principalId", sPrincipalId);
                         oModel.setProperty("/selectedPrincipal", {
                             principalId: sResolvedId,
                             directoryStatus: oDirMatch ? String(oDirMatch.directoryStatus || "") : "",
@@ -96,6 +97,99 @@ sap.ui.define([], function () {
                     }
                     return false;
                 });
+            },
+
+            onInspectSapUser: function (oEvent) {
+                var oCtx = oEvent && oEvent.getSource && oEvent.getSource().getBindingContext("roleRightsView");
+                var sPrincipalId = oCtx ? String(oCtx.getProperty("principalId") || "").trim() : "";
+                if (!sPrincipalId) {
+                    return Promise.resolve(false);
+                }
+                var oModel = this.getView().getModel("roleRightsView");
+                oModel.setProperty("/userForm/principalId", sPrincipalId);
+                oModel.setProperty("/userScopeForm/principalId", sPrincipalId);
+                return this.onLookupPrincipal();
+            },
+
+            onSelectPrincipalSuggestion: function (oEvent) {
+                var oItem = oEvent && oEvent.getParameter && oEvent.getParameter("selectedItem");
+                var sKey = oItem && typeof oItem.getKey === "function" ? String(oItem.getKey() || "").trim() : "";
+                if (!sKey) {
+                    return Promise.resolve(false);
+                }
+                var oModel = this.getView().getModel("roleRightsView");
+                oModel.setProperty("/userForm/principalId", sKey);
+                oModel.setProperty("/userScopeForm/principalId", sKey);
+                return this.onLookupPrincipal();
+            },
+
+            onFilterSapUsers: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sSearch = String(oModel.getProperty("/sapDirectoryFilter/search") || "").trim().toLowerCase();
+                var sStatus = String(oModel.getProperty("/sapDirectoryFilter/status") || "ALL").toUpperCase();
+                var aAll = oModel.getProperty("/sapUsersAll") || [];
+                var aFiltered = aAll.filter(function (oUser) {
+                    var sRowStatus = String((oUser && oUser.directoryStatus) || "").toUpperCase();
+                    if (sStatus !== "ALL" && sRowStatus !== sStatus) {
+                        return false;
+                    }
+                    if (!sSearch) {
+                        return true;
+                    }
+                    var sHaystack = [oUser.principalId, oUser.username, oUser.fullName, oUser.userType, oUser.directoryStatus, oUser.syncSource]
+                        .filter(Boolean)
+                        .join(" ")
+                        .toLowerCase();
+                    return sHaystack.indexOf(sSearch) !== -1;
+                });
+                oModel.setProperty("/sapUsers", aFiltered);
+            },
+
+            onClearSapUserFilters: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                oModel.setProperty("/sapDirectoryFilter/search", "");
+                oModel.setProperty("/sapDirectoryFilter/status", "ALL");
+                this.onFilterSapUsers();
+            },
+
+            onFilterUserRoles: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sSearch = String(oModel.getProperty("/userFilter/search") || "").trim().toLowerCase();
+                var sRole = String(oModel.getProperty("/userFilter/roleCode") || "ALL");
+                var sSource = String(oModel.getProperty("/userFilter/source") || "ALL").toUpperCase();
+                var sStatus = String(oModel.getProperty("/userFilter/status") || "ALL").toUpperCase();
+                var aAll = oModel.getProperty("/userRolesAll") || [];
+                var aFiltered = aAll.filter(function (oRow) {
+                    var sRowSource = String((oRow && oRow.source) || "MANUAL").toUpperCase();
+                    var sRowStatus = String((oRow && oRow.status) || "ACTIVE").toUpperCase();
+                    if (sRole !== "ALL" && oRow.role_code !== sRole) {
+                        return false;
+                    }
+                    if (sSource !== "ALL" && sRowSource !== sSource) {
+                        return false;
+                    }
+                    if (sStatus !== "ALL" && sRowStatus !== sStatus) {
+                        return false;
+                    }
+                    if (!sSearch) {
+                        return true;
+                    }
+                    var sHaystack = [oRow.principalId, oRow.role_code, oRow.externalRoleName, oRow.grantedBy, oRow.revokedBy]
+                        .filter(Boolean)
+                        .join(" ")
+                        .toLowerCase();
+                    return sHaystack.indexOf(sSearch) !== -1;
+                });
+                oModel.setProperty("/userRoles", aFiltered);
+            },
+
+            onClearUserRoleFilters: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                oModel.setProperty("/userFilter/search", "");
+                oModel.setProperty("/userFilter/roleCode", "ALL");
+                oModel.setProperty("/userFilter/source", "ALL");
+                oModel.setProperty("/userFilter/status", "ALL");
+                this.onFilterUserRoles();
             },
 
             onTriggerSapSync: function () {

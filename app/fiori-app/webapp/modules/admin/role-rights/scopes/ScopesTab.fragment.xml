@@ -103,8 +103,20 @@
                     id="inputUserScopePrincipal"
                     value="{roleRightsView>/userScopeForm/principalId}"
                     valueLiveUpdate="true"
+                    showSuggestion="true"
+                    startSuggestion="1"
+                    filterSuggests="true"
+                    suggestionItemSelected=".onSelectUserScopePrincipalSuggestion"
+                    suggestionItems="{path: 'roleRightsView>/sapUsersAll', templateShareable: false}"
                     placeholder="{i18n>roleRightsPrincipalPlaceholder}"
-                    width="15rem" />
+                    width="15rem">
+                    <suggestionItems>
+                        <core:ListItem
+                            key="{roleRightsView>principalId}"
+                            text="{roleRightsView>principalId}"
+                            additionalText="{= ${roleRightsView>fullName} || ${roleRightsView>directoryStatus} || '' }" />
+                    </suggestionItems>
+                </Input>
                 <Label text="{i18n>roleRightsColDimension}" />
                 <Select
                     id="selectUserScopeDimension"
@@ -136,7 +148,38 @@
         <Table
             id="tblUserScopes"
             items="{roleRightsView>/userScopes}"
+            growing="true"
+            growingThreshold="25"
             noDataText="{i18n>roleRightsUserScopesEmpty}">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsUserScopePanel}" level="H4" />
+                    <ToolbarSpacer />
+                    <SearchField
+                        id="searchUserScopes"
+                        value="{roleRightsView>/scopeFilter/search}"
+                        placeholder="{i18n>roleRightsUserScopesSearchPlaceholder}"
+                        liveChange=".onFilterUserScopes"
+                        width="16rem" />
+                    <Select
+                        id="selectUserScopeStatus"
+                        selectedKey="{roleRightsView>/scopeFilter/status}"
+                        change=".onFilterUserScopes"
+                        width="9rem">
+                        <items>
+                            <core:Item key="ALL" text="{i18n>roleRightsFilterAllStatuses}" />
+                            <core:Item key="ACTIVE" text="ACTIVE" />
+                            <core:Item key="REVOKED" text="REVOKED" />
+                            <core:Item key="EXPIRED" text="EXPIRED" />
+                        </items>
+                    </Select>
+                    <Button
+                        id="btnClearUserScopeFilters"
+                        text="{i18n>roleRightsBtnClear}"
+                        icon="sap-icon://clear-filter"
+                        press=".onClearUserScopeFilters" />
+                </OverflowToolbar>
+            </headerToolbar>
             <columns>
                 <Column>
                     <Text text="{i18n>roleRightsLabelPrincipalId}" />

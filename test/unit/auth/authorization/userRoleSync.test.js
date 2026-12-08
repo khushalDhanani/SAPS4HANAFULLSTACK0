@@ -216,6 +216,36 @@ describe('srv/authorization/userRoleSync', () => {
     expect(deltaSkip.mode).toBe('delta');
     expect(deltaSkip.usersScanned).toBe(0);
 
+    // Incremental delta run with 1 changed user queries ONLY that user (never full USR02/AGR_USERS scan)
+    sapState.deltaRows = [
+      { username: 'DISPATCH1', uflag: 64, lockedAt: '20261208100200', historyKey: '["220","DISPATCH1","ADM","","SU01"]' }
+    ];
+    const readUsersSpy = jest.fn(async ({ usernames } = {}) =>
+      sapState.users.filter((u) => !usernames || usernames.includes(u.username)).map((u) => (u.username === 'DISPATCH1' ? { ...u, uflag: 64, isLocked: true } : u))
+    );
+    const readRolesSpy = jest.fn(async () => sapState.roles);
+    const deltaTargeted = await syncAllSapUsersAndRoles({
+      db,
+      reader: {
+        ...reader,
+        readAllUsersViaRfc: readUsersSpy,
+        readUserRolesViaRfc: readRolesSpy
+      },
+      env,
+      cache,
+      sessionStore,
+      mode: 'auto',
+      now: new Date('2026-12-08T10:02:00Z')
+    });
+    expect(deltaTargeted.mode).toBe('delta');
+    expect(deltaTargeted.usersScanned).toBe(1);
+    expect(readUsersSpy).toHaveBeenCalledWith({ usernames: ['DISPATCH1'] });
+    expect(readRolesSpy).toHaveBeenCalledWith({ usernames: ['DISPATCH1'] });
+    expect((await readSapUserDirectoryEntry(db, 'DISPATCH1')).directoryStatus).toBe('LOCKED');
+    expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
+    // Other users untouched (not deleted by partial delta run)
+    expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).existsInSap).toBeTruthy();
+
     // Delete DISPATCH1 from SAP & remove role on full sync -> marked DELETED + SAP_SYNC roles/scopes revoked
     sapState.users = sapState.users.filter((u) => u.username !== 'DISPATCH1');
     const delSync = await syncAllSapUsersAndRoles({ db, reader, env, cache, sessionStore, mode: 'full', now: new Date('2026-12-08T10:10:00Z') });

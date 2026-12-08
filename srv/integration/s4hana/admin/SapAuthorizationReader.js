@@ -25,8 +25,8 @@ const { sapLiteral, readUSH02 } = require('./UserHistoryReader');
 const LOG = require('../../../common/logger')('sap-auth-sync-reader');
 
 const DEFAULT_PAGE_SIZE = 500;
-const DEFAULT_HTTP_PAGE_SIZE = 100;
-const DEFAULT_HTTP_CONCURRENCY = 4;
+const DEFAULT_HTTP_PAGE_SIZE = 200;
+const DEFAULT_HTTP_CONCURRENCY = Math.min(20, Math.max(1, Number(process.env.SAP_SYNC_HTTP_CONCURRENCY) || 10));
 const DEFAULT_RETRY_DELAYS_MS = [250, 750];
 const MAX_TABLE_CALLS = 10000;
 
@@ -152,13 +152,18 @@ class SapAuthorizationReader {
 
   /**
    * Reads USR02 (named non-hash columns only) and USER_ADDR full names via RFC_READ_TABLE.
+   * When 1..25 usernames are passed (incremental USH02 delta), filters SAP directly via OR batches.
    */
-  async readAllUsersViaRfc() {
+  async readAllUsersViaRfc({ usernames = [] } = {}) {
     const usr02Fields = ['BNAME', 'USTYP', 'UFLAG', 'GLTGV', 'GLTGB', 'TRDAT', 'LTIME'];
+    const where = Array.isArray(usernames) && usernames.length > 0 && usernames.length <= 25
+      ? buildOrWhere('BNAME', usernames)
+      : [];
     const [usrRows, addrRows] = await Promise.all([
       readPagedTable(this._rfc, {
         table: 'USR02',
         fields: usr02Fields,
+        where,
         pageSize: this._pageSize,
         getSorted: true,
         retryDelays: this._retryDelays
@@ -166,6 +171,7 @@ class SapAuthorizationReader {
       readPagedTable(this._rfc, {
         table: 'USER_ADDR',
         fields: ['BNAME', 'NAME_TEXTC'],
+        where,
         pageSize: this._pageSize,
         getSorted: true,
         retryDelays: this._retryDelays

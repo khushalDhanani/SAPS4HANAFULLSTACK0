@@ -82,6 +82,43 @@ sap.ui.define([], function () {
                 return this._runMutation(function () {
                     return RoleRightsService.removeUserScope(oPayload);
                 }, this._text("roleRightsMsgUserScopeRemoved", "User scope removed."), { delegatedAllowed: true });
+            },
+
+            onSelectUserScopePrincipalSuggestion: function (oEvent) {
+                var oItem = oEvent && oEvent.getParameter && oEvent.getParameter("selectedItem");
+                var sKey = oItem && typeof oItem.getKey === "function" ? String(oItem.getKey() || "").trim() : "";
+                if (sKey) {
+                    this.getView().getModel("roleRightsView").setProperty("/userScopeForm/principalId", sKey);
+                }
+            },
+
+            onFilterUserScopes: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                var sSearch = String(oModel.getProperty("/scopeFilter/search") || "").trim().toLowerCase();
+                var sStatus = String(oModel.getProperty("/scopeFilter/status") || "ALL").toUpperCase();
+                var aAll = oModel.getProperty("/userScopesAll") || [];
+                var aFiltered = aAll.filter(function (oRow) {
+                    var sRowStatus = String((oRow && oRow.status) || "ACTIVE").toUpperCase();
+                    if (sStatus !== "ALL" && sRowStatus !== sStatus) {
+                        return false;
+                    }
+                    if (!sSearch) {
+                        return true;
+                    }
+                    var sHaystack = [oRow.principalId, oRow.dimension, oRow.code, oRow.source, oRow.grantedBy, oRow.revokedBy]
+                        .filter(Boolean)
+                        .join(" ")
+                        .toLowerCase();
+                    return sHaystack.indexOf(sSearch) !== -1;
+                });
+                oModel.setProperty("/userScopes", aFiltered);
+            },
+
+            onClearUserScopeFilters: function () {
+                var oModel = this.getView().getModel("roleRightsView");
+                oModel.setProperty("/scopeFilter/search", "");
+                oModel.setProperty("/scopeFilter/status", "ALL");
+                this.onFilterUserScopes();
             }
         };
     }
