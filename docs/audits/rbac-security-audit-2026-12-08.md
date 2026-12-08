@@ -22,7 +22,8 @@ The material risks are in how the application relates to SAP authorizations and 
 
 1. **On BTP, SAP calls run as the technical user**, so the signed-in user's PFCG authorizations are never evaluated. MM, SD and PM have no organizational scope in the app and rely on SAP's checks, which on BTP apply to the technical user only.
 2. **The XSUAA `Admin` role is a cross-process super-user** (purchasing, sales, billing, warehouse, maintenance, SAP user lock/unlock, SAP security-log reads).
-3. **The self-hosted Docker stack runs the development profile on public port 443**, so the production startup guards do not run.
+3. **The self-hosted Docker stack runs the development profile on public port 443**, so the production startup guards do not run. Live check 2026-12-08 CONFIRMED this on `/opt/sap`.
+4. **The SAP connection user of the self-hosted stack holds the `SAP_ALL` profile** (F24, live check 2026-12-08). Any path that runs as that user has unrestricted SAP authority.
 
 ## Architecture as audited
 
@@ -64,6 +65,7 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
   - `server.js:183-188` — non-production copies the raw Express user into the CAP request.
 - **CONFIRMED (records):** `WORKSTATUS.md` (2026-11-30 entries) records the `/opt/sap` backend running with `NODE_ENV=development`.
 - **Impact:** the production guards, the XSUAA path, and approuter protections (including CSRF, F5) are not what serves that system. Development-profile behaviors are reachable from the network.
+- **CONFIRMED (live, READ-ONLY, 2026-12-08):** in the running `saps4hana-backend` container on `/opt/sap`: `NODE_ENV=development`, `ENABLE_DEV_TOKEN_ISSUER=true`, `APP_ALLOW_ANY_SAP_USER=true`, `APP_DEFAULT_ROLES=Viewer`, `TRUST_PROXY_HOPS=1`. The Caddy container `saps4hana-proxy` listens on `0.0.0.0:443` and `[::]:443`; the backend is bound to `127.0.0.1:4004`; no approuter runs. `GET /health` answers 200 without authentication. Values of secrets and user lists were not printed.
 
 ### Medium
 
@@ -86,6 +88,7 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 
 #### F8 — Every SAP-mapped user receives `Viewer`, and `Viewer` reads every module
 - **CONFIRMED:** every entry in `config/role-map.json` includes `Viewer`; `APP_DEFAULT_ROLES` defaults to `Viewer` (`srv/auth/appUsers.js:226-239`); `APP_ALLOW_ANY_SAP_USER=true` in `.env.docker.example:70`; `srv/auth/permissions.json` gives `Viewer` read on MM, SD (including invoices), LE, WM, PM and AI.
+- **CONFIRMED (live, 2026-12-08):** the `/opt/sap` backend runs with `APP_ALLOW_ANY_SAP_USER=true` and `APP_DEFAULT_ROLES=Viewer`.
 - **Impact:** a maintenance-only user, or any SAP user with a valid password, sees purchasing and billing data. In self-hosted mode SAP filters reads by the user's own authorizations (NOT VERIFIED per service); on BTP there is no such filter (F1).
 
 #### F9 — Self-hosted Admin and SecurityAdmin come from host configuration, outside governance
@@ -144,6 +147,15 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 #### F23 — Reference ABAP RAP views declare no access control
 - **CONFIRMED:** `docs/abap/zr_res_entry.ddls.asddls` and `docs/abap/zc_res_entry.ddls.asddls` set `@AccessControl.authorizationCheck: #NOT_REQUIRED`. The application does not reference them. **NOT VERIFIED:** whether they are active in SAP.
 
+### Added after the live checks
+
+#### F24 — The self-hosted SAP connection user holds `SAP_ALL` (High)
+- **CONFIRMED (live, READ-ONLY, 2026-12-08):** `RFC_READ_TABLE` on `UST04` for the connection user (`S4_USERNAME` of the `/opt/sap` backend; name not printed) returned 107 profiles, including `SAP_ALL`. `AGR_USERS` returned several hundred role assignments, all valid today, including `SAP_BC_BASIS_ADMIN`, `SAP_BC_AUTH_PROFILE_ADMIN`, `SAP_BC_AUTH_DATA_ADMIN`, `SAP_BC_CLIENTCOPY`, `SAP_BC_DB_ADMIN` and `SAP_AUDITOR_ADMIN`. Each role name came back twice; the reason (duplicate rows or the read itself) is NOT VERIFIED, and so is whether the list is complete (it runs from `/APE/…` to `SAP_CA_…`, then only `Z_SAPAETHER_APP`).
+- **CONFIRMED (code):** the connection user is used, by design, for the SAP role lookup at sign-in (`srv/auth/sapRoleMapper.js:293`), the health check (`srv/common/health.js:42`), the PM notification-type `AUTHORITY_CHECK` (`MaintenanceNotificationAdapter.js:330`), and every call made outside an HTTP request (`SapRequestContext.js:107`). User requests in self-hosted mode use the user's own password.
+- **Impact:** `SAP_ALL` makes every SAP authorization check pass for this user. If the container, its environment, or any code path that falls back to system credentials is compromised or misused, the attacker has full SAP authority, including user and role administration. It also breaks least privilege for the read-only lookups the app actually needs.
+- **NOT VERIFIED:** whether the BTP destination's technical user (F1) is the same SAP user; that needs the BTP cockpit or `cf`.
+- **Recommendation:** remove `SAP_ALL` and the administrative roles from the connection user; give it a dedicated role with only `S_RFC` for the function modules the app calls, the `S_TABU_NAM` tables it reads, and the user-detail read used by the role lookup.
+
 ## Controls verified as sound
 
 - **Sign-in:** the SAP connection user's name and password are refused at login (`auth-service.js:233-238`); failed sign-ins are throttled per user and per IP; the SAP password stays server-side, AES-256-GCM encrypted in memory, behind an HttpOnly cookie; roles are re-checked on every request (`sessionCookie.js:160-168`, `localTokenUtil.js:170-197`).
@@ -158,6 +170,7 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 
 Each is a proposal; none was implemented during this audit.
 
+0. **F24:** strip `SAP_ALL` and administrative roles from the self-hosted connection user (see F24).
 1. **F1/F10:** configure principal propagation (`PrincipalPropagation` HTTP destination and RFC SSO via Cloud Connector), or add app-level organizational scope (sales organization, purchasing organization, plant, notification type) for MM, SD and PM before BTP go-live. Restrict the technical user to the minimum authorizations.
 2. **F2:** split XSUAA `Admin` into technical administration (user lock/unlock, diagnostics) and remove business write scopes from it; give business roles through their own collections.
 3. **F3/F12:** run the self-hosted stack with `NODE_ENV=production` and an approuter-equivalent front end, or keep it off public interfaces; set `NODE_ENV=production` explicitly for `saps4hana-srv` in `mta.yaml`.
@@ -177,12 +190,23 @@ Each is a proposal; none was implemented during this audit.
 
 These tests prove the application's own permission logic. They cannot test F1, F3 or F12, which depend on deployment.
 
+### Live read-only checks (2026-12-08, user's written go "Go: checks 1–4")
+
+| # | Check | Result |
+|---|---|---|
+| 1 | `/opt/sap` backend environment (names and non-secret flags only) | CONFIRMED F3/F8 values above |
+| 2 | Listening ports and containers on `/opt/sap` | Caddy on `0.0.0.0:443` / `[::]:443`; backend on `127.0.0.1:4004`; no approuter |
+| 3 | Unauthenticated `GET /health` | 200 |
+| 4 | SAP READ-ONLY `RFC_READ_TABLE` on `AGR_USERS` and `UST04` for the connection user, through an inline guard allowing only `RFC_READ_TABLE` | `SAP_ALL` present (F24) |
+| — | BTP destination type, BTP `NODE_ENV` | BLOCKED: no `cf` CLI or login on the audit machine |
+
+No SAP write was made.
+
 ## Not verified (needs read-only checks against running systems, each requiring approval)
 
-- Authentication type of the deployed BTP HTTP and RFC destinations.
-- `NODE_ENV` of `saps4hana-srv` on the BTP landscape.
-- Runtime configuration of the `/opt/sap` server (`NODE_ENV`, issuer flags, exposed ports).
-- Authorizations of the SAP technical user.
+- Authentication type of the deployed BTP HTTP and RFC destinations (BLOCKED: no `cf` access).
+- `NODE_ENV` of `saps4hana-srv` on the BTP landscape (BLOCKED: no `cf` access).
+- Authorizations of the BTP destination's technical user, if it differs from the self-hosted connection user.
 - XSUAA behavior for role-template attributes left empty.
 - Activation state of the reference ABAP RAP views.
 
