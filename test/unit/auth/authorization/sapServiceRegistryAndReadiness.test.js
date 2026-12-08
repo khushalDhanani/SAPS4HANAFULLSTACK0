@@ -1,0 +1,205 @@
+'use strict';
+
+const permissions = require('../../../../srv/auth/permissions.json');
+const {
+  ODATA_SERVICES,
+  listAllODataServices,
+  getODataServiceDefinition,
+  findODataServiceByPath,
+  getServiceEntitlement,
+  evaluateUserSapReadiness
+} = require('../../../../srv/integration/s4hana/sapServiceRegistry');
+const { SapAuthorizationReader } = require('../../../../srv/integration/s4hana/admin/SapAuthorizationReader');
+const {
+  deriveCapabilitiesForSapRole,
+  deriveUserCapabilities
+} = require('../../../../srv/authorization/sapCapabilityMatrix');
+const { diagnoseODataServices } = require('../../../../srv/common/ODataDiagnostics');
+
+describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation capability checks', () => {
+  test('every business & admin CAP service in permissions.json is registered in CAP_SERVICE_ENTITLEMENTS', () => {
+    const exempt = new Set(['AIService', 'AuthorizationService', 'MaintenanceService']);
+    for (const serviceName of Object.keys(permissions.services)) {
+      if (exempt.has(serviceName)) continue;
+      const ent = getServiceEntitlement(serviceName);
+      expect(ent).toBeTruthy();
+      expect(ent.module).toBeTruthy();
+      for (const odataKey of [...(ent.readOData || []), ...(ent.writeOData || []), ...(ent.optionalOData || [])]) {
+        expect(ODATA_SERVICES[odataKey]).toBeDefined();
+      }
+    }
+    expect(findODataServiceByPath('/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification')?.gatewayServiceId)
+      .toBe('ZAPI_MAINTNOTIFICATION_0001');
+    expect(getODataServiceDefinition('ZAPI_MAINTENANCEORDER_0002')?.serviceName)
+      .toBe('API_MAINTENANCEORDER;v=2');
+  });
+
+  test('SapAuthorizationReader resolves USOBHASH S_SERVICE hashes to Gateway IWSG IDs and extracts S_RFC', async () => {
+    const reader = new SapAuthorizationReader({
+      rfcClient: {
+        isAvailable: () => true,
+        readTable: jest.fn(async (table) => {
+          if (table === 'AGR_1251') {
+            return [
+              { AGR_NAME: 'Z_F1511A', OBJECT: 'S_SERVICE', AUTH: 'A1', FIELD: 'SRV_NAME', LOW: '0123456789ABCDEF0123456789ABCDEF', HIGH: '', DELETED: '' },
+              { AGR_NAME: 'Z_PM_CUSTOM', OBJECT: 'S_SERVICE', AUTH: 'A2', FIELD: 'SRV_NAME', LOW: 'FEDCBA9876543210FEDCBA9876543210', HIGH: '', DELETED: '' },
+              { AGR_NAME: 'Z_PM_CUSTOM', OBJECT: 'S_SERVICE', AUTH: 'A3', FIELD: 'SRV_NAME', LOW: 'ABCDEF0123456789ABCDEF0123456789', HIGH: '', DELETED: '' },
+              { AGR_NAME: 'Z_PM_CUSTOM', OBJECT: 'S_RFC', AUTH: 'R1', FIELD: 'RFC_NAME', LOW: 'BAPI_ALM_NOTIF_CREATE', HIGH: '', DELETED: '' }
+            ];
+          }
+          if (table === 'USOBHASH') {
+            return [
+              { NAME: '0123456789ABCDEF0123456789ABCDEF', PGMID: 'R3TR', OBJECT: 'IWSG', OBJ_NAME: 'ZUI_MAINTWORKREQUESTOVW_V2_0001' },
+              { NAME: 'FEDCBA9876543210FEDCBA9876543210', PGMID: 'R3TR', OBJECT: 'IWSG', OBJ_NAME: 'ZAPI_MAINTNOTIFICATION_0001' },
+              { NAME: 'ABCDEF0123456789ABCDEF0123456789', PGMID: 'R3TR', OBJECT: 'IWSV', OBJ_NAME: 'API_MAINTNOTIFICATION       0001' }
+            ];
+          }
+          return [];
+        })
+      },
+      retryDelays: [0]
+    });
+
+    const caps = await reader.readRoleCapabilitiesViaRfc(['Z_F1511A', 'Z_PM_CUSTOM']);
+    expect(caps.get('Z_F1511A').serviceAuthScanned).toBe(true);
+    expect(caps.get('Z_F1511A').gatewayServices).toEqual(['ZUI_MAINTWORKREQUESTOVW_V2_0001']);
+    expect(caps.get('Z_PM_CUSTOM').gatewayServices).toEqual([
+      'API_MAINTNOTIFICATION',
+      'API_MAINTNOTIFICATION       0001',
+      'ZAPI_MAINTNOTIFICATION_0001'
+    ]);
+    expect(caps.get('Z_PM_CUSTOM').rfcFunctions).toEqual(['BAPI_ALM_NOTIF_CREATE']);
+  });
+
+  test('sapCapabilityMatrix blocks PurchasingManager & WarehouseClerk false escalation from non-PO / non-WM roles', () => {
+    // 1. Z_GENERAL_ALL_TCODE / PM / PS role with M_BEST_WRK 01/02 but no ME21N/ME22N and no PO OData S_SERVICE
+    expect(deriveCapabilitiesForSapRole({
+      agrName: 'Z_GENERAL_ALL_TCODE',
+      entries: [
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' },
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'WERKS', low: '1120' }
+      ],
+      tcodes: ['MMBE', 'MB51']
+    })).toEqual([]);
+
+    // 2. PO OData S_SERVICE alone with M_BEST_WRK 01/02 DOES justify PurchasingManager even without GUI TCode
+    const viaService = deriveCapabilitiesForSapRole({
+      agrName: 'Z_FIORI_PO_ONLY',
+      entries: [
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' },
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'WERKS', low: '1120' }
+      ],
+      gatewayServices: ['ZMM_PUR_PO_MAINT_V2_SRV_0001']
+    });
+    expect(viaService.map((g) => g.roleCode)).toEqual(['PurchasingManager']);
+
+    // 3. Purchasing / Sales / PP role holding V_LIKP_VST 01/02 + VL01N/VL02N (no L_LGNUM, no HU02/LT01/WM service) does NOT escalate to WarehouseClerk
+    expect(deriveCapabilitiesForSapRole({
+      agrName: 'Z_PURCHASE_GROUP_L1',
+      entries: [
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' },
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'WERKS', low: '1120' },
+        { object: 'V_LIKP_VST', auth: 'B1', field: 'ACTVT', low: '01' },
+        { object: 'V_LIKP_VST', auth: 'B1', field: 'VSTEL', low: '1120' }
+      ],
+      tcodes: ['ME21N', 'VL01N', 'VL02N']
+    }).map((g) => g.roleCode)).toEqual(['PurchasingManager']);
+  });
+
+  test('KISHANSHIYAL pattern: PM role without ZAPI_MAINTNOTIFICATION_0001 emits readiness warning in warn mode and blocks in enforce mode', () => {
+    const validEntries = [
+      { name: 'Z_F1511A', validFrom: '20260101', validTo: '99991231' },
+      { name: 'Z_PLANT_MAINTENANCE_GROUP_L3', validFrom: '20260101', validTo: '99991231' }
+    ];
+    const capabilityMap = new Map([
+      ['Z_F1511A', {
+        entries: [{ object: 'S_SERVICE', auth: 'A1', field: 'SRV_NAME', low: 'HASH_STD' }],
+        tcodes: [],
+        gatewayServices: ['ZUI_MAINTWORKREQUESTOVW_V2_0001'],
+        serviceAuthScanned: true
+      }],
+      ['Z_PLANT_MAINTENANCE_GROUP_L3', {
+        entries: [
+          { object: 'I_QMEL', auth: 'A1', field: 'TCD', low: 'IW21' },
+          { object: 'I_QMEL', auth: 'A1', field: 'QMART', low: 'M1' },
+          { object: 'I_SWERK', auth: 'B1', field: 'SWERK', low: '1120' },
+          { object: 'M_BEST_WRK', auth: 'C1', field: 'ACTVT', low: '01' },
+          { object: 'M_BEST_WRK', auth: 'C1', field: 'WERKS', low: '1120' }
+        ],
+        tcodes: ['IW21'],
+        gatewayServices: [],
+        serviceAuthScanned: true
+      }]
+    ]);
+    const agrScopeMap = new Map([
+      ['Z_F1511A', { dimensions: {} }],
+      ['Z_PLANT_MAINTENANCE_GROUP_L3', { dimensions: { PLANT: ['1120'], MAINT_PLANT: ['1120'] } }]
+    ]);
+
+    const warnRes = deriveUserCapabilities({
+      validEntries,
+      capabilityMap,
+      agrScopeMap,
+      hasCapabilityReader: true,
+      requireSServiceForSync: false
+    });
+    expect(warnRes.roles.map((r) => r.roleCode)).toEqual(['MaintenanceUser']); // No PurchasingManager escalation!
+    expect(warnRes.warnings).toContain('SAP_MISSING_ODATA_SERVICE:MaintenanceUser->ZAPI_MAINTNOTIFICATION_0001');
+
+    const enforceRes = deriveUserCapabilities({
+      validEntries,
+      capabilityMap,
+      agrScopeMap,
+      hasCapabilityReader: true,
+      requireSServiceForSync: true
+    });
+    expect(enforceRes.roles).toEqual([]);
+    expect(enforceRes.warnings).toContain('SAP_MISSING_ODATA_SERVICE:MaintenanceUser->ZAPI_MAINTNOTIFICATION_0001');
+  });
+
+  test('evaluateUserSapReadiness passes when wildcard or required Gateway IDs are held', () => {
+    const ok = evaluateUserSapReadiness({
+      derivedRoles: ['PurchasingManager'],
+      heldGatewayServices: ['ZC_PURCHASEORDER_FS_SRV_0001', 'ZMM_PUR_PO_MAINT_V2_SRV_0001'],
+      enforce: true
+    });
+    expect(ok.allowedRoles).toEqual(['PurchasingManager']);
+    expect(ok.warnings).toEqual([]);
+  });
+
+  test('diagnoseODataServices classifies AUTHORIZED, FORBIDDEN (SAP_FORBIDDEN), and UNAUTHORIZED across registered services', async () => {
+    const mockClient = {
+      resolveDestination: jest.fn(async () => ({ url: 'https://s4.example.test', sapClient: '220' })),
+      get: jest.fn(async (url) => {
+        if (url.includes('API_MAINTNOTIFICATION')) {
+          const err = new Error('No authorization to access Service ZAPI_MAINTNOTIFICATION_0001');
+          err.status = 403;
+          throw err;
+        }
+        if (url.includes('API_MAINTENANCEORDER')) {
+          return { status: 401 };
+        }
+        return { status: 200 };
+      })
+    };
+
+    const diag = await diagnoseODataServices({
+      s4HttpClient: mockClient,
+      serviceKeys: ['C_PURCHASEORDER_FS_SRV', 'API_MAINTNOTIFICATION', 'API_MAINTENANCEORDER_V2']
+    });
+    expect(diag.status).toBe('DEGRADED');
+    expect(diag.authorizedCount).toBe(1);
+    expect(diag.forbiddenCount).toBe(1);
+    expect(diag.services.find((s) => s.gatewayServiceId === 'ZAPI_MAINTNOTIFICATION_0001')).toMatchObject({
+      status: 'FORBIDDEN',
+      httpStatus: 403,
+      code: 'SAP_FORBIDDEN'
+    });
+    expect(diag.services.find((s) => s.gatewayServiceId === 'ZAPI_MAINTENANCEORDER_0002')).toMatchObject({
+      status: 'UNAUTHORIZED',
+      httpStatus: 401,
+      code: 'SAP_UNAUTHORIZED'
+    });
+    expect(listAllODataServices().length).toBeGreaterThanOrEqual(25);
+  });
+});

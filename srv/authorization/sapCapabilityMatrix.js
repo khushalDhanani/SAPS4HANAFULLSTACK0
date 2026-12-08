@@ -26,6 +26,7 @@
  */
 
 const { ALL } = require('../auth/roleScope');
+const { evaluateUserSapReadiness } = require('../integration/s4hana/sapServiceRegistry');
 
 const PRIVILEGED_NON_SYNC_ROLES = new Set([
   'Admin',
@@ -82,10 +83,42 @@ const JUSTIFYING_OBJECTS = Object.freeze({
   Viewer: null // explicit role-map.json Viewer: every tracked instance of the role
 });
 
+const WM_CORE_TCODES = new Set([
+  'HU02', 'HUMO', 'POP1', 'POP2', 'LT01', 'LT10', 'ZQUAR', 'ZMIB'
+]);
 const WM_EXECUTION_TCODES = new Set([
-  'HU02', 'HUMO', 'POP1', 'POP2', 'LT01', 'LT10', 'VL01N', 'VL02N', 'ZQUAR', 'ZMIB'
+  ...WM_CORE_TCODES, 'VL01N', 'VL02N'
 ]);
 const WM_MANAGER_TCODES = new Set(['HU02', 'HUMO', 'LT10', 'LS24', 'LS02N']);
+const PO_WRITE_TCODES = new Set(['ME21N', 'ME22N', 'ME21', 'ME22']);
+const PO_SERVICE_IDS = new Set([
+  'ZC_PURCHASEORDER_FS_SRV_0001',
+  'ZMM_PUR_PO_MAINT_V2_SRV_0001',
+  'C_PURCHASEORDER_FS_SRV',
+  'MM_PUR_PO_MAINT_V2_SRV'
+]);
+const SD_SERVICE_IDS = new Set([
+  'ZSD_F2370_INQY_WL_SRV_0001',
+  'ZSD_F2369_INQY_FS_SRV_0001',
+  'ZSD_F1873_SO_WL_SRV_0001',
+  'ZLORD_ODATA_ORDER_SRV_0001',
+  'ZSD_F2651_CRT_CREATE_SRV_0001',
+  'SD_F2370_INQY_WL_SRV',
+  'SD_F2369_INQY_FS_SRV',
+  'SD_F1873_SO_WL_SRV',
+  'LORD_ODATA_ORDER_SRV',
+  'SD_F2651_CRT_CREATE_SRV'
+]);
+const WM_SERVICE_IDS = new Set([
+  'ZAPI_HANDLING_UNIT_0001',
+  'ZC_HANDLINGUNITMONITOR_CDS_0001',
+  'ZAPI_PACKINGINSTRUCTION_0001',
+  'ZLE_SHP_QC_DLVNOREF_SRV_0001',
+  'API_HANDLING_UNIT',
+  'C_HANDLINGUNITMONITOR_CDS',
+  'API_PACKINGINSTRUCTION',
+  'LE_SHP_QC_DLVNOREF_SRV'
+]);
 const PM_CREATE_TCODES = new Set(['IW21', 'IW22', 'F1511A']);
 /**
  * Display transactions of what the app shows for PM (texts read from TSTCT, READ-ONLY, 2026-12-08): IW23 Display PM
@@ -323,14 +356,24 @@ function _collectOrgDimensionsForRole(capRole, roleOrgScope = {}, pmTypes = []) 
   return result;
 }
 
+function _hasServiceMatch(roleGatewayServices, expectedSet) {
+  if (!roleGatewayServices || roleGatewayServices.size === 0) return false;
+  if (roleGatewayServices.has('*')) return true;
+  for (const svc of roleGatewayServices) {
+    if (expectedSet.has(svc)) return true;
+  }
+  return false;
+}
+
 /**
- * Interprets a single SAP PFCG role's `AGR_1251` entries, TCodes, and `AGR_1252` org levels
+ * Interprets a single SAP PFCG role's `AGR_1251` entries, TCodes, `S_SERVICE` grants, and `AGR_1252` org levels
  * into canonical Fiori CAP role(s) and role-bound scopes.
  */
 function deriveCapabilitiesForSapRole({
   agrName,
   entries = [],
   tcodes = [],
+  gatewayServices = [],
   orgScope = {},
   roleMap = null,
   warnings = null
@@ -338,24 +381,31 @@ function deriveCapabilitiesForSapRole({
   const orgDims = _orgScopeDims(orgScope);
   const indexed = _usableIndex(indexAuthEntries(entries), orgDims);
   const heldTcodes = extractAllowedTcodes(indexed, tcodes);
+  const roleGatewayServices = new Set([
+    ...(gatewayServices || []).map(_norm).filter(Boolean),
+    ...extractAuthFieldValues(indexed, 'S_SERVICE', 'SRV_NAME').map(_norm).filter(Boolean)
+  ]);
   const hasCapabilityData = indexed.size > 0 || (tcodes && tcodes.length > 0);
   const derivedRoles = [];
 
   if (hasCapabilityData) {
-    // 1. Purchasing Manager (MM Purchase Orders)
+    // 1. Purchasing Manager (MM Purchase Orders): require ME21N/ME22N/ME21/ME22 or PO OData S_SERVICE so
+    // Z_GENERAL_ALL_TCODE, PS, PM, and SD roles holding M_BEST_* for PR/STO integration checks never escalate.
     const poWriteAuth =
       hasObjectAuth(indexed, 'M_BEST_WRK', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'M_BEST_EKO', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'M_BEST_BSA', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'M_BEST_EKG', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
-    if (poWriteAuth) {
+    const hasPoEntrypoint = _tcodeMatches(heldTcodes, PO_WRITE_TCODES) || _hasServiceMatch(roleGatewayServices, PO_SERVICE_IDS);
+    if (poWriteAuth && hasPoEntrypoint) {
       derivedRoles.push('PurchasingManager');
     }
 
-    // 2. Sales & Billing (SD Inquiries / Orders / Returns / Invoices / Billing)
+    // 2. Sales & Billing (SD Inquiries / Orders / Returns / Invoices / Billing): require SD create TCodes or SD S_SERVICE
     const salesDocWrite =
       hasObjectAuth(indexed, 'V_VBAK_VKO', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'V_VBAK_AAT', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
+    const hasSdEntrypoint = _tcodeMatches(heldTcodes, SALES_CREATE_TCODES) || _hasServiceMatch(roleGatewayServices, SD_SERVICE_IDS);
     const billingCreate =
       hasObjectAuth(indexed, 'V_VBRK_VKO', [{ field: 'ACTVT', anyOf: ['01', '02'] }])
       || hasObjectAuth(indexed, 'V_VBRK_FKA', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
@@ -364,7 +414,7 @@ function deriveCapabilitiesForSapRole({
       || hasObjectAuth(indexed, 'V_VBRK_FKA', [{ field: 'ACTVT', anyOf: ['19', '06'] }])
       || (_tcodeMatches(heldTcodes, new Set(['VF11', 'VFX3'])) && billingCreate);
 
-    if (salesDocWrite) {
+    if (salesDocWrite && hasSdEntrypoint) {
       if (billingManage && billingCreate) {
         derivedRoles.push('SalesManager');
       } else if (billingCreate || (_tcodeMatches(heldTcodes, BILLING_WRITE_TCODES) && (billingCreate || _tcodeMatches(heldTcodes, SALES_CREATE_TCODES)))) {
@@ -375,11 +425,13 @@ function deriveCapabilitiesForSapRole({
     }
 
     // 3. Warehouse & Outbound Logistics (WM Handling Units / Labels / Deliveries)
-    // Require L_LGNUM or delivery create paired with genuine WM/shipping TCodes so Z_GENERAL_ALL_TCODE / LX02 never escalate.
+    // Require L_LGNUM + WM execution TCodes, OR delivery write paired with core WM TCodes/services (so SD/MM VL01N roles never escalate).
     const hasLgnum = indexed.has('L_LGNUM');
     const hasDeliveryWrite = hasObjectAuth(indexed, 'V_LIKP_VST', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
     const hasWmExecTcode = _tcodeMatches(heldTcodes, WM_EXECUTION_TCODES);
-    if ((hasLgnum && hasWmExecTcode) || (hasDeliveryWrite && hasWmExecTcode)) {
+    const hasWmCoreTcode = _tcodeMatches(heldTcodes, WM_CORE_TCODES);
+    const hasWmService = _hasServiceMatch(roleGatewayServices, WM_SERVICE_IDS);
+    if ((hasLgnum && hasWmExecTcode) || (hasDeliveryWrite && (hasWmCoreTcode || hasWmService))) {
       const hasWmDelete = hasObjectAuth(indexed, 'V_LIKP_VST', [{ field: 'ACTVT', anyOf: ['06'] }]);
       if (hasWmDelete && _tcodeMatches(heldTcodes, WM_MANAGER_TCODES) && hasObjectAuth(indexed, 'L_LGNUM', [{ field: 'LGNUM', anyOf: ['*'] }])) {
         derivedRoles.push('WarehouseManager');
@@ -457,17 +509,33 @@ function deriveUserCapabilities({
   capabilityMap = new Map(),
   agrScopeMap = new Map(),
   roleMap = null,
-  hasCapabilityReader = false
+  hasCapabilityReader = false,
+  requireSServiceForSync = false,
+  evaluateServiceReadiness = null
 } = {}) {
   const byCapRole = new Map();
   const evidenceRoles = new Set();
   const warnings = [];
+  const heldGatewayServices = new Set();
+  let sawServiceScan = evaluateServiceReadiness === true;
 
   for (const entry of validEntries || []) {
     const agrName = _norm(entry && entry.name);
     if (!agrName) continue;
     const capData = capabilityMap.get(agrName) || { entries: [], tcodes: [] };
     const orgScope = agrScopeMap.get(agrName) || {};
+    if (capData.serviceAuthScanned) sawServiceScan = true;
+    for (const svc of capData.gatewayServices || []) {
+      const cleanSvc = _norm(svc);
+      if (cleanSvc) heldGatewayServices.add(cleanSvc);
+    }
+    for (const rawEntry of capData.entries || []) {
+      if (_norm(rawEntry && rawEntry.object) === 'S_SERVICE' && _norm(rawEntry && rawEntry.field) === 'SRV_NAME') {
+        sawServiceScan = true;
+        const low = _norm(rawEntry.low);
+        if (low && low !== "''") heldGatewayServices.add(low);
+      }
+    }
 
     let roleGrants = [];
     if (hasCapabilityReader) {
@@ -475,6 +543,7 @@ function deriveUserCapabilities({
         agrName,
         entries: capData.entries || [],
         tcodes: capData.tcodes || [],
+        gatewayServices: capData.gatewayServices || [],
         orgScope,
         roleMap,
         warnings
@@ -534,8 +603,8 @@ function deriveUserCapabilities({
     }
   }
 
-  const roles = [];
-  const roleScopes = [];
+  let roles = [];
+  let roleScopes = [];
   for (const bucket of byCapRole.values()) {
     const dimObj = {};
     for (const [dim, set] of bucket.dimensions.entries()) {
@@ -554,6 +623,20 @@ function deriveUserCapabilities({
       validToYmd: bucket.unboundedTo ? '' : bucket.maxTo,
       dimensions: dimObj
     });
+  }
+
+  if ((sawServiceScan || requireSServiceForSync) && roles.length > 0) {
+    const readiness = evaluateUserSapReadiness({
+      derivedRoles: roles.map((r) => r.roleCode),
+      heldGatewayServices,
+      enforce: Boolean(requireSServiceForSync)
+    });
+    for (const w of readiness.warnings) warnings.push(w);
+    if (requireSServiceForSync && readiness.blockedRoles.length > 0) {
+      const blocked = new Set(readiness.blockedRoles);
+      roles = roles.filter((r) => !blocked.has(r.roleCode));
+      roleScopes = roleScopes.filter((s) => !blocked.has(s.roleCode));
+    }
   }
 
   roles.sort((a, b) => a.roleCode.localeCompare(b.roleCode));

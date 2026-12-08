@@ -149,16 +149,25 @@ sap.ui.define([], function () {
             _getErrorMessageConfig: function (oError) {
                 var iStatus = (oError && oError.status) || 500;
                 var sMessage = (oError && oError.message) || "";
+                var sCode = (oError && oError.code) || "";
 
                 if (oError && oError.responseText) {
                     try {
                         var oParsed = JSON.parse(oError.responseText);
+                        if (oParsed.error && oParsed.error.code && !sCode) {
+                            sCode = oParsed.error.code;
+                        }
                         if (oParsed.error && oParsed.error.message) {
                             sMessage = typeof oParsed.error.message === "object" ? (oParsed.error.message.value || sMessage) : oParsed.error.message;
                         }
                     } catch (e) {}
-                } else if (oError && oError.error && oError.error.message) {
-                    sMessage = typeof oError.error.message === "object" ? (oError.error.message.value || sMessage) : oError.error.message;
+                } else if (oError && oError.error) {
+                    if (oError.error.code && !sCode) {
+                        sCode = oError.error.code;
+                    }
+                    if (oError.error.message) {
+                        sMessage = typeof oError.error.message === "object" ? (oError.error.message.value || sMessage) : oError.error.message;
+                    }
                 }
 
                 switch (iStatus) {
@@ -173,6 +182,12 @@ sap.ui.define([], function () {
                             message: this.getText("poErrMsgAuthFailed", null, "Your session is unauthenticated or has expired. Please log in again.")
                         };
                     case 403:
+                        if (sCode === "SAP_FORBIDDEN") {
+                            return {
+                                title: this.getText("poErrTitleSapAuthDenied", null, "Authorization Denied in SAP S/4HANA"),
+                                message: sMessage || this.getText("poErrMsgSapAuthDenied", null, "SAP S/4HANA rejected this request due to missing SAP authorization.")
+                            };
+                        }
                         return {
                             title: this.getText("poErrTitleAuthDenied", null, "Authorization Denied"),
                             message: sMessage || this.getText("poErrMsgAuthDenied", null, "You do not have permission to create Purchase Orders in this Purchasing Organization or Group.")

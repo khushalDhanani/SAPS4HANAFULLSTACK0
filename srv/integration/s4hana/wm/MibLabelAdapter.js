@@ -39,6 +39,9 @@ class MibLabelAdapter {
     try {
       rows = await this.rfc.readTable('TFDIR', ['FUNCNAME', 'FMODE'], [`FUNCNAME = '${name}'`], 1);
     } catch (e) {
+      if (e && (e.status === 403 || e.code === 'SAP_FORBIDDEN' || /NOT_AUTHORIZED|NO_AUTHORITY/i.test(String(e.message || '')))) {
+        throw Object.assign(httpError(403, e.message), { code: 'SAP_FORBIDDEN', sapOrigin: true, cause: e });
+      }
       throw httpError(503, `Cannot verify in SAP whether ${name} is available: ${e.message}`);
     }
 
@@ -70,6 +73,9 @@ class MibLabelAdapter {
         IV_BNAME1: bname1,
       });
     } catch (e) {
+      if (e && (e.status === 403 || e.code === 'SAP_FORBIDDEN' || /RFC_NO_AUTHORITY|NOT_AUTHORIZED|AUTHORITY_CHECK/i.test(`${e.key || ''} ${e.code || ''} ${e.message || ''}`))) {
+        throw Object.assign(httpError(403, e.message), { code: 'SAP_FORBIDDEN', sapOrigin: true, cause: e });
+      }
       throw Object.assign(httpError(502, `SAP RFC ${FUNCTION_NAME} call failed: ${e.message}`), { cause: e });
     }
 

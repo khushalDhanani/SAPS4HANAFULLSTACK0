@@ -161,9 +161,9 @@ class RfcClient {
       throw unavailable(`RFC destination '${destinationName}' could not be read from the Destination service: ${e.message}`);
     }
     if (!dest) {
-      if (!isProduction && this.hasLocalConnectionParams()) {
+      if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' not found; falling back to local environment connection parameters.`);
-        return this.connectionParams();
+        return this.connectionParams(sessionOverride || {});
       }
       throw unavailable(`RFC destination '${destinationName}' not found in the Destination service`);
     }

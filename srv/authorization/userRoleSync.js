@@ -1339,12 +1339,14 @@ async function syncAllSapUsersAndRoles({
               syncWarnings = 'RFC_REQUIRED_FOR_AUTO_GRANTS';
             }
           } else if (hasCapabilityReader) {
+            const requireSServiceForSync = String(env.SAP_REQUIRE_S_SERVICE_FOR_SYNC || '').trim().toLowerCase() === 'enforce';
             derived = deriveUserCapabilities({
               validEntries,
               capabilityMap,
               agrScopeMap,
               roleMap,
-              hasCapabilityReader: true
+              hasCapabilityReader: true,
+              requireSServiceForSync
             });
             mappedRoles = derived.roles.map((r) => r.roleCode);
             desiredScopes = derived.roleScopes;

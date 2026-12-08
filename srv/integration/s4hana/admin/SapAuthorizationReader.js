@@ -52,7 +52,7 @@ const TRACKED_AUTH_OBJECTS = Object.freeze([
   'M_BEST_BSA', 'M_BEST_EKO', 'M_BEST_WRK', 'M_BEST_EKG', 'M_BANF_BSA',
   'V_VBAK_AAT', 'V_VBAK_VKO', 'V_VBRK_VKO', 'V_VBRK_FKA', 'V_LIKP_VST',
   'L_LGNUM', 'L_TCODE', 'I_QMEL', 'I_AUART', 'I_SWERK', 'I_IWERK',
-  'S_TCODE', 'S_SERVICE', 'S_USER_GRP', 'S_ADMI_FCD', 'RSAU_LOG'
+  'S_TCODE', 'S_SERVICE', 'S_RFC', 'S_USER_GRP', 'S_ADMI_FCD', 'RSAU_LOG'
 ]);
 
 function sleep(ms) {
@@ -419,17 +419,73 @@ class SapAuthorizationReader {
   }
 
   /**
-   * Reads `AGR_1251` authorization objects/fields/values and optional `AGR_TCODES` menus for SAP single roles.
+   * Resolves SAP S_SERVICE SRV_NAME hash tokens via `USOBHASH` (`PGMID = 'R3TR'`, `OBJECT IN ('IWSG', 'IWSV')`)
+   * to actual SAP Gateway technical service IDs (e.g. `ZAPI_MAINTNOTIFICATION_0001`) and external service names.
+   */
+  async readServiceHashesViaRfc(hashNames = []) {
+    const cleanHashes = [...new Set(
+      (hashNames || []).map((h) => String(h || '').trim().toUpperCase()).filter((h) => h && h !== '*')
+    )];
+    const resolved = new Map();
+    if (cleanHashes.length === 0) return resolved;
+
+    for (let i = 0; i < cleanHashes.length; i += 25) {
+      const batch = cleanHashes.slice(i, i + 25);
+      const rows = await readPagedTable(this._rfc, {
+        table: 'USOBHASH',
+        fields: ['NAME', 'PGMID', 'OBJECT', 'OBJ_NAME'],
+        where: buildOrWhere('NAME', batch),
+        pageSize: this._pageSize,
+        getSorted: false,
+        retryDelays: this._retryDelays
+      }).catch((err) => {
+        LOG.warn('USOBHASH read failed; S_SERVICE hashes unresolved:', err.message);
+        return [];
+      });
+
+      for (const row of rows || []) {
+        const hash = String(row.NAME || '').trim().toUpperCase();
+        const pgmid = String(row.PGMID || '').trim().toUpperCase();
+        const objType = String(row.OBJECT || '').trim().toUpperCase();
+        const objName = String(row.OBJ_NAME || '').trim().toUpperCase();
+        if (!hash || !objName) continue;
+        if (pgmid && pgmid !== 'R3TR') continue;
+        if (objType && !['IWSG', 'IWSV', 'IWSA'].includes(objType)) continue;
+        if (!resolved.has(hash)) resolved.set(hash, new Set());
+        const target = resolved.get(hash);
+        target.add(objName);
+        // SAP IWSV OBJ_NAME packs external name + 4-digit version suffix (e.g. "API_MAINTNOTIFICATION       0001")
+        const tokens = objName.split(/\s+/).filter(Boolean);
+        if (tokens.length > 1) {
+          target.add(tokens[0]);
+        }
+      }
+    }
+
+    return resolved;
+  }
+
+  /**
+   * Reads `AGR_1251` authorization objects/fields/values, optional `AGR_TCODES` menus,
+   * and resolves `S_SERVICE` (`USOBHASH`) + `S_RFC` entitlements per SAP single role.
    */
   async readRoleCapabilitiesViaRfc(roleNames = []) {
     const cleanRoles = [...new Set((roleNames || []).map((r) => String(r || '').trim().toUpperCase()).filter(Boolean))];
     const capMap = new Map();
     for (const role of cleanRoles) {
-      capMap.set(role, { entries: [], tcodes: [] });
+      capMap.set(role, {
+        entries: [],
+        tcodes: [],
+        gatewayServices: [],
+        rfcFunctions: [],
+        serviceAuthScanned: true
+      });
     }
     if (cleanRoles.length === 0) return capMap;
 
     const authObjWhere = buildOrWhere('OBJECT', TRACKED_AUTH_OBJECTS);
+    const rawSrvNamesByRole = new Map();
+    const allSrvHashes = new Set();
     for (let i = 0; i < cleanRoles.length; i += 20) {
       const batch = cleanRoles.slice(i, i + 20);
       const roleWhere = buildOrWhere('AGR_NAME', batch);
@@ -457,13 +513,28 @@ class SapAuthorizationReader {
         if (String(r.DELETED || '').trim().toUpperCase() === 'X') continue;
         const role = String(r.AGR_NAME || '').trim().toUpperCase();
         if (!role || !capMap.has(role)) continue;
+        const obj = String(r.OBJECT || '').trim().toUpperCase();
+        const field = String(r.FIELD || '').trim().toUpperCase();
+        const low = String(r.LOW || '').trim();
+        const high = String(r.HIGH || '').trim();
         capMap.get(role).entries.push({
-          object: String(r.OBJECT || '').trim().toUpperCase(),
+          object: obj,
           auth: String(r.AUTH || '').trim().toUpperCase(),
-          field: String(r.FIELD || '').trim().toUpperCase(),
-          low: String(r.LOW || '').trim(),
-          high: String(r.HIGH || '').trim()
+          field,
+          low,
+          high
         });
+        if (obj === 'S_SERVICE' && field === 'SRV_NAME' && low && low !== "''") {
+          const cleanLow = low.toUpperCase();
+          if (!rawSrvNamesByRole.has(role)) rawSrvNamesByRole.set(role, new Set());
+          rawSrvNamesByRole.get(role).add(cleanLow);
+          if (cleanLow !== '*') allSrvHashes.add(cleanLow);
+        }
+        if (obj === 'S_RFC' && field === 'RFC_NAME' && low && low !== "''") {
+          const cleanRfc = low.toUpperCase();
+          const list = capMap.get(role).rfcFunctions;
+          if (!list.includes(cleanRfc)) list.push(cleanRfc);
+        }
       }
 
       for (const t of tcodeRows || []) {
@@ -473,6 +544,27 @@ class SapAuthorizationReader {
         if (role && tcode && capMap.has(role) && !capMap.get(role).tcodes.includes(tcode)) {
           capMap.get(role).tcodes.push(tcode);
         }
+      }
+    }
+
+    if (allSrvHashes.size > 0) {
+      const hashMap = await this.readServiceHashesViaRfc([...allSrvHashes]);
+      for (const [role, srvTokens] of rawSrvNamesByRole.entries()) {
+        const out = new Set();
+        for (const token of srvTokens) {
+          if (token === '*') {
+            out.add('*');
+          } else if (hashMap.has(token)) {
+            for (const svcName of hashMap.get(token)) out.add(svcName);
+          } else if (/^(Z?[A-Z0-9_/]+_\d{4}|\/.*|[A-Z0-9_]+_SRV)$/.test(token)) {
+            out.add(token);
+          }
+        }
+        capMap.get(role).gatewayServices = [...out].sort();
+      }
+    } else {
+      for (const [role, srvTokens] of rawSrvNamesByRole.entries()) {
+        if (srvTokens.has('*')) capMap.get(role).gatewayServices = ['*'];
       }
     }
 

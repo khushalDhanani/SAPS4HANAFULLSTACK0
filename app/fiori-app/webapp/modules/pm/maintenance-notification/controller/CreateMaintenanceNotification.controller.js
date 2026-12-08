@@ -761,7 +761,8 @@ sap.ui.define([
                     that.getOwnerComponent().getRouter().navTo("maintenanceNotifications");
                 })
                 .catch(function (err) {
-                    var sErr = (err && err.status === 403)
+                    var bSapForbidden = Boolean(err && err.code === "SAP_FORBIDDEN");
+                    var sErr = (err && err.status === 403 && !bSapForbidden)
                         ? that._noPermissionMessage()
                         : ((err && err.message) || "Failed to create maintenance notification in SAP S/4HANA.");
                     oModel.setProperty("/errorText", sErr);

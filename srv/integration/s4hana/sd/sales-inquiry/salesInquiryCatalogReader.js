@@ -1,4 +1,5 @@
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
+const { runRemoteService, currentCacheScope } = require('../../SapRequestContext');
 const s4Config = require('../../s4Config');
 
 /**
@@ -254,5 +255,52 @@ module.exports = {
       }
     }
     return raw;
+  },
+
+  /**
+   * Units of measure read strictly from SD services (`SD_F1873_SO_WL_SRV.SAP__UnitsOfMeasure` or
+   * `SD_F2370_INQY_WL_SRV.SAP__UnitsOfMeasure`), avoiding cross-module MM `C_PURCHASEORDER_FS_SRV` calls.
+   *
+   * @param {Object} [_query] - CAP query (filtered/paged in memory by valueHelp.handler)
+   * @param {{ preferSo?: boolean }} [options]
+   * @returns {Promise<Array<{UnitOfMeasure: string, UnitOfMeasure_Text: string, ISOCode: string}>>}
+   */
+  async getUnitsOfMeasure(_query, { preferSo = false } = {}) {
+    await this.init();
+    const target = preferSo ? (this.s4hanaSO || this.s4hanaWL) : (this.s4hanaWL || this.s4hanaSO);
+    const entityName = (preferSo ? (this.s4hanaSO ? 'SD_F1873_SO_WL_SRV.SAP__UnitsOfMeasure' : 'SD_F2370_INQY_WL_SRV.SAP__UnitsOfMeasure')
+      : (this.s4hanaWL ? 'SD_F2370_INQY_WL_SRV.SAP__UnitsOfMeasure' : 'SD_F1873_SO_WL_SRV.SAP__UnitsOfMeasure'));
+    if (!target) {
+      const err = new Error('Units of measure cannot be read: SD OData service is not connected.');
+      err.status = 503;
+      throw err;
+    }
+
+    const cacheKey = `uom:${currentCacheScope()}:${entityName}`;
+    const cached = this.masterDataCache && this.masterDataCache.get(cacheKey);
+    if (cached) return cached;
+
+    try {
+      const raw = await runRemoteService(
+        target,
+        SELECT.from(entityName).columns('UnitCode', 'ISOCode', 'ExternalCode', 'Text')
+      );
+      const list = Array.isArray(raw) ? raw : (raw?.value || raw?.d?.results || []);
+      const mapped = list
+        .map((r) => ({
+          UnitOfMeasure: String(r.ExternalCode || r.UnitCode || '').trim(),
+          UnitOfMeasure_Text: String(r.Text || r.ExternalCode || r.UnitCode || '').trim(),
+          ISOCode: String(r.ISOCode || '').trim()
+        }))
+        .filter((u) => u.UnitOfMeasure);
+      if (this.masterDataCache && mapped.length > 0) {
+        this.masterDataCache.set(cacheKey, mapped);
+      }
+      return mapped;
+    } catch (error) {
+      LOG.error(`Error reading SAP__UnitsOfMeasure from ${entityName}:`, error.message);
+      if (!error.status) error.status = 502;
+      throw error;
+    }
   }
 };

@@ -172,7 +172,14 @@ function registerHealth(app, {
     const runner = diagnosticsRunner || require('./integrationDiagnostics').runIntegrationDiagnostics;
     try {
       const channel = req.query.channel || 'all';
-      const report = await runner({ channel, user: user.id || 'admin' });
+      const includeServices = String(req.query.includeServices || '').toLowerCase() === 'true';
+      const scope = String(req.query.scope || '').toLowerCase();
+      const odataOptions = scope === 'user' ? {} : { allowSystemCredentials: true };
+      const report = await runner({
+        channel,
+        user: user.id || 'admin',
+        ...(includeServices ? { includeServices: true, odataOptions } : {})
+      });
       const statusCode = report.overallStatus === 'FAILED' ? 502 : 200;
       return send(res, statusCode, report);
     } catch (err) {

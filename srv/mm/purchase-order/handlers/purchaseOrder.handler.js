@@ -17,12 +17,22 @@ const { rejectWithSapError } = require('../../../common/sapRequestError');
 function registerPurchaseOrderHandlers(srv) {
     // 1. READ PurchaseOrders
     srv.on('READ', 'PurchaseOrders', async (req) => {
-        return await purchaseOrderAdapter.readFsData(req.query);
+        try {
+            return await purchaseOrderAdapter.readFsData(req.query);
+        } catch (err) {
+            throwIfTextMustShow(err);
+            return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to read Purchase Orders from SAP S/4HANA' });
+        }
     });
 
     // 2. READ PurchaseOrderItems
     srv.on('READ', 'PurchaseOrderItems', async (req) => {
-        return await purchaseOrderAdapter.readFsData(req.query);
+        try {
+            return await purchaseOrderAdapter.readFsData(req.query);
+        } catch (err) {
+            throwIfTextMustShow(err);
+            return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to read Purchase Order items from SAP S/4HANA' });
+        }
     });
 
     // 2. Action createPurchaseOrder

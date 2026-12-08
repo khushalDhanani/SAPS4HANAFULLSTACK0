@@ -52,7 +52,11 @@ const sdValueHelpConfig = [
     },
     {
         entities: ['UnitOfMeasureVH'],
-        read: (query) => purchaseOrderAdapter.readFsData(query)
+        read: (query) => salesInquiryAdapter.getUnitsOfMeasure(query, { preferSo: false }),
+        filterInMemory: true,
+        entityDeduplicateBy: {
+            UnitOfMeasureVH: 'UnitOfMeasure'
+        }
     },
     {
         entities: ['PlantVH'],

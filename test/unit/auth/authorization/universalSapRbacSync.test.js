@@ -433,6 +433,7 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
           { object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' },
           { object: 'M_BEST_WRK', auth: 'A1', field: 'WERKS', low: '$WERKS' }
         ],
+        tcodes: ['ME21N'],
         orgScope: { dimensions: { PLANT: ['1120'] } }
       });
       expect(viaVar.map((g) => [g.roleCode, g.dimensions.PLANT])).toEqual([['PurchasingManager', ['1120']]]);
@@ -444,7 +445,8 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
           { object: 'M_BEST_WRK', auth: 'A1', field: 'WERKS', low: '1000' },
           { object: 'M_BEST_WRK', auth: 'A2', field: 'ACTVT', low: '03' },
           { object: 'M_BEST_WRK', auth: 'A2', field: 'WERKS', low: '*' }
-        ]
+        ],
+        tcodes: ['ME21N']
       });
       expect(literal).toHaveLength(1);
       expect(literal[0].dimensions).toEqual({ PLANT: ['1000'] });
@@ -452,6 +454,7 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
       expect(deriveCapabilitiesForSapRole({
         agrName: 'Z_PO_NO_ORG',
         entries: [{ object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' }],
+        tcodes: ['ME21N'],
         warnings
       })).toEqual([]);
       expect(warnings).toContain('SCOPE_UNRESOLVED:Z_PO_NO_ORG->PurchasingManager');
@@ -459,7 +462,7 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
       const userCap = deriveUserCapabilities({
         hasCapabilityReader: true,
         validEntries: [role('Z_PO_NO_ORG')],
-        capabilityMap: new Map([['Z_PO_NO_ORG', { entries: [{ object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' }], tcodes: [] }]])
+        capabilityMap: new Map([['Z_PO_NO_ORG', { entries: [{ object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' }], tcodes: ['ME21N'] }]])
       });
       expect(userCap.roles).toEqual([]);
       expect(userCap.warnings).toEqual(['SCOPE_UNRESOLVED:Z_PO_NO_ORG->PurchasingManager']);
@@ -494,7 +497,7 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
         isRfcAvailable: () => true,
         readAllUsersViaRfc: async () => [user('KEEP_USER')],
         readUserRolesViaRfc: async () => new Map([['KEEP_USER', [role('Z_PO')]]]),
-        readRoleCapabilitiesViaRfc: async () => new Map([['Z_PO', { entries: [{ object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' }], tcodes: [] }]]),
+        readRoleCapabilitiesViaRfc: async () => new Map([['Z_PO', { entries: [{ object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' }], tcodes: ['ME21N'] }]]),
         readRoleOrgScopesViaRfc: async () => { throw new Error('RFC_NOT_AUTHORIZED AGR_1252'); },
         readUserMasterDeltaViaRfc: async () => []
       };
