@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **RBAC audit live read-only checks 1–4 — PARTIAL; uncommitted (2026-12-08 11:40 IST):** `/opt/sap` confirmed running `NODE_ENV=development` with `ENABLE_DEV_TOKEN_ISSUER=true` and `APP_ALLOW_ANY_SAP_USER=true` behind Caddy on public 443 (F3, F8 CONFIRMED live). New High finding F24: the self-hosted SAP connection user holds the `SAP_ALL` profile. BTP checks BLOCKED (no `cf` access). No SAP write.
+- **F24 minimum-role proposal — PARTIAL; uncommitted (2026-12-08 12:05 IST):** [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) lists the four READ-ONLY things the self-hosted connection user does and proposes a role for SAP Basis. Authorization object values are Not verified; no SAP change made.
+- **RBAC audit live read-only checks 1–4 — committed in `0f439102` (2026-12-08 11:40 IST):** `/opt/sap` confirmed running `NODE_ENV=development` with `ENABLE_DEV_TOKEN_ISSUER=true` and `APP_ALLOW_ANY_SAP_USER=true` behind Caddy on public 443 (F3, F8 CONFIRMED live). New High finding F24: the self-hosted SAP connection user holds the `SAP_ALL` profile. BTP checks BLOCKED (no `cf` access). No SAP write.
 - **RBAC & security audit report (Phases 1–3) — committed in `98a9f050` (2026-12-08 11:00 IST):** read-only audit written up in [docs/audits/rbac-security-audit-2026-12-08.md](docs/audits/rbac-security-audit-2026-12-08.md): 23 findings (3 High: F1 SAP calls on BTP run as the technical user, F2 XSUAA `Admin` bundles conflicting duties, F3 self-hosted Docker runs `NODE_ENV=development` on public 443). No code or configuration changed; no SAP/BTP/`/opt/sap` call made. Deployment-dependent findings NOT VERIFIED.
 - **DB RoleScope / UserScope now narrow the rows WM/LE services return (scan finding #5) — PASS locally; uncommitted (2026-12-08 10:49 IST):** before, populated DB scopes were only compared with a plant/warehouse named in the request, so a request with no plant filter passed and the handler filtered rows by the BTP/SAP attributes alone. Now `capEnforcer` records the caller's effective DB plant/warehouse limits per request (new [dbScopeContext.js](srv/auth/dbScopeContext.js)) and [scope.js](srv/auth/scope.js) `plantScope` / `warehouseScope` (and so `plantContext`) return the intersection with the attribute scope; a `*` attribute becomes the DB list; no DB rows → unchanged; Admin unrestricted. DB scopes only narrow. Applies to the four plant/warehouse-scoped services (OutboundDelivery, HandlingUnit, QuarantineLabel, MibLabel); MM, SD and PM still have no app row filtering (unchanged gap). Frozen baseline digest of `srv/auth/scope.js` deliberately updated.
 - **Admin → SapLogsReader confirmed as intended policy (scan finding #4) — PASS locally; committed as `1e27fce4` (2026-12-08 10:38 IST):** the finding was overstated: every Admin sign-in path grants `SapLogsReader` on purpose (XSUAA `Admin` template, `localTokenUtil.js`, `sessionCookie.js`), so Admins see and can use SAP Logs; no 403 path found. The user chose "Keep; fix the wording": corrected the misleading `roleMapping.js` comment and added a test pinning the policy. No access change.
@@ -491,6 +492,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **F24 (2026-12-08 12:05 IST):** hand the minimum-role proposal to SAP Basis; they trace, build and apply it in a non-production client first. Then re-run check 4 (READ-ONLY) to confirm `SAP_ALL` is gone, and confirm sign-in role mapping, PM notification types and the lock monitor still work.
 - **RBAC audit follow-ups after live checks (2026-12-08 11:40 IST):** (1) review and commit the updated report and this entry; (2) SAP Basis to remove `SAP_ALL` and admin roles from the self-hosted connection user (F24) — an SAP change outside this repo; (3) install and log in to `cf`, or read the BTP cockpit, to check the destination auth type and `NODE_ENV` (F1, F12).
 - **RBAC audit follow-ups (2026-12-08 11:00 IST):** (1) review and commit `docs/audits/rbac-security-audit-2026-12-08.md` with this entry; (2) decide on recommendations 1–3 (principal propagation or app-level MM/SD/PM org scope; split XSUAA `Admin`; production profile for self-hosted and explicit `NODE_ENV=production` in `mta.yaml`); (3) with written approval, run the READ-ONLY runtime checks listed under "Not verified" in the report.
 - **DB row-scope follow-ups (2026-12-08 10:49 IST):** (1) review and commit `srv/auth/dbScopeContext.js`, `srv/auth/scope.js`, `srv/auth/authorization/capEnforcer.js`, the frozen-digest update in `test/unit/auth/permissionsMatchCds.test.js`, and the new/updated tests; (2) behaviour change to watch after deploy: a user whose DB RoleScope/UserScope excludes all of their attribute plants now sees empty lists and an empty plant selector (by design — DB scope narrows); (3) MM, SD and PM have no app-level plant scope, so DB scopes do not filter those rows (they rely on SAP's own checks) — separate decision if needed; (4) no SAP call was made; live SAP row filtering against a real system is NOT VERIFIED.
@@ -529,6 +531,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 12:05 IST — F24 minimum-role proposal for the connection user — PARTIAL; uncommitted
+
+- **Change:** added `docs/audits/f24-connection-user-minimum-role-2026-12-08.md`. Documentation only.
+- **Evidence (code read):** the connection user is used for `BAPI_USER_GET_DETAIL` (`sapRoleMapper.js:293`), `RFC_READ_TABLE` on `TQ80` plus `AUTHORITY_CHECK` on `I_QMEL` (`MaintenanceNotificationAdapter.js:301-330`), and the background lock-monitor and password-expiry jobs (`RFC_READ_TABLE` on `USR02`, `USER_ADDR`, `USH02`). The health check makes no SAP call.
+- **Not verified:** `S_RFC`, `S_TABU_NAM` and `S_USER_GRP` values, and the authorization `AUTHORITY_CHECK` needs for another user. Basis must confirm them with an authorization trace.
+- **Commands:** `git diff --check`, `npm run scan:secrets`. No SAP call.
+- **TEST DECISION:** EXISTING SUFFICIENT — documentation change; no code touched.
 
 ### 2026-12-08 11:40 IST — RBAC audit live read-only checks 1–4 — PARTIAL; uncommitted
 
