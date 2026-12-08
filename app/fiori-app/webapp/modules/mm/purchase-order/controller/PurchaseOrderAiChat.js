@@ -157,7 +157,13 @@ sap.ui.define([], function () {
                 if (oSignal) {
                     oFetchOptions.signal = oSignal;
                 }
-                return fetch("/ai/chat/stream", oFetchOptions).then(function (oRes) {
+                // The server checks the CSRF token on every write made with the session cookie (srv/auth/csrf.js).
+                return ODataClient.fetchCsrfToken().then(function (sToken) {
+                    if (sToken) {
+                        mHeaders["X-CSRF-Token"] = sToken;
+                    }
+                    return fetch("/ai/chat/stream", oFetchOptions);
+                }).then(function (oRes) {
                     if (!oRes.ok || !oRes.body) { throw new Error("stream HTTP " + oRes.status); }
                     var oReader = oRes.body.getReader(), oDec = new TextDecoder(), sBuf = "", sText = "", sModel = null, sTruncated = false;
                     return new Promise(function (resolve, reject) {

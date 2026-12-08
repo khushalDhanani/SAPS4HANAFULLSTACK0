@@ -77,6 +77,11 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 #### F5 — CSRF tokens are issued but never validated
 - **CONFIRMED:** `server.js:123-128` returns a random `X-CSRF-Token` on `Fetch`; no server code validates the token on later requests (repository search). `app/fiori-app/webapp/service/ODataClient.js:162-172` fetches and sends it.
 - **Impact:** in self-hosted mode the only cross-site defense for the cookie session is `SameSite=Lax` (`srv/auth/sessionCookie.js:84-94`), which leaves same-site origins (sibling subdomains) unprotected. On BTP the approuter enforces CSRF.
+- **Resolution (2026-12-08):** the server now checks the token.
+  - `srv/auth/csrf.js` issues a token bound to the session (an HMAC of the session id) and refuses, with 403 and `X-CSRF-Token: Required`, any POST/PUT/PATCH/DELETE that authenticates with the `saps4_sid` cookie without it. Writes authenticated by a verified bearer token, and writes without a session, are not checked.
+  - It is wired in `server.js` after the session-cookie and bearer middleware, so it also covers `/ai/chat/stream` and `$batch`.
+  - The AI chat stream now sends the token.
+  - NOT VERIFIED: a browser run with a real cookie session, since the SAP-free E2E suites sign in with Basic auth.
 
 #### F6 — `unlockUser` has no protections; `lockUser` permits locking the SAP connection user
 - **CONFIRMED:** `srv/admin/AdminUserLockHandler.js:148-159` — unlock has no self, system-user or service-user check. The lock path (`:84-95`) blocks `self` and `type` but lets `connection` through (`blocked !== 'connection'`), and `PROTECTED_MESSAGES` has no `connection` entry (`srv/admin/protectedUsers.js`).

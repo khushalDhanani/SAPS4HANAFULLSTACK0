@@ -37,7 +37,7 @@ function initController() {
                     { SortOrder: {} },
                     { error: jest.fn() },
                     {},
-                    { post: mockPost, get: mockGet, authHeaders: () => ({ Authorization: 'Bearer t' }) },
+                    { post: mockPost, get: mockGet, authHeaders: () => ({ Authorization: 'Bearer t' }), fetchCsrfToken: () => Promise.resolve('csrf-t') },
                     { load: mockFragmentLoad },
                     { getInstance: () => ({ announce: mockAnnounce }) },
                     { statusCodeName: c => ({ '01': 'Draft', '02': 'In Approval', '03': 'Not Yet Sent', '04': 'Sent', '05': 'Follow-On Documents', '08': 'Released', '38': 'Rejected' })[c] }

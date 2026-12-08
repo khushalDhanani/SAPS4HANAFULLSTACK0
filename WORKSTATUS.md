@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **F7: the `UserManagementService` right is labelled as allowing SAP user lock/unlock — PARTIAL; uncommitted (2026-12-08 13:10 IST):** seed description and `capEnforcer.js` comment only; no authorization behavior change. Existing databases need a SecurityAdmin `upsertRight` to show the text.
+- **F5: CSRF token now validated on cookie-session writes — PARTIAL; uncommitted (2026-12-08 13:45 IST):** `srv/auth/csrf.js` plus `server.js` wiring; the AI chat stream sends the token. Full Jest suite and all 8 SAP-free E2E suites pass. A browser run with a real cookie session (self-hosted sign-in) is NOT VERIFIED: the E2E suites use Basic auth.
+- **F7: the `UserManagementService` right is labelled as allowing SAP user lock/unlock — PARTIAL; committed in `b5d62956` (2026-12-08 13:10 IST):** seed description and `capEnforcer.js` comment only; no authorization behavior change. Existing databases need a SecurityAdmin `upsertRight` to show the text.
 - **F6: `unlockUser` refuses the caller's own SAP user — PARTIAL; committed in `f4b8a376` (2026-12-08 12:45 IST):** server refusal (403, no SAP call) and Unlock hidden for the caller's own row. Unit, integration and SAP-free E2E checks pass. The live shell E2E suite was not run (no local server with SAP).
 - **F12: explicit `NODE_ENV=production` for `saps4hana-srv` in `mta.yaml` — PARTIAL; committed in `6fe54429` (2026-12-08 12:20 IST):** guard test added and passing, `mbt validate -x paths` passes for the base file and the dev/test/prod extensions. Not deployed; the BTP runtime value is NOT VERIFIED until the next `cf deploy`.
 - **F24 minimum-role proposal — PARTIAL; committed in `18803ae7` (2026-12-08 12:05 IST):** [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) lists the four READ-ONLY things the self-hosted connection user does and proposes a role for SAP Basis. Authorization object values are Not verified; no SAP change made.
@@ -495,6 +496,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **F5 (2026-12-08 13:45 IST):** commit. Then, on a self-hosted instance (local Docker or `/opt/sap` after an authorized deployment), sign in with an SAP user and run one harmless write path (e.g. the AI chat, or the lock dialog with invalid input) to confirm the browser sends the token. Expect existing sessions to need a token re-fetch after a backend restart; the frontend retry handles it.
 - **F7 (2026-12-08 13:10 IST):** commit the label. On each existing database (BTP HANA, `/opt/sap` SQLite), a SecurityAdmin sets the `UserManagementService` right's description with `upsertRight` (code `UserManagementService`, operation `read`, module `admin`). This may be staged for four-eyes approval.
 - **F6 (2026-12-08 12:45 IST):** commit the self-unlock change. With a local server signed in to SAP, run `node test/e2e/runAllE2E.js --only=shell` (READ-ONLY; write guard on) to cover the admin user detail pane in the browser.
 - **F12 (2026-12-08 12:20 IST):** commit the `mta.yaml` change with its test; after the next authorized BTP deployment, check that `saps4hana-srv` reports `NODE_ENV=production` (`cf env saps4hana-srv`, read-only).
@@ -537,6 +539,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 13:45 IST — F5: validate the CSRF token on cookie-session writes — PARTIAL; uncommitted
+
+- **Change:**
+  - New `srv/auth/csrf.js`. The token is an HMAC-SHA256 of the session id with a per-process secret. It is checked on POST/PUT/PATCH/DELETE when `req.sapSessionId` is set and no verified bearer token is present; a refusal answers 403 with `X-CSRF-Token: Required`, and the comparison is constant-time.
+  - `server.js`: removed the random-token issuance and added `csrf.issueCsrfToken` and `csrf.verifyCsrfToken` after `applySessionCookie` and `applyBearerToken`.
+  - `app/fiori-app/webapp/modules/mm/purchase-order/controller/PurchaseOrderAiChat.js`: the stream POST fetches and sends the token.
+  - `test/integration/support/sapSession.js`: sends the session's token with its cookie, as the browser does.
+- **Reason:** RBAC audit F5, approved plan ("Go").
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+  - Added: `test/unit/auth/csrf.test.js` and `test/integration/csrfSession.test.js` (no token → 403 Required; wrong token → 403; fetched token → reaches the handler).
+  - Updated: `test/unit/tools/dockerConfig.test.js` (now pins the middleware order); `test/unit/purchase-order/purchaseOrdersAskAIHelper.js` and `purchaseOrdersAskAIStream.test.js` (token mock, and an assertion that the stream sends it).
+- **Validation run:**
+  - `npx jest --runInBand` (full): first run had 3 failures in `purchaseOrdersAskAIStream.test.js`, because the ODataClient mock had no `fetchCsrfToken`. Fixed the mock; `npx jest test/unit/purchase-order` → 36/36 suites, 550 passed. The other 303 suites passed in the full run (4,015 passed, 13 skipped in existing suites).
+  - `npx jest test/unit/auth/csrf.test.js test/integration/csrfSession.test.js test/unit/tools/dockerConfig.test.js` → 3/3 suites, 41 passed.
+  - `npm run test:e2e:sap-free` → 8/8 suites PASS.
+  - `npx ui5lint` on the changed controller → no findings.
+- **Not verified:**
+  - The SAP-free E2E suites authenticate with Basic auth, not the session cookie, so the browser path of the new check is covered only by the integration test and the existing `odataClientCsrf` unit tests.
+  - No live or `/opt/sap` run; not deployed.
+  - The full suite was not re-run after the mock fix; only the affected purchase-order suites were.
 
 ### 2026-12-08 13:10 IST — F7: label the UserManagementService right as allowing SAP user lock/unlock — PARTIAL; uncommitted
 

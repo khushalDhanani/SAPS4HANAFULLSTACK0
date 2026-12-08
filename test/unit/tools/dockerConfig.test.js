@@ -29,10 +29,12 @@ describe('Docker Configuration Integrity', () => {
     expect(envExample).toMatch(/^NODE_ENV=development/m);
   });
 
-  test('server.js handles X-CSRF-Token: Fetch to support direct container and browser access', () => {
+  test('server.js issues and verifies the session-bound CSRF token after the session cookie (audit F5)', () => {
     const serverJsContent = fs.readFileSync(path.join(rootDir, 'server.js'), 'utf8');
-    expect(serverJsContent).toContain("req.headers['x-csrf-token']");
-    expect(serverJsContent).toContain("res.setHeader('X-CSRF-Token'");
+    const order = ['app.use(sessionCookie.applySessionCookie)', 'app.use(localTokenUtil.applyBearerToken)',
+      'app.use(csrf.issueCsrfToken)', 'app.use(csrf.verifyCsrfToken)'].map((s) => serverJsContent.indexOf(s));
+    order.forEach((i) => expect(i).toBeGreaterThan(-1));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   test('docker-compose.yml mounts ./certs and configures NODE_EXTRA_CA_CERTS for custom CA support', () => {

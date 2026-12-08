@@ -21,7 +21,14 @@ function useSapSession(cdsTest, username = 'khushal') {
     sessionId = sapSessionStore.createSession({ username, password: 'made-up-test-password', roles: ['Viewer'] }).sessionId;
     // cds.test's client builds each request's headers from defaults.headers (a plain object).
     previous = cdsTest.axios.defaults.headers;
-    cdsTest.axios.defaults.headers = { ...previous, Cookie: `${SESSION_COOKIE_NAME}=${sessionId}` };
+    // A write made with the session cookie must carry the session's CSRF token (srv/auth/csrf.js, audit F5), as the
+    // browser client does; the test server runs in this process, so it shares the token secret.
+    const { tokenForSession } = require('../../../srv/auth/csrf');
+    cdsTest.axios.defaults.headers = {
+      ...previous,
+      Cookie: `${SESSION_COOKIE_NAME}=${sessionId}`,
+      'X-CSRF-Token': tokenForSession(sessionId)
+    };
   });
 
   afterAll(async () => {

@@ -85,6 +85,7 @@ if (process.env.NODE_ENV !== 'production' && process.env.S4_DESTINATION_URL) {
 
 const localTokenUtil = require('./srv/auth/localTokenUtil');
 const sessionCookie = require('./srv/auth/sessionCookie');
+const csrf = require('./srv/auth/csrf');
 
 // Local development bootstrap handlers
 cds.on('bootstrap', (app) => {
@@ -120,12 +121,6 @@ cds.on('bootstrap', (app) => {
             }
             return originalSetHeader.apply(this, arguments);
         };
-        // Issue CSRF security token when requested via standard SAP X-CSRF-Token: Fetch
-        const csrfHeader = req.headers['x-csrf-token'];
-        if (csrfHeader && csrfHeader.toLowerCase() === 'fetch') {
-            const crypto = require('crypto');
-            res.setHeader('X-CSRF-Token', crypto.randomBytes(16).toString('hex'));
-        }
         next();
     });
 
@@ -138,6 +133,10 @@ cds.on('bootstrap', (app) => {
     app.use(sessionCookie.requireHttpsOutsideLocalhost);
     app.use(sessionCookie.applySessionCookie);
     app.use(localTokenUtil.applyBearerToken);
+    // CSRF (audit F5): "X-CSRF-Token: Fetch" gets the session-bound token, and a write that authenticates with the
+    // session cookie must present it (srv/auth/csrf.js).
+    app.use(csrf.issueCsrfToken);
+    app.use(csrf.verifyCsrfToken);
 
     // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
     const express = require('express');
