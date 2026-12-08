@@ -16,7 +16,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **F5: CSRF token now validated on cookie-session writes — PARTIAL; uncommitted (2026-12-08 13:45 IST):** `srv/auth/csrf.js` plus `server.js` wiring; the AI chat stream sends the token. Full Jest suite and all 8 SAP-free E2E suites pass. A browser run with a real cookie session (self-hosted sign-in) is NOT VERIFIED: the E2E suites use Basic auth.
+- **F11/F18: plant scope on LE delivery reads and shipping point scope on no-ref delivery creation — PARTIAL; uncommitted (2026-12-08 14:20 IST):** unit and full Jest suites and the 8 SAP-free E2E suites pass. No live SAP run: the LE screen and round-trip suites need SAP.
+- **F5: CSRF token now validated on cookie-session writes — PARTIAL; committed in `fe04c232` (2026-12-08 13:45 IST):** `srv/auth/csrf.js` plus `server.js` wiring; the AI chat stream sends the token. Full Jest suite and all 8 SAP-free E2E suites pass. A browser run with a real cookie session (self-hosted sign-in) is NOT VERIFIED: the E2E suites use Basic auth.
 - **F7: the `UserManagementService` right is labelled as allowing SAP user lock/unlock — PARTIAL; committed in `b5d62956` (2026-12-08 13:10 IST):** seed description and `capEnforcer.js` comment only; no authorization behavior change. Existing databases need a SecurityAdmin `upsertRight` to show the text.
 - **F6: `unlockUser` refuses the caller's own SAP user — PARTIAL; committed in `f4b8a376` (2026-12-08 12:45 IST):** server refusal (403, no SAP call) and Unlock hidden for the caller's own row. Unit, integration and SAP-free E2E checks pass. The live shell E2E suite was not run (no local server with SAP).
 - **F12: explicit `NODE_ENV=production` for `saps4hana-srv` in `mta.yaml` — PARTIAL; committed in `6fe54429` (2026-12-08 12:20 IST):** guard test added and passing, `mbt validate -x paths` passes for the base file and the dev/test/prod extensions. Not deployed; the BTP runtime value is NOT VERIFIED until the next `cf deploy`.
@@ -496,6 +497,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **F11/F18 (2026-12-08 14:20 IST):** commit. With a server connected to SAP, sign in as a plant-restricted user and open the status/billing of a delivery of another plant (READ-ONLY; expect 403). Run `node test/e2e/runAllE2E.js --only=le` (READ-ONLY suites only; the write guard stays on).
 - **F5 (2026-12-08 13:45 IST):** commit. Then, on a self-hosted instance (local Docker or `/opt/sap` after an authorized deployment), sign in with an SAP user and run one harmless write path (e.g. the AI chat, or the lock dialog with invalid input) to confirm the browser sends the token. Expect existing sessions to need a token re-fetch after a backend restart; the frontend retry handles it.
 - **F7 (2026-12-08 13:10 IST):** commit the label. On each existing database (BTP HANA, `/opt/sap` SQLite), a SecurityAdmin sets the `UserManagementService` right's description with `upsertRight` (code `UserManagementService`, operation `read`, module `admin`). This may be staged for four-eyes approval.
 - **F6 (2026-12-08 12:45 IST):** commit the self-unlock change. With a local server signed in to SAP, run `node test/e2e/runAllE2E.js --only=shell` (READ-ONLY; write guard on) to cover the admin user detail pane in the browser.
@@ -539,6 +541,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 14:20 IST — F11/F18: LE delivery reads and no-ref shipping point follow the plant scope — PARTIAL; uncommitted
+
+- **Change:**
+  - `srv/auth/scope.js`: `assertPlantsInScope` takes `options.read`. In read mode no plant means 404 "<What> was not found in S/4HANA.", and the 503 text omits "nothing was posted". Write behavior is unchanged.
+  - `srv/le/outbound-delivery/handlers/outboundDelivery.handler.js`: new `assertDeliveryReadable`, called first in `getDeliveryStatus`, `getBillingDocumentTypes` and `getDeliveryWithoutRef`. `createDeliveryWithoutRef` calls `outboundDeliveryAdapter.assertShippingPointInPlants` for non-Admin, non-"*" users.
+- **Reason:** RBAC audit F11 and F18; approved plan ("Go").
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+  - Added: read-mode tests in `test/unit/auth/scopeReads.test.js`; F11 tests for both outbound reads in `test/unit/le/outboundDeliveryHandler.test.js`; F11/F18 tests in `test/unit/le/deliveryNoRefHandler.test.js`.
+  - Updated: existing tests now pass an Admin user where they test adapter delegation; `OutboundDeliveryAdapter` mocks gained `readDeliveryPlants` / `assertShippingPointInPlants`.
+  - Security digest of `srv/auth/scope.js` updated in `test/unit/auth/permissionsMatchCds.test.js`, a deliberate acknowledgement of a security-file change, as in `297e570d`.
+- **Validation run:**
+  - `npx jest test/unit/le test/unit/auth/scopeReads.test.js` → first run 6 failures (existing tests without a user, and no mock for the new reads); after the test updates 14/14 suites, 207 passed.
+  - `npx jest --runInBand` (full) → 1 failure: the `scope.js` frozen digest. After updating it, `permissionsMatchCds.test.js` → 17 passed; the other 303 suites had passed.
+  - `npm run test:e2e:sap-free` → 8/8 suites PASS.
+  - `git diff --check` → OK.
+- **Not verified:**
+  - No live SAP read. The LE screen suite (`verifyLeScreens`) and the round trips need SAP.
+  - `docs/e2e-coverage-matrix.md` unchanged: E2E evidence did not change.
+  - The full suite was not re-run after the digest update.
 
 ### 2026-12-08 13:45 IST — F5: validate the CSRF token on cookie-session writes — PARTIAL; uncommitted
 

@@ -114,6 +114,12 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 #### F11 — LE read functions do not check plant scope
 - **CONFIRMED:** `srv/le/outbound-delivery/handlers/outboundDelivery.handler.js:120-138` (`getDeliveryStatus`, `getBillingDocumentTypes`) and `:258-268` (`getDeliveryWithoutRef`) read any delivery by number. The write paths do check scope.
 - **Impact:** a user restricted to one plant can read deliveries of other plants.
+- **Resolution (2026-12-08):** `getDeliveryStatus`, `getBillingDocumentTypes` and `getDeliveryWithoutRef` first check the delivery's item plants (`LIPS`, the same read the billing write uses), through `assertPlantsInScope` in a new read mode in `srv/auth/scope.js`:
+  - 403 when a plant is outside the user's scope;
+  - 404 when SAP has no items for the delivery;
+  - 503 when the plants cannot be read.
+
+  Admin and "*" users skip the check. NOT VERIFIED against live SAP.
 
 #### F12 — Production security depends on an unset `NODE_ENV`
 - **CONFIRMED:** neither `mta.yaml` nor `mta/extensions/*` sets `NODE_ENV` (or `CDS_ENV`) for `saps4hana-srv`.
@@ -144,6 +150,7 @@ Severity ranking: High, Medium, Low, Info. Ordered by severity, then by impact.
 
 #### F18 — `createDeliveryWithoutRef` checks the header plant but not the shipping point
 - **CONFIRMED:** `outboundDelivery.handler.js:221-227` versus `createOutboundDelivery` at `:92-93`. **NOT VERIFIED:** whether SAP rejects a shipping point that does not belong to the plant.
+- **Resolution (2026-12-08):** for restricted users, `createDeliveryWithoutRef` now also requires the shipping point to belong to their plants (`assertShippingPointInPlants`, as `createOutboundDelivery`), before anything is sent to SAP. NOT VERIFIED against live SAP.
 
 #### F19 — AI service relays browser-supplied context to the configured provider
 - **CONFIRMED:** `srv/ai/service.js:48-77` — the client chooses the system prompt and context; data goes to the configured provider (`.env.example` lists an external option). Privacy rather than access control.

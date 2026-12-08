@@ -125,20 +125,34 @@ function isPlantAllowed(plant, allowedPlants) {
 /**
  * For a non-Admin: every plant readPlants() reports from SAP must be in the user's scope. A plant named by the request
  * proves nothing, so a plant that cannot be read refuses the action (503) rather than letting it through.
+ *
+ * options.read (audit F11, 2026-12-08): the same check before a read. No plant at all then means the document does not
+ * exist (404 "<What> was not found in S/4HANA."), and the 503 text does not speak of posting.
+ *
+ * @param {object} user
+ * @param {() => Promise<string[]>} readPlants
+ * @param {string} what  e.g. "delivery 80000001"
+ * @param {{read?: boolean}} [options]
  */
-async function assertPlantsInScope(user, readPlants, what) {
+async function assertPlantsInScope(user, readPlants, what, options = {}) {
   const allowedPlants = plantScope(user);
   if (allowedPlants === null) return;
   const refuse = (status, message) => Object.assign(new Error(message), { status, statusCode: status, $sanitize: false }); // see srv/common/visibleError.js
+  const unreadable = options.read
+    ? `The plant of ${what} could not be read from SAP. Try again.`
+    : `The plant of ${what} could not be read from SAP; nothing was posted (NOT posted). Try again.`;
   let plants;
   try {
     plants = await readPlants();
   } catch (err) {
     if (err.status >= 400 && err.status < 500) throw err;
-    throw refuse(503, `The plant of ${what} could not be read from SAP; nothing was posted (NOT posted). Try again.`);
+    throw refuse(503, unreadable);
+  }
+  if (options.read && !plants.length) {
+    throw refuse(404, `${what.charAt(0).toUpperCase()}${what.slice(1)} was not found in S/4HANA.`);
   }
   if (!plants.length || plants.some((plant) => !String(plant || '').trim())) {
-    throw refuse(503, `The plant of ${what} could not be read from SAP; nothing was posted (NOT posted). Try again.`);
+    throw refuse(503, unreadable);
   }
   const outside = plants.find((plant) => !isPlantAllowed(plant, allowedPlants));
   if (outside) throw refuse(403, `Plant ${outside} is outside the authenticated user's plant scope`);

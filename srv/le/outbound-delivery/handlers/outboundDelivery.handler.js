@@ -12,6 +12,17 @@ const assertDeliveryInScope = (req) => assertPlantsInScope(
   `delivery ${req.data?.DeliveryDocument}`
 );
 
+/**
+ * The same plant check before a read of one delivery (audit F11, 2026-12-08): 404 when SAP has no items for it, 403
+ * outside the user's plants, 503 when the plants cannot be read. Admin and "*" users skip it (no extra SAP read).
+ */
+const assertDeliveryReadable = (req, deliveryDocument) => assertPlantsInScope(
+  req.user,
+  () => outboundDeliveryAdapter.readDeliveryPlants(deliveryDocument),
+  `delivery ${deliveryDocument}`,
+  { read: true }
+);
+
 // Fields of the computed worklist rows a text search may match (OrdersDueForDelivery has no SoldToParty/Material).
 const SEARCH_FIELDS = ['SalesOrder', 'ShipToParty', 'ShippingPoint'];
 
@@ -119,6 +130,7 @@ function registerOutboundDeliveryHandlers(srv) {
   // 5. Follow-up / billing on an existing delivery — SAP's result only, never a synthesized number
   srv.on('getDeliveryStatus', async (req) => {
     try {
+      await assertDeliveryReadable(req, req.data?.DeliveryDocument);
       const status = await outboundDeliveryAdapter.getDeliveryStatus(req.data?.DeliveryDocument);
       if (!status) return req.error(404, `Delivery ${req.data?.DeliveryDocument} was not found in S/4HANA.`);
       return status;
@@ -130,6 +142,7 @@ function registerOutboundDeliveryHandlers(srv) {
 
   srv.on('getBillingDocumentTypes', async (req) => {
     try {
+      await assertDeliveryReadable(req, req.data?.DeliveryDocument);
       return await outboundDeliveryAdapter.getBillingDocumentTypes(req.data?.DeliveryDocument);
     } catch (err) {
       LOG.error(`getBillingDocumentTypes failed: ${err.message}`);
@@ -230,6 +243,9 @@ function registerOutboundDeliveryHandlers(srv) {
       return req.error(400, 'Enter Sales Organization, Distribution Channel and Division together, or leave all three empty.');
     }
     try {
+      // The shipping point must belong to the user's plants too, as for createOutboundDelivery (audit F18, 2026-12-08).
+      const allowedPlants = plantScope(req.user);
+      if (allowedPlants !== null) await outboundDeliveryAdapter.assertShippingPointInPlants(String(data.ShippingPoint || '').trim(), allowedPlants);
       const ifMatch = extractIfMatch(req);
       const payload = {
         shippingPoint: data.ShippingPoint,
@@ -243,7 +259,7 @@ function registerOutboundDeliveryHandlers(srv) {
         plannedGoodsIssueDate: data.PlannedGoodsIssueDate,
         items: data.Items
       };
-      // The user types the sales area in this dialog; SAP validates it and the plant scope is checked above.
+      // The user types the sales area in this dialog; SAP validates it; plant and shipping point scope are checked above.
       const result = ifMatch
         ? await deliveryNoRefAdapter.createDeliveryWithoutRef(payload, { ifMatch, isTrusted: true })
         : await deliveryNoRefAdapter.createDeliveryWithoutRef(payload, { isTrusted: true });
@@ -259,6 +275,7 @@ function registerOutboundDeliveryHandlers(srv) {
     const deliveryId = req.data?.OutboundDelivery;
     if (!deliveryId) return req.error(400, 'OutboundDelivery parameter is required.');
     try {
+      await assertDeliveryReadable(req, deliveryId);
       return await deliveryNoRefAdapter.getDeliveryWithoutRef(deliveryId);
     } catch (err) {
       LOG.error(`getDeliveryWithoutRef failed: ${err.message}`);

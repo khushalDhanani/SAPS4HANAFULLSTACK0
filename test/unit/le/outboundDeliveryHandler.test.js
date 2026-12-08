@@ -4,7 +4,8 @@ jest.mock('../../../srv/integration/s4hana/le/outbound-delivery/OutboundDelivery
   createDeliveryFromOrder: jest.fn(),
   getDeliveryStatus: jest.fn(),
   getBillingDocumentTypes: jest.fn(),
-  createBillingDocument: jest.fn()
+  createBillingDocument: jest.fn(),
+  readDeliveryPlants: jest.fn()
 }));
 
 const outboundDeliveryAdapter = require('../../../srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryAdapter');
@@ -275,11 +276,52 @@ describe('Unit: OutboundDeliveryService Handlers', () => {
   describe('getBillingDocumentTypes / createBillingDocument actions', () => {
     test('getDeliveryStatus returns SAP statuses and 404 when the delivery does not exist', async () => {
       outboundDeliveryAdapter.getDeliveryStatus.mockResolvedValueOnce({ DeliveryDocument: '13000515', OverallPickingStatus: 'C' });
-      expect(await handlers['getDeliveryStatus']({ data: { DeliveryDocument: '13000515' }, error: jest.fn() })).toEqual({ DeliveryDocument: '13000515', OverallPickingStatus: 'C' });
+      expect(await handlers['getDeliveryStatus']({ data: { DeliveryDocument: '13000515' }, user: admin, error: jest.fn() })).toEqual({ DeliveryDocument: '13000515', OverallPickingStatus: 'C' });
       outboundDeliveryAdapter.getDeliveryStatus.mockResolvedValueOnce(null);
-      const req = { data: { DeliveryDocument: '99' }, error: jest.fn() };
+      const req = { data: { DeliveryDocument: '99' }, user: admin, error: jest.fn() };
       await handlers['getDeliveryStatus'](req);
       expect(req.error).toHaveBeenCalledWith(404, expect.stringContaining('99'));
+    });
+
+    // Audit F11 (2026-12-08): restricted users read only deliveries of their own plants.
+    describe.each(['getDeliveryStatus', 'getBillingDocumentTypes'])('%s plant scope', (fn) => {
+      const clerk1120 = { is: () => false, attr: { Plant: ['1120'] } };
+      const adapterRead = fn === 'getDeliveryStatus' ? 'getDeliveryStatus' : 'getBillingDocumentTypes';
+
+      test('reads a delivery of the clerk\'s own plant', async () => {
+        outboundDeliveryAdapter.readDeliveryPlants.mockResolvedValueOnce(['1120']);
+        outboundDeliveryAdapter[adapterRead].mockResolvedValueOnce({ ok: true });
+        const req = { data: { DeliveryDocument: '13000515' }, user: clerk1120, error: jest.fn() };
+        await expect(handlers[fn](req)).resolves.toEqual({ ok: true });
+        expect(outboundDeliveryAdapter.readDeliveryPlants).toHaveBeenCalledWith('13000515');
+      });
+
+      test('refuses a delivery of another plant with 403, before reading it', async () => {
+        outboundDeliveryAdapter.readDeliveryPlants.mockResolvedValueOnce(['1120', '1130']);
+        const req = { data: { DeliveryDocument: '13000515' }, user: clerk1120, error: jest.fn() };
+        await handlers[fn](req);
+        expect(req.error).toHaveBeenCalledWith(403, 'Plant 1130 is outside the authenticated user\'s plant scope');
+        expect(outboundDeliveryAdapter[adapterRead]).not.toHaveBeenCalled();
+      });
+
+      test('answers 404 when SAP has no items, and 503 when the plants cannot be read', async () => {
+        outboundDeliveryAdapter.readDeliveryPlants.mockResolvedValueOnce([]);
+        const notFound = { data: { DeliveryDocument: '99' }, user: clerk1120, error: jest.fn() };
+        await handlers[fn](notFound);
+        expect(notFound.error).toHaveBeenCalledWith(404, 'Delivery 99 was not found in S/4HANA.');
+
+        outboundDeliveryAdapter.readDeliveryPlants.mockRejectedValueOnce(new Error('RFC down'));
+        const down = { data: { DeliveryDocument: '13000515' }, user: clerk1120, error: jest.fn() };
+        await handlers[fn](down);
+        expect(down.error).toHaveBeenCalledWith(503, 'The plant of delivery 13000515 could not be read from SAP. Try again.');
+        expect(outboundDeliveryAdapter[adapterRead]).not.toHaveBeenCalled();
+      });
+
+      test('Admin reads without the plant check', async () => {
+        outboundDeliveryAdapter[adapterRead].mockResolvedValueOnce({ ok: true });
+        await handlers[fn]({ data: { DeliveryDocument: '13000515' }, user: admin, error: jest.fn() });
+        expect(outboundDeliveryAdapter.readDeliveryPlants).not.toHaveBeenCalled();
+      });
     });
 
     test('delegate to the adapter and return SAP results unchanged', async () => {
