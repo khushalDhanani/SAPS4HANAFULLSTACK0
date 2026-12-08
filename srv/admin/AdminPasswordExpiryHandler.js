@@ -1,6 +1,7 @@
 'use strict';
 
 const LOG = require('../common/logger')('user-management-service');
+const { rejectWithSapError } = require('../common/sapRequestError');
 
 /**
  * AdminPasswordExpiryHandler
@@ -49,7 +50,7 @@ async function handleGetPasswordExpirySummary(adapter, req) {
     };
   } catch (e) {
     LOG.error('getPasswordExpirySummary error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to calculate password expiry summary');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to calculate password expiry summary' });
   }
 }
 
@@ -82,7 +83,7 @@ async function handleGetPasswordExpiryList(adapter, req) {
     return users.slice(0, maxRows);
   } catch (e) {
     LOG.error('getPasswordExpiryList error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to list password expiry data');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to list password expiry data' });
   }
 }
 

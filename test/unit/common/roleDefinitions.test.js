@@ -36,7 +36,6 @@ describe('Unit: CDS roles match xs-security.json', () => {
   test('SalesRepresentativeNoBilling has its own scope and no SalesRepresentative scope', () => {
     const roleTemplate = xsSecurity['role-templates'].find((role) => role.name === 'SalesRepresentativeNoBilling');
     expect(roleTemplate['scope-references']).toEqual([
-      '$XSAPPNAME.Viewer',
       '$XSAPPNAME.SalesRepresentativeNoBilling'
     ]);
     expect(roleTemplate['scope-references']).not.toContain('$XSAPPNAME.SalesRepresentative');

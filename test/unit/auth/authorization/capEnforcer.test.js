@@ -233,4 +233,42 @@ describe('srv/auth/authorization/capEnforcer', () => {
     expect(installCapDbAuthorization({ name: 'AuthService' })).toBe(false);
     expect(installCapDbAuthorization({ name: 'C_PURCHASEORDER_FS_SRV' })).toBe(false);
   });
+
+  test('filterCapResultByScope filters WORK_PLANT on PM notification plant field and PascalCase containers (Items/Documents/TransferOrders)', () => {
+    const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
+    const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');
+
+    const pmUser = new cds.User({ id: 'pm_user', roles: ['MaintenanceUser'] });
+    setDbScope(pmUser, { dimensions: { WORK_PLANT: { codes: ['1120'] } } });
+    const pmReq = { user: pmUser };
+    const pmFiltered = filterCapResultByScope({
+      srv: { name: 'saps4hana.pm.MaintenanceNotificationService' },
+      req: pmReq,
+      result: {
+        items: [
+          { notificationNumber: '1001', plant: '1120' },
+          { notificationNumber: '1002', plant: '1600' }
+        ],
+        totalCount: 2
+      }
+    });
+    expect(pmFiltered.items).toEqual([{ notificationNumber: '1001', plant: '1120' }]);
+    expect(pmFiltered.totalCount).toBe(1);
+
+    const wmUser = new cds.User({ id: 'wm_user', roles: ['WarehouseClerk'] });
+    setDbScope(wmUser, { dimensions: { PLANT: { codes: ['1120'] } } });
+    const huFiltered = filterCapResultByScope({
+      srv: { name: 'saps4hana.wm.HandlingUnitService' },
+      req: { user: wmUser },
+      result: {
+        TotalCount: 2,
+        Items: [
+          { HandlingUnitExternalID: '100', Plant: '1120' },
+          { HandlingUnitExternalID: '200', Plant: '1600' }
+        ]
+      }
+    });
+    expect(huFiltered.Items).toEqual([{ HandlingUnitExternalID: '100', Plant: '1120' }]);
+    expect(huFiltered.TotalCount).toBe(1);
+  });
 });

@@ -86,6 +86,12 @@ sap.ui.define([], function () {
                     })
                     .catch(function (err) {
                         if (err && err.status === 403) {
+                            if (err.code === "SAP_FORBIDDEN") {
+                                METRIC_KEYS.forEach(function (sKey) { oViewModel.setProperty("/" + sKey, null); });
+                                oViewModel.setProperty("/metricsError", err.message || that._text("dashboardMetricsSapForbidden", "SAP S/4HANA refused some figures for your SAP user; they are shown as unavailable."));
+                                oViewModel.setProperty("/metricsMessageType", "Warning");
+                                return;
+                            }
                             showNoPermission();
                             return;
                         }

@@ -320,7 +320,7 @@ sap.ui.define([
                 oModel.setProperty("/sapUsers", aSapUsers);
                 oModel.setProperty("/sapSyncRuns", aSyncRuns);
                 oModel.setProperty("/principalIdentities", aIdentities);
-                oModel.setProperty("/sapSyncSummary", that._formatSapSyncSummary(aSyncStates[0], aSapUsers.length));
+                oModel.setProperty("/sapSyncSummary", that._formatSapSyncSummary(aSyncStates[0], aSapUsers));
                 if (typeof that.onFilterSapUsers === "function") {
                     that.onFilterSapUsers();
                 }
@@ -373,14 +373,23 @@ sap.ui.define([
             return "None";
         },
 
-        _formatSapSyncSummary: function (oState, nUserCount) {
+        _formatSapSyncSummary: function (oState, vUsersOrCount) {
+            var aUsers = Array.isArray(vUsersOrCount) ? vUsersOrCount : [];
+            var nUserCount = Array.isArray(vUsersOrCount) ? aUsers.length : Number(vUsersOrCount || 0);
+            var nWarnUsers = aUsers.filter(function (u) {
+                return Boolean(u && String(u.syncWarnings || "").trim());
+            }).length;
             if (!oState) {
                 return nUserCount ? String(nUserCount) + " SAP users synced" : "Not synchronized from SAP yet";
             }
-            return "Status: " + (oState.lastStatus || "idle") +
+            var sBase = "Status: " + (oState.lastStatus || "idle") +
                 " | Transport: " + (oState.lastTransport || "-") +
                 " | Users: " + (oState.usersScanned || nUserCount || 0) +
                 " | Last Run: " + (oState.lastRunAt || "-");
+            if (nWarnUsers > 0) {
+                sBase += " | SAP Warnings: " + nWarnUsers + " user(s)";
+            }
+            return sBase;
         }
     });
 

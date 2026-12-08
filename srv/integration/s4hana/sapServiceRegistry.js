@@ -216,7 +216,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
   }),
   SalesOrderService: Object.freeze({
     module: 'sd',
-    readOData: Object.freeze(['SD_F1873_SO_WL_SRV', 'SD_F2370_INQY_WL_SRV', 'SD_F2369_INQY_FS_SRV', 'LORD_ODATA_ORDER_SRV']),
+    readOData: Object.freeze(['SD_F1873_SO_WL_SRV', 'SD_F2370_INQY_WL_SRV', 'SD_F2369_INQY_FS_SRV', 'LORD_ODATA_ORDER_SRV', 'FAR_CUSTOMER_LIST_V2']),
     writeOData: Object.freeze(['LORD_ODATA_ORDER_SRV']),
     optionalOData: Object.freeze(['MM_PUR_PO_MAINT_V2_SRV']),
     rfcFunctions: Object.freeze(['RFC_READ_TABLE']),
@@ -239,16 +239,16 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
   OutboundDeliveryService: Object.freeze({
     module: 'le',
     readOData: Object.freeze(['LE_SHP_QC_DLVREF_SRV', 'LE_SHP_QC_DLVNOREF_SRV', 'SD_F1873_SO_WL_SRV', 'SD_SOFM_CREDIT_BLOCK_SRV', 'SD_SOF']),
-    writeOData: Object.freeze(['LE_SHP_QC_DLVREF_SRV', 'LE_SHP_QC_DLVNOREF_SRV', 'SD_CUSTOMER_INVOICES_CREATE']),
+    writeOData: Object.freeze(['LE_SHP_QC_DLVREF_SRV', 'LE_SHP_QC_DLVNOREF_SRV', 'SD_CUSTOMER_INVOICES_CREATE', 'SD_SOFM_CREDIT_BLOCK_SRV']),
     rfcFunctions: Object.freeze(['RFC_READ_TABLE']),
-    tables: Object.freeze(['TVSTZ', 'LIPS'])
+    tables: Object.freeze(['TVSTZ', 'LIPS', 'T001L', 'T001K', 'T001', 'T320'])
   }),
   HandlingUnitService: Object.freeze({
     module: 'wm',
     readOData: Object.freeze(['C_HANDLINGUNITMONITOR_CDS', 'API_HANDLING_UNIT', 'UI_HANDLINGUNITHIERNODE']),
     writeOData: Object.freeze([]),
     rfcFunctions: Object.freeze(['BAPI_HU_CREATE', 'BAPI_HU_PACK', 'BAPI_HU_UNPACK', 'BAPI_HU_DELETE', 'BAPI_TRANSACTION_COMMIT', 'RFC_READ_TABLE']),
-    tables: Object.freeze(['VEKP', 'SER06', 'OBJK'])
+    tables: Object.freeze(['VEKP', 'VEPO', 'SER06', 'OBJK'])
   }),
   PackingInstructionService: Object.freeze({
     module: 'wm',
@@ -282,7 +282,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'pm',
     readOData: Object.freeze(['API_MAINTNOTIFICATION', 'EAM_ORDER_MONITOR', 'EAM_OBJPG_TECHNICALOBJECT_SRV']),
     writeOData: Object.freeze([]),
-    rfcFunctions: Object.freeze(['BAPI_ALM_NOTIF_CREATE', 'BAPI_ALM_NOTIF_SAVE', 'BAPI_ALM_NOTIF_GET_DETAIL', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'BAPI_USER_GETLIST', 'RFC_READ_TABLE']),
+    rfcFunctions: Object.freeze(['BAPI_ALM_NOTIF_CREATE', 'BAPI_ALM_NOTIF_SAVE', 'BAPI_ALM_NOTIF_GET_DETAIL', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'BAPI_USER_GETLIST', 'AUTHORITY_CHECK', 'RFC_READ_TABLE']),
     tables: Object.freeze(['TQ80', 'TQ80_T', 'T356', 'T356_T'])
   }),
   DashboardService: Object.freeze({
@@ -310,6 +310,13 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     writeOData: Object.freeze([]),
     rfcFunctions: Object.freeze(['TH_SERVER_LIST', 'RSLG_READ_SLG', 'RSAU_API_GET_LOG_DATA']),
     tables: Object.freeze([])
+  }),
+  AuthorizationService: Object.freeze({
+    module: 'admin',
+    readOData: Object.freeze(['IWFND_USERSERVICE']),
+    writeOData: Object.freeze([]),
+    rfcFunctions: Object.freeze(['BAPI_USER_GET_DETAIL', 'RFC_READ_TABLE']),
+    tables: Object.freeze(['USR02', 'USER_ADDR', 'UST04', 'USH02', 'AGR_USERS', 'AGR_AGRS', 'USOBHASH', 'AGR_1251', 'AGR_TCODES', 'AGR_1252'])
   })
 });
 

@@ -166,12 +166,12 @@
                         width="10rem">
                         <items>
                             <core:Item key="ALL" text="{i18n>roleRightsFilterAllStatuses}" />
-                            <core:Item key="ACTIVE" text="ACTIVE" />
-                            <core:Item key="HTTP_PARTIAL" text="HTTP_PARTIAL" />
-                            <core:Item key="LOCKED" text="LOCKED" />
-                            <core:Item key="EXPIRED" text="EXPIRED" />
-                            <core:Item key="NON_DIALOG" text="NON_DIALOG" />
-                            <core:Item key="DELETED" text="DELETED" />
+                            <core:Item key="ACTIVE" text="{i18n>roleRightsStatusActive}" />
+                            <core:Item key="HTTP_PARTIAL" text="{i18n>roleRightsStatusHttpPartial}" />
+                            <core:Item key="LOCKED" text="{i18n>roleRightsStatusLocked}" />
+                            <core:Item key="EXPIRED" text="{i18n>roleRightsStatusExpired}" />
+                            <core:Item key="NON_DIALOG" text="{i18n>roleRightsStatusNonDialog}" />
+                            <core:Item key="DELETED" text="{i18n>roleRightsStatusDeleted}" />
                         </items>
                     </Select>
                     <Button
@@ -216,7 +216,13 @@
                         <ObjectStatus
                             text="{roleRightsView>directoryStatus}"
                             state="{path: 'roleRightsView>directoryStatus', formatter: '.formatAssignmentStatusState'}" />
-                        <Text text="{= ${roleRightsView>capabilitiesSummary} || ${roleRightsView>syncWarnings} || ${roleRightsView>sapProfiles} || '-' }" />
+                        <VBox>
+                            <Text text="{= ${roleRightsView>capabilitiesSummary} || ${roleRightsView>sapProfiles} || '-' }" />
+                            <ObjectStatus
+                                text="{roleRightsView>syncWarnings}"
+                                state="Warning"
+                                visible="{= Boolean(${roleRightsView>syncWarnings}) }" />
+                        </VBox>
                         <Text text="{= ${roleRightsView>syncSource} || '-' }" />
                         <Text text="{= ${roleRightsView>lastSyncedAt} || '-' }" />
                         <Button
@@ -251,8 +257,8 @@
                         width="9rem">
                         <items>
                             <core:Item key="ALL" text="{i18n>roleRightsFilterAllSources}" />
-                            <core:Item key="SAP_SYNC" text="SAP_SYNC" />
-                            <core:Item key="MANUAL" text="MANUAL" />
+                            <core:Item key="SAP_SYNC" text="{i18n>roleRightsSourceSapSync}" />
+                            <core:Item key="MANUAL" text="{i18n>roleRightsSourceManual}" />
                         </items>
                     </Select>
                     <Select
@@ -262,9 +268,9 @@
                         width="9rem">
                         <items>
                             <core:Item key="ALL" text="{i18n>roleRightsFilterAllStatuses}" />
-                            <core:Item key="ACTIVE" text="ACTIVE" />
-                            <core:Item key="REVOKED" text="REVOKED" />
-                            <core:Item key="EXPIRED" text="EXPIRED" />
+                            <core:Item key="ACTIVE" text="{i18n>roleRightsStatusActive}" />
+                            <core:Item key="REVOKED" text="{i18n>roleRightsStatusRevoked}" />
+                            <core:Item key="EXPIRED" text="{i18n>roleRightsStatusExpired}" />
                         </items>
                     </Select>
                     <Button
@@ -354,7 +360,7 @@
                     id="inputIdentityEmail"
                     value="{roleRightsView>/identityForm/verifiedEmail}"
                     valueLiveUpdate="true"
-                    placeholder="user@company.com"
+                    placeholder="{i18n>roleRightsEmailPlaceholder}"
                     width="14rem" />
                 <Button
                     id="btnReconcileIdentity"
@@ -372,7 +378,7 @@
                 growingThreshold="15"
                 noDataText="{i18n>roleRightsIdentitiesEmpty}">
                 <columns>
-                    <Column width="7rem"><Text text="Origin" /></Column>
+                    <Column width="7rem"><Text text="{i18n>roleRightsColOrigin}" /></Column>
                     <Column><Text text="{i18n>roleRightsColExternalSubject}" /></Column>
                     <Column width="10rem"><Text text="{i18n>roleRightsColSapUsername}" /></Column>
                     <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>roleRightsColVerifiedEmail}" /></Column>
@@ -414,14 +420,14 @@
             </headerToolbar>
             <columns>
                 <Column width="12rem"><Text text="{i18n>roleRightsColLastSynced}" /></Column>
-                <Column width="8rem"><Text text="Mode" /></Column>
+                <Column width="8rem"><Text text="{i18n>roleRightsColMode}" /></Column>
                 <Column width="10rem"><Text text="{i18n>roleRightsColSyncSource}" /></Column>
                 <Column width="8rem"><Text text="{i18n>roleRightsColStatus}" /></Column>
-                <Column width="6rem"><Text text="Users" /></Column>
-                <Column width="6rem"><Text text="Roles" /></Column>
-                <Column width="6rem"><Text text="Scopes" /></Column>
+                <Column width="6rem"><Text text="{i18n>roleRightsColUsers}" /></Column>
+                <Column width="6rem"><Text text="{i18n>roleRightsColRoles}" /></Column>
+                <Column width="6rem"><Text text="{i18n>roleRightsColScopes}" /></Column>
                 <Column width="6rem"><Text text="ms" /></Column>
-                <Column minScreenWidth="Desktop" demandPopin="true"><Text text="Warnings / Error" /></Column>
+                <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>roleRightsColWarningsError}" /></Column>
             </columns>
             <items>
                 <ColumnListItem>

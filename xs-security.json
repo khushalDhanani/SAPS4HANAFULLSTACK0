@@ -82,7 +82,8 @@
         "$XSAPPNAME.Viewer"
       ],
       "attribute-references": [
-        "Plant"
+        "Plant",
+        "WarehouseNumber"
       ]
     },
     {
@@ -114,6 +115,9 @@
       "description": "Sales inquiry processing",
       "scope-references": [
         "$XSAPPNAME.SalesRepresentative"
+      ],
+      "attribute-references": [
+        "Plant"
       ]
     },
     {
@@ -121,6 +125,9 @@
       "description": "Sales operations without billing document creation",
       "scope-references": [
         "$XSAPPNAME.SalesRepresentativeNoBilling"
+      ],
+      "attribute-references": [
+        "Plant"
       ]
     },
     {
@@ -129,6 +136,9 @@
       "scope-references": [
         "$XSAPPNAME.SalesRepresentative",
         "$XSAPPNAME.SalesManager"
+      ],
+      "attribute-references": [
+        "Plant"
       ]
     },
     {

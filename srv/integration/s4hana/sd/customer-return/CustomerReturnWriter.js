@@ -102,6 +102,7 @@ class CustomerReturnWriter {
         t001w = await this.rfc.readTable('T001W', ['WERKS'], [`WERKS = '${sapKey(plant, 'plant', 'Plant')}'`], 1);
       } catch (e) {
         if (e.status === 400) throw Object.assign(e, { code: 400 });
+        if (e.status === 401 || e.status === 403) throw e;
         throw Object.assign(new Error(`Plant ${plant} could not be verified in SAP (T001W): ${e.message}`), { status: 502, code: 502, cause: e });
       }
       if (!t001w || !t001w.length) { const e = new Error(`Plant ${plant} does not exist in SAP (T001W)`); e.status = 400; e.code = 400; throw e; }

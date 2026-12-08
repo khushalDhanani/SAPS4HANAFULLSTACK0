@@ -3,6 +3,7 @@
 const LOG = require('../common/logger')('user-management-service');
 const { protectionReason } = require('./protectedUsers');
 const { resolveUserIdentity } = require('../auth/userIdentity');
+const { rejectWithSapError } = require('../common/sapRequestError');
 const lockNotifier = require('./lockNotifier');
 const { audit } = require('./audit');
 
@@ -68,9 +69,10 @@ async function executeLockChange(service, req, action, run, { username, reason }
     recordAudit(req, action, username, e.status === 403 ? 'refused' : 'error', reason);
     const status = e.status || 502;
     const message = e.message || `Failed to ${action} user in SAP`;
-    return e.sapMessage
-      ? req.reject({ status, code: `${e.sapMessage.id}/${e.sapMessage.number}`, message })
-      : req.reject(status, message);
+    if (e.sapMessage) {
+      return req.reject({ status, code: `${e.sapMessage.id}/${e.sapMessage.number}`, message });
+    }
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: message });
   }
 }
 

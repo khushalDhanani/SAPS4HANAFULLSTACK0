@@ -240,4 +240,64 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     expect(capRes.roles.map((r) => r.roleCode)).toEqual(['SalesRepresentativeNoBilling']);
     expect(capRes.warnings).toContain('USOBHASH_READ_UNAVAILABLE');
   });
+
+  test('WarehouseClerk and MaintenanceUser anti-escalation: ZPP_/HUMO/VL01N and ZSAP_ALL_DISPLAY never escalate into write roles', () => {
+    // 1. PP/Purchasing roles with L_LGNUM + VL01N/VL02N or HUMO display do NOT derive WarehouseClerk
+    expect(deriveCapabilitiesForSapRole({
+      agrName: 'ZPP_MANAGER_1130',
+      entries: [
+        { object: 'L_LGNUM', auth: 'A1', field: 'LGNUM', low: 'W01' },
+        { object: 'V_LIKP_VST', auth: 'B1', field: 'VSTEL', low: '1130' },
+        { object: 'V_LIKP_VST', auth: 'B1', field: 'ACTVT', low: '01' }
+      ],
+      tcodes: ['VL01N', 'VL02N', 'HUMO']
+    })).toEqual([]);
+
+    // 2. ZSAP_ALL_DISPLAY with I_QMEL TCD=* + display TCodes derives MaintenanceViewer (never MaintenanceUser) and never WarehouseClerk
+    const displayAll = deriveCapabilitiesForSapRole({
+      agrName: 'ZSAP_ALL_DISPLAY',
+      entries: [
+        { object: 'L_LGNUM', auth: 'A1', field: 'LGNUM', low: '*' },
+        { object: 'I_QMEL', auth: 'B1', field: 'TCD', low: '*' },
+        { object: 'I_QMEL', auth: 'B1', field: 'QMART', low: 'BD' },
+        { object: 'I_SWERK', auth: 'C1', field: 'SWERK', low: '1120' }
+      ],
+      tcodes: ['IW23', 'IW29', 'IW33', 'IW39', 'HUMO']
+    });
+    expect(displayAll.map((g) => g.roleCode)).toEqual(['MaintenanceViewer']);
+
+    // 3. MaintenanceUser QMART scope only pulls from create-authorized I_QMEL instances (never display-only IW23 instances)
+    const splitPm = deriveCapabilitiesForSapRole({
+      agrName: 'Z_PM_SPLIT',
+      entries: [
+        { object: 'I_QMEL', auth: 'A1', field: 'TCD', low: 'IW21' },
+        { object: 'I_QMEL', auth: 'A1', field: 'QMART', low: 'M1' },
+        { object: 'I_QMEL', auth: 'A2', field: 'TCD', low: 'IW23' },
+        { object: 'I_QMEL', auth: 'A2', field: 'QMART', low: 'M9' },
+        { object: 'I_SWERK', auth: 'B1', field: 'SWERK', low: '1120' }
+      ],
+      tcodes: ['IW21', 'IW23']
+    });
+    expect(splitPm).toHaveLength(1);
+    expect(splitPm[0].dimensions.PM_NOTIF_TYPE).toEqual(['M1']);
+
+    // 4. PurchasingManager rejects read-only Fact Sheet S_SERVICE alone without PO write TCode/service
+    expect(deriveCapabilitiesForSapRole({
+      agrName: 'Z_PO_DISPLAY_FS',
+      entries: [
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' },
+        { object: 'M_BEST_WRK', auth: 'A1', field: 'WERKS', low: '1120' }
+      ],
+      gatewayServices: ['ZC_PURCHASEORDER_FS_SRV_0001']
+    })).toEqual([]);
+  });
+
+  test('CAP_SERVICE_ENTITLEMENTS covers AuthorizationService, SalesOrder FAR_CUSTOMER_LIST_V2, VEPO, T001L, and AUTHORITY_CHECK', () => {
+    expect(getServiceEntitlement('SalesOrderService').readOData).toContain('FAR_CUSTOMER_LIST_V2');
+    expect(getServiceEntitlement('OutboundDeliveryService').writeOData).toContain('SD_SOFM_CREDIT_BLOCK_SRV');
+    expect(getServiceEntitlement('OutboundDeliveryService').tables).toEqual(expect.arrayContaining(['TVSTZ', 'LIPS', 'T001L']));
+    expect(getServiceEntitlement('HandlingUnitService').tables).toContain('VEPO');
+    expect(getServiceEntitlement('MaintenanceNotificationService').rfcFunctions).toContain('AUTHORITY_CHECK');
+    expect(getServiceEntitlement('AuthorizationService').tables).toContain('USOBHASH');
+  });
 });

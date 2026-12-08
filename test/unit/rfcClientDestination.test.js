@@ -273,7 +273,7 @@ describe('RfcClient.readTable sorted paging', () => {
       ROWCOUNT: 500,
       GET_SORTED: 'X',
       ROWSKIPS: 500,
-    });
+    }, {});
   });
 });
 

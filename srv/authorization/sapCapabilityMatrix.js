@@ -78,36 +78,35 @@ const JUSTIFYING_OBJECTS = Object.freeze({
   SalesRepresentativeNoBilling: Object.freeze([['V_VBAK_VKO', ['01', '02']], ['V_VBAK_AAT', ['01', '02']]]),
   WarehouseManager: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02', '06']]]),
   WarehouseClerk: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02']]]),
-  MaintenanceUser: Object.freeze([['I_QMEL', null], ['I_SWERK', null], ['I_IWERK', null], ['I_AUART', null]]),
+  MaintenanceUser: Object.freeze([
+    ['I_QMEL', null, { field: 'TCD', anyOf: ['IW21', 'IW22', '*'] }],
+    ['I_SWERK', null],
+    ['I_IWERK', null],
+    ['I_AUART', null]
+  ]),
   MaintenanceViewer: Object.freeze([['I_QMEL', null], ['I_SWERK', null], ['I_IWERK', null], ['I_AUART', null]]),
   Viewer: null // explicit role-map.json Viewer: every tracked instance of the role
 });
 
 const WM_CORE_TCODES = new Set([
-  'HU02', 'HUMO', 'POP1', 'POP2', 'LT01', 'LT10', 'ZQUAR', 'ZMIB'
+  'HU02', 'POP1', 'POP2', 'LT01', 'LT10', 'ZQUAR', 'ZMIB'
 ]);
-const WM_EXECUTION_TCODES = new Set([
-  ...WM_CORE_TCODES, 'VL01N', 'VL02N'
-]);
-const WM_MANAGER_TCODES = new Set(['HU02', 'HUMO', 'LT10', 'LS24', 'LS02N']);
+const WM_DISPLAY_TCODES = new Set(['HUMO', 'LS24']);
+const WM_MANAGER_TCODES = new Set(['HU02', 'LT10', 'LS02N']);
 const PO_WRITE_TCODES = new Set(['ME21N', 'ME22N', 'ME21', 'ME22']);
 const PO_SERVICE_IDS = new Set([
-  'ZC_PURCHASEORDER_FS_SRV_0001',
   'ZMM_PUR_PO_MAINT_V2_SRV_0001',
-  'C_PURCHASEORDER_FS_SRV',
   'MM_PUR_PO_MAINT_V2_SRV'
 ]);
 const SD_SERVICE_IDS = new Set([
-  'ZSD_F2370_INQY_WL_SRV_0001',
-  'ZSD_F2369_INQY_FS_SRV_0001',
-  'ZSD_F1873_SO_WL_SRV_0001',
   'ZLORD_ODATA_ORDER_SRV_0001',
   'ZSD_F2651_CRT_CREATE_SRV_0001',
-  'SD_F2370_INQY_WL_SRV',
-  'SD_F2369_INQY_FS_SRV',
-  'SD_F1873_SO_WL_SRV',
+  'ZSD_CUSTOMER_INVOICES_CREATE_0001',
+  'ZSD_CUSTOMER_INVOICES_MANAGE_0001',
   'LORD_ODATA_ORDER_SRV',
-  'SD_F2651_CRT_CREATE_SRV'
+  'SD_F2651_CRT_CREATE_SRV',
+  'SD_CUSTOMER_INVOICES_CREATE',
+  'SD_CUSTOMER_INVOICES_MANAGE'
 ]);
 const WM_SERVICE_IDS = new Set([
   'ZAPI_HANDLING_UNIT_0001',
@@ -120,6 +119,18 @@ const WM_SERVICE_IDS = new Set([
   'LE_SHP_QC_DLVNOREF_SRV'
 ]);
 const PM_CREATE_TCODES = new Set(['IW21', 'IW22', 'F1511A']);
+const PM_WRITE_SERVICE_IDS = new Set([
+  'ZAPI_MAINTNOTIFICATION_0001',
+  'API_MAINTNOTIFICATION'
+]);
+const PM_READ_SERVICE_IDS = new Set([
+  'ZAPI_MAINTNOTIFICATION_0001',
+  'ZAPI_MAINTENANCEORDER_0002',
+  'ZAPI_MAINTENANCEORDER_0001',
+  'API_MAINTNOTIFICATION',
+  'API_MAINTENANCEORDER;V=2',
+  'API_MAINTENANCEORDER_V2'
+]);
 /**
  * Display transactions of what the app shows for PM (texts read from TSTCT, READ-ONLY, 2026-12-08): IW23 Display PM
  * Notification, IW29 Display Notifications, IW33 Display Maintenance Order, IW39 Display PM orders. Service
@@ -128,7 +139,6 @@ const PM_CREATE_TCODES = new Set(['IW21', 'IW22', 'F1511A']);
 const PM_NOTIF_DISPLAY_TCODES = Object.freeze(['IW23', 'IW29']);
 const PM_DISPLAY_TCODES = new Set([...PM_NOTIF_DISPLAY_TCODES, 'IW33', 'IW39']);
 const SALES_CREATE_TCODES = new Set(['VA01', 'VA02', 'VA11', 'VA12', 'VA21', 'VA22']);
-const BILLING_WRITE_TCODES = new Set(['VF01', 'VF02', 'VF04', 'VF11', 'VFX3']);
 
 /** Column length of UserRole.externalRoleName (db/auth/authorization-schema.cds). */
 const EXTERNAL_ROLE_NAME_MAX = 2000;
@@ -247,13 +257,18 @@ function _justifyingOrgValues(indexed, capRole, orgDims) {
   const spec = JUSTIFYING_OBJECTS[capRole];
   const pairs = spec || [...indexed.keys()].map((o) => [o, null]);
   const out = {};
-  for (const [object, actvts] of pairs) {
+  for (const [object, actvts, fieldFilter] of pairs) {
     const authMap = indexed.get(object);
     if (!authMap) continue;
     for (const rows of authMap.values()) {
       if (actvts) {
         const acts = rows.filter((r) => r.field === 'ACTVT');
         if (!actvts.some((a) => acts.some((r) => _matchPattern(a, r.low, r.high)))) continue;
+      }
+      if (fieldFilter) {
+        const filterField = _norm(fieldFilter.field);
+        const candidates = rows.filter((r) => r.field === filterField);
+        if (!fieldFilter.anyOf.some((a) => candidates.some((r) => _matchPattern(a, r.low, r.high)))) continue;
       }
       for (const r of rows) {
         const dim = ORG_FIELD_TO_DIMENSION[r.field];
@@ -272,16 +287,20 @@ function _justifyingOrgValues(indexed, capRole, orgDims) {
  * Checks whether any authorization instance of `object` satisfies ALL field requirements.
  * `requirements`: Array<{ field: string, anyOf: string[] }>
  */
-function hasObjectAuth(indexed, object, requirements = []) {
+function hasObjectAuth(indexed, object, requirements = [], options = {}) {
   const authMap = indexed.get(_norm(object));
   if (!authMap) return false;
+  const exactOnly = Boolean(options && options.exactOnly);
   for (const fieldRows of authMap.values()) {
     const ok = requirements.every((req) => {
       const targetField = _norm(req.field);
       const candidates = fieldRows.filter((r) => r.field === targetField);
       if (candidates.length === 0) return false;
       return req.anyOf.some((expected) =>
-        candidates.some((c) => _matchPattern(expected, c.low, c.high))
+        candidates.some((c) => {
+          if (exactOnly && c.low && String(c.low).includes('*')) return false;
+          return _matchPattern(expected, c.low, c.high);
+        })
       );
     });
     if (ok) return true;
@@ -366,7 +385,7 @@ function _hasServiceMatch(roleGatewayServices, expectedSet, patternRe = null) {
   return false;
 }
 
-const SD_SERVICE_PREFIX_RE = /^Z?(?:SD_|LORD_|UI_SALES|C_SALES|FAR_CUSTOMER)/;
+const SD_SERVICE_PREFIX_RE = /^Z?(?:LORD_|SD_F2651|SD_F3893|SD_CUSTOMER_INVOICES_(?:CREATE|MANAGE))/;
 
 /**
  * Interprets a single SAP PFCG role's `AGR_1251` entries, TCodes, `S_SERVICE` grants, and `AGR_1252` org levels
@@ -420,7 +439,7 @@ function deriveCapabilitiesForSapRole({
     if (salesDocWrite && hasSdEntrypoint) {
       if (billingManage && billingCreate) {
         derivedRoles.push('SalesManager');
-      } else if (billingCreate || (_tcodeMatches(heldTcodes, BILLING_WRITE_TCODES) && (billingCreate || _tcodeMatches(heldTcodes, SALES_CREATE_TCODES)))) {
+      } else if (billingCreate) {
         derivedRoles.push('SalesRepresentative');
       } else {
         derivedRoles.push('SalesRepresentativeNoBilling');
@@ -428,15 +447,18 @@ function deriveCapabilitiesForSapRole({
     }
 
     // 3. Warehouse & Outbound Logistics (WM Handling Units / Labels / Deliveries)
-    // Require L_LGNUM + WM execution TCodes, OR delivery write paired with core WM TCodes/services (so SD/MM VL01N roles never escalate).
+    // Require explicit WM execution transactions/OData services (HU02/POP1/POP2/LT01/LT10/ZQUAR/ZMIB) paired with
+    // L_LGNUM or V_LIKP_VST 01/02 so Purchasing (VL01N/VL02N), PP staging, and HUMO display roles never escalate.
     const hasLgnum = indexed.has('L_LGNUM');
     const hasDeliveryWrite = hasObjectAuth(indexed, 'V_LIKP_VST', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
-    const hasWmExecTcode = _tcodeMatches(heldTcodes, WM_EXECUTION_TCODES);
     const hasWmCoreTcode = _tcodeMatches(heldTcodes, WM_CORE_TCODES);
+    const hasWmLTcode = hasObjectAuth(indexed, 'L_TCODE', [{ field: 'TCD', anyOf: [...WM_CORE_TCODES] }], { exactOnly: true });
     const hasWmService = _hasServiceMatch(roleGatewayServices, WM_SERVICE_IDS);
-    if ((hasLgnum && hasWmExecTcode) || (hasDeliveryWrite && (hasWmCoreTcode || hasWmService))) {
+    const hasWmExecutionProof = hasWmCoreTcode || hasWmLTcode || hasWmService;
+    if ((hasLgnum || hasDeliveryWrite) && hasWmExecutionProof) {
       const hasWmDelete = hasObjectAuth(indexed, 'V_LIKP_VST', [{ field: 'ACTVT', anyOf: ['06'] }]);
-      if (hasWmDelete && _tcodeMatches(heldTcodes, WM_MANAGER_TCODES) && hasObjectAuth(indexed, 'L_LGNUM', [{ field: 'LGNUM', anyOf: ['*'] }])) {
+      const hasWmMgrTcode = _tcodeMatches(heldTcodes, WM_MANAGER_TCODES) || _tcodeMatches(heldTcodes, WM_DISPLAY_TCODES);
+      if (hasWmDelete && hasWmMgrTcode && hasObjectAuth(indexed, 'L_LGNUM', [{ field: 'LGNUM', anyOf: ['*'] }])) {
         derivedRoles.push('WarehouseManager');
       } else {
         derivedRoles.push('WarehouseClerk');
@@ -444,19 +466,22 @@ function deriveCapabilitiesForSapRole({
     }
 
     // 4. Plant Maintenance Notifications (PM)
-    const pmQmelCreate =
-      hasObjectAuth(indexed, 'I_QMEL', [{ field: 'TCD', anyOf: ['IW21', 'IW22', '*'] }])
-      || (hasObjectAuth(indexed, 'I_QMEL', [{ field: 'TCD', anyOf: ['IW21', 'IW22'] }]));
+    // Wildcard I_QMEL TCD='*' only grants create when paired with explicit PM create TCode or notification S_SERVICE,
+    // preventing display-all profiles (e.g. ZSAP_ALL_DISPLAY) from escalating into MaintenanceUser.
     const pmPlantOrOrder = indexed.has('I_SWERK') || indexed.has('I_IWERK') || indexed.has('I_AUART') || indexed.has('I_QMEL');
     const pmTcodeCreate = _tcodeMatches(heldTcodes, PM_CREATE_TCODES);
-    if (pmQmelCreate || (pmTcodeCreate && pmPlantOrOrder)) {
+    const pmServiceWrite = _hasServiceMatch(roleGatewayServices, PM_WRITE_SERVICE_IDS);
+    const pmServiceRead = _hasServiceMatch(roleGatewayServices, PM_READ_SERVICE_IDS);
+    const pmQmelExplicitCreate = hasObjectAuth(indexed, 'I_QMEL', [{ field: 'TCD', anyOf: ['IW21', 'IW22'] }], { exactOnly: true });
+    const pmQmelWildcardCreate = hasObjectAuth(indexed, 'I_QMEL', [{ field: 'TCD', anyOf: ['*'] }]) && (pmTcodeCreate || pmServiceWrite);
+    if (pmQmelExplicitCreate || pmQmelWildcardCreate || ((pmTcodeCreate || pmServiceWrite) && pmPlantOrOrder)) {
       derivedRoles.push('MaintenanceUser');
     } else {
       // 4b. PM display only (read-only role): display authorization on notifications, or a PM display
-      // transaction held together with a PM authorization object. Never granted with MaintenanceUser.
+      // transaction / OData read service held together with a PM authorization object. Never granted with MaintenanceUser.
       const pmQmelDisplay = hasObjectAuth(indexed, 'I_QMEL', [{ field: 'TCD', anyOf: PM_NOTIF_DISPLAY_TCODES }]);
       const pmTcodeDisplay = _tcodeMatches(heldTcodes, PM_DISPLAY_TCODES);
-      if (pmQmelDisplay || (pmTcodeDisplay && pmPlantOrOrder)) {
+      if (pmQmelDisplay || ((pmTcodeDisplay || pmServiceRead) && pmPlantOrOrder)) {
         derivedRoles.push('MaintenanceViewer');
       }
     }
@@ -633,6 +658,9 @@ function deriveUserCapabilities({
     });
   }
 
+  if (sawServiceScanFailed && requireSServiceForSync && roles.length > 0) {
+    warnings.push('SAP_S_SERVICE_ENFORCE_SKIPPED_USOBHASH_UNAVAILABLE');
+  }
   if (!sawServiceScanFailed && (sawServiceScan || requireSServiceForSync) && roles.length > 0) {
     const readiness = evaluateUserSapReadiness({
       derivedRoles: roles.map((r) => r.roleCode),

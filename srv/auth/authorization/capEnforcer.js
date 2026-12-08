@@ -145,6 +145,24 @@ const DIMENSION_FIELD_NAMES = Object.freeze({
   PM_NOTIF_TYPE: new Set(['notificationtype', 'qmart'])
 });
 
+const SERVICE_DIMENSION_FIELD_OVERRIDES = Object.freeze({
+  MaintenanceOrderService: Object.freeze({
+    WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
+  }),
+  MaintenanceNotificationService: Object.freeze({
+    WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
+  }),
+  MaintenanceService: Object.freeze({
+    WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
+  })
+});
+
+function _dimensionFieldSet(serviceName, dim) {
+  const override = SERVICE_DIMENSION_FIELD_OVERRIDES[serviceName];
+  if (override && override[dim]) return override[dim];
+  return DIMENSION_FIELD_NAMES[dim];
+}
+
 const READ_ENTITY_EVENTS = new Set(['READ']);
 
 const bootstrapPromisesByDb = new WeakMap();
@@ -286,7 +304,7 @@ function extractScopeRequests(serviceName, req, populatedDimensions) {
 
   for (const dim of allowedServiceDims) {
     if (!populatedDimensions.has(dim)) continue;
-    const fieldSet = DIMENSION_FIELD_NAMES[dim];
+    const fieldSet = _dimensionFieldSet(shortService, dim);
     if (!fieldSet) continue;
     const vals = new Set();
     _extractDataFieldValues(req && req.data, fieldSet, vals);
@@ -617,9 +635,9 @@ async function _resolveCallerRoles({ req, readers, cache }) {
   } else {
     const preMap = mapCapRolesToDbRoles(req, { activeDbRoles: activeRoles });
     if (preMap.trusted) {
-      roles = preMap.mappedDbRoles;
+      roles = _withImpliedRoles(preMap.mappedDbRoles);
       if (roleSource === 'hybrid' && resolved) {
-        roles = [...new Set([...roles, ...(await readers.readUserRoles(resolvedIdentity.principalId))])];
+        roles = _withImpliedRoles([...roles, ...(await readers.readUserRoles(resolvedIdentity.principalId))]);
       }
     }
   }
@@ -812,11 +830,11 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
   return evaluation;
 }
 
-function _rowMatchesAllowed(row, allowedByDim) {
+function _rowMatchesAllowed(row, allowedByDim, serviceName = '') {
   if (!row || typeof row !== 'object') return true;
   for (const [dim, allowedList] of Object.entries(allowedByDim)) {
     if (!Array.isArray(allowedList)) continue;
-    const fieldSet = DIMENSION_FIELD_NAMES[dim];
+    const fieldSet = _dimensionFieldSet(serviceName, dim);
     if (!fieldSet) continue;
     const foundValues = new Set();
     _extractDataFieldValues(row, fieldSet, foundValues, 0);
@@ -868,16 +886,20 @@ function filterCapResultByScope({ srv, req, result } = {}) {
   if (!hasAnyLimit) return result;
 
   if (Array.isArray(result)) {
-    return result.filter((row) => _rowMatchesAllowed(row, allowedByDim));
+    return result.filter((row) => _rowMatchesAllowed(row, allowedByDim, serviceName));
   }
-  if (Array.isArray(result.items)) {
-    const filtered = result.items.filter((row) => _rowMatchesAllowed(row, allowedByDim));
-    return { ...result, items: filtered, ...(typeof result.totalCount === 'number' ? { totalCount: filtered.length } : {}) };
+  for (const listKey of ['items', 'Items', 'Documents', 'TransferOrders', 'value']) {
+    if (Array.isArray(result[listKey])) {
+      const filtered = result[listKey].filter((row) => _rowMatchesAllowed(row, allowedByDim, serviceName));
+      return {
+        ...result,
+        [listKey]: filtered,
+        ...(typeof result.totalCount === 'number' ? { totalCount: filtered.length } : {}),
+        ...(typeof result.TotalCount === 'number' ? { TotalCount: filtered.length } : {})
+      };
+    }
   }
-  if (Array.isArray(result.value)) {
-    return { ...result, value: result.value.filter((row) => _rowMatchesAllowed(row, allowedByDim)) };
-  }
-  if (!_rowMatchesAllowed(result, allowedByDim)) {
+  if (!_rowMatchesAllowed(result, allowedByDim, serviceName)) {
     return _rejectCapOrExpress(req, null, 403, 'Access denied by authorization scope');
   }
   return result;
@@ -1000,7 +1022,17 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
           nextAttr.PmNotificationTypes = [];
           nextAttr.PmNotificationTypesCheck = 'OK';
         } else {
-          effectiveRoles = _withImpliedRoles(await readEffectiveUserRoles(targetDb, resolvedPrincipal, targetCache));
+          const roleSource = effectiveRoleSource();
+          const dbRoles = await readEffectiveUserRoles(targetDb, resolvedPrincipal, targetCache);
+          let combinedRoles = dbRoles;
+          if (roleSource === 'hybrid') {
+            const activeRows = await targetCache.getOrSet('db-roles', '__catalog__', 'active', async () => readers.readActiveRoles());
+            const preMap = mapCapRolesToDbRoles({ user: req.user }, { activeDbRoles: activeRows || [] });
+            if (preMap.trusted && preMap.mappedDbRoles.length > 0) {
+              combinedRoles = [...dbRoles, ...preMap.mappedDbRoles];
+            }
+          }
+          effectiveRoles = _withImpliedRoles(combinedRoles);
           if (effectiveRoles.length > 0 && !effectiveRoles.includes('Admin')) {
             const resolvedDb = await resolveDbScope({
               roles: effectiveRoles,
@@ -1013,12 +1045,22 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
             const pmInfo = resolvedDb.dimensions && resolvedDb.dimensions.PM_NOTIF_TYPE;
             if (plantInfo) {
               nextAttr.Plant = plantInfo.explicitlyRevoked ? [] : (plantInfo.unrestricted ? ['*'] : plantInfo.codes);
+            } else if (roleSource === 'database') {
+              // In database mode never fall back to static config/role-scope.json attributes (including '*') when no DB PLANT rows exist.
+              nextAttr.Plant = [];
             }
             if (whInfo) {
               nextAttr.WarehouseNumber = whInfo.explicitlyRevoked ? [] : (whInfo.unrestricted ? ['*'] : whInfo.codes);
+            } else if (roleSource === 'database') {
+              nextAttr.WarehouseNumber = [];
             }
-            if (pmInfo) {
-              if (!pmInfo.unrestricted) {
+            if (pmInfo && !pmInfo.unrestricted) {
+              if (nextAttr.PmNotificationTypesCheck === 'FAILED') {
+                nextAttr.PmNotificationTypes = [];
+              } else if (Array.isArray(nextAttr.PmNotificationTypes) && nextAttr.PmNotificationTypesCheck === 'OK') {
+                const allowedSet = new Set(pmInfo.codes.map((c) => String(c || '').trim().toUpperCase()));
+                nextAttr.PmNotificationTypes = nextAttr.PmNotificationTypes.filter((c) => allowedSet.has(String(c || '').trim().toUpperCase()));
+              } else {
                 nextAttr.PmNotificationTypes = pmInfo.codes;
                 nextAttr.PmNotificationTypesCheck = 'OK';
               }

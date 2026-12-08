@@ -66,4 +66,56 @@ describe('Integration: Project-wide SAP_FORBIDDEN propagation (CAP RBAC passes -
       sdAdapter.getUnitsOfMeasure = origGetUom;
     }
   });
+
+  test('CustomerReturnService, HandlingUnitService, and Admin SapLogsService preserve SAP_FORBIDDEN instead of masking as 500/502/503', async () => {
+    const crSrv = await cds.connect.to('CustomerReturnService');
+    const crAdapter = require('../../srv/integration/s4hana/sd/customer-return/CustomerReturnAdapter');
+    const crSpy = jest.spyOn(crAdapter, 'getCustomerReturns').mockRejectedValue(
+      Object.assign(new S4HttpError("No authorization to access Service 'ZSD_F2651_CRT_CREATE_SRV_0001'", { status: 403 }), { status: 403 })
+    );
+
+    const huSrv = await cds.connect.to('saps4hana.wm.HandlingUnitService');
+    const HandlingUnitAdapter = require('../../srv/integration/s4hana/wm/HandlingUnitAdapter');
+    const huSpy = jest.spyOn(HandlingUnitAdapter.prototype, 'list').mockImplementation(async () => {
+      const { preserveSapError } = require('../../srv/integration/s4hana/S4HttpErrors');
+      throw preserveSapError(
+        new S4HttpError("No authorization to access Service 'ZC_HANDLINGUNITMONITOR_CDS_0001'", { status: 403 }),
+        'List handling units: forbidden',
+        { fallbackStatus: 502 }
+      );
+    });
+
+    const logsSrv = await cds.connect.to('SapLogsService');
+    const { SystemLogAdapter } = require('../../srv/integration/s4hana/admin/SystemLogAdapter');
+    const syslogSpy = jest.spyOn(SystemLogAdapter.prototype, 'readSyslog').mockImplementation(async () => {
+      const abapErr = Object.assign(new Error('No RFC authorization for function module RSLG_READ_SLG'), {
+        name: 'ABAPError',
+        key: 'RFC_NO_AUTHORITY',
+        status: 403
+      });
+      const { preserveSapError } = require('../../srv/integration/s4hana/S4HttpErrors');
+      throw preserveSapError(abapErr, abapErr.message, { fallbackStatus: 503 });
+    });
+
+    try {
+      await expect(
+        crSrv.tx({ user: new cds.User({ id: 'SALES_REP', roles: ['SalesRepresentative'] }) })
+          .run(SELECT.from('CustomerReturnService.CustomerReturns').limit(5))
+      ).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN' });
+
+      await expect(
+        huSrv.tx({ user: new cds.User({ id: 'WH_CLERK', roles: ['WarehouseClerk'], attr: { Plant: ['*'], WarehouseNumber: ['*'] } }) })
+          .send('list', {})
+      ).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN' });
+
+      await expect(
+        logsSrv.tx({ user: new cds.User({ id: 'ADMIN_USER', roles: ['Admin', 'SapLogsReader'] }) })
+          .send('getSystemLog', { fromUtc: '2026-12-08T10:00:00Z', toUtc: '2026-12-08T11:00:00Z', top: 10, skip: 0 })
+      ).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN' });
+    } finally {
+      crSpy.mockRestore();
+      huSpy.mockRestore();
+      syslogSpy.mockRestore();
+    }
+  });
 });

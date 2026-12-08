@@ -101,8 +101,21 @@ describe('session: the sign-in result reaches the request user', () => {
             username: 'PMUSER', password: 'made-up-pw', roles: ['Viewer', 'MaintenanceUser'], pmNotificationTypes
         }).sessionId);
 
-        expect(sessionAttr(make({ ok: true, types: ['BD', 'PD'] }))).toEqual({ logon_name: 'PMUSER', PmNotificationTypes: ['BD', 'PD'], PmNotificationTypesCheck: 'OK' });
-        expect(sessionAttr(make({ ok: false, types: ['BD'] }))).toEqual({ logon_name: 'PMUSER', PmNotificationTypes: [], PmNotificationTypesCheck: 'FAILED' });
-        expect(sessionAttr(make(null))).toEqual({ logon_name: 'PMUSER' });
+        expect(sessionAttr(make({ ok: true, types: ['BD', 'PD'] }))).toEqual({
+            logon_name: 'PMUSER',
+            local_principal_id: 'PMUSER',
+            PmNotificationTypes: ['BD', 'PD'],
+            PmNotificationTypesCheck: 'OK'
+        });
+        expect(sessionAttr(make({ ok: false, types: ['BD'] }))).toEqual({
+            logon_name: 'PMUSER',
+            local_principal_id: 'PMUSER',
+            PmNotificationTypes: [],
+            PmNotificationTypesCheck: 'FAILED'
+        });
+        expect(sessionAttr(make(null))).toEqual({
+            logon_name: 'PMUSER',
+            local_principal_id: 'PMUSER'
+        });
     });
 });

@@ -8,6 +8,7 @@
  */
 
 const LOG = require('../../../common/logger')('user-management-adapter');
+const { preserveSapError, sapAuthFailureStatus } = require('../S4HttpErrors');
 const { toMessage } = require('./UserDetailReader');
 
 /** SAP reports a failed commit in RETURN, without throwing, so RETURN decides whether the change really happened. */
@@ -28,6 +29,9 @@ async function changeLock(call, fm, action, bname) {
     res = await call(fm, { USERNAME: bname });
   } catch (e) {
     LOG.error(`${fm} failed:`, e.message);
+    if (sapAuthFailureStatus(e) || e.status === 401 || e.status === 403) {
+      throw preserveSapError(e, `Failed to ${action} user in SAP: ${e.message}`, { fallbackStatus: e.status || 403 });
+    }
     throw Object.assign(new Error(`Failed to ${action} user in SAP: ${e.message}`), { status: 502, cause: e });
   }
 

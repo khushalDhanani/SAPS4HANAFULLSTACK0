@@ -2,6 +2,7 @@
 
 const cds = require('@sap/cds');
 const LOG = require('../../../../common/logger')('sales-inquiry-detail-reader');
+const { preserveSapError, sapAuthFailureStatus } = require('../../S4HttpErrors');
 
 /**
  * Retrieves single Sales Inquiry details by ID directly from S/4HANA.
@@ -120,7 +121,13 @@ async function getInquiry(adapter, sId) {
 
   if (!header && headerFailures.length > 0) {
     LOG.error(`Failed to read Sales Inquiry ${sKey} from SAP S/4HANA:`, headerFailures.join('; '));
-    const err = new Error(`Sales Inquiry ${sKey} could not be read from SAP S/4HANA (${headerFailures.join('; ')}).`);
+    const authErr = [wlResult, fsHeaderResult]
+      .filter((r) => r.status === 'rejected')
+      .map((r) => r.reason)
+      .find((r) => sapAuthFailureStatus(r));
+    const msg = `Sales Inquiry ${sKey} could not be read from SAP S/4HANA (${headerFailures.join('; ')}).`;
+    if (authErr) throw preserveSapError(authErr, msg, { fallbackStatus: 403 });
+    const err = new Error(msg);
     err.status = 502;
     throw err;
   }

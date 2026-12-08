@@ -2,6 +2,7 @@
 
 const LOG = require('../logger')('handling-unit-adapter');
 const { strip, httpError, inPlantScope, clean, RE } = require('./handlingUnitUtils');
+const { preserveSapError } = require('../S4HttpErrors');
 
 const ITEM_COMBINED = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/I_HandlingUnitItemCombined';
 const LABEL_HU_CHUNK = 50;
@@ -27,7 +28,7 @@ class HandlingUnitSerialReader {
     }
     const read = (table, fields, where) => this.rfc.readTable(table, fields, where).catch((e) => {
       LOG.error(`Read ${table} serials for HU ${venum}: ${e.message}`);
-      throw httpError(e.status || 502, `Read ${table} serials for HU ${venum}: ${e.message}`);
+      throw preserveSapError(e, `Read ${table} serials for HU ${venum}: ${e.message}`, { fallbackStatus: 502 });
     });
 
     const ser06 = await read('SER06', ['OBKNR', 'VENUM'], [`VENUM = '${venum}'`]);

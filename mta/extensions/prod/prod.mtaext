@@ -13,6 +13,7 @@ modules:
       #   - nodejs_buildpack
     properties:
       LOCK_NOTIFY_TO: khushal@aether.co.in
+      S4_DESTINATION_NAME: S4HANA_PO_API
       S4_RFC_DESTINATION_NAME: S4HANA_RFC
       S4_RFC_TIMEOUT_MS: 30000
       S4_RFC_MAX_CONCURRENT: 10

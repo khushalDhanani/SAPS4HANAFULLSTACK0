@@ -1,6 +1,6 @@
 'use strict';
 
-const { isSapOrigin } = require('../integration/s4hana/S4HttpErrors');
+const { isSapOrigin, sapAuthFailureStatus } = require('../integration/s4hana/S4HttpErrors');
 
 /**
  * Error codes that tell the UI an S/4HANA call was refused or failed in SAP. The application's own refusals
@@ -35,12 +35,17 @@ function sapErrorCode(err, status) {
  */
 function rejectWithSapError(req, err, options = {}) {
   const { fallbackStatus = 500, fallbackMessage, prefix = '', status: statusOverride } = options;
-  const status = statusOverride || err?.status || fallbackStatus;
+  const numericStatus = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600
+    ? err.status
+    : (Number.isInteger(err?.statusCode) && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : null);
+  const authStatus = sapAuthFailureStatus(err);
+  const status = statusOverride || (authStatus && (!numericStatus || numericStatus >= 500) ? authStatus : numericStatus) || fallbackStatus;
   const text = err?.message || fallbackMessage;
   const message = prefix ? `${prefix}${text}` : text;
   const code = sapErrorCode(err, status);
-  if (!code) return req.error(status, message);
-  return req.error({ status, code, message });
+  const reply = typeof req.error === 'function' ? req.error.bind(req) : req.reject.bind(req);
+  if (!code) return reply(status, message);
+  return reply({ status, code, message });
 }
 
 module.exports = { SAP_ERROR_CODES, sapErrorCode, rejectWithSapError };

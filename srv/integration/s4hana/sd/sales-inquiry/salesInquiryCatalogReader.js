@@ -1,6 +1,7 @@
 const cds = require('@sap/cds');
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const { runRemoteService, currentCacheScope } = require('../../SapRequestContext');
+const { preserveSapError, sapAuthFailureStatus } = require('../../S4HttpErrors');
 const s4Config = require('../../s4Config');
 
 /**
@@ -97,9 +98,7 @@ module.exports = {
       return items;
     } catch (error) {
       LOG.error('Error querying Finished Goods materials from SAP S/4HANA:', error.message);
-      const err = new Error(`Finished Goods materials could not be read from SAP S/4HANA: ${error.message}`);
-      err.status = error.status || 502;
-      throw err;
+      throw preserveSapError(error, `Finished Goods materials could not be read from SAP S/4HANA: ${error.message}`, { fallbackStatus: 502 });
     }
   },
 
@@ -130,6 +129,7 @@ module.exports = {
     }
 
     const failures = [];
+    const failureErrors = [];
     let rawList = [];
 
     if (this.s4hanaFS) {
@@ -163,6 +163,7 @@ module.exports = {
         rawList = Array.isArray(raw) ? raw : (raw?.value || raw?.d?.results || []);
       } catch (error) {
         failures.push(`SD_F2369_INQY_FS_SRV: ${error.message}`);
+        failureErrors.push(error);
         LOG.warn('Error querying I_SalesDocumentType from FS:', error.message);
       }
     }
@@ -188,12 +189,16 @@ module.exports = {
         rawList = Array.isArray(rawWl) ? rawWl : (rawWl?.value || rawWl?.d?.results || []);
       } catch (wlError) {
         failures.push(`SD_F2370_INQY_WL_SRV: ${wlError.message}`);
+        failureErrors.push(wlError);
         LOG.warn('Error querying C_SalesInquiryTypeValueHelp from WL:', wlError.message);
       }
     }
 
     if (rawList.length === 0 && failures.length > 0) {
-      const err = new Error(`Sales inquiry types could not be read from SAP S/4HANA (${failures.join('; ')}).`);
+      const authErr = failureErrors.find((e) => sapAuthFailureStatus(e));
+      const msg = `Sales inquiry types could not be read from SAP S/4HANA (${failures.join('; ')}).`;
+      if (authErr) throw preserveSapError(authErr, msg, { fallbackStatus: 403 });
+      const err = new Error(msg);
       err.status = 502;
       throw err;
     }

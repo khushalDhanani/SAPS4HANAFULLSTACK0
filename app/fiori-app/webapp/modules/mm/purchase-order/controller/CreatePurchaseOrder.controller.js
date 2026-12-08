@@ -166,7 +166,7 @@ sap.ui.define([
                     }
 
                     var iStatus = (oError && oError.status) || 500;
-                    if (iStatus === 502 || iStatus === 503 || iStatus === 401) {
+                    if (iStatus === 502 || iStatus === 503 || iStatus === 401 || iStatus === 403) {
                         var oErrConfig = that._getErrorMessageConfig(oError);
                         MessageBox.error(oErrConfig.message, {
                             title: oErrConfig.title,

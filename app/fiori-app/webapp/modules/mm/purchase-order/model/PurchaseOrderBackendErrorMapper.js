@@ -217,10 +217,16 @@
                         break;
                     }
                 }
+                var sFieldLabel = "SAP Backend (HTTP " + iStatus + ")";
+                if (iStatus === 403) {
+                    sFieldLabel = (oError && oError.code === "SAP_FORBIDDEN")
+                        ? "SAP S/4HANA Authorization (HTTP 403)"
+                        : "Fiori App Authorization (HTTP 403)";
+                }
                 aErrorList.push({
                     type: "Error",
                     title: sMainMessage,
-                    field: "SAP Backend (HTTP " + iStatus + ")",
+                    field: sFieldLabel,
                     description: (oError && oError.code ? ("Error code: " + oError.code + ". ") : "") + sMainMessage,
                     controlId: sControlId
                 });

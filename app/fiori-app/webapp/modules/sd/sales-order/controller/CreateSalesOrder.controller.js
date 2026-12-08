@@ -250,7 +250,9 @@ sap.ui.define([
                         "\u2022 Or select a material already listed for this sold-to party.";
                 }
 
-                MessageBox.error(that.blockSubmitIfNotConfirmed(oModel, sErrMsg) || (PREFIX + sErrMsg));
+                var sDisplayMsg = that.blockSubmitIfNotConfirmed(oModel, sErrMsg)
+                    || (that.formatAuthorizationError ? that.formatAuthorizationError(error, PREFIX) : (PREFIX + sErrMsg));
+                MessageBox.error(sDisplayMsg);
                 SalesOrderModel.updateStatus(oModel);
             });
         },
