@@ -2,6 +2,13 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core">
     <VBox class="sapUiSmallMarginTop">
+        <MessageStrip
+            id="roleRightsUserRolesNotEnforcedStrip"
+            text="{i18n>roleRightsUserRolesNotEnforced}"
+            type="Warning"
+            showIcon="true"
+            visible="{= ${roleRightsView>/userRolesEnforced} !== true }"
+            class="sapUiSmallMarginBottom" />
         <Panel headerText="{i18n>roleRightsUsersPanelTitle}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
                 <Label text="{i18n>roleRightsLabelPrincipalId}" />

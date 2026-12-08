@@ -21,8 +21,28 @@ const {
   findMatchingActiveHybridRecords
 } = require('./hybridLifecycle');
 const { executeWithSodAndApproval, getRoleSensitivityInfo } = require('./sodGuard');
+const { userRoleAssignmentsEnforced } = require('../../auth/authorization/capEnforcer');
 
 const NS = 'saps4hana.authorization';
+
+const USER_ROLE_NOT_ENFORCED_NOTICE =
+  'Recorded and audited only: UserRole assignments do not change access yet. Access comes from BTP role collections ' +
+  'and SAP (PFCG) roles; change those to grant or remove access. Assignments take effect after the UserRole cutover.';
+
+/**
+ * Adds whether UserRole assignments are enforced, and when they are not, says so in the result message, so a caller
+ * never takes a recorded assignment for granted or removed access.
+ */
+function withEnforcementNotice(result) {
+  if (!result || typeof result !== 'object') return result;
+  const enforced = userRoleAssignmentsEnforced();
+  if (enforced) return { ...result, enforced };
+  return {
+    ...result,
+    enforced,
+    message: result.message ? `${result.message} ${USER_ROLE_NOT_ENFORCED_NOTICE}` : USER_ROLE_NOT_ENFORCED_NOTICE
+  };
+}
 
 async function applyAssignUserRole(payload, actorInfo, deps = {}, req = null) {
   const db = deps.db || cds.db;
@@ -120,7 +140,7 @@ async function applyRevokeUserRole(payload, actorInfo, deps = {}, req = null) {
 }
 
 async function assignUserRole(req, data = {}, deps = {}) {
-  return executeWithSodAndApproval({
+  return withEnforcementNotice(await executeWithSodAndApproval({
     req,
     deps,
     allowBusinessAdmin: true,
@@ -172,11 +192,11 @@ async function assignUserRole(req, data = {}, deps = {}) {
       return { roleHoldsSensitiveRight: sensitivity.holdsSensitiveRight };
     },
     applyFn: (payload, actorInfo, innerDeps) => applyAssignUserRole(payload, actorInfo, innerDeps, req)
-  });
+  }));
 }
 
 async function revokeUserRole(req, data = {}, deps = {}) {
-  return executeWithSodAndApproval({
+  return withEnforcementNotice(await executeWithSodAndApproval({
     req,
     deps,
     allowBusinessAdmin: true,
@@ -222,7 +242,7 @@ async function revokeUserRole(req, data = {}, deps = {}) {
       return { roleHoldsSensitiveRight: sensitivity.holdsSensitiveRight };
     },
     applyFn: (payload, actorInfo, innerDeps) => applyRevokeUserRole(payload, actorInfo, innerDeps, req)
-  });
+  }));
 }
 
 async function getPrincipalAssignments(req, data = {}, deps = {}) {
@@ -255,12 +275,14 @@ async function getPrincipalAssignments(req, data = {}, deps = {}) {
 
   return {
     principalId,
+    enforced: userRoleAssignmentsEnforced(),
     roles: activeRoles.sort(),
     scopes: [...scopePairs.values()].sort((a, b) => `${a.dimension}:${a.code}`.localeCompare(`${b.dimension}:${b.code}`))
   };
 }
 
 module.exports = {
+  USER_ROLE_NOT_ENFORCED_NOTICE,
   applyAssignUserRole,
   applyRevokeUserRole,
   assignUserRole,

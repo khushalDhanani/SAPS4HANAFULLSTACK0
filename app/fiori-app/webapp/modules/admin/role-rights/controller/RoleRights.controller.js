@@ -46,6 +46,7 @@ sap.ui.define([
             busy: false,
             canManage: false,
             canDelegateBusiness: false,
+            userRolesEnforced: null,
             selectedTab: "matrix",
             noticeText: "",
             noticeType: "Information",
@@ -201,6 +202,9 @@ sap.ui.define([
             return this._runBusy(function () {
                 return fnMutation().then(function (oResult) {
                     return that._loadAll().then(function () {
+                        if (oResult && typeof oResult.enforced === "boolean") {
+                            oModel.setProperty("/userRolesEnforced", oResult.enforced);
+                        }
                         if (oResult && oResult.pendingApproval === true) {
                             that._setNotice(
                                 "Warning",
@@ -210,6 +214,11 @@ sap.ui.define([
                                     [oResult.approvalRequestId || "-"]
                                 )
                             );
+                        } else if (oResult && oResult.enforced === false) {
+                            that._setNotice("Warning", sSuccessMessage + " " + that._text(
+                                "roleRightsUserRolesNotEnforced",
+                                "Role assignments here are recorded and audited but do not change access yet."
+                            ));
                         } else {
                             that._setNotice("Success", sSuccessMessage);
                         }

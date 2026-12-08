@@ -33,6 +33,18 @@ const ROOT_DIR = path.resolve(__dirname, '../../..');
 const EXEMPT_SERVICES = new Set(['AuthService']);
 
 /**
+ * Where enforced roles come from (Choice 1 transitional strategy): 'mapped' = verified CAP/XSUAA/SAP sign-in roles
+ * only. Database UserRole rows are NOT used for access until the UserRole cutover switches this to 'database' or
+ * 'hybrid' (blocked on the canonical principalId mapping, see WORKSTATUS.md).
+ */
+const ROLE_SOURCE = 'mapped';
+
+/** @returns {boolean} whether database UserRole assignments currently change what a user can access */
+function userRoleAssignmentsEnforced() {
+  return ROLE_SOURCE === 'database' || ROLE_SOURCE === 'hybrid';
+}
+
+/**
  * Audited read-only CAP actions that take POST to keep query arguments out of URLs/logs,
  * governed by their parent service's `read` right in DB (`RightResource.csv`).
  * Every other CAP action requires an explicit `${Service}.${action}` (`execute`) grant.
@@ -483,7 +495,7 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const scopeRequests = extractScopeRequests(serviceName || resource, req, populatedDimensions);
   const engine = new AuthorizationEngine({
     mode: ENGINE_MODES.ENFORCE,
-    roleSource: 'mapped',
+    roleSource: ROLE_SOURCE,
     rightSource: 'database',
     scopeSource: 'database',
     readActiveDbRoles: readers.readActiveDbRoles,
@@ -635,6 +647,8 @@ function installCapDbAuthorization(srv, options = {}) {
 
 module.exports = {
   EXEMPT_SERVICES,
+  ROLE_SOURCE,
+  userRoleAssignmentsEnforced,
   prepareAuthorizationDatabase,
   READ_ONLY_ACTION_RESOURCES,
   SERVICE_WIDE_RIGHT_ACTIONS,

@@ -4,7 +4,7 @@ const cds = require('@sap/cds');
 const AuthorizationServiceHandler = require('../../../../srv/authorization-service');
 const { upsertRole, grantRoleRight, revokeRoleRight, getRoleMatrix } = require('../../../../srv/authorization/role-rights/roleManagement');
 const { upsertRight, linkRightResource, unlinkRightResource, validateCurrentPolicy } = require('../../../../srv/authorization/role-rights/rightsManagement');
-const { assignUserRole, revokeUserRole, getPrincipalAssignments } = require('../../../../srv/authorization/role-rights/assignmentManagement');
+const { assignUserRole, revokeUserRole, getPrincipalAssignments, USER_ROLE_NOT_ENFORCED_NOTICE } = require('../../../../srv/authorization/role-rights/assignmentManagement');
 const { setRoleScope, removeRoleScope, setUserScope, removeUserScope } = require('../../../../srv/authorization/role-rights/scopeManagement');
 const { approveChangeRequest, rejectChangeRequest } = require('../../../../srv/authorization/role-rights/changeApproval');
 
@@ -147,7 +147,11 @@ describe('srv/authorization/role-rights unit handlers', () => {
     await expect(assignUserRole(req, { principalId: 'uuid-1', roleCode: 'Missing' }, missingRoleDeps))
       .rejects.toThrow("Role 'Missing' not found");
 
-    expect(await revokeUserRole(req, { principalId: 'uuid-1', roleCode: 'Viewer' }, deps)).toEqual({ deleted: false });
+    expect(await revokeUserRole(req, { principalId: 'uuid-1', roleCode: 'Viewer' }, deps)).toEqual({
+      deleted: false,
+      enforced: false,
+      message: USER_ROLE_NOT_ENFORCED_NOTICE
+    });
 
     await expect(setRoleScope(req, { roleCode: 'WarehouseClerk', dimension: 'PLANT', code: 'BADPLANT' }, deps))
       .rejects.toThrow(/Invalid PLANT scope code/);

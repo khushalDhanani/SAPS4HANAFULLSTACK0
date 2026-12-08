@@ -30,6 +30,7 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
 
     type DeleteResult {
         deleted           : Boolean;
+        enforced          : Boolean; // revokeUserRole only: whether UserRole assignments change access
         pendingApproval   : Boolean;
         approvalRequestId : UUID;
         approvalStatus    : String;
@@ -76,6 +77,7 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
 
     type UserRoleMutationResult {
         id                : UUID;
+        enforced          : Boolean; // whether UserRole assignments change access (false until the UserRole cutover)
         principalId       : String;
         role_code         : String;
         externalRoleName  : String;
@@ -174,6 +176,7 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
 
     function getPrincipalAssignments(principalId: String) returns {
         principalId : String;
+        enforced    : Boolean;
         roles       : array of String;
         scopes      : array of ScopeEntry;
     };

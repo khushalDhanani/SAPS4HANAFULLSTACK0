@@ -268,6 +268,19 @@ describe('app/fiori-app RoleRights UI modules', () => {
     expect(vm.getProperty('/noticeType')).toBe('Warning');
     expect(vm.getProperty('/noticeText')).toBe('Approval required');
 
+    // Finding #2: an applied but not-enforced UserRole assignment warns instead of reporting plain success
+    svcMock.assignUserRole.mockResolvedValueOnce({ enforced: false, message: 'backend notice' });
+    svcMock.getPrincipalAssignments.mockResolvedValueOnce({ principalId: 'uuid-other', enforced: false, roles: [], scopes: [] });
+    expect(await ctrl.onAssignUserRole()).toBe(true);
+    expect(vm.getProperty('/noticeType')).toBe('Warning');
+    expect(vm.getProperty('/noticeText')).toMatch(/do not change access yet/);
+    expect(vm.getProperty('/userRolesEnforced')).toBe(false);
+    // Once the backend reports enforcement (after the cutover), lookups hide the banner state
+    svcMock.getPrincipalAssignments.mockResolvedValueOnce({ principalId: 'uuid-other', enforced: true, roles: [], scopes: [] });
+    expect(await ctrl.onLookupPrincipal()).toBe(true);
+    expect(vm.getProperty('/userRolesEnforced')).toBe(true);
+    vm.setProperty('/userRolesEnforced', null);
+
     // Approvals section handlers + formatters
     expect(ctrl.formatApprovalStatusState('PENDING_APPROVAL')).toBe('Warning');
     expect(ctrl.formatApprovalStatusState('APPROVED')).toBe('Success');

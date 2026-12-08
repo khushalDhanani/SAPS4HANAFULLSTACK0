@@ -31,6 +31,9 @@ sap.ui.define([], function () {
                             roles: aRoles.map(function (sRole) { return { roleCode: sRole }; }),
                             scopes: aScopes
                         });
+                        if (oResult && typeof oResult.enforced === "boolean") {
+                            oModel.setProperty("/userRolesEnforced", oResult.enforced);
+                        }
                         if (!bKeepNotice) {
                             that._clearNotice();
                         }
