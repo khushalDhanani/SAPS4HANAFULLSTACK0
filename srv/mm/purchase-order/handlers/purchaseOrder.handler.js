@@ -183,18 +183,6 @@ function registerPurchaseOrderHandlers(srv) {
             lastPurchaseOrder: ''
         };
     });
-
-    // 4. Function getDashboardMetrics: live SAP S/4HANA counts; a count SAP did not return is null
-    srv.on('getDashboardMetrics', async (req) => {
-        try {
-            const metrics = await purchaseOrderAdapter.getDashboardMetrics();
-            return JSON.stringify(metrics);
-        } catch (error) {
-            const sapError = mapS4Error(error);
-            const status = sapError.status >= 500 ? 503 : sapError.status;
-            return req.error(status, `Dashboard metrics are not available: ${sapError.message}`);
-        }
-    });
 }
 
 registerPurchaseOrderHandlers.registerPurchaseOrderHandlers = registerPurchaseOrderHandlers;

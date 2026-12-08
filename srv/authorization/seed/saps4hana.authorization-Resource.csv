@@ -57,3 +57,4 @@ UserManagementService,admin,service
 UserManagementService.lockUser,admin,action
 UserManagementService.notifySapLock,admin,action
 UserManagementService.unlockUser,admin,action
+DashboardService,dashboard,service

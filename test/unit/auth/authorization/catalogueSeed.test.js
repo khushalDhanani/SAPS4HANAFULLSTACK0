@@ -10,6 +10,7 @@ const {
   CATALOGUE_SEEDS,
   seedFilePath,
   parseSeedEntries,
+  LEDGER_REASON,
   ensureAuthorizationCatalogueSeeded
 } = require('../../../../srv/authorization/catalogueSeed');
 
@@ -90,6 +91,66 @@ describe('srv/authorization/catalogueSeed', () => {
 
     expect(again.reason).toBe('CATALOGUE_PRESENT');
     expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(where))).toBeFalsy();
+  });
+
+  test('records every initially seeded row in the seed ledger (one audit row per seed row)', async () => {
+    await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
+    const ledger = await db.run(cds.ql.SELECT.from(`${NS}.AuthorizationAuditLog`).where({ reason: LEDGER_REASON }));
+    const total = CATALOGUE_SEEDS.reduce((n, seed) => n + parseSeedEntries(seedFilePath(ROOT, seed.csvFile)).length, 0);
+    expect(ledger).toHaveLength(total);
+    expect(ledger.map((r) => JSON.parse(r.details))).toContainEqual({ entity: `${NS}.RoleRight`, key: 'Viewer|PurchaseOrderService', action: 'initial_seed' });
+  });
+
+  test('a seed row shipped after the first seeding reaches the existing database once and is audited', async () => {
+    const seedDir = path.join(tmpDir, 'root');
+    fs.mkdirSync(path.join(seedDir, SEED_RELATIVE_DIR), { recursive: true });
+    for (const seed of CATALOGUE_SEEDS) fs.copyFileSync(seedFilePath(ROOT, seed.csvFile), seedFilePath(seedDir, seed.csvFile));
+    const roleRightCsv = seedFilePath(seedDir, 'saps4hana.authorization-RoleRight.csv');
+    const original = fs.readFileSync(roleRightCsv, 'utf8');
+    fs.writeFileSync(roleRightCsv, original.replace('MaintenanceUser,AIService\n', ''));
+    await ensureAuthorizationCatalogueSeeded({ db, rootDir: seedDir, logger: null });
+    const where = { role_code: 'MaintenanceUser', right_code: 'AIService' };
+    expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(where))).toBeFalsy();
+
+    fs.writeFileSync(roleRightCsv, original); // the next release ships the grant
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    const result = await ensureAuthorizationCatalogueSeeded({ db, rootDir: seedDir, logger });
+    expect(result.reconciled).toEqual({ RoleRight: ['MaintenanceUser|AIService'] });
+    expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(where))).toBeTruthy();
+    const audit = await db.run(cds.ql.SELECT.from(`${NS}.AuthorizationAuditLog`).where({ reason: 'CATALOGUE_SEED_RECONCILED' }));
+    expect(audit).toHaveLength(1);
+    expect(JSON.parse(audit[0].details)).toEqual({ RoleRight: ['MaintenanceUser|AIService'] });
+
+    // Applied once: a later removal by any path is not undone on the next start.
+    await db.run(cds.ql.DELETE.from(`${NS}.RoleRight`).where(where));
+    const again = await ensureAuthorizationCatalogueSeeded({ db, rootDir: seedDir, logger: null });
+    expect(again.reconciled).toEqual({});
+    expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(where))).toBeFalsy();
+  });
+
+  test('a database seeded before the ledger: present rows are recorded, an audited revocation is not re-added, a missing unrevoked row is', async () => {
+    await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
+    await db.run(cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`)); // simulate a pre-ledger database
+    const revoked = { role_code: 'Viewer', right_code: 'PurchaseOrderService' };
+    const shipped = { role_code: 'MaintenanceUser', right_code: 'AIService' };
+    await db.run(cds.ql.DELETE.from(`${NS}.RoleRight`).where(revoked));
+    await db.run(cds.ql.DELETE.from(`${NS}.RoleRight`).where(shipped));
+    await db.run(cds.ql.INSERT.into(`${NS}.AuthorizationAuditLog`).entries({
+      id: 'a0000000-0000-4000-8000-000000000001', occurredAt: new Date().toISOString(), channel: 'admin', eventType: 'role_change',
+      reason: 'ROLE_RIGHT_REVOKED', details: JSON.stringify({ roleCode: 'Viewer', rightCode: 'PurchaseOrderService' })
+    }));
+
+    const result = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
+
+    expect(result.reconciled).toEqual({ RoleRight: ['MaintenanceUser|AIService'] });
+    expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(revoked))).toBeFalsy();
+    expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(shipped))).toBeTruthy();
+    const ledger = (await db.run(cds.ql.SELECT.from(`${NS}.AuthorizationAuditLog`).where({ reason: LEDGER_REASON }))).map((r) => JSON.parse(r.details));
+    expect(ledger).toContainEqual({ entity: `${NS}.RoleRight`, key: 'Viewer|PurchaseOrderService', action: 'skipped_deliberately_removed' });
+    expect(ledger).toContainEqual({ entity: `${NS}.RoleRight`, key: 'Viewer|AIService', action: 'present_at_bootstrap' });
+
+    const again = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
+    expect(again.reconciled).toEqual({});
   });
 
   test('does not re-seed a partially populated catalogue and warns about the empty tables', async () => {

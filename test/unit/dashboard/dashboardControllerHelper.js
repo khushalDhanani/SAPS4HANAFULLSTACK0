@@ -63,7 +63,7 @@ const initDashboardController = () => {
     return DashboardControllerClass;
 };
 
-const makeController = (oViewModel, bCanReadDashboardMetrics = true) => {
+const makeController = (oViewModel, aOpenRoutes = ['salesOrders']) => {
     const Controller = initDashboardController();
     const controller = new Controller();
     controller.getView = () => ({
@@ -72,8 +72,8 @@ const makeController = (oViewModel, bCanReadDashboardMetrics = true) => {
     });
     controller.getOwnerComponent = () => ({
         getRouter: () => mockRouter,
-        getModel: (name) => name === 'auth' && typeof bCanReadDashboardMetrics === 'boolean'
-            ? { getProperty: (path) => path === '/route/purchaseOrders' ? bCanReadDashboardMetrics : undefined }
+        getModel: (name) => name === 'auth' && Array.isArray(aOpenRoutes)
+            ? { getProperty: (path) => aOpenRoutes.some((r) => path === '/route/' + r) }
             : null
     });
     return controller;

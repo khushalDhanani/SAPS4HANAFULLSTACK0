@@ -95,8 +95,8 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
     expect(infoEmpty.status).toBe(200);
     expect(infoEmpty.data.scopes).toEqual([]);
 
-    const deniedPo = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', userAuth);
-    expect(deniedPo.status).toBe(403);
+    const deniedDashboard = await axios.get('/odata/v4/dashboard/getDashboardMetrics()', userAuth);
+    expect(deniedDashboard.status).toBe(403);
 
     // 2. SecurityAdmin assigns Viewer -> enforced: true and immediately allows read + updates getUserInfo()
     const assignViewer = await axios.post(
@@ -110,9 +110,9 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
     const infoViewer = await axios.get('/odata/v4/auth/getUserInfo()', userAuth);
     expect(infoViewer.data.scopes).toEqual(['$XSAPPNAME.Viewer']);
 
-    const allowedPo = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', userAuth);
-    expect(allowedPo.status).not.toBe(401);
-    expect(allowedPo.status).not.toBe(403);
+    const allowedDashboard = await axios.get('/odata/v4/dashboard/getDashboardMetrics()', userAuth);
+    expect(allowedDashboard.status).not.toBe(401);
+    expect(allowedDashboard.status).not.toBe(403);
 
     // 3. SecurityAdmin revokes Viewer -> immediately blocks again
     const revokeViewer = await axios.post(
@@ -123,8 +123,31 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
     expect(revokeViewer.status).toBe(200);
     expect(revokeViewer.data.enforced).toBe(true);
 
-    const deniedAfterRevoke = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', userAuth);
+    const deniedAfterRevoke = await axios.get('/odata/v4/dashboard/getDashboardMetrics()', userAuth);
     expect(deniedAfterRevoke.status).toBe(403);
+  });
+
+  test('dashboard returns only the figures of modules the DB role may read (MaintenanceUser only)', async () => {
+    const sec1 = bearerFor('SEC_ADMIN_1', ['SecurityAdmin']);
+    const userAuth = bearerFor('LOCAL_USER_1', ['Admin']);
+
+    const assign = await axios.post('/odata/v4/authorization/assignUserRole', { principalId: 'LOCAL_USER_1', roleCode: 'MaintenanceUser' }, sec1);
+    expect(assign.status).toBe(200);
+    expect(assign.data.enforced).toBe(true);
+
+    // No PurchaseOrderService right: the old cross-module function on the PO service is not the dashboard's gate any more.
+    const poRead = await axios.get("/odata/v4/purchase-order/getSupplierDefaults(Supplier='',CompanyCode='',PurchasingOrganization='')", userAuth);
+    expect(poRead.status).toBe(403);
+
+    const res = await axios.get('/odata/v4/dashboard/getDashboardMetrics()', userAuth);
+    expect(res.status).toBe(200);
+    const metrics = JSON.parse(res.data.value);
+    expect(metrics.notPermitted).toEqual(expect.arrayContaining(['totalCount', 'supplierCount', 'salesInquiryCount', 'customerInvoiceCount']));
+    expect(metrics.notPermitted).not.toContain('maintenanceOrderCount');
+    expect(metrics.notPermitted).not.toContain('maintenanceNotificationCount');
+    expect(metrics.totalCount).toBeNull();
+    expect(metrics.status.totalCount).toBe('not_permitted');
+    expect(metrics.status.maintenanceOrderCount).not.toBe('not_permitted');
   });
 
   test('local UserScope narrows WarehouseClerk plants and four-eyes approval activates privileged Admin role', async () => {
@@ -183,7 +206,7 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
     const userAuth = bearerFor('LOCAL_USER_1', ['Viewer']);
 
     await axios.post('/odata/v4/authorization/assignUserRole', { principalId: 'LOCAL_USER_1', roleCode: 'Viewer' }, sec1);
-    const allowedBeforeLock = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', userAuth);
+    const allowedBeforeLock = await axios.get('/odata/v4/dashboard/getDashboardMetrics()', userAuth);
     expect(allowedBeforeLock.status).not.toBe(401);
     expect(allowedBeforeLock.status).not.toBe(403);
 
@@ -216,7 +239,7 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
     );
     resetSharedAuthorizationCache();
 
-    const deniedAfterLock = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', userAuth);
+    const deniedAfterLock = await axios.get('/odata/v4/dashboard/getDashboardMetrics()', userAuth);
     expect(deniedAfterLock.status).toBe(403);
 
     const userInfoAfterLock = await axios.get('/odata/v4/auth/getUserInfo()', userAuth);

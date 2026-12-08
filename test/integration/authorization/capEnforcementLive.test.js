@@ -23,6 +23,8 @@ const SEC_ADMIN = { auth: { username: 'test-security-admin', password: '' }, val
 const PURCHASING = { auth: { username: 'test-purchasing', password: '' }, validateStatus: () => true };
 const VIEWER_1120 = { auth: { username: 'test-viewer-1120', password: '' }, validateStatus: () => true };
 const CLERK_1120 = { auth: { username: 'test-clerk-1120', password: '' }, validateStatus: () => true };
+// A PurchaseOrderService read function (SAP is mocked in this suite): gated by the PurchaseOrderService read right.
+const PO_READ_PROBE = "/odata/v4/purchase-order/getSupplierDefaults(Supplier='',CompanyCode='',PurchasingOrganization='')";
 
 describe('Integration: active DB authorization enforcement at CAP boundary', () => {
   const revokedGrants = [];
@@ -60,7 +62,7 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
   });
 
   test('revoking DB RoleRight immediately blocks CAP reads and write actions even when @requires matches', async () => {
-    const beforeRead = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', VIEWER_1120);
+    const beforeRead = await axios.get(PO_READ_PROBE, VIEWER_1120);
     expect(beforeRead.status).not.toBe(401);
     expect(beforeRead.status).not.toBe(403);
 
@@ -72,7 +74,7 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
     expect(revokeRead.status).toBe(200);
     revokedGrants.push(['Viewer', 'PurchaseOrderService']);
 
-    const afterRevokeRead = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', VIEWER_1120);
+    const afterRevokeRead = await axios.get(PO_READ_PROBE, VIEWER_1120);
     expect(afterRevokeRead.status).toBe(403);
 
     const revokeWrite = await axios.post(
@@ -98,7 +100,7 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
     );
     revokedGrants.splice(revokedGrants.findIndex(([role, rc]) => role === 'Viewer' && rc === 'PurchaseOrderService'), 1);
 
-    const restoredRead = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', VIEWER_1120);
+    const restoredRead = await axios.get(PO_READ_PROBE, VIEWER_1120);
     expect(restoredRead.status).not.toBe(403);
   });
 
@@ -126,7 +128,7 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
       'Content-Type: application/http',
       'Content-Transfer-Encoding: binary',
       '',
-      'GET getDashboardMetrics() HTTP/1.1',
+      "GET getSupplierDefaults(Supplier='',CompanyCode='',PurchasingOrganization='') HTTP/1.1",
       '',
       '',
       `--${boundary}--`

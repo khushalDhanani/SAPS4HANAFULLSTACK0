@@ -72,10 +72,12 @@ describe('Unit: CDS roles match xs-security.json', () => {
       for (const [action, actionDef] of Object.entries(def.actions || {})) checkOther(`${name}/${action}`, actionDef);
     }
     // Audit F8 (2026-12-08): MaintenanceUser also reads maintenance orders and the AI service, and nothing else.
+    // DashboardService only returns the figures of modules the caller may read (PM counts for this role).
     expect(otherMaintenanceUserRefs.sort()).toEqual([
       'AIService',
       'AIService.askAI',
       'AIService.chat',
+      'DashboardService',
       'saps4hana.pm.MaintenanceOrderService.getMetrics',
       'saps4hana.pm.MaintenanceOrderService.list',
     ]);

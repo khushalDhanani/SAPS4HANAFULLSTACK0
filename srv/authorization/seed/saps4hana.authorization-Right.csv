@@ -31,3 +31,4 @@ UserManagementService.write,execute,admin,Lock or unlock SAP user accounts and s
 wmHandlingUnitWrite,execute,wm,
 wmLabels,execute,wm,
 wmPackingInstructionCreate,execute,wm,
+DashboardService,read,dashboard,Read cross-module dashboard counts (each count still needs its module's read right)

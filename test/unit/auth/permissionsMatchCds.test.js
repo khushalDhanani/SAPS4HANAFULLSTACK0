@@ -25,7 +25,7 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': 'd08f6bdcbaa4c44878163bd9b8f8399520a938e2b7f2b8f8546acf6cb5d6192f',
-  'srv/auth/permissions.json': 'fcb88ae290d32543aa8023d3085c2229ecff04d264554e892968e30105913c45',
+  'srv/auth/permissions.json': '058b573c9f17072caf62efcfb39600bd099c2293ae9aee30bf28c18cd9dd3ce7',
   'srv/auth/permissions.js': '4dd2383a184788d85b965e927f3406fccfb0b0aeed87496087216714dd6918c6',
   'config/role-map.json': '71561241f9a267b8cd97b5135d621e0d2230f9298a8bdf7f148572e004b60e4d',
   'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
@@ -40,6 +40,7 @@ const SERVICE_REQUIRES_BASELINE = {
   AuthorizationService: ['BusinessAdmin', 'SecurityAdmin', 'SecurityAuditor'],
   AuthService: ['any'],
   CustomerInvoiceService: ['authenticated-user'],
+  DashboardService: ['Admin', 'MaintenanceUser', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
   CustomerReturnService: ['authenticated-user'],
   PurchaseOrderService: ['authenticated-user'],
   SalesInquiryService: ['authenticated-user'],
@@ -162,7 +163,7 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
       .filter(([, entry]) => (entry.read || []).includes('MaintenanceUser'))
       .map(([service]) => service)
       .sort();
-    expect(readable).toEqual(['AIService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
+    expect(readable).toEqual(['AIService', 'DashboardService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
   });
 
   test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {

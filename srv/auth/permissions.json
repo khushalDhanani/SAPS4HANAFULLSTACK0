@@ -30,6 +30,7 @@
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser"] },
     "MaintenanceService": { "module": "pm", "read": [] },
     "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
+    "DashboardService": { "module": "dashboard", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "AuthorizationService": {
       "module": "admin",
       "read": ["SecurityAdmin", "SecurityAuditor", "BusinessAdmin"],

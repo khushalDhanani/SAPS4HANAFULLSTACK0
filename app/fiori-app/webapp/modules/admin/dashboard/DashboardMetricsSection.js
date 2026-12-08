@@ -7,6 +7,14 @@ sap.ui.define([], function () {
         return (isFinite(n) && Math.floor(n) === n && n >= 0) ? n : null;
     }
 
+    /**
+     * Module pages whose service feeds at least one dashboard figure (srv/dashboard/service.js METRIC_RESOURCES).
+     * A user who may open none of them has no figure to see, so the call is not made (e.g. SecurityAdmin);
+     * the server still decides per figure for everyone else.
+     */
+    var METRIC_ROUTES = ["purchaseOrders", "salesInquiries", "salesOrders", "ordersDueForDelivery", "customerInvoices",
+        "customerReturns", "wmHandlingUnits", "maintenanceOrders", "maintenanceNotifications"];
+
     function createDashboardMetricsSection(deps) {
         deps = deps || {};
         var ODataClient = deps.ODataClient;
@@ -25,22 +33,28 @@ sap.ui.define([], function () {
                     return Promise.resolve();
                 }
                 var that = this;
-                var oOwnerComponent = typeof this.getOwnerComponent === "function" ? this.getOwnerComponent() : null;
-                var oAuthModel = oOwnerComponent && typeof oOwnerComponent.getModel === "function" ? oOwnerComponent.getModel("auth") : null;
-                var bCanReadMetrics = oAuthModel && typeof oAuthModel.getProperty === "function" &&
-                    oAuthModel.getProperty("/route/purchaseOrders") === true;
                 METRIC_KEYS.forEach(function (sKey) { oViewModel.setProperty("/" + sKey, undefined); });
                 oViewModel.setProperty("/metricsError", "");
                 oViewModel.setProperty("/metricsMessageType", "Error");
 
-                if (!bCanReadMetrics) {
+                function showNoPermission() {
                     METRIC_KEYS.forEach(function (sKey) { oViewModel.setProperty("/" + sKey, null); });
-                    oViewModel.setProperty("/metricsError", this._text("dashboardMetricsNoPermission", "Your role does not allow access to dashboard metrics."));
+                    oViewModel.setProperty("/metricsError", that._text("dashboardMetricsNoPermission", "Your role does not allow access to dashboard metrics."));
                     oViewModel.setProperty("/metricsMessageType", "Information");
+                }
+
+                var oOwnerComponent = typeof this.getOwnerComponent === "function" ? this.getOwnerComponent() : null;
+                var oAuthModel = oOwnerComponent && typeof oOwnerComponent.getModel === "function" ? oOwnerComponent.getModel("auth") : null;
+                var bMayReadAnyModule = !!oAuthModel && typeof oAuthModel.getProperty === "function" &&
+                    METRIC_ROUTES.some(function (sRoute) { return oAuthModel.getProperty("/route/" + sRoute) === true; });
+                if (!bMayReadAnyModule) {
+                    showNoPermission();
                     return Promise.resolve();
                 }
 
-                return ODataClient.get("/odata/v4/purchase-order/getDashboardMetrics()")
+                // The server decides which figures the caller may see: it reads only the modules the caller
+                // holds a read right on and lists the rest in notPermitted; SAP then checks each count itself.
+                return ODataClient.get("/odata/v4/dashboard/getDashboardMetrics()")
                     .then(function (res) {
                         var oMetrics = res;
                         if (typeof oMetrics === "string") { oMetrics = JSON.parse(oMetrics); }
@@ -48,17 +62,33 @@ sap.ui.define([], function () {
                         if (!oMetrics || typeof oMetrics !== "object") {
                             throw new Error(that._text("dashboardMetricsInvalid", "The metrics service returned no data."));
                         }
+                        var aNotPermitted = Array.isArray(oMetrics.notPermitted) ? oMetrics.notPermitted : [];
+                        var oStatus = (oMetrics.status && typeof oMetrics.status === "object") ? oMetrics.status : {};
                         var iAvailable = 0;
+                        var iPermitted = 0;
+                        var bSapForbidden = false;
                         METRIC_KEYS.forEach(function (sKey) {
-                            var iCount = toCount(oMetrics[sKey]);
+                            var bPermitted = aNotPermitted.indexOf(sKey) === -1;
+                            var iCount = bPermitted ? toCount(oMetrics[sKey]) : null;
                             oViewModel.setProperty("/" + sKey, iCount);
+                            if (bPermitted) { iPermitted++; }
                             if (iCount !== null) { iAvailable++; }
+                            if (oStatus[sKey] === "sap_forbidden" || oStatus[sKey] === "sap_unauthorized") { bSapForbidden = true; }
                         });
-                        if (iAvailable === 0 && oMetrics.error) {
+                        if (iPermitted === 0) {
+                            showNoPermission();
+                        } else if (iAvailable === 0 && oMetrics.error) {
                             oViewModel.setProperty("/metricsError", oMetrics.error);
+                        } else if (bSapForbidden) {
+                            oViewModel.setProperty("/metricsError", that._text("dashboardMetricsSapForbidden", "SAP S/4HANA refused some figures for your SAP user; they are shown as unavailable."));
+                            oViewModel.setProperty("/metricsMessageType", "Warning");
                         }
                     })
                     .catch(function (err) {
+                        if (err && err.status === 403) {
+                            showNoPermission();
+                            return;
+                        }
                         METRIC_KEYS.forEach(function (sKey) { oViewModel.setProperty("/" + sKey, null); });
                         oViewModel.setProperty("/metricsError", that._text("dashboardMetricsUnavailable", "Live figures could not be loaded from SAP S/4HANA: {0}", [(err && err.message) || String(err || "")]));
                     });
@@ -76,6 +106,7 @@ sap.ui.define([], function () {
     }
 
     var oExports = {
+        METRIC_ROUTES: METRIC_ROUTES,
         createDashboardMetricsSection: createDashboardMetricsSection
     };
 

@@ -7,9 +7,11 @@
  * The seed CSVs live in srv/authorization/seed/ (shipped with the CAP server module), NOT in db/data/: CAP turns db/data CSVs into HANA .hdbtabledata, and
  * HDI then owns those tables and resets them on every deployment, undoing grant/revoke/upsert changes made through
  * AuthorizationService (https://cap.cloud.sap/docs/guides/databases/hana#csv-data-gets-overridden). Instead the
- * catalogue is inserted only while it is completely uninitialized (all six tables empty). Once any catalogue row
- * exists, the database is the source of truth and nothing is re-inserted, so a right revoked at runtime stays revoked
- * across restarts and redeployments.
+ * catalogue is inserted in full only while it is completely uninitialized (all six tables empty). Once it exists,
+ * the database is the source of truth: a seed row is added only if it was never applied before (seed ledger in
+ * AuthorizationAuditLog) and never deliberately removed by an admin (audited revoke/unlink), so a right revoked at
+ * runtime by any path stays revoked across restarts and redeployments while newly shipped grants still reach
+ * existing databases.
  */
 
 const fs = require('node:fs');
@@ -59,27 +61,129 @@ async function _catalogueCounts(tx, defs) {
   return counts;
 }
 
+/** Catalogue rows an admin removed on purpose (audited); reconciliation never re-adds them. */
+const DELIBERATE_REMOVALS = Object.freeze({
+  [`${NS}.RoleRight`]: { reason: 'ROLE_RIGHT_REVOKED', key: (d) => [d.roleCode, d.rightCode] },
+  [`${NS}.RightResource`]: { reason: 'RIGHT_RESOURCE_UNLINKED', key: (d) => [d.rightCode, d.resourceCode] }
+});
+
+/**
+ * Seed ledger: one append-only AuthorizationAuditLog row per seed row ever applied to this database. A seed row
+ * in the ledger is never inserted again, so a row removed later by ANY path (admin API, SQL, HDI tooling) stays
+ * removed. Written in the same transaction as the inserts and not best-effort: no ledger, no insert.
+ */
+const LEDGER_REASON = 'CATALOGUE_SEED_ROW_APPLIED';
+const LEDGER_RESOURCE = 'AuthorizationService.catalogueSeed';
+const KEY_COLUMNS = Object.freeze(['code', 'role_code', 'right_code', 'resource_code']);
+
+function _parseDetails(raw) {
+  if (!raw) return {};
+  if (typeof raw === 'object') return raw;
+  try { return JSON.parse(raw); } catch { return {}; }
+}
+
+function _keyColumns(entries) {
+  return entries.length ? Object.keys(entries[0]).filter((col) => KEY_COLUMNS.includes(col)) : [];
+}
+
+function _keyOf(row, keyCols) {
+  return keyCols.map((k) => String(row[k] || '')).join('|');
+}
+
+async function _auditRows(tx, defs, reason) {
+  const auditDef = defs[`${NS}.AuthorizationAuditLog`];
+  if (!auditDef) return [];
+  return (await tx.run(cds.ql.SELECT.from(auditDef).columns('details').where({ reason }))) || [];
+}
+
+async function _deliberatelyRemovedKeys(tx, defs, entity) {
+  const spec = DELIBERATE_REMOVALS[entity];
+  const keys = new Set();
+  if (!spec) return keys;
+  for (const row of await _auditRows(tx, defs, spec.reason)) {
+    const parts = spec.key(_parseDetails(row && row.details));
+    if (parts.every(Boolean)) keys.add(parts.map(String).join('|'));
+  }
+  return keys;
+}
+
+/** @returns {Promise<Map<string, Set<string>>>} entity name -> seed keys already applied */
+async function _appliedLedger(tx, defs) {
+  const ledger = new Map();
+  for (const row of await _auditRows(tx, defs, LEDGER_REASON)) {
+    const d = _parseDetails(row && row.details);
+    if (!d.entity || typeof d.key !== 'string') continue;
+    if (!ledger.has(d.entity)) ledger.set(d.entity, new Set());
+    ledger.get(d.entity).add(d.key);
+  }
+  return ledger;
+}
+
+async function _recordLedger(tx, defs, rows) {
+  if (!rows.length) return;
+  const auditDef = defs[`${NS}.AuthorizationAuditLog`];
+  if (!auditDef) throw new Error('AuthorizationAuditLog is not in the model; the catalogue seed ledger cannot be written.');
+  const { buildAuditRecord } = require('./audit/authorizationAudit');
+  const records = rows.map(({ entity, key, action }) => buildAuditRecord({
+    channel: 'admin',
+    eventType: 'policy_change',
+    principalId: null,
+    actor: 'SYSTEM',
+    resource: LEDGER_RESOURCE,
+    operation: 'execute',
+    decision: 'ALLOW',
+    legacyDecision: 'ALLOW',
+    matched: true,
+    reason: LEDGER_REASON,
+    details: { entity, key, action }
+  }));
+  await tx.run(cds.ql.INSERT.into(auditDef).entries(records));
+}
+
+/**
+ * Brings an already-initialized catalogue up to the shipped seed without undoing runtime governance.
+ * A seed row is inserted only when it is missing, was never applied before (ledger) and was never deliberately
+ * removed by an admin (audited revoke/unlink). Existing rows are never changed or deleted (apart from the reviewed
+ * PM isolation rule below).
+ *
+ * Databases seeded before the ledger existed have no ledger rows: the first run records every seed row that is
+ * present as applied, and inserts a missing one only when no audited removal names it. A row deleted out-of-band
+ * before this release cannot be told apart from a newly shipped one; every insertion is logged and audited
+ * (`CATALOGUE_SEED_RECONCILED`) so it can be reviewed.
+ */
 async function _reconcileUpdatedCatalogue(tx, defs, rootDir) {
   const { SELECT, INSERT, DELETE } = cds.ql;
-  const authoritativeEntries = [
-    { entity: `${NS}.Resource`, csv: 'saps4hana.authorization-Resource.csv', keyCols: ['code'], match: (e) => String(e.code || '').startsWith('AuthorizationService.') || String(e.code || '').startsWith('UserManagementService.') },
-    { entity: `${NS}.Right`, csv: 'saps4hana.authorization-Right.csv', keyCols: ['code'], match: (e) => e.code === 'UserManagementService.write' },
-    { entity: `${NS}.RightResource`, csv: 'saps4hana.authorization-RightResource.csv', keyCols: ['right_code', 'resource_code'], match: (e) => String(e.resource_code || '').startsWith('AuthorizationService.') || e.right_code === 'UserManagementService.write' },
-    { entity: `${NS}.RoleRight`, csv: 'saps4hana.authorization-RoleRight.csv', keyCols: ['role_code', 'right_code'], match: (e) => e.right_code === 'UserManagementService.write' }
-  ];
+  const inserted = {};
+  const ledger = await _appliedLedger(tx, defs);
+  const bootstrap = ledger.size === 0;
+  const ledgerRows = [];
 
-  for (const spec of authoritativeEntries) {
-    const entries = parseSeedEntries(seedFilePath(rootDir, spec.csv)).filter(spec.match);
-    if (!entries.length) continue;
-    const existingRows = await tx.run(SELECT.from(defs[spec.entity]));
-    const existingKeys = new Set(
-      (existingRows || []).map((row) => spec.keyCols.map((k) => String(row[k] || '')).join('|'))
-    );
-    const missing = entries.filter((entry) => !existingKeys.has(spec.keyCols.map((k) => String(entry[k] || '')).join('|')));
+  for (const seed of CATALOGUE_SEEDS) {
+    const entries = parseSeedEntries(seedFilePath(rootDir, seed.csvFile));
+    const keyCols = _keyColumns(entries);
+    if (!keyCols.length) continue;
+    const applied = ledger.get(seed.entity) || new Set();
+    const existingKeys = new Set(((await tx.run(SELECT.from(defs[seed.entity]))) || []).map((row) => _keyOf(row, keyCols)));
+    const removed = await _deliberatelyRemovedKeys(tx, defs, seed.entity);
+    const missing = [];
+    for (const entry of entries) {
+      const key = _keyOf(entry, keyCols);
+      if (applied.has(key)) continue;
+      if (existingKeys.has(key)) {
+        ledgerRows.push({ entity: seed.entity, key, action: bootstrap ? 'present_at_bootstrap' : 'already_present' });
+      } else if (removed.has(key)) {
+        ledgerRows.push({ entity: seed.entity, key, action: 'skipped_deliberately_removed' });
+      } else {
+        missing.push(entry);
+        ledgerRows.push({ entity: seed.entity, key, action: 'inserted' });
+      }
+    }
     if (missing.length > 0) {
-      await tx.run(INSERT.into(defs[spec.entity]).entries(missing));
+      await tx.run(INSERT.into(defs[seed.entity]).entries(missing));
+      inserted[seed.entity.split('.').pop()] = missing.map((e) => _keyOf(e, keyCols));
     }
   }
+  await _recordLedger(tx, defs, ledgerRows);
 
   // Enforce Decision A2 cross-module PM isolation: remove stale non-PM read rights on MaintenanceOrderService / MaintenanceNotificationService
   await tx.run(
@@ -88,12 +192,30 @@ async function _reconcileUpdatedCatalogue(tx, defs, rootDir) {
       right_code: { in: ['MaintenanceOrderService', 'MaintenanceNotificationService'] }
     })
   );
+
+  if (Object.keys(inserted).length > 0) {
+    const { recordAuditEvent } = require('./audit/authorizationAudit');
+    await recordAuditEvent({
+      channel: 'admin',
+      eventType: 'policy_change',
+      principalId: null,
+      actor: 'SYSTEM',
+      resource: LEDGER_RESOURCE,
+      operation: 'execute',
+      decision: 'ALLOW',
+      legacyDecision: 'ALLOW',
+      matched: true,
+      reason: 'CATALOGUE_SEED_RECONCILED',
+      details: inserted
+    }, { db: tx, bestEffort: false });
+  }
+  return inserted;
 }
 
 /**
- * Seeds the authorization catalogue when, and only when, all six catalogue tables are empty.
- * Applies non-destructive, idempotent catalogue upgrades (missing new action resources + PM isolation)
- * without overwriting custom runtime grants.
+ * Seeds the authorization catalogue when, and only when, all six catalogue tables are empty, and records every
+ * seeded row in the seed ledger. On an existing catalogue, adds only newly shipped seed rows (see
+ * _reconcileUpdatedCatalogue) and applies the PM isolation rule, without overwriting runtime grants or revocations.
  */
 async function ensureAuthorizationCatalogueSeeded({
   db = cds.db,
@@ -111,7 +233,11 @@ async function ensureAuthorizationCatalogueSeeded({
     if (empty.length > 0 && logger && typeof logger.warn === 'function') {
       logger.warn(`Authorization catalogue is partially populated; not re-seeding. Empty: ${empty.join(', ')}`);
     } else if (empty.length === 0) {
-      await db.tx(privileged, (tx) => _reconcileUpdatedCatalogue(tx, defs, rootDir));
+      const inserted = await db.tx(privileged, (tx) => _reconcileUpdatedCatalogue(tx, defs, rootDir));
+      if (Object.keys(inserted).length > 0 && logger && typeof logger.info === 'function') {
+        logger.info(`Authorization catalogue reconciled with ${SEED_RELATIVE_DIR}: added ${JSON.stringify(inserted)}`);
+      }
+      return { seeded: false, reason: 'CATALOGUE_PRESENT', counts: before, reconciled: inserted };
     }
     return { seeded: false, reason: 'CATALOGUE_PRESENT', counts: before };
   }
@@ -127,9 +253,13 @@ async function ensureAuthorizationCatalogueSeeded({
 
   try {
     await db.tx(privileged, async (tx) => {
+      const ledgerRows = [];
       for (const { seed, entries } of batches) {
         await tx.run(cds.ql.INSERT.into(defs[seed.entity]).entries(entries));
+        const keyCols = _keyColumns(entries);
+        for (const entry of entries) ledgerRows.push({ entity: seed.entity, key: _keyOf(entry, keyCols), action: 'initial_seed' });
       }
+      await _recordLedger(tx, defs, ledgerRows);
     });
   } catch (err) {
     // Another instance may have seeded the catalogue at the same time; accept its result, otherwise fail.
@@ -151,5 +281,6 @@ module.exports = {
   CATALOGUE_SEEDS,
   seedFilePath,
   parseSeedEntries,
+  LEDGER_REASON,
   ensureAuthorizationCatalogueSeeded
 };

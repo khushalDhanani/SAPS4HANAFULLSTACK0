@@ -109,3 +109,12 @@ WarehouseManager,QuarantineLabelService
 WarehouseManager,wmHandlingUnitWrite
 WarehouseManager,wmLabels
 WarehouseManager,wmPackingInstructionCreate
+Admin,DashboardService
+MaintenanceUser,DashboardService
+PurchasingManager,DashboardService
+SalesManager,DashboardService
+SalesRepresentative,DashboardService
+SalesRepresentativeNoBilling,DashboardService
+Viewer,DashboardService
+WarehouseClerk,DashboardService
+WarehouseManager,DashboardService

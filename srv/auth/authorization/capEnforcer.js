@@ -592,11 +592,12 @@ function _rejectCapOrExpress(req, res, statusCode, message) {
   throw err;
 }
 
-async function _evaluateEnforcedDecision({ serviceName, req, resource, operation, db, cache }) {
-  await prepareAuthorizationDatabase(db);
-  const readers = _buildDbReaders(db, cache);
+/**
+ * Resolves the caller's effective app roles exactly as enforcement does (identity alias, SAP lifecycle block,
+ * role source). Returns `blocked: true` when the SAP user is locked/expired/deleted (fail closed).
+ */
+async function _resolveCallerRoles({ req, readers, cache }) {
   const roleSource = effectiveRoleSource();
-
   const activeRoles = await cache.getOrSet('db-roles', '__catalog__', 'active', async () => {
     const rows = await readers.readActiveDbRoles();
     return [...new Set(rows || [])];
@@ -605,37 +606,71 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const effectivePrincipal = identity.principalStatus === 'RESOLVED' && identity.principalId
     ? await readers.resolvePrincipalAlias(identity, req && req.user)
     : null;
-  const resolvedIdentity = effectivePrincipal
-    ? { ...identity, principalId: effectivePrincipal }
-    : identity;
-
-  let scopeRoles = [];
-  if (resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId) {
+  const resolvedIdentity = effectivePrincipal ? { ...identity, principalId: effectivePrincipal } : identity;
+  const resolved = resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId;
+  if (resolved) {
     const dirRow = await readers.readSapUserDirectory(resolvedIdentity.principalId);
     if (isSapUserLifecycleBlocked(dirRow)) {
-      return {
-        allowed: false,
-        evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
-        reason: `SAP_USER_${String(dirRow.directoryStatus || 'LOCKED').toUpperCase()}`,
-        identity: resolvedIdentity
-      };
+      return { roles: [], blocked: true, dirRow, identity: resolvedIdentity, roleSource };
     }
   }
-
+  let roles = [];
   if (roleSource === 'database') {
-    if (resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId) {
-      scopeRoles = await readers.readUserRoles(resolvedIdentity.principalId);
-    }
+    if (resolved) roles = await readers.readUserRoles(resolvedIdentity.principalId);
   } else {
     const preMap = mapCapRolesToDbRoles(req, { activeDbRoles: activeRoles });
     if (preMap.trusted) {
-      scopeRoles = preMap.mappedDbRoles;
-      if (roleSource === 'hybrid' && resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId) {
-        const dbRoles = await readers.readUserRoles(resolvedIdentity.principalId);
-        scopeRoles = [...new Set([...scopeRoles, ...dbRoles])];
+      roles = preMap.mappedDbRoles;
+      if (roleSource === 'hybrid' && resolved) {
+        roles = [...new Set([...roles, ...(await readers.readUserRoles(resolvedIdentity.principalId))])];
       }
     }
   }
+  return { roles: [...new Set(roles || [])], blocked: false, identity: resolvedIdentity, roleSource };
+}
+
+/**
+ * Returns the subset of `resources` the caller holds a DB `read` right on (RoleRight -> Right -> RightResource),
+ * using the same identity and role resolution as `authorizeCapRequest`. Fails closed: an unverifiable caller,
+ * a blocked SAP user or a database error yields an empty set. Used to authorize cross-module aggregates (the
+ * dashboard) per source module instead of through one module's service.
+ */
+async function readableResources({ req, resources = [], db = cds.db, cache = getSharedAuthorizationCache() } = {}) {
+  const out = new Set();
+  if (!db || typeof db.run !== 'function') return out;
+  const principalCheck = verifyAuthenticatedPrincipal(req);
+  if (!principalCheck.trusted) return out;
+  try {
+    await prepareAuthorizationDatabase(db);
+    const readers = _buildDbReaders(db, cache);
+    const caller = await _resolveCallerRoles({ req, readers, cache });
+    if (caller.blocked || caller.roles.length === 0) return out;
+    for (const resource of [...new Set(resources)]) {
+      const grants = await readers.readMatchingGrants(caller.roles, resource, 'read');
+      if (Array.isArray(grants) && grants.length > 0) out.add(resource);
+    }
+  } catch (err) {
+    LOG.warn(`readableResources failed closed: ${err.message}`);
+    out.clear();
+  }
+  return out;
+}
+
+async function _evaluateEnforcedDecision({ serviceName, req, resource, operation, db, cache }) {
+  await prepareAuthorizationDatabase(db);
+  const readers = _buildDbReaders(db, cache);
+  const caller = await _resolveCallerRoles({ req, readers, cache });
+  const { roleSource } = caller;
+  const resolvedIdentity = caller.identity;
+  if (caller.blocked) {
+    return {
+      allowed: false,
+      evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
+      reason: `SAP_USER_${String((caller.dirRow && caller.dirRow.directoryStatus) || 'LOCKED').toUpperCase()}`,
+      identity: resolvedIdentity
+    };
+  }
+  const scopeRoles = caller.roles;
 
   const engine = new AuthorizationEngine({
     mode: ENGINE_MODES.ENFORCE,
@@ -1031,6 +1066,7 @@ module.exports = {
   resolveCapOperation,
   authorizeCapRequest,
   filterCapResultByScope,
+  readableResources,
   authorizeExpressRequest,
   installCapDbAuthorization
 };

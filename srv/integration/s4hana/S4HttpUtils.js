@@ -58,6 +58,15 @@ function sapClientHeader(destination) {
   return client ? { 'sap-client': String(client) } : {};
 }
 
+function hasBearerAuthorization(req) {
+  const headers = req && req.headers;
+  if (!headers || typeof headers !== 'object') return false;
+  const name = Object.keys(headers).find((k) => k.toLowerCase() === 'authorization');
+  const value = name ? headers[name] : undefined;
+  const header = Array.isArray(value) ? value[0] : value;
+  return typeof header === 'string' && /^bearer\s+\S/i.test(header);
+}
+
 /**
  * Extracts caller's JWT from options or current CAP request context.
  * Enables Principal Propagation to S/4HANA via SAP Cloud Connector.
@@ -69,7 +78,9 @@ function extractUserJwt(options = {}) {
   if (options.userJwt) return options.userJwt;
   if (options.jwt) return options.jwt;
   const req = cds.context?.http?.req || cds.context?.req;
-  if (req) {
+  // Only a Bearer header can carry a JWT. Cookie-session and Basic requests have none; asking the SDK anyway only
+  // logs "Authorization header not set" / "not a bearer" warnings on every SAP call and returns undefined.
+  if (req && hasBearerAuthorization(req)) {
     const jwt = connectivity.retrieveJwt(req);
     if (jwt) return jwt;
   }

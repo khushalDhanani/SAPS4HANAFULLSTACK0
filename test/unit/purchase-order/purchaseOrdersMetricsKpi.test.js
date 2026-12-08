@@ -43,7 +43,7 @@ describe('PurchaseOrders Controller - Authentic Procurement KPI Metrics & Wiring
             mockODataClient.get.mockResolvedValueOnce({ value: JSON.stringify({ supplierCount: 5120 }) });
             await controller._loadServerSupplierCount();
 
-            expect(mockODataClient.get).toHaveBeenCalledWith('/odata/v4/purchase-order/getDashboardMetrics()');
+            expect(mockODataClient.get).toHaveBeenCalledWith('/odata/v4/dashboard/getDashboardMetrics()');
             expect(mockViewModel.setProperty).toHaveBeenCalledWith('/supplierCount', 5120);
         });
 

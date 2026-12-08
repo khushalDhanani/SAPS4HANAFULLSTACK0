@@ -62,3 +62,4 @@ wmHandlingUnitWrite,HandlingUnitService.unpack
 wmLabels,MibLabelService.generateMibSticker
 wmLabels,QuarantineLabelService.generateLabels
 wmPackingInstructionCreate,PackingInstructionService.create
+DashboardService,DashboardService

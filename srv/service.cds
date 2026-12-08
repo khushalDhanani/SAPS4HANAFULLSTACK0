@@ -15,3 +15,4 @@ using from './authorization-service';
 using from './pm/maintenance-order/service';
 using from './pm/maintenance-notification/service';
 using from './pm/maintenance-notification/maintenance-service';
+using from './dashboard/service';

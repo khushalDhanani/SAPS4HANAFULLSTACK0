@@ -157,8 +157,12 @@ describe('Security & Authorization: Purchase Order RBAC', () => {
             expect(status).toBe(200);
         });
 
-        it('should reject an unauthenticated getDashboardMetrics call with 401', async () => {
-            await expect(GET('/odata/v4/purchase-order/getDashboardMetrics()')).rejects.toMatchObject({ response: { status: 401 } });
+        it('should reject an unauthenticated dashboard getDashboardMetrics call with 401', async () => {
+            await expect(GET('/odata/v4/dashboard/getDashboardMetrics()')).rejects.toMatchObject({ response: { status: 401 } });
+        });
+
+        it('should no longer expose getDashboardMetrics on the purchase-order service', async () => {
+            await expect(GET('/odata/v4/purchase-order/getDashboardMetrics()', viewer)).rejects.toMatchObject({ response: { status: 404 } });
         });
 
         it('should refuse a write to the @readonly PurchaseOrders entity even for a PurchasingManager', async () => {

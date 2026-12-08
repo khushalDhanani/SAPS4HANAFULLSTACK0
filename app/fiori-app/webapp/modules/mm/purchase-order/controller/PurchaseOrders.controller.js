@@ -150,7 +150,7 @@ sap.ui.define([
             if (!oViewModel) {
                 return Promise.resolve();
             }
-            return ODataClient.get("/odata/v4/purchase-order/getDashboardMetrics()")
+            return ODataClient.get("/odata/v4/dashboard/getDashboardMetrics()")
                 .then(function (res) {
                     var oMetrics = res;
                     if (typeof oMetrics === "string") {

@@ -242,8 +242,14 @@ class PurchaseOrderAdapter {
    * no count, the metric is null and its key is listed in `unavailable`: nothing is defaulted, sampled
    * or extrapolated, so the dashboard can show "not available" instead of a figure that looks live.
    *
+   * Only the metrics in `options.metricKeys` (when given) are read: the caller passes the metrics of the modules
+   * the user may read in the app, so no SAP call is made for a module the app does not grant. Every metric gets a
+   * `status` entry: `ok`, `no_count`, `sap_unauthorized` (401), `sap_forbidden` (403), `error`, `skipped` (after a
+   * 401) or `not_permitted` (no app read right; listed in `notPermitted`, never fetched).
+   *
    * @param {Object} [options]
-   * @returns {Promise<Object>} One entry per metric (number | null) plus `unavailable: string[]`
+   * @param {string[]} [options.metricKeys] - metrics the caller may see; all when omitted
+   * @returns {Promise<Object>} One entry per metric (number | null) plus `unavailable`, `notPermitted`, `status`
    * @throws when the S/4HANA destination cannot be resolved
    */
   async getDashboardMetrics(options = {}) {
@@ -253,7 +259,11 @@ class PurchaseOrderAdapter {
 
     // By default, caching is enabled unless a custom executeHttpRequest was supplied (unit tests) or useCache is false
     const useCache = options.useCache ?? !options.executeHttpRequest;
-    const cacheKey = `${rootUrl}:${dest.url || ''}:${options.userJwt || 'default'}`;
+    const allowedKeys = Array.isArray(options.metricKeys)
+      ? new Set(options.metricKeys.filter((k) => DASHBOARD_METRIC_KEYS.includes(k)))
+      : null;
+    // TtlCache already isolates entries per user session; the key adds the permitted metric set.
+    const cacheKey = `${rootUrl}:${dest.url || ''}:${options.userJwt || 'default'}:${allowedKeys ? [...allowedKeys].sort().join(',') : '*'}`;
 
     if (options.forceRefresh) {
       this.metricsCache.delete(cacheKey);
@@ -275,20 +285,28 @@ class PurchaseOrderAdapter {
       let lastError = null;
       let authFailed = false;
       let allFailuresForbidden = true;
+      const status = {};
 
       // OData V2 $inlinecount (d.__count) or V4 @odata.count; null when SAP returned no count.
-      const fetchCount = async (serviceRelPath) => {
-        if (authFailed) return null;
+      const fetchCount = async (serviceRelPath, key) => {
+        if (authFailed) {
+          status[key] = 'skipped';
+          return null;
+        }
         try {
           const res = await executeFn(dest, { method: 'get', url: `${rootUrl}${serviceRelPath}`, headers: reqHeaders });
           const data = res && res.data;
-          return toCount(data?.d?.__count ?? data?.['@odata.count']);
+          const count = toCount(data?.d?.__count ?? data?.['@odata.count']);
+          status[key] = count === null ? 'no_count' : 'ok';
+          return count;
         } catch (err) {
           lastError = err.message || String(err);
-          const status = err.response?.status || err.status;
-          if (status !== 403) allFailuresForbidden = false;
-          if (status === 401 || String(lastError).includes('401')) {
+          const httpStatus = err.response?.status || err.status;
+          if (httpStatus !== 403) allFailuresForbidden = false;
+          status[key] = httpStatus === 403 ? 'sap_forbidden' : 'error';
+          if (httpStatus === 401 || String(lastError).includes('401')) {
             authFailed = true;
+            status[key] = 'sap_unauthorized';
           }
           LOG.warn(`Dashboard metric unavailable (${serviceRelPath.split('?')[0]}): ${err.message}`);
           return null;
@@ -296,19 +314,19 @@ class PurchaseOrderAdapter {
       };
 
       const sources = {
-        totalCount: () => fetchCount('/sap/opu/odata/sap/C_PURCHASEORDER_FS_SRV/C_PurchaseOrderFs?$inlinecount=allpages&$top=1&$select=PurchaseOrder'),
-        supplierCount: () => fetchCount('/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp?$inlinecount=allpages&$top=1'),
-        salesInquiryCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/C_InquiryWL_F2370?$inlinecount=allpages&$top=1'),
-        customerCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/I_Customer_VH?$inlinecount=allpages&$top=1'),
-        openSalesOrderCount: () => fetchCount("/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1&$filter=OverallSDProcessStatus ne 'C'"),
-        totalSalesOrderCount: () => fetchCount('/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1'),
-        warehouseCount: () => fetchCount('/sap/opu/odata/sap/API_WAREHOUSE/Warehouse?$inlinecount=allpages&$top=1'),
-        openReservationCount: () => fetchCount('/sap/opu/odata/sap/UI_RESERVATION_ITM_MNG_V2/ReservationDocumentItem?$inlinecount=allpages&$top=1&$filter=ReservationItemIsFinallyIssued eq false and ReservationItmIsMarkedForDeltn eq false'),
-        ordersDueCount: () => fetchCount('/sap/opu/odata/sap/LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate?$inlinecount=allpages&$top=1'),
-        customerInvoiceCount: () => fetchCount('/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$inlinecount=allpages&$top=1'),
-        customerReturnCount: () => fetchCount('/sap/opu/odata/sap/SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg?$inlinecount=allpages&$top=1'),
-        maintenanceOrderCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder'),
-        maintenanceNotificationCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification?$inlinecount=allpages&$top=1&$select=MaintenanceNotification')
+        totalCount: () => fetchCount('/sap/opu/odata/sap/C_PURCHASEORDER_FS_SRV/C_PurchaseOrderFs?$inlinecount=allpages&$top=1&$select=PurchaseOrder', 'totalCount'),
+        supplierCount: () => fetchCount('/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp?$inlinecount=allpages&$top=1', 'supplierCount'),
+        salesInquiryCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/C_InquiryWL_F2370?$inlinecount=allpages&$top=1', 'salesInquiryCount'),
+        customerCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/I_Customer_VH?$inlinecount=allpages&$top=1', 'customerCount'),
+        openSalesOrderCount: () => fetchCount("/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1&$filter=OverallSDProcessStatus ne 'C'", 'openSalesOrderCount'),
+        totalSalesOrderCount: () => fetchCount('/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1', 'totalSalesOrderCount'),
+        warehouseCount: () => fetchCount('/sap/opu/odata/sap/API_WAREHOUSE/Warehouse?$inlinecount=allpages&$top=1', 'warehouseCount'),
+        openReservationCount: () => fetchCount('/sap/opu/odata/sap/UI_RESERVATION_ITM_MNG_V2/ReservationDocumentItem?$inlinecount=allpages&$top=1&$filter=ReservationItemIsFinallyIssued eq false and ReservationItmIsMarkedForDeltn eq false', 'openReservationCount'),
+        ordersDueCount: () => fetchCount('/sap/opu/odata/sap/LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate?$inlinecount=allpages&$top=1', 'ordersDueCount'),
+        customerInvoiceCount: () => fetchCount('/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$inlinecount=allpages&$top=1', 'customerInvoiceCount'),
+        customerReturnCount: () => fetchCount('/sap/opu/odata/sap/SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg?$inlinecount=allpages&$top=1', 'customerReturnCount'),
+        maintenanceOrderCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder', 'maintenanceOrderCount'),
+        maintenanceNotificationCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification?$inlinecount=allpages&$top=1&$select=MaintenanceNotification', 'maintenanceNotificationCount')
       };
 
       const MASTER_DATA_METRIC_KEYS = new Set([
@@ -317,20 +335,30 @@ class PurchaseOrderAdapter {
         'warehouseCount'
       ]);
 
-      const keys = Object.keys(sources);
+      const notPermitted = Object.keys(sources).filter((key) => allowedKeys && !allowedKeys.has(key));
+      const keys = Object.keys(sources).filter((key) => !allowedKeys || allowedKeys.has(key));
+      for (const key of notPermitted) status[key] = 'not_permitted';
+      if (keys.length === 0) {
+        const none = Object.fromEntries(notPermitted.map((key) => [key, null]));
+        return { ...none, unavailable: [], notPermitted, status, asOf: new Date().toISOString() };
+      }
 
       // Probe totalCount first to verify backend authentication & reachability before firing remaining queries.
       // If S/4HANA returns 401 Unauthorized, authFailed is set and the remaining 25 queries
       // immediately return null without making HTTP calls, preventing SU01 user locks and 26x gateway load.
-      const firstKey = keys[0]; // 'totalCount'
+      const firstKey = keys[0]; // 'totalCount' when the PO metric is permitted
       const firstValue = await sources[firstKey]();
 
       const otherKeys = keys.slice(1);
       const otherValues = await Promise.all(otherKeys.map(async (key) => {
-        if (authFailed) return null;
+        if (authFailed) {
+          status[key] = 'skipped';
+          return null;
+        }
         if (useCache && !options.forceRefresh && MASTER_DATA_METRIC_KEYS.has(key)) {
           const cachedCount = this.masterDataCountCache.get(key);
           if (cachedCount !== undefined) {
+            status[key] = 'ok';
             return cachedCount;
           }
           const val = await sources[key]();
@@ -350,7 +378,10 @@ class PurchaseOrderAdapter {
         metrics[key] = values[i];
         if (values[i] === null) unavailable.push(key);
       });
+      for (const key of notPermitted) metrics[key] = null;
       metrics.unavailable = unavailable;
+      metrics.notPermitted = notPermitted;
+      metrics.status = status;
       // When these figures were read from SAP. A cached answer keeps its original asOf, so the screen can say how old it is.
       metrics.asOf = new Date().toISOString();
       if (unavailable.length === keys.length && lastError) {
@@ -366,7 +397,7 @@ class PurchaseOrderAdapter {
       return metrics;
     };
 
-    const totalMetricsCount = DASHBOARD_METRIC_KEYS.length;
+    const totalMetricsCount = allowedKeys ? allowedKeys.size : DASHBOARD_METRIC_KEYS.length;
 
     if (useCache && !options.forceRefresh) {
       return await this.metricsCache.getOrSet(
