@@ -14,6 +14,30 @@ const { resolveSapAuth } = require('./SapRequestContext');
 const sapSessionStore = require('../../auth/sapSessionStore');
 
 const unavailable = (msg) => Object.assign(new Error(msg), { status: 503 });
+
+/**
+ * RFC_READ_TABLE raises the classic exception NOT_AUTHORIZED ("User not authorized to access QUERY_TABLE",
+ * FUNCT texts read from SAP 2026-12-08, READ-ONLY) when the calling SAP user may not display the table.
+ * Returns an HTTP 403 error from SAP that names the table and whose user SAP refused; null for any other error.
+ * The read is never retried with another user.
+ */
+function tableReadRefusal(err, table, options = {}) {
+  if (!err || err.name !== 'ABAPError' || err.key !== 'NOT_AUTHORIZED') return null;
+  const who = options.allowSystemCredentials ? 'The SAP connection user is' : 'Your SAP user is';
+  return Object.assign(new Error(
+    `${who} not authorized to read SAP table ${table} (RFC_READ_TABLE: NOT_AUTHORIZED). `
+    + 'Ask your SAP administrator for display authorization on this table (S_TABU_NAM or S_TABU_DIS, activity 03).'
+  ), {
+    status: 403,
+    statusCode: 403,
+    code: 'SAP_TABLE_NOT_AUTHORIZED',
+    key: err.key,
+    table,
+    sapOrigin: true,
+    cause: err,
+  });
+}
+
 // A call that was sent and got no answer in time. The timeout does not cancel the function module in SAP, so
 // this is never "not sent" (503): for a write the outcome is unknown.
 const timedOut = (msg) => Object.assign(new Error(msg), { status: 504, statusCode: 504, code: 'RFC_TIMEOUT', timedOut: true });
@@ -455,15 +479,20 @@ class RfcClient {
    * rowCount > 0 caps the rows SAP returns (ROWCOUNT).
    */
   async readTable(table, fields, where = [], rowCount = 0, rowSkips = 0, getSorted = false, options = {}) {
-    const res = await this.call('RFC_READ_TABLE', {
-      QUERY_TABLE: table,
-      DELIMITER: '|',
-      FIELDS: fields.map((f) => ({ FIELDNAME: f })),
-      OPTIONS: where.map((t) => ({ TEXT: t })),
-      ...(rowCount > 0 ? { ROWCOUNT: rowCount } : {}),
-      ...(rowCount > 0 && getSorted ? { GET_SORTED: 'X' } : {}),
-      ...(rowSkips > 0 ? { ROWSKIPS: rowSkips } : {})
-    }, options);
+    let res;
+    try {
+      res = await this.call('RFC_READ_TABLE', {
+        QUERY_TABLE: table,
+        DELIMITER: '|',
+        FIELDS: fields.map((f) => ({ FIELDNAME: f })),
+        OPTIONS: where.map((t) => ({ TEXT: t })),
+        ...(rowCount > 0 ? { ROWCOUNT: rowCount } : {}),
+        ...(rowCount > 0 && getSorted ? { GET_SORTED: 'X' } : {}),
+        ...(rowSkips > 0 ? { ROWSKIPS: rowSkips } : {})
+      }, options);
+    } catch (err) {
+      throw tableReadRefusal(err, table, options) || err;
+    }
     const fieldMeta = Array.isArray(res.FIELDS) ? res.FIELDS : [];
     const offsetMap = new Map();
     for (const meta of fieldMeta) {
@@ -502,4 +531,4 @@ class RfcClient {
   }
 }
 
-module.exports = { RfcClient };
+module.exports = { RfcClient, tableReadRefusal };

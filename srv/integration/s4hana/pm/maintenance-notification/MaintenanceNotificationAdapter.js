@@ -60,7 +60,8 @@ function _buildSapError(stage, classified, fallbackStatus = 422) {
     return Object.assign(new Error(msg), {
         status,
         code: first.id && first.number ? `${first.id}/${first.number}` : `SAP_${stage.toUpperCase()}_ERROR`,
-        sapMessages: classified.all
+        sapMessages: classified.all,
+        sapOrigin: true // SAP's own BAPI RETURN messages
     });
 }
 

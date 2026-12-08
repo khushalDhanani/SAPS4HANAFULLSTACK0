@@ -123,6 +123,16 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         ).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN', message: 'S/4HANA refused the table read' });
     });
 
+    test('SAP refusing the TQ80 table read under the user\'s session is answered 403 SAP_FORBIDDEN naming the table', async () => {
+        const { tableReadRefusal } = require('../../srv/integration/s4hana/RfcClient');
+        const abapErr = Object.assign(new Error('NOT_AUTHORIZED'), { name: 'ABAPError', key: 'NOT_AUTHORIZED' });
+        mockGetValueHelps.mockRejectedValueOnce(tableReadRefusal(abapErr, 'TQ80'));
+        const err = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Viewer'] }) })
+            .send('getValueHelps').catch((e) => e);
+        expect(err).toMatchObject({ status: 403, code: 'SAP_FORBIDDEN' });
+        expect(err.message).toMatch(/^Your SAP user is not authorized to read SAP table TQ80/);
+    });
+
     test('an application 403 raised in the handler keeps a plain status code (no SAP code)', async () => {
         mockGetValueHelps.mockRejectedValueOnce(
             Object.assign(new Error('Plant 9999 is outside your authorized plants'), { status: 403 })

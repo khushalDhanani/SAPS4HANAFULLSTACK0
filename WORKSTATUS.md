@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **PM access Fix 4 — PARTIAL locally; uncommitted (`2026-12-08 16:03 IST`):** `RFC_READ_TABLE` `NOT_AUTHORIZED` (confirmed exception, READ-ONLY) now answers 403 `SAP_FORBIDDEN` naming the table and the refused SAP user; no technical-user fallback. New tests pass; full Jest only the 4 pre-existing failures. Live refusal with a real PM user NOT VERIFIED.
 - **PM access Fix 3 — PARTIAL locally; uncommitted (`2026-12-08 15:58 IST`):** SAP refusals now answer with `SAP_FORBIDDEN` / `SAP_UNAUTHORIZED` / `SAP_UNAVAILABLE` / `SAP_ERROR` through shared `srv/common/sapRequestError.js` (50 call sites, 13 files); app refusals unchanged. New/updated tests pass; full Jest only the 4 pre-existing failures; SAP-free E2E 8/8. No SAP call.
 - **PM role-based access audit — READ-ONLY, findings only (`2026-12-08 15:45 IST`):** app `MaintenanceUser` (90 users) matches SAP notification-create authorization exactly; gaps are design-level (no read-only PM role, `ZSAP_ALL_DISPLAY` derives create, SAP vs CAP 403 share a status, value helps need table-read authorization, local `APP_DEFAULT_ROLES=Viewer`). No change made.
 - **Project-wide CAP + SAP authorization / OData 403 fixes — PARTIAL locally; uncommitted (`2026-12-08 15:40 IST`):** catalogue reconciliation with a seed ledger (shipped grants reach existing DBs; revocations by any path stay), new `DashboardService` with per-module metric permission and per-metric SAP status, `PurchaseOrderService.getDashboardMetrics` removed, JWT warning noise removed. Unit 270/274 (4 pre-existing), integration 34/34, SAP-free E2E 8/8 (after one fixed failure), lint/UI5 lint/CDS/secret scan clean. No SAP call; server restart and live SAP 403 diagnosis (SAP Basis) pending.
@@ -53,7 +54,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **PM access fixes (`2026-12-08 15:47 IST`; Fix 3 done locally `15:58 IST`, uncommitted):** review/commit Fix 3; implement Fix 4 (value-help SAP refusal message; SAP Basis grants table read), Fix 1 (`MaintenanceViewer`); user removes `APP_DEFAULT_ROLES` from local `.env` and restarts; SAP Basis reviews `ZSAP_ALL_DISPLAY`, `Z_F4072`/`Z_F4513` (`I_QMEL` without `QMART`) and confirms notification type `BD`.
+- **PM access fixes (`2026-12-08 15:47 IST`; Fix 3 done locally `15:58 IST`, Fix 4 `16:03 IST`, both uncommitted):** review/commit Fix 3 + Fix 4; implement Fix 1 (`MaintenanceViewer`); SAP Basis grants PM users display on `TQ80`, `TQ80_T`, `T356`, `T356_T` if the new 403 appears; user removes `APP_DEFAULT_ROLES` from local `.env` and restarts; SAP Basis reviews `ZSAP_ALL_DISPLAY`, `Z_F4072`/`Z_F4513` (`I_QMEL` without `QMART`) and confirms notification type `BD`.
 - **CAP + SAP authorization fixes (`2026-12-08 15:40 IST`):** (1) review and commit; (2) restart `:4004` and check the log for `Authorization catalogue reconciled`, then confirm `MaintenanceUser|AIService`, `MaintenanceUser|MaintenanceOrderService` and the 9 `DashboardService` RoleRight rows (READ-ONLY query); (3) sign in as a MaintenanceUser-only and a sales user and open the dashboard (expect only their figures); (4) for each remaining SAP 403, SAP Basis runs SU53/ST01 for that user and assigns `S_SERVICE` / backend roles in PFCG (no app change); (5) confirm the `S4HANA_DEV` destination authentication type on BTP. Supersedes the F8-B manual `grantRoleRight` step and catalogue-seed follow-up (3) below.
 - **RBAC root-cause fixes (`2026-12-08 16:45 IST`):** (1) review and commit; (2) on an RFC-capable non-production host with `APP_USER_ROLE_SOURCE=database`, run one READ-ONLY full sync and review `SCOPE_UNRESOLVED` warnings with SAP Basis (fix in PFCG, not the app); (3) tell users that formerly-Viewer users and name-mapped HTTP grants lose access; (4) fix the 4 pre-existing failing suites separately. Audit entry `16:10 IST` is resolved by this entry (decision: remove Viewer).
 - **Universal SAP PFCG → Custom Fiori RBAC Synchronization (`2026-12-08 13:50 IST`):** (1) on a Linux/Docker or BTP CF runtime with SAP NW RFC SDK installed (`RfcClient.isAvailable() === true`), run a READ-ONLY full + delta sync against SAP to verify live `USR02`/`AGR_AGRS`/`UST04`/`AGR_1251`/`AGR_TCODES`/`AGR_1252` extraction and `SapSyncRun` status `completed`; (2) restart local `:4004` (`npm start`) and verify `#/admin/role-rights` **Users** (`PrincipalIdentityMaps`, `SapSyncRuns`, `capabilitiesSummary`) and **Scopes** (`roleCode`, 12 org dimensions, `<= SAP` clamp guard) interactively; (3) install `mbt` and run `npm run validate:mta` (failed here because `mbt` binary is missing); (4) review and commit the `v1-RoleRightFix` changes, keeping `APP_USER_ROLE_SOURCE=mapped` in production until NW RFC SDK and BTP `PrincipalIdentityMap` rows are verified and cutover is explicitly approved.
@@ -110,6 +111,32 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-08 16:03 IST — PM access Fix 4: SAP refusing a table read answers 403 SAP_FORBIDDEN naming the table (user identity kept) — PARTIAL locally; uncommitted
+
+- **Problem (audit gap 4):** PM value helps read `TQ80`, `TQ80_T`, `T356` and `T356_T` with `RFC_READ_TABLE` under the user's own SAP session. When SAP refused the read, the raw node-rfc error had no status, so the user saw 502 "Failed to load PM value helps" with no reason given.
+- **Evidence (READ-ONLY SAP call, technical user, `2026-12-08 16:03 IST`):** `RFC_READ_TABLE` on `FUNCT` for `FUNCNAME = 'RFC_READ_TABLE'`, `KIND = 'X'`. The exceptions are `DATA_BUFFER_EXCEEDED`, `FIELD_NOT_VALID`, `NOT_AUTHORIZED` ("User not authorized to access QUERY_TABLE"), `OPTION_NOT_VALID`, `TABLE_NOT_AVAILABLE` and `TABLE_WITHOUT_DATA`. node-rfc reports a classic exception as `ABAPError` with `key` = the exception name; this is the same shape the adapter already relies on for `AUTHORITY_CHECK` (`docs/abap/system-metadata.md:661-664`). No write.
+- **Change:**
+  - `srv/integration/s4hana/RfcClient.js`: new exported `tableReadRefusal(err, table, options)`. `readTable` turns `ABAPError` `NOT_AUTHORIZED` into status 403, code `SAP_TABLE_NOT_AUTHORIZED`, with `table`, `key`, `sapOrigin` and `cause` kept.
+    - The message names the table and whose SAP user was refused: "Your SAP user" for session reads, "The SAP connection user" when `allowSystemCredentials` is set.
+    - It points to `S_TABU_NAM`/`S_TABU_DIS` activity 03, as `docs/deployment/rfc-production-readiness.md:164,170` already records.
+    - It applies to every module that uses `readTable`. Other exceptions and successful reads are unchanged, and there is no retry and no technical-user fallback (user decision "Keep user identity + clear error").
+  - Through Fix 3's helper, the PM value-help and search handlers now answer 403 `SAP_FORBIDDEN` with that text. The create screen already shows `err.message` (`CreateMaintenanceNotification.controller.js:206`); no UI change.
+  - `MaintenanceNotificationAdapter._buildSapError` (BAPI `RETURN` errors, including its existing 403 for "not authorized" text) is now marked `sapOrigin`, so an SAP refusal of a notification create is answered `SAP_FORBIDDEN` as well.
+- **TEST DECISION:** TEST ADDED.
+  - New `test/unit/rfcClientTableReadRefusal.test.js` (9 tests): `NOT_AUTHORIZED` → 403 naming the table, called once; connection-user wording; the 5 other exceptions passed on unchanged; a non-ABAP error with the same key is not reclassified; a successful read is unchanged.
+  - New test in `test/integration/maintenanceNotification.test.js`: TQ80 refusal → `getValueHelps` rejects with `status 403, code SAP_FORBIDDEN`, message naming TQ80.
+- **Executed:**
+  - New unit test: 9/9. `npx jest test/integration/maintenanceNotification.test.js`: 15/15.
+  - Full `npx jest`: 309/313 suites, 4132 passed, 4 failed, 13 skipped. The 4 failures are the same pre-existing ones (`roleDefinitions`, `uiConsistency`, `notificationTypeAuth`, `rfcClientDestination`).
+  - `npm run test:integration`: 34/34 suites, 354 tests.
+  - ESLint on the changed files: 0. `npm run scan:secrets`: 0. `git diff --check`: clean.
+  - SAP-free E2E: see the result line below.
+- **NOT VERIFIED:**
+  - No live run with a real PM user who lacks table authorization. That needs that user's own SAP session, and none was used.
+  - A missing `S_RFC` authorization for `RFC_READ_TABLE` itself is not reclassified: its node-rfc error shape was not observed in this repo or in SAP (`RfcDiagnostics.js` only matches the text `RFC_NO_AUTHORITY`), so it still answers 502 `SAP_UNAVAILABLE`.
+- **Finding (not changed, out of scope):** `getValueHelps` caches the result under a single key (`valueHelps:pm`) for all users. A user whose SAP session may not read TQ80 still gets the cached list if another user loaded it within the TTL. The data is configuration (types and priorities), not user data; review separately.
+- **Next:** Fix 1 (`MaintenanceViewer`). SAP Basis grants the PM users display on `TQ80`, `TQ80_T`, `T356`, `T356_T` if the 403 appears.
 
 ### 2026-12-08 15:58 IST — PM access Fix 3: SAP refusals carry SAP_* error codes (all modules, shared helper) — PARTIAL locally; uncommitted
 
