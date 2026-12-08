@@ -119,7 +119,7 @@ describe('sign-in to request: the scope reaches plantScope and warehouseScope', 
       scope: { plants: ['1120', '1130'], warehouses: ['W01'] }
     });
     const attr = sessionAttr(sapSessionStore.getSession(s.sessionId));
-    expect(attr).toEqual({ logon_name: 'DISPATCHER', Plant: ['1120', '1130'], WarehouseNumber: ['W01'] });
+    expect(attr).toEqual({ logon_name: 'DISPATCHER', local_principal_id: 'DISPATCHER', Plant: ['1120', '1130'], WarehouseNumber: ['W01'] });
     expect(plantScope(nonAdmin(attr))).toEqual(['1120', '1130']);
     expect(warehouseScope(nonAdmin(attr))).toEqual(['W01']);
   });
@@ -138,7 +138,7 @@ describe('sign-in to request: the scope reaches plantScope and warehouseScope', 
 
   test('a session without a recorded scope has no Plant attribute (no plant-scoped data)', () => {
     const attr = sessionAttr({ username: 'LISTED', scope: null });
-    expect(attr).toEqual({ logon_name: 'LISTED' });
+    expect(attr).toEqual({ logon_name: 'LISTED', local_principal_id: 'LISTED' });
     expect(plantScope(nonAdmin(attr))).toEqual([]);
     expect(warehouseScope(nonAdmin(attr))).toEqual([]);
   });

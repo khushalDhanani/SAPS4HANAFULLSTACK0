@@ -208,12 +208,11 @@ describe('srv/authorization/sqliteSchemaBootstrap', () => {
       raw.exec(`
         INSERT INTO saps4hana_authorization_Module (code) VALUES ('admin');
         INSERT INTO saps4hana_authorization_Role (code, description) VALUES ('SecurityAdmin', 'Sec Admin');
+        INSERT INTO saps4hana_authorization_Role (code, description) VALUES ('SecurityAuditor', 'Sec Auditor');
         INSERT INTO saps4hana_authorization_Role (code, description) VALUES ('BusinessAdmin', 'Biz Admin');
         INSERT INTO saps4hana_authorization_Right (code, operation, module_code, description) VALUES ('AuthorizationService', 'read', 'admin', 'Read');
-        INSERT INTO saps4hana_authorization_Right (code, operation, module_code, description) VALUES ('AuthorizationService.write', 'execute', 'admin', 'Write');
         INSERT INTO saps4hana_authorization_Resource (code, module_code, kind) VALUES ('AuthorizationService.upsertRole', 'admin', 'action');
         INSERT INTO saps4hana_authorization_RightResource (right_code, resource_code) VALUES ('AuthorizationService.write', 'AuthorizationService.upsertRole');
-        INSERT INTO saps4hana_authorization_RoleRight (role_code, right_code) VALUES ('SecurityAdmin', 'AuthorizationService.write');
       `);
       raw.close();
 
@@ -225,6 +224,25 @@ describe('srv/authorization/sqliteSchemaBootstrap', () => {
         "SELECT code FROM saps4hana_authorization_Resource WHERE code = 'AuthorizationService.approveChangeRequest'"
       );
       expect(approveResource).toEqual([{ code: 'AuthorizationService.approveChangeRequest' }]);
+
+      const writeRight = await db.run(
+        "SELECT code, operation FROM saps4hana_authorization_Right WHERE code = 'AuthorizationService.write'"
+      );
+      expect(writeRight).toEqual([{ code: 'AuthorizationService.write', operation: 'execute' }]);
+
+      const secAdminRights = await db.run(
+        "SELECT right_code FROM saps4hana_authorization_RoleRight WHERE role_code = 'SecurityAdmin' ORDER BY right_code"
+      );
+      expect(secAdminRights).toEqual([
+        { right_code: 'AuthorizationService' },
+        { right_code: 'AuthorizationService.delegateWrite' },
+        { right_code: 'AuthorizationService.write' }
+      ]);
+
+      const secAuditorRights = await db.run(
+        "SELECT right_code FROM saps4hana_authorization_RoleRight WHERE role_code = 'SecurityAuditor' ORDER BY right_code"
+      );
+      expect(secAuditorRights).toEqual([{ right_code: 'AuthorizationService' }]);
 
       const bizRights = await db.run(
         "SELECT right_code FROM saps4hana_authorization_RoleRight WHERE role_code = 'BusinessAdmin' ORDER BY right_code"

@@ -130,6 +130,9 @@ function sessionRoles(session) {
  */
 function sessionAttr(session) {
   const attr = { logon_name: session.username };
+  if (process.env.NODE_ENV !== 'production' && session.username) {
+    attr.local_principal_id = String(session.username).trim().toUpperCase();
+  }
   if (session.scope) {
     if (session.scope.plants.length) attr.Plant = [...session.scope.plants];
     if (session.scope.warehouses.length) attr.WarehouseNumber = [...session.scope.warehouses];

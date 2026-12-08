@@ -83,6 +83,36 @@
         </Table>
 
         <Table
+            id="tblPrincipalScopes"
+            items="{roleRightsView>/selectedPrincipal/scopes}"
+            noDataText="{i18n>roleRightsPrincipalScopesEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsPrincipalScopesHeading}" level="H4" />
+                    <ToolbarSpacer />
+                    <Text text="{roleRightsView>/selectedPrincipal/principalId}" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column width="12rem">
+                    <Text text="{i18n>roleRightsColDimension}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColScopeCode}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>dimension}" />
+                        <Text text="{roleRightsView>code}" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Table
             id="tblAllUserRoles"
             items="{roleRightsView>/userRoles}"
             noDataText="{i18n>roleRightsAllUserRolesEmpty}">

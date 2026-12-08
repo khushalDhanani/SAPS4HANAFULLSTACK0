@@ -18,7 +18,7 @@ require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
-const { authorizeCapRequest, prepareAuthorizationDatabase } = require('./srv/auth/authorization/capEnforcer');
+const { authorizeCapRequest, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
@@ -133,6 +133,7 @@ cds.on('bootstrap', (app) => {
     app.use(sessionCookie.requireHttpsOutsideLocalhost);
     app.use(sessionCookie.applySessionCookie);
     app.use(localTokenUtil.applyBearerToken);
+    app.use(applyDatabaseUserRolesMiddleware());
     // CSRF (audit F5): "X-CSRF-Token: Fetch" gets the session-bound token, and a write that authenticates with the
     // session cookie must present it (srv/auth/csrf.js).
     app.use(csrf.issueCsrfToken);
@@ -208,6 +209,7 @@ cds.on('served', async () => {
 // Full specification: docs/architecture/authentication-middleware-ordering.md
 cds.middlewares.add(sessionCookie.applySessionCookie, { before: 'auth' });
 cds.middlewares.add(localTokenUtil.applyBearerToken, { before: 'auth' });
+cds.middlewares.add(applyDatabaseUserRolesMiddleware(), { before: 'auth' });
 
 // HTTP Basic with LOCAL_DEV_PASSWORD exists on a development server only (srv/auth/mockUserPasswords.js). There it
 // gets the failed sign-in limit of the login action, ahead of CAP's own Basic handler, which has none.

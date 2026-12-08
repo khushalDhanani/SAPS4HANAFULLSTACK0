@@ -209,7 +209,7 @@ async function ensureAuthorizationSqliteSchema({
       {
         table: 'saps4hana_authorization_Right',
         csvFile: 'saps4hana.authorization-Right.csv',
-        match: (e) => e.code === 'AuthorizationService.delegateWrite'
+        match: (e) => e.code === 'AuthorizationService' || String(e.code || '').startsWith('AuthorizationService.')
       },
       {
         table: 'saps4hana_authorization_RightResource',
@@ -219,7 +219,7 @@ async function ensureAuthorizationSqliteSchema({
       {
         table: 'saps4hana_authorization_RoleRight',
         csvFile: 'saps4hana.authorization-RoleRight.csv',
-        match: (e) => e.role_code === 'BusinessAdmin' || e.right_code === 'AuthorizationService.delegateWrite'
+        match: (e) => ['BusinessAdmin', 'SecurityAdmin', 'SecurityAuditor'].includes(e.role_code) || String(e.right_code || '').startsWith('AuthorizationService')
       }
     ];
     for (const spec of syncSpecs) {

@@ -64,12 +64,16 @@ function resolvePrincipal(req, options = {}) {
     }
   }
 
+  const isProduction = (options.nodeEnv || process.env.NODE_ENV) === 'production';
   const attr = (req.user && req.user.attr) || {};
   const claimCandidates = [
     ['attr.user_uuid', attr.user_uuid],
     ['attr.xs_user_id', attr.xs_user_id],
     ['attr.sub', attr.sub]
   ];
+  if (!isProduction && attr.local_principal_id) {
+    claimCandidates.push(['attr.local_principal_id', String(attr.local_principal_id).trim().toUpperCase()]);
+  }
   for (const [source, candidate] of claimCandidates) {
     const cleaned = _cleanString(candidate);
     if (cleaned) {

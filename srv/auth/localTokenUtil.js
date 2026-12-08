@@ -264,13 +264,18 @@ function verifyToken(token) {
         aRoles.push('SapLogsReader');
     }
 
+    const attr = {
+        logon_name: payload.user_name,
+        email: payload.email || `${payload.user_name.toLowerCase()}@example.corp`
+    };
+    if (process.env.NODE_ENV !== 'production') {
+        attr.local_principal_id = payload.user_name.trim().toUpperCase();
+    }
+
     return new cds.User({
         id: payload.user_name,
         roles: aRoles,
-        attr: {
-            logon_name: payload.user_name,
-            email: payload.email || `${payload.user_name.toLowerCase()}@example.corp`
-        }
+        attr
     });
 }
 

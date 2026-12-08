@@ -2,15 +2,26 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROLE_SOURCE, userRoleAssignmentsEnforced } = require('../../../../srv/auth/authorization/capEnforcer');
+const {
+  ROLE_SOURCE,
+  effectiveRoleSource,
+  userRoleAssignmentsEnforced
+} = require('../../../../srv/auth/authorization/capEnforcer');
 const { USER_ROLE_NOT_ENFORCED_NOTICE } = require('../../../../srv/authorization/role-rights/assignmentManagement');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 
-describe('UserRole enforcement notice (scan finding #2)', () => {
-  test('access comes from verified sign-in roles only, so UserRole assignments are reported as not enforced', () => {
+describe('UserRole enforcement notice (scan finding #2 + local database cutover)', () => {
+  test('enforces UserRole in local development while keeping production/default test profile mapped', () => {
     expect(ROLE_SOURCE).toBe('mapped');
-    expect(userRoleAssignmentsEnforced()).toBe(false);
+    expect(effectiveRoleSource({ NODE_ENV: 'development' })).toBe('database');
+    expect(userRoleAssignmentsEnforced({ NODE_ENV: 'development' })).toBe(true);
+
+    expect(effectiveRoleSource({ NODE_ENV: 'production' })).toBe('mapped');
+    expect(userRoleAssignmentsEnforced({ NODE_ENV: 'production' })).toBe(false);
+
+    expect(effectiveRoleSource({ NODE_ENV: 'test' })).toBe('mapped');
+    expect(userRoleAssignmentsEnforced({ NODE_ENV: 'test' })).toBe(false);
     expect(USER_ROLE_NOT_ENFORCED_NOTICE).toMatch(/do not change access yet/);
   });
 

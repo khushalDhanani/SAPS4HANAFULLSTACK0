@@ -21,6 +21,7 @@ const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
 const { ensureAuthorizationSqliteSchema } = require('../../authorization/sqliteSchemaBootstrap');
 const { ensureAuthorizationCatalogueSeeded } = require('../../authorization/catalogueSeed');
+const { seedConfiguredLocalUserRoles, readEffectiveUserRoles } = require('../../authorization/userRoleSync');
 const { getSharedAuthorizationCache } = require('./authorizationCache');
 const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./authorizationEngine');
 const { isAssignmentEffective } = require('./policyValidator');
@@ -34,15 +35,37 @@ const ROOT_DIR = path.resolve(__dirname, '../../..');
 const EXEMPT_SERVICES = new Set(['AuthService']);
 
 /**
- * Where enforced roles come from (Choice 1 transitional strategy): 'mapped' = verified CAP/XSUAA/SAP sign-in roles
- * only. Database UserRole rows are NOT used for access until the UserRole cutover switches this to 'database' or
- * 'hybrid' (blocked on the canonical principalId mapping, see WORKSTATUS.md).
+ * Baseline transitional role source ('mapped'). Effective runtime role source:
+ *   - production (BTP XSUAA): 'mapped' until target BTP exports/cutover;
+ *   - test/Jest: 'mapped' unless APP_USER_ROLE_SOURCE is set explicitly;
+ *   - local/self-hosted development: 'database' (UserRole authoritative).
  */
 const ROLE_SOURCE = 'mapped';
 
+/** @returns {'mapped'|'hybrid'|'database'} */
+function effectiveRoleSource(env = process.env) {
+  if (env.NODE_ENV === 'production') return 'mapped';
+  const override = String(env.APP_USER_ROLE_SOURCE || '').trim().toLowerCase();
+  if (override === 'mapped' || override === 'hybrid' || override === 'database') {
+    return override;
+  }
+  if (env.NODE_ENV === 'test' || env.JEST_WORKER_ID) return 'mapped';
+  if (env.NODE_ENV === 'development') return 'database';
+  return ROLE_SOURCE;
+}
+
 /** @returns {boolean} whether database UserRole assignments currently change what a user can access */
-function userRoleAssignmentsEnforced() {
-  return ROLE_SOURCE === 'database' || ROLE_SOURCE === 'hybrid';
+function userRoleAssignmentsEnforced(env = process.env) {
+  const source = effectiveRoleSource(env);
+  return source === 'database' || source === 'hybrid';
+}
+
+function _withImpliedRoles(roles) {
+  const out = [...new Set((roles || []).filter(Boolean))];
+  if (out.includes('Admin') && !out.includes('SapLogsReader')) {
+    out.push('SapLogsReader');
+  }
+  return out.sort();
 }
 
 /**
@@ -93,6 +116,7 @@ const READ_ENTITY_EVENTS = new Set(['READ']);
 
 const bootstrapPromisesByDb = new WeakMap();
 const seedPromisesByDb = new WeakMap();
+const localUserSeedPromisesByDb = new WeakMap();
 let fallbackAuthDefsPromise = null;
 
 function _shortName(name) {
@@ -315,13 +339,29 @@ async function _ensureCatalogueSeed(db) {
   await promise;
 }
 
+async function _ensureLocalUsersSeeded(db) {
+  if (!db) return;
+  let promise = localUserSeedPromisesByDb.get(db);
+  if (!promise) {
+    promise = seedConfiguredLocalUserRoles({ db }).catch((err) => {
+      localUserSeedPromisesByDb.delete(db);
+      throw err;
+    });
+    localUserSeedPromisesByDb.set(db, promise);
+  }
+  await promise;
+}
+
 /**
- * Prepares the authorization database at server start (SQLite additive schema, then one-time catalogue seed), so
- * the catalogue exists before the first read. Memoized; on failure the next request retries and fails closed.
+ * Prepares the authorization database at server start (SQLite additive schema, one-time catalogue seed, and
+ * initial local configured UserRole seed when DB roles are enforced). Memoized; on failure the next request retries.
  */
 async function prepareAuthorizationDatabase(db = cds.db) {
   await _ensureSqliteBootstrap(db);
   await _ensureCatalogueSeed(db);
+  if (userRoleAssignmentsEnforced()) {
+    await _ensureLocalUsersSeeded(db);
+  }
 }
 
 function _hasCqnModelEntity(db, shortEntityName) {
@@ -453,6 +493,10 @@ function _buildDbReaders(db, cache) {
       });
       const now = new Date();
       return (raw || []).filter((r) => isAssignmentEffective(r, now));
+    },
+    readUserRoles: async (principalId) => {
+      const roles = await readEffectiveUserRoles(db, principalId, cache);
+      return _withImpliedRoles(roles);
     }
   };
 }
@@ -472,9 +516,9 @@ function _rejectCapOrExpress(req, res, statusCode, message) {
 }
 
 async function _evaluateEnforcedDecision({ serviceName, req, resource, operation, db, cache }) {
-  await _ensureSqliteBootstrap(db);
-  await _ensureCatalogueSeed(db);
+  await prepareAuthorizationDatabase(db);
   const readers = _buildDbReaders(db, cache);
+  const roleSource = effectiveRoleSource();
 
   // Determine whether DB scopes are populated for this caller so Choice 1 preserves existing
   // runtime plant/warehouse behavior while RoleScope/UserScope remain empty, and actively enforces
@@ -483,29 +527,45 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
     const rows = await readers.readActiveDbRoles();
     return [...new Set(rows || [])];
   });
-  const preMap = mapCapRolesToDbRoles(req, { activeDbRoles: activeRoles });
+  const identity = resolveIdentityContext(req);
+  let scopeRoles = [];
+  if (roleSource === 'database') {
+    if (identity.principalStatus === 'RESOLVED' && identity.principalId) {
+      scopeRoles = await readers.readUserRoles(identity.principalId);
+    }
+  } else {
+    const preMap = mapCapRolesToDbRoles(req, { activeDbRoles: activeRoles });
+    if (preMap.trusted) {
+      scopeRoles = preMap.mappedDbRoles;
+      if (roleSource === 'hybrid' && identity.principalStatus === 'RESOLVED' && identity.principalId) {
+        const dbRoles = await readers.readUserRoles(identity.principalId);
+        scopeRoles = [...new Set([...scopeRoles, ...dbRoles])];
+      }
+    }
+  }
+
   const populatedDimensions = new Set();
   let dbScope = null;
-  if (preMap.trusted && preMap.mappedDbRoles.length > 0) {
-    const identity = resolveIdentityContext(req);
+  if (scopeRoles.length > 0) {
     const [roleScopeRows, userScopeRows] = await Promise.all([
-      readers.readRoleScopes(preMap.mappedDbRoles),
+      readers.readRoleScopes(scopeRoles),
       identity.principalId ? readers.readUserScopes(identity.principalId) : []
     ]);
     for (const row of [...(roleScopeRows || []), ...(userScopeRows || [])]) {
       const dim = String((row && row.dimension) || '').trim().toUpperCase();
       if (dim) populatedDimensions.add(dim);
     }
-    dbScope = _rowScope(preMap.mappedDbRoles, [...(roleScopeRows || []), ...(userScopeRows || [])]);
+    dbScope = _rowScope(scopeRoles, [...(roleScopeRows || []), ...(userScopeRows || [])]);
   }
 
   const scopeRequests = extractScopeRequests(serviceName || resource, req, populatedDimensions);
   const engine = new AuthorizationEngine({
     mode: ENGINE_MODES.ENFORCE,
-    roleSource: ROLE_SOURCE,
+    roleSource,
     rightSource: 'database',
     scopeSource: 'database',
     readActiveDbRoles: readers.readActiveDbRoles,
+    readUserRoles: readers.readUserRoles,
     readMatchingGrants: readers.readMatchingGrants,
     readRoleScopes: readers.readRoleScopes,
     readUserScopes: readers.readUserScopes,
@@ -674,11 +734,62 @@ function installCapDbAuthorization(srv, options = {}) {
   return true;
 }
 
+/**
+ * Express / CAP pre-auth middleware: when DB UserRole enforcement is active, replaces `req.user`'s roles with the
+ * principal's effective active `UserRole` rows (plus implied `SapLogsReader` for `Admin`) BEFORE CAP `@requires` runs.
+ */
+function applyDatabaseUserRolesMiddleware(options = {}) {
+  return async function applyDatabaseUserRoles(req, _res, next) {
+    if (!userRoleAssignmentsEnforced()) return next();
+    if (!req || !req.user || req.user._is_anonymous || !req.user.id || String(req.user.id).toLowerCase() === 'anonymous') {
+      return next();
+    }
+    if (req._dbUserRolesApplied) {
+      if (cds.context) cds.context.user = req.user;
+      return next();
+    }
+
+    const identity = resolveIdentityContext({ user: req.user });
+    if (identity.principalStatus !== 'RESOLVED' || !identity.principalId) {
+      return next();
+    }
+
+    const targetDb = options.db || cds.db;
+    const targetCache = options.cache || getSharedAuthorizationCache();
+    let effectiveRoles = [];
+    if (targetDb && typeof targetDb.run === 'function') {
+      try {
+        await prepareAuthorizationDatabase(targetDb);
+        effectiveRoles = _withImpliedRoles(await readEffectiveUserRoles(targetDb, identity.principalId, targetCache));
+      } catch (err) {
+        LOG.warn(`Failed to resolve DB UserRole assignments for '${identity.principalId}': ${err.message}`);
+        effectiveRoles = [];
+      }
+    }
+
+    const roleMap = {};
+    for (const r of effectiveRoles) roleMap[r] = 1;
+    const dbUser = new cds.User({
+      id: req.user.id,
+      roles: roleMap,
+      attr: req.user.attr,
+      sapSessionId: req.user.sapSessionId
+    });
+    if (req.user.sapSessionId) dbUser.sapSessionId = req.user.sapSessionId;
+    req.user = dbUser;
+    req._dbUserRolesApplied = true;
+    if (cds.context) cds.context.user = dbUser;
+    return next();
+  };
+}
+
 module.exports = {
   EXEMPT_SERVICES,
   ROLE_SOURCE,
+  effectiveRoleSource,
   userRoleAssignmentsEnforced,
   prepareAuthorizationDatabase,
+  applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,
   SERVICE_WIDE_RIGHT_ACTIONS,
   PLANT_SCOPED_SERVICES,

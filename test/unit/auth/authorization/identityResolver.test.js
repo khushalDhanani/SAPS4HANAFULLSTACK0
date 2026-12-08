@@ -101,4 +101,25 @@ describe('srv/auth/authorization/identityResolver', () => {
       isProduction: true
     });
   });
+
+  test('resolves attr.local_principal_id only in non-production and ignores it in production', () => {
+    const reqLocal = {
+      user: {
+        id: 'naresh',
+        attr: { logon_name: 'naresh', local_principal_id: 'naresh' }
+      }
+    };
+
+    expect(resolvePrincipal(reqLocal, { nodeEnv: 'development' })).toEqual({
+      principalId: 'NARESH',
+      principalSource: 'attr.local_principal_id',
+      principalStatus: PRINCIPAL_STATUS.RESOLVED
+    });
+
+    expect(resolvePrincipal(reqLocal, { nodeEnv: 'production' })).toEqual({
+      principalId: null,
+      principalSource: null,
+      principalStatus: PRINCIPAL_STATUS.UNRESOLVED_CANONICAL_PRINCIPAL
+    });
+  });
 });
