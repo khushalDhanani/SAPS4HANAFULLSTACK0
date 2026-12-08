@@ -88,6 +88,8 @@ claude output/
 # Analysis & Reality CSVs & Workbooks
 *.csv
 *.xlsx
+# Authorization catalogue seed (one-time seed, see srv/authorization/catalogueSeed.js) — keep it tracked
+!srv/authorization/seed/*.csv
 # creatable-services.xlsx is the one committed workbook (see AGENTS.md) — keep it tracked
 !creatable-services.xlsx
 # Regenerable raw catalog dump (rebuilt by tools/refresh-catalog.sh); do not commit

@@ -1,0 +1,14 @@
+code,description
+Admin,Full access
+BusinessAdmin,Delegated business-role and organizational scope administration
+MaintenanceUser,Maintenance notification creation
+PurchasingManager,Purchasing operations
+SalesManager,Sales management
+SalesRepresentative,Sales inquiry processing
+SalesRepresentativeNoBilling,Sales operations without billing document creation
+SapLogsReader,Read SAP system and security audit logs
+SecurityAdmin,Security and authorization governance administration
+SecurityAuditor,Read-only authorization and audit inspection
+Viewer,Read-only access
+WarehouseClerk,Warehouse goods movements and task execution
+WarehouseManager,Warehouse management

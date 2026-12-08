@@ -18,7 +18,7 @@ require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
-const { authorizeCapRequest } = require('./srv/auth/authorization/capEnforcer');
+const { authorizeCapRequest, prepareAuthorizationDatabase } = require('./srv/auth/authorization/capEnforcer');
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
@@ -189,6 +189,17 @@ cds.on('serving', (srv) => {
             await authorizeCapRequest({ srv, req });
         });
     });
+});
+
+// Seed the authorization catalogue once if the database has none (HANA included; the seed CSVs are not HDI-owned
+// .hdbtabledata, see srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
+cds.on('served', async () => {
+    if (!cds.db) return;
+    try {
+        await prepareAuthorizationDatabase(cds.db);
+    } catch (err) {
+        require('./srv/common/logger')('auth').error(`Authorization catalogue preparation failed: ${err.message}`);
+    }
 });
 
 // Finding DEBT-02 (Boundary 2 - CAP Protocol Middleware Chain):

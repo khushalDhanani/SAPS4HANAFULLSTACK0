@@ -1,12 +1,10 @@
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const cds = require('@sap/cds');
 const LOG = require('../common/logger')('authorization-bootstrap');
-
-const NS = 'saps4hana.authorization';
+const { CATALOGUE_SEEDS, seedFilePath, parseSeedEntries } = require('./catalogueSeed');
 
 const HYBRID_UPGRADE_TARGETS = Object.freeze({
   saps4hana_authorization_UserRole: 'AuthorizationService_UserRoles',
@@ -43,51 +41,6 @@ const EXPECTED_VIEWS = Object.freeze([
   'AuthorizationService_AuditLogs',
   'AuthorizationService_ChangeRequests'
 ]);
-
-const CATALOGUE_SEEDS = Object.freeze([
-  {
-    entity: `${NS}.Module`,
-    tableName: 'saps4hana_authorization_Module',
-    csvFile: 'saps4hana.authorization-Module.csv'
-  },
-  {
-    entity: `${NS}.Role`,
-    tableName: 'saps4hana_authorization_Role',
-    csvFile: 'saps4hana.authorization-Role.csv'
-  },
-  {
-    entity: `${NS}.Resource`,
-    tableName: 'saps4hana_authorization_Resource',
-    csvFile: 'saps4hana.authorization-Resource.csv'
-  },
-  {
-    entity: `${NS}.Right`,
-    tableName: 'saps4hana_authorization_Right',
-    csvFile: 'saps4hana.authorization-Right.csv'
-  },
-  {
-    entity: `${NS}.RightResource`,
-    tableName: 'saps4hana_authorization_RightResource',
-    csvFile: 'saps4hana.authorization-RightResource.csv'
-  },
-  {
-    entity: `${NS}.RoleRight`,
-    tableName: 'saps4hana_authorization_RoleRight',
-    csvFile: 'saps4hana.authorization-RoleRight.csv'
-  }
-]);
-
-function _parseSeedEntries(csvPath) {
-  if (!fs.existsSync(csvPath)) return [];
-  const raw = fs.readFileSync(csvPath, 'utf8');
-  const parsed = cds.parse.csv(raw);
-  if (!Array.isArray(parsed) || parsed.length < 2) return [];
-  const [headers, ...rows] = parsed;
-  const entries = rows.map((row) =>
-    Object.fromEntries(headers.map((header, idx) => [header, row[idx] === undefined ? null : row[idx]]))
-  );
-  return entries;
-}
 
 function _toSafeAdditiveDdl(stmt) {
   const sql = String(stmt || '').trim();
@@ -220,7 +173,7 @@ async function ensureAuthorizationSqliteSchema({
   for (const seed of CATALOGUE_SEEDS) {
     if (existing.has(seed.tableName)) continue;
     if (!(await _tableIsEmpty(db, seed.tableName))) continue;
-    const entries = _parseSeedEntries(path.join(rootDir, 'db/data', seed.csvFile));
+    const entries = parseSeedEntries(seedFilePath(rootDir, seed.csvFile));
     if (entries.length === 0) continue;
     const hasModelEntity = Boolean(db.model && db.model.definitions && db.model.definitions[seed.entity]);
     if (hasModelEntity) {
@@ -270,7 +223,7 @@ async function ensureAuthorizationSqliteSchema({
       }
     ];
     for (const spec of syncSpecs) {
-      const entries = _parseSeedEntries(path.join(rootDir, 'db/data', spec.csvFile)).filter(spec.match);
+      const entries = parseSeedEntries(seedFilePath(rootDir, spec.csvFile)).filter(spec.match);
       if (entries.length === 0) continue;
       const cols = Object.keys(entries[0]).filter((c) => SAFE_COL_RE.test(c));
       if (cols.length === 0) continue;

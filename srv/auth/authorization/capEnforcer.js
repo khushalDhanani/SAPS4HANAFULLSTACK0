@@ -20,6 +20,7 @@ const path = require('path');
 const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
 const { ensureAuthorizationSqliteSchema } = require('../../authorization/sqliteSchemaBootstrap');
+const { ensureAuthorizationCatalogueSeeded } = require('../../authorization/catalogueSeed');
 const { getSharedAuthorizationCache } = require('./authorizationCache');
 const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./authorizationEngine');
 const { isAssignmentEffective } = require('./policyValidator');
@@ -74,6 +75,7 @@ const WAREHOUSE_FIELD_NAMES = new Set(['warehouse', 'warehousenumber', 'lgnum'])
 const READ_ENTITY_EVENTS = new Set(['READ']);
 
 const bootstrapPromisesByDb = new WeakMap();
+const seedPromisesByDb = new WeakMap();
 let fallbackAuthDefsPromise = null;
 
 function _shortName(name) {
@@ -279,6 +281,32 @@ function resolveCapOperation(srv, req) {
   return { exempt: false, serviceName, resource: `${serviceName}.unknown`, operation: 'execute' };
 }
 
+/**
+ * Seeds the authorization catalogue once per database when it is completely empty (any DB kind, incl. HANA);
+ * see srv/authorization/catalogueSeed.js. A failure is not cached, so the next request retries (and fails closed).
+ */
+async function _ensureCatalogueSeed(db) {
+  if (!db) return;
+  let promise = seedPromisesByDb.get(db);
+  if (!promise) {
+    promise = ensureAuthorizationCatalogueSeeded({ db }).catch((err) => {
+      seedPromisesByDb.delete(db);
+      throw err;
+    });
+    seedPromisesByDb.set(db, promise);
+  }
+  await promise;
+}
+
+/**
+ * Prepares the authorization database at server start (SQLite additive schema, then one-time catalogue seed), so
+ * the catalogue exists before the first read. Memoized; on failure the next request retries and fails closed.
+ */
+async function prepareAuthorizationDatabase(db = cds.db) {
+  await _ensureSqliteBootstrap(db);
+  await _ensureCatalogueSeed(db);
+}
+
 function _hasCqnModelEntity(db, shortEntityName) {
   const fullName = `${NS}.${shortEntityName}`;
   const modelDefs = (db && db.model && db.model.definitions) || (cds.model && cds.model.definitions);
@@ -428,6 +456,7 @@ function _rejectCapOrExpress(req, res, statusCode, message) {
 
 async function _evaluateEnforcedDecision({ serviceName, req, resource, operation, db, cache }) {
   await _ensureSqliteBootstrap(db);
+  await _ensureCatalogueSeed(db);
   const readers = _buildDbReaders(db, cache);
 
   // Determine whether DB scopes are populated for this caller so Choice 1 preserves existing
@@ -606,6 +635,7 @@ function installCapDbAuthorization(srv, options = {}) {
 
 module.exports = {
   EXEMPT_SERVICES,
+  prepareAuthorizationDatabase,
   READ_ONLY_ACTION_RESOURCES,
   SERVICE_WIDE_RIGHT_ACTIONS,
   PLANT_SCOPED_SERVICES,
