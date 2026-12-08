@@ -86,4 +86,5 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - FILES: `WORKSTATUS.md`, `docs/archive/WORKSTATUS-archive-2026-12-08.md` (new).
 - REASON: user request ("Archive Current workstatus.md").
 - NOTE: the archive includes the uncommitted F11/F18 entry (2026-12-08 14:20 IST) that was in the working copy. The system clock read 11:31 IST, earlier than that entry's recorded time; this entry uses the system clock.
-- TEST DECISION: TEST NOT POSSIBLE — documentation-only rotation; no code or behavior changed. No SAP call made.
+- TEST DECISION: EXISTING TEST SUFFICIENT — `test/unit/guard/noGiQueueGuard.test.js` (scans `WORKSTATUS.md` and `docs/`). Documentation-only rotation; no code or behavior changed. No SAP call made.
+- VALIDATION: archive line count checked (5,707 moved lines + 4 header lines = 5,711; the old file had 5,723 lines, 16 of them kept above `## Current Status`) — PASS; `git diff --check` — PASS; `npx jest test/unit/guard/noGiQueueGuard.test.js` — 1/1 PASS.
