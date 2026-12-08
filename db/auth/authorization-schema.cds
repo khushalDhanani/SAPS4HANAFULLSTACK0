@@ -136,3 +136,50 @@ entity AuthorizationAuditLog {
     reason         : String(255);
     details        : LargeString;
 }
+
+/**
+ * Synchronized SAP S/4HANA user master lifecycle state (read from USR02 / USERSERVICE).
+ * Excludes password hashes strictly; drives fail-closed access revocation when locked, expired,
+ * non-dialog, or removed from SAP.
+ */
+entity SapUserDirectory {
+    key principalId   : String(255);
+    username          : String(80) not null;
+    fullName          : String(255) default '';
+    userType          : String(10) default '';   // A=Dialog, B=System, C=Comm, S=Service, L=Reference
+    uflag             : Integer default 0;
+    isLocked          : Boolean default false;
+    validFrom         : String(20) default '';   // GLTGV YYYYMMDD
+    validTo           : String(20) default '';   // GLTGB YYYYMMDD
+    isExpired         : Boolean default false;
+    existsInSap       : Boolean default true;
+    directoryStatus   : String(30) not null default 'ACTIVE'; // ACTIVE | LOCKED | EXPIRED | NON_DIALOG | DELETED | HTTP_PARTIAL
+    lifecycleVerified : Boolean default true;
+    sapSystemId       : String(20) default '';
+    sapClient         : String(10) default '';
+    lastSapModDate    : String(14) default '';
+    syncSource        : String(20) default '';   // RFC_FULL | RFC_DELTA | HTTP_USERSERVICE
+    lastSyncedAt      : Timestamp;
+}
+
+/**
+ * Durable incremental cursor, retry/backoff state, and health metrics for scheduled SAP user/role sync.
+ */
+entity SapSyncState {
+    key id              : String(60);            // 'sap-user-sync'
+    lastCursorAt        : String(20) default ''; // USH02 MODDA+MODTI watermark
+    lastCursorKey       : String(500) default '';
+    lastRunAt           : Timestamp;
+    lastSuccessAt       : Timestamp;
+    lastFullSyncAt      : Timestamp;
+    lastStatus          : String(30) default 'idle'; // idle | running | ok | degraded | failed
+    lastTransport       : String(30) default '';     // rfc_full | rfc_delta | http_userservice | none
+    consecutiveFailures : Integer default 0;
+    nextRetryAt         : Timestamp;
+    lastError           : String(500) default '';
+    usersScanned        : Integer default 0;
+    rolesSynced         : Integer default 0;
+    scopesSynced        : Integer default 0;
+    revokedUsers        : Integer default 0;
+    durationMs          : Integer default 0;
+}

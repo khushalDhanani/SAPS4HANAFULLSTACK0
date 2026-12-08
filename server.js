@@ -197,6 +197,8 @@ cds.on('served', async () => {
     if (!cds.db) return;
     try {
         await prepareAuthorizationDatabase(cds.db);
+        const sapSyncScheduler = require('./srv/authorization/sapSyncScheduler');
+        sapSyncScheduler.startJob({ getDb: () => cds.db });
     } catch (err) {
         require('./srv/common/logger')('auth').error(`Authorization catalogue preparation failed: ${err.message}`);
     }

@@ -13,6 +13,7 @@ AuthorizationService.revokeUserRole,admin,action
 AuthorizationService.setPolicyMode,admin,action
 AuthorizationService.setRoleScope,admin,action
 AuthorizationService.setUserScope,admin,action
+AuthorizationService.triggerSapSync,admin,action
 AuthorizationService.unlinkRightResource,admin,action
 AuthorizationService.upsertRight,admin,action
 AuthorizationService.upsertRole,admin,action

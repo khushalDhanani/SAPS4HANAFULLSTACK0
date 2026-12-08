@@ -136,6 +136,18 @@ sap.ui.define([
 
         rejectChangeRequest: function (oPayload) {
             return this.getClient().post(BASE_URL + "/rejectChangeRequest", oPayload);
+        },
+
+        getSapUsers: function () {
+            return this.getClient().get(BASE_URL + "/SapUsers?$orderby=principalId").then(unwrap);
+        },
+
+        getSapSyncStates: function () {
+            return this.getClient().get(BASE_URL + "/SapSyncStates").then(unwrap);
+        },
+
+        triggerSapSync: function (oPayload) {
+            return this.getClient().post(BASE_URL + "/triggerSapSync", oPayload || { mode: "full" });
         }
     };
 

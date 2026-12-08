@@ -24,7 +24,9 @@ const EXPECTED_TABLES = Object.freeze([
   'saps4hana_authorization_UserScope',
   'saps4hana_authorization_AuthorizationPolicy',
   'saps4hana_authorization_AuthorizationAuditLog',
-  'saps4hana_authorization_AuthorizationChangeRequest'
+  'saps4hana_authorization_AuthorizationChangeRequest',
+  'saps4hana_authorization_SapUserDirectory',
+  'saps4hana_authorization_SapSyncState'
 ]);
 
 const EXPECTED_VIEWS = Object.freeze([
@@ -39,7 +41,9 @@ const EXPECTED_VIEWS = Object.freeze([
   'AuthorizationService_UserScopes',
   'AuthorizationService_Policies',
   'AuthorizationService_AuditLogs',
-  'AuthorizationService_ChangeRequests'
+  'AuthorizationService_ChangeRequests',
+  'AuthorizationService_SapUsers',
+  'AuthorizationService_SapSyncStates'
 ]);
 
 function _toSafeAdditiveDdl(stmt) {
@@ -191,15 +195,16 @@ async function ensureAuthorizationSqliteSchema({
     seededEntities.push(seed.entity);
   }
 
-  // Upgrade pre-SoD v2 SQLite DBs when AuthorizationChangeRequest is newly created so existing
-  // Resource / Right / RightResource / RoleRight tables receive approve/reject/BusinessAdmin links idempotently.
+  // Upgrade pre-SoD v2 or pre-SapSync v3 SQLite DBs when AuthorizationChangeRequest or SapUserDirectory is
+  // newly created so Resource / Right / RightResource / RoleRight receive approve/reject/BusinessAdmin/triggerSapSync links idempotently.
   const changeRequestNewlyCreated = !existing.has('saps4hana_authorization_AuthorizationChangeRequest');
+  const sapDirectoryNewlyCreated = !existing.has('saps4hana_authorization_SapUserDirectory');
   const upgradedTablesExisted =
     existing.has('saps4hana_authorization_Resource') &&
     existing.has('saps4hana_authorization_Right') &&
     existing.has('saps4hana_authorization_RightResource') &&
     existing.has('saps4hana_authorization_RoleRight');
-  if (changeRequestNewlyCreated && upgradedTablesExisted) {
+  if ((changeRequestNewlyCreated || sapDirectoryNewlyCreated) && upgradedTablesExisted) {
     const syncSpecs = [
       {
         table: 'saps4hana_authorization_Resource',

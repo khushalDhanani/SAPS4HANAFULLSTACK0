@@ -26,8 +26,15 @@ sap.ui.define([], function () {
                     return RoleRightsService.getPrincipalAssignments(sPrincipalId).then(function (oResult) {
                         var aRoles = (oResult && Array.isArray(oResult.roles)) ? oResult.roles : [];
                         var aScopes = (oResult && Array.isArray(oResult.scopes)) ? oResult.scopes : [];
+                        var sResolvedId = (oResult && oResult.principalId) || sPrincipalId;
+                        var aSapUsers = oModel.getProperty("/sapUsers") || [];
+                        var oDirMatch = aSapUsers.find(function (u) {
+                            return String((u && u.principalId) || "").trim().toUpperCase() === String(sResolvedId).trim().toUpperCase();
+                        });
                         oModel.setProperty("/selectedPrincipal", {
-                            principalId: (oResult && oResult.principalId) || sPrincipalId,
+                            principalId: sResolvedId,
+                            directoryStatus: oDirMatch ? String(oDirMatch.directoryStatus || "") : "",
+                            fullName: oDirMatch ? String(oDirMatch.fullName || "") : "",
                             roles: aRoles.map(function (sRole) { return { roleCode: sRole }; }),
                             scopes: aScopes
                         });
@@ -89,6 +96,12 @@ sap.ui.define([], function () {
                     }
                     return false;
                 });
+            },
+
+            onTriggerSapSync: function () {
+                return this._runMutation(function () {
+                    return RoleRightsService.triggerSapSync({ mode: "full" });
+                }, this._text("roleRightsMsgSapSyncDone", "SAP S/4HANA user directory and role synchronization completed."));
             }
         };
     }

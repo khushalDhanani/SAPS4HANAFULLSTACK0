@@ -6,9 +6,15 @@ const path = require('node:path');
 const cds = require('@sap/cds');
 const sqliteService = require('@cap-js/sqlite');
 const { ensureAuthorizationSqliteSchema } = require('../../../../srv/authorization/sqliteSchemaBootstrap');
+const { getSharedAuthorizationCache, resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
+const { SapSessionStore } = require('../../../../srv/auth/sapSessionStore');
+const { runSyncCycle } = require('../../../../srv/authorization/sapSyncScheduler');
 const {
   seedConfiguredLocalUserRoles,
   syncSapRolesToUserRoles,
+  syncSapScopesToUserScopes,
+  syncAllSapUsersAndRoles,
+  readSapUserDirectoryEntry,
   readEffectiveUserRoles
 } = require('../../../../srv/authorization/userRoleSync');
 
@@ -127,5 +133,167 @@ describe('srv/authorization/userRoleSync', () => {
     });
     expect(removed.revoked).toEqual(['SalesManager']);
     expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual([]);
+  });
+
+  test('syncAllSapUsersAndRoles handles full RFC sync, strict zero-default for unmapped users, AGR_1252 scopes, manual overrides, and lock/expiry/deletion revocation', async () => {
+    resetSharedAuthorizationCache();
+    const cache = getSharedAuthorizationCache();
+    const sessionStore = new SapSessionStore();
+    const s1 = sessionStore.createSession({ username: 'LOCK_ME', password: 'secret', roles: ['WarehouseClerk'] });
+    expect(sessionStore.getSession(s1.sessionId)).not.toBeNull();
+
+    // Seed an existing manual Admin + manual scope restriction that SAP sync must never clobber
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedBy) VALUES ('man-1', 'DISPATCH1', 'Viewer', '', 'MANUAL', '', '', 'REVOKED', 'KHUSHAL')"
+    );
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserScope (id, principalId, dimension, code, source, sapSystemId, sapClient, status, revokedBy) VALUES ('scp-rev-1', 'DISPATCH1', 'PLANT', '1130', 'SAP_SYNC', 'DS4', '220', 'REVOKED', 'KHUSHAL')"
+    );
+
+    const sapState = {
+      users: [
+        { username: 'DISPATCH1', fullName: 'Dispatcher One', userType: 'A', uflag: 0, isLocked: false, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true },
+        { username: 'KISHANSHIYAL', fullName: 'Kishan Shiyal', userType: 'A', uflag: 0, isLocked: false, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true },
+        { username: 'LOCK_ME', fullName: 'Locked User', userType: 'A', uflag: 64, isLocked: true, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true },
+        { username: 'EXPIRED_1', fullName: 'Expired User', userType: 'A', uflag: 0, isLocked: false, validFrom: '20250101', validTo: '20251231', lifecycleVerified: true },
+        { username: 'BATCH_SYS', fullName: 'Batch System', userType: 'B', uflag: 0, isLocked: false, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true }
+      ],
+      roles: new Map([
+        ['DISPATCH1', [{ name: 'Z_SD_DISPATCH', validFrom: '20260101', validTo: '99991231' }]],
+        ['KISHANSHIYAL', [{ name: 'ZPP_MANAGER_1130', validFrom: '20260101', validTo: '99991231' }]],
+        ['LOCK_ME', [{ name: 'Z_SD_DISPATCH', validFrom: '20260101', validTo: '99991231' }]],
+        ['EXPIRED_1', [{ name: 'Z_PURCHASE_GROUP_L1', validFrom: '20260101', validTo: '99991231' }]],
+        ['BATCH_SYS', [{ name: 'Z_SALES_GROUP_L1', validFrom: '20260101', validTo: '99991231' }]]
+      ]),
+      orgScopes: new Map([
+        ['Z_SD_DISPATCH', { plants: ['1120', '1130'], warehouses: ['W01'] }],
+        ['Z_PURCHASE_GROUP_L1', { plants: ['*'], warehouses: ['*'] }],
+        ['Z_SALES_GROUP_L1', { plants: ['*'], warehouses: [] }]
+      ]),
+      deltaRows: [
+        { username: 'LOCK_ME', uflag: 64, lockedAt: '20261208120000', historyKey: '["220","LOCK_ME","ADM","","SU01"]' }
+      ]
+    };
+
+    const reader = {
+      isRfcAvailable: () => true,
+      readAllUsersViaRfc: async () => sapState.users,
+      readUserRolesViaRfc: async () => sapState.roles,
+      readRoleOrgScopesViaRfc: async () => sapState.orgScopes,
+      readUserMasterDeltaViaRfc: async () => sapState.deltaRows
+    };
+
+    const env = { S4_SYSTEM_NAME: 'DS4', S4_CLIENT: '220', S4_USERNAME: 'CONN_TECH' };
+    const first = await syncAllSapUsersAndRoles({ db, reader, env, cache, sessionStore, mode: 'auto', now: new Date('2026-12-08T10:00:00Z') });
+    expect(first.ok).toBe(true);
+    expect(first.transport).toBe('rfc_full');
+    expect(first.usersScanned).toBe(5);
+    // Locked user session immediately destroyed
+    expect(sessionStore.getSession(s1.sessionId)).toBeNull();
+    // DISPATCH1 gets WarehouseClerk + PLANT 1120 & WAREHOUSE W01 (PLANT 1130 stayed manually REVOKED!)
+    expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual(['WarehouseClerk']);
+    const dispatchScopes = await db.run(
+      "SELECT dimension, code, status, source FROM saps4hana_authorization_UserScope WHERE principalId = 'DISPATCH1' ORDER BY dimension, code"
+    );
+    expect(dispatchScopes).toEqual([
+      { dimension: 'PLANT', code: '1120', status: 'ACTIVE', source: 'SAP_SYNC' },
+      { dimension: 'PLANT', code: '1130', status: 'REVOKED', source: 'SAP_SYNC' },
+      { dimension: 'WAREHOUSE', code: 'W01', status: 'ACTIVE', source: 'SAP_SYNC' }
+    ]);
+    // Unmapped user KISHANSHIYAL strictly receives 0 roles (no Viewer fallback!)
+    expect(await readEffectiveUserRoles(db, 'KISHANSHIYAL')).toEqual([]);
+    // Locked, expired, and non-dialog users receive 0 roles
+    expect(await readEffectiveUserRoles(db, 'LOCK_ME')).toEqual([]);
+    expect(await readEffectiveUserRoles(db, 'EXPIRED_1')).toEqual([]);
+    expect(await readEffectiveUserRoles(db, 'BATCH_SYS')).toEqual([]);
+    expect((await readSapUserDirectoryEntry(db, 'LOCK_ME')).directoryStatus).toBe('LOCKED');
+    expect((await readSapUserDirectoryEntry(db, 'EXPIRED_1')).directoryStatus).toBe('EXPIRED');
+    expect((await readSapUserDirectoryEntry(db, 'BATCH_SYS')).directoryStatus).toBe('NON_DIALOG');
+
+    // Incremental delta run with no USH02 changes within fullReconcileIntervalMs fast-skips full scan
+    sapState.deltaRows = [];
+    const deltaSkip = await syncAllSapUsersAndRoles({ db, reader, env, cache, sessionStore, mode: 'auto', now: new Date('2026-12-08T10:01:00Z') });
+    expect(deltaSkip.mode).toBe('delta');
+    expect(deltaSkip.usersScanned).toBe(0);
+
+    // Delete DISPATCH1 from SAP & remove role on full sync -> marked DELETED + SAP_SYNC roles/scopes revoked
+    sapState.users = sapState.users.filter((u) => u.username !== 'DISPATCH1');
+    const delSync = await syncAllSapUsersAndRoles({ db, reader, env, cache, sessionStore, mode: 'full', now: new Date('2026-12-08T10:10:00Z') });
+    expect(delSync.ok).toBe(true);
+    expect((await readSapUserDirectoryEntry(db, 'DISPATCH1')).directoryStatus).toBe('DELETED');
+    expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
+
+    await sessionStore.clearAll();
+  });
+
+  test('records exponential retry backoff on failure and falls back to HTTP USERSERVICE when RFC unavailable', async () => {
+    const failingReader = {
+      isRfcAvailable: () => false,
+      readAllUsersAndRolesViaHttp: async () => {
+        const err = new Error('Gateway 503');
+        err.status = 503;
+        throw err;
+      }
+    };
+    await expect(
+      syncAllSapUsersAndRoles({ db, reader: failingReader, env: { S4_CLIENT: '220' }, mode: 'full' })
+    ).rejects.toThrow('Gateway 503');
+
+    const failedState = await db.run("SELECT lastStatus, consecutiveFailures, nextRetryAt FROM saps4hana_authorization_SapSyncState WHERE id = 'sap-user-sync'");
+    expect(failedState[0].lastStatus).toBe('failed');
+    expect(failedState[0].consecutiveFailures).toBe(1);
+    expect(failedState[0].nextRetryAt).toBeTruthy();
+
+    // Automatic scheduled tick respects backoff window
+    const skipped = await runSyncCycle({ db, reader: failingReader, respectBackoff: true });
+    expect(skipped.skipped).toBe(true);
+
+    // Manual override (`respectBackoff: false`) succeeds via HTTP fallback
+    const httpReader = {
+      isRfcAvailable: () => false,
+      readAllUsersAndRolesViaHttp: async () => ({
+        users: [{ username: 'HTTP_USER', fullName: 'Http User', userType: '', uflag: 0, isLocked: false, validFrom: '', validTo: '', lifecycleVerified: false }],
+        rolesByUser: new Map([['HTTP_USER', [{ name: 'Z_PURCHASE_GROUP_L1', validFrom: '20260101', validTo: '99991231' }]]])
+      })
+    };
+    const recovered = await runSyncCycle({
+      db,
+      reader: httpReader,
+      env: { S4_CLIENT: '220' },
+      mode: 'full',
+      respectBackoff: false
+    });
+    expect(recovered.ok).toBe(true);
+    expect(recovered.transport).toBe('http_userservice');
+    expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual(['PurchasingManager']);
+    expect((await readSapUserDirectoryEntry(db, 'HTTP_USER')).directoryStatus).toBe('HTTP_PARTIAL');
+  });
+
+  test('syncSapScopesToUserScopes writes and revokes SAP_SYNC scopes cleanly', async () => {
+    const roleMap = { Z_SD_DISPATCH: ['WarehouseClerk'] };
+    const agrScopeMap = new Map([['Z_SD_DISPATCH', { plants: ['1120'], warehouses: ['W01'] }]]);
+    const granted = await syncSapScopesToUserScopes({
+      db,
+      principalId: 'SCOPEUSER',
+      validEntries: [{ name: 'Z_SD_DISPATCH', validFrom: '20260101', validTo: '99991231' }],
+      roleMap,
+      agrScopeMap,
+      sapSystemId: 'DS4',
+      sapClient: '220',
+      scopeLookupSucceeded: true
+    });
+    expect(granted.granted).toEqual(['PLANT:1120', 'WAREHOUSE:W01']);
+
+    const revoked = await syncSapScopesToUserScopes({
+      db,
+      principalId: 'SCOPEUSER',
+      validEntries: [],
+      roleMap,
+      agrScopeMap,
+      sapSystemId: 'DS4',
+      sapClient: '220',
+      scopeLookupSucceeded: true
+    });
+    expect(revoked.revoked).toEqual(['PLANT:1120', 'WAREHOUSE:W01']);
   });
 });

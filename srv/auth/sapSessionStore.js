@@ -260,6 +260,29 @@ class SapSessionStore {
     return true;
   }
 
+  /**
+   * Immediately terminates every active SAP session belonging to `username` (case-insensitive).
+   * Used when SAP synchronization detects user lock, expiry, deactivation, or full privilege loss.
+   *
+   * @param {string} username
+   * @returns {Promise<number>} count of destroyed sessions
+   */
+  async destroySessionsForUser(username) {
+    const clean = String(username || '').trim().toUpperCase();
+    if (!clean) return 0;
+    const sids = [];
+    for (const [sid, record] of this._sessions.entries()) {
+      if (record && String(record.username || '').trim().toUpperCase() === clean) {
+        sids.push(sid);
+      }
+    }
+    let destroyed = 0;
+    for (const sid of sids) {
+      if (await this.destroySession(sid)) destroyed += 1;
+    }
+    return destroyed;
+  }
+
   sweepExpired() {
     const now = Date.now();
     for (const [sid, record] of this._sessions.entries()) {

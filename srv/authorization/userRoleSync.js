@@ -1,18 +1,22 @@
 'use strict';
 
 /**
- * Local/self-hosted UserRole seeding, SAP PFCG (`SAP_SYNC`) synchronization, and effective DB role lookup.
+ * Local/self-hosted UserRole seeding, SAP PFCG + AGR_1252 (`SAP_SYNC`) synchronization,
+ * SAP user master lifecycle tracking (`SapUserDirectory`), and effective DB role lookup.
  *
  * Security & precedence invariants:
- *   1. Privileged roles (`Admin`, `SecurityAdmin`, `SecurityAuditor`, `BusinessAdmin`, `SapLogsReader`) are NEVER
- *      granted or reactivated by `SAP_SYNC` or `APP_DEFAULT_ROLES`.
- *   2. Initial seed from `APP_ADMIN_USERS` / `APP_USER_ROLES` / `APP_USERS_FILE` runs only when a principal has ZERO
- *      `UserRole` rows of any status (`ACTIVE`, `REVOKED`, `EXPIRED`), so manual grants/revocations in
- *      `#/admin/role-rights` persist across restarts.
- *   3. A role manually revoked by an administrator (`revokedBy` present and `!== 'SAP_SYNC'`) is never re-activated by
- *      `SAP_SYNC`.
- *   4. `SAP_SYNC` only revokes stale `SAP_SYNC` rows when the SAP lookup actually succeeded (`sapLookupSucceeded === true`),
- *      preventing temporary RFC outages from stripping existing synced roles.
+ *   1. Privileged roles (`Admin`, `SecurityAdmin`, `SecurityAuditor`, `BusinessAdmin`, `SapLogsReader`)
+ *      are NEVER granted or reactivated by `SAP_SYNC` or default fallbacks.
+ *   2. Strict zero-default access: unmapped SAP users (or non-Fiori SAP roles) receive ZERO business roles
+ *      by default (`defaultRoles = []`) unless explicitly configured with `APP_STRICT_SAP_ROLES=false`.
+ *   3. Initial seed from `APP_ADMIN_USERS` / `APP_USER_ROLES` / `APP_USERS_FILE` runs only when a principal
+ *      has ZERO `UserRole` rows of any status (`ACTIVE`, `REVOKED`, `EXPIRED`), preserving UI changes.
+ *   4. Manual `ACTIVE` (`source='MANUAL'`) grants and manual revocations (`revokedBy !== 'SAP_SYNC'`) across
+ *      both `UserRole` and `UserScope` are never overwritten or reactivated by `SAP_SYNC`.
+ *   5. Locked (`uflag !== 0`), expired (`GLTGV`/`GLTGB`), non-dialog (`USTYP !== 'A'`), or deleted
+ *      (`existsInSap === false`) SAP users immediately have all `SAP_SYNC` roles & scopes revoked, active
+ *      sessions destroyed, and runtime access blocked server-side.
+ *   6. `SAP_SYNC` only revokes missing `SAP_SYNC` roles/users when the SAP lookup succeeded cleanly.
  */
 
 const crypto = require('node:crypto');
@@ -22,17 +26,27 @@ const {
   NEVER_DEFAULT_ROLES,
   parseAdminUsers,
   parseAppUserRoles,
+  parseDefaultRoles,
   loadUsersFile,
   resolveAppUser
 } = require('../auth/appUsers');
-const { isRoleAssignmentValidToday } = require('../auth/sapRoleMapper');
-const { isAssignmentEffective, ASSIGNMENT_SOURCES, ASSIGNMENT_STATUSES } = require('../auth/authorization/policyValidator');
+const { isRoleAssignmentValidToday, isSapDatePast, loadRoleMap, mapRoles } = require('../auth/sapRoleMapper');
+const { loadRoleScope } = require('../auth/roleScope');
+const {
+  isAssignmentEffective,
+  ASSIGNMENT_SOURCES,
+  ASSIGNMENT_STATUSES
+} = require('../auth/authorization/policyValidator');
 const { recordAuditEvent } = require('./audit/authorizationAudit');
 
 const NS = 'saps4hana.authorization';
+const SYNC_STATE_ID = 'sap-user-sync';
 const NON_PRIVILEGED_SYNC_ROLES = new Set(
   KNOWN_ROLES.filter((role) => !NEVER_DEFAULT_ROLES.has(role) && role !== 'SapLogsReader')
 );
+const BLOCKED_DIRECTORY_STATUSES = new Set(['LOCKED', 'EXPIRED', 'NON_DIALOG', 'DELETED']);
+const BACKOFF_BASE_MS = 30 * 1000;
+const BACKOFF_MAX_MS = 15 * 60 * 1000;
 
 function _uuid() {
   if (cds.utils && typeof cds.utils.uuid === 'function') return cds.utils.uuid();
@@ -53,11 +67,105 @@ function _normalizeSapClient(raw) {
   return /^[0-9]{3}$/.test(clean) ? clean : '000';
 }
 
+function _sapDateToYmd(raw) {
+  const clean = String(raw == null ? '' : raw).trim().replace(/-/g, '');
+  if (!clean || clean === '00000000') return '';
+  return /^\d{8}$/.test(clean) ? clean : 'INVALID';
+}
+
 function _sapDateToIso(raw, { endOfDay = false } = {}) {
   const clean = String(raw == null ? '' : raw).trim().replace(/-/g, '');
   if (!clean || clean === '00000000' || !/^\d{8}$/.test(clean)) return null;
   const iso = `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
   return Number.isFinite(Date.parse(iso)) ? iso : null;
+}
+
+function _localYmd(refDate = new Date()) {
+  const d = refDate instanceof Date ? refDate : new Date(refDate);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+function isUserValidityActive(validFrom, validTo, now = new Date()) {
+  const today = _localYmd(now);
+  const from = _sapDateToYmd(validFrom);
+  const to = _sapDateToYmd(validTo);
+  if (from === 'INVALID' || to === 'INVALID') return false;
+  if (from && from > today) return false;
+  if (to && isSapDatePast(to, now)) return false;
+  return true;
+}
+
+function evaluateDirectoryStatus({
+  existsInSap = true,
+  lifecycleVerified = true,
+  userType = '',
+  uflag = 0,
+  isLocked = false,
+  validFrom = '',
+  validTo = ''
+} = {}, now = new Date()) {
+  if (existsInSap === false) {
+    return { directoryStatus: 'DELETED', isLocked: Boolean(isLocked), isExpired: false, blocked: true };
+  }
+  if (!lifecycleVerified) {
+    return { directoryStatus: 'HTTP_PARTIAL', isLocked: false, isExpired: false, blocked: false };
+  }
+  const cleanType = String(userType || '').trim().toUpperCase();
+  if (cleanType && cleanType !== 'A') {
+    return {
+      directoryStatus: 'NON_DIALOG',
+      isLocked: Boolean(isLocked || Number(uflag) !== 0),
+      isExpired: !isUserValidityActive(validFrom, validTo, now),
+      blocked: true
+    };
+  }
+  if (Boolean(isLocked) || Number(uflag) !== 0) {
+    return {
+      directoryStatus: 'LOCKED',
+      isLocked: true,
+      isExpired: !isUserValidityActive(validFrom, validTo, now),
+      blocked: true
+    };
+  }
+  if (!isUserValidityActive(validFrom, validTo, now)) {
+    return {
+      directoryStatus: 'EXPIRED',
+      isLocked: false,
+      isExpired: true,
+      blocked: true
+    };
+  }
+  return { directoryStatus: 'ACTIVE', isLocked: false, isExpired: false, blocked: false };
+}
+
+function isSapUserLifecycleBlocked(dirRow, now = new Date()) {
+  if (!dirRow) return false;
+  const status = String(dirRow.directoryStatus || '').trim().toUpperCase();
+  if (dirRow.existsInSap === false || BLOCKED_DIRECTORY_STATUSES.has(status)) {
+    return true;
+  }
+  if (dirRow.lifecycleVerified === true) {
+    if (dirRow.isLocked === true || Number(dirRow.uflag) !== 0) return true;
+    const cleanType = String(dirRow.userType || '').trim().toUpperCase();
+    if (cleanType && cleanType !== 'A') return true;
+    if (!isUserValidityActive(dirRow.validFrom, dirRow.validTo, now)) return true;
+  }
+  return false;
+}
+
+function _resolveDefaultSyncRoles(env = process.env) {
+  const strictRaw = String(env.APP_STRICT_SAP_ROLES || '').trim().toLowerCase();
+  if (strictRaw !== 'false') {
+    return [];
+  }
+  try {
+    return parseDefaultRoles(env);
+  } catch {
+    return [];
+  }
 }
 
 function _extractMatchingAgrMetadata(validEntries, roleMap, targetRole) {
@@ -86,11 +194,49 @@ function _extractMatchingAgrMetadata(validEntries, roleMap, targetRole) {
   };
 }
 
+function _deriveDesiredSapScopes({ validEntries = [], roleMap = {}, agrScopeMap = null, snapshotScopes = {} } = {}, now = new Date()) {
+  const plants = new Set();
+  const warehouses = new Set();
+
+  for (const entry of validEntries || []) {
+    if (!isRoleAssignmentValidToday(entry, now)) continue;
+    const agrName = String((typeof entry === 'string' ? entry : entry && entry.name) || '').trim().toUpperCase();
+    if (!agrName) continue;
+    const mapped = roleMap[agrName] || [];
+    const safeMapped = Array.isArray(mapped) ? mapped.filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r)) : [];
+    if (safeMapped.length === 0) continue;
+
+    let roleScope = null;
+    if (agrScopeMap instanceof Map && agrScopeMap.has(agrName)) {
+      roleScope = agrScopeMap.get(agrName);
+    } else if (agrScopeMap && typeof agrScopeMap === 'object' && !(agrScopeMap instanceof Map) && agrScopeMap[agrName]) {
+      roleScope = agrScopeMap[agrName];
+    } else if (snapshotScopes && snapshotScopes[agrName]) {
+      roleScope = snapshotScopes[agrName];
+    }
+    if (!roleScope) continue;
+    for (const p of roleScope.plants || []) {
+      const clean = String(p || '').trim().toUpperCase();
+      if (clean) plants.add(clean);
+    }
+    for (const w of roleScope.warehouses || []) {
+      const clean = String(w || '').trim().toUpperCase();
+      if (clean) warehouses.add(clean);
+    }
+  }
+
+  const collapse = (set) => (set.has('*') ? ['*'] : [...set].sort());
+  const out = [];
+  for (const code of collapse(plants)) out.push({ dimension: 'PLANT', code });
+  for (const code of collapse(warehouses)) out.push({ dimension: 'WAREHOUSE', code });
+  return out;
+}
+
 async function _safeAudit(auditFn, event, db) {
   try {
     await (auditFn || recordAuditEvent)(event, { db });
   } catch {
-    // Best-effort audit logging so login/startup does not fail on audit write lock.
+    // Best-effort audit logging so login/sync does not fail on audit write lock.
   }
 }
 
@@ -101,17 +247,93 @@ async function _runPrivileged(db, fn) {
   return fn(db);
 }
 
-function _hasUserRoleModel(db) {
+function _hasEntity(db, entityName) {
   const defs = (db && db.model && db.model.definitions) || (cds.model && cds.model.definitions);
-  return Boolean(defs && defs[`${NS}.UserRole`] && defs[`${NS}.Role`]);
+  return Boolean(defs && defs[entityName]);
 }
 
 async function _activeDbRoleSetFromRunner(runner, dbForKind = runner) {
   const { SELECT } = cds.ql;
-  const rows = dbForKind && dbForKind.kind === 'sqlite' && !_hasUserRoleModel(dbForKind)
+  const rows = dbForKind && dbForKind.kind === 'sqlite' && !_hasEntity(dbForKind, `${NS}.Role`)
     ? await runner.run('SELECT code FROM saps4hana_authorization_Role')
     : await runner.run(SELECT.from(`${NS}.Role`).columns('code'));
   return new Set((rows || []).map((r) => r && r.code).filter(Boolean));
+}
+
+async function readSapUserDirectoryEntry(db, principalId) {
+  const cleanId = normalizePrincipalId(principalId);
+  if (!db || typeof db.run !== 'function' || !cleanId) return null;
+  const { SELECT } = cds.ql;
+  return _runPrivileged(db, async (runner) => {
+    if (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)) {
+      const rows = await runner.run(
+        'SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE principalId = ? LIMIT 1',
+        [cleanId]
+      );
+      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    }
+    return runner.run(SELECT.one.from(`${NS}.SapUserDirectory`).where({ principalId: cleanId }));
+  });
+}
+
+async function _upsertDirectoryRow(runner, db, entry) {
+  const { SELECT, INSERT, UPDATE } = cds.ql;
+  const existing = db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)
+    ? ((await runner.run('SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE principalId = ? LIMIT 1', [entry.principalId])) || [])[0]
+    : await runner.run(SELECT.one.from(`${NS}.SapUserDirectory`).where({ principalId: entry.principalId }));
+
+  if (!existing) {
+    await runner.run(INSERT.into(`${NS}.SapUserDirectory`).entries(entry));
+    return { previousStatus: null, nextStatus: entry.directoryStatus, changed: true };
+  }
+
+  // If HTTP partial sync lacks lifecycle fields, preserve known verified RFC/Auth lock or expiry status.
+  const merged = { ...entry };
+  if (!entry.lifecycleVerified && existing.lifecycleVerified) {
+    merged.userType = existing.userType;
+    merged.uflag = existing.uflag;
+    merged.isLocked = existing.isLocked;
+    merged.validFrom = existing.validFrom;
+    merged.validTo = existing.validTo;
+    merged.isExpired = existing.isExpired;
+    merged.lifecycleVerified = true;
+    merged.directoryStatus = evaluateDirectoryStatus({
+      existsInSap: entry.existsInSap,
+      lifecycleVerified: true,
+      userType: existing.userType,
+      uflag: existing.uflag,
+      isLocked: existing.isLocked,
+      validFrom: existing.validFrom,
+      validTo: existing.validTo
+    }).directoryStatus;
+  }
+
+  await runner.run(
+    UPDATE(`${NS}.SapUserDirectory`).set({
+      username: merged.username,
+      fullName: merged.fullName || existing.fullName || '',
+      userType: merged.userType,
+      uflag: merged.uflag,
+      isLocked: merged.isLocked,
+      validFrom: merged.validFrom,
+      validTo: merged.validTo,
+      isExpired: merged.isExpired,
+      existsInSap: merged.existsInSap,
+      directoryStatus: merged.directoryStatus,
+      lifecycleVerified: merged.lifecycleVerified,
+      sapSystemId: merged.sapSystemId,
+      sapClient: merged.sapClient,
+      lastSapModDate: merged.lastSapModDate || existing.lastSapModDate || '',
+      syncSource: merged.syncSource,
+      lastSyncedAt: merged.lastSyncedAt
+    }).where({ principalId: entry.principalId })
+  );
+
+  return {
+    previousStatus: existing.directoryStatus,
+    nextStatus: merged.directoryStatus,
+    changed: existing.directoryStatus !== merged.directoryStatus
+  };
 }
 
 /**
@@ -199,6 +421,181 @@ async function seedConfiguredLocalUserRoles({
   });
 }
 
+async function _syncRolesInRunner(runner, db, {
+  cleanPrincipal,
+  validEntries = [],
+  roleMap = {},
+  mappedRoles = [],
+  defaultRoles = [],
+  sapSystemId = '',
+  sapClient = '',
+  sapLookupSucceeded = false,
+  accountBlocked = false,
+  blockReason = '',
+  cache = null,
+  audit = recordAuditEvent,
+  now = new Date()
+}) {
+  const { SELECT, INSERT, UPDATE } = cds.ql;
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const nowIso = nowDate.toISOString();
+  const normSid = _normalizeSapSystemId(sapSystemId);
+  const normClient = _normalizeSapClient(sapClient);
+  const validDbRoles = await _activeDbRoleSetFromRunner(runner, db);
+
+  const safeMapped = accountBlocked
+    ? []
+    : [...new Set((mappedRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && validDbRoles.has(r)))];
+  const safeDefaults = accountBlocked
+    ? []
+    : [...new Set((defaultRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && validDbRoles.has(r)))];
+
+  const existingRows = await runner.run(SELECT.from(`${NS}.UserRole`).where({ principalId: cleanPrincipal })) || [];
+  const manualActiveRoles = new Set();
+  const manualRevokedRoles = new Set();
+  const syncActiveByRole = new Map();
+  const syncInactiveByRole = new Map();
+
+  for (const row of existingRows) {
+    if (!row || !row.role_code) continue;
+    const isManual = String(row.source || ASSIGNMENT_SOURCES.MANUAL).toUpperCase() === ASSIGNMENT_SOURCES.MANUAL;
+    const isActive = String(row.status || '').toUpperCase() === ASSIGNMENT_STATUSES.ACTIVE;
+    const isManuallyRevoked = String(row.status || '').toUpperCase() === ASSIGNMENT_STATUSES.REVOKED &&
+      Boolean(row.revokedBy) && row.revokedBy !== ASSIGNMENT_SOURCES.SAP_SYNC;
+
+    if (isManuallyRevoked) manualRevokedRoles.add(row.role_code);
+    if (isManual) {
+      if (isActive && isAssignmentEffective(row, nowDate)) manualActiveRoles.add(row.role_code);
+      continue;
+    }
+    if (isActive) {
+      syncActiveByRole.set(row.role_code, row);
+    } else if (!syncInactiveByRole.has(row.role_code)) {
+      syncInactiveByRole.set(row.role_code, row);
+    }
+  }
+
+  let desiredSyncRoles = [];
+  if (accountBlocked) {
+    desiredSyncRoles = [];
+  } else if (sapLookupSucceeded) {
+    desiredSyncRoles = safeMapped.length > 0
+      ? safeMapped
+      : (manualActiveRoles.size === 0 ? safeDefaults : []);
+  } else if (manualActiveRoles.size === 0 && syncActiveByRole.size === 0) {
+    desiredSyncRoles = safeDefaults;
+  } else {
+    desiredSyncRoles = [...syncActiveByRole.keys()];
+  }
+
+  const desiredSet = new Set(desiredSyncRoles);
+  const granted = [];
+  const revoked = [];
+  const keptManual = [...manualActiveRoles];
+
+  for (const roleCode of desiredSyncRoles) {
+    if (manualActiveRoles.has(roleCode) || manualRevokedRoles.has(roleCode)) continue;
+    const agrMeta = _extractMatchingAgrMetadata(validEntries, roleMap, roleCode);
+    const activeSync = syncActiveByRole.get(roleCode);
+    const inactiveSync = syncInactiveByRole.get(roleCode);
+
+    if (activeSync) {
+      await runner.run(
+        UPDATE(`${NS}.UserRole`).set({
+          externalRoleName: agrMeta.externalRoleName,
+          sapSystemId: normSid,
+          sapClient: normClient,
+          validFrom: agrMeta.validFrom,
+          validTo: agrMeta.validTo,
+          lastSyncedAt: nowIso
+        }).where({ id: activeSync.id })
+      );
+    } else if (inactiveSync && (!inactiveSync.revokedBy || inactiveSync.revokedBy === ASSIGNMENT_SOURCES.SAP_SYNC)) {
+      await runner.run(
+        UPDATE(`${NS}.UserRole`).set({
+          externalRoleName: agrMeta.externalRoleName,
+          sapSystemId: normSid,
+          sapClient: normClient,
+          status: ASSIGNMENT_STATUSES.ACTIVE,
+          validFrom: agrMeta.validFrom,
+          validTo: agrMeta.validTo,
+          grantedAt: nowIso,
+          grantedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
+          grantReason: 'Synchronized from SAP PFCG',
+          revokedAt: null,
+          revokedBy: null,
+          revokeReason: null,
+          lastSyncedAt: nowIso
+        }).where({ id: inactiveSync.id })
+      );
+      granted.push(roleCode);
+    } else if (!inactiveSync) {
+      await runner.run(
+        INSERT.into(`${NS}.UserRole`).entries({
+          id: _uuid(),
+          principalId: cleanPrincipal,
+          role_code: roleCode,
+          externalRoleName: agrMeta.externalRoleName,
+          source: ASSIGNMENT_SOURCES.SAP_SYNC,
+          sapSystemId: normSid,
+          sapClient: normClient,
+          status: ASSIGNMENT_STATUSES.ACTIVE,
+          validFrom: agrMeta.validFrom,
+          validTo: agrMeta.validTo,
+          grantedAt: nowIso,
+          grantedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
+          grantReason: 'Synchronized from SAP PFCG',
+          revokedAt: null,
+          revokedBy: null,
+          revokeReason: null,
+          lastSyncedAt: nowIso
+        })
+      );
+      granted.push(roleCode);
+    }
+  }
+
+  if (sapLookupSucceeded || accountBlocked) {
+    const revokeReason = accountBlocked
+      ? (blockReason || 'SAP account locked, expired, non-dialog, or deleted')
+      : 'Role no longer assigned via SAP PFCG';
+    for (const [roleCode, row] of syncActiveByRole.entries()) {
+      if (desiredSet.has(roleCode)) continue;
+      await runner.run(
+        UPDATE(`${NS}.UserRole`).set({
+          status: ASSIGNMENT_STATUSES.REVOKED,
+          revokedAt: nowIso,
+          revokedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
+          revokeReason,
+          lastSyncedAt: nowIso
+        }).where({ id: row.id })
+      );
+      revoked.push(roleCode);
+    }
+  }
+
+  if (cache && (granted.length > 0 || revoked.length > 0 || accountBlocked)) {
+    cache.invalidatePrincipal(cleanPrincipal);
+  }
+  if (granted.length > 0 || revoked.length > 0) {
+    await _safeAudit(audit, {
+      channel: 'admin',
+      eventType: 'role_change',
+      principalId: cleanPrincipal,
+      actor: ASSIGNMENT_SOURCES.SAP_SYNC,
+      resource: 'AuthorizationService.sapSyncUserRoles',
+      operation: 'execute',
+      decision: 'ALLOW',
+      legacyDecision: 'ALLOW',
+      matched: true,
+      reason: accountBlocked ? 'SAP_ACCOUNT_LIFECYCLE_REVOKE' : 'SAP_PFCG_USER_ROLE_SYNC',
+      details: { principalId: cleanPrincipal, sapSystemId: normSid, sapClient: normClient, granted, revoked }
+    }, runner);
+  }
+
+  return { granted, revoked, keptManual };
+}
+
 /**
  * Synchronizes non-privileged SAP PFCG roles (`SAP_SYNC`) into `UserRole` for a signing-in SAP user,
  * preserving manual `ACTIVE` assignments and manual revocations (`revokedBy !== 'SAP_SYNC'`).
@@ -209,10 +606,12 @@ async function syncSapRolesToUserRoles({
   validEntries = [],
   roleMap = {},
   mappedRoles = [],
-  defaultRoles = ['Viewer'],
+  defaultRoles = [],
   sapSystemId = '',
   sapClient = '',
   sapLookupSucceeded = false,
+  accountBlocked = false,
+  blockReason = '',
   cache = null,
   audit = recordAuditEvent,
   now = new Date()
@@ -221,161 +620,630 @@ async function syncSapRolesToUserRoles({
   if (!db || typeof db.run !== 'function' || !cleanPrincipal) {
     return { granted: [], revoked: [], keptManual: [] };
   }
+  return _runPrivileged(db, (runner) =>
+    _syncRolesInRunner(runner, db, {
+      cleanPrincipal,
+      validEntries,
+      roleMap,
+      mappedRoles,
+      defaultRoles,
+      sapSystemId,
+      sapClient,
+      sapLookupSucceeded,
+      accountBlocked,
+      blockReason,
+      cache,
+      audit,
+      now
+    })
+  );
+}
 
-  return _runPrivileged(db, async (runner) => {
-    const { SELECT, INSERT, UPDATE } = cds.ql;
-    const nowDate = now instanceof Date ? now : new Date(now);
-    const nowIso = nowDate.toISOString();
-    const normSid = _normalizeSapSystemId(sapSystemId);
-    const normClient = _normalizeSapClient(sapClient);
-    const validDbRoles = await _activeDbRoleSetFromRunner(runner, db);
+async function _syncScopesInRunner(runner, db, {
+  cleanPrincipal,
+  desiredScopes = [],
+  sapSystemId = '',
+  sapClient = '',
+  scopeLookupSucceeded = false,
+  accountBlocked = false,
+  blockReason = '',
+  cache = null,
+  audit = recordAuditEvent,
+  now = new Date()
+}) {
+  const { SELECT, INSERT, UPDATE } = cds.ql;
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const nowIso = nowDate.toISOString();
+  const normSid = _normalizeSapSystemId(sapSystemId);
+  const normClient = _normalizeSapClient(sapClient);
 
-    const safeMapped = [...new Set((mappedRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && validDbRoles.has(r)))];
-    const safeDefaults = [...new Set((defaultRoles || []).filter((r) => NON_PRIVILEGED_SYNC_ROLES.has(r) && validDbRoles.has(r)))];
+  const existingRows = await runner.run(SELECT.from(`${NS}.UserScope`).where({ principalId: cleanPrincipal })) || [];
+  const manualActiveByKey = new Set();
+  const manualRevokedByKey = new Set();
+  const syncActiveByKey = new Map();
+  const syncInactiveByKey = new Map();
 
-    const existingRows = await runner.run(SELECT.from(`${NS}.UserRole`).where({ principalId: cleanPrincipal })) || [];
-    const manualActiveRoles = new Set();
-    const manualRevokedRoles = new Set();
-    const syncActiveByRole = new Map();
-    const syncInactiveByRole = new Map();
+  for (const row of existingRows) {
+    if (!row || !row.dimension || !row.code) continue;
+    const key = `${String(row.dimension).toUpperCase()}:${String(row.code).toUpperCase()}`;
+    const isManual = String(row.source || ASSIGNMENT_SOURCES.MANUAL).toUpperCase() === ASSIGNMENT_SOURCES.MANUAL;
+    const isActive = String(row.status || '').toUpperCase() === ASSIGNMENT_STATUSES.ACTIVE;
+    const isManuallyRevoked = String(row.status || '').toUpperCase() === ASSIGNMENT_STATUSES.REVOKED &&
+      Boolean(row.revokedBy) && row.revokedBy !== ASSIGNMENT_SOURCES.SAP_SYNC;
 
-    for (const row of existingRows) {
-      if (!row || !row.role_code) continue;
-      const isManual = String(row.source || ASSIGNMENT_SOURCES.MANUAL).toUpperCase() === ASSIGNMENT_SOURCES.MANUAL;
-      const isActive = String(row.status || '').toUpperCase() === ASSIGNMENT_STATUSES.ACTIVE;
-      const isManuallyRevoked = String(row.status || '').toUpperCase() === ASSIGNMENT_STATUSES.REVOKED &&
-        Boolean(row.revokedBy) && row.revokedBy !== ASSIGNMENT_SOURCES.SAP_SYNC;
-
-      if (isManuallyRevoked) {
-        manualRevokedRoles.add(row.role_code);
-      }
-      if (isManual) {
-        if (isActive && isAssignmentEffective(row, nowDate)) manualActiveRoles.add(row.role_code);
-        continue;
-      }
-      if (isActive) {
-        syncActiveByRole.set(row.role_code, row);
-      } else if (!syncInactiveByRole.has(row.role_code)) {
-        syncInactiveByRole.set(row.role_code, row);
-      }
+    if (isManuallyRevoked) manualRevokedByKey.add(key);
+    if (isManual) {
+      if (isActive && isAssignmentEffective(row, nowDate)) manualActiveByKey.add(key);
+      continue;
     }
+    if (isActive) {
+      syncActiveByKey.set(key, row);
+    } else if (!syncInactiveByKey.has(key)) {
+      syncInactiveByKey.set(key, row);
+    }
+  }
 
-    let desiredSyncRoles = [];
-    if (sapLookupSucceeded) {
-      desiredSyncRoles = safeMapped.length > 0
-        ? safeMapped
-        : (manualActiveRoles.size === 0 ? safeDefaults : []);
-    } else if (manualActiveRoles.size === 0 && syncActiveByRole.size === 0) {
-      desiredSyncRoles = safeDefaults;
+  const effectiveDesired = accountBlocked
+    ? []
+    : (scopeLookupSucceeded ? desiredScopes : [...syncActiveByKey.keys()].map((k) => {
+        const [dimension, code] = k.split(':');
+        return { dimension, code };
+      }));
+
+  const desiredSet = new Set();
+  const granted = [];
+  const revoked = [];
+
+  for (const s of effectiveDesired) {
+    const dimension = String(s.dimension || '').trim().toUpperCase();
+    const code = String(s.code || '').trim().toUpperCase();
+    if (!dimension || !code) continue;
+    const key = `${dimension}:${code}`;
+    desiredSet.add(key);
+    if (manualActiveByKey.has(key) || manualRevokedByKey.has(key)) continue;
+
+    const activeSync = syncActiveByKey.get(key);
+    const inactiveSync = syncInactiveByKey.get(key);
+    if (activeSync) {
+      await runner.run(
+        UPDATE(`${NS}.UserScope`).set({
+          sapSystemId: normSid,
+          sapClient: normClient,
+          lastSyncedAt: nowIso
+        }).where({ id: activeSync.id })
+      );
+    } else if (inactiveSync && (!inactiveSync.revokedBy || inactiveSync.revokedBy === ASSIGNMENT_SOURCES.SAP_SYNC)) {
+      await runner.run(
+        UPDATE(`${NS}.UserScope`).set({
+          sapSystemId: normSid,
+          sapClient: normClient,
+          status: ASSIGNMENT_STATUSES.ACTIVE,
+          grantedAt: nowIso,
+          grantedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
+          grantReason: 'Synchronized from SAP AGR_1252',
+          revokedAt: null,
+          revokedBy: null,
+          revokeReason: null,
+          lastSyncedAt: nowIso
+        }).where({ id: inactiveSync.id })
+      );
+      granted.push(key);
+    } else if (!inactiveSync) {
+      await runner.run(
+        INSERT.into(`${NS}.UserScope`).entries({
+          id: _uuid(),
+          principalId: cleanPrincipal,
+          dimension,
+          code,
+          source: ASSIGNMENT_SOURCES.SAP_SYNC,
+          sapSystemId: normSid,
+          sapClient: normClient,
+          status: ASSIGNMENT_STATUSES.ACTIVE,
+          validFrom: null,
+          validTo: null,
+          grantedAt: nowIso,
+          grantedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
+          grantReason: 'Synchronized from SAP AGR_1252',
+          revokedAt: null,
+          revokedBy: null,
+          revokeReason: null,
+          lastSyncedAt: nowIso
+        })
+      );
+      granted.push(key);
+    }
+  }
+
+  if (scopeLookupSucceeded || accountBlocked) {
+    const revokeReason = accountBlocked
+      ? (blockReason || 'SAP account locked, expired, non-dialog, or deleted')
+      : 'Organizational scope no longer assigned in SAP';
+    for (const [key, row] of syncActiveByKey.entries()) {
+      if (desiredSet.has(key)) continue;
+      await runner.run(
+        UPDATE(`${NS}.UserScope`).set({
+          status: ASSIGNMENT_STATUSES.REVOKED,
+          revokedAt: nowIso,
+          revokedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
+          revokeReason,
+          lastSyncedAt: nowIso
+        }).where({ id: row.id })
+      );
+      revoked.push(key);
+    }
+  }
+
+  if (cache && (granted.length > 0 || revoked.length > 0)) {
+    cache.invalidatePrincipal(cleanPrincipal);
+  }
+  if (granted.length > 0 || revoked.length > 0) {
+    await _safeAudit(audit, {
+      channel: 'admin',
+      eventType: 'policy_change',
+      principalId: cleanPrincipal,
+      actor: ASSIGNMENT_SOURCES.SAP_SYNC,
+      resource: 'AuthorizationService.sapSyncUserScopes',
+      operation: 'execute',
+      decision: 'ALLOW',
+      legacyDecision: 'ALLOW',
+      matched: true,
+      reason: 'SAP_AGR1252_USER_SCOPE_SYNC',
+      details: { principalId: cleanPrincipal, sapSystemId: normSid, sapClient: normClient, granted, revoked }
+    }, runner);
+  }
+
+  return { granted, revoked };
+}
+
+async function syncSapScopesToUserScopes({
+  db = cds.db,
+  principalId,
+  validEntries = [],
+  roleMap = {},
+  agrScopeMap = null,
+  snapshotScopes = {},
+  sapSystemId = '',
+  sapClient = '',
+  scopeLookupSucceeded = false,
+  accountBlocked = false,
+  blockReason = '',
+  cache = null,
+  audit = recordAuditEvent,
+  now = new Date()
+} = {}) {
+  const cleanPrincipal = normalizePrincipalId(principalId);
+  if (!db || typeof db.run !== 'function' || !cleanPrincipal) {
+    return { granted: [], revoked: [] };
+  }
+  const desiredScopes = _deriveDesiredSapScopes({ validEntries, roleMap, agrScopeMap, snapshotScopes }, now);
+  return _runPrivileged(db, (runner) =>
+    _syncScopesInRunner(runner, db, {
+      cleanPrincipal,
+      desiredScopes,
+      sapSystemId,
+      sapClient,
+      scopeLookupSucceeded,
+      accountBlocked,
+      blockReason,
+      cache,
+      audit,
+      now
+    })
+  );
+}
+
+async function _readSyncState(runner, db) {
+  const { SELECT } = cds.ql;
+  if (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapSyncState`)) {
+    const rows = await runner.run('SELECT * FROM saps4hana_authorization_SapSyncState WHERE id = ? LIMIT 1', [SYNC_STATE_ID]);
+    return Array.isArray(rows) && rows[0] ? rows[0] : null;
+  }
+  return runner.run(SELECT.one.from(`${NS}.SapSyncState`).where({ id: SYNC_STATE_ID }));
+}
+
+async function _writeSyncState(runner, db, fields) {
+  const { INSERT, UPDATE } = cds.ql;
+  const existing = await _readSyncState(runner, db);
+  if (!existing) {
+    await runner.run(INSERT.into(`${NS}.SapSyncState`).entries({ id: SYNC_STATE_ID, ...fields }));
+  } else {
+    await runner.run(UPDATE(`${NS}.SapSyncState`).set(fields).where({ id: SYNC_STATE_ID }));
+  }
+}
+
+/**
+ * Performs a full or incremental synchronization of all SAP S/4HANA users, lifecycle state
+ * (locked / expired / non-dialog / deleted), PFCG role mappings, and AGR_1252 org scopes.
+ */
+async function syncAllSapUsersAndRoles({
+  db = cds.db,
+  reader,
+  env = process.env,
+  cache = null,
+  sessionStore = null,
+  audit = recordAuditEvent,
+  mode = 'auto',
+  allowHttpFallback = String(env.SAP_SYNC_ALLOW_HTTP_FALLBACK || '').trim().toLowerCase() !== 'false',
+  fullReconcileIntervalMs = Number(env.SAP_SYNC_FULL_INTERVAL_MS) || 5 * 60 * 1000,
+  now = new Date()
+} = {}) {
+  if (!db || typeof db.run !== 'function') {
+    throw new Error('Authorization database unavailable for SAP synchronization');
+  }
+  if (!reader) {
+    throw new Error('SapAuthorizationReader is required for SAP synchronization');
+  }
+
+  const startMs = Date.now();
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const nowIso = nowDate.toISOString();
+  const normSid = _normalizeSapSystemId(env.S4_SYSTEM_NAME || 'S4_DEV');
+  const normClient = _normalizeSapClient(env.S4_CLIENT || '000');
+  const connUser = normalizePrincipalId(env.S4_USERNAME || '');
+  const defaultRoles = _resolveDefaultSyncRoles(env);
+
+  let roleMap = {};
+  try {
+    roleMap = loadRoleMap(env.ROLE_MAP_PATH || env.APP_ROLE_MAP_FILE || undefined) || {};
+  } catch {
+    roleMap = {};
+  }
+  let snapshotScopes = {};
+  try {
+    snapshotScopes = loadRoleScope(env.APP_ROLE_SCOPE_FILE || undefined) || {};
+  } catch {
+    snapshotScopes = {};
+  }
+
+  const prevState = await _runPrivileged(db, (runner) => _readSyncState(runner, db));
+  const lastFullAtMs = prevState && prevState.lastFullSyncAt ? Date.parse(prevState.lastFullSyncAt) : 0;
+  const forceFull = String(mode || 'auto').toLowerCase() === 'full' ||
+    !prevState ||
+    !prevState.lastCursorAt ||
+    !Number.isFinite(lastFullAtMs) ||
+    (nowDate.getTime() - lastFullAtMs) >= fullReconcileIntervalMs;
+
+  let transport = 'none';
+  let users = [];
+  let rolesByUser = new Map();
+  let agrScopeMap = new Map();
+  let nextCursorAt = (prevState && prevState.lastCursorAt) || '';
+  let nextCursorKey = (prevState && prevState.lastCursorKey) || '';
+  let isFullSnapshot = false;
+  let scopeLookupSucceeded = false;
+
+  try {
+    if (reader.isRfcAvailable()) {
+      const cursor = prevState && prevState.lastCursorAt
+        ? { at: prevState.lastCursorAt, key: prevState.lastCursorKey || '[]' }
+        : null;
+      let deltaRows = [];
+      let deltaByUser = new Map();
+      if (!forceFull && cursor) {
+        deltaRows = await reader.readUserMasterDeltaViaRfc(cursor);
+        for (const row of deltaRows || []) {
+          const uname = normalizePrincipalId(row.username);
+          if (uname) deltaByUser.set(uname, row.lockedAt || '');
+        }
+        const latest = (deltaRows || []).at(-1);
+        if (latest && latest.lockedAt && latest.historyKey) {
+          nextCursorAt = latest.lockedAt;
+          nextCursorKey = latest.historyKey;
+        }
+      }
+
+      if (forceFull || deltaRows.length > 0) {
+        transport = forceFull ? 'rfc_full' : 'rfc_delta';
+        isFullSnapshot = true;
+        users = await reader.readAllUsersViaRfc();
+        rolesByUser = await reader.readUserRolesViaRfc();
+
+        // Advance USH02 cursor on initial/full baseline cleanly when delta wasn't already queried
+        if (forceFull) {
+          try {
+            const baselineRows = await reader.readUserMasterDeltaViaRfc(cursor);
+            for (const row of baselineRows || []) {
+              const uname = normalizePrincipalId(row.username);
+              if (uname) deltaByUser.set(uname, row.lockedAt || '');
+            }
+            const latest = (baselineRows || []).at(-1);
+            if (latest && latest.lockedAt && latest.historyKey) {
+              nextCursorAt = latest.lockedAt;
+              nextCursorKey = latest.historyKey;
+            }
+          } catch {
+            // USH02 watermark advance is best-effort; full USR02 + AGR_USERS still authoritative
+          }
+        }
+
+        const mappedSapRoles = Object.keys(roleMap);
+        if (mappedSapRoles.length > 0) {
+          try {
+            agrScopeMap = await reader.readRoleOrgScopesViaRfc(mappedSapRoles);
+            scopeLookupSucceeded = true;
+          } catch {
+            agrScopeMap = new Map();
+            scopeLookupSucceeded = false;
+          }
+        } else {
+          scopeLookupSucceeded = true;
+        }
+      } else {
+        transport = 'rfc_delta';
+      }
+
+      for (const u of users) {
+        if (deltaByUser.has(u.username)) {
+          u.lastSapModDate = deltaByUser.get(u.username);
+        }
+      }
+    } else if (allowHttpFallback && typeof reader.readAllUsersAndRolesViaHttp === 'function') {
+      transport = 'http_userservice';
+      isFullSnapshot = true;
+      const httpRes = await reader.readAllUsersAndRolesViaHttp();
+      users = httpRes.users || [];
+      rolesByUser = httpRes.rolesByUser || new Map();
+      scopeLookupSucceeded = false; // USERSERVICE does not expose AGR_1252
     } else {
-      // Keep existing SAP_SYNC roles unchanged during temporary RFC failure
-      desiredSyncRoles = [...syncActiveByRole.keys()];
+      throw new Error('No SAP synchronization transport available (node-rfc unavailable and HTTP fallback disabled)');
     }
-
-    const desiredSet = new Set(desiredSyncRoles);
-    const granted = [];
-    const revoked = [];
-    const keptManual = [...manualActiveRoles];
-
-    for (const roleCode of desiredSyncRoles) {
-      if (manualActiveRoles.has(roleCode) || manualRevokedRoles.has(roleCode)) continue;
-      const agrMeta = _extractMatchingAgrMetadata(validEntries, roleMap, roleCode);
-      const activeSync = syncActiveByRole.get(roleCode);
-      const inactiveSync = syncInactiveByRole.get(roleCode);
-
-      if (activeSync) {
-        await runner.run(
-          UPDATE(`${NS}.UserRole`).set({
-            externalRoleName: agrMeta.externalRoleName,
-            sapSystemId: normSid,
-            sapClient: normClient,
-            validFrom: agrMeta.validFrom,
-            validTo: agrMeta.validTo,
-            lastSyncedAt: nowIso
-          }).where({ id: activeSync.id })
-        );
-      } else if (inactiveSync && (!inactiveSync.revokedBy || inactiveSync.revokedBy === ASSIGNMENT_SOURCES.SAP_SYNC)) {
-        await runner.run(
-          UPDATE(`${NS}.UserRole`).set({
-            externalRoleName: agrMeta.externalRoleName,
-            sapSystemId: normSid,
-            sapClient: normClient,
-            status: ASSIGNMENT_STATUSES.ACTIVE,
-            validFrom: agrMeta.validFrom,
-            validTo: agrMeta.validTo,
-            grantedAt: nowIso,
-            grantedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
-            grantReason: 'Synchronized from SAP PFCG at sign-in',
-            revokedAt: null,
-            revokedBy: null,
-            revokeReason: null,
-            lastSyncedAt: nowIso
-          }).where({ id: inactiveSync.id })
-        );
-        granted.push(roleCode);
-      } else if (!inactiveSync) {
-        await runner.run(
-          INSERT.into(`${NS}.UserRole`).entries({
-            id: _uuid(),
-            principalId: cleanPrincipal,
-            role_code: roleCode,
-            externalRoleName: agrMeta.externalRoleName,
-            source: ASSIGNMENT_SOURCES.SAP_SYNC,
-            sapSystemId: normSid,
-            sapClient: normClient,
-            status: ASSIGNMENT_STATUSES.ACTIVE,
-            validFrom: agrMeta.validFrom,
-            validTo: agrMeta.validTo,
-            grantedAt: nowIso,
-            grantedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
-            grantReason: 'Synchronized from SAP PFCG at sign-in',
-            revokedAt: null,
-            revokedBy: null,
-            revokeReason: null,
-            lastSyncedAt: nowIso
-          })
-        );
-        granted.push(roleCode);
-      }
-    }
-
-    if (sapLookupSucceeded) {
-      for (const [roleCode, row] of syncActiveByRole.entries()) {
-        if (desiredSet.has(roleCode)) continue;
-        await runner.run(
-          UPDATE(`${NS}.UserRole`).set({
-            status: ASSIGNMENT_STATUSES.REVOKED,
-            revokedAt: nowIso,
-            revokedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
-            revokeReason: 'Role no longer assigned via SAP PFCG',
-            lastSyncedAt: nowIso
-          }).where({ id: row.id })
-        );
-        revoked.push(roleCode);
-      }
-    }
-
-    if (cache && (granted.length > 0 || revoked.length > 0)) {
-      cache.invalidatePrincipal(cleanPrincipal);
-    }
-    if (granted.length > 0 || revoked.length > 0) {
+  } catch (err) {
+    const consecutiveFailures = (Number(prevState && prevState.consecutiveFailures) || 0) + 1;
+    const delayMs = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * Math.pow(2, Math.max(0, consecutiveFailures - 1)));
+    const nextRetryAt = new Date(nowDate.getTime() + delayMs).toISOString();
+    const safeError = String((err && err.message) || 'SAP synchronization failed').slice(0, 500);
+    await _runPrivileged(db, async (runner) => {
+      await _writeSyncState(runner, db, {
+        lastRunAt: nowIso,
+        lastStatus: 'failed',
+        lastTransport: transport === 'none' ? (prevState?.lastTransport || '') : transport,
+        consecutiveFailures,
+        nextRetryAt,
+        lastError: safeError,
+        durationMs: Date.now() - startMs
+      });
       await _safeAudit(audit, {
         channel: 'admin',
-        eventType: 'role_change',
-        principalId: cleanPrincipal,
+        eventType: 'policy_change',
+        principalId: null,
         actor: ASSIGNMENT_SOURCES.SAP_SYNC,
-        resource: 'AuthorizationService.sapSyncUserRoles',
+        resource: 'AuthorizationService.sapSyncAll',
         operation: 'execute',
-        decision: 'ALLOW',
-        legacyDecision: 'ALLOW',
-        matched: true,
-        reason: 'SAP_PFCG_USER_ROLE_SYNC',
-        details: { principalId: cleanPrincipal, sapSystemId: normSid, sapClient: normClient, granted, revoked }
+        decision: 'DENY',
+        legacyDecision: 'DENY',
+        matched: false,
+        reason: 'SAP_SYNC_FAILED',
+        details: { consecutiveFailures, nextRetryAt, error: safeError }
       }, runner);
+    });
+    throw err;
+  }
+
+  let rolesGranted = 0;
+  let rolesRevoked = 0;
+  let scopesGranted = 0;
+  let scopesRevoked = 0;
+  let usersRevoked = 0;
+  let sessionsEnded = 0;
+
+  await _runPrivileged(db, async (runner) => {
+    const seenPrincipals = new Set();
+
+    for (const userRecord of users) {
+      const principalId = normalizePrincipalId(userRecord.username);
+      if (!principalId) continue;
+      seenPrincipals.add(principalId);
+
+      const isConnUser = Boolean(connUser && principalId === connUser);
+      const effectiveUserType = isConnUser ? 'B' : userRecord.userType;
+      const lifecycle = evaluateDirectoryStatus({
+        existsInSap: true,
+        lifecycleVerified: isConnUser ? true : Boolean(userRecord.lifecycleVerified),
+        userType: effectiveUserType,
+        uflag: userRecord.uflag,
+        isLocked: userRecord.isLocked,
+        validFrom: userRecord.validFrom,
+        validTo: userRecord.validTo
+      }, nowDate);
+
+      const dirRes = await _upsertDirectoryRow(runner, db, {
+        principalId,
+        username: principalId,
+        fullName: String(userRecord.fullName || '').slice(0, 255),
+        userType: effectiveUserType,
+        uflag: Number(userRecord.uflag) || 0,
+        isLocked: lifecycle.isLocked,
+        validFrom: String(userRecord.validFrom || ''),
+        validTo: String(userRecord.validTo || ''),
+        isExpired: lifecycle.isExpired,
+        existsInSap: true,
+        directoryStatus: lifecycle.directoryStatus,
+        lifecycleVerified: isConnUser ? true : Boolean(userRecord.lifecycleVerified),
+        sapSystemId: normSid,
+        sapClient: normClient,
+        lastSapModDate: String(userRecord.lastSapModDate || ''),
+        syncSource: transport.toUpperCase(),
+        lastSyncedAt: nowIso
+      });
+
+      const effectiveBlocked = BLOCKED_DIRECTORY_STATUSES.has(dirRes.nextStatus);
+      if (dirRes.changed && effectiveBlocked) {
+        await _safeAudit(audit, {
+          channel: 'admin',
+          eventType: 'role_change',
+          principalId,
+          actor: ASSIGNMENT_SOURCES.SAP_SYNC,
+          resource: 'AuthorizationService.sapUserLifecycle',
+          operation: 'execute',
+          decision: 'DENY',
+          legacyDecision: 'DENY',
+          matched: true,
+          reason: `SAP_USER_${dirRes.nextStatus}`,
+          details: { principalId, previousStatus: dirRes.previousStatus, nextStatus: dirRes.nextStatus }
+        }, runner);
+      }
+
+      const rawRoles = rolesByUser.get(principalId) || [];
+      const validEntries = rawRoles.filter((entry) => isRoleAssignmentValidToday(entry, nowDate));
+      const agrNames = validEntries.map((entry) => String(entry.name || entry).trim()).filter(Boolean);
+      const mapped = mapRoles(principalId, agrNames, roleMap) || [];
+
+      const roleRes = await _syncRolesInRunner(runner, db, {
+        cleanPrincipal: principalId,
+        validEntries,
+        roleMap,
+        mappedRoles: mapped,
+        defaultRoles,
+        sapSystemId: normSid,
+        sapClient: normClient,
+        sapLookupSucceeded: true,
+        accountBlocked: effectiveBlocked,
+        blockReason: effectiveBlocked ? `SAP directory status is ${dirRes.nextStatus}` : '',
+        cache,
+        audit,
+        now: nowDate
+      });
+      rolesGranted += roleRes.granted.length;
+      rolesRevoked += roleRes.revoked.length;
+
+      const desiredScopes = effectiveBlocked
+        ? []
+        : _deriveDesiredSapScopes({ validEntries, roleMap, agrScopeMap, snapshotScopes }, nowDate);
+      const scopeRes = await _syncScopesInRunner(runner, db, {
+        cleanPrincipal: principalId,
+        desiredScopes,
+        sapSystemId: normSid,
+        sapClient: normClient,
+        scopeLookupSucceeded,
+        accountBlocked: effectiveBlocked,
+        blockReason: effectiveBlocked ? `SAP directory status is ${dirRes.nextStatus}` : '',
+        cache,
+        audit,
+        now: nowDate
+      });
+      scopesGranted += scopeRes.granted.length;
+      scopesRevoked += scopeRes.revoked.length;
+
+      if (effectiveBlocked) {
+        if (roleRes.revoked.length > 0 || scopeRes.revoked.length > 0 || dirRes.changed) {
+          usersRevoked += 1;
+        }
+        if (cache) cache.invalidatePrincipal(principalId);
+        if (sessionStore && typeof sessionStore.destroySessionsForUser === 'function') {
+          sessionsEnded += await sessionStore.destroySessionsForUser(principalId);
+        }
+      }
     }
 
-    return { granted, revoked, keptManual };
+    if (isFullSnapshot) {
+      const existingDirs = db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)
+        ? await runner.run('SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE existsInSap = 1')
+        : await runner.run(cds.ql.SELECT.from(`${NS}.SapUserDirectory`).where({ existsInSap: true }));
+
+      for (const dir of existingDirs || []) {
+        const pid = normalizePrincipalId(dir.principalId);
+        if (!pid || seenPrincipals.has(pid)) continue;
+        await runner.run(
+          cds.ql.UPDATE(`${NS}.SapUserDirectory`).set({
+            existsInSap: false,
+            directoryStatus: 'DELETED',
+            syncSource: transport.toUpperCase(),
+            lastSyncedAt: nowIso
+          }).where({ principalId: pid })
+        );
+        const roleRes = await _syncRolesInRunner(runner, db, {
+          cleanPrincipal: pid,
+          accountBlocked: true,
+          blockReason: 'SAP user deleted or absent from S/4HANA user master',
+          sapSystemId: normSid,
+          sapClient: normClient,
+          sapLookupSucceeded: true,
+          cache,
+          audit,
+          now: nowDate
+        });
+        const scopeRes = await _syncScopesInRunner(runner, db, {
+          cleanPrincipal: pid,
+          accountBlocked: true,
+          blockReason: 'SAP user deleted or absent from S/4HANA user master',
+          sapSystemId: normSid,
+          sapClient: normClient,
+          scopeLookupSucceeded: true,
+          cache,
+          audit,
+          now: nowDate
+        });
+        rolesRevoked += roleRes.revoked.length;
+        scopesRevoked += scopeRes.revoked.length;
+        usersRevoked += 1;
+        if (cache) cache.invalidatePrincipal(pid);
+        if (sessionStore && typeof sessionStore.destroySessionsForUser === 'function') {
+          sessionsEnded += await sessionStore.destroySessionsForUser(pid);
+        }
+      }
+    }
+
+    const durationMs = Date.now() - startMs;
+    const statusLabel = transport === 'http_userservice' ? 'degraded' : 'ok';
+    await _writeSyncState(runner, db, {
+      lastCursorAt: nextCursorAt,
+      lastCursorKey: nextCursorKey,
+      lastRunAt: nowIso,
+      lastSuccessAt: nowIso,
+      lastFullSyncAt: isFullSnapshot ? nowIso : (prevState && prevState.lastFullSyncAt) || nowIso,
+      lastStatus: statusLabel,
+      lastTransport: transport,
+      consecutiveFailures: 0,
+      nextRetryAt: null,
+      lastError: '',
+      usersScanned: users.length,
+      rolesSynced: rolesGranted + rolesRevoked,
+      scopesSynced: scopesGranted + scopesRevoked,
+      revokedUsers: usersRevoked,
+      durationMs
+    });
+
+    await _safeAudit(audit, {
+      channel: 'admin',
+      eventType: 'policy_change',
+      principalId: null,
+      actor: ASSIGNMENT_SOURCES.SAP_SYNC,
+      resource: 'AuthorizationService.sapSyncAll',
+      operation: 'execute',
+      decision: 'ALLOW',
+      legacyDecision: 'ALLOW',
+      matched: true,
+      reason: 'SAP_FULL_DIRECTORY_SYNC',
+      details: {
+        transport,
+        usersScanned: users.length,
+        rolesGranted,
+        rolesRevoked,
+        scopesGranted,
+        scopesRevoked,
+        usersRevoked,
+        sessionsEnded,
+        durationMs
+      }
+    }, runner);
   });
+
+  return {
+    ok: true,
+    mode: isFullSnapshot ? 'full' : 'delta',
+    transport,
+    usersScanned: users.length,
+    rolesGranted,
+    rolesRevoked,
+    scopesGranted,
+    scopesRevoked,
+    usersRevoked,
+    sessionsEnded,
+    durationMs: Date.now() - startMs,
+    message: transport === 'http_userservice'
+      ? `Synced ${users.length} users via HTTP USERSERVICE fallback (RFC unavailable; lock/expiry/AGR_1252 require NW RFC SDK)`
+      : `Synchronized ${users.length} SAP users via ${transport}`
+  };
 }
 
 /**
@@ -387,7 +1255,7 @@ async function readEffectiveUserRoles(db, principalId, cache = null, now = new D
   const { SELECT } = cds.ql;
 
   const loader = async () => _runPrivileged(db, async (runner) => {
-    if (db && db.kind === 'sqlite' && !_hasUserRoleModel(db)) {
+    if (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.UserRole`)) {
       return runner.run(
         'SELECT role_code, status, validFrom, validTo FROM saps4hana_authorization_UserRole WHERE principalId = ? AND status = ?',
         [cleanId, ASSIGNMENT_STATUSES.ACTIVE]
@@ -415,8 +1283,18 @@ async function readEffectiveUserRoles(db, principalId, cache = null, now = new D
 
 module.exports = {
   NON_PRIVILEGED_SYNC_ROLES,
+  BLOCKED_DIRECTORY_STATUSES,
+  SYNC_STATE_ID,
   normalizePrincipalId,
+  isUserValidityActive,
+  evaluateDirectoryStatus,
+  isSapUserLifecycleBlocked,
   seedConfiguredLocalUserRoles,
   syncSapRolesToUserRoles,
-  readEffectiveUserRoles
+  syncSapScopesToUserScopes,
+  syncAllSapUsersAndRoles,
+  readSapUserDirectoryEntry,
+  readEffectiveUserRoles,
+  _deriveDesiredSapScopes,
+  _resolveDefaultSyncRoles
 };

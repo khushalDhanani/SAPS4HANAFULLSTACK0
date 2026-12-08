@@ -81,6 +81,7 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
     const { DELETE } = cds.ql;
     await cds.db.run(DELETE.from(`${NS}.UserRole`).where({ principalId: 'LOCAL_USER_1' }));
     await cds.db.run(DELETE.from(`${NS}.UserScope`).where({ principalId: 'LOCAL_USER_1' }));
+    await cds.db.run(DELETE.from(`${NS}.SapUserDirectory`).where({ principalId: 'LOCAL_USER_1' }));
     await cds.db.run(DELETE.from(`${NS}.AuthorizationChangeRequest`).where({ targetPrincipalId: 'LOCAL_USER_1' }));
     resetSharedAuthorizationCache();
   });
@@ -174,5 +175,53 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
 
     const infoAfterApproval = await axios.get('/odata/v4/auth/getUserInfo()', userAuth);
     expect(infoAfterApproval.data.scopes).toEqual(['$XSAPPNAME.Admin', '$XSAPPNAME.SapLogsReader', '$XSAPPNAME.WarehouseClerk']);
+  });
+
+  test('immediately blocks active sessions server-side when SapUserDirectory marks user LOCKED, and gates triggerSapSync to SecurityAdmin', async () => {
+    const sec1 = bearerFor('SEC_ADMIN_1', ['SecurityAdmin']);
+    const bizAdmin = bearerFor('LOCAL_USER_1', ['BusinessAdmin']);
+    const userAuth = bearerFor('LOCAL_USER_1', ['Viewer']);
+
+    await axios.post('/odata/v4/authorization/assignUserRole', { principalId: 'LOCAL_USER_1', roleCode: 'Viewer' }, sec1);
+    const allowedBeforeLock = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', userAuth);
+    expect(allowedBeforeLock.status).not.toBe(401);
+    expect(allowedBeforeLock.status).not.toBe(403);
+
+    // Non-SecurityAdmin cannot triggerSapSync
+    const forbiddenSync = await axios.post('/odata/v4/authorization/triggerSapSync', { mode: 'full' }, bizAdmin);
+    expect(forbiddenSync.status).toBe(403);
+
+    // SecurityAuditor / BusinessAdmin / SecurityAdmin can read SapUsers & SapSyncStates
+    const sapUsersResp = await axios.get('/odata/v4/authorization/SapUsers', sec1);
+    expect(sapUsersResp.status).toBe(200);
+    const syncStateResp = await axios.get('/odata/v4/authorization/SapSyncStates', sec1);
+    expect(syncStateResp.status).toBe(200);
+
+    // Mark LOCAL_USER_1 as LOCKED in SapUserDirectory -> blocked immediately on next request even with active MANUAL role!
+    await cds.db.run(
+      cds.ql.INSERT.into(`${NS}.SapUserDirectory`).entries({
+        principalId: 'LOCAL_USER_1',
+        username: 'LOCAL_USER_1',
+        userType: 'A',
+        uflag: 64,
+        isLocked: true,
+        existsInSap: true,
+        directoryStatus: 'LOCKED',
+        lifecycleVerified: true,
+        sapSystemId: 'DS4',
+        sapClient: '220',
+        syncSource: 'RFC_FULL',
+        lastSyncedAt: new Date().toISOString()
+      })
+    );
+    resetSharedAuthorizationCache();
+
+    const deniedAfterLock = await axios.get('/odata/v4/purchase-order/getDashboardMetrics()', userAuth);
+    expect(deniedAfterLock.status).toBe(403);
+
+    const userInfoAfterLock = await axios.get('/odata/v4/auth/getUserInfo()', userAuth);
+    expect(userInfoAfterLock.status).toBe(200);
+    expect(userInfoAfterLock.data.authenticated).toBe(false);
+    expect(userInfoAfterLock.data.scopes).toEqual([]);
   });
 });

@@ -6,12 +6,24 @@ const s4Config = require("./common/s4Config");
 const loginThrottle = require("./auth/loginThrottle");
 const {
   resolveAppUser, isAllowAnySapUser, getExplicitAppUserRoles, holdsConfiguredAdmin,
-  parseAppUserRoles, parseAdminUsers, loadUsersFile, parseDefaultRoles
+  parseAppUserRoles, parseAdminUsers, loadUsersFile
 } = require("./auth/appUsers");
-const { loadRoleMap, fetchAndMapRolesDetailed, createRfcFetchDetail } = require("./auth/sapRoleMapper");
+const {
+  loadRoleMap,
+  mapRoles,
+  isRoleAssignmentValidToday,
+  fetchAndMapRolesDetailed,
+  createRfcFetchDetail
+} = require("./auth/sapRoleMapper");
 const { userRoleAssignmentsEnforced, prepareAuthorizationDatabase } = require("./auth/authorization/capEnforcer");
 const { getSharedAuthorizationCache } = require("./auth/authorization/authorizationCache");
-const { normalizePrincipalId, syncSapRolesToUserRoles, readEffectiveUserRoles } = require("./authorization/userRoleSync");
+const {
+  normalizePrincipalId,
+  syncSapRolesToUserRoles,
+  syncSapScopesToUserScopes,
+  readEffectiveUserRoles,
+  _resolveDefaultSyncRoles
+} = require("./authorization/userRoleSync");
 const sapSessionStore = require("./auth/sapSessionStore");
 const sessionCookie = require("./auth/sessionCookie");
 const LOG = require("./common/logger")("auth");
@@ -94,10 +106,12 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
 
   async _handleGetUserInfo(req) {
     const user = req.user;
-    if (!user || user._is_anonymous) {
+    if (!user || user._is_anonymous || user._sapLifecycleBlocked) {
       return {
         authenticated: false,
-        message: "Unauthenticated",
+        message: user && user._sapLifecycleBlocked
+          ? `SAP account status '${user._sapLifecycleBlocked}' prevents access.`
+          : "Unauthenticated",
         username: "",
         avatarInitials: "",
         system: "",
@@ -363,24 +377,46 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         } catch {
           loadedMap = null;
         }
-        let defaultRoles = ["Viewer"];
-        try {
-          defaultRoles = parseDefaultRoles(process.env);
-        } catch {
-          defaultRoles = ["Viewer"];
-        }
+        const defaultRoles = _resolveDefaultSyncRoles(process.env);
+        const validSapEntries = ((sapDetail && sapDetail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
+        const agrNames = validSapEntries
+          .map((r) => String((typeof r === "string" ? r : r && r.name) || "").trim())
+          .filter(Boolean);
+        const strictMappedRoles = sapLookupSucceeded
+          ? (mapRoles(principalId, agrNames, loadedMap || {}) || [])
+          : aRoles;
         await syncSapRolesToUserRoles({
           db,
           principalId,
-          validEntries: (sapDetail && sapDetail.roles) || [],
+          validEntries: validSapEntries,
           roleMap: loadedMap || {},
-          mappedRoles: aRoles,
+          mappedRoles: strictMappedRoles,
           defaultRoles,
           sapSystemId: process.env.S4_SYSTEM_NAME || "",
           sapClient: authResult.client || process.env.S4_CLIENT || "",
           sapLookupSucceeded,
           cache
         });
+        if (sapLookupSucceeded && loadedMap) {
+          let snapshotScopes = {};
+          try {
+            const { loadRoleScope } = require("./auth/roleScope");
+            snapshotScopes = loadRoleScope(process.env.APP_ROLE_SCOPE_FILE || undefined) || {};
+          } catch {
+            snapshotScopes = {};
+          }
+          await syncSapScopesToUserScopes({
+            db,
+            principalId,
+            validEntries: validSapEntries,
+            roleMap: loadedMap,
+            snapshotScopes,
+            sapSystemId: process.env.S4_SYSTEM_NAME || "",
+            sapClient: authResult.client || process.env.S4_CLIENT || "",
+            scopeLookupSucceeded: true,
+            cache
+          });
+        }
       }
       const dbRoles = await readEffectiveUserRoles(db, principalId, cache);
       aRoles = [...dbRoles];

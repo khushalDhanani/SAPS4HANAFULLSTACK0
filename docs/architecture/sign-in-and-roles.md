@@ -223,3 +223,5 @@ an OData service they are not authorized for shows SAP's 403 there.
 The password is sent to SAP, and kept for the session, exactly as typed: leading or trailing spaces are never
 trimmed, because SAP decides whether they belong to the password. Only an empty or all-blank password is refused
 without asking SAP.
+
+> **Scheduled database synchronization (`NODE_ENV=development` / DB mode):** see [sap-user-role-sync.md](sap-user-role-sync.md) for scheduled/incremental `USR02`/`USH02`/`AGR_USERS`/`AGR_1252` (and HTTP `USERSERVICE` fallback) synchronization, strict zero-default role handling (`APP_STRICT_SAP_ROLES`), and automatic session revocation on SAP locks/expirations.

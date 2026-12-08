@@ -21,7 +21,12 @@ const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
 const { ensureAuthorizationSqliteSchema } = require('../../authorization/sqliteSchemaBootstrap');
 const { ensureAuthorizationCatalogueSeeded } = require('../../authorization/catalogueSeed');
-const { seedConfiguredLocalUserRoles, readEffectiveUserRoles } = require('../../authorization/userRoleSync');
+const {
+  seedConfiguredLocalUserRoles,
+  readEffectiveUserRoles,
+  readSapUserDirectoryEntry,
+  isSapUserLifecycleBlocked
+} = require('../../authorization/userRoleSync');
 const { getSharedAuthorizationCache } = require('./authorizationCache');
 const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./authorizationEngine');
 const { isAssignmentEffective } = require('./policyValidator');
@@ -497,6 +502,11 @@ function _buildDbReaders(db, cache) {
     readUserRoles: async (principalId) => {
       const roles = await readEffectiveUserRoles(db, principalId, cache);
       return _withImpliedRoles(roles);
+    },
+    readSapUserDirectory: async (principalId) => {
+      const cleanId = String(principalId || '').trim().toUpperCase();
+      if (!cleanId) return null;
+      return cache.getOrSet('sap-user-dir', cleanId, 'row', () => readSapUserDirectoryEntry(db, cleanId));
     }
   };
 }
@@ -531,6 +541,15 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   let scopeRoles = [];
   if (roleSource === 'database') {
     if (identity.principalStatus === 'RESOLVED' && identity.principalId) {
+      const dirRow = await readers.readSapUserDirectory(identity.principalId);
+      if (isSapUserLifecycleBlocked(dirRow)) {
+        return {
+          allowed: false,
+          evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
+          reason: `SAP_USER_${String(dirRow.directoryStatus || 'LOCKED').toUpperCase()}`,
+          identity
+        };
+      }
       scopeRoles = await readers.readUserRoles(identity.principalId);
     }
   } else {
@@ -756,11 +775,50 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
 
     const targetDb = options.db || cds.db;
     const targetCache = options.cache || getSharedAuthorizationCache();
+    const nextAttr = req.user.attr && typeof req.user.attr === 'object' ? { ...req.user.attr } : {};
     let effectiveRoles = [];
+    let blockedStatus = null;
     if (targetDb && typeof targetDb.run === 'function') {
       try {
         await prepareAuthorizationDatabase(targetDb);
-        effectiveRoles = _withImpliedRoles(await readEffectiveUserRoles(targetDb, identity.principalId, targetCache));
+        const readers = _buildDbReaders(targetDb, targetCache);
+        const dirRow = await readers.readSapUserDirectory(identity.principalId);
+        if (isSapUserLifecycleBlocked(dirRow)) {
+          blockedStatus = String(dirRow.directoryStatus || 'LOCKED').toUpperCase();
+          effectiveRoles = [];
+          nextAttr.Plant = [];
+          nextAttr.WarehouseNumber = [];
+        } else {
+          effectiveRoles = _withImpliedRoles(await readEffectiveUserRoles(targetDb, identity.principalId, targetCache));
+          if (effectiveRoles.length > 0 && !effectiveRoles.includes('Admin')) {
+            const [roleScopeRows, userScopeRows] = await Promise.all([
+              readers.readRoleScopes(effectiveRoles),
+              readers.readUserScopes(identity.principalId)
+            ]);
+            const allScopeRows = [...(roleScopeRows || []), ...(userScopeRows || [])];
+            const plantSet = new Set();
+            const whSet = new Set();
+            let hasPlantRow = false;
+            let hasWhRow = false;
+            for (const row of allScopeRows) {
+              const dim = String((row && row.dimension) || '').trim().toUpperCase();
+              const code = String((row && row.code) || '').trim().toUpperCase();
+              if (dim === 'PLANT' && code) {
+                hasPlantRow = true;
+                plantSet.add(code);
+              } else if (dim === 'WAREHOUSE' && code) {
+                hasWhRow = true;
+                whSet.add(code);
+              }
+            }
+            if (hasPlantRow) {
+              nextAttr.Plant = plantSet.has('*') ? ['*'] : [...plantSet].sort();
+            }
+            if (hasWhRow) {
+              nextAttr.WarehouseNumber = whSet.has('*') ? ['*'] : [...whSet].sort();
+            }
+          }
+        }
       } catch (err) {
         LOG.warn(`Failed to resolve DB UserRole assignments for '${identity.principalId}': ${err.message}`);
         effectiveRoles = [];
@@ -772,9 +830,10 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
     const dbUser = new cds.User({
       id: req.user.id,
       roles: roleMap,
-      attr: req.user.attr,
+      attr: nextAttr,
       sapSessionId: req.user.sapSessionId
     });
+    if (blockedStatus) dbUser._sapLifecycleBlocked = blockedStatus;
     if (req.user.sapSessionId) dbUser.sapSessionId = req.user.sapSessionId;
     req.user = dbUser;
     req._dbUserRolesApplied = true;

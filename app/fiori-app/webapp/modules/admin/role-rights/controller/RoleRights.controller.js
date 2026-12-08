@@ -58,13 +58,15 @@ sap.ui.define([
             roleScopes: [],
             userScopes: [],
             userRoles: [],
+            sapUsers: [],
+            sapSyncSummary: "",
             policies: [],
             changeRequests: [],
             auditLogsAll: [],
             auditLogs: [],
             matrixAll: [],
             matrix: [],
-            selectedPrincipal: { principalId: "", roles: [], scopes: [] },
+            selectedPrincipal: { principalId: "", directoryStatus: "", fullName: "", roles: [], scopes: [] },
             policyValidation: { valid: true, errors: [] },
             userForm: { principalId: "", roleCode: "" },
             roleForm: { code: "", description: "" },
@@ -272,7 +274,9 @@ sap.ui.define([
                 RoleRightsService.getAuditLogs(100),
                 RoleRightsService.getRoleMatrix(),
                 typeof RoleRightsService.getUserRoles === "function" ? RoleRightsService.getUserRoles() : Promise.resolve([]),
-                typeof RoleRightsService.getChangeRequests === "function" ? RoleRightsService.getChangeRequests(100) : Promise.resolve([])
+                typeof RoleRightsService.getChangeRequests === "function" ? RoleRightsService.getChangeRequests(100) : Promise.resolve([]),
+                typeof RoleRightsService.getSapUsers === "function" ? RoleRightsService.getSapUsers() : Promise.resolve([]),
+                typeof RoleRightsService.getSapSyncStates === "function" ? RoleRightsService.getSapSyncStates() : Promise.resolve([])
             ]).then(function (aRes) {
                 var aRoles = aRes[0] || [];
                 var aModules = aRes[1] || [];
@@ -286,6 +290,8 @@ sap.ui.define([
                 var aMatrix = that.formatMatrixRows(aRes[9] || []);
                 var aUserRoles = aRes[10] || [];
                 var aChangeRequests = aRes[11] || [];
+                var aSapUsers = aRes[12] || [];
+                var aSyncStates = aRes[13] || [];
 
                 oModel.setProperty("/roles", aRoles);
                 oModel.setProperty("/modules", aModules);
@@ -295,6 +301,8 @@ sap.ui.define([
                 oModel.setProperty("/roleScopes", aRoleScopes);
                 oModel.setProperty("/userScopes", aUserScopes);
                 oModel.setProperty("/userRoles", aUserRoles);
+                oModel.setProperty("/sapUsers", aSapUsers);
+                oModel.setProperty("/sapSyncSummary", that._formatSapSyncSummary(aSyncStates[0], aSapUsers.length));
                 oModel.setProperty("/policies", aPolicies);
                 oModel.setProperty("/changeRequests", aChangeRequests);
                 oModel.setProperty("/auditLogsAll", aAuditLogs);
@@ -329,13 +337,23 @@ sap.ui.define([
             if (sVal === "ACTIVE") {
                 return "Success";
             }
-            if (sVal === "REVOKED") {
+            if (sVal === "REVOKED" || sVal === "LOCKED" || sVal === "DELETED") {
                 return "Error";
             }
-            if (sVal === "EXPIRED") {
+            if (sVal === "EXPIRED" || sVal === "NON_DIALOG" || sVal === "HTTP_PARTIAL") {
                 return "Warning";
             }
             return "None";
+        },
+
+        _formatSapSyncSummary: function (oState, nUserCount) {
+            if (!oState) {
+                return nUserCount ? String(nUserCount) + " SAP users synced" : "Not synchronized from SAP yet";
+            }
+            return "Status: " + (oState.lastStatus || "idle") +
+                " | Transport: " + (oState.lastTransport || "-") +
+                " | Users: " + (oState.usersScanned || nUserCount || 0) +
+                " | Last Run: " + (oState.lastRunAt || "-");
         }
     });
 

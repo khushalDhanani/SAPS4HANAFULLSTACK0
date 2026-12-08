@@ -9,6 +9,20 @@
             showIcon="true"
             visible="{= ${roleRightsView>/userRolesEnforced} !== true }"
             class="sapUiSmallMarginBottom" />
+        <Panel headerText="{i18n>roleRightsSapSyncPanelTitle}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Text id="txtSapSyncSummary" text="{roleRightsView>/sapSyncSummary}" />
+                <ToolbarSpacer />
+                <Button
+                    id="btnTriggerSapSync"
+                    text="{i18n>roleRightsBtnSapSync}"
+                    type="Emphasized"
+                    icon="sap-icon://synchronize"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onTriggerSapSync" />
+            </OverflowToolbar>
+        </Panel>
         <Panel headerText="{i18n>roleRightsUsersPanelTitle}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
                 <Label text="{i18n>roleRightsLabelPrincipalId}" />
@@ -55,6 +69,10 @@
                 <OverflowToolbar>
                     <Title text="{i18n>roleRightsPrincipalRolesHeading}" level="H4" />
                     <ToolbarSpacer />
+                    <ObjectStatus
+                        text="{roleRightsView>/selectedPrincipal/directoryStatus}"
+                        state="{path: 'roleRightsView>/selectedPrincipal/directoryStatus', formatter: '.formatAssignmentStatusState'}"
+                        visible="{= !!${roleRightsView>/selectedPrincipal/directoryStatus} }" />
                     <Text text="{roleRightsView>/selectedPrincipal/principalId}" />
                 </OverflowToolbar>
             </headerToolbar>

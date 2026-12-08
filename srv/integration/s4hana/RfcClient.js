@@ -444,8 +444,8 @@ class RfcClient {
   }
 
   /** One function module on its own connection. */
-  call(fm, params = {}) {
-    return this.session((call) => call(fm, params));
+  call(fm, params = {}, options = {}) {
+    return this.session((call) => call(fm, params), options);
   }
 
   /**
@@ -454,7 +454,7 @@ class RfcClient {
    * A field that does not exist in the table fails with AD 718 (TABLE_WITHOUT_DATA).
    * rowCount > 0 caps the rows SAP returns (ROWCOUNT).
    */
-  async readTable(table, fields, where = [], rowCount = 0, rowSkips = 0, getSorted = false) {
+  async readTable(table, fields, where = [], rowCount = 0, rowSkips = 0, getSorted = false, options = {}) {
     const res = await this.call('RFC_READ_TABLE', {
       QUERY_TABLE: table,
       DELIMITER: '|',
@@ -463,7 +463,7 @@ class RfcClient {
       ...(rowCount > 0 ? { ROWCOUNT: rowCount } : {}),
       ...(rowCount > 0 && getSorted ? { GET_SORTED: 'X' } : {}),
       ...(rowSkips > 0 ? { ROWSKIPS: rowSkips } : {})
-    });
+    }, options);
     return (res.DATA || []).map(({ WA }) => {
       const vals = WA.split('|');
       return Object.fromEntries(fields.map((f, i) => [f, (vals[i] || '').trim()]));

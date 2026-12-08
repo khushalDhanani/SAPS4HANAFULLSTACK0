@@ -22,6 +22,8 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     @readonly entity Policies       as projection on auth.AuthorizationPolicy;
     @readonly entity AuditLogs      as projection on auth.AuthorizationAuditLog;
     @readonly entity ChangeRequests as projection on auth.AuthorizationChangeRequest;
+    @readonly entity SapUsers       as projection on auth.SapUserDirectory;
+    @readonly entity SapSyncStates  as projection on auth.SapSyncState;
 
     type ScopeEntry {
         dimension : String;
@@ -162,6 +164,21 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
         message           : String;
     }
 
+    type SapSyncResult {
+        ok             : Boolean;
+        mode           : String;
+        transport      : String;
+        usersScanned   : Integer;
+        rolesGranted   : Integer;
+        rolesRevoked   : Integer;
+        scopesGranted  : Integer;
+        scopesRevoked  : Integer;
+        usersRevoked   : Integer;
+        sessionsEnded  : Integer;
+        durationMs     : Integer;
+        message        : String;
+    }
+
     function getRoleMatrix() returns array of {
         roleCode    : String;
         description : String;
@@ -272,4 +289,6 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     action approveChangeRequest(requestId: UUID, reason: String) returns ChangeRequests;
     @(requires: 'SecurityAdmin')
     action rejectChangeRequest(requestId: UUID, reason: String) returns ChangeRequests;
+    @(requires: 'SecurityAdmin')
+    action triggerSapSync(mode: String) returns SapSyncResult;
 }

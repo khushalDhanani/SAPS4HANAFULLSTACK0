@@ -29,6 +29,7 @@ const {
 } = require('./authorization/role-rights/scopeManagement');
 const { setPolicyMode } = require('./authorization/role-rights/policyManagement');
 const { approveChangeRequest, rejectChangeRequest } = require('./authorization/role-rights/changeApproval');
+const { runSyncCycle } = require('./authorization/sapSyncScheduler');
 
 module.exports = class AuthorizationServiceHandler extends cds.ApplicationService {
   async init() {
@@ -78,8 +79,21 @@ module.exports = class AuthorizationServiceHandler extends cds.ApplicationServic
     this.on('setPolicyMode', (req) => this._setPolicyMode(req, req.data, deps()));
     this.on('approveChangeRequest', (req) => approveChangeRequest(req, req.data, deps()));
     this.on('rejectChangeRequest', (req) => rejectChangeRequest(req, req.data, deps()));
+    this.on('triggerSapSync', (req) => this._triggerSapSync(req, deps()));
 
     return super.init();
+  }
+
+  async _triggerSapSync(req, deps = {}) {
+    const { requireAuthorizedCaller } = require('./authorization/role-rights/sodGuard');
+    await requireAuthorizedCaller(req, { allowBusinessAdmin: false, resource: 'AuthorizationService.triggerSapSync', db: deps.db }, deps);
+    const mode = req.data && req.data.mode ? String(req.data.mode) : 'auto';
+    return runSyncCycle({
+      db: deps.db,
+      cache: deps.cache,
+      mode,
+      respectBackoff: false
+    });
   }
 
   async _setPolicyMode(req, data = {}, deps = {}) {
