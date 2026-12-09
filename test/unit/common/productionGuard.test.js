@@ -2,7 +2,7 @@
 
 const {
   assertDevFlagsOff, assertS4ConnectionConfig, assertLocalAuthSecret, ProductionGuardError,
-  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS
+  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS, isAIChatEnabled
 } = require('../../../srv/common/productionGuard');
 
 describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of the local token issuer)', () => {
@@ -98,6 +98,13 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
   describe('Production with clean env — passes', () => {
     test('does not throw when all dev flags are absent', () => {
       expect(() => assertDevFlagsOff({ NODE_ENV: 'production' })).not.toThrow();
+      expect(isAIChatEnabled({ NODE_ENV: 'production' })).toBe(false);
+      expect(isAIChatEnabled({ NODE_ENV: 'production', AI_ENABLED: 'true' })).toBe(true);
+    });
+
+    test('rejects malformed AI_ENABLED values in production', () => {
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'production', AI_ENABLED: 'yes' })).toThrow(/AI_ENABLED must be either true or false/);
+      expect(isAIChatEnabled({ NODE_ENV: 'production', AI_ENABLED: 'yes' })).toBe(false);
     });
 
     test('does not throw when ENABLE_DEV_TOKEN_ISSUER=false', () => {

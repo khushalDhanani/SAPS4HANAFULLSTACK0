@@ -56,9 +56,21 @@ function currentCacheScope(options = {}) {
  */
 function resolveSapAuth(options = {}) {
   const env = options.env || process.env;
+  const isProd = String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
+  const hasHttpRequest = Boolean(cds.context && cds.context.http && cds.context.http.req);
 
   if (options.allowSystemCredentials === true) {
     return { mode: 'system' };
+  }
+
+  // In production, every non-HTTP call must explicitly opt in before selecting
+  // credentials, including a user JWT passed from a background context.
+  if (isProd && !hasHttpRequest) {
+    const err = new Error('A production SAP call without an HTTP request context must explicitly set allowSystemCredentials: true.');
+    err.status = 403;
+    err.statusCode = 403;
+    err.code = 'SAP_SYSTEM_CREDENTIALS_NOT_ALLOWED';
+    throw err;
   }
 
   if (options.destination || (options.username && options.password)) {
@@ -73,7 +85,6 @@ function resolveSapAuth(options = {}) {
 
   // Keep BTP XSUAA userJwt forwarding working in production
   const userJwt = extractUserJwt(options);
-  const isProd = String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
   if (userJwt && isProd) {
     return { mode: 'userJwt', userJwt };
   }
@@ -94,7 +105,6 @@ function resolveSapAuth(options = {}) {
   }
 
   // User request with no active SAP session: reject with 401 (no S4_USERNAME fallback)
-  const hasHttpRequest = Boolean(cds.context && cds.context.http && cds.context.http.req);
   const isTestEnv = String(env.NODE_ENV || '').trim().toLowerCase() === 'test';
   if (options.requireSession === true || (hasHttpRequest && !isTestEnv)) {
     throw _unauthorized('Authentication required. Please sign in with your SAP credentials.');

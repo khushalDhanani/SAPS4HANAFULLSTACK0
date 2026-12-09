@@ -11,10 +11,12 @@ const mockGetValueHelps = jest.fn(() => ({
     notificationTypes: [{ code: 'M1', name: 'Maintenance Request' }],
     priorities: [{ code: '1', name: '1-Very high' }]
 }));
+const mockGetAuthorizedNotificationTypes = jest.fn().mockResolvedValue(['BD', 'I1', 'M1']);
 MockAdapter.mockImplementation(() => ({
     createNotification: mockCreate,
     getNotificationDetail: mockGetDetail,
-    getValueHelps: mockGetValueHelps
+    getValueHelps: mockGetValueHelps,
+    getAuthorizedNotificationTypes: mockGetAuthorizedNotificationTypes
 }));
 
 cds.test(__dirname + '/../../');
@@ -33,6 +35,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
     beforeEach(async () => {
         mockCreate.mockReset();
         mockGetDetail.mockReset();
+        mockGetAuthorizedNotificationTypes.mockReset().mockResolvedValue(['BD', 'I1', 'M1']);
         await cds.db.run(cds.ql.DELETE.from(AUDIT_ENTITY));
     });
 
@@ -275,7 +278,9 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             ],
             priorities: [{ code: '1', name: '1-Very high', priorityType: 'PM' }, { code: '9', name: 'Other', priorityType: 'ZZ' }]
         };
-        const pmUser = (attr, roles = ['Viewer', 'MaintenanceUser']) => new cds.User({ id: 'pmuser', roles, attr });
+        const pmUser = (attr, roles = ['Viewer', 'MaintenanceUser']) => new cds.User({
+            id: 'pmuser', roles, attr: { logon_name: 'PMUSER', ...attr }
+        });
 
         test('getValueHelps returns only the allowed types and their priorities', async () => {
             mockGetValueHelps.mockReturnValueOnce(helps);
@@ -297,15 +302,18 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             expect(failed.notificationTypesCheck).toBe('CHECK_FAILED');
         });
 
-        test('no restriction for Admin or a user without the sign-in check', async () => {
+        test('Admin is unrestricted and XSUAA without sign-in attributes is checked against SAP', async () => {
             mockGetValueHelps.mockReturnValueOnce(helps);
             const admin = await srv.tx({ user: pmUser({ PmNotificationTypesCheck: 'FAILED' }, ['Admin']) }).send('getValueHelps');
             expect(admin.notificationTypes).toHaveLength(3);
             expect(admin.notificationTypesCheck).toBe('NOT_RESTRICTED');
 
             mockGetValueHelps.mockReturnValueOnce(helps);
+            mockGetAuthorizedNotificationTypes.mockResolvedValueOnce(['BD']);
             const plain = await srv.tx({ user: pmUser({}) }).send('getValueHelps');
-            expect(plain.notificationTypes).toHaveLength(3);
+            expect(plain.notificationTypes.map((t) => t.code)).toEqual(['BD']);
+            expect(plain.notificationTypesCheck).toBe('OK');
+            expect(mockGetAuthorizedNotificationTypes).toHaveBeenCalledWith('PMUSER');
         });
 
         test('createNotification refuses a type SAP does not allow (403) without calling SAP, and accepts an allowed one', async () => {
@@ -324,8 +332,17 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
                 success: true, notificationNumber: '000010002000', notificationType: 'BD', status: 'CREATED', message: 'created', sapMessages: []
             });
             const ok = await srv.tx({ user: allowedBd })
-                .send('createNotification', { requestKey: 'req-type-3', notificationType: 'bd', description: 'Pump breakdown', plant: '1120' });
+                .send('createNotification', { requestKey: 'req-type-3', notificationType: 'bd', description: 'Pump breakdown', plant: '1120', reportedBy: 'ATTACKER' });
             expect(ok.notificationNumber).toBe('000010002000');
+            expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ reportedBy: 'PMUSER' }), expect.any(Object));
+        });
+
+        test('an XSUAA SAP check failure denies notification creation', async () => {
+            mockGetAuthorizedNotificationTypes.mockRejectedValueOnce(new Error('SAP authorization unavailable'));
+            await expect(srv.tx({ user: new cds.User({ id: 'pmuser', roles: ['Viewer', 'MaintenanceUser'], attr: {} }) })
+                .send('createNotification', { requestKey: 'req-type-xsuaa-fail', notificationType: 'BD', description: 'Check failed', plant: '1120' }))
+                .rejects.toMatchObject({ code: 403, message: expect.stringContaining('could not be checked in SAP') });
+            expect(mockCreate).not.toHaveBeenCalled();
         });
 
         test('the alias endpoints apply the same type limit: createPMNotification and /maintenance/createPMNotification', async () => {

@@ -75,10 +75,11 @@ describe('MaintenanceNotificationAdapter.getAuthorizedNotificationTypes (READ-ON
 describe('notificationTypeScope', () => {
     const user = (attr, admin = false) => ({ attr, is: (r) => admin && r === 'Admin' });
 
-    test('no restriction for Admin and for a user without the sign-in check', () => {
+    test('Admin is unrestricted and a missing check requires an SAP lookup', () => {
         expect(notificationTypeScope(user({ PmNotificationTypesCheck: 'OK', PmNotificationTypes: ['BD'] }, true))).toBeNull();
-        expect(notificationTypeScope(user({}))).toBeNull();
+        expect(notificationTypeScope(user({}))).toEqual({ status: 'CHECK_REQUIRED', types: [] });
         expect(allowsType(null, 'M1')).toBe(true);
+        expect(allowsType(notificationTypeScope(user({})), 'M1')).toBe(false);
     });
 
     test('allowed types, none allowed, and a failed check (fail closed)', () => {

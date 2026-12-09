@@ -9,6 +9,24 @@ const { rejectWithSapError } = require('../../common/sapRequestError');
 
 const AUDIT_ENTITY = 'saps4hana.pm.NotificationAudit';
 
+async function resolveTypeScope(adapter, user) {
+    const scope = notificationTypeScope(user);
+    if (!scope || scope.status !== 'CHECK_REQUIRED') return scope;
+
+    // XSUAA users do not pass through the SAP credential sign-in flow. CAP's
+    // authenticated principal is checked directly by the existing READ-ONLY SAP
+    // authority probe; an unmappable identity or SAP failure denies by default.
+    const attr = (user && user.attr) || {};
+    const sapUsername = String(attr.logon_name || '').trim();
+    try {
+        const types = await adapter.getAuthorizedNotificationTypes(sapUsername);
+        return { status: types.length ? 'OK' : 'NONE_ALLOWED', types };
+    } catch (err) {
+        LOG.warn('PM notification type authorization check failed; denying access', { code: err?.code || err?.key || 'UNKNOWN' });
+        return { status: 'CHECK_FAILED', types: [] };
+    }
+}
+
 /**
  * CAP Service Handler for SAP PM Notification Creation (BAPI_ALM_NOTIF_CREATE).
  */
@@ -21,14 +39,21 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
             const requestKey = String(data.requestId || data.requestKey || '').trim();
             const responseRequestId = requestKey || cds.utils.uuid();
             const userId = req.user?.id || 'anonymous';
+            const requestingSapUser = String(req.user?.attr?.logon_name || (
+                String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production' ? '' : userId
+            )).trim();
 
             // The notification types SAP lets this user create, checked at sign-in (notificationTypeScope.js).
-            const typeScope = notificationTypeScope(req.user);
+            const typeScope = await resolveTypeScope(adapter, req.user);
             if (!allowsType(typeScope, data.notificationType)) {
                 const type = String(data.notificationType || '').trim().toUpperCase();
                 return req.error(403, typeScope.status === 'CHECK_FAILED'
                     ? 'Your PM notification types could not be checked in SAP at sign-in. Sign in again.'
                     : `Your SAP authorizations do not allow creating notification type ${type || '(none)'}.`);
+            }
+
+            if (!requestingSapUser) {
+                return req.error(403, 'A verified SAP logon identity is required to create a maintenance notification.');
             }
 
             try {
@@ -83,7 +108,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
 
                 const payload = {
                     ...data,
-                    reportedBy: String(data.reportedBy || (userId !== 'anonymous' ? userId : '')).trim()
+                    reportedBy: requestingSapUser
                 };
                 const result = await adapter.createNotification(payload, {
                     failOnWarning: Boolean(data.failOnWarning)
@@ -160,7 +185,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
         this.on('getValueHelps', async (req) => {
             try {
                 const helps = await adapter.getValueHelps();
-                const typeScope = notificationTypeScope(req.user);
+                const typeScope = await resolveTypeScope(adapter, req.user);
                 if (!typeScope) return { ...helps, notificationTypesCheck: 'NOT_RESTRICTED' };
                 const notificationTypes = (helps.notificationTypes || []).filter((t) => allowsType(typeScope, t.code));
                 const prioTypes = new Set(notificationTypes.map((t) => t.priorityType).filter(Boolean));

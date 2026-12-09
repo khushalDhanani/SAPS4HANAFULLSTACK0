@@ -1,6 +1,6 @@
 'use strict';
 
-const { AuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
+const { AuthorizationCache, AUTHORIZATION_CACHE_TTL_MS } = require('../../../../srv/auth/authorization/authorizationCache');
 const {
   ENGINE_MODES,
   EVALUATION_STATUS,
@@ -8,6 +8,19 @@ const {
 } = require('../../../../srv/auth/authorization/authorizationEngine');
 
 describe('srv/auth/authorization/authorizationCache', () => {
+  test('the default authorization entry expires promptly on each process', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-09T00:00:00.000Z'));
+    try {
+      const cache = new AuthorizationCache();
+      cache.set('decision', 'user-1', 'role', true);
+      expect(cache.get('decision', 'user-1', 'role')).toBe(true);
+      jest.advanceTimersByTime(AUTHORIZATION_CACHE_TTL_MS + 1);
+      expect(cache.get('decision', 'user-1', 'role')).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('isolates cached entries by principal, supports targeted invalidation, and clears on version bump', async () => {
     const cache = new AuthorizationCache({ defaultTtlMs: 5000 });
     expect(cache.version).toBe(1);

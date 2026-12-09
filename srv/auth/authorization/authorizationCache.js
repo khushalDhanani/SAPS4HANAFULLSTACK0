@@ -8,14 +8,15 @@
  */
 
 const TtlCache = require('../../common/TtlCache');
+const AUTHORIZATION_CACHE_TTL_MS = 1000;
 
 class AuthorizationCache {
   /**
    * @param {object} [options]
-   * @param {number} [options.defaultTtlMs=30000]
+   * @param {number} [options.defaultTtlMs=1000]
    * @param {number} [options.maxEntries=1000]
    */
-  constructor({ defaultTtlMs = 30000, maxEntries = 1000 } = {}) {
+  constructor({ defaultTtlMs = AUTHORIZATION_CACHE_TTL_MS, maxEntries = 1000 } = {}) {
     this._cache = new TtlCache({ defaultTtlMs, maxEntries });
     this._version = 1;
     this._principalEpochs = new Map();
@@ -111,6 +112,7 @@ function resetSharedAuthorizationCache() {
 
 module.exports = {
   AuthorizationCache,
+  AUTHORIZATION_CACHE_TTL_MS,
   getSharedAuthorizationCache,
   resetSharedAuthorizationCache
 };

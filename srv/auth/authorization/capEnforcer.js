@@ -40,6 +40,15 @@ const NS = 'saps4hana.authorization';
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 
 const EXEMPT_SERVICES = new Set(['AuthService']);
+// Only these configured CAP remote proxies bypass app-side DB rights. New remote
+// services must be reviewed and added deliberately; a naming suffix is not proof.
+const EXTERNAL_PROXY_SERVICES = new Set([
+  'C_PURCHASEORDER_FS_SRV',
+  'MM_PUR_PO_MAINT_V2_SRV',
+  'SD_F2370_INQY_WL_SRV',
+  'SD_F2369_INQY_FS_SRV',
+  'SD_F1873_SO_WL_SRV'
+]);
 
 /**
  * Baseline transitional role source ('mapped'). Effective runtime role source:
@@ -332,7 +341,7 @@ function resolveCapOperation(srv, req) {
   if (EXEMPT_SERVICES.has(serviceName)) {
     return { exempt: true, reason: 'EXEMPT_SERVICE', serviceName };
   }
-  if (/_SRV$/i.test(serviceName)) {
+  if (EXTERNAL_PROXY_SERVICES.has(serviceName)) {
     return { exempt: true, reason: 'EXTERNAL_PROXY_SERVICE', serviceName };
   }
 
@@ -866,15 +875,18 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
   return evaluation;
 }
 
-function _rowMatchesAllowed(row, allowedByDim, serviceName = '') {
-  if (!row || typeof row !== 'object') return true;
+function _rowMatchesAllowed(row, allowedByDim, serviceName = '', { denyMissing = false } = {}) {
+  if (!row || typeof row !== 'object') return !denyMissing;
   for (const [dim, allowedList] of Object.entries(allowedByDim)) {
     if (!Array.isArray(allowedList)) continue;
     const fieldSet = _dimensionFieldSet(serviceName, dim);
     if (!fieldSet) continue;
     const foundValues = new Set();
     _extractDataFieldValues(row, fieldSet, foundValues, 0);
-    if (foundValues.size === 0) continue;
+    if (foundValues.size === 0) {
+      if (denyMissing) return false;
+      continue;
+    }
     for (const v of foundValues) {
       const ok = allowedList.some((pat) => {
         if (pat === '*') return true;
@@ -897,7 +909,7 @@ function _rowMatchesAllowed(row, allowedByDim, serviceName = '') {
 /**
  * Post-handler result scope filter enforcing DB-derived org bounds across MM/SD/LE/WM/PM read responses.
  */
-function filterCapResultByScope({ srv, req, result } = {}) {
+function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE_ROW_MODE || 'shadow' } = {}) {
   if (result === null || result === undefined || typeof result !== 'object') return result;
   const user = req && req.user;
   if (!user || (typeof user.is === 'function' && user.is('Admin'))) return result;
@@ -921,12 +933,28 @@ function filterCapResultByScope({ srv, req, result } = {}) {
   }
   if (!hasAnyLimit) return result;
 
+  const rowMode = String(mode || 'shadow').trim().toLowerCase();
+  const enforceMissing = rowMode === 'enforce';
+  const filterRows = (rows) => {
+    let wouldDenyMissing = 0;
+    const filtered = rows.filter((row) => {
+      const currentMatch = _rowMatchesAllowed(row, allowedByDim, serviceName);
+      const scopedMatch = _rowMatchesAllowed(row, allowedByDim, serviceName, { denyMissing: true });
+      if (currentMatch && !scopedMatch) wouldDenyMissing += 1;
+      return enforceMissing ? scopedMatch : currentMatch;
+    });
+    if (!enforceMissing && wouldDenyMissing > 0) {
+      LOG.info(`CAP row-scope shadow service=${serviceName} dimensions=${Object.keys(allowedByDim).join(',')} wouldDenyMissingScope=${wouldDenyMissing} rows=${rows.length}`);
+    }
+    return filtered;
+  };
+
   if (Array.isArray(result)) {
-    return result.filter((row) => _rowMatchesAllowed(row, allowedByDim, serviceName));
+    return filterRows(result);
   }
   for (const listKey of ['items', 'Items', 'Documents', 'TransferOrders', 'value']) {
     if (Array.isArray(result[listKey])) {
-      const filtered = result[listKey].filter((row) => _rowMatchesAllowed(row, allowedByDim, serviceName));
+      const filtered = filterRows(result[listKey]);
       return {
         ...result,
         [listKey]: filtered,
@@ -935,7 +963,12 @@ function filterCapResultByScope({ srv, req, result } = {}) {
       };
     }
   }
-  if (!_rowMatchesAllowed(result, allowedByDim, serviceName)) {
+  const currentMatch = _rowMatchesAllowed(result, allowedByDim, serviceName);
+  const scopedMatch = _rowMatchesAllowed(result, allowedByDim, serviceName, { denyMissing: true });
+  if (!enforceMissing && currentMatch && !scopedMatch) {
+    LOG.info(`CAP row-scope shadow service=${serviceName} dimensions=${Object.keys(allowedByDim).join(',')} wouldDenyMissingScope=1 rows=1`);
+  }
+  if (!(enforceMissing ? scopedMatch : currentMatch)) {
     return _rejectCapOrExpress(req, null, 403, 'Access denied by authorization scope');
   }
   return result;
@@ -1004,7 +1037,7 @@ function installCapDbAuthorization(srv, options = {}) {
   if (!srv || typeof srv.prepend !== 'function' || typeof srv.before !== 'function') return false;
   if (!(srv instanceof cds.ApplicationService)) return false;
   const serviceName = _shortName(srv.name);
-  if (EXEMPT_SERVICES.has(serviceName) || /_SRV$/i.test(serviceName)) return false;
+  if (EXEMPT_SERVICES.has(serviceName) || EXTERNAL_PROXY_SERVICES.has(serviceName)) return false;
 
   srv.prepend(() => {
     srv.before('*', async (req) => {
@@ -1131,6 +1164,7 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
 
 module.exports = {
   EXEMPT_SERVICES,
+  EXTERNAL_PROXY_SERVICES,
   ROLE_SOURCE,
   effectiveRoleSource,
   userRoleAssignmentsEnforced,

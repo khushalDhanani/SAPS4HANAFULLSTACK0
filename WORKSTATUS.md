@@ -17,6 +17,12 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Phase 2 F-08 AI production gate and PO data minimization (`2026-12-09 13:30 IST`) — PARTIAL:** AI chat is disabled by default in production; `AI_ENABLED=true` opts in. PO prompt projection and aggregate descriptions omit requisitioner and creator identifiers. Focused unit tests, UI5 lint and SAP-free E2E pass; provider privacy/retention is unverified.
+- **Phase 2 F-05 scoped-row shadow (`2026-12-09 13:15 IST`) — PARTIAL, shadow implementation only:** user selected all scoped roles. Unit fixture comparison passes; runtime defaults to shadow and logs aggregate counts. No deployed two-instance shadow comparison has run, so enforcement remains off.
+- **Phase 2 F-10 cache lifetime (`2026-12-09 13:10 IST`) — PARTIAL:** default per-process authorization cache lifetime is 1 second; expiry test passes. Cross-instance revocation latency has not been measured in deployment.
+- **Phase 2 F-11 service protection allow-list (`2026-12-09 13:10 IST`) — PARTIAL:** the `_SRV` suffix exemption is replaced by an explicit five-service remote-proxy allow-list. CDS service enumeration and configured OData remote test passes.
+- **Phase 2 F-04 XSUAA notification-type scope (`2026-12-09 13:05 IST`) — PARTIAL:** missing precomputed scope triggers a read-only SAP authorization check using verified `attr.logon_name`; absent identity or failed check fails closed. PM unit and CAP integration tests pass. XSUAA claim provisioning and live SAP check are unverified.
+- **Phase 2 F-01 resolver guard (`2026-12-09 13:00 IST`) — PARTIAL:** production calls without an HTTP request require `allowSystemCredentials: true`; all eight source expressions were reviewed. Production PM writes require verified `attr.logon_name`, override caller `reportedBy`, and reject when absent. Focused unit and PM integration tests pass. No live SAP call or write was made; XSUAA claim provisioning remains unverified.
 - **Phase 1 safe fixes F-06, F-07, F-14, F-12, F-13, F-03, F-02 (`2026-12-09 12:52 IST (machine clock)`) — PARTIAL locally; uncommitted:** hybrid-mode role catalogue cache fix; Docker/compose default `NODE_ENV=production` (development opt-in); CI push trigger for `v1-RoleRightFix`; `notifySapLock` actor from the authenticated user; personal email removed from `prod.mtaext` / `.env.example` + scanner rule; sync-freshness `sapSync` in `/health/dependencies`; plain mapped-mode notice. Unit 290/290, integration 35/35, E2E sap-free 8/8, lint/ui5lint/CDS/secret scan clean. Not deployed; CI trigger and BTP effects unverified.
 - **WarehouseClerk evidence (`2026-12-09 15:30 IST`) — PARTIAL locally; uncommitted:** ZMIB (label-only) no longer grants the full role, non-existent ZQUAR removed, each grant records its evidence; READ-ONLY live check: 0 users change roles or scope. LT10 / LT01, a label-printing role and the delivery-service-only grants await business decisions.
 - **ZPP → WarehouseClerk (`2026-12-09 14:40 IST`) — investigated READ-ONLY, no change:** by design, not a regression: `ZPP_MANAGER_1130` holds LT10 and `ZPP_OPERATOR_1130` holds ZMIB (WM execution transactions) plus L_LGNUM / V_LIKP_VST create. Whether LT10 / ZMIB should justify the full WarehouseClerk role is a business decision.
@@ -71,6 +77,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Phase 2 F-08 (`2026-12-09 13:18 IST`):** provider privacy/retention remains unverified. Review/commit separately; deployment requires target and rollout authorization.
+- **Phase 2 F-05 (`2026-12-09 13:18 IST`):** deploy shadow-only build through an authorized rollout; collect and compare aggregate shadow counts across both production instances. Keep `CAP_SCOPE_ROW_MODE=enforce` off until the business impact is reviewed.
+- **Phase 2 F-10/F-11 (`2026-12-09 13:18 IST`):** measure revocation refresh latency across both deployed instances and verify all served services after rollout; review/commit each finding separately.
+- **Phase 2 F-04 (`2026-12-09 13:18 IST`):** configure and prove XSUAA `logon_name` mapping; then perform the read-only SAP `AUTHORITY_CHECK` verification. No live SAP call was made.
+- **Phase 2 F-01 (`2026-12-09 13:18 IST`):** configure/prove the XSUAA `logon_name` claim; review and commit each finding separately. No target environment or rollout authorization was supplied; no deployment or SAP write was performed.
 - **Phase 1 safe fixes (`2026-12-09 12:52 IST (machine clock)`):** (1) review and commit the 7 changes (one commit per finding is possible: each has its own log entry); (2) **before the next rebuild of the self-hosted Docker host** (`/opt/sap`), put `NODE_ENV=development` explicitly in its `.env` if that stack must keep the local login — the image/compose default is now `production` (F-07); (3) on BTP, set `LOCK_NOTIFY_TO` with `cf set-env` before/after the next MTA deploy and confirm it survives the deploy (F-13, not verified); (4) after a push of `v1-RoleRightFix`, confirm the CI run starts (F-14); (5) confirm with the ABAP owner of the `notifySapLock` caller that the lock emails may now name the technical caller instead of the SAP GUI admin (F-12); (6) after deploy, read `sapSync` on `/health/dependencies` (F-03, answers Step 0 item 3).
 - **Role audit step 1 (`2026-12-09 10:32 IST`):** (1) done: committed in `7283b237` (not pushed); (2) done locally: READ-ONLY derivation for 8 users matched the stored `SAP_SYNC` roles — repeat on BTP/production hosts (RFC SDK + table read authorization of the technical user unverified there); (3) done READ-ONLY: impact list built (113 of 219 active users change; see the 2026-12-09 10:32 entry); business owners to review the SalesManager (16 to 87) and ZSAP_ALL-only grants before deploying; (4) step 3 (per-role scope binding) done locally `2026-12-09 11:40 IST`, committed in `eee03506`; step 4 (WarehouseManager not derived) committed in `5da3b65e` — full retirement waits for a READ-ONLY BTP role-collection check; step 5 committed in `a652a001`; step 2 (one role per family) committed in `b8514e27`; N9 closed (no change, user decision); N6 closed as kept (`2026-12-09 13:20 IST`); still open: one local sync to apply steps 1–4 to `SAP_SYNC` rows (DB write, needs a written go), BTP role-collection check for WarehouseManager / `SAPS4HANA_LogAuditor`; (5) consider caching the per-SAP-role authorization data at sign-in if sign-in latency matters (not measured).
 - **Project-wide SAP Authorization Remediation — Complete Follow-Up (`2026-12-08 17:38 IST`):** (1) review and commit the uncommitted follow-up fixes on `v1-RoleRightFix`; (2) restart local `:4004` (`npm start`) and verify `#/admin/role-rights` **Users** (`syncWarnings` + `SAP Warnings` banner), **Scopes** (`i18n` labels), and `GET /admin/diagnostics/sap?includeServices=true` interactively; (3) on an NW-RFC-capable host, run a READ-ONLY `rfc_full` sync to revoke stale `WarehouseClerk` (`ZPP_*`/`Z_PURCHASE_GROUP_*`) and `ZSAP_ALL_DISPLAY` over-derivations and inspect updated `SAP_MISSING_ODATA_SERVICE` warnings, then hand missing `IWSG` + `SDTX` (`TQ80`/`T356`) + `S_RFC` items to SAP Basis before switching `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce`; (4) verify SAP DDIC (`T001W.NAME1`, `TINC`/`TINCT`) before decoupling SD `PlantVH`/`IncotermsClassificationVH` from `MM_PUR_PO_MAINT_V2_SRV`; (5) configure Cloud Connector + SNC and apply `PrincipalPropagation` (`config/destinations/destination-service.json` + RFC destination + D1 operator decision on `Z_SALES_GROUP_L2`/`L3` & `Z_F1511A` in `config/role-map.json`) on BTP.
@@ -133,6 +144,75 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-09 13:20 IST — F-08: default AI chat off in production — PARTIAL
+
+- **CHANGED:** `srv/common/productionGuard.js` adds `isAIChatEnabled`; production is off unless `AI_ENABLED=true`, non-production keeps the previous default-on behavior, and invalid production values fail `assertDevFlagsOff`. `srv/ai/service.js` applies the gate to both CAP and SSE endpoints after identity/role authorization. `test/unit/common/productionGuard.test.js` and `test/unit/ai/aiService.test.js` cover the default-off rule.
+- **ALLOW-LISTS:** `srv/ai/service.js` already derives `ALLOWED_AI_ROLES` from the centralized AIService permission file and only permits configured/default model identifiers (`AI_ALLOWED_MODELS`); these protections remain active. No new allow-list duplicated.
+- **TEST DECISION:** TEST UPDATED — AI service and production-guard unit tests.
+- **Validation:** `npx jest test/unit/common/productionGuard.test.js test/unit/ai/aiService.test.js test/unit/purchase-order/purchaseOrdersAskAI.test.js --runInBand` passed (included in the 7-suite, 92-test focused run; the final PO suite rerun passed 15/15); `npm --prefix app/fiori-app run lint` passed with no findings (update-check warning: config-store permissions); `npm run test:e2e:sap-free` passed 8/8 suites. No live AI provider request.
+- **RESOLVED IN FOLLOW-UP:** User selected removal of requisitioner and creator identifiers; see the 2026-12-09 13:30 IST F-08 entry below. Provider privacy/retention is not verified.
+- **Status:** PARTIAL.
+
+### 2026-12-09 13:30 IST — F-08: allow-list PO AI data and remove employee identifiers — In Progress
+
+- **Decision (user):** remove requisitioner and creator identifiers; retain the other current PO/line-item business fields.
+- **CHANGED:** `app/fiori-app/webapp/modules/mm/purchase-order/controller/PurchaseOrderAiPrompt.js` keeps explicit header/item field projections and removes `CreatedByUser` / `RequisitionerName` from provider payloads, aggregation groups, and the SAP field catalog. Existing AI role/model allow-lists remain the access/configuration gates.
+- **TEST DECISION:** TEST UPDATED — `test/unit/purchase-order/purchaseOrdersAskAI.test.js` asserts identifiers are absent from projected item data and aggregate output.
+- **Validation:** `npx jest test/unit/purchase-order/purchaseOrdersAskAI.test.js --runInBand` passed 15/15; `npm --prefix app/fiori-app run lint` passed with no findings (update-check warning: config-store permissions); SAP-free E2E passed 8/8. The Ask AI E2E verifies panel render/close with no request, not a live provider response.
+- **NOT VERIFIED:** provider privacy/retention and live provider data handling.
+- **Status:** In Progress.
+
+### 2026-12-09 13:15 IST — F-05: compare missing org-scope rows in shadow mode — PARTIAL / shadow only
+
+- **Decision (user):** all roles with a populated scope for the service dimension must be scoped.
+- **CHANGED:** `srv/auth/authorization/capEnforcer.js` supports `CAP_SCOPE_ROW_MODE=shadow|enforce` (default `shadow`). Both modes compare the existing matcher with a matcher that rejects rows missing any configured scope field. Shadow retains the legacy response and logs only service, dimensions, and counts; enforcement filters missing-scope rows. No row values or identities are logged. `test/unit/auth/authorization/capEnforcer.test.js` compares shadow output with enforce output for one scoped PM fixture.
+- **TEST DECISION:** TEST ADDED — missing-field shadow/enforce comparison in `capEnforcer.test.js`.
+- **Validation:** included in `npx jest test/unit/auth/authorization/capEnforcer.test.js ... --runInBand`: missing-scope shadow/enforce fixture passed. No production shadow comparison or rollout.
+- **NOT VERIFIED:** no deployed two-instance shadow run or production result comparison is available in this workspace. Enforcement remains off by default and must not be deployed as enabled before reviewing those results.
+- **Status:** PARTIAL; shadow implementation only.
+
+### 2026-12-09 13:10 IST — F-10: shorten authorization cache lifetime across instances — In Progress
+
+- **CHANGED:** `srv/auth/authorization/authorizationCache.js` default lifetime changed from 30,000 ms to 1,000 ms. Each process therefore re-reads authorization state from the shared DB after its cached entry expires; immediate invalidation across instances is not claimed.
+- **TEST DECISION:** TEST ADDED — `test/unit/auth/authorization/authorizationCacheAndEngine.test.js` verifies a default entry expires after the configured interval.
+- **Validation:** `test/unit/auth/authorization/authorizationCacheAndEngine.test.js` passed within the focused 7-suite, 92-test run; deployed cross-instance timing remains NOT VERIFIED.
+- **Status:** In Progress; deployed timing not verified.
+
+### 2026-12-09 13:10 IST — F-11: replace service suffix exemption with explicit allow-list — In Progress
+
+- **CHANGED:** `srv/auth/authorization/capEnforcer.js` removes the generic `/_SRV$/i` exemptions and defines five explicit OData remote proxy services. `test/unit/auth/authorization/capEnforcer.test.js` checks all CDS services are protected or explicitly exempt and that the remote allow-list exactly matches configured remote services.
+- **TEST DECISION:** TEST ADDED — service enumeration assertion in `capEnforcer.test.js`.
+- **Validation:** service enumeration test passed within the focused `capEnforcer.test.js` suite; it confirms configured remote set and protected served services locally.
+- **Assumptions:** the five configured `odata-v2` services in `package.json` are the complete intended app-side remote proxy exemption set; test will verify against runtime configuration.
+- **Status:** In Progress.
+
+### 2026-12-09 13:05 IST — F-04: fail-closed PM notification type scope for XSUAA — In Progress
+
+- **CHANGED:** `srv/pm/maintenance-notification/notificationTypeScope.js` now represents missing sign-in evidence as `CHECK_REQUIRED`, not unrestricted. `srv/pm/maintenance-notification/service.js` checks verified `attr.logon_name` through the existing adapter for XSUAA type-help and create flows; missing/invalid identity or failed SAP lookup yields `CHECK_FAILED` and denies. Admin remains unrestricted. The SAP check is read-only (`RFC_READ_TABLE` + `AUTHORITY_CHECK`) and uses the explicit system credential opt-in.
+- **TEST DECISION:** TEST UPDATED — `test/unit/pm/maintenance-notification/notificationTypeAuth.test.js`; `test/integration/maintenanceNotification.test.js` adds XSUAA help filtering and fail-closed create coverage.
+- **Validation:** `test/unit/pm/maintenance-notification/notificationTypeAuth.test.js` passed in focused unit run; `npx jest test/integration/maintenanceNotification.test.js --runInBand` passed 17/17 after the expected claim value was corrected to `PMUSER`. Live SAP authorization and XSUAA claim provisioning remain NOT VERIFIED.
+- **UNKNOWN:** deployment XSUAA configuration does not define a `logon_name` attribute; claim provisioning is external and unverified. Requests without this verified claim fail closed.
+- **Status:** In Progress.
+
+### 2026-12-09 13:00 IST — F-01: require explicit production system-credential opt-in for non-HTTP SAP calls — In Progress
+
+- **CHANGED:** `srv/integration/s4hana/SapRequestContext.js` now rejects every production call without an HTTP request context unless `allowSystemCredentials: true` is explicit, including calls carrying a user JWT from a background context. Error code `SAP_SYSTEM_CREDENTIALS_NOT_ALLOWED`, status 403. `test/unit/auth/sapSessionIsolation.test.js` adds the rejection and opt-in cases.
+- **Call-site review:** eight flag-bearing expressions were found: SAP authorization table reads (2), SAP authorization OData reads (2), `getAuthorizedNotificationTypes`, `sapRoleMapper` user detail lookup, health destination check, and health diagnostics (`scope !== 'user'`). The read-only/system purpose is confirmed by their code; none was removed or changed.
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/sapSessionIsolation.test.js`.
+- **Validation:** focused auth unit tests passed in the 7-suite, 92-test run; maintenance notification integration passed 17/17. Source scan found only PM `NOTIFHEADER.REPORTEDBY` as a verified write-BAPI user field. No live SAP call or write was made.
+- **Decision (user):** production PM writes require a verified SAP logon claim. `service.js` uses `attr.logon_name`, overrides client `reportedBy`, and denies missing claims. Source evidence: `sessionCookie.js` builds this attribute from the authenticated SAP session; `xs-security.json` does not currently configure it for XSUAA, so external provisioning is NOT VERIFIED. The verified BAPI input is `NOTIFHEADER.REPORTEDBY` in `mapper.js`; source search found no other write-BAPI requester/audit input mapping.
+- **Status:** In Progress.
+
+### 2026-12-09 13:18 IST — Phase 2 focused validation — PARTIAL
+
+- **EXECUTED:** focused unit command `npx jest test/unit/auth/sapSessionIsolation.test.js test/unit/auth/authorization/capEnforcer.test.js test/unit/auth/authorization/authorizationCacheAndEngine.test.js test/unit/pm/maintenance-notification/notificationTypeAuth.test.js test/unit/ai/aiService.test.js test/unit/common/productionGuard.test.js test/unit/purchase-order/purchaseOrdersAskAI.test.js --runInBand` passed: 7 suites, 92 tests. The final PO prompt rerun passed 15/15.
+- **EXECUTED:** `npx jest test/integration/maintenanceNotification.test.js --runInBand` passed 17/17. The first run exposed a test expectation casing mismatch (`pmuser` vs verified claim `PMUSER`); the expectation was corrected and rerun passed.
+- **EXECUTED:** `npx cds compile srv/` passed; targeted `npx eslint` over changed backend and test files passed; `npm --prefix app/fiori-app run lint` reported no findings. UI5 lint's update check could not write its user config store; code lint still exited 0.
+- **EXECUTED:** `npm run test:e2e:sap-free` passed 8/8 suites. The PO Ask AI suite confirms the panel opens/closes without sending a chat request; it does not prove a provider response or production setting. `git diff --check` passed.
+- **NOT VERIFIED:** live SAP `AUTHORITY_CHECK`, verified XSUAA `logon_name` provisioning, production shadow counts across both instances, cross-instance cache refresh timing, provider retention/residency, deployment and rollouts. No SAP call/write or deployment was performed.
+- **TEST DECISION:** TEST UPDATED / TEST ADDED as recorded under each Phase 2 finding. Existing E2E coverage is sufficient for the PO panel render flow; its matrix row remains unchanged because this run does not exercise AI prompt/response behavior.
+- **Status:** PARTIAL; implementation and local validation are complete, but the above production/SAP evidence and individual rollouts remain open.
 
 ### 2026-12-09 12:52 IST (machine clock) — F-02: plain mapped-mode notice for user-role assignments — PARTIAL locally; uncommitted
 

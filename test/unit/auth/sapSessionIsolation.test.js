@@ -159,11 +159,30 @@ describe('Per-user SAP session isolation (Option 1)', () => {
   });
 
   test('BTP production userJwt forwarding is preserved', () => {
-    const auth = resolveSapAuth({
-      env: { NODE_ENV: 'production' },
-      userJwt: 'btp-xsuaa-jwt-token'
-    });
-    expect(auth).toEqual({ mode: 'userJwt', userJwt: 'btp-xsuaa-jwt-token' });
+    const previous = cds.context;
+    cds.context = { http: { req: { headers: {} } } };
+    try {
+      const auth = resolveSapAuth({
+        env: { NODE_ENV: 'production' },
+        userJwt: 'btp-xsuaa-jwt-token'
+      });
+      expect(auth).toEqual({ mode: 'userJwt', userJwt: 'btp-xsuaa-jwt-token' });
+    } finally {
+      cds.context = previous;
+    }
+  });
+
+  test('production background calls require an explicit system-credential opt-in', () => {
+    const previous = cds.context;
+    cds.context = undefined;
+    try {
+      expect(() => resolveSapAuth({ env: { NODE_ENV: 'production' } }))
+        .toThrow(expect.objectContaining({ code: 'SAP_SYSTEM_CREDENTIALS_NOT_ALLOWED', status: 403 }));
+      expect(resolveSapAuth({ env: { NODE_ENV: 'production' }, allowSystemCredentials: true }))
+        .toEqual({ mode: 'system' });
+    } finally {
+      cds.context = previous;
+    }
   });
 
   test('RfcClient preserves session credentials even when S4_RFC_DESTINATION_NAME lacks RFC properties', async () => {

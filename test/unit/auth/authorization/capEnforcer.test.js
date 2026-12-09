@@ -1,6 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const path = require('path');
 const {
   resolveCapOperation,
   extractScopeRequests,
@@ -8,6 +9,7 @@ const {
   authorizeExpressRequest,
   installCapDbAuthorization
 } = require('../../../../srv/auth/authorization/capEnforcer');
+const { EXEMPT_SERVICES, EXTERNAL_PROXY_SERVICES } = require('../../../../srv/auth/authorization/capEnforcer');
 const { resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
 
 describe('srv/auth/authorization/capEnforcer', () => {
@@ -108,6 +110,29 @@ describe('srv/auth/authorization/capEnforcer', () => {
       resource: 'UserManagementService.newDangerousAction',
       operation: 'execute'
     });
+  });
+
+  test('every CDS application service is protected or explicitly exempt, and every remote service is allow-listed', async () => {
+    const model = await cds.load(path.resolve(__dirname, '../../../../srv'));
+    const services = Object.entries(model.definitions).filter(([, def]) => def.kind === 'service').map(([name]) => name);
+    const shortName = (name) => name.split('.').pop();
+    const unprotected = services.filter((name) => {
+      const short = shortName(name);
+      if (EXEMPT_SERVICES.has(short) || EXTERNAL_PROXY_SERVICES.has(short)) return false;
+      const srv = Object.assign(Object.create(cds.ApplicationService.prototype), {
+        name,
+        prepend: jest.fn(),
+        before: jest.fn()
+      });
+      return !installCapDbAuthorization(srv);
+    });
+    expect(unprotected).toEqual([]);
+
+    const configuredRemoteServices = Object.entries(cds.env.requires || {})
+      .filter(([, def]) => def && /^odata-v[24]$/i.test(def.kind || ''))
+      .map(([name]) => name)
+      .sort();
+    expect([...EXTERNAL_PROXY_SERVICES].sort()).toEqual(configuredRemoteServices);
   });
 
   test('extracts PLANT and WAREHOUSE scope requests from data payloads and CQN WHERE predicates', () => {
@@ -270,5 +295,23 @@ describe('srv/auth/authorization/capEnforcer', () => {
     });
     expect(huFiltered.Items).toEqual([{ HandlingUnitExternalID: '100', Plant: '1120' }]);
     expect(huFiltered.TotalCount).toBe(1);
+  });
+
+  test('missing scoped fields are compared in shadow mode and denied only in enforce mode', () => {
+    const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
+    const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');
+    const user = new cds.User({ id: 'pm_scope_user', roles: ['MaintenanceUser'] });
+    setDbScope(user, { dimensions: { WORK_PLANT: { codes: ['1120'] } } });
+    const input = [
+      { notificationNumber: '1001', plant: '1120' },
+      { notificationNumber: '1002' }
+    ];
+    const args = { srv: { name: 'saps4hana.pm.MaintenanceNotificationService' }, req: { user }, result: input };
+
+    const shadow = filterCapResultByScope({ ...args, mode: 'shadow' });
+    expect(shadow).toEqual(input);
+
+    const enforced = filterCapResultByScope({ ...args, mode: 'enforce' });
+    expect(enforced).toEqual([{ notificationNumber: '1001', plant: '1120' }]);
   });
 });
