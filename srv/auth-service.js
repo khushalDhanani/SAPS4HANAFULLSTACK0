@@ -237,10 +237,12 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     // Before any credential check: a locked-out caller learns nothing and SAP sees no further logon attempt.
     const throttle = loginThrottle.check(sUser, sClientIp);
     if (!throttle.allowed) {
-      LOG.warn(`login refused for ${sUserLower}: too many failed attempts`);
+      LOG.warn(`login refused for ${sUserLower}: too many failed attempts${throttle.reason === 'total' ? ' (long-window limit, LOGIN_MAX_FAILURES_PER_USER_TOTAL)' : ''}`);
+      const minutes = Math.max(1, Math.ceil(throttle.retryAfterSec / 60));
+      const wait = minutes > 120 ? `${Math.ceil(minutes / 60)} hour(s)` : `${minutes} minute(s)`;
       return {
         authenticated: false,
-        message: `Too many failed sign-in attempts. Try again in ${Math.max(1, Math.ceil(throttle.retryAfterSec / 60))} minute(s).`
+        message: `Too many failed sign-in attempts. Try again in ${wait}.`
       };
     }
 

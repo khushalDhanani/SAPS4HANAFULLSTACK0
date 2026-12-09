@@ -48,6 +48,61 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
         expect(t.check('b', '10.0.0.1').allowed).toBe(true);
     });
 
+    describe('TOTAL limit over a long window (audit S-3)', () => {
+        const total = (extra = {}) => make({ LOGIN_MAX_FAILURES_PER_USER_TOTAL: '4', ...extra });
+
+        it('is off by default: failures spread over short windows never add up', () => {
+            const t = make();
+            for (let i = 0; i < 6; i++) {
+                t.recordFailure('a', '');
+                t.recordFailure('a', '');
+                clock += 900 * 1000;
+            }
+            expect(t.check('a', '')).toEqual({ allowed: true, retryAfterSec: 0, reason: '' });
+        });
+
+        it('adds up failures spread over several short windows and then refuses, naming the long limit', () => {
+            const t = total();
+            for (let i = 0; i < 3; i++) t.recordFailure('a', '');
+            expect(t.check('a', '')).toMatchObject({ allowed: false, reason: 'user', retryAfterSec: 900 });
+            clock += 900 * 1000; // the short window has passed: three more tries would be allowed
+            expect(t.check('a', '').allowed).toBe(true);
+            t.recordFailure('a', ''); // the fourth failure since the first
+            const blocked = t.check('a', '');
+            expect(blocked).toMatchObject({ allowed: false, reason: 'total' });
+            expect(blocked.retryAfterSec).toBe(86400 - 900);
+        });
+
+        it('lets the user in again when the long window has passed, with a fresh count', () => {
+            const t = total({ LOGIN_TOTAL_WINDOW_SEC: '3600' });
+            for (let i = 0; i < 3; i++) t.recordFailure('a', '');
+            clock += 900 * 1000;
+            t.recordFailure('a', '');
+            expect(t.check('a', '')).toMatchObject({ allowed: false, reason: 'total', retryAfterSec: 3600 - 900 });
+            clock += (3600 - 900) * 1000;
+            expect(t.check('a', '').allowed).toBe(true);
+            t.recordFailure('a', '');
+            expect(t.check('a', '').allowed).toBe(true);
+        });
+
+        it('a success clears it, and it belongs to one user name only', () => {
+            const t = total();
+            for (let i = 0; i < 3; i++) t.recordFailure('a', '10.0.0.1');
+            clock += 900 * 1000;
+            t.recordFailure('a', '10.0.0.1');
+            expect(t.check('a', '10.0.0.2').allowed).toBe(false);
+            expect(t.check('b', '10.0.0.1').allowed).toBe(true); // other user, same address
+            t.recordSuccess('A');
+            expect(t.check('a', '10.0.0.2').allowed).toBe(true);
+        });
+
+        it('ignores an invalid value, which leaves the limit off', () => {
+            const t = make({ LOGIN_MAX_FAILURES_PER_USER_TOTAL: 'many' });
+            for (let i = 0; i < 4; i++) { t.recordFailure('a', ''); clock += 900 * 1000; }
+            expect(t.check('a', '').allowed).toBe(true);
+        });
+    });
+
     describe('proxyNotTrusted (reverse proxy in front, TRUST_PROXY_HOPS not set)', () => {
         const request = (forwardedFor, trustProxy) => ({
             headers: forwardedFor ? { 'x-forwarded-for': forwardedFor } : {},
