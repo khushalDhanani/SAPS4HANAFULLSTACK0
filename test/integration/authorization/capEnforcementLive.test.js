@@ -23,6 +23,7 @@ const SEC_ADMIN = { auth: { username: 'test-security-admin', password: '' }, val
 const PURCHASING = { auth: { username: 'test-purchasing', password: '' }, validateStatus: () => true };
 const VIEWER_1120 = { auth: { username: 'test-viewer-1120', password: '' }, validateStatus: () => true };
 const CLERK_1120 = { auth: { username: 'test-clerk-1120', password: '' }, validateStatus: () => true };
+const CLERK_USER_SCOPE = { auth: { username: 'test-clerk-uuid-scope', password: '' }, validateStatus: () => true };
 // A PurchaseOrderService read function (SAP is mocked in this suite): gated by the PurchaseOrderService read right.
 const PO_READ_PROBE = "/odata/v4/purchase-order/getSupplierDefaults(Supplier='',CompanyCode='',PurchasingOrganization='')";
 
@@ -31,6 +32,7 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
   const unlinkedResources = [];
   const createdRoleScopes = [];
   const createdUserScopes = [];
+  const createdIdentityMaps = [];
 
   beforeEach(() => {
     jest.spyOn(connectivity, 'getDestination').mockResolvedValue({ url: 'https://s4.example.test', sapClient: '220' });
@@ -57,6 +59,9 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
     }
     for (const s of createdUserScopes.splice(0)) {
       await cds.db.run(DELETE.from(`${NS}.UserScope`).where(s));
+    }
+    for (const m of createdIdentityMaps.splice(0)) {
+      await cds.db.run(DELETE.from(`${NS}.PrincipalIdentityMap`).where(m));
     }
     resetSharedAuthorizationCache();
   });
@@ -209,20 +214,23 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
     expect(deniedByDbRoleScope.status).toBe(403);
     expect(deniedByDbRoleScope.data?.error?.message).toBe('Access denied by authorization scope');
 
-    // UserScope also enforces principal-level restrictions cleanly
+    // UserScope also enforces principal-level restrictions cleanly. An external subject (user_uuid) is a principal
+    // only through exactly one active PrincipalIdentityMap row (RBAC Phase 1: no raw-subject fallback), so the
+    // scope is keyed on the mapped SAP user name, as the SAP sync writes it.
     const { INSERT } = cds.ql;
-    await cds.db.run(INSERT.into(`${NS}.UserScope`).entries({ principalId: 'uuid-live-user-scope', dimension: 'WAREHOUSE', code: 'W99' }));
-    createdUserScopes.push({ principalId: 'uuid-live-user-scope', dimension: 'WAREHOUSE', code: 'W99' });
+    await cds.db.run(INSERT.into(`${NS}.PrincipalIdentityMap`).entries({
+      externalSubject: 'uuid-live-user-scope', sapUsername: 'CLERK_UUID_SCOPE', status: 'ACTIVE'
+    }));
+    createdIdentityMaps.push({ externalSubject: 'uuid-live-user-scope' });
+    await cds.db.run(INSERT.into(`${NS}.UserScope`).entries({ principalId: 'CLERK_UUID_SCOPE', dimension: 'WAREHOUSE', code: 'W99' }));
+    createdUserScopes.push({ principalId: 'CLERK_UUID_SCOPE', dimension: 'WAREHOUSE', code: 'W99' });
 
-    const huSrv = await cds.connect.to('saps4hana.wm.HandlingUnitService');
-    const clerkUserWithUuid = new cds.User({
-      id: 'CLERK_UUID',
-      roles: ['WarehouseClerk'],
-      attr: { user_uuid: 'uuid-live-user-scope' }
-    });
-    await expect(
-      huSrv.tx({ user: clerkUserWithUuid }).send('detail', { handlingUnitExternalID: '100', warehouse: 'W01' })
-    ).rejects.toMatchObject({ code: 403, message: 'Access denied by authorization scope' });
+    const deniedByDbUserScope = await axios.get(
+      "/odata/v4/handling-unit/detail(handlingUnitExternalID='100',warehouse='W01')",
+      CLERK_USER_SCOPE
+    );
+    expect(deniedByDbUserScope.status).toBe(403);
+    expect(deniedByDbUserScope.data?.error?.message).toBe('Access denied by authorization scope');
   });
 
   test('populated DB RoleScope narrows the plants a service filters rows by, not only the requested plant (finding #5)', async () => {

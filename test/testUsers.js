@@ -11,6 +11,7 @@ const USERS = {
   'test-clerk-1130': { roles: ['Viewer', 'WarehouseClerk'], attr: { Plant: ['1130'] } },
   'test-viewer-noplant': { roles: ['Viewer'] },
   'test-clerk-1120': { roles: ['Viewer', 'WarehouseClerk'], attr: { Plant: ['1120'] } },
+  'test-clerk-uuid-scope': { roles: ['WarehouseClerk'], attr: { user_uuid: 'uuid-live-user-scope' } },
   'test-clerk-noplant': { roles: ['Viewer', 'WarehouseClerk'] },
   'test-clerk-w01': { roles: ['Viewer', 'WarehouseClerk'], attr: { WarehouseNumber: ['W01'] } },
   'test-clerk-w02': { roles: ['Viewer', 'WarehouseClerk'], attr: { WarehouseNumber: ['W02'] } },
