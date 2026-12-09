@@ -10,6 +10,7 @@
  *   ENABLE_DEV_TOKEN_ISSUER  – local JWT issuer, must be absent / 'false' in prod
  *   LOCAL_AUTH_SECRET        – JWT signing secret for local dev, must be absent in prod
  *   WM_ALLOW_MISMATCHED_TR   – sandbox-only WM override (also checked in wmMismatchOverrideGuard)
+ *   S4_ALLOW_INSECURE_HTTP   – lets a non-production profile send SAP passwords over plain http (see assertS4ConnectionConfig)
  *   auth.kind                – mocked/dummy/basic authentication (dev profile) must not reach production
  */
 
@@ -73,6 +74,13 @@ function assertDevFlagsOff(env = process.env, auth) {
     );
   }
 
+  if (String(env.S4_ALLOW_INSECURE_HTTP || '').trim().toLowerCase() === 'true') {
+    violations.push(
+      'S4_ALLOW_INSECURE_HTTP=true is not allowed in production. ' +
+      'It lets user passwords travel to SAP over plain http; production reaches SAP through BTP destinations.'
+    );
+  }
+
   if (String(env.WM_ALLOW_MISMATCHED_TR || '').trim().toLowerCase() === 'true') {
     violations.push(
       'WM_ALLOW_MISMATCHED_TR=true is not allowed in production. ' +
@@ -97,11 +105,34 @@ function isAIChatEnabled(env = process.env) {
   return true;
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Why S4_DESTINATION_URL may not be used outside production, or '' when it may. In the standalone stack every user's
+ * own SAP password is sent to this host (HTTP Basic for OData), so the scheme must be https. Plain http is accepted
+ * only towards the loopback address (a local mock) or with S4_ALLOW_INSECURE_HTTP=true, an explicit opt-in for an
+ * isolated lab. The message never contains the URL: it may carry credentials.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {string}
+ */
+function s4UrlProblem(env) {
+  const raw = String(env.S4_DESTINATION_URL || '').trim();
+  if (!raw) return '';
+  let url;
+  try { url = new URL(raw); } catch (_) { return 'S4_DESTINATION_URL is not a valid URL (expected https://host:port)'; }
+  if (url.protocol === 'https:') return '';
+  const optIn = String(env.S4_ALLOW_INSECURE_HTTP || '').trim().toLowerCase() === 'true';
+  if (url.protocol === 'http:' && (LOOPBACK_HOSTS.has(url.hostname) || optIn)) return '';
+  return 'S4_DESTINATION_URL must start with https:// because user passwords are sent to SAP with every call ' +
+    '(plain http is accepted only to localhost, or with S4_ALLOW_INSECURE_HTTP=true for an isolated lab)';
+}
+
 /**
  * Asserts that the S/4HANA connection is configured for the current profile, at startup:
  *   production  – Destination service binding (VCAP_SERVICES) + S4_DESTINATION_NAME + S4_RFC_DESTINATION_NAME;
  *                 no credentials, URL or client in environment variables (they come from the destinations)
- *   development – S4_DESTINATION_URL and S4_CLIENT (local .env.local)
+ *   development – S4_DESTINATION_URL (https, see s4UrlProblem) and S4_CLIENT (local .env.local)
  *   test        – not checked (tests mock SAP)
  *
  * @param {NodeJS.ProcessEnv} [env]
@@ -112,6 +143,7 @@ function assertS4ConnectionConfig(env = process.env) {
   if (nodeEnv === 'test') return;
   const missing = [];
   const forbidden = [];
+  const insecure = [];
   if (nodeEnv === 'production') {
     let hasDestinationBinding = false;
     try { hasDestinationBinding = Boolean(JSON.parse(env.VCAP_SERVICES || '{}').destination); } catch (_) { hasDestinationBinding = false; }
@@ -120,12 +152,15 @@ function assertS4ConnectionConfig(env = process.env) {
     for (const k of ['S4_DESTINATION_URL', 'S4_CLIENT', 'S4_USERNAME', 'S4_PASSWORD', 'S4_RFC_SYSNR']) if (String(env[k] || '').trim()) forbidden.push(k);
   } else {
     for (const k of ['S4_DESTINATION_URL', 'S4_CLIENT']) if (!String(env[k] || '').trim()) missing.push(k);
+    const problem = s4UrlProblem(env);
+    if (problem) insecure.push(problem);
   }
-  if (missing.length || forbidden.length) {
+  if (missing.length || forbidden.length || insecure.length) {
     throw new ProductionGuardError(
       `S/4HANA connection configuration check failed (NODE_ENV=${nodeEnv || '(unset)'}):` +
       (missing.length ? `\n  missing: ${missing.join(', ')}` : '') +
-      (forbidden.length ? `\n  not allowed in production (use the BTP destinations instead): ${forbidden.join(', ')}` : '')
+      (forbidden.length ? `\n  not allowed in production (use the BTP destinations instead): ${forbidden.join(', ')}` : '') +
+      (insecure.length ? `\n  ${insecure.join('\n  ')}` : '')
     );
   }
 }
