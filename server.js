@@ -223,9 +223,18 @@ if (process.env.NODE_ENV === 'development') {
     cds.middlewares.add(require('./srv/auth/basicAuthThrottle'), { before: 'auth' });
 }
 
-// Delegate to default CAP server bootstrap
+// Delegate to default CAP server bootstrap. On the first start with an empty SQLite file (the standalone Docker stack
+// mounts ./data) the schema is deployed first; a database that has any table is never touched
+// (srv/common/sqliteFirstDeploy.js).
+const startServer = async (...args) => {
+    await require('./srv/common/sqliteFirstDeploy').deployIfEmpty();
+    return cds.server(...args);
+};
 if (require.main === module) {
-    cds.server();
+    startServer().catch((err) => {
+        console.error(err);
+        process.exit(1);
+    });
 } else {
-    module.exports = cds.server;
+    module.exports = startServer;
 }

@@ -192,7 +192,8 @@ update discards it, and where the host `backup.sh` could not see it (audit S-5, 
 mount keeps the database, `-wal` and `-shm` together on the host.
 
 First start, before `docker compose up`: Docker would otherwise create `data` owned by root, and the
-container user (uid 1000) could not write to it.
+container user (uid 1000) could not write to it (the server then stops at start with a message that names the
+directory and this command).
 
 ```sh
 mkdir -p data && chown 1000:1000 data && chmod 700 data
@@ -214,6 +215,12 @@ chown 1000:1000 data/db.sqlite*
 docker compose -f docker-compose.yml --profile tls up -d --build
 ls -l data/                                                 # db.sqlite, and -wal/-shm while the app runs
 ```
+
+A new, empty `data/` needs no deployment step: when the database file has no table at all, the server deploys the
+CDS schema once at start (`srv/common/sqliteFirstDeploy.js`; the image has no `cds` command). A database that has any
+table is never touched, because `cds deploy` drops and recreates tables; when a release changes the schema of an
+existing database, the release notes give the additive migration, and the authorization tables are upgraded
+automatically (`sqliteSchemaBootstrap.js`).
 
 After a week of good backups, remove the old `db.sqlite*` files from the project root. `backup.sh` now
 reads `data/db.sqlite` and stops with an error if it is missing; test a backup with
