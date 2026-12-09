@@ -7,7 +7,9 @@ const {
   getODataServiceDefinition,
   findODataServiceByPath,
   getServiceEntitlement,
-  evaluateUserSapReadiness
+  evaluateUserSapReadiness,
+  getRequestSapRequirements,
+  evaluateRequestSapReadiness
 } = require('../../../../srv/integration/s4hana/sapServiceRegistry');
 const { SapAuthorizationReader } = require('../../../../srv/integration/s4hana/admin/SapAuthorizationReader');
 const {
@@ -155,6 +157,53 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     });
     expect(enforceRes.roles).toEqual([]);
     expect(enforceRes.warnings).toContain('SAP_MISSING_ODATA_SERVICE:MaintenanceUser->ZAPI_MAINTNOTIFICATION_0001');
+  });
+
+  test('request readiness enforces only exact action-to-service mappings and warns for broad fallbacks', () => {
+    const requirements = getRequestSapRequirements({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'list'
+    });
+    expect(requirements).toMatchObject({
+      known: true,
+      exact: true,
+      odata: [{ gatewayServiceId: 'ZAPI_MAINTNOTIFICATION_0001' }]
+    });
+
+    const denied = evaluateRequestSapReadiness({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'list',
+      heldGatewayServices: ['ZUI_MAINTWORKREQUESTOVW_V2_0001'],
+      enforce: true
+    });
+    expect(denied).toMatchObject({
+      exact: true,
+      enforceable: true,
+      allowed: false,
+      missingOData: ['ZAPI_MAINTNOTIFICATION_0001']
+    });
+
+    const allowed = evaluateRequestSapReadiness({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'list',
+      heldGatewayServices: ['ZAPI_MAINTNOTIFICATION_0001'],
+      enforce: true
+    });
+    expect(allowed).toMatchObject({ exact: true, enforceable: false, allowed: true, missingOData: [] });
+
+    const fallback = evaluateRequestSapReadiness({
+      capServiceName: 'PurchaseOrderService',
+      operation: 'read',
+      event: 'someFutureReadAction',
+      heldGatewayServices: [],
+      enforce: true
+    });
+    expect(fallback.exact).toBe(false);
+    expect(fallback.allowed).toBe(true);
+    expect(fallback.warnings.length).toBeGreaterThan(0);
   });
 
   test('evaluateUserSapReadiness passes when wildcard or required Gateway IDs are held', () => {
