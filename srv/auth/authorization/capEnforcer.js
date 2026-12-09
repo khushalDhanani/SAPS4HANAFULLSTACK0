@@ -562,41 +562,32 @@ function _buildDbReaders(db, cache) {
       if (!cleanId) return null;
       return cache.getOrSet('sap-user-dir', cleanId, 'row', () => readSapUserDirectoryEntry(db, cleanId));
     },
-    resolvePrincipalAlias: async (identity, user = null) => {
+    resolvePrincipalAlias: async (identity) => {
       const subject = identity && identity.principalId ? String(identity.principalId).trim() : '';
       if (!subject) return null;
-      const attr = (user && user.attr) || {};
-      const verifiedEmail = attr.email_verified === true && attr.email ? String(attr.email).trim().toLowerCase() : '';
-      return cache.getOrSet('principal-alias', subject, verifiedEmail || '__direct__', async () => {
+      return cache.getOrSet('principal-alias', subject, 'canonical', async () => {
+        // The local SAP-password flow creates this attribute only after SAP login.
+        // It is the canonical key used by SAP user-role synchronization.
+        if (identity.principalSource === 'attr.local_principal_id') return subject.toUpperCase();
         if (!_hasCqnModelEntity(db, 'PrincipalIdentityMap') && db.kind !== 'sqlite') {
-          return subject;
+          throw new Error('PrincipalIdentityMap is unavailable for external identity resolution');
         }
-        try {
-          if (useSqliteFallback('PrincipalIdentityMap')) {
-            const rows = await _runDetachedRead(db, (runner) =>
-              runner.run(
-                "SELECT sapUsername FROM saps4hana_authorization_PrincipalIdentityMap WHERE status = 'ACTIVE' AND (externalSubject = ? OR (verifiedEmail != '' AND LOWER(verifiedEmail) = ?)) LIMIT 1",
-                [subject, verifiedEmail]
-              )
-            );
-            const hit = Array.isArray(rows) && rows[0] && rows[0].sapUsername;
-            return hit ? String(hit).trim().toUpperCase() : subject;
-          }
+        let rows;
+        if (useSqliteFallback('PrincipalIdentityMap')) {
+          rows = await _runDetachedRead(db, (runner) => runner.run(
+            'SELECT id, sapUsername, status FROM saps4hana_authorization_PrincipalIdentityMap WHERE externalSubject = ?',
+            [subject]
+          ));
+        } else {
           const entity = await _resolveAuthEntity(db, 'PrincipalIdentityMap');
-          const hitBySub = await _runDetachedRead(db, (runner) =>
-            runner.run(SELECT.one.from(entity).columns('sapUsername').where({ externalSubject: subject, status: 'ACTIVE' }))
+          rows = await _runDetachedRead(db, (runner) =>
+            runner.run(SELECT.from(entity).columns('id', 'sapUsername', 'status').where({ externalSubject: subject }))
           );
-          if (hitBySub && hitBySub.sapUsername) return String(hitBySub.sapUsername).trim().toUpperCase();
-          if (verifiedEmail) {
-            const hitByEmail = await _runDetachedRead(db, (runner) =>
-              runner.run(SELECT.one.from(entity).columns('sapUsername').where({ verifiedEmail, status: 'ACTIVE' }))
-            );
-            if (hitByEmail && hitByEmail.sapUsername) return String(hitByEmail.sapUsername).trim().toUpperCase();
-          }
-        } catch {
-          // Optional mapping table unavailable on stripped mocks
         }
-        return subject;
+        const activeRows = (rows || []).filter((row) => String(row.status || '').toUpperCase() === 'ACTIVE');
+        if (activeRows.length !== 1) return null;
+        const sapUsername = String(activeRows[0].sapUsername || '').trim().toUpperCase();
+        return sapUsername || null;
       });
     }
   };
@@ -630,8 +621,19 @@ async function _resolveCallerRoles({ req, readers, cache }) {
   const effectivePrincipal = identity.principalStatus === 'RESOLVED' && identity.principalId
     ? await readers.resolvePrincipalAlias(identity, req && req.user)
     : null;
-  const resolvedIdentity = effectivePrincipal ? { ...identity, principalId: effectivePrincipal } : identity;
+  const resolvedIdentity = effectivePrincipal
+    ? { ...identity, principalId: effectivePrincipal }
+    : { ...identity, principalId: null, principalStatus: 'UNRESOLVED_CANONICAL_PRINCIPAL' };
   const resolved = resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId;
+  if (roleSource === 'database' && !resolved) {
+    return {
+      roles: [],
+      blocked: false,
+      identity: resolvedIdentity,
+      roleSource,
+      denialReason: 'IDENTITY_NOT_MAPPED'
+    };
+  }
   if (resolved) {
     const dirRow = await readers.readSapUserDirectory(resolvedIdentity.principalId);
     if (isSapUserLifecycleBlocked(dirRow)) {
@@ -686,6 +688,14 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const caller = await _resolveCallerRoles({ req, readers, cache });
   const { roleSource } = caller;
   const resolvedIdentity = caller.identity;
+  if (caller.denialReason) {
+    return {
+      allowed: false,
+      evaluationStatus: EVALUATION_STATUS.UNRESOLVED_PRINCIPAL,
+      reason: caller.denialReason,
+      identity: resolvedIdentity
+    };
+  }
   if (caller.blocked) {
     return {
       allowed: false,
@@ -1168,6 +1178,7 @@ module.exports = {
   ROLE_SOURCE,
   effectiveRoleSource,
   userRoleAssignmentsEnforced,
+  buildAuthorizationDbReaders: _buildDbReaders,
   prepareAuthorizationDatabase,
   applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,

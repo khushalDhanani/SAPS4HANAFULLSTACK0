@@ -8,7 +8,9 @@
  */
 
 const TtlCache = require('../../common/TtlCache');
-const AUTHORIZATION_CACHE_TTL_MS = 1000;
+// Authorization data may be changed by another application instance. Keep the
+// local cache window short so remote revocations and grants are observed quickly.
+const AUTHORIZATION_CACHE_TTL_MS = 250;
 
 class AuthorizationCache {
   /**

@@ -7,10 +7,12 @@ const {
   extractScopeRequests,
   authorizeCapRequest,
   authorizeExpressRequest,
-  installCapDbAuthorization
+  installCapDbAuthorization,
+  buildAuthorizationDbReaders
 } = require('../../../../srv/auth/authorization/capEnforcer');
 const { EXEMPT_SERVICES, EXTERNAL_PROXY_SERVICES } = require('../../../../srv/auth/authorization/capEnforcer');
 const { resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
+const { AuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
 
 describe('srv/auth/authorization/capEnforcer', () => {
   afterEach(() => {
@@ -212,6 +214,34 @@ describe('srv/auth/authorization/capEnforcer', () => {
     await expect(
       authorizeCapRequest({ srv: poSrv, req: makeReq(cds.User.anonymous), db: brokenDb })
     ).rejects.toMatchObject({ code: 401, message: 'Unauthorized' });
+  });
+
+  test('external principals require exactly one active identity mapping; SAP-session principals use their server identity', async () => {
+    const readAlias = async (rows, identity) => {
+      const db = { kind: 'sqlite', run: jest.fn().mockResolvedValue(rows) };
+      const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
+      return readers.resolvePrincipalAlias(identity);
+    };
+
+    const externalIdentity = { principalId: 'verified-subject-1', principalSource: 'attr.sub' };
+    await expect(readAlias([
+      { id: 'map-1', sapUsername: 'sapuser1', status: 'ACTIVE' }
+    ], externalIdentity)).resolves.toBe('SAPUSER1');
+    await expect(readAlias([
+      { id: 'map-1', sapUsername: 'SAPUSER1', status: 'ACTIVE' },
+      { id: 'map-2', sapUsername: 'SAPUSER2', status: 'ACTIVE' }
+    ], externalIdentity)).resolves.toBeNull();
+    await expect(readAlias([
+      { id: 'map-1', sapUsername: 'SAPUSER1', status: 'REVOKED' }
+    ], externalIdentity)).resolves.toBeNull();
+
+    const db = { kind: 'sqlite', run: jest.fn() };
+    const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
+    await expect(readers.resolvePrincipalAlias({
+      principalId: 'localuser1',
+      principalSource: 'attr.local_principal_id'
+    })).resolves.toBe('LOCALUSER1');
+    expect(db.run).not.toHaveBeenCalled();
   });
 
   test('a denied request drops any DB row scope left on the user object (finding #5)', async () => {

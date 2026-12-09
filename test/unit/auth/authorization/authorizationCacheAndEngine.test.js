@@ -9,6 +9,7 @@ const {
 
 describe('srv/auth/authorization/authorizationCache', () => {
   test('the default authorization entry expires promptly on each process', () => {
+    expect(AUTHORIZATION_CACHE_TTL_MS).toBe(250);
     jest.useFakeTimers().setSystemTime(new Date('2026-12-09T00:00:00.000Z'));
     try {
       const cache = new AuthorizationCache();
