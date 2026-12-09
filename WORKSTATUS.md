@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Phase 3 A/B (`2026-12-09 13:28 IST`) — PARTIAL, no cutover or SAP/BTP change:** user chose to keep `mapped`, which is already the production default; `xs-security.json` already defines the XSUAA scopes, templates and collections, including SecurityAdmin, SecurityAuditor and BusinessAdmin. Deployed collection assignments and target-specific identity rows remain unknown, so `PrincipalIdentityMap` was not populated. B1's current RFC path expects a configured destination username/password; no live destination or Basis role was verified. User deferred B2 propagation pilot. Updated `rfcClientDestination.test.js` to explicitly opt into system credentials for background tests after the F-01 guard; 5 suites / 49 tests pass.
 - **Phase 2 F-08 AI production gate and PO data minimization (`2026-12-09 13:30 IST`) — PARTIAL:** AI chat is disabled by default in production; `AI_ENABLED=true` opts in. PO prompt projection and aggregate descriptions omit requisitioner and creator identifiers. Focused unit tests, UI5 lint and SAP-free E2E pass; provider privacy/retention is unverified.
 - **Phase 2 F-05 scoped-row shadow (`2026-12-09 13:15 IST`) — PARTIAL, shadow implementation only:** user selected all scoped roles. Unit fixture comparison passes; runtime defaults to shadow and logs aggregate counts. No deployed two-instance shadow comparison has run, so enforcement remains off.
 - **Phase 2 F-10 cache lifetime (`2026-12-09 13:10 IST`) — PARTIAL:** default per-process authorization cache lifetime is 1 second; expiry test passes. Cross-instance revocation latency has not been measured in deployment.
@@ -77,6 +78,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Phase 3 A/B (`2026-12-09 13:28 IST`):** keep `APP_USER_ROLE_SOURCE=mapped`; obtain target-identified XSUAA membership, SAP PFCG assignment, effective override, and user-scope evidence before reconciling any `PrincipalIdentityMap` rows or enabling another source. SAP Basis must create and verify the least-privilege technical-user role and update the target RFC destination; verify the live destination resolution and each required RFC operation read-only. B2 remains deferred until Node RFC propagation support and target setup are proven; any later PM create pilot needs target/client/test data and an explicit one-write go.
 - **Phase 2 F-08 (`2026-12-09 13:18 IST`):** provider privacy/retention remains unverified. Review/commit separately; deployment requires target and rollout authorization.
 - **Phase 2 F-05 (`2026-12-09 13:18 IST`):** deploy shadow-only build through an authorized rollout; collect and compare aggregate shadow counts across both production instances. Keep `CAP_SCOPE_ROW_MODE=enforce` off until the business impact is reviewed.
 - **Phase 2 F-10/F-11 (`2026-12-09 13:18 IST`):** measure revocation refresh latency across both deployed instances and verify all served services after rollout; review/commit each finding separately.
@@ -144,6 +146,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-09 13:28 IST — Phase 3 A/B review and RFC guard test alignment — PARTIAL
+
+- **Decision (user):** keep production `mapped`; defer the optional B2 identity-propagation pilot.
+- **CONFIRMED in repository:** `effectiveRoleSource()` defaults production to `mapped` while honoring an explicit `APP_USER_ROLE_SOURCE` override (`srv/auth/authorization/capEnforcer.js:63-72`). `xs-security.json` contains 14 scopes, role templates, and role collections; `test/unit/auth/roleRegistry.test.js` asserts exact registry alignment, including `SAPS4HANA_SecurityAdmin`, `SAPS4HANA_SecurityAuditor`, and `SAPS4HANA_BusinessAdmin`. These are descriptor definitions only; deployed assignments are UNKNOWN. `reconcilePrincipalIdentity` is an existing audited write action (`srv/authorization-service.js:102-156`); no target-identified mapping evidence was available, so no mapping was written.
+- **B1 review:** `RfcClient.resolveConnectionParams()` already reads the configured `S4_RFC_DESTINATION_NAME`, maps JCo host/client/user/password properties, and refuses production local-environment fallback. No code change is needed for a configured technical-user destination. Production Destination Service contents and Basis authorizations are not verified. SAP's [RFC Destinations documentation](https://help.sap.com/docs/connectivity/sap-btp-connectivity-cf/rfc-destinations?locale=en-) describes the RFC destination/JCo path.
+- **B2 review:** the current Node RFC resolver requires destination `user` and `passwd` properties and does not use the RFC destination `auth_type` or propagate a caller identity. SAP's [RFC principal-propagation guidance](https://help.sap.com/docs/SAP_CMH/7fed87e523cd47e195510bf124a2f532/9eb1edf91805441fa772ddcc69eefac5.html?locale=en-US) requires SNC for RFC identity propagation. B2 is deferred per user decision. No SAP call or write was made.
+- **CHANGED:** `test/unit/rfcClientDestination.test.js` now opts in explicitly for background/system destination-resolution tests, consistent with F-01, and adds a test proving production non-HTTP resolution refuses before destination lookup unless `allowSystemCredentials: true` is explicit.
+- **TEST DECISION:** TEST ADDED — production RFC non-HTTP credential guard in `test/unit/rfcClientDestination.test.js`; existing `roleRegistry.test.js` verifies the XSUAA descriptor definitions.
+- **EXECUTED:** first combined run failed 3 RFC destination cases because they omitted the newly-required F-01 opt-in. After updating the tests, `npx jest test/unit/auth/roleRegistry.test.js test/unit/auth/authorization/userRoleEnforcementNotice.test.js test/unit/auth/authorization/identityResolver.test.js test/unit/auth/sapSessionIsolation.test.js test/unit/rfcClientDestination.test.js --runInBand` passed 5 suites / 49 tests; `npx eslint test/unit/rfcClientDestination.test.js` passed; `git diff --check` passed. `cds-mcp search_model` failed to compile the model; no CDS files were changed.
+- **NOT VERIFIED / BLOCKED:** production role-source override state, target XSUAA memberships, PFCG/override/scope evidence, canonical user mapping, live RFC destination credentials, least-privilege SAP role, and end-to-end principal propagation. No CF/BTP or SAP write was run.
+- **Status:** PARTIAL. Keep production `mapped`; next action is target-specific read-only evidence and Basis destination/role verification.
 
 ### 2026-12-09 13:20 IST — F-08: default AI chat off in production — PARTIAL
 
