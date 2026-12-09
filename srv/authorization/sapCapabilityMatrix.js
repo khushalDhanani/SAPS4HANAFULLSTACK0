@@ -755,6 +755,9 @@ function deriveUserCapabilities({
     });
   }
 
+  // Roles dropped because the user lacks their SAP Gateway services (S_SERVICE), with the missing service IDs:
+  // the sync names this as the revoke reason instead of "no longer assigned".
+  const serviceBlockedRoles = {};
   if (sawServiceScanFailed && requireSServiceForSync && roles.length > 0) {
     warnings.push('SAP_S_SERVICE_ENFORCE_SKIPPED_USOBHASH_UNAVAILABLE');
   }
@@ -767,6 +770,7 @@ function deriveUserCapabilities({
     for (const w of readiness.warnings) warnings.push(w);
     if (requireSServiceForSync && readiness.blockedRoles.length > 0) {
       const blocked = new Set(readiness.blockedRoles);
+      for (const roleCode of blocked) serviceBlockedRoles[roleCode] = readiness.missingByRole[roleCode] || [];
       roles = roles.filter((r) => !blocked.has(r.roleCode));
       roleScopes = roleScopes.filter((s) => !blocked.has(s.roleCode));
     }
@@ -783,6 +787,7 @@ function deriveUserCapabilities({
     roles,
     roleScopes,
     warnings: [...new Set(warnings)].sort(),
+    serviceBlockedRoles,
     summary: [...evidenceRoles].sort().join('; ')
   };
 }

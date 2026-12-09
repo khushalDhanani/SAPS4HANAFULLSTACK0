@@ -405,6 +405,76 @@ describe('srv/authorization/userRoleSync', () => {
     await sessionStore.clearAll();
   });
 
+  test('S_SERVICE enforcement names the missing Gateway services as revoke reason; a removed SAP role keeps the PFCG reason', async () => {
+    resetSharedAuthorizationCache();
+    const cache = getSharedAuthorizationCache();
+    // Test fixture (not real SAP data): WarehouseClerk evidence, service scan done, no Gateway service held.
+    const wmCapability = {
+      entries: [
+        { object: 'L_LGNUM', auth: 'A1', field: 'LGNUM', low: 'W01', high: '' },
+        { object: 'V_LIKP_VST', auth: 'A2', field: 'ACTVT', low: '01', high: '' }
+      ],
+      tcodes: ['HU02'],
+      gatewayServices: [],
+      serviceAuthScanned: true
+    };
+    const sapState = {
+      users: ['NO_SRV', 'ROLE_GONE'].map((username) => ({
+        username, fullName: username, userType: 'A', uflag: 0, isLocked: false,
+        validFrom: '20260101', validTo: '99991231', lifecycleVerified: true
+      })),
+      roles: new Map([
+        ['NO_SRV', [{ name: 'Z_WM_CLERK', validFrom: '20260101', validTo: '99991231' }]],
+        ['ROLE_GONE', [{ name: 'Z_WM_CLERK', validFrom: '20260101', validTo: '99991231' }]]
+      ])
+    };
+    const reader = {
+      isRfcAvailable: () => true,
+      readAllUsersViaRfc: async () => sapState.users,
+      readUserRolesViaRfc: async () => sapState.roles,
+      readRoleCapabilitiesViaRfc: async (names) => new Map(names.map((n) => [n, wmCapability])),
+      readRoleOrgScopesViaRfc: async () => new Map([['Z_WM_CLERK', { plants: ['1130'], warehouses: ['W01'] }]]),
+      readUserMasterDeltaViaRfc: async () => []
+    };
+    const baseEnv = { S4_SYSTEM_NAME: 'DS4', S4_CLIENT: '220', S4_USERNAME: 'CONN_TECH' };
+
+    // Warning only: both users get WarehouseClerk although the Gateway services are missing.
+    await syncAllSapUsersAndRoles({ db, reader, env: baseEnv, cache, mode: 'full', now: new Date('2026-12-08T10:00:00Z') });
+    expect(await readEffectiveUserRoles(db, 'NO_SRV')).toEqual(['WarehouseClerk']);
+    expect(await readEffectiveUserRoles(db, 'ROLE_GONE')).toEqual(['WarehouseClerk']);
+
+    // Enforce, and the SAP role of ROLE_GONE is removed in SAP at the same time.
+    sapState.roles.set('ROLE_GONE', []);
+    const res = await syncAllSapUsersAndRoles({
+      db, reader, env: { ...baseEnv, SAP_REQUIRE_S_SERVICE_FOR_SYNC: 'enforce' }, cache, mode: 'full',
+      now: new Date('2026-12-08T10:10:00Z')
+    });
+    expect(res.ok).toBe(true);
+    expect(await readEffectiveUserRoles(db, 'NO_SRV')).toEqual([]);
+    expect(await readEffectiveUserRoles(db, 'ROLE_GONE')).toEqual([]);
+
+    const [noSrvRole] = await db.run(
+      "SELECT status, revokeReason FROM saps4hana_authorization_UserRole WHERE principalId = 'NO_SRV' AND role_code = 'WarehouseClerk'"
+    );
+    expect(noSrvRole.status).toBe('REVOKED');
+    expect(noSrvRole.revokeReason).toMatch(/^Missing SAP Gateway service authorization \(S_SERVICE\): /);
+    expect(noSrvRole.revokeReason).toContain('ZAPI_HANDLING_UNIT_0001');
+    expect(noSrvRole.revokeReason.length).toBeLessThanOrEqual(255);
+    const noSrvScopes = await db.run(
+      "SELECT status, revokeReason FROM saps4hana_authorization_UserScope WHERE principalId = 'NO_SRV'"
+    );
+    expect(noSrvScopes.length).toBeGreaterThan(0);
+    for (const scope of noSrvScopes) {
+      expect(scope.status).toBe('REVOKED');
+      expect(scope.revokeReason).toBe(noSrvRole.revokeReason);
+    }
+
+    const [goneRole] = await db.run(
+      "SELECT status, revokeReason FROM saps4hana_authorization_UserRole WHERE principalId = 'ROLE_GONE' AND role_code = 'WarehouseClerk'"
+    );
+    expect(goneRole).toEqual({ status: 'REVOKED', revokeReason: 'Role no longer assigned via SAP PFCG' });
+  });
+
   test('records exponential retry backoff on failure and falls back to HTTP USERSERVICE when RFC unavailable', async () => {
     const failingReader = {
       isRfcAvailable: () => false,

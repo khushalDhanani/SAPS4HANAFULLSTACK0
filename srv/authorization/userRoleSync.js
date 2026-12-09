@@ -619,6 +619,18 @@ async function seedConfiguredLocalUserRoles({
   });
 }
 
+/**
+ * Revoke reason for a synced role the S_SERVICE check removed (SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce): the SAP role
+ * is still assigned, but the user lacks these Gateway services, so "no longer assigned" would mislead. Fits String(255).
+ */
+function _serviceBlockedRevokeReason(missingServices) {
+  const prefix = 'Missing SAP Gateway service authorization (S_SERVICE)';
+  const ids = (missingServices || []).map((s) => String(s || '').trim()).filter(Boolean);
+  if (ids.length === 0) return prefix;
+  const full = `${prefix}: ${ids.join(', ')}`;
+  return full.length <= 255 ? full : `${full.slice(0, 252)}...`;
+}
+
 async function _syncRolesInRunner(runner, db, {
   cleanPrincipal,
   validEntries = [],
@@ -632,6 +644,7 @@ async function _syncRolesInRunner(runner, db, {
   sapLookupSucceeded = false,
   accountBlocked = false,
   blockReason = '',
+  serviceBlockedRoles = null,
   validDbRoles = null,
   preloadedRows = null,
   retainOnly = false,
@@ -784,12 +797,13 @@ async function _syncRolesInRunner(runner, db, {
       : 'Role no longer assigned via SAP PFCG';
     for (const [roleCode, row] of syncActiveByRole.entries()) {
       if (desiredSet.has(roleCode)) continue;
+      const missing = !accountBlocked && serviceBlockedRoles && serviceBlockedRoles[roleCode];
       await runner.run(
         UPDATE(`${NS}.UserRole`).set({
           status: ASSIGNMENT_STATUSES.REVOKED,
           revokedAt: nowIso,
           revokedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
-          revokeReason,
+          revokeReason: missing ? _serviceBlockedRevokeReason(missing) : revokeReason,
           lastSyncedAt: nowIso
         }).where({ id: row.id })
       );
@@ -870,6 +884,7 @@ async function _syncScopesInRunner(runner, db, {
   scopeLookupSucceeded = false,
   accountBlocked = false,
   blockReason = '',
+  serviceBlockedRoles = null,
   preloadedRows = null,
   cache = null,
   audit = recordAuditEvent,
@@ -1005,12 +1020,13 @@ async function _syncScopesInRunner(runner, db, {
       : 'Organizational scope no longer assigned in SAP';
     for (const [key, row] of syncActiveByKey.entries()) {
       if (desiredSet.has(key)) continue;
+      const missing = !accountBlocked && serviceBlockedRoles && serviceBlockedRoles[row.role_code];
       await runner.run(
         UPDATE(`${NS}.UserScope`).set({
           status: ASSIGNMENT_STATUSES.REVOKED,
           revokedAt: nowIso,
           revokedBy: ASSIGNMENT_SOURCES.SAP_SYNC,
-          revokeReason,
+          revokeReason: missing ? _serviceBlockedRevokeReason(missing) : revokeReason,
           lastSyncedAt: nowIso
         }).where({ id: row.id })
       );
@@ -1450,6 +1466,7 @@ async function syncAllSapUsersAndRoles({
           retainOnly: transport === 'http_userservice' && !allowHttpRoleGrants,
           accountBlocked: dirBlocked,
           blockReason: dirBlocked ? `SAP directory status is ${dirRes.nextStatus}` : '',
+          serviceBlockedRoles: derived.serviceBlockedRoles || null,
           validDbRoles,
           preloadedRows: rolesByPrincipal.get(principalId) || [],
           cache,
@@ -1467,6 +1484,7 @@ async function syncAllSapUsersAndRoles({
           scopeLookupSucceeded,
           accountBlocked: dirBlocked,
           blockReason: dirBlocked ? `SAP directory status is ${dirRes.nextStatus}` : '',
+          serviceBlockedRoles: derived.serviceBlockedRoles || null,
           preloadedRows: scopesByPrincipal.get(principalId) || [],
           cache,
           audit,

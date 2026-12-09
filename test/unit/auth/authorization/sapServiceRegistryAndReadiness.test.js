@@ -155,6 +155,10 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     });
     expect(enforceRes.roles).toEqual([]);
     expect(enforceRes.warnings).toContain('SAP_MISSING_ODATA_SERVICE:MaintenanceUser->ZAPI_MAINTNOTIFICATION_0001');
+    // Only roles actually removed are reported, with their missing services (used as the revoke reason).
+    expect(warnRes.serviceBlockedRoles).toEqual({});
+    expect(Object.keys(enforceRes.serviceBlockedRoles)).toEqual(['MaintenanceUser']);
+    expect(enforceRes.serviceBlockedRoles.MaintenanceUser).toContain('ZAPI_MAINTNOTIFICATION_0001');
   });
 
   test('evaluateUserSapReadiness passes when wildcard or required Gateway IDs are held', () => {
@@ -239,6 +243,7 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     });
     expect(capRes.roles.map((r) => r.roleCode)).toEqual(['SalesRepresentativeNoBilling']);
     expect(capRes.warnings).toContain('USOBHASH_READ_UNAVAILABLE');
+    expect(capRes.serviceBlockedRoles).toEqual({});
   });
 
   test('WarehouseClerk and MaintenanceUser anti-escalation: ZPP_/HUMO/VL01N and ZSAP_ALL_DISPLAY never escalate into write roles', () => {
