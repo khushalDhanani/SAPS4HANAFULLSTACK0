@@ -179,7 +179,7 @@ class RfcClient {
     if (!dest) {
       if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' not found; falling back to local environment connection parameters.`);
-        return this.connectionParams(sessionOverride || {});
+        return applySession(this.connectionParams(sessionOverride || {}));
       }
       throw unavailable(`RFC destination '${destinationName}' not found in the Destination service`);
     }
@@ -230,7 +230,7 @@ class RfcClient {
     if (missing.length) {
       if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' lacks RFC properties (${missing.join(', ')}); falling back to local environment connection parameters.`);
-        return this.connectionParams(sessionOverride || {});
+        return applySession(this.connectionParams(sessionOverride || {}));
       }
       throw unavailable(`RFC destination '${destinationName}' lacks ${missing.join(', ')} (properties present: ${Object.keys(props).filter((k) => !/passwd|password/i.test(k)).join(', ') || 'none'})`);
     }
