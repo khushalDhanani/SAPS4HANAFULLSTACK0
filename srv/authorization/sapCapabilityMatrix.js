@@ -545,8 +545,10 @@ function deriveUserCapabilities({
   const evidenceRoles = new Set();
   const warnings = [];
   const heldGatewayServices = new Set();
+  const heldRfcFunctions = new Set();
   let sawServiceScan = evaluateServiceReadiness === true;
   let sawServiceScanFailed = false;
+  let allAssignedRoleServiceScansComplete = Array.isArray(validEntries) && validEntries.length > 0;
 
   for (const entry of validEntries || []) {
     const agrName = _norm(entry && entry.name);
@@ -557,12 +559,21 @@ function deriveUserCapabilities({
       sawServiceScanFailed = true;
       warnings.push(capData.serviceAuthScanWarning);
     }
-    if (capData.serviceAuthScanned) sawServiceScan = true;
+    if (capData.serviceAuthScanned === true && !capData.serviceAuthScanWarning) sawServiceScan = true;
+    else allAssignedRoleServiceScansComplete = false;
     for (const svc of capData.gatewayServices || []) {
       const cleanSvc = _norm(svc);
       if (cleanSvc) heldGatewayServices.add(cleanSvc);
     }
+    for (const rfc of capData.rfcFunctions || []) {
+      const cleanRfc = _norm(rfc);
+      if (cleanRfc) heldRfcFunctions.add(cleanRfc);
+    }
     for (const rawEntry of capData.entries || []) {
+      if (_norm(rawEntry && rawEntry.object) === 'S_RFC' && _norm(rawEntry && rawEntry.field) === 'RFC_NAME') {
+        const low = _norm(rawEntry.low);
+        if (low && low !== "''") heldRfcFunctions.add(low);
+      }
       if (_norm(rawEntry && rawEntry.object) === 'S_SERVICE' && _norm(rawEntry && rawEntry.field) === 'SRV_NAME') {
         if (!sawServiceScanFailed) sawServiceScan = true;
         const low = _norm(rawEntry.low);
@@ -658,10 +669,12 @@ function deriveUserCapabilities({
     });
   }
 
-  if (sawServiceScanFailed && requireSServiceForSync && roles.length > 0) {
-    warnings.push('SAP_S_SERVICE_ENFORCE_SKIPPED_USOBHASH_UNAVAILABLE');
+  if (requireSServiceForSync && roles.length > 0 && (sawServiceScanFailed || !allAssignedRoleServiceScansComplete)) {
+    warnings.push(sawServiceScanFailed
+      ? 'SAP_S_SERVICE_ENFORCE_SKIPPED_USOBHASH_UNAVAILABLE'
+      : 'SAP_S_SERVICE_ENFORCE_SKIPPED_ROLE_SCAN_INCOMPLETE');
   }
-  if (!sawServiceScanFailed && (sawServiceScan || requireSServiceForSync) && roles.length > 0) {
+  if (!sawServiceScanFailed && allAssignedRoleServiceScansComplete && (sawServiceScan || requireSServiceForSync) && roles.length > 0) {
     const readiness = evaluateUserSapReadiness({
       derivedRoles: roles.map((r) => r.roleCode),
       heldGatewayServices,
@@ -680,7 +693,10 @@ function deriveUserCapabilities({
     roles,
     roleScopes,
     warnings: [...new Set(warnings)].sort(),
-    summary: [...evidenceRoles].sort().join('; ')
+    summary: [...evidenceRoles].sort().join('; '),
+    gatewayServices: [...heldGatewayServices].sort(),
+    rfcFunctions: [...heldRfcFunctions].sort(),
+    serviceAuthScanned: Boolean(allAssignedRoleServiceScansComplete && sawServiceScan && !sawServiceScanFailed)
   };
 }
 

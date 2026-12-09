@@ -124,6 +124,70 @@ describe('RfcClient.resolveConnectionParams — BTP RFC destination first, local
   });
 });
 
+describe('RfcClient explicit credentials and pool identity isolation', () => {
+  const localEnv = {
+    S4_DESTINATION_URL: 'https://sap.local:44300',
+    S4_RFC_SYSNR: '00',
+    S4_CLIENT: '220',
+    S4_USERNAME: 'TECH',
+    S4_PASSWORD: 'TECH_SECRET',
+    S4_RFC_POOL_ENABLED: 'true'
+  };
+
+  test.each([
+    [{ username: 'ALICE' }],
+    [{ password: 'ALICE_SECRET' }]
+  ])('rejects partial explicit credentials instead of mixing them with environment credentials: %j', async (override) => {
+    const rfc = new RfcClient(localEnv, noLoader);
+    await expect(rfc.resolveConnectionParams(override)).rejects.toMatchObject({
+      status: 400,
+      code: 'RFC_INCOMPLETE_CREDENTIALS'
+    });
+  });
+
+  test('explicit user credentials without a session are marked non-poolable', async () => {
+    const rfc = new RfcClient(localEnv, noLoader);
+    const params = await rfc.resolveConnectionParams({ username: 'ALICE', password: 'ALICE_SECRET' });
+    expect(params).toMatchObject({ user: 'ALICE', passwd: 'ALICE_SECRET', _noPool: true });
+  });
+
+  test('non-poolable user credentials open a direct client and strip internal markers', async () => {
+    const client = { open: jest.fn().mockResolvedValue(), close: jest.fn().mockResolvedValue() };
+    const noderfc = {
+      Client: jest.fn(() => client),
+      Pool: jest.fn()
+    };
+    const rfc = new RfcClient(localEnv, noLoader);
+    await expect(rfc._acquireConnection(noderfc, {
+      ashost: 'sap.local', sysnr: '00', client: '220', user: 'ALICE', passwd: 'ALICE_SECRET', _noPool: true
+    })).resolves.toBe(client);
+    expect(noderfc.Pool).not.toHaveBeenCalled();
+    expect(noderfc.Client).toHaveBeenCalledWith(expect.not.objectContaining({ _noPool: true }));
+  });
+
+  test('uses separate non-session pools for different SAP identities and reuses only the matching identity pool', () => {
+    const pools = [];
+    const loader = () => ({
+      Pool: jest.fn((config) => {
+        const pool = { config, acquire: jest.fn(), release: jest.fn(), closeAll: jest.fn() };
+        pools.push(pool);
+        return pool;
+      })
+    });
+    const rfc = new RfcClient(localEnv, loader);
+    const noderfc = loader();
+    const base = { ashost: 'sap.local', sysnr: '00', client: '220', passwd: 'secret', peak_limit: '5' };
+
+    const alicePool = rfc._getPool(noderfc, { ...base, user: 'ALICE' });
+    const bobPool = rfc._getPool(noderfc, { ...base, user: 'BOB' });
+    const alicePoolAgain = rfc._getPool(noderfc, { ...base, user: 'ALICE' });
+
+    expect(alicePool).not.toBe(bobPool);
+    expect(alicePoolAgain).toBe(alicePool);
+    expect(pools).toHaveLength(2);
+  });
+});
+
 describe('RfcClient concurrency limits and queueing', () => {
   test('throttles concurrent sessions to maxConcurrent and processes queued calls as capacity frees', async () => {
     let active = 0;

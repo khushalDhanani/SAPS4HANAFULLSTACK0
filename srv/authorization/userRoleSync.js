@@ -381,6 +381,10 @@ function _directoryUnchanged(existing, merged) {
     String(existing.sapClient || '') === String(merged.sapClient || '') &&
     String(existing.sapProfiles || '') === String(merged.sapProfiles || '') &&
     String(existing.capabilitiesSummary || '') === String(merged.capabilitiesSummary || '') &&
+    String(existing.gatewayServices || '') === String(merged.gatewayServices || '') &&
+    String(existing.rfcFunctions || '') === String(merged.rfcFunctions || '') &&
+    Boolean(existing.serviceAuthScanned) === Boolean(merged.serviceAuthScanned) &&
+    String(existing.serviceAuthScannedAt || '') === String(merged.serviceAuthScannedAt || '') &&
     String(existing.syncWarnings || '') === String(merged.syncWarnings || '') &&
     String(existing.lastSapModDate || '') === String(merged.lastSapModDate || '') &&
     String(existing.syncSource || '') === String(merged.syncSource || '')
@@ -450,6 +454,10 @@ async function _upsertDirectoryRow(runner, db, entry, existingOverride = undefin
       sapClient: merged.sapClient,
       sapProfiles: merged.sapProfiles || '',
       capabilitiesSummary: merged.capabilitiesSummary || '',
+      gatewayServices: merged.gatewayServices || '[]',
+      rfcFunctions: merged.rfcFunctions || '[]',
+      serviceAuthScanned: Boolean(merged.serviceAuthScanned),
+      serviceAuthScannedAt: merged.serviceAuthScannedAt || null,
       syncWarnings: merged.syncWarnings || '',
       lastSapModDate: merged.lastSapModDate,
       syncSource: merged.syncSource,
@@ -1384,6 +1392,10 @@ async function syncAllSapUsersAndRoles({
           sapClient: normClient,
           sapProfiles: profileStr,
           capabilitiesSummary: String(derived.summary || ''),
+          gatewayServices: JSON.stringify(derived.gatewayServices || []),
+          rfcFunctions: JSON.stringify(derived.rfcFunctions || []),
+          serviceAuthScanned: Boolean(derived.serviceAuthScanned),
+          serviceAuthScannedAt: derived.serviceAuthScanned ? nowIso : null,
           syncWarnings,
           lastSapModDate: String(userRecord.lastSapModDate || ''),
           syncSource: transport.toUpperCase(),

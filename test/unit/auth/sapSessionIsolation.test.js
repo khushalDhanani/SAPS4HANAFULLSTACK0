@@ -158,6 +158,26 @@ describe('Per-user SAP session isolation (Option 1)', () => {
     expect(cache.get('notif_list')).toBe('data_for_A');
   });
 
+  test('partial explicit overrides do not replace or block a complete authenticated SAP session', async () => {
+    const sess = sapSessionStore.createSession({ username: 'SESSION_USER', password: 'session-password', sapClient: '220' });
+    cds.context = { http: { req: { sapSessionId: sess.sessionId } }, user: { id: 'SESSION_USER', sapSessionId: sess.sessionId } };
+    const rfc = new RfcClient({
+      NODE_ENV: 'development',
+      S4_DESTINATION_URL: 'https://sap.example.com',
+      S4_RFC_SYSNR: '00',
+      S4_CLIENT: '220',
+      S4_USERNAME: 'TECH_USER',
+      S4_PASSWORD: 'technical-password'
+    });
+    const params = await rfc.resolveConnectionParams({ username: 'IGNORED_PARTIAL_OVERRIDE' });
+    expect(params).toMatchObject({
+      user: 'SESSION_USER',
+      passwd: 'session-password',
+      _sessionId: sess.sessionId
+    });
+    expect(params._noPool).toBeUndefined();
+  });
+
   test('BTP production userJwt forwarding is preserved', () => {
     const auth = resolveSapAuth({
       env: { NODE_ENV: 'production' },

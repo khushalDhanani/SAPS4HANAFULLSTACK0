@@ -7,7 +7,9 @@ const {
   getODataServiceDefinition,
   findODataServiceByPath,
   getServiceEntitlement,
-  evaluateUserSapReadiness
+  evaluateUserSapReadiness,
+  getRequestSapRequirements,
+  evaluateRequestSapReadiness
 } = require('../../../../srv/integration/s4hana/sapServiceRegistry');
 const { SapAuthorizationReader } = require('../../../../srv/integration/s4hana/admin/SapAuthorizationReader');
 const {
@@ -69,6 +71,49 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
       'ZAPI_MAINTNOTIFICATION_0001'
     ]);
     expect(caps.get('Z_PM_CUSTOM').rfcFunctions).toEqual(['BAPI_ALM_NOTIF_CREATE']);
+  });
+
+  test('deriveUserCapabilities returns complete per-user Gateway and RFC snapshots only when every assigned role scan succeeded', () => {
+    const validEntries = [
+      { name: 'Z_PM_ROLE_A', validFrom: '20260101', validTo: '99991231' },
+      { name: 'Z_PM_ROLE_B', validFrom: '20260101', validTo: '99991231' }
+    ];
+    const capabilityMap = new Map([
+      ['Z_PM_ROLE_A', {
+        entries: [],
+        tcodes: [],
+        gatewayServices: ['ZAPI_MAINTNOTIFICATION_0001'],
+        rfcFunctions: ['BAPI_ALM_NOTIF_CREATE'],
+        serviceAuthScanned: true
+      }],
+      ['Z_PM_ROLE_B', {
+        entries: [],
+        tcodes: [],
+        gatewayServices: ['ZAPI_MAINTENANCEORDER_0002'],
+        rfcFunctions: [],
+        serviceAuthScanned: true
+      }]
+    ]);
+    const complete = deriveUserCapabilities({
+      validEntries,
+      capabilityMap,
+      hasCapabilityReader: true
+    });
+    expect(complete.serviceAuthScanned).toBe(true);
+    expect(complete.gatewayServices).toEqual([
+      'ZAPI_MAINTENANCEORDER_0002',
+      'ZAPI_MAINTNOTIFICATION_0001'
+    ]);
+    expect(complete.rfcFunctions).toEqual(['BAPI_ALM_NOTIF_CREATE']);
+
+    capabilityMap.get('Z_PM_ROLE_B').serviceAuthScanned = false;
+    capabilityMap.get('Z_PM_ROLE_B').serviceAuthScanWarning = 'USOBHASH_READ_UNAVAILABLE';
+    const incomplete = deriveUserCapabilities({
+      validEntries,
+      capabilityMap,
+      hasCapabilityReader: true
+    });
+    expect(incomplete.serviceAuthScanned).toBe(false);
   });
 
   test('sapCapabilityMatrix blocks PurchasingManager & WarehouseClerk false escalation from non-PO / non-WM roles', () => {
@@ -155,6 +200,69 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     });
     expect(enforceRes.roles).toEqual([]);
     expect(enforceRes.warnings).toContain('SAP_MISSING_ODATA_SERVICE:MaintenanceUser->ZAPI_MAINTNOTIFICATION_0001');
+  });
+
+  test('request readiness enforces only exact action-to-service mappings and warns for broad fallbacks', () => {
+    const requirements = getRequestSapRequirements({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'list'
+    });
+    expect(requirements).toMatchObject({
+      known: true,
+      exact: true,
+      odata: [{ gatewayServiceId: 'ZAPI_MAINTNOTIFICATION_0001' }]
+    });
+
+    const denied = evaluateRequestSapReadiness({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'list',
+      heldGatewayServices: ['ZUI_MAINTWORKREQUESTOVW_V2_0001'],
+      enforce: true
+    });
+    expect(denied).toMatchObject({
+      exact: true,
+      enforceable: true,
+      allowed: false,
+      missingOData: ['ZAPI_MAINTNOTIFICATION_0001']
+    });
+
+    const allowed = evaluateRequestSapReadiness({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'list',
+      heldGatewayServices: ['ZAPI_MAINTNOTIFICATION_0001'],
+      enforce: true
+    });
+    expect(allowed).toMatchObject({ exact: true, enforceable: false, allowed: true, missingOData: [] });
+
+    const rfcOnly = evaluateRequestSapReadiness({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'getValueHelps',
+      heldGatewayServices: [],
+      heldRfcFunctions: [],
+      enforce: true
+    });
+    expect(rfcOnly).toMatchObject({
+      exact: true,
+      odata: [],
+      allowed: true,
+      missingExactRfc: ['RFC_READ_TABLE']
+    });
+    expect(rfcOnly.warnings[0]).toContain('SAP_RFC_AUTHORIZATION_REQUIRES_TRACE');
+
+    const fallback = evaluateRequestSapReadiness({
+      capServiceName: 'PurchaseOrderService',
+      operation: 'read',
+      event: 'someFutureReadAction',
+      heldGatewayServices: [],
+      enforce: true
+    });
+    expect(fallback.exact).toBe(false);
+    expect(fallback.allowed).toBe(true);
+    expect(fallback.warnings.length).toBeGreaterThan(0);
   });
 
   test('evaluateUserSapReadiness passes when wildcard or required Gateway IDs are held', () => {

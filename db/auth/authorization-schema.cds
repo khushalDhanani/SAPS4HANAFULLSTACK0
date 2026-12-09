@@ -161,6 +161,10 @@ entity SapUserDirectory {
     sapClient           : String(10) default '';
     sapProfiles         : String(500) default '';
     capabilitiesSummary : LargeString default '';
+    gatewayServices     : LargeString default ''; // verified S_SERVICE Gateway IDs/names from assigned SAP PFCG roles
+    rfcFunctions        : LargeString default ''; // verified RFC function names from assigned SAP PFCG roles
+    serviceAuthScanned  : Boolean default false;
+    serviceAuthScannedAt: Timestamp;
     syncWarnings        : String(500) default '';
     lastSapModDate      : String(14) default '';
     syncSource          : String(20) default '';   // RFC_FULL | RFC_DELTA | HTTP_USERSERVICE
