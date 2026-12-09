@@ -145,6 +145,26 @@ describe('RfcClient explicit credentials and pool identity isolation', () => {
     });
   });
 
+  test('explicit user credentials without a session are marked non-poolable', async () => {
+    const rfc = new RfcClient(localEnv, noLoader);
+    const params = await rfc.resolveConnectionParams({ username: 'ALICE', password: 'ALICE_SECRET' });
+    expect(params).toMatchObject({ user: 'ALICE', passwd: 'ALICE_SECRET', _noPool: true });
+  });
+
+  test('non-poolable user credentials open a direct client and strip internal markers', async () => {
+    const client = { open: jest.fn().mockResolvedValue(), close: jest.fn().mockResolvedValue() };
+    const noderfc = {
+      Client: jest.fn(() => client),
+      Pool: jest.fn()
+    };
+    const rfc = new RfcClient(localEnv, noLoader);
+    await expect(rfc._acquireConnection(noderfc, {
+      ashost: 'sap.local', sysnr: '00', client: '220', user: 'ALICE', passwd: 'ALICE_SECRET', _noPool: true
+    })).resolves.toBe(client);
+    expect(noderfc.Pool).not.toHaveBeenCalled();
+    expect(noderfc.Client).toHaveBeenCalledWith(expect.not.objectContaining({ _noPool: true }));
+  });
+
   test('uses separate non-session pools for different SAP identities and reuses only the matching identity pool', () => {
     const pools = [];
     const loader = () => ({
