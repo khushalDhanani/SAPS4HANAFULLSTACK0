@@ -19,7 +19,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 - **SAPSERVER S_SERVICE enforcement (`2026-12-09 16:53 IST`) — PARTIAL:** `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce` is set on the server; the next full sync removed 35 synced app roles from 17 users whose SAP roles lack the Gateway services (KISHANSHIYAL: both roles). Affected users need S_SERVICE added by Basis to get the apps back. UI effect not verified. Revoke reason fixed in code (entry headed 17:25) and deployed 17:10; the 35 existing rows keep the old text.
 - **PR #24 merged (`2026-12-09 17:35 IST`) — PASS:** [fix/self-hosted-hardening → main](https://github.com/khushalDhanani/SAPS4HANAFULLSTACK0/pull/24) merged as `8379ab29` after CI passed on `cf7d512d` (stale identity fixture fixed; `./srv/auth/` and `./srv/authorization` coverage gates split). Earlier BLOCKED state resolved; see the 17:45 entry.
-- **SAPSERVER update (`2026-12-09 16:40 IST`) — PARTIAL:** `/opt/sap` now runs `fix/self-hosted-hardening` (`e6da1821`) with the database in `./data`; backend healthy, `/health/ready` UP, proxy recreated on the new Caddyfile (`/health` → 404 from outside the container). Backups and the old root `db.sqlite` kept for rollback. Real-SAP-user sign-in and the first nightly backup in the new layout are not verified yet.
+- **SAPSERVER update (`2026-12-09 16:40 IST`) — PARTIAL:** `/opt/sap` now tracks `v1-RoleRightFix` (`44d76f83`; running code `86906388`, see the 17:50 entry) with the database in `./data`; backend healthy, `/health/ready` UP, proxy recreated on the new Caddyfile (`/health` → 404 from outside the container). Backups and the old root `db.sqlite` kept for rollback. Real-SAP-user sign-in and the first nightly backup in the new layout are not verified yet.
 - **Branch merge (`2026-12-09 16:36 IST`) — merged locally to `main`:** `fix/self-hosted-hardening` fast-forwarded into `main` at `e6da1821` (84 commits; 333 files). No merge conflicts. Full unit run: 286 suites passed, 5 failed before assertions because the sandbox blocks localhost (`EPERM`) or dependent listener hooks timed out; 3,882 passed, 13 skipped, 53 failed. Not pushed.
 - **Enterprise Fiori RBAC Phase 1 decision contract (`2026-12-09 15:02 IST`) — PARTIAL, production remains `mapped`:** engine decisions now expose canonical `principalId`, permission, resource, operation, policy version, standardized denial `reason`, and detailed `detailReason`. Identity ambiguity is distinguished from an unmapped identity; inactive SAP directory users map to `USER_INACTIVE`. The shared DB version stamp from the prior step is used as `policyVersion` when present. Authorization unit tests pass; database-backed HTTP integration remains blocked by loopback `EPERM`.
 - **Enterprise Fiori RBAC Phase 1 assignment ambiguity guards (`2026-12-09 15:07 IST`) — PARTIAL, production remains `mapped`:** effective role reads now fail closed on duplicated active assignments; hybrid upsert and identity reconciliation reject already-ambiguous records. No database uniqueness constraint was added, so concurrent duplicate creation and history-safe target migration remain unresolved.
@@ -160,6 +160,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-09 17:50 IST — SAPSERVER checkout moved to `v1-RoleRightFix` — PASS
+
+- **CHANGED (user's choice "Server to v1-RoleRightFix"):** `/opt/sap` switched from `fix/self-hosted-hardening` (`86906388`) to `v1-RoleRightFix` and fast-forwarded to `origin/v1-RoleRightFix` (`44d76f83`). Files that differ: `WORKSTATUS.md`, `jest.config.js` and three test files only, so the backend was not rebuilt or restarted.
+- **TEST DECISION:** TEST NOT POSSIBLE / NOT NEEDED — no runtime change.
+- **EXECUTED:** `git diff --name-only HEAD origin/v1-RoleRightFix` before the switch (5 non-runtime files); after: `## v1-RoleRightFix...origin/v1-RoleRightFix`, backend `healthy`, `/health/ready` UP; SHA-256 of `srv/authorization/userRoleSync.js` in the running container equals the checkout (`52f56e3c2c2b…`).
+- **NEXT:** future server updates pull `v1-RoleRightFix`; check the 02:00 backup of `data/db.sqlite` tomorrow.
 
 ### 2026-12-09 17:40 IST — Continue work on `v1-RoleRightFix`, fast-forwarded to `main` — PASS
 
