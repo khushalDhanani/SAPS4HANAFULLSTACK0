@@ -95,9 +95,23 @@ const JUSTIFYING_OBJECTS = Object.freeze({
   Viewer: null // explicit role-map.json Viewer: every tracked instance of the role
 });
 
+/**
+ * Transactions accepted as evidence that an SAP role works in the warehouse (WarehouseClerk), together with L_LGNUM
+ * or V_LIKP_VST create/change. Verified READ-ONLY in TSTC on 2026-12-09 (HU02 RHU_CHANGE_EXISTING_HU, POP1/POP2
+ * SAPLVHUPO, LT01 SAPML03T, LT10 RLS10034). `ZQUAR` was removed: no such transaction exists in TSTC and no SAP role
+ * held it (the quarantine label transaction is ZQUARAN). LT10 and LT01 stay pending a business decision (see
+ * WORKSTATUS.md 2026-12-09): ZWM_WM_ALL derives WarehouseClerk only through LT10.
+ */
 const WM_CORE_TCODES = new Set([
-  'HU02', 'POP1', 'POP2', 'LT01', 'LT10', 'ZQUAR', 'ZMIB'
+  'HU02', 'POP1', 'POP2', 'LT01', 'LT10'
 ]);
+
+/**
+ * Label-printing transactions: they authorize printing one label in SAP, not handling-unit, packing-instruction or
+ * delivery work, so they are not evidence for the whole WarehouseClerk role (least privilege, 2026-12-09).
+ * ZMIB = report ZMM_R_067, the MIB batch sticker the app's MibLabelService prints (TSTC, READ-ONLY 2026-12-09).
+ */
+const WM_LABEL_ONLY_TCODES = new Set(['ZMIB']);
 const PO_WRITE_TCODES = new Set(['ME21N', 'ME22N', 'ME21', 'ME22']);
 const PO_SERVICE_IDS = new Set([
   'ZMM_PUR_PO_MAINT_V2_SRV_0001',
@@ -388,6 +402,23 @@ function _collectOrgDimensionsForRole(capRole, roleOrgScope = {}, pmTypes = []) 
  * Whether the role holds one of the expected OData services. A full wildcard (`S_SERVICE SRV_NAME='*'`) is NOT evidence
  * that the role uses a given app, for the same reason as a wildcard transaction (_tcodeMatches).
  */
+/**
+ * The warehouse execution evidence a role holds, as sorted codes: WM_CORE_TCODES held in the menu / S_TCODE
+ * (explicit or partial pattern, never a full '*') or as an exact L_TCODE value, and WM OData services held. Empty when
+ * there is none. Same evidence as before 2026-12-09, now named so a grant records why it was made.
+ */
+function _warehouseEvidence(indexed, heldTcodes, roleGatewayServices) {
+  const basis = new Set();
+  for (const code of WM_CORE_TCODES) {
+    if (_tcodeMatches(heldTcodes, new Set([code]))) basis.add(code);
+    else if (hasObjectAuth(indexed, 'L_TCODE', [{ field: 'TCD', anyOf: [code] }], { exactOnly: true })) basis.add(code);
+  }
+  for (const id of WM_SERVICE_IDS) {
+    if (_hasServiceMatch(roleGatewayServices, new Set([id]))) basis.add(`S_SERVICE:${id}`);
+  }
+  return [...basis].sort();
+}
+
 function _hasServiceMatch(roleGatewayServices, expectedSet, patternRe = null) {
   if (!roleGatewayServices || roleGatewayServices.size === 0) return false;
   for (const svc of roleGatewayServices) {
@@ -421,6 +452,8 @@ function deriveCapabilitiesForSapRole({
   ]);
   const hasCapabilityData = indexed.size > 0 || (tcodes && tcodes.length > 0);
   const derivedRoles = [];
+  // Per derived role, the transactions / services that justified it (audit trail; WarehouseClerk only so far).
+  const roleBasis = {};
 
   if (hasCapabilityData) {
     // 1. Purchasing Manager (MM Purchase Orders): require ME21N/ME22N/ME21/ME22 or PO OData S_SERVICE so
@@ -459,18 +492,20 @@ function deriveCapabilitiesForSapRole({
     }
 
     // 3. Warehouse & Outbound Logistics (WM Handling Units / Labels / Deliveries)
-    // Require explicit WM execution transactions/OData services (HU02/POP1/POP2/LT01/LT10/ZQUAR/ZMIB) paired with
-    // L_LGNUM or V_LIKP_VST 01/02 so Purchasing (VL01N/VL02N), PP staging, and HUMO display roles never escalate.
+    // Require explicit WM execution transactions (WM_CORE_TCODES, in the menu / S_TCODE or as an exact L_TCODE) or WM
+    // OData services, paired with L_LGNUM or V_LIKP_VST 01/02, so Purchasing (VL01N/VL02N), PP staging, and HUMO
+    // display roles never escalate. A label-printing transaction alone (WM_LABEL_ONLY_TCODES) is not enough.
     const hasLgnum = indexed.has('L_LGNUM');
     const hasDeliveryWrite = hasObjectAuth(indexed, 'V_LIKP_VST', [{ field: 'ACTVT', anyOf: ['01', '02'] }]);
-    const hasWmCoreTcode = _tcodeMatches(heldTcodes, WM_CORE_TCODES);
-    const hasWmLTcode = hasObjectAuth(indexed, 'L_TCODE', [{ field: 'TCD', anyOf: [...WM_CORE_TCODES] }], { exactOnly: true });
-    const hasWmService = _hasServiceMatch(roleGatewayServices, WM_SERVICE_IDS);
-    const hasWmExecutionProof = hasWmCoreTcode || hasWmLTcode || hasWmService;
-    if ((hasLgnum || hasDeliveryWrite) && hasWmExecutionProof) {
+    const wmBasis = _warehouseEvidence(indexed, heldTcodes, roleGatewayServices);
+    if ((hasLgnum || hasDeliveryWrite) && wmBasis.length > 0) {
       // WarehouseManager is not derived (role audit step 4, 2026-12-09): it holds the same rights as WarehouseClerk,
       // so SAP data that matched it gives WarehouseClerk; WarehouseManager remains for explicit grants only.
       derivedRoles.push('WarehouseClerk');
+      roleBasis.WarehouseClerk = wmBasis;
+    } else if ((hasLgnum || hasDeliveryWrite) && _tcodeMatches(heldTcodes, WM_LABEL_ONLY_TCODES) && Array.isArray(warnings)) {
+      // Audit trail for the refusal: warehouse authorization with only a label transaction as evidence.
+      warnings.push(`WAREHOUSECLERK_NOT_DERIVED_LABEL_ONLY:${_norm(agrName)}`);
     }
 
     // 4. Plant Maintenance Notifications (PM)
@@ -528,7 +563,8 @@ function deriveCapabilitiesForSapRole({
       dimensions,
       evidence: {
         objects: [...indexed.keys()].sort(),
-        tcodes: [...heldTcodes].sort()
+        tcodes: [...heldTcodes].sort(),
+        basis: roleBasis[capRole] || []
       }
     });
   }
@@ -662,7 +698,8 @@ function deriveUserCapabilities({
     }
 
     for (const grant of roleGrants) {
-      evidenceRoles.add(`${agrName}->${grant.roleCode}`);
+      const basis = grant.evidence && Array.isArray(grant.evidence.basis) ? grant.evidence.basis : [];
+      evidenceRoles.add(`${agrName}->${grant.roleCode}${basis.length ? `[${basis.join(',')}]` : ''}`);
       if (!byCapRole.has(grant.roleCode)) {
         byCapRole.set(grant.roleCode, {
           roleCode: grant.roleCode,
@@ -755,6 +792,8 @@ module.exports = {
   joinExternalRoleNames,
   PRIVILEGED_NON_SYNC_ROLES,
   EXPLICIT_GRANT_ONLY_ROLES,
+  WM_CORE_TCODES,
+  WM_LABEL_ONLY_TCODES,
   ROLE_FAMILIES,
   ROLE_SCOPE_DIMENSIONS,
   ORG_FIELD_TO_DIMENSION,
