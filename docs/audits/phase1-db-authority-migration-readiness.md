@@ -56,7 +56,14 @@ The repository config points the local SQLite profile to `db.sqlite` ([package.j
 | `UserScope` — REVOKED / SAP_SYNC | 2,072 |
 | Authorization audit rows | 1,810 |
 
-These counts show that the local database has active assignments and user scopes to investigate, but they do not validate those rows against live SAP or establish that this file is the target Linux server's database. The empty `PrincipalIdentityMap` does not establish a defect for the self-hosted SAP-session path, which can use the server-created SAP logon principal; an external identity subject would still need an approved active mapping before database mode could resolve it. Local `RoleScope` is empty, so verify whether the active `UserScope` rows encode the intended scope policy before any local database-authority cutover. No row was changed.
+Additional aggregate integrity checks on the same local file found:
+
+- All 3,211 active `UserScope` rows are effective by their current validity windows and role-bound; none are global/unbound.
+- There are zero duplicate effective `UserScope` keys, zero active scope rows with a missing active role assignment, and zero role-bound scope rows referencing an unknown role.
+- Active `UserRole` and `UserScope` rows have no missing grant timestamp, grant actor, or grant reason.
+- Of 322 revoked `UserRole` rows, one lacks `revokeReason`; all have revocation timestamp and actor. All 2,072 revoked `UserScope` rows have revocation timestamp, actor, and reason.
+
+These counts show that the local database has active assignments and user scopes to investigate, but they do not validate those rows against live SAP or establish that this file is the target Linux server's database. The empty `PrincipalIdentityMap` does not establish a defect for the self-hosted SAP-session path, which can use the server-created SAP logon principal; an external identity subject would still need an approved active mapping before database mode could resolve it. Local `RoleScope` is empty, so verify whether the role-bound `UserScope` rows encode the intended scope policy before any local database-authority cutover. The scope resolver's per-role selection and clamping behavior is documented in [scopeResolver.js](../../srv/auth/authorization/scopeResolver.js). No row was changed.
 
 ## Identity, assignment, and scope evidence
 
