@@ -73,6 +73,49 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     expect(caps.get('Z_PM_CUSTOM').rfcFunctions).toEqual(['BAPI_ALM_NOTIF_CREATE']);
   });
 
+  test('deriveUserCapabilities returns complete per-user Gateway and RFC snapshots only when every assigned role scan succeeded', () => {
+    const validEntries = [
+      { name: 'Z_PM_ROLE_A', validFrom: '20260101', validTo: '99991231' },
+      { name: 'Z_PM_ROLE_B', validFrom: '20260101', validTo: '99991231' }
+    ];
+    const capabilityMap = new Map([
+      ['Z_PM_ROLE_A', {
+        entries: [],
+        tcodes: [],
+        gatewayServices: ['ZAPI_MAINTNOTIFICATION_0001'],
+        rfcFunctions: ['BAPI_ALM_NOTIF_CREATE'],
+        serviceAuthScanned: true
+      }],
+      ['Z_PM_ROLE_B', {
+        entries: [],
+        tcodes: [],
+        gatewayServices: ['ZAPI_MAINTENANCEORDER_0002'],
+        rfcFunctions: [],
+        serviceAuthScanned: true
+      }]
+    ]);
+    const complete = deriveUserCapabilities({
+      validEntries,
+      capabilityMap,
+      hasCapabilityReader: true
+    });
+    expect(complete.serviceAuthScanned).toBe(true);
+    expect(complete.gatewayServices).toEqual([
+      'ZAPI_MAINTENANCEORDER_0002',
+      'ZAPI_MAINTNOTIFICATION_0001'
+    ]);
+    expect(complete.rfcFunctions).toEqual(['BAPI_ALM_NOTIF_CREATE']);
+
+    capabilityMap.get('Z_PM_ROLE_B').serviceAuthScanned = false;
+    capabilityMap.get('Z_PM_ROLE_B').serviceAuthScanWarning = 'USOBHASH_READ_UNAVAILABLE';
+    const incomplete = deriveUserCapabilities({
+      validEntries,
+      capabilityMap,
+      hasCapabilityReader: true
+    });
+    expect(incomplete.serviceAuthScanned).toBe(false);
+  });
+
   test('sapCapabilityMatrix blocks PurchasingManager & WarehouseClerk false escalation from non-PO / non-WM roles', () => {
     // 1. Z_GENERAL_ALL_TCODE / PM / PS role with M_BEST_WRK 01/02 but no ME21N/ME22N and no PO OData S_SERVICE
     expect(deriveCapabilitiesForSapRole({
