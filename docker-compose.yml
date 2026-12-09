@@ -16,6 +16,12 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # No core dumps (audit F-09): the encrypted SAP session passwords are held in this process's memory together with
+    # their key, so a crash dump written to the host's disk would contain both.
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
     # Loopback only: the app speaks plain HTTP, so it is never published on the network. Remote users come in
     # through the TLS proxy below (docker compose --profile tls up -d). See docs/deployment/docker.md.
     ports:

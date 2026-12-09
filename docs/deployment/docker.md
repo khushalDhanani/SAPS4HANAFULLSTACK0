@@ -170,6 +170,18 @@ The proxy adds HSTS and basic security headers and forwards the client address;
 This stack is an interim arrangement: it has one shared SAP connection user and no
 single sign-on. A production deployment uses the `qa`/`prod` profiles above.
 
+### Sign-in passwords in memory
+
+With `NODE_ENV=development` this stack checks each user's own SAP password at sign-in and keeps it for the session
+(8 hours at most, 1 hour idle) in the server process's memory, encrypted with AES-256-GCM. The key is in the same
+process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
+session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). Nothing is written to
+disk and a restart signs everybody out. What limits the exposure: the container runs as the unprivileged `node`
+user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
+(`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
+account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
+The sign-in action itself is refused when `NODE_ENV=production` (srv/auth-service.js), which is the BTP profile.
+
 ### Database directory (`./data`)
 
 The stack keeps its SQLite database in `./data/db.sqlite` on the host, mounted at `/home/node/data`

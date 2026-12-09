@@ -120,6 +120,12 @@ describe('Docker Configuration Integrity', () => {
     expect(backend).toMatch(/security_opt:\s*\n\s*- no-new-privileges:true/);
   });
 
+  test('the backend writes no core dumps: it holds the SAP session passwords and their key in memory (audit F-09)', () => {
+    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
+    const backend = compose.split(/^ {2}approuter:/m)[0];
+    expect(backend).toMatch(/ulimits:\s*\n\s*core:\s*\n\s*soft: 0\s*\n\s*hard: 0/);
+  });
+
   test('the TLS proxy answers 404 for the health endpoints and proxies everything else (audit S-6)', () => {
     const caddyfile = fs.readFileSync(path.join(rootDir, 'docker/proxy/Caddyfile'), 'utf8');
     expect(caddyfile).toMatch(/@health path \/health \/health\/\*/);
