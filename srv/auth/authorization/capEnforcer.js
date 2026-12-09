@@ -35,7 +35,7 @@ const { resolveDbScope } = require('./scopeResolver');
 const { withImpliedRoles } = require('../permissions');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
-const { evaluateRequestSapReadiness } = require('../../integration/s4hana/sapServiceRegistry');
+const { getRequestSapRequirements, evaluateRequestSapReadiness } = require('../../integration/s4hana/sapServiceRegistry');
 
 const NS = 'saps4hana.authorization';
 const ROOT_DIR = path.resolve(__dirname, '../../..');
@@ -767,35 +767,39 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   if (!evaluation || !evaluation.allowed) return evaluation;
 
   const readinessMode = _readinessMode();
+  const readinessEvent = req && req.event;
   if (readinessMode !== 'off') {
-    if (!_isVerifiedServiceSnapshotFresh(caller.dirRow)) {
-      LOG.warn(
-        `SAP service readiness is unknown for user=${resolvedIdentity.runtimeIdentity || resolvedIdentity.principalId || 'unknown'}; ` +
-        'no fresh verified SAP capability snapshot is available. SAP remains authoritative.'
-      );
-    } else {
-      const readiness = evaluateRequestSapReadiness({
-        capServiceName: serviceName,
-        operation,
-        event: req && req.event,
-        heldGatewayServices: _parseStringArray(caller.dirRow.gatewayServices),
-        heldRfcFunctions: _parseStringArray(caller.dirRow.rfcFunctions),
-        enforce: readinessMode === 'enforce'
-      });
-      if (readiness.warnings.length) {
+    const requirements = getRequestSapRequirements({ capServiceName: serviceName, operation, event: readinessEvent });
+    if (requirements.known) {
+      if (!_isVerifiedServiceSnapshotFresh(caller.dirRow)) {
         LOG.warn(
-          `SAP service readiness ${readinessMode} for user=${resolvedIdentity.runtimeIdentity || resolvedIdentity.principalId || 'unknown'} ` +
-          `service=${serviceName} action=${req && req.event || 'unknown'}: ${readiness.warnings.join('; ')}`
+          `SAP service readiness is unknown for user=${resolvedIdentity.runtimeIdentity || resolvedIdentity.principalId || 'unknown'} ` +
+          `service=${serviceName} action=${readinessEvent || 'unknown'}; no fresh verified SAP capability snapshot is available. SAP remains authoritative.`
         );
-      }
-      if (readinessMode === 'enforce' && readiness.exact && readiness.enforceable && !readiness.allowed) {
-        return {
-          allowed: false,
-          evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
-          reason: 'SAP_SERVICE_NOT_READY',
-          identity: resolvedIdentity,
-          sapReadiness: readiness
-        };
+      } else {
+        const readiness = evaluateRequestSapReadiness({
+          capServiceName: serviceName,
+          operation,
+          event: readinessEvent,
+          heldGatewayServices: _parseStringArray(caller.dirRow.gatewayServices),
+          heldRfcFunctions: _parseStringArray(caller.dirRow.rfcFunctions),
+          enforce: readinessMode === 'enforce'
+        });
+        if (readiness.warnings.length) {
+          LOG.warn(
+            `SAP service readiness ${readinessMode} for user=${resolvedIdentity.runtimeIdentity || resolvedIdentity.principalId || 'unknown'} ` +
+            `service=${serviceName} action=${readinessEvent || 'unknown'}: ${readiness.warnings.join('; ')}`
+          );
+        }
+        if (readinessMode === 'enforce' && readiness.exact && readiness.enforceable && !readiness.allowed) {
+          return {
+            allowed: false,
+            evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
+            reason: 'SAP_SERVICE_NOT_READY',
+            identity: resolvedIdentity,
+            sapReadiness: readiness
+          };
+        }
       }
     }
   }
