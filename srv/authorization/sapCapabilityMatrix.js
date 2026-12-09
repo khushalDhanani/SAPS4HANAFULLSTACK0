@@ -9,7 +9,9 @@
  *
  * Security invariants:
  *   1. Never grants privileged governance/admin roles (`Admin`, `SecurityAdmin`, `SecurityAuditor`,
- *      `BusinessAdmin`, `SapLogsReader`) or bypasses from SAP roles or profiles (`SAP_ALL`).
+ *      `BusinessAdmin`, `SapLogsReader`) or bypasses from SAP roles or profiles (`SAP_ALL`). A full wildcard
+ *      transaction or service (`S_TCODE TCD='*'`, `S_SERVICE SRV_NAME='*'`) is not evidence of an app entry point, so
+ *      an SAP_ALL-style role derives a business role only through explicit transactions / services (2026-12-09).
  *   2. Never grants blanket `Viewer` fallback to unmapped roles.
  *   3. Binds organizational scopes strictly per derived CAP role (F4) — never flattening `*` across modules.
  *   4. Uses exact authorization instance (`OBJECT` + `AUTH`) evaluation so `ACTVT` from one auth instance
@@ -337,14 +339,18 @@ function extractAllowedTcodes(indexed, menuTcodes = []) {
   return set;
 }
 
+/**
+ * Whether the role holds one of the expected transactions. A full wildcard (`S_TCODE TCD='*'`) is NOT evidence that
+ * the role uses a given app (role audit, 2026-12-09): it reaches every transaction, as an SAP_ALL-style role does, so
+ * it would make every such role every app role. Explicit codes and partial patterns (e.g. `VA0*`) still count.
+ */
 function _tcodeMatches(tcodes, expectedSet) {
   if (!tcodes || tcodes.size === 0) return false;
-  if (tcodes.has('*')) return true;
   for (const candidate of expectedSet) {
     if (tcodes.has(candidate)) return true;
   }
   for (const held of tcodes) {
-    if (!held.includes('*')) continue;
+    if (held === '*' || !held.includes('*')) continue;
     for (const candidate of expectedSet) {
       if (_matchPattern(candidate, held, '')) return true;
     }
@@ -375,9 +381,12 @@ function _collectOrgDimensionsForRole(capRole, roleOrgScope = {}, pmTypes = []) 
   return result;
 }
 
+/**
+ * Whether the role holds one of the expected OData services. A full wildcard (`S_SERVICE SRV_NAME='*'`) is NOT evidence
+ * that the role uses a given app, for the same reason as a wildcard transaction (_tcodeMatches).
+ */
 function _hasServiceMatch(roleGatewayServices, expectedSet, patternRe = null) {
   if (!roleGatewayServices || roleGatewayServices.size === 0) return false;
-  if (roleGatewayServices.has('*')) return true;
   for (const svc of roleGatewayServices) {
     if (expectedSet.has(svc)) return true;
     if (patternRe && patternRe.test(svc)) return true;

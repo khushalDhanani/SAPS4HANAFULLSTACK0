@@ -64,6 +64,13 @@ BTP role collection and template scopes. The same code is the CAP role (`@requir
   `SalesRepresentative` by name, `SalesManager` by capability in the local database). The SAP sync's fallbacks that
   have no authorization data (HTTP USERSERVICE opt-in, a reader without AGR_1251) still read `config/role-map.json`, so
   they can grant nothing but its Viewer overrides.
+- **Wildcard entry points are not app use (2026-12-09).** A full wildcard transaction (`S_TCODE TCD='*'`) or OData
+  service (`S_SERVICE SRV_NAME='*'`) no longer counts as proof that an SAP role uses an app's create transactions or
+  services (`_tcodeMatches` / `_hasServiceMatch` in `sapCapabilityMatrix.js`), so an SAP_ALL-style role (e.g.
+  `ZSAP_ALL`) derives a business role only from explicit transactions / services it holds. Explicit codes and partial
+  patterns (`VA0*`) still count; display roles that rest on the authorization object itself (MaintenanceViewer from
+  `I_QMEL`) are unchanged. READ-ONLY impact on the connected system: 24 grants of 10 users not derived, none of which
+  those users held under the former name mapping.
 - **`WarehouseManager`** has the same rights as `WarehouseClerk` and is a retirement candidate; it is kept until the
   BTP role-collection assignments are known. **`SAPS4HANA_LogAuditor`** is the legacy name of the `SapLogsReader`
   role collection, kept so existing BTP assignments stay valid.
