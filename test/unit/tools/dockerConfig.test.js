@@ -71,7 +71,8 @@ describe('Docker Configuration Integrity', () => {
 
   test.each(['.env.example', '.env.docker.example'])('%s says when LOCAL_DEV_PASSWORD works and that the example secret is refused', (file) => {
     const text = fs.readFileSync(path.join(rootDir, file), 'utf8');
-    expect(text).toContain('only when NODE_ENV=development or APP_ROLE=cap-local, and never for a user who holds Admin');
+    expect(text).toContain('only when APP_ROLE=cap-local (the isolated Docker dev profile), and never for a user who holds Admin');
+    expect(text).not.toContain('only when NODE_ENV=development or APP_ROLE=cap-local'); // the login action accepts it for cap-local only (audit S-7)
     expect(text).toContain('refuses');
     expect(text).toMatch(/^LOCAL_DEV_PASSWORD=$/m);
   });
