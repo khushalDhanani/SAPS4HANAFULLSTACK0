@@ -310,7 +310,8 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
           S4_PASSWORD: 'SecretPassword'
         });
 
-        await expect(client.resolveConnectionParams()).rejects.toMatchObject({
+        // Background call: production requires the explicit system-credentials opt-in before anything else is checked.
+        await expect(client.resolveConnectionParams({ allowSystemCredentials: true })).rejects.toMatchObject({
           status: 503,
           message: expect.stringMatching(/must come from a BTP RFC destination/i)
         });
@@ -332,7 +333,7 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
           S4_RFC_DESTINATION_NAME: 'PRD_RFC_DEST'
         }, undefined, mockGetDestination);
 
-        const params = await client.resolveConnectionParams();
+        const params = await client.resolveConnectionParams({ allowSystemCredentials: true });
 
         expect(params).toMatchObject({
           ashost: 's4prod01.corp.internal',
