@@ -89,9 +89,15 @@ function assertDevFlagsOff(env = process.env, auth) {
   }
 
   if (violations.length > 0) {
+    // The standalone Docker stack (no BTP) keeps these two settings in its .env and runs under NODE_ENV=development;
+    // docker-compose.yml defaults to production, so a .env without that line lands here.
+    const standaloneHint = violations.some((v) => v.startsWith('ENABLE_DEV_TOKEN_ISSUER') || v.startsWith('LOCAL_AUTH_SECRET'))
+      ? '\nOn the standalone Docker stack (no BTP) set NODE_ENV=development in .env instead (docs/deployment/docker.md, ' +
+        '"Standalone stack"). Production needs the BTP service bindings.'
+      : '';
     throw new ProductionGuardError(
       `Production startup check failed — dev flags detected:\n` +
-      violations.map((v, i) => `  ${i + 1}. ${v}`).join('\n')
+      violations.map((v, i) => `  ${i + 1}. ${v}`).join('\n') + standaloneHint
     );
   }
 }
