@@ -203,7 +203,13 @@ before, the rule lived in three WM files with copies in the LE code). No other b
 Since role audit step 1 (2026-12-09) an SAP-mapped user's attributes are set at sign-in from the SAP authorization
 data of their roles: the union, over the derived app roles, of their `PLANT` and `WAREHOUSE` scopes (AGR_1252 org
 levels and the org values of the justifying AGR_1251 instances; `srv/auth/sapRoleMapper.js`). A derived role whose
-scope SAP leaves undefined is not granted. `config/role-scope.json` is no longer read at sign-in; it now scopes only the
+scope SAP leaves undefined is not granted. Since role audit step 3 (2026-12-09) the session also keeps each derived
+role's own scope (user attribute `RoleScope`), and in `mapped` mode the request check (`capEnforcer`) limits a request
+to the scope of the roles that grant the service it calls: a user holding SalesManager with plant `*` and
+WarehouseClerk with plant 1120 sees only 1120 in WM services, and the union of both in a service both roles grant.
+A matched role without a recorded scope adds nothing. `database` mode is unchanged: its `SAP_SYNC` scope rows already
+carry their role. Users without a per-role scope (`APP_USER_ROLES`, XSUAA) keep the union attributes.
+`config/role-scope.json` is no longer read at sign-in; it now scopes only the
 two Viewer overrides, for the SAP sync without AGR_1252 data. The paragraph and table below describe the file-based
 scope that applied until 2026-12-08 and are kept for history; the `Z_SD_DISPATCH_ASCL` W01 pin decided on 2026-12-04
 (audit L4) no longer applies at sign-in. `"*"` means every plant / warehouse; with no plant a non-Admin sees no plant-scoped data, and with plants but no warehouses the warehouses are

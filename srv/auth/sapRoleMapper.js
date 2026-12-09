@@ -220,7 +220,25 @@ function _sessionScopeOf(roleScopes) {
     else if (s.dimension === 'WAREHOUSE') warehouses.add(s.code);
   }
   const collapse = (set) => (set.has('*') ? ['*'] : [...set].sort());
-  return { plants: collapse(plants), warehouses: collapse(warehouses) };
+  return { plants: collapse(plants), warehouses: collapse(warehouses), byRole: _scopeByRoleOf(roleScopes) };
+}
+
+/**
+ * The PLANT and WAREHOUSE values of each derived app role on its own ('*' collapses a dimension). The request check
+ * (srv/auth/authorization/capEnforcer.js) limits a request to the scope of the roles that grant the service it calls,
+ * so a wide scope held through one role does not widen what another role shows.
+ */
+function _scopeByRoleOf(roleScopes) {
+  const byRole = {};
+  for (const s of roleScopes || []) {
+    if (s.dimension !== 'PLANT' && s.dimension !== 'WAREHOUSE') continue;
+    if (!byRole[s.roleCode]) byRole[s.roleCode] = { plants: new Set(), warehouses: new Set() };
+    byRole[s.roleCode][s.dimension === 'PLANT' ? 'plants' : 'warehouses'].add(s.code);
+  }
+  const collapse = (set) => (set.has('*') ? ['*'] : [...set].sort());
+  const out = {};
+  for (const [role, sets] of Object.entries(byRole)) out[role] = { plants: collapse(sets.plants), warehouses: collapse(sets.warehouses) };
+  return out;
 }
 
 /**
@@ -245,7 +263,8 @@ function _sessionScopeOf(roleScopes) {
  * session built from these roles ends after that day.
  *
  * scope is the union of the PLANT and WAREHOUSE scopes of the derived roles (AGR_1252 org levels and the org values
- * of the justifying AGR_1251 instances); a role whose scope SAP does not define is not derived (fail closed).
+ * of the justifying AGR_1251 instances), plus scope.byRole, the same values per derived role; a role whose scope SAP
+ * does not define is not derived (fail closed). The fallback has no byRole.
  *
  * Never throws.
  *
@@ -255,7 +274,7 @@ function _sessionScopeOf(roleScopes) {
  * @param {string} [mapPath]         - path override for tests
  * @param {object} [fsImpl]          - injectable fs for tests
  * @param {{readRoleCapabilitiesViaRfc: Function, readRoleOrgScopesViaRfc: Function}|null} [capabilityReader]
- * @returns {Promise<{roles: string[], validUntil: string|null, scope: {plants: string[], warehouses: string[]}}>}
+ * @returns {Promise<{roles: string[], validUntil: string|null, scope: {plants: string[], warehouses: string[], byRole?: Object<string, {plants: string[], warehouses: string[]}>}}>}
  */
 async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env, mapPath, fsImpl, capabilityReader = null) {
   const user = String(username).toLowerCase();

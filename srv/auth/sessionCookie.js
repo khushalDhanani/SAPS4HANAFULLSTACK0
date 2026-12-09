@@ -135,6 +135,8 @@ function sessionAttr(session) {
   if (session.scope) {
     if (session.scope.plants.length) attr.Plant = [...session.scope.plants];
     if (session.scope.warehouses.length) attr.WarehouseNumber = [...session.scope.warehouses];
+    // Per-role scope: capEnforcer limits each request to the scope of the roles that grant the service it calls.
+    if (session.scope.byRole) attr.RoleScope = session.scope.byRole;
   }
   // PM notification types checked in SAP at sign-in (srv/pm/maintenance-notification/notificationTypeScope.js).
   if (session.pmNotificationTypes) {

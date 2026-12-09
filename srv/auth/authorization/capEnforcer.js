@@ -727,6 +727,7 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
       }
     }
     dbScope = _rowScopeFromResolved(rightProbe, resolvedDb);
+    if (roleSource === 'mapped') dbScope = _narrowToMatchedRoleScope(dbScope, rightProbe, req && req.user);
   }
 
   const scopeRequests = extractScopeRequests(serviceName || resource, req, populatedDimensions);
@@ -757,6 +758,41 @@ function _rowScopeFromResolved(effectiveRoles, resolvedDb) {
     plants: limitDim('PLANT'),
     warehouses: limitDim('WAREHOUSE'),
     dimensions: dims
+  };
+}
+
+/**
+ * Mapped mode: limits the row scope to the plant / warehouse scope the matched roles (those granting this resource)
+ * hold on their own, from the per-role scope fixed at sign-in (user attr RoleScope, srv/auth/sapRoleMapper.js).
+ * The session's Plant / WarehouseNumber attributes are the union over all of a user's roles, so without this a wide
+ * scope held through one role (e.g. SalesManager '*') would widen what another role (WarehouseClerk 1120) shows.
+ * A matched role without a recorded scope adds nothing (fail closed). Only narrows; no RoleScope attr -> unchanged.
+ */
+function _narrowToMatchedRoleScope(dbScope, matchedRoles, user) {
+  const byRole = user && user.attr && user.attr.RoleScope;
+  if (!byRole || typeof byRole !== 'object' || Array.isArray(byRole)) return dbScope;
+  if (!Array.isArray(matchedRoles) || matchedRoles.includes('Admin')) return dbScope;
+  const bound = (key) => {
+    const codes = new Set();
+    for (const role of matchedRoles) {
+      const own = Object.prototype.hasOwnProperty.call(byRole, role) ? byRole[role] : null;
+      for (const code of (own && Array.isArray(own[key]) ? own[key] : [])) {
+        const clean = String(code || '').trim().toUpperCase();
+        if (clean) codes.add(clean);
+      }
+    }
+    return codes.has('*') ? null : [...codes].sort();
+  };
+  const intersect = (current, limit) => {
+    if (limit === null) return current;
+    if (current === null || current === undefined) return limit;
+    return current.filter((code) => limit.includes(String(code).trim().toUpperCase()));
+  };
+  const base = dbScope || { plants: null, warehouses: null };
+  return {
+    ...base,
+    plants: intersect(base.plants, bound('plants')),
+    warehouses: intersect(base.warehouses, bound('warehouses'))
   };
 }
 

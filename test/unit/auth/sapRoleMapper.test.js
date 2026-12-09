@@ -248,7 +248,16 @@ describe('Unit: sapRoleMapper (app roles derived from SAP authorization data; ro
       const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_WM' }] });
       const result = await fetchAndMapRolesDetailed('clerk', fetch, {}, '/fake/absent.json', noMap, reader);
       expect(result.roles).toEqual(['WarehouseClerk']);
-      expect(result.scope).toEqual({ plants: ['1120'], warehouses: ['W01'] });
+      expect(result.scope).toEqual({ plants: ['1120'], warehouses: ['W01'], byRole: { WarehouseClerk: { plants: ['1120'], warehouses: ['W01'] } } });
+    });
+
+    it('keeps the scope of each derived role apart next to the union (role audit step 3)', async () => {
+      const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_SALES' }, { name: 'Z_FX_WM' }] });
+      const result = await fetchAndMapRolesDetailed('dual', fetch, {}, '/fake/absent.json', noMap, reader);
+      expect(result.roles.sort()).toEqual(['SalesManager', 'WarehouseClerk']);
+      expect(result.scope.plants).toEqual(['1110', '1120']);
+      expect(result.scope.byRole.WarehouseClerk).toEqual({ plants: ['1120'], warehouses: ['W01'] });
+      expect(result.scope.byRole.SalesManager.plants).toEqual(['1110']);
     });
 
     it('reports the earliest end date of the derived roles; unbounded roles add no end date', async () => {

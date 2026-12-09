@@ -19,6 +19,20 @@ function _deriveKey(env = process.env) {
   return EPHEMERAL_KEY;
 }
 
+/** A copy of a plant / warehouse scope ({plants, warehouses, byRole?}) with string values; null when none. */
+function _copyScope(scope) {
+  if (!scope || typeof scope !== 'object') return null;
+  const list = (values) => [].concat(values || []).map(String);
+  const copy = { plants: list(scope.plants), warehouses: list(scope.warehouses) };
+  if (scope.byRole && typeof scope.byRole === 'object') {
+    copy.byRole = {};
+    for (const [role, s] of Object.entries(scope.byRole)) {
+      copy.byRole[String(role)] = { plants: list(s && s.plants), warehouses: list(s && s.warehouses) };
+    }
+  }
+  return copy;
+}
+
 function _encryptPassword(password, key) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -128,9 +142,8 @@ class SapSessionStore {
       roleSource: String(roleSource || ''),
       rolesValidUntil: rolesValidUntil ? String(rolesValidUntil) : null,
       // Plant / warehouse scope fixed at sign-in (derived from SAP authorization data); null = none recorded.
-      scope: scope && typeof scope === 'object'
-        ? { plants: [].concat(scope.plants || []).map(String), warehouses: [].concat(scope.warehouses || []).map(String) }
-        : null,
+      // scope.byRole (optional): the same values per derived app role, read by the request check (capEnforcer).
+      scope: _copyScope(scope),
       // PM notification types SAP lets the user create, checked at sign-in for a MaintenanceUser:
       // null = not checked (not applicable), { ok: true, types } = checked, { ok: false, types: [] } = check failed.
       pmNotificationTypes: _copyTypeCheck(pmNotificationTypes),
@@ -151,7 +164,7 @@ class SapSessionStore {
       roles: record.roles,
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
-      scope: record.scope,
+      scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
       expiresAt: record.expiresAt
     };
@@ -181,7 +194,7 @@ class SapSessionStore {
       roles: [...record.roles],
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
-      scope: record.scope ? { plants: [...record.scope.plants], warehouses: [...record.scope.warehouses] } : null,
+      scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
       createdAt: record.createdAt,
       lastAccessAt: record.lastAccessAt,

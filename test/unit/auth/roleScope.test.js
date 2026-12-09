@@ -73,7 +73,7 @@ describe('sign-in to request: the scope reaches plantScope and warehouseScope', 
     const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_WM' }, { name: 'ZSU53' }] });
     const result = await fetchAndMapRolesDetailed('dispatcher', fetch, ENV, '/fake/role-map.json', noRoleMap, reader);
     expect(result.roles).toEqual(['WarehouseClerk']);
-    expect(result.scope).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'] });
+    expect(result.scope).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'], byRole: { WarehouseClerk: { plants: ['1120', '1130'], warehouses: ['W01'] } } });
   });
 
   test('a user with no derived role gets the default roles and no scope', async () => {
@@ -89,7 +89,7 @@ describe('sign-in to request: the scope reaches plantScope and warehouseScope', 
     try {
       const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_WM' }] });
       const result = await fetchAndMapRolesDetailed('clerk', fetch, { ...ENV, APP_ROLE_SCOPE_FILE: file }, '/fake/role-map.json', noRoleMap, reader);
-      expect(result.scope).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'] });
+      expect(result.scope).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'], byRole: { WarehouseClerk: { plants: ['1120', '1130'], warehouses: ['W01'] } } });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
