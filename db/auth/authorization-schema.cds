@@ -162,6 +162,7 @@ entity SapUserDirectory {
     sapProfiles         : String(500) default '';
     capabilitiesSummary : LargeString default '';
     gatewayServices     : LargeString default ''; // verified S_SERVICE Gateway IDs/names from assigned SAP PFCG roles
+    rfcFunctions        : LargeString default ''; // verified RFC function names from assigned SAP PFCG roles
     serviceAuthScanned  : Boolean default false;
     serviceAuthScannedAt: Timestamp;
     syncWarnings        : String(500) default '';
