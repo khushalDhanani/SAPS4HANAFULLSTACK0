@@ -76,6 +76,20 @@ describe('Docker Configuration Integrity', () => {
     expect(text).toContain('refuses');
     expect(text).toMatch(/^LOCAL_DEV_PASSWORD=$/m);
   });
+  test('the standalone backend drops all Linux capabilities and cannot gain privileges (audit S-6)', () => {
+    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
+    const backend = compose.split(/^ {2}approuter:/m)[0];
+    expect(backend).toMatch(/cap_drop:\s*\n\s*- ALL/);
+    expect(backend).toMatch(/security_opt:\s*\n\s*- no-new-privileges:true/);
+  });
+
+  test('the TLS proxy answers 404 for the health endpoints and proxies everything else (audit S-6)', () => {
+    const caddyfile = fs.readFileSync(path.join(rootDir, 'docker/proxy/Caddyfile'), 'utf8');
+    expect(caddyfile).toMatch(/@health path \/health \/health\/\*/);
+    expect(caddyfile).toMatch(/handle @health \{\s*respond 404\s*\}/);
+    expect(caddyfile).toMatch(/handle \{\s*reverse_proxy backend:4004 \{\s*flush_interval -1\s*\}\s*\}/);
+  });
+
   test('docker-compose.yml lets the app trust one proxy by default, so the sign-in limit sees the client address behind the tls proxy', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
     expect(compose).toContain('- TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS:-1}');

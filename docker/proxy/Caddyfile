@@ -19,8 +19,17 @@
 		-Server
 	}
 
+	# The health endpoints serve Docker and local monitoring on 127.0.0.1:4004. The network does not need them, and
+	# /health/dependencies reports configuration and SDK state without a sign-in (audit S-6).
+	@health path /health /health/*
+	handle @health {
+		respond 404
+	}
+
 	# flush_interval -1: the AI chat answer is streamed (Server-Sent Events) and must not be buffered.
-	reverse_proxy backend:4004 {
-		flush_interval -1
+	handle {
+		reverse_proxy backend:4004 {
+			flush_interval -1
+		}
 	}
 }

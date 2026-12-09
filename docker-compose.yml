@@ -9,6 +9,13 @@ services:
     image: saps4hana-fullstack:latest
     container_name: saps4hana-backend
     restart: unless-stopped
+    # No Linux capabilities and no privilege gain (audit S-6): the app runs as the unprivileged node user and only
+    # listens on 4004. The root file system stays writable on purpose: the SQLite database and its journal are
+    # written under /home/node/app.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Loopback only: the app speaks plain HTTP, so it is never published on the network. Remote users come in
     # through the TLS proxy below (docker compose --profile tls up -d). See docs/deployment/docker.md.
     ports:
