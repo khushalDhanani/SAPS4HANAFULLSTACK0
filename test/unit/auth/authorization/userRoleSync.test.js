@@ -167,6 +167,54 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual([]);
   });
 
+  test('syncAllSapUsersAndRoles persists complete verified SAP Gateway and RFC capability snapshots', async () => {
+    resetSharedAuthorizationCache();
+    const cache = getSharedAuthorizationCache();
+    const reader = {
+      isRfcAvailable: () => true,
+      readAllUsersViaRfc: async () => [{
+        username: 'SNAPSHOT_USER',
+        fullName: 'Snapshot User',
+        userType: 'A',
+        uflag: 0,
+        isLocked: false,
+        validFrom: '20260101',
+        validTo: '99991231',
+        lifecycleVerified: true
+      }],
+      readUserRolesViaRfc: async () => new Map([[
+        'SNAPSHOT_USER',
+        [{ name: 'Z_SNAPSHOT_ROLE', validFrom: '20260101', validTo: '99991231' }]
+      ]]),
+      readRoleOrgScopesViaRfc: async () => new Map([['Z_SNAPSHOT_ROLE', { plants: ['1120'], warehouses: [] }]]),
+      readRoleCapabilitiesViaRfc: async () => new Map([['Z_SNAPSHOT_ROLE', {
+        entries: [],
+        tcodes: [],
+        gatewayServices: ['ZAPI_MAINTNOTIFICATION_0001'],
+        rfcFunctions: ['BAPI_ALM_NOTIF_CREATE'],
+        serviceAuthScanned: true
+      }]]),
+      readUserMasterDeltaViaRfc: async () => []
+    };
+
+    const now = new Date('2026-12-08T10:00:00Z');
+    const result = await syncAllSapUsersAndRoles({
+      db,
+      reader,
+      env: { S4_SYSTEM_NAME: 'DS4', S4_CLIENT: '220' },
+      cache,
+      mode: 'full',
+      now
+    });
+    expect(result.ok).toBe(true);
+
+    const row = await readSapUserDirectoryEntry(db, 'SNAPSHOT_USER');
+    expect(JSON.parse(row.gatewayServices)).toEqual(['ZAPI_MAINTNOTIFICATION_0001']);
+    expect(JSON.parse(row.rfcFunctions)).toEqual(['BAPI_ALM_NOTIF_CREATE']);
+    expect(row.serviceAuthScanned).toBe(true);
+    expect(new Date(row.serviceAuthScannedAt).toISOString()).toBe(now.toISOString());
+  });
+
   test('syncAllSapUsersAndRoles handles full RFC sync, strict zero-default for unmapped users, AGR_1252 scopes, manual overrides, and lock/expiry/deletion revocation', async () => {
     resetSharedAuthorizationCache();
     const cache = getSharedAuthorizationCache();
