@@ -540,6 +540,58 @@ function deriveCapabilitiesForSapRole({
  * Combines valid SAP role assignments across a user's active single roles, selecting MAX `validTo`
  * per CAP role (earliest `validFrom`) and unioning scopes **within each CAP role** (never flattening across roles).
  */
+/**
+ * One role per family (role audit step 2, 2026-12-09): within a family a narrower role's rights are a subset of the
+ * wider role's (srv/authorization/seed RoleRight and permissions.json; test/unit/auth/authorization/roleFamilies.test.js
+ * keeps that true). Each entry lists narrower roles first.
+ */
+const ROLE_FAMILIES = Object.freeze([
+  Object.freeze(['SalesRepresentativeNoBilling', 'SalesRepresentative', 'SalesManager']),
+  Object.freeze(['MaintenanceViewer', 'MaintenanceUser'])
+]);
+
+/** True when every value of `narrow` for a dimension is covered by `wide` ('*' covers all). */
+function _scopeCovers(wide, narrow) {
+  for (const [dim, codes] of Object.entries(narrow || {})) {
+    const held = (wide && wide[dim]) || [];
+    if (held.includes(ALL)) continue;
+    if (codes.includes(ALL)) return false;
+    if (!codes.every((c) => held.includes(c))) return false;
+  }
+  return true;
+}
+
+/** True when the wider role is valid at least whenever the narrower one is. */
+function _validityCovers(wide, narrow) {
+  const from = (r) => r.validFromYmd || '00000000';
+  const to = (r) => r.validToYmd || '99991231';
+  return from(wide) <= from(narrow) && to(wide) >= to(narrow);
+}
+
+/**
+ * The derived roles that add nothing: a narrower role of a family whose wider role is also derived and covers its
+ * scope and validity. When the wider role does not cover them (e.g. a narrower role on another plant), both stay,
+ * so no data access is lost.
+ */
+function _subsumedRoleCodes(roles) {
+  const byCode = new Map(roles.map((r) => [r.roleCode, r]));
+  const out = new Set();
+  for (const family of ROLE_FAMILIES) {
+    family.forEach((narrowCode, i) => {
+      const narrow = byCode.get(narrowCode);
+      if (!narrow) return;
+      for (const wideCode of family.slice(i + 1)) {
+        const wide = byCode.get(wideCode);
+        if (wide && _scopeCovers(wide.dimensions, narrow.dimensions) && _validityCovers(wide, narrow)) {
+          out.add(narrowCode);
+          return;
+        }
+      }
+    });
+  }
+  return out;
+}
+
 function deriveUserCapabilities({
   validEntries = [],
   capabilityMap = new Map(),
@@ -683,6 +735,12 @@ function deriveUserCapabilities({
     }
   }
 
+  const subsumed = _subsumedRoleCodes(roles);
+  if (subsumed.size > 0) {
+    roles = roles.filter((r) => !subsumed.has(r.roleCode));
+    roleScopes = roleScopes.filter((sc) => !subsumed.has(sc.roleCode));
+  }
+
   roles.sort((a, b) => a.roleCode.localeCompare(b.roleCode));
   return {
     roles,
@@ -697,6 +755,7 @@ module.exports = {
   joinExternalRoleNames,
   PRIVILEGED_NON_SYNC_ROLES,
   EXPLICIT_GRANT_ONLY_ROLES,
+  ROLE_FAMILIES,
   ROLE_SCOPE_DIMENSIONS,
   ORG_FIELD_TO_DIMENSION,
   deriveCapabilitiesForSapRole,

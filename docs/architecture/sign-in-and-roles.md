@@ -71,6 +71,11 @@ BTP role collection and template scopes. The same code is the CAP role (`@requir
   patterns (`VA0*`) still count; display roles that rest on the authorization object itself (MaintenanceViewer from
   `I_QMEL`) are unchanged. READ-ONLY impact on the connected system: 24 grants of 10 users not derived, none of which
   those users held under the former name mapping.
+- **One role per family** (role audit step 2, 2026-12-09): `SalesRepresentativeNoBilling` ⊂ `SalesRepresentative` ⊂
+  `SalesManager` and `MaintenanceViewer` ⊂ `MaintenanceUser` by rights (`ROLE_FAMILIES` in `sapCapabilityMatrix.js`;
+  `test/unit/auth/authorization/roleFamilies.test.js` keeps the subset true). When SAP data derives two roles of a
+  family, the narrower one is dropped only if the wider role covers its scope in every dimension and its validity;
+  otherwise both stay, so no data access is lost. Applies to sign-in and the SAP sync alike.
 - **`WarehouseManager`** has the same rights as `WarehouseClerk` and is a retirement candidate; it is kept until the
   BTP role-collection assignments are known. Since role audit step 4 (2026-12-09) it is no longer derived from SAP
   data (registry `"sapSync": false`, `EXPLICIT_GRANT_ONLY_ROLES` in `sapCapabilityMatrix.js`): SAP data that matched it
