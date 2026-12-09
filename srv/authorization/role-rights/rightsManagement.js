@@ -8,6 +8,7 @@ const cds = require('@sap/cds');
 const { validatePolicySnapshot } = require('../../auth/authorization/policyValidator');
 const { CHANGE_ACTION_TYPES } = require('../../auth/authorization/separationOfDuties');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
+const { recordDeliberateRemoval } = require('../catalogueSeed');
 const { rejectRequest, requireText } = require('./sharedHelpers');
 const { executeWithSodAndApproval } = require('./sodGuard');
 
@@ -116,6 +117,8 @@ async function applyUnlinkRightResource(payload, actorInfo, deps = {}) {
   );
   if (!existing) return { deleted: false };
 
+  // Before the delete: the seed must not bring an unlinked pair back, even if the audit log is purged later (audit F-18).
+  await recordDeliberateRemoval(db, `${NS}.RightResource`, [rightCode, resourceCode]);
   await db.run(
     DELETE.from(`${NS}.RightResource`).where({ right_code: rightCode, resource_code: resourceCode })
   );

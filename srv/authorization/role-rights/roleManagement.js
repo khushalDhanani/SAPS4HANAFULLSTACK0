@@ -8,6 +8,7 @@ const cds = require('@sap/cds');
 const { validateRoleRightAssignment, isAssignmentEffective } = require('../../auth/authorization/policyValidator');
 const { CHANGE_ACTION_TYPES, isPrivilegedRole, isSensitiveRight } = require('../../auth/authorization/separationOfDuties');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
+const { recordDeliberateRemoval } = require('../catalogueSeed');
 const { rejectRequest, actorOf, requireText } = require('./sharedHelpers');
 const { executeWithSodAndApproval, getRoleSensitivityInfo, isRightLinkedToSensitiveResource } = require('./sodGuard');
 
@@ -112,6 +113,8 @@ async function applyRevokeRoleRight(payload, actorInfo, deps = {}) {
   );
   if (!existing) return { deleted: false };
 
+  // Before the delete: the seed must not bring a revoked grant back, even if the audit log is purged later (audit F-18).
+  await recordDeliberateRemoval(db, `${NS}.RoleRight`, [roleCode, rightCode]);
   await db.run(DELETE.from(`${NS}.RoleRight`).where({ role_code: roleCode, right_code: rightCode }));
   if (deps.cache) deps.cache.bumpVersion();
 

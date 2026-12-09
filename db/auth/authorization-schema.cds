@@ -139,6 +139,21 @@ entity AuthorizationAuditLog {
 }
 
 /**
+ * Memory of which catalogue seed rows were applied to this database and which an administrator removed on purpose
+ * (srv/authorization/catalogueSeed.js, audit F-18). Deliberately NOT part of AuthorizationAuditLog: audit retention
+ * may purge that table, and a purge must never bring a revoked seed grant back. Internal; not exposed by
+ * AuthorizationService, and no retention job may touch it.
+ */
+entity CatalogueSeedLedger {
+    key entity     : String(120);   // saps4hana.authorization.RoleRight
+    key seedKey    : String(255);   // role_code|right_code
+    action         : String(40);    // initial_seed | inserted | present_at_bootstrap | already_present | skipped_deliberately_removed | migrated_from_audit | removed_by_admin
+    removedByAdmin : Boolean default false;
+    recordedAt     : Timestamp;
+    removedAt      : Timestamp;
+}
+
+/**
  * Synchronized SAP S/4HANA user master lifecycle state (read from USR02 / USERSERVICE).
  * Excludes password hashes strictly; drives fail-closed access revocation when locked, expired,
  * non-dialog, or removed from SAP.

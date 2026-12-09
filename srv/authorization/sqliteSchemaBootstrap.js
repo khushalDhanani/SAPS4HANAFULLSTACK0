@@ -28,7 +28,8 @@ const EXPECTED_TABLES = Object.freeze([
   'saps4hana_authorization_SapUserDirectory',
   'saps4hana_authorization_SapSyncState',
   'saps4hana_authorization_SapSyncRun',
-  'saps4hana_authorization_PrincipalIdentityMap'
+  'saps4hana_authorization_PrincipalIdentityMap',
+  'saps4hana_authorization_CatalogueSeedLedger'
 ]);
 
 const EXPECTED_VIEWS = Object.freeze([

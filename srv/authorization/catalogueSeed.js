@@ -8,8 +8,8 @@
  * HDI then owns those tables and resets them on every deployment, undoing grant/revoke/upsert changes made through
  * AuthorizationService (https://cap.cloud.sap/docs/guides/databases/hana#csv-data-gets-overridden). Instead the
  * catalogue is inserted in full only while it is completely uninitialized (all six tables empty). Once it exists,
- * the database is the source of truth: a seed row is added only if it was never applied before (seed ledger in
- * AuthorizationAuditLog) and never deliberately removed by an admin (audited revoke/unlink), so a right revoked at
+ * the database is the source of truth: a seed row is added only if it was never applied before (seed ledger in the
+ * CatalogueSeedLedger table) and never deliberately removed by an admin (revoke/unlink), so a right revoked at
  * runtime by any path stays revoked across restarts and redeployments while newly shipped grants still reach
  * existing databases.
  */
@@ -100,13 +100,18 @@ const DELIBERATE_REMOVALS = Object.freeze({
 });
 
 /**
- * Seed ledger: one append-only AuthorizationAuditLog row per seed row ever applied to this database. A seed row
- * in the ledger is never inserted again, so a row removed later by ANY path (admin API, SQL, HDI tooling) stays
- * removed. Written in the same transaction as the inserts and not best-effort: no ledger, no insert.
+ * Seed ledger: one CatalogueSeedLedger row per seed row ever applied to this database (audit F-18). A seed row in
+ * the ledger is never inserted again, so a row removed later by ANY path (admin API, SQL, HDI tooling) stays
+ * removed. Written in the same transaction as the inserts and not best-effort: no ledger, no insert. Each applied
+ * row is also written to AuthorizationAuditLog as a readable trail (LEDGER_REASON), but that log is not the memory:
+ * it may be purged.
  */
 const LEDGER_REASON = 'CATALOGUE_SEED_ROW_APPLIED';
 const LEDGER_RESOURCE = 'AuthorizationService.catalogueSeed';
 const KEY_COLUMNS = Object.freeze(['code', 'role_code', 'right_code', 'resource_code']);
+/** Dedicated table behind the ledger (audit F-18): audit retention must never be able to take it away. */
+const LEDGER_ENTITY = `${NS}.CatalogueSeedLedger`;
+const REMOVED_ACTION = 'removed_by_admin';
 
 function _parseDetails(raw) {
   if (!raw) return {};
@@ -128,33 +133,99 @@ async function _auditRows(tx, defs, reason) {
   return (await tx.run(cds.ql.SELECT.from(auditDef).columns('details').where({ reason }))) || [];
 }
 
-async function _deliberatelyRemovedKeys(tx, defs, entity) {
-  const spec = DELIBERATE_REMOVALS[entity];
-  const keys = new Set();
-  if (!spec) return keys;
-  for (const row of await _auditRows(tx, defs, spec.reason)) {
-    const parts = spec.key(_parseDetails(row && row.details));
-    if (parts.every(Boolean)) keys.add(parts.map(String).join('|'));
-  }
-  return keys;
+function _addKey(map, entity, key) {
+  if (!map.has(entity)) map.set(entity, new Set());
+  map.get(entity).add(key);
 }
 
-/** @returns {Promise<Map<string, Set<string>>>} entity name -> seed keys already applied */
-async function _appliedLedger(tx, defs) {
-  const ledger = new Map();
+const _ledgerId = (entity, seedKey) => `${entity}\u0000${seedKey}`;
+
+/**
+ * Writes ledger rows: inserts new ones; for a row already stored, updates its action and, when the row says an
+ * administrator removed it, sets that flag (never clears it).
+ * @param {{entity: string, seedKey: string, action?: string, removedByAdmin?: boolean}[]} rows
+ */
+async function _upsertLedger(tx, defs, rows) {
+  const def = defs[LEDGER_ENTITY];
+  if (!def) throw new Error('CatalogueSeedLedger is not in the model; the catalogue seed ledger cannot be written.');
+  if (!rows.length) return;
+  const { SELECT, INSERT, UPDATE } = cds.ql;
+  const have = new Map(((await tx.run(SELECT.from(def).columns('entity', 'seedKey', 'removedByAdmin'))) || [])
+    .map((r) => [_ledgerId(r.entity, r.seedKey), Boolean(r.removedByAdmin)]));
+  const now = new Date().toISOString();
+  const inserts = [];
+  for (const row of rows) {
+    const id = _ledgerId(row.entity, row.seedKey);
+    const removedByAdmin = Boolean(row.removedByAdmin);
+    if (!have.has(id)) {
+      inserts.push({
+        entity: row.entity,
+        seedKey: row.seedKey,
+        action: row.action || REMOVED_ACTION,
+        removedByAdmin,
+        recordedAt: now,
+        removedAt: removedByAdmin ? now : null
+      });
+      have.set(id, removedByAdmin);
+      continue;
+    }
+    const patch = {};
+    if (row.action) patch.action = row.action;
+    if (removedByAdmin && !have.get(id)) { patch.removedByAdmin = true; patch.removedAt = now; have.set(id, true); }
+    if (Object.keys(patch).length) await tx.run(UPDATE(def).set(patch).where({ entity: row.entity, seedKey: row.seedKey }));
+  }
+  if (inserts.length) await tx.run(INSERT.into(def).entries(inserts));
+}
+
+/**
+ * Reads the seed ledger: the keys of the seed rows applied (`applied`) and of the rows an administrator removed on
+ * purpose (`removed`), each as entity name -> Set of keys. The CatalogueSeedLedger table is the memory (audit F-18).
+ * A database from before that table holds its ledger rows and its audited revokes/unlinks in AuthorizationAuditLog;
+ * they still count, and are copied into the table here, so the audit log is needed only once and a later purge of it
+ * changes nothing.
+ *
+ * @returns {Promise<{applied: Map<string, Set<string>>, removed: Map<string, Set<string>>}>}
+ */
+async function _loadLedger(tx, defs) {
+  const applied = new Map();
+  const removed = new Map();
+  const ledgerDef = defs[LEDGER_ENTITY];
+  const stored = ledgerDef ? ((await tx.run(cds.ql.SELECT.from(ledgerDef))) || []) : [];
+  for (const row of stored) {
+    if (row.action !== REMOVED_ACTION) _addKey(applied, row.entity, row.seedKey);
+    if (row.removedByAdmin) _addKey(removed, row.entity, row.seedKey);
+  }
+
+  const legacy = new Map();
+  const note = (entity, seedKey, patch) => {
+    const id = _ledgerId(entity, seedKey);
+    legacy.set(id, { entity, seedKey, removedByAdmin: false, ...legacy.get(id), ...patch });
+  };
   for (const row of await _auditRows(tx, defs, LEDGER_REASON)) {
     const d = _parseDetails(row && row.details);
     if (!d.entity || typeof d.key !== 'string') continue;
-    if (!ledger.has(d.entity)) ledger.set(d.entity, new Set());
-    ledger.get(d.entity).add(d.key);
+    _addKey(applied, d.entity, d.key);
+    note(d.entity, d.key, { action: d.action || 'migrated_from_audit' });
   }
-  return ledger;
+  for (const [entity, spec] of Object.entries(DELIBERATE_REMOVALS)) {
+    for (const row of await _auditRows(tx, defs, spec.reason)) {
+      const parts = spec.key(_parseDetails(row && row.details));
+      if (!parts.every(Boolean)) continue;
+      const key = parts.map(String).join('|');
+      _addKey(removed, entity, key);
+      note(entity, key, { removedByAdmin: true });
+    }
+  }
+  if (ledgerDef && legacy.size > 0) await _upsertLedger(tx, defs, [...legacy.values()]);
+  return { applied, removed };
 }
 
 async function _recordLedger(tx, defs, rows) {
   if (!rows.length) return;
   const auditDef = defs[`${NS}.AuthorizationAuditLog`];
   if (!auditDef) throw new Error('AuthorizationAuditLog is not in the model; the catalogue seed ledger cannot be written.');
+  // The memory first: if it cannot be written, nothing is inserted (same transaction).
+  await _upsertLedger(tx, defs, rows.map(({ entity, key, action }) => ({ entity, seedKey: key, action })));
   const { buildAuditRecord } = require('./audit/authorizationAudit');
   const records = rows.map(({ entity, key, action }) => buildAuditRecord({
     channel: 'admin',
@@ -173,6 +244,24 @@ async function _recordLedger(tx, defs, rows) {
 }
 
 /**
+ * Remembers in the seed ledger that an administrator removed a catalogue row on purpose, so a later release that
+ * ships the same row does not bring it back, whatever happens to the audit log (audit F-18). Call it before the
+ * delete: if the ledger cannot be written the removal must not go ahead. Does nothing, and returns false, where the
+ * database has no ledger in its model (unit-test doubles).
+ *
+ * @param {object} db - the CAP database service or a transaction of it
+ * @param {string} entity - e.g. `${NS}.RoleRight`
+ * @param {string[]} keyParts - the key columns in seed-file order, e.g. [roleCode, rightCode]
+ * @returns {Promise<boolean>}
+ */
+async function recordDeliberateRemoval(db, entity, keyParts) {
+  const defs = db && db.model && db.model.definitions;
+  if (!defs || !defs[LEDGER_ENTITY]) return false;
+  await _upsertLedger(db, defs, [{ entity, seedKey: keyParts.map(String).join('|'), action: REMOVED_ACTION, removedByAdmin: true }]);
+  return true;
+}
+
+/**
  * Brings an already-initialized catalogue up to the shipped seed without undoing runtime governance.
  * A seed row is inserted only when it is missing, was never applied before (ledger) and was never deliberately
  * removed by an admin (audited revoke/unlink). Existing rows are never changed or deleted (apart from the reviewed
@@ -186,7 +275,7 @@ async function _recordLedger(tx, defs, rows) {
 async function _reconcileUpdatedCatalogue(tx, defs, rootDir) {
   const { SELECT, INSERT, DELETE } = cds.ql;
   const inserted = {};
-  const ledger = await _appliedLedger(tx, defs);
+  const { applied: ledger, removed: removedKeys } = await _loadLedger(tx, defs);
   const bootstrap = ledger.size === 0;
   const ledgerRows = [];
 
@@ -196,7 +285,7 @@ async function _reconcileUpdatedCatalogue(tx, defs, rootDir) {
     if (!keyCols.length) continue;
     const applied = ledger.get(seed.entity) || new Set();
     const existingKeys = new Set(((await tx.run(SELECT.from(defs[seed.entity]))) || []).map((row) => _keyOf(row, keyCols)));
-    const removed = await _deliberatelyRemovedKeys(tx, defs, seed.entity);
+    const removed = removedKeys.get(seed.entity) || new Set();
     const missing = [];
     for (const entry of entries) {
       const key = _keyOf(entry, keyCols);
@@ -317,6 +406,8 @@ module.exports = {
   seedFilePath,
   parseSeedEntries,
   LEDGER_REASON,
+  LEDGER_ENTITY,
   SUPERSEDED_ROLE_DESCRIPTIONS,
-  ensureAuthorizationCatalogueSeeded
+  ensureAuthorizationCatalogueSeeded,
+  recordDeliberateRemoval
 };
