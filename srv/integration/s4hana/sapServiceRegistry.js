@@ -378,6 +378,80 @@ function _norm(value) {
   return String(value == null ? '' : value).trim().toUpperCase();
 }
 
+// Exact CAP action -> SAP dependency mappings. Only these mappings may deny in
+// SAP_READINESS_ENFORCEMENT=enforce; service-level fallback remains diagnostic-only
+// until each operation's actual adapter dependencies have been audited.
+const CAP_ACTION_SAP_ENTITLEMENTS = Object.freeze({
+  'MaintenanceNotificationService.list': Object.freeze({ odata: Object.freeze(['API_MAINTNOTIFICATION']) }),
+  'MaintenanceNotificationService.searchPlants': Object.freeze({ odata: Object.freeze(['EAM_ORDER_MONITOR']) }),
+  'MaintenanceNotificationService.searchEquipment': Object.freeze({ odata: Object.freeze(['EAM_OBJPG_TECHNICALOBJECT_SRV']) }),
+  'MaintenanceNotificationService.searchFunctionalLocations': Object.freeze({ odata: Object.freeze(['EAM_OBJPG_TECHNICALOBJECT_SRV']) }),
+  'MaintenanceOrderService.list': Object.freeze({ odata: Object.freeze(['API_MAINTENANCEORDER_V2']) }),
+  'MaintenanceOrderService.getMetrics': Object.freeze({ odata: Object.freeze(['API_MAINTENANCEORDER_V2']) })
+});
+
+function getRequestSapRequirements({ capServiceName, operation, event } = {}) {
+  const service = String(capServiceName || '').split('.').pop().trim();
+  const action = String(event || '').trim();
+  const exact = action ? CAP_ACTION_SAP_ENTITLEMENTS[`${service}.${action}`] : null;
+  if (exact) {
+    return {
+      known: true,
+      exact: true,
+      odata: exact.odata.map((key) => ODATA_SERVICES[key]).filter(Boolean),
+      rfcFunctions: [...(exact.rfcFunctions || [])]
+    };
+  }
+
+  const entitlement = getServiceEntitlement(service);
+  if (!entitlement) return { known: false, exact: false, odata: [], rfcFunctions: [] };
+  const op = String(operation || '').toLowerCase();
+  const keys = op === 'read' ? (entitlement.readOData || []) : (entitlement.writeOData || []);
+  const rfcFunctions = op === 'read' ? [] : (entitlement.rfcFunctions || []);
+  return {
+    known: keys.length > 0 || rfcFunctions.length > 0,
+    exact: false,
+    odata: keys.map((key) => ODATA_SERVICES[key]).filter(Boolean),
+    rfcFunctions: [...rfcFunctions]
+  };
+}
+
+function evaluateRequestSapReadiness({
+  capServiceName,
+  operation,
+  event,
+  heldGatewayServices = new Set(),
+  heldRfcFunctions = new Set(),
+  enforce = false
+} = {}) {
+  const requirements = getRequestSapRequirements({ capServiceName, operation, event });
+  const heldServices = heldGatewayServices instanceof Set
+    ? heldGatewayServices
+    : new Set([...(heldGatewayServices || [])].map(_norm).filter(Boolean));
+  const heldRfc = heldRfcFunctions instanceof Set
+    ? heldRfcFunctions
+    : new Set([...(heldRfcFunctions || [])].map(_norm).filter(Boolean));
+  const missingOData = requirements.odata
+    .filter((service) => !hasGatewayServiceAuth(heldServices, service))
+    .map((service) => service.gatewayServiceId);
+  const missingExactRfc = requirements.rfcFunctions
+    .filter((name) => !heldRfc.has(_norm(name)) && !heldRfc.has('*'));
+  const warnings = [];
+  for (const serviceId of missingOData) warnings.push(`SAP_MISSING_ODATA_SERVICE:${capServiceName}.${event || operation}->${serviceId}`);
+  if (missingExactRfc.length) {
+    warnings.push(`SAP_RFC_AUTHORIZATION_REQUIRES_TRACE:${capServiceName}.${event || operation}->${missingExactRfc.join(',')}`);
+  }
+  const canEnforce = requirements.exact && missingOData.length > 0 && missingExactRfc.length === 0;
+  return {
+    ...requirements,
+    allowed: !(enforce && canEnforce),
+    enforceable: canEnforce,
+    missingOData,
+    missingExactRfc,
+    warnings: [...new Set(warnings)].sort()
+  };
+}
+
 function listAllODataServices() {
   return Object.values(ODATA_SERVICES);
 }
@@ -496,5 +570,8 @@ module.exports = {
   getServiceEntitlement,
   getRoleEntitlements,
   hasGatewayServiceAuth,
-  evaluateUserSapReadiness
+  evaluateUserSapReadiness,
+  CAP_ACTION_SAP_ENTITLEMENTS,
+  getRequestSapRequirements,
+  evaluateRequestSapReadiness
 };
