@@ -8,6 +8,7 @@
  * with concurrency throttling, timeout safety, and real BTP RFC destination property resolution.
  * A session is one SAP LUW: a BAPI and its BAPI_TRANSACTION_COMMIT must run inside the same session().
  */
+const crypto = require('node:crypto');
 const REQUIRED_ENV = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT', 'S4_USERNAME', 'S4_PASSWORD'];
 const LOG = require('./logger')('rfc-client');
 const { resolveSapAuth } = require('./SapRequestContext');
@@ -105,7 +106,8 @@ class RfcClient {
     this.poolEnabled = String(this.env.S4_RFC_POOL_ENABLED || '').toLowerCase() === 'true';
     this._activeCount = 0;
     this._waitQueue = [];
-    this._pool = null;
+    this._pool = null; // retained for compatibility with older in-process references
+    this._identityPools = new Map();
     this._sessionPools = new Map();
   }
 
@@ -123,6 +125,13 @@ class RfcClient {
    * Enforces per-user SAP session credentials via SapRequestContext for user HTTP requests.
    */
   async resolveConnectionParams(options = {}) {
+    const hasUsername = options.username !== undefined && options.username !== null && String(options.username).trim() !== '';
+    const hasPassword = options.password !== undefined && options.password !== null && String(options.password).trim() !== '';
+    if (hasUsername !== hasPassword) {
+      throw Object.assign(new Error('RFC explicit credentials require both username and password; refusing to combine partial credentials with S4 environment credentials.'), {
+        status: 400, statusCode: 400, code: 'RFC_INCOMPLETE_CREDENTIALS'
+      });
+    }
     const sapAuth = resolveSapAuth({ ...options, env: this.env });
     const sessionOverride = (sapAuth.mode === 'session' || (sapAuth.mode === 'explicit' && sapAuth.username && sapAuth.password))
       ? { username: sapAuth.username, password: sapAuth.password, sapClient: sapAuth.sapClient, sessionId: sapAuth.sessionId }
@@ -256,6 +265,13 @@ class RfcClient {
   }
 
   connectionParams(override = {}) {
+    const hasUsername = override.username !== undefined && override.username !== null && String(override.username).trim() !== '';
+    const hasPassword = override.password !== undefined && override.password !== null && String(override.password).trim() !== '';
+    if (hasUsername !== hasPassword) {
+      throw Object.assign(new Error('RFC explicit credentials require both username and password; refusing to combine partial credentials with S4 environment credentials.'), {
+        status: 400, statusCode: 400, code: 'RFC_INCOMPLETE_CREDENTIALS'
+      });
+    }
     const baseRequired = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT'];
     const keysToCheck = (override.username && override.password) ? baseRequired : REQUIRED_ENV;
     const missing = keysToCheck.filter((k) => !this.env[k]);
@@ -329,15 +345,26 @@ class RfcClient {
       return pool;
     }
 
-    if (!this._pool) {
+    // Never share an RFC pool across SAP identities. Session pools are keyed by the
+    // opaque session ID above; non-session pools are keyed by a SHA-256 fingerprint
+    // of the complete connection parameters (including credentials), never the raw secret.
+    const identityKey = this._poolIdentityKey(cleanParams);
+    let pool = this._identityPools.get(identityKey);
+    if (!pool) {
       const low = parseInt(this.env.S4_RFC_POOL_LOW, 10) || 2;
       const high = parseInt(this.env.S4_RFC_POOL_HIGH, 10) || parseInt(cleanParams.peak_limit, 10) || this.maxConcurrent;
-      this._pool = new noderfc.Pool({
+      pool = new noderfc.Pool({
         connectionParameters: cleanParams,
         poolOptions: { low, high }
       });
+      this._identityPools.set(identityKey, pool);
     }
-    return this._pool;
+    return pool;
+  }
+
+  _poolIdentityKey(params = {}) {
+    const stableEntries = Object.keys(params).sort().map((key) => [key, String(params[key])]);
+    return crypto.createHash('sha256').update(JSON.stringify(stableEntries)).digest('hex');
   }
 
   async _acquireConnection(noderfc, params) {
@@ -356,7 +383,9 @@ class RfcClient {
     if (!client) return;
     try {
       const sid = params && params._sessionId;
-      const pool = sid ? this._sessionPools.get(sid) : this._pool;
+      const cleanParams = { ...(params || {}) };
+      delete cleanParams._sessionId;
+      const pool = sid ? this._sessionPools.get(sid) : this._identityPools.get(this._poolIdentityKey(cleanParams));
       if (this.poolEnabled && pool && typeof pool.release === 'function' && !isFaulted) {
         await pool.release(client);
         return;
@@ -521,6 +550,12 @@ class RfcClient {
     if (this._pool && typeof this._pool.closeAll === 'function') {
       await this._pool.closeAll();
       this._pool = null;
+    }
+    for (const [identityKey, pool] of this._identityPools.entries()) {
+      this._identityPools.delete(identityKey);
+      if (pool && typeof pool.closeAll === 'function') {
+        await pool.closeAll().catch(() => {});
+      }
     }
     for (const [sid, pool] of this._sessionPools.entries()) {
       this._sessionPools.delete(sid);
