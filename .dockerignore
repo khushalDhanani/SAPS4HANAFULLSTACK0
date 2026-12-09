@@ -12,6 +12,8 @@ test
 *.sqlite
 *.sqlite3
 *.db
+# the mounted database directory (docker-compose.yml): never part of the build context
+data
 .env
 .env.*
 !.env.example

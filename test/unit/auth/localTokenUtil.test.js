@@ -65,9 +65,9 @@ describe('Unit: localTokenUtil (Harden Dev Token Issuer)', () => {
             expect(() => localTokenUtil.issueToken(null)).toThrow(/Username is required/i);
         });
 
-        it('issues Viewer only when no roles or an empty list is given (never a write role by default, audit M5)', () => {
+        it('issues no role when no roles or an empty list is given (no Viewer fallback, audit M5)', () => {
             for (const roles of [undefined, null, [], {}, 42]) {
-                expect(localTokenUtil.issueToken('someone', roles).scopes).toEqual(['$XSAPPNAME.Viewer']);
+                expect(localTokenUtil.issueToken('someone', roles).scopes).toEqual([]);
             }
         });
 
@@ -385,5 +385,98 @@ describe('Unit: localTokenUtil - roles mapped from SAP at sign-in live in the to
         const onlyAdmin = util.verifyToken(util.issueToken('JSMITH', ['Admin'], SAP).token);
         expect(onlyAdmin.is('Admin')).toBe(false);
         expect(onlyAdmin.is('SalesRepresentative')).toBe(true);
+    });
+
+    test('SecurityAdmin, SecurityAuditor, and BusinessAdmin never come from SAP tokens or imply Admin, and honor explicit overrides', () => {
+        process.env.APP_ALLOW_ANY_SAP_USER = 'true';
+        process.env.APP_ADMIN_USERS = 'boss';
+        const sapSpoof = util.verifyToken(util.issueToken('JSMITH', ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'Viewer'], SAP).token);
+        expect(sapSpoof.is('SecurityAdmin')).toBe(false);
+        expect(sapSpoof.is('SecurityAuditor')).toBe(false);
+        expect(sapSpoof.is('BusinessAdmin')).toBe(false);
+        expect(sapSpoof.is('Viewer')).toBe(true);
+
+        const adminTok = util.verifyToken(util.issueToken('boss', ['Admin'], SAP).token);
+        expect(adminTok.is('Admin')).toBe(true);
+        expect(adminTok.is('SecurityAdmin')).toBe(false);
+        expect(adminTok.is('SecurityAuditor')).toBe(false);
+        expect(adminTok.is('BusinessAdmin')).toBe(false);
+
+        process.env.APP_USER_ROLES = '{"SECADMIN":["SecurityAdmin"],"SECAUD":["SecurityAuditor"],"BIZADMIN":["BusinessAdmin"]}';
+        const secAdminUser = util.verifyToken(util.issueToken('SECADMIN', ['SecurityAdmin']).token);
+        expect(secAdminUser.is('SecurityAdmin')).toBe(true);
+        expect(secAdminUser.is('Admin')).toBe(false);
+        const secAudUser = util.verifyToken(util.issueToken('SECAUD', ['SecurityAuditor']).token);
+        expect(secAudUser.is('SecurityAuditor')).toBe(true);
+        expect(secAudUser.is('SecurityAdmin')).toBe(false);
+        expect(secAudUser.is('Admin')).toBe(false);
+        const bizAdminUser = util.verifyToken(util.issueToken('BIZADMIN', ['BusinessAdmin']).token);
+        expect(bizAdminUser.is('BusinessAdmin')).toBe(true);
+        expect(bizAdminUser.is('SecurityAdmin')).toBe(false);
+        expect(bizAdminUser.is('Admin')).toBe(false);
+    });
+});
+
+describe('Unit: localTokenUtil - tokens are accepted only where sign-in issues them (audit F13)', () => {
+    const originalEnv = { ...process.env };
+    const SECRET = 'super-secret-key-12345-padded-to-32-characters';
+
+    beforeEach(() => {
+        process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
+        process.env.LOCAL_AUTH_SECRET = SECRET;
+    });
+
+    afterEach(() => {
+        process.env = { ...originalEnv };
+    });
+
+    /** A correctly signed token, issued while the test profile is active. */
+    const signedToken = () => localTokenUtil.issueToken('khushal', ['Admin']).token;
+
+    /** Self-hosted SAP mode: issuer on (the login needs it), not the test profile, not cap-local. */
+    function enterSelfHostedSapMode() {
+        process.env.NODE_ENV = 'development';
+        delete process.env.JEST_WORKER_ID;
+        delete process.env.APP_ROLE;
+    }
+
+    it('refuses a correctly signed token in self-hosted SAP mode, where sign-in returns no token', () => {
+        const token = signedToken();
+        enterSelfHostedSapMode();
+        expect(localTokenUtil.isDevTokenIssuerEnabled()).toBe(true);
+        expect(localTokenUtil.tokensIssuedAtSignIn()).toBe(false);
+        expect(localTokenUtil.verifyToken(token)).toBeNull();
+    });
+
+    it('applyBearerToken leaves the request anonymous in self-hosted SAP mode', () => {
+        const token = signedToken();
+        enterSelfHostedSapMode();
+        const req = { headers: { authorization: `Bearer ${token}` } };
+        const next = jest.fn();
+        localTokenUtil.applyBearerToken(req, {}, next);
+        expect(req.user).toBeUndefined();
+        expect(next).toHaveBeenCalled();
+    });
+
+    it('accepts the token in the cap-local dev stack, which issues it at sign-in', () => {
+        const token = signedToken();
+        enterSelfHostedSapMode();
+        process.env.APP_ROLE = 'cap-local';
+        expect(localTokenUtil.tokensIssuedAtSignIn()).toBe(true);
+        expect(localTokenUtil.verifyToken(token)).toMatchObject({ id: 'khushal' });
+    });
+
+    it('accepts the token in the test profile', () => {
+        process.env.NODE_ENV = 'test';
+        expect(localTokenUtil.tokensIssuedAtSignIn()).toBe(true);
+        expect(localTokenUtil.verifyToken(signedToken())).toMatchObject({ id: 'khushal' });
+    });
+
+    it('never accepts a token in production', () => {
+        const token = signedToken();
+        process.env.NODE_ENV = 'production';
+        process.env.APP_ROLE = 'cap-local';
+        expect(localTokenUtil.tokensIssuedAtSignIn()).toBe(false);
+        expect(localTokenUtil.verifyToken(token)).toBeNull();
     });
 });

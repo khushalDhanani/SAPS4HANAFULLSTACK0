@@ -9,12 +9,27 @@ services:
     image: saps4hana-fullstack:latest
     container_name: saps4hana-backend
     restart: unless-stopped
+    # No Linux capabilities and no privilege gain (audit S-6): the app runs as the unprivileged node user and only
+    # listens on 4004. The root file system stays writable on purpose: the SQLite database and its journal are
+    # written under /home/node/app.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # No core dumps (audit F-09): the encrypted SAP session passwords are held in this process's memory together with
+    # their key, so a crash dump written to the host's disk would contain both.
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
     # Loopback only: the app speaks plain HTTP, so it is never published on the network. Remote users come in
     # through the TLS proxy below (docker compose --profile tls up -d). See docs/deployment/docker.md.
     ports:
       - "127.0.0.1:${PORT:-4004}:4004"
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
+      # Production unless .env opts in with NODE_ENV=development (audit F-07); the development profile enables the
+      # local login and dev token issuer, so it is never the default.
+      - NODE_ENV=${NODE_ENV:-production}
       - PORT=4004
       - TZ=${TZ:-Asia/Kolkata}
       - PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}
@@ -42,12 +57,17 @@ services:
       # local RFC parameters directly without triggering Cloud SDK destination binding warnings.
       - S4_RFC_DESTINATION_NAME=${S4_RFC_DESTINATION_NAME:-}
       - S4_RFC_SYSNR=${S4_RFC_SYSNR:-}
+      # Where the development profile keeps its SQLite database (package.json cds.requires.db): inside the mounted directory.
+      - CDS_REQUIRES_DB_CREDENTIALS_URL=/home/node/data/db.sqlite
       - SAPNWRFC_HOME=/usr/sap/nwrfcsdk
       - LD_LIBRARY_PATH=/usr/sap/nwrfcsdk/lib
     volumes:
       - ./certs:/run/certs:ro
       - ${RFC_SDK_HOST_PATH:-./nwrfcsdk}:/usr/sap/nwrfcsdk:ro
-      - ./db.sqlite:/home/node/app/db.sqlite
+      # The database directory, not the single file (audit S-5): SQLite runs in WAL mode, and a single-file mount leaves
+      # db.sqlite-wal and db.sqlite-shm inside the container, where a recreate discards them and the host backup cannot see
+      # them. Create it first, owned by the container user: mkdir -p data && chown 1000:1000 data (docs/deployment/docker.md).
+      - ./data:/home/node/data
     env_file:
       - path: .env
         required: false

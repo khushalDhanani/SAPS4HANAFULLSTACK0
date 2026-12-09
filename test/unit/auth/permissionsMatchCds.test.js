@@ -15,12 +15,47 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const crypto = require('crypto');
 const cds = require('@sap/cds');
 const { loadPermissions, DEFAULT_PATH } = require('../../../srv/auth/permissions');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
+
+const SECURITY_BASELINE_DIGESTS = {
+  'xs-security.json': '1e2cec6601c2125cb1f70a1d674426a7b4585a94deb250a5a0f0f43ff3e27caf',
+  'srv/auth/permissions.json': '58a78f9cbf2dd5ede6ddd758aa1e948cbe80d8904a1d9a0cc3557739efadfe42',
+  'srv/auth/permissions.js': '2f4e8f7b6f23500a0c334a3381413f4f1c3f29b9c028d28d55fd8c8543100940',
+  'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
+  'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
+  'srv/auth/appUsers.js': 'ee291de6f2a6c8ea621c647baa4c647518984d2df1940378b9195bddc43069af',
+  'srv/auth/sapRoleMapper.js': 'b5f26afe25888cb58c30c21b981e49838061af1a9418f658cb9882dd95932f3a',
+  'srv/auth/scope.js': 'b13a51bf98edcee1702ccc1fe7eddea8c9252f982abe7c5b03301fc3c4ea1bcc',
+  'srv/auth/roleScope.js': '847d6af03cb2de79ac2151e616ed4ee628d669f3532f0584e25b40e2c8f483d1'
+};
+
+const SERVICE_REQUIRES_BASELINE = {
+  AIService: ['Admin', 'MaintenanceUser', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
+  AuthorizationService: ['BusinessAdmin', 'SecurityAdmin', 'SecurityAuditor'],
+  AuthService: ['any'],
+  CustomerInvoiceService: ['authenticated-user'],
+  DashboardService: ['Admin', 'MaintenanceUser', 'MaintenanceViewer', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
+  CustomerReturnService: ['authenticated-user'],
+  PurchaseOrderService: ['authenticated-user'],
+  SalesInquiryService: ['authenticated-user'],
+  SalesOrderService: ['authenticated-user'],
+  SapLogsService: ['SapLogsReader'],
+  'saps4hana.le.OutboundDeliveryService': ['authenticated-user'],
+  'saps4hana.pm.MaintenanceNotificationService': ['authenticated-user'],
+  'saps4hana.pm.MaintenanceOrderService': ['authenticated-user'],
+  'saps4hana.pm.MaintenanceService': ['authenticated-user'],
+  'saps4hana.wm.HandlingUnitService': ['authenticated-user'],
+  'saps4hana.wm.MibLabelService': ['Admin', 'WarehouseClerk', 'WarehouseManager'],
+  'saps4hana.wm.PackingInstructionService': ['authenticated-user'],
+  'saps4hana.wm.QuarantineLabelService': ['authenticated-user'],
+  UserManagementService: ['Admin']
+};
 
 const MODULE_ROLES = {
   mm: ['PurchasingManager'],
@@ -45,6 +80,13 @@ function appServices(model) {
     .filter(([, def]) => def.kind === 'service' && !def['@cds.external'])
     .map(([name]) => name)
     .filter((name) => !/(^|\.)AuthService$/.test(name));
+}
+
+function serviceRequires(model) {
+  return Object.fromEntries(Object.entries(model.definitions)
+    .filter(([, def]) => def.kind === 'service' && def['@requires'])
+    .map(([name, def]) => [name, [].concat(def['@requires']).sort()])
+    .sort(([a], [b]) => a.localeCompare(b)));
 }
 
 /** Every entity, function and action of a service with the roles that apply to it. */
@@ -80,16 +122,60 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
   test('every entity, function and action has the roles the file gives it', () => {
     const mismatches = [];
     for (const serviceName of services) {
-      const expectedRead = [...PERMISSIONS.services[shortName(serviceName)].read].sort();
+      const svcCfg = PERMISSIONS.services[shortName(serviceName)];
+      const expectedRead = [...svcCfg.read].sort();
+      const expectedWrite = Array.isArray(svcCfg.write) ? [...svcCfg.write].sort() : null;
+      const delegated = svcCfg.delegatedWrite && Array.isArray(svcCfg.delegatedWrite.actions)
+        ? { actions: new Set(svcCfg.delegatedWrite.actions), roles: [...svcCfg.delegatedWrite.roles].sort() }
+        : null;
       for (const m of membersOf(model, serviceName)) {
         const action = writes.get(m.name);
-        const expected = action ? [...PERMISSIONS.actions[action].roles, 'Admin'].sort() : expectedRead;
+        const memberName = m.name.slice(m.name.indexOf('.') + 1);
+        const isDelegated = m.kind === 'action' && delegated && delegated.actions.has(memberName);
+        const expected = action
+          ? [...PERMISSIONS.actions[action].roles, 'Admin'].sort()
+          : (isDelegated ? delegated.roles : (m.kind === 'action' && expectedWrite ? expectedWrite : expectedRead));
         if (JSON.stringify(m.roles) !== JSON.stringify(expected)) {
           mismatches.push(`${m.name} (${action ? `write ${action}` : 'read'}): CDS [${m.roles}] vs file [${expected}]`);
         }
       }
     }
     expect(mismatches).toEqual([]);
+  });
+
+  test('all service-level @requires declarations match the frozen security baseline', () => {
+    expect(serviceRequires(model)).toEqual(SERVICE_REQUIRES_BASELINE);
+  });
+
+  test('the security configuration and auth implementation files match the frozen baseline', () => {
+    const changed = Object.entries(SECURITY_BASELINE_DIGESTS)
+      .filter(([file, expected]) => {
+        const content = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
+        const actual = crypto.createHash('sha256').update(content).digest('hex');
+        return actual !== expected;
+      })
+      .map(([file]) => file);
+    expect(changed).toEqual([]);
+  });
+
+  test('MaintenanceUser reads maintenance orders, notifications and AI, and no other business module (audit F8, 2026-12-08)', () => {
+    const readable = Object.entries(PERMISSIONS.services)
+      .filter(([, entry]) => (entry.read || []).includes('MaintenanceUser'))
+      .map(([service]) => service)
+      .sort();
+    expect(readable).toEqual(['AIService', 'DashboardService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
+  });
+
+  test('MaintenanceViewer reads maintenance orders, notifications and the dashboard, and holds no action (PM access fix 1, 2026-12-08)', () => {
+    const readable = Object.entries(PERMISSIONS.services)
+      .filter(([, entry]) => (entry.read || []).includes('MaintenanceViewer'))
+      .map(([service]) => service)
+      .sort();
+    expect(readable).toEqual(['DashboardService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
+    const actions = Object.entries(PERMISSIONS.actions)
+      .filter(([, entry]) => (entry.roles || []).includes('MaintenanceViewer'))
+      .map(([action]) => action);
+    expect(actions).toEqual([]);
   });
 
   test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {
@@ -124,8 +210,10 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
   test('every action open to Viewer is a read-style action that changes nothing in SAP', () => {
     const offenders = [];
     for (const serviceName of services) {
-      // An Admin-only service (user management) is not opened to any module role, so its actions need no entry.
-      if (JSON.stringify(PERMISSIONS.services[shortName(serviceName)].read) === '["Admin"]') continue;
+      const svcCfg = PERMISSIONS.services[shortName(serviceName)];
+      // Admin governance services (user management, authorization) are not opened to any module role.
+      if (JSON.stringify(svcCfg.read) === '["Admin"]') continue;
+      if (svcCfg.module === 'admin' && !svcCfg.read.includes('Viewer') && Array.isArray(svcCfg.write)) continue;
       for (const m of membersOf(model, serviceName)) {
         if (m.kind !== 'action' || writes.has(m.name)) continue;
         const readOnly = /\.(askAI|chat|labels|readMibStickerData|labelRows|listDocuments|listTransferOrders)$/.test(m.name);
@@ -212,10 +300,22 @@ describe('the UI takes the write roles from the backend', () => {
     expect(helper.canOpenRoute(viewer, 'notARoute')).toBe(false);
     expect(helper.canOpenRoute(logsOnly, 'dashboard')).toBe(true);
     expect(helper.canOpenRoute(null, 'dashboard')).toBe(false);
-    expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, ewm: false, pm: false });
-    expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, ewm: true, pm: true });
-    expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, ewm: false, pm: true });
-    for (const r of routes) expect(helper.canOpenRoute({ scopes: ['Admin'] }, r.route)).toBe(true);
+    expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: false });
+    expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, ewm: true, pm: true, admin: false });
+    expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, ewm: false, pm: true, admin: false });
+    expect(helper.sections({ scopes: ['Admin'] }).admin).toBe(false);
+    expect(helper.sections({ scopes: ['SecurityAdmin'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
+    expect(helper.sections({ scopes: ['SecurityAuditor'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
+    expect(helper.sections({ scopes: ['BusinessAdmin'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
+    expect(helper.canOpenRoute({ scopes: ['Admin'] }, 'roleRights')).toBe(false);
+    expect(helper.canOpenRoute({ scopes: ['SecurityAdmin'] }, 'roleRights')).toBe(true);
+    expect(helper.canOpenRoute({ scopes: ['SecurityAuditor'] }, 'roleRights')).toBe(true);
+    expect(helper.canOpenRoute({ scopes: ['BusinessAdmin'] }, 'roleRights')).toBe(true);
+    expect(helper.canOpenRoute({ scopes: ['SecurityAdmin'] }, 'purchaseOrders')).toBe(false);
+    expect(helper.canOpenRoute({ scopes: ['BusinessAdmin'] }, 'purchaseOrders')).toBe(false);
+    for (const r of routes.filter((entry) => entry.route !== 'roleRights')) {
+      expect(helper.canOpenRoute({ scopes: ['Admin'] }, r.route)).toBe(true);
+    }
     jest.restoreAllMocks();
   });
 

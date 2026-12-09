@@ -1,5 +1,7 @@
 const LOG = require('../../../common/logger')('customer-return');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
+const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
 const { applyPaging, extractFilterParam } = require('../../../common/filterUtils');
 
@@ -58,7 +60,7 @@ function registerCustomerReturnHandlers(srv) {
       return applyPaging(filtered, req);
     } catch (err) {
       LOG.error('Failed to handle READ CustomerReturns', err);
-      req.error(err.code || 500, err.message || 'Failed to retrieve Customer Returns');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve Customer Returns' });
     }
   });
 
@@ -74,7 +76,7 @@ function registerCustomerReturnHandlers(srv) {
       return applyPaging(items, req);
     } catch (err) {
       LOG.error('Failed to handle READ CustomerReturnItems', err);
-      req.error(err.code || 500, err.message || 'Failed to retrieve Customer Return Items');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve Customer Return Items' });
     }
   });
 
@@ -111,7 +113,7 @@ function registerCustomerReturnHandlers(srv) {
       };
     } catch (err) {
       LOG.error('Failed to compute return metrics', err);
-      req.error(err.code || 500, err.message || 'Failed to calculate return metrics');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to calculate return metrics' });
     }
   });
 
@@ -121,7 +123,7 @@ function registerCustomerReturnHandlers(srv) {
       return await customerReturnAdapter.getReturnReasons();
     } catch (err) {
       LOG.error('Failed to retrieve return reasons', err);
-      req.error(err.code || 500, err.message || 'Failed to retrieve return reasons');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve return reasons' });
     }
   });
 
@@ -133,7 +135,7 @@ function registerCustomerReturnHandlers(srv) {
       return await customerReturnAdapter.getCustomers({ search, top });
     } catch (err) {
       LOG.error('Failed to retrieve customers', err);
-      req.error(err.code || 500, err.message || 'Failed to retrieve customers');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve customers' });
     }
   });
 
@@ -145,7 +147,7 @@ function registerCustomerReturnHandlers(srv) {
       return await customerReturnAdapter.getMaterials({ search, top });
     } catch (err) {
       LOG.error('Failed to retrieve materials', err);
-      req.error(err.code || 500, err.message || 'Failed to retrieve materials');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve materials' });
     }
   });
 
@@ -155,12 +157,12 @@ function registerCustomerReturnHandlers(srv) {
       return await customerReturnAdapter.getPlants();
     } catch (err) {
       LOG.error('Failed to retrieve plants', err);
-      req.error(err.code || 500, err.message || 'Failed to retrieve plants');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve plants' });
     }
   });
 
   // 8. getDocumentTypes
-  srv.on('getDocumentTypes', async (_req) => {
+  srv.on('getDocumentTypes', async (req) => {
     try {
       const types = await customerReturnAdapter.getDocumentTypes();
       if (Array.isArray(types) && types.length > 0) {
@@ -168,6 +170,9 @@ function registerCustomerReturnHandlers(srv) {
       }
       return [{ CustomerReturnType: 'ZRET', CustomerReturnType_Text: 'Sales Return Order' }];
     } catch (err) {
+      if (err?.status === 401 || err?.status === 403 || sapAuthFailureStatus(err)) {
+        return rejectWithSapError(req, err, { fallbackStatus: 403, fallbackMessage: 'Failed to retrieve document types' });
+      }
       LOG.error('Failed to retrieve document types', err);
       return [{ CustomerReturnType: 'ZRET', CustomerReturnType_Text: 'Sales Return Order' }];
     }
@@ -181,7 +186,7 @@ function registerCustomerReturnHandlers(srv) {
       return await customerReturnAdapter.getReferenceDocuments({ search, top });
     } catch (err) {
       LOG.error('Failed to retrieve reference documents', err);
-      req.error(err.code || 500, err.message || 'Failed to retrieve reference documents');
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve reference documents' });
     }
   });
 
@@ -247,6 +252,10 @@ function registerCustomerReturnHandlers(srv) {
           : (Number(err.code) >= 400 && Number(err.code) < 600)
             ? Number(err.code)
             : 400;
+      const sapCode = require('../../../common/sapRequestError').sapErrorCode(err, httpCode);
+      if (sapCode) {
+        return rejectWithSapError(req, err, { status: httpCode, fallbackMessage: 'Failed to create Customer Return' });
+      }
       if (typeof req.reject === 'function') {
         return req.reject(httpCode, err.message || 'Failed to create Customer Return');
       }

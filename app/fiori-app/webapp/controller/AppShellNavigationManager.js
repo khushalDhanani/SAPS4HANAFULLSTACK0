@@ -24,8 +24,20 @@ sap.ui.define([], function () {
                     oBinding._bLoadErrorState = true;
                     var oModel = oBinding.getModel();
                     var sNoData = oTable.getNoDataText();
-                    var fnShow = function (sMessage) {
-                        oTable.setNoDataText(sMessage === null ? sNoData : that.getText("listLoadError", [sMessage || ""], "Data could not be loaded: {0}"));
+                    var fnShow = function (sMessage, sCode, iStatus) {
+                        if (sMessage === null) {
+                            oTable.setNoDataText(sNoData);
+                            return;
+                        }
+                        if (sCode === "SAP_FORBIDDEN") {
+                            oTable.setNoDataText(that.getText("listLoadSapForbidden", [sMessage || ""], "SAP S/4HANA refused access (403 SAP_FORBIDDEN): {0}"));
+                            return;
+                        }
+                        if (iStatus === 403) {
+                            oTable.setNoDataText(that.getText("listLoadCapForbidden", [sMessage || ""], "Fiori app authorization denied (403): {0}"));
+                            return;
+                        }
+                        oTable.setNoDataText(that.getText("listLoadError", [sMessage || ""], "Data could not be loaded: {0}"));
                     };
                     var fnModelErrors = function () {
                         return Messaging.getMessageModel().getData().filter(function (oMessage) {
@@ -36,17 +48,23 @@ sap.ui.define([], function () {
                     var aErrors = fnModelErrors();
                     var iSeen = aErrors.length;
                     if (iSeen && !oBinding.isLengthFinal()) {
-                        fnShow(aErrors[iSeen - 1].getMessage());
+                        var oFirstMsg = aErrors[iSeen - 1];
+                        fnShow(oFirstMsg.getMessage(), typeof oFirstMsg.getCode === "function" ? oFirstMsg.getCode() : "");
                     }
                     oBinding.attachDataReceived(function (oDataEvent) {
                         var oError = oDataEvent.getParameter("error");
-                        fnShow(oError ? oError.message : null);
+                        if (!oError) {
+                            fnShow(null);
+                            return;
+                        }
+                        fnShow(oError.message, oError.code || "", oError.status || oError.statusCode || 0);
                     });
                     var oMessages = Messaging.getMessageModel().bindList("/");
                     oMessages.attachChange(function () {
                         var aNow = fnModelErrors();
                         if (aNow.length > iSeen) {
-                            fnShow(aNow[aNow.length - 1].getMessage());
+                            var oLastMsg = aNow[aNow.length - 1];
+                            fnShow(oLastMsg.getMessage(), typeof oLastMsg.getCode === "function" ? oLastMsg.getCode() : "");
                         }
                         iSeen = aNow.length;
                     });
@@ -61,13 +79,21 @@ sap.ui.define([], function () {
                 return AuthService.hasAnyRole(["Admin", "SapLogsReader"]);
             },
 
+            canOpenAdminNav: function () {
+                return AuthService.hasAnyRole(["Admin", "SapLogsReader", "SecurityAdmin", "SecurityAuditor", "BusinessAdmin"]);
+            },
+
             onSideNavItemPress: function (oEvent) {
                 var oItem = oEvent.getParameter("item");
                 if (!oItem.getSelectable()) {
                     return;
                 }
                 var sKey = oItem.getKey();
-                this.getOwnerComponent().getRouter().navTo("dashboard", sKey === "overview" ? {} : { section: sKey });
+                if (sKey === "role-rights") {
+                    this.getOwnerComponent().getRouter().navTo("roleRights");
+                } else {
+                    this.getOwnerComponent().getRouter().navTo("dashboard", sKey === "overview" ? {} : { section: sKey });
+                }
                 if (Device.system.phone) {
                     this.byId("appToolPage").setSideExpanded(false);
                 }

@@ -5,15 +5,20 @@
  * user's plants or warehouses goes through here; no other file reads the user's Plant or Warehouse attributes.
  *
  * The scope comes from the authenticated user, never from the browser: Admin is unrestricted; a SAP sign-in user
- * gets the Plant and WarehouseNumber attributes from config/role-scope.json (srv/auth/roleScope.js,
- * srv/auth/sessionCookie.js), a mock or XSUAA user from its own attributes. "*" means every plant or warehouse, as
+ * gets the Plant and WarehouseNumber attributes derived at sign-in from the SAP authorization data of their roles
+ * (srv/auth/sapRoleMapper.js, srv/auth/sessionCookie.js), a mock or XSUAA user from its own attributes. "*" means every plant or warehouse, as
  * SAP's own "*" authorization value. MM, SD and PM have no plant scope in the app; they rely on SAP's own checks.
+ *
+ * Database RoleScope / UserScope rows (srv/auth/dbScopeContext.js, recorded by capEnforcer before each handler)
+ * narrow both scopes further: the result is the intersection, and a "*" attribute becomes the DB list. With no DB
+ * rows for a dimension the attribute scope applies unchanged (scan finding #5, 2026-12-08).
  *
  * Until 2026-12-04 this lived in srv/wm/handling-unit/plantScope.js, srv/wm/readScope.js and
  * srv/wm/mib-label/warehouseScope.js, with copies in the LE outbound delivery code.
  */
 
 const { httpError } = require('../integration/s4hana/sapKey');
+const { getDbScope } = require('./dbScopeContext');
 
 const ALL = '*';
 const LGNUM_PATTERN = /^[A-Z0-9]{1,3}$/;
@@ -34,6 +39,19 @@ const DEFAULT_PLANT_TO_WAREHOUSE = Object.freeze({
 });
 
 const isAdmin = (user) => Boolean(user && typeof user.is === 'function' && user.is('Admin'));
+
+/**
+ * Narrows an attribute scope by the DB scope of one dimension. null = unrestricted on that side.
+ *
+ * @param {string[]|null} attributeScope
+ * @param {string[]|null|undefined} dbScope
+ * @returns {string[]|null}
+ */
+function narrowByDbScope(attributeScope, dbScope) {
+  if (!Array.isArray(dbScope)) return attributeScope;
+  if (attributeScope === null) return [...dbScope];
+  return attributeScope.filter((code) => dbScope.includes(code));
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Plants
@@ -62,8 +80,7 @@ function ownPlants(user) {
 function plantScope(user) {
   if (isAdmin(user)) return null;
   const plants = ownPlants(user);
-  if (plants.includes(ALL)) return null;
-  return plants;
+  return narrowByDbScope(plants.includes(ALL) ? null : plants, getDbScope(user)?.plants);
 }
 
 /**
@@ -108,20 +125,34 @@ function isPlantAllowed(plant, allowedPlants) {
 /**
  * For a non-Admin: every plant readPlants() reports from SAP must be in the user's scope. A plant named by the request
  * proves nothing, so a plant that cannot be read refuses the action (503) rather than letting it through.
+ *
+ * options.read (audit F11, 2026-12-08): the same check before a read. No plant at all then means the document does not
+ * exist (404 "<What> was not found in S/4HANA."), and the 503 text does not speak of posting.
+ *
+ * @param {object} user
+ * @param {() => Promise<string[]>} readPlants
+ * @param {string} what  e.g. "delivery 80000001"
+ * @param {{read?: boolean}} [options]
  */
-async function assertPlantsInScope(user, readPlants, what) {
+async function assertPlantsInScope(user, readPlants, what, options = {}) {
   const allowedPlants = plantScope(user);
   if (allowedPlants === null) return;
   const refuse = (status, message) => Object.assign(new Error(message), { status, statusCode: status, $sanitize: false }); // see srv/common/visibleError.js
+  const unreadable = options.read
+    ? `The plant of ${what} could not be read from SAP. Try again.`
+    : `The plant of ${what} could not be read from SAP; nothing was posted (NOT posted). Try again.`;
   let plants;
   try {
     plants = await readPlants();
   } catch (err) {
     if (err.status >= 400 && err.status < 500) throw err;
-    throw refuse(503, `The plant of ${what} could not be read from SAP; nothing was posted (NOT posted). Try again.`);
+    throw refuse(503, unreadable);
+  }
+  if (options.read && !plants.length) {
+    throw refuse(404, `${what.charAt(0).toUpperCase()}${what.slice(1)} was not found in S/4HANA.`);
   }
   if (!plants.length || plants.some((plant) => !String(plant || '').trim())) {
-    throw refuse(503, `The plant of ${what} could not be read from SAP; nothing was posted (NOT posted). Try again.`);
+    throw refuse(503, unreadable);
   }
   const outside = plants.find((plant) => !isPlantAllowed(plant, allowedPlants));
   if (outside) throw refuse(403, `Plant ${outside} is outside the authenticated user's plant scope`);
@@ -164,6 +195,10 @@ function normalizeWarehouses(rawValues) {
  */
 function warehouseScope(user, plantToWarehouseMap = DEFAULT_PLANT_TO_WAREHOUSE) {
   if (isAdmin(user)) return null;
+  return narrowByDbScope(attributeWarehouseScope(user, plantToWarehouseMap), getDbScope(user)?.warehouses);
+}
+
+function attributeWarehouseScope(user, plantToWarehouseMap) {
   if (!user || !user.attr) return [];
 
   // 1. Explicit user warehouse attributes (WarehouseNumber, Warehouse, LGNUM)
@@ -228,6 +263,7 @@ function assertWarehouseAllowed(warehouse, allowedWarehouses) {
 
 module.exports = {
   ownPlants,
+  narrowByDbScope,
   plantScope,
   plantContext,
   applyPlantScope,

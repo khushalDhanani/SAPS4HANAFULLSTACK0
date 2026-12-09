@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const LOG = require('../../../../common/logger')('sales-order-reader');
 const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
+const { preserveSapError } = require('../../S4HttpErrors');
 const {
   _cqnOrderByToOData,
   _cqnWhereToODataFilter
@@ -126,9 +127,7 @@ async function getSalesOrders(adapter, query, options = {}) {
     return normalized;
   } catch (httpErr) {
     LOG.error('Error reading sales orders from SD_F1873_SO_WL_SRV:', httpErr.message);
-    const err = new Error(`Sales orders cannot be read: ${httpErr.message}`);
-    err.status = httpErr.status || 502;
-    throw err;
+    throw preserveSapError(httpErr, `Sales orders cannot be read: ${httpErr.message}`, { fallbackStatus: 502 });
   }
 }
 
@@ -174,11 +173,9 @@ async function getSalesOrder(adapter, sId, options = {}) {
     });
     return res.data?.d || res.data || null;
   } catch (httpErr) {
-    if (httpErr.status === 404 || httpErr.statusCode === 404) return null;
+    if (httpErr.status === 404 || httpErr.statusCode === 404 || httpErr.response?.status === 404) return null;
     LOG.error(`Error reading sales order ${sKey} from SD_F1873_SO_WL_SRV:`, httpErr.message);
-    const err = new Error(`Sales order ${sKey} cannot be read: ${httpErr.message}`);
-    err.status = httpErr.status || 502;
-    throw err;
+    throw preserveSapError(httpErr, `Sales order ${sKey} cannot be read: ${httpErr.message}`, { fallbackStatus: 502 });
   }
 }
 
@@ -264,9 +261,7 @@ async function checkATP(adapter, salesOrderID, itemID, options = {}) {
     const sapMsg = err.response?.data?.error?.message?.value ||
       err.response?.data?.error?.innererror?.errordetails?.[0]?.message ||
       err.message;
-    const e = new Error(`ATP check failed for document ${sDocId} item ${sItemId}: ${sapMsg}`);
-    e.status = err.response?.status || 502;
-    throw e;
+    throw preserveSapError(err, `ATP check failed for document ${sDocId} item ${sItemId}: ${sapMsg}`, { fallbackStatus: 502 });
   }
 
   const data = (res?.data?.d?.CheckATP || res?.data?.d || res?.data) || {};

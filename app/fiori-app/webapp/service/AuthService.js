@@ -176,8 +176,13 @@ sap.ui.define([
             var bRestored = this._restoreSession();
             this.syncModelHeaders(oComponent);
             var pPermissions = this.loadPermissions();
-            if (bRestored) return pPermissions.then(function () { return true; });
             var that = this;
+            if (bRestored) {
+                return Promise.all([pPermissions, this.fetchCurrentUserInfo({ syncRestored: true })]).then(function () {
+                    that._setUser(that.getCurrentUser());
+                    return that.isAuthenticated();
+                });
+            }
             return Promise.all([pPermissions, this.fetchCurrentUserInfo()]).then(function (aResults) {
                 that._setUser(that.getCurrentUser());
                 var oUser = aResults[1];
@@ -217,24 +222,36 @@ sap.ui.define([
             });
         },
 
-        fetchCurrentUserInfo: function () {
+        fetchCurrentUserInfo: function (mOptions) {
             var that = this;
+            var bSyncRestored = Boolean(mOptions && mOptions.syncRestored);
             if (!ODataClient || typeof ODataClient.get !== "function") return Promise.resolve(null);
             return ODataClient.get("/odata/v4/auth/getUserInfo()").then(function (oData) {
                 var oResult = oData && (oData.value !== undefined ? oData.value : oData);
                 if (oResult && oResult.authenticated) {
+                    var oPrevUser = that.getCurrentUser();
                     var oUserSession = {
                         username: oResult.username,
                         avatarInitials: oResult.avatarInitials || (oResult.username ? oResult.username.substring(0, 2).toUpperCase() : "US"),
                         system: oResult.system || "S/4HANA (XSUAA SSO)",
                         loginTimestamp: oResult.loginTimestamp || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                        token: oResult.token || null,
+                        token: oResult.token || (bSyncRestored && oPrevUser && oPrevUser.token) || null,
                         scopes: oResult.scopes || []
                     };
                     that._oModel.setProperty("/isAuthenticated", true);
                     that._setUser(oUserSession);
+                    if (bSyncRestored) {
+                        _storage.save(oUserSession, Boolean(that._oModel.getProperty("/rememberMe")));
+                    }
                     that.syncModelHeaders();
                     return oUserSession;
+                }
+                if (bSyncRestored && oResult && oResult.authenticated === false) {
+                    var sSaved = _storage.clear();
+                    that._oModel.setProperty("/isAuthenticated", false);
+                    that._setUser(null);
+                    that._oModel.setProperty("/savedUsername", sSaved);
+                    that.syncModelHeaders();
                 }
                 return null;
             }).catch(function (err) {
@@ -281,8 +298,8 @@ sap.ui.define([
         login: function (sUsername, sPassword, bRememberMe) {
             var that = this;
             return new Promise(function (resolve, reject) {
-                var sUser = (sUsername || "").trim(), sPass = (sPassword || "").trim();
-                if (!sUser || !sPass) {
+                var sUser = (sUsername || "").trim(), sPass = (sPassword || "");
+                if (!sUser || !sPass.trim()) {
                     reject({ code: "REQUIRED_FIELDS", message: "Username and password are required." });
                     return;
                 }

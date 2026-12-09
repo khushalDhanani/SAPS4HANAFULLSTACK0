@@ -17,6 +17,7 @@ const LOG = require('./logger')('health');
  *   - s4Destination: CONFIGURED (destination parameters resolve locally or via BTP)
  *   - rfcSdk:        UP (native NW RFC SDK dynamic libraries can be loaded)
  *   - sapOData:      NOT_CHECKED (intentionally unprobed on unauthenticated requests)
+ *   - sapSync:       freshness of the SAP user/role sync from the app's own database (checkSapSync; no SAP call)
  * - Full end-to-end SAP reachability and persistence verification is provided via the separately
  *   controlled, authenticated diagnostic endpoint: /admin/diagnostics/sap (requires Admin role).
  *
@@ -53,6 +54,30 @@ function checkRfcSdk() {
   }
 }
 
+// A sync counts as stale after this many intervals without a success (two missed cycles are tolerated).
+const SAP_SYNC_STALE_INTERVALS = 3;
+
+/**
+ * Freshness of the SAP user/role sync (audit F-03), from SapSyncState.lastSuccessAt in the app's own database.
+ * Never calls SAP. DISABLED: the sync does not run in this environment; FRESH / STALE: last success within / beyond
+ * SAP_SYNC_STALE_INTERVALS sync intervals; NEVER_SUCCEEDED: no success recorded; UNKNOWN: the state could not be read.
+ */
+async function checkSapSync({ db = cds.db, env = process.env, now = Date.now } = {}) {
+  try {
+    const { isSyncScheduled, syncIntervalSec } = require('../authorization/sapSyncScheduler');
+    if (!isSyncScheduled(env)) return 'DISABLED';
+    const { SYNC_STATE_ID } = require('../authorization/userRoleSync');
+    const state = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState')
+      .columns('lastSuccessAt').where({ id: SYNC_STATE_ID }));
+    const lastSuccessMs = state && state.lastSuccessAt ? Date.parse(state.lastSuccessAt) : NaN;
+    if (!Number.isFinite(lastSuccessMs)) return 'NEVER_SUCCEEDED';
+    const maxAgeMs = syncIntervalSec(env) * 1000 * SAP_SYNC_STALE_INTERVALS;
+    return now() - lastSuccessMs <= maxAgeMs ? 'FRESH' : 'STALE';
+  } catch {
+    return 'UNKNOWN';
+  }
+}
+
 function extractUser(req) {
   if (req.user && !req.user._is_anonymous) return req.user;
   const authHeader = req.headers && req.headers.authorization;
@@ -84,19 +109,22 @@ function hasAdminRole(user) {
   return false;
 }
 
-const defaultChecks = { database: checkDatabase, s4Destination: checkS4Destination, rfcSdk: checkRfcSdk };
+const defaultChecks = { database: checkDatabase, s4Destination: checkS4Destination, rfcSdk: checkRfcSdk, sapSync: () => checkSapSync() };
+const SAP_SYNC_DEGRADED = new Set(['STALE', 'NEVER_SUCCEEDED', 'UNKNOWN']);
 
 function registerHealth(app, {
   checks = defaultChecks,
   cacheMs = CACHE_MS,
   now = Date.now,
   diagnosticsRunner = null,
-  startupLog = process.env.NODE_ENV === 'test' ? null : LOG
+  startupLog = process.env.NODE_ENV === 'test' ? null : LOG,
+  includePublic = true,
+  includeDiagnostics = true
 } = {}) {
   let cached = null;
 
   // Say it once at startup instead of on the first RFC call: mta.yaml alone does not install the SAP NW RFC SDK.
-  if (startupLog && typeof checks.rfcSdk === 'function' && checks.rfcSdk() !== 'UP') {
+  if (includePublic && startupLog && typeof checks.rfcSdk === 'function' && checks.rfcSdk() !== 'UP') {
     startupLog.warn('SAP NW RFC SDK / node-rfc is not loadable in this runtime: every RFC-based function will answer 503. '
       + 'See docs/deployment/rfc-production-readiness.md and run `npm run check:rfc-runtime`.');
   }
@@ -115,24 +143,27 @@ function registerHealth(app, {
 
   const send = (res, code, body) => res.set('Cache-Control', 'no-store').status(code).json(body);
 
-  app.get('/health/live', (_req, res) => send(res, 200, { status: 'UP' }));
+  if (includePublic) {
+    app.get('/health/live', (_req, res) => send(res, 200, { status: 'UP' }));
 
-  app.get('/health/ready', async (_req, res) => {
-    const up = (await dependencies()).database === 'UP';
-    send(res, up ? 200 : 503, { status: up ? 'UP' : 'DOWN' });
-  });
-
-  app.get('/health/dependencies', async (_req, res) => {
-    const deps = await dependencies();
-    const degraded = deps.database !== 'UP' || deps.s4Destination !== 'CONFIGURED' || deps.rfcSdk !== 'UP';
-    send(res, 200, {
-      status: degraded ? 'DEGRADED' : 'UP',
-      dependencies: deps,
-      checkedAt: new Date(cached.at).toISOString(),
-      diagnosticsEndpoint: '/admin/diagnostics/sap',
-      note: 'Unauthenticated dependency health reports local configuration and SDK state only (sapOData is NOT_CHECKED to prevent service account lockouts). For full 6-stage live SAP connectivity and persistence verification, use the authenticated integration diagnostic endpoint with an approved technical identity.'
+    app.get('/health/ready', async (_req, res) => {
+      const up = (await dependencies()).database === 'UP';
+      send(res, up ? 200 : 503, { status: up ? 'UP' : 'DOWN' });
     });
-  });
+
+    app.get('/health/dependencies', async (_req, res) => {
+      const deps = await dependencies();
+      const degraded = deps.database !== 'UP' || deps.s4Destination !== 'CONFIGURED' || deps.rfcSdk !== 'UP'
+        || SAP_SYNC_DEGRADED.has(deps.sapSync);
+      send(res, 200, {
+        status: degraded ? 'DEGRADED' : 'UP',
+        dependencies: deps,
+        checkedAt: new Date(cached.at).toISOString(),
+        diagnosticsEndpoint: '/admin/diagnostics/sap',
+        note: 'Unauthenticated dependency health reports local configuration and SDK state only (sapOData is NOT_CHECKED to prevent service account lockouts). For full 6-stage live SAP connectivity and persistence verification, use the authenticated integration diagnostic endpoint with an approved technical identity.'
+      });
+    });
+  }
 
   // Separately controlled, authenticated integration diagnostic endpoint (Finding MON-01)
   const handleDiagnostics = async (req, res) => {
@@ -145,7 +176,19 @@ function registerHealth(app, {
       });
     }
 
-    if (!hasAdminRole(user)) {
+    if (cds.db && typeof cds.db.run === 'function') {
+      const { authorizeExpressRequest } = require('../auth/authorization/capEnforcer');
+      const authResult = await authorizeExpressRequest({
+        req: { ...req, user },
+        res,
+        resource: 'UserManagementService',
+        operation: 'read',
+        db: cds.db
+      });
+      if (!authResult || !authResult.allowed) {
+        return undefined;
+      }
+    } else if (!hasAdminRole(user)) {
       return send(res, 403, {
         error: 'FORBIDDEN',
         message: 'SAP integration diagnostics require an approved technical identity with the Admin role.',
@@ -156,7 +199,14 @@ function registerHealth(app, {
     const runner = diagnosticsRunner || require('./integrationDiagnostics').runIntegrationDiagnostics;
     try {
       const channel = req.query.channel || 'all';
-      const report = await runner({ channel, user: user.id || 'admin' });
+      const includeServices = String(req.query.includeServices || '').toLowerCase() === 'true';
+      const scope = String(req.query.scope || '').toLowerCase();
+      const odataOptions = scope === 'user' ? {} : { allowSystemCredentials: true };
+      const report = await runner({
+        channel,
+        user: user.id || 'admin',
+        ...(includeServices ? { includeServices: true, odataOptions } : {})
+      });
       const statusCode = report.overallStatus === 'FAILED' ? 502 : 200;
       return send(res, statusCode, report);
     } catch (err) {
@@ -167,12 +217,15 @@ function registerHealth(app, {
     }
   };
 
-  app.get('/admin/diagnostics/sap', handleDiagnostics);
-  app.get('/health/diagnostic', handleDiagnostics);
+  if (includeDiagnostics) {
+    app.get('/admin/diagnostics/sap', handleDiagnostics);
+    app.get('/health/diagnostic', handleDiagnostics);
+  }
 }
 
 module.exports = {
   registerHealth,
+  checkSapSync,
   extractUser,
   hasAdminRole
 };

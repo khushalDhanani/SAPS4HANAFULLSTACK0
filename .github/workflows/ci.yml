@@ -6,6 +6,7 @@ on:
       - main
       - 'feature/**'
       - feature01
+      - v1-RoleRightFix
   pull_request:
     branches:
       - main

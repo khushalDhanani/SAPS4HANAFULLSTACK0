@@ -8,11 +8,23 @@ const {
   resolveAppUser, isAllowAnySapUser, getExplicitAppUserRoles, holdsConfiguredAdmin,
   parseAppUserRoles, parseAdminUsers, loadUsersFile
 } = require("./auth/appUsers");
-const { fetchAndMapRolesDetailed, createRfcFetchDetail } = require("./auth/sapRoleMapper");
+const {
+  isRoleAssignmentValidToday,
+  fetchAndMapRolesDetailed,
+  createRfcFetchDetail,
+  createRfcCapabilityReader
+} = require("./auth/sapRoleMapper");
+const { userRoleAssignmentsEnforced, prepareAuthorizationDatabase } = require("./auth/authorization/capEnforcer");
+const { getSharedAuthorizationCache } = require("./auth/authorization/authorizationCache");
+const {
+  normalizePrincipalId,
+  reconcileSapRolesAtSignIn,
+  readEffectiveUserRoles
+} = require("./authorization/userRoleSync");
 const sapSessionStore = require("./auth/sapSessionStore");
 const sessionCookie = require("./auth/sessionCookie");
 const LOG = require("./common/logger")("auth");
-const { actionRoles, routeAccess } = require("./auth/permissions");
+const { actionRoles, routeAccess, withImpliedRoles } = require("./auth/permissions");
 
 /**
  * CAP Authentication Service Handler
@@ -75,6 +87,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
   async init() {
     for (const sWarning of AuthServiceHandler.startupWarnings(process.env)) LOG.warn(sWarning);
     this._fetchDetail = createRfcFetchDetail(process.env);
+    // SAP authorization data of the user's roles (READ-ONLY), from which sign-in derives the app roles.
+    this._capabilityReader = this._fetchDetail ? createRfcCapabilityReader(process.env) : null;
     // PM notification types the user may create, checked in SAP at sign-in (MaintenanceUser only).
     this._fetchNotificationTypes = (sUser) => {
       const MaintenanceNotificationAdapter = require("./integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter");
@@ -91,10 +105,12 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
 
   async _handleGetUserInfo(req) {
     const user = req.user;
-    if (!user || user._is_anonymous) {
+    if (!user || user._is_anonymous || user._sapLifecycleBlocked) {
       return {
         authenticated: false,
-        message: "Unauthenticated",
+        message: user && user._sapLifecycleBlocked
+          ? `SAP account status '${user._sapLifecycleBlocked}' prevents access.`
+          : "Unauthenticated",
         username: "",
         avatarInitials: "",
         system: "",
@@ -221,10 +237,12 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     // Before any credential check: a locked-out caller learns nothing and SAP sees no further logon attempt.
     const throttle = loginThrottle.check(sUser, sClientIp);
     if (!throttle.allowed) {
-      LOG.warn(`login refused for ${sUserLower}: too many failed attempts`);
+      LOG.warn(`login refused for ${sUserLower}: too many failed attempts${throttle.reason === 'total' ? ' (long-window limit, LOGIN_MAX_FAILURES_PER_USER_TOTAL)' : ''}`);
+      const minutes = Math.max(1, Math.ceil(throttle.retryAfterSec / 60));
+      const wait = minutes > 120 ? `${Math.ceil(minutes / 60)} hour(s)` : `${minutes} minute(s)`;
       return {
         authenticated: false,
-        message: `Too many failed sign-in attempts. Try again in ${Math.max(1, Math.ceil(throttle.retryAfterSec / 60))} minute(s).`
+        message: `Too many failed sign-in attempts. Try again in ${wait}.`
       };
     }
 
@@ -243,8 +261,18 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     // that, so the per-request check (localTokenUtil.verifyToken) takes the roles from the token.
     let roleSource;
     let sRolesValidUntil = null;
-    // Plant / warehouse scope of an SAP-mapped user (config/role-scope.json, M7); none for a listed user.
+    // Plant / warehouse scope derived from the SAP authorization data of an SAP-mapped user; none for a listed user.
     let oScope = null;
+    let sapDetail = null;
+    let sapLookupSucceeded = false;
+    const capturingFetchDetail = typeof this._fetchDetail === "function"
+      ? async (targetUser) => {
+          const detail = await this._fetchDetail(targetUser);
+          sapDetail = detail;
+          sapLookupSucceeded = true;
+          return detail;
+        }
+      : null;
 
     if (process.env.APP_ROLE === "cap-local") {
       // The isolated Docker profile has no SAP connectivity or SAP credentials.
@@ -262,7 +290,9 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       // Role resolution once SAP has accepted the user's own password (docs/architecture/sign-in-and-roles.md):
       //   1. Admin only for a user named in APP_ADMIN_USERS;
       //   2. an override entry in APP_USER_ROLES / APP_USERS_FILE, when there is one;
-      //   3. otherwise the user's SAP roles (ZAPP_<Role>, optional role-map.json);
+      //   3. otherwise the app roles derived from the SAP authorization data of the user's SAP roles
+      //      (sapCapabilityMatrix, the same derivation as the SAP sync; 'mapped' mode only — database/hybrid mode
+      //      replaces these roles with the SAP_SYNC rows below);
       //   4. otherwise, or when SAP cannot be asked, APP_DEFAULT_ROLES.
       // A known user (any list, APP_ADMIN_USERS) may sign in whatever APP_ALLOW_ANY_SAP_USER says.
       devRoles = resolveAppUser(sUser, cds.env?.requires?.auth);
@@ -279,8 +309,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           if (!status || status === 401 || status === 403) loginThrottle.recordFailure(sUser, sClientIp);
           return { authenticated: false, message: authResult.message || "Invalid username or password." };
         }
-        // SAP accepted the user; map roles via BAPI_USER_GET_DETAIL or fall back to default
-        ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, this._fetchDetail, process.env));
+        // SAP accepted the user; derive roles from the SAP authorization data of their SAP roles, or fall back to default
+        ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader));
         roleSource = localTokenUtil.ROLE_SOURCE_SAP;
         LOG.info(`login: ${sUserLower} not in explicit user source; roles assigned via SAP mapping / defaults`);
       } else if (bIsLocalDevPass) {
@@ -303,9 +333,16 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           const explicit = getExplicitAppUserRoles(sUser, process.env);
           if (explicit && explicit.length) {
             devRoles = explicit;
+            // When DB UserRole enforcement is active, also read SAP PFCG roles once to sync non-privileged SAP_SYNC rows.
+            if (userRoleAssignmentsEnforced() && capturingFetchDetail) {
+              const sapMapped = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader);
+              if (sapMapped && sapMapped.roles) {
+                devRoles = [...new Set([...explicit, ...sapMapped.roles])];
+              }
+            }
           } else {
             // Listed user without explicit APP_USER_ROLES / APP_USERS_FILE override: map from SAP!
-            ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, this._fetchDetail, process.env));
+            ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader));
             roleSource = localTokenUtil.ROLE_SOURCE_SAP;
           }
         }
@@ -330,7 +367,39 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       minute: "2-digit",
     });
 
-    const aRoles = Array.isArray(devRoles) ? [...devRoles] : ["Viewer"];
+    let aRoles = Array.isArray(devRoles) ? [...devRoles] : [];
+    const db = cds.db || this.db;
+    if (userRoleAssignmentsEnforced() && db && typeof db.run === "function") {
+      await prepareAuthorizationDatabase(db);
+      const principalId = normalizePrincipalId(sUser);
+      const cache = getSharedAuthorizationCache();
+      if (!isCapLocal && !bIsLocalDevPass) {
+        // One source of truth: grants come only from the capability-driven SAP sync (AGR_1251/AGR_TCODES/AGR_1252).
+        // Sign-in never maps roles by SAP role name; it only revokes SAP_SYNC roles whose source SAP role is gone.
+        if (sapLookupSucceeded) {
+          const validSapEntries = ((sapDetail && sapDetail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
+          await reconcileSapRolesAtSignIn({
+            db,
+            principalId,
+            validEntries: validSapEntries,
+            sapSystemId: process.env.S4_SYSTEM_NAME || "",
+            sapClient: authResult.client || process.env.S4_CLIENT || "",
+            cache
+          });
+        }
+        // Do NOT overwrite live SAP AGR_1252 / capability-derived UserScope rows at login with static role-scope.json.
+        // Background / on-demand SAP sync (SapAuthorizationReader -> AGR_1252) owns SAP_SYNC UserScope rows.
+        // Only check SapUserDirectory lifecycle blocking if a directory entry already exists.
+        const { readSapUserDirectoryEntry, isSapUserLifecycleBlocked } = require("./authorization/userRoleSync");
+        const existingDir = await readSapUserDirectoryEntry(db, principalId);
+        if (isSapUserLifecycleBlocked(existingDir)) {
+          return { authenticated: false, message: "Your SAP user account is locked, expired, non-dialog, or deleted." };
+        }
+      }
+      const dbRoles = await readEffectiveUserRoles(db, principalId, cache);
+      // Implied roles (Admin -> SapLogsReader) come from the role registry only (srv/auth/permissions.json "roles").
+      aRoles = withImpliedRoles([...dbRoles]);
+    }
     const aScopes = aRoles.map(r => r.startsWith("$XSAPPNAME.") ? r : `$XSAPPNAME.${r}`);
 
     // Create encrypted server-side SAP session and set HttpOnly cookie (never expose password to browser)
@@ -354,7 +423,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           sessionCookie.setSessionCookie(oHttpReq, oHttpRes, session.sessionId, maxAgeSec);
         }
       }
-      const tokenObj = isTestProfile
+      // Same rule verifyToken accepts tokens by (localTokenUtil.tokensIssuedAtSignIn, audit F13).
+      const tokenObj = localTokenUtil.tokensIssuedAtSignIn()
         ? localTokenUtil.issueToken(sUser, aRoles, roleSource ? { roleSource } : {})
         : { token: null, scopes: aScopes };
       return {

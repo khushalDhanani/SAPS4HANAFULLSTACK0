@@ -7,11 +7,24 @@ const dest = (originalProperties) => jest.fn(async () => ({ originalProperties }
 const fullProps = { 'jco.client.ashost': 'sap.internal', 'jco.client.sysnr': '00', 'jco.client.client': '220', 'jco.client.user': 'TECH', 'jco.client.passwd': 'secret' };
 
 describe('RfcClient.resolveConnectionParams — BTP RFC destination first, local env only outside production', () => {
+  test('production non-HTTP resolution requires explicit system-credential opt-in', async () => {
+    const getDestination = dest(fullProps);
+    const rfc = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, noLoader, getDestination);
+    await expect(rfc.resolveConnectionParams()).rejects.toMatchObject({
+      status: 403,
+      code: 'SAP_SYSTEM_CREDENTIALS_NOT_ALLOWED'
+    });
+    expect(getDestination).not.toHaveBeenCalled();
+
+    await expect(rfc.resolveConnectionParams({ allowSystemCredentials: true })).resolves.toMatchObject({ user: 'TECH' });
+    expect(getDestination).toHaveBeenCalledTimes(1);
+  });
+
   test('maps the RFC destination properties and caches them per instance', async () => {
     const getDestination = dest(fullProps);
     const rfc = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, noLoader, getDestination);
-    await expect(rfc.resolveConnectionParams()).resolves.toEqual({ ashost: 'sap.internal', sysnr: '00', client: '220', user: 'TECH', passwd: 'secret', lang: 'EN', trace: '0' });
-    await rfc.resolveConnectionParams();
+    await expect(rfc.resolveConnectionParams({ allowSystemCredentials: true })).resolves.toEqual({ ashost: 'sap.internal', sysnr: '00', client: '220', user: 'TECH', passwd: 'secret', lang: 'EN', trace: '0' });
+    await rfc.resolveConnectionParams({ allowSystemCredentials: true });
     expect(getDestination).toHaveBeenCalledTimes(1);
     expect(getDestination).toHaveBeenCalledWith({ destinationName: 'S4_RFC' });
   });
@@ -46,7 +59,7 @@ describe('RfcClient.resolveConnectionParams — BTP RFC destination first, local
       S4_PASSWORD: 'P'
     };
     const rfc = new RfcClient(localEnv, noLoader, dest({ URL: 'https://x', Name: 'S4_RFC' }));
-    await expect(rfc.resolveConnectionParams()).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/lacks jco\.client\.ashost/) });
+    await expect(rfc.resolveConnectionParams({ allowSystemCredentials: true })).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/lacks jco\.client\.ashost/) });
   });
 
   test('destination lookup error and missing destination are 503 with the destination name', async () => {
@@ -59,7 +72,7 @@ describe('RfcClient.resolveConnectionParams — BTP RFC destination first, local
   test('without a destination name: local env in development, refused in production', async () => {
     const env = { S4_DESTINATION_URL: 'https://sap.local:44300', S4_RFC_SYSNR: '00', S4_CLIENT: '100', S4_USERNAME: 'U', S4_PASSWORD: 'P' };
     await expect(new RfcClient(env, noLoader).resolveConnectionParams()).resolves.toMatchObject({ ashost: 'sap.local', client: '100' });
-    await expect(new RfcClient({ ...env, NODE_ENV: 'production' }, noLoader).resolveConnectionParams())
+    await expect(new RfcClient({ ...env, NODE_ENV: 'production' }, noLoader).resolveConnectionParams({ allowSystemCredentials: true }))
       .rejects.toMatchObject({ status: 503, message: expect.stringContaining('S4_RFC_DESTINATION_NAME') });
   });
 
@@ -273,7 +286,7 @@ describe('RfcClient.readTable sorted paging', () => {
       ROWCOUNT: 500,
       GET_SORTED: 'X',
       ROWSKIPS: 500,
-    });
+    }, {});
   });
 });
 

@@ -4,12 +4,24 @@ const deliveryNoRefAdapter = require('../../../integration/s4hana/le/delivery-no
 const { applyPaging, extractFilterParam, extractIfMatch } = require('../../../common/filterUtils');
 const { plantScope, plantContext, isPlantAllowed, assertPlantsInScope } = require('../../../auth/scope');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /** SAP posts by delivery number, so the plants on the delivery decide. */
 const assertDeliveryInScope = (req) => assertPlantsInScope(
   req.user,
   () => outboundDeliveryAdapter.readDeliveryPlants(req.data?.DeliveryDocument),
   `delivery ${req.data?.DeliveryDocument}`
+);
+
+/**
+ * The same plant check before a read of one delivery (audit F11, 2026-12-08): 404 when SAP has no items for it, 403
+ * outside the user's plants, 503 when the plants cannot be read. Admin and "*" users skip it (no extra SAP read).
+ */
+const assertDeliveryReadable = (req, deliveryDocument) => assertPlantsInScope(
+  req.user,
+  () => outboundDeliveryAdapter.readDeliveryPlants(deliveryDocument),
+  `delivery ${deliveryDocument}`,
+  { read: true }
 );
 
 // Fields of the computed worklist rows a text search may match (OrdersDueForDelivery has no SoldToParty/Material).
@@ -58,7 +70,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Failed to read due orders: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -69,7 +81,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return applyPaging(shippingPoints, req);
     } catch (err) {
       LOG.error(`Failed to read shipping points: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -104,7 +116,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Error in createOutboundDelivery (${err.status || 500}): ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -119,21 +131,23 @@ function registerOutboundDeliveryHandlers(srv) {
   // 5. Follow-up / billing on an existing delivery — SAP's result only, never a synthesized number
   srv.on('getDeliveryStatus', async (req) => {
     try {
+      await assertDeliveryReadable(req, req.data?.DeliveryDocument);
       const status = await outboundDeliveryAdapter.getDeliveryStatus(req.data?.DeliveryDocument);
       if (!status) return req.error(404, `Delivery ${req.data?.DeliveryDocument} was not found in S/4HANA.`);
       return status;
     } catch (err) {
       LOG.error(`getDeliveryStatus failed: ${err.message}`);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
   srv.on('getBillingDocumentTypes', async (req) => {
     try {
+      await assertDeliveryReadable(req, req.data?.DeliveryDocument);
       return await outboundDeliveryAdapter.getBillingDocumentTypes(req.data?.DeliveryDocument);
     } catch (err) {
       LOG.error(`getBillingDocumentTypes failed: ${err.message}`);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
@@ -149,7 +163,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`createBillingDocument failed: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
@@ -193,7 +207,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Failed to compute orders-due metrics: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 
@@ -204,7 +218,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return applyPaging(types, req);
     } catch (err) {
       LOG.error(`Failed to read delivery types without ref: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -214,7 +228,7 @@ function registerOutboundDeliveryHandlers(srv) {
       return applyPaging(parties, req);
     } catch (err) {
       LOG.error(`Failed to read ship-to parties: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -230,6 +244,9 @@ function registerOutboundDeliveryHandlers(srv) {
       return req.error(400, 'Enter Sales Organization, Distribution Channel and Division together, or leave all three empty.');
     }
     try {
+      // The shipping point must belong to the user's plants too, as for createOutboundDelivery (audit F18, 2026-12-08).
+      const allowedPlants = plantScope(req.user);
+      if (allowedPlants !== null) await outboundDeliveryAdapter.assertShippingPointInPlants(String(data.ShippingPoint || '').trim(), allowedPlants);
       const ifMatch = extractIfMatch(req);
       const payload = {
         shippingPoint: data.ShippingPoint,
@@ -243,7 +260,7 @@ function registerOutboundDeliveryHandlers(srv) {
         plannedGoodsIssueDate: data.PlannedGoodsIssueDate,
         items: data.Items
       };
-      // The user types the sales area in this dialog; SAP validates it and the plant scope is checked above.
+      // The user types the sales area in this dialog; SAP validates it; plant and shipping point scope are checked above.
       const result = ifMatch
         ? await deliveryNoRefAdapter.createDeliveryWithoutRef(payload, { ifMatch, isTrusted: true })
         : await deliveryNoRefAdapter.createDeliveryWithoutRef(payload, { isTrusted: true });
@@ -251,7 +268,7 @@ function registerOutboundDeliveryHandlers(srv) {
     } catch (err) {
       LOG.error(`Error in createDeliveryWithoutRef (${err.status || 500}): ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -259,10 +276,11 @@ function registerOutboundDeliveryHandlers(srv) {
     const deliveryId = req.data?.OutboundDelivery;
     if (!deliveryId) return req.error(400, 'OutboundDelivery parameter is required.');
     try {
+      await assertDeliveryReadable(req, deliveryId);
       return await deliveryNoRefAdapter.getDeliveryWithoutRef(deliveryId);
     } catch (err) {
       LOG.error(`getDeliveryWithoutRef failed: ${err.message}`);
-      return req.error(err.status || 502, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 502 });
     }
   });
 }

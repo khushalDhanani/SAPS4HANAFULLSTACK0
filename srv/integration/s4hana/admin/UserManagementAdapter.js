@@ -18,6 +18,7 @@
 
 const { RfcClient } = require('../RfcClient');
 const { currentCacheScope } = require('../SapRequestContext');
+const { preserveSapError, sapAuthFailureStatus } = require('../S4HttpErrors');
 const LOG = require('../../../common/logger')('user-management-adapter');
 
 const {
@@ -123,6 +124,9 @@ class UserManagementAdapter {
           res = await call('BAPI_USER_GETLIST', { MAX_ROWS: maxRows });
         } catch (e) {
           LOG.error('BAPI_USER_GETLIST failed:', e.message);
+          if (sapAuthFailureStatus(e) || e.status === 401 || e.status === 403) {
+            throw preserveSapError(e, e.message || 'SAP user list refused authorization', { fallbackStatus: e.status || 403 });
+          }
           throw Object.assign(new Error('Failed to retrieve user list from SAP'), { status: 502, cause: e });
         }
 
@@ -157,8 +161,11 @@ class UserManagementAdapter {
         return enriched;
       });
     } catch (e) {
-      if (e.status === 502) throw e;
+      if (e.status === 502 || e.status === 401 || e.status === 403) throw e;
       LOG.error('BAPI_USER_GETLIST session failed:', e.message);
+      if (sapAuthFailureStatus(e)) {
+        throw preserveSapError(e, e.message || 'SAP user list refused authorization', { fallbackStatus: 403 });
+      }
       throw Object.assign(new Error('Failed to retrieve user list from SAP'), { status: 502, cause: e });
     }
   }
@@ -191,8 +198,11 @@ class UserManagementAdapter {
       this._setCachedDetail(bname, detail);
       return detail;
     } catch (e) {
-      if (e.status === 404 || e.status === 502) throw e;
+      if (e.status === 404 || e.status === 502 || e.status === 401 || e.status === 403) throw e;
       LOG.error('BAPI_USER_GET_DETAIL session failed:', e.message);
+      if (sapAuthFailureStatus(e)) {
+        throw preserveSapError(e, e.message || 'SAP user detail refused authorization', { fallbackStatus: 403 });
+      }
       throw Object.assign(new Error('Failed to retrieve user detail from SAP'), { status: 502, cause: e });
     }
   }

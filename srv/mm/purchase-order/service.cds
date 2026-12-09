@@ -145,7 +145,4 @@ service PurchaseOrderService {
         source: String;
         lastPurchaseOrder: String;
     };
-
-    @(requires: ['Viewer', 'PurchasingManager', 'Admin'])
-    function getDashboardMetrics() returns String;
 }

@@ -88,6 +88,8 @@ claude output/
 # Analysis & Reality CSVs & Workbooks
 *.csv
 *.xlsx
+# Authorization catalogue seed (one-time seed, see srv/authorization/catalogueSeed.js) — keep it tracked
+!srv/authorization/seed/*.csv
 # creatable-services.xlsx is the one committed workbook (see AGENTS.md) — keep it tracked
 !creatable-services.xlsx
 # Regenerable raw catalog dump (rebuilt by tools/refresh-catalog.sh); do not commit
@@ -133,3 +135,10 @@ ehthumbs.db
 # Agent skill eval / scratch workspaces (see skills/README.md)
 *-workspace/
 db.sqlite-*
+# Standalone Docker: the mounted database directory (docker-compose.yml, audit S-5)
+/data/
+# Hand-made database copies next to the live file (db.sqlite.bak-YYYYMMDD-HHMM etc.):
+# they hold user, role and audit data and must never be committed. Keep them outside the repo.
+db.sqlite.*
+*.sqlite.bak*
+*.sqlite.old*

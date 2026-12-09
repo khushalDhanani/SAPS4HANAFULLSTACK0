@@ -167,7 +167,10 @@
                             that._oUnconfirmedOrders = that._oUnconfirmedOrders || {};
                             that._oUnconfirmedOrders[sSalesOrder] = sNotConfirmed;
                         }
-                        MessageBox.error(sNotConfirmed || sErrorMessage);
+                        var sAuthMsg = !sNotConfirmed && that.isSapForbiddenError && that.isSapForbiddenError(err)
+                            ? that.formatAuthorizationError(err)
+                            : "";
+                        MessageBox.error(sNotConfirmed || sAuthMsg || sErrorMessage);
                     })
                     .finally(function () {
                         that._setDialogBusy(false);

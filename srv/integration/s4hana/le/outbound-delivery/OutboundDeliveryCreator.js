@@ -47,7 +47,7 @@ class OutboundDeliveryCreator {
 
     // Verify approval status unless explicitly skipped
     if (!options.skipApprovalCheck) {
-      const approvalMap = await this.adapter._fetchApprovalStatusMap(cleanOrder, options);
+      const approvalMap = await this.adapter._fetchApprovalStatusMap(cleanOrder, { ...options, throwOnAuthError: true });
       if (approvalMap === null) {
         const err = new Error(`Could not verify approval status for Sales Order ${cleanOrder}. Outbound delivery creation blocked.`);
         err.status = 502;
@@ -118,6 +118,7 @@ class OutboundDeliveryCreator {
       const error = new Error(sapErr.message);
       error.status = sapErr.status;
       error.statusCode = sapErr.status;
+      error.sapOrigin = sapErr.sapOrigin;
       error.code = sapErr.code;
       error.details = sapErr.details;
       throw error;

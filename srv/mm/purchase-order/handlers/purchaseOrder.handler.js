@@ -7,6 +7,7 @@ const { normalizePurchaseOrderData } = require('../mapping/purchaseOrder.mapper'
 const { mapToS4Payload } = require('../../../integration/s4hana/mm/purchase-order/PurchaseOrderMapper');
 const { mapS4Error } = require('../../../integration/s4hana/S4ErrorMapper');
 const { resolveUserIdentity } = require('../../../auth/userIdentity');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /**
  * Registers Purchase Order business handlers on the CAP service.
@@ -16,12 +17,22 @@ const { resolveUserIdentity } = require('../../../auth/userIdentity');
 function registerPurchaseOrderHandlers(srv) {
     // 1. READ PurchaseOrders
     srv.on('READ', 'PurchaseOrders', async (req) => {
-        return await purchaseOrderAdapter.readFsData(req.query);
+        try {
+            return await purchaseOrderAdapter.readFsData(req.query);
+        } catch (err) {
+            throwIfTextMustShow(err);
+            return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to read Purchase Orders from SAP S/4HANA' });
+        }
     });
 
     // 2. READ PurchaseOrderItems
     srv.on('READ', 'PurchaseOrderItems', async (req) => {
-        return await purchaseOrderAdapter.readFsData(req.query);
+        try {
+            return await purchaseOrderAdapter.readFsData(req.query);
+        } catch (err) {
+            throwIfTextMustShow(err);
+            return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to read Purchase Order items from SAP S/4HANA' });
+        }
     });
 
     // 2. Action createPurchaseOrder
@@ -68,7 +79,7 @@ function registerPurchaseOrderHandlers(srv) {
             throwIfTextMustShow(error);
             const sapError = mapS4Error(error);
             LOG.error(`Error creating PO (${sapError.status}):`, sapError.message);
-            req.error(sapError.status, `Failed to create Purchase Order: ${sapError.message}`);
+            rejectWithSapError(req, sapError, { prefix: 'Failed to create Purchase Order: ' });
         }
     });
 
@@ -182,18 +193,6 @@ function registerPurchaseOrderHandlers(srv) {
             source: sLookupFailed ? 'lookup failed' : '',
             lastPurchaseOrder: ''
         };
-    });
-
-    // 4. Function getDashboardMetrics: live SAP S/4HANA counts; a count SAP did not return is null
-    srv.on('getDashboardMetrics', async (req) => {
-        try {
-            const metrics = await purchaseOrderAdapter.getDashboardMetrics();
-            return JSON.stringify(metrics);
-        } catch (error) {
-            const sapError = mapS4Error(error);
-            const status = sapError.status >= 500 ? 503 : sapError.status;
-            return req.error(status, `Dashboard metrics are not available: ${sapError.message}`);
-        }
     });
 }
 

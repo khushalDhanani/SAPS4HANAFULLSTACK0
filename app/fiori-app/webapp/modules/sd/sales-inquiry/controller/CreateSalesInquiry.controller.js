@@ -234,7 +234,9 @@ sap.ui.define([
                         }
                     });
                 } else {
-                    MessageBox.error(that.blockSubmitIfNotConfirmed(oModel, sErrMsg) || ("Failed to create Sales Inquiry: " + sErrMsg));
+                    var sDisplayMsg = that.blockSubmitIfNotConfirmed(oModel, sErrMsg)
+                        || (that.formatAuthorizationError ? that.formatAuthorizationError(error, "Failed to create Sales Inquiry: ") : ("Failed to create Sales Inquiry: " + sErrMsg));
+                    MessageBox.error(sDisplayMsg);
                 }
             });
         },

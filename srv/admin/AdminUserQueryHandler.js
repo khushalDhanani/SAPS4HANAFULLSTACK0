@@ -2,6 +2,7 @@
 
 const LOG = require('../common/logger')('user-management-service');
 const { protectionReason } = require('./protectedUsers');
+const { rejectWithSapError } = require('../common/sapRequestError');
 
 /**
  * AdminUserQueryHandler
@@ -45,7 +46,7 @@ async function handleListUsers(service, req) {
     });
   } catch (e) {
     LOG.error('listUsers error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to list SAP users');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to list SAP users' });
   }
 }
 
@@ -80,7 +81,7 @@ async function handleGetUserDetail(service, req) {
     };
   } catch (e) {
     LOG.error('getUserDetail error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to get user detail from SAP');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to get user detail from SAP' });
   }
 }
 
@@ -112,7 +113,7 @@ async function handleRunIntegrationDiagnostics(req) {
     };
   } catch (e) {
     LOG.error('runIntegrationDiagnostics error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to execute integration diagnostics');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to execute integration diagnostics' });
   }
 }
 

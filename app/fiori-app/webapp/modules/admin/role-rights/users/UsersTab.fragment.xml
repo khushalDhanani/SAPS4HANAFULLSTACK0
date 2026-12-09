@@ -1,0 +1,451 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <MessageStrip
+            id="roleRightsUserRolesNotEnforcedStrip"
+            text="{i18n>roleRightsUserRolesNotEnforced}"
+            type="Warning"
+            showIcon="true"
+            visible="{= ${roleRightsView>/userRolesEnforced} !== true }"
+            class="sapUiSmallMarginBottom" />
+        <Panel headerText="{i18n>roleRightsSapSyncPanelTitle}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Text id="txtSapSyncSummary" text="{roleRightsView>/sapSyncSummary}" />
+                <ToolbarSpacer />
+                <Button
+                    id="btnTriggerSapSync"
+                    text="{i18n>roleRightsBtnSapSync}"
+                    type="Emphasized"
+                    icon="sap-icon://synchronize"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onTriggerSapSync" />
+            </OverflowToolbar>
+        </Panel>
+        <Panel headerText="{i18n>roleRightsUsersPanelTitle}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsLabelPrincipalId}" />
+                <Input
+                    id="inputPrincipalId"
+                    value="{roleRightsView>/userForm/principalId}"
+                    valueLiveUpdate="true"
+                    showSuggestion="true"
+                    startSuggestion="1"
+                    filterSuggests="true"
+                    suggestionItemSelected=".onSelectPrincipalSuggestion"
+                    suggestionItems="{path: 'roleRightsView>/sapUsersAll', templateShareable: false}"
+                    submit=".onLookupPrincipal"
+                    placeholder="{i18n>roleRightsPrincipalPlaceholder}"
+                    width="18rem">
+                    <suggestionItems>
+                        <core:ListItem
+                            key="{roleRightsView>principalId}"
+                            text="{roleRightsView>principalId}"
+                            additionalText="{= (${roleRightsView>fullName} ? ${roleRightsView>fullName} + ' · ' : '') + (${roleRightsView>directoryStatus} || '') }" />
+                    </suggestionItems>
+                </Input>
+                <Button
+                    id="btnLookupPrincipal"
+                    text="{i18n>roleRightsBtnLookup}"
+                    icon="sap-icon://search"
+                    press=".onLookupPrincipal" />
+                <ToolbarSeparator />
+                <Label text="{i18n>roleRightsColRole}" />
+                <Select
+                    id="selectUserRoleCode"
+                    selectedKey="{roleRightsView>/userForm/roleCode}"
+                    items="{roleRightsView>/roles}"
+                    width="14rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Button
+                    id="btnAssignUserRole"
+                    text="{i18n>roleRightsBtnAssign}"
+                    type="Emphasized"
+                    icon="sap-icon://add"
+                    enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                    tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onAssignUserRole" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblPrincipalRoles"
+            items="{roleRightsView>/selectedPrincipal/roles}"
+            noDataText="{i18n>roleRightsPrincipalRolesEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsPrincipalRolesHeading}" level="H4" />
+                    <ToolbarSpacer />
+                    <ObjectStatus
+                        text="{roleRightsView>/selectedPrincipal/directoryStatus}"
+                        state="{path: 'roleRightsView>/selectedPrincipal/directoryStatus', formatter: '.formatAssignmentStatusState'}"
+                        visible="{= !!${roleRightsView>/selectedPrincipal/directoryStatus} }" />
+                    <Text text="{roleRightsView>/selectedPrincipal/principalId}" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column hAlign="End" width="10rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>roleCode}" />
+                        <Button
+                            text="{i18n>roleRightsBtnRevoke}"
+                            type="Reject"
+                            icon="sap-icon://delete"
+                            enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                            tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                            press=".onRevokeUserRole" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Table
+            id="tblPrincipalScopes"
+            items="{roleRightsView>/selectedPrincipal/scopes}"
+            noDataText="{i18n>roleRightsPrincipalScopesEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsPrincipalScopesHeading}" level="H4" />
+                    <ToolbarSpacer />
+                    <Text text="{roleRightsView>/selectedPrincipal/principalId}" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column width="12rem">
+                    <Text text="{i18n>roleRightsColDimension}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColScopeCode}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>dimension}" />
+                        <Text text="{roleRightsView>code}" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Table
+            id="tblSapUsers"
+            items="{roleRightsView>/sapUsers}"
+            growing="true"
+            growingThreshold="15"
+            noDataText="{i18n>roleRightsSapUsersEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsSapUsersHeading}" level="H4" />
+                    <ToolbarSpacer />
+                    <SearchField
+                        id="searchSapUsers"
+                        value="{roleRightsView>/sapDirectoryFilter/search}"
+                        placeholder="{i18n>roleRightsSapUsersSearchPlaceholder}"
+                        liveChange=".onFilterSapUsers"
+                        width="16rem" />
+                    <Select
+                        id="selectSapUserStatus"
+                        selectedKey="{roleRightsView>/sapDirectoryFilter/status}"
+                        change=".onFilterSapUsers"
+                        width="10rem">
+                        <items>
+                            <core:Item key="ALL" text="{i18n>roleRightsFilterAllStatuses}" />
+                            <core:Item key="ACTIVE" text="{i18n>roleRightsStatusActive}" />
+                            <core:Item key="HTTP_PARTIAL" text="{i18n>roleRightsStatusHttpPartial}" />
+                            <core:Item key="LOCKED" text="{i18n>roleRightsStatusLocked}" />
+                            <core:Item key="EXPIRED" text="{i18n>roleRightsStatusExpired}" />
+                            <core:Item key="NON_DIALOG" text="{i18n>roleRightsStatusNonDialog}" />
+                            <core:Item key="DELETED" text="{i18n>roleRightsStatusDeleted}" />
+                        </items>
+                    </Select>
+                    <Button
+                        id="btnClearSapUserFilters"
+                        text="{i18n>roleRightsBtnClear}"
+                        icon="sap-icon://clear-filter"
+                        press=".onClearSapUserFilters" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column width="11rem">
+                    <Text text="{i18n>roleRightsLabelPrincipalId}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColFullName}" />
+                </Column>
+                <Column width="6rem">
+                    <Text text="{i18n>roleRightsColUserType}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColSapCapabilities}" />
+                </Column>
+                <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColSyncSource}" />
+                </Column>
+                <Column width="12rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColLastSynced}" />
+                </Column>
+                <Column hAlign="End" width="9rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <ObjectIdentifier title="{roleRightsView>principalId}" />
+                        <Text text="{= ${roleRightsView>fullName} || '-' }" />
+                        <Text text="{= ${roleRightsView>userType} || '-' }" />
+                        <ObjectStatus
+                            text="{roleRightsView>directoryStatus}"
+                            state="{path: 'roleRightsView>directoryStatus', formatter: '.formatAssignmentStatusState'}" />
+                        <VBox>
+                            <Text text="{= ${roleRightsView>capabilitiesSummary} || ${roleRightsView>sapProfiles} || '-' }" />
+                            <ObjectStatus
+                                text="{roleRightsView>syncWarnings}"
+                                state="Warning"
+                                visible="{= Boolean(${roleRightsView>syncWarnings}) }" />
+                        </VBox>
+                        <Text text="{= ${roleRightsView>syncSource} || '-' }" />
+                        <Text text="{= ${roleRightsView>lastSyncedAt} || '-' }" />
+                        <Button
+                            text="{i18n>roleRightsBtnInspect}"
+                            icon="sap-icon://search"
+                            press=".onInspectSapUser" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Table
+            id="tblAllUserRoles"
+            items="{roleRightsView>/userRoles}"
+            growing="true"
+            growingThreshold="25"
+            noDataText="{i18n>roleRightsAllUserRolesEmpty}">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsAllUserRolesHeading}" level="H4" />
+                    <ToolbarSpacer />
+                    <SearchField
+                        id="searchUserRoles"
+                        value="{roleRightsView>/userFilter/search}"
+                        placeholder="{i18n>roleRightsUserRolesSearchPlaceholder}"
+                        liveChange=".onFilterUserRoles"
+                        width="16rem" />
+                    <Select
+                        id="selectUserRoleSource"
+                        selectedKey="{roleRightsView>/userFilter/source}"
+                        change=".onFilterUserRoles"
+                        width="9rem">
+                        <items>
+                            <core:Item key="ALL" text="{i18n>roleRightsFilterAllSources}" />
+                            <core:Item key="SAP_SYNC" text="{i18n>roleRightsSourceSapSync}" />
+                            <core:Item key="MANUAL" text="{i18n>roleRightsSourceManual}" />
+                        </items>
+                    </Select>
+                    <Select
+                        id="selectUserRoleStatus"
+                        selectedKey="{roleRightsView>/userFilter/status}"
+                        change=".onFilterUserRoles"
+                        width="9rem">
+                        <items>
+                            <core:Item key="ALL" text="{i18n>roleRightsFilterAllStatuses}" />
+                            <core:Item key="ACTIVE" text="{i18n>roleRightsStatusActive}" />
+                            <core:Item key="REVOKED" text="{i18n>roleRightsStatusRevoked}" />
+                            <core:Item key="EXPIRED" text="{i18n>roleRightsStatusExpired}" />
+                        </items>
+                    </Select>
+                    <Button
+                        id="btnClearUserRoleFilters"
+                        text="{i18n>roleRightsBtnClear}"
+                        icon="sap-icon://clear-filter"
+                        press=".onClearUserRoleFilters" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsLabelPrincipalId}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColSapRole}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSource}" />
+                </Column>
+                <Column width="9rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColSapSystem}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColValidFrom}" />
+                </Column>
+                <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColValidTo}" />
+                </Column>
+                <Column width="9rem" minScreenWidth="Tablet" demandPopin="true">
+                    <Text text="{i18n>roleRightsColGrantedBy}" />
+                </Column>
+                <Column width="9rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColRevokedBy}" />
+                </Column>
+                <Column hAlign="End" width="9rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>principalId}" />
+                        <Text text="{roleRightsView>role_code}" />
+                        <Text text="{= ${roleRightsView>externalRoleName} || '-' }" />
+                        <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />
+                        <Text text="{= ${roleRightsView>sapSystemId} ? (${roleRightsView>sapSystemId} + (${roleRightsView>sapClient} ? '/' + ${roleRightsView>sapClient} : '')) : '-' }" />
+                        <ObjectStatus
+                            text="{= ${roleRightsView>status} || 'ACTIVE' }"
+                            state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>validFrom} || '-' }" />
+                        <Text text="{= ${roleRightsView>validTo} || '-' }" />
+                        <Text text="{= ${roleRightsView>grantedBy} || '-' }" />
+                        <Text text="{= ${roleRightsView>revokedBy} || '-' }" />
+                        <Button
+                            text="{i18n>roleRightsBtnInspect}"
+                            icon="sap-icon://search"
+                            press=".onInspectUserRole" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Panel headerText="{i18n>roleRightsIdentityPanelHeading}" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColExternalSubject}" />
+                <Input
+                    id="inputIdentityExternalSubject"
+                    value="{roleRightsView>/identityForm/externalSubject}"
+                    valueLiveUpdate="true"
+                    placeholder="{i18n>roleRightsExternalSubjectPlaceholder}"
+                    width="15rem" />
+                <Label text="{i18n>roleRightsColSapUsername}" />
+                <Input
+                    id="inputIdentitySapUsername"
+                    value="{roleRightsView>/identityForm/sapUsername}"
+                    valueLiveUpdate="true"
+                    placeholder="{i18n>roleRightsSapUsernamePlaceholder}"
+                    width="10rem" />
+                <Label text="{i18n>roleRightsColVerifiedEmail}" />
+                <Input
+                    id="inputIdentityEmail"
+                    value="{roleRightsView>/identityForm/verifiedEmail}"
+                    valueLiveUpdate="true"
+                    placeholder="{i18n>roleRightsEmailPlaceholder}"
+                    width="14rem" />
+                <Button
+                    id="btnReconcileIdentity"
+                    text="{i18n>roleRightsBtnReconcileIdentity}"
+                    type="Emphasized"
+                    icon="sap-icon://chain-link"
+                    enabled="{= ${roleRightsView>/canManage} === true }"
+                    tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onReconcilePrincipalIdentity" />
+            </OverflowToolbar>
+            <Table
+                id="tblPrincipalIdentities"
+                items="{roleRightsView>/principalIdentities}"
+                growing="true"
+                growingThreshold="15"
+                noDataText="{i18n>roleRightsIdentitiesEmpty}">
+                <columns>
+                    <Column width="7rem"><Text text="{i18n>roleRightsColOrigin}" /></Column>
+                    <Column><Text text="{i18n>roleRightsColExternalSubject}" /></Column>
+                    <Column width="10rem"><Text text="{i18n>roleRightsColSapUsername}" /></Column>
+                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>roleRightsColVerifiedEmail}" /></Column>
+                    <Column width="7rem"><Text text="{i18n>roleRightsColStatus}" /></Column>
+                    <Column hAlign="End" width="8rem"><Text text="{i18n>roleRightsColAction}" /></Column>
+                </columns>
+                <items>
+                    <ColumnListItem>
+                        <cells>
+                            <Text text="{roleRightsView>origin}" />
+                            <Text text="{roleRightsView>externalSubject}" />
+                            <ObjectIdentifier title="{roleRightsView>sapUsername}" />
+                            <Text text="{= ${roleRightsView>verifiedEmail} || '-' }" />
+                            <ObjectStatus
+                                text="{roleRightsView>status}"
+                                state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                            <Button
+                                text="{i18n>roleRightsBtnRevoke}"
+                                type="Reject"
+                                enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; ${roleRightsView>status} === 'ACTIVE' }"
+                                press=".onRevokePrincipalIdentity" />
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </Panel>
+
+        <Table
+            id="tblSapSyncRuns"
+            items="{roleRightsView>/sapSyncRuns}"
+            growing="true"
+            growingThreshold="10"
+            noDataText="{i18n>roleRightsSapSyncRunsEmpty}"
+            class="sapUiSmallMarginBottom">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsSapSyncRunsHeading}" level="H4" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column width="12rem"><Text text="{i18n>roleRightsColLastSynced}" /></Column>
+                <Column width="8rem"><Text text="{i18n>roleRightsColMode}" /></Column>
+                <Column width="10rem"><Text text="{i18n>roleRightsColSyncSource}" /></Column>
+                <Column width="8rem"><Text text="{i18n>roleRightsColStatus}" /></Column>
+                <Column width="6rem"><Text text="{i18n>roleRightsColUsers}" /></Column>
+                <Column width="6rem"><Text text="{i18n>roleRightsColRoles}" /></Column>
+                <Column width="6rem"><Text text="{i18n>roleRightsColScopes}" /></Column>
+                <Column width="6rem"><Text text="ms" /></Column>
+                <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>roleRightsColWarningsError}" /></Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>startedAt}" />
+                        <Text text="{roleRightsView>mode}" />
+                        <Text text="{roleRightsView>transport}" />
+                        <ObjectStatus
+                            text="{roleRightsView>status}"
+                            state="{= ${roleRightsView>status} === 'ok' ? 'Success' : (${roleRightsView>status} === 'degraded' ? 'Warning' : 'Error') }" />
+                        <Text text="{roleRightsView>usersScanned}" />
+                        <Text text="{roleRightsView>rolesSynced}" />
+                        <Text text="{roleRightsView>scopesSynced}" />
+                        <Text text="{roleRightsView>durationMs}" />
+                        <Text text="{= ${roleRightsView>errorMessage} || ${roleRightsView>warnings} || '-' }" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

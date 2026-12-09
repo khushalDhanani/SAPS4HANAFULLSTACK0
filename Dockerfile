@@ -30,13 +30,17 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends dumb-init curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Runtime environment settings (defaults to development for standalone execution without BTP XSUAA binding)
-ENV NODE_ENV=development \
+# Runtime environment settings. Defaults to production (audit F-07): the development profile turns on mocked auth,
+# the local login and the dev token issuer, so it is an explicit opt-in only, e.g. NODE_ENV=development in .env for
+# the loopback standalone stack (docker-compose.yml). The production profile expects an XSUAA binding (package.json cds.requires.auth).
+ENV NODE_ENV=production \
     PORT=4004
 
 # Create app directory with non-root ownership
 WORKDIR /home/node/app
-RUN chown -R node:node /home/node/app
+# The SQLite database lives in /home/node/data, a directory the standalone compose file mounts from the host (audit S-5).
+RUN chown -R node:node /home/node/app \
+    && mkdir -p /home/node/data && chown node:node /home/node/data
 
 # Drop root privileges for container security
 USER node

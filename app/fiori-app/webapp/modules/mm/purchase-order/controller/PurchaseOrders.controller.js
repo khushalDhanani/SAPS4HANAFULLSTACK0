@@ -113,10 +113,19 @@ sap.ui.define([
                     var oStatus = that.byId("connectionStatus");
                     if (oError) {
                         var iStatus = oError.statusCode || oError.status || (oError.response && oError.response.statusCode) || 500;
+                        var bSapForbidden = that.isSapForbiddenError ? that.isSapForbiddenError(oError) : (oError.code === "SAP_FORBIDDEN");
                         var sMessage = oError.message || that.getText("poLoadErrorMsg", null, "Failed to load Purchase Orders from SAP S/4HANA.");
                         if (oStatus) {
                             oStatus.setState("Error");
-                            oStatus.setText(iStatus === 401 ? that.getText("poStatusAuthError", null, "S/4HANA Auth Error (401)") : that.getText("poStatusConnError", [iStatus], "Connection Error (" + iStatus + ")"));
+                            if (iStatus === 401) {
+                                oStatus.setText(that.getText("poStatusAuthError", null, "S/4HANA Auth Error (401)"));
+                            } else if (iStatus === 403) {
+                                oStatus.setText(bSapForbidden
+                                    ? that.getText("poStatusSapForbidden", null, "S/4HANA Auth Denied (403)")
+                                    : that.getText("poStatusCapForbidden", null, "Fiori Role Denied (403)"));
+                            } else {
+                                oStatus.setText(that.getText("poStatusConnError", [iStatus], "Connection Error (" + iStatus + ")"));
+                            }
                             oStatus.setIcon("sap-icon://alert");
                         }
                         if (iStatus === 401) {
@@ -124,6 +133,12 @@ sap.ui.define([
                                 that.getText("poAuthErrorMsg", null, "Failed to load Purchase Orders from SAP S/4HANA.\n\nThe SAP S/4HANA Gateway rejected the configured credentials with HTTP 401 Unauthorized.\n\nAction Required:\n1. Ask your administrator to verify the SAP connection credentials: the BTP destination in a deployed system, or .env.local in local development.\n2. Check transaction SU01 in SAP to ensure user account is not locked due to failed logon attempts."),
                                 { title: that.getText("poAuthErrorTitle", null, "S/4HANA Authentication Error") }
                             );
+                        } else if (iStatus === 403) {
+                            MessageBox.error(sMessage, {
+                                title: bSapForbidden
+                                    ? that.getText("poErrTitleSapAuthDenied", null, "Authorization Denied in SAP S/4HANA")
+                                    : that.getText("poErrTitleAuthDenied", null, "Authorization Denied")
+                            });
                         } else {
                             MessageBox.error(sMessage, { title: that.getText("poLoadErrorTitle", null, "Error Loading Purchase Orders") });
                         }
@@ -150,7 +165,7 @@ sap.ui.define([
             if (!oViewModel) {
                 return Promise.resolve();
             }
-            return ODataClient.get("/odata/v4/purchase-order/getDashboardMetrics()")
+            return ODataClient.get("/odata/v4/dashboard/getDashboardMetrics()")
                 .then(function (res) {
                     var oMetrics = res;
                     if (typeof oMetrics === "string") {

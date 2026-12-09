@@ -6,6 +6,7 @@ const { normalizeSalesDocumentData } = require('../../sales-inquiry/mapping/sale
 const { mapToS4OrderPayload } = require('../../../integration/s4hana/sd/sales-inquiry/SalesInquiryMapper');
 const { resolveUserIdentity } = require('../../../auth/userIdentity');
 const { extractFilterParam } = require('../../../common/filterUtils');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /**
  * Registers Sales Order business handlers on the CAP service.
@@ -24,13 +25,13 @@ function registerSalesOrderHandlers(srv) {
                 }
                 return req.error(404, `Sales Order ${sKey} not found`);
             } catch (err) {
-                return req.error(err.status || 500, err.message);
+                return rejectWithSapError(req, err, { fallbackStatus: 500 });
             }
         }
         try {
             return await salesInquiryAdapter.getSalesOrders(req.query);
         } catch (err) {
-            return req.error(err.status || 500, err.message);
+            return rejectWithSapError(req, err, { fallbackStatus: 500 });
         }
     });
 
@@ -39,7 +40,7 @@ function registerSalesOrderHandlers(srv) {
         try {
             return await salesInquiryAdapter.readSoData(req.query);
         } catch (err) {
-            return req.error(err.status || 500, err.message);
+            return rejectWithSapError(req, err, { fallbackStatus: 500 });
         }
     });
 
@@ -84,7 +85,7 @@ function registerSalesOrderHandlers(srv) {
                 return;
             }
             throwIfTextMustShow(error);
-            req.error(error.status || 500, `Failed to create Sales Order: ${error.message}`);
+            rejectWithSapError(req, error, { fallbackStatus: 500, prefix: 'Failed to create Sales Order: ' });
         }
     });
 
@@ -95,7 +96,7 @@ function registerSalesOrderHandlers(srv) {
             return await salesInquiryAdapter.getCustomerDefaults(Customer, SalesOrganization, DistributionChannel, Division);
         } catch (error) {
             LOG.error('Error fetching customer defaults:', error.message);
-            return req.error(error.status || 502, error.message);
+            return rejectWithSapError(req, error, { fallbackStatus: 502 });
         }
     });
 
@@ -111,7 +112,7 @@ function registerSalesOrderHandlers(srv) {
         } catch (error) {
             LOG.error('Error fetching sales order metrics:', error.message);
             if (req && typeof req.error === 'function') {
-                return req.error(error.status || 502, error.message);
+                return rejectWithSapError(req, error, { fallbackStatus: 502 });
             }
             throw error;
         }
@@ -128,7 +129,7 @@ function registerSalesOrderHandlers(srv) {
             return await salesInquiryAdapter.checkATP(SalesOrderID, ItemID);
         } catch (error) {
             LOG.error('ATP check error:', error.message);
-            req.error(error.status || 500, error.message);
+            rejectWithSapError(req, error, { fallbackStatus: 500 });
         }
     });
 }

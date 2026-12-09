@@ -40,8 +40,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     };
 
     // Read-only: list maintenance orders with optional filters and paging.
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager',
-                 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function list(
         plant          : String(4),
         planningPlant  : String(4),
@@ -54,7 +53,6 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     ) returns MaintenanceOrderListResult;
 
     // Read-only: total count of maintenance orders (for KPI tile).
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager',
-                 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getMetrics() returns MaintenanceOrderMetrics;
 }

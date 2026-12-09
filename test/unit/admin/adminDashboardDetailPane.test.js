@@ -216,10 +216,10 @@ describe('Admin dashboard user detail side pane', () => {
         expect(model.getProperty('/detailBusy')).toBe(false);
     });
 
-    test('the lock button needs a known lock state and an unprotected user', () => {
+    test('the lock button needs a known lock state and an unprotected user; unlock is hidden only for self (audit F6)', () => {
         const sFragment = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/fragment/UserDetailPane.fragment.xml'), 'utf8');
         expect(sFragment).toContain('visible="{= ${adminView>/selectedUser/isLocked} === false &amp;&amp; !${adminView>/selectedUser/protectedReason} }"');
-        expect(sFragment).toContain('visible="{= ${adminView>/selectedUser/isLocked} === true }"');
+        expect(sFragment).toContain('visible="{= ${adminView>/selectedUser/isLocked} === true &amp;&amp; ${adminView>/selectedUser/protectedReason} !== \'self\' }"');
         expect(sFragment).toContain('adminDetailSectionPassword');
         expect(sFragment).toContain('adminDetailPwdStatus');
         expect(sFragment).toContain('adminDetailPwdLastChanged');

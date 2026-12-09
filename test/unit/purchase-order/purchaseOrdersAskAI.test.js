@@ -22,10 +22,20 @@ describe('PurchaseOrders Ask AI helpers - Core & Prompt', () => {
         });
         expect(row).toEqual({
             po: '4500000001', type: 'NB', supplier: '100001', supplierName: 'ACME', company: '1000',
-            purchOrg: '1000', purchGroup: '001', created: '2026-09-20', createdBy: 'KHUSHAL',
+            purchOrg: '1000', purchGroup: '001', created: '2026-09-20',
             netAmount: '1200.50', currency: 'INR', status: 'Released', deleted: true
         });
         expect(row.Secret).toBeUndefined();
+    });
+
+    test('_toAIItem omits employee identifiers from the provider payload', () => {
+        const item = ControllerClass._toAIItem({
+            PurchaseOrder: '4500000001', PurchaseOrderItem: '10', Material: 'MAT-1',
+            RequisitionerName: 'Employee Name', CreatedByUser: 'EMPLOYEE'
+        });
+        expect(item).not.toHaveProperty('requisitioner');
+        expect(JSON.stringify(item)).not.toContain('Employee Name');
+        expect(JSON.stringify(item)).not.toContain('EMPLOYEE');
     });
 
     test('_buildAISystemPrompt embeds rows as JSON and the real scope totals', () => {
@@ -97,9 +107,9 @@ describe('PurchaseOrders Ask AI helpers - Core & Prompt', () => {
 
     test('_aggregateRows computes exact per-supplier / status / month figures', () => {
         const rows = [
-            { po: '1', supplier: 'S1', supplierName: 'Alpha', netAmount: '100.5', currency: 'INR', status: 'Sent', company: '1000', type: 'NB', purchOrg: '1000', purchGroup: '001', createdBy: 'A', created: '2026-09-01' },
-            { po: '2', supplier: 'S1', supplierName: 'Alpha', netAmount: '50', currency: 'INR', status: 'Draft', company: '1000', type: 'NB', purchOrg: '1000', purchGroup: '002', createdBy: 'A', created: '2026-09-15' },
-            { po: '3', supplier: 'S2', supplierName: 'Beta', netAmount: '900', currency: 'USD', status: 'Sent', company: '1140', type: 'ZINT', purchOrg: '1140', purchGroup: '001', createdBy: 'B', created: '2026-08-20' }
+            { po: '1', supplier: 'S1', supplierName: 'Alpha', netAmount: '100.5', currency: 'INR', status: 'Sent', company: '1000', type: 'NB', purchOrg: '1000', purchGroup: '001', created: '2026-09-01' },
+            { po: '2', supplier: 'S1', supplierName: 'Alpha', netAmount: '50', currency: 'INR', status: 'Draft', company: '1000', type: 'NB', purchOrg: '1000', purchGroup: '002', created: '2026-09-15' },
+            { po: '3', supplier: 'S2', supplierName: 'Beta', netAmount: '900', currency: 'USD', status: 'Sent', company: '1140', type: 'ZINT', purchOrg: '1140', purchGroup: '001', created: '2026-08-20' }
         ];
         const a = ControllerClass._aggregateRows(rows);
         expect(a.rows).toBe(3);
@@ -110,7 +120,7 @@ describe('PurchaseOrders Ask AI helpers - Core & Prompt', () => {
         expect(a.byMonth.map(e => e.key + ':' + e.count)).toEqual(['2026-09:2', '2026-08:1']);
         expect(a.byPurchGroup).toEqual([{ key: '001', count: 2, net: { INR: 100.5, USD: 900 } }, { key: '002', count: 1, net: { INR: 50 } }]);
         expect(a.byPurchOrg.map(e => e.key)).toEqual(['1000', '1140']);
-        expect(a.byCreatedBy[0]).toEqual({ key: 'A', count: 2, net: { INR: 150.5 } });
+        expect(a).not.toHaveProperty('byCreatedBy');
         expect(a.byCurrency.map(e => e.key)).toEqual(['INR', 'USD']);
         expect(ControllerClass._buildAISystemPrompt(rows)).toContain('AGGREGATES over the included purchase orders');
     });

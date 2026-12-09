@@ -18,6 +18,7 @@ require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
+const { authorizeCapRequest, filterCapResultByScope, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
@@ -84,6 +85,7 @@ if (process.env.NODE_ENV !== 'production' && process.env.S4_DESTINATION_URL) {
 
 const localTokenUtil = require('./srv/auth/localTokenUtil');
 const sessionCookie = require('./srv/auth/sessionCookie');
+const csrf = require('./srv/auth/csrf');
 
 // Local development bootstrap handlers
 cds.on('bootstrap', (app) => {
@@ -99,8 +101,8 @@ cds.on('bootstrap', (app) => {
     app.get('/health', (req, res) => {
         res.set('Cache-Control', 'no-store').status(200).json({ status: 'UP' });
     });
-    // /health/live, /health/ready and /health/dependencies; /health above stays as the process-level check.
-    require('./srv/common/health').registerHealth(app);
+    // /health/live, /health/ready and /health/dependencies; authenticated diagnostics mount after auth middlewares.
+    require('./srv/common/health').registerHealth(app, { includeDiagnostics: false });
 
     // Set Permissions-Policy header to eliminate Chromium 'unload is not allowed' violation warnings
     app.use((req, res, next) => {
@@ -119,12 +121,6 @@ cds.on('bootstrap', (app) => {
             }
             return originalSetHeader.apply(this, arguments);
         };
-        // Issue CSRF security token when requested via standard SAP X-CSRF-Token: Fetch
-        const csrfHeader = req.headers['x-csrf-token'];
-        if (csrfHeader && csrfHeader.toLowerCase() === 'fetch') {
-            const crypto = require('crypto');
-            res.setHeader('X-CSRF-Token', crypto.randomBytes(16).toString('hex'));
-        }
         next();
     });
 
@@ -137,6 +133,14 @@ cds.on('bootstrap', (app) => {
     app.use(sessionCookie.requireHttpsOutsideLocalhost);
     app.use(sessionCookie.applySessionCookie);
     app.use(localTokenUtil.applyBearerToken);
+    app.use(applyDatabaseUserRolesMiddleware());
+    // CSRF (audit F5): "X-CSRF-Token: Fetch" gets the session-bound token, and a write that authenticates with the
+    // session cookie must present it (srv/auth/csrf.js).
+    app.use(csrf.issueCsrfToken);
+    app.use(csrf.verifyCsrfToken);
+
+    // Mount authenticated SAP diagnostics behind session cookie, bearer token, DB user roles, and capEnforcer.
+    require('./srv/common/health').registerHealth(app, { includePublic: false });
 
     // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
     const express = require('express');
@@ -173,17 +177,34 @@ cds.on('bootstrap', (app) => {
     });
 });
 
-// Ensure CAP service request context inherits verified user from Express in local development
+// Propagate verified Express users in non-production and enforce active DB authorization
+// (RoleRight / RightResource and populated DB scopes) at every CAP service/action boundary.
 cds.on('serving', (srv) => {
-    if (process.env.NODE_ENV !== 'production') {
-        srv.prepend(() => {
-            srv.before('*', (req) => {
+    if (!(srv instanceof cds.ApplicationService)) return;
+    srv.prepend(() => {
+        srv.before('*', async (req) => {
+            if (process.env.NODE_ENV !== 'production') {
                 const rawReq = req._?.req;
                 if (rawReq?.user && (!req.user || req.user._is_anonymous)) {
                     req.user = rawReq.user;
                 }
-            });
+            }
+            await authorizeCapRequest({ srv, req });
         });
+        srv.after('*', (results, req) => filterCapResultByScope({ srv, req, result: results }));
+    });
+});
+
+// Seed the authorization catalogue once if the database has none (HANA included; the seed CSVs are not HDI-owned
+// .hdbtabledata, see srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
+cds.on('served', async () => {
+    if (!cds.db) return;
+    try {
+        await prepareAuthorizationDatabase(cds.db);
+        const sapSyncScheduler = require('./srv/authorization/sapSyncScheduler');
+        sapSyncScheduler.startJob({ getDb: () => cds.db });
+    } catch (err) {
+        require('./srv/common/logger')('auth').error(`Authorization catalogue preparation failed: ${err.message}`);
     }
 });
 
@@ -194,6 +215,7 @@ cds.on('serving', (srv) => {
 // Full specification: docs/architecture/authentication-middleware-ordering.md
 cds.middlewares.add(sessionCookie.applySessionCookie, { before: 'auth' });
 cds.middlewares.add(localTokenUtil.applyBearerToken, { before: 'auth' });
+cds.middlewares.add(applyDatabaseUserRolesMiddleware(), { before: 'auth' });
 
 // HTTP Basic with LOCAL_DEV_PASSWORD exists on a development server only (srv/auth/mockUserPasswords.js). There it
 // gets the failed sign-in limit of the login action, ahead of CAP's own Basic handler, which has none.
@@ -201,9 +223,18 @@ if (process.env.NODE_ENV === 'development') {
     cds.middlewares.add(require('./srv/auth/basicAuthThrottle'), { before: 'auth' });
 }
 
-// Delegate to default CAP server bootstrap
+// Delegate to default CAP server bootstrap. On the first start with an empty SQLite file (the standalone Docker stack
+// mounts ./data) the schema is deployed first; a database that has any table is never touched
+// (srv/common/sqliteFirstDeploy.js).
+const startServer = async (...args) => {
+    await require('./srv/common/sqliteFirstDeploy').deployIfEmpty();
+    return cds.server(...args);
+};
 if (require.main === module) {
-    cds.server();
+    startServer().catch((err) => {
+        console.error(err);
+        process.exit(1);
+    });
 } else {
-    module.exports = cds.server;
+    module.exports = startServer;
 }

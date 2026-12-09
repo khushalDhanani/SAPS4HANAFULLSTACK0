@@ -2,6 +2,7 @@ const LOG = require('../../../common/logger')('customer-invoice');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const customerInvoiceAdapter = require('../../../integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
 const { applyPaging, extractFilterParam } = require('../../../common/filterUtils');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /**
  * Registers Customer Invoice business handlers on the CAP service.
@@ -82,7 +83,7 @@ function registerCustomerInvoiceHandlers(srv) {
       return applyPaging(filtered, req);
     } catch (err) {
       LOG.error(`Failed to read customer invoices: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -119,7 +120,7 @@ function registerCustomerInvoiceHandlers(srv) {
       };
     } catch (err) {
       LOG.error(`Failed to get invoice metrics: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -159,7 +160,7 @@ function registerCustomerInvoiceHandlers(srv) {
     } catch (err) {
       LOG.error(`releaseInvoiceToAccounting failed for ${doc}: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -182,7 +183,7 @@ function registerCustomerInvoiceHandlers(srv) {
     } catch (err) {
       LOG.error(`cancelBillingDocument failed for ${doc}: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 }

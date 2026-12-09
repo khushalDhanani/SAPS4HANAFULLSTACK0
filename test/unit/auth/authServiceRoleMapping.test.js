@@ -1,6 +1,6 @@
 'use strict';
 
-const { AuthServiceHandler, authAdapter, resetAuthEnv } = require('./authServiceHelper');
+const { AuthServiceHandler, authAdapter, resetAuthEnv, capabilityReaderFor } = require('./authServiceHelper');
 
 describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy Trust', () => {
     let service;
@@ -74,7 +74,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         expect(res.token).toBeUndefined();
     });
 
-    it('uses default ["Viewer"] when APP_ALLOW_ANY_SAP_USER=true and APP_DEFAULT_ROLES is unset', async () => {
+    it('grants no role (no Viewer fallback) when APP_ALLOW_ANY_SAP_USER=true and APP_DEFAULT_ROLES is unset', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
@@ -90,10 +90,10 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         });
 
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer']);
+        expect(res.scopes).toEqual([]);
     });
 
-    it('maps SAP roles via BAPI_USER_GET_DETAIL and role-map.json for APP_ALLOW_ANY_SAP_USER', async () => {
+    it('derives the roles from the SAP authorization data of the BAPI_USER_GET_DETAIL roles for APP_ALLOW_ANY_SAP_USER', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
@@ -104,7 +104,8 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
             system: 'DS4 - Client 220'
         });
 
-        jest.spyOn(require('../../../srv/auth/sapRoleMapper'), 'loadRoleMap').mockReturnValue({ YS_SALES_LEAD: ['SalesManager'] });
+        // Test fixture: YS_SALES_LEAD carries SalesManager authorization data (READ-ONLY capability reader).
+        service._capabilityReader = capabilityReaderFor({ YS_SALES_LEAD: 'SalesManager' });
         service._fetchDetail = jest.fn().mockResolvedValue({
             roles: [{ name: 'YS_SALES_LEAD' }]
         });
@@ -116,6 +117,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         expect(res.authenticated).toBe(true);
         expect(res.scopes).toEqual(['$XSAPPNAME.SalesManager']);
         expect(service._fetchDetail).toHaveBeenCalledWith('SALES_REP_1');
+        expect(service._capabilityReader.readRoleCapabilitiesViaRfc).toHaveBeenCalledWith(['YS_SALES_LEAD']);
     });
 
     it('does not map a ZAPP_<ROLE> SAP role by prefix: without a role-map.json entry the user gets APP_DEFAULT_ROLES', async () => {
@@ -138,7 +140,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         });
 
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer']);
+        expect(res.scopes).toEqual([]);
     });
 
     it('falls back to APP_DEFAULT_ROLES when BAPI fails or throws', async () => {
@@ -206,15 +208,16 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         expect(proxyWarnings).toHaveLength(1);
     });
 
-    it('a user in APP_ADMIN_USERS gets Admin, and nobody gets it from a role map', async () => {
+    it('a user in APP_ADMIN_USERS gets Admin, and nobody gets it from SAP roles or a role map', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
 
+        // role-map.json can no longer name Admin (loadRoleMap accepts only ["Viewer"]); SAP data never derives it.
         const sapRoleMapper = require('../../../srv/auth/sapRoleMapper');
-        jest.spyOn(sapRoleMapper, 'loadRoleMap').mockReturnValue({
-            Z_SAP_SUPER: ['Admin', 'Viewer']
-        });
+        expect(() => sapRoleMapper.loadRoleMap('/fake/role-map.json', { readFileSync: () => '{"Z_SAP_SUPER": ["Admin", "Viewer"]}' }))
+            .toThrow(/may only map to \["Viewer"\]/);
+        service._capabilityReader = capabilityReaderFor({ Z_SAP_SUPER: 'SalesManager' });
 
         jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({
             authenticated: true,
@@ -231,7 +234,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
             data: { username: 'REGULAR_USER', password: 'valid-password' }
         });
         expect(res1.authenticated).toBe(true);
-        expect(res1.scopes).toEqual(['$XSAPPNAME.Viewer']);
+        expect(res1.scopes).toEqual(['$XSAPPNAME.SalesManager']);
         expect(res1.scopes).not.toContain('$XSAPPNAME.Admin');
 
         // 2. Admin user listed in APP_ADMIN_USERS: Admin allowed

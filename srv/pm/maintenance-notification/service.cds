@@ -196,25 +196,25 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         partners                  : array of NotificationPartnerInput
     ) returns CreateNotificationResult;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getNotificationDetail(notificationNumber: String(12)) returns NotificationDetail;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getValueHelps() returns NotificationValueHelps;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchPlants(query: String(40)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchEquipment(query: String(40), plant: String(4)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchFunctionalLocations(query: String(40), plant: String(4)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchUsers(query: String(40)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function list(
         searchQuery : String(100),
         status      : String(4),

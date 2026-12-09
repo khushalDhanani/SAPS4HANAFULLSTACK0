@@ -71,9 +71,17 @@ async function readUSH02Range(rfc, low, high, result) {
   return readUSH02Where(rfc, where, result);
 }
 
-async function readUSH02(rfc, cursor) {
+async function readUSH02(rfc, cursor, options = {}) {
   const result = { rows: [], calls: 0 };
-  const startDate = cursor ? cursor.at.slice(0, 8) : '00000000';
+  const lookbackDays = Number.isFinite(Number(options.lookbackDays)) ? Math.max(0, Number(options.lookbackDays)) : 0;
+  let startDate = cursor ? cursor.at.slice(0, 8) : '00000000';
+  if (!cursor && lookbackDays > 0) {
+    const d = new Date(Date.now() - lookbackDays * 86400000);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    startDate = `${y}${m}${day}`;
+  }
   if (startDate === '00000000') {
     await readUSH02Range(rfc, '00000000', '00000000', result);
     await readUSH02Range(rfc, '00010101', '99991231', result);

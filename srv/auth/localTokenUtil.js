@@ -1,7 +1,8 @@
 const crypto = require('crypto');
 const cds = require('@sap/cds');
-const { resolveAppUser, getExplicitAppUserRoles, isAllowAnySapUser, isAdminUser, parseDefaultRoles, KNOWN_ROLES } = require('./appUsers');
+const { resolveAppUser, getExplicitAppUserRoles, isAllowAnySapUser, isAdminUser, parseDefaultRoles, KNOWN_ROLES, NEVER_DEFAULT_ROLES } = require('./appUsers');
 const { isIsolatedTestProfile } = require('./mockUserPasswords');
+const { withImpliedRoles } = require('./permissions');
 
 const LOCAL_DEV_ISSUER = 'saps4hana-local-auth-service';
 // Tokens are for this application only (`aud`), and one that claims to be issued or valid in the future is refused.
@@ -40,6 +41,19 @@ function isDevTokenIssuerEnabled() {
            process.env.ENABLE_DEV_TOKEN_ISSUER === 'true' &&
            typeof process.env.LOCAL_AUTH_SECRET === 'string' &&
            process.env.LOCAL_AUTH_SECRET.trim().length >= MIN_SECRET_LENGTH;
+}
+
+/**
+ * Whether sign-in hands out bearer tokens in this process, and so whether verifyToken may accept one (audit F13,
+ * 2026-12-08). Only the test profile and the cap-local dev stack (APP_ROLE=cap-local, whose approuter forwards the
+ * token) issue them. Self-hosted SAP mode signs users in with the session cookie only and returns no token, so a bearer
+ * token there could only be forged with LOCAL_AUTH_SECRET and is refused.
+ *
+ * @returns {boolean}
+ */
+function tokensIssuedAtSignIn() {
+    const isTestProfile = process.env.NODE_ENV === 'test' || Boolean(process.env.JEST_WORKER_ID);
+    return isDevTokenIssuerEnabled() && (isTestProfile || process.env.APP_ROLE === 'cap-local');
 }
 
 /**
@@ -88,7 +102,7 @@ function base64UrlDecode(str) {
  * @param {string} [options.roleSource] - 'sap' when the roles were mapped from SAP at sign-in (see currentRoles)
  * @returns {{ token: string, scopes: string[], expiresAt: number }}
  */
-function issueToken(username, roles = ['Viewer'], options = {}) {
+function issueToken(username, roles = [], options = {}) {
     const secret = getLocalDevSecret();
 
     if (!username || typeof username !== 'string') {
@@ -104,11 +118,9 @@ function issueToken(username, roles = ['Viewer'], options = {}) {
     } else if (typeof roles === 'string') {
         aRoles = [roles];
     }
-    // A token is never issued with write roles nobody asked for: no or empty roles means Viewer only.
-    if (!aRoles.length) aRoles = ['Viewer'];
-    if (aRoles.includes('Admin') && !aRoles.includes('SapLogsReader')) {
-        aRoles.push('SapLogsReader');
-    }
+    // A token is never issued with roles nobody asked for: no or empty roles means no business role (fail closed).
+    // Implied roles (Admin -> SapLogsReader) come from the role registry only.
+    aRoles = withImpliedRoles(aRoles);
     const aScopes = aRoles.map(r => `$XSAPPNAME.${r}`);
     const now = Math.floor(Date.now() / 1000);
     const exp = now + (options.expiresInSeconds || LOCAL_DEV_EXPIRY_SECONDS);
@@ -181,13 +193,18 @@ function currentRoles(payload, tokenRoles) {
 
     const adminAllowed = isAdminUser(payload.user_name, process.env);
     // SapLogsReader is added to an Admin token when it is issued, so it goes with a refused Admin.
-    const refused = !adminAllowed && tokenRoles.includes('Admin') ? ['Admin', 'SapLogsReader'] : [];
-    const roles = [...new Set(tokenRoles)].filter((r) => KNOWN_ROLES.includes(r) && !refused.includes(r));
+    // SecurityAdmin/SecurityAuditor/BusinessAdmin never come from SAP-mapped tokens (explicit overrides already returned above).
+    const refused = new Set(
+      !adminAllowed && tokenRoles.includes('Admin')
+        ? [...NEVER_DEFAULT_ROLES, 'SapLogsReader']
+        : ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']
+    );
+    const roles = [...new Set(tokenRoles)].filter((r) => KNOWN_ROLES.includes(r) && !refused.has(r));
     if (roles.length) return roles;
     try {
         return parseDefaultRoles(process.env);
     } catch {
-        return ['Viewer']; // a malformed APP_DEFAULT_ROLES is reported at startup
+        return []; // a malformed APP_DEFAULT_ROLES is reported at startup; fail closed
     }
 }
 
@@ -199,7 +216,7 @@ function currentRoles(payload, tokenRoles) {
  * @returns {import('@sap/cds').User|null}
  */
 function verifyToken(token) {
-    if (!isDevTokenIssuerEnabled()) return null;
+    if (!tokensIssuedAtSignIn()) return null;
     if (!token || typeof token !== 'string') return null;
 
     const parts = token.trim().split('.');
@@ -242,17 +259,20 @@ function verifyToken(token) {
         aRoles = currentRoles(payload, aRoles);
         if (!aRoles) return null;
     }
-    if (aRoles.includes('Admin') && !aRoles.includes('SapLogsReader')) {
-        aRoles.push('SapLogsReader');
+    aRoles = withImpliedRoles(aRoles);
+
+    const attr = {
+        logon_name: payload.user_name,
+        email: payload.email || `${payload.user_name.toLowerCase()}@example.corp`
+    };
+    if (process.env.NODE_ENV !== 'production') {
+        attr.local_principal_id = payload.user_name.trim().toUpperCase();
     }
 
     return new cds.User({
         id: payload.user_name,
         roles: aRoles,
-        attr: {
-            logon_name: payload.user_name,
-            email: payload.email || `${payload.user_name.toLowerCase()}@example.corp`
-        }
+        attr
     });
 }
 
@@ -297,6 +317,7 @@ module.exports = {
     verifyToken,
     applyBearerToken,
     isDevTokenIssuerEnabled,
+    tokensIssuedAtSignIn,
     MIN_SECRET_LENGTH,
     LOCAL_DEV_AUDIENCE,
     ROLE_SOURCE_SAP,

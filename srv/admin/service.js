@@ -41,19 +41,7 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     this.on('getUserDetail', this._handleGetUserDetail.bind(this));
     this.on('lockUser', this._handleLockUser.bind(this));
     this.on('unlockUser', this._handleUnlockUser.bind(this));
-    this.on('notifySapLock', async (req) => {
-      const { username, reason = '', ipAddress = '', lockedBy = '', fullName = '' } = req.data || {};
-      const cleanUser = String(username || '').trim().toUpperCase();
-      if (!cleanUser) return req.reject(400, 'username is required');
-      const status = await lockNotifier.notifyAppLock({
-        username: cleanUser,
-        actor: lockedBy || req.user?.id || 'SAP_GUI',
-        reason: reason || 'Locked in SAP',
-        fullName,
-        ipAddress: ipAddress || req._.req?.ip || req.headers?.['x-forwarded-for'] || '',
-      });
-      return { ok: true, username: cleanUser, message: `Lock notification ${status}` };
-    });
+    this.on('notifySapLock', this._handleNotifySapLock.bind(this));
     this.on('getLockMonitor', () => lockNotifier.monitorStatus());
     this.on('getBulkLockEmailStatus', this._handleBulkLockEmailStatus.bind(this));
     this.on('getPasswordExpirySummary', this._handleGetPasswordExpirySummary.bind(this));
@@ -65,6 +53,24 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     passwordExpiryNotifier.startJob(() => this._getAdapter());
 
     await super.init();
+  }
+
+  /**
+   * Lock notification from SAP. The recorded actor is the authenticated caller (audit F-12): the request's
+   * `lockedBy` is caller-supplied and is ignored, so a caller cannot record someone else as the one who locked.
+   */
+  async _handleNotifySapLock(req) {
+    const { username, reason = '', ipAddress = '', fullName = '' } = req.data || {};
+    const cleanUser = String(username || '').trim().toUpperCase();
+    if (!cleanUser) return req.reject(400, 'username is required');
+    const status = await lockNotifier.notifyAppLock({
+      username: cleanUser,
+      actor: req.user?.id || 'SAP_GUI',
+      reason: reason || 'Locked in SAP',
+      fullName,
+      ipAddress: ipAddress || req._?.req?.ip || req.headers?.['x-forwarded-for'] || '',
+    });
+    return { ok: true, username: cleanUser, message: `Lock notification ${status}` };
   }
 
   _getAdapter() {

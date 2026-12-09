@@ -7,6 +7,7 @@ const { normalizeSalesInquiryData } = require('../mapping/salesInquiry.mapper');
 const { mapToS4InquiryPayload } = require('../../../integration/s4hana/sd/sales-inquiry/SalesInquiryMapper');
 const { resolveUserIdentity } = require('../../../auth/userIdentity');
 const { extractFilterParam } = require('../../../common/filterUtils');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /**
  * Registers Sales Inquiry business handlers on the CAP service.
@@ -29,13 +30,13 @@ function registerSalesInquiryHandlers(srv) {
                 }
                 return req.error(404, `Sales Inquiry ${sKey} not found`);
             } catch (err) {
-                return req.error(err.status || 500, err.message);
+                return rejectWithSapError(req, err, { fallbackStatus: 500 });
             }
         }
         try {
             return await salesInquiryAdapter.getInquiries(req.query);
         } catch (err) {
-            return req.error(err.status || 500, err.message);
+            return rejectWithSapError(req, err, { fallbackStatus: 500 });
         }
     });
 
@@ -44,7 +45,7 @@ function registerSalesInquiryHandlers(srv) {
         try {
             return await salesInquiryAdapter.readFsData(req.query);
         } catch (err) {
-            return req.error(err.status || 500, err.message);
+            return rejectWithSapError(req, err, { fallbackStatus: 500 });
         }
     });
 
@@ -80,10 +81,10 @@ function registerSalesInquiryHandlers(srv) {
             LOG.error('Error creating Sales Inquiry:', error.message);
             throwIfTextMustShow(error);
             if (error.SalesInquiry || error.documentNumber || error.name === 'PartialSalesInquiryError') {
-                req.error(error.status || 502, error.message);
+                rejectWithSapError(req, error, { fallbackStatus: 502 });
                 return;
             }
-            req.error(error.status || 500, `Failed to create Sales Inquiry: ${error.message}`);
+            rejectWithSapError(req, error, { fallbackStatus: 500, prefix: 'Failed to create Sales Inquiry: ' });
         }
     });
 
@@ -94,7 +95,7 @@ function registerSalesInquiryHandlers(srv) {
             return await salesInquiryAdapter.getCustomerDefaults(Customer, SalesOrganization, DistributionChannel, Division);
         } catch (error) {
             LOG.error('Error fetching customer defaults:', error.message);
-            return req.error(error.status || 502, error.message);
+            return rejectWithSapError(req, error, { fallbackStatus: 502 });
         }
     });
 
@@ -104,7 +105,7 @@ function registerSalesInquiryHandlers(srv) {
             return await salesInquiryAdapter.getInquiryCreationCapabilities();
         } catch (error) {
             LOG.error('Error fetching inquiry creation capabilities:', error.message);
-            return req.error(error.status || 502, error.message);
+            return rejectWithSapError(req, error, { fallbackStatus: 502 });
         }
     });
 
@@ -123,7 +124,7 @@ function registerSalesInquiryHandlers(srv) {
         } catch (error) {
             LOG.error('Error fetching sales inquiry metrics:', error.message);
             if (req && typeof req.error === 'function') {
-                return req.error(error.status || 502, error.message);
+                return rejectWithSapError(req, error, { fallbackStatus: 502 });
             }
             throw error;
         }

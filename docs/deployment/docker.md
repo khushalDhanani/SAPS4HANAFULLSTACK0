@@ -149,8 +149,10 @@ enforcement, HANA persistence, SAP TLS, or RFC connectivity.
 
 ## Standalone stack (`docker-compose.yml`) and its TLS proxy
 
-`docker-compose.yml` runs the application without BTP bindings, in the development
-profile. It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
+`docker-compose.yml` runs the application without BTP bindings. The image and the
+compose file default to `NODE_ENV=production`; the development profile this stack needs
+(local login, dev token issuer) is an explicit opt-in: set `NODE_ENV=development` in
+`.env` (audit F-07, 2026-12-09). It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
 be bound to a network interface. Remote users reach it through the `proxy` service:
 
 1. Set `SERVER_NAME` in `.env` to the host name on the certificate.
@@ -167,3 +169,139 @@ The proxy adds HSTS and basic security headers and forwards the client address;
 `TRUST_PROXY_HOPS` defaults to 1 in this file so the failed sign-in limit counts it.
 This stack is an interim arrangement: it has one shared SAP connection user and no
 single sign-on. A production deployment uses the `qa`/`prod` profiles above.
+
+### Sign-in passwords in memory
+
+With `NODE_ENV=development` this stack checks each user's own SAP password at sign-in and keeps it for the session
+(8 hours at most, 1 hour idle) in the server process's memory, encrypted with AES-256-GCM. The key is in the same
+process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
+session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). Nothing is written to
+disk and a restart signs everybody out. What limits the exposure: the container runs as the unprivileged `node`
+user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
+(`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
+account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
+The sign-in action itself is refused when `NODE_ENV=production` (srv/auth-service.js), which is the BTP profile.
+
+### Database directory (`./data`)
+
+The stack keeps its SQLite database in `./data/db.sqlite` on the host, mounted at `/home/node/data`
+(`CDS_REQUIRES_DB_CREDENTIALS_URL` points the application there). An earlier version mounted only the
+file `./db.sqlite`. CAP runs SQLite in WAL mode, so writes first go to `db.sqlite-wal`; with a single-file
+mount that file lived inside the container, where `docker compose up --force-recreate`, `down` or an image
+update discards it, and where the host `backup.sh` could not see it (audit S-5, 2026-12-09). A directory
+mount keeps the database, `-wal` and `-shm` together on the host.
+
+First start, before `docker compose up`: Docker would otherwise create `data` owned by root, and the
+container user (uid 1000) could not write to it (the server then stops at start with a message that names the
+directory and this command).
+
+```sh
+mkdir -p data && chown 1000:1000 data && chmod 700 data
+```
+
+Moving an existing server from the single-file mount (`/opt/sap` is the path `backup.sh` uses; the old
+`db.sqlite` is left where it is; for going back see "Updating the stack on the server" below):
+
+```sh
+cd /opt/sap
+docker compose -f docker-compose.yml stop backend          # a clean stop checkpoints and removes the WAL
+mkdir -p data && chown 1000:1000 data && chmod 700 data
+cp -p db.sqlite data/db.sqlite
+# Writes that were never checkpointed stayed in the old container: bring them next to the copy (fails if there are none).
+docker compose -f docker-compose.yml cp backend:/home/node/app/db.sqlite-wal data/db.sqlite-wal || true
+sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA integrity_check;"   # last line must be: ok
+chown 1000:1000 data/db.sqlite*
+# a snapshot with the stranded writes included (the old db.sqlite does not have them):
+mkdir -p backups && cp -p data/db.sqlite backups/db-before-data-dir.sqlite && chmod 600 backups/db-before-data-dir.sqlite
+# now update the repository files (docker-compose.yml, Dockerfile, backup.sh), then:
+docker compose -f docker-compose.yml --profile tls up -d --build
+ls -l data/                                                 # db.sqlite, and -wal/-shm while the app runs
+```
+
+A new, empty `data/` needs no deployment step: when the database file has no table at all, the server deploys the
+CDS schema once at start (`srv/common/sqliteFirstDeploy.js`; the image has no `cds` command). A database that has any
+table is never touched, because `cds deploy` drops and recreates tables; when a release changes the schema of an
+existing database, the release notes give the additive migration, and the authorization tables are upgraded
+automatically (`sqliteSchemaBootstrap.js`).
+
+After a week of good backups, remove the old `db.sqlite*` files from the project root. `backup.sh` now
+reads `data/db.sqlite` and stops with an error if it is missing; test a backup with
+`sqlite3 backups/db-<date>.sqlite "PRAGMA integrity_check"`. Keep `data/` on a local disk of the Linux
+server: SQLite's WAL mode needs every process that opens the database (the container and the host
+`sqlite3`) on the same machine and does not work over NFS or SMB.
+
+### Updating the stack on the server
+
+Steps for a server that already runs this stack, in this order. The first update after audit S-5 also moves the
+database into `./data` (step 4); later updates skip that step.
+
+1. Put the new version of the repository on the server, the way you usually do (git pull of the merged branch, or a
+   copy). Do not restart anything yet.
+2. Check `.env` against `.env.docker.example`. These must hold, and none of the values is printed by this command,
+   which lists only variable names the example has and your `.env` lacks (active or commented):
+
+   ```sh
+   cd /opt/sap
+   comm -23 <(grep -oE '^#? ?[A-Z][A-Z0-9_]+=' .env.docker.example | tr -d '# =' | sort -u) \
+            <(grep -oE '^#? ?[A-Z][A-Z0-9_]+=' .env | tr -d '# =' | sort -u)
+   ```
+
+   - `NODE_ENV=development` is set (the image and compose default to production, which this stack cannot run in).
+   - `S4_DESTINATION_URL` starts with `https://` (the server refuses plain http except to loopback).
+   - `LOCAL_AUTH_SECRET` is your own random value of 32 bytes or more.
+   - Optional: `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, set below SAP's `login/fails_to_user_lock` (audit S-3).
+3. Take a backup in the layout the server still has. `backup.sh` of the new version reads `data/db.sqlite`, which
+   does not exist yet on the first update, so stop the backend and copy the files by hand:
+
+   ```sh
+   docker compose -f docker-compose.yml stop backend
+   mkdir -p backups && cp -p db.sqlite backups/db-before-update.sqlite && chmod 600 backups/db-before-update.sqlite
+   cp -p .env backups/env-before-update && chmod 600 backups/env-before-update
+   ```
+4. First update only: move the database into `./data` with the commands under "Database directory" above (they
+   continue from the stopped backend).
+5. Build and start, then recreate the proxy:
+
+   ```sh
+   docker compose -f docker-compose.yml --profile tls up -d --build
+   docker run --rm -e SERVER_NAME="$(grep -E '^SERVER_NAME=' .env | cut -d= -f2-)" \
+     -v "$PWD/docker/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/certs:/run/certs:ro" \
+     caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile     # last line: Valid configuration
+   docker compose -f docker-compose.yml --profile tls up -d --force-recreate --no-deps proxy
+   ```
+
+   The proxy mounts `docker/proxy/Caddyfile` as a single file. A `git pull` or copy replaces that file, but the
+   running proxy keeps the old one, and `up -d` does not recreate the proxy because its own settings did not change.
+   Without the recreate the proxy keeps serving the old configuration (on the 2026-12-09 update it still answered
+   `/health` with 200). Recreating it interrupts HTTPS for a few seconds.
+6. Check:
+
+   ```sh
+   docker compose -f docker-compose.yml ps                       # backend: healthy
+   curl -fsS http://127.0.0.1:4004/health/ready                  # {"status":"UP"}
+   docker compose -f docker-compose.yml logs --tail 80 backend   # none of: "no such table", "cannot be written", "refused"
+   ls -l data/                                                   # db.sqlite, -wal and -shm while the app runs
+   SN=$(grep -E '^SERVER_NAME=' .env | cut -d= -f2-)
+   curl -sk -o /dev/null -w '%{http_code}\n' --resolve "$SN:443:127.0.0.1" "https://$SN/health"   # 404
+   ```
+
+   From another machine, `https://<SERVER_NAME>/health` must answer 404 (the proxy hides it on purpose), and a sign-in
+   with a real SAP user must work. `/health/ready` also answers 503 when the database has no schema, which
+   `/health` (the container's own check) does not notice.
+7. Going back (the old `db.sqlite` in the project root lacks everything written since step 5, so carry it over):
+
+   ```sh
+   docker compose -f docker-compose.yml stop backend
+   sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE);"
+   cp -p data/db.sqlite db.sqlite              # the old mount needs this file to exist, or Docker creates a directory
+   # restore the previous docker-compose.yml, Dockerfile, backup.sh, docker/proxy/Caddyfile and .env
+   # (backups/env-before-update), then:
+   docker compose -f docker-compose.yml --profile tls up -d --build
+   docker compose -f docker-compose.yml --profile tls up -d --force-recreate --no-deps proxy
+   ```
+
+   The new `CatalogueSeedLedger` table stays in the database; the previous version ignores it.
+
+Steps 1 to 6 were run once on the self-hosted server on 2026-12-09, including the first-update move into `./data`;
+the proxy recreate in step 5 was added after that run showed it was missing. Step 7 has not been run. Run the steps
+with someone watching, and keep the backups until a week of normal use has passed.

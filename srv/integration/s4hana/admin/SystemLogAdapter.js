@@ -21,6 +21,7 @@
  */
 
 const { RfcClient } = require('../RfcClient');
+const { preserveSapError } = require('../S4HttpErrors');
 const LOG = require('../../../common/logger')('system-log-adapter');
 
 const {
@@ -114,7 +115,7 @@ class SystemLogAdapter {
       result = await this._rfc.call('TH_SERVER_LIST', {});
     } catch (err) {
       LOG.error('TH_SERVER_LIST failed', { message: err.message });
-      throw Object.assign(new Error(`Instance discovery failed: ${err.message}`), { status: 503 });
+      throw preserveSapError(err, `Instance discovery failed: ${err.message}`, { fallbackStatus: 503 });
     }
     const rows = Array.isArray(result.LIST) ? result.LIST : [];
     const instances = rows.map((r) => ({
@@ -184,7 +185,7 @@ class SystemLogAdapter {
         });
       } catch (err) {
         LOG.error('RSLG_READ_SLG failed', { instance: instName, message: err.message });
-        throw Object.assign(new Error(`RSLG_READ_SLG failed for instance '${instName}': ${err.message}`), { status: 503 });
+        throw preserveSapError(err, `RSLG_READ_SLG failed for instance '${instName}': ${err.message}`, { fallbackStatus: 503 });
       }
       const rows = Array.isArray(res.T_SYSLOG_ENTRIES) ? res.T_SYSLOG_ENTRIES : [];
       for (const row of rows) {

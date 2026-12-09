@@ -31,6 +31,7 @@
  */
 
 const { RfcClient }       = require('../RfcClient');
+const { preserveSapError } = require('../S4HttpErrors');
 const { sanitizeMessage } = require('./SystemLogAdapter');
 const LOG = require('../../../common/logger')('security-audit-log-adapter');
 
@@ -293,7 +294,7 @@ class SecurityAuditLogAdapter {
       res = await this._rfc.call('RSAU_API_GET_LOG_DATA', rfcParams);
     } catch (err) {
       LOG.error('RSAU_API_GET_LOG_DATA failed', { message: err.message });
-      throw Object.assign(new Error(`RSAU_API_GET_LOG_DATA failed: ${err.message}`), { status: 503 });
+      throw preserveSapError(err, `RSAU_API_GET_LOG_DATA failed: ${err.message}`, { fallbackStatus: 503 });
     }
 
     const returnMsgs = Array.isArray(res.ET_RETURN) ? res.ET_RETURN : [];

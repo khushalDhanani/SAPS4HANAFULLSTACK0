@@ -11,6 +11,7 @@ const USERS = {
   'test-clerk-1130': { roles: ['Viewer', 'WarehouseClerk'], attr: { Plant: ['1130'] } },
   'test-viewer-noplant': { roles: ['Viewer'] },
   'test-clerk-1120': { roles: ['Viewer', 'WarehouseClerk'], attr: { Plant: ['1120'] } },
+  'test-clerk-uuid-scope': { roles: ['WarehouseClerk'], attr: { user_uuid: 'uuid-live-user-scope' } },
   'test-clerk-noplant': { roles: ['Viewer', 'WarehouseClerk'] },
   'test-clerk-w01': { roles: ['Viewer', 'WarehouseClerk'], attr: { WarehouseNumber: ['W01'] } },
   'test-clerk-w02': { roles: ['Viewer', 'WarehouseClerk'], attr: { WarehouseNumber: ['W02'] } },
@@ -19,12 +20,16 @@ const USERS = {
   'test-logs-reader': { roles: ['SapLogsReader'] },
   'test-logs-viewer': { roles: ['Viewer'] },
   'test-admin': { roles: ['Admin', 'SapLogsReader'] },
+  'test-security-admin': { roles: ['SecurityAdmin'] },
+  'test-security-auditor': { roles: ['SecurityAuditor'] },
+  'test-business-admin': { roles: ['BusinessAdmin'] },
   // One user per module role, for the role matrix (test/e2e/negative/verifyRoleMatrix.e2e.js)
   'test-purchasing': { roles: ['Viewer', 'PurchasingManager'], attr: { Plant: ['1120'] } },
   'test-sales-rep': { roles: ['Viewer', 'SalesRepresentative'], attr: { Plant: ['1120'] } },
   'test-sales-mgr': { roles: ['Viewer', 'SalesManager'], attr: { Plant: ['1120'] } },
   'test-wh-mgr': { roles: ['Viewer', 'WarehouseManager'], attr: { Plant: ['1120'], WarehouseNumber: ['W01'] } },
-  'test-maint': { roles: ['Viewer', 'MaintenanceUser'], attr: { Plant: ['1120'] } }
+  'test-maint': { roles: ['Viewer', 'MaintenanceUser'], attr: { Plant: ['1120'] } },
+  'test-maint-viewer': { roles: ['MaintenanceViewer'], attr: { Plant: ['1120'] } }
 };
 
 module.exports = { USERS, cdsConfig: JSON.stringify({ requires: { auth: { users: USERS } } }) };

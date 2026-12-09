@@ -145,7 +145,7 @@
                     text="{i18n>adminBtnUnlockUser}"
                     type="Emphasized"
                     icon="sap-icon://unlocked"
-                    visible="{= ${adminView>/selectedUser/isLocked} === true }"
+                    visible="{= ${adminView>/selectedUser/isLocked} === true &amp;&amp; ${adminView>/selectedUser/protectedReason} !== 'self' }"
                     press=".onUnlockUser" />
             </OverflowToolbar>
         </footer>

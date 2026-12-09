@@ -1,0 +1,34 @@
+code,operation,module_code,description
+AIService,read,ai,
+AuthorizationService,read,admin,Read authorization catalogue and audit logs
+AuthorizationService.delegateWrite,execute,admin,Delegated non-privileged user role and scope administration
+AuthorizationService.write,execute,admin,Manage authorization catalogue and policies
+CustomerInvoiceService,read,sd,
+CustomerReturnService,read,sd,
+HandlingUnitService,read,wm,
+leCreateBillingDocument,execute,le,
+leCreateDelivery,execute,le,
+MaintenanceNotificationService,read,pm,
+MaintenanceOrderService,read,pm,
+MibLabelService,read,wm,
+mmCreatePurchaseOrder,execute,mm,
+OutboundDeliveryService,read,le,
+PackingInstructionService,read,wm,
+pmCreateNotification,execute,pm,
+PurchaseOrderService,read,mm,
+QuarantineLabelService,read,wm,
+SalesInquiryService,read,sd,
+SalesOrderService,read,sd,
+SapLogsService,read,admin,
+sdCancelInvoice,execute,sd,
+sdCheckAvailability,execute,sd,
+sdCreateCustomerReturn,execute,sd,
+sdCreateSalesInquiry,execute,sd,
+sdCreateSalesOrder,execute,sd,
+sdReleaseInvoice,execute,sd,
+UserManagementService,read,admin,Read SAP users and diagnostics; lock and unlock writes governed by UserManagementService.write
+UserManagementService.write,execute,admin,Lock or unlock SAP user accounts and send lock notifications
+wmHandlingUnitWrite,execute,wm,
+wmLabels,execute,wm,
+wmPackingInstructionCreate,execute,wm,
+DashboardService,read,dashboard,Read cross-module dashboard counts (each count still needs its module's read right)

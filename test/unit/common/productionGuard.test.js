@@ -2,7 +2,7 @@
 
 const {
   assertDevFlagsOff, assertS4ConnectionConfig, assertLocalAuthSecret, ProductionGuardError,
-  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS
+  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS, isAIChatEnabled
 } = require('../../../srv/common/productionGuard');
 
 describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of the local token issuer)', () => {
@@ -61,6 +61,18 @@ describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of t
 });
 
 describe('Unit: productionGuard — assertDevFlagsOff()', () => {
+  it('points a standalone Docker .env without NODE_ENV to the development profile, and only then', () => {
+    const hint = /standalone Docker stack \(no BTP\) set NODE_ENV=development in \.env/;
+    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' })).toThrow(hint);
+    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: 'x'.repeat(40) })).toThrow(hint);
+    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' })).toThrow(/WM_ALLOW_MISMATCHED_TR/);
+    try {
+      assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' });
+    } catch (err) {
+      expect(err.message).not.toMatch(hint);
+    }
+  });
+
 
   // ─── Non-production: guard is a no-op ───────────────────────────────────
 
@@ -98,6 +110,13 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
   describe('Production with clean env — passes', () => {
     test('does not throw when all dev flags are absent', () => {
       expect(() => assertDevFlagsOff({ NODE_ENV: 'production' })).not.toThrow();
+      expect(isAIChatEnabled({ NODE_ENV: 'production' })).toBe(false);
+      expect(isAIChatEnabled({ NODE_ENV: 'production', AI_ENABLED: 'true' })).toBe(true);
+    });
+
+    test('rejects malformed AI_ENABLED values in production', () => {
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'production', AI_ENABLED: 'yes' })).toThrow(/AI_ENABLED must be either true or false/);
+      expect(isAIChatEnabled({ NODE_ENV: 'production', AI_ENABLED: 'yes' })).toBe(false);
     });
 
     test('does not throw when ENABLE_DEV_TOKEN_ISSUER=false', () => {
@@ -180,6 +199,20 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     });
   });
 
+  // ─── S4_ALLOW_INSECURE_HTTP=true in production ───────────────────────────
+
+  describe('S4_ALLOW_INSECURE_HTTP=true in production', () => {
+    test('throws ProductionGuardError naming the flag', () => {
+      const run = () => assertDevFlagsOff({ NODE_ENV: 'production', S4_ALLOW_INSECURE_HTTP: 'true' });
+      expect(run).toThrow(ProductionGuardError);
+      expect(run).toThrow(/S4_ALLOW_INSECURE_HTTP/);
+    });
+
+    test('is a no-op outside production', () => {
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'development', S4_ALLOW_INSECURE_HTTP: 'true' })).not.toThrow();
+    });
+  });
+
   // ─── Multiple violations reported together ───────────────────────────────
 
   describe('Multiple dev flags active in production', () => {
@@ -223,6 +256,39 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
       expect(() => assertS4ConnectionConfig({ NODE_ENV: 'development', S4_DESTINATION_URL: 'https://h:443', S4_CLIENT: '100' })).not.toThrow();
       expect(() => assertS4ConnectionConfig({ NODE_ENV: 'development', S4_DESTINATION_URL: 'https://h:443' })).toThrow(/missing: S4_CLIENT/);
       expect(() => assertS4ConnectionConfig({})).toThrow(/missing: S4_DESTINATION_URL, S4_CLIENT/);
+    });
+    describe('S4_DESTINATION_URL scheme: user passwords go to this host with every call', () => {
+      const dev = (extra) => ({ NODE_ENV: 'development', S4_CLIENT: '100', ...extra });
+      test('plain http to a remote host is refused at startup', () => {
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'http://s4.example.test:8000' }))).toThrow(ProductionGuardError);
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'http://s4.example.test:8000' }))).toThrow(/must start with https:\/\//);
+      });
+      test('the message never contains the URL, which may carry credentials', () => {
+        let message = '';
+        try { assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'http://svcuser:topsecret@s4.example.test:8000' })); } catch (e) { message = e.message; }
+        expect(message).toMatch(/https/);
+        expect(message).not.toMatch(/topsecret|svcuser|s4\.example\.test/);
+      });
+      test('https passes, and plain http passes to the loopback address (a local mock)', () => {
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'https://s4.example.test:44300' }))).not.toThrow();
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'http://localhost:8000' }))).not.toThrow();
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'http://127.0.0.1:8000' }))).not.toThrow();
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'http://[::1]:8000' }))).not.toThrow();
+      });
+      test('S4_ALLOW_INSECURE_HTTP=true is the explicit opt-in for plain http to a remote host', () => {
+        const url = { S4_DESTINATION_URL: 'http://s4.example.test:8000' };
+        expect(() => assertS4ConnectionConfig(dev({ ...url, S4_ALLOW_INSECURE_HTTP: 'true' }))).not.toThrow();
+        expect(() => assertS4ConnectionConfig(dev({ ...url, S4_ALLOW_INSECURE_HTTP: 'false' }))).toThrow(/https/);
+      });
+      test('a value that is not a URL, or another scheme, is refused', () => {
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 's4.example.test:44300' }))).toThrow(/https/);
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'ftp://s4.example.test' }))).toThrow(/https/);
+        expect(() => assertS4ConnectionConfig(dev({ S4_DESTINATION_URL: 'not a url' }))).toThrow(/not a valid URL|https/);
+      });
+      test('a missing client and an insecure URL are reported together', () => {
+        expect(() => assertS4ConnectionConfig({ NODE_ENV: 'development', S4_DESTINATION_URL: 'http://s4.example.test' }))
+          .toThrow(/missing: S4_CLIENT[\s\S]*https/);
+      });
     });
   });
 });

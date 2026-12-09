@@ -33,6 +33,9 @@ class QuarantineLabelAdapter {
     try {
       rows = await this.rfc.readTable('TFDIR', ['FUNCNAME', 'FMODE'], [`FUNCNAME = '${name}'`], 1);
     } catch (e) {
+      if (e && (e.status === 403 || e.code === 'SAP_FORBIDDEN' || /NOT_AUTHORIZED|NO_AUTHORITY/i.test(String(e.message || '')))) {
+        throw Object.assign(httpError(403, e.message), { code: 'SAP_FORBIDDEN', sapOrigin: true, cause: e });
+      }
       throw httpError(503, `Cannot verify in SAP whether ${name} is available: ${e.message}`);
     }
     const fmode = rows.length ? String(rows[0].FMODE || '').trim() : null;
@@ -53,6 +56,9 @@ class QuarantineLabelAdapter {
     try {
       iface = await this.rfc.call('RFC_GET_FUNCTION_INTERFACE', { FUNCNAME: FUNCTION_NAME, LANGUAGE: 'E' });
     } catch (e) {
+      if (e && (e.status === 403 || e.code === 'SAP_FORBIDDEN' || /RFC_NO_AUTHORITY|NOT_AUTHORIZED|AUTHORITY_CHECK/i.test(`${e.key || ''} ${e.code || ''} ${e.message || ''}`))) {
+        throw Object.assign(httpError(403, e.message), { code: 'SAP_FORBIDDEN', sapOrigin: true, cause: e });
+      }
       throw httpError(503, `Cannot verify in SAP whether ${FUNCTION_NAME} accepts a form name: ${e.message}`);
     }
     const accepts = (iface.PARAMS || []).some((p) => String(p.PARAMCLASS || '').trim() === 'I' && String(p.PARAMETER || '').trim() === 'IV_FORM');

@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../common/visibleError');
 const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
+const { rejectWithSapError } = require('../../common/sapRequestError');
 
 /** Thin CAP binding; all SAP reads live in MaintenanceOrderAdapter. */
 module.exports = class MaintenanceOrderService extends cds.ApplicationService {
@@ -13,7 +14,7 @@ module.exports = class MaintenanceOrderService extends cds.ApplicationService {
                 return await fn(req.data || {}, req);
             } catch (err) {
                 throwIfTextMustShow(err);
-                return req.error(err.status || 500, err.message || 'SAP S/4HANA request failed');
+                return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'SAP S/4HANA request failed' });
             }
         };
         this.on('list', run((data) => adapter.list(data)));

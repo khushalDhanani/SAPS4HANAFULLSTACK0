@@ -114,11 +114,13 @@ service UserManagementService @(path: '/odata/v4/user-management') {
     /**
      * Unlock an SAP user account.
      * Backed by BAPI_USER_UNLOCK + BAPI_TRANSACTION_COMMIT in a single session.
+     * Refuses the caller's own user; System, Service and connection users may be unlocked so they can be recovered.
      */
     action unlockUser(username: String, reason: String) returns ActionResult;
 
     /**
      * Instant webhook for SAP ABAP to notify CAP immediately when a user is locked in SAP GUI/RFC.
+     * lockedBy is accepted for compatibility but ignored: the recorded actor is the authenticated caller (audit F-12).
      */
     action notifySapLock(username: String, reason: String, ipAddress: String, lockedBy: String, fullName: String) returns ActionResult;
 

@@ -66,6 +66,10 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         expect(typeof metrics.asOf).toBe('string');
         expect(new Date(metrics.asOf).getTime()).not.toBeNaN();
         delete metrics.asOf; // read time, asserted above
+        expect(metrics.notPermitted).toEqual([]);
+        expect(Object.values(metrics.status)).toEqual(Array(13).fill('ok'));
+        delete metrics.notPermitted;
+        delete metrics.status;
         expect(metrics).toEqual({
             totalCount: 2729,
             supplierCount: 4376,
@@ -246,5 +250,48 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const metrics2 = await poAdapter.getDashboardMetrics(opts);
         expect(authFailMock).toHaveBeenCalledTimes(1);
         expect(metrics2).toEqual(metrics);
+    });
+
+    test('getDashboardMetrics reads only the permitted metrics and never calls SAP for the others', async () => {
+        const mockExecute = liveSap();
+        const metrics = await poAdapter.getDashboardMetrics({
+            destination: { url: 'https://mock.s4hana' },
+            executeHttpRequest: mockExecute,
+            metricKeys: ['salesInquiryCount', 'customerCount']
+        });
+        expect(mockExecute).toHaveBeenCalledTimes(2);
+        expect(mockExecute.mock.calls.every(([, req]) => /SD_F2370_INQY_WL_SRV/.test(req.url))).toBe(true);
+        expect(metrics.salesInquiryCount).toBe(618);
+        expect(metrics.totalCount).toBeNull();
+        expect(metrics.maintenanceOrderCount).toBeNull();
+        expect(metrics.notPermitted).toHaveLength(11);
+        expect(metrics.unavailable).toEqual([]);
+        expect(metrics.status.totalCount).toBe('not_permitted');
+        expect(metrics.status.salesInquiryCount).toBe('ok');
+    });
+
+    test('getDashboardMetrics with no permitted metric makes no SAP call', async () => {
+        const mockExecute = liveSap();
+        const metrics = await poAdapter.getDashboardMetrics({ destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, metricKeys: [] });
+        expect(mockExecute).not.toHaveBeenCalled();
+        expect(metrics.notPermitted).toHaveLength(13);
+        expect(metrics.error).toBeUndefined();
+    });
+
+    test('getDashboardMetrics reports SAP 403 per metric as sap_forbidden while other metrics stay live', async () => {
+        const base = liveSap();
+        const mockExecute = jest.fn((dest, req) => (/API_MAINTENANCEORDER/.test(req.url)
+            ? Promise.reject(Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } }))
+            : base(dest, req)));
+        const metrics = await poAdapter.getDashboardMetrics({
+            destination: { url: 'https://mock.s4hana' },
+            executeHttpRequest: mockExecute,
+            metricKeys: ['maintenanceOrderCount', 'maintenanceNotificationCount']
+        });
+        expect(metrics.status.maintenanceOrderCount).toBe('sap_forbidden');
+        expect(metrics.maintenanceOrderCount).toBeNull();
+        expect(metrics.unavailable).toEqual(['maintenanceOrderCount']);
+        expect(metrics.status.maintenanceNotificationCount).toBe('ok');
+        expect(typeof metrics.maintenanceNotificationCount).toBe('number');
     });
 });

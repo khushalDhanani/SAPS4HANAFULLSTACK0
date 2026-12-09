@@ -11,6 +11,8 @@ using from './wm/quarantine-label/service';
 using from './wm/mib-label/service';
 using from './admin/service';
 using from './admin/sap-logs-service';
+using from './authorization-service';
 using from './pm/maintenance-order/service';
 using from './pm/maintenance-notification/service';
 using from './pm/maintenance-notification/maintenance-service';
+using from './dashboard/service';

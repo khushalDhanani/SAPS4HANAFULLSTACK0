@@ -3,6 +3,7 @@
 const LOG = require('../../../../common/logger')('outbound-delivery-adapter');
 const { odataString, extractFilterParam } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
+const { sapAuthFailureStatus } = require('../../S4HttpErrors');
 const { _parseODataV2Date } = require('./outboundDeliveryDateUtils');
 const { currentCacheScope } = require('../../SapRequestContext');
 
@@ -176,6 +177,7 @@ class OutboundDeliveryOrdersDue {
       const error = new Error(sapErr.message);
       error.status = sapErr.status;
       error.statusCode = sapErr.status;
+      error.sapOrigin = sapErr.sapOrigin;
       error.code = sapErr.code;
       error.details = sapErr.details;
       throw error;
@@ -222,6 +224,9 @@ class OutboundDeliveryOrdersDue {
         timestamp: 0,
         map: new Map()
       };
+      if (options.throwOnAuthError && sapAuthFailureStatus(err)) {
+        throw err;
+      }
       return null;
     }
   }

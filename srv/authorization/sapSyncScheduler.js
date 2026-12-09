@@ -1,0 +1,241 @@
+'use strict';
+
+/**
+ * Single-leader scheduled + incremental SAP S/4HANA user/role/scope synchronization runner.
+ *
+ * Mirrors lockNotifier.js leader/profile guards (see isSyncScheduled):
+ *   - Runs automatically when NODE_ENV=production (whatever the role source, so in production it also runs while
+ *     the role source is 'mapped' and the synced UserRole rows do not change access), or when
+ *     userRoleAssignmentsEnforced(env) is true (role source 'database' or 'hybrid', e.g. local development).
+ *   - Off when SAP_SYNC_ENABLED=false, SAP_SYNC_INTERVAL_SEC <= 0, or in test profiles; only CF instance 0 runs it.
+ *   - Freshness (SapSyncState.lastSuccessAt) is reported by /health/dependencies as `sapSync`.
+ *   - Non-overlapping execution guard prevents concurrent SAP pulls.
+ *   - Respects durable exponential backoff (`SapSyncState.nextRetryAt`) during automatic ticks while
+ *     allowing SecurityAdmin `triggerSapSync()` calls to execute immediately.
+ */
+
+const os = require('node:os');
+const crypto = require('node:crypto');
+const cds = require('@sap/cds');
+const LOG = require('../common/logger')('sap-sync-scheduler');
+const { SapAuthorizationReader } = require('../integration/s4hana/admin/SapAuthorizationReader');
+const { getSharedAuthorizationCache } = require('../auth/authorization/authorizationCache');
+const { userRoleAssignmentsEnforced, prepareAuthorizationDatabase } = require('../auth/authorization/capEnforcer');
+const sapSessionStore = require('../auth/sapSessionStore');
+const { isTestProfile } = require('../admin/LockNotifierConfig');
+const { SYNC_STATE_ID, seedConfiguredLocalUserRoles, syncAllSapUsersAndRoles } = require('./userRoleSync');
+
+const DEFAULT_SYNC_INTERVAL_SEC = 120;
+const LEASE_DURATION_MS = 5 * 60 * 1000;
+const INSTANCE_OWNER = `${os.hostname()}:${process.pid}:${crypto.randomBytes(3).toString('hex')}`;
+
+let inFlight = null;
+let sharedTimer = null;
+
+function syncIntervalSec(env = process.env) {
+  const raw = env.SAP_SYNC_INTERVAL_SEC;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return DEFAULT_SYNC_INTERVAL_SEC;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : DEFAULT_SYNC_INTERVAL_SEC;
+}
+
+async function _readSyncState(db) {
+  if (!db || typeof db.run !== 'function') return null;
+  try {
+    return await db.tx({ user: cds.User.privileged }, (tx) =>
+      tx.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState').where({ id: SYNC_STATE_ID }))
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function _tryAcquireLease(db, ownerId, nowDate = new Date()) {
+  if (!db || typeof db.tx !== 'function') return true;
+  const nowIso = nowDate.toISOString();
+  const expiresIso = new Date(nowDate.getTime() + LEASE_DURATION_MS).toISOString();
+  try {
+    return await db.tx({ user: cds.User.privileged }, async (tx) => {
+      const existing = await tx.run(
+        cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState').where({ id: SYNC_STATE_ID })
+      );
+      if (!existing) {
+        await tx.run(
+          cds.ql.INSERT.into('saps4hana.authorization.SapSyncState').entries({
+            id: SYNC_STATE_ID,
+            claimOwner: ownerId,
+            claimExpiresAt: expiresIso,
+            lastStatus: 'running'
+          })
+        );
+        return true;
+      }
+      const currentOwner = String(existing.claimOwner || '').trim();
+      const claimExpiresMs = existing.claimExpiresAt ? Date.parse(existing.claimExpiresAt) : 0;
+      if (currentOwner && currentOwner !== ownerId && Number.isFinite(claimExpiresMs) && claimExpiresMs > nowDate.getTime()) {
+        return false;
+      }
+      await tx.run(
+        cds.ql.UPDATE('saps4hana.authorization.SapSyncState')
+          .set({ claimOwner: ownerId, claimExpiresAt: expiresIso, lastRunAt: nowIso })
+          .where({ id: SYNC_STATE_ID })
+      );
+      return true;
+    });
+  } catch {
+    return true;
+  }
+}
+
+async function runSyncCycle({
+  db = cds.db,
+  reader = null,
+  env = process.env,
+  cache = getSharedAuthorizationCache(),
+  sessionStore = sapSessionStore,
+  mode = 'auto',
+  actor = 'SAP_SYNC',
+  respectBackoff = true,
+  now = new Date()
+} = {}) {
+  if (inFlight) {
+    if (!respectBackoff) {
+      await inFlight.catch(() => {});
+    } else {
+      return {
+        ok: true,
+        skipped: true,
+        mode: String(mode || 'auto'),
+        transport: 'none',
+        usersScanned: 0,
+        rolesGranted: 0,
+        rolesRevoked: 0,
+        scopesGranted: 0,
+        scopesRevoked: 0,
+        capabilitiesDerived: 0,
+        usersRevoked: 0,
+        sessionsEnded: 0,
+        durationMs: 0,
+        message: 'SAP synchronization cycle already in progress'
+      };
+    }
+  }
+
+  inFlight = (async () => {
+    const targetDb = db || cds.db;
+    if (!targetDb || typeof targetDb.run !== 'function') {
+      return { ok: false, skipped: true, mode, transport: 'none', usersScanned: 0, rolesGranted: 0, rolesRevoked: 0, scopesGranted: 0, scopesRevoked: 0, capabilitiesDerived: 0, usersRevoked: 0, sessionsEnded: 0, durationMs: 0, message: 'Authorization database unavailable' };
+    }
+    await prepareAuthorizationDatabase(targetDb);
+
+    const refDate = now instanceof Date ? now : new Date(now);
+    if (respectBackoff) {
+      const state = await _readSyncState(targetDb);
+      if (state && state.nextRetryAt) {
+        const retryAtMs = Date.parse(state.nextRetryAt);
+        if (Number.isFinite(retryAtMs) && refDate.getTime() < retryAtMs) {
+          return {
+            ok: false,
+            skipped: true,
+            mode: String(mode || 'auto'),
+            transport: state.lastTransport || 'none',
+            usersScanned: 0,
+            rolesGranted: 0,
+            rolesRevoked: 0,
+            scopesGranted: 0,
+            scopesRevoked: 0,
+            capabilitiesDerived: 0,
+            usersRevoked: 0,
+            sessionsEnded: 0,
+            durationMs: 0,
+            message: `Waiting for retry backoff until ${state.nextRetryAt}`
+          };
+        }
+      }
+      const acquired = await _tryAcquireLease(targetDb, INSTANCE_OWNER, refDate);
+      if (!acquired) {
+        return {
+          ok: true,
+          skipped: true,
+          mode: String(mode || 'auto'),
+          transport: 'none',
+          usersScanned: 0,
+          rolesGranted: 0,
+          rolesRevoked: 0,
+          scopesGranted: 0,
+          scopesRevoked: 0,
+          capabilitiesDerived: 0,
+          usersRevoked: 0,
+          sessionsEnded: 0,
+          durationMs: 0,
+          message: 'Another instance holds the active SAP sync lease'
+        };
+      }
+    }
+
+    await seedConfiguredLocalUserRoles({ db: targetDb, env, cache, now: refDate });
+    const activeReader = reader || new SapAuthorizationReader();
+    return syncAllSapUsersAndRoles({
+      db: targetDb,
+      reader: activeReader,
+      env,
+      cache,
+      sessionStore,
+      mode,
+      actor,
+      now: refDate
+    });
+  })();
+
+  try {
+    return await inFlight;
+  } finally {
+    inFlight = null;
+  }
+}
+
+/** Whether this environment runs the automatic sync at all (on some instance); see the header for the rules. */
+function isSyncScheduled(env = process.env) {
+  const syncEnabled = String(env.SAP_SYNC_ENABLED || '').trim().toLowerCase() !== 'false';
+  const shouldRun = userRoleAssignmentsEnforced(env) || String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
+  return syncEnabled && shouldRun && !isTestProfile(env) && syncIntervalSec(env) > 0;
+}
+
+function startJob({ getDb = () => cds.db, getReader = null, env = process.env } = {}) {
+  if (sharedTimer) return sharedTimer;
+  const everySec = syncIntervalSec(env);
+  const instance = env.CF_INSTANCE_INDEX;
+  if (!isSyncScheduled(env) || (instance !== undefined && String(instance) !== '0')) {
+    return null;
+  }
+  const timer = setInterval(() => {
+    runSyncCycle({
+      db: getDb(),
+      reader: typeof getReader === 'function' ? getReader() : null,
+      env,
+      mode: 'auto',
+      respectBackoff: true
+    }).catch((err) => {
+      LOG.warn('Scheduled SAP authorization sync cycle failed:', err.message);
+    });
+  }, everySec * 1000);
+  if (typeof timer.unref === 'function') timer.unref();
+  sharedTimer = timer;
+  return timer;
+}
+
+function stopJob() {
+  if (sharedTimer) {
+    clearInterval(sharedTimer);
+    sharedTimer = null;
+  }
+}
+
+module.exports = {
+  DEFAULT_SYNC_INTERVAL_SEC,
+  syncIntervalSec,
+  isSyncScheduled,
+  runSyncCycle,
+  startJob,
+  stopJob
+};

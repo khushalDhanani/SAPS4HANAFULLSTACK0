@@ -1,6 +1,9 @@
 'use strict';
 
 const { AuthServiceHandler, authAdapter, loginThrottle, resetAuthEnv } = require('./authServiceHelper');
+const cds = require('@sap/cds');
+const sapSessionStore = require('../../../srv/auth/sapSessionStore');
+const sessionCookie = require('../../../srv/auth/sessionCookie');
 
 describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev Login', () => {
     let service;
@@ -65,9 +68,86 @@ describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev L
             expect(res.avatarInitials).toBe('JO');
             expect(res.scopes).toEqual(expect.arrayContaining(['$XSAPPNAME.PurchasingManager', '$XSAPPNAME.Viewer']));
         });
+
+        it('falls back to the CAP identity if the shared identity resolver throws', async () => {
+            const user = { id: 'fallback-user', roles: { Viewer: true } };
+            let attrReads = 0;
+            Object.defineProperty(user, 'attr', {
+                get() {
+                    attrReads += 1;
+                    if (attrReads === 1) throw new Error('malformed identity attributes');
+                    return { logon_name: 'legacy-logon' };
+                }
+            });
+
+            const res = await service._handleGetUserInfo({ user });
+            expect(res).toEqual(expect.objectContaining({ username: 'legacy-logon', scopes: ['$XSAPPNAME.Viewer'] }));
+        });
+    });
+
+    describe('service lifecycle handlers', () => {
+        it('caches the PM notification adapter after init when its authorization check is requested', async () => {
+            const MaintenanceNotificationAdapter = require('../../../srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+            const getAuthorizedTypes = jest.spyOn(MaintenanceNotificationAdapter.prototype, 'getAuthorizedNotificationTypes').mockResolvedValue(['M1']);
+            jest.spyOn(cds.ApplicationService.prototype, 'init').mockResolvedValue();
+
+            await service.init();
+            await expect(service._fetchNotificationTypes('PMUSER')).resolves.toEqual(['M1']);
+            await expect(service._fetchNotificationTypes('PMUSER')).resolves.toEqual(['M1']);
+            expect(getAuthorizedTypes).toHaveBeenCalledTimes(2);
+            expect(service._pmAdapter).toBeDefined();
+        });
+
+        it('destroys a session and clears the cookie on logout, while a request without a session is harmless', async () => {
+            const destroy = jest.spyOn(sapSessionStore, 'destroySession').mockResolvedValue();
+            const clear = jest.spyOn(sessionCookie, 'clearSessionCookie').mockImplementation(() => {});
+            const response = {};
+            const user = await service._handleLogout({ user: { sapSessionId: 'session-from-user' }, http: { req: {}, res: response } });
+
+            expect(user).toEqual({ authenticated: false, message: 'Signed out successfully.' });
+            expect(destroy).toHaveBeenCalledWith('session-from-user');
+            expect(clear).toHaveBeenCalledWith({}, response);
+
+            await service._handleLogout({ user: {}, http: { req: {}, res: null } });
+            expect(destroy).toHaveBeenCalledTimes(1);
+            expect(clear).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('login (Custom Login Restrictions & Local Dev Mode)', () => {
+        it('requires a username and a non-empty password before attempting authentication', async () => {
+            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
+            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
+            const validate = jest.spyOn(authAdapter, 'validateCredentials');
+
+            await expect(service._handleLogin({ data: { username: '  ', password: 'secret' } })).resolves.toEqual({
+                authenticated: false,
+                message: 'Username is required.'
+            });
+            await expect(service._handleLogin({ data: { username: 'khushal', password: '   ' } })).resolves.toEqual({
+                authenticated: false,
+                message: 'Password is required.'
+            });
+            expect(validate).not.toHaveBeenCalled();
+        });
+
+        it('returns a safe authentication failure when SAP username normalization rejects the input', async () => {
+            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
+            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
+            delete process.env.JEST_WORKER_ID;
+            const normalize = jest.spyOn(sapSessionStore, 'normalizeSapUsername').mockImplementation(() => {
+                throw new Error('Invalid SAP username format');
+            });
+            const validate = jest.spyOn(authAdapter, 'validateCredentials');
+
+            await expect(service._handleLogin({ data: { username: 'bad user', password: 'own-password' } })).resolves.toEqual({
+                authenticated: false,
+                message: 'Invalid SAP username format'
+            });
+            expect(normalize).toHaveBeenCalledWith('bad user');
+            expect(validate).not.toHaveBeenCalled();
+        });
+
         it.each([
             ['test-clerk-1120', 'local-password', true, ''],
             ['khushal', 'local-password', false, 'without the Admin role'],

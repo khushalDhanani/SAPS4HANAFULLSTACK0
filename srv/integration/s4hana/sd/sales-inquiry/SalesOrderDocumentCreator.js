@@ -1,6 +1,7 @@
 const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const { unansweredWrite } = require('../../S4HttpClient');
+const { preserveSapError } = require('../../S4HttpErrors');
 const s4Config = require('../../s4Config');
 const { INQUIRY_EXTENSION_FIELDS, _formatODataV2Date } = require('./salesInquiryODataHelper');
 
@@ -205,9 +206,7 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
       orderErr.response?.data?.error?.innererror?.errordetails?.[0]?.message ||
       orderErr.message;
     LOG.error('Failed to create Sales Order in S/4HANA:', sapMsg);
-    const err = new Error(sapMsg);
-    err.status = orderErr.response?.status || 502;
-    throw err;
+    throw preserveSapError(orderErr, sapMsg, { fallbackStatus: 502 });
   }
 
   const sNewOrderId = createResp.data?.d?.SalesOrderID || createResp.data?.SalesOrderID;

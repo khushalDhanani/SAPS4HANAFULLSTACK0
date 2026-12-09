@@ -27,7 +27,7 @@ const {
   measureStage,
   skippedStage,
 } = require('./integrationDiagnosticsUtil');
-const { diagnoseOData } = require('./ODataDiagnostics');
+const { diagnoseOData, diagnoseODataServices } = require('./ODataDiagnostics');
 const { diagnoseRfc } = require('./RfcDiagnostics');
 
 /**
@@ -39,6 +39,9 @@ const { diagnoseRfc } = require('./RfcDiagnostics');
  * @param {Object} [options.rfcClient]     - injected RfcClient (for tests)
  * @param {Object} [options.env]           - environment override
  * @param {string} [options.user]          - technical user identity hint
+ * @param {boolean} [options.includeServices=false] - probe all registered OData services (read-only)
+ * @param {string[]} [options.serviceKeys] - optional subset of service keys to probe
+ * @param {Object} [options.odataOptions]  - optional S4HttpClient options (e.g. session creds)
  * @returns {Promise<IntegrationDiagnosticReport>}
  */
 async function runIntegrationDiagnostics({
@@ -47,6 +50,9 @@ async function runIntegrationDiagnostics({
   rfcClient,
   env = process.env,
   user = 'technical-operator',
+  includeServices = false,
+  serviceKeys = null,
+  odataOptions = {},
 } = {}) {
   const normChannel = String(channel || 'all').trim().toLowerCase();
   const runOData = normChannel === 'all' || normChannel === 'odata';
@@ -66,7 +72,10 @@ async function runIntegrationDiagnostics({
 
   const results = {};
   if (runOData) {
-    results.odata = await diagnoseOData({ s4HttpClient, env });
+    results.odata = await diagnoseOData({ s4HttpClient, env, options: odataOptions });
+    if (includeServices) {
+      results.odataServices = await diagnoseODataServices({ s4HttpClient, env, options: odataOptions, serviceKeys });
+    }
   }
   if (runRfc) {
     results.rfc = await diagnoseRfc({ rfcClient, env });
@@ -108,6 +117,7 @@ async function runIntegrationDiagnostics({
 module.exports = {
   runIntegrationDiagnostics,
   diagnoseOData,
+  diagnoseODataServices,
   diagnoseRfc,
   measureStage,
   skippedStage,

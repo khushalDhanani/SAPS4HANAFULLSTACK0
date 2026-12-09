@@ -39,11 +39,23 @@ module.exports = {
       functions: 96,
       lines: 91
     },
-    // Path prefix: srv/auth/ and srv/auth-service.js. Measured: statements 89.38, branches 83.58, functions 88.88, lines 92.02.
-    './srv/auth': {
+    // srv/auth/ only. The trailing slash matters: Jest matches a key as a plain path prefix, and the former key
+    // './srv/auth' also took in srv/authorization/ and srv/auth-service.js (the authorization code added 2026-12-05..08
+    // then failed this gate). srv/auth-service.js counts under `global`.
+    // Measured (2026-11-23, with srv/auth-service.js): statements 89.38, branches 83.58, functions 88.88, lines 92.02.
+    // Measured 2026-12-09 (srv/auth/ only): statements 91.13, branches 82.68, functions 93.26, lines 94.03.
+    './srv/auth/': {
       statements: 87,
       branches: 81,
       functions: 85,
+      lines: 90
+    },
+    // Path prefix: srv/authorization/ and srv/authorization-service.js (role sync, Roles & Rights service).
+    // Measured 2026-12-09: statements 89.66, branches 73.43, functions 92.42, lines 92.28.
+    './srv/authorization': {
+      statements: 87,
+      branches: 71,
+      functions: 90,
       lines: 90
     },
     './srv/common/productionGuard.js': {
