@@ -137,3 +137,8 @@ ehthumbs.db
 db.sqlite-*
 # Standalone Docker: the mounted database directory (docker-compose.yml, audit S-5)
 /data/
+# Hand-made database copies next to the live file (db.sqlite.bak-YYYYMMDD-HHMM etc.):
+# they hold user, role and audit data and must never be committed. Keep them outside the repo.
+db.sqlite.*
+*.sqlite.bak*
+*.sqlite.old*
