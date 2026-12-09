@@ -84,6 +84,11 @@ describe('srv/authorization/sqliteSchemaBootstrap', () => {
       const userRoles = await db.run('SELECT principalId FROM AuthorizationService_UserRoles');
       expect(userRoles).toEqual([]);
 
+      const sapUserColumns = await db.run("PRAGMA table_info('saps4hana_authorization_SapUserDirectory')");
+      expect(sapUserColumns.map((row) => row.name)).toEqual(expect.arrayContaining([
+        'gatewayServices', 'rfcFunctions', 'serviceAuthScanned', 'serviceAuthScannedAt'
+      ]));
+
       // Second run detects all objects exist and preserves DB state cleanly
       await db.run("DELETE FROM saps4hana_authorization_Role WHERE code = 'BusinessAdmin'");
       const secondRun = await ensureAuthorizationSqliteSchema({ db, rootDir: ROOT, logger });
