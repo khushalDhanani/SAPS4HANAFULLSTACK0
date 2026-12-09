@@ -35,6 +35,29 @@ The policy source is [permissions.json](../../srv/auth/permissions.json). Tests 
 
 **Target catalogue status:** deployed rows, runtime grants/revocations, orphaned target links, and differences from these seed definitions are **UNKNOWN**. Do not auto-repair them as part of backfill.
 
+## Local workspace SQLite snapshot — read-only
+
+The repository config points the local SQLite profile to `db.sqlite` ([package.json](../../package.json)); that workspace file was opened using Node `DatabaseSync` with `readOnly: true`. The following are aggregate local-workspace counts only, not production, Linux-host, or SAP evidence. No principal IDs, SAP usernames, or row contents were emitted.
+
+| Local data | Aggregate result |
+|---|---:|
+| `UserRole` — ACTIVE / MANUAL | 4 |
+| `UserRole` — ACTIVE / SAP_SYNC | 366 |
+| `UserRole` — REVOKED / MANUAL | 1 |
+| `UserRole` — REVOKED / SAP_SYNC | 321 |
+| Distinct principals with ACTIVE `UserRole` | 157 |
+| Active principals with multiple roles | 106 |
+| ACTIVE assignments effective by current validity dates | 370 / 370 |
+| Duplicate effective assignment keys (principal, role, source, SAP system, client) | 0 |
+| Active assignments referencing an unknown role | 0 |
+| `PrincipalIdentityMap` rows | 0 |
+| `RoleScope` rows | 0 |
+| `UserScope` — ACTIVE / SAP_SYNC | 3,211 |
+| `UserScope` — REVOKED / SAP_SYNC | 2,072 |
+| Authorization audit rows | 1,810 |
+
+These counts show that the local database has active assignments and user scopes to investigate, but they do not validate those rows against live SAP or establish that this file is the target Linux server's database. The empty `PrincipalIdentityMap` does not establish a defect for the self-hosted SAP-session path, which can use the server-created SAP logon principal; an external identity subject would still need an approved active mapping before database mode could resolve it. Local `RoleScope` is empty, so verify whether the active `UserScope` rows encode the intended scope policy before any local database-authority cutover. No row was changed.
+
 ## Identity, assignment, and scope evidence
 
 The related [read-only assignment comparison](roles-rights-assignment-comparison.md) records the repository role map and scope snapshot and explicitly has no user-level target assignment list. Required evidence before generating any `UserRole` rows:
@@ -48,7 +71,7 @@ The related [read-only assignment comparison](roles-rights-assignment-comparison
 
 The current code requires exactly one active external identity mapping in database mode. It rejects unresolved/ambiguous identities and does not use email as a key. It also rejects duplicate active assignment keys while reading/upserting, but **there is no database-enforced race-safe uniqueness constraint**. Concurrent duplicate creation therefore remains a migration blocker; the target-specific constraint must preserve revoked history and be designed for the actual database engine.
 
-No identity or assignment counts are claimed here. No row-level assignment or scope was inferred from a role template, SAP role name, test fixture, or aggregate count.
+No user-level identity or assignment is inferred from this aggregate. The local counts above are not a user-level migration manifest and are not compared with XSUAA, SAP PFCG, live environment overrides, or the Linux host. No row-level assignment or scope was inferred from a role template, SAP role name, test fixture, or aggregate count.
 
 ## Permission catalogue reconciliation procedure
 
@@ -96,10 +119,10 @@ If a pilot causes unexpected denials or authorization-data failures, restore the
 
 | Area | Repository evidence | Target status |
 |---|---|---|
-| Database role/permission catalogue | Six seed files and catalogue consistency tests | Existing target data **UNKNOWN** |
-| Canonical identity | `PrincipalIdentityMap` model and exactly-one-active lookup | Per-user mappings **UNKNOWN** |
-| User-role assignments | `UserRole` model, validity/provenance fields, role-source resolver | Per-user target rows **UNKNOWN** |
-| Scope | `RoleScope` / `UserScope`, configured role scope snapshot | Current per-user target scopes **UNKNOWN** |
+| Database role/permission catalogue | Six seed files and catalogue consistency tests; local `db.sqlite` counts match the seed counts | Linux/production target data **UNKNOWN** |
+| Canonical identity | `PrincipalIdentityMap` model and exactly-one-active lookup; local table has zero rows | External identity mappings on target **UNKNOWN** |
+| User-role assignments | Local `db.sqlite` has 370 ACTIVE and 322 REVOKED rows, 157 ACTIVE principals; no duplicate effective keys found | Linux/production per-user rows and SAP justification **UNKNOWN** |
+| Scope | Local `RoleScope` is empty; `UserScope` has 3,211 ACTIVE and 2,072 REVOKED SAP_SYNC rows | Whether local/target scope matches current business policy **NOT VERIFIED** |
 | Duplicate protection | Reader/upsert ambiguity checks | Concurrent database uniqueness **NOT IMPLEMENTED** |
 | Cross-instance cache | Shared `AuthorizationPolicy` version stamp plus 250 ms fallback | Target database latency **NOT VERIFIED** |
 | Audit | Read-only `AuditLogs`; successful authorization changes require durable audit | CAP API integration blocked by loopback `EPERM` in this sandbox |
@@ -107,4 +130,4 @@ If a pilot causes unexpected denials or authorization-data failures, restore the
 
 ## Recommended next action
 
-Obtain the target database engine/version and read-only exports for identity mappings, assignments, catalogue, and scopes. Reconcile the exports and design a history-safe uniqueness constraint for that engine. Keep production `mapped` until the differences, shadow results, pilot, negative tests, and rollback readiness are reviewed.
+Obtain the Linux target database engine/version and read-only exports for identity mappings, assignments, catalogue, and scopes. Reconcile those exports separately from the local snapshot and design a history-safe uniqueness constraint for that engine. Review the local `UserScope` rows and missing `RoleScope` before any local database-mode test. Keep production `mapped` until the differences, shadow results, pilot, negative tests, and rollback readiness are reviewed.
