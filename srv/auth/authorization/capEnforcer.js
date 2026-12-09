@@ -27,8 +27,16 @@ const {
   readSapUserDirectoryEntry,
   isSapUserLifecycleBlocked
 } = require('../../authorization/userRoleSync');
-const { getSharedAuthorizationCache } = require('./authorizationCache');
-const { AuthorizationEngine, ENGINE_MODES, EVALUATION_STATUS } = require('./authorizationEngine');
+const {
+  getSharedAuthorizationCache,
+  SHARED_VERSION_POLICY_CODE
+} = require('./authorizationCache');
+const {
+  AuthorizationEngine,
+  ENGINE_MODES,
+  EVALUATION_STATUS,
+  buildDecisionContract
+} = require('./authorizationEngine');
 const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
 const { resolveDbScope } = require('./scopeResolver');
@@ -451,6 +459,13 @@ function _buildDbReaders(db, cache) {
       const rows = await _runDetachedRead(db, (runner) => runner.run(SELECT.from(entity).columns('code')));
       return (rows || []).map((r) => r.code).filter(Boolean);
     },
+    readSharedAuthorizationVersion: async () => {
+      const entity = await _resolveAuthEntity(db, 'AuthorizationPolicy');
+      const row = await _runDetachedRead(db, (runner) =>
+        runner.run(SELECT.one.from(entity).columns('version').where({ code: SHARED_VERSION_POLICY_CODE }))
+      );
+      return row && row.version ? String(row.version) : null;
+    },
     readMatchingGrants: async (roles, resource, operation) => {
       const roleList = [...new Set((roles || []).map((r) => String(r || '').trim()).filter(Boolean))].sort();
       if (roleList.length === 0 || !resource) return [];
@@ -568,7 +583,9 @@ function _buildDbReaders(db, cache) {
       return cache.getOrSet('principal-alias', subject, 'canonical', async () => {
         // The local SAP-password flow creates this attribute only after SAP login.
         // It is the canonical key used by SAP user-role synchronization.
-        if (identity.principalSource === 'attr.local_principal_id') return subject.toUpperCase();
+        if (identity.principalSource === 'attr.local_principal_id') {
+          return { principalId: subject.toUpperCase(), denialReason: null };
+        }
         if (!_hasCqnModelEntity(db, 'PrincipalIdentityMap') && db.kind !== 'sqlite') {
           throw new Error('PrincipalIdentityMap is unavailable for external identity resolution');
         }
@@ -585,9 +602,13 @@ function _buildDbReaders(db, cache) {
           );
         }
         const activeRows = (rows || []).filter((row) => String(row.status || '').toUpperCase() === 'ACTIVE');
-        if (activeRows.length !== 1) return null;
+        if (activeRows.length > 1) return { principalId: null, denialReason: 'IDENTITY_AMBIGUOUS' };
+        if (activeRows.length !== 1) return { principalId: null, denialReason: 'IDENTITY_NOT_MAPPED' };
         const sapUsername = String(activeRows[0].sapUsername || '').trim().toUpperCase();
-        return sapUsername || null;
+        return {
+          principalId: sapUsername || null,
+          denialReason: sapUsername ? null : 'IDENTITY_NOT_MAPPED'
+        };
       });
     }
   };
@@ -612,15 +633,18 @@ function _rejectCapOrExpress(req, res, statusCode, message) {
  * role source). Returns `blocked: true` when the SAP user is locked/expired/deleted (fail closed).
  */
 async function _resolveCallerRoles({ req, readers, cache }) {
+  const sharedVersion = await readers.readSharedAuthorizationVersion();
+  cache.syncSharedVersion(sharedVersion);
   const roleSource = effectiveRoleSource();
   const activeRoles = await cache.getOrSet('db-roles', '__catalog__', 'active', async () => {
     const rows = await readers.readActiveDbRoles();
     return [...new Set(rows || [])];
   });
   const identity = resolveIdentityContext(req);
-  const effectivePrincipal = identity.principalStatus === 'RESOLVED' && identity.principalId
+  const aliasResolution = identity.principalStatus === 'RESOLVED' && identity.principalId
     ? await readers.resolvePrincipalAlias(identity, req && req.user)
     : null;
+  const effectivePrincipal = aliasResolution && aliasResolution.principalId;
   const resolvedIdentity = effectivePrincipal
     ? { ...identity, principalId: effectivePrincipal }
     : { ...identity, principalId: null, principalStatus: 'UNRESOLVED_CANONICAL_PRINCIPAL' };
@@ -631,7 +655,7 @@ async function _resolveCallerRoles({ req, readers, cache }) {
       blocked: false,
       identity: resolvedIdentity,
       roleSource,
-      denialReason: 'IDENTITY_NOT_MAPPED'
+      denialReason: (aliasResolution && aliasResolution.denialReason) || 'IDENTITY_NOT_MAPPED'
     };
   }
   if (resolved) {
@@ -690,17 +714,31 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const resolvedIdentity = caller.identity;
   if (caller.denialReason) {
     return {
-      allowed: false,
+      ...buildDecisionContract({
+        allowed: false,
+        principalId: null,
+        resource,
+        operation,
+        policyVersion: cache.sharedVersion || cache.version,
+        evaluationStatus: EVALUATION_STATUS.UNRESOLVED_PRINCIPAL,
+        detailReason: caller.denialReason
+      }),
       evaluationStatus: EVALUATION_STATUS.UNRESOLVED_PRINCIPAL,
-      reason: caller.denialReason,
       identity: resolvedIdentity
     };
   }
   if (caller.blocked) {
     return {
-      allowed: false,
+      ...buildDecisionContract({
+        allowed: false,
+        principalId: resolvedIdentity.principalId,
+        resource,
+        operation,
+        policyVersion: cache.sharedVersion || cache.version,
+        evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
+        detailReason: `SAP_USER_${String((caller.dirRow && caller.dirRow.directoryStatus) || 'LOCKED').toUpperCase()}`
+      }),
       evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
-      reason: `SAP_USER_${String((caller.dirRow && caller.dirRow.directoryStatus) || 'LOCKED').toUpperCase()}`,
       identity: resolvedIdentity
     };
   }
@@ -1091,7 +1129,9 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
       try {
         await prepareAuthorizationDatabase(targetDb);
         const readers = _buildDbReaders(targetDb, targetCache);
-        const resolvedPrincipal = await readers.resolvePrincipalAlias(identity, req.user);
+        targetCache.syncSharedVersion(await readers.readSharedAuthorizationVersion());
+        const aliasResolution = await readers.resolvePrincipalAlias(identity, req.user);
+        const resolvedPrincipal = aliasResolution && aliasResolution.principalId;
         const dirRow = await readers.readSapUserDirectory(resolvedPrincipal);
         if (isSapUserLifecycleBlocked(dirRow)) {
           blockedStatus = String(dirRow.directoryStatus || 'LOCKED').toUpperCase();

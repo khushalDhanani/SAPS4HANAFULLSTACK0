@@ -316,9 +316,12 @@ async function reconcileSapRolesAtSignIn({
 }
 
 async function _safeAudit(auditFn, event, db) {
+  const requiredMutationAudit = event && event.decision === 'ALLOW' &&
+    (event.eventType === 'role_change' || event.eventType === 'policy_change');
   try {
-    await (auditFn || recordAuditEvent)(event, { db });
-  } catch {
+    await (auditFn || recordAuditEvent)(event, { db, bestEffort: !requiredMutationAudit });
+  } catch (error) {
+    if (requiredMutationAudit) throw error;
     // Best-effort audit logging so login/sync does not fail on audit write lock.
   }
 }
@@ -1667,13 +1670,13 @@ async function readEffectiveUserRoles(db, principalId, cache = null, now = new D
   const loader = async () => _runPrivileged(db, async (runner) => {
     if (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.UserRole`)) {
       return runner.run(
-        'SELECT role_code, status, validFrom, validTo FROM saps4hana_authorization_UserRole WHERE principalId = ? AND status = ?',
+        'SELECT role_code, source, sapSystemId, sapClient, status, validFrom, validTo FROM saps4hana_authorization_UserRole WHERE principalId = ? AND status = ?',
         [cleanId, ASSIGNMENT_STATUSES.ACTIVE]
       );
     }
     return runner.run(
       SELECT.from(`${NS}.UserRole`)
-        .columns('role_code', 'status', 'validFrom', 'validTo')
+        .columns('role_code', 'source', 'sapSystemId', 'sapClient', 'status', 'validFrom', 'validTo')
         .where({ principalId: cleanId, status: ASSIGNMENT_STATUSES.ACTIVE })
     );
   });
@@ -1683,9 +1686,23 @@ async function readEffectiveUserRoles(db, principalId, cache = null, now = new D
     : await loader();
 
   const roles = new Set();
+  const activeAssignmentKeys = new Set();
   for (const row of rawRows || []) {
     if (row && row.role_code && isAssignmentEffective(row, now)) {
-      roles.add(String(row.role_code).trim());
+      const roleCode = String(row.role_code).trim();
+      const assignmentKey = [
+        roleCode,
+        String(row.source || ASSIGNMENT_SOURCES.MANUAL).trim().toUpperCase(),
+        String(row.sapSystemId || '').trim().toUpperCase(),
+        String(row.sapClient || '').trim()
+      ].join('|');
+      if (activeAssignmentKeys.has(assignmentKey)) {
+        const error = new Error(`Duplicate active UserRole assignment for principal '${cleanId}' and role '${roleCode}'`);
+        error.code = 'DUPLICATE_ACTIVE_ASSIGNMENT';
+        throw error;
+      }
+      activeAssignmentKeys.add(assignmentKey);
+      roles.add(roleCode);
     }
   }
   return [...roles].sort();

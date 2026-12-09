@@ -65,6 +65,24 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'NARESH')).toEqual([]);
   });
 
+  test('fails closed instead of collapsing duplicate active assignments for the same source and SAP context', async () => {
+    const { INSERT } = cds.ql;
+    await db.run(INSERT.into('saps4hana.authorization.Role').entries({ code: 'DuplicateCheckRole', description: 'test' }));
+    await db.run(INSERT.into('saps4hana.authorization.UserRole').entries([
+      {
+        id: 'duplicate-check-1', principalId: 'SYNTHETIC_DUPLICATE_USER', role_code: 'DuplicateCheckRole',
+        source: 'MANUAL', sapSystemId: '', sapClient: '', status: 'ACTIVE'
+      },
+      {
+        id: 'duplicate-check-2', principalId: 'SYNTHETIC_DUPLICATE_USER', role_code: 'DuplicateCheckRole',
+        source: 'MANUAL', sapSystemId: '', sapClient: '', status: 'ACTIVE'
+      }
+    ]));
+
+    await expect(readEffectiveUserRoles(db, 'SYNTHETIC_DUPLICATE_USER'))
+      .rejects.toMatchObject({ code: 'DUPLICATE_ACTIVE_ASSIGNMENT' });
+  });
+
   test('a configured role removed from the configuration is revoked; other grants and unreadable files revoke nothing (role audit D14)', async () => {
     const usersFile = path.join(tmpDir, 'app-users.json');
     fs.writeFileSync(usersFile, JSON.stringify({ USERA: ['Admin', 'SecurityAdmin'], USERB: ['Admin'] }));
@@ -165,6 +183,28 @@ describe('srv/authorization/userRoleSync', () => {
     });
     expect(removed.revoked).toEqual(['SalesManager']);
     expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual([]);
+  });
+
+  test('rolls back SAP role grants when the required successful-change audit fails', async () => {
+    const audit = jest.fn().mockRejectedValue(new Error('audit store unavailable'));
+    await expect(syncSapRolesToUserRoles({
+      db,
+      principalId: 'AUDIT_FAILURE_USER',
+      validEntries: [{ name: 'Z_PURCHASE_GROUP_L1', FROM_DAT: '20260101', TO_DAT: '20261231' }],
+      roleMap: { Z_PURCHASE_GROUP_L1: ['PurchasingManager'] },
+      mappedRoles: ['PurchasingManager'],
+      sapSystemId: 'DS4',
+      sapClient: '220',
+      sapLookupSucceeded: true,
+      audit
+    })).rejects.toThrow('audit store unavailable');
+
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'role_change',
+      decision: 'ALLOW',
+      reason: 'SAP_PFCG_USER_ROLE_SYNC'
+    }), expect.objectContaining({ bestEffort: false }));
+    expect(await readEffectiveUserRoles(db, 'AUDIT_FAILURE_USER')).toEqual([]);
   });
 
   test('syncAllSapUsersAndRoles handles full RFC sync, strict zero-default for unmapped users, AGR_1252 scopes, manual overrides, and lock/expiry/deletion revocation', async () => {

@@ -7,6 +7,7 @@ const { upsertRight, linkRightResource, unlinkRightResource, validateCurrentPoli
 const { assignUserRole, revokeUserRole, getPrincipalAssignments, USER_ROLE_NOT_ENFORCED_NOTICE } = require('../../../../srv/authorization/role-rights/assignmentManagement');
 const { setRoleScope, removeRoleScope, setUserScope, removeUserScope } = require('../../../../srv/authorization/role-rights/scopeManagement');
 const { approveChangeRequest, rejectChangeRequest } = require('../../../../srv/authorization/role-rights/changeApproval');
+const { upsertHybridRecord } = require('../../../../srv/authorization/role-rights/hybridLifecycle');
 
 function makeReq(overrides = {}) {
   const reject = jest.fn((status, message) => {
@@ -38,6 +39,22 @@ function makeDeps(runImpl) {
 }
 
 describe('srv/authorization/role-rights unit handlers', () => {
+  test('assignment upsert refuses an already-ambiguous active assignment set', async () => {
+    const db = { run: jest.fn().mockResolvedValue([
+      { id: 'assignment-1' },
+      { id: 'assignment-2' }
+    ]) };
+
+    await expect(upsertHybridRecord({
+      db,
+      entityName: 'saps4hana.authorization.UserRole',
+      identityWhere: { principalId: 'SYNTHETIC_USER', role_code: 'Viewer' },
+      data: { source: 'MANUAL' },
+      actor: 'SYNTHETIC_ADMIN'
+    })).rejects.toMatchObject({ statusCode: 409, code: 'DUPLICATE_ACTIVE_ASSIGNMENT' });
+    expect(db.run).toHaveBeenCalledTimes(1);
+  });
+
   test('roleManagement rejects invalid input, missing targets, and forbidden read-only execute grants', async () => {
     const req = makeReq();
     const deps = makeDeps(async () => null);
@@ -201,6 +218,11 @@ describe('srv/authorization/role-rights unit handlers', () => {
 
     await expect(handler._setPolicyMode(requesterReq, { code: 'default', mode: 'invalid' }, deps))
       .rejects.toThrow("Unsupported policy mode 'invalid'");
+    await expect(handler._setPolicyMode(
+      requesterReq,
+      { code: '__INTERNAL_AUTHZ_CACHE_VERSION__', mode: 'enforce' },
+      deps
+    )).rejects.toThrow(/reserved for internal cache coordination/);
 
     const staged = await handler._setPolicyMode(
       requesterReq,

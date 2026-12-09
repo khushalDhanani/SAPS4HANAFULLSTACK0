@@ -1,9 +1,13 @@
 'use strict';
 
 const { AuthorizationCache, AUTHORIZATION_CACHE_TTL_MS } = require('../../../../srv/auth/authorization/authorizationCache');
+const { SHARED_VERSION_POLICY_CODE } = require('../../../../srv/auth/authorization/authorizationCache');
+const { recordAuditEvent } = require('../../../../srv/authorization/audit/authorizationAudit');
 const {
   ENGINE_MODES,
   EVALUATION_STATUS,
+  DECISION_REASONS,
+  buildDecisionContract,
   AuthorizationEngine
 } = require('../../../../srv/auth/authorization/authorizationEngine');
 
@@ -55,9 +59,76 @@ describe('srv/auth/authorization/authorizationCache', () => {
     cache.clear();
     expect(cache.size).toBe(0);
   });
+
+  test('shared database version changes clear local entries and authorization mutations persist a new stamp', async () => {
+    const cache = new AuthorizationCache();
+    cache.set('roles', 'synthetic-user', 'effective', ['Reader']);
+    expect(cache.syncSharedVersion('stamp-1')).toBe(true);
+    expect(cache.get('roles', 'synthetic-user', 'effective')).toBeUndefined();
+    expect(cache.syncSharedVersion('stamp-1')).toBe(false);
+
+    const db = { run: jest.fn().mockResolvedValue(undefined) };
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await recordAuditEvent({ eventType: 'role_change', actor: 'synthetic-admin' }, { db, logger });
+
+    expect(db.run).toHaveBeenCalledTimes(2);
+    expect(db.run.mock.calls[0][0].UPSERT.into.ref).toEqual(['saps4hana.authorization.AuthorizationPolicy']);
+    expect(db.run.mock.calls[0][0].UPSERT.entries[0]).toMatchObject({
+      code: SHARED_VERSION_POLICY_CODE,
+      mode: 'enforce',
+      active: true,
+      updatedBy: 'synthetic-admin'
+    });
+    expect(db.run.mock.calls[1][0].INSERT.into.ref).toEqual(['saps4hana.authorization.AuthorizationAuditLog']);
+  });
+
+  test('reports local and shared invalidations without allowing observers to interrupt enforcement', () => {
+    const events = [];
+    const cache = new AuthorizationCache({ onInvalidation: (event) => events.push(event) });
+    cache.bumpVersion();
+    cache.syncSharedVersion('shared-version-2');
+
+    expect(events).toEqual([
+      { reason: 'local-policy-change', cacheVersion: 2 },
+      { reason: 'shared-version-change', cacheVersion: 3 }
+    ]);
+
+    const observerFailure = new AuthorizationCache({ onInvalidation: () => { throw new Error('observer offline'); } });
+    expect(() => observerFailure.bumpVersion()).not.toThrow();
+    expect(observerFailure.version).toBe(2);
+  });
 });
 
 describe('srv/auth/authorization/authorizationEngine', () => {
+  test('returns standardized internal decision reasons and decision context', () => {
+    const decision = buildDecisionContract({
+      allowed: false,
+      principalId: 'canonical-user-1',
+      permission: 'pmNotificationCreate',
+      resource: 'MaintenanceNotificationService.create',
+      operation: 'execute',
+      policyVersion: 'version-7',
+      evaluationStatus: EVALUATION_STATUS.UNRESOLVED_PRINCIPAL,
+      detailReason: 'IDENTITY_AMBIGUOUS'
+    });
+
+    expect(decision).toEqual({
+      allowed: false,
+      principalId: 'canonical-user-1',
+      permission: 'pmNotificationCreate',
+      resource: 'MaintenanceNotificationService.create',
+      operation: 'execute',
+      reason: 'IDENTITY_AMBIGUOUS',
+      detailReason: 'IDENTITY_AMBIGUOUS',
+      policyVersion: 'version-7'
+    });
+    expect(DECISION_REASONS).toContain('MISSING_SCOPE_DATA');
+    expect(buildDecisionContract({
+      evaluationStatus: EVALUATION_STATUS.DENIED_SCOPE,
+      detailReason: 'MISSING_PLANT_VALUE'
+    }).reason).toBe('MISSING_SCOPE_DATA');
+  });
+
   test('fails closed on unauthenticated users, unresolved canonical principals, and empty DB assignments', async () => {
     const engine = new AuthorizationEngine({
       mode: ENGINE_MODES.SHADOW,
@@ -88,7 +159,8 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       allowed: false,
       legacyAllowed: true,
       matched: false,
-      evaluationStatus: EVALUATION_STATUS.UNRESOLVED_PRINCIPAL
+      evaluationStatus: EVALUATION_STATUS.UNRESOLVED_PRINCIPAL,
+      reason: 'IDENTITY_NOT_MAPPED'
     });
 
     const emptyDb = await engine.evaluate({
@@ -101,7 +173,8 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       allowed: false,
       legacyAllowed: true,
       matched: false,
-      evaluationStatus: EVALUATION_STATUS.MISSING_ASSIGNMENTS
+      evaluationStatus: EVALUATION_STATUS.MISSING_ASSIGNMENTS,
+      reason: 'ASSIGNMENT_INACTIVE'
     });
   });
 
@@ -136,6 +209,9 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       allowed: true,
       matched: true,
       evaluationStatus: EVALUATION_STATUS.EVALUATED,
+      reason: 'ALLOWED',
+      principalId: 'uuid-clerk-1',
+      permission: 'wmHandlingUnitWrite',
       effectiveRoles: ['WarehouseClerk']
     });
 
@@ -150,7 +226,8 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       allowed: false,
       matched: true,
       evaluationStatus: EVALUATION_STATUS.DENIED_SCOPE,
-      reason: 'PLANT_OUT_OF_SCOPE'
+      reason: 'SCOPE_MISMATCH',
+      detailReason: 'PLANT_OUT_OF_SCOPE'
     });
 
     const deniedRight = await engine.evaluate({
@@ -163,7 +240,8 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       allowed: false,
       matched: true,
       evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
-      reason: 'NO_MATCHING_RIGHT'
+      reason: 'MISSING_PERMISSION',
+      detailReason: 'NO_MATCHING_RIGHT'
     });
   });
 

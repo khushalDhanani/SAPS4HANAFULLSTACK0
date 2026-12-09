@@ -226,22 +226,28 @@ describe('srv/auth/authorization/capEnforcer', () => {
     const externalIdentity = { principalId: 'verified-subject-1', principalSource: 'attr.sub' };
     await expect(readAlias([
       { id: 'map-1', sapUsername: 'sapuser1', status: 'ACTIVE' }
-    ], externalIdentity)).resolves.toBe('SAPUSER1');
+    ], externalIdentity)).resolves.toEqual({ principalId: 'SAPUSER1', denialReason: null });
     await expect(readAlias([
       { id: 'map-1', sapUsername: 'SAPUSER1', status: 'ACTIVE' },
       { id: 'map-2', sapUsername: 'SAPUSER2', status: 'ACTIVE' }
-    ], externalIdentity)).resolves.toBeNull();
+    ], externalIdentity)).resolves.toEqual({ principalId: null, denialReason: 'IDENTITY_AMBIGUOUS' });
     await expect(readAlias([
       { id: 'map-1', sapUsername: 'SAPUSER1', status: 'REVOKED' }
-    ], externalIdentity)).resolves.toBeNull();
+    ], externalIdentity)).resolves.toEqual({ principalId: null, denialReason: 'IDENTITY_NOT_MAPPED' });
 
     const db = { kind: 'sqlite', run: jest.fn() };
     const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
     await expect(readers.resolvePrincipalAlias({
       principalId: 'localuser1',
       principalSource: 'attr.local_principal_id'
-    })).resolves.toBe('LOCALUSER1');
+    })).resolves.toEqual({ principalId: 'LOCALUSER1', denialReason: null });
     expect(db.run).not.toHaveBeenCalled();
+  });
+
+  test('reads the shared authorization cache stamp from the existing policy catalogue', async () => {
+    const db = { kind: 'sqlite', run: jest.fn().mockResolvedValue({ version: 'remote-stamp-1' }) };
+    const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
+    await expect(readers.readSharedAuthorizationVersion()).resolves.toBe('remote-stamp-1');
   });
 
   test('a denied request drops any DB row scope left on the user object (finding #5)', async () => {

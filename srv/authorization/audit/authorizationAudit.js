@@ -11,6 +11,7 @@
 const crypto = require('crypto');
 const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('authorization-audit');
+const { persistSharedAuthorizationVersion } = require('../../auth/authorization/authorizationCache');
 
 const AUDIT_ENTITY = 'saps4hana.authorization.AuthorizationAuditLog';
 const SENSITIVE_KEY_PATTERN = /(password|pass|token|authorization|cookie|secret|jwt|apikey|credential)/i;
@@ -92,7 +93,9 @@ function buildAuditRecord(event = {}) {
 async function recordAuditEvent(event, options = {}) {
   const record = buildAuditRecord(event);
   const logger = options.logger || LOG;
-  const bestEffort = options.bestEffort !== false;
+  const requiredMutationAudit = record.decision === 'ALLOW' &&
+    (record.eventType === 'role_change' || record.eventType === 'policy_change');
+  const bestEffort = requiredMutationAudit ? false : options.bestEffort !== false;
 
   logger.info('AUTHZ_AUDIT', JSON.stringify({
     id: record.id,
@@ -109,10 +112,14 @@ async function recordAuditEvent(event, options = {}) {
   }));
 
   if (!options.db || typeof options.db.run !== 'function') {
+    if (requiredMutationAudit) throw new Error('Authorization change audit database unavailable');
     return { record, persisted: false };
   }
 
   try {
+    if (record.eventType === 'role_change' || record.eventType === 'policy_change') {
+      await persistSharedAuthorizationVersion(options.db, record.actor || 'SYSTEM');
+    }
     const insertQuery = cds.ql.INSERT.into(AUDIT_ENTITY).entries(record);
     await options.db.run(insertQuery);
     return { record, persisted: true };

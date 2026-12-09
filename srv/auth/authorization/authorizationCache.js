@@ -8,20 +8,28 @@
  */
 
 const TtlCache = require('../../common/TtlCache');
+const cds = require('@sap/cds');
+const crypto = require('node:crypto');
+const LOG = require('../../common/logger')('authorization-cache');
 // Authorization data may be changed by another application instance. Keep the
 // local cache window short so remote revocations and grants are observed quickly.
 const AUTHORIZATION_CACHE_TTL_MS = 250;
+const SHARED_VERSION_POLICY_CODE = '__INTERNAL_AUTHZ_CACHE_VERSION__';
 
 class AuthorizationCache {
   /**
    * @param {object} [options]
-   * @param {number} [options.defaultTtlMs=1000]
+   * @param {number} [options.defaultTtlMs=250]
    * @param {number} [options.maxEntries=1000]
    */
-  constructor({ defaultTtlMs = AUTHORIZATION_CACHE_TTL_MS, maxEntries = 1000 } = {}) {
+  constructor({ defaultTtlMs = AUTHORIZATION_CACHE_TTL_MS, maxEntries = 1000, onInvalidation } = {}) {
     this._cache = new TtlCache({ defaultTtlMs, maxEntries });
     this._version = 1;
     this._principalEpochs = new Map();
+    this._sharedVersion = null;
+    this._onInvalidation = typeof onInvalidation === 'function'
+      ? onInvalidation
+      : (event) => LOG.info('AUTHZ_CACHE_INVALIDATED', event);
   }
 
   get version() {
@@ -30,6 +38,10 @@ class AuthorizationCache {
 
   get size() {
     return this._cache.size;
+  }
+
+  get sharedVersion() {
+    return this._sharedVersion;
   }
 
   _principalEpoch(principalKey) {
@@ -74,16 +86,54 @@ class AuthorizationCache {
    *
    * @returns {number}
    */
-  bumpVersion() {
+  bumpVersion(reason = 'local-policy-change') {
     this._version += 1;
     this._cache.clear();
+    this._notifyInvalidation(reason);
     return this._version;
+  }
+
+  _notifyInvalidation(reason) {
+    try {
+      this._onInvalidation({ reason, cacheVersion: this._version });
+    } catch (error) {
+      // Observability must never interrupt authorization or cache invalidation.
+      LOG.warn('AUTHZ_CACHE_INVALIDATION_OBSERVER_FAILED', { message: error && error.message });
+    }
+  }
+
+  /** Invalidates local entries when another instance changes the shared DB stamp. */
+  syncSharedVersion(sharedVersion) {
+    const next = sharedVersion === null || sharedVersion === undefined || sharedVersion === ''
+      ? null
+      : String(sharedVersion);
+    if (next === this._sharedVersion) return false;
+    this._sharedVersion = next;
+    this.bumpVersion('shared-version-change');
+    return true;
   }
 
   clear() {
     this._cache.clear();
     this._principalEpochs.clear();
   }
+}
+
+/** Writes a new shared authorization stamp using the existing AuthorizationPolicy table. */
+async function persistSharedAuthorizationVersion(db, actor = 'SYSTEM') {
+  if (!db || typeof db.run !== 'function') throw new Error('Authorization database unavailable for shared cache stamp');
+  const { UPSERT } = cds.ql;
+  const version = crypto.randomUUID();
+  await db.run(UPSERT.into('saps4hana.authorization.AuthorizationPolicy').entries({
+    code: SHARED_VERSION_POLICY_CODE,
+    mode: 'enforce',
+    active: true,
+    version,
+    description: 'Internal shared authorization cache version',
+    updatedAt: new Date().toISOString(),
+    updatedBy: String(actor || 'SYSTEM').slice(0, 255)
+  }));
+  return version;
 }
 
 let sharedAuthorizationCache = null;
@@ -115,6 +165,8 @@ function resetSharedAuthorizationCache() {
 module.exports = {
   AuthorizationCache,
   AUTHORIZATION_CACHE_TTL_MS,
+  SHARED_VERSION_POLICY_CODE,
+  persistSharedAuthorizationVersion,
   getSharedAuthorizationCache,
   resetSharedAuthorizationCache
 };

@@ -9,12 +9,16 @@ const { CHANGE_ACTION_TYPES } = require('../../auth/authorization/separationOfDu
 const { recordAuditEvent } = require('../audit/authorizationAudit');
 const { rejectRequest, requireText } = require('./sharedHelpers');
 const { executeWithSodAndApproval } = require('./sodGuard');
+const { SHARED_VERSION_POLICY_CODE } = require('../../auth/authorization/authorizationCache');
 
 const NS = 'saps4hana.authorization';
 const VALID_POLICY_MODES = new Set(['legacy', 'shadow', 'enforce']);
 
 function normalizePolicyPayload(req, data = {}) {
   const code = requireText(req, data.code, 'code');
+  if (code === SHARED_VERSION_POLICY_CODE) {
+    return rejectRequest(req, 400, 'This authorization policy code is reserved for internal cache coordination');
+  }
   const mode = requireText(req, data.mode, 'mode').toLowerCase();
   if (!VALID_POLICY_MODES.has(mode)) {
     return rejectRequest(req, 400, `Unsupported policy mode '${mode}'; expected legacy, shadow, or enforce`);

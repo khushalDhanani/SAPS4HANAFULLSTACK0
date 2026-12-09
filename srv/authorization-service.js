@@ -118,7 +118,11 @@ module.exports = class AuthorizationServiceHandler extends cds.ApplicationServic
 
     let record;
     await db.tx({ user: cds.User.privileged }, async (tx) => {
-      const existing = await tx.run(SELECT.one.from(entity).where({ origin: cleanOrigin, externalSubject: cleanSubject }));
+      const existingRows = await tx.run(SELECT.from(entity).where({ origin: cleanOrigin, externalSubject: cleanSubject }));
+      if (Array.isArray(existingRows) && existingRows.length > 1) {
+        return req.reject(409, 'Identity mapping is ambiguous; resolve duplicate records before reconciliation');
+      }
+      const existing = Array.isArray(existingRows) ? existingRows[0] : existingRows;
       const payload = {
         origin: cleanOrigin,
         externalSubject: cleanSubject,

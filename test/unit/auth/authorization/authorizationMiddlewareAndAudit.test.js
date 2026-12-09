@@ -71,6 +71,27 @@ describe('srv/authorization/audit/authorizationAudit', () => {
       recordAuditEvent({ resource: 'PurchaseOrderService' }, { db: dbFail, logger, bestEffort: false })
     ).rejects.toThrow('SQLITE_BUSY');
   });
+
+  test('requires durable audit persistence for successful role and policy changes', async () => {
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    const dbFail = { run: jest.fn().mockRejectedValue(new Error('SQLITE_BUSY')) };
+    for (const eventType of ['role_change', 'policy_change']) {
+      await expect(recordAuditEvent(
+        { eventType, decision: 'ALLOW', actor: 'synthetic-admin' },
+        { db: dbFail, logger, bestEffort: true }
+      )).rejects.toThrow('SQLITE_BUSY');
+      await expect(recordAuditEvent(
+        { eventType, decision: 'ALLOW', actor: 'synthetic-admin' },
+        { logger }
+      )).rejects.toThrow('Authorization change audit database unavailable');
+    }
+
+    const denial = await recordAuditEvent(
+      { eventType: 'role_change', decision: 'DENY' },
+      { db: dbFail, logger }
+    );
+    expect(denial.persisted).toBe(false);
+  });
 });
 
 describe('srv/auth/authorization/authorizationMiddleware', () => {

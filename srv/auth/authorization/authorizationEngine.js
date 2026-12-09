@@ -32,6 +32,60 @@ const EVALUATION_STATUS = Object.freeze({
   DENIED_SCOPE: 'DENIED_SCOPE'
 });
 
+const DECISION_REASONS = Object.freeze([
+  'UNAUTHENTICATED',
+  'IDENTITY_NOT_MAPPED',
+  'IDENTITY_AMBIGUOUS',
+  'USER_INACTIVE',
+  'ASSIGNMENT_INACTIVE',
+  'MISSING_PERMISSION',
+  'SCOPE_MISMATCH',
+  'MISSING_SCOPE_DATA',
+  'POLICY_DENIED',
+  'AUTHORIZATION_DATA_UNAVAILABLE'
+]);
+
+function normalizeDecisionReason({ allowed, evaluationStatus, detailReason } = {}) {
+  if (allowed) return 'ALLOWED';
+  const detail = String(detailReason || '').toUpperCase();
+  if (evaluationStatus === EVALUATION_STATUS.UNAUTHENTICATED) return 'UNAUTHENTICATED';
+  if (detail === 'IDENTITY_AMBIGUOUS') return 'IDENTITY_AMBIGUOUS';
+  if (detail === 'IDENTITY_NOT_MAPPED' || evaluationStatus === EVALUATION_STATUS.UNRESOLVED_PRINCIPAL ||
+      evaluationStatus === EVALUATION_STATUS.UNTRUSTED_PRINCIPAL) return 'IDENTITY_NOT_MAPPED';
+  if (detail.startsWith('SAP_USER_')) return 'USER_INACTIVE';
+  if (evaluationStatus === EVALUATION_STATUS.MISSING_ASSIGNMENTS) return 'ASSIGNMENT_INACTIVE';
+  if (evaluationStatus === EVALUATION_STATUS.DENIED_SCOPE) {
+    return detail.startsWith('MISSING_') || detail === 'INVALID_SCOPE_REQUEST' ? 'MISSING_SCOPE_DATA' : 'SCOPE_MISMATCH';
+  }
+  if (evaluationStatus === EVALUATION_STATUS.DENIED_RIGHT) {
+    return detail === 'UNKNOWN_RESOURCE' || detail === 'MISSING_RESOURCE' ? 'POLICY_DENIED' : 'MISSING_PERMISSION';
+  }
+  if (evaluationStatus === EVALUATION_STATUS.MISSING_MAPPED_ROLES) return 'POLICY_DENIED';
+  return 'AUTHORIZATION_DATA_UNAVAILABLE';
+}
+
+function buildDecisionContract({
+  allowed = false,
+  principalId = null,
+  permission = null,
+  resource = '',
+  operation = 'read',
+  policyVersion = null,
+  evaluationStatus,
+  detailReason
+} = {}) {
+  return {
+    allowed: Boolean(allowed),
+    principalId: principalId || null,
+    permission: permission || null,
+    resource: String(resource || '').trim(),
+    operation,
+    reason: normalizeDecisionReason({ allowed, evaluationStatus, detailReason }),
+    detailReason: detailReason || null,
+    policyVersion
+  };
+}
+
 class AuthorizationEngine {
   /**
    * @param {object} [options]
@@ -118,20 +172,28 @@ class AuthorizationEngine {
       const allowed = Boolean(overrides.allowed);
       const hasLegacy = typeof legacyAllowed === 'boolean';
       const matched = hasLegacy ? allowed === legacyAllowed : null;
+      const rightCheck = overrides.rightCheck || null;
+      const decision = buildDecisionContract({
+        allowed,
+        principalId: identity.principalId,
+        permission: rightCheck && (rightCheck.rightCode || (rightCheck.matchedRights || [])[0]),
+        resource,
+        operation: normalizedOp,
+        policyVersion: this.cache.sharedVersion || this.cache.version,
+        evaluationStatus: overrides.evaluationStatus,
+        detailReason: overrides.reason
+      });
       return {
         mode: this.mode,
-        allowed,
+        ...decision,
         legacyAllowed: hasLegacy ? legacyAllowed : null,
         matched,
         evaluationStatus: overrides.evaluationStatus,
-        reason: overrides.reason,
-        resource: String(resource || '').trim(),
-        operation: normalizedOp,
         identity,
         runtimeRoles: overrides.runtimeRoles || [],
         dbRoles: overrides.dbRoles || [],
         effectiveRoles: overrides.effectiveRoles || [],
-        rightCheck: overrides.rightCheck || null,
+        rightCheck,
         scopes: overrides.scopes || null,
         scopeChecks: overrides.scopeChecks || []
       };
@@ -322,5 +384,8 @@ class AuthorizationEngine {
 module.exports = {
   ENGINE_MODES,
   EVALUATION_STATUS,
+  DECISION_REASONS,
+  normalizeDecisionReason,
+  buildDecisionContract,
   AuthorizationEngine
 };

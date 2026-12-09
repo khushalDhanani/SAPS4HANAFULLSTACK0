@@ -71,7 +71,15 @@ async function upsertHybridRecord({
   };
 
   const nowIso = now instanceof Date ? now.toISOString() : new Date(now).toISOString();
-  const existing = await db.run(SELECT.one.from(entityName).where(activeWhere));
+  const existingRows = await db.run(SELECT.from(entityName).where(activeWhere));
+  const rows = Array.isArray(existingRows) ? existingRows : (existingRows ? [existingRows] : []);
+  if (rows.length > 1) {
+    const error = new Error(`Duplicate active assignment records for '${entityName}'`);
+    error.statusCode = 409;
+    error.code = 'DUPLICATE_ACTIVE_ASSIGNMENT';
+    throw error;
+  }
+  const existing = rows[0] || null;
 
   if (!existing) {
     const id = _uuid();
