@@ -669,10 +669,12 @@ function deriveUserCapabilities({
     });
   }
 
-  if (sawServiceScanFailed && requireSServiceForSync && roles.length > 0) {
-    warnings.push('SAP_S_SERVICE_ENFORCE_SKIPPED_USOBHASH_UNAVAILABLE');
+  if (requireSServiceForSync && roles.length > 0 && (sawServiceScanFailed || !allAssignedRoleServiceScansComplete)) {
+    warnings.push(sawServiceScanFailed
+      ? 'SAP_S_SERVICE_ENFORCE_SKIPPED_USOBHASH_UNAVAILABLE'
+      : 'SAP_S_SERVICE_ENFORCE_SKIPPED_ROLE_SCAN_INCOMPLETE');
   }
-  if (!sawServiceScanFailed && (sawServiceScan || requireSServiceForSync) && roles.length > 0) {
+  if (!sawServiceScanFailed && allAssignedRoleServiceScansComplete && (sawServiceScan || requireSServiceForSync) && roles.length > 0) {
     const readiness = evaluateUserSapReadiness({
       derivedRoles: roles.map((r) => r.roleCode),
       heldGatewayServices,
