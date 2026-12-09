@@ -260,11 +260,20 @@ database into `./data` (step 4); later updates skip that step.
    ```
 4. First update only: move the database into `./data` with the commands under "Database directory" above (they
    continue from the stopped backend).
-5. Build and start:
+5. Build and start, then recreate the proxy:
 
    ```sh
    docker compose -f docker-compose.yml --profile tls up -d --build
+   docker run --rm -e SERVER_NAME="$(grep -E '^SERVER_NAME=' .env | cut -d= -f2-)" \
+     -v "$PWD/docker/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/certs:/run/certs:ro" \
+     caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile     # last line: Valid configuration
+   docker compose -f docker-compose.yml --profile tls up -d --force-recreate --no-deps proxy
    ```
+
+   The proxy mounts `docker/proxy/Caddyfile` as a single file. A `git pull` or copy replaces that file, but the
+   running proxy keeps the old one, and `up -d` does not recreate the proxy because its own settings did not change.
+   Without the recreate the proxy keeps serving the old configuration (on the 2026-12-09 update it still answered
+   `/health` with 200). Recreating it interrupts HTTPS for a few seconds.
 6. Check:
 
    ```sh
@@ -272,6 +281,8 @@ database into `./data` (step 4); later updates skip that step.
    curl -fsS http://127.0.0.1:4004/health/ready                  # {"status":"UP"}
    docker compose -f docker-compose.yml logs --tail 80 backend   # none of: "no such table", "cannot be written", "refused"
    ls -l data/                                                   # db.sqlite, -wal and -shm while the app runs
+   SN=$(grep -E '^SERVER_NAME=' .env | cut -d= -f2-)
+   curl -sk -o /dev/null -w '%{http_code}\n' --resolve "$SN:443:127.0.0.1" "https://$SN/health"   # 404
    ```
 
    From another machine, `https://<SERVER_NAME>/health` must answer 404 (the proxy hides it on purpose), and a sign-in
@@ -283,11 +294,14 @@ database into `./data` (step 4); later updates skip that step.
    docker compose -f docker-compose.yml stop backend
    sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE);"
    cp -p data/db.sqlite db.sqlite              # the old mount needs this file to exist, or Docker creates a directory
-   # restore the previous docker-compose.yml, Dockerfile, backup.sh and .env (backups/env-before-update), then:
+   # restore the previous docker-compose.yml, Dockerfile, backup.sh, docker/proxy/Caddyfile and .env
+   # (backups/env-before-update), then:
    docker compose -f docker-compose.yml --profile tls up -d --build
+   docker compose -f docker-compose.yml --profile tls up -d --force-recreate --no-deps proxy
    ```
 
    The new `CatalogueSeedLedger` table stays in the database; the previous version ignores it.
 
-None of these commands has been run against a real Docker host by the people who wrote them down; run steps 3 to 6
-once with someone watching, and keep the backups until a week of normal use has passed.
+Steps 1 to 6 were run once on the self-hosted server on 2026-12-09, including the first-update move into `./data`;
+the proxy recreate in step 5 was added after that run showed it was missing. Step 7 has not been run. Run the steps
+with someone watching, and keep the backups until a week of normal use has passed.
