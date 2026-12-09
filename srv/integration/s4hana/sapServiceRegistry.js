@@ -403,7 +403,7 @@ function getRequestSapRequirements({ capServiceName, operation, event } = {}) {
     return {
       known: true,
       exact: true,
-      odata: exact.odata.map((key) => ODATA_SERVICES[key]).filter(Boolean),
+      odata: (exact.odata || []).map((key) => ODATA_SERVICES[key]).filter(Boolean),
       rfcFunctions: [...(exact.rfcFunctions || [])]
     };
   }
