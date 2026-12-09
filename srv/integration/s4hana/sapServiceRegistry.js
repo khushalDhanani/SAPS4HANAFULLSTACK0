@@ -386,6 +386,11 @@ const CAP_ACTION_SAP_ENTITLEMENTS = Object.freeze({
   'MaintenanceNotificationService.searchPlants': Object.freeze({ odata: Object.freeze(['EAM_ORDER_MONITOR']) }),
   'MaintenanceNotificationService.searchEquipment': Object.freeze({ odata: Object.freeze(['EAM_OBJPG_TECHNICALOBJECT_SRV']) }),
   'MaintenanceNotificationService.searchFunctionalLocations': Object.freeze({ odata: Object.freeze(['EAM_OBJPG_TECHNICALOBJECT_SRV']) }),
+  'MaintenanceNotificationService.getNotificationDetail': Object.freeze({ rfcFunctions: Object.freeze(['BAPI_ALM_NOTIF_GET_DETAIL']) }),
+  'MaintenanceNotificationService.getValueHelps': Object.freeze({ rfcFunctions: Object.freeze(['RFC_READ_TABLE']) }),
+  'MaintenanceNotificationService.searchUsers': Object.freeze({ rfcFunctions: Object.freeze(['BAPI_USER_GETLIST']) }),
+  'MaintenanceNotificationService.createNotification': Object.freeze({ rfcFunctions: Object.freeze(['BAPI_ALM_NOTIF_CREATE', 'BAPI_ALM_NOTIF_SAVE', 'BAPI_ALM_NOTIF_GET_DETAIL', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK']) }),
+  'MaintenanceNotificationService.createPMNotification': Object.freeze({ rfcFunctions: Object.freeze(['BAPI_ALM_NOTIF_CREATE', 'BAPI_ALM_NOTIF_SAVE', 'BAPI_ALM_NOTIF_GET_DETAIL', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK']) }),
   'MaintenanceOrderService.list': Object.freeze({ odata: Object.freeze(['API_MAINTENANCEORDER_V2']) }),
   'MaintenanceOrderService.getMetrics': Object.freeze({ odata: Object.freeze(['API_MAINTENANCEORDER_V2']) })
 });
