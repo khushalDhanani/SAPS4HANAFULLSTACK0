@@ -6,11 +6,41 @@ const {
   extractScopeRequests,
   authorizeCapRequest,
   authorizeExpressRequest,
-  installCapDbAuthorization
+  installCapDbAuthorization,
+  _readinessMode,
+  _parseStringArray,
+  _isVerifiedServiceSnapshotFresh
 } = require('../../../../srv/auth/authorization/capEnforcer');
 const { resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
 
 describe('srv/auth/authorization/capEnforcer', () => {
+  test('SAP readiness configuration defaults to warn and safely parses verified capability snapshots', () => {
+    expect(_readinessMode({})).toBe('warn');
+    expect(_readinessMode({ SAP_READINESS_ENFORCEMENT: 'enforce' })).toBe('enforce');
+    expect(_readinessMode({ SAP_READINESS_ENFORCEMENT: 'unsafe' })).toBe('warn');
+    expect(_parseStringArray('["zapi_service","API_SERVICE"]')).toEqual(['ZAPI_SERVICE', 'API_SERVICE']);
+    expect(_parseStringArray('not-json')).toEqual([]);
+  });
+
+  test('SAP readiness snapshot must be explicitly scanned and fresh before it can enforce', () => {
+    const now = Date.now();
+    expect(_isVerifiedServiceSnapshotFresh({
+      serviceAuthScanned: true,
+      serviceAuthScannedAt: new Date(now - 60_000).toISOString()
+    }, now, { SAP_READINESS_MAX_AGE_MS: '3600000' })).toBe(true);
+    expect(_isVerifiedServiceSnapshotFresh({
+      serviceAuthScanned: false,
+      serviceAuthScannedAt: new Date(now).toISOString()
+    }, now, {})).toBe(false);
+    expect(_isVerifiedServiceSnapshotFresh({
+      serviceAuthScanned: true,
+      serviceAuthScannedAt: new Date(now - 48 * 60 * 60 * 1000).toISOString()
+    }, now, {})).toBe(false);
+    expect(_isVerifiedServiceSnapshotFresh({
+      serviceAuthScanned: true
+    }, now, {})).toBe(false);
+  });
+
   afterEach(() => {
     resetSharedAuthorizationCache();
   });
