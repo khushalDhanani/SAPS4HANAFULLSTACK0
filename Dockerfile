@@ -38,7 +38,9 @@ ENV NODE_ENV=production \
 
 # Create app directory with non-root ownership
 WORKDIR /home/node/app
-RUN chown -R node:node /home/node/app
+# The SQLite database lives in /home/node/data, a directory the standalone compose file mounts from the host (audit S-5).
+RUN chown -R node:node /home/node/app \
+    && mkdir -p /home/node/data && chown node:node /home/node/data
 
 # Drop root privileges for container security
 USER node

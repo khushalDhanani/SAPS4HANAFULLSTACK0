@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 describe('Docker Configuration Integrity', () => {
   const rootDir = path.resolve(__dirname, '../../..');
@@ -46,7 +47,43 @@ describe('Docker Configuration Integrity', () => {
     const composeContent = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
     expect(composeContent).toContain('NODE_EXTRA_CA_CERTS');
     expect(composeContent).toContain('./certs:/run/certs:ro');
-    expect(composeContent).toContain('./db.sqlite:/home/node/app/db.sqlite');
+  });
+
+  test('docker-compose.yml mounts a database directory, not the single db.sqlite file (audit S-5)', () => {
+    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
+    const backend = compose.split(/^ {2}approuter:/m)[0];
+    // SQLite runs in WAL mode: a single-file mount leaves db.sqlite-wal and db.sqlite-shm inside the container.
+    expect(backend).not.toMatch(/-\s*\.\/db\.sqlite\b/);
+    const mount = backend.match(/^\s*-\s*\.\/data:(\/home\/node\/data)\s*$/m);
+    expect(mount).not.toBeNull();
+    const url = backend.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m);
+    expect(url).not.toBeNull();
+    expect(path.posix.dirname(url[1])).toBe(mount[1]);
+    expect(fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8')).toMatch(/^\/data\/$/m);
+    expect(fs.readFileSync(path.join(rootDir, '.dockerignore'), 'utf8')).toMatch(/^data$/m);
+  });
+
+  test('the development profile of CAP takes its database file from that environment variable', () => {
+    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
+    const url = compose.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m)[1];
+    const probe = "const e = require('@sap/cds').env.requires.db; console.log(JSON.stringify({ kind: e.kind, url: e.credentials.url }))";
+    const run = spawnSync(process.execPath, ['-e', probe], {
+      cwd: rootDir, encoding: 'utf8',
+      env: { ...process.env, NODE_ENV: 'development', CDS_REQUIRES_DB_CREDENTIALS_URL: url }
+    });
+    expect(run.status).toBe(0);
+    expect(JSON.parse(run.stdout.trim().split('\n').pop())).toEqual({ kind: 'sqlite', url });
+  });
+
+  test('the image creates the data directory for the unprivileged user; backup.sh reads the database from it (audit S-5)', () => {
+    const dockerfile = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
+    expect(dockerfile).toContain('mkdir -p /home/node/data && chown node:node /home/node/data');
+    expect(dockerfile.indexOf('/home/node/data')).toBeLessThan(dockerfile.indexOf('USER node'));
+    const backup = fs.readFileSync(path.join(rootDir, 'backup.sh'), 'utf8');
+    expect(backup).toContain('sqlite3 data/db.sqlite ".backup');
+    expect(backup).toMatch(/\[ -f data\/db\.sqlite \] \|\|/);
+    expect(backup).not.toMatch(/sqlite3 db\.sqlite/);
+    expect(backup.indexOf('[ -f data/db.sqlite ]')).toBeLessThan(backup.indexOf('sqlite3 data/db.sqlite'));
   });
 
   test('docker-compose.yml publishes the plain-HTTP services on loopback only and the TLS proxy alone on the network', () => {

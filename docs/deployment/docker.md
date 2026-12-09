@@ -169,3 +169,42 @@ The proxy adds HSTS and basic security headers and forwards the client address;
 `TRUST_PROXY_HOPS` defaults to 1 in this file so the failed sign-in limit counts it.
 This stack is an interim arrangement: it has one shared SAP connection user and no
 single sign-on. A production deployment uses the `qa`/`prod` profiles above.
+
+### Database directory (`./data`)
+
+The stack keeps its SQLite database in `./data/db.sqlite` on the host, mounted at `/home/node/data`
+(`CDS_REQUIRES_DB_CREDENTIALS_URL` points the application there). An earlier version mounted only the
+file `./db.sqlite`. CAP runs SQLite in WAL mode, so writes first go to `db.sqlite-wal`; with a single-file
+mount that file lived inside the container, where `docker compose up --force-recreate`, `down` or an image
+update discards it, and where the host `backup.sh` could not see it (audit S-5, 2026-12-09). A directory
+mount keeps the database, `-wal` and `-shm` together on the host.
+
+First start, before `docker compose up`: Docker would otherwise create `data` owned by root, and the
+container user (uid 1000) could not write to it.
+
+```sh
+mkdir -p data && chown 1000:1000 data && chmod 700 data
+```
+
+Moving an existing server from the single-file mount (`/opt/sap` is the path `backup.sh` uses; the old
+`db.sqlite` stays untouched, so going back means restoring the previous compose file and starting again):
+
+```sh
+cd /opt/sap
+docker compose -f docker-compose.yml stop backend          # a clean stop checkpoints and removes the WAL
+mkdir -p data && chown 1000:1000 data && chmod 700 data
+cp -p db.sqlite data/db.sqlite
+# Writes that were never checkpointed stayed in the old container: bring them next to the copy (fails if there are none).
+docker compose -f docker-compose.yml cp backend:/home/node/app/db.sqlite-wal data/db.sqlite-wal || true
+sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA integrity_check;"   # last line must be: ok
+chown 1000:1000 data/db.sqlite*
+# now update the repository files (docker-compose.yml, Dockerfile, backup.sh), then:
+docker compose -f docker-compose.yml --profile tls up -d --build
+ls -l data/                                                 # db.sqlite, and -wal/-shm while the app runs
+```
+
+After a week of good backups, remove the old `db.sqlite*` files from the project root. `backup.sh` now
+reads `data/db.sqlite` and stops with an error if it is missing; test a backup with
+`sqlite3 backups/db-<date>.sqlite "PRAGMA integrity_check"`. Keep `data/` on a local disk of the Linux
+server: SQLite's WAL mode needs every process that opens the database (the container and the host
+`sqlite3`) on the same machine and does not work over NFS or SMB.

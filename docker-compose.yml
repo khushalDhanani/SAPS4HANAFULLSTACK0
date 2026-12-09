@@ -51,12 +51,17 @@ services:
       # local RFC parameters directly without triggering Cloud SDK destination binding warnings.
       - S4_RFC_DESTINATION_NAME=${S4_RFC_DESTINATION_NAME:-}
       - S4_RFC_SYSNR=${S4_RFC_SYSNR:-}
+      # Where the development profile keeps its SQLite database (package.json cds.requires.db): inside the mounted directory.
+      - CDS_REQUIRES_DB_CREDENTIALS_URL=/home/node/data/db.sqlite
       - SAPNWRFC_HOME=/usr/sap/nwrfcsdk
       - LD_LIBRARY_PATH=/usr/sap/nwrfcsdk/lib
     volumes:
       - ./certs:/run/certs:ro
       - ${RFC_SDK_HOST_PATH:-./nwrfcsdk}:/usr/sap/nwrfcsdk:ro
-      - ./db.sqlite:/home/node/app/db.sqlite
+      # The database directory, not the single file (audit S-5): SQLite runs in WAL mode, and a single-file mount leaves
+      # db.sqlite-wal and db.sqlite-shm inside the container, where a recreate discards them and the host backup cannot see
+      # them. Create it first, owned by the container user: mkdir -p data && chown 1000:1000 data (docs/deployment/docker.md).
+      - ./data:/home/node/data
     env_file:
       - path: .env
         required: false
