@@ -127,12 +127,14 @@ class RfcClient {
   async resolveConnectionParams(options = {}) {
     const hasUsername = options.username !== undefined && options.username !== null && String(options.username).trim() !== '';
     const hasPassword = options.password !== undefined && options.password !== null && String(options.password).trim() !== '';
-    if (hasUsername !== hasPassword) {
+    const sapAuth = resolveSapAuth({ ...options, env: this.env });
+    // A partial override must never be combined with S4_USERNAME/S4_PASSWORD. If a real
+    // request session is present, resolveSapAuth supplies the complete session credentials instead.
+    if (hasUsername !== hasPassword && sapAuth.mode !== 'session') {
       throw Object.assign(new Error('RFC explicit credentials require both username and password; refusing to combine partial credentials with S4 environment credentials.'), {
         status: 400, statusCode: 400, code: 'RFC_INCOMPLETE_CREDENTIALS'
       });
     }
-    const sapAuth = resolveSapAuth({ ...options, env: this.env });
     const sessionOverride = (sapAuth.mode === 'session' || (sapAuth.mode === 'explicit' && sapAuth.username && sapAuth.password))
       ? {
           username: sapAuth.username,
