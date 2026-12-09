@@ -149,8 +149,10 @@ enforcement, HANA persistence, SAP TLS, or RFC connectivity.
 
 ## Standalone stack (`docker-compose.yml`) and its TLS proxy
 
-`docker-compose.yml` runs the application without BTP bindings, in the development
-profile. It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
+`docker-compose.yml` runs the application without BTP bindings. The image and the
+compose file default to `NODE_ENV=production`; the development profile this stack needs
+(local login, dev token issuer) is an explicit opt-in: set `NODE_ENV=development` in
+`.env` (audit F-07, 2026-12-09). It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
 be bound to a network interface. Remote users reach it through the `proxy` service:
 
 1. Set `SERVER_NAME` in `.env` to the host name on the certificate.

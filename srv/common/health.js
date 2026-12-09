@@ -17,6 +17,7 @@ const LOG = require('./logger')('health');
  *   - s4Destination: CONFIGURED (destination parameters resolve locally or via BTP)
  *   - rfcSdk:        UP (native NW RFC SDK dynamic libraries can be loaded)
  *   - sapOData:      NOT_CHECKED (intentionally unprobed on unauthenticated requests)
+ *   - sapSync:       freshness of the SAP user/role sync from the app's own database (checkSapSync; no SAP call)
  * - Full end-to-end SAP reachability and persistence verification is provided via the separately
  *   controlled, authenticated diagnostic endpoint: /admin/diagnostics/sap (requires Admin role).
  *
@@ -53,6 +54,30 @@ function checkRfcSdk() {
   }
 }
 
+// A sync counts as stale after this many intervals without a success (two missed cycles are tolerated).
+const SAP_SYNC_STALE_INTERVALS = 3;
+
+/**
+ * Freshness of the SAP user/role sync (audit F-03), from SapSyncState.lastSuccessAt in the app's own database.
+ * Never calls SAP. DISABLED: the sync does not run in this environment; FRESH / STALE: last success within / beyond
+ * SAP_SYNC_STALE_INTERVALS sync intervals; NEVER_SUCCEEDED: no success recorded; UNKNOWN: the state could not be read.
+ */
+async function checkSapSync({ db = cds.db, env = process.env, now = Date.now } = {}) {
+  try {
+    const { isSyncScheduled, syncIntervalSec } = require('../authorization/sapSyncScheduler');
+    if (!isSyncScheduled(env)) return 'DISABLED';
+    const { SYNC_STATE_ID } = require('../authorization/userRoleSync');
+    const state = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState')
+      .columns('lastSuccessAt').where({ id: SYNC_STATE_ID }));
+    const lastSuccessMs = state && state.lastSuccessAt ? Date.parse(state.lastSuccessAt) : NaN;
+    if (!Number.isFinite(lastSuccessMs)) return 'NEVER_SUCCEEDED';
+    const maxAgeMs = syncIntervalSec(env) * 1000 * SAP_SYNC_STALE_INTERVALS;
+    return now() - lastSuccessMs <= maxAgeMs ? 'FRESH' : 'STALE';
+  } catch {
+    return 'UNKNOWN';
+  }
+}
+
 function extractUser(req) {
   if (req.user && !req.user._is_anonymous) return req.user;
   const authHeader = req.headers && req.headers.authorization;
@@ -84,7 +109,8 @@ function hasAdminRole(user) {
   return false;
 }
 
-const defaultChecks = { database: checkDatabase, s4Destination: checkS4Destination, rfcSdk: checkRfcSdk };
+const defaultChecks = { database: checkDatabase, s4Destination: checkS4Destination, rfcSdk: checkRfcSdk, sapSync: () => checkSapSync() };
+const SAP_SYNC_DEGRADED = new Set(['STALE', 'NEVER_SUCCEEDED', 'UNKNOWN']);
 
 function registerHealth(app, {
   checks = defaultChecks,
@@ -127,7 +153,8 @@ function registerHealth(app, {
 
     app.get('/health/dependencies', async (_req, res) => {
       const deps = await dependencies();
-      const degraded = deps.database !== 'UP' || deps.s4Destination !== 'CONFIGURED' || deps.rfcSdk !== 'UP';
+      const degraded = deps.database !== 'UP' || deps.s4Destination !== 'CONFIGURED' || deps.rfcSdk !== 'UP'
+        || SAP_SYNC_DEGRADED.has(deps.sapSync);
       send(res, 200, {
         status: degraded ? 'DEGRADED' : 'UP',
         dependencies: deps,
@@ -198,6 +225,7 @@ function registerHealth(app, {
 
 module.exports = {
   registerHealth,
+  checkSapSync,
   extractUser,
   hasAdminRole
 };

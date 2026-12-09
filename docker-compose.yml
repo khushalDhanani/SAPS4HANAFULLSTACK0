@@ -14,7 +14,9 @@ services:
     ports:
       - "127.0.0.1:${PORT:-4004}:4004"
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
+      # Production unless .env opts in with NODE_ENV=development (audit F-07); the development profile enables the
+      # local login and dev token issuer, so it is never the default.
+      - NODE_ENV=${NODE_ENV:-production}
       - PORT=4004
       - TZ=${TZ:-Asia/Kolkata}
       - PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}

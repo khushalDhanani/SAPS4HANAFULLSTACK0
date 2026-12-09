@@ -25,9 +25,11 @@ const { userRoleAssignmentsEnforced } = require('../../auth/authorization/capEnf
 
 const NS = 'saps4hana.authorization';
 
+// Audit F-02 (2026-12-09): says plainly that, while the role source is 'mapped', an assignment changes nothing.
 const USER_ROLE_NOT_ENFORCED_NOTICE =
-  'Recorded and audited only: UserRole assignments do not change access yet. Access comes from BTP role collections ' +
-  'and SAP (PFCG) roles; change those to grant or remove access. Assignments take effect after the UserRole cutover.';
+  'The role source is "mapped", so this assignment is recorded and audited but does not change what the user can ' +
+  'access. Access comes from BTP role collections and SAP (PFCG) roles; change those to grant or remove access. ' +
+  'Assignments here change access only when the role source is "database" or "hybrid".';
 
 /**
  * Adds whether UserRole assignments are enforced, and when they are not, says so in the result message, so a caller

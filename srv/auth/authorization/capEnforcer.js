@@ -1062,7 +1062,10 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
           const dbRoles = await readEffectiveUserRoles(targetDb, resolvedPrincipal, targetCache);
           let combinedRoles = dbRoles;
           if (roleSource === 'hybrid') {
-            const activeRows = await targetCache.getOrSet('db-roles', '__catalog__', 'active', async () => readers.readActiveRoles());
+            const activeRows = await targetCache.getOrSet('db-roles', '__catalog__', 'active', async () => {
+              const rows = await readers.readActiveDbRoles();
+              return [...new Set(rows || [])];
+            });
             const preMap = mapCapRolesToDbRoles({ user: req.user }, { activeDbRoles: activeRows || [] });
             if (preMap.trusted && preMap.mappedDbRoles.length > 0) {
               combinedRoles = [...dbRoles, ...preMap.mappedDbRoles];

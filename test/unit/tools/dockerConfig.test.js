@@ -12,21 +12,26 @@ describe('Docker Configuration Integrity', () => {
     expect(pkg.devDependencies['@cap-js/sqlite']).toBeUndefined();
   });
 
-  test('docker-compose.yml defaults NODE_ENV to development for non-XSUAA standalone execution', () => {
+  test('docker-compose.yml defaults NODE_ENV to production; development is an explicit opt-in (audit F-07)', () => {
     const composeContent = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    expect(composeContent).toContain('NODE_ENV=${NODE_ENV:-development}');
+    expect(composeContent).toContain('NODE_ENV=${NODE_ENV:-production}');
+    expect(composeContent).not.toContain('NODE_ENV=${NODE_ENV:-development}');
   });
 
-  test('Dockerfile defaults NODE_ENV to development and does not hardcode CDS_ENV=production or srv/csn.json', () => {
+  test('Dockerfile defaults NODE_ENV to production and does not hardcode CDS_ENV=production or srv/csn.json', () => {
     const dockerfileContent = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
-    expect(dockerfileContent).toContain('NODE_ENV=development');
+    expect(dockerfileContent).toMatch(/^ENV NODE_ENV=production\b/m);
+    expect(dockerfileContent).not.toMatch(/^ENV NODE_ENV=development\b/m);
     expect(dockerfileContent).not.toContain('CDS_ENV=production');
     expect(dockerfileContent).not.toContain('srv/csn.json');
   });
 
-  test('.env.docker.example specifies NODE_ENV=development for standalone container stack', () => {
-    const envExample = fs.readFileSync(path.join(rootDir, '.env.docker.example'), 'utf8');
-    expect(envExample).toMatch(/^NODE_ENV=development/m);
+  test('env templates opt in to NODE_ENV=development only through a commented line (audit F-07)', () => {
+    for (const file of ['.env.docker.example', '.env.example']) {
+      const envExample = fs.readFileSync(path.join(rootDir, file), 'utf8');
+      expect(envExample).not.toMatch(/^NODE_ENV=development/m);
+      expect(envExample).toMatch(/^# NODE_ENV=development$/m);
+    }
   });
 
   test('server.js issues and verifies the session-bound CSRF token after the session cookie (audit F5)', () => {

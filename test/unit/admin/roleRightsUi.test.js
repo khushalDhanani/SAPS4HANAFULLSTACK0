@@ -314,7 +314,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
     svcMock.getPrincipalAssignments.mockResolvedValueOnce({ principalId: 'uuid-other', enforced: false, roles: [], scopes: [] });
     expect(await ctrl.onAssignUserRole()).toBe(true);
     expect(vm.getProperty('/noticeType')).toBe('Warning');
-    expect(vm.getProperty('/noticeText')).toMatch(/do not change access yet/);
+    expect(vm.getProperty('/noticeText')).toMatch(/role source is "mapped".*do not change what users can access/);
     expect(vm.getProperty('/userRolesEnforced')).toBe(false);
     // Once the backend reports enforcement (after the cutover), lookups hide the banner state
     svcMock.getPrincipalAssignments.mockResolvedValueOnce({ principalId: 'uuid-other', enforced: true, roles: [], scopes: [] });

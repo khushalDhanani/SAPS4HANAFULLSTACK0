@@ -3,9 +3,12 @@
 /**
  * Single-leader scheduled + incremental SAP S/4HANA user/role/scope synchronization runner.
  *
- * Mirrors lockNotifier.js leader/profile guards:
- *   - Runs automatically only when userRoleAssignmentsEnforced(env) is true (local/self-hosted dev or
- *     explicit APP_USER_ROLE_SOURCE=database) and skips test profiles or non-zero CF instances.
+ * Mirrors lockNotifier.js leader/profile guards (see isSyncScheduled):
+ *   - Runs automatically when NODE_ENV=production (whatever the role source, so in production it also runs while
+ *     the role source is 'mapped' and the synced UserRole rows do not change access), or when
+ *     userRoleAssignmentsEnforced(env) is true (role source 'database' or 'hybrid', e.g. local development).
+ *   - Off when SAP_SYNC_ENABLED=false, SAP_SYNC_INTERVAL_SEC <= 0, or in test profiles; only CF instance 0 runs it.
+ *   - Freshness (SapSyncState.lastSuccessAt) is reported by /health/dependencies as `sapSync`.
  *   - Non-overlapping execution guard prevents concurrent SAP pulls.
  *   - Respects durable exponential backoff (`SapSyncState.nextRetryAt`) during automatic ticks while
  *     allowing SecurityAdmin `triggerSapSync()` calls to execute immediately.
@@ -191,13 +194,18 @@ async function runSyncCycle({
   }
 }
 
+/** Whether this environment runs the automatic sync at all (on some instance); see the header for the rules. */
+function isSyncScheduled(env = process.env) {
+  const syncEnabled = String(env.SAP_SYNC_ENABLED || '').trim().toLowerCase() !== 'false';
+  const shouldRun = userRoleAssignmentsEnforced(env) || String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
+  return syncEnabled && shouldRun && !isTestProfile(env) && syncIntervalSec(env) > 0;
+}
+
 function startJob({ getDb = () => cds.db, getReader = null, env = process.env } = {}) {
   if (sharedTimer) return sharedTimer;
   const everySec = syncIntervalSec(env);
   const instance = env.CF_INSTANCE_INDEX;
-  const syncEnabled = String(env.SAP_SYNC_ENABLED || '').trim().toLowerCase() !== 'false';
-  const shouldRun = userRoleAssignmentsEnforced(env) || String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
-  if (!syncEnabled || !shouldRun || isTestProfile(env) || everySec <= 0 || (instance !== undefined && String(instance) !== '0')) {
+  if (!isSyncScheduled(env) || (instance !== undefined && String(instance) !== '0')) {
     return null;
   }
   const timer = setInterval(() => {
@@ -226,6 +234,7 @@ function stopJob() {
 module.exports = {
   DEFAULT_SYNC_INTERVAL_SEC,
   syncIntervalSec,
+  isSyncScheduled,
   runSyncCycle,
   startJob,
   stopJob

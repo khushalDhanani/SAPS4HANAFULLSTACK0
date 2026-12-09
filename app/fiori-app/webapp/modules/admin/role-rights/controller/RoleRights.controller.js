@@ -228,7 +228,7 @@ sap.ui.define([
                         } else if (oResult && oResult.enforced === false) {
                             that._setNotice("Warning", sSuccessMessage + " " + that._text(
                                 "roleRightsUserRolesNotEnforced",
-                                "Role assignments here are recorded and audited but do not change access yet."
+                                "The role source is \"mapped\", so role assignments here are recorded and audited but do not change what users can access."
                             ));
                         } else {
                             that._setNotice("Success", sSuccessMessage);

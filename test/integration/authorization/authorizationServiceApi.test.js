@@ -141,7 +141,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     expect(userRole).toMatchObject({ principalId: 'uuid-test-principal', role_code: 'PhaseCRole' });
     // Finding #2: UserRole assignments are recorded but not enforced until the UserRole cutover; the API says so.
     expect(userRole.enforced).toBe(false);
-    expect(userRole.message).toMatch(/do not change access yet/);
+    expect(userRole.message).toMatch(/role source is "mapped".*does not change what the user can access/);
     await asAdmin.send('assignUserRole', { principalId: 'uuid-test-principal', roleCode: 'PhaseCRole' });
 
     const userScope = await asAdmin.send('setUserScope', {

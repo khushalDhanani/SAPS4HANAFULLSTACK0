@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Phase 1 safe fixes F-06, F-07, F-14, F-12, F-13, F-03, F-02 (`2026-12-09 12:52 IST (machine clock)`) — PARTIAL locally; uncommitted:** hybrid-mode role catalogue cache fix; Docker/compose default `NODE_ENV=production` (development opt-in); CI push trigger for `v1-RoleRightFix`; `notifySapLock` actor from the authenticated user; personal email removed from `prod.mtaext` / `.env.example` + scanner rule; sync-freshness `sapSync` in `/health/dependencies`; plain mapped-mode notice. Unit 290/290, integration 35/35, E2E sap-free 8/8, lint/ui5lint/CDS/secret scan clean. Not deployed; CI trigger and BTP effects unverified.
 - **WarehouseClerk evidence (`2026-12-09 15:30 IST`) — PARTIAL locally; uncommitted:** ZMIB (label-only) no longer grants the full role, non-existent ZQUAR removed, each grant records its evidence; READ-ONLY live check: 0 users change roles or scope. LT10 / LT01, a label-printing role and the delivery-service-only grants await business decisions.
 - **ZPP → WarehouseClerk (`2026-12-09 14:40 IST`) — investigated READ-ONLY, no change:** by design, not a regression: `ZPP_MANAGER_1130` holds LT10 and `ZPP_OPERATOR_1130` holds ZMIB (WM execution transactions) plus L_LGNUM / V_LIKP_VST create. Whether LT10 / ZMIB should justify the full WarehouseClerk role is a business decision.
 - **PM 403 for KISHANSHIYAL (`2026-12-09 14:20 IST`) — diagnosed READ-ONLY, no code change:** SAP Gateway `S_SERVICE` for `ZAPI_MAINTNOTIFICATION_0001` missing in all 10 of the user's SAP roles (app derives MaintenanceUser from I_QMEL/IW21); 39 app-role holdings (users overlap; distinct user count not computed) miss at least one required service. Fix: SAP Basis PFCG; app option `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce` awaits decision.
@@ -70,6 +71,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Phase 1 safe fixes (`2026-12-09 12:52 IST (machine clock)`):** (1) review and commit the 7 changes (one commit per finding is possible: each has its own log entry); (2) **before the next rebuild of the self-hosted Docker host** (`/opt/sap`), put `NODE_ENV=development` explicitly in its `.env` if that stack must keep the local login — the image/compose default is now `production` (F-07); (3) on BTP, set `LOCK_NOTIFY_TO` with `cf set-env` before/after the next MTA deploy and confirm it survives the deploy (F-13, not verified); (4) after a push of `v1-RoleRightFix`, confirm the CI run starts (F-14); (5) confirm with the ABAP owner of the `notifySapLock` caller that the lock emails may now name the technical caller instead of the SAP GUI admin (F-12); (6) after deploy, read `sapSync` on `/health/dependencies` (F-03, answers Step 0 item 3).
 - **Role audit step 1 (`2026-12-09 10:32 IST`):** (1) done: committed in `7283b237` (not pushed); (2) done locally: READ-ONLY derivation for 8 users matched the stored `SAP_SYNC` roles — repeat on BTP/production hosts (RFC SDK + table read authorization of the technical user unverified there); (3) done READ-ONLY: impact list built (113 of 219 active users change; see the 2026-12-09 10:32 entry); business owners to review the SalesManager (16 to 87) and ZSAP_ALL-only grants before deploying; (4) step 3 (per-role scope binding) done locally `2026-12-09 11:40 IST`, committed in `eee03506`; step 4 (WarehouseManager not derived) committed in `5da3b65e` — full retirement waits for a READ-ONLY BTP role-collection check; step 5 committed in `a652a001`; step 2 (one role per family) committed in `b8514e27`; N9 closed (no change, user decision); N6 closed as kept (`2026-12-09 13:20 IST`); still open: one local sync to apply steps 1–4 to `SAP_SYNC` rows (DB write, needs a written go), BTP role-collection check for WarehouseManager / `SAPS4HANA_LogAuditor`; (5) consider caching the per-SAP-role authorization data at sign-in if sign-in latency matters (not measured).
 - **Project-wide SAP Authorization Remediation — Complete Follow-Up (`2026-12-08 17:38 IST`):** (1) review and commit the uncommitted follow-up fixes on `v1-RoleRightFix`; (2) restart local `:4004` (`npm start`) and verify `#/admin/role-rights` **Users** (`syncWarnings` + `SAP Warnings` banner), **Scopes** (`i18n` labels), and `GET /admin/diagnostics/sap?includeServices=true` interactively; (3) on an NW-RFC-capable host, run a READ-ONLY `rfc_full` sync to revoke stale `WarehouseClerk` (`ZPP_*`/`Z_PURCHASE_GROUP_*`) and `ZSAP_ALL_DISPLAY` over-derivations and inspect updated `SAP_MISSING_ODATA_SERVICE` warnings, then hand missing `IWSG` + `SDTX` (`TQ80`/`T356`) + `S_RFC` items to SAP Basis before switching `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce`; (4) verify SAP DDIC (`T001W.NAME1`, `TINC`/`TINCT`) before decoupling SD `PlantVH`/`IncotermsClassificationVH` from `MM_PUR_PO_MAINT_V2_SRV`; (5) configure Cloud Connector + SNC and apply `PrincipalPropagation` (`config/destinations/destination-service.json` + RFC destination + D1 operator decision on `Z_SALES_GROUP_L2`/`L3` & `Z_F1511A` in `config/role-map.json`) on BTP.
 - **Project-wide SAP Authorization Remediation (`2026-12-08 17:04 IST`):** (1) committed in `06cfd7b3` & `74a904cb`; (2–5) carried forward into the `2026-12-08 17:38 IST` follow-up entry above.
@@ -131,6 +133,70 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-09 12:52 IST (machine clock) — F-02: plain mapped-mode notice for user-role assignments — PARTIAL locally; uncommitted
+
+- **Task (user, pasted Phase 1):** the notice must say plainly that user-role assignments do not change access while the role source is `mapped`.
+- **CHANGED:** `srv/authorization/role-rights/assignmentManagement.js` (`USER_ROLE_NOT_ENFORCED_NOTICE`: names the `mapped` role source, says the assignment does not change access, and that it does only under `database`/`hybrid`; dropped "yet"/"after the cutover"); `app/fiori-app/webapp/i18n/i18n.properties`, `i18n_en.properties` (`roleRightsUserRolesNotEnforced`, same meaning); `RoleRights.controller.js` (fallback text). Banner visibility unchanged.
+- **TEST DECISION:** TEST UPDATED — `userRoleEnforcementNotice.test.js` (new wording, no "yet"/"cutover" in backend and both bundles), `roleRightsUi.test.js:317`, `authorizationServiceApi.test.js:144`.
+- **EXECUTED:** the three suites 9/9; full validation below.
+- **Observed, not changed:** the banner also shows while `userRolesEnforced` is still `null` (before the first load), so in `database` mode it can flash briefly (`UsersTab.fragment.xml:10`).
+- **Status:** PARTIAL — uncommitted.
+
+### 2026-12-09 12:52 IST (machine clock) — F-03: scheduler header corrected; SAP sync freshness in `/health/dependencies` — PARTIAL locally; uncommitted
+
+- **Task:** fix the `sapSyncScheduler.js` header; add a sync-freshness check to `srv/common/health.js`.
+- **Root cause (header):** said the sync runs only when UserRole is enforced; `startJob` also runs it whenever `NODE_ENV=production` (even with role source `mapped`), unless `SAP_SYNC_ENABLED=false`.
+- **CHANGED:** `srv/authorization/sapSyncScheduler.js` — corrected header; the start rule moved unchanged into exported `isSyncScheduled(env)` (enabled ∧ (enforced ∨ production) ∧ ¬test profile ∧ interval > 0), `startJob` keeps the instance-0 check. `srv/common/health.js` — `checkSapSync()` reads `SapSyncState.lastSuccessAt` (row `sap-user-sync`) from the app DB, no SAP call: `DISABLED` / `FRESH` (≤ 3 sync intervals) / `STALE` / `NEVER_SUCCEEDED` / `UNKNOWN`; new `sapSync` key; `STALE`/`NEVER_SUCCEEDED`/`UNKNOWN` make the report `DEGRADED`; readiness unchanged. `docs/release-evidence-checklist.md` documents the key.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/healthSapSync.test.js` (7: schedule rule, DISABLED without DB read, FRESH/STALE boundary, NEVER_SUCCEEDED, UNKNOWN, row id). TEST UPDATED — `test/integration/health.test.js` (key set incl. `sapSync`=`DISABLED` in test profile; degraded-not-unready for each bad status).
+- **EXECUTED:** new unit 7/7; `health.test.js` + `rfcRuntimeDeployment.test.js` + `integrationDiagnosticsEndpoint.test.js` 23/23; full validation below.
+- **Assumption:** 3 intervals (default 120 s → 6 min) as the stale threshold; no new setting added.
+- **Status:** PARTIAL — uncommitted; production value not observed.
+
+### 2026-12-09 12:52 IST (machine clock) — F-13: personal email removed from deployment config; scanner rule — PARTIAL locally; uncommitted
+
+- **Task:** replace the personal email in `prod.mtaext` with a placeholder; add a check to `tools/scan-secrets.js`; no history rewrite.
+- **CHANGED:** `mta/extensions/prod/prod.mtaext` — `LOCK_NOTIFY_TO` property replaced by a commented placeholder pointing to `cf set-env` (AGENTS.md SMTP exception). A literal placeholder value was not used: as an MTA property it would be deployed and override the real recipient. `.env.example:85` — the same address replaced by an empty value with an `example.com` hint (found while adding the check). `tools/scan-secrets.js` — rule "Email address in deployment configuration" (optional `appliesTo` path filter: `mta/`, `mta.yaml`, `config/`, `xs-security.json`, compose files, `docker/`, `app/router/`, `.env*.example`); reserved example domains allowed only as the whole domain ending.
+- **TEST DECISION:** TEST ADDED — `scanSecrets.test.js` (positives incl. `mail.example.de`, negatives, path filter, both cleaned files). First run failed on `mail.example.de` (allowlist matched mid-domain) — rule fixed, rerun 24/24. The rule flags line 15 of the committed `prod.mtaext`.
+- **EXECUTED:** `scanSecrets.test.js` 24/24; `npm run scan:secrets` 0 findings (1275 files).
+- **NOT VERIFIED:** whether an MTA redeploy keeps a value set with `cf set-env` once the property is gone. The address remains in Git history (accepted by the user).
+- **Status:** PARTIAL — uncommitted.
+
+### 2026-12-09 12:52 IST (machine clock) — F-12: `notifySapLock` records the authenticated caller as actor — PARTIAL locally; uncommitted
+
+- **Task:** `lockedBy` from the authenticated user, not the request. Supersedes the earlier decision to leave `notifySapLock` as is (F17, archived 2026-12-08).
+- **CHANGED:** `srv/admin/service.js` — handler moved to `_handleNotifySapLock` (same pattern as the other handlers); actor = `req.user.id` (fallback `SAP_GUI` unchanged); request `lockedBy` ignored; `req._?.req` made null-safe. `srv/admin/service.cds` — doc comment; parameter `lockedBy` kept so an existing ABAP caller is not rejected (no caller in the repo; caller identity UNKNOWN).
+- **TEST DECISION:** TEST ADDED — `UserManagementService.test.js` (actor = caller, payload `lockedBy` never passed on; 400 without username, nothing sent).
+- **EXECUTED:** suite 31/31.
+- **Consequence:** lock emails/records now name the calling technical identity, not the SAP GUI admin the ABAP side reported.
+- **Status:** PARTIAL — uncommitted.
+
+### 2026-12-09 12:52 IST (machine clock) — F-14: CI runs on pushes to `v1-RoleRightFix` — PARTIAL locally; uncommitted
+
+- **CHANGED:** `.github/workflows/ci.yml` — `v1-RoleRightFix` added to `on.push.branches` (narrower option chosen over `**`).
+- **TEST DECISION:** TEST NOT POSSIBLE locally — needs a push to GitHub; YAML parsed (`js-yaml`): push branches `main`, `feature/**`, `feature01`, `v1-RoleRightFix`.
+- **Status:** PARTIAL — CI trigger not observed.
+
+### 2026-12-09 12:52 IST (machine clock) — F-07: Docker defaults to `NODE_ENV=production`; development is an explicit opt-in — PARTIAL locally; uncommitted
+
+- **CHANGED:** `Dockerfile` (`ENV NODE_ENV=production`, comment); `docker-compose.yml` (`${NODE_ENV:-production}`); `.env.example` and `.env.docker.example` (`# NODE_ENV=development` commented with opt-in note; `.env.docker.example` is the Docker template, included for the same outcome); `docs/deployment/docker.md` (standalone section).
+- **Consequence:** a stack started without `NODE_ENV=development` in `.env` runs the production profile (`cds.requires.auth` = XSUAA jwt), which the standalone stack has no binding for; local `npm start` from a fresh `.env.example` copy also needs the line uncommented. Whether `/opt/sap`'s `.env` sets `NODE_ENV` is UNKNOWN.
+- **TEST DECISION:** TEST UPDATED — `test/unit/tools/dockerConfig.test.js` (production defaults; both templates only via a commented line).
+- **EXECUTED:** `dockerConfig.test.js` 17/17; `docker build --check .` no warnings (the IDE's Dockerfile syntax error was stale).
+- **Status:** PARTIAL — no image built or started.
+
+### 2026-12-09 12:52 IST (machine clock) — F-06: hybrid role source no longer drops every role on a catalogue cache miss — PARTIAL locally; uncommitted
+
+- **Root cause:** `capEnforcer.js:1065` called `readers.readActiveRoles()`, which does not exist (`readActiveDbRoles` does). In `hybrid` mode every miss/expiry of the `db-roles` cache threw; the catch at the end of the middleware set the user's roles to `[]` (fail closed, but everyone lost access until another path re-filled the shared key).
+- **CHANGED:** `srv/auth/authorization/capEnforcer.js` — uses `readActiveDbRoles()` and stores the de-duplicated list, the same shape as the other writer of that key (`_resolveCallerRoles`).
+- **TEST DECISION:** TEST ADDED — `test/unit/auth/authorization/hybridRoleSourceCache.test.js`: hybrid, isolated SQLite, cache TTL 1 s, cold miss → Viewer kept; clock past TTL → entry gone, second request still Viewer, entry re-filled. Fails against the old line (`Expected true, Received false`), passes with the fix.
+- **Status:** PARTIAL — uncommitted.
+
+### 2026-12-09 12:52 IST (machine clock) — Phase 1 validation (all seven entries above)
+
+- **EXECUTED:** `npx jest test/unit` → 290/290 suites, 3881 passed, 13 skipped, 0 failed; `npm run test:integration` → 35/35, 360/360; `npx eslint .` exit 0; `cd app/fiori-app && npm run lint` (ui5lint) no findings; `npx cds compile srv --to csn` OK (@sap/cds 10.2.1, cds-dk 10.2.0); `npm run scan:secrets` 0 findings in 1275 files; `npm run test:e2e:sap-free` 8/8; `git diff --check` clean.
+- **`mbt validate -e mta/extensions/prod/prod.mtaext`:** reports only that `gen/srv`, `gen`, `gen/db` (module paths in `mta.yaml`) do not exist — build output not generated locally; unrelated to the extension change. No MTA build run.
+- **Confirmation:** no SAP call, no DB write, no deployment, no commit or push.
 
 ### 2026-12-09 15:30 IST — WarehouseClerk derivation: label-only ZMIB no longer grants the full role; evidence recorded; LT10 held for a business decision — PARTIAL locally; uncommitted
 
