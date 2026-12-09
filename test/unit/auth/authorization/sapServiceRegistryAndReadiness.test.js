@@ -237,6 +237,22 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     });
     expect(allowed).toMatchObject({ exact: true, enforceable: false, allowed: true, missingOData: [] });
 
+    const rfcOnly = evaluateRequestSapReadiness({
+      capServiceName: 'MaintenanceNotificationService',
+      operation: 'read',
+      event: 'getValueHelps',
+      heldGatewayServices: [],
+      heldRfcFunctions: [],
+      enforce: true
+    });
+    expect(rfcOnly).toMatchObject({
+      exact: true,
+      odata: [],
+      allowed: true,
+      missingExactRfc: ['RFC_READ_TABLE']
+    });
+    expect(rfcOnly.warnings[0]).toContain('SAP_RFC_AUTHORIZATION_REQUIRES_TRACE');
+
     const fallback = evaluateRequestSapReadiness({
       capServiceName: 'PurchaseOrderService',
       operation: 'read',
