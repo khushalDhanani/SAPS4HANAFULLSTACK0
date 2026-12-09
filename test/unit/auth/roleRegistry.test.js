@@ -109,14 +109,13 @@ describe('Unit: role registry is the one role identity', () => {
     expect(withImpliedRoles(['SecurityAdmin'])).toEqual(['SecurityAdmin']);
   });
 
-  test('config/role-map.json uses exact upper-case SAP role names and never maps to a role the SAP sync may not grant', () => {
+  test('config/role-map.json holds only explicit Viewer overrides of exact upper-case SAP role names (role audit step 1)', () => {
     const map = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/role-map.json'), 'utf8'));
+    expect(REGISTRY.Viewer.sapSync).toBe(true);
     for (const [agr, roles] of Object.entries(map)) {
       expect(agr).toBe(agr.trim().toUpperCase());
-      for (const role of roles) {
-        expect(REGISTRY[role]).toBeDefined();
-        expect([agr, role, REGISTRY[role].sapSync]).toEqual([agr, role, true]);
-      }
+      // Business roles come from SAP authorization data (sapCapabilityMatrix), never from a role name.
+      expect([agr, roles]).toEqual([agr, ['Viewer']]);
     }
   });
 

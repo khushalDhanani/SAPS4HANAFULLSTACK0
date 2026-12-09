@@ -10,7 +10,7 @@
  * A dimension is recorded only when DB rows exist for it:
  *   plants / warehouses: string[] -> the DB codes (upper-case) the user is limited to
  *   null / missing                -> no DB limit for that dimension ("*" row, Admin, or no rows)
- * DB scopes only narrow: they never widen what the legacy XSUAA / config/role-scope.json attributes allow.
+ * DB scopes only narrow: they never widen what the XSUAA / sign-in session attributes allow.
  */
 
 const contexts = new WeakMap();

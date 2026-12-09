@@ -25,14 +25,14 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': '1e2cec6601c2125cb1f70a1d674426a7b4585a94deb250a5a0f0f43ff3e27caf',
-  'srv/auth/permissions.json': '6c7679a385331104e998dd32090eabc49fca7466015b49447cb1e65444ad4fa8',
+  'srv/auth/permissions.json': 'ea550693ec7c0c14d533a2033ff0b130d5a547ad695da1450eb8f9c6b84519e5',
   'srv/auth/permissions.js': '2f4e8f7b6f23500a0c334a3381413f4f1c3f29b9c028d28d55fd8c8543100940',
-  'config/role-map.json': '71561241f9a267b8cd97b5135d621e0d2230f9298a8bdf7f148572e004b60e4d',
-  'config/role-scope.json': '65dc5dca03bc027f5c0af607bd5c2de1d9fe110ea957d9b91c00048c2f1ed6d6',
+  'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
+  'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
   'srv/auth/appUsers.js': '672cf6e7b01c1640344fc800dd818c29f5ac86e4e7bd04fff510ccb557554c44',
-  'srv/auth/sapRoleMapper.js': '54c7008098da5853f3baa06d62976c85dbd75c14c307cfaabcec33f8570f380e',
-  'srv/auth/scope.js': 'b2dfe0b5ea4a6fdc3a4c87f533ae36b933d64a4c68c218accea9a5383c8e8805',
-  'srv/auth/roleScope.js': '84637aa6360f083bc407f400c86661a2f9d371c12f1a6feac1cb870694b36191'
+  'srv/auth/sapRoleMapper.js': 'fff88c80fe3a38356330c387ee612851ce6d6b24153005397db56a3d16a9e620',
+  'srv/auth/scope.js': 'b13a51bf98edcee1702ccc1fe7eddea8c9252f982abe7c5b03301fc3c4ea1bcc',
+  'srv/auth/roleScope.js': '847d6af03cb2de79ac2151e616ed4ee628d669f3532f0584e25b40e2c8f483d1'
 };
 
 const SERVICE_REQUIRES_BASELINE = {

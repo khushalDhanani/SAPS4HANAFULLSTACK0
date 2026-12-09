@@ -1,15 +1,16 @@
 'use strict';
 
 /**
- * Plant / warehouse scope of SAP sign-in users from config/role-scope.json (audit item M7, 2026-12-04):
- * the file is valid, covers every SAP role of config/role-map.json, and a user's scope is the union of the scopes of
- * the SAP roles valid today ("*" = all), carried by the session into the user attributes the WM/LE scopes read.
+ * Plant / warehouse scope of SAP sign-in users. Since role audit step 1 (2026-12-09) sign-in derives it from the SAP
+ * authorization data of the user's roles (sapRoleMapper -> sapCapabilityMatrix), not from config/role-scope.json; the
+ * file only scopes the Viewer overrides of config/role-map.json for the SAP sync without AGR_1252 data. The scope is
+ * carried by the session into the user attributes the WM/LE scopes read.
  */
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { loadRoleScope, scopeOfRoles, isUnrestricted } = require('../../../srv/auth/roleScope');
+const { loadRoleScope, isUnrestricted } = require('../../../srv/auth/roleScope');
 const { fetchAndMapRolesDetailed } = require('../../../srv/auth/sapRoleMapper');
 const sapSessionStore = require('../../../srv/auth/sapSessionStore');
 const { sessionAttr } = require('../../../srv/auth/sessionCookie');
@@ -26,47 +27,16 @@ describe('config/role-scope.json (M7)', () => {
     expect(Object.keys(shipped).sort()).toEqual(Object.keys(roleMap).sort());
   });
 
-  test('holds the values decided on 2026-12-04', () => {
-    expect(shipped.ZWM_WM_ALL).toEqual({ plants: ['*'], warehouses: ['*'] });
-    expect(shipped.Z_SD_DISPATCH).toEqual({ plants: ['1120', '1130', '1600', '1610'], warehouses: ['W01', 'W02', 'W12', 'W13'] });
-    // Pinned to W01 (user, 2026-12-04, audit L4): its SAP $LGNUM is empty, and deriving from its 7 plants through the
-    // corrected T320 map would widen it to 6 warehouses.
-    expect(shipped.Z_SD_DISPATCH_ASCL.warehouses).toEqual(['W01']);
-    expect(shipped.Z_SALES_GROUP_L1.plants).toEqual(['*']);
-    expect(shipped.Z_PM_L2_MECH).toEqual({ plants: [], warehouses: [] });
-    // 2026-12-04, roles added after the AGR_1251 check: plants from their AGR_1252 org levels.
-    expect(shipped.Z_PM_GROUP_L1_8202).toEqual({ plants: ['1130'], warehouses: [] });
-    expect(shipped.ZSD_CREAMS).toEqual({ plants: ['1110', '1160'], warehouses: [] });
-    expect(shipped.ZPP_PMREQ).toEqual({ plants: [], warehouses: [] });
-  });
-
-  test('keeps Z_SD_DISPATCH_ASCL pinned to W01 through the authenticated session scope', () => {
-    const roleScope = scopeOfRoles(['Z_SD_DISPATCH_ASCL'], shipped);
-    expect(roleScope).toEqual({
-      plants: ['1110', '1120', '1130', '1600', '1610', '1640', '2100'],
-      warehouses: ['W01']
+  test('holds the scope of the two Viewer overrides only', () => {
+    expect(shipped).toEqual({
+      Z_WM_STOCK_ENGG: { plants: [], warehouses: ['W01', 'W04', 'W12', 'W13', 'W15'] },
+      Z_SAP_BR_SALES_MANAGER: { plants: [], warehouses: [] }
     });
-
-    const attr = sessionAttr({ username: 'ASCL', scope: roleScope });
-    expect(warehouseScope(nonAdmin(attr))).toEqual(['W01']);
   });
 });
 
 describe('roleScope', () => {
-  const scope = {
-    A: { plants: ['1120'], warehouses: ['W01'] },
-    B: { plants: ['1130', '1120'], warehouses: [] },
-    ALL: { plants: ['*'], warehouses: ['*'] }
-  };
-
-  test('the union of the listed roles, sorted; an unlisted role adds nothing', () => {
-    expect(scopeOfRoles(['A', 'B', 'SAP_ALL'], scope)).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'] });
-    expect(scopeOfRoles(['SAP_ALL'], scope)).toEqual({ plants: [], warehouses: [] });
-    expect(scopeOfRoles([], scope)).toEqual({ plants: [], warehouses: [] });
-  });
-
-  test('"*" wins over explicit codes', () => {
-    expect(scopeOfRoles(['A', 'ALL'], scope)).toEqual({ plants: ['*'], warehouses: ['*'] });
+  test('"*" is unrestricted', () => {
     expect(isUnrestricted(['1120', '*'])).toBe(true);
     expect(isUnrestricted(['1120'])).toBe(false);
   });
@@ -88,29 +58,41 @@ describe('roleScope', () => {
 
 describe('sign-in to request: the scope reaches plantScope and warehouseScope', () => {
   const ENV = { APP_DEFAULT_ROLES: 'Viewer' };
-  const roleMapFs = {
-    readFileSync: () => JSON.stringify({ Z_SD_DISPATCH: ['Viewer', 'WarehouseClerk'], Z_SD_DISPATCH_ASCL: ['Viewer', 'WarehouseClerk'], ZWM_WM_ALL: ['Viewer', 'WarehouseClerk'] })
+  const noRoleMap = { readFileSync: () => { const e = new Error('ENOENT'); e.code = 'ENOENT'; throw e; } };
+  // Test fixture, not real SAP data: WarehouseClerk authorization data with AGR_1252 plants 1120/1130 and LGNUM W01.
+  const reader = {
+    readRoleCapabilitiesViaRfc: async (names) => new Map(names.map((n) => [n, n === 'Z_FX_WM'
+      ? { entries: [{ object: 'L_LGNUM', auth: 'W1', field: 'LGNUM', low: 'W01', high: '' }, { object: 'V_LIKP_VST', auth: 'W2', field: 'ACTVT', low: '01', high: '' }], tcodes: ['HU02'] }
+      : { entries: [], tcodes: [] }])),
+    readRoleOrgScopesViaRfc: async (names) => new Map(names.map((n) => [n, n === 'Z_FX_WM' ? { plants: ['1120', '1130'], warehouses: [] } : { plants: [], warehouses: [] }]))
   };
 
   afterEach(async () => { await sapSessionStore.clearAll(); });
 
-  test('fetchAndMapRolesDetailed returns the scope of the valid mapped SAP roles', async () => {
-    const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_SD_DISPATCH' }, { name: 'ZSU53' }] });
-    const result = await fetchAndMapRolesDetailed('dispatcher', fetch, ENV, '/fake/role-map.json', roleMapFs);
-    expect(result.scope).toEqual({ plants: ['1120', '1130', '1600', '1610'], warehouses: ['W01', 'W02', 'W12', 'W13'] });
+  test('fetchAndMapRolesDetailed returns the scope of the derived roles', async () => {
+    const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_WM' }, { name: 'ZSU53' }] });
+    const result = await fetchAndMapRolesDetailed('dispatcher', fetch, ENV, '/fake/role-map.json', noRoleMap, reader);
+    expect(result.roles).toEqual(['WarehouseClerk']);
+    expect(result.scope).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'] });
   });
 
-  test('a user with no mapped SAP role gets the default roles and no scope', async () => {
+  test('a user with no derived role gets the default roles and no scope', async () => {
     const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'ZSU53' }] });
-    const result = await fetchAndMapRolesDetailed('nobody', fetch, ENV, '/fake/role-map.json', roleMapFs);
-    expect(result.scope).toEqual({ plants: [], warehouses: [] });
+    const result = await fetchAndMapRolesDetailed('nobody', fetch, ENV, '/fake/role-map.json', noRoleMap, reader);
+    expect(result).toEqual({ roles: ['Viewer'], validUntil: null, scope: { plants: [], warehouses: [] } });
   });
 
-  test('a missing scope file gives no scope (fail closed), roles unaffected', async () => {
-    const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'ZWM_WM_ALL' }] });
-    const result = await fetchAndMapRolesDetailed('clerk', fetch, { ...ENV, APP_ROLE_SCOPE_FILE: path.join(os.tmpdir(), 'no-such-role-scope.json') }, '/fake/role-map.json', roleMapFs);
-    expect(result.roles).toContain('WarehouseClerk');
-    expect(result.scope).toEqual({ plants: [], warehouses: [] });
+  test('sign-in ignores config/role-scope.json: a file granting "*" does not widen the derived scope', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'role-scope-'));
+    const file = path.join(dir, 'role-scope.json');
+    fs.writeFileSync(file, JSON.stringify({ Z_FX_WM: { plants: ['*'], warehouses: ['*'] } }));
+    try {
+      const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_WM' }] });
+      const result = await fetchAndMapRolesDetailed('clerk', fetch, { ...ENV, APP_ROLE_SCOPE_FILE: file }, '/fake/role-map.json', noRoleMap, reader);
+      expect(result.scope).toEqual({ plants: ['1120', '1130'], warehouses: ['W01'] });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('the session keeps the scope and the request user carries it as Plant / WarehouseNumber', () => {

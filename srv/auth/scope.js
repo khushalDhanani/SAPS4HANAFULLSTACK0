@@ -5,8 +5,8 @@
  * user's plants or warehouses goes through here; no other file reads the user's Plant or Warehouse attributes.
  *
  * The scope comes from the authenticated user, never from the browser: Admin is unrestricted; a SAP sign-in user
- * gets the Plant and WarehouseNumber attributes from config/role-scope.json (srv/auth/roleScope.js,
- * srv/auth/sessionCookie.js), a mock or XSUAA user from its own attributes. "*" means every plant or warehouse, as
+ * gets the Plant and WarehouseNumber attributes derived at sign-in from the SAP authorization data of their roles
+ * (srv/auth/sapRoleMapper.js, srv/auth/sessionCookie.js), a mock or XSUAA user from its own attributes. "*" means every plant or warehouse, as
  * SAP's own "*" authorization value. MM, SD and PM have no plant scope in the app; they rely on SAP's own checks.
  *
  * Database RoleScope / UserScope rows (srv/auth/dbScopeContext.js, recorded by capEnforcer before each handler)

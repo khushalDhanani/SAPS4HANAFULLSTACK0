@@ -29,11 +29,14 @@ Decided once SAP has accepted the user's own password, in this order:
 2. **Optional override**: an entry for the user in `APP_USER_ROLES` or `APP_USERS_FILE`. Both are empty by
    default and never required. Assigning `"Admin"` there grants Admin immediately on every request (and hot-reloads from `APP_USERS_FILE` without restart).
 3. **SAP roles**: the user's SAP roles are read with `BAPI_USER_GET_DETAIL` (`ACTIVITYGROUPS[].AGR_NAME`).
-   Only role assignments valid today (`FROM_DAT`/`TO_DAT`) count. `config/role-map.json` is the one mapping: it maps
-   exact SAP role names to application roles. There is no prefix or pattern matching (the former `ZAPP_<Role>` /
-   `APP_SAP_ROLE_PREFIX` convention was removed on 2026-12-04). All matches are combined. The file holds only role
-   names that exist in the connected SAP system. An empty file (`{}`) maps nothing.
-4. **Defaults**: when no SAP role matches, or the BAPI call fails or times out, the user gets only
+   Only role assignments valid today (`FROM_DAT`/`TO_DAT`) count. Since role audit step 1 (2026-12-09) the application
+   roles are **derived from the SAP authorization data** of those roles, never from their names: sign-in reads
+   `AGR_1251`, `AGR_TCODES`, `USOBHASH` and `AGR_1252` READ-ONLY through `SapAuthorizationReader` (the SAP sync's reader,
+   technical RFC user) and runs `sapCapabilityMatrix.deriveUserCapabilities`, the same function the SAP sync uses
+   (`srv/auth/sapRoleMapper.js`). The plant / warehouse scope of the session comes from the same derivation.
+   `config/role-map.json` holds only explicit Viewer overrides of exact SAP role names (`{"<SAP role>": ["Viewer"]}`;
+   any other entry is refused at load); an override applies only when that SAP role justifies no write role.
+4. **Defaults**: when nothing is derived, or the BAPI call or the authorization-data read fails or times out, the user gets only
    `APP_DEFAULT_ROLES` (never Admin or a governance role; the env examples leave it empty since the role audit of
    2026-12-08, so such a user has no business role). A warning with the user name is logged. It never falls back to
    more roles.
@@ -53,12 +56,14 @@ BTP role collection and template scopes. The same code is the CAP role (`@requir
   `SapLogsReader`) through `withImpliedRoles` in `srv/auth/permissions.js`. The BTP role templates of
   `SalesManager`, `WarehouseManager`, `SecurityAdmin` and `Admin` bundle other scopes; the registry declares them and
   the test proves each bundle adds no right the template's own role lacks.
-- **Two SAP translations (open decision D1).** In `database`/`hybrid` mode (self-hosted development default) app
-  roles come from the capability sync (`sapCapabilityMatrix.js`, AGR_1251/AGR_TCODES/AGR_1252); it reads only the
-  Viewer-only entries of `config/role-map.json`. In `mapped` mode (production default, including self-hosted
-  `NODE_ENV=production`) sign-in maps the exact names of `config/role-map.json`. The two can differ for one SAP role
-  (e.g. `Z_SALES_GROUP_L2`/`L3`: `SalesRepresentative` by name, `SalesManager` by capability in the local database).
-  Aligning them needs a READ-ONLY capability sync on the target system and a decision on the `mapped` default.
+- **One SAP translation (role audit step 1, 2026-12-09; closes D1).** Every mode derives app roles with
+  `sapCapabilityMatrix.deriveUserCapabilities` from SAP authorization data: the SAP sync for `database`/`hybrid` mode,
+  sign-in for `mapped` mode (production default). The same SAP role therefore gives the same app role in every mode;
+  `test/unit/auth/sapRoleMapper.test.js` proves sign-in and sync agree on the same SAP data. Before, `mapped` mode
+  mapped SAP role names through `config/role-map.json` and could differ (e.g. `Z_SALES_GROUP_L2`/`L3`:
+  `SalesRepresentative` by name, `SalesManager` by capability in the local database). The SAP sync's fallbacks that
+  have no authorization data (HTTP USERSERVICE opt-in, a reader without AGR_1251) still read `config/role-map.json`, so
+  they can grant nothing but its Viewer overrides.
 - **`WarehouseManager`** has the same rights as `WarehouseClerk` and is a retirement candidate; it is kept until the
   BTP role-collection assignments are known. **`SAPS4HANA_LogAuditor`** is the legacy name of the `SapLogsReader`
   role collection, kept so existing BTP assignments stay valid.
@@ -73,7 +78,12 @@ Application roles: see the registry; `MaintenanceViewer` reads maintenance order
 Step 3 needs RFC (SAP NW RFC SDK and `node-rfc`) in the running server. Without it every user without an
 override gets the default roles; see `docs/deployment/rfc-production-readiness.md`.
 
-## Current SAP role mapping (`config/role-map.json`, 2026-12-08)
+## Historical SAP role-name mapping (`config/role-map.json`, 2026-12-04 to 2026-12-08) — superseded 2026-12-09
+
+Kept for history. Since role audit step 1 (2026-12-09) business roles are derived from SAP authorization data, not
+from this table; `config/role-map.json` now holds only `Z_SAP_BR_SALES_MANAGER` and `Z_WM_STOCK_ENGG` → `Viewer`. The
+user decisions below to map named SAP roles to a business role (2026-12-04) no longer apply: whether a holder of
+those roles gets a business role now depends on the role's authorization values in SAP.
 
 | Application role | SAP roles that grant it | Module write access |
 | :--- | :--- | :--- |
@@ -183,9 +193,13 @@ Plant-scoped reads and writes (WM handling units, quarantine labels, LE deliveri
 user's `Plant` and `WarehouseNumber` attributes through one helper, `srv/auth/scope.js` (audit step 6, 2026-12-04;
 before, the rule lived in three WM files with copies in the LE code). No other backend file reads these attributes;
 `test/unit/auth/scopeOneHelper.test.js` fails if one does.
-For an SAP-mapped user they are set at sign-in from `config/role-scope.json`: the union, over the SAP roles valid
-today, of each role's `plants` and `warehouses`. `"*"` means every plant / warehouse. A role not in the file adds
-nothing; with no plant a non-Admin sees no plant-scoped data, and with plants but no warehouses the warehouses are
+Since role audit step 1 (2026-12-09) an SAP-mapped user's attributes are set at sign-in from the SAP authorization
+data of their roles: the union, over the derived app roles, of their `PLANT` and `WAREHOUSE` scopes (AGR_1252 org
+levels and the org values of the justifying AGR_1251 instances; `srv/auth/sapRoleMapper.js`). A derived role whose
+scope SAP leaves undefined is not granted. `config/role-scope.json` is no longer read at sign-in; it now scopes only the
+two Viewer overrides, for the SAP sync without AGR_1252 data. The paragraph and table below describe the file-based
+scope that applied until 2026-12-08 and are kept for history; the `Z_SD_DISPATCH_ASCL` W01 pin decided on 2026-12-04
+(audit L4) no longer applies at sign-in. `"*"` means every plant / warehouse; with no plant a non-Admin sees no plant-scoped data, and with plants but no warehouses the warehouses are
 derived from the plants (the app's plant-to-warehouse map). Admin is unrestricted. Users from `APP_USER_ROLES` /
 `APP_USERS_FILE` get no scope. `APP_ROLE_SCOPE_FILE=<path>` reads another file; a missing or invalid file gives no scope.
 

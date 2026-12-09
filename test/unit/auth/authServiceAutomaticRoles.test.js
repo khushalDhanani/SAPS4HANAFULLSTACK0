@@ -1,6 +1,6 @@
 'use strict';
 
-const { AuthServiceHandler, authAdapter, loginThrottle, resetAuthEnv } = require('./authServiceHelper');
+const { AuthServiceHandler, authAdapter, loginThrottle, resetAuthEnv, FIXTURE_SAP_ROLES, capabilityReaderFor } = require('./authServiceHelper');
 const util = require('../../../srv/auth/localTokenUtil');
 
 describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tokens', () => {
@@ -9,6 +9,8 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
 
     beforeEach(() => {
         service = new AuthServiceHandler();
+        // READ-ONLY SAP authorization data of the fixture SAP roles (sign-in derives the app roles from it).
+        service._capabilityReader = capabilityReaderFor(FIXTURE_SAP_ROLES);
         resetAuthEnv();
     });
 
@@ -32,11 +34,11 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
             delete process.env.APP_SAP_ROLE_PREFIX;
         });
 
-        it('an unlisted user gets the union of the role-map.json roles of their SAP roles, with no list configured', async () => {
+        it('an unlisted user gets the roles derived from the SAP authorization data of their SAP roles, with no list configured', async () => {
             sapAccepts();
-            // config/role-map.json: Z_SALES_GROUP_L1 -> SalesManager; ZWM_WM_ALL -> WarehouseClerk (no Viewer since audit F8).
-            // ZAPP_* names are not mapped by prefix any more.
-            sapRoles('SAP_BC_ENDUSER', 'Z_SALES_GROUP_L1', 'ZWM_WM_ALL', 'ZAPP_PURCHASINGMANAGER', 'ZAPP_NOT_A_ROLE');
+            // Z_FX_SALES / Z_FX_WM carry SalesManager / WarehouseClerk authorization data (test fixtures). Names grant
+            // nothing: neither ZAPP_* names nor a group-sounding name without authorization data.
+            sapRoles('SAP_BC_ENDUSER', 'Z_FX_SALES', 'Z_FX_WM', 'ZAPP_PURCHASINGMANAGER', 'ZAPP_NOT_A_ROLE', 'Z_SALES_GROUP_L1');
 
             const res = await login('JSMITH');
             expect(res.authenticated).toBe(true);
@@ -81,7 +83,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
 
         it('a ZAPP_Admin SAP role does not grant Admin', async () => {
             sapAccepts();
-            sapRoles('ZAPP_ADMIN', 'ZAPP_Admin', 'Z_SALES_GROUP_L1');
+            sapRoles('ZAPP_ADMIN', 'ZAPP_Admin', 'Z_FX_SALES');
 
             const res = await login('JSMITH');
             expect(roles(res)).toEqual(['SalesManager']);
@@ -93,7 +95,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
         it('Admin goes only to a user named in APP_ADMIN_USERS, on top of the SAP roles, and also when SAP cannot be asked', async () => {
             process.env.APP_ADMIN_USERS = 'boss, second_admin';
             sapAccepts();
-            sapRoles('Z_SALES_GROUP_L1');
+            sapRoles('Z_FX_SALES');
 
             expect(roles(await login('BOSS'))).toEqual(['SalesManager', 'Admin', 'SapLogsReader']);
             expect(roles(await login('JSMITH'))).toEqual(['SalesManager']);
@@ -179,14 +181,14 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
         });
     });
 
-    it('the token of an unlisted SAP user is accepted on later requests with the SAP-mapped roles', async () => {
+    it('the token of an unlisted SAP user is accepted on later requests with the SAP-derived roles', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
         jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValueOnce({
             authenticated: true, message: 'Authentication successful.', system: 'DS4 - Client 220'
         });
-        service._fetchDetail = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_SALES_GROUP_L1' }] });
+        service._fetchDetail = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_SALES' }] });
 
         const res = await service._handleLogin({ data: { username: 'JSMITH', password: 'valid-sap-password' } });
         expect(res.authenticated).toBe(true);

@@ -3,21 +3,29 @@
 /**
  * sapRoleMapper.js
  *
- * Maps a user's SAP PFCG activity-group names (AGR_NAME from BAPI_USER_GET_DETAIL ACTIVITYGROUPS)
- * to application roles.
+ * Derives a signing-in user's application roles from their SAP PFCG roles (AGR_NAME from BAPI_USER_GET_DETAIL
+ * ACTIVITYGROUPS).
  *
- * The one mapping is config/role-map.json: {"<SAP role name>": ["AppRole", ...]}, exact SAP role names only
- * (no prefix or pattern matching). It holds only role names that exist in the connected SAP system, never samples.
+ * One translator (role audit step 1, 2026-12-09): the app roles are derived from the SAP authorization data of the
+ * user's roles (AGR_1251 / AGR_TCODES / USOBHASH / AGR_1252, read READ-ONLY through SapAuthorizationReader) by
+ * srv/authorization/sapCapabilityMatrix.js deriveUserCapabilities, the same function the SAP sync uses. The same SAP
+ * role therefore gives the same app role at sign-in ('mapped' mode) and in the synchronised UserRole rows
+ * ('database' / 'hybrid' mode). SAP role names are never translated into business roles.
+ *
+ * config/role-map.json holds only explicit read-only overrides: {"<exact SAP role name>": ["Viewer"]}. The matrix
+ * applies such an override only when no write role was derived for that SAP role. loadRoleMap rejects any other
+ * entry, so no file can grant a business role by name.
  *
  * Rules enforced here:
- *   1. Result = union of all app roles mapped from the user's AGR_NAMEs that are valid today (FROM_DAT/TO_DAT).
- *   2. If no AGR_NAME matches, return APP_DEFAULT_ROLES (never empty, never Admin).
- *   3. Admin is NEVER granted through role-map.json. It is given only to the users named in APP_ADMIN_USERS
+ *   1. Result = the app roles derived from the user's SAP roles that are valid today (FROM_DAT/TO_DAT).
+ *   2. If nothing is derived, return APP_DEFAULT_ROLES (empty when unset; never Admin or a governance role).
+ *   3. Admin is NEVER derived from SAP. It is given only to the users named in APP_ADMIN_USERS
  *      or explicitly listed with Admin in APP_USER_ROLES / APP_USERS_FILE.
- *   4. If the BAPI call fails or times out, fall back to APP_DEFAULT_ROLES only.
+ *   4. If the BAPI call or the authorization-data read fails or times out, fall back to APP_DEFAULT_ROLES only.
  *      Never fail open to higher roles.
- *   5. The earliest end date (TO_DAT) of the mapped SAP roles is returned as validUntil, so a session built from
- *      them ends when one of them runs out (srv/auth/sessionCookie.js).
+ *   5. The earliest end date of the derived app roles is returned as validUntil, so a session built from them ends
+ *      when one of them runs out (srv/auth/sessionCookie.js). An app role lasts as long as its longest-valid
+ *      justifying SAP role (deriveUserCapabilities).
  *   6. All credentials are injected; none are logged.
  */
 
@@ -27,6 +35,9 @@ const { KNOWN_ROLES, NEVER_DEFAULT_ROLES, parseDefaultRoles, parseAdminUsers, ap
 const LOG = require('../common/logger')('auth');
 
 const DEFAULT_ROLE_MAP_PATH = path.resolve(__dirname, '../../config/role-map.json');
+
+/** The only app role config/role-map.json may name: an explicit read-only override of one SAP role. */
+const OVERRIDE_ROLE = 'Viewer';
 
 /**
  * Loads and validates optional config/role-map.json.
@@ -76,6 +87,13 @@ function loadRoleMap(mapPath = DEFAULT_ROLE_MAP_PATH, fsImpl = fs) {
         `allowed: ${KNOWN_ROLES.join(', ')}`
       );
     }
+    // Only explicit read-only overrides: business roles come from SAP authorization data, never from a role name.
+    if (appRoles.length !== 1 || appRoles[0] !== OVERRIDE_ROLE) {
+      throw new Error(
+        `role-map.json: '${agrName}' may only map to ["${OVERRIDE_ROLE}"] (explicit read-only override); ` +
+        'business roles are derived from SAP authorization data (srv/authorization/sapCapabilityMatrix.js)'
+      );
+    }
   }
 
   return parsed;
@@ -90,7 +108,9 @@ function mappedRolesOf(agr, map) {
 }
 
 /**
- * Maps an array of SAP AGR_NAMEs to app roles through role-map.json (exact names only).
+ * Maps an array of SAP AGR_NAMEs to app roles through role-map.json (exact names only). Sign-in does not use it; the
+ * SAP sync uses it only where SAP gives no authorization data (srv/authorization/userRoleSync.js fallbacks). A map
+ * loaded by loadRoleMap holds only Viewer overrides, so it can yield nothing but Viewer.
  *
  * Admin is never a result. Such an entry is logged and otherwise ignored; Admin comes from APP_ADMIN_USERS or an
  * explicit APP_USER_ROLES / APP_USERS_FILE entry only (appUsers.applyAdminRule).
@@ -181,21 +201,51 @@ function isSapDatePast(validUntil, referenceDate = new Date()) {
   return bound < _formatLocalSapDate(referenceDate);
 }
 
+/** Validity bounds of one BAPI ACTIVITYGROUPS entry in the shape deriveUserCapabilities reads. */
+function _assignmentOf(entry) {
+  if (typeof entry === 'string') return { name: entry.trim(), validFrom: '', validTo: '' };
+  return {
+    name: String((entry && entry.name) || '').trim(),
+    validFrom: String((entry.validFrom !== undefined ? entry.validFrom : entry.FROM_DAT) || '').trim(),
+    validTo: String((entry.validTo !== undefined ? entry.validTo : entry.TO_DAT) || '').trim()
+  };
+}
+
+/** Union of the PLANT and WAREHOUSE values of the derived role scopes ('*' collapses a dimension to every value). */
+function _sessionScopeOf(roleScopes) {
+  const plants = new Set();
+  const warehouses = new Set();
+  for (const s of roleScopes || []) {
+    if (s.dimension === 'PLANT') plants.add(s.code);
+    else if (s.dimension === 'WAREHOUSE') warehouses.add(s.code);
+  }
+  const collapse = (set) => (set.has('*') ? ['*'] : [...set].sort());
+  return { plants: collapse(plants), warehouses: collapse(warehouses) };
+}
+
 /**
  * The roles of a user whose own password SAP has accepted and who has no override entry, with the date they stop
- * being valid.
+ * being valid and their plant / warehouse scope.
  *
- * Reads the user's SAP PFCG roles via BAPI_USER_GET_DETAIL and maps them to app roles (mapRoles).
- * Falls back to parseDefaultRoles() (never Admin, never empty) when:
+ * Reads the user's SAP PFCG roles via BAPI_USER_GET_DETAIL, then the SAP authorization data of the roles valid today
+ * through `capabilityReader` (SapAuthorizationReader: AGR_1251 / AGR_TCODES / USOBHASH and AGR_1252, READ-ONLY), and
+ * derives the app roles with sapCapabilityMatrix.deriveUserCapabilities, exactly as the SAP sync does
+ * (srv/authorization/userRoleSync.js). config/role-map.json contributes its explicit Viewer overrides only.
+ *
+ * Falls back to parseDefaultRoles() (never Admin; empty when APP_DEFAULT_ROLES is unset) when:
  *   - The BAPI call throws for any reason, including a timeout (RfcClient) and RFC not being available.
- *   - No AGR_NAME in the response matched role-map.json.
- * Either case is logged as a warning that names the user. It never fails open to more roles.
+ *   - There is no capability reader, or reading the authorization data fails.
+ *   - No app role is derived from the user's SAP roles.
+ * Each case is logged as a warning that names the user. It never fails open to more roles.
  *
  * Admin is added last, and only for a user allowed by appUsers.applyAdminRule: it does not depend on the SAP role
  * lookup, so an administrator stays one while RFC is down.
  *
- * validUntil is the earliest TO_DAT (YYYYMMDD) of the SAP roles that produced the result, or null when none of
- * them ends. The session built from these roles ends after that day.
+ * validUntil is the earliest end date (YYYYMMDD) of the derived app roles, or null when none of them ends. The
+ * session built from these roles ends after that day.
+ *
+ * scope is the union of the PLANT and WAREHOUSE scopes of the derived roles (AGR_1252 org levels and the org values
+ * of the justifying AGR_1251 instances); a role whose scope SAP does not define is not derived (fail closed).
  *
  * Never throws.
  *
@@ -204,78 +254,93 @@ function isSapDatePast(validUntil, referenceDate = new Date()) {
  * @param {NodeJS.ProcessEnv} [env]
  * @param {string} [mapPath]         - path override for tests
  * @param {object} [fsImpl]          - injectable fs for tests
- * @returns {Promise<{roles: string[], validUntil: string|null}>}
+ * @param {{readRoleCapabilitiesViaRfc: Function, readRoleOrgScopesViaRfc: Function}|null} [capabilityReader]
+ * @returns {Promise<{roles: string[], validUntil: string|null, scope: {plants: string[], warehouses: string[]}}>}
  */
-async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env, mapPath, fsImpl) {
+async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env, mapPath, fsImpl, capabilityReader = null) {
+  const user = String(username).toLowerCase();
   const fallback = () => ({ roles: applyAdminRule(username, parseDefaultRoles(env), env), validUntil: null, scope: { plants: [], warehouses: [] } });
   let roleMap = null;
   try {
     const effectivePath = mapPath || env.ROLE_MAP_PATH || env.APP_ROLE_MAP_FILE || DEFAULT_ROLE_MAP_PATH;
     roleMap = module.exports.loadRoleMap(effectivePath, fsImpl);
   } catch (e) {
-    LOG.warn(`role-map.json could not be loaded: ${e.message}; no SAP role is mapped`);
+    LOG.warn(`role-map.json could not be loaded: ${e.message}; no Viewer override applies`);
   }
 
   // Call the BAPI. Any error (RFC not configured, BAPI error, timeout) -> safe fallback.
   let detail;
   try {
     if (typeof fetchDetail !== 'function') {
-      LOG.warn(
-        `SAP roles of '${String(username).toLowerCase()}' could not be read (RFC is not available); ` +
-        'using APP_DEFAULT_ROLES'
-      );
+      LOG.warn(`SAP roles of '${user}' could not be read (RFC is not available); using APP_DEFAULT_ROLES`);
       return fallback();
     }
     detail = await fetchDetail(username);
   } catch (e) {
-    LOG.warn(
-      `BAPI_USER_GET_DETAIL for '${String(username).toLowerCase()}' failed: ${e.message}; ` +
-      'falling back to APP_DEFAULT_ROLES'
-    );
+    LOG.warn(`BAPI_USER_GET_DETAIL for '${user}' failed: ${e.message}; falling back to APP_DEFAULT_ROLES`);
     return fallback();
   }
 
-  const validEntries = ((detail && detail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
-  const nameOf = (r) => String((typeof r === 'string' ? r : r && r.name) || '').trim();
-  const agrNames = validEntries.map(nameOf).filter(Boolean);
-  const mapped = mapRoles(username, agrNames, roleMap);
+  const validEntries = ((detail && detail.roles) || [])
+    .filter((r) => isRoleAssignmentValidToday(r))
+    .map(_assignmentOf)
+    .filter((e) => e.name);
+  const agrNames = validEntries.map((e) => e.name.toUpperCase());
+  if (agrNames.length === 0) {
+    LOG.warn(`'${user}' holds no SAP role valid today; using APP_DEFAULT_ROLES`);
+    return fallback();
+  }
 
-  if (!mapped) {
-    LOG.warn(
-      `No SAP role matched role-map.json for '${String(username).toLowerCase()}' ` +
-      `(${agrNames.length} SAP role(s) checked); using APP_DEFAULT_ROLES`
-    );
+  const reader = capabilityReader;
+  if (!reader || typeof reader.readRoleCapabilitiesViaRfc !== 'function' || typeof reader.readRoleOrgScopesViaRfc !== 'function') {
+    LOG.warn(`SAP authorization data of '${user}' could not be read (no capability reader); using APP_DEFAULT_ROLES`);
+    return fallback();
+  }
+
+  let derived;
+  try {
+    // READ-ONLY table reads under the technical RFC user, the same reads as the SAP sync.
+    const capabilityMap = await reader.readRoleCapabilitiesViaRfc(agrNames);
+    const agrScopeMap = await reader.readRoleOrgScopesViaRfc(agrNames);
+    const { deriveUserCapabilities } = require('../authorization/sapCapabilityMatrix');
+    derived = deriveUserCapabilities({
+      validEntries,
+      capabilityMap,
+      agrScopeMap,
+      roleMap,
+      hasCapabilityReader: true,
+      requireSServiceForSync: String(env.SAP_REQUIRE_S_SERVICE_FOR_SYNC || '').trim().toLowerCase() === 'enforce'
+    });
+  } catch (e) {
+    LOG.warn(`SAP authorization data of '${user}' could not be read: ${e.message}; using APP_DEFAULT_ROLES`);
+    return fallback();
+  }
+
+  if (derived.warnings && derived.warnings.length) {
+    LOG.warn(`SAP role derivation for '${user}': ${derived.warnings.join('; ')}`);
+  }
+  const roles = derived.roles.map((r) => r.roleCode);
+  if (roles.length === 0) {
+    LOG.warn(`No app role derived from the SAP authorization data of '${user}' (${agrNames.length} SAP role(s) checked); using APP_DEFAULT_ROLES`);
     return fallback();
   }
 
   let validUntil = null;
-  for (const entry of validEntries) {
-    if (typeof entry === 'string' || !mappedRolesOf(nameOf(entry), roleMap || {})) continue;
-    const to = _normalizeSapDateBound(entry.validTo !== undefined ? entry.validTo : entry.TO_DAT);
+  for (const r of derived.roles) {
+    const to = _normalizeSapDateBound(r.validToYmd);
     if (to && to !== 'INVALID' && (!validUntil || to < validUntil)) validUntil = to;
   }
 
-  LOG.info(
-    `Mapped SAP roles for '${String(username).toLowerCase()}': [${mapped.join(', ')}] ` +
-    `(from ${agrNames.length} SAP role(s))`
-  );
-  // Plant / warehouse scope from config/role-scope.json (M7). A missing or broken file gives no scope (fail closed).
-  let scope = { plants: [], warehouses: [] };
-  try {
-    const { loadRoleScope, scopeOfRoles } = require('./roleScope');
-    scope = scopeOfRoles(agrNames, loadRoleScope(env.APP_ROLE_SCOPE_FILE || undefined));
-  } catch (e) {
-    LOG.warn(`role-scope.json could not be loaded: ${e.message}; no plant or warehouse scope`);
-  }
-  return { roles: applyAdminRule(username, mapped, env), validUntil, scope };
+  LOG.info(`Derived app roles for '${user}': [${roles.join(', ')}] (${derived.summary || `from ${agrNames.length} SAP role(s)`})`);
+  return { roles: applyAdminRule(username, roles, env), validUntil, scope: _sessionScopeOf(derived.roleScopes) };
 }
 
 /**
- * The roles only (see fetchAndMapRolesDetailed). Resolves with the mapped roles, or APP_DEFAULT_ROLES when nothing maps
- * (empty when APP_DEFAULT_ROLES is unset).
+ * The roles only (see fetchAndMapRolesDetailed). Resolves with the derived roles, or APP_DEFAULT_ROLES when nothing
+ * is derived (empty when APP_DEFAULT_ROLES is unset).
  */
-async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPath, fsImpl) {
-  return (await fetchAndMapRolesDetailed(username, fetchDetail, env, mapPath, fsImpl)).roles;
+async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPath, fsImpl, capabilityReader = null) {
+  return (await fetchAndMapRolesDetailed(username, fetchDetail, env, mapPath, fsImpl, capabilityReader)).roles;
 }
 
 /**
@@ -298,6 +363,22 @@ function createRfcFetchDetail(env = process.env) {
   return (username) => rfc.session((call) => readUserDetail(call, username), { allowSystemCredentials: true });
 }
 
+/**
+ * Creates the reader of SAP role authorization data used at sign-in: the SAP sync's SapAuthorizationReader
+ * (srv/integration/s4hana/admin), READ-ONLY. Returns null when RFC is not available; sign-in then falls back to
+ * APP_DEFAULT_ROLES.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {object|null}
+ */
+function createRfcCapabilityReader(env = process.env) {
+  const { RfcClient } = require('../integration/s4hana/RfcClient');
+  const rfc = new RfcClient(env);
+  if (!rfc.isAvailable()) return null;
+  const { SapAuthorizationReader } = require('../integration/s4hana/admin/SapAuthorizationReader');
+  return new SapAuthorizationReader({ rfcClient: rfc });
+}
+
 module.exports = {
   loadRoleMap,
   mapRoles,
@@ -306,5 +387,6 @@ module.exports = {
   fetchAndMapRolesDetailed,
   isSapDatePast,
   createRfcFetchDetail,
+  createRfcCapabilityReader,
   isRoleAssignmentValidToday,
 };

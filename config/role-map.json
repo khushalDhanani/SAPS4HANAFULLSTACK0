@@ -1,26 +1,4 @@
 {
-  "Z_SALES_GROUP_L1": ["SalesManager"],
-  "Z_SALES_GROUP_L2": ["SalesRepresentative"],
-  "Z_SALES_GROUP_L3": ["SalesRepresentative"],
   "Z_SAP_BR_SALES_MANAGER": ["Viewer"],
-  "ZSD_CREAMS": ["SalesRepresentativeNoBilling"],
-  "Z_PURCHASE_GROUP_L1": ["PurchasingManager"],
-  "Z_PURCHASE_GROUP_L1_101_HOD": ["PurchasingManager"],
-  "Z_PURCHASE_GROUP_L2": ["PurchasingManager"],
-  "Z_PURCHASE_GROUP_L3": ["PurchasingManager"],
-  "ZWM_WM_ALL": ["WarehouseClerk"],
-  "Z_WM_STOCK_ENGG": ["Viewer"],
-  "Z_SD_DISPATCH": ["WarehouseClerk"],
-  "Z_SD_DISPATCH_ASCL": ["WarehouseClerk"],
-  "Z_F1511A": ["MaintenanceUser"],
-  "Z_PLANT_MAINTENANCE_GROUP_L2": ["MaintenanceUser"],
-  "Z_PM_L2_MECH": ["MaintenanceUser"],
-  "Z_PLANT_MAINTENANCE_GROUP_L3": ["MaintenanceUser"],
-  "Z_PM_GROUP_L1_8202": ["MaintenanceUser"],
-  "Z_PM_GROUP_L1_8203": ["MaintenanceUser"],
-  "Z_PM_GROUP_L1_ASCL": ["MaintenanceUser"],
-  "Z_PM_GROUP_L1_HW": ["MaintenanceUser"],
-  "Z_PM_GROUP_L1_PANOLI": ["MaintenanceUser"],
-  "Z_PM_L1_MNG": ["MaintenanceUser"],
-  "ZPP_PMREQ": ["MaintenanceUser"]
+  "Z_WM_STOCK_ENGG": ["Viewer"]
 }

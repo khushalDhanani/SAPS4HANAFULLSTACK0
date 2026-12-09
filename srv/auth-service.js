@@ -11,7 +11,8 @@ const {
 const {
   isRoleAssignmentValidToday,
   fetchAndMapRolesDetailed,
-  createRfcFetchDetail
+  createRfcFetchDetail,
+  createRfcCapabilityReader
 } = require("./auth/sapRoleMapper");
 const { userRoleAssignmentsEnforced, prepareAuthorizationDatabase } = require("./auth/authorization/capEnforcer");
 const { getSharedAuthorizationCache } = require("./auth/authorization/authorizationCache");
@@ -86,6 +87,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
   async init() {
     for (const sWarning of AuthServiceHandler.startupWarnings(process.env)) LOG.warn(sWarning);
     this._fetchDetail = createRfcFetchDetail(process.env);
+    // SAP authorization data of the user's roles (READ-ONLY), from which sign-in derives the app roles.
+    this._capabilityReader = this._fetchDetail ? createRfcCapabilityReader(process.env) : null;
     // PM notification types the user may create, checked in SAP at sign-in (MaintenanceUser only).
     this._fetchNotificationTypes = (sUser) => {
       const MaintenanceNotificationAdapter = require("./integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter");
@@ -256,7 +259,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     // that, so the per-request check (localTokenUtil.verifyToken) takes the roles from the token.
     let roleSource;
     let sRolesValidUntil = null;
-    // Plant / warehouse scope of an SAP-mapped user (config/role-scope.json, M7); none for a listed user.
+    // Plant / warehouse scope derived from the SAP authorization data of an SAP-mapped user; none for a listed user.
     let oScope = null;
     let sapDetail = null;
     let sapLookupSucceeded = false;
@@ -285,8 +288,9 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       // Role resolution once SAP has accepted the user's own password (docs/architecture/sign-in-and-roles.md):
       //   1. Admin only for a user named in APP_ADMIN_USERS;
       //   2. an override entry in APP_USER_ROLES / APP_USERS_FILE, when there is one;
-      //   3. otherwise the user's SAP roles, mapped by exact name through config/role-map.json ('mapped' mode only;
-      //      database/hybrid mode replaces these roles with the SAP_SYNC rows below);
+      //   3. otherwise the app roles derived from the SAP authorization data of the user's SAP roles
+      //      (sapCapabilityMatrix, the same derivation as the SAP sync; 'mapped' mode only — database/hybrid mode
+      //      replaces these roles with the SAP_SYNC rows below);
       //   4. otherwise, or when SAP cannot be asked, APP_DEFAULT_ROLES.
       // A known user (any list, APP_ADMIN_USERS) may sign in whatever APP_ALLOW_ANY_SAP_USER says.
       devRoles = resolveAppUser(sUser, cds.env?.requires?.auth);
@@ -303,8 +307,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           if (!status || status === 401 || status === 403) loginThrottle.recordFailure(sUser, sClientIp);
           return { authenticated: false, message: authResult.message || "Invalid username or password." };
         }
-        // SAP accepted the user; map roles via BAPI_USER_GET_DETAIL or fall back to default
-        ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env));
+        // SAP accepted the user; derive roles from the SAP authorization data of their SAP roles, or fall back to default
+        ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader));
         roleSource = localTokenUtil.ROLE_SOURCE_SAP;
         LOG.info(`login: ${sUserLower} not in explicit user source; roles assigned via SAP mapping / defaults`);
       } else if (bIsLocalDevPass) {
@@ -329,14 +333,14 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
             devRoles = explicit;
             // When DB UserRole enforcement is active, also read SAP PFCG roles once to sync non-privileged SAP_SYNC rows.
             if (userRoleAssignmentsEnforced() && capturingFetchDetail) {
-              const sapMapped = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env);
+              const sapMapped = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader);
               if (sapMapped && sapMapped.roles) {
                 devRoles = [...new Set([...explicit, ...sapMapped.roles])];
               }
             }
           } else {
             // Listed user without explicit APP_USER_ROLES / APP_USERS_FILE override: map from SAP!
-            ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env));
+            ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader));
             roleSource = localTokenUtil.ROLE_SOURCE_SAP;
           }
         }

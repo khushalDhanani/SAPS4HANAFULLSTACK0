@@ -204,13 +204,25 @@ describe('srv/authorization/userRoleSync', () => {
       ]),
       deltaRows: [
         { username: 'LOCK_ME', uflag: 64, lockedAt: '20261208120000', historyKey: '["220","LOCK_ME","ADM","","SU01"]' }
-      ]
+      ],
+      // Test fixture (not real SAP data): the authorization data that justifies WarehouseClerk for Z_SD_DISPATCH.
+      // Business roles come only from such data (role audit step 1); role-map.json can no longer grant them by name.
+      capabilities: new Map([
+        ['Z_SD_DISPATCH', {
+          entries: [
+            { object: 'L_LGNUM', auth: 'A1', field: 'LGNUM', low: 'W01', high: '' },
+            { object: 'V_LIKP_VST', auth: 'A2', field: 'ACTVT', low: '01', high: '' }
+          ],
+          tcodes: ['HU02']
+        }]
+      ])
     };
 
     const reader = {
       isRfcAvailable: () => true,
       readAllUsersViaRfc: async () => sapState.users,
       readUserRolesViaRfc: async () => sapState.roles,
+      readRoleCapabilitiesViaRfc: async (names) => new Map(names.map((n) => [n, sapState.capabilities.get(n) || { entries: [], tcodes: [] }])),
       readRoleOrgScopesViaRfc: async () => sapState.orgScopes,
       readUserMasterDeltaViaRfc: async () => sapState.deltaRows
     };
@@ -315,7 +327,10 @@ describe('srv/authorization/userRoleSync', () => {
       isRfcAvailable: () => false,
       readAllUsersAndRolesViaHttp: async () => ({
         users: [{ username: 'HTTP_USER', fullName: 'Http User', userType: '', uflag: 0, isLocked: false, validFrom: '', validTo: '', lifecycleVerified: false }],
-        rolesByUser: new Map([['HTTP_USER', [{ name: 'Z_PURCHASE_GROUP_L1', validFrom: '20260101', validTo: '99991231' }]]])
+        rolesByUser: new Map([['HTTP_USER', [
+          { name: 'Z_PURCHASE_GROUP_L1', validFrom: '20260101', validTo: '99991231' },
+          { name: 'Z_WM_STOCK_ENGG', validFrom: '20260101', validTo: '99991231' }
+        ]]])
       })
     };
     const recovered = await runSyncCycle({
@@ -331,7 +346,8 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual([]);
     expect((await readSapUserDirectoryEntry(db, 'HTTP_USER')).directoryStatus).toBe('HTTP_PARTIAL');
 
-    // Name-based HTTP grants only with an explicit non-production opt-in.
+    // Name-based HTTP grants only with an explicit non-production opt-in, and then only the explicit Viewer overrides of
+    // config/role-map.json: a business role is never granted by SAP role name (role audit step 1, 2026-12-09).
     const optedIn = await runSyncCycle({
       db,
       reader: httpReader,
@@ -340,7 +356,7 @@ describe('srv/authorization/userRoleSync', () => {
       respectBackoff: false
     });
     expect(optedIn.ok).toBe(true);
-    expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual(['PurchasingManager']);
+    expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual(['Viewer']);
   });
 
   test('syncSapScopesToUserScopes writes and revokes SAP_SYNC scopes cleanly', async () => {

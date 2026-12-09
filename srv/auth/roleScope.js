@@ -1,17 +1,14 @@
 'use strict';
 
 /**
- * Plant and warehouse scope of a user who signs in with SAP, from config/role-scope.json (audit item M7).
+ * Plant and warehouse scope of the explicit Viewer overrides of config/role-map.json, from config/role-scope.json
+ * (audit item M7).
  *
- * The file names, per SAP role, the plants (WERKS) and warehouse numbers (LGNUM) its holders may see in the plant- and
- * warehouse-scoped screens (srv/auth/scope.js). "*" means every
- * plant or warehouse, as in SAP. A user's scope is the union over the SAP roles valid today; a role that is not in the
- * file adds nothing, so a user with no listed role has no plant or warehouse (fail closed). Admin is unrestricted
- * regardless (plantScope / warehouseScope).
- *
- * The values were seeded on 2026-12-04 from the roles' organizational levels (AGR_1252) and authorization values
- * (AGR_1251), read READ-ONLY; see docs/architecture/sign-in-and-roles.md. A change to a role's org levels in SAP needs
- * the file updated.
+ * Sign-in no longer reads this file: since role audit step 1 (2026-12-09) a signing-in user's roles and scope are
+ * derived from the SAP authorization data of their roles (srv/auth/sapRoleMapper.js, sapCapabilityMatrix.js). The
+ * file is read only by the SAP sync where SAP gives no AGR_1252 data (srv/authorization/userRoleSync.js snapshot
+ * scopes), and then only for the SAP roles of role-map.json. "*" means every plant or warehouse, as in SAP; an empty
+ * list grants none (fail closed).
  */
 
 const fs = require('fs');
@@ -69,29 +66,9 @@ function loadRoleScope(scopePath = DEFAULT_ROLE_SCOPE_PATH, fsImpl = fs) {
   return result;
 }
 
-/**
- * The union of the scopes of the given SAP roles. A "*" collapses that list to ["*"].
- *
- * @param {string[]} sapRoles - SAP role names valid today
- * @param {object} roleScope - result of loadRoleScope
- * @returns {{plants: string[], warehouses: string[]}}
- */
-function scopeOfRoles(sapRoles, roleScope) {
-  const plants = new Set();
-  const warehouses = new Set();
-  for (const name of sapRoles || []) {
-    const entry = roleScope && roleScope[String(name).trim().toUpperCase()];
-    if (!entry) continue;
-    entry.plants.forEach((p) => plants.add(p));
-    entry.warehouses.forEach((w) => warehouses.add(w));
-  }
-  const collapse = (set) => (set.has(ALL) ? [ALL] : [...set].sort());
-  return { plants: collapse(plants), warehouses: collapse(warehouses) };
-}
-
 /** True when a scope attribute (Plant / WarehouseNumber) grants every value. */
 function isUnrestricted(attr) {
   return [].concat(attr || []).some((v) => String(v).trim() === ALL);
 }
 
-module.exports = { DEFAULT_ROLE_SCOPE_PATH, ALL, loadRoleScope, scopeOfRoles, isUnrestricted };
+module.exports = { DEFAULT_ROLE_SCOPE_PATH, ALL, loadRoleScope, isUnrestricted };

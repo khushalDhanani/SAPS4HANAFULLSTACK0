@@ -127,7 +127,7 @@ class SapSessionStore {
       roles: Array.isArray(roles) ? [...roles] : [],
       roleSource: String(roleSource || ''),
       rolesValidUntil: rolesValidUntil ? String(rolesValidUntil) : null,
-      // Plant / warehouse scope fixed at sign-in (config/role-scope.json); null = none recorded.
+      // Plant / warehouse scope fixed at sign-in (derived from SAP authorization data); null = none recorded.
       scope: scope && typeof scope === 'object'
         ? { plants: [].concat(scope.plants || []).map(String), warehouses: [].concat(scope.warehouses || []).map(String) }
         : null,
