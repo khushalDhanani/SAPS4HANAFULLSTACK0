@@ -35,6 +35,7 @@ const { resolveDbScope } = require('./scopeResolver');
 const { withImpliedRoles } = require('../permissions');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
+const { evaluateRequestSapReadiness } = require('../../integration/s4hana/sapServiceRegistry');
 
 const NS = 'saps4hana.authorization';
 const ROOT_DIR = path.resolve(__dirname, '../../..');
@@ -70,6 +71,32 @@ function userRoleAssignmentsEnforced(env = process.env) {
 
 function _withImpliedRoles(roles) {
   return withImpliedRoles(roles).sort();
+}
+
+function _readinessMode(env = process.env) {
+  const value = String(env.SAP_READINESS_ENFORCEMENT || 'warn').trim().toLowerCase();
+  return ['off', 'warn', 'enforce'].includes(value) ? value : 'warn';
+}
+
+function _parseStringArray(value) {
+  if (Array.isArray(value)) return value.map((v) => String(v || '').trim().toUpperCase()).filter(Boolean);
+  if (typeof value !== 'string' || !value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map((v) => String(v || '').trim().toUpperCase()).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function _isVerifiedServiceSnapshotFresh(dirRow, now = Date.now(), env = process.env) {
+  if (!dirRow || !(dirRow.serviceAuthScanned === true || dirRow.serviceAuthScanned === 1 || String(dirRow.serviceAuthScanned).toLowerCase() === 'true')) {
+    return false;
+  }
+  const scannedAt = Date.parse(dirRow.serviceAuthScannedAt || '');
+  const maxAge = Number.parseInt(env.SAP_READINESS_MAX_AGE_MS, 10);
+  const maxAgeMs = Number.isFinite(maxAge) && maxAge > 0 ? maxAge : 24 * 60 * 60 * 1000;
+  return Number.isFinite(scannedAt) && scannedAt <= now && (now - scannedAt) <= maxAgeMs;
 }
 
 /**
@@ -623,8 +650,9 @@ async function _resolveCallerRoles({ req, readers, cache }) {
     : null;
   const resolvedIdentity = effectivePrincipal ? { ...identity, principalId: effectivePrincipal } : identity;
   const resolved = resolvedIdentity.principalStatus === 'RESOLVED' && resolvedIdentity.principalId;
+  let dirRow = null;
   if (resolved) {
-    const dirRow = await readers.readSapUserDirectory(resolvedIdentity.principalId);
+    dirRow = await readers.readSapUserDirectory(resolvedIdentity.principalId);
     if (isSapUserLifecycleBlocked(dirRow)) {
       return { roles: [], blocked: true, dirRow, identity: resolvedIdentity, roleSource };
     }
@@ -641,7 +669,7 @@ async function _resolveCallerRoles({ req, readers, cache }) {
       }
     }
   }
-  return { roles: [...new Set(roles || [])], blocked: false, identity: resolvedIdentity, roleSource };
+  return { roles: [...new Set(roles || [])], blocked: false, dirRow, identity: resolvedIdentity, roleSource };
 }
 
 /**
@@ -736,7 +764,42 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
     operation,
     scopeRequests
   });
-  return evaluation && evaluation.allowed ? { ...evaluation, dbScope } : evaluation;
+  if (!evaluation || !evaluation.allowed) return evaluation;
+
+  const readinessMode = _readinessMode();
+  if (readinessMode !== 'off') {
+    if (!_isVerifiedServiceSnapshotFresh(caller.dirRow)) {
+      LOG.warn(
+        `SAP service readiness is unknown for user=${resolvedIdentity.runtimeIdentity || resolvedIdentity.principalId || 'unknown'}; ` +
+        'no fresh verified SAP capability snapshot is available. SAP remains authoritative.'
+      );
+    } else {
+      const readiness = evaluateRequestSapReadiness({
+        capServiceName: serviceName,
+        operation,
+        event: req && req.event,
+        heldGatewayServices: _parseStringArray(caller.dirRow.gatewayServices),
+        heldRfcFunctions: _parseStringArray(caller.dirRow.rfcFunctions),
+        enforce: readinessMode === 'enforce'
+      });
+      if (readiness.warnings.length) {
+        LOG.warn(
+          `SAP service readiness ${readinessMode} for user=${resolvedIdentity.runtimeIdentity || resolvedIdentity.principalId || 'unknown'} ` +
+          `service=${serviceName} action=${req && req.event || 'unknown'}: ${readiness.warnings.join('; ')}`
+        );
+      }
+      if (readinessMode === 'enforce' && readiness.exact && readiness.enforceable && !readiness.allowed) {
+        return {
+          allowed: false,
+          evaluationStatus: EVALUATION_STATUS.DENIED_RIGHT,
+          reason: 'SAP_SERVICE_NOT_READY',
+          identity: resolvedIdentity,
+          sapReadiness: readiness
+        };
+      }
+    }
+  }
+  return { ...evaluation, dbScope };
 }
 
 /**
@@ -816,9 +879,11 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
     if (evaluation.evaluationStatus === EVALUATION_STATUS.UNAUTHENTICATED) {
       return _rejectCapOrExpress(req, null, 401, 'Unauthorized');
     }
-    const message = evaluation.evaluationStatus === EVALUATION_STATUS.DENIED_SCOPE
-      ? 'Access denied by authorization scope'
-      : 'Forbidden';
+    const message = evaluation.reason === 'SAP_SERVICE_NOT_READY'
+      ? 'SAP service authorization is missing from the latest verified SAP role snapshot. Contact SAP Basis.'
+      : (evaluation.evaluationStatus === EVALUATION_STATUS.DENIED_SCOPE
+        ? 'Access denied by authorization scope'
+        : 'Forbidden');
     LOG.warn(
       `capEnforcer denied ${target.resource} (${target.operation}) for user=${evaluation.identity?.runtimeIdentity || 'unknown'} ` +
       `status=${evaluation.evaluationStatus} reason=${evaluation.reason}`
@@ -1095,6 +1160,9 @@ module.exports = {
   ROLE_SOURCE,
   effectiveRoleSource,
   userRoleAssignmentsEnforced,
+  _readinessMode,
+  _parseStringArray,
+  _isVerifiedServiceSnapshotFresh,
   prepareAuthorizationDatabase,
   applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,
