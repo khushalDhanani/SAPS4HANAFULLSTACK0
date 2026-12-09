@@ -12,7 +12,8 @@
  *      `BusinessAdmin`, `SapLogsReader`) or bypasses from SAP roles or profiles (`SAP_ALL`). A full wildcard
  *      transaction or service (`S_TCODE TCD='*'`, `S_SERVICE SRV_NAME='*'`) is not evidence of an app entry point, so
  *      an SAP_ALL-style role derives a business role only through explicit transactions / services (2026-12-09).
- *   2. Never grants blanket `Viewer` fallback to unmapped roles.
+ *   2. Never grants blanket `Viewer` fallback to unmapped roles, nor an explicit-grant-only role
+ *      (`EXPLICIT_GRANT_ONLY_ROLES`: `WarehouseManager`, 2026-12-09).
  *   3. Binds organizational scopes strictly per derived CAP role (F4) — never flattening `*` across modules.
  *   4. Uses exact authorization instance (`OBJECT` + `AUTH`) evaluation so `ACTVT` from one auth instance
  *      cannot combine with unrelated fields from another instance.
@@ -30,6 +31,12 @@
 const { ALL } = require('../auth/roleScope');
 const { evaluateUserSapReadiness } = require('../integration/s4hana/sapServiceRegistry');
 
+/**
+ * Business roles granted only explicitly, never derived from SAP data (permissions.json "sapSync": false).
+ * WarehouseManager: same rights as WarehouseClerk, retirement candidate (role audit step 4, 2026-12-09).
+ */
+const EXPLICIT_GRANT_ONLY_ROLES = new Set(['WarehouseManager']);
+
 const PRIVILEGED_NON_SYNC_ROLES = new Set([
   'Admin',
   'SecurityAdmin',
@@ -43,7 +50,6 @@ const ROLE_SCOPE_DIMENSIONS = Object.freeze({
   SalesManager: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
   SalesRepresentative: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
   SalesRepresentativeNoBilling: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
-  WarehouseManager: Object.freeze(['PLANT', 'WAREHOUSE', 'SHIPPING_POINT']),
   WarehouseClerk: Object.freeze(['PLANT', 'WAREHOUSE', 'SHIPPING_POINT']),
   MaintenanceUser: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
   MaintenanceViewer: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
@@ -78,7 +84,6 @@ const JUSTIFYING_OBJECTS = Object.freeze({
     ['V_VBAK_VKO', ['01', '02']], ['V_VBAK_AAT', ['01', '02']], ['V_VBRK_VKO', ['01', '02']], ['V_VBRK_FKA', ['01', '02']]
   ]),
   SalesRepresentativeNoBilling: Object.freeze([['V_VBAK_VKO', ['01', '02']], ['V_VBAK_AAT', ['01', '02']]]),
-  WarehouseManager: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02', '06']]]),
   WarehouseClerk: Object.freeze([['L_LGNUM', null], ['V_LIKP_VST', ['01', '02']]]),
   MaintenanceUser: Object.freeze([
     ['I_QMEL', null, { field: 'TCD', anyOf: ['IW21', 'IW22', '*'] }],
@@ -93,8 +98,6 @@ const JUSTIFYING_OBJECTS = Object.freeze({
 const WM_CORE_TCODES = new Set([
   'HU02', 'POP1', 'POP2', 'LT01', 'LT10', 'ZQUAR', 'ZMIB'
 ]);
-const WM_DISPLAY_TCODES = new Set(['HUMO', 'LS24']);
-const WM_MANAGER_TCODES = new Set(['HU02', 'LT10', 'LS02N']);
 const PO_WRITE_TCODES = new Set(['ME21N', 'ME22N', 'ME21', 'ME22']);
 const PO_SERVICE_IDS = new Set([
   'ZMM_PUR_PO_MAINT_V2_SRV_0001',
@@ -465,13 +468,9 @@ function deriveCapabilitiesForSapRole({
     const hasWmService = _hasServiceMatch(roleGatewayServices, WM_SERVICE_IDS);
     const hasWmExecutionProof = hasWmCoreTcode || hasWmLTcode || hasWmService;
     if ((hasLgnum || hasDeliveryWrite) && hasWmExecutionProof) {
-      const hasWmDelete = hasObjectAuth(indexed, 'V_LIKP_VST', [{ field: 'ACTVT', anyOf: ['06'] }]);
-      const hasWmMgrTcode = _tcodeMatches(heldTcodes, WM_MANAGER_TCODES) || _tcodeMatches(heldTcodes, WM_DISPLAY_TCODES);
-      if (hasWmDelete && hasWmMgrTcode && hasObjectAuth(indexed, 'L_LGNUM', [{ field: 'LGNUM', anyOf: ['*'] }])) {
-        derivedRoles.push('WarehouseManager');
-      } else {
-        derivedRoles.push('WarehouseClerk');
-      }
+      // WarehouseManager is not derived (role audit step 4, 2026-12-09): it holds the same rights as WarehouseClerk,
+      // so SAP data that matched it gives WarehouseClerk; WarehouseManager remains for explicit grants only.
+      derivedRoles.push('WarehouseClerk');
     }
 
     // 4. Plant Maintenance Notifications (PM)
@@ -510,7 +509,7 @@ function deriveCapabilitiesForSapRole({
 
   const grants = [];
   for (const capRole of derivedRoles) {
-    if (PRIVILEGED_NON_SYNC_ROLES.has(capRole)) continue;
+    if (PRIVILEGED_NON_SYNC_ROLES.has(capRole) || EXPLICIT_GRANT_ONLY_ROLES.has(capRole)) continue;
     // Role scope = AGR_1252 org levels of the role ∪ org values of the instances that justify it.
     const merged = { ...orgDims };
     for (const [dim, vals] of Object.entries(_justifyingOrgValues(indexed, capRole, orgDims))) {
@@ -594,7 +593,7 @@ function deriveUserCapabilities({
       // Legacy fallback only when test reader does not expose AGR_1251 capability reader
       const mapped = roleMap[agrName] || []; // agrName is upper case, as are role-map.json keys
       for (const capRole of mapped) {
-        if (!PRIVILEGED_NON_SYNC_ROLES.has(capRole)) {
+        if (!PRIVILEGED_NON_SYNC_ROLES.has(capRole) && !EXPLICIT_GRANT_ONLY_ROLES.has(capRole)) {
           const dimensions = _collectOrgDimensionsForRole(capRole, orgScope, []);
           if (Object.keys(dimensions).length === 0) {
             warnings.push(`SCOPE_UNRESOLVED:${agrName}->${capRole}`);
@@ -697,6 +696,7 @@ module.exports = {
   EXTERNAL_ROLE_NAME_MAX,
   joinExternalRoleNames,
   PRIVILEGED_NON_SYNC_ROLES,
+  EXPLICIT_GRANT_ONLY_ROLES,
   ROLE_SCOPE_DIMENSIONS,
   ORG_FIELD_TO_DIMENSION,
   deriveCapabilitiesForSapRole,

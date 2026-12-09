@@ -72,7 +72,9 @@ BTP role collection and template scopes. The same code is the CAP role (`@requir
   `I_QMEL`) are unchanged. READ-ONLY impact on the connected system: 24 grants of 10 users not derived, none of which
   those users held under the former name mapping.
 - **`WarehouseManager`** has the same rights as `WarehouseClerk` and is a retirement candidate; it is kept until the
-  BTP role-collection assignments are known. **`SAPS4HANA_LogAuditor`** is the legacy name of the `SapLogsReader`
+  BTP role-collection assignments are known. Since role audit step 4 (2026-12-09) it is no longer derived from SAP
+  data (registry `"sapSync": false`, `EXPLICIT_GRANT_ONLY_ROLES` in `sapCapabilityMatrix.js`): SAP data that matched it
+  gives `WarehouseClerk`, which has the same rights; it is reachable only by explicit grant. **`SAPS4HANA_LogAuditor`** is the legacy name of the `SapLogsReader`
   role collection, kept so existing BTP assignments stay valid.
 - **Lineage.** `UserRole.externalRoleName` (up to 2000 characters) lists the whole names of the SAP roles that
   justify an SAP_SYNC row; it used to be cut at 80 characters.

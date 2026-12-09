@@ -12,7 +12,7 @@ const cds = require('@sap/cds');
 const { roleRegistry, withImpliedRoles, loadPermissions, DEFAULT_PATH } = require('../../../srv/auth/permissions');
 const { KNOWN_ROLES, NEVER_DEFAULT_ROLES } = require('../../../srv/auth/appUsers');
 const { CAP_TO_DB_ROLE_MAP } = require('../../../srv/auth/authorization/roleMapping');
-const { PRIVILEGED_NON_SYNC_ROLES, ROLE_SCOPE_DIMENSIONS } = require('../../../srv/authorization/sapCapabilityMatrix');
+const { PRIVILEGED_NON_SYNC_ROLES, EXPLICIT_GRANT_ONLY_ROLES, ROLE_SCOPE_DIMENSIONS } = require('../../../srv/authorization/sapCapabilityMatrix');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const REGISTRY = roleRegistry();
@@ -45,8 +45,8 @@ describe('Unit: role registry is the one role identity', () => {
     expect(CODES.filter((c) => REGISTRY[c].neverDefault)).toEqual([...NEVER_DEFAULT_ROLES].sort());
   });
 
-  test('roles the SAP sync may not grant are exactly PRIVILEGED_NON_SYNC_ROLES', () => {
-    expect(CODES.filter((c) => !REGISTRY[c].sapSync)).toEqual([...PRIVILEGED_NON_SYNC_ROLES].sort());
+  test('roles the SAP sync may not grant are exactly PRIVILEGED_NON_SYNC_ROLES and EXPLICIT_GRANT_ONLY_ROLES', () => {
+    expect(CODES.filter((c) => !REGISTRY[c].sapSync)).toEqual([...PRIVILEGED_NON_SYNC_ROLES, ...EXPLICIT_GRANT_ONLY_ROLES].sort());
   });
 
   test('every role the SAP sync may grant has organizational scope dimensions, and no other role has', () => {
