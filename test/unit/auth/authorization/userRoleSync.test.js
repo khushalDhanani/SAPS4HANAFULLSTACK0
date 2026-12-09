@@ -65,6 +65,71 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'NARESH')).toEqual([]);
   });
 
+  describe('configured users who already have UserRole rows are topped up (audit S-2)', () => {
+    const insertSapSyncViewer = (principalId) => db.run(
+      "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedAt, grantedBy) " +
+      `VALUES ('sync-${principalId}', '${principalId}', 'Viewer', 'Z_VIEW', 'SAP_SYNC', 'S4D', '220', 'ACTIVE', '2026-12-08T00:00:00Z', 'SAP_SYNC')`
+    );
+
+    test('a user added to APP_ADMIN_USERS after an earlier sign-in becomes Admin, once, and keeps the synced role', async () => {
+      await insertSapSyncViewer('LATEADMIN');
+      expect(await readEffectiveUserRoles(db, 'LATEADMIN')).toEqual(['Viewer']);
+
+      const audit = jest.fn();
+      const env = { APP_ADMIN_USERS: 'LATEADMIN' };
+      const first = await seedConfiguredLocalUserRoles({ db, env, audit });
+      expect(first.seededUsers).toEqual([]);
+      expect(first.toppedUpUsers).toHaveLength(1);
+      expect(first.toppedUpUsers[0].principalId).toBe('LATEADMIN');
+      expect(first.toppedUpUsers[0].roles).toContain('Admin');
+      expect(await readEffectiveUserRoles(db, 'LATEADMIN')).toEqual(expect.arrayContaining(['Admin', 'Viewer']));
+      expect(audit.mock.calls.filter(([e]) => e.reason === 'LOCAL_CONFIG_SEED_TOPUP')).toHaveLength(1);
+
+      // Every sync cycle runs the seed again: no second grant.
+      const second = await seedConfiguredLocalUserRoles({ db, env, audit: jest.fn() });
+      expect(second.toppedUpUsers).toEqual([]);
+      const adminRows = await db.run("SELECT status FROM saps4hana_authorization_UserRole WHERE principalId = 'LATEADMIN' AND role_code = 'Admin'");
+      expect(adminRows).toEqual([{ status: 'ACTIVE' }]);
+    });
+
+    test('an administrator revoking the configured role stands: the next seed does not grant it again', async () => {
+      await insertSapSyncViewer('REVOKEDADMIN');
+      const env = { APP_ADMIN_USERS: 'REVOKEDADMIN' };
+      await seedConfiguredLocalUserRoles({ db, env, audit: jest.fn() });
+      expect(await readEffectiveUserRoles(db, 'REVOKEDADMIN')).toContain('Admin');
+
+      await db.run(
+        "UPDATE saps4hana_authorization_UserRole SET status = 'REVOKED', revokedBy = 'SECADMIN' WHERE principalId = 'REVOKEDADMIN' AND role_code = 'Admin'"
+      );
+      const next = await seedConfiguredLocalUserRoles({ db, env, audit: jest.fn() });
+      expect(next.toppedUpUsers).toEqual([]);
+      expect(await readEffectiveUserRoles(db, 'REVOKEDADMIN')).toEqual(['Viewer']);
+    });
+
+    test('removing the user from the configuration revokes the top-up, and naming the user again grants it again', async () => {
+      await insertSapSyncViewer('ONOFFADMIN');
+      const on = { APP_ADMIN_USERS: 'ONOFFADMIN' };
+      await seedConfiguredLocalUserRoles({ db, env: on, audit: jest.fn() });
+      expect(await readEffectiveUserRoles(db, 'ONOFFADMIN')).toContain('Admin');
+
+      const off = await seedConfiguredLocalUserRoles({ db, env: {}, audit: jest.fn() });
+      expect(off.revokedSeeds).toEqual(expect.arrayContaining([{ principalId: 'ONOFFADMIN', role: 'Admin' }]));
+      expect(await readEffectiveUserRoles(db, 'ONOFFADMIN')).toEqual(['Viewer']);
+
+      const again = await seedConfiguredLocalUserRoles({ db, env: on, audit: jest.fn() });
+      expect(again.toppedUpUsers).toHaveLength(1);
+      expect(await readEffectiveUserRoles(db, 'ONOFFADMIN')).toEqual(expect.arrayContaining(['Admin', 'Viewer']));
+    });
+
+    test('the SAP connection user is never topped up', async () => {
+      await insertSapSyncViewer('SAPCONN');
+      const env = { APP_ADMIN_USERS: 'SAPCONN', S4_USERNAME: 'sapconn' };
+      const result = await seedConfiguredLocalUserRoles({ db, env, audit: jest.fn() });
+      expect(result.toppedUpUsers).toEqual([]);
+      expect(await readEffectiveUserRoles(db, 'SAPCONN')).toEqual(['Viewer']);
+    });
+  });
+
   test('fails closed instead of collapsing duplicate active assignments for the same source and SAP context', async () => {
     const { INSERT } = cds.ql;
     await db.run(INSERT.into('saps4hana.authorization.Role').entries({ code: 'DuplicateCheckRole', description: 'test' }));

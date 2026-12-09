@@ -468,8 +468,32 @@ async function _upsertDirectoryRow(runner, db, entry, existingOverride = undefin
 }
 
 /**
- * Seeds initial `UserRole` rows for users configured in `APP_ADMIN_USERS`, `APP_USER_ROLES`, or `APP_USERS_FILE`
- * only when the principal has zero existing `UserRole` rows (any status).
+ * Whether the configuration still has to grant `roleCode` to a principal that already has `UserRole` rows (audit S-2).
+ * No when the role is already held by an ACTIVE manual row (an earlier seed or an administrator), and no when an
+ * administrator revoked it by hand: that decision stands, otherwise every sync cycle would undo it. An ACTIVE
+ * SAP_SYNC row does not count as held, because the sync drops it when the SAP role goes away, and a revocation by
+ * LOCAL_CONFIG_SEED or SAP_SYNC does not count as an administrator's decision.
+ *
+ * @param {Array<{role_code: string, status: string, source?: string, revokedBy?: string}>} rows UserRole rows of one principal
+ * @param {string} roleCode
+ * @returns {boolean}
+ */
+function _configGrantNeeded(rows, roleCode) {
+  const own = rows.filter((row) => row && row.role_code === roleCode);
+  const heldManually = own.some((row) => row.status === ASSIGNMENT_STATUSES.ACTIVE && row.source === ASSIGNMENT_SOURCES.MANUAL);
+  if (heldManually) return false;
+  const revokedByAdministrator = own.some((row) => row.status === ASSIGNMENT_STATUSES.REVOKED && row.revokedBy
+    && row.revokedBy !== 'LOCAL_CONFIG_SEED' && row.revokedBy !== ASSIGNMENT_SOURCES.SAP_SYNC);
+  return !revokedByAdministrator;
+}
+
+/**
+ * Seeds `UserRole` rows for users configured in `APP_ADMIN_USERS`, `APP_USER_ROLES`, or `APP_USERS_FILE`.
+ * A principal with no `UserRole` row (any status) gets every configured role. A principal that already has rows, for
+ * example SAP_SYNC rows from an earlier sign-in, is topped up with the configured roles it lacks (audit S-2): in
+ * 'database' role source sign-in takes the roles from these rows only, so without the top-up a user added to
+ * APP_ADMIN_USERS after the first sign-in would never become Admin. See `_configGrantNeeded` for what is not re-granted.
+ * Runs at startup and in every SAP sync cycle, so a configuration change applies at the next restart or sync cycle.
  *
  * The seed is also revoked when the configuration no longer grants it (role audit 2026-12-08, D14): an ACTIVE row that
  * this seed created (`grantedBy` LOCAL_CONFIG_SEED) whose role the user no longer has in the configuration becomes
@@ -501,17 +525,19 @@ async function seedConfiguredLocalUserRoles({
     const validDbRoles = await _activeDbRoleSetFromRunner(runner, db);
     const nowIso = (now instanceof Date ? now : new Date(now)).toISOString();
     const seededUsers = [];
+    const toppedUpUsers = [];
 
     for (const userLower of usernames) {
       if (!userLower || userLower === connUser) continue;
       const principalId = normalizePrincipalId(userLower);
-      const existingAny = await runner.run(
-        SELECT.one.from(`${NS}.UserRole`).columns('id').where({ principalId })
-      );
-      if (existingAny) continue;
+      const existingRows = (await runner.run(
+        SELECT.from(`${NS}.UserRole`).columns('role_code', 'status', 'source', 'revokedBy').where({ principalId })
+      )) || [];
+      const toppingUp = existingRows.length > 0;
 
       const roles = resolveAppUser(userLower, authConfig, env) || [];
-      const grantable = [...new Set(roles)].filter((r) => validDbRoles.has(r));
+      let grantable = [...new Set(roles)].filter((r) => validDbRoles.has(r));
+      if (toppingUp) grantable = grantable.filter((roleCode) => _configGrantNeeded(existingRows, roleCode));
       if (grantable.length === 0) continue;
 
       for (const roleCode of grantable) {
@@ -529,7 +555,7 @@ async function seedConfiguredLocalUserRoles({
             validTo: null,
             grantedAt: nowIso,
             grantedBy: 'LOCAL_CONFIG_SEED',
-            grantReason: 'Initial local configuration seed',
+            grantReason: toppingUp ? 'Local configuration top-up' : 'Initial local configuration seed',
             revokedAt: null,
             revokedBy: null,
             revokeReason: null,
@@ -548,10 +574,10 @@ async function seedConfiguredLocalUserRoles({
         decision: 'ALLOW',
         legacyDecision: 'ALLOW',
         matched: true,
-        reason: 'INITIAL_LOCAL_USER_ROLE_SEED',
+        reason: toppingUp ? 'LOCAL_CONFIG_SEED_TOPUP' : 'INITIAL_LOCAL_USER_ROLE_SEED',
         details: { principalId, roles: grantable }
       }, runner);
-      seededUsers.push({ principalId, roles: grantable });
+      (toppingUp ? toppedUpUsers : seededUsers).push({ principalId, roles: grantable });
     }
 
     const revokedSeeds = [];
@@ -589,7 +615,7 @@ async function seedConfiguredLocalUserRoles({
       }
     }
 
-    return { seededUsers, revokedSeeds };
+    return { seededUsers, toppedUpUsers, revokedSeeds };
   });
 }
 
