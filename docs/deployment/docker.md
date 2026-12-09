@@ -200,7 +200,7 @@ mkdir -p data && chown 1000:1000 data && chmod 700 data
 ```
 
 Moving an existing server from the single-file mount (`/opt/sap` is the path `backup.sh` uses; the old
-`db.sqlite` stays untouched, so going back means restoring the previous compose file and starting again):
+`db.sqlite` is left where it is; for going back see "Updating the stack on the server" below):
 
 ```sh
 cd /opt/sap
@@ -211,6 +211,8 @@ cp -p db.sqlite data/db.sqlite
 docker compose -f docker-compose.yml cp backend:/home/node/app/db.sqlite-wal data/db.sqlite-wal || true
 sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA integrity_check;"   # last line must be: ok
 chown 1000:1000 data/db.sqlite*
+# a snapshot with the stranded writes included (the old db.sqlite does not have them):
+mkdir -p backups && cp -p data/db.sqlite backups/db-before-data-dir.sqlite && chmod 600 backups/db-before-data-dir.sqlite
 # now update the repository files (docker-compose.yml, Dockerfile, backup.sh), then:
 docker compose -f docker-compose.yml --profile tls up -d --build
 ls -l data/                                                 # db.sqlite, and -wal/-shm while the app runs
@@ -227,3 +229,65 @@ reads `data/db.sqlite` and stops with an error if it is missing; test a backup w
 `sqlite3 backups/db-<date>.sqlite "PRAGMA integrity_check"`. Keep `data/` on a local disk of the Linux
 server: SQLite's WAL mode needs every process that opens the database (the container and the host
 `sqlite3`) on the same machine and does not work over NFS or SMB.
+
+### Updating the stack on the server
+
+Steps for a server that already runs this stack, in this order. The first update after audit S-5 also moves the
+database into `./data` (step 4); later updates skip that step.
+
+1. Put the new version of the repository on the server, the way you usually do (git pull of the merged branch, or a
+   copy). Do not restart anything yet.
+2. Check `.env` against `.env.docker.example`. These must hold, and none of the values is printed by this command,
+   which lists only variable names the example has and your `.env` lacks (active or commented):
+
+   ```sh
+   cd /opt/sap
+   comm -23 <(grep -oE '^#? ?[A-Z][A-Z0-9_]+=' .env.docker.example | tr -d '# =' | sort -u) \
+            <(grep -oE '^#? ?[A-Z][A-Z0-9_]+=' .env | tr -d '# =' | sort -u)
+   ```
+
+   - `NODE_ENV=development` is set (the image and compose default to production, which this stack cannot run in).
+   - `S4_DESTINATION_URL` starts with `https://` (the server refuses plain http except to loopback).
+   - `LOCAL_AUTH_SECRET` is your own random value of 32 bytes or more.
+   - Optional: `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, set below SAP's `login/fails_to_user_lock` (audit S-3).
+3. Take a backup in the layout the server still has. `backup.sh` of the new version reads `data/db.sqlite`, which
+   does not exist yet on the first update, so stop the backend and copy the files by hand:
+
+   ```sh
+   docker compose -f docker-compose.yml stop backend
+   mkdir -p backups && cp -p db.sqlite backups/db-before-update.sqlite && chmod 600 backups/db-before-update.sqlite
+   cp -p .env backups/env-before-update && chmod 600 backups/env-before-update
+   ```
+4. First update only: move the database into `./data` with the commands under "Database directory" above (they
+   continue from the stopped backend).
+5. Build and start:
+
+   ```sh
+   docker compose -f docker-compose.yml --profile tls up -d --build
+   ```
+6. Check:
+
+   ```sh
+   docker compose -f docker-compose.yml ps                       # backend: healthy
+   curl -fsS http://127.0.0.1:4004/health/ready                  # {"status":"UP"}
+   docker compose -f docker-compose.yml logs --tail 80 backend   # none of: "no such table", "cannot be written", "refused"
+   ls -l data/                                                   # db.sqlite, -wal and -shm while the app runs
+   ```
+
+   From another machine, `https://<SERVER_NAME>/health` must answer 404 (the proxy hides it on purpose), and a sign-in
+   with a real SAP user must work. `/health/ready` also answers 503 when the database has no schema, which
+   `/health` (the container's own check) does not notice.
+7. Going back (the old `db.sqlite` in the project root lacks everything written since step 5, so carry it over):
+
+   ```sh
+   docker compose -f docker-compose.yml stop backend
+   sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE);"
+   cp -p data/db.sqlite db.sqlite              # the old mount needs this file to exist, or Docker creates a directory
+   # restore the previous docker-compose.yml, Dockerfile, backup.sh and .env (backups/env-before-update), then:
+   docker compose -f docker-compose.yml --profile tls up -d --build
+   ```
+
+   The new `CatalogueSeedLedger` table stays in the database; the previous version ignores it.
+
+None of these commands has been run against a real Docker host by the people who wrote them down; run steps 3 to 6
+once with someone watching, and keep the backups until a week of normal use has passed.
