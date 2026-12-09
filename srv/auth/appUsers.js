@@ -273,10 +273,11 @@ function isAdminUser(username, env = process.env, fsImpl = fs) {
 }
 
 /**
- * Privileged governance rule: Admin, SecurityAdmin, and SecurityAuditor are stripped from untrusted sources
- * (cds.requires.auth.users, SAP roles, defaults). Admin is granted when APP_ADMIN_USERS names the user or
- * APP_USER_ROLES / APP_USERS_FILE explicitly lists Admin; SecurityAdmin and SecurityAuditor are granted only
- * when APP_USER_ROLES / APP_USERS_FILE explicitly lists them. Never escalates Admin to SecurityAdmin/SecurityAuditor.
+ * Privileged governance rule: Admin, SecurityAdmin, SecurityAuditor and BusinessAdmin (NEVER_DEFAULT_ROLES) are
+ * stripped from untrusted sources (cds.requires.auth.users, SAP roles, defaults). Admin is granted when
+ * APP_ADMIN_USERS names the user or APP_USER_ROLES / APP_USERS_FILE explicitly lists Admin; SecurityAdmin,
+ * SecurityAuditor and BusinessAdmin are granted only when APP_USER_ROLES / APP_USERS_FILE explicitly lists them.
+ * Never escalates Admin to SecurityAdmin/SecurityAuditor/BusinessAdmin.
  * A user left without any role gets APP_DEFAULT_ROLES (never privileged roles).
  *
  * @param {string} username
