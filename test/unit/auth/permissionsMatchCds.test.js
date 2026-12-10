@@ -25,7 +25,7 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': '1e2cec6601c2125cb1f70a1d674426a7b4585a94deb250a5a0f0f43ff3e27caf',
-  'srv/auth/permissions.json': '58a78f9cbf2dd5ede6ddd758aa1e948cbe80d8904a1d9a0cc3557739efadfe42',
+  'srv/auth/permissions.json': '13381cce36231875c258078d7ce07ecc8147245e45f11821ceeb8866975f8179',
   'srv/auth/permissions.js': '2f4e8f7b6f23500a0c334a3381413f4f1c3f29b9c028d28d55fd8c8543100940',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
@@ -186,8 +186,26 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
   test('SalesRepresentativeNoBilling keeps sales actions but is excluded from billing creation', () => {
     expect(PERMISSIONS.actions.sdCreateSalesInquiry.roles).toContain('SalesRepresentativeNoBilling');
     expect(PERMISSIONS.actions.leCreateDelivery.roles).toContain('SalesRepresentativeNoBilling');
-    expect(PERMISSIONS.actions.leCreateBillingDocument.roles).not.toContain('SalesRepresentativeNoBilling');
-    expect(PERMISSIONS.actions.leCreateBillingDocument.roles).toContain('SalesRepresentative');
+    expect(PERMISSIONS.actions.sdCreateBillingDocument).toMatchObject({ module: 'sd', backend: ['OutboundDeliveryService.createBillingDocument'] });
+    expect(PERMISSIONS.actions.sdCreateBillingDocument.roles).not.toContain('SalesRepresentativeNoBilling');
+    expect(PERMISSIONS.actions.sdCreateBillingDocument.roles).toEqual(['SalesRepresentative', 'SalesManager']);
+    expect(PERMISSIONS.actions.leCreateBillingDocument).toEqual(PERMISSIONS.actions.sdCreateBillingDocument);
+    expect(PERMISSIONS.actions.leCreateBillingDocument.module).toBe('sd');
+  });
+
+  test('billing right seed keeps the same roles, uses the SD right, and retains the legacy database right mapping', () => {
+    const seedDir = path.join(ROOT, 'srv/authorization/seed');
+    const roleRights = fs.readFileSync(path.join(seedDir, 'saps4hana.authorization-RoleRight.csv'), 'utf8')
+      .trim().split(/\r?\n/).slice(1).map((row) => row.split(','));
+    const canonicalRoles = roleRights.filter(([, right]) => right === 'sdCreateBillingDocument').map(([role]) => role).sort();
+    expect(canonicalRoles).toEqual(['Admin', 'SalesManager', 'SalesRepresentative']);
+    expect(roleRights.some(([, right]) => right === 'leCreateBillingDocument')).toBe(false);
+
+    const rights = fs.readFileSync(path.join(seedDir, 'saps4hana.authorization-Right.csv'), 'utf8');
+    const links = fs.readFileSync(path.join(seedDir, 'saps4hana.authorization-RightResource.csv'), 'utf8');
+    expect(rights).toMatch(/^leCreateBillingDocument,execute,sd,Legacy alias for sdCreateBillingDocument$/m);
+    expect(links).toMatch(/^leCreateBillingDocument,OutboundDeliveryService\.createBillingDocument$/m);
+    expect(links).toMatch(/^sdCreateBillingDocument,OutboundDeliveryService\.createBillingDocument$/m);
   });
 
   test('Viewer, SapLogsReader and authenticated-user may not perform any write action', () => {
@@ -200,7 +218,8 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
 
   test('each module role writes only in its own module', () => {
     for (const [action, entry] of Object.entries(PERMISSIONS.actions)) {
-      expect(action.slice(0, 2)).toBe(entry.module);
+      const actionModule = action === 'leCreateBillingDocument' ? 'sd' : action.slice(0, 2);
+      expect(actionModule).toBe(entry.module);
       for (const role of entry.roles) {
         expect({ action, role, allowed: MODULE_ROLES[entry.module].includes(role) }).toEqual({ action, role, allowed: true });
       }
@@ -329,6 +348,7 @@ describe('the UI takes the write roles from the backend', () => {
     const i18n = fs.readFileSync(path.join(WEBAPP, 'i18n/i18n.properties'), 'utf8');
     for (const action of Object.keys(PERMISSIONS.actions)) {
       if (action === 'pmCreateNotification') continue; // PM views use their own canCreate model, fed by the same helper
+      if (action === 'leCreateBillingDocument') continue; // Compatibility alias; the SD action owns the single UI control.
       if (PERMISSIONS.actions[action].ui === false) continue; // no screen uses it (e.g. sdCheckAvailability)
       expect({ action, bound: xml.includes(`\${auth>/perm/${action}} === true`) }).toEqual({ action, bound: true });
       expect({ action, message: new RegExp(`^noPerm_${action}=.+`, 'm').test(i18n) }).toEqual({ action, message: true });

@@ -957,7 +957,7 @@ function _rowMatchesAllowed(row, allowedByDim, serviceName = '', { denyMissing =
 /**
  * Post-handler result scope filter enforcing DB-derived org bounds across MM/SD/LE/WM/PM read responses.
  */
-function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE_ROW_MODE || 'shadow' } = {}) {
+function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE_ROW_MODE || 'enforce' } = {}) {
   if (result === null || result === undefined || typeof result !== 'object') return result;
   const user = req && req.user;
   if (!user || (typeof user.is === 'function' && user.is('Admin'))) return result;

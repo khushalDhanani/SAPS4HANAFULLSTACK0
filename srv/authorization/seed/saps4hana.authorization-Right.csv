@@ -6,7 +6,8 @@ AuthorizationService.write,execute,admin,Manage authorization catalogue and poli
 CustomerInvoiceService,read,sd,
 CustomerReturnService,read,sd,
 HandlingUnitService,read,wm,
-leCreateBillingDocument,execute,le,
+leCreateBillingDocument,execute,sd,Legacy alias for sdCreateBillingDocument
+sdCreateBillingDocument,execute,sd,Create a billing document
 leCreateDelivery,execute,le,
 MaintenanceNotificationService,read,pm,
 MaintenanceOrderService,read,pm,

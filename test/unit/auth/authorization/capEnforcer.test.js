@@ -333,7 +333,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
     expect(huFiltered.TotalCount).toBe(1);
   });
 
-  test('missing scoped fields are compared in shadow mode and denied only in enforce mode', () => {
+  test('enforced row scope is the default; shadow remains opt-in and allows rows missing scoped fields', () => {
     const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
     const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');
     const user = new cds.User({ id: 'pm_scope_user', roles: ['MaintenanceUser'] });
@@ -343,11 +343,22 @@ describe('srv/auth/authorization/capEnforcer', () => {
       { notificationNumber: '1002' }
     ];
     const args = { srv: { name: 'saps4hana.pm.MaintenanceNotificationService' }, req: { user }, result: input };
+    const previousMode = process.env.CAP_SCOPE_ROW_MODE;
+    delete process.env.CAP_SCOPE_ROW_MODE;
+    try {
+      expect(filterCapResultByScope(args)).toEqual([{ notificationNumber: '1001', plant: '1120' }]);
+    } finally {
+      if (previousMode === undefined) delete process.env.CAP_SCOPE_ROW_MODE;
+      else process.env.CAP_SCOPE_ROW_MODE = previousMode;
+    }
+    expect(filterCapResultByScope({ ...args, mode: 'shadow' })).toEqual(input);
+  });
 
-    const shadow = filterCapResultByScope({ ...args, mode: 'shadow' });
-    expect(shadow).toEqual(input);
-
-    const enforced = filterCapResultByScope({ ...args, mode: 'enforce' });
-    expect(enforced).toEqual([{ notificationNumber: '1001', plant: '1120' }]);
+  test('both example environment files opt into enforced row scope', () => {
+    const fs = require('fs');
+    const root = path.resolve(__dirname, '../../../..');
+    for (const file of ['.env.example', '.env.docker.example']) {
+      expect(fs.readFileSync(path.join(root, file), 'utf8')).toMatch(/^CAP_SCOPE_ROW_MODE=enforce$/m);
+    }
   });
 });

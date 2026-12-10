@@ -111,7 +111,7 @@
                             <Label text="{i18n>dlvFollowUpBillingDate}" labelFor="dpBillingDate" />
                             <DatePicker id="dpBillingDate" value="{deliveryFollowUp>/billingDate}" valueFormat="yyyy-MM-dd" displayFormat="yyyy-MM-dd" width="10rem" placeholder="{i18n>dlvFollowUpBillingDatePlaceholder}" />
                         </VBox>
-                        <Button id="btnCreateBillingDocument" text="{i18n>btnCreateBillingDocument}" icon="sap-icon://sales-document" type="Emphasized" press=".onCreateBillingDocument" tooltip="{= ${auth>/perm/leCreateBillingDocument} === true ? '' : ${i18n>noPerm_leCreateBillingDocument} }" enabled="{= ${auth>/perm/leCreateBillingDocument} === true &amp;&amp; ${deliveryFollowUp>/canBill} }" />
+                        <Button id="btnCreateBillingDocument" text="{i18n>btnCreateBillingDocument}" icon="sap-icon://sales-document" type="Emphasized" press=".onCreateBillingDocument" tooltip="{= ${auth>/perm/sdCreateBillingDocument} === true ? '' : ${i18n>noPerm_sdCreateBillingDocument} }" enabled="{= ${auth>/perm/sdCreateBillingDocument} === true &amp;&amp; ${deliveryFollowUp>/canBill} }" />
                     </HBox>
                     <Text text="{deliveryFollowUp>/statusText}" class="sapUiTinyMargin" visible="{= !!${deliveryFollowUp>/statusText} }" />
                     <Text text="{deliveryFollowUp>/lastResult}" class="sapUiTinyMargin" visible="{= !!${deliveryFollowUp>/lastResult} }" />

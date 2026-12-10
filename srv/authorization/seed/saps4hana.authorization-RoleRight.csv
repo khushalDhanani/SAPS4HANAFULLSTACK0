@@ -3,7 +3,7 @@ Admin,AIService
 Admin,CustomerInvoiceService
 Admin,CustomerReturnService
 Admin,HandlingUnitService
-Admin,leCreateBillingDocument
+Admin,sdCreateBillingDocument
 Admin,leCreateDelivery
 Admin,MaintenanceNotificationService
 Admin,MaintenanceOrderService
@@ -39,7 +39,7 @@ PurchasingManager,PurchaseOrderService
 SalesManager,AIService
 SalesManager,CustomerInvoiceService
 SalesManager,CustomerReturnService
-SalesManager,leCreateBillingDocument
+SalesManager,sdCreateBillingDocument
 SalesManager,leCreateDelivery
 SalesManager,OutboundDeliveryService
 SalesManager,SalesInquiryService
@@ -53,7 +53,7 @@ SalesManager,sdReleaseInvoice
 SalesRepresentative,AIService
 SalesRepresentative,CustomerInvoiceService
 SalesRepresentative,CustomerReturnService
-SalesRepresentative,leCreateBillingDocument
+SalesRepresentative,sdCreateBillingDocument
 SalesRepresentative,leCreateDelivery
 SalesRepresentativeNoBilling,AIService
 SalesRepresentativeNoBilling,CustomerInvoiceService
