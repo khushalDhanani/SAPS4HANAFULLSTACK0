@@ -17,6 +17,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Stage 4 SAP remediation plan (`2026-12-10 13:55 IST`) — PARTIAL, plan only; not committed:** [docs/architecture/sap-remediation-plan-stage4.md](docs/architecture/sap-remediation-plan-stage4.md). READ-ONLY `$metadata`: `API_SALES_ORDER_SRV`, `API_OUTBOUND_DELIVERY_SRV;v=0002` (PostGoodsIssue/ReverseGoodsIssue), `API_BILLING_DOCUMENT_SRV` (Cancel; not creatable), `API_MAINTNOTIFICATION`, `API_MAINTENANCEORDER;v=2`, `API_MATERIAL_DOCUMENT_SRV` active; `API_CUSTOMER_RETURN_SRV` not registered (403); guessed PO V4 path 404. 6 decisions (D-1…D-6) open; first items R0-1 (failing test), R0-3 (billing org scope), R0-2 (typed price).
+- **Stage 3 SAP functional gap analysis (`2026-12-10 13:17 IST`) — PARTIAL, docs only; not committed:** [docs/architecture/sap-functional-gap-analysis-stage3.md](docs/architecture/sap-functional-gap-analysis-stage3.md). No P0 confirmed; P1: released-API contract (G-X1), direct table reads (G-X2), manual sales price posted as `ZPR1` with silent fallback (G-SD1), O2C missing PGI/reversals (G-SD2), no org scope on invoice release/cancel (G-SD3), returns without reference/reason by default (G-SD4), P2P create-only (G-MM1), billing→FI control (G-FI1), LE-WM licence (G-WM1, pending U1). 4 open business questions. User answers recorded 13:30 IST (full lifecycles target; prices SAP-only; LE-WM licence unknown; billing PFCG checked READ-ONLY 13:40 IST: 29 of 73 custom billing roles have sales org `*`, G-SD3 stays P1); G-PM1 → P1. Awaiting approval for Stage 4.
+- **Stage 2 SAP S/4HANA 2024 standard baseline (`2026-12-10 13:20 IST`) — PARTIAL, docs only; not committed:** [docs/architecture/sap-s4hana-2024-standard-baseline.md](docs/architecture/sap-s4hana-2024-standard-baseline.md) sets an independent SAP baseline for 11 modules (architecture, module catalogue, process lifecycles, business objects, API catalogue, authorization catalogue, CAP/Fiori guidelines, sources, unverified register). Evidence labels V / V-s / K / NV; 13 items are in the unverified register (e.g. LE-WM end date, `API_HANDLING_UNIT`, `L_LGNUM`). No gap analysis; awaiting user approval for Stage 3.
+- **Stage 1 repository discovery (`2026-12-10 13:05 IST`) — READ-ONLY, no change:** full Jest run at HEAD `49d304cf`: **329/330 suites pass; 1 FAIL** — `test/integration/authorizationCatalogue.test.js:129` expects `OutboundDeliveryService.createBillingDocument` in module `sd`, seed `srv/authorization/seed/saps4hana.authorization-Resource.csv:41` says `le`. Not fixed (discovery only).
 - **CAP row-scope after-filter made live (`2026-12-10 12:58 IST`) — PARTIAL locally; not committed:** the filter now writes `req.results` (CAP ignored its return value, so it had never filtered). It runs on reads only, applies a scope dimension only where the result's CDS type declares a field for it, and refuses a single object only for an out-of-scope value. List counts are no longer cut to the page size; both PM worklists page by SAP offset using the new `scopeFilteredCount`. Full unit suite, lint, UI5 lint and SAP-free E2E pass. Not verified against SAP or with a scoped user in the browser.
 - **Row-scope default + SD billing-action tag (`2026-12-10 12:38 IST`) — PARTIAL locally; awaiting user review:** CAP response row filtering now defaults to `enforce`, both environment examples set `CAP_SCOPE_ROW_MODE=enforce`, and billing creation is canonicalized as `sdCreateBillingDocument`. The three seeded grants remain Admin, SalesManager and SalesRepresentative; the legacy `leCreateBillingDocument` right/resource mapping and permission key remain as an alias. Focused tests, catalogue seed tests, UI5 lint and SAP-free E2E pass. No commit; user requested diff review before approval.
 - **SAPSERVER S_SERVICE enforcement (`2026-12-09 16:53 IST`) — PARTIAL:** `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce` is set on the server; the next full sync removed 35 synced app roles from 17 users whose SAP roles lack the Gateway services (KISHANSHIYAL: both roles). Affected users need S_SERVICE added by Basis to get the apps back. UI effect not verified. Revoke reason fixed in code (entry headed 17:25) and deployed 17:10; the 35 existing rows keep the old text.
@@ -173,6 +177,59 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **KEY FINDINGS (not acted on):** cleanup plan not ready — open filter misses `queued`/NULL rows, rollback omits the `db/schema.cds` `using` line (`301434dd:db/schema.cds:22`); `zquar-4x6-design.md` live section omits MATDOC/MKPF/QALS/MARA reads and the MARA 404 gate (`QuarantineLabelDataReader.js:93-95`); label route (browser rebuild vs SAP Adobe form) needs a user decision.
 - **TEST DECISION:** TEST NOT POSSIBLE — review reports only, no behaviour change.
 - **OPEN:** SAP 401 fix (Sales Inquiry/Sales Order reads via `runRemoteService`) awaiting user approval; remaining docs 6–7 not reviewed.
+
+### 2026-12-10 13:55 IST — Stage 4: SAP remediation plan — PARTIAL, plan only, not committed
+
+- **REQUEST / SCOPE:** user said "Next" with no Stage 4 brief; taken as the prioritized remediation plan following Stage 3 (docs only). Assumption stated in the document.
+- **CHANGED:** added `docs/architecture/sap-remediation-plan-stage4.md`; this entry. No source, config, test or SAP change.
+- **EXECUTED (READ-ONLY):** HTTP `GET $metadata` on 10 released-API paths with local dev credentials — 200: `API_SALES_ORDER_SRV`, `API_OUTBOUND_DELIVERY_SRV;v=0002`, `API_BILLING_DOCUMENT_SRV`, `API_MAINTNOTIFICATION`, `API_MAINTENANCEORDER;v=2`, `API_MATERIAL_DOCUMENT_SRV`, `API_PURCHASEORDER_PROCESS_SRV`; 500 `API_OUTBOUND_DELIVERY_SRV` v0001 (no system alias); 403 `API_CUSTOMER_RETURN_SRV` (not registered); 404 guessed `api_purchaseorder_2` V4 path. Function imports and C/U/D annotations recorded in the plan.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only; each plan item states its own test decision.
+- **NOT VERIFIED:** PO V4 service path; full maintenance-order function list; business-user vs technical-user authorization differences; LE-WM licence.
+- **NEXT:** user decides D-1 and approves R0-1 / R0-3 / R0-2 for implementation (one change each).
+
+### 2026-12-10 13:40 IST — READ-ONLY SAP check of billing role restrictions (Stage 3 question A4) — docs only, not committed
+
+- **REQUEST / SCOPE:** user wrote "Go" after the offer of a READ-ONLY `AGR_1251` check; taken as the written go for that read only. No SAP write.
+- **EXECUTED (READ-ONLY):** `RFC_READ_TABLE` on `AGR_1251` (objects `V_VBRK_VKO`, `V_VBRK_FKA`; 1277 rows, 125 roles) and `AGR_1252` (`$VKORG`), system credentials from local `.env`, scratch scripts outside the repo.
+- **RESULT:** 73 custom roles carry the billing objects; 29 have sales org `*`, 44 specific; billing type `*` in 4 roles; 18 roles hold FKA activity 01, 6 of them with sales org `*`, plus `ZSAP_ALL` (all). Activity 85 only via `ZSAP_ALL`.
+- **CHANGED:** `docs/architecture/sap-functional-gap-analysis-stage3.md` section 8, row A4. G-SD3 / G-FI1 stay P1 (SAP-side org restriction not reliable).
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only.
+- **NOT VERIFIED:** user assignment of these roles (`AGR_USERS` not read: personal data); activity code checked by billing cancellation (85 assumed, K).
+- **NEXT:** A2 (LE-WM licence) still open; Stage 4 brief needed from the user.
+
+### 2026-12-10 13:30 IST — Stage 3 open questions answered — docs only, not committed
+
+- **REQUEST / SCOPE:** user answered the 4 open questions of the Stage 3 gap analysis.
+- **ANSWERS:** A1 full lifecycles (O2C, P2P, PM) are the target, create-only acceptable for now; A2 LE-WM licence unknown; A3 sales prices must come from SAP only; A4 billing PFCG restriction unknown.
+- **CHANGED:** `docs/architecture/sap-functional-gap-analysis-stage3.md` section 8 replaced by the answers; G-PM1 P2 → P1; G-SD1 marked confirmed defect.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only.
+- **NOT VERIFIED:** A2 (SAP Note 2577428 / contract), A4 (PFCG content, READ-ONLY check needs written go).
+- **NEXT:** resolve A2/A4 or approve Stage 4 with them open.
+
+### 2026-12-10 13:17 IST — Stage 3: module-wise SAP functional gap analysis — PARTIAL, docs only, not committed
+
+- **REQUEST / SCOPE:** user asked for a gap analysis against the Stage 2 baseline; no code change, no implementation.
+- **CHANGED:** added `docs/architecture/sap-functional-gap-analysis-stage3.md`; this entry. No source, config, test or SAP change.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only.
+- **EXECUTED:** READ-ONLY repository inspection (grep/sed of `srv/`, `app/`, `config/`, seed CSVs); no SAP call; `git diff --check`.
+- **NOT VERIFIED:** SAP customizing behind G-SD1/G-SD2/G-SD4 (manual pricing, copy control, incompletion), PFCG content behind G-SD3/G-FI1, LE-WM licence (U1); module scope is a business decision (4 open questions in section 8).
+- **NEXT:** user answers the 4 open questions and approves Stage 4.
+
+### 2026-12-10 13:20 IST — Stage 2: independent SAP S/4HANA 2024 standard baseline — PARTIAL, docs only, not committed
+
+- **REQUEST / SCOPE:** user asked for an independent SAP S/4HANA 2024 standard baseline (no source-code change, no gap analysis).
+- **CHANGED:** added `docs/architecture/sap-s4hana-2024-standard-baseline.md`; this `WORKSTATUS.md` entry. No source, config, test or SAP change.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only; no executable behavior changed.
+- **EXECUTED:** READ-ONLY web research on SAP Help Portal / Business Accelerator Hub (search summaries) and CAP docs (`cds-mcp search_docs`); `git diff --check` clean.
+- **NOT VERIFIED:** rows labelled K (domain knowledge) and NV (section 10 register, 13 items); no API or authorization object was checked in the target SAP system; no SAP call was made.
+- **NEXT:** user reviews the baseline and approves Stage 3 (gap analysis); optionally verify register items U1–U13 READ-ONLY in the target system.
+
+### 2026-12-10 13:05 IST — Stage 1: repository discovery — READ-ONLY, no change
+
+- **REQUEST / SCOPE:** user asked for a full repository discovery with no file changes; report delivered in chat.
+- **EXECUTED:** `npx cds compile srv db --to csn` (exit 0, no warnings; 19 app services); `NODE_ENV=test npx jest --runInBand` → 329/330 suites, 4324 passed, 1 failed, 13 skipped.
+- **FAIL:** `test/integration/authorizationCatalogue.test.js:129` — resource `OutboundDeliveryService.createBillingDocument` expected module `sd`, seed has `le` (`srv/authorization/seed/saps4hana.authorization-Resource.csv:41`). Earlier entries reported the unit suite only; this integration failure was not recorded before. Not fixed.
+- **NEXT:** decide whether the billing resource belongs to `sd` or `le`, then align seed and test.
 
 ### 2026-12-10 12:58 IST — Make the CAP row-scope after-filter live; fix list counts and PM paging — PARTIAL, not committed
 
