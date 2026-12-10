@@ -165,6 +165,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-10 17:47 IST — egm document reviews (docs 1–5) — review reports only
+
+- **REQUEST / SCOPE:** user ran `/egm:egm-review` on all design/spec docs, one by one, interactive mode; then asked to commit. Reviewed docs were not edited.
+- **CHANGED:** added `egm-reviews/` (Stage 5–9 reports): `zmm_af_017_4x6-spec/`, `ARCHITECTURE/`, `ADR-0001/`, `goods-receipt-database-cleanup-plan/` (incl. Stage 9 `implementation_readiness_report.md`), `zquar-4x6-design/` (Stage 5 only; Stage 6 in progress). No source, config, test or SAP change.
+- **EXECUTED:** READ-ONLY repository and git reads by review agents and main session; no SAP call. `git diff --check`.
+- **KEY FINDINGS (not acted on):** cleanup plan not ready — open filter misses `queued`/NULL rows, rollback omits the `db/schema.cds` `using` line (`301434dd:db/schema.cds:22`); `zquar-4x6-design.md` live section omits MATDOC/MKPF/QALS/MARA reads and the MARA 404 gate (`QuarantineLabelDataReader.js:93-95`); label route (browser rebuild vs SAP Adobe form) needs a user decision.
+- **TEST DECISION:** TEST NOT POSSIBLE — review reports only, no behaviour change.
+- **OPEN:** SAP 401 fix (Sales Inquiry/Sales Order reads via `runRemoteService`) awaiting user approval; remaining docs 6–7 not reviewed.
+
 ### 2026-12-10 12:58 IST — Make the CAP row-scope after-filter live; fix list counts and PM paging — PARTIAL, not committed
 
 - **REQUEST / SCOPE:** user asked to fix audit findings 1 and 3 and chose: reads only; a single object is refused only for an out-of-scope value; a dimension applies only where the entity/type declares a field for it ("only declared dims"). Resolves the 12:49 BLOCKED entry.
