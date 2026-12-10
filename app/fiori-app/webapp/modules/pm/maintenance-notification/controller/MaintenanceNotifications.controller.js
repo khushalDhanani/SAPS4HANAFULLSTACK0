@@ -115,7 +115,14 @@ sap.ui.define([
                     var aNewItems = oData.items || [];
                     var aExisting = bAppend ? (oModel.getProperty("/items") || []) : [];
                     var aCombined = aExisting.concat(aNewItems);
-                    var nTotal = oData.totalCount !== undefined ? Number(oData.totalCount) : aCombined.length;
+                    // The server drops out-of-scope rows (scopeFilteredCount): page by SAP offset, not by rows shown.
+                    var nDropped = Number(oData.scopeFilteredCount) || 0;
+                    var nSapOffset = Number(oParams.skip) + aNewItems.length + nDropped;
+                    var nHidden = (bAppend ? (oModel.getProperty("/scopeHidden") || 0) : 0) + nDropped;
+                    var nSapTotal = oData.totalCount !== undefined ? Number(oData.totalCount) + nDropped : null;
+                    var nTotal = nSapTotal !== null ? nSapTotal - nHidden : aCombined.length;
+                    oModel.setProperty("/sapOffset", nSapOffset);
+                    oModel.setProperty("/scopeHidden", nHidden);
 
                     oModel.setProperty("/items", aCombined);
                     if (!oParams.searchQuery && !oParams.status && !oParams.priority) {
@@ -123,7 +130,7 @@ sap.ui.define([
                     }
                     oModel.setProperty("/filteredCount", nTotal);
                     oModel.setProperty("/filteredCountDisplay", Number(nTotal).toLocaleString());
-                    oModel.setProperty("/canLoadMore", aCombined.length < nTotal && aNewItems.length > 0);
+                    oModel.setProperty("/canLoadMore", nSapTotal !== null && nSapOffset < nSapTotal && aNewItems.length + nDropped > 0);
                     oModel.setProperty("/busy", false);
                 }).catch(function (oErr) {
                     if (nReqId !== that._requestSeq) {
@@ -153,8 +160,8 @@ sap.ui.define([
             },
 
             onLoadMore: function () {
-                var aItems = this.getView().getModel("pmMaintNotifsView").getProperty("/items") || [];
-                this._loadData({ skip: aItems.length, append: true });
+                var nSapOffset = this.getView().getModel("pmMaintNotifsView").getProperty("/sapOffset") || 0;
+                this._loadData({ skip: nSapOffset, append: true });
             },
 
             onRefresh: function () {

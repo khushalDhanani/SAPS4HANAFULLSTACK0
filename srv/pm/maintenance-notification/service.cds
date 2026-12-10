@@ -102,6 +102,8 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
     type NotificationListResult {
         totalCount : Integer;
         items      : array of NotificationListItem;
+        // Rows of this SAP page removed by the user's plant scope (capEnforcer); the next page starts after them.
+        scopeFilteredCount : Integer;
     };
 
     type ValueHelpOption {

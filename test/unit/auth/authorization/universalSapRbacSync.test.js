@@ -308,7 +308,8 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
     // Post-read filter blocks cross-org PO rows for BUYER
     const filteredPos = filterCapResultByScope({
       srv: poSrv,
-      req: allowedPoReq,
+      // PO headers declare no Plant (srv/mm/purchase-order/service.cds), so only the org dimensions apply.
+      req: { ...allowedPoReq, event: 'READ', target: { name: 'PurchaseOrders', elements: { PurchaseOrder: {}, PurchasingOrganization: {}, CompanyCode: {} } } },
       result: [
         { PurchaseOrder: '1', PurchasingOrganization: '1000', CompanyCode: '1000' },
         { PurchaseOrder: '2', PurchasingOrganization: '9999', CompanyCode: '1000' }

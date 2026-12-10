@@ -954,13 +954,52 @@ function _rowMatchesAllowed(row, allowedByDim, serviceName = '', { denyMissing =
   return true;
 }
 
+/** The element definitions of a CDS type/element, following a named type; null when unknown. */
+function _elementsOf(def) {
+  if (!def) return null;
+  if (def.elements) return def.elements;
+  const named = def.type && cds.model && cds.model.definitions && cds.model.definitions[def.type];
+  return (named && named.elements) || null;
+}
+
+/** The elements a read result declares: the READ target, or the return type of the function / read-only action. */
+function _resultElements(srv, req) {
+  const event = String((req && req.event) || '');
+  if (event === 'READ') return _elementsOf(req && req.target);
+  const op = (req && req.target && req.target.actions && req.target.actions[event]) || _serviceOperations(srv)[event];
+  const returns = op && op.returns;
+  return returns ? _elementsOf(returns.items || returns) : null;
+}
+
+/** Lower-case element names; null (unknown) keeps every dimension, so an unknown shape fails closed. */
+function _declaredNames(elements) {
+  return elements ? new Set(Object.keys(elements).map((k) => k.toLowerCase())) : null;
+}
+
+/** The scoped dimensions this result shape declares a field for (all of them when the shape is unknown). */
+function _declaredDimensions(allowedByDim, declared, serviceName) {
+  if (!declared) return allowedByDim;
+  const out = {};
+  for (const [dim, list] of Object.entries(allowedByDim)) {
+    const fieldSet = _dimensionFieldSet(serviceName, dim);
+    if (fieldSet && [...fieldSet].some((f) => declared.has(f))) out[dim] = list;
+  }
+  return out;
+}
+
 /**
  * Post-handler result scope filter enforcing DB-derived org bounds across MM/SD/LE/WM/PM read responses.
+ * Runs on reads only (resolveCapOperation 'read'): a write action's result is never refused after SAP saved it; its
+ * scope is checked before the call (extractScopeRequests). A dimension applies only where the result's CDS type
+ * declares a field for it. List rows: in 'enforce' a row without a value for an applied dimension is dropped.
+ * A single object is refused only when it carries an out-of-scope value.
  */
 function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE_ROW_MODE || 'enforce' } = {}) {
   if (result === null || result === undefined || typeof result !== 'object') return result;
   const user = req && req.user;
   if (!user || (typeof user.is === 'function' && user.is('Admin'))) return result;
+  const operation = resolveCapOperation(srv, req);
+  if (operation.exempt || operation.operation !== 'read') return result;
 
   const { getDbScope, getDbDimensionScope } = require('../dbScopeContext');
   const serviceName = _shortName((srv && srv.name) || (req && req.target && req.target._service && req.target._service.name));
@@ -968,22 +1007,20 @@ function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE
   if (!dims || dims.length === 0) return result;
 
   const baseDb = getDbScope(user);
-  const allowedByDim = {};
-  let hasAnyLimit = false;
+  const scopedByDim = {};
   for (const dim of dims) {
     let list = getDbDimensionScope(user, dim);
     if (list === null && dim === 'PLANT' && baseDb && Array.isArray(baseDb.plants)) list = baseDb.plants;
     if (list === null && dim === 'WAREHOUSE' && baseDb && Array.isArray(baseDb.warehouses)) list = baseDb.warehouses;
-    if (Array.isArray(list)) {
-      allowedByDim[dim] = list;
-      hasAnyLimit = true;
-    }
+    if (Array.isArray(list)) scopedByDim[dim] = list;
   }
-  if (!hasAnyLimit) return result;
+  if (Object.keys(scopedByDim).length === 0) return result;
 
-  const rowMode = String(mode || 'shadow').trim().toLowerCase();
-  const enforceMissing = rowMode === 'enforce';
-  const filterRows = (rows) => {
+  const elements = _resultElements(srv, req);
+  const enforceMissing = String(mode || 'shadow').trim().toLowerCase() === 'enforce';
+  const filterRows = (rows, rowElements) => {
+    const allowedByDim = _declaredDimensions(scopedByDim, _declaredNames(rowElements), serviceName);
+    if (Object.keys(allowedByDim).length === 0) return rows;
     let wouldDenyMissing = 0;
     const filtered = rows.filter((row) => {
       const currentMatch = _rowMatchesAllowed(row, allowedByDim, serviceName);
@@ -998,28 +1035,40 @@ function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE
   };
 
   if (Array.isArray(result)) {
-    return filterRows(result);
+    // shortcut: a /$count answer ([{ $count }]) passes unfiltered, so it counts out-of-scope rows; scope the SAP query to fix.
+    if (result.length === 1 && result[0] && Object.keys(result[0]).join() === '$count') return result;
+    const filtered = filterRows(result, elements);
+    // OData $count rides on the array; keep it, less the rows dropped here.
+    if (typeof result.$count === 'number') filtered.$count = Math.max(0, result.$count - (result.length - filtered.length));
+    return filtered;
   }
   for (const listKey of ['items', 'Items', 'Documents', 'TransferOrders', 'value']) {
     if (Array.isArray(result[listKey])) {
-      const filtered = filterRows(result[listKey]);
-      return {
-        ...result,
-        [listKey]: filtered,
-        ...(typeof result.totalCount === 'number' ? { totalCount: filtered.length } : {}),
-        ...(typeof result.TotalCount === 'number' ? { TotalCount: filtered.length } : {})
-      };
+      const listElement = elements ? elements[listKey] : null;
+      const rowElements = listElement ? _elementsOf(listElement.items || listElement) : null;
+      const filtered = filterRows(result[listKey], rowElements);
+      const dropped = result[listKey].length - filtered.length;
+      // Counts stay SAP's total less the rows dropped here, never the page size: the list can still load more.
+      const out = { ...result, [listKey]: filtered };
+      if (typeof result.totalCount === 'number') out.totalCount = Math.max(0, result.totalCount - dropped);
+      if (typeof result.TotalCount === 'number') out.TotalCount = Math.max(0, result.TotalCount - dropped);
+      if (elements && elements.scopeFilteredCount) out.scopeFilteredCount = dropped;
+      return out;
     }
   }
-  const currentMatch = _rowMatchesAllowed(result, allowedByDim, serviceName);
-  const scopedMatch = _rowMatchesAllowed(result, allowedByDim, serviceName, { denyMissing: true });
-  if (!enforceMissing && currentMatch && !scopedMatch) {
-    LOG.info(`CAP row-scope shadow service=${serviceName} dimensions=${Object.keys(allowedByDim).join(',')} wouldDenyMissingScope=1 rows=1`);
-  }
-  if (!(enforceMissing ? scopedMatch : currentMatch)) {
+  const allowedByDim = _declaredDimensions(scopedByDim, _declaredNames(elements), serviceName);
+  if (!_rowMatchesAllowed(result, allowedByDim, serviceName)) {
     return _rejectCapOrExpress(req, null, 403, 'Access denied by authorization scope');
   }
   return result;
+}
+
+/**
+ * Registers filterCapResultByScope on a service. CAP ignores an after-handler's return value and answers with
+ * req.results, so the filtered value is written back there.
+ */
+function registerRowScopeFilter(srv) {
+  srv.after('*', (_results, req) => { req.results = filterCapResultByScope({ srv, req, result: req.results }); });
 }
 
 /**
@@ -1229,6 +1278,7 @@ module.exports = {
   resolveCapOperation,
   authorizeCapRequest,
   filterCapResultByScope,
+  registerRowScopeFilter,
   readableResources,
   authorizeExpressRequest,
   installCapDbAuthorization

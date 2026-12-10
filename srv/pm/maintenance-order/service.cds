@@ -33,6 +33,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     type MaintenanceOrderListResult {
         totalCount : Integer;
         items      : array of MaintenanceOrderItem;
+        // Rows of this SAP page removed by the user's plant scope (capEnforcer); the next page starts after them.
+        scopeFilteredCount : Integer;
     };
 
     type MaintenanceOrderMetrics {

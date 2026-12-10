@@ -301,7 +301,8 @@ describe('srv/auth/authorization/capEnforcer', () => {
 
     const pmUser = new cds.User({ id: 'pm_user', roles: ['MaintenanceUser'] });
     setDbScope(pmUser, { dimensions: { WORK_PLANT: { codes: ['1120'] } } });
-    const pmReq = { user: pmUser };
+    // A READ without a declared target type: every service dimension applies (fail closed).
+    const pmReq = { user: pmUser, event: 'READ', target: { name: 'Notifications' } };
     const pmFiltered = filterCapResultByScope({
       srv: { name: 'saps4hana.pm.MaintenanceNotificationService' },
       req: pmReq,
@@ -320,7 +321,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
     setDbScope(wmUser, { dimensions: { PLANT: { codes: ['1120'] } } });
     const huFiltered = filterCapResultByScope({
       srv: { name: 'saps4hana.wm.HandlingUnitService' },
-      req: { user: wmUser },
+      req: { user: wmUser, event: 'READ', target: { name: 'HandlingUnits' } },
       result: {
         TotalCount: 2,
         Items: [
@@ -342,7 +343,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
       { notificationNumber: '1001', plant: '1120' },
       { notificationNumber: '1002' }
     ];
-    const args = { srv: { name: 'saps4hana.pm.MaintenanceNotificationService' }, req: { user }, result: input };
+    const args = { srv: { name: 'saps4hana.pm.MaintenanceNotificationService' }, req: { user, event: 'READ', target: { name: 'Notifications' } }, result: input };
     const previousMode = process.env.CAP_SCOPE_ROW_MODE;
     delete process.env.CAP_SCOPE_ROW_MODE;
     try {

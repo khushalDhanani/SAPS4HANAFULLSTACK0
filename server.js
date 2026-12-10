@@ -18,7 +18,7 @@ require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
-const { authorizeCapRequest, filterCapResultByScope, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
+const { authorizeCapRequest, registerRowScopeFilter, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
@@ -191,7 +191,7 @@ cds.on('serving', (srv) => {
             }
             await authorizeCapRequest({ srv, req });
         });
-        srv.after('*', (results, req) => filterCapResultByScope({ srv, req, result: results }));
+        registerRowScopeFilter(srv);
     });
 });
 
