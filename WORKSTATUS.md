@@ -170,6 +170,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-10 18:16 IST — egm document reviews continued (docs 5–6) — review reports only
+
+- **REQUEST / SCOPE:** `/egm:egm-review` continued; user concluded doc 5 after Stage 9 and paused doc 6 after Stage 7; then asked to commit and push. Reviewed docs were not edited.
+- **CHANGED:** added `egm-reviews/zquar-4x6-design/` Stage 7–9 reports and `egm-reviews/sap-inquiry-service-extension-spec/` Stage 5–7 reports. No source, config, test or SAP change.
+- **EXECUTED:** READ-ONLY repository and git reads by review agents and main session; no SAP call. `git diff --check`.
+- **KEY FINDINGS (not acted on):** label reader applies the first MSEG item's `VBELN_IM` to every pair (`QuarantineLabelDataReader.js:78,85`; report filters per item, F01:94) — labels can be lost on multi-delivery receipts; `AUSP.DATE_FROM` may not be the real retest/expiry value (INFERRED); `sap-inquiry-service-extension-spec.md` targets `LORD_ODATA_ORDER_SRV` while the app uses `BAPI_INQUIRY_CREATEFROMDATA2` — archive recommended; recorded `SLS_LORD 009` is an item-level incompletion on ZLIS; **duplicate-create risk:** the RFC session timeout (`RfcClient.js:430`) can fire before the commit-timeout handler in `salesDocBapi.js:69-72`, so the user gets a generic 504 without the document number (affects sales inquiry and customer return create).
+- **TEST DECISION:** TEST NOT POSSIBLE — review reports only, no behaviour change.
+- **OPEN (user decisions):** label route (browser `labelRows` vs Adobe `IV_FORM`); fix approvals for the label multi-delivery defect, the duplicate-create timeout defect, and the SAP 401 fix (Sales Inquiry/Sales Order reads via `runRemoteService`); doc 6 Stages 8–9 and doc 7 not reviewed (paused).
+
 ### 2026-12-10 17:59 IST — R0-2: sales order price comes from SAP only; R0 validation run — PARTIAL, not committed
 
 - **REQUEST / SCOPE:** Stage 4 Phase 0 item R0-2 (gap G-SD1 / I1). User answer A3 (2026-12-10): prices must come from SAP condition records; a typed price is not allowed.
