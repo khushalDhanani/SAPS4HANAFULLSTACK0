@@ -65,10 +65,8 @@ describe('Unit: Sales Order Adapter - Creation & Validation', () => {
             expect(payload.ItemSet[0].Plant).toBe('1120');
             expect(payload.ItemSet[0].RequestedDeliveryDate).toMatch(/^\/Date\(\d+\)\/$/);
 
-            // Verify nested PriceCondSet inside ItemSet
-            expect(payload.ItemSet[0].PriceCondSet).toHaveLength(1);
-            expect(payload.ItemSet[0].PriceCondSet[0].CondTypeCode).toBe('ZPR1');
-            expect(payload.ItemSet[0].PriceCondSet[0].AmountInternal).toBe('250.00');
+            // Prices come from SAP pricing only (G-SD1): a typed NetPriceAmount is never posted as a condition.
+            expect(payload.ItemSet[0]).not.toHaveProperty('PriceCondSet');
         });
 
         test('reads authentic NetAmount, TotalAmount, TaxAmount and DocumentCurrency from S/4HANA instead of local qty x price formula', async () => {

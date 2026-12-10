@@ -261,8 +261,6 @@
                             <Column width="6rem" hAlign="End" importance="High"><Text text="{i18n>salesOrderColQuantity}" /></Column>
                             <Column width="5rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline" importance="Low"><Text text="{i18n>salesOrderColUnit}" /></Column>
                             <Column width="6rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline" importance="Low"><Label text="{i18n>salesOrderColPlant}" required="true" /></Column>
-                            <Column width="7rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline" importance="Low"><Text text="{i18n>salesOrderColNetPrice}" /></Column>
-                            <Column width="7rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline" importance="Low"><Text text="{i18n>salesOrderColNetAmount}" /></Column>
                         </columns>
                         <items>
                             <ColumnListItem>
@@ -321,8 +319,6 @@
                                             <core:ListItem key="{salesOrder>Plant}" text="{salesOrder>Plant}" additionalText="{salesOrder>PlantName}" />
                                         </suggestionItems>
                                     </Input>
-                                    <Input value="{newOrder>NetPriceAmount}" type="Number" placeholder="0.00" textAlign="End" change=".onItemCalculationChange" liveChange=".onItemCalculationChange" />
-                                    <ObjectNumber number="{newOrder>NetAmount}" unit="{newOrder>/header/TransactionCurrency}" state="Success" />
                                 </cells>
                             </ColumnListItem>
                         </items>

@@ -11,6 +11,7 @@ const registerCustomerInvoiceHandlers = require('../../../srv/sd/customer-invoic
 function createMockService() {
   const handlers = {};
   const mockSrv = {
+    name: 'CustomerInvoiceService',
     on: (event, entity, handlerFn) => {
       if (!handlerFn) {
         handlers[event] = entity;
@@ -254,6 +255,37 @@ describe('Unit: CustomerInvoiceService Handlers', () => {
       expect(res.AccountingDocument).toBe('9000000101');
     });
 
+  });
+
+  describe('sales-org scope on key-only billing actions (G-SD3)', () => {
+    const cds = require('@sap/cds');
+    const { setDbScope } = require('../../../srv/auth/dbScopeContext');
+    const scopedReq = () => {
+      const user = new cds.User({ id: 'sd_scoped', roles: ['SalesManager'] });
+      setDbScope(user, { dimensions: { SALES_ORG: { codes: ['1000'] } } });
+      return { user, data: { BillingDocument: '90000009' }, error: jest.fn() };
+    };
+
+    test.each(['releaseInvoiceToAccounting', 'cancelBillingDocument'])('%s refuses a document of another sales org before SAP', async (action) => {
+      customerInvoiceAdapter.getBillingDocument.mockResolvedValue({ BillingDocument: '90000009', SalesOrganization: '2000', AccountingTransferStatus: 'B' });
+      const req = scopedReq();
+      await handlers[action](req);
+      expect(req.error).toHaveBeenCalledWith(403, 'Access denied by authorization scope');
+      expect(customerInvoiceAdapter.postBillingDocumentToAccounting).not.toHaveBeenCalled();
+      expect(customerInvoiceAdapter.cancelBillingDocument).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['releaseInvoiceToAccounting', 'postBillingDocumentToAccounting'],
+      ['cancelBillingDocument', 'cancelBillingDocument']
+    ])('%s posts a document of an in-scope sales org', async (action, adapterFn) => {
+      customerInvoiceAdapter.getBillingDocument.mockResolvedValue({ BillingDocument: '90000009', SalesOrganization: '1000', AccountingTransferStatus: 'B' });
+      customerInvoiceAdapter[adapterFn].mockResolvedValue({ Success: true });
+      const req = scopedReq();
+      await handlers[action](req);
+      expect(req.error).not.toHaveBeenCalled();
+      expect(customerInvoiceAdapter[adapterFn]).toHaveBeenCalled();
+    });
   });
 
   describe('cancelBillingDocument', () => {

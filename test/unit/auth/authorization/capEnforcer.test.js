@@ -295,6 +295,29 @@ describe('srv/auth/authorization/capEnforcer', () => {
     expect(installCapDbAuthorization({ name: 'C_PURCHASEORDER_FS_SRV' })).toBe(false);
   });
 
+  test('rowInWriteScope checks a key-only write target by its own org fields and fails closed on an empty one', () => {
+    const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
+    const { rowInWriteScope } = require('../../../../srv/auth/authorization/capEnforcer');
+    const srv = { name: 'saps4hana.sd.CustomerInvoiceService' };
+    const user = new cds.User({ id: 'sd_user', roles: ['SalesManager'] });
+    setDbScope(user, { dimensions: { SALES_ORG: { codes: ['1000'] } } });
+    const req = { user };
+
+    expect(rowInWriteScope({ srv, req, row: { BillingDocument: '90000001', SalesOrganization: '1000' } })).toBe(true);
+    expect(rowInWriteScope({ srv, req, row: { BillingDocument: '90000002', SalesOrganization: '2000' } })).toBe(false);
+    expect(rowInWriteScope({ srv, req, row: { BillingDocument: '90000003', SalesOrganization: '' } })).toBe(false);
+    expect(rowInWriteScope({ srv, req, row: null })).toBe(false);
+    // A dimension the row has no field for (billing header has no Plant) is not applied.
+    setDbScope(user, { dimensions: { SALES_ORG: { codes: ['1000'] }, PLANT: { codes: ['1120'] } } });
+    expect(rowInWriteScope({ srv, req, row: { SalesOrganization: '1000' } })).toBe(true);
+
+    const unscoped = new cds.User({ id: 'sd_free', roles: ['SalesManager'] });
+    expect(rowInWriteScope({ srv, req: { user: unscoped }, row: { SalesOrganization: '2000' } })).toBe(true);
+    const admin = new cds.User({ id: 'admin', roles: ['Admin'] });
+    setDbScope(admin, { dimensions: { SALES_ORG: { codes: ['1000'] } } });
+    expect(rowInWriteScope({ srv, req: { user: admin }, row: { SalesOrganization: '2000' } })).toBe(true);
+  });
+
   test('filterCapResultByScope filters WORK_PLANT on PM notification plant field and PascalCase containers (Items/Documents/TransferOrders)', () => {
     const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
     const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');

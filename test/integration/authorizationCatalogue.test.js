@@ -22,6 +22,7 @@ function expectedRoleRights() {
     }
   }
   for (const [permission, policy] of Object.entries(permissions.actions)) {
+    if (permission === 'leCreateBillingDocument') continue; // Compatibility alias: roles hold sdCreateBillingDocument (permissionsMatchCds.test.js).
     for (const role of [...policy.roles, 'Admin']) entries.push([role, permission]);
   }
   return [...new Set(entries.map(([role, right]) => `${role}|${right}`))].sort();

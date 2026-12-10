@@ -987,6 +987,37 @@ function _declaredDimensions(allowedByDim, declared, serviceName) {
   return out;
 }
 
+/** The user's DB-recorded org scope per dimension of this service; null when no dimension is limited. */
+function _scopedByDim(user, serviceName) {
+  const dims = SERVICE_ORG_DIMENSIONS[serviceName];
+  if (!dims || dims.length === 0) return null;
+  const { getDbScope, getDbDimensionScope } = require('../dbScopeContext');
+  const baseDb = getDbScope(user);
+  const scopedByDim = {};
+  for (const dim of dims) {
+    let list = getDbDimensionScope(user, dim);
+    if (list === null && dim === 'PLANT' && baseDb && Array.isArray(baseDb.plants)) list = baseDb.plants;
+    if (list === null && dim === 'WAREHOUSE' && baseDb && Array.isArray(baseDb.warehouses)) list = baseDb.warehouses;
+    if (Array.isArray(list)) scopedByDim[dim] = list;
+  }
+  return Object.keys(scopedByDim).length ? scopedByDim : null;
+}
+
+/**
+ * For a write action that names its target by key only (e.g. a billing document number), the payload carries no org
+ * value for extractScopeRequests to check. The handler reads the target from SAP first and asks here: every scoped
+ * dimension the row has a field for must hold an in-scope value; a present but empty field fails closed.
+ */
+function rowInWriteScope({ srv, req, row } = {}) {
+  const user = req && req.user;
+  if (!user || (typeof user.is === 'function' && user.is('Admin'))) return true;
+  const serviceName = _shortName(srv && srv.name);
+  const scopedByDim = _scopedByDim(user, serviceName);
+  if (!scopedByDim) return true;
+  const allowedByDim = _declaredDimensions(scopedByDim, _declaredNames(row && typeof row === 'object' ? row : null), serviceName);
+  return _rowMatchesAllowed(row, allowedByDim, serviceName, { denyMissing: true });
+}
+
 /**
  * Post-handler result scope filter enforcing DB-derived org bounds across MM/SD/LE/WM/PM read responses.
  * Runs on reads only (resolveCapOperation 'read'): a write action's result is never refused after SAP saved it; its
@@ -1001,20 +1032,9 @@ function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE
   const operation = resolveCapOperation(srv, req);
   if (operation.exempt || operation.operation !== 'read') return result;
 
-  const { getDbScope, getDbDimensionScope } = require('../dbScopeContext');
   const serviceName = _shortName((srv && srv.name) || (req && req.target && req.target._service && req.target._service.name));
-  const dims = SERVICE_ORG_DIMENSIONS[serviceName];
-  if (!dims || dims.length === 0) return result;
-
-  const baseDb = getDbScope(user);
-  const scopedByDim = {};
-  for (const dim of dims) {
-    let list = getDbDimensionScope(user, dim);
-    if (list === null && dim === 'PLANT' && baseDb && Array.isArray(baseDb.plants)) list = baseDb.plants;
-    if (list === null && dim === 'WAREHOUSE' && baseDb && Array.isArray(baseDb.warehouses)) list = baseDb.warehouses;
-    if (Array.isArray(list)) scopedByDim[dim] = list;
-  }
-  if (Object.keys(scopedByDim).length === 0) return result;
+  const scopedByDim = _scopedByDim(user, serviceName);
+  if (!scopedByDim) return result;
 
   const elements = _resultElements(srv, req);
   const enforceMissing = String(mode || 'shadow').trim().toLowerCase() === 'enforce';
@@ -1278,6 +1298,7 @@ module.exports = {
   resolveCapOperation,
   authorizeCapRequest,
   filterCapResultByScope,
+  rowInWriteScope,
   registerRowScopeFilter,
   readableResources,
   authorizeExpressRequest,

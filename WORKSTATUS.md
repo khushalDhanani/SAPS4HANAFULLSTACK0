@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Stage 4 Phase 0 fixes R0-1, R0-3, R0-2 (`2026-12-10 17:59 IST`) — PARTIAL, not committed:** catalogue test green (seed module `sd`, alias skipped); invoice release/cancel refuse documents outside the user's sales-org scope before SAP; sales orders no longer post a typed price (`ZPR1` fallback gone, price columns removed). Full Jest 329/330 (remaining FAIL: goods-receipt filename rule vs tracked `egm-reviews/` files from `4a9ef31e`, unrelated), UI5 lint clean, SAP-free E2E 8/8. Live SAP proof not run.
 - **Stage 4 SAP remediation plan (`2026-12-10 13:55 IST`) — PARTIAL, plan only; not committed:** [docs/architecture/sap-remediation-plan-stage4.md](docs/architecture/sap-remediation-plan-stage4.md). READ-ONLY `$metadata`: `API_SALES_ORDER_SRV`, `API_OUTBOUND_DELIVERY_SRV;v=0002` (PostGoodsIssue/ReverseGoodsIssue), `API_BILLING_DOCUMENT_SRV` (Cancel; not creatable), `API_MAINTNOTIFICATION`, `API_MAINTENANCEORDER;v=2`, `API_MATERIAL_DOCUMENT_SRV` active; `API_CUSTOMER_RETURN_SRV` not registered (403); guessed PO V4 path 404. 6 decisions (D-1…D-6) open; first items R0-1 (failing test), R0-3 (billing org scope), R0-2 (typed price).
 - **Stage 3 SAP functional gap analysis (`2026-12-10 13:17 IST`) — PARTIAL, docs only; not committed:** [docs/architecture/sap-functional-gap-analysis-stage3.md](docs/architecture/sap-functional-gap-analysis-stage3.md). No P0 confirmed; P1: released-API contract (G-X1), direct table reads (G-X2), manual sales price posted as `ZPR1` with silent fallback (G-SD1), O2C missing PGI/reversals (G-SD2), no org scope on invoice release/cancel (G-SD3), returns without reference/reason by default (G-SD4), P2P create-only (G-MM1), billing→FI control (G-FI1), LE-WM licence (G-WM1, pending U1). 4 open business questions. User answers recorded 13:30 IST (full lifecycles target; prices SAP-only; LE-WM licence unknown; billing PFCG checked READ-ONLY 13:40 IST: 29 of 73 custom billing roles have sales org `*`, G-SD3 stays P1); G-PM1 → P1. Awaiting approval for Stage 4.
 - **Stage 2 SAP S/4HANA 2024 standard baseline (`2026-12-10 13:20 IST`) — PARTIAL, docs only; not committed:** [docs/architecture/sap-s4hana-2024-standard-baseline.md](docs/architecture/sap-s4hana-2024-standard-baseline.md) sets an independent SAP baseline for 11 modules (architecture, module catalogue, process lifecycles, business objects, API catalogue, authorization catalogue, CAP/Fiori guidelines, sources, unverified register). Evidence labels V / V-s / K / NV; 13 items are in the unverified register (e.g. LE-WM end date, `API_HANDLING_UNIT`, `L_LGNUM`). No gap analysis; awaiting user approval for Stage 3.
@@ -168,6 +169,39 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-10 17:59 IST — R0-2: sales order price comes from SAP only; R0 validation run — PARTIAL, not committed
+
+- **REQUEST / SCOPE:** Stage 4 Phase 0 item R0-2 (gap G-SD1 / I1). User answer A3 (2026-12-10): prices must come from SAP condition records; a typed price is not allowed.
+- **CHANGED:** `srv/integration/s4hana/sd/sales-inquiry/SalesOrderDocumentCreator.js` — no `PriceCondSet` is built any more (removes the hard-coded `ZPR1` default and the silent `ZPR1` fallback in `catch`); unused `BusinessConfigResolver` / `s4Config` imports removed. The function is shared, so sales inquiry creation (`salesInquiryDocumentCreator.js:19`) no longer posts a typed price either. `app/fiori-app/webapp/modules/sd/sales-order/view/CreateSalesOrder.view.xml` — Net Price input and Net Amount preview columns/cells removed; their now-unused i18n keys `salesOrderColNetPrice` / `salesOrderColNetAmount` removed from `i18n.properties` and `i18n_en.properties`. The SAP-computed amounts are still read back after create (existing behaviour).
+- **TEST DECISION:** TEST UPDATED — `test/unit/sales-order/salesOrderAdapterCreate.test.js` asserts no `PriceCondSet` is posted although the item carries `NetPriceAmount: 250`.
+- **EXECUTED (whole R0 set: R0-1, R0-2, R0-3):**
+  - `NODE_ENV=test npx jest --runInBand test/unit/sales-order test/unit/sales-inquiry test/unit/sd test/unit/frontend test/unit/controller test/unit/tools` — 84 suites / 998 tests passed.
+  - Full `NODE_ENV=test npx jest --runInBand --silent` — 330 suites: 329 passed, **1 FAIL**; 4,343 tests: 4,329 passed, **1 failed**, 13 skipped (110 s). The FAIL is `test/integration/goodsReceiptDecommissioned.test.js:99`: five tracked files under `egm-reviews/goods-receipt-database-cleanup-plan/` (added by commit `4a9ef31e`) match its goods-receipt filename rule. Not caused by R0 and not fixed (unrelated work); the earlier catalogue FAIL is gone.
+  - `npm run lint --prefix app/fiori-app` — UI5 linter: no findings.
+  - `npm run test:e2e:sap-free` — 8/8 suites passed (includes `B2 Sales order create: empty double submit`, write-authorization and role-matrix suites).
+- **NOT VERIFIED:** live sales order create without a manual condition (SAP must determine the price; if no condition record exists, SAP marks pricing incomplete) — needs the user's written go for one Tier C run; `verifySdScreens.e2e.js` (needs SAP reads) not run; customer return still posts a manual `PriceCondSet` (`CustomerReturnWriter.js:81`) — outside R0-2, reported only. `SalesOrderPayloadBuilder.calculateTotals` and the `NetPriceAmount` model defaults now always compute 0 — left in place (harmless), candidate for removal.
+- **NEXT:** user reviews the R0 diff; decide whether to fix the goods-receipt test rule for `egm-reviews/`; optional live proof of R0-2 with a written go; then R0-4 / R0-6 / R0-5.
+
+### 2026-12-10 17:58 IST — R0-3: sales-org scope on invoice release/cancel — PARTIAL (E2E pending), not committed
+
+- **REQUEST / SCOPE:** Stage 4 Phase 0 item R0-3 (gaps G-SD3 / G-FI1 / I4). Root cause: `extractScopeRequests` checks only org values named in the payload, and both billing actions carry only `BillingDocument`. The 13:40 READ-ONLY role check showed 29 of 73 custom SAP billing roles allow every sales org, so the SAP-side check cannot be relied on.
+- **CHANGED:** `srv/auth/authorization/capEnforcer.js` — scope-list block of `filterCapResultByScope` moved into shared `_scopedByDim` (behavior unchanged); new exported `rowInWriteScope({ srv, req, row })`: non-Admin, every scoped dimension the fetched row has a field for must hold an in-scope value, present-but-empty fails closed. `srv/sd/customer-invoice/handlers/customerInvoice.handler.js` — `releaseInvoiceToAccounting` and `cancelBillingDocument` call it on the document already read via `getBillingDocument` and return 403 `Access denied by authorization scope` before any SAP write.
+- **SAP EVIDENCE (READ-ONLY):** `GET SD_CUSTOMER_INVOICES_MANAGE/$metadata` (HTTP 200): `C_BillingDocument_F0797Type` has `CompanyCode`, `SalesOrganization`, `DistributionChannel`, `Division` (no Plant), matching the adapter mapping, so no dimension is refused for a field SAP never sends.
+- **TEST DECISION:** TEST ADDED — `capEnforcer.test.js` (`rowInWriteScope`: in/out of scope, empty, null, dimension without field, unscoped, Admin); `test/unit/sd/customerInvoiceHandler.test.js` (both actions: out-of-scope 403 with no adapter write; in-scope posts).
+- **EXECUTED:** `NODE_ENV=test npx jest --runInBand test/unit/sd test/unit/auth test/integration/authorizationCatalogue.test.js` — 75 suites / 921 tests passed; `-t "G-SD3|rowInWriteScope"` — 5 new tests passed.
+- **NOT VERIFIED:** browser E2E with a sales-org-scoped user (no such suite; SAP-free E2E run pending at the end of R0); behaviour against live SAP (no write made).
+- **NEXT:** R0-2 (stop posting the typed sales order price).
+
+### 2026-12-10 17:51 IST — R0-1: authorization catalogue test green again — PARTIAL (full suite pending), not committed
+
+- **REQUEST / SCOPE:** user approved the Stage 4 Phase 0 fixes ("Yes, start R0 fixes"); this is R0-1 (failing test I7).
+- **ROOT CAUSE:** commit `80dbbb0f` re-tagged billing creation to module `sd` in `srv/auth/permissions.json` and moved the three role grants to canonical `sdCreateBillingDocument`, keeping `leCreateBillingDocument` as an ungranted alias (asserted by `permissionsMatchCds.test.js:202`). Two places were not updated: the Resource seed row still said `le`, and `authorizationCatalogue.test.js` still expected role grants for the alias.
+- **CHANGED:** `srv/authorization/seed/saps4hana.authorization-Resource.csv:41` `le` → `sd`; `test/integration/authorizationCatalogue.test.js` `expectedRoleRights` skips the alias (same rule as `permissionsMatchCds.test.js:351`). Decision D-1 settled by evidence: `sd`.
+- **TEST DECISION:** TEST UPDATED — `test/integration/authorizationCatalogue.test.js`.
+- **EXECUTED:** `NODE_ENV=test npx jest --runInBand test/integration/authorizationCatalogue.test.js test/unit/auth test/unit/authorization` — 59 suites / 696 tests passed.
+- **NOT VERIFIED:** deployed catalogue picks up the Resource module change on its next seed reconciliation (not run against SAPSERVER).
+- **NEXT:** R0-3 (org scope on invoice release/cancel).
 
 ### 2026-12-10 17:47 IST — egm document reviews (docs 1–5) — review reports only
 

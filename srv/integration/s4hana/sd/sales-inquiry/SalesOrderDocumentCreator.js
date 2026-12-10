@@ -1,8 +1,6 @@
-const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const { unansweredWrite } = require('../../S4HttpClient');
 const { preserveSapError } = require('../../S4HttpErrors');
-const s4Config = require('../../s4Config');
 const { INQUIRY_EXTENSION_FIELDS, _formatODataV2Date } = require('./salesInquiryODataHelper');
 
 function validateItems(items) {
@@ -41,8 +39,6 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
     for (let idx = 0; idx < items.length; idx++) {
       const itm = items[idx];
       const qty = parseFloat(itm.OrderQuantity);
-      const price = parseFloat(itm.NetPriceAmount) || 0;
-      const net = itm.NetAmount !== undefined && itm.NetAmount !== null ? parseFloat(itm.NetAmount) : (qty * price);
 
       const _lineNum = itm.SalesOrderItem || itm.SalesInquiryItem || String((idx + 1) * 10).padStart(6, '0');
       const resolvedMaterial = await adapter.resolveMaterial(itm.Material);
@@ -70,34 +66,7 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
         if (formattedDate) itemObj.RequestedDeliveryDate = formattedDate;
       }
 
-      const effectivePrice = price > 0 ? price : (qty > 0 && net > 0 ? (net / qty) : 0);
-      if (effectivePrice > 0) {
-        let condType = 'ZPR1';
-        try {
-          if (typeof s4Config.getConditionType === 'function') {
-            condType = s4Config.getConditionType();
-          } else {
-            const cfg = await (adapter.resolver || businessConfigResolver).resolve({
-              plant: itm.Plant || header.Plant || '1120',
-              flow: 'sd',
-              fields: ['conditionType'],
-              isTrusted: true
-            });
-            condType = cfg.conditionType || 'ZPR1';
-          }
-        } catch (_) {
-          condType = 'ZPR1';
-        }
-        itemObj.PriceCondSet = [
-          {
-            CondTypeCode: condType,
-            AmountInternal: String(effectivePrice.toFixed(2)),
-            RateUnitExternal: header.TransactionCurrency ? String(header.TransactionCurrency).trim().toUpperCase() : '',
-            PriceUnit: '1.000',
-            UnitOfMeasure: cleanItemUnit
-          }
-        ];
-      }
+      // No PriceCondSet: SAP pricing determines the price; a typed price is never posted (gap G-SD1, user answer A3).
       deepItems.push(itemObj);
     }
   }

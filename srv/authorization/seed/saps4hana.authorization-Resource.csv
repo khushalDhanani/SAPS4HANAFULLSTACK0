@@ -38,7 +38,7 @@ MaintenanceService.createPMNotification,pm,action
 MibLabelService,wm,service
 MibLabelService.generateMibSticker,wm,action
 OutboundDeliveryService,le,service
-OutboundDeliveryService.createBillingDocument,le,action
+OutboundDeliveryService.createBillingDocument,sd,action
 OutboundDeliveryService.createDeliveryWithoutRef,le,action
 OutboundDeliveryService.createOutboundDelivery,le,action
 PackingInstructionService,wm,service
