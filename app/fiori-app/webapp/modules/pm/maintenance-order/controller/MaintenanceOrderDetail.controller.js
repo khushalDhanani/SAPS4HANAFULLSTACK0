@@ -26,6 +26,8 @@ sap.ui.define([
                 compBusy: false,
                 ccBusy: false,
                 drawingBusy: false,
+                previewBusy: false,
+                preview: { url: "", fileName: "", isImage: false, isPdf: false },
                 errorText: "",
                 opForm: {},
                 compForm: {},
@@ -654,11 +656,64 @@ sap.ui.define([
             var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
             var sId = oCtx && oCtx.getProperty("ID");
             if (!sId) { return; }
-            this._fetchDrawingBlob(sId, "PREVIEW").then(function (oFile) {
-                window.open(oFile.url, "_blank", "noopener");
-            }).catch(function (oErr) {
-                MessageToast.show((oErr && oErr.message) ? oErr.message : "Preview failed.");
-            });
+            var oModel = this.getView().getModel("pmOrderDetail");
+            oModel.setProperty("/previewBusy", true);
+            oModel.setProperty("/preview", { url: "", fileName: "", isImage: false, isPdf: false });
+
+            var fnOpen = function () {
+                this._fetchDrawingBlob(sId, "PREVIEW").then(function (oFile) {
+                    var sExt = String(oFile.ext || "").toUpperCase();
+                    var bImg = ["PNG", "JPG", "JPEG", "GIF", "TIF", "TIFF"].indexOf(sExt) !== -1;
+                    var bPdf = sExt === "PDF";
+                    oModel.setProperty("/preview", {
+                        url: oFile.url,
+                        fileName: oFile.fileName,
+                        isImage: bImg,
+                        isPdf: bPdf
+                    });
+                    oModel.setProperty("/previewBusy", false);
+                }).catch(function (oErr) {
+                    oModel.setProperty("/previewBusy", false);
+                    MessageToast.show((oErr && oErr.message) ? oErr.message : "Preview failed.");
+                });
+            }.bind(this);
+
+            if (!this._oPreviewDrawingDialog) {
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-order.fragment.DrawingPreviewDialog",
+                    controller: this
+                }).then(function (oDlg) {
+                    this._oPreviewDrawingDialog = oDlg;
+                    this.getView().addDependent(oDlg);
+                    oDlg.open();
+                    fnOpen();
+                }.bind(this));
+            } else {
+                this._oPreviewDrawingDialog.open();
+                fnOpen();
+            }
+        },
+
+        onDownloadPreviewDrawing: function () {
+            var oPrev = this.getView().getModel("pmOrderDetail").getProperty("/preview") || {};
+            if (!oPrev.url) { return; }
+            var oLink = document.createElement("a");
+            oLink.href = oPrev.url;
+            oLink.download = oPrev.fileName || "drawing";
+            document.body.appendChild(oLink);
+            oLink.click();
+            document.body.removeChild(oLink);
+        },
+
+        onClosePreviewDrawing: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sUrl = oModel.getProperty("/preview/url");
+            if (sUrl && typeof URL !== "undefined" && URL.revokeObjectURL) {
+                URL.revokeObjectURL(sUrl);
+            }
+            oModel.setProperty("/preview", { url: "", fileName: "", isImage: false, isPdf: false });
+            if (this._oPreviewDrawingDialog) { this._oPreviewDrawingDialog.close(); }
         },
 
         onDownloadDrawing: function (oEvent) {
