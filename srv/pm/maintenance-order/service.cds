@@ -86,7 +86,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     };
 
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function getValueHelps() returns MaintenanceOrderValueHelps;
+    function getValueHelps(plant : String(4)) returns MaintenanceOrderValueHelps;
 
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchPlants(query : String(40)) returns array of ValueHelpOption;

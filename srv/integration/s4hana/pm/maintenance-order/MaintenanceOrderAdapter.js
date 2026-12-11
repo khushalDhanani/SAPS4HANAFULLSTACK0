@@ -367,11 +367,37 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * Returns order types and standard priorities for Create Maintenance Order value helps.
+     * Returns order types (filtered by T399X scheduling parameters when plant is provided)
+     * and standard priorities for Create Maintenance Order value helps.
      */
-    async getValueHelps() {
+    async getValueHelps(plant = '') {
         const orderTypeMap = await this._getOrderTypeMap();
-        const orderTypes = Array.from(orderTypeMap.entries()).map(([code, name]) => ({ code, name }));
+        let orderTypes = Array.from(orderTypeMap.entries()).map(([code, name]) => ({ code, name }));
+
+        const p = String(plant || '').trim().toUpperCase();
+        if (p) {
+            try {
+                const { RfcClient } = require('../../RfcClient');
+                const rfc = this.rfc || new RfcClient();
+                const res = await rfc.call('RFC_READ_TABLE', {
+                    QUERY_TABLE: 'T399X',
+                    DELIMITER: '|',
+                    FIELDS: [{ FIELDNAME: 'AUART' }],
+                    OPTIONS: [{ TEXT: `WERKS = '${p.replace(/'/g, "''")}'` }]
+                }, { allowSystemCredentials: true });
+                const allowed = new Set(
+                    (res && Array.isArray(res.DATA) ? res.DATA : [])
+                        .map((row) => String(row.WA || '').trim().toUpperCase())
+                        .filter(Boolean)
+                );
+                if (allowed.size > 0) {
+                    orderTypes = orderTypes.filter((t) => allowed.has(String(t.code || '').trim().toUpperCase()));
+                }
+            } catch (err) {
+                LOG.warn(`getValueHelps T399X filter skipped for plant ${p}: ${err?.message || err}`);
+            }
+        }
+
         const priorities = [
             { code: '1', name: 'Very High' },
             { code: '2', name: 'High' },

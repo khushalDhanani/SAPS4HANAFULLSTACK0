@@ -108,18 +108,23 @@ sap.ui.define([
             oModel.setProperty("/canCreate", this._canCreateOrder());
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/successText", "");
-            this._loadValueHelps();
+            this._loadValueHelps(oModel.getProperty("/form/maintenancePlanningPlant"));
         },
 
-        _loadValueHelps: function () {
+        _loadValueHelps: function (sPlant) {
             var oModel = this.getView().getModel("pmCreateOrderView");
+            var sCleanPlant = String(sPlant || "").trim().toUpperCase();
             oModel.setProperty("/valueHelpBusy", true);
-            ODataClient.get(BASE_PATH + "/getValueHelps()").then(function (oData) {
+            ODataClient.get(BASE_PATH + "/getValueHelps(plant=" + encodeODataString(sCleanPlant) + ")").then(function (oData) {
                 oModel.setProperty("/valueHelpBusy", false);
                 var aTypes = Array.isArray(oData && oData.orderTypes) ? oData.orderTypes : [];
                 var aPrios = Array.isArray(oData && oData.priorities) ? oData.priorities : [];
                 oModel.setProperty("/orderTypes", aTypes);
                 oModel.setProperty("/priorities", aPrios);
+                var sCurrentType = String(oModel.getProperty("/form/maintenanceOrderType") || "").trim().toUpperCase();
+                if (sCleanPlant && sCurrentType && aTypes.length > 0 && !aTypes.some(function (t) { return t.code === sCurrentType; })) {
+                    oModel.setProperty("/form/maintenanceOrderType", "");
+                }
                 this._updateTypeInfo();
                 this._updatePriorityInfo();
             }.bind(this)).catch(function () {
@@ -167,16 +172,19 @@ sap.ui.define([
             if (sPlan && !oModel.getProperty("/form/maintenancePlant")) {
                 oModel.setProperty("/form/maintenancePlant", sPlan);
             }
+            this._loadValueHelps(sPlan);
         },
 
         onSelectPlanningPlant: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
                 var oModel = this.getView().getModel("pmCreateOrderView");
-                oModel.setProperty("/form/maintenancePlanningPlant", oItem.getKey());
+                var sKey = oItem.getKey();
+                oModel.setProperty("/form/maintenancePlanningPlant", sKey);
                 if (!oModel.getProperty("/form/maintenancePlant")) {
-                    oModel.setProperty("/form/maintenancePlant", oItem.getKey());
+                    oModel.setProperty("/form/maintenancePlant", sKey);
                 }
+                this._loadValueHelps(sKey);
             }
         },
 
@@ -227,6 +235,7 @@ sap.ui.define([
             if (oNotif.plant) {
                 oModel.setProperty("/form/maintenancePlanningPlant", oNotif.plant);
                 oModel.setProperty("/form/maintenancePlant", oNotif.plant);
+                this._loadValueHelps(oNotif.plant);
             }
             if (oNotif.equipment) { oModel.setProperty("/form/equipment", oNotif.equipment); }
             if (oNotif.functionalLocation) { oModel.setProperty("/form/functionalLocation", oNotif.functionalLocation); }
@@ -372,6 +381,7 @@ sap.ui.define([
                     if (!oModel.getProperty("/form/maintenancePlant")) {
                         oModel.setProperty("/form/maintenancePlant", oSel.code);
                     }
+                    this._loadValueHelps(oSel.code);
                 }.bind(this), fnSearch);
             }.bind(this));
         },
