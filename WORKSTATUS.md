@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **M1 graceful shutdown (`2026-12-11 15:43 IST`) — PARTIAL, not committed:** the image starts through `cds serve` (CAP SIGTERM handler); selfhosted waits up to 35 s for running requests; compose grace 40 s. Container test: in-flight request completes on `docker stop -t 30` (old: cut, exit 143).
+- **M1 encrypted backups (`2026-12-11 15:46 IST`) — PARTIAL (drill in a container), not committed:** `backup.sh` writes only age-encrypted files (public key on the server, private key kept off it); restore drill documented and passed in a Debian container.
+- **M1 graceful shutdown (`2026-12-11 15:43 IST`) — PARTIAL, committed by the user as `b8629623`:** the image starts through `cds serve` (CAP SIGTERM handler); selfhosted waits up to 35 s for running requests; compose grace 40 s. Container test: in-flight request completes on `docker stop -t 30` (old: cut, exit 143).
 - **M1 live sign-in check (`2026-12-11 15:37 IST`) — PARTIAL:** two real SAP users signed in under `NODE_ENV=production CDS_ENV=selfhosted` (run natively; READ-ONLY); roles derived from PFCG; admin screens OK. Not yet: business list reads, RFC inside the Linux container. M1c committed by the user as `10e4cb7c`.
 - **M1c Docker production stack on `selfhosted` (`2026-12-11 15:33 IST`) — PARTIAL (container + proxy verified without SAP), committed by the user as `10e4cb7c`:** `docker-compose.yml` / `Dockerfile` always run `NODE_ENV=production` + `CDS_ENV=selfhosted`; dev only via `docker-compose.dev.yml`; Caddy redirects `/` to the app. Servers must remove `ENABLE_DEV_TOKEN_ISSUER` from `.env` before updating. M1b committed by the user as `b3ded67d`.
 - **M1b part 1 (`2026-12-11 15:28 IST`) — PARTIAL (no SAP reachable), committed by the user as `b3ded67d`:** lock and password-expiry monitors read SAP as the connection user through their own adapter, so they work in production; user requests unchanged. `LOCAL_AUTH_SECRET` no longer required in selfhosted (M1a mistake corrected). Part 2 decided 15:29: sessions stay in memory (no SAP passwords on disk).
@@ -145,6 +146,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **After encrypted backups (`2026-12-11 15:46 IST`):** server setup (key pair off the server, `apt install age`, `/opt/sap/backup-recipients.txt`, run, drill, delete old plain backups); remaining M1: retire BTP-style Docker files (needs go), CSP, CI image build.
 - **After graceful shutdown (`2026-12-11 15:43 IST`):** review/commit; remaining M1 items: retire BTP-style Docker files (needs go), backup job, CSP, CI image build.
 - **M1 on the server (`2026-12-11 15:37 IST`):** mount the Linux RFC SDK, remove `ENABLE_DEV_TOKEN_ISSUER` from `.env`, start the compose stack, sign in and open one list page per module (READ-ONLY); then decide remaining M1 items (retire BTP-style Docker files — needs go; backup job; CSP; SIGTERM; CI image build).
 - **After M1c (`2026-12-11 15:33 IST`):** review/commit M1c; remove `ENABLE_DEV_TOKEN_ISSUER` from the server `.env` before updating; READ-ONLY real SAP login check in the container; then decide remaining M1 items (retire BTP-style Docker files — needs go; backup job; CSP; SIGTERM; CI image build).
@@ -224,6 +226,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-11 15:46 IST — M1: encrypted backups (age, public key) + restore drill — PARTIAL (drill in a container, not on the server), not committed
+
+- **REQUEST / SCOPE:** user "Next" → next M1 item (gap G-13: `backup.sh` tarred `.env` and certs unencrypted). User decisions 15:45: encryption "Public key, offline private"; off-host "Local only for now" (restore drill added).
+- **CHANGED:**
+  - `backup.sh`: requires `age` and a public-key file (`BACKUP_AGE_RECIPIENTS`, default `backup-recipients.txt` in the root); root overridable via `BACKUP_ROOT` (default `/opt/sap`, unchanged); `umask 077`; SQLite online `.backup` to a temp dir inside `backups/` (removed on exit), `PRAGMA integrity_check` must be `ok`, then `age -R` → `db-<date>.sqlite.age`; config tar piped straight into `age` → `config-<date>.tgz.age` (no plain archive on disk); 14-day retention limited to `backups/` top level.
+  - `docs/deployment/docker.md`: new "Backups and restore drill" (key created off the server, server holds only the public key, setup, drill commands, restore steps incl. moving the old `-wal`/`-shm` aside, delete earlier unencrypted backups); old `sqlite3 backups/db-<date>.sqlite` check replaced.
+- **TEST DECISION:** TEST ADDED — `test/unit/tools/dockerConfig.test.js` "backup.sh writes only age-encrypted files" (fails on the old script: 1 failed; passes on the new: 26/26).
+- **EXECUTED:** `bash -n backup.sh` OK (shellcheck not installed). **Drill** in `debian:bookworm-slim` (`apt install age sqlite3` → age 1.1.1; fake data and a throwaway key pair, nothing real): without the public-key file → exit 1 with message; backup → exit 0, two files `-rw-------`, 0 files containing the fake `.env` value, 0 containing the SQLite header, no temp dir left; decrypt with the private key → `integrity_check` ok, 3/3 rows, config archive lists `.env certs/ certs/server.key docker-compose.yml docker/proxy/Caddyfile`; a different key cannot decrypt (exit 1); missing `data/db.sqlite` → exit 1. Full `npx jest --silent` → 332/335 suites, 4369 passed, 13 skipped, 3 failed (same pre-existing). ESLint clean; `git diff --check` clean.
+- **NOT VERIFIED:** on the real server: `age` availability, cron schedule, root ownership of `/opt/sap`, a backup while the backend writes; whether a cron entry for `backup.sh` exists today (no cron file in the repo — UNKNOWN).
+- **NEXT:** user reviews/commits; on the server: create the key pair off the server, `apt install age`, put the public key in `/opt/sap/backup-recipients.txt`, run `backup.sh`, do the restore drill on the admin workstation, then delete old unencrypted backups. Remaining M1: retire BTP-style Docker files (needs go), CSP, CI image build.
 
 ### 2026-12-11 15:43 IST — M1: graceful shutdown on docker stop (SIGTERM) — PARTIAL (verified with docker stop -t, not through compose), not committed
 

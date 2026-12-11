@@ -116,6 +116,16 @@ describe('Docker Configuration Integrity', () => {
     expect(backup.indexOf('[ -f data/db.sqlite ]')).toBeLessThan(backup.indexOf('sqlite3 data/db.sqlite'));
   });
 
+  test('backup.sh writes only age-encrypted files: the .env and the TLS key never land in backups/ in clear', () => {
+    const backup = fs.readFileSync(path.join(rootDir, 'backup.sh'), 'utf8');
+    expect(backup).toMatch(/age -R "\$recipients" -o "backups\/db-\$d\.sqlite\.age"/);
+    expect(backup).toMatch(/tar czf - \.env certs .*\| age -R "\$recipients" -o "backups\/config-\$d\.tgz\.age"/);
+    expect(backup).not.toMatch(/tar czf backups\//); // the old plain archive
+    expect(backup).not.toMatch(/-o "?backups\/[^"]*\.sqlite"/); // no plain database copy in backups/
+    expect(backup).toMatch(/^umask 077$/m);
+    expect(backup).toContain('PRAGMA integrity_check');
+  });
+
   test('docker-compose.yml publishes the plain-HTTP services on loopback only and the TLS proxy alone on the network', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
     const published = compose.split('\n').filter((line) => /^\s*- "[^"]*:\d+"\s*$/.test(line)).map((line) => line.trim());

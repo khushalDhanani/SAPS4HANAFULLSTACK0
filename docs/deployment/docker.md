@@ -228,10 +228,49 @@ existing database, the release notes give the additive migration, and the author
 automatically (`sqliteSchemaBootstrap.js`).
 
 After a week of good backups, remove the old `db.sqlite*` files from the project root. `backup.sh` now
-reads `data/db.sqlite` and stops with an error if it is missing; test a backup with
-`sqlite3 backups/db-<date>.sqlite "PRAGMA integrity_check"`. Keep `data/` on a local disk of the Linux
+reads `data/db.sqlite` and stops with an error if it is missing; test a backup with the restore drill below. Keep `data/` on a local disk of the Linux
 server: SQLite's WAL mode needs every process that opens the database (the container and the host
 `sqlite3`) on the same machine and does not work over NFS or SMB.
+
+### Backups and restore drill
+
+`backup.sh` (run as root from cron, for example daily) writes two files per run into `backups/`, both encrypted with
+[age](https://age-encryption.org) to a public key (decision 2026-12-11):
+
+- `db-<date>.sqlite.age`: an online SQLite backup of `data/db.sqlite`, checked with `PRAGMA integrity_check` first;
+- `config-<date>.tgz.age`: `.env` (holds the SAP connection password), `certs/` (holds the TLS key),
+  `docker-compose.yml` and the Caddyfile.
+
+The server holds only the public key, so it can write backups but cannot read them: a break-in on the server does
+not expose old backups. Files older than 14 days are deleted. Backups stay on the server's disk; copying them to
+another machine is up to IT (they are safe to copy, being encrypted).
+
+One-time setup, with the private key created **off the server** (an admin workstation) and kept there, plus a
+second copy in a safe place. Without it no backup can be restored:
+
+```sh
+age-keygen -o backup-key.txt          # on the admin workstation; prints the public key "age1..."
+# on the server, as root:
+apt install age sqlite3
+echo 'age1...' > /opt/sap/backup-recipients.txt   # the public key only
+/opt/sap/backup.sh && ls -l /opt/sap/backups
+```
+
+`BACKUP_ROOT` (default `/opt/sap`) and `BACKUP_AGE_RECIPIENTS` (default `backup-recipients.txt` there) change the
+paths. Backups written by an earlier `backup.sh` (`db-*.sqlite`, `config-*.tgz`) are not encrypted: delete them
+once the first encrypted backups exist.
+
+Restore drill, at least once after setup and then regularly, on the admin workstation (never decrypt on the server):
+
+```sh
+age -d -i backup-key.txt -o restored.sqlite db-<date>.sqlite.age
+sqlite3 restored.sqlite "PRAGMA integrity_check"      # must print: ok
+age -d -i backup-key.txt config-<date>.tgz.age | tar tzf -
+```
+
+To restore on the server: stop the backend, move the current `data/db.sqlite`, `data/db.sqlite-wal` and
+`data/db.sqlite-shm` aside (a leftover `-wal` file would be applied to the restored database), copy the decrypted
+database to `data/db.sqlite` (owned by 1000:1000, mode 600) and start it again; restore `.env` and `certs/` from the config archive only if they were lost.
 
 ### Updating the stack on the server
 
