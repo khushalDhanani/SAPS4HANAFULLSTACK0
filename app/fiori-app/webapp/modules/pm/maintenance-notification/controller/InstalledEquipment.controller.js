@@ -2,10 +2,9 @@ sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageToast",
-    "sap/m/SelectDialog",
-    "sap/m/StandardListItem",
+    "saps4hana/fiori/modules/pm/PmValueHelp",
     "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageToast, SelectDialog, StandardListItem, ODataClient) {
+], function (BaseController, JSONModel, MessageToast, PmValueHelp, ODataClient) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/notification";
@@ -138,29 +137,12 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                var oDlgModel = new JSONModel({ items: aList });
-                var oDlg = new SelectDialog({
-                    title: "Filter by Plant",
-                    items: { path: "/items", template: new StandardListItem({ title: "{code}", description: "{name}" }) },
-                    search: function (oEv) {
-                        fnSearch(oEv.getParameter("value") || "").then(function (r) {
-                            oDlgModel.setProperty("/items", Array.isArray(r) ? r : (r && r.value ? r.value : []));
-                        }).catch(function () {});
-                    },
-                    confirm: function (oEv) {
-                        var oSel = oEv.getParameter("selectedItem");
-                        var oCtx = oSel && oSel.getBindingContext();
-                        var oObj = oCtx && oCtx.getObject();
-                        if (oObj) {
-                            this.getView().getModel("pmInstalledEquipView").setProperty("/filters/plant", oObj.code);
-                            this._loadData({ skip: 0 });
-                        }
-                        oDlg.destroy();
-                    }.bind(this),
-                    cancel: function () { oDlg.destroy(); }
-                });
-                oDlg.setModel(oDlgModel);
-                oDlg.open();
+                PmValueHelp.openTableSelectDialog(this.getView(), "Filter by Plant", aList, function (oObj) {
+                    if (oObj && oObj.code) {
+                        this.getView().getModel("pmInstalledEquipView").setProperty("/filters/plant", oObj.code);
+                        this._loadData({ skip: 0 });
+                    }
+                }.bind(this), fnSearch);
             }.bind(this));
         },
 

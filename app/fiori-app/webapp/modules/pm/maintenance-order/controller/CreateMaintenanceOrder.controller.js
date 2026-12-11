@@ -2,11 +2,10 @@ sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageToast",
-    "sap/m/SelectDialog",
-    "sap/m/StandardListItem",
+    "saps4hana/fiori/modules/pm/PmValueHelp",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthService"
-], function (BaseController, JSONModel, MessageToast, SelectDialog, StandardListItem, ODataClient, AuthService) {
+], function (BaseController, JSONModel, MessageToast, PmValueHelp, ODataClient, AuthService) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -344,41 +343,7 @@ sap.ui.define([
         },
 
         _openSelectDialog: function (sTitle, aItems, fnOnConfirm, fnSearch) {
-            var oDlgModel = new JSONModel({ items: aItems || [] });
-            var oDialog = new SelectDialog({
-                title: sTitle,
-                rememberSelections: false,
-                items: {
-                    path: "/items",
-                    template: new StandardListItem({
-                        title: "{code}",
-                        description: "{name}"
-                    })
-                },
-                search: function (oEvent) {
-                    var sQ = oEvent.getParameter("value") || "";
-                    if (typeof fnSearch === "function") {
-                        fnSearch(sQ).then(function (aRes) {
-                            var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                            oDlgModel.setProperty("/items", aList);
-                        }).catch(function () {});
-                    }
-                },
-                confirm: function (oEvent) {
-                    var oItem = oEvent.getParameter("selectedItem");
-                    if (oItem) {
-                        var oCtx = oItem.getBindingContext();
-                        fnOnConfirm(oCtx ? oCtx.getObject() : { code: oItem.getTitle() });
-                    }
-                    oDialog.destroy();
-                },
-                cancel: function () {
-                    oDialog.destroy();
-                }
-            });
-            oDialog.setModel(oDlgModel);
-            this.getView().addDependent(oDialog);
-            oDialog.open();
+            PmValueHelp.openTableSelectDialog(this.getView(), sTitle, aItems, fnOnConfirm, fnSearch);
         },
 
         onValueHelpOrderType: function () {

@@ -3,13 +3,16 @@ sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageBox",
     "sap/m/MessageToast",
-    "sap/m/SelectDialog",
-    "sap/m/StandardListItem",
+    "sap/m/TableSelectDialog",
+    "sap/m/Column",
+    "sap/m/ColumnListItem",
+    "sap/m/ObjectIdentifier",
+    "sap/m/Text",
     "sap/ui/core/Fragment",
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthService"
-], function (BaseController, JSONModel, MessageBox, MessageToast, SelectDialog, StandardListItem, Fragment, uid, ODataClient, AuthService) {
+], function (BaseController, JSONModel, MessageBox, MessageToast, TableSelectDialog, Column, ColumnListItem, ObjectIdentifier, Text, Fragment, uid, ODataClient, AuthService) {
     "use strict";
 
     function _pad2(n) {
@@ -555,13 +558,21 @@ sap.ui.define([
             };
 
             if (!this._oVhDialog) {
-                this._oVhDialog = new SelectDialog({
+                this._oVhDialog = new TableSelectDialog({
+                    contentWidth: "44rem",
                     busyIndicatorDelay: 0,
+                    columns: [
+                        new Column({ width: "13rem", header: new Text({ text: "Code / ID" }) }),
+                        new Column({ header: new Text({ text: "Description" }) })
+                    ],
                     items: {
                         path: "pmCreateNotifView>/vhItems",
-                        template: new StandardListItem({
-                            title: "{pmCreateNotifView>displayKey}",
-                            description: "{pmCreateNotifView>displayDesc}"
+                        template: new ColumnListItem({
+                            type: "Active",
+                            cells: [
+                                new ObjectIdentifier({ title: "{pmCreateNotifView>displayKey}" }),
+                                new Text({ text: "{pmCreateNotifView>displayDesc}" })
+                            ]
                         })
                     }
                 });
