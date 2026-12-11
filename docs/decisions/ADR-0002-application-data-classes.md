@@ -30,8 +30,12 @@ The app database is a permanent, required part of the application (user decision
   SAP, or has no directory row yet, keeps app access until the next successful sync (`isSapUserLifecycleBlocked`
   returns false without a row). **No maximum age is set (repository owner, 2026-12-11):** locking a user in SAP takes
   effect in the app at the next successful sync; this risk is accepted.
-- **Personal data:** the database holds names and e-mail addresses (`SapUserDirectory`) and principal ids (audit log).
-  No retention period is defined.
+- **Personal data, retention (repository owner, 2026-12-11):**
+  - `SapUserDirectory` (names, e-mail addresses, lock and validity data): a user's row is removed at the first successful
+    sync after the user no longer exists in SAP.
+  - Authorization audit log (principal ids): rows are kept for 1 year.
+  - **Not enforced yet.** Today a full sync only marks a user missing from SAP as `DELETED` and keeps the row
+    (`srv/authorization/userRoleSync.js`), and nothing deletes audit-log rows. Enforcing both is a separate code change.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
 - Local development and the self-hosted Docker stack use SQLite (`db.sqlite`; tests use `:memory:`).
@@ -42,4 +46,4 @@ The app database is a permanent, required part of the application (user decision
 - **Storing the app's data in SAP custom (Z) tables:** the reason it was not chosen is not recorded.
 
 ## Open items (not decided here)
-- A retention period for personal data and the audit log.
+- Enforcing the retention rules above (code change, not planned yet).

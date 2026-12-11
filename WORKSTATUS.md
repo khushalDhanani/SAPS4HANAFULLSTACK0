@@ -170,6 +170,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 14:40 IST — Push; retention rules recorded in ADR-0002 — docs only, not committed
+
+- **PUSH:** `git push origin v1-RoleRightFix` (`305d394f..621c5dc2`) on the user's "Push now".
+- **DECISION (AskUserQuestion):** `SapUserDirectory` row removed at the first successful sync after the user no longer exists in SAP; authorization audit log kept 1 year.
+- **CHANGED:** `docs/decisions/ADR-0002-application-data-classes.md` (retention rules; open item is now enforcement); `egm-reviews/goldfish_review_report.md`.
+- **FOUND (READ-ONLY):** not enforced today: a full sync marks a missing user `DELETED` and keeps the row (`srv/authorization/userRoleSync.js`); nothing deletes audit-log rows.
+- **TEST DECISION:** TEST NOT POSSIBLE — docs only. **EXECUTED:** `git diff --check` clean.
+- **NEXT:** optional code change to enforce retention (plan first, user approval).
+
 ### 2026-12-11 14:15 IST — Remove the unused quarantine-label per-plant form / size code — PARTIAL (no live SAP check), not committed
 
 - **REQUEST / SCOPE:** user approved the removal plan ("Take next"). Reachability: `srv/wm/quarantine-label/service.js` never passed `resolveOutput` (settings store deleted 2026-11-03), so the form name and label size were always empty; the 4x6 label is the browser label only (user decision 2026-12-11). Behaviour for users is unchanged.

@@ -134,4 +134,5 @@ Rewritten for the user's decision "keep the table": the drop step became a point
 ## Remaining unaddressed (handed to the user)
 
 - ESCALATE doc 3 #8 (rest): why SAP Z tables were not chosen.
+- Retention: decided 2026-12-11 (directory rows removed when deleted in SAP; audit log 1 year), recorded in ADR-0002; enforcement is open code work.
 - Code follow-up from doc 1: remove the unused per-plant label settings code (`labelOutput.js`, `resolveOutput` branches and their tests).
