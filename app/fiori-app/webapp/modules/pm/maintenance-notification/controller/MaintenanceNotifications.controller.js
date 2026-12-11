@@ -3,8 +3,9 @@ sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthService",
-    "sap/m/MessageToast"
-], function (BaseController, JSONModel, ODataClient, AuthService, MessageToast) {
+    "sap/m/MessageToast",
+    "sap/m/MessageBox"
+], function (BaseController, JSONModel, ODataClient, AuthService, MessageToast, MessageBox) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/notification";
@@ -187,6 +188,54 @@ sap.ui.define([
                 if (sStatus === "3") { return "Information"; }
                 if (sStatus === "4") { return "Success"; }
                 return "None";
+            },
+
+            _runNotifLifecycle: function (oEvent, sAction, sConfirmTitle, sSuccessMsg) {
+                var oCtx = oEvent.getSource() && oEvent.getSource().getBindingContext("pmMaintNotifsView");
+                var sNum = oCtx && oCtx.getProperty("notificationNumber");
+                if (!sNum) { return; }
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                MessageBox.confirm(sConfirmTitle + " " + sNum + "?", {
+                    onClose: function (sChoice) {
+                        if (sChoice !== MessageBox.Action.OK) { return; }
+                        oModel.setProperty("/busy", true);
+                        ODataClient.post(BASE_PATH + "/" + sAction, { notificationNumber: sNum })
+                            .then(function () {
+                                MessageToast.show(sSuccessMsg + " " + sNum);
+                                this._loadData({ skip: 0, append: false });
+                            }.bind(this))
+                            .catch(function (oErr) {
+                                oModel.setProperty("/busy", false);
+                                var sMsg = (oErr && oErr.message) ? oErr.message : "Action failed.";
+                                oModel.setProperty("/errorMessage", sMsg);
+                                MessageToast.show(sMsg);
+                            });
+                    }.bind(this)
+                });
+            },
+
+            onSetInProcess: function (oEvent) {
+                this._runNotifLifecycle(oEvent, "setInProcess", "Set Notification In Process:", "Notification set in process:");
+            },
+
+            onCompleteNotification: function (oEvent) {
+                this._runNotifLifecycle(oEvent, "completeNotification", "Complete Notification:", "Notification completed:");
+            },
+
+            onCreateOrderFromNotif: function (oEvent) {
+                var oCtx = oEvent.getSource() && oEvent.getSource().getBindingContext("pmMaintNotifsView");
+                var oRow = oCtx && oCtx.getObject();
+                if (!oRow) { return; }
+                var oPrefill = {
+                    code: oRow.notificationNumber || "",
+                    name: oRow.description || "",
+                    plant: oRow.plant || "",
+                    equipment: oRow.equipment || "",
+                    functionalLocation: oRow.functionalLocation || "",
+                    priority: oRow.priority || ""
+                };
+                this.getOwnerComponent().setModel(new JSONModel(oPrefill), "pmPrefillOrderNotif");
+                this.getOwnerComponent().getRouter().navTo("createMaintenanceOrder");
             }
         }
     );

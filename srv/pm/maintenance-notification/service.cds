@@ -224,4 +224,16 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         top         : Integer,
         skip        : Integer
     ) returns NotificationListResult;
+
+    type NotificationLifecycleResult {
+        notificationNumber : String(12);
+        status             : String(4);
+        statusText         : String(40);
+    };
+
+    @(requires: ['MaintenanceUser', 'Admin'])
+    action setInProcess(notificationNumber : String(12)) returns NotificationLifecycleResult;
+
+    @(requires: ['MaintenanceUser', 'Admin'])
+    action completeNotification(notificationNumber : String(12)) returns NotificationLifecycleResult;
 }

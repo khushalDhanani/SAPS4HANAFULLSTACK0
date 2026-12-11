@@ -31,6 +31,8 @@ HandlingUnitService.remove,wm,action
 HandlingUnitService.unpack,wm,action
 MaintenanceNotificationService,pm,service
 MaintenanceNotificationService.createNotification,pm,action
+MaintenanceNotificationService.setInProcess,pm,action
+MaintenanceNotificationService.completeNotification,pm,action
 MaintenanceNotificationService.createPMNotification,pm,action
 MaintenanceOrderService,pm,service
 MaintenanceOrderService.createOrder,pm,action

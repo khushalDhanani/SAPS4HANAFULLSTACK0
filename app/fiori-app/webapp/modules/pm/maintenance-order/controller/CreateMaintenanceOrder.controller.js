@@ -110,6 +110,13 @@ sap.ui.define([
             oModel.setProperty("/canCreate", this._canCreateOrder());
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/successText", "");
+            var oComp = this.getOwnerComponent();
+            var oPrefillModel = oComp && oComp.getModel ? oComp.getModel("pmPrefillOrderNotif") : null;
+            var oPrefill = oPrefillModel && oPrefillModel.getData ? oPrefillModel.getData() : null;
+            if (oPrefill && oPrefill.code) {
+                this._applyNotificationData(oPrefill);
+                oComp.setModel(null, "pmPrefillOrderNotif");
+            }
             this._loadValueHelps(oModel.getProperty("/form/maintenancePlanningPlant"));
         },
 

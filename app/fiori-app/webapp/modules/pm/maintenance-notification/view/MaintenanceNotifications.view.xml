@@ -150,6 +150,9 @@
                         <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColCreatedBy}" />
                         </Column>
+                        <Column width="11rem" hAlign="End">
+                            <Text text="Actions" />
+                        </Column>
                     </columns>
                     <items>
                         <ColumnListItem>
@@ -170,6 +173,26 @@
                                     state="{path: 'pmMaintNotifsView>status', formatter: '.formatStatusState'}" />
                                 <Text text="{= ${pmMaintNotifsView>createdTime} ? ${pmMaintNotifsView>createdDate} + ' ' + ${pmMaintNotifsView>createdTime} : ${pmMaintNotifsView>createdDate} }" />
                                 <Text text="{= ${pmMaintNotifsView>createdBy} || '-' }" />
+                                <HBox justifyContent="End" wrap="NoWrap">
+                                    <Button
+                                        icon="sap-icon://process"
+                                        tooltip="Set In Process"
+                                        type="Transparent"
+                                        visible="{= ${auth>/perm/pmCreateNotification} === true &amp;&amp; ${pmMaintNotifsView>status} === '1' }"
+                                        press=".onSetInProcess" />
+                                    <Button
+                                        icon="sap-icon://complete"
+                                        tooltip="Complete Notification"
+                                        type="Transparent"
+                                        visible="{= ${auth>/perm/pmCreateNotification} === true &amp;&amp; ${pmMaintNotifsView>status} !== '4' }"
+                                        press=".onCompleteNotification" />
+                                    <Button
+                                        icon="sap-icon://add-document"
+                                        tooltip="Create Maintenance Order"
+                                        type="Transparent"
+                                        visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                        press=".onCreateOrderFromNotif" />
+                                </HBox>
                             </cells>
                         </ColumnListItem>
                     </items>

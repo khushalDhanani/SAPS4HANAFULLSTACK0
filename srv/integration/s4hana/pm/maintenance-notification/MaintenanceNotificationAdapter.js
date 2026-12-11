@@ -542,6 +542,30 @@ class MaintenanceNotificationAdapter {
 
         return { totalCount, items };
     }
+
+    async _callNotificationFunction(notificationNumber, functionImport) {
+        const num = String(notificationNumber || '').trim().replace(/^0+/, '');
+        if (!num) {
+            throw Object.assign(new Error('Notification number is required.'), { status: 400, $sanitize: false });
+        }
+        const safeKey = encodeURIComponent(`'${num.replace(/'/g, "''")}'`);
+        const url = `/sap/opu/odata/sap/API_MAINTNOTIFICATION/${functionImport}?MaintenanceNotification=${safeKey}&$format=json`;
+        const res = await this._http.post(url, {});
+        const row = res && res.data && res.data.d ? res.data.d : {};
+        return {
+            notificationNumber: String(row.MaintenanceNotification || num).trim(),
+            status: String(row.NotifProcessingPhase || '').trim(),
+            statusText: String(row.NotifProcessingPhaseDesc || '').trim()
+        };
+    }
+
+    async setInProcess(notificationNumber) {
+        return this._callNotificationFunction(notificationNumber, 'SetMaintNotifToInProcess');
+    }
+
+    async completeNotification(notificationNumber) {
+        return this._callNotificationFunction(notificationNumber, 'CompleteMaintNotification');
+    }
 }
 
 module.exports = MaintenanceNotificationAdapter;

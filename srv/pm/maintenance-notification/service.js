@@ -238,6 +238,24 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
             }
         });
 
+        this.on('setInProcess', async (req) => {
+            try {
+                return await adapter.setInProcess(req.data && req.data.notificationNumber);
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to set notification in process' });
+            }
+        });
+
+        this.on('completeNotification', async (req) => {
+            try {
+                return await adapter.completeNotification(req.data && req.data.notificationNumber);
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to complete notification' });
+            }
+        });
+
         return super.init();
     }
 
