@@ -14,7 +14,8 @@ sap.ui.define([
     "saps4hana/fiori/modules/mm/purchase-order/controller/CreatePurchaseOrderValueHelp",
     "saps4hana/fiori/modules/mm/purchase-order/controller/CreatePurchaseOrderMessages",
     "saps4hana/fiori/modules/mm/purchase-order/controller/CreatePurchaseOrderItemManager",
-    "saps4hana/fiori/modules/mm/purchase-order/controller/CreatePurchaseOrderHeaderSync"
+    "saps4hana/fiori/modules/mm/purchase-order/controller/CreatePurchaseOrderHeaderSync",
+    "sap/base/util/uid"
 ], function (
     BaseController,
     MessageBox,
@@ -31,7 +32,8 @@ sap.ui.define([
     _CreatePurchaseOrderValueHelp,
     _CreatePurchaseOrderMessages,
     _CreatePurchaseOrderItemManager,
-    _CreatePurchaseOrderHeaderSync
+    _CreatePurchaseOrderHeaderSync,
+    uid
 ) {
     "use strict";
 
@@ -62,6 +64,8 @@ sap.ui.define([
             var oOwnerComponent = typeof this.getOwnerComponent === "function" ? this.getOwnerComponent() : null;
             var sUser = PurchaseOrderModel.getCurrentUserName(oOwnerComponent);
             var oModel = PurchaseOrderModel.createInitialModel(sUser);
+            // One key per form: resubmits after an error reuse it, so the server never creates a second PO.
+            oModel.setProperty("/idempotencyKey", "mm-po-" + (typeof uid === "function" ? uid() : Date.now().toString(36)));
             this.getView().setModel(oModel, "newPO");
             PurchaseOrderModel.updateStatus(oModel);
             if (this._oMessagePopover) {
@@ -146,7 +150,7 @@ sap.ui.define([
             PurchaseOrderService.createPurchaseOrder({
                 header: oCleanHeader,
                 items: aCleanItems
-            })
+            }, oModel.getProperty("/idempotencyKey"))
                 .then(function (sNewPO) {
                     BusyIndicator.hide();
                     MessageToast.show(that.getText("poMsgCreatedSuccess", [sNewPO], "Purchase Order Created: " + sNewPO));

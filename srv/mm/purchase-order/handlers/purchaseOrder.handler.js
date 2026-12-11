@@ -8,6 +8,18 @@ const { mapToS4Payload } = require('../../../integration/s4hana/mm/purchase-orde
 const { mapS4Error } = require('../../../integration/s4hana/S4ErrorMapper');
 const { resolveUserIdentity } = require('../../../auth/userIdentity');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
+const attempts = require('../../../common/transactionAttempt');
+
+const FLOW = 'MM_PO_CREATE';
+
+/** Thrown, not passed to req.error: the text must reach the screen so the user checks SAP instead of re-sending. */
+function notConfirmed(poNumber) {
+    const err = new Error(`Purchase Order ${poNumber} was created in SAP, but reading it back failed, so it is NOT confirmed. Check it in SAP before trying again.`);
+    err.status = 502;
+    err.code = 'PURCHASE_ORDER_CREATED_VERIFICATION_FAILED';
+    err.$sanitize = false;
+    return err;
+}
 
 /**
  * Registers Purchase Order business handlers on the CAP service.
@@ -65,22 +77,70 @@ function registerPurchaseOrderHandlers(srv) {
             return;
         }
 
-        // Step D: Orchestrate draft & activation via integration adapter
-        try {
-            const result = await purchaseOrderAdapter.createPurchaseOrder(s4Payload);
-            const poNumber = result && (result.PurchaseOrder || result.PurchaseOrderNumber);
-            if (!poNumber || String(poNumber).trim() === '') {
-                LOG.error('S/4HANA PO activation succeeded but no PurchaseOrder document number was returned by SAP.');
-                req.error(502, 'S/4HANA Purchase Order creation succeeded but no Purchase Order document number was returned by SAP.');
+        // Step D: claim the request key, so a repeated submit can never create a second PO (M2, G-04).
+        const key = req.headers?.['idempotency-key'];
+        if (key !== undefined && !attempts.isValidKey(key)) {
+            req.error(400, 'Invalid Idempotency-Key header.');
+            return;
+        }
+        if (key === undefined) {
+            // shortcut: warn-only release (roadmap M2); make the key mandatory (400) once every client sends it.
+            LOG.warn('createPurchaseOrder without Idempotency-Key: no duplicate protection for this request.');
+        } else {
+            try {
+                const claimed = await attempts.claim({ key, flow: FLOW, userId: authenticatedUser, payload: req.data });
+                if (claimed.replay) return claimed.documentNumber;
+            } catch (claimErr) {
+                if (claimErr instanceof attempts.AttemptConflict) {
+                    req.error({ status: 409, code: claimErr.code, message: claimErr.message });
+                    return;
+                }
+                LOG.error('Could not record the PO create attempt:', claimErr.message);
+                req.error(503, 'The Purchase Order was not sent to SAP: the request could not be recorded. Try again.');
                 return;
             }
-            return String(poNumber).trim();
+        }
+        const record = async (status, documentNumber, errorCode) => {
+            if (key === undefined) return;
+            // The SAP outcome is already final here; a failed write of it is logged, not shown as a create failure.
+            await attempts.finish({ key, status, documentNumber, errorCode })
+                .catch((dbErr) => LOG.error(`Could not record PO create outcome ${status} ${documentNumber || ''}:`, dbErr.message));
+        };
+
+        // Step E: Orchestrate draft & activation via integration adapter, then read the PO back from SAP
+        let poNumber;
+        try {
+            const result = await purchaseOrderAdapter.createPurchaseOrder(s4Payload);
+            poNumber = String((result && (result.PurchaseOrder || result.PurchaseOrderNumber)) || '').trim();
         } catch (error) {
+            // $sanitize false = sent but unanswered: SAP may hold the PO (S4HttpErrors.unansweredWrite).
+            await record(error.$sanitize === false ? 'UNCERTAIN' : 'REJECTED', '', error.code || error.status);
             throwIfTextMustShow(error);
             const sapError = mapS4Error(error);
             LOG.error(`Error creating PO (${sapError.status}):`, sapError.message);
             rejectWithSapError(req, sapError, { prefix: 'Failed to create Purchase Order: ' });
+            return;
         }
+        if (!poNumber) {
+            await record('UNCERTAIN', '', 'NO_DOCUMENT_NUMBER');
+            LOG.error('S/4HANA PO activation succeeded but no PurchaseOrder document number was returned by SAP.');
+            req.error(502, 'S/4HANA Purchase Order creation succeeded but no Purchase Order document number was returned by SAP.');
+            return;
+        }
+        let readBack;
+        try {
+            readBack = await purchaseOrderAdapter.readFsData(SELECT.from('C_PURCHASEORDER_FS_SRV.C_PurchaseOrderFs')
+                .columns('PurchaseOrder').where({ PurchaseOrder: poNumber }).limit(1));
+        } catch (readErr) {
+            LOG.error(`PO ${poNumber} read-back failed:`, readErr.message);
+        }
+        const found = (Array.isArray(readBack) ? readBack[0] : readBack?.value?.[0])?.PurchaseOrder;
+        if (String(found || '').trim() !== poNumber) {
+            await record('UNCERTAIN', poNumber, 'READ_BACK_FAILED');
+            throw notConfirmed(poNumber);
+        }
+        await record('CONFIRMED', poNumber, '');
+        return poNumber;
     });
 
     // 3. Function getSupplierDefaults

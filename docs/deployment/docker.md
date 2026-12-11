@@ -226,9 +226,10 @@ ls -l data/                                                 # db.sqlite, and -wa
 
 A new, empty `data/` needs no deployment step: when the database file has no table at all, the server deploys the
 CDS schema once at start (`srv/common/sqliteFirstDeploy.js`; the image has no `cds` command). A database that has any
-table is never touched, because `cds deploy` drops and recreates tables; when a release changes the schema of an
-existing database, the release notes give the additive migration, and the authorization tables are upgraded
-automatically (`sqliteSchemaBootstrap.js`).
+table is never redeployed, because `cds deploy` drops and recreates tables. A table that a release adds (a new
+entity, for example `saps4hana_tx_TransactionAttempt`) is created at start; existing tables and their rows are not
+changed. When a release changes the columns of an existing table, the release notes give the additive migration, and
+the authorization tables are upgraded automatically (`sqliteSchemaBootstrap.js`).
 
 After a week of good backups, remove the old `db.sqlite*` files from the project root. `backup.sh` now
 reads `data/db.sqlite` and stops with an error if it is missing; test a backup with the restore drill below. Keep `data/` on a local disk of the Linux

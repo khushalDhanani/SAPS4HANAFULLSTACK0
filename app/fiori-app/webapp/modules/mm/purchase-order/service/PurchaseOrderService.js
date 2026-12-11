@@ -153,12 +153,14 @@ sap.ui.define([
          * @param {Object} oPayload
          * @param {Object} oPayload.header
          * @param {Array<Object>} oPayload.items
+         * @param {string} [sIdempotencyKey] one key per form: a repeat with it never creates a second PO
          * @returns {Promise<string>} Resolves to created Purchase Order ID
          */
-        createPurchaseOrder: function (oPayload) {
+        createPurchaseOrder: function (oPayload, sIdempotencyKey) {
             var sUrl = SERVICE_BASE + "/createPurchaseOrder";
             var oCleanPayload = this._sanitizePayload(oPayload);
-            return ODataClient.post(sUrl, oCleanPayload).then(function (result) {
+            var mHeaders = sIdempotencyKey ? { "Idempotency-Key": sIdempotencyKey } : undefined;
+            return ODataClient.post(sUrl, oCleanPayload, mHeaders).then(function (result) {
                 // Action returns String: never report success without an SAP-generated PO number
                 var sPO = result && (result.value || result.PurchaseOrder);
                 if (typeof sPO !== "string" || !sPO.trim()) {

@@ -1,0 +1,61 @@
+'use strict';
+
+const path = require('node:path');
+const cds = require('@sap/cds');
+const sqliteService = require('@cap-js/sqlite');
+const attempts = require('../../../srv/common/transactionAttempt');
+
+const ROOT = path.resolve(__dirname, '../../..');
+const base = { flow: 'MM_PO_CREATE', userId: 'BUYER1', payload: { header: { Supplier: '17300001' }, items: [{ Material: 'M1' }] } };
+
+describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real SQLite)', () => {
+  let db;
+
+  beforeAll(async () => {
+    const model = cds.linked(await cds.load(path.join(ROOT, 'db/tx/transaction-attempt.cds')));
+    db = await cds.connect.to({ kind: 'sqlite', impl: sqliteService, model, credentials: { url: ':memory:' } });
+    for (const ddl of cds.compile(model).to.sql({ dialect: 'sqlite' })) await db.run(ddl);
+  });
+  afterAll(() => db.disconnect());
+
+  const claim = (key, over = {}) => attempts.claim({ ...base, ...over, key, db });
+  const row = (key) => db.run(cds.ql.SELECT.one.from(attempts.ENTITY).where({ idempotencyKey: key }));
+
+  test('first claim inserts a PENDING row; a parallel second claim of the same key cannot also proceed', async () => {
+    const results = await Promise.allSettled([claim('key-parallel-1'), claim('key-parallel-1')]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected').reason).toMatchObject({ status: 409, code: 'REQUEST_IN_PROGRESS' });
+    expect(await row('key-parallel-1')).toMatchObject({ status: 'PENDING', userId: 'BUYER1', flow: 'MM_PO_CREATE' });
+  });
+
+  test('CONFIRMED key replays the SAP document instead of writing again', async () => {
+    await claim('key-confirmed');
+    await attempts.finish({ key: 'key-confirmed', status: 'CONFIRMED', documentNumber: '4500001234', db });
+    expect(await claim('key-confirmed')).toEqual({ replay: true, documentNumber: '4500001234' });
+  });
+
+  test('REJECTED key may try again once; UNCERTAIN key is refused with the not-confirmed text', async () => {
+    await claim('key-rejected');
+    await attempts.finish({ key: 'key-rejected', status: 'REJECTED', errorCode: 'SAP_400', db });
+    const retries = await Promise.allSettled([claim('key-rejected'), claim('key-rejected')]);
+    expect(retries.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect((await row('key-rejected')).status).toBe('PENDING');
+
+    await claim('key-uncertain');
+    await attempts.finish({ key: 'key-uncertain', status: 'UNCERTAIN', documentNumber: '4500009999', db });
+    await expect(claim('key-uncertain')).rejects.toMatchObject({ status: 409, code: 'SAP_WRITE_NOT_CONFIRMED', message: expect.stringMatching(/NOT confirmed.*4500009999.*Check it in SAP before/) });
+  });
+
+  test('same key with another body, user or flow is refused (no replay of someone else\'s document)', async () => {
+    await claim('key-owned');
+    await attempts.finish({ key: 'key-owned', status: 'CONFIRMED', documentNumber: '4500000001', db });
+    for (const over of [{ payload: { header: { Supplier: 'OTHER' }, items: [] } }, { userId: 'BUYER2' }, { flow: 'SD_SO_CREATE' }]) {
+      await expect(claim('key-owned', over)).rejects.toMatchObject({ status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
+    }
+  });
+
+  test('key format: 8-100 letters, digits, - or _', () => {
+    expect(attempts.isValidKey('mm-po-abc123')).toBe(true);
+    for (const bad of ['', 'short', 'x'.repeat(101), "key'; DROP", undefined]) expect(attempts.isValidKey(bad)).toBe(false);
+  });
+});

@@ -17,7 +17,9 @@ function fakeCds({ kind = 'sqlite', url = '/data/db.sqlite', rows = [{ n: 0 }] }
     services: { db },
     db,
     connect: { to: jest.fn().mockResolvedValue(db) },
-    deploy: jest.fn(() => ({ to }))
+    deploy: jest.fn(() => ({ to })),
+    load: jest.fn().mockResolvedValue({}),
+    compile: { to: { sql: jest.fn(() => []) } }
   };
   return { cds, db, to };
 }
@@ -41,11 +43,18 @@ describe('srv/common/sqliteFirstDeploy', () => {
     }
   });
 
-  test('never touches a database that has any table', async () => {
-    const { cds, db } = fakeCds({ url: path.join(tmpDir, 'db.sqlite'), rows: [{ n: 3 }] });
-    expect(await deployIfEmpty({ cds, logger })).toEqual({ deployed: false, reason: 'NOT_EMPTY' });
-    expect(db.run).toHaveBeenCalledWith(COUNT_OBJECTS_SQL);
+  test('never redeploys a database that has any table; only runs CREATE TABLE for tables it lacks', async () => {
+    const { cds, db } = fakeCds({ url: path.join(tmpDir, 'db.sqlite') });
+    db.run.mockImplementation(async (sql) => (sql === COUNT_OBJECTS_SQL ? [{ n: 3 }] : [{ name: 'have_me' }]));
+    cds.compile.to.sql.mockReturnValue([
+      'CREATE TABLE have_me (a INTEGER)',
+      'CREATE TABLE new_one (b INTEGER)',
+      'CREATE VIEW some_view AS SELECT a FROM have_me'
+    ]);
+    expect(await deployIfEmpty({ cds, logger })).toEqual({ deployed: false, reason: 'NOT_EMPTY', addedTables: ['new_one'] });
     expect(cds.deploy).not.toHaveBeenCalled();
+    const ddl = db.run.mock.calls.map(([sql]) => sql).filter((sql) => /^CREATE/.test(sql));
+    expect(ddl).toEqual(['CREATE TABLE new_one (b INTEGER)']);
   });
 
   test('deploys the whole model into an empty database, then leaves no connection behind for the server', async () => {
@@ -96,28 +105,33 @@ describe('srv/common/sqliteFirstDeploy', () => {
     expect(run.status).toBe(0);
     const out = JSON.parse(run.stdout.trim().split('\n').pop());
     expect(out.first).toEqual({ deployed: true, reason: 'DEPLOYED' });
-    expect(out.second).toEqual({ deployed: false, reason: 'NOT_EMPTY' });
+    expect(out.second).toEqual({ deployed: false, reason: 'NOT_EMPTY', addedTables: [] });
     expect(out.tables).toBeGreaterThan(20);
     expect(out.ledger).toBe(0);
 
-    // A database that already has a table, even an unrelated one, gets no deployment at all.
+    // A database that already has a table is never redeployed: its table and rows stay, only missing tables are added.
     const populated = path.join(tmpDir, 'populated.sqlite');
     const prepare = `
       const cds = require('@sap/cds');
       (async () => {
         const db = await cds.connect.to('db');
         await db.run('CREATE TABLE keep_me (a INTEGER)');
+        await db.run('INSERT INTO keep_me VALUES (7)');
         await db.disconnect(); delete cds.services.db; cds.db = undefined;
         const result = await require('./srv/common/sqliteFirstDeploy').deployIfEmpty({ logger: { info() {} } });
         const db2 = await cds.connect.to('db');
         const names = (await db2.run("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r.name);
-        console.log(JSON.stringify({ result, names }));
+        const kept = (await db2.run('SELECT a FROM keep_me'))[0].a;
+        console.log(JSON.stringify({ result, names, kept }));
         await db2.disconnect();
       })().catch((e) => { console.error(e); process.exit(1); });`;
     const run2 = spawnSync(process.execPath, ['-e', prepare], { cwd: ROOT, encoding: 'utf8', env: { ...env, CDS_REQUIRES_DB_CREDENTIALS_URL: populated } });
     expect(run2.status).toBe(0);
     const out2 = JSON.parse(run2.stdout.trim().split('\n').pop());
-    expect(out2.result).toEqual({ deployed: false, reason: 'NOT_EMPTY' });
-    expect(out2.names).toEqual(['keep_me']);
+    expect(out2.result).toMatchObject({ deployed: false, reason: 'NOT_EMPTY' });
+    expect(out2.result.addedTables).toContain('saps4hana_tx_TransactionAttempt');
+    expect(out2.result.addedTables).not.toContain('keep_me');
+    expect(out2.names).toEqual(expect.arrayContaining(['keep_me', 'saps4hana_tx_TransactionAttempt']));
+    expect(out2.kept).toBe(7);
   }, 60000);
 });

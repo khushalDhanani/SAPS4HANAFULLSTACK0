@@ -18,6 +18,9 @@ using from './admin/password-expiry';
 // PM Notification idempotency, reconciliation, and audit markers
 using from './pm/maintenance-notification';
 
+// SAP write attempts: idempotency key, outcome (M2 transaction pattern)
+using from './tx/transaction-attempt';
+
 // PM Supplier Drawing & Tag Number management + audit log
 using from './pm/supplier-drawing';
 

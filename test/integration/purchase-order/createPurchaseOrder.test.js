@@ -9,12 +9,24 @@ const cdsTest = cds.test(__dirname + '/../../../');
 cdsTest.defaults.auth = { username: 'khushal', password: '' };
 const { POST } = cdsTest;
 
+// The handler reads a created PO back from SAP (C_PurchaseOrderFs by number): the double answers with that PO.
+const readBackEcho = async (query) => {
+    const po = (JSON.stringify(query?.SELECT?.where || []).match(/"val":"(\d+)"/) || [])[1];
+    return po ? [{ PurchaseOrder: po }] : [];
+};
+
 describe('Integration: Create Purchase Order Action', () => {
 
     let createPOSpy;
+    let readBackSpy;
+
+    beforeEach(() => {
+        readBackSpy = jest.spyOn(purchaseOrderAdapter, 'readFsData').mockImplementation(readBackEcho);
+    });
 
     afterEach(() => {
         createPOSpy?.mockRestore();
+        readBackSpy.mockRestore();
     });
 
     describe('handler to S/4 HTTP boundary (adapter real, HTTP doubled)', () => {
@@ -143,6 +155,20 @@ describe('Integration: Create Purchase Order Action', () => {
 
         expect(status).toBe(200);
         expect(data).toHaveProperty('value', '4500001002');
+    });
+
+    it('Idempotency-Key through real CAP: a resubmit returns the same PO and SAP is called once; another body with the key is 409', async () => {
+        createPOSpy = jest.spyOn(purchaseOrderAdapter, 'createPurchaseOrder').mockResolvedValue({ PurchaseOrder: '4500001003' });
+        const headers = { 'Idempotency-Key': 'mm-po-integration-0001' };
+        const url = '/odata/v4/purchase-order/createPurchaseOrder';
+
+        expect((await POST(url, validPayload, { headers })).data.value).toBe('4500001003');
+        expect((await POST(url, validPayload, { headers })).data.value).toBe('4500001003');
+        expect(createPOSpy).toHaveBeenCalledTimes(1);
+
+        const other = { header: { ...validPayload.header, PurchasingGroup: '999' }, items: validPayload.items };
+        await expect(POST(url, other, { headers })).rejects.toMatchObject({ response: { status: 409 } });
+        expect(createPOSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should reject with 502 Bad Gateway when SAP returns no PurchaseOrder document number', async () => {

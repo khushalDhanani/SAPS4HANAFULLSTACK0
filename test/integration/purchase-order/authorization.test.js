@@ -26,6 +26,8 @@ describe('Security & Authorization: Purchase Order RBAC', () => {
     beforeEach(() => {
         readFsSpy = jest.spyOn(purchaseOrderAdapter, 'readFsData').mockImplementation(async (query) => {
             const entityName = query?.SELECT?.from?.ref?.[0] || '';
+            // Read-back of the created PO by number (purchaseOrder.handler.js).
+            if (JSON.stringify(query?.SELECT?.where || []).includes('4500001099')) return [{ PurchaseOrder: '4500001099' }];
             if (String(entityName).includes('DocumentTypeVH')) {
                 return valueHelpsFixture.DocumentTypeVH;
             }

@@ -11,7 +11,9 @@
  *
  * It deploys ONLY when the database has no table or view at all. A database that has any is never touched:
  * `cds deploy` drops and recreates tables, so changes to the schema of an existing database stay deliberate
- * migrations (docs/deployment/docker.md). In-memory databases (tests) and other database kinds (HANA) are skipped.
+ * migrations (docs/deployment/docker.md). The one exception is additive: a table the model has and the database
+ * lacks (a new entity in a release) is created; existing tables and their data are never changed.
+ * In-memory databases (tests) and other database kinds (HANA) are skipped.
  */
 
 const fs = require('node:fs');
@@ -45,11 +47,26 @@ function _assertWritable(url) {
   }
 }
 
+/** Creates the model's tables that the database does not have yet; returns their names. Never alters or drops. */
+async function addMissingTables(db, cds, logger) {
+  const rows = await db.run("SELECT name FROM sqlite_master WHERE type = 'table'");
+  const have = new Set((Array.isArray(rows) ? rows : []).map((r) => r.name));
+  const added = [];
+  for (const stmt of cds.compile.to.sql(await cds.load('*'), { dialect: 'sqlite' })) {
+    const name = (/^CREATE TABLE\s+"?([\w.]+)"?/i.exec(String(stmt).trim()) || [])[1];
+    if (!name || have.has(name)) continue;
+    await db.run(stmt);
+    added.push(name);
+  }
+  if (added.length) logger.info(`Added missing tables: ${added.join(', ')}`);
+  return added;
+}
+
 /**
  * @param {object} [deps]
  * @param {object} [deps.cds] - the @sap/cds facade (injectable for tests)
  * @param {object} [deps.logger]
- * @returns {Promise<{deployed: boolean, reason: string}>}
+ * @returns {Promise<{deployed: boolean, reason: string, addedTables?: string[]}>}
  */
 async function deployIfEmpty({ cds = require('@sap/cds'), logger = LOG } = {}) {
   const dbConfig = cds.env && cds.env.requires && cds.env.requires.db;
@@ -62,7 +79,7 @@ async function deployIfEmpty({ cds = require('@sap/cds'), logger = LOG } = {}) {
   try {
     const rows = await db.run(COUNT_OBJECTS_SQL);
     const count = Number(Array.isArray(rows) ? (rows[0] && rows[0].n) : (rows && rows.n));
-    if (count > 0) return { deployed: false, reason: 'NOT_EMPTY' };
+    if (count > 0) return { deployed: false, reason: 'NOT_EMPTY', addedTables: await addMissingTables(db, cds, logger) };
 
     logger.info('The SQLite database is empty: deploying the schema (first start).');
     await cds.deploy('*').to(db);
