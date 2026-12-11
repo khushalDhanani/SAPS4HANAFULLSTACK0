@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Maintenance Order Account Assignment / Cost Center (`maintainAccountAssignment`, `2026-12-11 12:38 IST`):** Added `searchCostCenters` (`CSKT`) and `maintainAccountAssignment` (`BAPI_ALM_ORDER_MAINTAIN` `HEADER` `CHANGE` + `SRULE` `CREATE`) in `MaintenanceOrderAdapter.js`, `service.cds`, `service.js`, `permissions.json` (`pmCreateOrder`), `Resource.csv`, `RightResource.csv`, plus **Set Cost Center** button & `MaintainCostCenterDialog.fragment.xml` (with `showValueHelp="true"` + `showSuggestion="true"`) on `MaintenanceOrderDetail.view.xml` / `MaintenanceOrderDetail.controller.js`.
+
 - **Maintenance Order Lifecycle Actions (Release, Schedule, TECO — `2026-12-11 12:32 IST`):** Added `releaseOrder` (`ReleaseMaintenanceOrder`), `scheduleOrder` (`ScheduleMaintenanceOrder`), and `tecoOrder` (`SetMaintOrdToTechCompleted`) via `API_MAINTENANCEORDER;v=2` in `MaintenanceOrderAdapter.js`, `service.cds`, `service.js`, `permissions.json` (`pmCreateOrder`), `Resource.csv`, `RightResource.csv`, and `MaintenanceOrderDetail.view.xml` / `MaintenanceOrderDetail.controller.js` (`auth>/perm/pmCreateOrder`). CDS compile, UI5 lint, ESLint, and Jest (`9/9` suites, `99/99` tests) PASS. **Live SAP Browser Test (`4000056006`, user `"go"`):** **Release** PASS (`CRTD NMAT PRC` → `REL NMAT PRC`, Release button hidden), **Schedule** PASS (`"Order 4000056006 scheduled."`), **TECO** cleanly surfaced SAP `400` (`"Order cannot be completed; account assignment not maintained"` — no Cost Center on `4000056006`).
 
 - **Maintenance Order Live SAP Verification (`2026-12-11 12:22 IST`) — PASS, committed on `v1-RoleRightFix`:**

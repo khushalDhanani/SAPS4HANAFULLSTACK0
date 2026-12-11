@@ -25,9 +25,11 @@ sap.ui.define([
                 busy: false,
                 opBusy: false,
                 compBusy: false,
+                ccBusy: false,
                 errorText: "",
                 opForm: {},
                 compForm: {},
+                ccForm: {},
                 controlKeys: [
                     { code: "PM01", name: "Plant maintenance - internal" },
                     { code: "PM02", name: "Plant maintenance - external" },
@@ -49,6 +51,7 @@ sap.ui.define([
                 workCenterSuggestions: [],
                 materialSuggestions: [],
                 storageLocationSuggestions: [],
+                costCenterSuggestions: [],
                 order: {
                     operations: [],
                     components: [],
@@ -130,6 +133,74 @@ sap.ui.define([
 
         onTecoOrder: function () {
             this._runLifecycleAction("tecoOrder", "Technically Complete (TECO) Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " technically completed (TECO).");
+        },
+
+        onOpenCostCenterDialog: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oOrder = oModel.getProperty("/order") || {};
+            oModel.setProperty("/ccBusy", false);
+            oModel.setProperty("/ccForm", { costCenter: oOrder.costCenter || "" });
+            if (!this._oCostCenterDlg) {
+                this._oCostCenterDlg = Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-order.fragment.MaintainCostCenterDialog",
+                    controller: this
+                }).then(function (oDlg) {
+                    this.getView().addDependent(oDlg);
+                    return oDlg;
+                }.bind(this));
+            }
+            this._oCostCenterDlg.then(function (oDlg) { oDlg.open(); });
+        },
+
+        onCancelCostCenter: function () {
+            if (this._oCostCenterDlg) { this._oCostCenterDlg.then(function (oDlg) { oDlg.close(); }); }
+        },
+
+        onSubmitCostCenter: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sCC = String(oModel.getProperty("/ccForm/costCenter") || "").trim().toUpperCase();
+            if (!sCC) {
+                MessageToast.show("Cost Center is required.");
+                return;
+            }
+            oModel.setProperty("/ccBusy", true);
+            ODataClient.post(BASE_PATH + "/maintainAccountAssignment", {
+                maintenanceOrder: this._orderId,
+                costCenter: sCC
+            }).then(function (oUpdated) {
+                oModel.setProperty("/ccBusy", false);
+                this.onCancelCostCenter();
+                if (oUpdated) { oModel.setProperty("/order", oUpdated); }
+                MessageToast.show("Cost Center & Settlement Rule saved.");
+            }.bind(this)).catch(function (oErr) {
+                oModel.setProperty("/ccBusy", false);
+                MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to save Cost Center.");
+            });
+        },
+
+        onSuggestCostCenter: function (oEvent) {
+            var sVal = oEvent.getParameter("suggestValue") || "";
+            var sKoka = this.getView().getModel("pmOrderDetail").getProperty("/order/controllingArea") || "1000";
+            this._debouncedSuggest("cc", function () {
+                return ODataClient.get(BASE_PATH + "/searchCostCenters(query=" + encodeODataString(sVal) + ",controllingArea=" + encodeODataString(sKoka) + ")");
+            }, "/costCenterSuggestions");
+        },
+
+        onSelectCostCenter: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/ccForm/costCenter", oItem.getKey()); }
+        },
+
+        onValueHelpCostCenter: function () {
+            var sKoka = this.getView().getModel("pmOrderDetail").getProperty("/order/controllingArea") || "1000";
+            var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchCostCenters(query=" + encodeODataString(sQ) + ",controllingArea=" + encodeODataString(sKoka) + ")"); };
+            fnSearch("").then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                this._openSelectDialog("Select Cost Center", aList, function (oSel) {
+                    this.getView().getModel("pmOrderDetail").setProperty("/ccForm/costCenter", oSel.code);
+                }.bind(this), fnSearch);
+            }.bind(this));
         },
 
         _nextOperationNumber: function () {

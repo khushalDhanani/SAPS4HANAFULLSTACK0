@@ -39,6 +39,7 @@ MaintenanceOrderService.addComponent,pm,action
 MaintenanceOrderService.releaseOrder,pm,action
 MaintenanceOrderService.scheduleOrder,pm,action
 MaintenanceOrderService.tecoOrder,pm,action
+MaintenanceOrderService.maintainAccountAssignment,pm,action
 MaintenanceService,pm,service
 MaintenanceService.createPMNotification,pm,action
 MibLabelService,wm,service

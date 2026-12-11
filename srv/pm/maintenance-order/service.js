@@ -50,6 +50,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('releaseOrder', run((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', run((data) => adapter.scheduleOrder(data.maintenanceOrder)));
         this.on('tecoOrder', run((data) => adapter.tecoOrder(data.maintenanceOrder)));
+        this.on('maintainAccountAssignment', run((data) => adapter.maintainAccountAssignment(data)));
         this.on('getValueHelps', run((data) => adapter.getValueHelps(data.plant)));
         this.on('searchPlants', run((data) => adapter.searchPlants(data.query)));
         this.on('searchWorkCenters', run((data) => adapter.searchWorkCenters(data.query, data.plant)));
@@ -58,6 +59,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('searchNotifications', run((data) => adapter.searchNotifications(data.query)));
         this.on('searchMaterials', run((data) => adapter.searchMaterials(data.query)));
         this.on('searchStorageLocations', run((data) => adapter.searchStorageLocations(data.query, data.plant)));
+        this.on('searchCostCenters', run((data) => adapter.searchCostCenters(data.query, data.controllingArea)));
         return super.init();
     }
 }

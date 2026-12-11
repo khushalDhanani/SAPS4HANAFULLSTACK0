@@ -74,6 +74,14 @@
                         enabled="{= !${pmOrderDetail>/busy} }"
                         press=".onTecoOrder" />
                     <Button
+                        id="pmOrderCostCenterBtn"
+                        text="Set Cost Center"
+                        icon="sap-icon://cost-control"
+                        type="Default"
+                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onOpenCostCenterDialog" />
+                    <Button
                         id="pmOrderDetailBackBtn"
                         text="Back to Orders"
                         type="Transparent"

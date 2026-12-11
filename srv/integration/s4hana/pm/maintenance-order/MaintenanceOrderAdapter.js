@@ -651,6 +651,32 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Searches SAP Cost Centers (READ-ONLY) via RFC_READ_TABLE on CSKT (SPRAS = 'E').
+     */
+    async searchCostCenters(query = '', controllingArea = '1000') {
+        const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
+        const kokrs = String(controllingArea || '1000').trim().toUpperCase().replace(/'/g, "''");
+        const rfc = this.rfc || new RfcClient();
+        const options = [{ TEXT: `SPRAS = 'E' AND KOKRS = '${kokrs}'` }];
+        if (q) {
+            options.push({ TEXT: `AND ( KOSTL LIKE '%${q}%' OR KTEXT LIKE '%${q}%' )` });
+        }
+        const res = await rfc.call('RFC_READ_TABLE', {
+            QUERY_TABLE: 'CSKT',
+            DELIMITER: '|',
+            ROWCOUNT: 25,
+            FIELDS: [{ FIELDNAME: 'KOSTL' }, { FIELDNAME: 'KTEXT' }],
+            OPTIONS: options
+        }, { allowSystemCredentials: true });
+        return (res && Array.isArray(res.DATA) ? res.DATA : []).map((row) => {
+            const [rawCode = '', name = ''] = String(row.WA || '').split('|');
+            const trimmed = rawCode.trim();
+            const code = /^\d+$/.test(trimmed) ? trimmed.replace(/^0+/, '') : trimmed;
+            return { code, name: name.trim() };
+        }).filter((r) => r.code);
+    }
+
+    /**
      * Creates a maintenance order in SAP S/4HANA, as the signed-in user, in one RFC session:
      * BAPI_ALM_ORDER_MAINTAIN (header + one operation + SAVE) -> BAPI_TRANSACTION_COMMIT (WAIT = 'X'),
      * rolled back on any BAPI error. The order is then read back through API_MAINTENANCEORDER; only a
@@ -873,6 +899,41 @@ class MaintenanceOrderAdapter {
     /** Technically completes (TECO) a maintenance order via API_MAINTENANCEORDER;v=2/SetMaintOrdToTechCompleted. */
     async tecoOrder(maintenanceOrder) {
         return this._callOrderFunctionImport(maintenanceOrder, 'SetMaintOrdToTechCompleted', 'tecoOrder');
+    }
+
+    /**
+     * Maintains Cost Center (Header Account Assignment) and 100% Cost Center Settlement Rule
+     * on an existing Maintenance Order via BAPI_ALM_ORDER_MAINTAIN.
+     */
+    async maintainAccountAssignment(input = {}) {
+        const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
+        const costCenter = String(input.costCenter || '').trim().toUpperCase();
+        if (!orderNo || !costCenter) {
+            throw Object.assign(new Error('Maintenance Order and Cost Center are required.'), { status: 400, $sanitize: false });
+        }
+        const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const ccKey = /^\d+$/.test(costCenter) ? costCenter.padStart(10, '0') : costCenter;
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: 'CHANGE', OBJECTKEY: orderKey },
+                { REFNUMBER: '000001', OBJECTTYPE: 'SRULE', METHOD: 'CREATE', OBJECTKEY: orderKey },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
+            ],
+            IT_HEADER: [{ ORDERID: orderKey, COSTCENTER: ccKey }],
+            IT_HEADER_UP: [{ ORDERID: orderKey, COSTCENTER: 'X' }],
+            IT_SRULE: [{
+                OBJECT_NO: orderKey,
+                SETTL_TYPE: 'FUL',
+                PERCENTAGE: 100,
+                COSTCENTER: ccKey
+            }],
+            IT_SRULE_UP: [{
+                SETTL_TYPE: 'X',
+                PERCENTAGE: 'X',
+                COSTCENTER: 'X'
+            }]
+        };
+        return this._maintainAndRefresh(orderNo, bapiPayload);
     }
 }
 

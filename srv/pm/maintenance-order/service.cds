@@ -178,6 +178,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     @(requires: ['Admin', 'MaintenanceUser'])
     action tecoOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
 
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action maintainAccountAssignment(maintenanceOrder : String(12), costCenter : String(10)) returns MaintenanceOrderDetail;
+
     type ValueHelpOption {
         code               : String(40);
         name               : String(100);
@@ -223,4 +226,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
 
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchStorageLocations(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchCostCenters(query : String(40), controllingArea : String(4)) returns array of ValueHelpOption;
 }

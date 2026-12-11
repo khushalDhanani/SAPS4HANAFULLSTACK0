@@ -1,0 +1,42 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="pmMaintainCostCenterDialog"
+        title="Maintain Cost Center / Settlement Rule"
+        contentWidth="30rem"
+        busy="{pmOrderDetail>/ccBusy}"
+        busyIndicatorDelay="0">
+        <content>
+            <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
+                <f:content>
+                    <Label text="Cost Center" required="true" />
+                    <Input
+                        id="pmSetCostCenterInput"
+                        value="{pmOrderDetail>/ccForm/costCenter}"
+                        placeholder="Search Cost Center (e.g. 1011202101)"
+                        maxLength="10"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpCostCenter"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="0"
+                        suggest=".onSuggestCostCenter"
+                        suggestionItemSelected=".onSelectCostCenter"
+                        suggestionItems="{pmOrderDetail>/costCenterSuggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+                </f:content>
+            </f:SimpleForm>
+        </content>
+        <beginButton>
+            <Button id="pmSetCostCenterSaveBtn" text="Save" type="Emphasized" press=".onSubmitCostCenter" />
+        </beginButton>
+        <endButton>
+            <Button id="pmSetCostCenterCancelBtn" text="Cancel" press=".onCancelCostCenter" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>
