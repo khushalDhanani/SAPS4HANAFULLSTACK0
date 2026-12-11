@@ -1,5 +1,7 @@
 # SAP change request: extend `LORD_ODATA_ORDER_SRV` for quotation-ready inquiries
 
+> **Archived 2026-12-11:** not to be sent as written. The app creates inquiries with `BAPI_INQUIRY_CREATEFROMDATA2` over RFC (`srv/integration/s4hana/sd/sales-inquiry/SalesInquiryRfcCreator.js`), not through this service, and the recorded `SLS_LORD 009` refusal is an item-level incompletion. Review: `egm-reviews/sap-inquiry-service-extension-spec/`.
+
 > **Status (2026-09-22):** the application-side quotation feature (`SalesInquiryToCreateSalesInquiry`) has been removed from this repository. This document stays as the SAP-side change request only; nothing in the app depends on it.
 
 **System:** DS4, client 220 (DEV) · **Owner:** SD development · **Requested by:** SAPS4HANAFULLSTACK application team

@@ -4,7 +4,7 @@ const LEAN_ORDER_PATH = '/sap/opu/odata/sap/LORD_ODATA_ORDER_SRV';
  * Header extension values for LORD_ODATA_ORDER_SRV (incompletion procedure Z1 and partner function ZP),
  * keyed by the property names agreed for the Header extension. The standard service has none of them;
  * each is sent only when the live $metadata of the service exposes the property, so the application works
- * unchanged before and after the SAP-side extension. See docs/sap-inquiry-service-extension-spec.md.
+ * unchanged before and after the SAP-side extension. See docs/archive/sap-inquiry-service-extension-spec.md.
  */
 const INQUIRY_EXTENSION_FIELDS = ['CustomerGroup2', 'PortOfLoading', 'PortOfDischarge', 'ContactPerson', 'BindingPeriodValidityEndDate', 'Incoterms', 'IncotermsLocation1', 'INCO1', 'INCO2', 'INCO2_L', 'Inco1', 'Inco2'];
 

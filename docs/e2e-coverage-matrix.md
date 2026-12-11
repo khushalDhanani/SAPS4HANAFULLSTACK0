@@ -71,7 +71,7 @@ Recorded coverage snapshot (21 routes after the Goods Receipt removal on 2026-11
 | Flow | Suite | Recorded dry-run (2026-10-26) | Dated live evidence |
 | --- | --- | --- | --- |
 | PO create | `test/e2e/mm/roundTripPurchaseOrder.e2e.js` | PASS | **Historical live PASS 2026-10-29: PO 300002151, read-back VERIFIED (CAP + SAP tables)** |
-| Sales inquiry create | `test/e2e/sd/roundTripSalesInquiry.e2e.js` | PASS (after Plant allowlist fix) | attempted 4 times 2026-10-29 (user go): Lean Order service refuses ZIN/ZLIS; RFC BAPI route accepted by TESTRUN but a real create is refused by SAP (`SLS_LORD 009 Document is incomplete`), no document created; blocked on the SAP-side extension for ZIN (`docs/sap-inquiry-service-extension-spec.md`) |
+| Sales inquiry create | `test/e2e/sd/roundTripSalesInquiry.e2e.js` | PASS (after Plant allowlist fix) | attempted 4 times 2026-10-29 (user go): Lean Order service refuses ZIN/ZLIS; RFC BAPI route accepted by TESTRUN but a real create is refused by SAP (`SLS_LORD 009 Document is incomplete`), no document created; blocked on the SAP-side extension for ZIN (`docs/archive/sap-inquiry-service-extension-spec.md`) |
 | Sales order create | `test/e2e/sd/roundTripSalesOrder.e2e.js` | PASS | **Historical live PASS 2026-10-29: order 5000534, read-back VERIFIED (CAP + SAP tables)** |
 | Customer return create | `test/e2e/sd/roundTripCustomerReturn.e2e.js` | PASS (after reference-document value help fix) | **PARTIAL 2026-10-29: return 4500184 created; reason, reference and storage location not persisted (API has no fields)** |
 | Invoice release / cancel | `test/e2e/sd/roundTripCustomerInvoice.e2e.js` | PASS | pending go |

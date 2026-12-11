@@ -75,7 +75,7 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 ## Phase B — data source and screen action
 
 **Data source** (user's words): "Phase B: use option 2 (CAP read-only table reads, already committed). Map the new label fields to it, add the print/download action, printer dpi stays 203."
-- Rows come from `QuarantineLabelService.labelRows`: read-only RFC_READ_TABLE, one row per container (`docs/label/zquar-4x6-design.md`, "How CAP rebuilds the rows").
+- Rows come from `QuarantineLabelService.labelRows`: read-only RFC_READ_TABLE, one row per container (see "How CAP rebuilds the rows" below).
 - `ZquarLabelRows.toLabels` maps them to label fields: `app/fiori-app/webapp/modules/wm/quarantine-label/util/ZquarLabelRows.js`.
 
 **Mapping.** The format shapes were measured in the user's sample without reading values; digits are shown as 9 and letters as A.
@@ -97,7 +97,7 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 | Barcode + number | StorageUnit ← LTAP-NLENR, leading zeros removed (numeric only) | 10 digits in the sample | elimination (printed nowhere else); confirmed |
 
 **Screen:**
-- The existing **"4x6 Labels"** button, beside the unchanged **"Preview Labels"** (SAP PDF), now draws this label.
+- The existing **"4x6 Labels"** button, beside **"Preview Labels"** (SAP PDF; switched off by default since 2026-12-11 until its render is proven, `QUAR_LABEL_SAP_PDF_ENABLED`), now draws this label.
 - Print and Download act on the shown PDF.
 - Printer dpi is the layout's 203 default.
 - A storage unit too long for the barcode stops the whole PDF with "Label n: the storage unit is too long…" (i18n). Nothing is squeezed.
@@ -105,3 +105,24 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 **Removed (superseded):** the fully customised renderer (`QuarLabelLayout.js`, `QuarLabelPdf.js`), its test, sample tool, sample PDF and 21 i18n keys.
 
 **Browser check:** the bundled browser jsPDF (2.5.2) generated a 2-page PDF from mocked DEMO rows. Every MediaBox is 288 x 432, and the stretch (`150 Tz`) applies only to the strip texts. Render: `docs/label/samples/zquar-4x6-same-DEMO-browser.png`.
+
+## How CAP rebuilds the rows (report ZMM_R_062_F01, read-only)
+
+1. **MSEG** for the document number **and year** → items (lowest ZEILE first).
+2. **LTAP** in storage types 920/902 (F01:78, :95). When the first MSEG item has an inbound delivery, each item is matched on its own `VBELN_IM` (FOR ALL ENTRIES, F01:83–97); otherwise each material/batch pair is matched by document number (`WENUM`). One label per TO item.
+3. **MCH1** by material and batch (supplier batch, classification object), **MAKT** in language E, **BUT000** (supplier name from MSEG-LIFNR).
+4. **AUSP** for the batch object (`CUOBJ_BM` padded to 18):
+   - characteristics 818 + 828 → "Batch characteristics";
+   - 820 → retest date, otherwise 9999999400 → expiry date (F01:295–313).
+5. Counter "n OF total" per material/batch; posted quantity rounded half up to two decimals ("120.00 KG", F01:177, :251–252).
+
+Fixed values (storage types, characteristic numbers) are named constants in the adapter that cite the report line. The captions come from i18n.
+
+**Differences from the report** (none changes which labels exist for a correct document):
+- MSEG is restricted to the year. The report reads by number only, as `Z_MM_QUAR_LABEL_DATA` already did (accepted earlier as a documented deviation).
+- "First row" reads use the lowest MSEG item and the first row SAP returns; the report's order is the database's.
+- Labels sort by material, batch, TO number, TO item. The report's second `SORT` is not stable.
+- Data the report reads but never prints is not read: LFA1, VEPO, VEKP.
+- When an MSEG match is missing, the report keeps the previous row's supplier. CAP leaves the field empty instead.
+- **INFERRED, not run for this flow:** reading MSEG through RFC_READ_TABLE works. Other adapters already do it (`ReservationProcessAdapter.js:1151`).
+- **Not verified:** whether characteristics 818/828 and the "date from" of 820/9999999400 mean what the captions say is also not verified: the report uses AUSP-DATE_FROM, and the label copies it.

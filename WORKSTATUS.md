@@ -170,6 +170,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 11:40 IST — Archive three reviewed docs; ZQUARAN wrapper doc made the single reference — docs only, not committed
+
+- **REQUEST / SCOPE:** user said "Next"; next listed item = archive edits recommended by the egm review for docs 5, 6 and 7.
+- **CHANGED (git mv + banner):** `docs/label/zquar-4x6-design.md`, `docs/sap-inquiry-service-extension-spec.md`, `docs/zquaran-fiori-implementation-plan.md` → `docs/archive/`, each with an "Archived 2026-12-11" banner giving the reason and the current reference.
+  - Doc 5's "How CAP rebuilds the rows" section moved to `docs/label/zquar-4x6-same-label.md` and updated to the 2026-12-11 reader (per-item `VBELN_IM`, F01:79–97; MCH1 by material and batch); the same doc notes Preview is switched off by default.
+  - `docs/zquaran-pdf-wrapper.md` status corrected: active in DEV client 220 as `$TMP` since 2026-10-26, render NOT PROVEN (`docs/archive/WORKSTATUS-archive-2026-10-31.md:150`), Preview off by default; points to the archived plan.
+  - References updated to the archive path: `docs/e2e-coverage-matrix.md:74`, `docs/archive/ticket-vtaa-copy-control-zin-zqt.md:67`, `test/e2e/sd/roundTripSalesInquiry.e2e.js:41` (comment), `srv/integration/s4hana/sd/sales-inquiry/salesInquiryODataHelper.js:7` (comment). Historical WORKSTATUS entries left as written.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/e2eCoverageMatrix.test.js` (matrix row edited); no behaviour change.
+- **EXECUTED:** full `npx jest` → 4339 passed, 13 skipped, 1 failed (`goodsReceiptDecommissioned`, pre-existing, see 10:20 entry); `npx eslint` on the two touched JS files → no issues; `git diff --check` → clean; grep for the old paths → no live reference left.
+- **NOTE:** the four code fixes above were committed by the user as `0d2cb342`, `cf74aabc`, `680715ef`, `1cfec3c4`.
+- **NEXT:** decommission-test fix (rename `egm-reviews/goods-receipt-database-cleanup-plan/`); commit this change; push.
+
 ### 2026-12-11 11:20 IST — Quarantine label rows: per-item inbound delivery (P1) and batch master by material + batch (P2) — PARTIAL, not committed
 
 - **REQUEST / SCOPE:** user said "Next"; next listed fixes = label reader P1 and P2 (egm review of `zquar-4x6-design.md`).

@@ -1,8 +1,9 @@
 # ZQUARAN quarantine labels over RFC — PDF wrapper proposal
 
-> **Status**: proposal for review — 26 Oct 2026. Source: `docs/abap/z_mm_quar_label.fugr.abap`.
-> Nothing is created, activated or transported in SAP; the function modules have never run.
-> Plan: `docs/zquaran-fiori-implementation-plan.md` (Phase 1, step 4). Evidence: `docs/evidence/2026-10-26/zquaran/`.
+> **Status (2026-12-11)**: single reference for the ZQUARAN PDF route. Source: `docs/abap/z_mm_quar_label.fugr.abap`.
+> Created and activated in DEV client 220 as `$TMP` on 2026-10-26 (no transport); the label render has never run and is NOT PROVEN
+> (`docs/archive/WORKSTATUS-archive-2026-10-31.md:150`). The app's Preview is switched off by default until it is (`QUAR_LABEL_SAP_PDF_ENABLED`).
+> Former plan (archived): `docs/archive/zquaran-fiori-implementation-plan.md`. Evidence: `docs/evidence/2026-10-26/zquaran/`.
 
 ## 1. Why a wrapper
 

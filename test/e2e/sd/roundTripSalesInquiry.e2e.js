@@ -38,7 +38,7 @@ async function deriveData(read) {
                     header: {
                         SalesInquiryType: d.SalesInquiryType, SalesOrganization: d.SalesOrganization, DistributionChannel: d.DistributionChannel,
                         OrganizationDivision: d.OrganizationDivision, SoldToParty: soldTo, TransactionCurrency: d.TransactionCurrency,
-                        // 'By Sea' in docs/sap-inquiry-service-extension-spec.md; confirm it in TVV2 before a live run.
+                        // 'By Sea' in docs/archive/sap-inquiry-service-extension-spec.md; confirm it in TVV2 before a live run.
                         CustomerGroup2: 'SEA'
                     },
                     item: { Material: m.Material, OrderQuantity: '1', OrderQuantityUnit: m.MaterialBaseUnit, Plant }

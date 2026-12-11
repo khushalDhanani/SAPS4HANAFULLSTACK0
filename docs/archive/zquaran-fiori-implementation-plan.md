@@ -1,5 +1,7 @@
 # ZQUARAN Fiori implementation plan
 
+> **Archived 2026-12-11:** superseded. The feature is built under `wm/quarantine-label` (`srv/wm/quarantine-label/`, `srv/integration/s4hana/wm/QuarantineLabel*.js`, `app/fiori-app/webapp/modules/wm/quarantine-label/`). The single reference is `docs/zquaran-pdf-wrapper.md`. Review: `egm-reviews/zquaran-fiori-implementation-plan/`.
+
 Status: proposed implementation; no application or SAP changes authorized by this planning request.
 
 ## Intended result

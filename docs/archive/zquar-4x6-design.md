@@ -1,6 +1,8 @@
 # App-drawn 4 x 6 in quarantine label: design and comparison
 
-> **Superseded 2026-10-27:** the fully customised renderer described here was replaced by the same-label 4 x 6 renderer (`docs/label/zquar-4x6-same-label.md`); its modules, test, sample and tool were removed. The section **How CAP rebuilds the rows** (option 2 data path) is still current.
+> **Archived 2026-12-11:** kept for history only. The current label is `docs/label/zquar-4x6-same-label.md`, which now also holds the data path.
+
+> **Superseded 2026-10-27:** the fully customised renderer described here was replaced by the same-label 4 x 6 renderer (`docs/label/zquar-4x6-same-label.md`); its modules, test, sample and tool were removed. The section **How CAP rebuilds the rows** (option 2 data path) was still current; it moved to the same-label doc on 2026-12-11.
 
 Status 2026-10-27: built and tested in the app with synthetic data. The label data is rebuilt in CAP from read-only SAP table reads (no ABAP change). A live read against SAP data has not been run yet.
 
@@ -60,26 +62,9 @@ Reused from the HU label: Code 128 encoder (`Barcode.js`), Helvetica metrics and
 | 7 | Container (CONT, "n OF total") | |
 | 8 | Remark (TEXT), 2 lines | |
 
-## How CAP rebuilds the rows (report ZMM_R_062_F01, read-only)
+## How CAP rebuilds the rows
 
-1. **MSEG** for the document number **and year** → items (lowest ZEILE first).
-2. For each material/batch pair, **LTAP** in storage types 920/902 (F01:78, :95). Matched by inbound delivery when the first MSEG item has one, otherwise by document number (`WENUM`). One label per TO item.
-3. **MCH1** (supplier batch, classification object), **MAKT** in language E, **BUT000** (supplier name from MSEG-LIFNR).
-4. **AUSP** for the batch object (`CUOBJ_BM` padded to 18):
-   - characteristics 818 + 828 → "Batch characteristics";
-   - 820 → retest date, otherwise 9999999400 → expiry date (F01:295–313).
-5. Counter "n OF total" per material/batch; posted quantity rounded half up to two decimals ("120.00 KG", F01:177, :251–252).
-
-Fixed values (storage types, characteristic numbers) are named constants in the adapter that cite the report line. The captions come from i18n.
-
-**Differences from the report** (none changes which labels exist for a correct document):
-- MSEG is restricted to the year. The report reads by number only, as `Z_MM_QUAR_LABEL_DATA` already did (accepted earlier as a documented deviation).
-- "First row" reads use the lowest MSEG item and the first row SAP returns; the report's order is the database's.
-- Labels sort by material, batch, TO number, TO item. The report's second `SORT` is not stable.
-- Data the report reads but never prints is not read: LFA1, VEPO, VEKP.
-- When an MSEG match is missing, the report keeps the previous row's supplier. CAP leaves the field empty instead.
-- **INFERRED, not run for this flow:** reading MSEG through RFC_READ_TABLE works. Other adapters already do it (`ReservationProcessAdapter.js:1151`).
-- **Not verified:** whether characteristics 818/828 and the "date from" of 820/9999999400 mean what the captions say is also not verified: the report uses AUSP-DATE_FROM, and the label copies it.
+Moved on 2026-12-11 to `docs/label/zquar-4x6-same-label.md`, section "How CAP rebuilds the rows".
 
 ## Long and missing values
 
