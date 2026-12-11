@@ -9,7 +9,7 @@ sap.ui.define([
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthService"
-], function (BaseController, JSONModel, MessageBox, MessageToast, SelectDialog, StandardListItem, uid, ODataClient, AuthService) {
+], function (BaseController, JSONModel, MessageBox, MessageToast, SelectDialog, StandardListItem, Fragment, uid, ODataClient, AuthService) {
     "use strict";
 
     function _pad2(n) {
