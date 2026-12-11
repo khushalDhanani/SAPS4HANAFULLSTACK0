@@ -37,3 +37,9 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 - **Never guess or hardcode** SAP status texts, BAPI parameters, OData entity/field names, object links, or configuration values.
 - Always verify against live SAP `$metadata`, `RFC_GET_FUNCTION_INTERFACE`, or `RFC_READ_TABLE` (READ-ONLY) before implementing any integration or UI label (for example, `TJ02T`/`TJ30T` for statuses, `T399X` for order-type scheduling, `TDWO` for DMS object links).
 - Never claim a flow works until it is verified end-to-end without hidden fallbacks.
+
+## 6. Value Help Dialog UX Standard (`sap.m.TableSelectDialog`)
+
+- **Use `sap.m.TableSelectDialog` (not single-line `SelectDialog` / `StandardListItem`)** for SAP master/transactional value helps (Equipment, Material, Functional Location, Plant, Work Center, Notifications, Cost Center, Customers, Vendors) so every dialog across all modules has a consistent, readable multi-column layout.
+- **Columns & Sizing:** Set `contentWidth="44rem"` (or `48rem` when 3–4 columns are shown), `busyIndicatorDelay="0"`, and separate columns for **Code/Number** (`ObjectIdentifier`), **Description** (`Text`), and **Context/Status** (e.g., `Plant`, `Installation Status` `ObjectStatus`), with `minScreenWidth="Tablet" demandPopin="true"` for responsive mobile/tablet popins.
+- **Live Search & Selection:** Wire `search` to the backend OData search function (`query`) and `confirm` to auto-fill dependent form fields and display names (Section 4).
