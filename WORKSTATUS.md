@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Maintenance Orders Basic Start–End Date (`#/pm/maintenance-orders`, `2026-12-11 12:20 IST`):** Updated schedule column in `MaintenanceOrders.view.xml` to display `maintOrdBasicStartDate` + `End: <maintOrdBasicEndDate>` via `formatEndDateLabel`.
 - **Maintenance Orders Priority & Status ObjectStatus (`#/pm/maintenance-orders`, `2026-12-11 12:18 IST`):** Replaced plain `<Text>` for Priority and System Status in `MaintenanceOrders.view.xml` with color-coded `ObjectStatus` (`formatPriorityText`, `formatPriorityState`, `formatOrderStatusState` in `MaintenanceOrders.controller.js`).
 - **Maintenance Orders Filter Bar (`#/pm/maintenance-orders`, `2026-12-11 12:15 IST`) — committed on `v1-RoleRightFix`:** Added Plant, Order Type, Work Center, and Priority quick filters (with `showValueHelp="true"` + `showSuggestion="true"` per `STANDARD.md`, Go & Clear buttons) to `MaintenanceOrders.view.xml` and `MaintenanceOrders.controller.js`.
 

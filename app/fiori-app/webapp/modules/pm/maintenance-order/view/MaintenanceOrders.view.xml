@@ -239,7 +239,9 @@
                                 <ObjectStatus
                                     text="{pmMaintOrdersView>systemStatusText}"
                                     state="{path: 'pmMaintOrdersView>systemStatusText', formatter: '.formatOrderStatusState'}" />
-                                <Text text="{path: 'pmMaintOrdersView>maintOrdBasicStartDate', formatter: '.formatter.formatDate'}" />
+                                <ObjectIdentifier
+                                    title="{path: 'pmMaintOrdersView>maintOrdBasicStartDate', formatter: '.formatter.formatDate'}"
+                                    text="{path: 'pmMaintOrdersView>maintOrdBasicEndDate', formatter: '.formatEndDateLabel'}" />
                                 <Text text="{path: 'pmMaintOrdersView>maintOrderCreationDateTime', formatter: '.formatTimestampDate'}" />
                                 <Text text="{pmMaintOrdersView>createdByUser}" />
                             </cells>

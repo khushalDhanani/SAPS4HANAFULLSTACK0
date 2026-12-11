@@ -357,6 +357,12 @@ sap.ui.define([
                 if (s.indexOf("REL") !== -1) { return "Information"; }
                 if (s.indexOf("CRTD") !== -1) { return "Warning"; }
                 return "None";
+            },
+
+            formatEndDateLabel: function (sEnd) {
+                if (!sEnd) { return ""; }
+                var sFormatted = this.formatter && this.formatter.formatDate ? this.formatter.formatDate(sEnd) : String(sEnd);
+                return sFormatted ? ("End: " + sFormatted) : "";
             }
         }
     );
