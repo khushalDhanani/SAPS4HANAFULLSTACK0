@@ -208,6 +208,29 @@ describe('QuarantineLabelAdapter', () => {
             expect(byDelivery.where).not.toContain("AND WENUM = '4900050304'");
             expect(res.Rows).toHaveLength(3);
         });
+        it('matches each item on its own inbound delivery, like FOR ALL ENTRIES in ZMM_R_062_F01', async () => {
+            const db = {
+                ...DB,
+                MSEG: DB.MSEG.map((m) => ({ ...m, VBELN_IM: m.MATNR === 'DEMO-MAT-2' ? 'DEMODLV02' : 'DEMODLV01' })),
+                LTAP: DB.LTAP.map((l) => ({ ...l, VBELN: l.MATNR === 'DEMO-MAT-2' ? 'DEMODLV02' : 'DEMODLV01', WENUM: '' }))
+            };
+            const rfc = tableFake(db);
+            const res = await run(rfc);
+            expect(rfc.where).toEqual(expect.arrayContaining(["AND VBELN = 'DEMODLV01'", "AND VBELN = 'DEMODLV02'"]));
+            expect(res.Rows.map((r) => r.StorageUnit)).toEqual(['DEMO-SU-0001', 'DEMO-SU-0002', 'DEMO-SU-0003']);
+        });
+        it('takes the batch master of the label material, not another material with the same batch number', async () => {
+            const db = {
+                ...DB,
+                LTAP: DB.LTAP.map((l) => (l.MATNR === 'DEMO-MAT-2' ? { ...l, CHARG: 'DEMOB1' } : l)),
+                MSEG: DB.MSEG.map((m) => (m.MATNR === 'DEMO-MAT-2' ? { ...m, CHARG: 'DEMOB1' } : m)),
+                MCH1: [...DB.MCH1, { MATNR: 'DEMO-MAT-2', CHARG: 'DEMOB1', CUOBJ_BM: '456', LICHA: 'DEMO-SB-2' }]
+            };
+            const res = await run(tableFake(db));
+            expect(res.Rows.map((r) => [r.Material, r.SupplierBatch])).toEqual([
+                ['DEMO-MAT-1', 'DEMO-SB-1'], ['DEMO-MAT-1', 'DEMO-SB-1'], ['DEMO-MAT-2', 'DEMO-SB-2']
+            ]);
+        });
         it('reads only, within the year, with RFC_READ_TABLE WHERE lines of at most 72 characters', async () => {
             const rfc = tableFake();
             await run(rfc);

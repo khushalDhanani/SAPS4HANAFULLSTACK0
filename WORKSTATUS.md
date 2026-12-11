@@ -170,6 +170,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 11:20 IST — Quarantine label rows: per-item inbound delivery (P1) and batch master by material + batch (P2) — PARTIAL, not committed
+
+- **REQUEST / SCOPE:** user said "Next"; next listed fixes = label reader P1 and P2 (egm review of `zquar-4x6-design.md`).
+- **ROOT CAUSE:** P1 — `QuarantineLabelDataReader.js` applied the first MSEG item's `VBELN_IM` to every material/batch; `ZMM_R_062_F01.abap` (docs/evidence/2026-10-26/zquaran) uses the first item only to choose delivery vs document, then `FOR ALL ENTRIES … vbeln = @gt_mseg-vbeln_im` matches each item on its own delivery. Receipts covering several deliveries lost labels. P2 — the row step picked the MCH1 row by `CHARG` only, so two materials sharing a batch number could get the other's supplier batch and classification; the report selects MCH1 by `charg` and `matnr`.
+- **CHANGED:** `srv/integration/s4hana/wm/QuarantineLabelDataReader.js` — LTAP read per (material, batch, own `VBELN_IM`) when the first item has a delivery, else unchanged WENUM read; MCH1 still read once per material/batch; batch lookup matches `MATNR` and `CHARG`.
+- **TEST DECISION:** TEST ADDED — two cases in `test/unit/wm/quarantineLabelAdapter.test.js` (two deliveries → all three labels; same batch number on two materials → each its own supplier batch). Without the fix: 2 failed; with it: 61/61.
+- **EXECUTED:** full `npx jest` → 4339 passed, 13 skipped, 1 failed (`goodsReceiptDecommissioned`, pre-existing, see 10:20 entry); `npx eslint` on changed files → no issues; `git diff --check` → clean.
+- **NOT VERIFIED:** no live SAP read against a real multi-delivery receipt; browser E2E not run (`labelRows` is mocked there).
+- **KEPT AS IN THE REPORT:** when the first item has a delivery and a later item has none, that item is matched on an empty VBELN (same as the ABAP).
+- **NEXT:** remaining: doc archives (docs 5–7), decommission-test fix, commit.
+
 ### 2026-12-11 11:00 IST — Quarantine label SAP PDF (Preview) switched off by default (D-R2) — PARTIAL, not committed
 
 - **REQUEST / SCOPE:** user said "Next", then chose "Off by default" for the Preview action. Preview / Enter called `Z_MM_QUAR_LABEL_PDF`, gated only on TFDIR `FMODE = 'R'`, while the render and its side effects (spool / output records) are not proven.

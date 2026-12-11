@@ -75,15 +75,19 @@ async function readLabelRows(rfc, mblnr, mjahr, text) {
   }
 
   const pairs = [...new Map(mseg.map((m) => [key(m.MATNR, m.CHARG), m])).values()];
-  const vbeln = mseg[0].VBELN_IM;
+  // ZMM_R_062_F01: the first item picks delivery vs document; FOR ALL ENTRIES then matches each item on its own VBELN_IM.
+  const byDelivery = Boolean(mseg[0].VBELN_IM);
+  const ltapKeys = byDelivery ? [...new Map(mseg.map((m) => [key(m.MATNR, m.CHARG, m.VBELN_IM || ''), m])).values()] : pairs;
   const vltyp = `AND ( ${QUARANTINE_STORAGE_TYPES.map((t) => `VLTYP = ${quote(t)}`).join(' OR ')} )`;
   const ltap = new Map();
-  const mch1 = [];
-  for (const p of pairs) {
+  for (const p of ltapKeys) {
     const items = await read('LTAP', ['LGNUM', 'TANUM', 'TAPOS', 'MATNR', 'CHARG', 'VSOLM', 'MEINS', 'NLENR'], [
       `MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`,
-      vbeln ? `AND VBELN = ${quote(vbeln)}` : `AND WENUM = ${quote(mblnr)}`, vltyp]);
+      byDelivery ? `AND VBELN = ${quote(p.VBELN_IM || '')}` : `AND WENUM = ${quote(mblnr)}`, vltyp]);
     items.forEach((i) => ltap.set(key(i.LGNUM, i.TANUM, i.TAPOS), i));
+  }
+  const mch1 = [];
+  for (const p of pairs) {
     mch1.push(...await read('MCH1', ['MATNR', 'CHARG', 'CUOBJ_BM', 'LICHA'], [`MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`]));
   }
   if (!ltap.size) return [];
@@ -125,7 +129,7 @@ async function readLabelRows(rfc, mblnr, mjahr, text) {
     const group = key(l.MATNR, l.CHARG);
     seen.set(group, (seen.get(group) || 0) + 1);
     const m = mseg.find((x) => x.MATNR === l.MATNR && x.CHARG === l.CHARG) || {};
-    const batch = mch1.find((c) => c.CHARG === l.CHARG);
+    const batch = mch1.find((c) => c.MATNR === l.MATNR && c.CHARG === l.CHARG);
     const o = batch ? objek(batch) : null;
     const retest = o ? sapDate(value(o, ATINN.retest, 'DATE_FROM')) : '';
     return {
