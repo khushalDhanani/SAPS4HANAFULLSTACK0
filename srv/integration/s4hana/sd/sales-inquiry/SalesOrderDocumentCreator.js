@@ -201,9 +201,18 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
         readHeader = readResp.data?.d || readResp.data;
         s4Header = readHeader;
         readPartners = readHeader.HeaderPartnerSet?.results || (Array.isArray(readHeader.HeaderPartnerSet) ? readHeader.HeaderPartnerSet : []);
+      } else {
+        throw new Error('SAP returned no order data');
       }
     } catch (readErr) {
+      // The order number came from SAP, but the order is not confirmed until it is read back (AGENTS.md DoD).
+      // SalesOrder on the error makes the handler answer SALES_ORDER_CREATED_VERIFICATION_FAILED: the UI then
+      // tells the user the order exists and must not be entered again.
       LOG.warn(`Could not read back HeaderSet for order ${sNewOrderId}:`, readErr.message);
+      const unverified = new Error(`Sales Order ${sNewOrderId} was created in SAP S/4HANA, but it could not be read back to confirm it (${readErr.message}). Check the order in SAP before entering it again.`);
+      unverified.status = 502;
+      unverified.SalesOrder = sNewOrderId;
+      throw unverified;
     }
 
     const mismatches = [];

@@ -290,6 +290,13 @@ Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is re
   - A CI job that builds the production image and runs a container smoke test.
 - **Complexity / risk.** M / L.
 
+### Status updates
+
+| Date | Gap | Update |
+|---|---|---|
+| 2026-12-11 15:08 IST | G-05 | Fixed, not committed: read-back failure → 502 `SALES_ORDER_CREATED_VERIFICATION_FAILED` with the order number; create POST now has the client timeout. No live SAP proof. |
+| 2026-12-11 15:08 IST | G-04 | Partly fixed, not committed: PO draft POST now has the client timeout (shared `S4HttpClient._execute`). Still open: server idempotency, read-back, orphan drafts. |
+
 ### G-24 Hygiene (P3)
 
 - The `package.json` `start` inline launcher.
