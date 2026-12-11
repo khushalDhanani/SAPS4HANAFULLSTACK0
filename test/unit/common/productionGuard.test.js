@@ -61,8 +61,8 @@ describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of t
 });
 
 describe('Unit: productionGuard — assertDevFlagsOff()', () => {
-  it('points a standalone Docker .env without NODE_ENV to the development profile, and only then', () => {
-    const hint = /standalone Docker stack \(no BTP\) set NODE_ENV=development in \.env/;
+  it('points a self-hosted Docker .env to the selfhosted profile, and only then', () => {
+    const hint = /Self-hosted Docker without BTP: set CDS_ENV=selfhosted \(with NODE_ENV=production\)/;
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' })).toThrow(hint);
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: 'x'.repeat(40) })).toThrow(hint);
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' })).toThrow(/WM_ALLOW_MISMATCHED_TR/);

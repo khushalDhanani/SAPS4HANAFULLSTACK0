@@ -41,6 +41,7 @@ const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
 const { resolveDbScope } = require('./scopeResolver');
 const { withImpliedRoles } = require('../permissions');
+const { runtimeMode } = require('../../common/runtimeMode');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
 
@@ -73,6 +74,8 @@ function effectiveRoleSource(env = process.env) {
   if (override === 'mapped' || override === 'hybrid' || override === 'database') {
     return override;
   }
+  // Self-hosted production: the app database is the authority (ADR-0007); BTP keeps XSUAA-mapped roles until M4.
+  if (runtimeMode(env) === 'selfhosted') return 'database';
   if (env.NODE_ENV === 'production') return 'mapped';
   if (env.NODE_ENV === 'test' || env.JEST_WORKER_ID) return 'mapped';
   if (env.NODE_ENV === 'development') return 'database';

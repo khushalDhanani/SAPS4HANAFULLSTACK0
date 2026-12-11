@@ -3,6 +3,7 @@ const authAdapter = require("./integration/s4hana/AuthAdapter");
 const localTokenUtil = require("./auth/localTokenUtil");
 const { resolveUserIdentity } = require("./auth/userIdentity");
 const s4Config = require("./common/s4Config");
+const { runtimeMode, isBtp } = require("./common/runtimeMode");
 const loginThrottle = require("./auth/loginThrottle");
 const {
   resolveAppUser, isAllowAnySapUser, getExplicitAppUserRoles, holdsConfiguredAdmin,
@@ -140,7 +141,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       aRoles = Object.keys(user.roles);
     }
 
-    const sSystem = process.env.NODE_ENV === "production" ? "S/4HANA (XSUAA SSO)" : s4Config.getSystemLabel();
+    const sSystem = isBtp() ? "S/4HANA (XSUAA SSO)" : s4Config.getSystemLabel();
 
     return {
       authenticated: true,
@@ -171,8 +172,12 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
   }
 
   async _handleLogin(req) {
-    // Custom login is disabled in BTP XSUAA production, or when neither dev token issuer nor per-user SAP login is enabled
-    if (process.env.NODE_ENV === "production" || (!localTokenUtil.isDevTokenIssuerEnabled() && process.env.APP_ROLE !== "cap-local")) {
+    // The SAP login is the sign-in of self-hosted production (srv/common/runtimeMode.js). It is disabled on BTP (XSUAA),
+    // and elsewhere unless the dev token issuer or the cap-local stack is on.
+    const mode = runtimeMode();
+    const loginEnabled = mode === "selfhosted" ||
+      (mode !== "btp" && (localTokenUtil.isDevTokenIssuerEnabled() || process.env.APP_ROLE === "cap-local"));
+    if (!loginEnabled) {
       return req.error(
         403,
         "Custom username/password authentication is disabled in deployed environments. Authentication is enforced via SAP BTP XSUAA Single Sign-On."

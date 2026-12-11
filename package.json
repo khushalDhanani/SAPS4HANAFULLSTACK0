@@ -74,6 +74,12 @@
           "credentials": {
             "url": ":memory:"
           }
+        },
+        "[selfhosted]": {
+          "kind": "sqlite",
+          "credentials": {
+            "url": "/home/node/data/db.sqlite"
+          }
         }
       },
       "auth": {
@@ -122,6 +128,10 @@
           "vcap": {
             "label": "xsuaa"
           }
+        },
+        "[selfhosted]": {
+          "kind": "custom",
+          "impl": "srv/auth/selfHostedAuth.js"
         }
       },
       "C_PURCHASEORDER_FS_SRV": {

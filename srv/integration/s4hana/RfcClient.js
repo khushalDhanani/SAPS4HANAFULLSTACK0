@@ -12,6 +12,7 @@ const REQUIRED_ENV = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT', 'S4_USE
 const LOG = require('./logger')('rfc-client');
 const { resolveSapAuth } = require('./SapRequestContext');
 const sapSessionStore = require('../../auth/sapSessionStore');
+const { isBtp } = require('../../common/runtimeMode');
 
 const unavailable = (msg) => Object.assign(new Error(msg), { status: 503 });
 
@@ -140,9 +141,10 @@ class RfcClient {
     };
 
     const destinationName = String(this.env.S4_RFC_DESTINATION_NAME || '').trim();
-    const isProduction = String(this.env.NODE_ENV || '').toLowerCase() === 'production';
+    // On BTP the connection comes from an RFC destination; self-hosted production uses the local settings.
+    const onBtp = isBtp(this.env);
     if (!destinationName) {
-      if (isProduction && !sessionOverride) {
+      if (onBtp && !sessionOverride) {
         throw unavailable('RFC connection in production must come from a BTP RFC destination: set S4_RFC_DESTINATION_NAME (credentials in environment variables are not allowed)');
       }
       return this.connectionParams(sessionOverride || {});
@@ -154,14 +156,14 @@ class RfcClient {
     try {
       dest = await getDestination({ destinationName });
     } catch (e) {
-      if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
+      if (!onBtp && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' could not be read (${e.message}); falling back to local environment connection parameters.`);
         return this.connectionParams(sessionOverride || {});
       }
       throw unavailable(`RFC destination '${destinationName}' could not be read from the Destination service: ${e.message}`);
     }
     if (!dest) {
-      if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
+      if (!onBtp && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' not found; falling back to local environment connection parameters.`);
         return this.connectionParams(sessionOverride || {});
       }
@@ -212,7 +214,7 @@ class RfcClient {
     if (passwd) params.passwd = passwd;
 
     if (missing.length) {
-      if (!isProduction && this.hasLocalConnectionParams(sessionOverride || {})) {
+      if (!onBtp && this.hasLocalConnectionParams(sessionOverride || {})) {
         LOG.warn(`RFC destination '${destinationName}' lacks RFC properties (${missing.join(', ')}); falling back to local environment connection parameters.`);
         return this.connectionParams(sessionOverride || {});
       }

@@ -14,6 +14,8 @@ if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
     dotenv.config({ path: path.resolve(__dirname, '.env') });
 }
 
+const { isBtp, assertRuntimeMode } = require('./srv/common/runtimeMode');
+assertRuntimeMode(process.env);
 require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
@@ -22,7 +24,8 @@ const { authorizeCapRequest, registerRowScopeFilter, prepareAuthorizationDatabas
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
-if (process.env.NODE_ENV !== 'production') {
+// Everywhere the SAP login is used, i.e. everywhere but BTP (srv/common/runtimeMode.js).
+if (!isBtp()) {
     const appUsers = require('./srv/auth/appUsers');
     appUsers.parseAppUserRoles(process.env);
     appUsers.parseDefaultRoles(process.env);   // validates APP_DEFAULT_ROLES (never Admin)
@@ -58,7 +61,8 @@ if (process.env.NODE_ENV !== 'production') {
 const { registerDestination } = require('@sap-cloud-sdk/connectivity');
 
 // In local development, configure credentials and register local destination if running outside BTP
-if (process.env.NODE_ENV !== 'production' && process.env.S4_DESTINATION_URL) {
+// Without BTP (development and self-hosted production) SAP is reached through S4_DESTINATION_URL.
+if (!isBtp() && process.env.S4_DESTINATION_URL) {
     const s4Config = require('./srv/common/s4Config');
     const client = s4Config.getClient();
     const headers = { 'sap-client': client };
@@ -183,7 +187,7 @@ cds.on('serving', (srv) => {
     if (!(srv instanceof cds.ApplicationService)) return;
     srv.prepend(() => {
         srv.before('*', async (req) => {
-            if (process.env.NODE_ENV !== 'production') {
+            if (!isBtp()) {
                 const rawReq = req._?.req;
                 if (rawReq?.user && (!req.user || req.user._is_anonymous)) {
                     req.user = rawReq.user;
