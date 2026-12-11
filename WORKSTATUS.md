@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **M1 encrypted backups (`2026-12-11 15:46 IST`) — PARTIAL (drill in a container), not committed:** `backup.sh` writes only age-encrypted files (public key on the server, private key kept off it); restore drill documented and passed in a Debian container.
+- **M1 CSP (`2026-12-11 15:51 IST`) — PARTIAL, not committed:** app sends a Content Security Policy, report-only by default with violations logged via `/csp-report`; enforce with `CSP_ENFORCE=true` (passes the SAP-free browser suites when enforced).
+- **M1 encrypted backups (`2026-12-11 15:46 IST`) — PARTIAL (drill in a container), committed by the user as `dde6a82c`:** `backup.sh` writes only age-encrypted files (public key on the server, private key kept off it); restore drill documented and passed in a Debian container.
 - **M1 graceful shutdown (`2026-12-11 15:43 IST`) — PARTIAL, committed by the user as `b8629623`:** the image starts through `cds serve` (CAP SIGTERM handler); selfhosted waits up to 35 s for running requests; compose grace 40 s. Container test: in-flight request completes on `docker stop -t 30` (old: cut, exit 143).
 - **M1 live sign-in check (`2026-12-11 15:37 IST`) — PARTIAL:** two real SAP users signed in under `NODE_ENV=production CDS_ENV=selfhosted` (run natively; READ-ONLY); roles derived from PFCG; admin screens OK. Not yet: business list reads, RFC inside the Linux container. M1c committed by the user as `10e4cb7c`.
 - **M1c Docker production stack on `selfhosted` (`2026-12-11 15:33 IST`) — PARTIAL (container + proxy verified without SAP), committed by the user as `10e4cb7c`:** `docker-compose.yml` / `Dockerfile` always run `NODE_ENV=production` + `CDS_ENV=selfhosted`; dev only via `docker-compose.dev.yml`; Caddy redirects `/` to the app. Servers must remove `ENABLE_DEV_TOKEN_ISSUER` from `.env` before updating. M1b committed by the user as `b3ded67d`.
@@ -146,6 +147,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **After CSP (`2026-12-11 15:51 IST`):** review/commit; run report-only on the server, then enforce; remaining M1: retire BTP-style Docker files (needs go), CI image build.
 - **After encrypted backups (`2026-12-11 15:46 IST`):** server setup (key pair off the server, `apt install age`, `/opt/sap/backup-recipients.txt`, run, drill, delete old plain backups); remaining M1: retire BTP-style Docker files (needs go), CSP, CI image build.
 - **After graceful shutdown (`2026-12-11 15:43 IST`):** review/commit; remaining M1 items: retire BTP-style Docker files (needs go), backup job, CSP, CI image build.
 - **M1 on the server (`2026-12-11 15:37 IST`):** mount the Linux RFC SDK, remove `ENABLE_DEV_TOKEN_ISSUER` from `.env`, start the compose stack, sign in and open one list page per module (READ-ONLY); then decide remaining M1 items (retire BTP-style Docker files — needs go; backup job; CSP; SIGTERM; CI image build).
@@ -226,6 +228,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-11 15:51 IST — M1: Content Security Policy, report-only by default (G-13) — PARTIAL (enforce mode checked on SAP-free suites only), not committed
+
+- **REQUEST / SCOPE:** user "Next" → next M1 item (roadmap step 4: CSP report-only first, then enforce). Set in the app (CAP Express), not in Caddy, so every environment and the browser E2E suites see it.
+- **CHANGED:**
+  - NEW `srv/common/contentSecurityPolicy.js`: policy `default-src 'self'`; scripts `'self'` + `https://ui5.sap.com` (UI5 CDN, `index.html`), no `unsafe-eval`, no inline script; styles also `'unsafe-inline'` (UI5 sets inline styles); img/font `data:` + CDN; connect `'self' blob:` + CDN; frames `'self' blob:` (PDF previews); `object-src 'none'`; `base-uri`/`form-action`/`frame-ancestors 'self'`; `report-uri /csp-report`. Header `Content-Security-Policy-Report-Only` unless `CSP_ENFORCE=true`. `receiveReport` logs directive, blocked source and page path (no host, no query), answers 204 (`shortcut:` unauthenticated, not rate-limited).
+  - `server.js`: policy middleware after the existing security headers; `POST /csp-report` (JSON, 8 kB limit) before the CSRF check (browsers send reports without a token).
+  - `docs/deployment/docker.md`, `.env.docker.example`: how to read violations and when to set `CSP_ENFORCE=true`.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/contentSecurityPolicy.test.js` (4 tests: header by env, script-src/no eval/object-src/frame-ancestors/report-uri, header set, report → 204 incl. malformed body).
+- **EXECUTED:** unit 4/4 PASS. **Enforced** policy against the SAP-free browser suites: `CSP_ENFORCE=true node test/e2e/runAllE2E.js --sap-free` → 7/8 PASS, 1 FAIL (quarantine labels: the test's own `fetch(blob:)` to read the generated PDF was blocked by connect-src); `blob:` added to connect-src → `--only=verifyQuarantineLabels` 1/1 PASS. **Self-hosted production run** (clean env, dummy SAP host): header sent as Report-Only; login page renders with no violation of its own; an injected `https://evil.example.invalid/x.js` was reported, accepted at `/csp-report` past CSRF, and logged as `{"directive":"script-src-elem","blocked":"https://evil.example.invalid/x.js","page":"/fiori-app/webapp/index.html"}`. Server stopped. Full `npx jest --silent` → 333/336 suites, 4373 passed, 13 skipped, 3 failed (same pre-existing `roleDefinitions`, `uiConsistency`, `maintenanceOrdersController`). ESLint clean; `git diff --check` clean.
+- **NOT VERIFIED:** screens only reachable with SAP data (not in the 8 SAP-free suites), e.g. the barcode scanner, DMS drawing preview, AI chat streaming — hence report-only by default; the full `--sap-free` rerun after the blob: change (only the failing suite was rerun).
+- **NEXT:** user reviews/commits; on the server run report-only for a period of normal use, read `[csp] - CSP violation` lines, adjust the policy if any are legitimate, then set `CSP_ENFORCE=true`. Remaining M1: retire BTP-style Docker files (needs go), CI image build.
 
 ### 2026-12-11 15:46 IST — M1: encrypted backups (age, public key) + restore drill — PARTIAL (drill in a container, not on the server), not committed
 

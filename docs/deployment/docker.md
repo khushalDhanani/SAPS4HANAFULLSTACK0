@@ -167,6 +167,9 @@ docker compose -f docker-compose.yml --profile tls up -d --build
 
 4. Allow only the HTTPS port (default 443) through the host firewall.
 
+The app sends a Content Security Policy (`srv/common/contentSecurityPolicy.js`): report-only by default, so
+violations are only logged (`[csp] - CSP violation` in `docker compose logs backend`). After a period of normal use
+with no such lines, set `CSP_ENFORCE=true` in `.env` and recreate the backend to enforce it.
 The proxy adds HSTS and basic security headers and forwards the client address;
 `TRUST_PROXY_HOPS` defaults to 1 in this file so the failed sign-in limit counts it.
 Sign-in stays the SAP password login, with no single sign-on, until the corporate IdP step (roadmap M5). The BTP

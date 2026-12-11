@@ -128,6 +128,12 @@ cds.on('bootstrap', (app) => {
         next();
     });
 
+    // Content Security Policy, report-only unless CSP_ENFORCE=true. The report endpoint sits before the CSRF check:
+    // browsers send reports without a token.
+    const csp = require('./srv/common/contentSecurityPolicy');
+    app.use(csp.applyPolicy);
+    app.post('/csp-report', require('express').json({ type: ['application/csp-report', 'application/json'], limit: '8kb' }), csp.receiveReport);
+
     // Finding DEBT-02 (Boundary 1 - Express Bootstrap Layer):
     // Verifies Bearer tokens for all root Express endpoints mounted outside the CAP OData dispatcher
     // (such as /ai/chat/stream, /admin/diagnostics/sap, and /health/diagnostic).
