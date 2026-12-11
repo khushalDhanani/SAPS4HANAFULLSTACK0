@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **M3 step 1 shared RFC limit (`2026-12-11 15:58 IST`) — PASS for this step, not committed:** `S4_RFC_MAX_CONCURRENT` now caps the whole process (all `RfcClient`s built from `process.env` share one queue); live READ-ONLY: 12 parallel reads from 3 clients, peak 3 of 3.
+- **M3 step 2 executable registry (`2026-12-11 16:04 IST`) — PASS for this step, not committed:** new contract test checks that every SAP OData service, RFC function and table reachable from each CAP service's adapters is in its `CAP_SERVICE_ENTITLEMENTS` entry; it found and fixed the drift in `MaintenanceOrderService` (14 missing entries). Registry has no runtime consumer of this table, so no runtime behaviour changed.
+- **M3 step 1 shared RFC limit (`2026-12-11 15:58 IST`) — PASS for this step, committed by the user as `3109afde`:** `S4_RFC_MAX_CONCURRENT` now caps the whole process (all `RfcClient`s built from `process.env` share one queue); live READ-ONLY: 12 parallel reads from 3 clients, peak 3 of 3.
 - **M1 approuter service removed (`2026-12-11 15:56 IST`) — PASS, committed by the user as `f1ecfd9a`:** `docker-compose.yml` now has only `backend` and `proxy` (tls); BTP files and the `compose.yaml` dev stack kept. M1 code items done; remaining M1 work is server-side.
 - **M1 CI image build (`2026-12-11 15:54 IST`) — PARTIAL (not yet run on GitHub), committed by the user as `39823626`:** new PR-gate job `docker-image` builds the image and runs `tools/docker/smoke-selfhosted.sh` (10 checks, no SAP, no secrets); 10/10 locally.
 - **M1 CSP (`2026-12-11 15:51 IST`) — PARTIAL, committed by the user as `f0f4de16`:** app sends a Content Security Policy, report-only by default with violations logged via `/csp-report`; enforce with `CSP_ENFORCE=true` (passes the SAP-free browser suites when enforced).
@@ -150,7 +151,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **M3 step 2 (`2026-12-11 15:58 IST`):** executable service registry + contract test (registry == adapter usage); then decide whether `S4ClientFactory` is still needed.
+- **After M3 step 2 (`2026-12-11 16:04 IST`):** user reviews/commits. Factory decision (recommendation, user decides): do not add `S4ClientFactory` now — the shared limiter (step 1) and the contract test (step 2) cover the G-08 risks; revisit in M2 if the transaction executor needs injected clients. Next roadmap step: M2 (transaction executor / `TransactionAttempt`, PO duplicate protection first).
 - **M1 wrap-up (`2026-12-11 15:56 IST`):** review/commit; server steps: mount Linux RFC SDK, remove `ENABLE_DEV_TOKEN_ISSUER` from `.env`, set up encrypted backups (key off the server), run CSP report-only then enforce, sign in and open one list page per module (READ-ONLY); watch the first GitHub `docker-image` run. Next roadmap step after M1: M3 (client factory) or M2 (transaction executor), per `ARCHITECTURE_MIGRATION_ROADMAP.md`.
 - **After CI image build (`2026-12-11 15:54 IST`):** review/commit, watch the first `docker-image` run on GitHub; last M1 item: retire BTP-style Docker files (`compose.yaml`, `docker/cap/`, `docker/approuter/`, `app/router/`, compose `approuter` service) — needs the user's go.
 - **After CSP (`2026-12-11 15:51 IST`):** review/commit; run report-only on the server, then enforce; remaining M1: retire BTP-style Docker files (needs go), CI image build.
@@ -234,6 +235,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-11 16:04 IST — M3 step 2: SAP service registry checked against adapter code (G-08) — PASS for this step, not committed
+
+- **REQUEST / SCOPE:** user "Next Go" → M3 step 2: make `srv/integration/s4hana/sapServiceRegistry.js` executable (registry == adapter usage). Not done: client factory (recommendation below), `ROLE_SAP_ENTITLEMENTS` (role level, not derivable from code), `ODATA_SERVICES` gateway IDs (unchanged, no new IDs invented).
+- **INSPECTED:** `CAP_SERVICE_ENTITLEMENTS` is read only by `getServiceEntitlement`, which only tests call — no runtime consumer, so changing it cannot change readiness/sign-in behaviour (readiness uses `ROLE_SAP_ENTITLEMENTS`). Prototype scan of the require graph: shared infrastructure (`SapRequestContext` → `srv/auth/sapRoleMapper` → `admin/UserDetailReader`) made every service appear to use `BAPI_USER_GET_DETAIL`/`USH02`, so the walk stops at `srv/auth`, `srv/authorization`, `srv/common` and the root s4hana clients. Remaining per-file false hits were traced to the exact method: `PurchaseOrderAdapter.getDashboardMetrics` (only DashboardService exposes `getDashboardMetrics`, `srv/dashboard/service.cds:10`); `SalesInquiryAdapter.createSalesInquiryViaRfc` (BAPI commit/rollback + VBAK read-back) not called by `salesOrder.handler.js`; AuthService sign-in calls `MaintenanceNotificationAdapter.getAuthorizedNotificationTypes` (`srv/auth-service.js:94-97`).
+- **REAL DRIFT FOUND AND FIXED:** `MaintenanceOrderService` listed no RFC or tables, but its handlers (`srv/pm/maintenance-order/service.js:35-192`) reach `API_MAINTNOTIFICATION` (notification search), `BAPI_ALM_ORDER_MAINTAIN`, `BAPI_TRANSACTION_COMMIT/ROLLBACK`, `RFC_READ_TABLE`, the DMS BAPIs `BAPI_DOCUMENT_CREATE2/GETDETAIL2/SETSTATUS` (`DmsDocumentAdapter.js`) and tables `TJ02T`, `TJ30T`, `T399X`, `MAKT`, `T001L`, `CSKT` (`MaintenanceOrderAdapter.js`). All names come from the code; none were checked against SAP in this step.
+- **CHANGED:** `srv/integration/s4hana/sapServiceRegistry.js` (MaintenanceOrderService entry); new `test/unit/integration/sapServiceRegistryContract.test.js` (loads the CDS model, follows relative requires from each service implementation, reads OData paths / `call('…')` / `readTable`/`QUERY_TABLE` from adapter files; `KNOWN_UNREACHED` lists the per-file false hits above with reasons and fails when an entry goes stale; `COVERED_BY` requires AuthService's reach to stay inside MaintenanceNotificationService's entry).
+- **TEST DECISION:** TEST ADDED — `test/unit/integration/sapServiceRegistryContract.test.js` (4 tests). Against the old registry (`git show HEAD:` copy): 1 failed, listing exactly the 14 MaintenanceOrderService entries; with the fix: 4/4.
+- **EXECUTED:** `npx jest test/unit/integration/sapServiceRegistryContract.test.js` → 4/4. Full `npx jest` → 334/337 suites, 4379 passed, 13 skipped, 3 failed (same pre-existing: `roleDefinitions`, `uiConsistency`, `maintenanceOrdersController`). ESLint clean on both files; `git diff --check` clean. No SAP calls.
+- **LIMITS (stated):** text scan, not a call graph — a dynamic function/table name (built at runtime) is not seen; per-file granularity needs the `KNOWN_UNREACHED` list maintained when shared adapters change.
+- **FACTORY DECISION (recommendation, not done):** skip `S4ClientFactory` for now; revisit in M2.
+- **NEXT:** user reviews/commits; then M2.
 
 ### 2026-12-11 15:58 IST — M3 step 1: one RFC concurrency limit for the whole process (G-08) — PASS for this step, not committed
 

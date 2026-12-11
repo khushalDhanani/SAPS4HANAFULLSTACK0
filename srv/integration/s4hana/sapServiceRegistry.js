@@ -273,10 +273,13 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
   }),
   MaintenanceOrderService: Object.freeze({
     module: 'pm',
-    readOData: Object.freeze(['API_MAINTENANCEORDER_V2', 'EAM_ORDER_MONITOR', 'EAM_OBJPG_TECHNICALOBJECT_SRV']),
+    readOData: Object.freeze(['API_MAINTENANCEORDER_V2', 'EAM_ORDER_MONITOR', 'EAM_OBJPG_TECHNICALOBJECT_SRV', 'API_MAINTNOTIFICATION']),
     writeOData: Object.freeze([]),
-    rfcFunctions: Object.freeze([]),
-    tables: Object.freeze([])
+    rfcFunctions: Object.freeze([
+      'BAPI_ALM_ORDER_MAINTAIN', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE',
+      'BAPI_DOCUMENT_CREATE2', 'BAPI_DOCUMENT_GETDETAIL2', 'BAPI_DOCUMENT_SETSTATUS'
+    ]),
+    tables: Object.freeze(['TJ02T', 'TJ30T', 'T399X', 'MAKT', 'T001L', 'CSKT'])
   }),
   MaintenanceNotificationService: Object.freeze({
     module: 'pm',
