@@ -17,6 +17,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Create Maintenance Order dedicated page & value helps (`#/pm/maintenance-orders/create`, `2026-12-11 11:25 IST`) — PARTIAL locally; uncommitted:**
+  - Converted the Create Maintenance Order dialog into a dedicated page ([CreateMaintenanceOrder.view.xml](app/fiori-app/webapp/modules/pm/maintenance-order/view/CreateMaintenanceOrder.view.xml) + [CreateMaintenanceOrder.controller.js](app/fiori-app/webapp/modules/pm/maintenance-order/controller/CreateMaintenanceOrder.controller.js)) matching `#/pm/maintenance-notifications/create` with live SAP suggestions, `SelectDialog` value helps (`C_MaintOrderTypeVH`, `I_Plant`, `C_PMWorkCenterVH`, `C_ObjPgTechnicalObject`, `API_MAINTNOTIFICATION`), and IW21 Notification auto-fill (`NOTIF_NO` in `BAPI_ALM_ORDER_MAINTAIN`).
+  - Updated `manifest.json` (`createMaintenanceOrder` route), `AppShellRouteTitleManager.js`, `MaintenanceOrders.controller.js`, `srv/auth/permissions.json` (+ SHA-256 baseline in `permissionsMatchCds.test.js`), and `docs/e2e-coverage-matrix.md`; removed `CreateMaintenanceOrderDialog.fragment.xml`.
+  - **Validation:** `npx cds compile srv/ --to sql` PASS, `npm --prefix app/fiori-app run lint` PASS (`0` findings), `npm run lint` PASS (`0` errors), `npx jest test/unit/pm/ test/unit/tools/e2eCoverageMatrix.test.js test/unit/auth/permissionsMatchCds.test.js` PASS (`9/9` suites, `105/105` tests).
+
 - **Create Maintenance Order (`#/pm/maintenance-orders`, `2026-12-11 10:52 IST`) — PARTIAL locally; uncommitted:**
   - **Discovery & Live Proof:** `API_MAINTENANCEORDER;v=2/MaintenanceOrder` `POST` returned `HTTP 400 IW/002` ("Enter either a technical object or a planning plant") on all 4 tested payloads; switched to `BAPI_ALM_ORDER_MAINTAIN` via `RfcClient` (`nwrfcsdk/lib`), which succeeded and returned `ET_NUMBERS` (`004000056001` / `IWO_BAPI2/112`).
   - **Backend:** Added `MaintenanceOrderAdapter.create()` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT`), `createOrder` action in `srv/pm/maintenance-order/service.cds` & `service.js` (`Admin`, `MaintenanceUser`), and `write` permission in `srv/auth/permissions.json`.

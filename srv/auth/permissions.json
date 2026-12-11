@@ -92,6 +92,7 @@
     "wmQuarantineLabels": { "section": "ewm", "service": "QuarantineLabelService" },
     "wmMibLabel": { "section": "ewm", "service": "MibLabelService" },
     "maintenanceOrders": { "section": "pm", "service": "MaintenanceOrderService" },
+    "createMaintenanceOrder": { "section": "pm", "service": "MaintenanceOrderService", "action": "pmCreateOrder" },
     "maintenanceNotifications": { "section": "pm", "service": "MaintenanceNotificationService" },
     "createMaintenanceNotification": { "section": "pm", "service": "MaintenanceNotificationService", "action": "pmCreateNotification" },
     "roleRights": { "section": "admin", "service": "AuthorizationService" }

@@ -10,9 +10,12 @@ const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
-const PLANT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant?$select=Plant,PlantName&$format=json';
+const PLANT_VH_BASE = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant';
+const PLANT_VH_URL = `${PLANT_VH_BASE}?$select=Plant,PlantName&$format=json`;
+const WORK_CENTER_VH_BASE = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/C_PMWorkCenterVH';
 const ORDER_TYPE_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/C_MaintOrderTypeVH?$top=100&$select=MaintenanceOrderType,MaintenanceOrderTypeName&$format=json';
 const TECH_OBJECT_SERVICE = '/sap/opu/odata/sap/EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject';
+const NOTIF_VH_URL = '/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification';
 const FL_BATCH_SIZE = 15;
 const DEFAULT_TOP = 25;
 const MAX_TOP = 200;
@@ -364,6 +367,142 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Returns order types and standard priorities for Create Maintenance Order value helps.
+     */
+    async getValueHelps() {
+        const orderTypeMap = await this._getOrderTypeMap();
+        const orderTypes = Array.from(orderTypeMap.entries()).map(([code, name]) => ({ code, name }));
+        const priorities = [
+            { code: '1', name: 'Very High' },
+            { code: '2', name: 'High' },
+            { code: '3', name: 'Medium' },
+            { code: '4', name: 'Low' }
+        ];
+        return { orderTypes, priorities };
+    }
+
+    /**
+     * Searches SAP Plants (READ-ONLY) via EAM_ORDER_MONITOR/I_Plant.
+     */
+    async searchPlants(query = '') {
+        const q = String(query || '').trim();
+        const parts = ['$select=Plant,PlantName', '$top=25', '$format=json'];
+        if (q) {
+            const safe = odataString(q);
+            parts.push(`$filter=${encodeURIComponent(`substringof(${safe},Plant) or substringof(${safe},PlantName)`)}`);
+        }
+        const res = await this.client.get(`${PLANT_VH_BASE}?${parts.join('&')}`);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.Plant || '').trim(),
+            name: String(r.PlantName || '').trim()
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP PM Work Centers (READ-ONLY) via EAM_ORDER_MONITOR/C_PMWorkCenterVH.
+     */
+    async searchWorkCenters(query = '', plant = '') {
+        const q = String(query || '').trim();
+        const p = String(plant || '').trim().toUpperCase();
+        const filters = [];
+        if (p) filters.push(`Plant eq ${odataString(p)}`);
+        if (q) {
+            const safe = odataString(q);
+            filters.push(`(substringof(${safe},WorkCenter) or substringof(${safe},WorkCenter_Text))`);
+        }
+        const parts = ['$select=WorkCenter,WorkCenter_Text,Plant', '$top=25', '$format=json'];
+        if (filters.length) parts.push(`$filter=${encodeURIComponent(filters.join(' and '))}`);
+        const res = await this.client.get(`${WORK_CENTER_VH_BASE}?${parts.join('&')}`);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.WorkCenter || '').trim(),
+            name: String(r.WorkCenter_Text || '').trim(),
+            plant: String(r.Plant || '').trim()
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Equipment (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject.
+     */
+    async searchEquipment(query = '', plant = '') {
+        const q = String(query || '').trim();
+        const p = String(plant || '').trim().toUpperCase();
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_EQUI'";
+        if (p) {
+            const safePlant = odataString(p);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
+        if (q) {
+            const safe = odataString(q);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},Equipment) or substringof(${safe},TechnicalObjectDescription))`;
+        }
+        const select = 'Equipment,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant,MaintenancePlanningPlant,SuperiorTechnicalObjectLabel,SuperiorObjIsEquipOrFuncnlLoc';
+        const url = `${TECH_OBJECT_SERVICE}?$filter=${encodeURIComponent(filter)}&$select=${select}&$top=25&$format=json`;
+        const res = await this.client.get(url);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.Equipment || r.TechnicalObjectLabel || '').trim(),
+            name: String(r.TechnicalObjectDescription || '').trim(),
+            plant: String(r.MaintenancePlant || r.MaintenancePlanningPlant || '').trim(),
+            functionalLocation: r.SuperiorObjIsEquipOrFuncnlLoc === 'EAMS_FL' ? String(r.SuperiorTechnicalObjectLabel || '').trim() : ''
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Functional Locations (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject.
+     */
+    async searchFunctionalLocations(query = '', plant = '') {
+        const q = String(query || '').trim();
+        const p = String(plant || '').trim().toUpperCase();
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_FL'";
+        if (p) {
+            const safePlant = odataString(p);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
+        if (q) {
+            const safe = odataString(q);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},TechnicalObject))`;
+        }
+        const url = `${TECH_OBJECT_SERVICE}?$filter=${encodeURIComponent(filter)}&$select=TechnicalObject,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant&$top=25&$format=json`;
+        const res = await this.client.get(url);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.TechnicalObjectLabel || r.TechnicalObject || '').trim(),
+            name: String(r.TechnicalObjectDescription || '').trim(),
+            plant: String(r.MaintenancePlant || '').trim()
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Maintenance Notifications (READ-ONLY) via API_MAINTNOTIFICATION/MaintenanceNotification
+     * so Create Maintenance Order can auto-fill fields from an IW21 notification.
+     */
+    async searchNotifications(query = '') {
+        const q = String(query || '').trim();
+        const select = [
+            'MaintenanceNotification',
+            'NotificationType',
+            'NotificationText',
+            'TechnicalObjectLabel',
+            'FunctionalLocationLabelName',
+            'MaintenancePlanningPlant',
+            'MaintPriority'
+        ].join(',');
+        const parts = [`$select=${select}`, '$orderby=CreationDate desc,CreationTime desc', '$top=25', '$format=json'];
+        if (q) {
+            const safe = odataString(q);
+            parts.push(`$filter=${encodeURIComponent(`(substringof(${safe},MaintenanceNotification) or substringof(${safe},NotificationText))`)}`);
+        }
+        const res = await this.client.get(`${NOTIF_VH_URL}?${parts.join('&')}`);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.MaintenanceNotification || '').trim(),
+            notificationType: String(r.NotificationType || '').trim(),
+            name: String(r.NotificationText || '').trim(),
+            plant: String(r.MaintenancePlanningPlant || '').trim(),
+            equipment: String(r.TechnicalObjectLabel || '').trim(),
+            functionalLocation: String(r.FunctionalLocationLabelName || '').trim(),
+            priority: String(r.MaintPriority || '').trim()
+        })).filter((r) => r.code);
+    }
+
+    /**
      * Creates a maintenance order in SAP S/4HANA, as the signed-in user, in one RFC session:
      * BAPI_ALM_ORDER_MAINTAIN (header + one operation + SAVE) -> BAPI_TRANSACTION_COMMIT (WAIT = 'X'),
      * rolled back on any BAPI error. The order is then read back through API_MAINTENANCEORDER; only a
@@ -380,6 +519,7 @@ class MaintenanceOrderAdapter {
         const workCenter = String(input.mainWorkCenter || '').trim().toUpperCase();
         const equipment = String(input.equipment || '').trim();
         const priority = String(input.maintPriority || '').trim();
+        const notifNo = String(input.maintenanceNotification || '').trim();
 
         if (!orderType || !desc || !planningPlant || !workCenter) {
             throw Object.assign(new Error('Order Type, Description, Planning Plant, and Main Work Center are required.'), { status: 400, $sanitize: false });
@@ -396,6 +536,7 @@ class MaintenanceOrderAdapter {
         };
         if (equipment) headerRow.EQUIPMENT = /^\d+$/.test(equipment) ? equipment.padStart(18, '0') : equipment;
         if (priority) headerRow.PRIORITY = priority;
+        if (notifNo) headerRow.NOTIF_NO = /^\d+$/.test(notifNo) ? notifNo.padStart(12, '0') : notifNo;
 
         const bapiPayload = {
             IT_METHODS: [

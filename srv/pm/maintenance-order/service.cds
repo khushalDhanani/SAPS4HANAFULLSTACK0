@@ -66,9 +66,50 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         mainWorkCenter           : String(8);
         equipment                : String(18);
         maintPriority            : String(1);
+        maintenanceNotification  : String(12);
     };
 
     // Create a maintenance order in SAP S/4HANA via BAPI_ALM_ORDER_MAINTAIN.
     @(requires: ['Admin', 'MaintenanceUser'])
     action createOrder(input : CreateMaintenanceOrderInput) returns MaintenanceOrderItem;
+
+    type ValueHelpOption {
+        code               : String(40);
+        name               : String(100);
+        plant              : String(4);
+        functionalLocation : String(40);
+    };
+
+    type MaintenanceOrderValueHelps {
+        orderTypes : array of ValueHelpOption;
+        priorities : array of ValueHelpOption;
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getValueHelps() returns MaintenanceOrderValueHelps;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchPlants(query : String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchWorkCenters(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchEquipment(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    type NotificationOption {
+        code               : String(12);
+        notificationType   : String(4);
+        name               : String(100);
+        plant              : String(4);
+        equipment          : String(40);
+        functionalLocation : String(40);
+        priority           : String(1);
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchFunctionalLocations(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchNotifications(query : String(40)) returns array of NotificationOption;
 }
