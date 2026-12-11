@@ -207,6 +207,15 @@
                                                     <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                id="pmNotifPlantInfo"
+                                                text="{pmCreateNotifView>/selectedPlantName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateNotifView>/selectedPlantName} }">
+                                                <layoutData>
+                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
+                                                </layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifEquipLabel}">
@@ -232,6 +241,15 @@
                                                     <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                id="pmNotifEquipInfo"
+                                                text="{pmCreateNotifView>/selectedEquipName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateNotifView>/selectedEquipName} }">
+                                                <layoutData>
+                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
+                                                </layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
                                     <f:FormElement label="{i18n>createMaintNotifFuncLocLabel}">

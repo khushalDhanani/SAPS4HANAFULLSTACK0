@@ -26,3 +26,8 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 - **Never display SAP internal zero-padded IDs in the UI or CAP API responses.** Numeric SAP identifiers (such as Order numbers `AUFNR`, Notification numbers `QMNUM`, Equipment `EQUNR`, Material `MATNR`, Cost Center `KOSTL`, and DMS Document Numbers `DOKNR`) **MUST** have leading zeros stripped before returning to Fiori (e.g., `0000000000000010000000007` → `10000000007`).
 - **Zero-pad only at the SAP RFC/BAPI boundary:** Adapters (`srv/integration/s4hana/`) must apply SAP DDIC ALPHA padding (`padStart(12|18|25, '0')` when `/^\d+$/`) internally right before calling SAP BAPIs/RFCs, and normalize the returned ID back to unpadded form on output.
 - **Alphanumeric IDs** (e.g., `DWG-2026-001`, `TAG-PUM-001`) must be preserved as-is without stripping non-numeric prefixes.
+
+## 4. Display Names Alongside SAP Codes in Forms
+
+- **Never show a bare SAP code alone in a form.** Whenever an SAP code/key is selected, typed, or pre-filled (Plant, Equipment, Functional Location, Notification Type, Order Type, Priority, Work Center, Material, Cost Center, etc.), the form **MUST** display its verified SAP name/description (for example via an `<ObjectStatus state="Information">` below the `<Input>`, e.g., `1120 — Plant Name`, `10002347 — 011RT042`).
+- **Pre-fill handoffs** (e.g., from Installed Equipment → Create Notification or Notification → Create Order) must carry both the SAP code and its display name/description so the target form shows the full context immediately.

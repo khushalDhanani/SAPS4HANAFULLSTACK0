@@ -169,7 +169,13 @@ sap.ui.define([
                         var oPrefill = JSON.parse(sPrefill);
                         if (oPrefill.plant) { oModel.setProperty("/form/plant", oPrefill.plant); }
                         if (oPrefill.equipment) { oModel.setProperty("/form/equipment", oPrefill.equipment); }
+                        if (oPrefill.equipmentName) { oModel.setProperty("/selectedEquipName", oPrefill.equipmentName); }
                         if (oPrefill.functionalLocation) { oModel.setProperty("/form/functionalLocation", oPrefill.functionalLocation); }
+                        if (oPrefill.functionalLocationName) {
+                            oModel.setProperty("/equipmentFlInfo", oPrefill.functionalLocation + " — " + oPrefill.functionalLocationName);
+                        } else if (oPrefill.functionalLocation) {
+                            oModel.setProperty("/equipmentFlInfo", "Installed at Functional Location: " + oPrefill.functionalLocation);
+                        }
                     }
                 }
             } catch (_e) { /* ignore storage errors */ }
@@ -289,15 +295,21 @@ sap.ui.define([
             oModel.setProperty("/selectedPriorityInfo", Object.assign({}, oPrio, { summaryText: aParts.join(" · ") }));
         },
 
-        _applyPlantChange: function (sPlantCode) {
+        _applyPlantChange: function (sPlantCode, sPlantName) {
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sNewPlant = String(sPlantCode || "").trim().toUpperCase();
             var sPrevPlant = String(this._lastPlant || "").trim().toUpperCase();
             oModel.setProperty("/form/plant", sNewPlant);
+            if (sPlantName !== undefined) {
+                oModel.setProperty("/selectedPlantName", sPlantName ? (sNewPlant + " — " + sPlantName) : "");
+            } else if (!sNewPlant) {
+                oModel.setProperty("/selectedPlantName", "");
+            }
             if (sNewPlant !== sPrevPlant) {
                 this._lastPlant = sNewPlant;
                 oModel.setProperty("/form/equipment", "");
                 oModel.setProperty("/form/functionalLocation", "");
+                oModel.setProperty("/selectedEquipName", "");
                 oModel.setProperty("/equipmentFlInfo", "");
                 oModel.setProperty("/equipmentSuggestions", []);
                 oModel.setProperty("/funcLocSuggestions", []);
@@ -310,13 +322,16 @@ sap.ui.define([
             this._equipLookupSeq++;
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sCode = String((oEquipRow && oEquipRow.code) || "").trim().toUpperCase();
+            var sName = String((oEquipRow && oEquipRow.name) || "").trim();
             var sFl = String((oEquipRow && oEquipRow.functionalLocation) || "").trim().toUpperCase();
+            var sFlName = String((oEquipRow && oEquipRow.functionalLocationName) || "").trim();
             oModel.setProperty("/form/equipment", sCode);
+            oModel.setProperty("/selectedEquipName", sCode && sName ? (sCode + " — " + sName) : sName);
             oModel.setProperty("/form/functionalLocation", sFl);
             if (!sCode) {
                 oModel.setProperty("/equipmentFlInfo", "");
             } else if (sFl) {
-                oModel.setProperty("/equipmentFlInfo", "Auto-filled from Equipment " + sCode);
+                oModel.setProperty("/equipmentFlInfo", sFlName ? (sFl + " — " + sFlName) : ("Auto-filled from Equipment " + sCode));
             } else {
                 oModel.setProperty("/equipmentFlInfo", "No Functional Location installed on this equipment. You can select one manually.");
             }
@@ -571,7 +586,7 @@ sap.ui.define([
                 path: "/odata/v4/notification/searchPlants",
                 clearStateProp: "/validation/plantState",
                 pickValue: function (r) { return r.code || ""; },
-                onConfirmRow: function (r) { that._applyPlantChange(r.code || ""); }
+                onConfirmRow: function (r) { that._applyPlantChange(r.code || "", r.name || ""); }
             });
         },
 

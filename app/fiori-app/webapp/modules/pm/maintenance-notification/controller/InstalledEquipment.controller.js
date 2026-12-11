@@ -172,8 +172,10 @@ sap.ui.define([
                 if (typeof window !== "undefined" && window.sessionStorage) {
                     window.sessionStorage.setItem("pmPrefillNotifEquip", JSON.stringify({
                         equipment: oRow.equipment || "",
+                        equipmentName: oRow.description || "",
                         plant: oRow.plant || "",
                         functionalLocation: oRow.functionalLocation || "",
+                        functionalLocationName: oRow.functionalLocationName || "",
                         description: oRow.description || ""
                     }));
                 }
