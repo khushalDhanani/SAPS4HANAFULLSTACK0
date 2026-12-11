@@ -160,4 +160,36 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
         expect(calls[0].params.PT_CONTENT).toHaveLength(1);
         expect(calls[1].name).toBe('BAPI_TRANSACTION_COMMIT');
     });
+
+    test('attachToMaintenanceOrderGos attaches file to BUS2007 order via GOS RFCs', async () => {
+        const calls = [];
+        const mockRfc = {
+            session: async (fn) => fn(async (name, params) => {
+                calls.push({ name, params });
+                if (name === 'SO_FOLDER_ROOT_ID_GET') {
+                    return { FOLDER_ID: { OBJTP: 'FOL', OBJYR: '40', OBJNO: '000000000004' } };
+                }
+                if (name === 'SO_DOCUMENT_INSERT_API1') {
+                    return { DOCUMENT_INFO: { DOC_ID: 'FOL40000000000004EXT49000000000001' } };
+                }
+                return {};
+            })
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        const b64 = Buffer.from('gos attachment').toString('base64');
+        const res = await adapter.attachToMaintenanceOrderGos({
+            maintenanceOrder: '4000056007',
+            fileName: 'drawing.pdf',
+            description: 'TAG-1',
+            contentBase64: b64
+        });
+        expect(res.ok).toBe(true);
+        expect(calls.map((c) => c.name)).toEqual([
+            'SO_FOLDER_ROOT_ID_GET',
+            'SO_DOCUMENT_INSERT_API1',
+            'BINARY_RELATION_CREATE_COMMIT'
+        ]);
+        expect(calls[2].params.OBJ_ROLEA).toEqual({ OBJKEY: '004000056007', OBJTYPE: 'BUS2007' });
+        expect(calls[2].params.RELATIONTYPE).toBe('ATTA');
+    });
 });

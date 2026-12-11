@@ -213,6 +213,74 @@ class DmsDocumentAdapter {
     }
 
     /**
+     * Attaches the original binary file to the Maintenance Order via SAP GOS
+     * (SO_FOLDER_ROOT_ID_GET -> SO_DOCUMENT_INSERT_API1 -> BINARY_RELATION_CREATE_COMMIT)
+     * so it appears directly in IW32/IW33 -> Services for Object -> Attachment list.
+     */
+    async attachToMaintenanceOrderGos({
+        maintenanceOrder,
+        fileName,
+        description = '',
+        contentBase64
+    }) {
+        const orderKey = String(maintenanceOrder || '').trim();
+        const sapOrderKey = /^\d+$/.test(orderKey) ? orderKey.padStart(12, '0') : orderKey;
+        if (!sapOrderKey) {
+            throw Object.assign(new Error('Maintenance Order is required for GOS attachment.'), { status: 400, $sanitize: false });
+        }
+        const cleanBase64 = String(contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
+        const buf = Buffer.from(cleanBase64, 'base64');
+        if (!buf || buf.length === 0) {
+            throw Object.assign(new Error('Attachment content is empty.'), { status: 400, $sanitize: false });
+        }
+
+        const solixRows = [];
+        for (let i = 0; i < buf.length; i += 255) {
+            solixRows.push({ LINE: buf.subarray(i, i + 255) });
+        }
+
+        const rfc = this._getRfc();
+        return rfc.session(async (call) => {
+            const folderRes = await call('SO_FOLDER_ROOT_ID_GET', { REGION: 'B' });
+            const f = folderRes?.FOLDER_ID || {};
+            const folderId = `${String(f.OBJTP || '').padEnd(3, ' ')}${String(f.OBJYR || '').padEnd(2, ' ')}${String(f.OBJNO || '').padEnd(12, ' ')}`;
+            if (!folderId.trim()) {
+                throw Object.assign(new Error('SO_FOLDER_ROOT_ID_GET returned empty FOLDER_ID'), { status: 502, $sanitize: false });
+            }
+
+            const safeName = String(fileName || 'drawing').trim();
+            const docRes = await call('SO_DOCUMENT_INSERT_API1', {
+                FOLDER_ID: folderId,
+                DOCUMENT_TYPE: 'EXT',
+                DOCUMENT_DATA: {
+                    OBJ_NAME: safeName.slice(0, 12),
+                    OBJ_DESCR: String(description || safeName).slice(0, 50),
+                    OBJ_LANGU: 'E',
+                    DOC_SIZE: String(buf.length)
+                },
+                OBJECT_HEADER: [
+                    { LINE: `&SO_FILENAME=${safeName}` },
+                    { LINE: '&SO_FORMAT=BIN' }
+                ],
+                CONTENTS_HEX: solixRows
+            });
+
+            const docId = String(docRes?.DOCUMENT_INFO?.DOC_ID || '').trim();
+            if (!docId) {
+                throw Object.assign(new Error('SO_DOCUMENT_INSERT_API1 returned empty DOC_ID'), { status: 502, $sanitize: false });
+            }
+
+            await call('BINARY_RELATION_CREATE_COMMIT', {
+                OBJ_ROLEA: { OBJKEY: sapOrderKey, OBJTYPE: 'BUS2007' },
+                OBJ_ROLEB: { OBJKEY: docId, OBJTYPE: 'MESSAGE' },
+                RELATIONTYPE: 'ATTA'
+            });
+
+            return { ok: true, docId, orderKey: sapOrderKey };
+        });
+    }
+
+    /**
      * Reads Document Info Record details from SAP DMS via BAPI_DOCUMENT_GETDETAIL2 (READ-ONLY).
      */
     async getDocumentDetail({

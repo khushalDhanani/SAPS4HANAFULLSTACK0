@@ -168,6 +168,16 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
                 contentBase64: valid.contentBase64
             });
+            try {
+                await dmsAdapter.attachToMaintenanceOrderGos({
+                    maintenanceOrder: valid.maintenanceOrder,
+                    fileName: valid.fileName,
+                    description: valid.description || `${valid.tagNumber} (${dir.documentNumber})`,
+                    contentBase64: valid.contentBase64
+                });
+            } catch (gosErr) {
+                console.warn('[maintenance-order] SAP GOS attachment skipped:', gosErr?.message || gosErr);
+            }
             const resolvedDocNum = dir.documentNumber || valid.documentNumber;
             const dmsMeta = {
                 dmsDocumentType: dir.documentType,
