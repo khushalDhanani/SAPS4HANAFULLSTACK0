@@ -148,3 +148,32 @@ describe('RfcClient: connection pool after a failure', () => {
     warn.mockRestore();
   });
 });
+
+// The session timer starts before the create call, so it fires before the COMMIT's own timer. The create flows
+// must still report the document number SAP gave, or the user retries and creates a duplicate.
+describe('RfcClient: a create whose COMMIT hangs still names the document (real session timers)', () => {
+  const { runCreateBapi } = require('../../srv/integration/s4hana/sd/salesDocBapi');
+  const MaintenanceNotificationAdapter = require('../../srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+
+  test('sales document (inquiry / customer return): partial error with the number, not a bare 504', async () => {
+    const client = fakeClient((fm) => (fm === 'BAPI_TRANSACTION_COMMIT' ? never() : Promise.resolve({ SALESDOCUMENT: '0001500200', RETURN: [] })));
+    const labels = { noun: 'inquiry', partialName: 'PartialSalesInquiryError', keyProp: 'SalesInquiry' };
+
+    const err = await runCreateBapi(direct(client), 'BAPI_INQUIRY_CREATEFROMDATA2', {}, { labels }).catch((e) => e);
+
+    expect(err).toMatchObject({ status: 502, $sanitize: false, SalesInquiry: '0001500200', name: 'PartialSalesInquiryError', message: expect.stringContaining('inquiry 0001500200') });
+  });
+
+  test('maintenance notification: uncertainCommit with the candidate number', async () => {
+    const client = fakeClient((fm) => {
+      if (fm === 'BAPI_ALM_NOTIF_CREATE') return Promise.resolve({ NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' }, RETURN: [] });
+      if (fm === 'BAPI_ALM_NOTIF_SAVE') return Promise.resolve({ NOTIFHEADER: { NOTIF_NO: '000010000999' }, RETURN: [] });
+      return never();
+    });
+    const adapter = new MaintenanceNotificationAdapter({ rfcClient: direct(client) });
+
+    const err = await adapter.createNotification({ notificationType: 'M1', description: 'Test', plant: '1120', equipment: '10000000' }).catch((e) => e);
+
+    expect(err).toMatchObject({ status: 504, uncertainCommit: true, candidateNumber: '000010000999' });
+  });
+});

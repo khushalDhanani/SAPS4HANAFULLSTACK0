@@ -170,6 +170,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 10:40 IST — Create flows keep the document number when the RFC session times out during COMMIT (duplicate-create risk) — PARTIAL, not committed
+
+- **REQUEST / SCOPE:** user said "Next" after the 401 fix; next listed fix = duplicate-create defect (egm review, doc 6/7 findings).
+- **ROOT CAUSE:** `RfcClient.session()` (`srv/integration/s4hana/RfcClient.js:414-431`) starts its session timer before the create call, with the same budget as each call, so it fires before the COMMIT call's own timer. The commit-specific handling inside the session callback never reached the caller: sales inquiry / customer return got a generic 504 without the document number; PM notification was saved as FAILED with an empty number.
+- **CHANGED:** `srv/integration/s4hana/sd/salesDocBapi.js` (`runCreateBapi`, shared by inquiry and customer return) and `srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter.js` (`createNotification`): the number is held outside the session once COMMIT is sent, and a catch on the session promise attaches it — same pattern as `HandlingUnitBapiWriter.js:15-42`. Error shapes unchanged (sales: 502 partial error with the document key; PM: `uncertainCommit` + `candidateNumber`, so the audit row becomes UNCERTAIN_TIMEOUT with the number). `RfcClient` not changed.
+- **TEST DECISION:** TEST ADDED — two tests in `test/unit/rfcClientTimeout.test.js` drive the real `RfcClient.session()` timers with a fake node-rfc whose COMMIT never answers. Without the fix: 2 failed; with it: 14/14 pass.
+- **EXECUTED:** full `npx jest` → 4333 passed, 13 skipped, 1 failed (`test/integration/goodsReceiptDecommissioned.test.js`, pre-existing, see 10:20 entry); `npx eslint` on changed files → no issues; `git diff --check` → clean.
+- **NOT VERIFIED:** live SAP behaviour (no SAP call; a real commit timeout cannot be produced safely); browser E2E not run.
+- **NEXT:** user review; remaining approvals: D-R2 Preview switch, label P1/P2, doc archives, decommission-test fix.
+
 ### 2026-12-11 10:20 IST — Sales Inquiry / Sales Order reads send the user's SAP session credentials (401 fix) — PARTIAL, not committed
 
 - **REQUEST / SCOPE:** user chose the 401 fix. CAP log showed SAP 401 on Sales Inquiry and Sales Order reads.

@@ -99,6 +99,8 @@ class MaintenanceNotificationAdapter {
         const bapiParams = mapCreateInputToBapi(input);
         const failOnWarning = Boolean(options.failOnWarning);
 
+        // Kept outside the session: its own timer can fire while COMMIT or the read-back waits; that timeout must still carry the number.
+        let committing = '';
         return this._rfc.session(async (call) => {
             // 1. BAPI_ALM_NOTIF_CREATE
             const createRes = await call('BAPI_ALM_NOTIF_CREATE', bapiParams);
@@ -144,6 +146,7 @@ class MaintenanceNotificationAdapter {
 
             // 3. BAPI_TRANSACTION_COMMIT (WAIT = 'X')
             let commitRes;
+            committing = savedNumber;
             try {
                 commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
             } catch (commitErr) {
@@ -189,6 +192,12 @@ class MaintenanceNotificationAdapter {
                 detail: confirmed,
                 sapMessages: allMessages
             };
+        }).catch((err) => {
+            if (committing && err && (err.timedOut || err.code === 'RFC_TIMEOUT') && !err.candidateNumber) {
+                err.uncertainCommit = true;
+                err.candidateNumber = committing;
+            }
+            throw err;
         });
     }
 
