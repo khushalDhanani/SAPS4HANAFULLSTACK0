@@ -3,8 +3,9 @@ sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "saps4hana/fiori/service/ODataClient",
     "sap/m/MessageToast",
-    "sap/ui/core/format/DateFormat"
-], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat) {
+    "sap/ui/core/format/DateFormat",
+    "sap/ui/core/Fragment"
+], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -166,6 +167,80 @@ sap.ui.define([
                 var dd = String(oDate.getDate()).padStart(2, "0");
                 var mm = String(oDate.getMonth() + 1).padStart(2, "0");
                 return dd + "-" + mm + "-" + oDate.getFullYear();
+            },
+
+            onOpenCreateOrderDialog: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                oModel.setProperty("/createBusy", false);
+                oModel.setProperty("/createForm", {
+                    maintenanceOrderType: "ZBDN",
+                    maintenanceOrderDesc: "",
+                    maintenancePlanningPlant: "1120",
+                    maintenancePlant: "1120",
+                    mainWorkCenter: "MECH",
+                    equipment: "",
+                    maintPriority: "2"
+                });
+
+                if (!this._oCreateDialogPromise) {
+                    this._oCreateDialogPromise = Fragment.load({
+                        id: this.getView().getId(),
+                        name: "saps4hana.fiori.modules.pm.maintenance-order.fragment.CreateMaintenanceOrderDialog",
+                        controller: this
+                    }).then(function (oDialog) {
+                        this.getView().addDependent(oDialog);
+                        return oDialog;
+                    }.bind(this));
+                }
+                this._oCreateDialogPromise.then(function (oDialog) {
+                    oDialog.open();
+                });
+            },
+
+            onCancelCreateOrder: function () {
+                if (this._oCreateDialogPromise) {
+                    this._oCreateDialogPromise.then(function (oDialog) {
+                        oDialog.close();
+                    });
+                }
+            },
+
+            onSubmitCreateOrder: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var oForm = oModel.getProperty("/createForm") || {};
+                var sOrderType = String(oForm.maintenanceOrderType || "").trim();
+                var sDesc = String(oForm.maintenanceOrderDesc || "").trim();
+                var sPlanPlant = String(oForm.maintenancePlanningPlant || "").trim();
+
+                if (!sOrderType || !sDesc || !sPlanPlant) {
+                    MessageToast.show("Order Type, Description, and Planning Plant are required.");
+                    return;
+                }
+
+                oModel.setProperty("/createBusy", true);
+                ODataClient.post(BASE_PATH + "/createOrder", {
+                    input: {
+                        maintenanceOrderType: sOrderType,
+                        maintenanceOrderDesc: sDesc,
+                        maintenancePlanningPlant: sPlanPlant,
+                        maintenancePlant: String(oForm.maintenancePlant || sPlanPlant).trim(),
+                        mainWorkCenter: String(oForm.mainWorkCenter || "MECH").trim(),
+                        equipment: String(oForm.equipment || "").trim(),
+                        maintPriority: String(oForm.maintPriority || "").trim()
+                    }
+                }).then(function (oRes) {
+                    oModel.setProperty("/createBusy", false);
+                    this.onCancelCreateOrder();
+                    var sOrderNo = oRes && oRes.maintenanceOrder ? oRes.maintenanceOrder : "";
+                    MessageToast.show(sOrderNo ? ("Maintenance Order " + sOrderNo + " created.") : "Maintenance Order created.");
+                    this._loadData({ skip: 0, append: false });
+                    this._loadMetrics();
+                }.bind(this)).catch(function (oErr) {
+                    oModel.setProperty("/createBusy", false);
+                    var sMsg = (oErr && oErr.message) ? oErr.message : "Failed to create Maintenance Order.";
+                    oModel.setProperty("/errorMessage", sMsg);
+                    MessageToast.show(sMsg);
+                });
             }
         }
     );

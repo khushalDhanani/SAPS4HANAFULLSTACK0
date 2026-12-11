@@ -55,6 +55,12 @@
                                 text="{= ${pmMaintOrdersView>/filteredCount} !== null ? ${i18n>maintOrdersTitle} + ' (' + ${pmMaintOrdersView>/filteredCountDisplay} + ')' : ${i18n>maintOrdersTitle} }"
                                 level="H4" />
                             <ToolbarSpacer />
+                            <Button
+                                id="pmMaintOrdersCreateBtn"
+                                text="Create Order"
+                                icon="sap-icon://add"
+                                type="Emphasized"
+                                press=".onOpenCreateOrderDialog" />
                             <SearchField
                                 id="pmMaintOrdersSearch"
                                 width="18rem"

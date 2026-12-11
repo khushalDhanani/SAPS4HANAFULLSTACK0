@@ -1,0 +1,92 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="pmCreateOrderDialog"
+        title="Create Maintenance Order"
+        contentWidth="32rem"
+        busy="{pmMaintOrdersView>/createBusy}"
+        busyIndicatorDelay="0">
+        <content>
+            <f:SimpleForm
+                editable="true"
+                layout="ResponsiveGridLayout"
+                labelSpanXL="4"
+                labelSpanL="4"
+                labelSpanM="4"
+                labelSpanS="12"
+                emptySpanXL="0"
+                emptySpanL="0"
+                emptySpanM="0"
+                emptySpanS="0"
+                columnsXL="1"
+                columnsL="1"
+                columnsM="1">
+                <f:content>
+                    <Label text="Order Type" required="true" />
+                    <Input
+                        id="pmCreateOrderType"
+                        value="{pmMaintOrdersView>/createForm/maintenanceOrderType}"
+                        placeholder="e.g. ZBDN"
+                        maxLength="4" />
+
+                    <Label text="Description" required="true" />
+                    <Input
+                        id="pmCreateOrderDesc"
+                        value="{pmMaintOrdersView>/createForm/maintenanceOrderDesc}"
+                        placeholder="Short description"
+                        maxLength="40" />
+
+                    <Label text="Planning Plant" required="true" />
+                    <Input
+                        id="pmCreatePlanningPlant"
+                        value="{pmMaintOrdersView>/createForm/maintenancePlanningPlant}"
+                        placeholder="e.g. 1120"
+                        maxLength="4" />
+
+                    <Label text="Maintenance Plant" />
+                    <Input
+                        id="pmCreateMaintPlant"
+                        value="{pmMaintOrdersView>/createForm/maintenancePlant}"
+                        placeholder="e.g. 1120"
+                        maxLength="4" />
+
+                    <Label text="Main Work Center" />
+                    <Input
+                        id="pmCreateWorkCenter"
+                        value="{pmMaintOrdersView>/createForm/mainWorkCenter}"
+                        placeholder="e.g. MECH"
+                        maxLength="8" />
+
+                    <Label text="Equipment" />
+                    <Input
+                        id="pmCreateEquipment"
+                        value="{pmMaintOrdersView>/createForm/equipment}"
+                        placeholder="Optional equipment number"
+                        maxLength="18" />
+
+                    <Label text="Priority" />
+                    <Input
+                        id="pmCreatePriority"
+                        value="{pmMaintOrdersView>/createForm/maintPriority}"
+                        placeholder="1-4 (optional)"
+                        maxLength="1" />
+                </f:content>
+            </f:SimpleForm>
+        </content>
+        <beginButton>
+            <Button
+                id="pmCreateOrderSubmitBtn"
+                text="Create"
+                type="Emphasized"
+                press=".onSubmitCreateOrder" />
+        </beginButton>
+        <endButton>
+            <Button
+                id="pmCreateOrderCancelBtn"
+                text="Cancel"
+                press=".onCancelCreateOrder" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

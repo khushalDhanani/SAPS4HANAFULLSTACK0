@@ -19,6 +19,7 @@ module.exports = class MaintenanceOrderService extends cds.ApplicationService {
         };
         this.on('list', run((data) => adapter.list(data)));
         this.on('getMetrics', run(() => adapter.getMetrics()));
+        this.on('createOrder', run((data) => adapter.create(data.input || data)));
         return super.init();
     }
 };

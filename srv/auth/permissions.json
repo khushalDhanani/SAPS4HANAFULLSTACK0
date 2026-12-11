@@ -44,7 +44,7 @@
     "PackingInstructionService": { "module": "wm", "read": ["Viewer", "WarehouseClerk", "WarehouseManager", "Admin"] },
     "QuarantineLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
     "MibLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
-    "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
+    "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"], "write": ["Admin", "MaintenanceUser"] },
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
     "MaintenanceService": { "module": "pm", "read": [] },
     "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },

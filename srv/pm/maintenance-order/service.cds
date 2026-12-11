@@ -57,4 +57,18 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     // Read-only: total count of maintenance orders (for KPI tile).
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getMetrics() returns MaintenanceOrderMetrics;
+
+    type CreateMaintenanceOrderInput {
+        maintenanceOrderType     : String(4);
+        maintenanceOrderDesc     : String(40);
+        maintenancePlanningPlant : String(4);
+        maintenancePlant         : String(4);
+        mainWorkCenter           : String(8);
+        equipment                : String(18);
+        maintPriority            : String(1);
+    };
+
+    // Create a maintenance order in SAP S/4HANA via BAPI_ALM_ORDER_MAINTAIN.
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action createOrder(input : CreateMaintenanceOrderInput) returns MaintenanceOrderItem;
 }

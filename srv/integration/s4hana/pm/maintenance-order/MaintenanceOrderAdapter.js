@@ -2,6 +2,7 @@
 
 const LOG = require('../../../../common/logger')('maintenance-order-adapter');
 const { S4HttpClient } = require('../../S4HttpClient');
+const { RfcClient } = require('../../RfcClient');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { odataString } = require('../../../../common/filterUtils');
 const TtlCache = require('../../../../common/TtlCache');
@@ -350,6 +351,106 @@ class MaintenanceOrderAdapter {
         const parsedCount = d.__count !== undefined ? parseInt(d.__count, 10) : NaN;
         const totalCount = Number.isFinite(parsedCount) ? parsedCount : 0;
         return { totalCount };
+    }
+
+    /**
+     * Creates a Maintenance Order in SAP S/4HANA via BAPI_ALM_ORDER_MAINTAIN + BAPI_TRANSACTION_COMMIT.
+     *
+     * @param {object} input
+     * @param {object} [options]
+     * @returns {Promise<object>}
+     */
+    async create(input = {}, options = {}) {
+        const orderType = String(input.maintenanceOrderType || '').trim().toUpperCase();
+        const desc = String(input.maintenanceOrderDesc || '').trim();
+        const planningPlant = String(input.maintenancePlanningPlant || '').trim().toUpperCase();
+        const maintPlant = String(input.maintenancePlant || planningPlant).trim().toUpperCase();
+        const workCenter = String(input.mainWorkCenter || 'MECH').trim().toUpperCase();
+        const equipment = String(input.equipment || '').trim();
+        const priority = String(input.maintPriority || '').trim();
+
+        if (!orderType || !desc || !planningPlant) {
+            const err = new Error('Order Type, Description, and Planning Plant are required.');
+            err.status = 400;
+            throw err;
+        }
+
+        const rfc = options.rfcClient || this.rfcClient || new RfcClient();
+        const tempKey = '%00000000001';
+        const headerRow = {
+            ORDERID: tempKey,
+            ORDER_TYPE: orderType,
+            PLANPLANT: planningPlant,
+            PLANT: maintPlant,
+            MN_WK_CTR: workCenter,
+            SHORT_TEXT: desc.slice(0, 40)
+        };
+        if (equipment) {
+            headerRow.EQUIPMENT = /^\d+$/.test(equipment) ? equipment.padStart(18, '0') : equipment;
+        }
+        if (priority) {
+            headerRow.PRIORITY = priority;
+        }
+
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: 'CREATE', OBJECTKEY: tempKey },
+                { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: `${tempKey}0010` },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: tempKey }
+            ],
+            IT_HEADER: [headerRow],
+            IT_OPERATION: [
+                {
+                    ACTIVITY: '0010',
+                    WORK_CNTR: workCenter,
+                    PLANT: maintPlant,
+                    DESCRIPTION: desc.slice(0, 40)
+                }
+            ]
+        };
+
+        const res = await rfc.call('BAPI_ALM_ORDER_MAINTAIN', bapiPayload, {
+            allowSystemCredentials: true,
+            commit: true
+        });
+
+        const ret = Array.isArray(res && res.RETURN) ? res.RETURN : [];
+        const errors = ret.filter((r) => r && (r.TYPE === 'E' || r.TYPE === 'A'));
+        if (errors.length > 0) {
+            const err = new Error(errors.map((e) => e.MESSAGE).filter(Boolean).join('; ') || 'SAP BAPI_ALM_ORDER_MAINTAIN failed');
+            err.status = 400;
+            throw err;
+        }
+
+        const rawNew = res && Array.isArray(res.ET_NUMBERS) && res.ET_NUMBERS[0] ? String(res.ET_NUMBERS[0].AUFNR_NEW || '') : '';
+        const orderNo = rawNew.replace(/^0+/, '') || rawNew;
+
+        return {
+            maintenanceOrder: orderNo,
+            maintenanceOrderType: orderType,
+            maintenanceOrderTypeName: '',
+            maintenanceOrderDesc: desc,
+            maintenancePlan: '',
+            maintenanceNotification: '',
+            maintenancePlanningPlant: planningPlant,
+            maintenancePlant: maintPlant,
+            plantName: '',
+            planningPlantDiff: '',
+            mainWorkCenter: workCenter,
+            equipment,
+            equipmentName: '',
+            functionalLocation: '',
+            functionalLocationLabel: '',
+            functionalLocationName: '',
+            maintPriority: priority,
+            systemStatusText: '',
+            userStatusText: '',
+            maintOrdBasicStartDate: '',
+            maintOrdBasicEndDate: '',
+            maintOrderCreationDate: new Date().toISOString().slice(0, 10),
+            maintOrderCreationDateTime: new Date().toISOString(),
+            createdByUser: ''
+        };
     }
 }
 
