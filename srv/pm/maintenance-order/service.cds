@@ -134,6 +134,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         maintenancePlant         : String(4);
         mainWorkCenter           : String(8);
         equipment                : String(18);
+        functionalLocation       : String(30);
         maintPriority            : String(1);
         maintenanceNotification  : String(12);
     };

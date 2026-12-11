@@ -666,6 +666,7 @@ class MaintenanceOrderAdapter {
         const maintPlant = String(input.maintenancePlant || planningPlant).trim().toUpperCase();
         const workCenter = String(input.mainWorkCenter || '').trim().toUpperCase();
         const equipment = String(input.equipment || '').trim();
+        const functionalLocation = String(input.functionalLocation || '').trim();
         const priority = String(input.maintPriority || '').trim();
         const notifNo = String(input.maintenanceNotification || '').trim();
 
@@ -683,6 +684,7 @@ class MaintenanceOrderAdapter {
             SHORT_TEXT: desc.slice(0, 40)
         };
         if (equipment) headerRow.EQUIPMENT = /^\d+$/.test(equipment) ? equipment.padStart(18, '0') : equipment;
+        if (functionalLocation) headerRow.FUNCT_LOC = functionalLocation;
         if (priority) headerRow.PRIORITY = priority;
         if (notifNo) headerRow.NOTIF_NO = /^\d+$/.test(notifNo) ? notifNo.padStart(12, '0') : notifNo;
 

@@ -490,7 +490,8 @@ sap.ui.define([
                     maintenancePlant: sMaintPlant,
                     mainWorkCenter: sWorkCenter,
                     equipment: String(oForm.equipment || "").trim(),
-                    maintPriority: String(oForm.maintPriority || "").trim()
+                    functionalLocation: String(oForm.functionalLocation || "").trim(),
+                    maintPriority: sPriority
                 }
             }).then(function (oRes) {
                 oModel.setProperty("/busy", false);
