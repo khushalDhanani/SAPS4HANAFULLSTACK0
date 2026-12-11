@@ -4,9 +4,21 @@ const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../common/visibleError');
 const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
 const { rejectWithSapError } = require('../../common/sapRequestError');
+const { plantScope, isPlantAllowed } = require('../../auth/scope');
 
-/** Thin CAP binding; all SAP reads live in MaintenanceOrderAdapter. */
-module.exports = class MaintenanceOrderService extends cds.ApplicationService {
+/** A create may only name plants in the user's plant scope (both the planning and the maintenance plant). */
+function assertCreatePlants(input, user) {
+    const allowed = plantScope(user);
+    const planning = String(input.maintenancePlanningPlant || '').trim().toUpperCase();
+    for (const plant of [planning, String(input.maintenancePlant || planning).trim().toUpperCase()]) {
+        if (plant && !isPlantAllowed(plant, allowed)) {
+            throw Object.assign(new Error(`Plant ${plant} is outside the authenticated user's plant scope`), { status: 403, statusCode: 403, $sanitize: false });
+        }
+    }
+}
+
+/** Thin CAP binding; all SAP calls live in MaintenanceOrderAdapter. */
+class MaintenanceOrderService extends cds.ApplicationService {
     async init() {
         const adapter = new MaintenanceOrderAdapter();
         const run = (fn) => async (req) => {
@@ -19,7 +31,14 @@ module.exports = class MaintenanceOrderService extends cds.ApplicationService {
         };
         this.on('list', run((data) => adapter.list(data)));
         this.on('getMetrics', run(() => adapter.getMetrics()));
-        this.on('createOrder', run((data) => adapter.create(data.input || data)));
+        this.on('createOrder', run((data, req) => {
+            const input = data.input || data;
+            assertCreatePlants(input, req.user);
+            return adapter.create(input);
+        }));
         return super.init();
     }
-};
+}
+
+module.exports = MaintenanceOrderService;
+module.exports.assertCreatePlants = assertCreatePlants;

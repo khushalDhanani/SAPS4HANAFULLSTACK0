@@ -52,7 +52,7 @@
                         placeholder="{i18n>maintOrdersCreatePlantPh}"
                         maxLength="4" />
 
-                    <Label text="{i18n>maintOrdersCreateWorkCenter}" />
+                    <Label text="{i18n>maintOrdersCreateWorkCenter}" required="true" />
                     <Input
                         id="pmCreateWorkCenter"
                         value="{pmMaintOrdersView>/createForm/mainWorkCenter}"

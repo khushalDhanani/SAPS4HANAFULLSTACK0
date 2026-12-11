@@ -176,6 +176,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 11:04 IST — Rewrite Create Maintenance Order write path (commit, user credentials, read-back, plant scope) — PARTIAL (no live SAP proof), not committed
+
+- **FOUND (READ-ONLY, code):** `MaintenanceOrderAdapter.create()` from `60934084` passed `{ commit: true }` to `RfcClient.call`, which ignores it (`srv/integration/s4hana/RfcClient.js:471`), so `BAPI_TRANSACTION_COMMIT` never ran from the app (the earlier entry's "+ BAPI_TRANSACTION_COMMIT" was not true for the app code; INFERRED: SAP discards the order without a commit). It also ran with `allowSystemCredentials: true` (technical user writes, the user's SAP authorization not checked), reported success without an order number, had no rollback or timeout handling, no plant scope check, and defaulted Main Work Center to `MECH`. The dialog opened prefilled with `ZBDN` / `1120` / `MECH` / priority `2`.
+- **DECISION:** user "Next" on the proposed rewrite (Main Work Center required, no default).
+- **CHANGED:**
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`: `create()` runs in one `rfc.session` as the signed-in user: `BAPI_ALM_ORDER_MAINTAIN` → on BAPI error `BAPI_TRANSACTION_ROLLBACK` (400) → no `ET_NUMBERS[0].AUFNR_NEW` → rollback, 502 `SAP_MISSING_ORDER_NO` → `BAPI_TRANSACTION_COMMIT` `WAIT: 'X'`; an unanswered or failed commit → 504 `SAP_WRITE_NOT_CONFIRMED` naming the order (same pattern as `salesDocBapi.js`); then read back via `API_MAINTENANCEORDER` (`$filter=MaintenanceOrder eq '<no>'`); not found → 502 `SAP_READBACK_UNCONFIRMED`. Work center required (400). Reuses `classifyBapiReturn` (`pm/maintenance-notification/mapper.js`); local `_safeRollback` as in the notification adapter. `BAPI_ALM_ORDER_GET_DETAIL` not used: not referenced anywhere in the repo (Not verified).
+  - `srv/pm/maintenance-order/service.js`: `assertCreatePlants` refuses a planning or maintenance plant outside `plantScope(req.user)` with 403 before SAP is called.
+  - UI: `MaintenanceOrders.controller.js` requires Main Work Center, no `MECH` default, dialog opens empty; fragment marks Main Work Center required; `maintOrdersCreateRequired` text updated in both i18n bundles.
+- **TEST DECISION:** TEST ADDED — `test/unit/pm/maintenanceOrderCreate.test.js` (10 tests, mocked RFC/OData): commit with WAIT + read-back; no system credentials; required fields incl. work center; BAPI error → rollback, no commit; missing number → rollback; unanswered commit → 504 with order number; read-back missing → 502; plant scope in/out/Admin/none. Against the old adapter: 7 failed, 3 passed (the 3 service tests).
+- **EXECUTED:** `npx jest test/unit/pm/` → 77/77 PASS; `npx jest --silent` → 331/331 suites, 4329 passed, 13 skipped; ESLint (5 changed JS files) no issues; ui5lint no findings; `npx cds compile srv --to sql` OK; `git diff --check` clean.
+- **NOT VERIFIED:** `ET_NUMBERS[0].AUFNR_NEW` field name comes from the earlier live proof recorded above (`004000056001`), not from metadata in the repo; no live SAP create or read-back from the app (needs a written go for a specific order type, plant and work center); `verifyPmScreens.e2e.js` (live SAP reads) not run.
+- **NEXT:** commit this together with the 11:00 permission fix; Tier C live proof with a written go.
+
 ### 2026-12-11 11:00 IST — Fix the 4 test suites broken by Create Maintenance Order (`60934084`) — PARTIAL, not committed
 
 - **CONTEXT:** commit `60934084` (Create Maintenance Order) was pushed together with `e1b5ef7a` (my `git push` of the branch carried it; I did not check the branch head first). It broke `permissionsMatchCds`, `roleDefinitions`, `authorizationCatalogue`, `uiConsistency`.
@@ -189,6 +202,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - Frozen tests (TEST UPDATED): `roleDefinitions.test.js` F8 list gains `MaintenanceOrderService.createOrder` with the amendment noted; `permissionsMatchCds.test.js` baseline digest for `srv/auth/permissions.json` updated.
   - `docs/e2e-coverage-matrix.md`: `maintenanceOrders` SAP column N/A → 🔴 with `Tier C pending (2026-12-11)`; the row had said "no SAP writes".
 - **EXECUTED:** the 4 suites → 35/35 PASS; `npx jest --silent` → 330/330 suites, 4319 passed, 13 skipped; `e2eCoverageMatrix.test.js` 8/8; ESLint (changed tests) no issues; `npm --prefix app/fiori-app run lint` (ui5lint) no findings; `npx cds compile srv --to sql` OK; `git diff --check` clean.
+- **E2E:** `node test/e2e/runAllE2E.js --sap-free` → exit 0; the captured tail (last 20 lines) shows 0 FAIL, and 3 suites PASSED, including the role matrix (`test-maint` [Viewer, MaintenanceUser]: write buttons on 15 screens follow the role).
 - **NOT RUN:** `test/e2e/pm/verifyPmScreens.e2e.js` (needs live SAP reads). No live SAP create; no unit tests for `createOrder` / `MaintenanceOrderAdapter.create()`.
 - **FOUND, not changed (business decision):** `onSubmitCreateOrder` sends Main Work Center `"MECH"` to SAP when the field is empty, and Maintenance Plant defaults to the Planning Plant. Already-seeded databases keep any older catalogue rows; not checked.
 - **NEXT:** commit; decide the work-center default; unit tests for `createOrder`; Tier C round trip with a written go.

@@ -173,13 +173,13 @@ sap.ui.define([
                 var oModel = this.getView().getModel("pmMaintOrdersView");
                 oModel.setProperty("/createBusy", false);
                 oModel.setProperty("/createForm", {
-                    maintenanceOrderType: "ZBDN",
+                    maintenanceOrderType: "",
                     maintenanceOrderDesc: "",
-                    maintenancePlanningPlant: "1120",
-                    maintenancePlant: "1120",
-                    mainWorkCenter: "MECH",
+                    maintenancePlanningPlant: "",
+                    maintenancePlant: "",
+                    mainWorkCenter: "",
                     equipment: "",
-                    maintPriority: "2"
+                    maintPriority: ""
                 });
 
                 if (!this._oCreateDialogPromise) {
@@ -211,9 +211,10 @@ sap.ui.define([
                 var sOrderType = String(oForm.maintenanceOrderType || "").trim();
                 var sDesc = String(oForm.maintenanceOrderDesc || "").trim();
                 var sPlanPlant = String(oForm.maintenancePlanningPlant || "").trim();
+                var sWorkCenter = String(oForm.mainWorkCenter || "").trim();
 
-                if (!sOrderType || !sDesc || !sPlanPlant) {
-                    MessageToast.show(this.getText("maintOrdersCreateRequired", null, "Order Type, Description, and Planning Plant are required."));
+                if (!sOrderType || !sDesc || !sPlanPlant || !sWorkCenter) {
+                    MessageToast.show(this.getText("maintOrdersCreateRequired", null, "Order Type, Description, Planning Plant, and Main Work Center are required."));
                     return;
                 }
 
@@ -224,7 +225,7 @@ sap.ui.define([
                         maintenanceOrderDesc: sDesc,
                         maintenancePlanningPlant: sPlanPlant,
                         maintenancePlant: String(oForm.maintenancePlant || sPlanPlant).trim(),
-                        mainWorkCenter: String(oForm.mainWorkCenter || "MECH").trim(),
+                        mainWorkCenter: sWorkCenter,
                         equipment: String(oForm.equipment || "").trim(),
                         maintPriority: String(oForm.maintPriority || "").trim()
                     }
