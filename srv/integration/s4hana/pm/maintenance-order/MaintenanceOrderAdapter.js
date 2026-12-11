@@ -102,6 +102,12 @@ function _parseODataV2DateTime(dateVal) {
     return '';
 }
 
+function _stripNumericZeros(val) {
+    const s = String(val || '').trim();
+    if (/^\d+$/.test(s)) return s.replace(/^0+/, '') || '0';
+    return s;
+}
+
 /**
  * Normalizes a raw SAP MaintenanceOrder row to a clean domain object.
  *
@@ -113,18 +119,18 @@ function _formatRow(row) {
     const maintPlant = row.MaintenancePlant || row.MaintenancePlanningPlant || '';
     const planPlant = row.MaintenancePlanningPlant || '';
     return {
-        maintenanceOrder: String(row.MaintenanceOrder || '').trim(),
+        maintenanceOrder: _stripNumericZeros(row.MaintenanceOrder),
         maintenanceOrderType: row.MaintenanceOrderType || '',
         maintenanceOrderTypeName: '',
         maintenanceOrderDesc: row.MaintenanceOrderDesc || '',
-        maintenancePlan: row.MaintenancePlan || '',
-        maintenanceNotification: row.MaintenanceNotification || '',
+        maintenancePlan: _stripNumericZeros(row.MaintenancePlan),
+        maintenanceNotification: _stripNumericZeros(row.MaintenanceNotification),
         maintenancePlanningPlant: planPlant,
         maintenancePlant: maintPlant,
         plantName: '',
         planningPlantDiff: (row.MaintenancePlant && planPlant && planPlant !== row.MaintenancePlant) ? planPlant : '',
         mainWorkCenter: row.MainWorkCenter || '',
-        equipment: row.Equipment || '',
+        equipment: _stripNumericZeros(row.Equipment),
         equipmentName: row.EquipmentName || '',
         functionalLocation: row.FunctionalLocation || '',
         functionalLocationLabel: '',
@@ -574,7 +580,7 @@ class MaintenanceOrderAdapter {
             : [];
         return {
             ...enriched,
-            costCenter: String(raw.CostCenter || '').trim(),
+            costCenter: _stripNumericZeros(raw.CostCenter),
             controllingArea: String(raw.ControllingArea || '').trim(),
             operations: ops,
             components,

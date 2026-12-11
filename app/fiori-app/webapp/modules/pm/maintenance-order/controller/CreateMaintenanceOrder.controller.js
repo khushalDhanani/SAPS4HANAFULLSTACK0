@@ -189,9 +189,12 @@ sap.ui.define([
             if (oItem) {
                 var oModel = this.getView().getModel("pmCreateOrderView");
                 var sKey = oItem.getKey();
+                var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
                 oModel.setProperty("/form/maintenancePlanningPlant", sKey);
+                oModel.setProperty("/selectedPlanPlantName", sName ? (sKey + " — " + sName) : "");
                 if (!oModel.getProperty("/form/maintenancePlant")) {
                     oModel.setProperty("/form/maintenancePlant", sKey);
+                    oModel.setProperty("/selectedMaintPlantName", sName ? (sKey + " — " + sName) : "");
                 }
                 this._loadValueHelps(sKey);
             }
@@ -200,14 +203,22 @@ sap.ui.define([
         onSelectMaintPlant: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
-                this.getView().getModel("pmCreateOrderView").setProperty("/form/maintenancePlant", oItem.getKey());
+                var oModel = this.getView().getModel("pmCreateOrderView");
+                var sKey = oItem.getKey();
+                var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
+                oModel.setProperty("/form/maintenancePlant", sKey);
+                oModel.setProperty("/selectedMaintPlantName", sName ? (sKey + " — " + sName) : "");
             }
         },
 
         onSelectWorkCenter: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
-                this.getView().getModel("pmCreateOrderView").setProperty("/form/mainWorkCenter", oItem.getKey());
+                var oModel = this.getView().getModel("pmCreateOrderView");
+                var sKey = oItem.getKey();
+                var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
+                oModel.setProperty("/form/mainWorkCenter", sKey);
+                oModel.setProperty("/selectedWorkCenterName", sName ? (sKey + " — " + sName) : "");
             }
         },
 
@@ -216,7 +227,9 @@ sap.ui.define([
             if (oItem) {
                 var oModel = this.getView().getModel("pmCreateOrderView");
                 var sKey = oItem.getKey();
+                var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
                 oModel.setProperty("/form/equipment", sKey);
+                oModel.setProperty("/selectedEquipName", sName ? (sKey + " — " + sName) : "");
                 var aSug = oModel.getProperty("/equipmentSuggestions") || [];
                 var oFound = aSug.find(function (e) { return e.code === sKey; });
                 if (oFound && oFound.plant && !oModel.getProperty("/form/maintenancePlanningPlant")) {
@@ -232,7 +245,11 @@ sap.ui.define([
         onSelectFuncLoc: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
-                this.getView().getModel("pmCreateOrderView").setProperty("/form/functionalLocation", oItem.getKey());
+                var oModel = this.getView().getModel("pmCreateOrderView");
+                var sKey = oItem.getKey();
+                var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
+                oModel.setProperty("/form/functionalLocation", sKey);
+                oModel.setProperty("/selectedFlName", sName ? (sKey + " — " + sName) : "");
             }
         },
 
@@ -387,8 +404,10 @@ sap.ui.define([
                 this._openSelectDialog("Select Planning Plant", aList, function (oSel) {
                     var oModel = this.getView().getModel("pmCreateOrderView");
                     oModel.setProperty("/form/maintenancePlanningPlant", oSel.code);
+                    oModel.setProperty("/selectedPlanPlantName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
                     if (!oModel.getProperty("/form/maintenancePlant")) {
                         oModel.setProperty("/form/maintenancePlant", oSel.code);
+                        oModel.setProperty("/selectedMaintPlantName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
                     }
                     this._loadValueHelps(oSel.code);
                 }.bind(this), fnSearch);
@@ -400,7 +419,9 @@ sap.ui.define([
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog("Select Maintenance Plant", aList, function (oSel) {
-                    this.getView().getModel("pmCreateOrderView").setProperty("/form/maintenancePlant", oSel.code);
+                    var oModel = this.getView().getModel("pmCreateOrderView");
+                    oModel.setProperty("/form/maintenancePlant", oSel.code);
+                    oModel.setProperty("/selectedMaintPlantName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
                 }.bind(this), fnSearch);
             }.bind(this));
         },
@@ -411,7 +432,9 @@ sap.ui.define([
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog("Select Main Work Center", aList, function (oSel) {
-                    this.getView().getModel("pmCreateOrderView").setProperty("/form/mainWorkCenter", oSel.code);
+                    var oModel = this.getView().getModel("pmCreateOrderView");
+                    oModel.setProperty("/form/mainWorkCenter", oSel.code);
+                    oModel.setProperty("/selectedWorkCenterName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
                 }.bind(this), fnSearch);
             }.bind(this));
         },
@@ -424,6 +447,7 @@ sap.ui.define([
                 this._openSelectDialog("Select Equipment", aList, function (oSel) {
                     var oModel = this.getView().getModel("pmCreateOrderView");
                     oModel.setProperty("/form/equipment", oSel.code);
+                    oModel.setProperty("/selectedEquipName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
                     if (oSel.plant && !oModel.getProperty("/form/maintenancePlanningPlant")) {
                         oModel.setProperty("/form/maintenancePlanningPlant", oSel.plant);
                         oModel.setProperty("/form/maintenancePlant", oSel.plant);
@@ -441,7 +465,9 @@ sap.ui.define([
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog("Select Functional Location", aList, function (oSel) {
-                    this.getView().getModel("pmCreateOrderView").setProperty("/form/functionalLocation", oSel.code);
+                    var oModel = this.getView().getModel("pmCreateOrderView");
+                    oModel.setProperty("/form/functionalLocation", oSel.code);
+                    oModel.setProperty("/selectedFlName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
                 }.bind(this), fnSearch);
             }.bind(this));
         },

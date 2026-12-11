@@ -200,6 +200,12 @@
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                text="{pmCreateOrderView>/selectedPlanPlantName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedPlanPlantName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
 
@@ -222,6 +228,12 @@
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                text="{pmCreateOrderView>/selectedMaintPlantName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedMaintPlantName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
 
@@ -247,6 +259,12 @@
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                text="{pmCreateOrderView>/selectedWorkCenterName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedWorkCenterName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
                                 </f:formElements>
@@ -273,6 +291,12 @@
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                text="{pmCreateOrderView>/selectedEquipName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedEquipName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
 
@@ -295,6 +319,12 @@
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
                                             </Input>
+                                            <ObjectStatus
+                                                text="{pmCreateOrderView>/selectedFlName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedFlName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
                                 </f:formElements>
