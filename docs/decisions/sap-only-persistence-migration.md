@@ -1,6 +1,8 @@
 # SAP-only persistence migration — discovery and implementation gate
 
-Date: 2026-11-03 IST. Status: **Phase 1 removed tracking and settings; complete removal is BLOCKED on the SAP posting-attempt table**.
+Date: 2026-11-03 IST. Status: **Superseded 2026-12-11 by [ADR-0002](ADR-0002-application-data-classes.md): the app database stays.** Removing it would lock every user out (authorization fails closed). The text below is the historical record.
+
+Former status: Phase 1 removed tracking and settings; complete removal is BLOCKED on the SAP posting-attempt table.
 
 ## Update 2026-11-21 — Goods Receipt removed, posting-attempt table no longer needed
 

@@ -170,6 +170,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 13:10 IST — egm resolve "Fix All": four reviewed docs fixed, ADR-0002 added — docs only, not committed
+
+- **REQUEST / SCOPE:** `/egm:egm-resolve` "Fix All" (taken as auto accept) for the four active reviewed docs; docs 5–7 were already archived. User decisions first (AskUserQuestion): 4x6 label = browser only; app database = keep permanently; GR table = keep, accept the index drop; GR cleanup approver = repository owner.
+- **CHANGED:**
+  - `docs/architecture/ARCHITECTURE.md` rewritten (126 lines): real scope, diagram with RFC / AI provider / app database, three data groups, identity-to-S/4 table (PrincipalPropagation cutover not verified), routes from `xs-app.json`, five risks, links instead of copied lists.
+  - New `docs/decisions/ADR-0002-application-data-classes.md` (database is permanent and required; three data classes; fails closed; open items: copy max age, retention). `ADR-0001` status line: superseded in part. `sap-only-persistence-migration.md` status: superseded.
+  - `db/schema.cds` header comments corrected (comments only; `cds compile db --to sql` OK). `README.md` persistence row, diagram node and FI line corrected.
+  - `docs/decisions/goods-receipt-database-cleanup-plan.md` rewritten: keep the table, accepted index drop gated by step 0, open filter incl. `queued`/NULL, environments incl. `/opt/sap` SQLite, SQL per step, SAP lookup, export with SHA-256, repository owner approves, rollback incl. the `using` line.
+  - `docs/abap/zmm_af_017_4x6-spec.md` shelved (banner); one line in `docs/zquaran-pdf-wrapper.md`.
+  - Resolve report: `egm-reviews/goldfish_review_report.md` (accepted 33, contested 1, escalated 3, declined 19).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — full suite (docs/comments only; `e2eCoverageMatrix`, `goodsReceiptDecommissioned` included).
+- **EXECUTED:** full `npx jest` → 4340 passed, 13 skipped, 0 failed; `npx cds compile db --to sql` → OK; `git diff --check` → clean.
+- **OPEN (user):** possible duplicate-PO risk on activation timeout (not verified in code); maximum age of the SAP user-directory copy; reasons the ADR-0002 alternatives were not chosen; removal of unused label settings code (`labelOutput.js`, `resolveOutput` branches).
+
+### 2026-12-11 12:05 IST — Correction: sales inquiry value-help caches are already per user — no change
+
+- **REQUEST / SCOPE:** user said "Next"; next open item = the 10:20 finding that the value-help caches in `salesInquiryCustomerDefaults.js` / `salesInquiryDetailReader.js` are shared across users.
+- **RESULT:** the finding was wrong. `TtlCache` scopes every key with `currentCacheScope()` (`srv/common/TtlCache.js:24-25`), so all `SalesInquiryAdapter` caches are per SAP session; covered by `test/unit/auth/sapSessionIsolation.test.js` ("… TtlCache isolate two concurrent logged-in users"). The 10:20 finding is withdrawn.
+- **CHANGED:** this entry only. **TEST DECISION:** EXISTING TEST SUFFICIENT — `sapSessionIsolation.test.js`. **EXECUTED:** READ-ONLY code read; no test run needed for a doc-only correction.
+
 ### 2026-12-11 11:55 IST — Rename egm review folder so the Goods Receipt decommission test passes again
 
 - **REQUEST / SCOPE:** user said "Next"; next listed item = fix the `goodsReceiptDecommissioned` failure caused by commit `4a9ef31e`.

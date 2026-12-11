@@ -86,4 +86,4 @@ DD03L and TACTZ). Still open before CAP/Fiori: rendering side effects, which onl
 
 ## Addendum 2026-10-27 — optional form name (draft)
 
-`Z_MM_QUAR_LABEL_PDF` in `docs/abap/z_mm_quar_label.fugr.abap` now has an optional `IV_FORM TYPE FPNAME DEFAULT 'ZMM_AF_017'`, accepted only for active forms on interface `ZMM_FI_017`. Backward compatible; draft only — the function active in DEV client 220 does not have it yet. Purpose and the 4 x 6 in layout copy: `docs/abap/zmm_af_017_4x6-spec.md`.
+`Z_MM_QUAR_LABEL_PDF` in `docs/abap/z_mm_quar_label.fugr.abap` now has an optional `IV_FORM TYPE FPNAME DEFAULT 'ZMM_AF_017'`, accepted only for active forms on interface `ZMM_FI_017`. Backward compatible; draft only — the function active in DEV client 220 does not have it yet. Purpose and the 4 x 6 in layout copy: `docs/abap/zmm_af_017_4x6-spec.md` (shelved 2026-12-11: the 4 x 6 label is the browser label only, so `IV_FORM` is not needed).

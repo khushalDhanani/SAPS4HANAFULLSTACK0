@@ -1,5 +1,13 @@
 # 4 x 6 in quarantine label: copy of Adobe form ZMM_AF_017
 
+> **Shelved 2026-12-11 (repository owner): the 4 x 6 label is the app's browser label only.** This replaces the
+> 2026-10-27 decision "get the same as from the programme" below. The browser label
+> (`docs/label/zquar-4x6-same-label.md`) was built after this spec and is the one in use; the SAP form copy was never
+> created. Do not build the copy from this spec. It is kept for reference: section 1 (facts about `ZMM_AF_017`) and the
+> section 3 coordinates that `tools/check-label-pdf.py` still cites. The per-plant settings in section 7 have no source,
+> and the code that would use them (`srv/wm/quarantine-label/labelOutput.js`, the `resolveOutput` branches in
+> `QuarantineLabelAdapter.js`) never runs; removing it is a separate code change.
+
 For the ABAP developer. Draft, 2026-10-27. Nothing below has been created or changed in SAP; no SAP call was made to write it.
 
 ## Decisions and limits

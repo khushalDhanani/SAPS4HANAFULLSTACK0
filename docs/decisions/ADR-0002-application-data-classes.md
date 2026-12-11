@@ -1,0 +1,46 @@
+# ADR-0002: Application data classes and the app database
+
+## Status
+**Accepted** (2026-12-11, repository owner). Supersedes the data-storage parts of
+[ADR-0001](ADR-0001-s4-centric-integration-facade.md) ("zero local database persistence", the "no HDI container"
+cost and topology arguments, and its addenda) and the database-removal goal of
+[`sap-only-persistence-migration.md`](sap-only-persistence-migration.md).
+
+## Context
+ADR-0001 decided that the app stores nothing locally. Since then the app has an HDI container (`saps4hana-db`,
+`mta.yaml`) and a CAP model ([`db/schema.cds`](../../db/schema.cds)) that holds the authorization store, the PM
+notification audit and admin monitoring state. Authorization reads that store on every request, so "zero local
+persistence" no longer describes the system, and removing the database would lock every user out.
+
+## Decision
+The app database is a permanent, required part of the application (user decision, 2026-12-11). Its data falls in three classes:
+
+1. **SAP business documents: never stored locally as a master copy.** Short-lived in-memory read caches are allowed
+   (per user, `currentCacheScope`); stored copies are not. S/4HANA stays the system of record.
+2. **Operational data owned by the app:** the authorization catalogue and assignments, the four-eyes change queue,
+   the authorization audit log (`db/auth/`), the PM notification audit (`db/pm/`) and admin monitoring (`db/admin/`).
+3. **Copies of SAP data:** `SapUserDirectory` and the `UserRole` / `UserScope` rows written by the SAP sync. Each has
+   one source, the SAP sync (`srv/authorization/userRoleSync.js`).
+
+## Consequences
+- **The database is a second single point of failure, next to S/4HANA.** Authorization fails closed without it: no
+  database or any lookup error gives 403 (`srv/auth/authorization/capEnforcer.js`, `authorizeCapRequest`); only
+  `AuthService` (sign-in) is exempt, and `/health/ready` answers 503.
+- **Class 3 can be out of date.** The directory copy can only block a user, never admit one: a user who is locked in
+  SAP, or has no directory row yet, keeps app access until the next successful sync (`isSapUserLifecycleBlocked`
+  returns false without a row). No maximum age for the copy is defined.
+- **Personal data:** the database holds names and e-mail addresses (`SapUserDirectory`) and principal ids (audit log).
+  No retention period is defined.
+- **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
+  [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
+- Local development and the self-hosted Docker stack use SQLite (`db.sqlite`; tests use `:memory:`).
+
+## Alternatives
+- Authorization from live SAP PFCG data and XSUAA only, with no local store.
+- Storing the app's data in SAP custom (Z) tables.
+
+The reasons these were not chosen are not recorded.
+
+## Open items (not decided here)
+- A maximum age for class 3 data, and what happens when the SAP sync keeps failing.
+- A retention period for personal data and the audit log.

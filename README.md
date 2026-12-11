@@ -11,7 +11,7 @@ MM, WM, LE, SD, FI, and AI service areas, automated tests, and SAP BTP deploymen
 | Fiori application | `app/fiori-app/` | SAPUI5 views, controllers, routing, and user experience |
 | CAP services | `srv/` | HTTP/OData APIs, authorization, validation, and orchestration |
 | S/4HANA integration | `srv/integration/s4hana/` | Technical clients, adapters, and SAP payload mappings |
-| Persistence | `db/` | CAP data model for administrator monitoring state only (user lock and password expiry); the MTA provisions HANA for it |
+| Persistence | `db/` | App data: authorization store, PM notification audit, admin monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)); HANA HDI when deployed, SQLite locally |
 | Configuration | `config/`, `mta/`, `mta.yaml`, `xs-security.json` | Destination/Connectivity templates, deployment topology, and XSUAA roles |
 | Tests | `test/` | Unit, integration, and end-to-end tests with controlled fixtures |
 
@@ -21,7 +21,7 @@ MM, WM, LE, SD, FI, and AI service areas, automated tests, and SAP BTP deploymen
 - **Warehouse Management:** Handling units, packing instructions, quarantine labels, and MIB labels.
 - **Logistics Execution:** Outbound delivery workflows.
 - **Sales and Distribution:** Sales inquiries, sales orders, customer invoices, and returns.
-- **Financial Accounting:** Journal entry verification.
+- **Financial Accounting:** no separate service; customer invoices show their accounting transfer and journal entry number (SD).
 - **AI assistance:** CAP chat actions and streaming backed by the configured AI provider.
 
 These describe application areas in the repository. They do not establish that a particular
@@ -36,7 +36,7 @@ flowchart LR
     CAP --> ADAPTER["S/4HANA adapters<br/>srv/integration/s4hana/"]
     ADAPTER --> DEST["BTP Destination and Connectivity"]
     DEST --> SAP["SAP S/4HANA"]
-    CAP --> DB["CAP persistence<br/>db/ and HANA HDI monitoring state"]
+    CAP --> DB["CAP persistence<br/>db/: authorization store, PM audit, monitoring"]
     CAP --> AI["AI provider client<br/>SAP AI Core or configured provider"]
 ```
 
