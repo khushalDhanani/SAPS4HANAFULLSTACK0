@@ -253,6 +253,54 @@
                     </items>
                 </Table>
 
+                <!-- Standard Pagination Bar -->
+                <OverflowToolbar
+                    id="pmMaintOrdersPaginationBar"
+                    visible="{= ${pmMaintOrdersView>/filteredCount} !== null &amp;&amp; ${pmMaintOrdersView>/filteredCount} > 0 }"
+                    class="sapUiSmallMarginTop">
+                    <Label text="Rows per page:" labelFor="selMaintOrdersPageSize" />
+                    <Select
+                        id="selMaintOrdersPageSize"
+                        selectedKey="{pmMaintOrdersView>/pageSize}"
+                        change=".onPageSizeChange"
+                        enabled="{= !${pmMaintOrdersView>/busy} }">
+                        <core:Item key="25" text="25" />
+                        <core:Item key="50" text="50" />
+                        <core:Item key="100" text="100" />
+                    </Select>
+                    <ToolbarSpacer />
+                    <Text id="txtMaintOrdersPageRange" text="{pmMaintOrdersView>/pageRangeText}" class="sapUiSmallMarginEnd textMuted" />
+                    <Button
+                        id="btnMaintOrdersFirst"
+                        icon="sap-icon://close-command-field"
+                        tooltip="First Page"
+                        enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasPrevPage} }"
+                        press=".onFirstPage" />
+                    <Button
+                        id="btnMaintOrdersPrev"
+                        icon="sap-icon://navigation-left-arrow"
+                        text="Previous"
+                        enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasPrevPage} }"
+                        press=".onPrevPage" />
+                    <Text
+                        id="txtMaintOrdersPageInfo"
+                        text="{= 'Page ' + ${pmMaintOrdersView>/currentPage} + ' of ' + ${pmMaintOrdersView>/totalPages} }"
+                        class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
+                    <Button
+                        id="btnMaintOrdersNext"
+                        icon="sap-icon://navigation-right-arrow"
+                        iconFirst="false"
+                        text="Next"
+                        enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasNextPage} }"
+                        press=".onNextPage" />
+                    <Button
+                        id="btnMaintOrdersLast"
+                        icon="sap-icon://open-command-field"
+                        tooltip="Last Page"
+                        enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasNextPage} }"
+                        press=".onLastPage" />
+                </OverflowToolbar>
+
             </VBox>
         </content>
     </Page>

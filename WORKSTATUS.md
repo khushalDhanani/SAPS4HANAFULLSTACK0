@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **PM Maintenance Orders Standard Pagination (`#/pm/maintenance-orders`, `2026-12-11 12:58 IST`):** Added standard pagination bar (`Rows per page: 25/50/100`, `Showing X – Y of N`, `First / Previous / Page X of Y / Next / Last`) in `MaintenanceOrders.view.xml` & `MaintenanceOrders.controller.js`.
 - **PM Maintenance Notifications Standard Pagination (`#/pm/maintenance-notifications`, `2026-12-11 12:57 IST`):** Added standard pagination bar (`Rows per page: 25/50/100`, `Showing X – Y of N`, `First / Previous / Page X of Y / Next / Last`) in `MaintenanceNotifications.view.xml` & `MaintenanceNotifications.controller.js`.
 - **PM Maintenance Notifications Lifecycle & Order Link (`R2-3`, `2026-12-11 12:55 IST`):** Added `setInProcess` (`SetMaintNotifToInProcess`) and `completeNotification` (`CompleteMaintNotification`) via `API_MAINTNOTIFICATION` in `MaintenanceNotificationAdapter.js`, `srv/pm/maintenance-notification/service.cds`, `service.js`, `permissions.json` (`pmCreateNotification`), `Resource.csv`, `RightResource.csv`, and `permissionsMatchCds.test.js`. Added **Actions** column (**Set In Process**, **Complete**, **Create Order**) in `MaintenanceNotifications.view.xml` / `MaintenanceNotifications.controller.js` with pre-fill handoff (`pmPrefillOrderNotif`) into `CreateMaintenanceOrder.controller.js`.
 

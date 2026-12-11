@@ -29,6 +29,12 @@ sap.ui.define([
                     filteredCount: null,
                     filteredCountDisplay: "",
                     canLoadMore: false,
+                    pageSize: "25",
+                    currentPage: 1,
+                    totalPages: 1,
+                    hasPrevPage: false,
+                    hasNextPage: false,
+                    pageRangeText: "",
                     errorMessage: "",
                     busy: false,
                     kpiBusy: false,
@@ -72,8 +78,9 @@ sap.ui.define([
                 var sSearchQuery = oSearch ? oSearch.getValue().trim() : "";
                 var oFilters = oModel.getProperty("/filters") || {};
 
+                var nPageSize = Math.max(1, parseInt(oModel.getProperty("/pageSize"), 10) || PAGE_SIZE);
                 var oParams = Object.assign({
-                    top: PAGE_SIZE,
+                    top: nPageSize,
                     skip: 0,
                     searchQuery: sSearchQuery,
                     plant: String(oFilters.plant || "").trim().toUpperCase(),
@@ -127,6 +134,15 @@ sap.ui.define([
                     oModel.setProperty("/filteredCount", nTotal);
                     oModel.setProperty("/filteredCountDisplay", Number(nTotal).toLocaleString());
                     oModel.setProperty("/canLoadMore", nSapTotal !== null && nSapOffset < nSapTotal && aNewItems.length + nDropped > 0);
+                    var nCurPage = bAppend ? 1 : (Math.floor(Number(oParams.skip) / nPageSize) + 1);
+                    var nTotPages = Math.max(1, Math.ceil((nTotal || 0) / nPageSize));
+                    var nStart = aCombined.length > 0 ? (bAppend ? 1 : Number(oParams.skip) + 1) : 0;
+                    var nEnd = bAppend ? aCombined.length : Math.min(nTotal, Number(oParams.skip) + aCombined.length);
+                    oModel.setProperty("/currentPage", nCurPage);
+                    oModel.setProperty("/totalPages", nTotPages);
+                    oModel.setProperty("/hasPrevPage", !bAppend && nCurPage > 1);
+                    oModel.setProperty("/hasNextPage", !bAppend && nCurPage < nTotPages);
+                    oModel.setProperty("/pageRangeText", nTotal > 0 ? ("Showing " + nStart.toLocaleString() + " – " + nEnd.toLocaleString() + " of " + Number(nTotal).toLocaleString()) : "");
                     oModel.setProperty("/busy", false);
                 }).catch(function (oErr) {
                     if (nReqId !== that._requestSeq) {
@@ -166,6 +182,40 @@ sap.ui.define([
             onLoadMore: function () {
                 var oModel = this.getView().getModel("pmMaintOrdersView");
                 this._loadData({ skip: oModel.getProperty("/sapOffset") || 0, append: true });
+            },
+
+            onFirstPage: function () {
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onPrevPage: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var nPageSize = Math.max(1, parseInt(oModel.getProperty("/pageSize"), 10) || PAGE_SIZE);
+                var nCur = oModel.getProperty("/currentPage") || 1;
+                if (nCur > 1) {
+                    this._loadData({ skip: (nCur - 2) * nPageSize, append: false });
+                }
+            },
+
+            onNextPage: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var nPageSize = Math.max(1, parseInt(oModel.getProperty("/pageSize"), 10) || PAGE_SIZE);
+                var nCur = oModel.getProperty("/currentPage") || 1;
+                var nTot = oModel.getProperty("/totalPages") || 1;
+                if (nCur < nTot) {
+                    this._loadData({ skip: nCur * nPageSize, append: false });
+                }
+            },
+
+            onLastPage: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var nPageSize = Math.max(1, parseInt(oModel.getProperty("/pageSize"), 10) || PAGE_SIZE);
+                var nTot = oModel.getProperty("/totalPages") || 1;
+                this._loadData({ skip: Math.max(0, (nTot - 1) * nPageSize), append: false });
+            },
+
+            onPageSizeChange: function () {
+                this._loadData({ skip: 0, append: false });
             },
 
             onRefresh: function () {
