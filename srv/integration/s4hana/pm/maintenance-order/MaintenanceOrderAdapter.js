@@ -601,6 +601,56 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Searches SAP Materials (READ-ONLY) via RFC_READ_TABLE on MAKT (SPRAS = 'E').
+     */
+    async searchMaterials(query = '') {
+        const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
+        const rfc = this.rfc || new RfcClient();
+        const options = [{ TEXT: "SPRAS = 'E'" }];
+        if (q) {
+            options.push({ TEXT: `AND ( MATNR LIKE '%${q}%' OR MAKTX LIKE '%${q}%' )` });
+        }
+        const res = await rfc.call('RFC_READ_TABLE', {
+            QUERY_TABLE: 'MAKT',
+            DELIMITER: '|',
+            ROWCOUNT: 25,
+            FIELDS: [{ FIELDNAME: 'MATNR' }, { FIELDNAME: 'MAKTX' }],
+            OPTIONS: options
+        }, { allowSystemCredentials: true });
+        return (res && Array.isArray(res.DATA) ? res.DATA : []).map((row) => {
+            const [rawMat = '', rawDesc = ''] = String(row.WA || '').split('|');
+            const trimmed = rawMat.trim();
+            const code = /^\d+$/.test(trimmed) ? trimmed.replace(/^0+/, '') : trimmed;
+            return { code, name: rawDesc.trim() };
+        }).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Storage Locations (READ-ONLY) via RFC_READ_TABLE on T001L.
+     */
+    async searchStorageLocations(query = '', plant = '') {
+        const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
+        const p = String(plant || '').trim().toUpperCase().replace(/'/g, "''");
+        const rfc = this.rfc || new RfcClient();
+        const options = [];
+        if (p) options.push({ TEXT: `WERKS = '${p}'` });
+        if (q) {
+            options.push({ TEXT: `${p ? 'AND ' : ''}( LGORT LIKE '%${q}%' OR LGOBE LIKE '%${q}%' )` });
+        }
+        const res = await rfc.call('RFC_READ_TABLE', {
+            QUERY_TABLE: 'T001L',
+            DELIMITER: '|',
+            ROWCOUNT: 25,
+            FIELDS: [{ FIELDNAME: 'LGORT' }, { FIELDNAME: 'LGOBE' }],
+            OPTIONS: options
+        }, { allowSystemCredentials: true });
+        return (res && Array.isArray(res.DATA) ? res.DATA : []).map((row) => {
+            const [code = '', name = ''] = String(row.WA || '').split('|');
+            return { code: code.trim(), name: name.trim() };
+        }).filter((r) => r.code);
+    }
+
+    /**
      * Creates a maintenance order in SAP S/4HANA, as the signed-in user, in one RFC session:
      * BAPI_ALM_ORDER_MAINTAIN (header + one operation + SAVE) -> BAPI_TRANSACTION_COMMIT (WAIT = 'X'),
      * rolled back on any BAPI error. The order is then read back through API_MAINTENANCEORDER; only a

@@ -100,6 +100,7 @@ Keep responsibilities separated according to this repository structure:
 | `mta/` and `mta.yaml` | Deployment topology and environment extensions | Credentials or duplicate modules/resources |
 
 - UI5 communicates only through defined HTTP/OData APIs.
+- All SAPUI5 forms, dialogs, and Object Pages must follow [STANDARD.md](STANDARD.md) (every SAP code/key input field must provide `showValueHelp="true"` + `showSuggestion="true"` backed by live SAP value helps).
 - CAP business logic must not be duplicated in UI controllers or integration adapters.
 - S/4 technical communication belongs exclusively in `srv/integration/s4hana/`.
 - Use adapters to translate between CAP domain models and S/4 OData payloads.

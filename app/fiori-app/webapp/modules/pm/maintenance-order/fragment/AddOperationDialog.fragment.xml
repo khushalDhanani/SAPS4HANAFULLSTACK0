@@ -5,7 +5,7 @@
     <Dialog
         id="pmAddOperationDialog"
         title="Add Operation"
-        contentWidth="30rem"
+        contentWidth="32rem"
         busy="{pmOrderDetail>/opBusy}"
         busyIndicatorDelay="0">
         <content>
@@ -13,12 +13,62 @@
                 <f:content>
                     <Label text="Operation" required="true" />
                     <Input id="pmAddOpNumber" value="{pmOrderDetail>/opForm/operation}" placeholder="e.g. 0030" maxLength="4" />
+
                     <Label text="Control Key" required="true" />
-                    <Input id="pmAddOpCtrlKey" value="{pmOrderDetail>/opForm/controlKey}" placeholder="e.g. PM01" maxLength="4" />
+                    <Input
+                        id="pmAddOpCtrlKey"
+                        value="{pmOrderDetail>/opForm/controlKey}"
+                        placeholder="Select or type Control Key (e.g. PM01)"
+                        maxLength="4"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpControlKey"
+                        showSuggestion="true"
+                        startSuggestion="0"
+                        suggestionItemSelected=".onSelectControlKey"
+                        suggestionItems="{pmOrderDetail>/controlKeys}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Work Center" required="true" />
-                    <Input id="pmAddOpWorkCenter" value="{pmOrderDetail>/opForm/workCenter}" placeholder="e.g. MECH" maxLength="8" />
+                    <Input
+                        id="pmAddOpWorkCenter"
+                        value="{pmOrderDetail>/opForm/workCenter}"
+                        placeholder="Search Work Center (e.g. MECH)"
+                        maxLength="8"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpOpWorkCenter"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="0"
+                        suggest=".onSuggestOpWorkCenter"
+                        suggestionItemSelected=".onSelectOpWorkCenter"
+                        suggestionItems="{pmOrderDetail>/workCenterSuggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Plant" required="true" />
-                    <Input id="pmAddOpPlant" value="{pmOrderDetail>/opForm/plant}" placeholder="e.g. 1120" maxLength="4" />
+                    <Input
+                        id="pmAddOpPlant"
+                        value="{pmOrderDetail>/opForm/plant}"
+                        placeholder="Search Plant (e.g. 1120)"
+                        maxLength="4"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpOpPlant"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="0"
+                        suggest=".onSuggestPlant"
+                        suggestionItemSelected=".onSelectOpPlant"
+                        suggestionItems="{pmOrderDetail>/plantSuggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Description" required="true" />
                     <Input id="pmAddOpDesc" value="{pmOrderDetail>/opForm/description}" placeholder="Operation short text" maxLength="40" />
                 </f:content>

@@ -5,26 +5,122 @@
     <Dialog
         id="pmAddComponentDialog"
         title="Add Component"
-        contentWidth="30rem"
+        contentWidth="32rem"
         busy="{pmOrderDetail>/compBusy}"
         busyIndicatorDelay="0">
         <content>
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
                 <f:content>
                     <Label text="Operation" required="true" />
-                    <Input id="pmAddCompOp" value="{pmOrderDetail>/compForm/operation}" placeholder="e.g. 0010" maxLength="4" />
+                    <Input
+                        id="pmAddCompOp"
+                        value="{pmOrderDetail>/compForm/operation}"
+                        placeholder="Select Operation (e.g. 0010)"
+                        maxLength="4"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpCompOperation"
+                        showSuggestion="true"
+                        startSuggestion="0"
+                        suggestionItemSelected=".onSelectCompOperation"
+                        suggestionItems="{pmOrderDetail>/order/operations}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>operation}" text="{pmOrderDetail>operation}" additionalText="{pmOrderDetail>description}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Material" required="true" />
-                    <Input id="pmAddCompMaterial" value="{pmOrderDetail>/compForm/product}" placeholder="Material number" maxLength="18" />
+                    <Input
+                        id="pmAddCompMaterial"
+                        value="{pmOrderDetail>/compForm/product}"
+                        placeholder="Search Material number or description"
+                        maxLength="18"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpMaterial"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="1"
+                        suggest=".onSuggestMaterial"
+                        suggestionItemSelected=".onSelectMaterial"
+                        suggestionItems="{pmOrderDetail>/materialSuggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Quantity" required="true" />
                     <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="e.g. 1" />
+
                     <Label text="Unit" required="true" />
-                    <Input id="pmAddCompUnit" value="{pmOrderDetail>/compForm/unit}" placeholder="e.g. NOS" maxLength="3" />
+                    <Input
+                        id="pmAddCompUnit"
+                        value="{pmOrderDetail>/compForm/unit}"
+                        placeholder="Select Unit (e.g. NOS)"
+                        maxLength="3"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpUnit"
+                        showSuggestion="true"
+                        startSuggestion="0"
+                        suggestionItemSelected=".onSelectUnit"
+                        suggestionItems="{pmOrderDetail>/units}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Plant" required="true" />
-                    <Input id="pmAddCompPlant" value="{pmOrderDetail>/compForm/plant}" placeholder="e.g. 1120" maxLength="4" />
+                    <Input
+                        id="pmAddCompPlant"
+                        value="{pmOrderDetail>/compForm/plant}"
+                        placeholder="Search Plant (e.g. 1120)"
+                        maxLength="4"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpCompPlant"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="0"
+                        suggest=".onSuggestPlant"
+                        suggestionItemSelected=".onSelectCompPlant"
+                        suggestionItems="{pmOrderDetail>/plantSuggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Storage Location" />
-                    <Input id="pmAddCompSLoc" value="{pmOrderDetail>/compForm/storageLocation}" placeholder="e.g. HS01 (optional)" maxLength="4" />
+                    <Input
+                        id="pmAddCompSLoc"
+                        value="{pmOrderDetail>/compForm/storageLocation}"
+                        placeholder="Search Storage Location (optional)"
+                        maxLength="4"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpStorageLocation"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="0"
+                        suggest=".onSuggestStorageLocation"
+                        suggestionItemSelected=".onSelectStorageLocation"
+                        suggestionItems="{pmOrderDetail>/storageLocationSuggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
                     <Label text="Item Category" />
-                    <Input id="pmAddCompCat" value="{pmOrderDetail>/compForm/itemCategory}" placeholder="L (Stock) / N (Non-stock)" maxLength="1" />
+                    <Input
+                        id="pmAddCompCat"
+                        value="{pmOrderDetail>/compForm/itemCategory}"
+                        placeholder="Select Item Category (L / N)"
+                        maxLength="1"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpItemCategory"
+                        showSuggestion="true"
+                        startSuggestion="0"
+                        suggestionItemSelected=".onSelectItemCategory"
+                        suggestionItems="{pmOrderDetail>/itemCategories}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
                 </f:content>
             </f:SimpleForm>
         </content>

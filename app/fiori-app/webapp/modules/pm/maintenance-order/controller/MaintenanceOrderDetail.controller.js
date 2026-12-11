@@ -2,9 +2,11 @@ sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageToast",
+    "sap/m/SelectDialog",
+    "sap/m/StandardListItem",
     "sap/ui/core/Fragment",
     "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageToast, Fragment, ODataClient) {
+], function (BaseController, JSONModel, MessageToast, SelectDialog, StandardListItem, Fragment, ODataClient) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -16,6 +18,8 @@ sap.ui.define([
     return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail", {
         onInit: function () {
             this._orderId = "";
+            this._suggestTimers = {};
+            this._suggestSeq = {};
             this.getView().setModel(new JSONModel({
                 busy: false,
                 opBusy: false,
@@ -23,6 +27,27 @@ sap.ui.define([
                 errorText: "",
                 opForm: {},
                 compForm: {},
+                controlKeys: [
+                    { code: "PM01", name: "Plant maintenance - internal" },
+                    { code: "PM02", name: "Plant maintenance - external" },
+                    { code: "PM03", name: "Plant maintenance - external service" }
+                ],
+                units: [
+                    { code: "NOS", name: "Numbers" },
+                    { code: "EA", name: "Each" },
+                    { code: "PC", name: "Piece" },
+                    { code: "KG", name: "Kilogram" },
+                    { code: "L", name: "Liter" },
+                    { code: "M", name: "Meter" }
+                ],
+                itemCategories: [
+                    { code: "L", name: "Stock item" },
+                    { code: "N", name: "Non-stock item" }
+                ],
+                plantSuggestions: [],
+                workCenterSuggestions: [],
+                materialSuggestions: [],
+                storageLocationSuggestions: [],
                 order: {
                     operations: [],
                     components: [],
@@ -194,6 +219,197 @@ sap.ui.define([
                 oModel.setProperty("/compBusy", false);
                 MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to add component.");
             });
+        },
+
+        _debouncedSuggest: function (sKey, fnFetch, sTargetProp) {
+            clearTimeout(this._suggestTimers[sKey]);
+            var iSeq = (this._suggestSeq[sKey] || 0) + 1;
+            this._suggestSeq[sKey] = iSeq;
+            this._suggestTimers[sKey] = setTimeout(function () {
+                fnFetch().then(function (aItems) {
+                    if (this._suggestSeq[sKey] === iSeq) {
+                        var aList = Array.isArray(aItems) ? aItems : (aItems && aItems.value ? aItems.value : []);
+                        this.getView().getModel("pmOrderDetail").setProperty(sTargetProp, aList);
+                    }
+                }.bind(this)).catch(function () {});
+            }.bind(this), 200);
+        },
+
+        _openSelectDialog: function (sTitle, aItems, fnOnConfirm, fnSearch) {
+            var oDlgModel = new JSONModel({ items: aItems || [] });
+            var oDialog = new SelectDialog({
+                title: sTitle,
+                rememberSelections: false,
+                items: {
+                    path: "/items",
+                    template: new StandardListItem({ title: "{code}", description: "{name}" })
+                },
+                search: function (oEvent) {
+                    var sQ = oEvent.getParameter("value") || "";
+                    if (typeof fnSearch === "function") {
+                        fnSearch(sQ).then(function (aRes) {
+                            var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                            oDlgModel.setProperty("/items", aList);
+                        }).catch(function () {});
+                    }
+                },
+                confirm: function (oEvent) {
+                    var oItem = oEvent.getParameter("selectedItem");
+                    if (oItem) {
+                        var oCtx = oItem.getBindingContext();
+                        fnOnConfirm(oCtx ? oCtx.getObject() : { code: oItem.getTitle() });
+                    }
+                    oDialog.destroy();
+                },
+                cancel: function () { oDialog.destroy(); }
+            });
+            oDialog.setModel(oDlgModel);
+            this.getView().addDependent(oDialog);
+            oDialog.open();
+        },
+
+        onSelectControlKey: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/opForm/controlKey", oItem.getKey()); }
+        },
+        onValueHelpControlKey: function () {
+            var aList = this.getView().getModel("pmOrderDetail").getProperty("/controlKeys") || [];
+            this._openSelectDialog("Select Control Key", aList, function (oSel) {
+                this.getView().getModel("pmOrderDetail").setProperty("/opForm/controlKey", oSel.code);
+            }.bind(this));
+        },
+
+        onSuggestOpWorkCenter: function (oEvent) {
+            var sVal = oEvent.getParameter("suggestValue") || "";
+            var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/opForm/plant") || "";
+            this._debouncedSuggest("opWc", function () {
+                return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sVal) + ",plant=" + encodeODataString(sPlant) + ")");
+            }, "/workCenterSuggestions");
+        },
+        onSelectOpWorkCenter: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/opForm/workCenter", oItem.getKey()); }
+        },
+        onValueHelpOpWorkCenter: function () {
+            var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/opForm/plant") || "";
+            var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
+            fnSearch("").then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                this._openSelectDialog("Select Work Center", aList, function (oSel) {
+                    this.getView().getModel("pmOrderDetail").setProperty("/opForm/workCenter", oSel.code);
+                }.bind(this), fnSearch);
+            }.bind(this));
+        },
+
+        onSuggestPlant: function (oEvent) {
+            var sVal = oEvent.getParameter("suggestValue") || "";
+            this._debouncedSuggest("plant", function () {
+                return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sVal) + ")");
+            }, "/plantSuggestions");
+        },
+        onSelectOpPlant: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/opForm/plant", oItem.getKey()); }
+        },
+        onValueHelpOpPlant: function () {
+            var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
+            fnSearch("").then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                this._openSelectDialog("Select Plant", aList, function (oSel) {
+                    this.getView().getModel("pmOrderDetail").setProperty("/opForm/plant", oSel.code);
+                }.bind(this), fnSearch);
+            }.bind(this));
+        },
+
+        onSelectCompPlant: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oItem.getKey()); }
+        },
+        onValueHelpCompPlant: function () {
+            var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
+            fnSearch("").then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                this._openSelectDialog("Select Plant", aList, function (oSel) {
+                    this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oSel.code);
+                }.bind(this), fnSearch);
+            }.bind(this));
+        },
+
+        onSelectCompOperation: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/operation", oItem.getKey()); }
+        },
+        onValueHelpCompOperation: function () {
+            var aOps = (this.getView().getModel("pmOrderDetail").getProperty("/order/operations") || []).map(function (op) {
+                return { code: op.operation, name: op.description };
+            });
+            this._openSelectDialog("Select Operation", aOps, function (oSel) {
+                this.getView().getModel("pmOrderDetail").setProperty("/compForm/operation", oSel.code);
+            }.bind(this));
+        },
+
+        onSuggestMaterial: function (oEvent) {
+            var sVal = oEvent.getParameter("suggestValue") || "";
+            this._debouncedSuggest("mat", function () {
+                return ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sVal) + ")");
+            }, "/materialSuggestions");
+        },
+        onSelectMaterial: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/product", oItem.getKey()); }
+        },
+        onValueHelpMaterial: function () {
+            var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQ) + ")"); };
+            fnSearch("").then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                this._openSelectDialog("Select Material", aList, function (oSel) {
+                    this.getView().getModel("pmOrderDetail").setProperty("/compForm/product", oSel.code);
+                }.bind(this), fnSearch);
+            }.bind(this));
+        },
+
+        onSelectUnit: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/unit", oItem.getKey()); }
+        },
+        onValueHelpUnit: function () {
+            var aList = this.getView().getModel("pmOrderDetail").getProperty("/units") || [];
+            this._openSelectDialog("Select Unit", aList, function (oSel) {
+                this.getView().getModel("pmOrderDetail").setProperty("/compForm/unit", oSel.code);
+            }.bind(this));
+        },
+
+        onSuggestStorageLocation: function (oEvent) {
+            var sVal = oEvent.getParameter("suggestValue") || "";
+            var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/compForm/plant") || "";
+            this._debouncedSuggest("sloc", function () {
+                return ODataClient.get(BASE_PATH + "/searchStorageLocations(query=" + encodeODataString(sVal) + ",plant=" + encodeODataString(sPlant) + ")");
+            }, "/storageLocationSuggestions");
+        },
+        onSelectStorageLocation: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/storageLocation", oItem.getKey()); }
+        },
+        onValueHelpStorageLocation: function () {
+            var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/compForm/plant") || "";
+            var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchStorageLocations(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
+            fnSearch("").then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                this._openSelectDialog("Select Storage Location", aList, function (oSel) {
+                    this.getView().getModel("pmOrderDetail").setProperty("/compForm/storageLocation", oSel.code);
+                }.bind(this), fnSearch);
+            }.bind(this));
+        },
+
+        onSelectItemCategory: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/itemCategory", oItem.getKey()); }
+        },
+        onValueHelpItemCategory: function () {
+            var aList = this.getView().getModel("pmOrderDetail").getProperty("/itemCategories") || [];
+            this._openSelectDialog("Select Item Category", aList, function (oSel) {
+                this.getView().getModel("pmOrderDetail").setProperty("/compForm/itemCategory", oSel.code);
+            }.bind(this));
         }
     });
 });

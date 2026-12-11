@@ -207,4 +207,10 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
 
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchNotifications(query : String(40)) returns array of NotificationOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchMaterials(query : String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchStorageLocations(query : String(40), plant : String(4)) returns array of ValueHelpOption;
 }
