@@ -50,25 +50,6 @@ class QuarantineLabelAdapter {
     return documentPlants(this.rfc, mblnr, mjahr);
   }
 
-  async assertAcceptsForm(formName) {
-    if (this._acceptsForm) return;
-    let iface;
-    try {
-      iface = await this.rfc.call('RFC_GET_FUNCTION_INTERFACE', { FUNCNAME: FUNCTION_NAME, LANGUAGE: 'E' });
-    } catch (e) {
-      if (e && (e.status === 403 || e.code === 'SAP_FORBIDDEN' || /RFC_NO_AUTHORITY|NOT_AUTHORIZED|AUTHORITY_CHECK/i.test(`${e.key || ''} ${e.code || ''} ${e.message || ''}`))) {
-        throw Object.assign(httpError(403, e.message), { code: 'SAP_FORBIDDEN', sapOrigin: true, cause: e });
-      }
-      throw httpError(503, `Cannot verify in SAP whether ${FUNCTION_NAME} accepts a form name: ${e.message}`);
-    }
-    const accepts = (iface.PARAMS || []).some((p) => String(p.PARAMCLASS || '').trim() === 'I' && String(p.PARAMETER || '').trim() === 'IV_FORM');
-    if (!accepts) {
-      throw httpError(409, `Form ${formName} is configured for this plant, but the SAP interface ${FUNCTION_NAME} does not accept `
-        + 'a form name (IV_FORM) yet. Nothing was printed.');
-    }
-    this._acceptsForm = true;
-  }
-
   async authorizedPlants(mblnr, mjahr, allowedPlants) {
     const plants = await this.documentPlants(mblnr, mjahr);
     if (plants.length === 0) throw httpError(404, `Material document ${mblnr}/${mjahr} not found.`);
@@ -79,13 +60,12 @@ class QuarantineLabelAdapter {
     return plants;
   }
 
-  async labelRows({ MaterialDocument, MaterialDocumentYear, Text, allowedPlants, resolveOutput }) {
+  async labelRows({ MaterialDocument, MaterialDocumentYear, Text, allowedPlants }) {
     const { mblnr, mjahr, text } = normalizeInput({ MaterialDocument, MaterialDocumentYear, Text });
-    const plants = await this.authorizedPlants(mblnr, mjahr, allowedPlants);
-    const output = resolveOutput ? await resolveOutput(plants) : { formName: null, labelSize: null };
+    await this.authorizedPlants(mblnr, mjahr, allowedPlants);
     const rows = await this.readLabelRows(mblnr, mjahr, text);
     if (!rows.length) throw httpError(404, `No quarantine label rows for material document ${mblnr}/${mjahr}.`);
-    return { MaterialDocument: mblnr, MaterialDocumentYear: mjahr, LabelSize: output.labelSize, Rows: rows };
+    return { MaterialDocument: mblnr, MaterialDocumentYear: mjahr, Rows: rows };
   }
 
   async readLabelRows(mblnr, mjahr, text) {
@@ -100,22 +80,16 @@ class QuarantineLabelAdapter {
     return lookup(this.rfc, table, keyField, valueField, keys, prefix);
   }
 
-  async generate({ MaterialDocument, MaterialDocumentYear, Text, allowedPlants, resolveOutput }) {
+  async generate({ MaterialDocument, MaterialDocumentYear, Text, allowedPlants }) {
     const { mblnr, mjahr, text } = normalizeInput({ MaterialDocument, MaterialDocumentYear, Text });
     // Off until the SAP render (no spool / output records) is proven: wrapper is active in SAP but untested.
     if (String(process.env.QUAR_LABEL_SAP_PDF_ENABLED || '').toLowerCase() !== 'true') {
       throw httpError(503, 'The SAP label PDF is switched off on this server until it has been proven. Use the 4x6 labels instead.');
     }
     await this.assertAvailable();
-    const plants = await this.authorizedPlants(mblnr, mjahr, allowedPlants);
+    await this.authorizedPlants(mblnr, mjahr, allowedPlants);
 
-    const output = resolveOutput ? await resolveOutput(plants) : { formName: null, labelSize: null };
-    const params = { IV_MBLNR: mblnr, IV_MJAHR: mjahr, IV_TEXT: text };
-    if (output.formName) {
-      await this.assertAcceptsForm(output.formName);
-      params.IV_FORM = output.formName;
-    }
-    const res = await this.rfc.call(FUNCTION_NAME, params);
+    const res = await this.rfc.call(FUNCTION_NAME, { IV_MBLNR: mblnr, IV_MJAHR: mjahr, IV_TEXT: text });
     assertResultOk(res, mblnr, mjahr);
     const pdf = Buffer.isBuffer(res.EV_PDF) ? res.EV_PDF : Buffer.from(res.EV_PDF || '');
     if (pdf.length < 5 || pdf.subarray(0, 5).toString('latin1') !== '%PDF-') {
@@ -126,7 +100,6 @@ class QuarantineLabelAdapter {
       MaterialDocumentYear: mjahr,
       LabelCount: Number(res.EV_LABEL_COUNT) || 0,
       FileName: `QuarantineLabels_${mblnr}_${mjahr}.pdf`,
-      LabelSize: output.labelSize,
       PdfBase64: pdf.toString('base64'),
     };
   }

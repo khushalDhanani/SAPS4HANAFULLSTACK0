@@ -11,13 +11,6 @@ service QuarantineLabelService @(path: '/odata/v4/quarantine-label') {
         MaterialDocumentYear : String(4);
         LabelCount           : Integer;
         FileName             : String(80);
-        // Configured label size of the document's plant ('4x6'), null when none is configured
-        LabelSize            : String(10);
-        // First page size of the PDF in points (1/72 in), null when unreadable
-        PageWidthPt          : Double;
-        PageHeightPt         : Double;
-        // null: no size configured; false: the PDF does not have the configured size
-        PageSizeOk           : Boolean;
         // The SAP-rendered PDF, base64-encoded
         PdfBase64            : LargeString;
     }
@@ -50,8 +43,6 @@ service QuarantineLabelService @(path: '/odata/v4/quarantine-label') {
     type LabelRows {
         MaterialDocument     : String(10);
         MaterialDocumentYear : String(4);
-        // Configured label size of the document's plant; null = the app's default size
-        LabelSize            : String(10);
         Rows                 : many LabelRow;
     }
 

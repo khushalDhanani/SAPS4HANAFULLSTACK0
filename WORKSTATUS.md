@@ -170,6 +170,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 14:15 IST — Remove the unused quarantine-label per-plant form / size code — PARTIAL (no live SAP check), not committed
+
+- **REQUEST / SCOPE:** user approved the removal plan ("Take next"). Reachability: `srv/wm/quarantine-label/service.js` never passed `resolveOutput` (settings store deleted 2026-11-03), so the form name and label size were always empty; the 4x6 label is the browser label only (user decision 2026-12-11). Behaviour for users is unchanged.
+- **CHANGED:**
+  - Server: `QuarantineLabelAdapter.js` (removed `resolveOutput`, `assertAcceptsForm`, the `IV_FORM` branch, `LabelSize` in both results); `service.js` returns the adapter result directly; `service.cds` drops `LabelSize`, `PageWidthPt`, `PageHeightPt`, `PageSizeOk`; deleted `srv/wm/quarantine-label/labelOutput.js`.
+  - UI: `QuarantineLabelPreviewManager.js` (no page-size warning; 4x6 always `DEFAULT_SIZE`), `QuarantineLabelActionCoordinator.js` (no mixed-size check), `QuarantineLabelService.js` JSDoc; i18n keys `qlPageSizeMismatch`, `qlPageSizeUnknown`, `qlMixedSizes` removed from both files.
+  - Docs: `docs/abap/zmm_af_017_4x6-spec.md` banner says section 7 code was removed.
+  - Not touched: handling-unit label sizes (separate feature), the ABAP draft with `IV_FORM` and its tool test.
+- **TEST DECISION:** TEST UPDATED — deleted `test/unit/wm/quarantineLabelOutput.test.js`; `quarantineLabelAdapter.test.js` (form cases replaced by "never sends IV_FORM"; `labelRows` has no `LabelSize`); `labelSapForbiddenPreservation.test.js`; `quarantineLabelsController.test.js` (no size warning; always 4x6; mixed-size case removed); `verifyQuarantineLabels.e2e.js` (size-warning case and `LabelSize` mocks removed).
+- **EXECUTED:** `npx jest test/unit/wm` → 485/485; full `npx jest` → 4319 passed, 13 skipped, 0 failed (330 suites); `npx cds compile srv` OK; ESLint on changed server/test files → exit 0; `ui5lint` → no findings; `node test/e2e/runAllE2E.js --sap-free --only=verifyQuarantineLabels` → 6/6 PASS; `git diff --check` clean. E2E matrix row unchanged (route unchanged).
+- **ALSO EXECUTED:** `npx jest --coverage --runInBand` → 330 suites passed, no coverage threshold failure reported.
+- **NOT VERIFIED:** no SAP call.
+
 ### 2026-12-11 13:45 IST — ADR-0002: two escalated items decided by the user — docs only, not committed
 
 - **REQUEST / SCOPE:** user said "Next"; the next open items were the escalations from the egm resolve report. Answers (AskUserQuestion): no maximum age for the SAP user-directory copy (risk accepted); live PFCG + XSUAA was not chosen because it cannot express plant/warehouse row scope or four-eyes approval.

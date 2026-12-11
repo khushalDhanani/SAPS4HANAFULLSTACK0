@@ -12,7 +12,7 @@ sap.ui.define([
          *
          * @param {{materialDocument: string, year: string, text: string}} oInput
          * @returns {Promise<{MaterialDocument: string, MaterialDocumentYear: string, LabelCount: number, FileName: string,
-         *     LabelSize: ?string, PageWidthPt: ?number, PageHeightPt: ?number, PageSizeOk: ?boolean, PdfBase64: string}>}
+         *     PdfBase64: string}>}
          */
         generateLabels: function (oInput) {
             return ODataClient.post(SERVICE_BASE + "/generateLabels", {
@@ -26,7 +26,7 @@ sap.ui.define([
          * Label rows for the app's own 4 x 6 label (read only in SAP).
          *
          * @param {{materialDocument: string, year: string, text: string}} oInput
-         * @returns {Promise<{MaterialDocument: string, MaterialDocumentYear: string, LabelSize: ?string, Rows: object[]}>}
+         * @returns {Promise<{MaterialDocument: string, MaterialDocumentYear: string, Rows: object[]}>}
          */
         labelRows: function (oInput) {
             return ODataClient.post(SERVICE_BASE + "/labelRows", {

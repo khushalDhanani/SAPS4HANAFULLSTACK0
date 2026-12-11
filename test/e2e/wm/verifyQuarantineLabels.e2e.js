@@ -88,28 +88,10 @@ const CASES = [
         }
     },
     {
-        name: 'A PDF that is not the configured 4x6 size shows a warning but stays printable (mocked)',
-        respond: (route) => route.fulfill(json(200, {
-            MaterialDocument: '9900000001', MaterialDocumentYear: '2026', LabelCount: 1, FileName: 'QuarantineLabels_DEMO.pdf',
-            LabelSize: '4x6', PageWidthPt: 595.28, PageHeightPt: 841.89, PageSizeOk: false, PdfBase64: PDF_B64
-        })),
-        run: async (s) => {
-            await fill(s.page, '9900000001', '2026');
-            await s.page.click('[id$="--qlPreview"]');
-            await s.settle();
-            const st = await state(s.page);
-            const errs = [];
-            if (st.messageType !== 'Warning') errs.push(`message type ${st.messageType}`);
-            if (!/595\.28 x 841\.89 pt/.test(st.message) || !/4x6/.test(st.message)) errs.push(`message "${st.message}"`);
-            if (!st.pdfShown || !st.actionsShown) errs.push('preview/print not shown with the size warning');
-            return errs;
-        }
-    },
-    {
         name: 'App-drawn 4x6 labels: SAP rows (mocked, DEMO) become a 288 x 432 pt PDF; Print sends an exact 4x6 page',
         respond: (route) => route.fulfill(/labelRows$/.test(route.request().url())
             ? json(200, {
-                MaterialDocument: '9900000001', MaterialDocumentYear: '2026', LabelSize: null,
+                MaterialDocument: '9900000001', MaterialDocumentYear: '2026',
                 Rows: [1, 2].map((n) => ({
                     Material: 'DEMO-MAT-1', MaterialDescription: 'DEMO MATERIAL', MaterialDocument: '9900000001', PostingDate: '2026-10-27', Batch: 'DEMO-BATCH-01',
                     SupplierBatch: 'DEMO-SB-01', SupplierName: 'DEMO SUPPLIER', BatchCharacteristics: 'DEMO-CHAR', ManufacturingDate: '2026-10-01',
@@ -172,7 +154,7 @@ const CASES = [
             }
             if (/labelRows$/.test(url)) {
                 const doc = route.request().postDataJSON().MaterialDocument;
-                return route.fulfill(json(200, { MaterialDocument: doc, MaterialDocumentYear: '2026', LabelSize: null, Rows: [1, 2].map((n) => ({
+                return route.fulfill(json(200, { MaterialDocument: doc, MaterialDocumentYear: '2026', Rows: [1, 2].map((n) => ({
                     Material: 'DEMO-MAT-1', MaterialDescription: 'DEMO MATERIAL', MaterialDocument: doc, PostingDate: '2026-10-27', Batch: 'DEMOB1', SupplierBatch: 'DEMO-SB',
                     SupplierName: 'DEMO SUPPLIER', BatchCharacteristics: 'DEMO', ManufacturingDate: '2026-10-01', DateKind: 'EXPIRY', DateValue: '2027-04-01',
                     // 10 significant digits like a real SAP storage unit: the longest barcode the default vertical label fits

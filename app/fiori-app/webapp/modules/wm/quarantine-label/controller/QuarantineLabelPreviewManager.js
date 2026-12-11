@@ -105,10 +105,8 @@
                     oVm.setProperty("/pdfUrl", toObjectUrl(oResult.PdfBase64));
                     oVm.setProperty("/fileName", oResult.FileName || "QuarantineLabels.pdf");
                     oVm.setProperty("/labelCount", oResult.LabelCount || 0);
-                    var sReady = that.getText("qlReady", [oResult.LabelCount || 0], "{0} label(s) ready.");
-                    var sSizeWarning = that._pageSizeWarning(oResult);
-                    oVm.setProperty("/message", sSizeWarning ? sReady + " " + sSizeWarning : sReady);
-                    oVm.setProperty("/messageType", sSizeWarning ? "Warning" : "Success");
+                    oVm.setProperty("/message", that.getText("qlReady", [oResult.LabelCount || 0], "{0} label(s) ready."));
+                    oVm.setProperty("/messageType", "Success");
                 }).catch(function (oError) {
                     if (iRequest !== that._iRequest) {
                         return;
@@ -162,7 +160,7 @@
                     var mTexts = that._labelTexts();
                     var aLabels = ZquarLabelRows.toLabels(oResult.Rows, mTexts, AuthService.getCurrentUserName(that.getOwnerComponent()));
                     var sVariant = oVm.getProperty("/variant") || "vertical";
-                    var oOpts = { size: oResult.LabelSize || ZquarLabelLayout.DEFAULT_SIZE, variant: sVariant };
+                    var oOpts = { size: ZquarLabelLayout.DEFAULT_SIZE, variant: sVariant };
                     return ZquarLabelPdf.toBlob(aLabels, mTexts, oOpts)
                         .then(function (oPdf) {
                             if (iRequest !== that._iRequest) {
@@ -190,17 +188,6 @@
                         oVm.setProperty("/busy", false);
                     }
                 });
-            },
-
-            /** The server decides whether the size matches (PageSizeOk); this only words the warning. */
-            _pageSizeWarning: function (oResult) {
-                if (oResult.PageSizeOk !== false) {
-                    return "";
-                }
-                if (oResult.PageWidthPt === null || oResult.PageWidthPt === undefined) {
-                    return this.getText("qlPageSizeUnknown", [oResult.LabelSize]);
-                }
-                return this.getText("qlPageSizeMismatch", [oResult.PageWidthPt, oResult.PageHeightPt, oResult.LabelSize]);
             },
 
             _setState: function (sPrefix, sErrorKey) {

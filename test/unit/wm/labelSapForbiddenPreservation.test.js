@@ -45,7 +45,6 @@ describe('WM SAP_FORBIDDEN preservation & UI 403 SAP_FORBIDDEN vs CAP RBAC disti
 
     const quar = new QuarantineLabelAdapter(deniedRfc);
     await expect(quar.assertAvailable()).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN', sapOrigin: true });
-    await expect(quar.assertAcceptsForm('ZFORM')).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN', sapOrigin: true });
   });
 
   test('non-authorization TFDIR transport failures still answer 503', async () => {

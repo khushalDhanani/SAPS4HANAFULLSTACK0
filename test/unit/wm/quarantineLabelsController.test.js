@@ -92,18 +92,11 @@ describe('QuarantineLabels controller', () => {
         expect(d.busy).toBe(false);
     });
 
-    it.each([
-        [{ PageSizeOk: true, LabelSize: '4x6', PageWidthPt: 288, PageHeightPt: 432 }, 'Success', '2 label(s) ready.'],
-        [{ PageSizeOk: null, LabelSize: null, PageWidthPt: 595.28, PageHeightPt: 841.89 }, 'Success', '2 label(s) ready.'],
-        [{ PageSizeOk: false, LabelSize: '4x6', PageWidthPt: 595.28, PageHeightPt: 841.89 }, 'Warning', '2 label(s) ready. qlPageSizeMismatch'],
-        [{ PageSizeOk: false, LabelSize: '4x6', PageWidthPt: null, PageHeightPt: null }, 'Warning', '2 label(s) ready. qlPageSizeUnknown']
-    ])('page size %p -> %s', async (size, type, message) => {
-        Service.generateLabels.mockResolvedValue({ ...ok, ...size });
+    it('shows the SAP PDF with a success message and no page-size check', async () => {
+        Service.generateLabels.mockResolvedValue({ ...ok, PageSizeOk: false, LabelSize: '4x6', PageWidthPt: 595.28, PageHeightPt: 841.89 });
         const { s, d } = subject();
         await s.onPreview();
-        expect(d.messageType).toBe(type);
-        expect(d.message).toBe(message);
-        expect(d.pdfUrl).toBe('blob:pdf-1'); // the PDF is still shown; the warning does not block printing
+        expect([d.messageType, d.message, d.pdfUrl]).toEqual(['Success', '2 label(s) ready.', 'blob:pdf-1']);
     });
 
     it('rejects a success answer without PDF content', async () => {
@@ -132,13 +125,12 @@ describe('QuarantineLabels controller', () => {
             expect(d.message).toBe('ql4x6Ready');
             expect(Service.generateLabels).not.toHaveBeenCalled(); // the SAP PDF action is separate
         });
-        it('uses the configured label size of the plant', async () => {
-            // 4x5 differs from the stubbed Layout.DEFAULT_SIZE (4x6), so ignoring the plant size would fail here.
+        it('always draws the default 4x6 size, whatever size field an answer carries', async () => {
             Service.labelRows.mockResolvedValue({ ...rows, LabelSize: '4x5' });
             Pdf.toBlob.mockResolvedValue({ blob: {}, warnings: [] });
             const { s } = subject();
             await s.on4x6Labels();
-            expect(Pdf.toBlob.mock.calls[0][2]).toEqual({ size: '4x5', variant: 'vertical' });
+            expect(Pdf.toBlob.mock.calls[0][2]).toEqual({ size: '4x6', variant: 'vertical' });
         });
         it('passes selected variant (top header) to Pdf.toBlob', async () => {
             Service.labelRows.mockResolvedValue(rows);
@@ -349,13 +341,7 @@ describe('QuarantineLabels controller: goods-receipt list', () => {
             expect([d.message, d.messageType]).toEqual(['qlDocFailed|5000000002|2026|No quarantine label rows.', 'Error']);
             expect(MessageBox.error).toHaveBeenCalledWith('qlDocFailed|5000000002|2026|No quarantine label rows.');
         });
-        it('different label sizes are refused; more than 20 documents are refused before any read', async () => {
-            Service.labelRows.mockResolvedValueOnce({ Rows: [{ StorageUnit: 'S1' }], LabelSize: '4x6' })
-                .mockResolvedValueOnce({ Rows: [{ StorageUnit: 'S2' }], LabelSize: '4x5' });
-            const { s, d } = listSubject({ selected: [DOC1, DOC2] });
-            await run(s, () => s.onDownloadSelected());
-            expect(d.message).toBe('qlMixedSizes');
-            Service.labelRows.mockClear();
+        it('more than 20 documents are refused before any read', async () => {
             const many = listSubject({ selected: Array.from({ length: 21 }, (_, i) => ({ ...DOC1, MaterialDocument: String(i) })) });
             await run(many.s, () => many.s.onDownloadSelected());
             expect(Service.labelRows).not.toHaveBeenCalled();

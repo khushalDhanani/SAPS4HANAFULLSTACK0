@@ -97,13 +97,11 @@
             _buildLabels: function (aDocs, sText) {
                 var that = this;
                 var aRows = [];
-                var aSizes = [];
                 return aDocs.reduce(function (p, d) {
                     return p.then(function () {
                         return QuarantineLabelService.labelRows({ materialDocument: d.MaterialDocument, year: d.MaterialDocumentYear, text: sText })
                             .then(function (oResult) {
                                 aRows = aRows.concat((oResult && oResult.Rows) || []);
-                                aSizes.push((oResult && oResult.LabelSize) || ZquarLabelLayout.DEFAULT_SIZE);
                             }, function (oError) {
                                 throw new Error(that.getText("qlDocFailed", [d.MaterialDocument, d.MaterialDocumentYear, (oError && oError.message) || ""]));
                             });
@@ -112,12 +110,9 @@
                     if (!aRows.length) {
                         throw new Error(that.getText("qlNoLabelRows"));
                     }
-                    if (aSizes.some(function (s) { return s !== aSizes[0]; })) {
-                        throw new Error(that.getText("qlMixedSizes"));
-                    }
                     var mTexts = that._labelTexts();
                     var sVariant = that.getModel("qlView").getProperty("/variant") || "vertical";
-                    return { labels: ZquarLabelRows.toLabels(aRows, mTexts, AuthService.getCurrentUserName(that.getOwnerComponent())), texts: mTexts, opts: { size: aSizes[0], variant: sVariant } };
+                    return { labels: ZquarLabelRows.toLabels(aRows, mTexts, AuthService.getCurrentUserName(that.getOwnerComponent())), texts: mTexts, opts: { size: ZquarLabelLayout.DEFAULT_SIZE, variant: sVariant } };
                 });
             },
 
