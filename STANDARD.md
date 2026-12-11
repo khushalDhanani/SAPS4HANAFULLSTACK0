@@ -1,6 +1,6 @@
 # SAPUI5 & Full-Stack Engineering Standards
 
-This document defines the mandatory UI and integration standards for all SAP Fiori / SAPUI5 screens, dialogs, and CAP services in this repository.
+This document defines the **mandatory project-wide** UI and integration standards for **every module** (`MM`, `SD`, `LE`, `WM`, `PM`, `Admin`) — all SAP Fiori / SAPUI5 screens, dialogs, CAP services, and S/4HANA adapters in this repository.
 
 ## 1. SAPUI5 Form & Value Help / Suggestion Standard
 
@@ -31,3 +31,9 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 
 - **Never show a bare SAP code alone in a form.** Whenever an SAP code/key is selected, typed, or pre-filled (Plant, Equipment, Functional Location, Notification Type, Order Type, Priority, Work Center, Material, Cost Center, etc.), the form **MUST** display its verified SAP name/description (for example via an `<ObjectStatus state="Information">` below the `<Input>`, e.g., `1120 — Plant Name`, `10002347 — 011RT042`).
 - **Pre-fill handoffs** (e.g., from Installed Equipment → Create Notification or Notification → Create Order) must carry both the SAP code and its display name/description so the target form shows the full context immediately.
+
+## 5. No Assumptions — Verify Every SAP Contract First
+
+- **Never guess or hardcode** SAP status texts, BAPI parameters, OData entity/field names, object links, or configuration values.
+- Always verify against live SAP `$metadata`, `RFC_GET_FUNCTION_INTERFACE`, or `RFC_READ_TABLE` (READ-ONLY) before implementing any integration or UI label (for example, `TJ02T`/`TJ30T` for statuses, `T399X` for order-type scheduling, `TDWO` for DMS object links).
+- Never claim a flow works until it is verified end-to-end without hidden fallbacks.
