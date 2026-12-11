@@ -231,6 +231,28 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         statusText         : String(40);
     };
 
+    type InstalledEquipmentItem {
+        equipment              : String(40);
+        description            : String(80);
+        plant                  : String(4);
+        functionalLocation     : String(40);
+        functionalLocationName : String(80);
+    };
+
+    type InstalledEquipmentListResult {
+        totalCount         : Integer;
+        items              : array of InstalledEquipmentItem;
+        scopeFilteredCount : Integer;
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function listInstalledEquipment(
+        plant       : String(4),
+        searchQuery : String(100),
+        top         : Integer,
+        skip        : Integer
+    ) returns InstalledEquipmentListResult;
+
     @(requires: ['MaintenanceUser', 'Admin'])
     action setInProcess(notificationNumber : String(12)) returns NotificationLifecycleResult;
 

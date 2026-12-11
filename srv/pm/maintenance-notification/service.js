@@ -238,6 +238,15 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
             }
         });
 
+        this.on('listInstalledEquipment', async (req) => {
+            try {
+                return await adapter.listInstalledEquipment(req.data || {});
+            } catch (err) {
+                throwIfTextMustShow(err);
+                return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to list installed equipment' });
+            }
+        });
+
         this.on('setInProcess', async (req) => {
             try {
                 return await adapter.setInProcess(req.data && req.data.notificationNumber);

@@ -168,6 +168,10 @@ sap.ui.define([
                 this.getOwnerComponent().getRouter().navTo("createMaintenanceNotification");
             },
 
+            onOpenInstalledEquipment: function () {
+                this.getOwnerComponent().getRouter().navTo("installedEquipment");
+            },
+
             onSearch: function () {
                 this._loadData({ skip: 0, append: false });
             },

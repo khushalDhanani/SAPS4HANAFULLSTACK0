@@ -332,6 +332,11 @@
           "target": "TargetCreateMaintenanceNotification"
         },
         {
+          "name": "installedEquipment",
+          "pattern": "pm/installed-equipment",
+          "target": "TargetInstalledEquipment"
+        },
+        {
           "name": "roleRights",
           "pattern": "admin/role-rights",
           "target": "TargetRoleRights"
@@ -459,6 +464,11 @@
         "TargetCreateMaintenanceNotification": {
           "id": "createMaintenanceNotification",
           "name": "CreateMaintenanceNotification",
+          "path": "saps4hana.fiori.modules.pm.maintenance-notification.view"
+        },
+        "TargetInstalledEquipment": {
+          "id": "installedEquipment",
+          "name": "InstalledEquipment",
           "path": "saps4hana.fiori.modules.pm.maintenance-notification.view"
         },
         "TargetRoleRights": {

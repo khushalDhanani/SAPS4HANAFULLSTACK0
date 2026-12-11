@@ -25,7 +25,7 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': '1e2cec6601c2125cb1f70a1d674426a7b4585a94deb250a5a0f0f43ff3e27caf',
-  'srv/auth/permissions.json': '301075db2ee9cac27257533df19b539ae0328a676e317dafd5305b361322ffa1',
+  'srv/auth/permissions.json': '1b7070e4424c9479e7bb678070e348bf81fdd5ac40f70aab99d3a74067fd4aee',
   'srv/auth/permissions.js': '2f4e8f7b6f23500a0c334a3381413f4f1c3f29b9c028d28d55fd8c8543100940',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',

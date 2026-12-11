@@ -447,6 +447,49 @@ class MaintenanceNotificationAdapter {
     }
 
     /**
+     * Lists actually installed SAP Equipment (SuperiorTechnicalObjectLabel != '')
+     * via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject (READ-ONLY).
+     */
+    async listInstalledEquipment(params = {}) {
+        const top = Math.max(1, Math.min(parseInt(params.top, 10) || 25, 200));
+        const skip = Math.max(0, parseInt(params.skip, 10) || 0);
+        const plant = String(params.plant || '').trim().toUpperCase();
+        const q = String(params.searchQuery || '').trim();
+
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_EQUI' and SuperiorTechnicalObjectLabel ne ''";
+        if (plant) {
+            const safePlant = odataString(plant);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
+        if (q) {
+            const safe = odataString(q);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},Equipment) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},SuperiorTechnicalObjectLabel))`;
+        }
+        const select = [
+            'Equipment', 'TechnicalObjectLabel', 'TechnicalObjectDescription',
+            'MaintenancePlant', 'MaintenancePlanningPlant',
+            'SuperiorTechnicalObjectLabel', 'SuperiorTechnicalObjectName', 'SuperiorObjIsEquipOrFuncnlLoc'
+        ].join(',');
+        const url = `${TECH_OBJECT_VH_URL}?$filter=${encodeURIComponent(filter)}&$select=${select}&$top=${top}&$skip=${skip}&$inlinecount=allpages&$format=json`;
+        const res = await this._http.get(url);
+        const d = res?.data?.d || {};
+        const totalCount = d.__count !== undefined ? parseInt(d.__count, 10) : (d.results || []).length;
+        const items = (d.results || []).map((r) => {
+            const rawEq = String(r.TechnicalObjectLabel || r.Equipment || '').trim();
+            const equipment = /^\d+$/.test(rawEq) ? (rawEq.replace(/^0+/, '') || '0') : rawEq;
+            return {
+                equipment,
+                description: String(r.TechnicalObjectDescription || '').trim(),
+                plant: String(r.MaintenancePlant || r.MaintenancePlanningPlant || '').trim(),
+                functionalLocation: String(r.SuperiorTechnicalObjectLabel || '').trim(),
+                functionalLocationName: String(r.SuperiorTechnicalObjectName || '').trim()
+            };
+        }).filter((r) => r.equipment);
+
+        return { totalCount, items };
+    }
+
+    /**
      * Searches SAP Users (READ-ONLY) via BAPI_USER_GETLIST (cached, client-side filtered).
      *
      * @param {string} [query]

@@ -60,6 +60,8 @@ sap.ui.define([], function () {
                     this._updateShell("createMaintenanceNotification");
                 } else if (sHash.indexOf("pm/maintenance-notifications") === 0) {
                     this._updateShell("maintenanceNotifications");
+                } else if (sHash.indexOf("pm/installed-equipment") === 0) {
+                    this._updateShell("installedEquipment");
                 } else if (sHash.indexOf("admin/role-rights") === 0) {
                     this._updateShell("roleRights");
                 }
@@ -180,6 +182,10 @@ sap.ui.define([], function () {
                         break;
                     case "createMaintenanceNotification":
                         sTitle = oBundle ? oBundle.getText("createMaintNotifTitle") : "Create Maintenance Notification";
+                        bShowNav = true;
+                        break;
+                    case "installedEquipment":
+                        sTitle = "Installed Equipment";
                         bShowNav = true;
                         break;
                     case "roleRights":

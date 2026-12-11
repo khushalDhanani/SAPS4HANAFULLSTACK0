@@ -160,6 +160,19 @@ sap.ui.define([
                 oModel.setProperty("/form/malfunctionStartTime", localTimeNow());
             }
 
+            try {
+                if (typeof window !== "undefined" && window.sessionStorage) {
+                    var sPrefill = window.sessionStorage.getItem("pmPrefillNotifEquip");
+                    if (sPrefill) {
+                        window.sessionStorage.removeItem("pmPrefillNotifEquip");
+                        var oPrefill = JSON.parse(sPrefill);
+                        if (oPrefill.plant) { oModel.setProperty("/form/plant", oPrefill.plant); }
+                        if (oPrefill.equipment) { oModel.setProperty("/form/equipment", oPrefill.equipment); }
+                        if (oPrefill.functionalLocation) { oModel.setProperty("/form/functionalLocation", oPrefill.functionalLocation); }
+                    }
+                }
+            } catch (_e) { /* ignore storage errors */ }
+
             var sUser = this._getLoggedInUsername();
             if (sUser && !oModel.getProperty("/form/reportedBy")) {
                 oModel.setProperty("/form/reportedBy", sUser);
@@ -572,7 +585,7 @@ sap.ui.define([
                 clearStateProp: "/validation/techObjState",
                 pickValue: function (r) { return r.code || ""; },
                 formatDesc: function (r) {
-                    return r.functionalLocation ? (r.name + " · FL: " + r.functionalLocation) : (r.name || "");
+                    return r.functionalLocation ? (r.name + " · Installed at FL: " + r.functionalLocation) : (r.name ? (r.name + " · Not installed") : "Not installed");
                 },
                 onConfirmRow: function (r) { that._applyEquipmentSelection(r); }
             });

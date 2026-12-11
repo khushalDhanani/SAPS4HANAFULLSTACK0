@@ -73,6 +73,13 @@
                                 text="{= ${pmMaintNotifsView>/filteredCount} !== null ? ${i18n>maintNotifsTitle} + ' (' + ${pmMaintNotifsView>/filteredCountDisplay} + ')' : ${i18n>maintNotifsTitle} }"
                                 level="H4" />
                             <ToolbarSpacer />
+                            <Button
+                                id="pmMaintNotifsInstalledEquipBtn"
+                                text="Installed Equipment"
+                                icon="sap-icon://machine"
+                                type="Default"
+                                visible="{auth>/route/installedEquipment}"
+                                press=".onOpenInstalledEquipment" />
                             <SearchField
                                 id="pmMaintNotifsSearch"
                                 width="12rem"
