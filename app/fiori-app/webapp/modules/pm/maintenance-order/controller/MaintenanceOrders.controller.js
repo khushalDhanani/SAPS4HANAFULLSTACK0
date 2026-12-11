@@ -280,7 +280,10 @@ sap.ui.define([
             },
             onSelectFilterPlant: function (oEvent) {
                 var oItem = oEvent.getParameter("selectedItem");
-                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/plant", oItem.getKey()); }
+                if (oItem) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/plant", oItem.getKey());
+                    this._loadData({ skip: 0, append: false });
+                }
             },
             onValueHelpFilterPlant: function () {
                 var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
@@ -288,18 +291,23 @@ sap.ui.define([
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     this._openSelectDialog("Filter by Plant", aList, function (oSel) {
                         this.getView().getModel("pmMaintOrdersView").setProperty("/filters/plant", oSel.code);
+                        this._loadData({ skip: 0, append: false });
                     }.bind(this), fnSearch);
                 }.bind(this));
             },
 
             onSelectFilterOrderType: function (oEvent) {
                 var oItem = oEvent.getParameter("selectedItem");
-                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/orderType", oItem.getKey()); }
+                if (oItem) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/orderType", oItem.getKey());
+                    this._loadData({ skip: 0, append: false });
+                }
             },
             onValueHelpFilterOrderType: function () {
                 var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/orderTypes") || [];
                 this._openSelectDialog("Filter by Order Type", aList, function (oSel) {
                     this.getView().getModel("pmMaintOrdersView").setProperty("/filters/orderType", oSel.code);
+                    this._loadData({ skip: 0, append: false });
                 }.bind(this));
             },
 
@@ -312,7 +320,10 @@ sap.ui.define([
             },
             onSelectFilterWorkCenter: function (oEvent) {
                 var oItem = oEvent.getParameter("selectedItem");
-                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/mainWorkCenter", oItem.getKey()); }
+                if (oItem) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/mainWorkCenter", oItem.getKey());
+                    this._loadData({ skip: 0, append: false });
+                }
             },
             onValueHelpFilterWorkCenter: function () {
                 var sPlant = this.getView().getModel("pmMaintOrdersView").getProperty("/filters/plant") || "";
@@ -321,18 +332,23 @@ sap.ui.define([
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     this._openSelectDialog("Filter by Work Center", aList, function (oSel) {
                         this.getView().getModel("pmMaintOrdersView").setProperty("/filters/mainWorkCenter", oSel.code);
+                        this._loadData({ skip: 0, append: false });
                     }.bind(this), fnSearch);
                 }.bind(this));
             },
 
             onSelectFilterPriority: function (oEvent) {
                 var oItem = oEvent.getParameter("selectedItem");
-                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oItem.getKey()); }
+                if (oItem) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oItem.getKey());
+                    this._loadData({ skip: 0, append: false });
+                }
             },
             onValueHelpFilterPriority: function () {
                 var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/priorities") || [];
                 this._openSelectDialog("Filter by Priority", aList, function (oSel) {
                     this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oSel.code);
+                    this._loadData({ skip: 0, append: false });
                 }.bind(this));
             },
 

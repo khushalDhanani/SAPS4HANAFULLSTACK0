@@ -54,6 +54,7 @@
                             showSuggestion="true"
                             filterSuggests="false"
                             startSuggestion="0"
+                            change=".onSearch"
                             suggest=".onSuggestFilterPlant"
                             suggestionItemSelected=".onSelectFilterPlant"
                             suggestionItems="{pmMaintOrdersView>/plantSuggestions}">
@@ -74,6 +75,7 @@
                             valueHelpRequest=".onValueHelpFilterOrderType"
                             showSuggestion="true"
                             startSuggestion="0"
+                            change=".onSearch"
                             suggestionItemSelected=".onSelectFilterOrderType"
                             suggestionItems="{pmMaintOrdersView>/orderTypes}">
                             <suggestionItems>
@@ -94,6 +96,7 @@
                             showSuggestion="true"
                             filterSuggests="false"
                             startSuggestion="0"
+                            change=".onSearch"
                             suggest=".onSuggestFilterWorkCenter"
                             suggestionItemSelected=".onSelectFilterWorkCenter"
                             suggestionItems="{pmMaintOrdersView>/workCenterSuggestions}">
@@ -114,6 +117,7 @@
                             valueHelpRequest=".onValueHelpFilterPriority"
                             showSuggestion="true"
                             startSuggestion="0"
+                            change=".onSearch"
                             suggestionItemSelected=".onSelectFilterPriority"
                             suggestionItems="{pmMaintOrdersView>/priorities}">
                             <suggestionItems>
