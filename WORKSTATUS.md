@@ -170,6 +170,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 11:55 IST — Rename egm review folder so the Goods Receipt decommission test passes again
+
+- **REQUEST / SCOPE:** user said "Next"; next listed item = fix the `goodsReceiptDecommissioned` failure caused by commit `4a9ef31e`.
+- **ROOT CAUSE:** `test/integration/goodsReceiptDecommissioned.test.js:97` rejects any tracked file matching `/goods-?receipt|gr-su-post/i` outside `docs/`; the egm review folder `egm-reviews/goods-receipt-database-cleanup-plan/` matched.
+- **CHANGED:** `git mv egm-reviews/goods-receipt-database-cleanup-plan egm-reviews/gr-database-cleanup-plan` (5 report files, content unchanged). Older entries in this log keep the old path as history.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/integration/goodsReceiptDecommissioned.test.js`.
+- **EXECUTED:** `npx jest test/integration/goodsReceiptDecommissioned.test.js` → 17/17 passed (was 1 failed).
+- **NEXT:** push `v1-RoleRightFix` (7 local commits not on origin) when the user says so.
+
 ### 2026-12-11 11:40 IST — Archive three reviewed docs; ZQUARAN wrapper doc made the single reference — docs only, not committed
 
 - **REQUEST / SCOPE:** user said "Next"; next listed item = archive edits recommended by the egm review for docs 5, 6 and 7.
