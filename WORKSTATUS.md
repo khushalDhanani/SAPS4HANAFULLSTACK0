@@ -170,6 +170,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 IST — egm document reviews completed (docs 6–7) — review reports only, not committed
+
+- **REQUEST / SCOPE:** `/egm:egm-review` resumed; user concluded doc 6 and doc 7 (`docs/zquaran-fiori-implementation-plan.md`) after Stage 9. All 7 docs now reviewed. Reviewed docs were not edited.
+- **CHANGED:** added `egm-reviews/sap-inquiry-service-extension-spec/` Stage 8–9 reports and `egm-reviews/zquaran-fiori-implementation-plan/` Stage 5–9 reports. No source, config, test or SAP change.
+- **EXECUTED:** READ-ONLY repository and git reads by review agents and main session; no SAP call; no tests run.
+- **KEY FINDINGS (not acted on):** doc 7 is superseded by the built `wm/quarantine-label` feature (its `mm/` paths, "unassigned" endpoints and "binary response" contradict `srv/wm/quarantine-label/service.cds:21-22,84`) — archive recommended, `docs/zquaran-pdf-wrapper.md` as the single reference; the Adobe-route proof render (wrapper §6 step 4) has no reference output, test document, caller, spool check, stop rule or matching comparison tool (`tools/check-label-pdf.py` measures the 4×6 copy only); **D-R2:** Preview calls `Z_MM_QUAR_LABEL_PDF` gated only on TFDIR `FMODE` (`QuarantineLabelAdapter.js:29-48`) while the render is not proven; no CAP-level integration test for `generateLabels`/`labelRows`; same duplicate-create defect also in `MaintenanceNotificationAdapter.js:100-155` (safe pattern: `HandlingUnitBapiWriter.js:15-42`).
+- **TEST DECISION:** TEST NOT POSSIBLE — review reports only, no behaviour change.
+- **OPEN (user decisions):** label route (is the 2026-10-27 "Adobe form authoritative" decision still valid?); fix approvals: SAP 401 (Sales Inquiry/Sales Order reads via `runRemoteService`), duplicate-create timeout (`salesDocBapi.js`, `MaintenanceNotificationAdapter.js`), D-R2 Preview switch, label P1/P2; archive edits for docs 5, 6 and 7; whether a complete ZIN inquiry create is a business requirement.
+
 ### 2026-12-10 18:16 IST — egm document reviews continued (docs 5–6) — review reports only
 
 - **REQUEST / SCOPE:** `/egm:egm-review` continued; user concluded doc 5 after Stage 9 and paused doc 6 after Stage 7; then asked to commit and push. Reviewed docs were not edited.
