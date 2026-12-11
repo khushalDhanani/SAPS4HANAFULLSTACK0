@@ -102,6 +102,10 @@ class QuarantineLabelAdapter {
 
   async generate({ MaterialDocument, MaterialDocumentYear, Text, allowedPlants, resolveOutput }) {
     const { mblnr, mjahr, text } = normalizeInput({ MaterialDocument, MaterialDocumentYear, Text });
+    // Off until the SAP render (no spool / output records) is proven: wrapper is active in SAP but untested.
+    if (String(process.env.QUAR_LABEL_SAP_PDF_ENABLED || '').toLowerCase() !== 'true') {
+      throw httpError(503, 'The SAP label PDF is switched off on this server until it has been proven. Use the 4x6 labels instead.');
+    }
     await this.assertAvailable();
     const plants = await this.authorizedPlants(mblnr, mjahr, allowedPlants);
 

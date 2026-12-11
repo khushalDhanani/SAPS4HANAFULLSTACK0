@@ -23,6 +23,28 @@ function rfcFake({ fmode = 'R', plants = ['1120'], result = { EV_RESULT: 'OK', E
 const input = { MaterialDocument: '4900050304', MaterialDocumentYear: '2026', Text: 'Hold' };
 
 describe('QuarantineLabelAdapter', () => {
+    // generate() is switched off by default; the existing cases test it switched on.
+    beforeEach(() => { process.env.QUAR_LABEL_SAP_PDF_ENABLED = 'true'; });
+    afterEach(() => { delete process.env.QUAR_LABEL_SAP_PDF_ENABLED; });
+
+    describe('SAP PDF switch', () => {
+        it.each([[undefined], ['false'], ['yes']])('QUAR_LABEL_SAP_PDF_ENABLED=%p -> 503 before any SAP call', async (value) => {
+            if (value === undefined) delete process.env.QUAR_LABEL_SAP_PDF_ENABLED;
+            else process.env.QUAR_LABEL_SAP_PDF_ENABLED = value;
+            const rfc = rfcFake();
+            await expect(new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null }))
+                .rejects.toMatchObject({ status: 503, message: expect.stringMatching(/switched off/) });
+            expect(rfc.readTable).not.toHaveBeenCalled();
+            expect(rfc.call).not.toHaveBeenCalled();
+        });
+        it('does not affect the 4x6 label rows', async () => {
+            delete process.env.QUAR_LABEL_SAP_PDF_ENABLED;
+            const adapter = new QuarantineLabelAdapter(rfcFake());
+            adapter.readLabelRows = jest.fn(async () => [{ Material: 'M1' }]);
+            await expect(adapter.labelRows({ ...input, allowedPlants: null })).resolves.toMatchObject({ Rows: [{ Material: 'M1' }] });
+        });
+    });
+
     describe('normalizeInput', () => {
         it('pads the document number and keeps year and text', () => {
             expect(normalizeInput({ MaterialDocument: ' 50304 ', MaterialDocumentYear: '2026', Text: ' Hold ' }))

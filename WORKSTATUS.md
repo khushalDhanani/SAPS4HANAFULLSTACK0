@@ -170,6 +170,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 11:00 IST — Quarantine label SAP PDF (Preview) switched off by default (D-R2) — PARTIAL, not committed
+
+- **REQUEST / SCOPE:** user said "Next", then chose "Off by default" for the Preview action. Preview / Enter called `Z_MM_QUAR_LABEL_PDF`, gated only on TFDIR `FMODE = 'R'`, while the render and its side effects (spool / output records) are not proven.
+- **CHANGED:** `srv/integration/s4hana/wm/QuarantineLabelAdapter.js` `generate()` refuses with 503 ("switched off … Use the 4x6 labels instead") before any SAP read unless `QUAR_LABEL_SAP_PDF_ENABLED=true`; `.env.example` documents the key (default false). The 4x6 browser route (`labelRows`) is unchanged. The UI already shows a 503 as a Warning (`QuarantineLabelPreviewManager.js`); no UI change.
+- **TEST DECISION:** TEST ADDED — `test/unit/wm/quarantineLabelAdapter.test.js`: unset / `false` / `yes` → 503 with no SAP call; `labelRows` unaffected; existing cases run with the switch on. Without the change: 3 failed; with it: `test/unit/wm` 504/504 pass.
+- **EXECUTED:** full `npx jest` → 4337 passed, 13 skipped, 1 failed (`goodsReceiptDecommissioned`, pre-existing, see 10:20 entry); `npx eslint` on changed files → no issues; `git diff --check` → clean.
+- **NOT VERIFIED:** browser E2E not run (`verifyQuarantineLabels.e2e.js` mocks `generateLabels`, so it does not exercise the switch); no SAP call.
+- **BEHAVIOUR CHANGE:** users who used Preview now get the warning until the switch is set on the server (`cf set-env` / server env), after the proof render.
+- **NEXT:** remaining approvals: label P1/P2, doc archives, decommission-test fix.
+
 ### 2026-12-11 10:40 IST — Create flows keep the document number when the RFC session times out during COMMIT (duplicate-create risk) — PARTIAL, not committed
 
 - **REQUEST / SCOPE:** user said "Next" after the 401 fix; next listed fix = duplicate-create defect (egm review, doc 6/7 findings).
