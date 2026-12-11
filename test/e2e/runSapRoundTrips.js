@@ -18,6 +18,7 @@ const { roundTripOrdersDue } = require('./le/roundTripOrdersDue.e2e');
 const { roundTripHandlingUnit } = require('./wm/roundTripHandlingUnit.e2e');
 const { roundTripPackingInstruction } = require('./wm/roundTripPackingInstruction.e2e');
 const { roundTripMaintenanceNotification } = require('./pm/roundTripMaintenanceNotification.e2e');
+const { roundTripMaintenanceOrder } = require('./pm/roundTripMaintenanceOrder.e2e');
 
 const SUITES = [
     { flow: 'po', name: 'Purchase order create', fn: roundTripPurchaseOrder },
@@ -29,7 +30,8 @@ const SUITES = [
     { flow: 'ordersDue', name: 'Orders due: delivery, no-ref delivery, PGI, billing', fn: roundTripOrdersDue },
     { flow: 'handlingUnit', name: 'HU create / pack / unpack / remove', fn: roundTripHandlingUnit },
     { flow: 'packingInstruction', name: 'Packing instruction create', fn: roundTripPackingInstruction },
-    { flow: 'maintenanceNotification', name: 'PM Maintenance Notification create', fn: roundTripMaintenanceNotification }
+    { flow: 'maintenanceNotification', name: 'PM Maintenance Notification create', fn: roundTripMaintenanceNotification },
+    { flow: 'maintenanceOrder', name: 'PM Maintenance Order create & detail', fn: roundTripMaintenanceOrder }
 ];
 
 /**
