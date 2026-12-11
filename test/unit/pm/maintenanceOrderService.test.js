@@ -9,15 +9,18 @@ describe('MaintenanceOrderService (CAP OData V4 integration without TCP port)', 
     let app;
     let mockList;
     let mockGetMetrics;
+    let mockCreate;
 
     beforeAll(async () => {
         mockList = jest.fn();
         mockGetMetrics = jest.fn();
+        mockCreate = jest.fn();
 
         jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter', () => {
             return class MockAdapter {
                 list(params) { return mockList(params); }
                 getMetrics() { return mockGetMetrics(); }
+                create(input) { return mockCreate(input); }
             };
         });
 
@@ -104,5 +107,57 @@ describe('MaintenanceOrderService (CAP OData V4 integration without TCP port)', 
         const res = await callApp('/odata/v4/maintenance-order/getMetrics()');
         expect(res.status).toBe(401);
         expect(mockGetMetrics).not.toHaveBeenCalled();
+    });
+
+    test('POST createOrder routes through OData V4 to adapter.create', async () => {
+        mockCreate.mockResolvedValue({
+            maintenanceOrder: '4000056001',
+            maintenanceOrderType: 'ZBDN',
+            maintenanceOrderDesc: 'Pump check'
+        });
+
+        const res = await new Promise((resolve) => {
+            const payload = JSON.stringify({
+                input: {
+                    maintenanceOrderType: 'ZBDN',
+                    maintenanceOrderDesc: 'Pump check',
+                    maintenancePlanningPlant: '1120'
+                }
+            });
+            const req = new Readable({ read() { this.push(payload); this.push(null); } });
+            req.url = '/odata/v4/maintenance-order/createOrder';
+            req.method = 'POST';
+            req.headers = {
+                authorization: viewerAuth,
+                'content-type': 'application/json',
+                'content-length': String(Buffer.byteLength(payload)),
+                accept: 'application/json'
+            };
+            req.connection = {};
+            const resObj = {
+                statusCode: 200,
+                headers: {},
+                setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
+                getHeader(k) { return this.headers[k.toLowerCase()]; },
+                removeHeader(k) { delete this.headers[k.toLowerCase()]; },
+                writeHead(code, h) { this.statusCode = code; if (h) Object.assign(this.headers, h); },
+                write() {},
+                end(chunk) {
+                    const body = chunk ? chunk.toString() : '';
+                    let json = null;
+                    try { json = JSON.parse(body); } catch (_) { /* ignore */ }
+                    resolve({ status: this.statusCode, body, json });
+                }
+            };
+            app(req, resObj, () => resolve({ status: 404, body: 'not handled', json: null }));
+        });
+
+        expect(res.status).toBe(200);
+        expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
+            maintenanceOrderType: 'ZBDN',
+            maintenanceOrderDesc: 'Pump check',
+            maintenancePlanningPlant: '1120'
+        }));
+        expect(res.json.maintenanceOrder).toBe('4000056001');
     });
 });

@@ -287,4 +287,60 @@ describe('MaintenanceOrderAdapter', () => {
             expect(result.totalCount).toBe(0);
         });
     });
+
+    // ─── adapter.create() ─────────────────────────────────────────────────────
+
+    describe('create()', () => {
+        test('throws 400 when required fields are missing', async () => {
+            await expect(adapter.create({ maintenanceOrderType: 'ZBDN' })).rejects.toThrow('Order Type, Description, and Planning Plant are required.');
+        });
+
+        test('calls BAPI_ALM_ORDER_MAINTAIN with commit:true and strips leading zeros', async () => {
+            const mockRfc = {
+                call: jest.fn().mockResolvedValue({
+                    ET_NUMBERS: [{ AUFNR_IN: '%00000000001', AUFNR_NEW: '004000056001' }],
+                    RETURN: [{ TYPE: 'S', ID: 'IWO_BAPI2', NUMBER: '112', MESSAGE: 'Saved' }]
+                })
+            };
+            const result = await adapter.create({
+                maintenanceOrderType: 'zbdn',
+                maintenanceOrderDesc: 'Pump check',
+                maintenancePlanningPlant: '1120',
+                equipment: '10002347',
+                maintPriority: '2'
+            }, { rfcClient: mockRfc });
+
+            expect(mockRfc.call).toHaveBeenCalledWith(
+                'BAPI_ALM_ORDER_MAINTAIN',
+                expect.objectContaining({
+                    IT_HEADER: [expect.objectContaining({
+                        ORDER_TYPE: 'ZBDN',
+                        PLANPLANT: '1120',
+                        PLANT: '1120',
+                        MN_WK_CTR: 'MECH',
+                        EQUIPMENT: '000000000010002347',
+                        SHORT_TEXT: 'Pump check',
+                        PRIORITY: '2'
+                    })],
+                    IT_OPERATION: [expect.objectContaining({ ACTIVITY: '0010', PLANT: '1120' })]
+                }),
+                { allowSystemCredentials: true, commit: true }
+            );
+            expect(result.maintenanceOrder).toBe('4000056001');
+        });
+
+        test('throws 400 when SAP RETURN contains error', async () => {
+            const mockRfc = {
+                call: jest.fn().mockResolvedValue({
+                    ET_NUMBERS: [],
+                    RETURN: [{ TYPE: 'E', MESSAGE: 'Invalid plant' }]
+                })
+            };
+            await expect(adapter.create({
+                maintenanceOrderType: 'ZBDN',
+                maintenanceOrderDesc: 'Pump check',
+                maintenancePlanningPlant: '9999'
+            }, { rfcClient: mockRfc })).rejects.toThrow('Invalid plant');
+        });
+    });
 });
