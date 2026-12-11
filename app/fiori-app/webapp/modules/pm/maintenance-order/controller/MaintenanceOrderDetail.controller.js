@@ -549,14 +549,18 @@ sap.ui.define([
         onOpenUploadDrawing: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
+            var aPartners = Array.isArray(oOrder.partners) ? oOrder.partners : [];
+            var oFirstPartner = aPartners[0] || null;
+            var sDefaultTag = oOrder.functionalLocationLabel || oOrder.functionalLocation || oOrder.equipment || (oOrder.maintenanceOrder ? ("TAG-" + oOrder.maintenanceOrder) : "");
+            var sDefaultSupplier = oFirstPartner ? (oFirstPartner.name || oFirstPartner.partner || "") : (oOrder.createdByUser || "");
             oModel.setProperty("/drawingForm", {
                 maintenanceOrder: oOrder.maintenanceOrder || this._orderId,
                 equipment: oOrder.equipment || "",
-                tagNumber: "",
+                tagNumber: sDefaultTag,
                 documentNumber: "",
                 revision: "A",
-                supplier: "",
-                description: "",
+                supplier: sDefaultSupplier,
+                description: oOrder.maintenanceOrderDesc || "",
                 fileName: "",
                 mimeType: "",
                 contentBase64: ""
@@ -586,6 +590,9 @@ sap.ui.define([
                 oModel.setProperty("/drawingForm/fileName", oFile.name);
                 oModel.setProperty("/drawingForm/mimeType", oFile.type || "");
                 oModel.setProperty("/drawingForm/contentBase64", String(e.target.result || ""));
+                if (!oModel.getProperty("/drawingForm/description")) {
+                    oModel.setProperty("/drawingForm/description", oFile.name);
+                }
             };
             oReader.readAsDataURL(oFile);
         },
