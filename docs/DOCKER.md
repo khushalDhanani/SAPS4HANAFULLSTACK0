@@ -46,7 +46,6 @@ The container configuration provides enterprise-grade, secure, multi-stage Docke
 | Topology | Use Case | Services | Ports | Command |
 | :--- | :--- | :--- | :--- | :--- |
 | **All-in-One Standalone** (Default) | Production / Local evaluation | `backend` (CAP + UI5 Fiori) | `4004` | `docker compose up -d` |
-| **Dual-Container BTP Emulation** | CF/BTP architecture validation | `backend` + `approuter` | `4004`, `5000` | `docker compose --profile full up -d` |
 | **Live Development** | Rapid full-stack development with watch | `backend` (with bind mounts) | `4004` | `npm run docker:dev` |
 
 ---
@@ -115,16 +114,11 @@ docker compose down
 
 ---
 
-### 3. Run with Standalone App Router (Dual-Container Stack)
+### 3. App Router (removed from this stack)
 
-To run the complete BTP dual-container architecture with SAP Application Router acting as the reverse proxy on port 5000:
-
-```bash
-docker compose --profile full up -d
-```
-
-- **App Router Entry Point**: [http://localhost:5000](http://localhost:5000)
-- **Direct CAP Service**: [http://localhost:4004](http://localhost:4004)
+The `approuter` service (`--profile approuter` / `--profile full`) was removed from `docker-compose.yml` on
+2026-12-11: BTP is frozen (ADR-0005) and self-hosted users come in through the TLS proxy. The BTP-style local
+stack in `compose.yaml` (see `docs/deployment/docker.md`) still has its own approuter.
 
 ---
 

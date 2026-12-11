@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **M1 CI image build (`2026-12-11 15:54 IST`) — PARTIAL (not yet run on GitHub), not committed:** new PR-gate job `docker-image` builds the image and runs `tools/docker/smoke-selfhosted.sh` (10 checks, no SAP, no secrets); 10/10 locally.
+- **M1 approuter service removed (`2026-12-11 15:56 IST`) — PASS, not committed:** `docker-compose.yml` now has only `backend` and `proxy` (tls); BTP files and the `compose.yaml` dev stack kept. M1 code items done; remaining M1 work is server-side.
+- **M1 CI image build (`2026-12-11 15:54 IST`) — PARTIAL (not yet run on GitHub), committed by the user as `39823626`:** new PR-gate job `docker-image` builds the image and runs `tools/docker/smoke-selfhosted.sh` (10 checks, no SAP, no secrets); 10/10 locally.
 - **M1 CSP (`2026-12-11 15:51 IST`) — PARTIAL, committed by the user as `f0f4de16`:** app sends a Content Security Policy, report-only by default with violations logged via `/csp-report`; enforce with `CSP_ENFORCE=true` (passes the SAP-free browser suites when enforced).
 - **M1 encrypted backups (`2026-12-11 15:46 IST`) — PARTIAL (drill in a container), committed by the user as `dde6a82c`:** `backup.sh` writes only age-encrypted files (public key on the server, private key kept off it); restore drill documented and passed in a Debian container.
 - **M1 graceful shutdown (`2026-12-11 15:43 IST`) — PARTIAL, committed by the user as `b8629623`:** the image starts through `cds serve` (CAP SIGTERM handler); selfhosted waits up to 35 s for running requests; compose grace 40 s. Container test: in-flight request completes on `docker stop -t 30` (old: cut, exit 143).
@@ -148,6 +149,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **M1 wrap-up (`2026-12-11 15:56 IST`):** review/commit; server steps: mount Linux RFC SDK, remove `ENABLE_DEV_TOKEN_ISSUER` from `.env`, set up encrypted backups (key off the server), run CSP report-only then enforce, sign in and open one list page per module (READ-ONLY); watch the first GitHub `docker-image` run. Next roadmap step after M1: M3 (client factory) or M2 (transaction executor), per `ARCHITECTURE_MIGRATION_ROADMAP.md`.
 - **After CI image build (`2026-12-11 15:54 IST`):** review/commit, watch the first `docker-image` run on GitHub; last M1 item: retire BTP-style Docker files (`compose.yaml`, `docker/cap/`, `docker/approuter/`, `app/router/`, compose `approuter` service) — needs the user's go.
 - **After CSP (`2026-12-11 15:51 IST`):** review/commit; run report-only on the server, then enforce; remaining M1: retire BTP-style Docker files (needs go), CI image build.
 - **After encrypted backups (`2026-12-11 15:46 IST`):** server setup (key pair off the server, `apt install age`, `/opt/sap/backup-recipients.txt`, run, drill, delete old plain backups); remaining M1: retire BTP-style Docker files (needs go), CSP, CI image build.
@@ -230,6 +232,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-11 15:56 IST — M1: removed the unused `approuter` service from the self-hosted compose file — PASS (config change, no runtime path)
+
+- **REQUEST / SCOPE:** user's explicit "go" (15:55) after the read-only inventory. The inventory showed the broad "retire the old files" would break things: `app/router/` is the `mta.yaml` `saps4hana-approuter` module (kept frozen by ADR-0005, `routerConfig.test.js`); `docker/cap/Dockerfile` is used by `compose.yaml` and `mta.yaml:25` (`rfcRuntimeDeployment.test.js`); `compose.yaml` + `docker/approuter/` are the documented local development stack (`docs/deployment/docker.md:8-60`). Those stay. Only the `approuter` service of `docker-compose.yml` was unused by self-hosted production (built from `app/router/Dockerfile`, started only with `--profile approuter`/`full`).
+- **CHANGED:** `docker-compose.yml`: `approuter` service removed; `.env.docker.example`: `ROUTER_PORT` removed (`.env.example` keeps it for `compose.yaml`); `docs/DOCKER.md`: topology row and "Run with Standalone App Router" section replaced by a note; `test/unit/tools/dockerConfig.test.js`: backend sections now cut at `proxy:` (5 places), published-ports list without the router port.
+- **TEST DECISION:** TEST UPDATED — `dockerConfig.test.js` (published ports exactly backend loopback + TLS proxy; backend-section checks unchanged in meaning).
+- **EXECUTED:** `docker compose -f docker-compose.yml --profile tls config --services` → `backend proxy`; with `docker-compose.dev.yml` → `backend`. `npx jest test/unit/tools/ test/unit/guard/` → 322/322. Full `npx jest --silent` → 333/336 suites, 4374 passed, 13 skipped, 3 failed (same pre-existing). ESLint clean; `git diff --check` clean.
+- **NOT DONE (by design, reported):** `compose.yaml`, `docker/cap/`, `docker/approuter/`, `app/router/` kept (dev stack / frozen BTP per ADR-0005). The roadmap step "retire the old files" is therefore closed as "only the unused service removed".
+- **NEXT:** user reviews/commits. M1 code items are done; open M1 work is on the server (Linux RFC SDK, `.env` cleanup, encrypted-backup setup, CSP report-only period then enforce, READ-ONLY list-page check) and the first GitHub `docker-image` run.
 
 ### 2026-12-11 15:54 IST — M1: CI builds and smoke-tests the self-hosted image (PR gate) — PARTIAL (not yet run on GitHub), not committed
 

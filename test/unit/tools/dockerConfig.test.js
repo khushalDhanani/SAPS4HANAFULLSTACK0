@@ -14,7 +14,7 @@ describe('Docker Configuration Integrity', () => {
   });
 
   test('docker-compose.yml always runs self-hosted production; .env cannot switch it (audit F-07, ADR-0005)', () => {
-    const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}approuter:/m)[0];
+    const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}proxy:/m)[0];
     expect(backend).toMatch(/^\s*- NODE_ENV=production\s*$/m);
     expect(backend).toMatch(/^\s*- CDS_ENV=selfhosted\s*$/m);
     expect(backend).not.toMatch(/NODE_ENV=\$\{/);
@@ -57,7 +57,7 @@ describe('Docker Configuration Integrity', () => {
 
   test('docker-compose.yml mounts a database directory, not the single db.sqlite file (audit S-5)', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    const backend = compose.split(/^ {2}approuter:/m)[0];
+    const backend = compose.split(/^ {2}proxy:/m)[0];
     // SQLite runs in WAL mode: a single-file mount leaves db.sqlite-wal and db.sqlite-shm inside the container.
     expect(backend).not.toMatch(/-\s*\.\/db\.sqlite\b/);
     const mount = backend.match(/^\s*-\s*\.\/data:(\/home\/node\/data)\s*$/m);
@@ -73,7 +73,7 @@ describe('Docker Configuration Integrity', () => {
     const dockerfile = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
     // node server.js has no SIGTERM handler: docker stop cut running SAP calls (exit 143)
     expect(dockerfile).toMatch(/^CMD \["node", "node_modules\/@sap\/cds\/bin\/serve\.js"\]$/m);
-    const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}approuter:/m)[0];
+    const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}proxy:/m)[0];
     const grace = Number((backend.match(/^\s*stop_grace_period:\s*(\d+)s\s*$/m) || [])[1]);
     const probe = "console.log(require('@sap/cds').env.server.force_exit_timeout)";
     const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production', CDS_ENV: 'selfhosted' } });
@@ -145,7 +145,6 @@ describe('Docker Configuration Integrity', () => {
     const published = compose.split('\n').filter((line) => /^\s*- "[^"]*:\d+"\s*$/.test(line)).map((line) => line.trim());
     expect(published).toEqual([
       '- "127.0.0.1:${PORT:-4004}:4004"',
-      '- "127.0.0.1:${ROUTER_PORT:-5000}:5000"',
       '- "${HTTPS_PORT:-443}:443"'
     ]);
     expect(compose).toMatch(/proxy:[\s\S]*profiles:\s*\n\s*- tls/);
@@ -169,14 +168,14 @@ describe('Docker Configuration Integrity', () => {
   });
   test('the standalone backend drops all Linux capabilities and cannot gain privileges (audit S-6)', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    const backend = compose.split(/^ {2}approuter:/m)[0];
+    const backend = compose.split(/^ {2}proxy:/m)[0];
     expect(backend).toMatch(/cap_drop:\s*\n\s*- ALL/);
     expect(backend).toMatch(/security_opt:\s*\n\s*- no-new-privileges:true/);
   });
 
   test('the backend writes no core dumps: it holds the SAP session passwords and their key in memory (audit F-09)', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    const backend = compose.split(/^ {2}approuter:/m)[0];
+    const backend = compose.split(/^ {2}proxy:/m)[0];
     expect(backend).toMatch(/ulimits:\s*\n\s*core:\s*\n\s*soft: 0\s*\n\s*hard: 0/);
   });
 

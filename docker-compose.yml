@@ -87,35 +87,6 @@ services:
         max-file: "3"
 
   # ----------------------------------------------------------------------------
-  # Standalone SAP App Router (Dual-Container BTP Architecture)
-  # Activated via: docker compose --profile approuter up
-  # ----------------------------------------------------------------------------
-  approuter:
-    build:
-      context: .
-      dockerfile: app/router/Dockerfile
-    image: saps4hana-approuter:latest
-    container_name: saps4hana-approuter
-    restart: unless-stopped
-    profiles:
-      - approuter
-      - full
-    ports:
-      - "127.0.0.1:${ROUTER_PORT:-5000}:5000"
-    environment:
-      - PORT=5000
-      - NODE_ENV=production
-      - destinations=[{"name":"srv-api","url":"http://backend:4004","forwardAuthToken":false},{"name":"cap-api","url":"http://backend:4004","forwardAuthToken":false}]
-    depends_on:
-      backend:
-        condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # ----------------------------------------------------------------------------
   # TLS reverse proxy: the only service published on the network
   # Activated via: docker compose --profile tls up -d
   # Needs SERVER_NAME in .env and certs/server.crt + certs/server.key on the host.
