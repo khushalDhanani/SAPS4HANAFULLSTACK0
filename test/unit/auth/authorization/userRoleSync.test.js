@@ -15,7 +15,8 @@ const {
   syncSapScopesToUserScopes,
   syncAllSapUsersAndRoles,
   readSapUserDirectoryEntry,
-  readEffectiveUserRoles
+  readEffectiveUserRoles,
+  isSapUserLifecycleBlocked
 } = require('../../../../srv/authorization/userRoleSync');
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -359,6 +360,16 @@ describe('srv/authorization/userRoleSync', () => {
     expect((await readSapUserDirectoryEntry(db, 'EXPIRED_1')).directoryStatus).toBe('EXPIRED');
     expect((await readSapUserDirectoryEntry(db, 'BATCH_SYS')).directoryStatus).toBe('NON_DIALOG');
 
+    // Audit retention fixtures (1 year, ADR-0002): only a full sync purges
+    const insertAudit = (id, occurredAt) => db.run(
+      `INSERT INTO saps4hana_authorization_AuthorizationAuditLog (id, occurredAt, channel, eventType, principalId) VALUES ('${id}', '${occurredAt}', 'admin', 'role_change', 'X')`
+    );
+    await insertAudit('aud-old', '2025-12-07T10:00:00.000Z'); // 366 days before the deletion sync
+    await insertAudit('aud-keep', '2025-12-09T10:00:00.000Z'); // 364 days before
+    const auditIds = async () => (await db.run(
+      "SELECT id FROM saps4hana_authorization_AuthorizationAuditLog WHERE id IN ('aud-old', 'aud-keep') ORDER BY id"
+    )).map((r) => r.id);
+
     // Incremental delta run with no USH02 changes within fullReconcileIntervalMs fast-skips full scan
     sapState.deltaRows = [];
     const deltaSkip = await syncAllSapUsersAndRoles({ db, reader, env, cache, sessionStore, mode: 'auto', now: new Date('2026-12-08T10:01:00Z') });
@@ -394,6 +405,7 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
     // Other users untouched (not deleted by partial delta run)
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).existsInSap).toBeTruthy();
+    expect(await auditIds()).toEqual(['aud-keep', 'aud-old']); // delta runs purge nothing
 
     // Delete DISPATCH1 from SAP & remove role on full sync -> marked DELETED + SAP_SYNC roles/scopes revoked
     sapState.users = sapState.users.filter((u) => u.username !== 'DISPATCH1');
@@ -401,6 +413,12 @@ describe('srv/authorization/userRoleSync', () => {
     expect(delSync.ok).toBe(true);
     expect((await readSapUserDirectoryEntry(db, 'DISPATCH1')).directoryStatus).toBe('DELETED');
     expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
+    // Retention: personal data cleared, row kept so the user stays blocked
+    const deletedRow = await readSapUserDirectoryEntry(db, 'DISPATCH1');
+    expect(deletedRow).toMatchObject({ fullName: '', email: '', validFrom: '', validTo: '', sapProfiles: '', capabilitiesSummary: '' });
+    expect(isSapUserLifecycleBlocked(deletedRow)).toBe(true);
+    expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).fullName).toBe('Kishan Shiyal');
+    expect(await auditIds()).toEqual(['aud-keep']);
 
     await sessionStore.clearAll();
   });

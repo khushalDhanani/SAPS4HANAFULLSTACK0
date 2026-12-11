@@ -170,6 +170,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 10:53 IST (system clock; earlier entries today used later times) — Retention rules enforced at full sync — PASS for the changed scope, not committed
+
+- **DECISION (AskUserQuestion):** keep the `SapUserDirectory` row of a user deleted in SAP and clear only its personal data. Removing the row would unblock the user (`isSapUserLifecycleBlocked(null)` returns false, `srv/authorization/userRoleSync.js:150`; sign-in checks only an existing row, `srv/auth-service.js:392`), so a user whose roles come from the IdP token ('mapped'/'hybrid') would get access again. Plan approved by the user ("Next").
+- **CHANGED:** `srv/authorization/userRoleSync.js` (`syncAllSapUsersAndRoles`, full sync only, after deleted users are revoked): one UPDATE clears `fullName`, `email`, `sapProfiles`, `capabilitiesSummary`, `validFrom`, `validTo`, `lastSapModDate`, `syncWarnings` where `existsInSap = false`; one DELETE removes `AuthorizationAuditLog` rows with `occurredAt` older than 365 days. `docs/decisions/ADR-0002-application-data-classes.md` (rule reworded, marked enforced, open item closed); `egm-reviews/goldfish_review_report.md` (retention line).
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/authorization/userRoleSync.test.js` (full sync lifecycle test): delta runs keep a 366-day-old audit row; the deletion full sync removes it and keeps a 364-day-old one; the deleted user's personal fields are empty and `isSapUserLifecycleBlocked` is still true; an active user keeps their name.
+- **EXECUTED:**
+  - `npx jest test/unit/auth/authorization/userRoleSync.test.js` → 13/13 PASS. With the code change reverted, the same suite → 1 failed (test proves the change), then restored.
+  - `npx jest --silent` → 326 suites passed, 4 failed (5 tests): `authorizationCatalogue`, `roleDefinitions`, `permissionsMatchCds`, `uiConsistency`. All four fail on the uncommitted Create Maintenance Order work (`MaintenanceOrderService.createOrder` not in the frozen permissions baseline; hard-coded texts in `CreateMaintenanceOrderDialog.fragment.xml`), not on this change. Not fixed here (out of scope).
+  - `npx eslint` on the two changed JS files → no issues. `git diff --check` → clean.
+- **NOT VERIFIED:** run against HANA (the timestamp cutoff is an ISO string, same pattern as `srv/admin/lockEventStore.js:174`); no live SAP sync run.
+- **RISK:** deleting audit rows cannot be undone; the first full sync after deployment removes every authorization audit row older than 1 year in that environment.
+- **NEXT:** commit only these files (the Maintenance Order work is separate and uncommitted); fix the 4 Maintenance Order test failures in that work.
+
 ### 2026-12-11 14:40 IST — Push; retention rules recorded in ADR-0002 — docs only, not committed
 
 - **PUSH:** `git push origin v1-RoleRightFix` (`305d394f..621c5dc2`) on the user's "Push now".

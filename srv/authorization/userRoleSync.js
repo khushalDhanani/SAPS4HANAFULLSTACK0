@@ -1563,6 +1563,19 @@ async function syncAllSapUsersAndRoles({
             sessionsEnded += await sessionStore.destroySessionsForUser(pid);
           }
         }
+
+        // Retention (ADR-0002): a deleted user's row stays as the block marker (no row = not blocked);
+        // only its personal data is cleared. Audit rows are kept for one year.
+        await runner.run(
+          cds.ql.UPDATE(`${NS}.SapUserDirectory`).set({
+            fullName: '', email: '', sapProfiles: '', capabilitiesSummary: '',
+            validFrom: '', validTo: '', lastSapModDate: '', syncWarnings: ''
+          }).where({ existsInSap: false })
+        );
+        const auditCutoff = new Date(nowDate.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
+        await runner.run(
+          cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ occurredAt: { '<': auditCutoff } })
+        );
       }
 
       const durationMs = Date.now() - startMs;
