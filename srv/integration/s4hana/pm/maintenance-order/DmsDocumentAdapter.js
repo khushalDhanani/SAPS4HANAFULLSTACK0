@@ -7,6 +7,21 @@ const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 
 const DEFAULT_DOC_TYPE = 'DRW';
 const DEFAULT_DOC_PART = '000';
+const DEFAULT_STORAGE_CAT = 'DMS_C1_ST';
+const DRAO_CHUNK_SIZE = 2550;
+
+// Verified against SAP TDWP (RFC_READ_TABLE, 2026-12-11)
+const DAPPL_BY_EXT = Object.freeze({
+    PDF: 'PDF',
+    PNG: 'PNG',
+    JPG: 'LIM',
+    JPEG: 'LIM',
+    GIF: 'GIF',
+    TIF: 'TIF',
+    TIFF: 'TIF',
+    DWG: 'ACD',
+    DXF: 'ACD'
+});
 
 function _normalizeDocNumberDisplay(val) {
     const s = String(val || '').trim();
@@ -118,6 +133,83 @@ class DmsDocumentAdapter {
             }
             throw err;
         }
+    }
+
+    /**
+     * Checks in an original binary file into SAP DMS via CVAPI_DOC_CHECKIN (PF_CONTENT_PROVIDE='TBL')
+     * so it is directly viewable inside SAP GUI (CV03N Originals).
+     */
+    async checkInOriginalFile({
+        documentType = DEFAULT_DOC_TYPE,
+        documentNumber,
+        documentPart = DEFAULT_DOC_PART,
+        documentVersion = '00',
+        fileName,
+        fileExtension = '',
+        description = '',
+        contentBase64,
+        storageCategory = DEFAULT_STORAGE_CAT
+    }) {
+        const docType = String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase().slice(0, 3);
+        const sapDocNum = _toSapDocNumber(documentNumber);
+        const docPart = String(documentPart || DEFAULT_DOC_PART).trim().slice(0, 3);
+        const docVer = String(documentVersion || '00').trim().toUpperCase().slice(0, 2);
+        const cleanBase64 = String(contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
+        const buf = Buffer.from(cleanBase64, 'base64');
+        if (!buf || buf.length === 0) {
+            throw Object.assign(new Error('Original file content is empty.'), { status: 400, $sanitize: false });
+        }
+
+        const ext = String(fileExtension || (String(fileName || '').split('.').pop() || '')).trim().toUpperCase();
+        const dappl = DAPPL_BY_EXT[ext] || 'DAT';
+        const chunks = [];
+        for (let i = 0, idx = 1; i < buf.length; i += DRAO_CHUNK_SIZE, idx++) {
+            const slice = buf.subarray(i, i + DRAO_CHUNK_SIZE);
+            chunks.push({
+                DOKAR: docType,
+                DOKNR: sapDocNum,
+                DOKVR: docVer,
+                DOKTL: docPart,
+                APPNR: '1',
+                ZAEHL: String(idx).padStart(4, '0'),
+                ORLN: String(buf.length).padStart(12, '0'),
+                ORBKL: slice.length,
+                ORBLK: slice
+            });
+        }
+
+        const rfc = this._getRfc();
+        return rfc.session(async (call) => {
+            const res = await call('CVAPI_DOC_CHECKIN', {
+                PF_DOKAR: docType,
+                PF_DOKNR: sapDocNum,
+                PF_DOKVR: docVer,
+                PF_DOKTL: docPart,
+                PF_CONTENT_PROVIDE: 'TBL',
+                PS_API_CONTROL: { COMMIT_FLAG: 'X' },
+                PT_FILES_X: [{
+                    APPNR: '00001',
+                    FILENAME: String(fileName || 'drawing').slice(0, 255),
+                    DAPPL: dappl,
+                    STORAGE_CAT: storageCategory,
+                    CHECKED_IN: 'X',
+                    ACTIVE_VERSION: 'X',
+                    DESCRIPTION: String(description || fileName || 'Drawing').slice(0, 40),
+                    UPDATEFLAG: 'I'
+                }],
+                PT_CONTENT: chunks
+            });
+            const msg = res && res.PSX_MESSAGE ? res.PSX_MESSAGE : null;
+            if (msg && ['E', 'A', 'X'].includes(String(msg.MSG_TYPE || '').toUpperCase())) {
+                await this._safeRollback(call);
+                throw Object.assign(
+                    new Error(msg.MSG_TXT || 'CVAPI_DOC_CHECKIN failed'),
+                    { status: 422, $sanitize: false }
+                );
+            }
+            await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            return { ok: true, dappl, fileSize: buf.length };
+        });
     }
 
     /**

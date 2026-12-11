@@ -135,4 +135,29 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
         const res = await adapter.createDocumentInfoRecord({ documentNumber: '' });
         expect(res.documentNumber).toBe('10000000007');
     });
+
+    test('checkInOriginalFile splits content into DRAO chunks and calls CVAPI_DOC_CHECKIN', async () => {
+        const calls = [];
+        const mockRfc = {
+            session: async (fn) => fn(async (name, params) => {
+                calls.push({ name, params });
+                return { PSX_MESSAGE: { MSG_TYPE: '', MSG_NO: '000' } };
+            })
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        const b64 = Buffer.from('hello sap dms').toString('base64');
+        const res = await adapter.checkInOriginalFile({
+            documentNumber: '10000000008',
+            fileName: 'photo.jpg',
+            fileExtension: 'JPG',
+            contentBase64: b64
+        });
+        expect(res).toEqual({ ok: true, dappl: 'LIM', fileSize: 13 });
+        expect(calls[0].name).toBe('CVAPI_DOC_CHECKIN');
+        expect(calls[0].params.PF_DOKNR).toBe('0000000000000010000000008');
+        expect(calls[0].params.PF_CONTENT_PROVIDE).toBe('TBL');
+        expect(calls[0].params.PT_FILES_X[0].DAPPL).toBe('LIM');
+        expect(calls[0].params.PT_CONTENT).toHaveLength(1);
+        expect(calls[1].name).toBe('BAPI_TRANSACTION_COMMIT');
+    });
 });

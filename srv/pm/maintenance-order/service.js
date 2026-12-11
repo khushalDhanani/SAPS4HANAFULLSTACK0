@@ -158,6 +158,16 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
                 equipment: valid.equipment
             });
+            await dmsAdapter.checkInOriginalFile({
+                documentType: dir.documentType,
+                documentNumber: dir.documentNumber,
+                documentPart: dir.documentPart,
+                documentVersion: dir.documentVersion,
+                fileName: valid.fileName,
+                fileExtension: valid.fileExtension,
+                description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
+                contentBase64: valid.contentBase64
+            });
             const resolvedDocNum = dir.documentNumber || valid.documentNumber;
             const dmsMeta = {
                 dmsDocumentType: dir.documentType,
