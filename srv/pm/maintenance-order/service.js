@@ -152,23 +152,18 @@ class MaintenanceOrderService extends cds.ApplicationService {
             const valid = validateDrawingUpload(data.input || data);
             const now = new Date().toISOString();
             const actor = req.user?.id || 'anonymous';
-            let dmsMeta = { dmsDocumentType: null, dmsDocumentPart: null, dmsDocumentVersion: null, dmsSynced: false };
-            try {
-                const dir = await dmsAdapter.createDocumentInfoRecord({
-                    documentNumber: valid.documentNumber,
-                    documentVersion: valid.revision,
-                    description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
-                    equipment: valid.equipment
-                });
-                dmsMeta = {
-                    dmsDocumentType: dir.documentType,
-                    dmsDocumentPart: dir.documentPart,
-                    dmsDocumentVersion: dir.documentVersion,
-                    dmsSynced: true
-                };
-            } catch (_dmsErr) {
-                // Non-blocking fallback when SAP DMS RFC is unavailable or DIR already exists
-            }
+            const dir = await dmsAdapter.createDocumentInfoRecord({
+                documentNumber: valid.documentNumber,
+                documentVersion: valid.revision,
+                description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
+                equipment: valid.equipment
+            });
+            const dmsMeta = {
+                dmsDocumentType: dir.documentType,
+                dmsDocumentPart: dir.documentPart,
+                dmsDocumentVersion: dir.documentVersion,
+                dmsSynced: true
+            };
             const row = {
                 ID: cds.utils.uuid(),
                 ...valid,

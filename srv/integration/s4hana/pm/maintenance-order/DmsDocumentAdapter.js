@@ -59,7 +59,7 @@ class DmsDocumentAdapter {
         }
 
         const rfc = this._getRfc();
-        return rfc.withSession(async (call) => {
+        return rfc.session(async (call) => {
             const res = await call('BAPI_DOCUMENT_CREATE2', {
                 DOCUMENTDATA: {
                     DOCUMENTTYPE: docType,
@@ -131,7 +131,7 @@ class DmsDocumentAdapter {
         statusExtern
     }) {
         const rfc = this._getRfc();
-        return rfc.withSession(async (call) => {
+        return rfc.session(async (call) => {
             const res = await call('BAPI_DOCUMENT_SETSTATUS', {
                 DOCUMENTTYPE: String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase(),
                 DOCUMENTNUMBER: String(documentNumber || '').trim().toUpperCase(),

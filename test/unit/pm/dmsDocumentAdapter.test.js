@@ -6,7 +6,7 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
     test('createDocumentInfoRecord calls BAPI_DOCUMENT_CREATE2 + BAPI_TRANSACTION_COMMIT with EQUI link', async () => {
         const calls = [];
         const mockRfc = {
-            withSession: async (fn) => fn(async (name, params) => {
+            session: async (fn) => fn(async (name, params) => {
                 calls.push({ name, params });
                 if (name === 'BAPI_DOCUMENT_CREATE2') {
                     return {
@@ -41,7 +41,7 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
     test('createDocumentInfoRecord rolls back on BAPI error', async () => {
         const calls = [];
         const mockRfc = {
-            withSession: async (fn) => fn(async (name) => {
+            session: async (fn) => fn(async (name) => {
                 calls.push(name);
                 if (name === 'BAPI_DOCUMENT_CREATE2') {
                     return { RETURN: { TYPE: 'E', MESSAGE: 'Document already exists' } };
@@ -73,7 +73,7 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
     test('setDocumentStatus calls BAPI_DOCUMENT_SETSTATUS + BAPI_TRANSACTION_COMMIT', async () => {
         const calls = [];
         const mockRfc = {
-            withSession: async (fn) => fn(async (name, params) => {
+            session: async (fn) => fn(async (name, params) => {
                 calls.push({ name, params });
                 return { RETURN: { TYPE: 'S' } };
             })
