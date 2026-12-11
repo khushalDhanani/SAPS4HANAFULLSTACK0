@@ -1,0 +1,59 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form"
+    xmlns:u="sap.ui.unified">
+    <Dialog
+        id="pmUploadDrawingDialog"
+        title="Upload Supplier Drawing"
+        contentWidth="34rem"
+        busy="{pmOrderDetail>/drawingBusy}"
+        busyIndicatorDelay="0">
+        <content>
+            <f:SimpleForm
+                editable="true"
+                layout="ResponsiveGridLayout"
+                labelSpanL="4"
+                labelSpanM="4"
+                columnsL="1"
+                columnsM="1">
+                <f:content>
+                    <Label text="Maintenance Order" />
+                    <Input value="{pmOrderDetail>/drawingForm/maintenanceOrder}" editable="false" />
+
+                    <Label text="Equipment" />
+                    <Input value="{pmOrderDetail>/drawingForm/equipment}" placeholder="Optional Equipment ID" maxLength="18" />
+
+                    <Label text="Equipment Tag Number" required="true" />
+                    <Input value="{pmOrderDetail>/drawingForm/tagNumber}" placeholder="e.g. TAG-PUMP-101" maxLength="40" />
+
+                    <Label text="Document Number" required="true" />
+                    <Input value="{pmOrderDetail>/drawingForm/documentNumber}" placeholder="e.g. DWG-2026-001" maxLength="40" />
+
+                    <Label text="Revision" required="true" />
+                    <Input value="{pmOrderDetail>/drawingForm/revision}" placeholder="e.g. A or 01" maxLength="10" />
+
+                    <Label text="Supplier" required="true" />
+                    <Input value="{pmOrderDetail>/drawingForm/supplier}" placeholder="Supplier name or code" maxLength="80" />
+
+                    <Label text="Description" />
+                    <Input value="{pmOrderDetail>/drawingForm/description}" placeholder="Drawing description" maxLength="255" />
+
+                    <Label text="Drawing File (PDF, DWG, DXF, Image)" required="true" />
+                    <u:FileUploader
+                        id="pmDrawingFileUploader"
+                        width="100%"
+                        fileType="pdf,dwg,dxf,png,jpg,jpeg,tif,tiff"
+                        placeholder="Select PDF, DWG, DXF, PNG, JPG, or TIF (max 10 MB)"
+                        change=".onDrawingFileSelected" />
+                </f:content>
+            </f:SimpleForm>
+        </content>
+        <beginButton>
+            <Button text="Upload" type="Emphasized" press=".onConfirmUploadDrawing" enabled="{= !${pmOrderDetail>/drawingBusy} }" />
+        </beginButton>
+        <endButton>
+            <Button text="Cancel" press=".onCancelUploadDrawing" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

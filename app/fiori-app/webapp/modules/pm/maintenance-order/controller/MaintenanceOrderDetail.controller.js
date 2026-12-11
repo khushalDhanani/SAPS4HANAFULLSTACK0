@@ -26,10 +26,15 @@ sap.ui.define([
                 opBusy: false,
                 compBusy: false,
                 ccBusy: false,
+                drawingBusy: false,
                 errorText: "",
                 opForm: {},
                 compForm: {},
                 ccForm: {},
+                drawingForm: {},
+                drawingFilters: { tagNumber: "", searchQuery: "" },
+                drawings: [],
+                drawingAudit: [],
                 controlKeys: [
                     { code: "PM01", name: "Plant maintenance - internal" },
                     { code: "PM02", name: "Plant maintenance - external" },
@@ -83,7 +88,8 @@ sap.ui.define([
                 .then(function (oData) {
                     oModel.setProperty("/busy", false);
                     oModel.setProperty("/order", oData || { operations: [], components: [], partners: [] });
-                })
+                    this._loadDrawings();
+                }.bind(this))
                 .catch(function (oErr) {
                     oModel.setProperty("/busy", false);
                     oModel.setProperty("/errorText", (oErr && oErr.message) ? oErr.message : "Failed to load Maintenance Order details.");
@@ -519,6 +525,192 @@ sap.ui.define([
             this._openSelectDialog("Select Item Category", aList, function (oSel) {
                 this.getView().getModel("pmOrderDetail").setProperty("/compForm/itemCategory", oSel.code);
             }.bind(this));
+        },
+
+        _loadDrawings: function () {
+            if (!this._orderId) { return; }
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oFilters = oModel.getProperty("/drawingFilters") || {};
+            var sUrl = BASE_PATH + "/listDrawings(maintenanceOrder=" + encodeODataString(this._orderId) +
+                ",tagNumber=" + encodeODataString(oFilters.tagNumber || "") +
+                ",status='',searchQuery=" + encodeODataString(oFilters.searchQuery || "") + ")";
+            ODataClient.get(sUrl).then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                oModel.setProperty("/drawings", aList);
+            }).catch(function () {
+                oModel.setProperty("/drawings", []);
+            });
+        },
+
+        onFilterDrawings: function () {
+            this._loadDrawings();
+        },
+
+        onOpenUploadDrawing: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oOrder = oModel.getProperty("/order") || {};
+            oModel.setProperty("/drawingForm", {
+                maintenanceOrder: oOrder.maintenanceOrder || this._orderId,
+                equipment: oOrder.equipment || "",
+                tagNumber: "",
+                documentNumber: "",
+                revision: "A",
+                supplier: "",
+                description: "",
+                fileName: "",
+                mimeType: "",
+                contentBase64: ""
+            });
+            if (!this._oUploadDrawingDialog) {
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-order.fragment.UploadDrawingDialog",
+                    controller: this
+                }).then(function (oDlg) {
+                    this._oUploadDrawingDialog = oDlg;
+                    this.getView().addDependent(oDlg);
+                    oDlg.open();
+                }.bind(this));
+            } else {
+                this._oUploadDrawingDialog.open();
+            }
+        },
+
+        onDrawingFileSelected: function (oEvent) {
+            var aFiles = oEvent.getParameter("files");
+            var oFile = aFiles && aFiles[0];
+            if (!oFile) { return; }
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oReader = new FileReader();
+            oReader.onload = function (e) {
+                oModel.setProperty("/drawingForm/fileName", oFile.name);
+                oModel.setProperty("/drawingForm/mimeType", oFile.type || "");
+                oModel.setProperty("/drawingForm/contentBase64", String(e.target.result || ""));
+            };
+            oReader.readAsDataURL(oFile);
+        },
+
+        onConfirmUploadDrawing: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oForm = oModel.getProperty("/drawingForm") || {};
+            if (!oForm.tagNumber || !oForm.documentNumber || !oForm.revision || !oForm.supplier || !oForm.contentBase64) {
+                MessageToast.show("Tag Number, Document Number, Revision, Supplier, and File are required.");
+                return;
+            }
+            oModel.setProperty("/drawingBusy", true);
+            ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oForm })
+                .then(function () {
+                    oModel.setProperty("/drawingBusy", false);
+                    if (this._oUploadDrawingDialog) { this._oUploadDrawingDialog.close(); }
+                    MessageToast.show("Drawing uploaded successfully.");
+                    this._loadDrawings();
+                }.bind(this))
+                .catch(function (oErr) {
+                    oModel.setProperty("/drawingBusy", false);
+                    MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to upload drawing.");
+                });
+        },
+
+        onCancelUploadDrawing: function () {
+            if (this._oUploadDrawingDialog) { this._oUploadDrawingDialog.close(); }
+        },
+
+        _fetchDrawingBlob: function (sId, sMode) {
+            return ODataClient.get(BASE_PATH + "/getDrawingContent(drawingId=" + sId + ",mode=" + encodeODataString(sMode) + ")")
+                .then(function (oData) {
+                    var oRes = oData && oData.value ? oData.value : oData;
+                    var sBin = atob(oRes.contentBase64 || "");
+                    var aBytes = new Uint8Array(sBin.length);
+                    for (var i = 0; i < sBin.length; i++) { aBytes[i] = sBin.charCodeAt(i); }
+                    var oBlob = new Blob([aBytes], { type: oRes.mimeType || "application/octet-stream" });
+                    return { url: URL.createObjectURL(oBlob), fileName: oRes.fileName, ext: oRes.fileExtension };
+                });
+        },
+
+        onPreviewDrawing: function (oEvent) {
+            var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
+            var sId = oCtx && oCtx.getProperty("ID");
+            if (!sId) { return; }
+            this._fetchDrawingBlob(sId, "PREVIEW").then(function (oFile) {
+                window.open(oFile.url, "_blank", "noopener");
+            }).catch(function (oErr) {
+                MessageToast.show((oErr && oErr.message) ? oErr.message : "Preview failed.");
+            });
+        },
+
+        onDownloadDrawing: function (oEvent) {
+            var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
+            var sId = oCtx && oCtx.getProperty("ID");
+            if (!sId) { return; }
+            this._fetchDrawingBlob(sId, "DOWNLOAD").then(function (oFile) {
+                var oLink = document.createElement("a");
+                oLink.href = oFile.url;
+                oLink.download = oFile.fileName || "drawing";
+                document.body.appendChild(oLink);
+                oLink.click();
+                document.body.removeChild(oLink);
+            }).catch(function (oErr) {
+                MessageToast.show((oErr && oErr.message) ? oErr.message : "Download failed.");
+            });
+        },
+
+        _reviewDrawing: function (sId, sDecision, sComment) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            ODataClient.post(BASE_PATH + "/reviewDrawing", {
+                drawingId: sId,
+                decision: sDecision,
+                comment: sComment || ""
+            }).then(function () {
+                MessageToast.show("Drawing " + sDecision.toLowerCase() + ".");
+                this._loadDrawings();
+            }.bind(this)).catch(function (oErr) {
+                MessageToast.show((oErr && oErr.message) ? oErr.message : "Review failed.");
+            });
+        },
+
+        onApproveDrawing: function (oEvent) {
+            var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
+            var sId = oCtx && oCtx.getProperty("ID");
+            if (sId) { this._reviewDrawing(sId, "APPROVED", "Approved"); }
+        },
+
+        onRejectDrawing: function (oEvent) {
+            var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
+            var sId = oCtx && oCtx.getProperty("ID");
+            if (sId) { this._reviewDrawing(sId, "REJECTED", "Rejected"); }
+        },
+
+        onOpenDrawingAudit: function (oEvent) {
+            var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
+            var sDoc = oCtx && oCtx.getProperty("documentNumber");
+            var sTag = oCtx && oCtx.getProperty("tagNumber");
+            var oModel = this.getView().getModel("pmOrderDetail");
+            ODataClient.get(BASE_PATH + "/getDrawingAuditLog(maintenanceOrder=" + encodeODataString(this._orderId) +
+                ",tagNumber=" + encodeODataString(sTag || "") +
+                ",documentNumber=" + encodeODataString(sDoc || "") + ")"
+            ).then(function (aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                oModel.setProperty("/drawingAudit", aList);
+                if (!this._oDrawingAuditDialog) {
+                    Fragment.load({
+                        id: this.getView().getId(),
+                        name: "saps4hana.fiori.modules.pm.maintenance-order.fragment.DrawingAuditDialog",
+                        controller: this
+                    }).then(function (oDlg) {
+                        this._oDrawingAuditDialog = oDlg;
+                        this.getView().addDependent(oDlg);
+                        oDlg.open();
+                    }.bind(this));
+                } else {
+                    this._oDrawingAuditDialog.open();
+                }
+            }.bind(this)).catch(function () {
+                MessageToast.show("Failed to load audit history.");
+            });
+        },
+
+        onCloseDrawingAudit: function () {
+            if (this._oDrawingAuditDialog) { this._oDrawingAuditDialog.close(); }
         }
     });
 });

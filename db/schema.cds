@@ -18,5 +18,8 @@ using from './admin/password-expiry';
 // PM Notification idempotency, reconciliation, and audit markers
 using from './pm/maintenance-notification';
 
+// PM Supplier Drawing & Tag Number management + audit log
+using from './pm/supplier-drawing';
+
 // Authorization store: read on every request; XSUAA scopes and this store together decide access.
 using from './auth/authorization-schema';

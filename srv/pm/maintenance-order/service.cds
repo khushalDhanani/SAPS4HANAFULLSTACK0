@@ -237,4 +237,85 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
 
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchCostCenters(query : String(40), controllingArea : String(4)) returns array of ValueHelpOption;
+
+    // ─── Supplier Drawing Upload & Tag Number Management ─────────────────────
+
+    type SupplierDrawingSummary {
+        ID               : UUID;
+        maintenanceOrder : String(12);
+        equipment        : String(18);
+        tagNumber        : String(40);
+        documentNumber   : String(40);
+        revision         : String(10);
+        description      : String(255);
+        supplier         : String(80);
+        fileName         : String(255);
+        mimeType         : String(120);
+        fileExtension    : String(16);
+        fileSize         : Integer;
+        status           : String(20);
+        reviewComment    : String(255);
+        reviewedBy       : String(120);
+        reviewedAt       : Timestamp;
+        uploadedBy       : String(120);
+        uploadedAt       : Timestamp;
+    };
+
+    type SupplierDrawingContent {
+        ID            : UUID;
+        fileName      : String(255);
+        mimeType      : String(120);
+        fileExtension : String(16);
+        contentBase64 : LargeString;
+    };
+
+    type SupplierDrawingAuditItem {
+        ID               : UUID;
+        drawingId        : UUID;
+        maintenanceOrder : String(12);
+        tagNumber        : String(40);
+        documentNumber   : String(40);
+        revision         : String(10);
+        action           : String(30);
+        actor            : String(120);
+        comment          : String(255);
+        createdAt        : Timestamp;
+    };
+
+    type UploadDrawingInput {
+        maintenanceOrder : String(12);
+        equipment        : String(18);
+        tagNumber        : String(40);
+        documentNumber   : String(40);
+        revision         : String(10);
+        description      : String(255);
+        supplier         : String(80);
+        fileName         : String(255);
+        mimeType         : String(120);
+        contentBase64    : LargeString;
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function listDrawings(
+        maintenanceOrder : String(12),
+        tagNumber        : String(40),
+        status           : String(20),
+        searchQuery      : String(100)
+    ) returns array of SupplierDrawingSummary;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getDrawingContent(drawingId : UUID, mode : String(16)) returns SupplierDrawingContent;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getDrawingAuditLog(
+        maintenanceOrder : String(12),
+        tagNumber        : String(40),
+        documentNumber   : String(40)
+    ) returns array of SupplierDrawingAuditItem;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action uploadDrawing(input : UploadDrawingInput) returns SupplierDrawingSummary;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action reviewDrawing(drawingId : UUID, decision : String(20), comment : String(255)) returns SupplierDrawingSummary;
 }

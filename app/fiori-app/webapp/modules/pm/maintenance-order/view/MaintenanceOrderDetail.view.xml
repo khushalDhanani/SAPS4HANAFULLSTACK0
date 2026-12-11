@@ -309,6 +309,84 @@
                 </uxap:subSections>
             </uxap:ObjectPageSection>
 
+            <uxap:ObjectPageSection id="pmOrderDrawingsSection" title="Supplier Drawings &amp; Tags ({= (${pmOrderDetail>/drawings} || []).length })" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderDrawingsSubSection">
+                        <uxap:blocks>
+                            <Table
+                                id="pmOrderDrawingsTable"
+                                items="{pmOrderDetail>/drawings}"
+                                noDataText="No supplier drawings uploaded for this order.">
+                                <headerToolbar>
+                                    <OverflowToolbar>
+                                        <Title text="Supplier Drawings &amp; Tag Numbers" level="H5" />
+                                        <ToolbarSpacer />
+                                        <Input
+                                            id="pmDrawingTagFilter"
+                                            width="11rem"
+                                            value="{pmOrderDetail>/drawingFilters/tagNumber}"
+                                            placeholder="Filter by Tag Number"
+                                            change=".onFilterDrawings" />
+                                        <SearchField
+                                            id="pmDrawingSearch"
+                                            width="14rem"
+                                            value="{pmOrderDetail>/drawingFilters/searchQuery}"
+                                            placeholder="Search Doc / Supplier"
+                                            search=".onFilterDrawings" />
+                                        <Button
+                                            id="pmUploadDrawingBtn"
+                                            text="Upload Drawing"
+                                            icon="sap-icon://upload"
+                                            type="Emphasized"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            press=".onOpenUploadDrawing" />
+                                    </OverflowToolbar>
+                                </headerToolbar>
+                                <columns>
+                                    <Column><Text text="Document / Rev." /></Column>
+                                    <Column width="9rem"><Text text="Tag Number" /></Column>
+                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Supplier" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="File" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Status" /></Column>
+                                    <Column width="12rem"><Text text="Actions" /></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem>
+                                        <cells>
+                                            <ObjectIdentifier title="{pmOrderDetail>documentNumber} (Rev {pmOrderDetail>revision})" text="{pmOrderDetail>description}" />
+                                            <ObjectIdentifier title="{pmOrderDetail>tagNumber}" text="{pmOrderDetail>equipment}" />
+                                            <Text text="{pmOrderDetail>supplier}" />
+                                            <ObjectIdentifier title="{pmOrderDetail>fileName}" text="{pmOrderDetail>uploadedBy}" />
+                                            <ObjectStatus
+                                                text="{pmOrderDetail>status}"
+                                                tooltip="{pmOrderDetail>reviewComment}"
+                                                state="{= ${pmOrderDetail>status} === 'APPROVED' ? 'Success' : (${pmOrderDetail>status} === 'REJECTED' ? 'Error' : 'Warning') }" />
+                                            <HBox wrap="Wrap">
+                                                <Button icon="sap-icon://show" tooltip="Preview" type="Transparent" press=".onPreviewDrawing" />
+                                                <Button icon="sap-icon://download" tooltip="Download" type="Transparent" press=".onDownloadDrawing" />
+                                                <Button
+                                                    icon="sap-icon://accept"
+                                                    tooltip="Approve"
+                                                    type="Transparent"
+                                                    visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
+                                                    press=".onApproveDrawing" />
+                                                <Button
+                                                    icon="sap-icon://decline"
+                                                    tooltip="Reject"
+                                                    type="Transparent"
+                                                    visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
+                                                    press=".onRejectDrawing" />
+                                                <Button icon="sap-icon://history" tooltip="Audit History" type="Transparent" press=".onOpenDrawingAudit" />
+                                            </HBox>
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+
             <uxap:ObjectPageSection id="pmOrderPartnersSection" title="Partners ({= (${pmOrderDetail>/order/partners} || []).length })" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderPartnersSubSection">

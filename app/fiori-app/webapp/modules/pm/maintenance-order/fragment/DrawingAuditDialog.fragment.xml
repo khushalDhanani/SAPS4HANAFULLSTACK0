@@ -1,0 +1,42 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <Dialog
+        id="pmDrawingAuditDialog"
+        title="Drawing Revision &amp; Audit History"
+        contentWidth="46rem"
+        contentHeight="24rem"
+        resizable="true">
+        <content>
+            <Table items="{pmOrderDetail>/drawingAudit}" noDataText="No audit history found.">
+                <columns>
+                    <Column width="7rem"><Text text="Action" /></Column>
+                    <Column width="8rem"><Text text="Document" /></Column>
+                    <Column width="4rem"><Text text="Rev." /></Column>
+                    <Column width="8rem"><Text text="Tag Number" /></Column>
+                    <Column width="7rem"><Text text="Actor" /></Column>
+                    <Column><Text text="Comment" /></Column>
+                    <Column width="9rem"><Text text="Timestamp" /></Column>
+                </columns>
+                <items>
+                    <ColumnListItem>
+                        <cells>
+                            <ObjectStatus
+                                text="{pmOrderDetail>action}"
+                                state="{= ${pmOrderDetail>action} === 'APPROVED' ? 'Success' : (${pmOrderDetail>action} === 'REJECTED' ? 'Error' : (${pmOrderDetail>action} === 'UPLOADED' ? 'Information' : 'None')) }" />
+                            <Text text="{pmOrderDetail>documentNumber}" />
+                            <Text text="{pmOrderDetail>revision}" />
+                            <Text text="{pmOrderDetail>tagNumber}" />
+                            <Text text="{pmOrderDetail>actor}" />
+                            <Text text="{pmOrderDetail>comment}" />
+                            <Text text="{pmOrderDetail>createdAt}" />
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </content>
+        <endButton>
+            <Button text="Close" press=".onCloseDrawingAudit" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

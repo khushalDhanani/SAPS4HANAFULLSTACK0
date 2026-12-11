@@ -5,6 +5,7 @@ const { throwIfTextMustShow } = require('../../common/visibleError');
 const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
 const { rejectWithSapError } = require('../../common/sapRequestError');
 const { plantScope, isPlantAllowed } = require('../../auth/scope');
+const { validateDrawingUpload } = require('./drawingValidator');
 
 /** A create may only name plants in the user's plant scope (both the planning and the maintenance plant). */
 function assertCreatePlants(input, user) {
@@ -60,6 +61,152 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('searchMaterials', run((data) => adapter.searchMaterials(data.query)));
         this.on('searchStorageLocations', run((data) => adapter.searchStorageLocations(data.query, data.plant)));
         this.on('searchCostCenters', run((data) => adapter.searchCostCenters(data.query, data.controllingArea)));
+
+        const getDrawingEntities = () => {
+            const { SupplierDrawing, SupplierDrawingAudit } = cds.entities('saps4hana.pm');
+            return { SupplierDrawing, SupplierDrawingAudit };
+        };
+        const toSummary = (row) => {
+            if (!row) return null;
+            const { contentBase64: _omit, ...rest } = row;
+            return rest;
+        };
+        const recordAudit = async (entry) => {
+            const { SupplierDrawingAudit } = getDrawingEntities();
+            await INSERT.into(SupplierDrawingAudit).entries({
+                ID: cds.utils.uuid(),
+                ...entry,
+                createdAt: new Date().toISOString()
+            });
+        };
+
+        this.on('listDrawings', run(async (data) => {
+            const { SupplierDrawing } = getDrawingEntities();
+            const q = SELECT.from(SupplierDrawing).columns(
+                'ID', 'maintenanceOrder', 'equipment', 'tagNumber', 'documentNumber', 'revision',
+                'description', 'supplier', 'fileName', 'mimeType', 'fileExtension', 'fileSize',
+                'status', 'reviewComment', 'reviewedBy', 'reviewedAt', 'uploadedBy', 'uploadedAt'
+            ).orderBy('uploadedAt desc');
+            const rows = await q;
+            const orderFilter = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
+            const tagFilter = String(data.tagNumber || '').trim().toUpperCase();
+            const statusFilter = String(data.status || '').trim().toUpperCase();
+            const search = String(data.searchQuery || '').trim().toUpperCase();
+            return rows.filter((r) => {
+                if (orderFilter && String(r.maintenanceOrder || '').replace(/^0+/, '') !== orderFilter) return false;
+                if (tagFilter && !String(r.tagNumber || '').toUpperCase().includes(tagFilter)) return false;
+                if (statusFilter && String(r.status || '').toUpperCase() !== statusFilter) return false;
+                if (search) {
+                    const hay = `${r.documentNumber} ${r.tagNumber} ${r.supplier} ${r.description} ${r.fileName}`.toUpperCase();
+                    if (!hay.includes(search)) return false;
+                }
+                return true;
+            });
+        }));
+
+        this.on('getDrawingContent', run(async (data, req) => {
+            const { SupplierDrawing } = getDrawingEntities();
+            const id = String(data.drawingId || '').trim();
+            if (!id) throw Object.assign(new Error('Drawing ID is required.'), { status: 400, $sanitize: false });
+            const row = await SELECT.one.from(SupplierDrawing).where({ ID: id });
+            if (!row) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+            const action = String(data.mode || '').toUpperCase() === 'PREVIEW' ? 'PREVIEWED' : 'DOWNLOADED';
+            await recordAudit({
+                drawingId: row.ID,
+                maintenanceOrder: row.maintenanceOrder,
+                tagNumber: row.tagNumber,
+                documentNumber: row.documentNumber,
+                revision: row.revision,
+                action,
+                actor: req.user?.id || 'anonymous',
+                comment: `${action === 'PREVIEWED' ? 'Previewed' : 'Downloaded'} ${row.fileName}`
+            });
+            return {
+                ID: row.ID,
+                fileName: row.fileName,
+                mimeType: row.mimeType,
+                fileExtension: row.fileExtension,
+                contentBase64: row.contentBase64
+            };
+        }));
+
+        this.on('getDrawingAuditLog', run(async (data) => {
+            const { SupplierDrawingAudit } = getDrawingEntities();
+            const rows = await SELECT.from(SupplierDrawingAudit).orderBy('createdAt desc');
+            const orderFilter = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
+            const tagFilter = String(data.tagNumber || '').trim().toUpperCase();
+            const docFilter = String(data.documentNumber || '').trim().toUpperCase();
+            return rows.filter((r) => {
+                if (orderFilter && String(r.maintenanceOrder || '').replace(/^0+/, '') !== orderFilter) return false;
+                if (tagFilter && String(r.tagNumber || '').toUpperCase() !== tagFilter) return false;
+                if (docFilter && String(r.documentNumber || '').toUpperCase() !== docFilter) return false;
+                return true;
+            });
+        }));
+
+        this.on('uploadDrawing', run(async (data, req) => {
+            const { SupplierDrawing } = getDrawingEntities();
+            const valid = validateDrawingUpload(data.input || data);
+            const now = new Date().toISOString();
+            const actor = req.user?.id || 'anonymous';
+            const row = {
+                ID: cds.utils.uuid(),
+                ...valid,
+                status: 'PENDING',
+                reviewComment: '',
+                reviewedBy: null,
+                reviewedAt: null,
+                uploadedBy: actor,
+                uploadedAt: now
+            };
+            await INSERT.into(SupplierDrawing).entries(row);
+            await recordAudit({
+                drawingId: row.ID,
+                maintenanceOrder: row.maintenanceOrder,
+                tagNumber: row.tagNumber,
+                documentNumber: row.documentNumber,
+                revision: row.revision,
+                action: 'UPLOADED',
+                actor,
+                comment: `Uploaded ${row.fileName} (${row.fileExtension})`
+            });
+            return toSummary(row);
+        }));
+
+        this.on('reviewDrawing', run(async (data, req) => {
+            const { SupplierDrawing } = getDrawingEntities();
+            const id = String(data.drawingId || '').trim();
+            const decision = String(data.decision || '').trim().toUpperCase();
+            const comment = String(data.comment || '').trim();
+            if (!id) throw Object.assign(new Error('Drawing ID is required.'), { status: 400, $sanitize: false });
+            if (decision !== 'APPROVED' && decision !== 'REJECTED') {
+                throw Object.assign(new Error('Decision must be APPROVED or REJECTED.'), { status: 400, $sanitize: false });
+            }
+            const existing = await SELECT.one.from(SupplierDrawing).where({ ID: id });
+            if (!existing) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+
+            const now = new Date().toISOString();
+            const actor = req.user?.id || 'anonymous';
+            await UPDATE(SupplierDrawing).set({
+                status: decision,
+                reviewComment: comment,
+                reviewedBy: actor,
+                reviewedAt: now
+            }).where({ ID: id });
+            await recordAudit({
+                drawingId: id,
+                maintenanceOrder: existing.maintenanceOrder,
+                tagNumber: existing.tagNumber,
+                documentNumber: existing.documentNumber,
+                revision: existing.revision,
+                action: decision,
+                actor,
+                comment: comment || `Drawing ${decision.toLowerCase()}`
+            });
+            const updated = await SELECT.one.from(SupplierDrawing).where({ ID: id });
+            return toSummary(updated);
+        }));
+
         return super.init();
     }
 }

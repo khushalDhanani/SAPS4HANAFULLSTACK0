@@ -42,6 +42,8 @@ MaintenanceOrderService.releaseOrder,pm,action
 MaintenanceOrderService.scheduleOrder,pm,action
 MaintenanceOrderService.tecoOrder,pm,action
 MaintenanceOrderService.maintainAccountAssignment,pm,action
+MaintenanceOrderService.uploadDrawing,pm,action
+MaintenanceOrderService.reviewDrawing,pm,action
 MaintenanceService,pm,service
 MaintenanceService.createPMNotification,pm,action
 MibLabelService,wm,service
