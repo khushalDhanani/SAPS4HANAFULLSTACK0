@@ -295,6 +295,7 @@ Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is re
 | Date | Gap | Update |
 |---|---|---|
 | 2026-12-11 15:08 IST | G-05 | Fixed, not committed: read-back failure → 502 `SALES_ORDER_CREATED_VERIFICATION_FAILED` with the order number; create POST now has the client timeout. No live SAP proof. |
+| 2026-12-11 15:10 IST | G-03 | Partly fixed, not committed: MAKT/T001L/CSKT searches run as the signed-in SAP user. Still open: status-text and order-type customizing reads (connection user, `shortcut:`, M3); `SAP_ALL` connection user (SAP Basis, f24). |
 | 2026-12-11 15:08 IST | G-04 | Partly fixed, not committed: PO draft POST now has the client timeout (shared `S4HttpClient._execute`). Still open: server idempotency, read-back, orphan drafts. |
 
 ### G-24 Hygiene (P3)

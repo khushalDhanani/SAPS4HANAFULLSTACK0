@@ -259,6 +259,7 @@ class MaintenanceOrderAdapter {
         const userMap = new Map();
         try {
             const rfc = this.rfc || new RfcClient();
+            // shortcut: shared status texts (customizing, not personal) read as the connection user and cached; move to the registry's reference-data allowlist in M3 (ADR-0004).
             const [tj02, tj30] = await Promise.all([
                 rfc.call('RFC_READ_TABLE', {
                     QUERY_TABLE: 'TJ02T',
@@ -578,6 +579,7 @@ class MaintenanceOrderAdapter {
             try {
                 const { RfcClient } = require('../../RfcClient');
                 const rfc = this.rfc || new RfcClient();
+                // shortcut: order types per plant (customizing, not personal) read as the connection user; move to the registry's reference-data allowlist in M3 (ADR-0004).
                 const res = await rfc.call('RFC_READ_TABLE', {
                     QUERY_TABLE: 'T399X',
                     DELIMITER: '|',
@@ -739,22 +741,14 @@ class MaintenanceOrderAdapter {
     async searchMaterials(query = '') {
         const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
         const rfc = this.rfc || new RfcClient();
-        const options = [{ TEXT: "SPRAS = 'E'" }];
-        if (q) {
-            options.push({ TEXT: `AND ( MATNR LIKE '%${q}%' OR MAKTX LIKE '%${q}%' )` });
-        }
-        const res = await rfc.call('RFC_READ_TABLE', {
-            QUERY_TABLE: 'MAKT',
-            DELIMITER: '|',
-            ROWCOUNT: 25,
-            FIELDS: [{ FIELDNAME: 'MATNR' }, { FIELDNAME: 'MAKTX' }],
-            OPTIONS: options
-        }, { allowSystemCredentials: true });
-        return (res && Array.isArray(res.DATA) ? res.DATA : []).map((row) => {
-            const [rawMat = '', rawDesc = ''] = String(row.WA || '').split('|');
-            const trimmed = rawMat.trim();
+        const where = ["SPRAS = 'E'"];
+        if (q) where.push(`AND ( MATNR LIKE '%${q}%' OR MAKTX LIKE '%${q}%' )`);
+        // As the signed-in SAP user (G-03): SAP's table authorization decides what the user may see.
+        const rows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], where, 25);
+        return rows.map((row) => {
+            const trimmed = row.MATNR;
             const code = /^\d+$/.test(trimmed) ? trimmed.replace(/^0+/, '') : trimmed;
-            return { code, name: rawDesc.trim() };
+            return { code, name: row.MAKTX };
         }).filter((r) => r.code);
     }
 
@@ -765,22 +759,12 @@ class MaintenanceOrderAdapter {
         const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
         const p = String(plant || '').trim().toUpperCase().replace(/'/g, "''");
         const rfc = this.rfc || new RfcClient();
-        const options = [];
-        if (p) options.push({ TEXT: `WERKS = '${p}'` });
-        if (q) {
-            options.push({ TEXT: `${p ? 'AND ' : ''}( LGORT LIKE '%${q}%' OR LGOBE LIKE '%${q}%' )` });
-        }
-        const res = await rfc.call('RFC_READ_TABLE', {
-            QUERY_TABLE: 'T001L',
-            DELIMITER: '|',
-            ROWCOUNT: 25,
-            FIELDS: [{ FIELDNAME: 'LGORT' }, { FIELDNAME: 'LGOBE' }],
-            OPTIONS: options
-        }, { allowSystemCredentials: true });
-        return (res && Array.isArray(res.DATA) ? res.DATA : []).map((row) => {
-            const [code = '', name = ''] = String(row.WA || '').split('|');
-            return { code: code.trim(), name: name.trim() };
-        }).filter((r) => r.code);
+        const where = [];
+        if (p) where.push(`WERKS = '${p}'`);
+        if (q) where.push(`${p ? 'AND ' : ''}( LGORT LIKE '%${q}%' OR LGOBE LIKE '%${q}%' )`);
+        // As the signed-in SAP user (G-03).
+        const rows = await rfc.readTable('T001L', ['LGORT', 'LGOBE'], where, 25);
+        return rows.map((row) => ({ code: row.LGORT, name: row.LGOBE })).filter((r) => r.code);
     }
 
     /**
@@ -790,22 +774,14 @@ class MaintenanceOrderAdapter {
         const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
         const kokrs = String(controllingArea || '1000').trim().toUpperCase().replace(/'/g, "''");
         const rfc = this.rfc || new RfcClient();
-        const options = [{ TEXT: `SPRAS = 'E' AND KOKRS = '${kokrs}'` }];
-        if (q) {
-            options.push({ TEXT: `AND ( KOSTL LIKE '%${q}%' OR KTEXT LIKE '%${q}%' )` });
-        }
-        const res = await rfc.call('RFC_READ_TABLE', {
-            QUERY_TABLE: 'CSKT',
-            DELIMITER: '|',
-            ROWCOUNT: 25,
-            FIELDS: [{ FIELDNAME: 'KOSTL' }, { FIELDNAME: 'KTEXT' }],
-            OPTIONS: options
-        }, { allowSystemCredentials: true });
-        return (res && Array.isArray(res.DATA) ? res.DATA : []).map((row) => {
-            const [rawCode = '', name = ''] = String(row.WA || '').split('|');
-            const trimmed = rawCode.trim();
+        const where = [`SPRAS = 'E' AND KOKRS = '${kokrs}'`];
+        if (q) where.push(`AND ( KOSTL LIKE '%${q}%' OR KTEXT LIKE '%${q}%' )`);
+        // As the signed-in SAP user (G-03).
+        const rows = await rfc.readTable('CSKT', ['KOSTL', 'KTEXT'], where, 25);
+        return rows.map((row) => {
+            const trimmed = row.KOSTL;
             const code = /^\d+$/.test(trimmed) ? trimmed.replace(/^0+/, '') : trimmed;
-            return { code, name: name.trim() };
+            return { code, name: row.KTEXT };
         }).filter((r) => r.code);
     }
 
