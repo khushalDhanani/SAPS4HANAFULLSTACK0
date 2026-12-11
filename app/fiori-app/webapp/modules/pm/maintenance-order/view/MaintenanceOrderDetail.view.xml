@@ -50,6 +50,30 @@
 
                 <uxap:actions>
                     <Button
+                        id="pmOrderReleaseBtn"
+                        text="Release"
+                        icon="sap-icon://begin"
+                        type="Emphasized"
+                        visible="{= ${auth>/actions/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('REL') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onReleaseOrder" />
+                    <Button
+                        id="pmOrderScheduleBtn"
+                        text="Schedule"
+                        icon="sap-icon://calendar"
+                        type="Default"
+                        visible="{= ${auth>/actions/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onScheduleOrder" />
+                    <Button
+                        id="pmOrderTecoBtn"
+                        text="TECO"
+                        icon="sap-icon://complete"
+                        type="Accept"
+                        visible="{= ${auth>/actions/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onTecoOrder" />
+                    <Button
                         id="pmOrderDetailBackBtn"
                         text="Back to Orders"
                         type="Transparent"

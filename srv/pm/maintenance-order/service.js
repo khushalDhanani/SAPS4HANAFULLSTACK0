@@ -47,6 +47,9 @@ class MaintenanceOrderService extends cds.ApplicationService {
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
             return adapter.addComponent(input);
         }));
+        this.on('releaseOrder', run((data) => adapter.releaseOrder(data.maintenanceOrder)));
+        this.on('scheduleOrder', run((data) => adapter.scheduleOrder(data.maintenanceOrder)));
+        this.on('tecoOrder', run((data) => adapter.tecoOrder(data.maintenanceOrder)));
         this.on('getValueHelps', run((data) => adapter.getValueHelps(data.plant)));
         this.on('searchPlants', run((data) => adapter.searchPlants(data.query)));
         this.on('searchWorkCenters', run((data) => adapter.searchWorkCenters(data.query, data.plant)));

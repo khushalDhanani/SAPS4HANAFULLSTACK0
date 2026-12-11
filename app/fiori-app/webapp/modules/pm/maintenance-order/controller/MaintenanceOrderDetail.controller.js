@@ -2,11 +2,12 @@ sap.ui.define([
     "saps4hana/fiori/controller/BaseController",
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageToast",
+    "sap/m/MessageBox",
     "sap/m/SelectDialog",
     "sap/m/StandardListItem",
     "sap/ui/core/Fragment",
     "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageToast, SelectDialog, StandardListItem, Fragment, ODataClient) {
+], function (BaseController, JSONModel, MessageToast, MessageBox, SelectDialog, StandardListItem, Fragment, ODataClient) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -92,6 +93,43 @@ sap.ui.define([
 
         onNavBack: function () {
             this.getOwnerComponent().getRouter().navTo("maintenanceOrders");
+        },
+
+        _runLifecycleAction: function (sAction, sConfirmText, sSuccessText) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sOrderId = this._orderId;
+            if (!sOrderId) { return; }
+            MessageBox.confirm(sConfirmText, {
+                onClose: function (sChoice) {
+                    if (sChoice !== MessageBox.Action.OK) { return; }
+                    oModel.setProperty("/busy", true);
+                    oModel.setProperty("/errorText", "");
+                    ODataClient.post(BASE_PATH + "/" + sAction, { maintenanceOrder: sOrderId })
+                        .then(function (oUpdated) {
+                            oModel.setProperty("/busy", false);
+                            if (oUpdated) { oModel.setProperty("/order", oUpdated); }
+                            MessageToast.show(sSuccessText);
+                        })
+                        .catch(function (oErr) {
+                            oModel.setProperty("/busy", false);
+                            var sMsg = (oErr && oErr.message) ? oErr.message : "Action failed.";
+                            oModel.setProperty("/errorText", sMsg);
+                            MessageToast.show(sMsg);
+                        });
+                }
+            });
+        },
+
+        onReleaseOrder: function () {
+            this._runLifecycleAction("releaseOrder", "Release Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " released.");
+        },
+
+        onScheduleOrder: function () {
+            this._runLifecycleAction("scheduleOrder", "Schedule Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " scheduled.");
+        },
+
+        onTecoOrder: function () {
+            this._runLifecycleAction("tecoOrder", "Technically Complete (TECO) Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " technically completed (TECO).");
         },
 
         _nextOperationNumber: function () {

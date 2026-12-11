@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Maintenance Order Lifecycle Actions (Release, Schedule, TECO — `2026-12-11 12:28 IST`):** Added `releaseOrder` (`ReleaseMaintenanceOrder`), `scheduleOrder` (`ScheduleMaintenanceOrder`), and `tecoOrder` (`SetMaintOrdToTechCompleted`) via `API_MAINTENANCEORDER;v=2` in `MaintenanceOrderAdapter.js`, `service.cds`, `service.js`, `permissions.json` (`pmCreateOrder`), `Resource.csv`, `RightResource.csv`, and `MaintenanceOrderDetail.view.xml` / `MaintenanceOrderDetail.controller.js`. CDS compile, UI5 lint, ESLint, and Jest (`9/9` suites, `99/99` tests) PASS. Live SAP execution pending user test/go.
+
 - **Maintenance Order Live SAP Verification (`2026-12-11 12:22 IST`) — PASS, committed on `v1-RoleRightFix`:**
   - Marked **Priority** `required="true"` in `CreateMaintenanceOrder.view.xml` / `CreateMaintenanceOrder.controller.js` (`BAPI_ALM_ORDER_MAINTAIN` requires `PRIORITY` for `ZBDN`, otherwise returns `IWO_BAPI2/113`).
   - **Live Browser → CAP → SAP Round-Trip PASS (`KHUSHAL` on `localhost:4004`):** Created order **`4000056006`** (`ZBDN`, Plant `1120`, Work Center `MECH`, Priority `2`, `"Live SAP test order"`), confirmed `"Maintenance Order 4000056006 created successfully."`, and read it back on `#/pm/maintenance-orders/4000056006` (`CRTD NMAT PRC`, `0010 | PM01 | MECH | 1120`, `0` console errors). List page `#/pm/maintenance-orders` also verified live (`55,667` orders, Quick Filter Bar, `ObjectStatus` badges, Start/End dates, `0` console errors). Updated `docs/e2e-coverage-matrix.md`.

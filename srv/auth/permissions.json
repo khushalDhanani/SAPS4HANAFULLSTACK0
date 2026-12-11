@@ -32,7 +32,7 @@
     "wmPackingInstructionCreate": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["PackingInstructionService.create"] },
     "wmLabels": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["QuarantineLabelService.generateLabels", "MibLabelService.generateMibSticker"] },
     "pmCreateNotification": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceNotificationService.createNotification", "MaintenanceNotificationService.createPMNotification", "MaintenanceService.createPMNotification"] },
-    "pmCreateOrder": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceOrderService.createOrder", "MaintenanceOrderService.addOperation", "MaintenanceOrderService.addComponent"] }
+    "pmCreateOrder": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceOrderService.createOrder", "MaintenanceOrderService.addOperation", "MaintenanceOrderService.addComponent", "MaintenanceOrderService.releaseOrder", "MaintenanceOrderService.scheduleOrder", "MaintenanceOrderService.tecoOrder"] }
   },
   "services": {
     "PurchaseOrderService": { "module": "mm", "read": ["Viewer", "PurchasingManager", "Admin"] },

@@ -842,6 +842,36 @@ class MaintenanceOrderAdapter {
         };
         return this._maintainAndRefresh(orderNo, bapiPayload);
     }
+
+    async _callOrderFunctionImport(maintenanceOrder, functionImport, contextLabel) {
+        const orderNo = String(maintenanceOrder || '').trim().replace(/^0+/, '');
+        if (!orderNo) {
+            throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
+        }
+        const safeKey = encodeURIComponent(`'${orderNo.replace(/'/g, "''")}'`);
+        const url = `${SERVICE_PATH}/${functionImport}?MaintenanceOrder=${safeKey}&$format=json`;
+        try {
+            await this.client.post(url, {});
+        } catch (err) {
+            throw _toAdapterError(err, contextLabel);
+        }
+        return this.getDetail(orderNo);
+    }
+
+    /** Releases a maintenance order in SAP via API_MAINTENANCEORDER;v=2/ReleaseMaintenanceOrder. */
+    async releaseOrder(maintenanceOrder) {
+        return this._callOrderFunctionImport(maintenanceOrder, 'ReleaseMaintenanceOrder', 'releaseOrder');
+    }
+
+    /** Schedules a maintenance order in SAP via API_MAINTENANCEORDER;v=2/ScheduleMaintenanceOrder. */
+    async scheduleOrder(maintenanceOrder) {
+        return this._callOrderFunctionImport(maintenanceOrder, 'ScheduleMaintenanceOrder', 'scheduleOrder');
+    }
+
+    /** Technically completes (TECO) a maintenance order via API_MAINTENANCEORDER;v=2/SetMaintOrdToTechCompleted. */
+    async tecoOrder(maintenanceOrder) {
+        return this._callOrderFunctionImport(maintenanceOrder, 'SetMaintOrdToTechCompleted', 'tecoOrder');
+    }
 }
 
 module.exports = MaintenanceOrderAdapter;

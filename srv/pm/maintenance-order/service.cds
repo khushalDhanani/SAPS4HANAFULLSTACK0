@@ -168,6 +168,15 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     @(requires: ['Admin', 'MaintenanceUser'])
     action addComponent(input : AddComponentInput) returns MaintenanceOrderDetail;
 
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action releaseOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action scheduleOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action tecoOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
     type ValueHelpOption {
         code               : String(40);
         name               : String(100);
