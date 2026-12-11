@@ -29,7 +29,7 @@ where Stage 9 ran (doc 4).
 | | Accepted fixes | Contested | Escalated | Declined |
 | --- | --- | --- | --- | --- |
 | Doc 1 | 1 | 0 | 0 | 8 |
-| Doc 2 | 11 | 1 | 1 | 4 |
+| Doc 2 | 11 | 2 | 0 | 4 |
 | Doc 3 | 6 | 0 | 2 | 4 |
 | Doc 4 | 15 | 0 | 0 | 3 |
 
@@ -75,7 +75,7 @@ Rewritten as Stage 8 prescribed: under 150 lines (now 126), structure and owners
 | 10 | Risks, status line (design-1-2, structural-1-4) | Major | PROPOSE FIX | §7 five one-line risks; status / date / owner line. |
 | 11 | README makes the same false claim (Z4) | Major | PROPOSE FIX | `README.md` persistence row, diagram node and "Journal entry verification" line corrected (no FI service exists; invoice shows its journal entry). |
 | 12 | "Exclusive location" exception (design-1-8, Z8) | Major | **CONTEST** | The HTTP fallback of the role sync is `readAllUsersAndRolesViaHttp` in `srv/integration/s4hana/admin/SapAuthorizationReader.js:646`, inside the integration folder; `userRoleSync.js:1310` only throws. The rule holds; §3 now names the fallback. |
-| 13 | PO activation with no answer (B3, Z5) | Major | **ESCALATE** | One risk bullet added. The code risk itself is not verified and not fixed; it needs a code review of the PO adapter. |
+| 13 | PO activation with no answer (B3, Z5) | Major | **CONTEST** (checked 2026-12-11) | Already handled: `PurchaseOrderAdapter.activateDraft` wraps the call in `unansweredWrite` (504 `SAP_WRITE_NOT_CONFIRMED`, "it may have been saved. Check it in SAP"); the handler passes the text through (`throwIfTextMustShow`); the create form turns submit off (`blockSubmitIfNotConfirmed`). Tests: `createPurchaseOrderFlow.test.js`, `blockSubmitIfNotConfirmed.test.js`. Risk bullet reworded; only a deliberate re-entry after reopening the form remains. |
 | 14 | Circuit breaker, per-destination timeouts, cache rules (B2) | Major | DECLINE | New design, no evidence it is needed (Stage 8). |
 | 15 | One diagram box per module (B4) | Major | DECLINE | Would be a second service map; one OData box links service-map. |
 | 16 | Below-overview detail (C3, C9–C11, C13–C14) | Nit | DECLINE | PO-specific labels removed instead. |
@@ -95,8 +95,8 @@ Stage 8: freeze ADR-0001, write a one-page ADR-0002, fix the other false claims 
 | 4 | `db/schema.cds` header false ("Pure … Façade", "remains XSUAA/CAP-driven") (Z4, Z8) | Blocker | PROPOSE FIX | Header comment and the auth `using` comment rewritten; `cds compile` passes. |
 | 5 | Migration doc still plans removal (Z7, Z8) | Major | PROPOSE FIX | `sap-only-persistence-migration.md` status: superseded by ADR-0002. |
 | 6 | Index drop on next deploy (Z6, design-1-6) | Nit | PROPOSE FIX | One line in ADR-0002 linking the GR plan. |
-| 7 | Out-of-date SAP user directory admits blocked users (Z5) | Major | **ESCALATE** | Behaviour recorded in ADR-0002 (checked: `isSapUserLifecycleBlocked` returns false without a row). A maximum age, and any code change, need a user decision; listed under ADR-0002 "Open items". |
-| 8 | Why the alternatives were rejected (Z2 item 6, design-1-4) | Major | **ESCALATE** | The reasons are recorded nowhere. ADR-0002 lists the two alternatives and states "the reasons are not recorded". |
+| 7 | Out-of-date SAP user directory admits blocked users (Z5) | Major | **ESCALATE → resolved 2026-12-11** (user: no limit, risk accepted; recorded in ADR-0002) | Behaviour recorded in ADR-0002 (checked: `isSapUserLifecycleBlocked` returns false without a row). A maximum age, and any code change, need a user decision; listed under ADR-0002 "Open items". |
+| 8 | Why the alternatives were rejected (Z2 item 6, design-1-4) | Major | **ESCALATE → partly resolved 2026-12-11** (user: live PFCG + XSUAA cannot express row scope or four-eyes; Z-table reason still not recorded) | The reasons are recorded nowhere. ADR-0002 lists the two alternatives and states "the reasons are not recorded". |
 | 9 | Circuit breaker, rule for uncertain writes (B3) | Major | DECLINE | New design (Stage 8). |
 | 10 | Caching policy (B2) | Major | DECLINE | TTLs are implementation detail; class 1 holds the rule. |
 | 11 | Problem / Goals / Architecture sections (structural-1-1…3) | Major | DECLINE | Feature-spec standard applied to an ADR (Stage 8). |
@@ -133,7 +133,5 @@ Rewritten for the user's decision "keep the table": the drop step became a point
 
 ## Remaining unaddressed (handed to the user)
 
-- ESCALATE doc 2 #13: PO activation without an answer, a possible duplicate-PO code defect (not verified).
-- ESCALATE doc 3 #7: a maximum age for the SAP user-directory copy.
-- ESCALATE doc 3 #8: why live PFCG + XSUAA only, or SAP Z tables, were not chosen.
+- ESCALATE doc 3 #8 (rest): why SAP Z tables were not chosen.
 - Code follow-up from doc 1: remove the unused per-plant label settings code (`labelOutput.js`, `resolveOutput` branches and their tests).

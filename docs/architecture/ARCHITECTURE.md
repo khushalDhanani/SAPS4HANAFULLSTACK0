@@ -123,4 +123,4 @@ bindings; local development uses `.env.local`. Exception recorded in `AGENTS.md`
 - **RFC SDK:** if the SAP NW RFC SDK cannot load, every RFC-based function returns 503 (`srv/common/health.js`).
 - **App database:** without it, every service returns 403 (section 4; ADR-0002).
 - **External AI provider:** prompts, and any SAP data in them, leave the system boundary (`srv/ai/`, `srv/common/aiClient.js`).
-- **Purchase order activation without an answer:** if draft activation times out, no local record is kept and a retry may create a second PO (review finding 2026-12-10, not verified in code; tracked as a code issue).
+- **Writes without an answer:** when SAP does not answer a create (for example PO activation), SAP may still have saved it. The user is told "NOT confirmed … Check it in SAP before trying again" (`unansweredWrite`, `S4HttpErrors.js`) and the form's submit button is turned off (`blockSubmitIfNotConfirmed`). No local record is kept, so a user who reopens the form and submits again can still create a duplicate.

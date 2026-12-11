@@ -170,6 +170,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 13:45 IST — ADR-0002: two escalated items decided by the user — docs only, not committed
+
+- **REQUEST / SCOPE:** user said "Next"; the next open items were the escalations from the egm resolve report. Answers (AskUserQuestion): no maximum age for the SAP user-directory copy (risk accepted); live PFCG + XSUAA was not chosen because it cannot express plant/warehouse row scope or four-eyes approval.
+- **CHANGED:** `docs/decisions/ADR-0002-application-data-classes.md` (Consequences, Alternatives, Open items); `egm-reviews/goldfish_review_report.md` (doc 3 #7 resolved, #8 partly resolved).
+- **TEST DECISION:** TEST NOT POSSIBLE — docs only, no behaviour change. **EXECUTED:** `git diff --check` clean.
+- **OPEN:** why SAP Z tables were not chosen (not recorded); retention period for personal data and the audit log; removal of the unused label settings code.
+
+### 2026-12-11 13:30 IST — Duplicate-PO risk checked: already handled — docs corrected, no code change
+
+- **REQUEST / SCOPE:** user asked about the open item "a timed-out PO activation might create a second PO on retry".
+- **RESULT (READ-ONLY code read):** already handled. `PurchaseOrderAdapter.activateDraft` wraps the activation in `unansweredWrite` (`S4HttpErrors.js:49`): a timeout, dropped connection or 502/504 becomes 504 `SAP_WRITE_NOT_CONFIRMED` "… it may have been saved. Check it in SAP before trying again." The handler passes it through (`throwIfTextMustShow`), and the create form turns submit off (`blockSubmitIfNotConfirmed`, `CreatePurchaseOrder.view.xml`). A draft-step failure gives no warning (no order activated). Remaining: reopening the form resets it (`_onRouteMatched` → `_resetModel`), so a user who re-enters the order can still create a duplicate; no local record is kept.
+- **CHANGED:** `docs/architecture/ARCHITECTURE.md` §7 risk reworded to the checked behaviour; `egm-reviews/goldfish_review_report.md` doc 2 #13 ESCALATE → CONTEST.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/integration/purchase-order/createPurchaseOrderFlow.test.js`, `test/unit/controller/blockSubmitIfNotConfirmed.test.js`.
+- **EXECUTED:** both suites → 24/24 passed; `git diff --check` clean.
+
 ### 2026-12-11 13:10 IST — egm resolve "Fix All": four reviewed docs fixed, ADR-0002 added — docs only, not committed
 
 - **REQUEST / SCOPE:** `/egm:egm-resolve` "Fix All" (taken as auto accept) for the four active reviewed docs; docs 5–7 were already archived. User decisions first (AskUserQuestion): 4x6 label = browser only; app database = keep permanently; GR table = keep, accept the index drop; GR cleanup approver = repository owner.

@@ -28,7 +28,8 @@ The app database is a permanent, required part of the application (user decision
   `AuthService` (sign-in) is exempt, and `/health/ready` answers 503.
 - **Class 3 can be out of date.** The directory copy can only block a user, never admit one: a user who is locked in
   SAP, or has no directory row yet, keeps app access until the next successful sync (`isSapUserLifecycleBlocked`
-  returns false without a row). No maximum age for the copy is defined.
+  returns false without a row). **No maximum age is set (repository owner, 2026-12-11):** locking a user in SAP takes
+  effect in the app at the next successful sync; this risk is accepted.
 - **Personal data:** the database holds names and e-mail addresses (`SapUserDirectory`) and principal ids (audit log).
   No retention period is defined.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
@@ -36,11 +37,9 @@ The app database is a permanent, required part of the application (user decision
 - Local development and the self-hosted Docker stack use SQLite (`db.sqlite`; tests use `:memory:`).
 
 ## Alternatives
-- Authorization from live SAP PFCG data and XSUAA only, with no local store.
-- Storing the app's data in SAP custom (Z) tables.
-
-The reasons these were not chosen are not recorded.
+- **Authorization from live SAP PFCG data and XSUAA only, with no local store:** not chosen because it cannot express
+  the app's row scope by plant and warehouse number or its four-eyes approval of authorization changes (repository owner, 2026-12-11).
+- **Storing the app's data in SAP custom (Z) tables:** the reason it was not chosen is not recorded.
 
 ## Open items (not decided here)
-- A maximum age for class 3 data, and what happens when the SAP sync keeps failing.
 - A retention period for personal data and the audit log.
