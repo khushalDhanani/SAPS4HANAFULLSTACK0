@@ -9,23 +9,68 @@ function rfcReturning(rows) {
 
 describe('MaintenanceOrderAdapter searches use the user\'s SAP identity', () => {
     it.each([
-        ['searchMaterials', ['PUMP'], 'MAKT', ['MATNR', 'MAKTX'],
-            ["SPRAS = 'E'", "AND ( MATNR LIKE '%PUMP%' OR MAKTX LIKE '%PUMP%' )"],
+        ['searchMaterials', ['pump'], 'MAKT', ['MATNR', 'MAKTX'],
+            ["SPRAS = 'E'", "AND ( MATNR LIKE '%PUMP%'", "OR MAKTG LIKE '%PUMP%' )"], 25,
             [{ MATNR: '000000004000000123', MAKTX: 'Pump seal' }], [{ code: '4000000123', name: 'Pump seal' }]],
         ['searchStorageLocations', ['ra', '1120'], 'T001L', ['LGORT', 'LGOBE'],
-            ["WERKS = '1120'", "AND ( LGORT LIKE '%RA%' OR LGOBE LIKE '%RA%' )"],
+            ["WERKS = '1120'"], 1000,
             [{ LGORT: 'RA01', LGOBE: 'Raw materials' }], [{ code: 'RA01', name: 'Raw materials' }]],
         ['searchCostCenters', ['', '1000'], 'CSKT', ['KOSTL', 'KTEXT'],
-            ["SPRAS = 'E' AND KOKRS = '1000'"],
+            ["SPRAS = 'E' AND KOKRS = '1000'"], 25,
             [{ KOSTL: '0000101000', KTEXT: 'Maintenance' }], [{ code: '101000', name: 'Maintenance' }]]
-    ])('%s reads %s without system credentials and maps the rows', async (method, args, table, fields, where, rows, expected) => {
+    ])('%s reads %s without system credentials and maps the rows', async (method, args, table, fields, where, rowCount, rows, expected) => {
         const rfc = rfcReturning(rows);
         const adapter = new MaintenanceOrderAdapter({ client: {}, rfc });
 
         await expect(adapter[method](...args)).resolves.toEqual(expected);
 
-        expect(rfc.readTable).toHaveBeenCalledWith(table, fields, where, 25);
+        expect(rfc.readTable).toHaveBeenCalledWith(table, fields, where, rowCount);
         expect(rfc.call).not.toHaveBeenCalled();
+    });
+
+    // Live 2026-12-11 (READ-ONLY): "APPLE" / "FIN" found nothing because MAKTX / KTEXT are mixed case, and
+    // "Analytical" failed on T001L because '%ANALYTICAL%' is longer than LGORT (CHAR 4).
+    it('searches cost-centre names case-insensitively through the upper-case search term MCTXT', async () => {
+        const rfc = rfcReturning([{ KOSTL: '1011301801', KTEXT: 'AIL 8202 Finance' }]);
+        const adapter = new MaintenanceOrderAdapter({ client: {}, rfc });
+
+        await expect(adapter.searchCostCenters('Fin', '1000')).resolves.toEqual([{ code: '1011301801', name: 'AIL 8202 Finance' }]);
+        expect(rfc.readTable.mock.calls[0][2]).toEqual(["SPRAS = 'E' AND KOKRS = '1000'", "AND ( KOSTL LIKE '%FIN%'", "OR MCTXT LIKE '%FIN%' )"]);
+    });
+
+    it('leaves out a field the pattern does not fit, and skips SAP when no field fits', async () => {
+        const rfc = rfcReturning([]);
+        const adapter = new MaintenanceOrderAdapter({ client: {}, rfc });
+
+        await adapter.searchCostCenters('MAINTENANCE', '1000'); // '%MAINTENANCE%' = 13 > KOSTL 10, <= MCTXT 20
+        expect(rfc.readTable.mock.calls[0][2]).toEqual(["SPRAS = 'E' AND KOKRS = '1000'", "AND ( MCTXT LIKE '%MAINTENANCE%' )"]);
+
+        await expect(adapter.searchCostCenters('X'.repeat(19), '1000')).resolves.toEqual([]);
+        expect(rfc.readTable).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps every WHERE line within 72 characters for the longest material query', async () => {
+        const rfc = rfcReturning([]);
+        const adapter = new MaintenanceOrderAdapter({ client: {}, rfc });
+
+        await adapter.searchMaterials("O'" + 'A'.repeat(36));
+        const where = rfc.readTable.mock.calls[0][2];
+        expect(where).toHaveLength(3);
+        where.forEach((line) => expect(line.length).toBeLessThanOrEqual(72));
+        expect(where[1]).toContain("'%O''AAAA"); // quote escaped for SAP
+    });
+
+    it('matches storage locations by code or description, ignoring case, and returns at most 25', async () => {
+        const rows = [
+            { LGORT: 'AD01', LGOBE: 'Analytical Team' },
+            { LGORT: 'RM01', LGOBE: 'Raw materials' },
+            ...Array.from({ length: 30 }, (_, i) => ({ LGORT: `Z${String(i).padStart(3, '0')}`, LGOBE: 'Zone store' }))
+        ];
+        const adapter = new MaintenanceOrderAdapter({ client: {}, rfc: rfcReturning(rows) });
+
+        await expect(adapter.searchStorageLocations('analytical', '1120')).resolves.toEqual([{ code: 'AD01', name: 'Analytical Team' }]);
+        await expect(adapter.searchStorageLocations('rm0', '1120')).resolves.toEqual([{ code: 'RM01', name: 'Raw materials' }]);
+        await expect(adapter.searchStorageLocations('zone', '1120')).resolves.toHaveLength(25);
     });
 
     it('drops rows without a code', async () => {

@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **PM value-help search fixes (`2026-12-11 15:14 IST`) — PARTIAL (READ-ONLY live check as the connection user only), not committed:** material and cost-centre searches ignore case (SAP upper-case fields `MAKTG` / `MCTXT`); a query longer than a field no longer errors (field left out of the match); storage locations matched in the app, case-insensitively. Unit + live READ-ONLY PASS; same 3 pre-existing suite failures.
 - **M0 containment part 2 — G-03 PM searches as the user (`2026-12-11 15:10 IST`) — PARTIAL (no live SAP proof), not committed:** `searchMaterials` / `searchStorageLocations` / `searchCostCenters` now read MAKT / T001L / CSKT as the signed-in SAP user via `RfcClient.readTable` (no `allowSystemCredentials`); a SAP refusal is a 403 naming the user. Status texts and order types stay connection-user customizing reads (marked `shortcut:`, M3). Unit PASS; same 3 pre-existing failures.
 - **M0 containment part 1 (`2026-12-11 15:08 IST`) — PARTIAL (no live SAP proof), committed by the user as `57fdad8e`:** shared SAP HTTP executor now always applies the timeout (PO draft, sales order, readers); a sales order that cannot be read back is reported as "created, not confirmed" instead of success. Unit + SAP-free browser regression PASS; 3 pre-existing unrelated suite failures (roleDefinitions, uiConsistency, maintenanceOrdersController).
 - **Architectural transformation assessment (`docs/architecture/transformation/`, `2026-12-11 15:03 IST`) — PARTIAL (proposal, awaiting user review):** 10 read-only reports pinned to `e93f328a`; 6 P0 gaps (G-01…G-06), proposed ADR-0003…0013, roadmap M0…M7. Nothing implemented.
@@ -213,6 +214,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-11 15:14 IST — PM value-help searches: case-insensitive, no error on long queries — PARTIAL (no PM-user check), not committed
+
+- **REQUEST / SCOPE:** user "next" on "fix the two search problems?" (pre-existing, found by the 15:10 live check): description search found nothing for mixed-case names; a long storage-location query failed in SAP.
+- **ROOT CAUSE (READ-ONLY live SAP, connection user):** the query is upper-cased but compared with mixed-case MAKTX / KTEXT / LGOBE; SAP rejects a LIKE pattern longer than the field (`%ANALYTICAL%` vs T001L-LGORT CHAR 4). DDIC read via `RfcClient.describeTable`: MAKT-MAKTG CHAR 40 "Material Description in Uppercase for Matchcodes"; CSKT-MCTXT CHAR 20 "Search Term for Matchcode Use" (5/5 sampled rows = KTEXT upper-cased); T001L has no upper-case description field (LGORT 4, LGOBE 16); T001L rows: 72 for plant 1120, 719 in total.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`: new `containsWhere(query, [[field, length]])` builds the OR condition only over fields the `%query%` pattern fits, one condition per WHERE line (≤72 chars), `null` when none fits (search returns [] without calling SAP). Materials: MATNR / MAKTG; cost centres: KOSTL / MCTXT (display still MAKTX / KTEXT). Storage locations: read the plant's T001L rows (max 1000, `shortcut:` comment) and match code or description case-insensitively in the adapter, first 25.
+- **TEST DECISION:** TEST UPDATED + ADDED — `test/unit/pm/maintenanceOrderSearchIdentity.test.js` (9 tests: new WHERE lines; case-insensitive cost-centre search; field left out / SAP skipped when the pattern does not fit; every WHERE line ≤72 chars incl. quote escaping; storage-location in-app match and 25 cap).
+- **EXECUTED:** `npx jest test/unit/pm/maintenanceOrderSearchIdentity.test.js` → 9/9 PASS. Full `npx jest --silent` → 331/334 suites, 4350 passed, 13 skipped, 3 failed (the same pre-existing `roleDefinitions`, `uiConsistency`, `maintenanceOrdersController`). ESLint on the 2 files: no issues. `git diff --check` clean. **Live READ-ONLY** (connection user, `RFC_READ_TABLE` only): `apple` → 8 materials; `8000009753` → 1; `Analytical` / plant 1120 → 1 (AD01, was a SAP error); `ad` → 2; `fin` / KOKRS 1000 → 9 (was 0); `Maintenance` → 0 rows, no error (whether such a cost centre exists is UNKNOWN).
+- **NOT VERIFIED:** a real PM user's results under their own SAP roles (no PM test login configured); `verifyPmScreens.e2e.js` not run. LIKE wildcards typed by a user (`%`, `_`) are passed through to SAP as wildcards (unchanged behaviour).
+- **NEXT:** user review + commit. Remaining M0: server-side PO duplicate protection → needs the attempt table (M1/M2).
 
 ### 2026-12-11 15:10 IST — M0 containment, part 2: PM value-help searches run as the signed-in SAP user (G-03) — PARTIAL (no live SAP proof), not committed
 

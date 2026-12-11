@@ -18,6 +18,22 @@ const TECH_OBJECT_SERVICE = '/sap/opu/odata/sap/EAM_OBJPG_TECHNICALOBJECT_SRV/C_
 const NOTIF_VH_URL = '/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification';
 const FL_BATCH_SIZE = 15;
 const DEFAULT_TOP = 25;
+
+/**
+ * RFC_READ_TABLE WHERE lines for "query contained in any of these fields", or null when no field can hold it.
+ * SAP rejects a LIKE pattern longer than the field (live 2026-12-11: '%ANALYTICAL%' on T001L-LGORT, CHAR 4), so a
+ * field is only compared when '%query%' fits its length (lengths read from SAP DDIC, READ-ONLY, same day).
+ * One condition per line keeps every line within RFC_READ_TABLE's 72 characters.
+ * @param {string} query - already upper-cased; compared against upper-case SAP fields only
+ * @param {Array<[string, number]>} fields - [field name, field length]
+ */
+function containsWhere(query, fields) {
+    const pattern = `%${query}%`;
+    const fit = fields.filter(([, length]) => pattern.length <= length);
+    if (!fit.length) return null;
+    const escaped = pattern.replace(/'/g, "''");
+    return fit.map(([name], i) => `${i === 0 ? 'AND (' : 'OR'} ${name} LIKE '${escaped}'${i === fit.length - 1 ? ' )' : ''}`);
+}
 const MAX_TOP = 200;
 const SELECT_FIELDS = [
     'MaintenanceOrder',
@@ -739,10 +755,15 @@ class MaintenanceOrderAdapter {
      * Searches SAP Materials (READ-ONLY) via RFC_READ_TABLE on MAKT (SPRAS = 'E').
      */
     async searchMaterials(query = '') {
-        const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
+        const q = String(query || '').trim().toUpperCase();
         const rfc = this.rfc || new RfcClient();
         const where = ["SPRAS = 'E'"];
-        if (q) where.push(`AND ( MATNR LIKE '%${q}%' OR MAKTX LIKE '%${q}%' )`);
+        if (q) {
+            // MAKTG: SAP's upper-case copy of MAKTX for searching, so a description search ignores case.
+            const match = containsWhere(q, [['MATNR', 40], ['MAKTG', 40]]);
+            if (!match) return [];
+            where.push(...match);
+        }
         // As the signed-in SAP user (G-03): SAP's table authorization decides what the user may see.
         const rows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], where, 25);
         return rows.map((row) => {
@@ -756,26 +777,33 @@ class MaintenanceOrderAdapter {
      * Searches SAP Storage Locations (READ-ONLY) via RFC_READ_TABLE on T001L.
      */
     async searchStorageLocations(query = '', plant = '') {
-        const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
+        const q = String(query || '').trim().toUpperCase();
         const p = String(plant || '').trim().toUpperCase().replace(/'/g, "''");
         const rfc = this.rfc || new RfcClient();
-        const where = [];
-        if (p) where.push(`WERKS = '${p}'`);
-        if (q) where.push(`${p ? 'AND ' : ''}( LGORT LIKE '%${q}%' OR LGOBE LIKE '%${q}%' )`);
-        // As the signed-in SAP user (G-03).
-        const rows = await rfc.readTable('T001L', ['LGORT', 'LGOBE'], where, 25);
-        return rows.map((row) => ({ code: row.LGORT, name: row.LGOBE })).filter((r) => r.code);
+        // T001L has no upper-case description field, so the match runs here, case-insensitively, on the plant's rows
+        // (live 2026-12-11: at most 72 per plant, 719 in total).
+        // shortcut: reads at most 1000 rows; matches beyond them are missed. Push the match into SAP if T001L grows past that.
+        const rows = await rfc.readTable('T001L', ['LGORT', 'LGOBE'], p ? [`WERKS = '${p}'`] : [], 1000);
+        return rows
+            .map((row) => ({ code: row.LGORT, name: row.LGOBE }))
+            .filter((r) => r.code && (!q || r.code.toUpperCase().includes(q) || r.name.toUpperCase().includes(q)))
+            .slice(0, 25);
     }
 
     /**
      * Searches SAP Cost Centers (READ-ONLY) via RFC_READ_TABLE on CSKT (SPRAS = 'E').
      */
     async searchCostCenters(query = '', controllingArea = '1000') {
-        const q = String(query || '').trim().toUpperCase().replace(/'/g, "''");
+        const q = String(query || '').trim().toUpperCase();
         const kokrs = String(controllingArea || '1000').trim().toUpperCase().replace(/'/g, "''");
         const rfc = this.rfc || new RfcClient();
         const where = [`SPRAS = 'E' AND KOKRS = '${kokrs}'`];
-        if (q) where.push(`AND ( KOSTL LIKE '%${q}%' OR KTEXT LIKE '%${q}%' )`);
+        if (q) {
+            // MCTXT: SAP's upper-case search term for the name (live 2026-12-11: KTEXT upper-cased in every row read).
+            const match = containsWhere(q, [['KOSTL', 10], ['MCTXT', 20]]);
+            if (!match) return [];
+            where.push(...match);
+        }
         // As the signed-in SAP user (G-03).
         const rows = await rfc.readTable('CSKT', ['KOSTL', 'KTEXT'], where, 25);
         return rows.map((row) => {
