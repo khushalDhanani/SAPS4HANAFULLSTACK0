@@ -375,7 +375,7 @@ class MaintenanceOrderAdapter {
             throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
         }
         const safeKey = encodeURIComponent(orderNo.replace(/'/g, "''"));
-        const url = `${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$expand=to_MaintenanceOrderOperation,to_MaintenanceOrderPartner&$format=json`;
+        const url = `${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$expand=to_MaintenanceOrderOperation/to_MaintOrderOpComponent_2,to_MaintenanceOrderPartner&$format=json`;
         let res;
         try {
             res = await this.client.get(url);
@@ -388,20 +388,39 @@ class MaintenanceOrderAdapter {
         }
         const formatted = _formatRow(raw);
         const [enriched] = await this._enrichRows([formatted]);
-        const ops = (raw.to_MaintenanceOrderOperation && Array.isArray(raw.to_MaintenanceOrderOperation.results))
-            ? raw.to_MaintenanceOrderOperation.results.map((op) => ({
-                operation: String(op.MaintenanceOrderOperation || '').trim(),
-                subOperation: String(op.MaintenanceOrderSubOperation || '').trim(),
-                controlKey: String(op.OperationControlKey || '').trim(),
-                workCenter: String(op.WorkCenter || '').trim(),
-                plant: String(op.Plant || '').trim(),
-                description: String(op.OperationDescription || '').trim(),
-                duration: op.MaintOrderOperationDuration !== undefined ? `${op.MaintOrderOperationDuration} ${op.MaintOrdOperationDurationUnit || ''}`.trim() : '',
-                actualWork: op.ActualWorkQuantity !== undefined ? String(op.ActualWorkQuantity).trim() : '',
-                status: String(op.SystemStatusText || '').trim(),
-                purchaseRequisition: String(op.PurchaseRequisition || '').trim()
-            }))
+        const rawOps = (raw.to_MaintenanceOrderOperation && Array.isArray(raw.to_MaintenanceOrderOperation.results))
+            ? raw.to_MaintenanceOrderOperation.results
             : [];
+        const ops = rawOps.map((op) => ({
+            operation: String(op.MaintenanceOrderOperation || '').trim(),
+            subOperation: String(op.MaintenanceOrderSubOperation || '').trim(),
+            controlKey: String(op.OperationControlKey || '').trim(),
+            workCenter: String(op.WorkCenter || '').trim(),
+            plant: String(op.Plant || '').trim(),
+            description: String(op.OperationDescription || '').trim(),
+            duration: op.MaintOrderOperationDuration !== undefined ? `${op.MaintOrderOperationDuration} ${op.MaintOrdOperationDurationUnit || ''}`.trim() : '',
+            actualWork: op.ActualWorkQuantity !== undefined ? String(op.ActualWorkQuantity).trim() : '',
+            status: String(op.SystemStatusText || '').trim(),
+            purchaseRequisition: String(op.PurchaseRequisition || '').trim()
+        }));
+        const components = rawOps.flatMap((op) => {
+            const list = (op.to_MaintOrderOpComponent_2 && Array.isArray(op.to_MaintOrderOpComponent_2.results))
+                ? op.to_MaintOrderOpComponent_2.results
+                : [];
+            return list.map((c) => ({
+                operation: String(c.MaintenanceOrderOperation || op.MaintenanceOrderOperation || '').trim(),
+                component: String(c.MaintenanceOrderComponent || '').trim(),
+                product: String(c.Product || '').trim(),
+                description: String(c.MaintOrdOperationComponentText || '').trim(),
+                requiredQuantity: c.MaintOrdOpCompRequiredQuantity !== undefined ? `${c.MaintOrdOpCompRequiredQuantity} ${c.BaseUnit || ''}`.trim() : '',
+                withdrawnQuantity: c.QuantityWithdrawnInBaseUnit !== undefined ? `${c.QuantityWithdrawnInBaseUnit} ${c.BaseUnit || ''}`.trim() : '',
+                plant: String(c.Plant || '').trim(),
+                storageLocation: String(c.StorageLocation || '').trim(),
+                itemCategory: String(c.MaintComponentItemCategory || '').trim(),
+                reservation: String(c.Reservation || '').trim(),
+                price: c.MaintOrderOpComponentPrice !== undefined ? `${c.MaintOrderOpComponentPrice} ${c.MaintOrdOpComponentCurrency || ''}`.trim() : ''
+            }));
+        });
         const partners = (raw.to_MaintenanceOrderPartner && Array.isArray(raw.to_MaintenanceOrderPartner.results))
             ? raw.to_MaintenanceOrderPartner.results.map((p) => ({
                 partnerFunction: String(p.PartnerFunction || p.MaintOrderPartnerFunction || '').trim(),
@@ -414,6 +433,7 @@ class MaintenanceOrderAdapter {
             costCenter: String(raw.CostCenter || '').trim(),
             controllingArea: String(raw.ControllingArea || '').trim(),
             operations: ops,
+            components,
             partners
         };
     }

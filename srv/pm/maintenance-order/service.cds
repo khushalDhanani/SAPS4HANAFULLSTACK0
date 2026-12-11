@@ -71,6 +71,20 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         purchaseRequisition : String(10);
     };
 
+    type MaintenanceOrderComponentItem {
+        operation         : String(4);
+        component         : String(4);
+        product           : String(18);
+        description       : String(40);
+        requiredQuantity  : String(24);
+        withdrawnQuantity : String(24);
+        plant             : String(4);
+        storageLocation   : String(4);
+        itemCategory      : String(1);
+        reservation       : String(10);
+        price             : String(24);
+    };
+
     type MaintenanceOrderPartnerItem {
         partnerFunction : String(8);
         partner         : String(12);
@@ -105,6 +119,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         costCenter                 : String(10);
         controllingArea            : String(4);
         operations                 : array of MaintenanceOrderOperationItem;
+        components                 : array of MaintenanceOrderComponentItem;
         partners                   : array of MaintenanceOrderPartnerItem;
     };
 

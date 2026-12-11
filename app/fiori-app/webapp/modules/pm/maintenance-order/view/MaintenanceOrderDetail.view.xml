@@ -166,41 +166,93 @@
                 </uxap:subSections>
             </uxap:ObjectPageSection>
 
-            <uxap:ObjectPageSection id="pmOrderOperationsSection" title="Operations ({= (${pmOrderDetail>/order/operations} || []).length })" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderOperationsSection" title="Operations &amp; Components" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderOperationsSubSection">
                         <uxap:blocks>
-                            <Table
-                                id="pmOrderOperationsTable"
-                                items="{pmOrderDetail>/order/operations}"
-                                noDataText="No operations maintained for this order.">
-                                <columns>
-                                    <Column width="6rem"><Text text="Operation" /></Column>
-                                    <Column width="6rem"><Text text="Ctrl Key" /></Column>
-                                    <Column width="7rem"><Text text="Work Center" /></Column>
-                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
-                                    <Column><Text text="Description" /></Column>
-                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Duration" /></Column>
-                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Actual Work" /></Column>
-                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Status" /></Column>
-                                    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Purchase Req." /></Column>
-                                </columns>
+                            <IconTabBar id="pmOrderOpsCompsTabs" expandable="false" class="sapUiNoContentPadding">
                                 <items>
-                                    <ColumnListItem>
-                                        <cells>
-                                            <ObjectIdentifier title="{pmOrderDetail>operation}" text="{pmOrderDetail>subOperation}" />
-                                            <Text text="{pmOrderDetail>controlKey}" />
-                                            <Text text="{pmOrderDetail>workCenter}" />
-                                            <Text text="{pmOrderDetail>plant}" />
-                                            <Text text="{pmOrderDetail>description}" />
-                                            <Text text="{pmOrderDetail>duration}" />
-                                            <Text text="{pmOrderDetail>actualWork}" />
-                                            <ObjectStatus text="{pmOrderDetail>status}" state="{= ${pmOrderDetail>status}.indexOf('TECO') !== -1 ? 'Success' : 'None' }" />
-                                            <Text text="{pmOrderDetail>purchaseRequisition}" />
-                                        </cells>
-                                    </ColumnListItem>
+                                    <IconTabFilter
+                                        id="pmOrderOpsTab"
+                                        key="operations"
+                                        text="Operations"
+                                        count="{= (${pmOrderDetail>/order/operations} || []).length }">
+                                        <Table
+                                            id="pmOrderOperationsTable"
+                                            items="{pmOrderDetail>/order/operations}"
+                                            noDataText="No operations maintained for this order.">
+                                            <columns>
+                                                <Column width="6rem"><Text text="Operation" /></Column>
+                                                <Column width="6rem"><Text text="Ctrl Key" /></Column>
+                                                <Column width="7rem"><Text text="Work Center" /></Column>
+                                                <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
+                                                <Column><Text text="Description" /></Column>
+                                                <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Duration" /></Column>
+                                                <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Actual Work" /></Column>
+                                                <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Status" /></Column>
+                                                <Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Purchase Req." /></Column>
+                                            </columns>
+                                            <items>
+                                                <ColumnListItem>
+                                                    <cells>
+                                                        <ObjectIdentifier title="{pmOrderDetail>operation}" text="{pmOrderDetail>subOperation}" />
+                                                        <Text text="{pmOrderDetail>controlKey}" />
+                                                        <Text text="{pmOrderDetail>workCenter}" />
+                                                        <Text text="{pmOrderDetail>plant}" />
+                                                        <Text text="{pmOrderDetail>description}" />
+                                                        <Text text="{pmOrderDetail>duration}" />
+                                                        <Text text="{pmOrderDetail>actualWork}" />
+                                                        <ObjectStatus text="{pmOrderDetail>status}" state="{= ${pmOrderDetail>status}.indexOf('TECO') !== -1 ? 'Success' : 'None' }" />
+                                                        <Text text="{pmOrderDetail>purchaseRequisition}" />
+                                                    </cells>
+                                                </ColumnListItem>
+                                            </items>
+                                        </Table>
+                                    </IconTabFilter>
+
+                                    <IconTabFilter
+                                        id="pmOrderComponentsTab"
+                                        key="components"
+                                        text="Components"
+                                        count="{= (${pmOrderDetail>/order/components} || []).length }">
+                                        <Table
+                                            id="pmOrderComponentsTable"
+                                            items="{pmOrderDetail>/order/components}"
+                                            noDataText="No components assigned to this order.">
+                                            <columns>
+                                                <Column width="6rem"><Text text="Operation" /></Column>
+                                                <Column width="5rem"><Text text="Item" /></Column>
+                                                <Column width="9rem"><Text text="Material" /></Column>
+                                                <Column><Text text="Description" /></Column>
+                                                <Column width="7rem"><Text text="Req. Qty" /></Column>
+                                                <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Withdrawn" /></Column>
+                                                <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
+                                                <Column width="5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="SLoc" /></Column>
+                                                <Column width="4rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Cat." /></Column>
+                                                <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Reservation" /></Column>
+                                                <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Price" /></Column>
+                                            </columns>
+                                            <items>
+                                                <ColumnListItem>
+                                                    <cells>
+                                                        <Text text="{pmOrderDetail>operation}" />
+                                                        <Text text="{pmOrderDetail>component}" />
+                                                        <Text text="{pmOrderDetail>product}" />
+                                                        <Text text="{pmOrderDetail>description}" />
+                                                        <Text text="{pmOrderDetail>requiredQuantity}" />
+                                                        <Text text="{pmOrderDetail>withdrawnQuantity}" />
+                                                        <Text text="{pmOrderDetail>plant}" />
+                                                        <Text text="{pmOrderDetail>storageLocation}" />
+                                                        <Text text="{pmOrderDetail>itemCategory}" />
+                                                        <Text text="{pmOrderDetail>reservation}" />
+                                                        <Text text="{pmOrderDetail>price}" />
+                                                    </cells>
+                                                </ColumnListItem>
+                                            </items>
+                                        </Table>
+                                    </IconTabFilter>
                                 </items>
-                            </Table>
+                            </IconTabBar>
                         </uxap:blocks>
                     </uxap:ObjectPageSubSection>
                 </uxap:subSections>

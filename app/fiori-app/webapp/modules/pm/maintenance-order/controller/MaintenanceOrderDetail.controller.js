@@ -19,6 +19,7 @@ sap.ui.define([
                 errorText: "",
                 order: {
                     operations: [],
+                    components: [],
                     partners: []
                 }
             }), "pmOrderDetail");
@@ -46,7 +47,7 @@ sap.ui.define([
             ODataClient.get(BASE_PATH + "/getDetail(maintenanceOrder=" + encodeODataString(this._orderId) + ")")
                 .then(function (oData) {
                     oModel.setProperty("/busy", false);
-                    oModel.setProperty("/order", oData || { operations: [], partners: [] });
+                    oModel.setProperty("/order", oData || { operations: [], components: [], partners: [] });
                 })
                 .catch(function (oErr) {
                     oModel.setProperty("/busy", false);
