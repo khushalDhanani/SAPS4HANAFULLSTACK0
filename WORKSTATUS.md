@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **M1 approuter service removed (`2026-12-11 15:56 IST`) — PASS, not committed:** `docker-compose.yml` now has only `backend` and `proxy` (tls); BTP files and the `compose.yaml` dev stack kept. M1 code items done; remaining M1 work is server-side.
+- **M3 step 1 shared RFC limit (`2026-12-11 15:58 IST`) — PASS for this step, not committed:** `S4_RFC_MAX_CONCURRENT` now caps the whole process (all `RfcClient`s built from `process.env` share one queue); live READ-ONLY: 12 parallel reads from 3 clients, peak 3 of 3.
+- **M1 approuter service removed (`2026-12-11 15:56 IST`) — PASS, committed by the user as `f1ecfd9a`:** `docker-compose.yml` now has only `backend` and `proxy` (tls); BTP files and the `compose.yaml` dev stack kept. M1 code items done; remaining M1 work is server-side.
 - **M1 CI image build (`2026-12-11 15:54 IST`) — PARTIAL (not yet run on GitHub), committed by the user as `39823626`:** new PR-gate job `docker-image` builds the image and runs `tools/docker/smoke-selfhosted.sh` (10 checks, no SAP, no secrets); 10/10 locally.
 - **M1 CSP (`2026-12-11 15:51 IST`) — PARTIAL, committed by the user as `f0f4de16`:** app sends a Content Security Policy, report-only by default with violations logged via `/csp-report`; enforce with `CSP_ENFORCE=true` (passes the SAP-free browser suites when enforced).
 - **M1 encrypted backups (`2026-12-11 15:46 IST`) — PARTIAL (drill in a container), committed by the user as `dde6a82c`:** `backup.sh` writes only age-encrypted files (public key on the server, private key kept off it); restore drill documented and passed in a Debian container.
@@ -149,6 +150,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **M3 step 2 (`2026-12-11 15:58 IST`):** executable service registry + contract test (registry == adapter usage); then decide whether `S4ClientFactory` is still needed.
 - **M1 wrap-up (`2026-12-11 15:56 IST`):** review/commit; server steps: mount Linux RFC SDK, remove `ENABLE_DEV_TOKEN_ISSUER` from `.env`, set up encrypted backups (key off the server), run CSP report-only then enforce, sign in and open one list page per module (READ-ONLY); watch the first GitHub `docker-image` run. Next roadmap step after M1: M3 (client factory) or M2 (transaction executor), per `ARCHITECTURE_MIGRATION_ROADMAP.md`.
 - **After CI image build (`2026-12-11 15:54 IST`):** review/commit, watch the first `docker-image` run on GitHub; last M1 item: retire BTP-style Docker files (`compose.yaml`, `docker/cap/`, `docker/approuter/`, `app/router/`, compose `approuter` service) — needs the user's go.
 - **After CSP (`2026-12-11 15:51 IST`):** review/commit; run report-only on the server, then enforce; remaining M1: retire BTP-style Docker files (needs go), CI image build.
@@ -232,6 +234,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-11 15:58 IST — M3 step 1: one RFC concurrency limit for the whole process (G-08) — PASS for this step, not committed
+
+- **REQUEST / SCOPE:** user "Next Go" after M1 → next roadmap step M3 (client factory + executable registry; before M2, which builds on it). This entry is step 1 only: shared RFC limits. Not done: `S4ClientFactory`, executable registry and its contract test, separate call/LUW timeouts, mock-shape tests.
+- **INSPECTED:** 25 `new RfcClient(` sites in `srv/` (`MaintenanceOrderAdapter` creates one per call at 7 places), 15 `new S4HttpClient(` sites. `RfcClient` kept its concurrency limiter (`_activeCount`, `_waitQueue`, `S4_RFC_MAX_CONCURRENT`, default 10) per instance, so the process had no real cap on parallel RFC connections (per-call clients never queue). Pools are per instance too but off by default (`S4_RFC_POOL_ENABLED`), left as they are.
+- **DESIGN (assumption stated):** instead of a factory and migrating 25 call sites, the limiter is shared at the one boundary every call passes: one limiter per settings object (`WeakMap` keyed by `env`). All production callers pass `process.env` itself (checked: adapters default `new RfcClient()`, `sapRoleMapper` and `auth-service` pass `process.env`), so the app gets one limit; a client built from its own settings copy (tests) keeps its own, which is the previous behaviour.
+- **CHANGED:** `srv/integration/s4hana/RfcClient.js` (`limiterFor(env)`, `_withConcurrency` uses the shared `{active, queue}`); `docs/deployment/rfc-production-readiness.md` (limit is per process).
+- **TEST DECISION:** TEST ADDED — `test/unit/rfcClientDestination.test.js` "clients built from the same settings share one limit; separate settings objects do not" (3 clients × 2 calls, limit 2 → peak ≤ 2; 2 separate settings → peak 4). Fails on the old `RfcClient` (1 failed), passes on the new.
+- **EXECUTED:** `npx jest test/unit/rfcClientDestination.test.js test/unit/rfcClientTimeout.test.js` → 36/36. Full `npx jest --silent` → 333/336 suites, 4375 passed, 13 skipped, 3 failed (same pre-existing). ESLint clean; `git diff --check` clean. **Live READ-ONLY** (connection user, `RFC_READ_TABLE` T001W, 1 row per call, `S4_RFC_MAX_CONCURRENT=3`): 3 clients from `process.env` share the limiter; 12 parallel calls → 12 ok, peak active 3, 927 ms, no errors.
+- **NOT VERIFIED:** effect under real user load; HTTP side (`S4HttpClient` has no process-wide limit — not changed).
+- **NEXT:** user reviews/commits; M3 step 2: executable service registry + contract test (registry == adapter usage), then decide whether a factory is still needed.
 
 ### 2026-12-11 15:56 IST — M1: removed the unused `approuter` service from the self-hosted compose file — PASS (config change, no runtime path)
 

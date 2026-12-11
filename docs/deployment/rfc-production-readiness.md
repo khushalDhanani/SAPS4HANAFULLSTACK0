@@ -194,8 +194,10 @@ Which role the technical user actually has was not read. Nothing was changed in 
 - Connection acquisition is guarded by `withTimeout` to prevent indefinite blocking under connection starvation.
 
 ### Concurrency Throttling & Wait Queue
-- Controlled via `S4_RFC_MAX_CONCURRENT` (default 10).
-- When active RFC sessions reach `maxConcurrent`, incoming callers enter an asynchronous FIFO wait queue (`_waitQueue`).
+- Controlled via `S4_RFC_MAX_CONCURRENT` (default 10), for the whole process: every `RfcClient` built from the same
+  settings object (in the app, `process.env`) shares one limit and one queue (since 2026-12-11; before, each client
+  instance had its own).
+- When active RFC sessions reach `maxConcurrent`, incoming callers enter an asynchronous FIFO wait queue.
 - As running sessions complete, the queue head is dispatched immediately.
 - If queue wait exceeds `timeoutMs`, the request fails fast with status 503 (`RFC concurrency limit reached (...) and wait queue timed out`).
 

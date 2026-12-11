@@ -45,6 +45,13 @@ const timedOut = (msg) => Object.assign(new Error(msg), { status: 504, statusCod
 
 const DEFAULT_RFC_TIMEOUT_MS = 30000;
 const DEFAULT_MAX_CONCURRENT = 10;
+// One concurrency limit per settings object, shared by every RfcClient built from it. In the app that is process.env,
+// so S4_RFC_MAX_CONCURRENT caps the whole process, not each adapter (adapters create their own clients, some per call).
+const LIMITERS = new WeakMap();
+function limiterFor(env) {
+  if (!LIMITERS.has(env)) LIMITERS.set(env, { active: 0, queue: [] });
+  return LIMITERS.get(env);
+}
 const DESTINATION_PARAMS_TTL_MS = 5 * 60 * 1000;
 
 function withTimeout(promise, timeoutMs, operationName, makeError = unavailable) {
@@ -107,8 +114,7 @@ class RfcClient {
     this.timeoutMs = parseInt(this.env.S4_RFC_TIMEOUT_MS, 10) || DEFAULT_RFC_TIMEOUT_MS;
     this.maxConcurrent = parseInt(this.env.S4_RFC_MAX_CONCURRENT, 10) || DEFAULT_MAX_CONCURRENT;
     this.poolEnabled = String(this.env.S4_RFC_POOL_ENABLED || '').toLowerCase() === 'true';
-    this._activeCount = 0;
-    this._waitQueue = [];
+    this._limiter = limiterFor(env);
     this._pool = null;
     this._sessionPools = new Map();
   }
@@ -284,27 +290,28 @@ class RfcClient {
    * Acquire execution slot under concurrency limit, queueing excess callers.
    */
   async _withConcurrency(fn) {
-    if (this._activeCount >= this.maxConcurrent) {
+    const limiter = this._limiter;
+    if (limiter.active >= this.maxConcurrent) {
       await new Promise((resolve, reject) => {
         let timer;
         if (this.timeoutMs > 0) {
           timer = setTimeout(() => {
-            const idx = this._waitQueue.findIndex((item) => item.resolve === resolve);
-            if (idx >= 0) this._waitQueue.splice(idx, 1);
+            const idx = limiter.queue.findIndex((item) => item.resolve === resolve);
+            if (idx >= 0) limiter.queue.splice(idx, 1);
             reject(unavailable(`RFC concurrency limit reached (${this.maxConcurrent}) and wait queue timed out`));
           }, this.timeoutMs);
           if (timer && typeof timer.unref === 'function') timer.unref();
         }
-        this._waitQueue.push({ resolve, timer });
+        limiter.queue.push({ resolve, timer });
       });
     }
-    this._activeCount++;
+    limiter.active++;
     try {
       return await fn();
     } finally {
-      this._activeCount--;
-      if (this._waitQueue.length > 0) {
-        const next = this._waitQueue.shift();
+      limiter.active--;
+      if (limiter.queue.length > 0) {
+        const next = limiter.queue.shift();
         if (next.timer) clearTimeout(next.timer);
         next.resolve();
       }

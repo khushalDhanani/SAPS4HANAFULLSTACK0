@@ -178,6 +178,33 @@ describe('RfcClient concurrency limits and queueing', () => {
     expect(active).toBe(0);
   });
 
+  test('clients built from the same settings share one limit; separate settings objects do not (M3)', async () => {
+    let active = 0;
+    let maxObservedActive = 0;
+    const makeMockClient = () => ({
+      open: jest.fn(async () => { active++; maxObservedActive = Math.max(maxObservedActive, active); }),
+      call: jest.fn(async () => { await new Promise((r) => setTimeout(r, 20)); return { ok: true }; }),
+      close: jest.fn(async () => { active--; })
+    });
+    const loader = () => ({ Client: jest.fn(() => makeMockClient()) });
+    const settings = () => ({
+      S4_DESTINATION_URL: 'https://sap.local:44300', S4_RFC_SYSNR: '00', S4_CLIENT: '100',
+      S4_USERNAME: 'U', S4_PASSWORD: 'P', S4_RFC_MAX_CONCURRENT: '2', S4_RFC_TIMEOUT_MS: '2000'
+    });
+
+    // like the app: every adapter builds its own client from process.env, some per call
+    const shared = settings();
+    const clients = [1, 2, 3].map(() => new RfcClient(shared, loader));
+    await Promise.all(clients.flatMap((c) => [c.call('FM1'), c.call('FM2')]));
+    expect(maxObservedActive).toBeLessThanOrEqual(2);
+
+    maxObservedActive = 0;
+    const separate = [1, 2].map(() => new RfcClient(settings(), loader));
+    await Promise.all(separate.flatMap((c) => [c.call('FM1'), c.call('FM2')]));
+    expect(maxObservedActive).toBe(4);
+    expect(active).toBe(0);
+  });
+
   test('queue wait times out with 503 if concurrency slots do not free up in time', async () => {
     const makeHangingClient = () => ({
       open: jest.fn(async () => {}),
