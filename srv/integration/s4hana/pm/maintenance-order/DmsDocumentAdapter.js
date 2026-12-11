@@ -8,6 +8,18 @@ const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const DEFAULT_DOC_TYPE = 'DRW';
 const DEFAULT_DOC_PART = '000';
 
+function _normalizeDocNumberDisplay(val) {
+    const s = String(val || '').trim();
+    if (/^\d+$/.test(s)) return s.replace(/^0+/, '') || '0';
+    return s;
+}
+
+function _toSapDocNumber(val) {
+    const s = String(val || '').trim().toUpperCase();
+    if (/^\d+$/.test(s)) return s.padStart(25, '0');
+    return s.slice(0, 25);
+}
+
 /**
  * SAP S/4HANA DMS Adapter using standard RFC BAPIs:
  * - BAPI_DOCUMENT_CREATE2
@@ -90,7 +102,7 @@ class DmsDocumentAdapter {
             await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
             return {
                 documentType: String(res?.DOCUMENTTYPE || docType).trim(),
-                documentNumber: String(res?.DOCUMENTNUMBER || candidateDocNum).trim(),
+                documentNumber: _normalizeDocNumberDisplay(res?.DOCUMENTNUMBER || candidateDocNum),
                 documentPart: String(res?.DOCUMENTPART || docPart).trim(),
                 documentVersion: String(res?.DOCUMENTVERSION || docVer).trim()
             };
@@ -120,7 +132,7 @@ class DmsDocumentAdapter {
         const rfc = this._getRfc();
         const res = await rfc.call('BAPI_DOCUMENT_GETDETAIL2', {
             DOCUMENTTYPE: String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase(),
-            DOCUMENTNUMBER: String(documentNumber || '').trim().toUpperCase(),
+            DOCUMENTNUMBER: _toSapDocNumber(documentNumber),
             DOCUMENTPART: String(documentPart || DEFAULT_DOC_PART).trim(),
             DOCUMENTVERSION: String(documentVersion || '00').trim().toUpperCase(),
             GETDOCFILES: 'X',
@@ -154,7 +166,7 @@ class DmsDocumentAdapter {
         return rfc.session(async (call) => {
             const res = await call('BAPI_DOCUMENT_SETSTATUS', {
                 DOCUMENTTYPE: String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase(),
-                DOCUMENTNUMBER: String(documentNumber || '').trim().toUpperCase(),
+                DOCUMENTNUMBER: _toSapDocNumber(documentNumber),
                 DOCUMENTPART: String(documentPart || DEFAULT_DOC_PART).trim(),
                 DOCUMENTVERSION: String(documentVersion || '00').trim().toUpperCase(),
                 STATUSEXTERN: String(statusExtern || '').trim().toUpperCase()

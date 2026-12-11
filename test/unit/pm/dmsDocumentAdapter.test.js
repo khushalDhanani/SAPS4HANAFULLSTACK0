@@ -115,4 +115,24 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
         expect(calls[0].name).toBe('BAPI_DOCUMENT_SETSTATUS');
         expect(calls[1].name).toBe('BAPI_TRANSACTION_COMMIT');
     });
+
+    test('createDocumentInfoRecord strips leading zeros from SAP numeric documentNumber', async () => {
+        const mockRfc = {
+            session: async (fn) => fn(async (name) => {
+                if (name === 'BAPI_DOCUMENT_CREATE2') {
+                    return {
+                        DOCUMENTTYPE: 'DRW',
+                        DOCUMENTNUMBER: '0000000000000010000000007',
+                        DOCUMENTPART: '000',
+                        DOCUMENTVERSION: '00',
+                        RETURN: { TYPE: 'S' }
+                    };
+                }
+                return {};
+            })
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        const res = await adapter.createDocumentInfoRecord({ documentNumber: '' });
+        expect(res.documentNumber).toBe('10000000007');
+    });
 });
