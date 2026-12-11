@@ -167,9 +167,18 @@ sap.ui.define([
                     if (sPrefill) {
                         window.sessionStorage.removeItem("pmPrefillNotifEquip");
                         var oPrefill = JSON.parse(sPrefill);
-                        if (oPrefill.plant) { oModel.setProperty("/form/plant", oPrefill.plant); }
+                        if (oPrefill.plant) {
+                            oModel.setProperty("/form/plant", oPrefill.plant);
+                            this._lastPlant = String(oPrefill.plant).trim().toUpperCase();
+                            ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(oPrefill.plant) + "')")
+                                .then(function (res) {
+                                    var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                                    var oP = aRows.find(function (r) { return String(r.code || "").toUpperCase() === String(oPrefill.plant).trim().toUpperCase(); });
+                                    if (oP && oP.name) { oModel.setProperty("/selectedPlantName", oP.code + " — " + oP.name); }
+                                }).catch(function () {});
+                        }
                         if (oPrefill.equipment) { oModel.setProperty("/form/equipment", oPrefill.equipment); }
-                        if (oPrefill.equipmentName) { oModel.setProperty("/selectedEquipName", oPrefill.equipmentName); }
+                        if (oPrefill.equipmentName) { oModel.setProperty("/selectedEquipName", oPrefill.equipment + " — " + oPrefill.equipmentName); }
                         if (oPrefill.functionalLocation) { oModel.setProperty("/form/functionalLocation", oPrefill.functionalLocation); }
                         if (oPrefill.functionalLocationName) {
                             oModel.setProperty("/equipmentFlInfo", oPrefill.functionalLocation + " — " + oPrefill.functionalLocationName);
@@ -379,12 +388,26 @@ sap.ui.define([
         onSelectPlant: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
-                this._applyPlantChange(oItem.getKey());
+                this._applyPlantChange(oItem.getKey(), oItem.getAdditionalText ? oItem.getAdditionalText() : undefined);
             }
         },
 
         onPlantChange: function (oEvent) {
-            this._applyPlantChange(oEvent.getParameter("value"));
+            var sVal = String(oEvent.getParameter("value") || "").trim().toUpperCase();
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            var aSugg = oModel.getProperty("/plantSuggestions") || [];
+            var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+            this._applyPlantChange(sVal, oMatch ? oMatch.name : undefined);
+            if (sVal && !oMatch) {
+                ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(sVal) + "')")
+                    .then(function (res) {
+                        var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                        var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+                        if (oFound && oFound.name && String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() === sVal) {
+                            oModel.setProperty("/selectedPlantName", oFound.code + " — " + oFound.name);
+                        }
+                    }).catch(function () {});
+            }
         },
 
         onSuggestEquipment: function (oEvent) {
@@ -407,13 +430,15 @@ sap.ui.define([
             var that = this;
             var iSeq = ++this._equipLookupSeq;
             oModel.setProperty("/form/equipment", sVal);
+            oModel.setProperty("/selectedEquipName", "");
             oModel.setProperty("/form/functionalLocation", "");
             oModel.setProperty("/equipmentFlInfo", "");
             if (!sVal) {
                 return;
             }
+            var sNorm = sVal.replace(/^0+/, "");
             var aSugg = oModel.getProperty("/equipmentSuggestions") || [];
-            var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+            var oMatch = aSugg.find(function (r) { return String(r.code || "").replace(/^0+/, "").toUpperCase() === sNorm; });
             if (oMatch) {
                 this._applyEquipmentSelection(oMatch);
                 return;
@@ -426,7 +451,7 @@ sap.ui.define([
                     if (String(oModel.getProperty("/form/equipment") || "").trim().toUpperCase() !== sVal) { return; }
                     if (String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() !== sPlantSnapshot) { return; }
                     var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
-                    var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+                    var oFound = aRows.find(function (r) { return String(r.code || "").replace(/^0+/, "").toUpperCase() === sNorm; });
                     if (oFound) {
                         that._applyEquipmentSelection(oFound);
                     } else {
