@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Maintenance Orders Filter Bar (`#/pm/maintenance-orders`, `2026-12-11 12:15 IST`) — committed on `v1-RoleRightFix`:** Added Plant, Order Type, Work Center, and Priority quick filters (with `showValueHelp="true"` + `showSuggestion="true"` per `STANDARD.md`, Go & Clear buttons) to `MaintenanceOrders.view.xml` and `MaintenanceOrders.controller.js`.
+
 - **Maintenance Order Detail Object Page (`#/pm/maintenance-orders/{orderId}`, `2026-12-11 11:52 IST`) — PARTIAL locally; uncommitted:**
   - **Backend:** Added `MaintenanceOrderAdapter.getDetail()` (expanded `API_MAINTENANCEORDER;v=2/MaintenanceOrder('{id}')?$expand=to_MaintenanceOrderOperation/to_MaintOrderOpComponent_2,to_MaintenanceOrderPartner` + `_enrichRows`; BAPI equivalent: `BAPI_ALM_ORDER_GET_DETAIL` `ET_OPERATIONS`/`ET_COMPONENTS`) and `getDetail` function in `srv/pm/maintenance-order/service.cds` & `service.js`.
   - **Frontend:** Created SAP Fiori `sap.uxap.ObjectPageLayout` detail page ([MaintenanceOrderDetail.view.xml](app/fiori-app/webapp/modules/pm/maintenance-order/view/MaintenanceOrderDetail.view.xml) + [MaintenanceOrderDetail.controller.js](app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js)) with Dynamic Header, KPI header content, General Information, separate **Operations** and **Components** `ObjectPageSection`s, and Partners sections; wired `ColumnListItem` navigation in `MaintenanceOrders.view.xml` / `MaintenanceOrders.controller.js`, `manifest.json`, `AppShellRouteTitleManager.js`, `permissions.json`, `permissionsMatchCds.test.js`, and `docs/e2e-coverage-matrix.md`.

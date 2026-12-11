@@ -3,8 +3,10 @@ sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "saps4hana/fiori/service/ODataClient",
     "sap/m/MessageToast",
+    "sap/m/SelectDialog",
+    "sap/m/StandardListItem",
     "sap/ui/core/format/DateFormat"
-], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat) {
+], function (BaseController, JSONModel, ODataClient, MessageToast, SelectDialog, StandardListItem, DateFormat) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -19,6 +21,8 @@ sap.ui.define([
         {
             onInit: function () {
                 this._requestSeq = 0;
+                this._suggestTimers = {};
+                this._suggestSeq = {};
                 var oModel = new JSONModel({
                     items: [],
                     totalCount: null,
@@ -27,7 +31,17 @@ sap.ui.define([
                     canLoadMore: false,
                     errorMessage: "",
                     busy: false,
-                    kpiBusy: false
+                    kpiBusy: false,
+                    filters: {
+                        plant: "",
+                        orderType: "",
+                        mainWorkCenter: "",
+                        priority: ""
+                    },
+                    orderTypes: [],
+                    priorities: [],
+                    plantSuggestions: [],
+                    workCenterSuggestions: []
                 });
                 this.getView().setModel(oModel, "pmMaintOrdersView");
                 var oRouter = this.getOwnerComponent().getRouter();
@@ -35,8 +49,17 @@ sap.ui.define([
             },
 
             _onRouteMatched: function () {
+                this._loadFilterValueHelps();
                 this._loadData({ skip: 0, append: false });
                 this._loadMetrics();
+            },
+
+            _loadFilterValueHelps: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                ODataClient.get(BASE_PATH + "/getValueHelps(plant='')").then(function (oData) {
+                    oModel.setProperty("/orderTypes", Array.isArray(oData && oData.orderTypes) ? oData.orderTypes : []);
+                    oModel.setProperty("/priorities", Array.isArray(oData && oData.priorities) ? oData.priorities : []);
+                }).catch(function () {});
             },
 
             _loadData: function (params) {
@@ -47,11 +70,16 @@ sap.ui.define([
 
                 var oSearch = this.byId("pmMaintOrdersSearch");
                 var sSearchQuery = oSearch ? oSearch.getValue().trim() : "";
+                var oFilters = oModel.getProperty("/filters") || {};
 
                 var oParams = Object.assign({
                     top: PAGE_SIZE,
                     skip: 0,
-                    searchQuery: sSearchQuery
+                    searchQuery: sSearchQuery,
+                    plant: String(oFilters.plant || "").trim().toUpperCase(),
+                    orderType: String(oFilters.orderType || "").trim().toUpperCase(),
+                    mainWorkCenter: String(oFilters.mainWorkCenter || "").trim().toUpperCase(),
+                    priority: String(oFilters.priority || "").trim()
                 }, params);
 
                 var aParts = ["top=" + oParams.top, "skip=" + oParams.skip];
@@ -180,6 +208,132 @@ sap.ui.define([
                         orderId: sOrder
                     });
                 }
+            },
+
+            onClearFilters: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                oModel.setProperty("/filters", {
+                    plant: "",
+                    orderType: "",
+                    mainWorkCenter: "",
+                    priority: ""
+                });
+                var oSearch = this.byId("pmMaintOrdersSearch");
+                if (oSearch && typeof oSearch.setValue === "function") {
+                    oSearch.setValue("");
+                }
+                this._loadData({ skip: 0, append: false });
+            },
+
+            _debouncedSuggest: function (sKey, fnFetch, sTargetProp) {
+                clearTimeout(this._suggestTimers[sKey]);
+                var iSeq = (this._suggestSeq[sKey] || 0) + 1;
+                this._suggestSeq[sKey] = iSeq;
+                this._suggestTimers[sKey] = setTimeout(function () {
+                    fnFetch().then(function (aItems) {
+                        if (this._suggestSeq[sKey] === iSeq) {
+                            var aList = Array.isArray(aItems) ? aItems : (aItems && aItems.value ? aItems.value : []);
+                            this.getView().getModel("pmMaintOrdersView").setProperty(sTargetProp, aList);
+                        }
+                    }.bind(this)).catch(function () {});
+                }.bind(this), 200);
+            },
+
+            _openSelectDialog: function (sTitle, aItems, fnOnConfirm, fnSearch) {
+                var oDlgModel = new JSONModel({ items: aItems || [] });
+                var oDialog = new SelectDialog({
+                    title: sTitle,
+                    rememberSelections: false,
+                    items: {
+                        path: "/items",
+                        template: new StandardListItem({ title: "{code}", description: "{name}" })
+                    },
+                    search: function (oEvent) {
+                        var sQ = oEvent.getParameter("value") || "";
+                        if (typeof fnSearch === "function") {
+                            fnSearch(sQ).then(function (aRes) {
+                                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                                oDlgModel.setProperty("/items", aList);
+                            }).catch(function () {});
+                        }
+                    },
+                    confirm: function (oEvent) {
+                        var oItem = oEvent.getParameter("selectedItem");
+                        if (oItem) {
+                            var oCtx = oItem.getBindingContext();
+                            fnOnConfirm(oCtx ? oCtx.getObject() : { code: oItem.getTitle() });
+                        }
+                        oDialog.destroy();
+                    },
+                    cancel: function () { oDialog.destroy(); }
+                });
+                oDialog.setModel(oDlgModel);
+                this.getView().addDependent(oDialog);
+                oDialog.open();
+            },
+
+            onSuggestFilterPlant: function (oEvent) {
+                var sVal = oEvent.getParameter("suggestValue") || "";
+                this._debouncedSuggest("fPlant", function () {
+                    return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sVal) + ")");
+                }, "/plantSuggestions");
+            },
+            onSelectFilterPlant: function (oEvent) {
+                var oItem = oEvent.getParameter("selectedItem");
+                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/plant", oItem.getKey()); }
+            },
+            onValueHelpFilterPlant: function () {
+                var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
+                fnSearch("").then(function (aRes) {
+                    var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                    this._openSelectDialog("Filter by Plant", aList, function (oSel) {
+                        this.getView().getModel("pmMaintOrdersView").setProperty("/filters/plant", oSel.code);
+                    }.bind(this), fnSearch);
+                }.bind(this));
+            },
+
+            onSelectFilterOrderType: function (oEvent) {
+                var oItem = oEvent.getParameter("selectedItem");
+                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/orderType", oItem.getKey()); }
+            },
+            onValueHelpFilterOrderType: function () {
+                var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/orderTypes") || [];
+                this._openSelectDialog("Filter by Order Type", aList, function (oSel) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/orderType", oSel.code);
+                }.bind(this));
+            },
+
+            onSuggestFilterWorkCenter: function (oEvent) {
+                var sVal = oEvent.getParameter("suggestValue") || "";
+                var sPlant = this.getView().getModel("pmMaintOrdersView").getProperty("/filters/plant") || "";
+                this._debouncedSuggest("fWc", function () {
+                    return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sVal) + ",plant=" + encodeODataString(sPlant) + ")");
+                }, "/workCenterSuggestions");
+            },
+            onSelectFilterWorkCenter: function (oEvent) {
+                var oItem = oEvent.getParameter("selectedItem");
+                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/mainWorkCenter", oItem.getKey()); }
+            },
+            onValueHelpFilterWorkCenter: function () {
+                var sPlant = this.getView().getModel("pmMaintOrdersView").getProperty("/filters/plant") || "";
+                var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
+                fnSearch("").then(function (aRes) {
+                    var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                    this._openSelectDialog("Filter by Work Center", aList, function (oSel) {
+                        this.getView().getModel("pmMaintOrdersView").setProperty("/filters/mainWorkCenter", oSel.code);
+                    }.bind(this), fnSearch);
+                }.bind(this));
+            },
+
+            onSelectFilterPriority: function (oEvent) {
+                var oItem = oEvent.getParameter("selectedItem");
+                if (oItem) { this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oItem.getKey()); }
+            },
+            onValueHelpFilterPriority: function () {
+                var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/priorities") || [];
+                this._openSelectDialog("Filter by Priority", aList, function (oSel) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oSel.code);
+                }.bind(this));
             }
         }
     );

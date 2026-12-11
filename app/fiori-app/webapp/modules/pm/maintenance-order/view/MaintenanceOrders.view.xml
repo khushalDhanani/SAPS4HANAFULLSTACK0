@@ -39,6 +39,94 @@
                     showIcon="true"
                     class="sapUiSmallMarginTop" />
 
+                <!-- Filter bar -->
+                <HBox wrap="Wrap" alignItems="End" class="sapUiSmallMarginTop sapUiTinyMarginBottom">
+                    <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+                        <Label text="Plant" />
+                        <Input
+                            id="pmMaintOrdersFilterPlant"
+                            width="9rem"
+                            value="{pmMaintOrdersView>/filters/plant}"
+                            placeholder="e.g. 1120"
+                            maxLength="4"
+                            showValueHelp="true"
+                            valueHelpRequest=".onValueHelpFilterPlant"
+                            showSuggestion="true"
+                            filterSuggests="false"
+                            startSuggestion="0"
+                            suggest=".onSuggestFilterPlant"
+                            suggestionItemSelected=".onSelectFilterPlant"
+                            suggestionItems="{pmMaintOrdersView>/plantSuggestions}">
+                            <suggestionItems>
+                                <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                            </suggestionItems>
+                        </Input>
+                    </VBox>
+                    <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+                        <Label text="Order Type" />
+                        <Input
+                            id="pmMaintOrdersFilterType"
+                            width="9rem"
+                            value="{pmMaintOrdersView>/filters/orderType}"
+                            placeholder="e.g. ZBDN"
+                            maxLength="4"
+                            showValueHelp="true"
+                            valueHelpRequest=".onValueHelpFilterOrderType"
+                            showSuggestion="true"
+                            startSuggestion="0"
+                            suggestionItemSelected=".onSelectFilterOrderType"
+                            suggestionItems="{pmMaintOrdersView>/orderTypes}">
+                            <suggestionItems>
+                                <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                            </suggestionItems>
+                        </Input>
+                    </VBox>
+                    <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+                        <Label text="Work Center" />
+                        <Input
+                            id="pmMaintOrdersFilterWorkCenter"
+                            width="9rem"
+                            value="{pmMaintOrdersView>/filters/mainWorkCenter}"
+                            placeholder="e.g. MECH"
+                            maxLength="8"
+                            showValueHelp="true"
+                            valueHelpRequest=".onValueHelpFilterWorkCenter"
+                            showSuggestion="true"
+                            filterSuggests="false"
+                            startSuggestion="0"
+                            suggest=".onSuggestFilterWorkCenter"
+                            suggestionItemSelected=".onSelectFilterWorkCenter"
+                            suggestionItems="{pmMaintOrdersView>/workCenterSuggestions}">
+                            <suggestionItems>
+                                <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                            </suggestionItems>
+                        </Input>
+                    </VBox>
+                    <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+                        <Label text="Priority" />
+                        <Input
+                            id="pmMaintOrdersFilterPriority"
+                            width="8rem"
+                            value="{pmMaintOrdersView>/filters/priority}"
+                            placeholder="1-4"
+                            maxLength="1"
+                            showValueHelp="true"
+                            valueHelpRequest=".onValueHelpFilterPriority"
+                            showSuggestion="true"
+                            startSuggestion="0"
+                            suggestionItemSelected=".onSelectFilterPriority"
+                            suggestionItems="{pmMaintOrdersView>/priorities}">
+                            <suggestionItems>
+                                <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                            </suggestionItems>
+                        </Input>
+                    </VBox>
+                    <HBox class="sapUiTinyMarginBottom">
+                        <Button id="pmMaintOrdersFilterGo" text="Go" type="Emphasized" press=".onSearch" class="sapUiTinyMarginEnd" />
+                        <Button id="pmMaintOrdersFilterClear" text="Clear" press=".onClearFilters" />
+                    </HBox>
+                </HBox>
+
                 <!-- Main table -->
                 <Table
                     id="pmMaintOrdersTable"
