@@ -4,7 +4,7 @@
     xmlns:f="sap.ui.layout.form">
     <Dialog
         id="pmCreateOrderDialog"
-        title="Create Maintenance Order"
+        title="{i18n>maintOrdersCreateTitle}"
         contentWidth="32rem"
         busy="{pmMaintOrdersView>/createBusy}"
         busyIndicatorDelay="0">
@@ -24,53 +24,53 @@
                 columnsL="1"
                 columnsM="1">
                 <f:content>
-                    <Label text="Order Type" required="true" />
+                    <Label text="{i18n>maintOrdersCreateOrderType}" required="true" />
                     <Input
                         id="pmCreateOrderType"
                         value="{pmMaintOrdersView>/createForm/maintenanceOrderType}"
-                        placeholder="e.g. ZBDN"
+                        placeholder="{i18n>maintOrdersCreateOrderTypePh}"
                         maxLength="4" />
 
-                    <Label text="Description" required="true" />
+                    <Label text="{i18n>maintOrdersCreateDesc}" required="true" />
                     <Input
                         id="pmCreateOrderDesc"
                         value="{pmMaintOrdersView>/createForm/maintenanceOrderDesc}"
-                        placeholder="Short description"
+                        placeholder="{i18n>maintOrdersCreateDescPh}"
                         maxLength="40" />
 
-                    <Label text="Planning Plant" required="true" />
+                    <Label text="{i18n>maintOrdersCreatePlanningPlant}" required="true" />
                     <Input
                         id="pmCreatePlanningPlant"
                         value="{pmMaintOrdersView>/createForm/maintenancePlanningPlant}"
-                        placeholder="e.g. 1120"
+                        placeholder="{i18n>maintOrdersCreatePlantPh}"
                         maxLength="4" />
 
-                    <Label text="Maintenance Plant" />
+                    <Label text="{i18n>maintOrdersCreateMaintPlant}" />
                     <Input
                         id="pmCreateMaintPlant"
                         value="{pmMaintOrdersView>/createForm/maintenancePlant}"
-                        placeholder="e.g. 1120"
+                        placeholder="{i18n>maintOrdersCreatePlantPh}"
                         maxLength="4" />
 
-                    <Label text="Main Work Center" />
+                    <Label text="{i18n>maintOrdersCreateWorkCenter}" />
                     <Input
                         id="pmCreateWorkCenter"
                         value="{pmMaintOrdersView>/createForm/mainWorkCenter}"
-                        placeholder="e.g. MECH"
+                        placeholder="{i18n>maintOrdersCreateWorkCenterPh}"
                         maxLength="8" />
 
-                    <Label text="Equipment" />
+                    <Label text="{i18n>maintOrdersCreateEquipment}" />
                     <Input
                         id="pmCreateEquipment"
                         value="{pmMaintOrdersView>/createForm/equipment}"
-                        placeholder="Optional equipment number"
+                        placeholder="{i18n>maintOrdersCreateEquipmentPh}"
                         maxLength="18" />
 
-                    <Label text="Priority" />
+                    <Label text="{i18n>maintOrdersCreatePriority}" />
                     <Input
                         id="pmCreatePriority"
                         value="{pmMaintOrdersView>/createForm/maintPriority}"
-                        placeholder="1-4 (optional)"
+                        placeholder="{i18n>maintOrdersCreatePriorityPh}"
                         maxLength="1" />
                 </f:content>
             </f:SimpleForm>
@@ -78,14 +78,14 @@
         <beginButton>
             <Button
                 id="pmCreateOrderSubmitBtn"
-                text="Create"
+                text="{i18n>maintOrdersCreateSubmit}"
                 type="Emphasized"
                 press=".onSubmitCreateOrder" />
         </beginButton>
         <endButton>
             <Button
                 id="pmCreateOrderCancelBtn"
-                text="Cancel"
+                text="{i18n>maintOrdersCreateCancel}"
                 press=".onCancelCreateOrder" />
         </endButton>
     </Dialog>

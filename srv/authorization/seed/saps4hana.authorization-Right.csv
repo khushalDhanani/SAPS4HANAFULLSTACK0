@@ -16,6 +16,7 @@ mmCreatePurchaseOrder,execute,mm,
 OutboundDeliveryService,read,le,
 PackingInstructionService,read,wm,
 pmCreateNotification,execute,pm,
+pmCreateOrder,execute,pm,Create a maintenance order
 PurchaseOrderService,read,mm,
 QuarantineLabelService,read,wm,
 SalesInquiryService,read,sd,

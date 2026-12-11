@@ -33,6 +33,7 @@ MaintenanceNotificationService,pm,service
 MaintenanceNotificationService.createNotification,pm,action
 MaintenanceNotificationService.createPMNotification,pm,action
 MaintenanceOrderService,pm,service
+MaintenanceOrderService.createOrder,pm,action
 MaintenanceService,pm,service
 MaintenanceService.createPMNotification,pm,action
 MibLabelService,wm,service

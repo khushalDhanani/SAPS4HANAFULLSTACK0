@@ -176,6 +176,23 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 11:00 IST — Fix the 4 test suites broken by Create Maintenance Order (`60934084`) — PARTIAL, not committed
+
+- **CONTEXT:** commit `60934084` (Create Maintenance Order) was pushed together with `e1b5ef7a` (my `git push` of the branch carried it; I did not check the branch head first). It broke `permissionsMatchCds`, `roleDefinitions`, `authorizationCatalogue`, `uiConsistency`.
+- **DECISION:** user "Fix All" on the recommended option: Admin and MaintenanceUser create maintenance orders (same as notification create and the existing CDS `@requires`). This amends audit F8 (MaintenanceUser was PM/AI read plus notification create only).
+- **CHANGED:**
+  - `srv/auth/permissions.json`: removed the service-level `"write"` from `MaintenanceOrderService`; added action `pmCreateOrder` (roles MaintenanceUser; Admin implicit; backend `MaintenanceOrderService.createOrder`), the pattern used by `pmCreateNotification`.
+  - `srv/authorization/seed/*.csv`: Resource `MaintenanceOrderService.createOrder`; Right `pmCreateOrder`; RightResource link; RoleRight Admin and MaintenanceUser.
+  - `MaintenanceOrders.view.xml`: Create Order button text from i18n, `enabled` bound to `${auth>/perm/pmCreateOrder} === true`, tooltip `noPerm_pmCreateOrder` when not allowed.
+  - `CreateMaintenanceOrderDialog.fragment.xml`: all 16 hard-coded texts moved to i18n. `MaintenanceOrders.controller.js`: the 4 hard-coded messages use `getText` with the old text as fallback.
+  - `i18n.properties`, `i18n_en.properties`: 21 `maintOrdersCreate*` keys and `noPerm_pmCreateOrder`.
+  - Frozen tests (TEST UPDATED): `roleDefinitions.test.js` F8 list gains `MaintenanceOrderService.createOrder` with the amendment noted; `permissionsMatchCds.test.js` baseline digest for `srv/auth/permissions.json` updated.
+  - `docs/e2e-coverage-matrix.md`: `maintenanceOrders` SAP column N/A → 🔴 with `Tier C pending (2026-12-11)`; the row had said "no SAP writes".
+- **EXECUTED:** the 4 suites → 35/35 PASS; `npx jest --silent` → 330/330 suites, 4319 passed, 13 skipped; `e2eCoverageMatrix.test.js` 8/8; ESLint (changed tests) no issues; `npm --prefix app/fiori-app run lint` (ui5lint) no findings; `npx cds compile srv --to sql` OK; `git diff --check` clean.
+- **NOT RUN:** `test/e2e/pm/verifyPmScreens.e2e.js` (needs live SAP reads). No live SAP create; no unit tests for `createOrder` / `MaintenanceOrderAdapter.create()`.
+- **FOUND, not changed (business decision):** `onSubmitCreateOrder` sends Main Work Center `"MECH"` to SAP when the field is empty, and Maintenance Plant defaults to the Planning Plant. Already-seeded databases keep any older catalogue rows; not checked.
+- **NEXT:** commit; decide the work-center default; unit tests for `createOrder`; Tier C round trip with a written go.
+
 ### 2026-12-11 10:53 IST (system clock; earlier entries today used later times) — Retention rules enforced at full sync — PASS for the changed scope, not committed
 
 - **DECISION (AskUserQuestion):** keep the `SapUserDirectory` row of a user deleted in SAP and clear only its personal data. Removing the row would unblock the user (`isSapUserLifecycleBlocked(null)` returns false, `srv/authorization/userRoleSync.js:150`; sign-in checks only an existing row, `srv/auth-service.js:392`), so a user whose roles come from the IdP token ('mapped'/'hybrid') would get access again. Plan approved by the user ("Next").

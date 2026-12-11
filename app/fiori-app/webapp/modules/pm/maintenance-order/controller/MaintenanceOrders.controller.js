@@ -213,7 +213,7 @@ sap.ui.define([
                 var sPlanPlant = String(oForm.maintenancePlanningPlant || "").trim();
 
                 if (!sOrderType || !sDesc || !sPlanPlant) {
-                    MessageToast.show("Order Type, Description, and Planning Plant are required.");
+                    MessageToast.show(this.getText("maintOrdersCreateRequired", null, "Order Type, Description, and Planning Plant are required."));
                     return;
                 }
 
@@ -232,15 +232,17 @@ sap.ui.define([
                     oModel.setProperty("/createBusy", false);
                     this.onCancelCreateOrder();
                     var sOrderNo = oRes && oRes.maintenanceOrder ? oRes.maintenanceOrder : "";
-                    MessageToast.show(sOrderNo ? ("Maintenance Order " + sOrderNo + " created.") : "Maintenance Order created.");
+                    MessageToast.show(sOrderNo
+                        ? this.getText("maintOrdersCreated", [sOrderNo], "Maintenance Order " + sOrderNo + " created.")
+                        : this.getText("maintOrdersCreatedNoNumber", null, "Maintenance Order created."));
                     this._loadData({ skip: 0, append: false });
                     this._loadMetrics();
                 }.bind(this)).catch(function (oErr) {
                     oModel.setProperty("/createBusy", false);
-                    var sMsg = (oErr && oErr.message) ? oErr.message : "Failed to create Maintenance Order.";
+                    var sMsg = (oErr && oErr.message) ? oErr.message : this.getText("maintOrdersCreateFailed", null, "Failed to create Maintenance Order.");
                     oModel.setProperty("/errorMessage", sMsg);
                     MessageToast.show(sMsg);
-                });
+                }.bind(this));
             }
         }
     );

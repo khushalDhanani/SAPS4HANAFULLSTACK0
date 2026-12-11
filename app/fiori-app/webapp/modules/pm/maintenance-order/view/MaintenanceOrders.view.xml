@@ -57,9 +57,11 @@
                             <ToolbarSpacer />
                             <Button
                                 id="pmMaintOrdersCreateBtn"
-                                text="Create Order"
+                                text="{i18n>maintOrdersCreateButton}"
                                 icon="sap-icon://add"
                                 type="Emphasized"
+                                enabled="{= ${auth>/perm/pmCreateOrder} === true }"
+                                tooltip="{= ${auth>/perm/pmCreateOrder} === true ? ${i18n>maintOrdersCreateTitle} : ${i18n>noPerm_pmCreateOrder} }"
                                 press=".onOpenCreateOrderDialog" />
                             <SearchField
                                 id="pmMaintOrdersSearch"
