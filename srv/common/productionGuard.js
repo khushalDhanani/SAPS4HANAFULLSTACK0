@@ -194,7 +194,7 @@ function exampleEnvValues(rootDir, fsImpl) {
  *
  * Refused: a LOCAL_AUTH_SECRET under 32 bytes, and one equal to a value in .env.example or .env.docker.example.
  * Checked when the secret is set or ENABLE_DEV_TOKEN_ISSUER=true. Not checked under NODE_ENV=test (tests use
- * fixed secrets) or on BTP, where assertDevFlagsOff() refuses any LOCAL_AUTH_SECRET. Required in self-hosted production.
+ * fixed secrets) or on BTP, where assertDevFlagsOff() refuses any LOCAL_AUTH_SECRET.
  * The message never contains the secret.
  *
  * @param {NodeJS.ProcessEnv} [env]
@@ -207,8 +207,8 @@ function assertLocalAuthSecret(env = process.env, { rootDir = path.resolve(__dir
 
   const secret = String(env.LOCAL_AUTH_SECRET || '').trim();
   const issuerOn = String(env.ENABLE_DEV_TOKEN_ISSUER || '').trim().toLowerCase() === 'true';
-  // Self-hosted production always needs it: without it every restart would sign every user out (sapSessionStore.js).
-  if (!secret && !issuerOn && mode !== 'selfhosted') return;
+  // Not required: unset, sapSessionStore.js keys the in-memory SAP passwords with a per-process random key.
+  if (!secret && !issuerOn) return;
 
   const howTo = 'Set LOCAL_AUTH_SECRET to a new random value, for example the output of: ' +
     'node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'base64url\'))"';

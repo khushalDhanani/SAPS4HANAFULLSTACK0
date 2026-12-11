@@ -49,8 +49,8 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     this.on('getPasswordExpiryMonitor', this._handleGetPasswordExpiryMonitor.bind(this));
     this.on('runIntegrationDiagnostics', this._handleRunIntegrationDiagnostics.bind(this));
 
-    lockNotifier.startJob(() => this._getAdapter());
-    passwordExpiryNotifier.startJob(() => this._getAdapter());
+    lockNotifier.startJob(() => this._getJobAdapter());
+    passwordExpiryNotifier.startJob(() => this._getJobAdapter());
 
     await super.init();
   }
@@ -76,6 +76,12 @@ module.exports = class UserManagementService extends cds.ApplicationService {
   _getAdapter() {
     if (!this._adapter) this._adapter = new UserManagementAdapter();
     return this._adapter;
+  }
+
+  /** The monitors run from timers with no user request, so they read SAP as the connection user; never use it for a request. */
+  _getJobAdapter() {
+    if (!this._jobAdapter) this._jobAdapter = new UserManagementAdapter({ systemCredentials: true });
+    return this._jobAdapter;
   }
 
   async _handleListUsers(req) {

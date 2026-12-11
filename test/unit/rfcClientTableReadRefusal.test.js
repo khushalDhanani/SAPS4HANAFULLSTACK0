@@ -55,3 +55,23 @@ describe('RfcClient.readTable: SAP refuses the table read', () => {
     await expect(clientFor(client).readTable('TQ80', ['QMART'])).resolves.toEqual([{ QMART: 'M1' }]);
   });
 });
+
+describe('RfcClient systemCredentials: background jobs in production (M1b)', () => {
+  const PROD = { ...ENV, NODE_ENV: 'production', CDS_ENV: 'selfhosted', S4_RFC_TIMEOUT_MS: '1000' };
+  const loader = (client) => () => ({ Client: jest.fn(() => client) });
+
+  test('a normal client is refused without a request; the job client reads as the connection user', async () => {
+    const client = fakeClient(async () => ({ FIELDS: [{ FIELDNAME: 'BNAME', OFFSET: '0', LENGTH: '12' }], DATA: [{ WA: 'JDOE' }] }));
+    await expect(new RfcClient(PROD, loader(client)).readTable('USR02', ['BNAME']))
+      .rejects.toThrow(/must explicitly set allowSystemCredentials/);
+    const job = new RfcClient(PROD, loader(client), undefined, { systemCredentials: true });
+    await expect(job.readTable('USR02', ['BNAME'])).resolves.toEqual([{ BNAME: 'JDOE' }]);
+    expect((await job.resolveConnectionParams()).user).toBe('U');
+  });
+
+  test('a refused job read names the connection user', async () => {
+    const client = fakeClient(async () => { throw abapException('NOT_AUTHORIZED'); });
+    const job = new RfcClient(PROD, loader(client), undefined, { systemCredentials: true });
+    await expect(job.readTable('USR02', ['BNAME'])).rejects.toThrow(/^The SAP connection user is not authorized/);
+  });
+});

@@ -39,8 +39,8 @@ describe('Unit: productionGuard in self-hosted production', () => {
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: GOOD })).toThrow(/LOCAL_AUTH_SECRET must not be set in production/);
   });
 
-  test('requires a strong LOCAL_AUTH_SECRET', () => {
-    expect(() => assertLocalAuthSecret(SELF, { fsImpl: noFiles })).toThrow(/at least 32 bytes/);
+  test('does not require LOCAL_AUTH_SECRET, but refuses a weak one', () => {
+    expect(() => assertLocalAuthSecret(SELF, { fsImpl: noFiles })).not.toThrow();
     expect(() => assertLocalAuthSecret({ ...SELF, LOCAL_AUTH_SECRET: 'short' }, { fsImpl: noFiles })).toThrow(/at least 32 bytes/);
     expect(() => assertLocalAuthSecret({ ...SELF, LOCAL_AUTH_SECRET: GOOD }, { fsImpl: noFiles })).not.toThrow();
   });

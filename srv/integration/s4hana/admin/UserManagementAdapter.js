@@ -46,12 +46,13 @@ class UserManagementAdapter {
   /**
    * @param {object} [options]
    * @param {RfcClient} [options.rfcClient] - injected for tests
+   * @param {boolean} [options.systemCredentials] - background jobs only: read SAP as the connection user
    * @param {number} [options.detailCacheTtlMs] - TTL for user details cache (default 60s)
    * @param {number} [options.listCacheTtlMs] - TTL for user list cache (default 30s)
    * @param {number} [options.listDetailConnections] - max connections for list enrichment
    */
   constructor(options = {}) {
-    this._rfc = options.rfcClient || new RfcClient();
+    this._rfc = options.rfcClient || new RfcClient(process.env, undefined, undefined, { systemCredentials: options.systemCredentials });
     this._detailCache = new Map(); // username.toUpperCase() -> { detail, expiresAt }
     this._listCache = new Map();   // `${search}|${maxRows}` -> { data, expiresAt }
     this._detailCacheTtlMs = options.detailCacheTtlMs || 60000;

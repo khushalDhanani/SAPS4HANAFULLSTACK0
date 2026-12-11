@@ -95,9 +95,12 @@ class RfcClient {
    * @param {object} [env] - process.env
    * @param {Function} [loader] - node-rfc loader (tests)
    * @param {Function} [getDestination] - Cloud SDK destination lookup (tests); used when S4_RFC_DESTINATION_NAME is set
+   * @param {{systemCredentials?: boolean}} [clientOptions] - systemCredentials: every call runs as the SAP connection user.
+   *   Only for background jobs that never serve a user request (lock and password-expiry monitors).
    */
-  constructor(env = process.env, loader = defaultLoader, getDestination) {
+  constructor(env = process.env, loader = defaultLoader, getDestination, { systemCredentials = false } = {}) {
     this.env = env;
+    this.systemCredentials = systemCredentials === true;
     this.loader = loader;
     this._getDestination = getDestination;
     this._destinationParams = null;
@@ -124,7 +127,7 @@ class RfcClient {
    * Enforces per-user SAP session credentials via SapRequestContext for user HTTP requests.
    */
   async resolveConnectionParams(options = {}) {
-    const sapAuth = resolveSapAuth({ ...options, env: this.env });
+    const sapAuth = resolveSapAuth({ ...(this.systemCredentials ? { allowSystemCredentials: true } : {}), ...options, env: this.env });
     const sessionOverride = (sapAuth.mode === 'session' || (sapAuth.mode === 'explicit' && sapAuth.username && sapAuth.password))
       ? { username: sapAuth.username, password: sapAuth.password, sapClient: sapAuth.sapClient, sessionId: sapAuth.sessionId }
       : null;
@@ -493,7 +496,7 @@ class RfcClient {
         ...(rowSkips > 0 ? { ROWSKIPS: rowSkips } : {})
       }, options);
     } catch (err) {
-      throw tableReadRefusal(err, table, options) || err;
+      throw tableReadRefusal(err, table, this.systemCredentials ? { allowSystemCredentials: true, ...options } : options) || err;
     }
     const fieldMeta = Array.isArray(res.FIELDS) ? res.FIELDS : [];
     const offsetMap = new Map();
