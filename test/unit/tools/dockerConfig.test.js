@@ -82,6 +82,20 @@ describe('Docker Configuration Integrity', () => {
     expect(grace * 1000).toBeGreaterThan(forceExitMs);
   });
 
+  test('CI builds the production image and runs the self-hosted smoke test on it (PR gate)', () => {
+    // same parser as e2eRunner.test.js (yaml, transitive via @sap/cds)
+    const job = require('yaml').parse(fs.readFileSync(path.join(rootDir, '.github/workflows/ci.yml'), 'utf8')).jobs['docker-image'];
+    expect(job).toBeDefined();
+    expect(job.if).toBeUndefined(); // runs on every push and PR, not only on demand
+    const runs = job.steps.map((s) => s.run || '').join('\n');
+    expect(runs).toMatch(/docker build -t saps4hana-fullstack:ci \./);
+    expect(runs).toMatch(/tools\/docker\/smoke-selfhosted\.sh saps4hana-fullstack:ci/);
+    expect(JSON.stringify(job)).not.toMatch(/secrets\./); // no SAP or other secrets in this job
+    const script = path.join(rootDir, 'tools/docker/smoke-selfhosted.sh');
+    expect(fs.statSync(script).mode & 0o111).not.toBe(0);
+    expect(fs.readFileSync(script, 'utf8')).toMatch(/S4_DESTINATION_URL=https:\/\/s4\.example\.invalid/);
+  });
+
   test('the selfhosted profile keeps its database in the mounted directory', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
     const url = compose.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m)[1];

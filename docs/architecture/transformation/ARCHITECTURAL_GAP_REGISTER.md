@@ -296,6 +296,7 @@ Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is re
 |---|---|---|
 | 2026-12-11 15:08 IST | G-05 | Fixed, not committed: read-back failure → 502 `SALES_ORDER_CREATED_VERIFICATION_FAILED` with the order number; create POST now has the client timeout. No live SAP proof. |
 | 2026-12-11 15:10 IST | G-03 | Partly fixed, not committed: MAKT/T001L/CSKT searches run as the signed-in SAP user. Still open: status-text and order-type customizing reads (connection user, `shortcut:`, M3); `SAP_ALL` connection user (SAP Basis, f24). |
+| 2026-12-11 15:54 IST | G-13 | CI part, not committed: PR-gate job `docker-image` builds the self-hosted image and runs `tools/docker/smoke-selfhosted.sh`. Still open in G-13: retire the BTP-style Docker files (needs go). |
 | 2026-12-11 15:51 IST | G-13 | CSP part, not committed: report-only CSP with `/csp-report` logging; enforce switch `CSP_ENFORCE`. |
 | 2026-12-11 15:46 IST | G-13 | Partly fixed, not committed: `backup.sh` encrypts DB and config with age to an offline-held key; restore drill passed in a container. Still open: off-host copy (user chose local only), server setup. |
 | 2026-12-11 15:33 IST | G-01 | M1c, not committed: `docker-compose.yml` and `Dockerfile` run `NODE_ENV=production` + `CDS_ENV=selfhosted`; container smoke-tested without SAP. Still open: real SAP login check; retire BTP-style Docker files; backup, CSP, SIGTERM, CI image build. |

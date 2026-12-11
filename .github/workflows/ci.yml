@@ -159,6 +159,23 @@ jobs:
           S4_PASSWORD: ${{ secrets.S4_DEV_PASSWORD }}
         run: npm run validate:sap:sandbox
 
+  docker-image:
+    # PR gate: builds the self-hosted production image (ADR-0005) and smoke-tests it. No secrets, no SAP: the image is
+    # started with a reserved .invalid S/4 host (tools/docker/smoke-selfhosted.sh).
+    name: Self-hosted image build and smoke test (PR gate)
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Build the production image
+        run: docker build -t saps4hana-fullstack:ci .
+
+      - name: Smoke test (health, CSP, auth refusals, non-root, self-hosted profile, graceful stop, dev-flag refusal)
+        run: tools/docker/smoke-selfhosted.sh saps4hana-fullstack:ci
+
   browser-e2e-sap-free:
     # PR gate: runs on every push/PR. No environment, no secrets, no SAP; the runner starts its own test-profile server.
     name: Browser E2E, SAP-free suites (PR gate)

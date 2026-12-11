@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **M1 CSP (`2026-12-11 15:51 IST`) — PARTIAL, not committed:** app sends a Content Security Policy, report-only by default with violations logged via `/csp-report`; enforce with `CSP_ENFORCE=true` (passes the SAP-free browser suites when enforced).
+- **M1 CI image build (`2026-12-11 15:54 IST`) — PARTIAL (not yet run on GitHub), not committed:** new PR-gate job `docker-image` builds the image and runs `tools/docker/smoke-selfhosted.sh` (10 checks, no SAP, no secrets); 10/10 locally.
+- **M1 CSP (`2026-12-11 15:51 IST`) — PARTIAL, committed by the user as `f0f4de16`:** app sends a Content Security Policy, report-only by default with violations logged via `/csp-report`; enforce with `CSP_ENFORCE=true` (passes the SAP-free browser suites when enforced).
 - **M1 encrypted backups (`2026-12-11 15:46 IST`) — PARTIAL (drill in a container), committed by the user as `dde6a82c`:** `backup.sh` writes only age-encrypted files (public key on the server, private key kept off it); restore drill documented and passed in a Debian container.
 - **M1 graceful shutdown (`2026-12-11 15:43 IST`) — PARTIAL, committed by the user as `b8629623`:** the image starts through `cds serve` (CAP SIGTERM handler); selfhosted waits up to 35 s for running requests; compose grace 40 s. Container test: in-flight request completes on `docker stop -t 30` (old: cut, exit 143).
 - **M1 live sign-in check (`2026-12-11 15:37 IST`) — PARTIAL:** two real SAP users signed in under `NODE_ENV=production CDS_ENV=selfhosted` (run natively; READ-ONLY); roles derived from PFCG; admin screens OK. Not yet: business list reads, RFC inside the Linux container. M1c committed by the user as `10e4cb7c`.
@@ -147,6 +148,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **After CI image build (`2026-12-11 15:54 IST`):** review/commit, watch the first `docker-image` run on GitHub; last M1 item: retire BTP-style Docker files (`compose.yaml`, `docker/cap/`, `docker/approuter/`, `app/router/`, compose `approuter` service) — needs the user's go.
 - **After CSP (`2026-12-11 15:51 IST`):** review/commit; run report-only on the server, then enforce; remaining M1: retire BTP-style Docker files (needs go), CI image build.
 - **After encrypted backups (`2026-12-11 15:46 IST`):** server setup (key pair off the server, `apt install age`, `/opt/sap/backup-recipients.txt`, run, drill, delete old plain backups); remaining M1: retire BTP-style Docker files (needs go), CSP, CI image build.
 - **After graceful shutdown (`2026-12-11 15:43 IST`):** review/commit; remaining M1 items: retire BTP-style Docker files (needs go), backup job, CSP, CI image build.
@@ -228,6 +230,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-11 15:54 IST — M1: CI builds and smoke-tests the self-hosted image (PR gate) — PARTIAL (not yet run on GitHub), not committed
+
+- **REQUEST / SCOPE:** user "Next" → next M1 item (roadmap step 6: CI image build + smoke test). Retiring the BTP-style Docker files still needs the user's go; the ADR-0005 note "mbt build leaves the PR gate" is not done (separate decision; the `ci` job still builds the MTA).
+- **WHY A NEW SCRIPT:** the existing `tools/smoke-test-deployment.js` expects service `$metadata` to answer 200 for an anonymous caller or needs a Basic-auth user; self-hosted production correctly answers 401 and has no Basic auth, so it cannot check an anonymous production container. `tools/docker/runtime.js` belongs to the frozen BTP images.
+- **CHANGED:**
+  - NEW `tools/docker/smoke-selfhosted.sh <image>` (executable): starts the image with `--cap-drop ALL`, `no-new-privileges`, a random loopback port and the reserved host `s4.example.invalid` (no SAP, no secrets); checks `/health` 200, app page 200, CSP report-only header, PO service 401 anonymous and with forged Basic, runs as `node`, `production/selfhosted`, auth impl `srv/auth/selfHostedAuth.js`, `docker stop -t 40` exit 0, and that a start with `ENABLE_DEV_TOKEN_ISSUER=true` exits 1; removes its containers on exit; exit code = number of failed checks.
+  - `.github/workflows/ci.yml`: new job `docker-image` (needs `ci`, every push/PR, no secrets): `docker build -t saps4hana-fullstack:ci .` then the smoke script.
+- **TEST DECISION:** TEST ADDED — `test/unit/tools/dockerConfig.test.js` "CI builds the production image and runs the self-hosted smoke test" (job exists, unconditional, builds and smoke-tests, no `secrets.`, script executable and uses the `.invalid` host); fails without the CI change (1 failed), passes with it (27/27).
+- **EXECUTED:** `bash -n` OK; image built from this tree and `tools/docker/smoke-selfhosted.sh saps4hana-fullstack:smoke-test` → 10/10 PASS, exit 0, no containers left; test image removed. Workflow parsed with js-yaml: jobs `ci, sap-nonprod-validation, docker-image, browser-e2e-sap-free, browser-e2e` (actionlint not installed). `npx jest test/unit/tools/` 303/303. Full `npx jest --silent` → 333/336 suites, 4374 passed, 13 skipped, 3 failed (same pre-existing). ESLint clean; `git diff --check` clean.
+- **NOT VERIFIED:** the job on GitHub Actions (amd64 runner; locally the image was arm64); actionlint.
+- **NEXT:** user reviews/commits (keep the executable bit on `tools/docker/smoke-selfhosted.sh`) and watches the first `docker-image` run. Remaining M1: retire BTP-style Docker files (needs go).
 
 ### 2026-12-11 15:51 IST — M1: Content Security Policy, report-only by default (G-13) — PARTIAL (enforce mode checked on SAP-free suites only), not committed
 
