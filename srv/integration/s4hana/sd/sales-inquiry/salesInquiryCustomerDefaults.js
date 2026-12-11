@@ -1,6 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-inquiry-customer-defaults');
 const { sapKey } = require('../../sapKey');
 
@@ -68,7 +69,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
       // Parallel fetch: Customer master data (cached) + Customer historical inquiries + Customer sales areas (cached)
       const [custResult, inqResult, salesAreaResult] = await Promise.allSettled([
         adapter.customerMasterCache.getOrSet(sCust, async () => {
-          const custRows = await adapter.s4hanaWL.run(
+          const custRows = await runRemoteService(adapter.s4hanaWL,
             cds.ql.SELECT.from('SD_F2370_INQY_WL_SRV.I_Customer_VH').where({ Customer: sCust }).limit(1)
           );
           const cust = Array.isArray(custRows) ? custRows[0] : (custRows?.value?.[0] || null);
@@ -83,7 +84,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
         }),
 
         (async () => {
-          return await adapter.s4hanaWL.run(
+          return await runRemoteService(adapter.s4hanaWL,
             cds.ql.SELECT.from('SD_F2370_INQY_WL_SRV.C_InquiryWL_F2370')
               .columns('TransactionCurrency', 'SalesOrganization', 'DistributionChannel', 'OrganizationDivision', 'SalesOffice', 'SalesGroup')
               .where({ SoldToParty: sCust })
@@ -165,7 +166,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
       if (sOffice && !sOfficeName) {
         try {
           sOfficeName = await adapter.salesOfficeVhCache.getOrSet(`office:${sOffice}`, async () => {
-            const oVH = await adapter.s4hanaWL.run(
+            const oVH = await runRemoteService(adapter.s4hanaWL,
               cds.ql.SELECT.one.from('SD_F2370_INQY_WL_SRV.C_SalesOfficeValueHelp').where({ SalesOffice: sOffice })
             );
             return oVH?.SalesOfficeName || '';
@@ -178,7 +179,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
       if (sGroup && !sGroupName) {
         try {
           const grpName = await adapter.salesGroupVhCache.getOrSet(`group_name:${sGroup}`, async () => {
-            const gVH = await adapter.s4hanaWL.run(
+            const gVH = await runRemoteService(adapter.s4hanaWL,
               cds.ql.SELECT.one.from('SD_F2370_INQY_WL_SRV.C_SalesGroupValueHelp').where({ SalesGroup: sGroup })
             );
             return gVH?.SalesGroupName || '';

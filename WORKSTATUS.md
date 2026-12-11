@@ -170,6 +170,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-11 10:20 IST — Sales Inquiry / Sales Order reads send the user's SAP session credentials (401 fix) — PARTIAL, not committed
+
+- **REQUEST / SCOPE:** user chose the 401 fix. CAP log showed SAP 401 on Sales Inquiry and Sales Order reads.
+- **ROOT CAUSE:** 17 OData reads called `service.run()` directly, which never adds the per-user Basic auth / `sap-client` from the SAP session; only `runRemoteService()` (`srv/integration/s4hana/SapRequestContext.js:120`) does. Readers with the bypass: worklist, sales order, catalog, customer defaults, detail.
+- **CHANGED:** `srv/integration/s4hana/sd/sales-inquiry/{salesInquiryWorklistReader,salesOrderReader,salesInquiryCatalogReader,salesInquiryCustomerDefaults,salesInquiryDetailReader}.js` — every `adapter|this.s4hana{WL,FS,SO}.run(q)` now `runRemoteService(svc, q)`, the pattern already used in `salesInquiryConnection.js` and `PurchaseOrderAdapter.js`. No other module has a direct remote `.run(`.
+- **TEST DECISION:** TEST ADDED — `test/unit/sales-inquiry/salesReadSessionAuth.test.js` (worklist and sales order reads send the user's Basic auth + `sap-client`, never `run()`). Fails without the fix (2/2 failed), passes with it.
+- **EXECUTED:** `npx jest test/unit/sales-inquiry test/unit/sales-order test/unit/auth test/integration/salesInquiryItemsUnavailable.test.js` → pass after test fix; full `npx jest` → 4331 passed, 13 skipped, **1 failed** (`test/integration/goodsReceiptDecommissioned.test.js`, fails identically without this change — cause: committed `egm-reviews/goods-receipt-database-cleanup-plan/*` file names, from commit `4a9ef31e`); `npx eslint` on changed files → no issues; `git diff --check` → clean.
+- **NOT VERIFIED:** live SAP read with a signed-in user (no SAP call made); browser E2E not run.
+- **FINDING (not acted on):** value-help caches in `salesInquiryCustomerDefaults.js` / `salesInquiryDetailReader.js` are adapter-wide, not per-user (`currentCacheScope` not used); now that reads run as the user, one user's master-data result can serve another.
+- **NEXT:** sign in on the local app and open Sales Inquiries and Sales Orders to confirm no 401 (READ-ONLY); decide how to fix the decommission test failure (rename the egm review folder or allow `egm-reviews/`).
+
 ### 2026-12-11 IST — egm document reviews completed (docs 6–7) — review reports only, not committed
 
 - **REQUEST / SCOPE:** `/egm:egm-review` resumed; user concluded doc 6 and doc 7 (`docs/zquaran-fiori-implementation-plan.md`) after Stage 9. All 7 docs now reviewed. Reviewed docs were not edited.
