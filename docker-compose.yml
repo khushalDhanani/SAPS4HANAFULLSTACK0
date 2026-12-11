@@ -9,6 +9,8 @@ services:
     image: saps4hana-fullstack:latest
     container_name: saps4hana-backend
     restart: unless-stopped
+    # Longer than cds.server.force_exit_timeout (35 s, package.json [selfhosted]), so docker stop lets running SAP calls finish.
+    stop_grace_period: 40s
     # No Linux capabilities and no privilege gain (audit S-6): the app runs as the unprivileged node user and only
     # listens on 4004. The root file system stays writable on purpose: the SQLite database and its journal are
     # written under /home/node/app.

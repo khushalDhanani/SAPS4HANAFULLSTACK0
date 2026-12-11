@@ -69,6 +69,19 @@ describe('Docker Configuration Integrity', () => {
     expect(fs.readFileSync(path.join(rootDir, '.dockerignore'), 'utf8')).toMatch(/^data$/m);
   });
 
+  test('docker stop lets running requests finish: cds serve handles SIGTERM, compose waits longer than CAP', () => {
+    const dockerfile = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
+    // node server.js has no SIGTERM handler: docker stop cut running SAP calls (exit 143)
+    expect(dockerfile).toMatch(/^CMD \["node", "node_modules\/@sap\/cds\/bin\/serve\.js"\]$/m);
+    const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}approuter:/m)[0];
+    const grace = Number((backend.match(/^\s*stop_grace_period:\s*(\d+)s\s*$/m) || [])[1]);
+    const probe = "console.log(require('@sap/cds').env.server.force_exit_timeout)";
+    const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production', CDS_ENV: 'selfhosted' } });
+    const forceExitMs = Number(run.stdout.trim().split('\n').pop());
+    expect(forceExitMs).toBeGreaterThanOrEqual(30000); // the SAP HTTP and RFC timeouts
+    expect(grace * 1000).toBeGreaterThan(forceExitMs);
+  });
+
   test('the selfhosted profile keeps its database in the mounted directory', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
     const url = compose.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m)[1];

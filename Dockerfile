@@ -73,5 +73,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 # Use dumb-init as init system for robust graceful shutdown
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
-# Launch CAP application server
-CMD ["node", "server.js"]
+# Launch through cds serve (as npm start does), which loads server.js and installs CAP's SIGTERM handler: docker stop
+# then stops new requests and lets running ones (SAP calls up to 30 s) finish; see force_exit_timeout in package.json.
+CMD ["node", "node_modules/@sap/cds/bin/serve.js"]
