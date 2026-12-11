@@ -149,10 +149,12 @@ enforcement, HANA persistence, SAP TLS, or RFC connectivity.
 
 ## Standalone stack (`docker-compose.yml`) and its TLS proxy
 
-`docker-compose.yml` runs the application without BTP bindings. The image and the
-compose file default to `NODE_ENV=production`; the development profile this stack needs
-(local login, dev token issuer) is an explicit opt-in: set `NODE_ENV=development` in
-`.env` (audit F-07, 2026-12-09). It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
+`docker-compose.yml` is the self-hosted production stack (ADR-0005, 2026-12-11). It always runs
+`NODE_ENV=production` with the CAP profile `selfhosted` (`CDS_ENV=selfhosted`); `.env` cannot change either.
+The profile signs users in with their SAP user and password (session cookie), keeps the database in SQLite under
+`/home/node/data`, takes roles from the app database, and keeps every production check on: it refuses
+`ENABLE_DEV_TOKEN_ISSUER`, mocked users and the other development flags. Development runs only through
+`docker-compose.dev.yml`. It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
 be bound to a network interface. Remote users reach it through the `proxy` service:
 
 1. Set `SERVER_NAME` in `.env` to the host name on the certificate.
@@ -167,12 +169,12 @@ docker compose -f docker-compose.yml --profile tls up -d --build
 
 The proxy adds HSTS and basic security headers and forwards the client address;
 `TRUST_PROXY_HOPS` defaults to 1 in this file so the failed sign-in limit counts it.
-This stack is an interim arrangement: it has one shared SAP connection user and no
-single sign-on. A production deployment uses the `qa`/`prod` profiles above.
+Sign-in stays the SAP password login, with no single sign-on, until the corporate IdP step (roadmap M5). The BTP
+`qa`/`prod` profiles above are frozen (ADR-0005) and are not a supported production target.
 
 ### Sign-in passwords in memory
 
-With `NODE_ENV=development` this stack checks each user's own SAP password at sign-in and keeps it for the session
+This stack checks each user's own SAP password at sign-in and keeps it for the session
 (8 hours at most, 1 hour idle) in the server process's memory, encrypted with AES-256-GCM. The key is in the same
 process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
 session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). Nothing is written to
@@ -180,7 +182,8 @@ disk and a restart signs everybody out. What limits the exposure: the container 
 user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
 (`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
 account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
-The sign-in action itself is refused when `NODE_ENV=production` (srv/auth-service.js), which is the BTP profile.
+The sign-in action is refused only on BTP (`NODE_ENV=production` without the `selfhosted` profile, srv/auth-service.js).
+Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is ever written to disk or to a backup.
 
 ### Database directory (`./data`)
 
@@ -246,9 +249,10 @@ database into `./data` (step 4); later updates skip that step.
             <(grep -oE '^#? ?[A-Z][A-Z0-9_]+=' .env | tr -d '# =' | sort -u)
    ```
 
-   - `NODE_ENV=development` is set (the image and compose default to production, which this stack cannot run in).
+   - `ENABLE_DEV_TOKEN_ISSUER` is removed or commented out: production refuses to start with it. A `NODE_ENV` line has
+     no effect any more (the stack always runs `NODE_ENV=production` with `CDS_ENV=selfhosted`).
    - `S4_DESTINATION_URL` starts with `https://` (the server refuses plain http except to loopback).
-   - `LOCAL_AUTH_SECRET` is your own random value of 32 bytes or more.
+   - `LOCAL_AUTH_SECRET`, if set, is your own random value of 32 bytes or more (it is optional).
    - Optional: `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, set below SAP's `login/fails_to_user_lock` (audit S-3).
 3. Take a backup in the layout the server still has. `backup.sh` of the new version reads `data/db.sqlite`, which
    does not exist yet on the first update, so stop the backend and copy the files by hand:

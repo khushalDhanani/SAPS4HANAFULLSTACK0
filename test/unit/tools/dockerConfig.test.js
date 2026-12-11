@@ -13,15 +13,21 @@ describe('Docker Configuration Integrity', () => {
     expect(pkg.devDependencies['@cap-js/sqlite']).toBeUndefined();
   });
 
-  test('docker-compose.yml defaults NODE_ENV to production; development is an explicit opt-in (audit F-07)', () => {
-    const composeContent = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    expect(composeContent).toContain('NODE_ENV=${NODE_ENV:-production}');
-    expect(composeContent).not.toContain('NODE_ENV=${NODE_ENV:-development}');
+  test('docker-compose.yml always runs self-hosted production; .env cannot switch it (audit F-07, ADR-0005)', () => {
+    const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}approuter:/m)[0];
+    expect(backend).toMatch(/^\s*- NODE_ENV=production\s*$/m);
+    expect(backend).toMatch(/^\s*- CDS_ENV=selfhosted\s*$/m);
+    expect(backend).not.toMatch(/NODE_ENV=\$\{/);
+    // the dev override must clear the profile: selfhosted refuses to start without NODE_ENV=production
+    const dev = fs.readFileSync(path.join(rootDir, 'docker-compose.dev.yml'), 'utf8');
+    expect(dev).toMatch(/^\s*- NODE_ENV=development\s*$/m);
+    expect(dev).toMatch(/^\s*- CDS_ENV=\s*$/m);
   });
 
-  test('Dockerfile defaults NODE_ENV to production and does not hardcode CDS_ENV=production or srv/csn.json', () => {
+  test('Dockerfile defaults to self-hosted production and does not hardcode CDS_ENV=production or srv/csn.json', () => {
     const dockerfileContent = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
     expect(dockerfileContent).toMatch(/^ENV NODE_ENV=production\b/m);
+    expect(dockerfileContent).toMatch(/^\s+CDS_ENV=selfhosted\b/m);
     expect(dockerfileContent).not.toMatch(/^ENV NODE_ENV=development\b/m);
     expect(dockerfileContent).not.toContain('CDS_ENV=production');
     expect(dockerfileContent).not.toContain('srv/csn.json');
@@ -61,6 +67,17 @@ describe('Docker Configuration Integrity', () => {
     expect(path.posix.dirname(url[1])).toBe(mount[1]);
     expect(fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8')).toMatch(/^\/data\/$/m);
     expect(fs.readFileSync(path.join(rootDir, '.dockerignore'), 'utf8')).toMatch(/^data$/m);
+  });
+
+  test('the selfhosted profile keeps its database in the mounted directory', () => {
+    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
+    const url = compose.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m)[1];
+    const probe = "const e = require('@sap/cds').env.requires; console.log(JSON.stringify({ kind: e.db.kind, url: e.db.credentials.url, auth: e.auth.kind }))";
+    const env = { ...process.env, NODE_ENV: 'production', CDS_ENV: 'selfhosted' };
+    delete env.CDS_REQUIRES_DB_CREDENTIALS_URL;
+    const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env });
+    expect(run.status).toBe(0);
+    expect(JSON.parse(run.stdout.trim().split('\n').pop())).toEqual({ kind: 'sqlite', url, auth: 'custom' });
   });
 
   test('the development profile of CAP takes its database file from that environment variable', () => {

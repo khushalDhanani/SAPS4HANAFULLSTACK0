@@ -11,6 +11,8 @@ services:
     container_name: saps4hana-backend-dev
     environment:
       - NODE_ENV=development
+      # Clears the selfhosted profile of docker-compose.yml, which refuses to start without NODE_ENV=production.
+      - CDS_ENV=
       - PORT=4004
       - NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-/run/certs/ca-bundle.pem}
     volumes:

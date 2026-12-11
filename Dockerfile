@@ -30,10 +30,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends dumb-init curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Runtime environment settings. Defaults to production (audit F-07): the development profile turns on mocked auth,
-# the local login and the dev token issuer, so it is an explicit opt-in only, e.g. NODE_ENV=development in .env for
-# the loopback standalone stack (docker-compose.yml). The production profile expects an XSUAA binding (package.json cds.requires.auth).
+# Self-hosted production (ADR-0005): NODE_ENV=production with the CAP profile 'selfhosted' (package.json cds.requires):
+# SAP login + session cookie, SQLite in /home/node/data, roles from the app database, every production check on.
+# Development (mocked auth, dev token issuer) runs only from Dockerfile.dev / docker-compose.dev.yml.
 ENV NODE_ENV=production \
+    CDS_ENV=selfhosted \
     PORT=4004
 
 # Create app directory with non-root ownership

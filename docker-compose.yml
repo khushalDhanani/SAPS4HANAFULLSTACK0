@@ -27,9 +27,10 @@ services:
     ports:
       - "127.0.0.1:${PORT:-4004}:4004"
     environment:
-      # Production unless .env opts in with NODE_ENV=development (audit F-07); the development profile enables the
-      # local login and dev token issuer, so it is never the default.
-      - NODE_ENV=${NODE_ENV:-production}
+      # Self-hosted production (ADR-0005, gap G-01). Fixed here, so .env cannot switch it to development:
+      # values under environment win over env_file. Development: docker-compose.dev.yml.
+      - NODE_ENV=production
+      - CDS_ENV=selfhosted
       - PORT=4004
       - TZ=${TZ:-Asia/Kolkata}
       - PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}
@@ -57,7 +58,7 @@ services:
       # local RFC parameters directly without triggering Cloud SDK destination binding warnings.
       - S4_RFC_DESTINATION_NAME=${S4_RFC_DESTINATION_NAME:-}
       - S4_RFC_SYSNR=${S4_RFC_SYSNR:-}
-      # Where the development profile keeps its SQLite database (package.json cds.requires.db): inside the mounted directory.
+      # The SQLite database inside the mounted directory; the same path as the selfhosted profile (package.json cds.requires.db).
       - CDS_REQUIRES_DB_CREDENTIALS_URL=/home/node/data/db.sqlite
       - SAPNWRFC_HOME=/usr/sap/nwrfcsdk
       - LD_LIBRARY_PATH=/usr/sap/nwrfcsdk/lib

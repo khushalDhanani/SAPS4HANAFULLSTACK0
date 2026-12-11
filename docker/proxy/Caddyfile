@@ -25,6 +25,10 @@
 	handle @health {
 		respond 404
 	}
+	# Production CAP has no index page at /: send users to the app (selfhosted profile, ADR-0005).
+	handle / {
+		redir * /fiori-app/webapp/index.html
+	}
 
 	# flush_interval -1: the AI chat answer is streamed (Server-Sent Events) and must not be buffered.
 	handle {

@@ -296,6 +296,7 @@ Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is re
 |---|---|---|
 | 2026-12-11 15:08 IST | G-05 | Fixed, not committed: read-back failure → 502 `SALES_ORDER_CREATED_VERIFICATION_FAILED` with the order number; create POST now has the client timeout. No live SAP proof. |
 | 2026-12-11 15:10 IST | G-03 | Partly fixed, not committed: MAKT/T001L/CSKT searches run as the signed-in SAP user. Still open: status-text and order-type customizing reads (connection user, `shortcut:`, M3); `SAP_ALL` connection user (SAP Basis, f24). |
+| 2026-12-11 15:33 IST | G-01 | M1c, not committed: `docker-compose.yml` and `Dockerfile` run `NODE_ENV=production` + `CDS_ENV=selfhosted`; container smoke-tested without SAP. Still open: real SAP login check; retire BTP-style Docker files; backup, CSP, SIGTERM, CI image build. |
 | 2026-12-11 15:28 IST | G-01 | M1b part 1, not committed: lock / password-expiry monitors run as the connection user in production. Still open: session persistence decision, Docker/compose defaults (M1c). |
 | 2026-12-11 15:24 IST | G-01 | Partly fixed, not committed (M1a): `selfhosted` CAP profile + `srv/common/runtimeMode.js`; production hardening on, custom SAP-session auth, SQLite. Still open: Docker/compose defaults (M1c), lock monitor system credentials and session persistence (M1b). |
 | 2026-12-11 15:24 IST | G-06 | Partly fixed, not committed (M1a): selfhosted defaults to role source `database`. BTP keeps `mapped` (frozen, ADR-0005). |
