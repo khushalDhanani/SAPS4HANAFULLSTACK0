@@ -55,6 +55,8 @@ sap.ui.define([
                 plantSuggestions: [],
                 workCenterSuggestions: [],
                 materialSuggestions: [],
+                materialVhItems: [],
+                selectedMaterialName: "",
                 storageLocationSuggestions: [],
                 costCenterSuggestions: [],
                 order: {
@@ -471,16 +473,60 @@ sap.ui.define([
         },
         onSelectMaterial: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
-            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/product", oItem.getKey()); }
+            if (oItem) {
+                var oModel = this.getView().getModel("pmOrderDetail");
+                var sCode = oItem.getKey();
+                var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
+                oModel.setProperty("/compForm/product", sCode);
+                oModel.setProperty("/selectedMaterialName", sName ? (sCode + " — " + sName) : "");
+            }
+        },
+        _loadMaterialVh: function (sQuery, oDialog) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            if (oDialog) { oDialog.setBusy(true); }
+            ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQuery) + ")")
+                .then(function (aRes) {
+                    var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                    oModel.setProperty("/materialVhItems", aList);
+                })
+                .catch(function () {
+                    oModel.setProperty("/materialVhItems", []);
+                })
+                .finally(function () {
+                    if (oDialog) { oDialog.setBusy(false); }
+                });
         },
         onValueHelpMaterial: function () {
-            var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQ) + ")"); };
-            fnSearch("").then(function (aRes) {
-                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Material", aList, function (oSel) {
-                    this.getView().getModel("pmOrderDetail").setProperty("/compForm/product", oSel.code);
-                }.bind(this), fnSearch);
-            }.bind(this));
+            var oModel = this.getView().getModel("pmOrderDetail");
+            oModel.setProperty("/materialVhItems", []);
+            if (!this._oMaterialVhDialog) {
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-order.fragment.MaterialValueHelpDialog",
+                    controller: this
+                }).then(function (oDlg) {
+                    this._oMaterialVhDialog = oDlg;
+                    this.getView().addDependent(oDlg);
+                    oDlg.open("");
+                    this._loadMaterialVh("", oDlg);
+                }.bind(this));
+            } else {
+                this._oMaterialVhDialog.open("");
+                this._loadMaterialVh("", this._oMaterialVhDialog);
+            }
+        },
+        onMaterialVhSearch: function (oEvent) {
+            this._loadMaterialVh(oEvent.getParameter("value") || "", oEvent.getSource());
+        },
+        onMaterialVhConfirm: function (oEvent) {
+            var oSelected = oEvent.getParameter("selectedItem");
+            var oCtx = oSelected && oSelected.getBindingContext("pmOrderDetail");
+            var oRow = oCtx && oCtx.getObject();
+            if (oRow) {
+                var oModel = this.getView().getModel("pmOrderDetail");
+                oModel.setProperty("/compForm/product", oRow.code);
+                oModel.setProperty("/selectedMaterialName", oRow.name ? (oRow.code + " — " + oRow.name) : "");
+            }
         },
 
         onSelectUnit: function (oEvent) {

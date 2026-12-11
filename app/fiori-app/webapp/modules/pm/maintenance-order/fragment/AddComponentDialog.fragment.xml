@@ -46,6 +46,10 @@
                             <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
                         </suggestionItems>
                     </Input>
+                    <Text
+                        text="{pmOrderDetail>/selectedMaterialName}"
+                        visible="{= !!${pmOrderDetail>/selectedMaterialName} }"
+                        class="sapUiTinyText textMuted" />
 
                     <Label text="Quantity" required="true" />
                     <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="e.g. 1" />

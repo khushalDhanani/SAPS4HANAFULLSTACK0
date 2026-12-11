@@ -1,0 +1,26 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <TableSelectDialog
+        id="pmMaterialVhDialog"
+        title="Select Material"
+        noDataText="No materials found in SAP."
+        contentWidth="44rem"
+        busyIndicatorDelay="0"
+        items="{pmOrderDetail>/materialVhItems}"
+        search=".onMaterialVhSearch"
+        confirm=".onMaterialVhConfirm">
+        <columns>
+            <Column width="13rem"><Text text="Material Number" /></Column>
+            <Column><Text text="Description" /></Column>
+        </columns>
+        <items>
+            <ColumnListItem type="Active">
+                <cells>
+                    <ObjectIdentifier title="{pmOrderDetail>code}" />
+                    <Text text="{pmOrderDetail>name}" />
+                </cells>
+            </ColumnListItem>
+        </items>
+    </TableSelectDialog>
+</core:FragmentDefinition>
