@@ -913,24 +913,26 @@ class MaintenanceOrderAdapter {
         }
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
         const ccKey = /^\d+$/.test(costCenter) ? costCenter.padStart(10, '0') : costCenter;
+        const compCode = String(input.companyCode || '1000').trim().toUpperCase();
         const bapiPayload = {
             IT_METHODS: [
                 { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: 'CHANGE', OBJECTKEY: orderKey },
                 { REFNUMBER: '000001', OBJECTTYPE: 'SRULE', METHOD: 'CREATE', OBJECTKEY: orderKey },
                 { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
             ],
-            IT_HEADER: [{ ORDERID: orderKey, COSTCENTER: ccKey }],
-            IT_HEADER_UP: [{ ORDERID: orderKey, COSTCENTER: 'X' }],
+            IT_HEADER: [{ ORDERID: orderKey, LOC_COMP_CODE: compCode, COSTCENTER: ccKey }],
+            IT_HEADER_UP: [{ ORDERID: orderKey, LOC_COMP_CODE: 'X', COSTCENTER: 'X' }],
             IT_SRULE: [{
-                OBJECT_NO: orderKey,
                 SETTL_TYPE: 'FUL',
                 PERCENTAGE: 100,
-                COSTCENTER: ccKey
+                COSTCENTER: ccKey,
+                COMP_CODE: compCode
             }],
             IT_SRULE_UP: [{
                 SETTL_TYPE: 'X',
                 PERCENTAGE: 'X',
-                COSTCENTER: 'X'
+                COSTCENTER: 'X',
+                COMP_CODE: 'X'
             }]
         };
         return this._maintainAndRefresh(orderNo, bapiPayload);
