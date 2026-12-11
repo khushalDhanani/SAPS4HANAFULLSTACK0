@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../common/visibleError');
 const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
+const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
 const { rejectWithSapError } = require('../../common/sapRequestError');
 const { plantScope, isPlantAllowed } = require('../../auth/scope');
 const { validateDrawingUpload } = require('./drawingValidator');
@@ -22,6 +23,7 @@ function assertCreatePlants(input, user) {
 class MaintenanceOrderService extends cds.ApplicationService {
     async init() {
         const adapter = new MaintenanceOrderAdapter();
+        const dmsAdapter = new DmsDocumentAdapter();
         const run = (fn) => async (req) => {
             try {
                 return await fn(req.data || {}, req);
@@ -85,7 +87,8 @@ class MaintenanceOrderService extends cds.ApplicationService {
             const q = SELECT.from(SupplierDrawing).columns(
                 'ID', 'maintenanceOrder', 'equipment', 'tagNumber', 'documentNumber', 'revision',
                 'description', 'supplier', 'fileName', 'mimeType', 'fileExtension', 'fileSize',
-                'status', 'reviewComment', 'reviewedBy', 'reviewedAt', 'uploadedBy', 'uploadedAt'
+                'status', 'reviewComment', 'reviewedBy', 'reviewedAt', 'uploadedBy', 'uploadedAt',
+                'dmsDocumentType', 'dmsDocumentPart', 'dmsDocumentVersion', 'dmsSynced'
             ).orderBy('uploadedAt desc');
             const rows = await q;
             const orderFilter = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
@@ -149,9 +152,27 @@ class MaintenanceOrderService extends cds.ApplicationService {
             const valid = validateDrawingUpload(data.input || data);
             const now = new Date().toISOString();
             const actor = req.user?.id || 'anonymous';
+            let dmsMeta = { dmsDocumentType: null, dmsDocumentPart: null, dmsDocumentVersion: null, dmsSynced: false };
+            try {
+                const dir = await dmsAdapter.createDocumentInfoRecord({
+                    documentNumber: valid.documentNumber,
+                    documentVersion: valid.revision,
+                    description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
+                    equipment: valid.equipment
+                });
+                dmsMeta = {
+                    dmsDocumentType: dir.documentType,
+                    dmsDocumentPart: dir.documentPart,
+                    dmsDocumentVersion: dir.documentVersion,
+                    dmsSynced: true
+                };
+            } catch (_dmsErr) {
+                // Non-blocking fallback when SAP DMS RFC is unavailable or DIR already exists
+            }
             const row = {
                 ID: cds.utils.uuid(),
                 ...valid,
+                ...dmsMeta,
                 status: 'PENDING',
                 reviewComment: '',
                 reviewedBy: null,

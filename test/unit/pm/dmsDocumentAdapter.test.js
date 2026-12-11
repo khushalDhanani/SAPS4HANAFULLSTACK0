@@ -1,0 +1,87 @@
+'use strict';
+
+const DmsDocumentAdapter = require('../../../srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
+
+describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
+    test('createDocumentInfoRecord calls BAPI_DOCUMENT_CREATE2 + BAPI_TRANSACTION_COMMIT with EQUI link', async () => {
+        const calls = [];
+        const mockRfc = {
+            withSession: async (fn) => fn(async (name, params) => {
+                calls.push({ name, params });
+                if (name === 'BAPI_DOCUMENT_CREATE2') {
+                    return {
+                        DOCUMENTTYPE: 'DRW',
+                        DOCUMENTNUMBER: 'DWG-2026-001',
+                        DOCUMENTPART: '000',
+                        DOCUMENTVERSION: 'A',
+                        RETURN: { TYPE: 'S', MESSAGE: 'Document created' }
+                    };
+                }
+                return {};
+            })
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        const res = await adapter.createDocumentInfoRecord({
+            documentNumber: 'dwg-2026-001',
+            documentVersion: 'a',
+            description: 'Pump GA',
+            equipment: '10000001'
+        });
+        expect(res).toEqual({
+            documentType: 'DRW',
+            documentNumber: 'DWG-2026-001',
+            documentPart: '000',
+            documentVersion: 'A'
+        });
+        expect(calls[0].name).toBe('BAPI_DOCUMENT_CREATE2');
+        expect(calls[0].params.OBJECTLINKS).toEqual([{ OBJECTTYPE: 'EQUI', OBJECTKEY: '000000000010000001' }]);
+        expect(calls[1].name).toBe('BAPI_TRANSACTION_COMMIT');
+    });
+
+    test('createDocumentInfoRecord rolls back on BAPI error', async () => {
+        const calls = [];
+        const mockRfc = {
+            withSession: async (fn) => fn(async (name) => {
+                calls.push(name);
+                if (name === 'BAPI_DOCUMENT_CREATE2') {
+                    return { RETURN: { TYPE: 'E', MESSAGE: 'Document already exists' } };
+                }
+                return {};
+            })
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        await expect(adapter.createDocumentInfoRecord({ documentNumber: 'DWG-1' })).rejects.toThrow('Document already exists');
+        expect(calls).toEqual(['BAPI_DOCUMENT_CREATE2', 'BAPI_TRANSACTION_ROLLBACK']);
+    });
+
+    test('getDocumentDetail calls BAPI_DOCUMENT_GETDETAIL2 and returns data/files/links', async () => {
+        const mockRfc = {
+            call: jest.fn(async () => ({
+                DOCUMENTDATA: { DOCUMENTNUMBER: 'DWG-1', DESCRIPTION: 'Pump' },
+                DOCUMENTFILES: [{ DOCFILE: 'pump.pdf' }],
+                OBJECTLINKS: [{ OBJECTTYPE: 'EQUI', OBJECTKEY: '000000000010000001' }],
+                RETURN: { TYPE: 'S' }
+            }))
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        const res = await adapter.getDocumentDetail({ documentNumber: 'DWG-1' });
+        expect(res.documentData.DOCUMENTNUMBER).toBe('DWG-1');
+        expect(res.files).toHaveLength(1);
+        expect(res.objectLinks).toHaveLength(1);
+    });
+
+    test('setDocumentStatus calls BAPI_DOCUMENT_SETSTATUS + BAPI_TRANSACTION_COMMIT', async () => {
+        const calls = [];
+        const mockRfc = {
+            withSession: async (fn) => fn(async (name, params) => {
+                calls.push({ name, params });
+                return { RETURN: { TYPE: 'S' } };
+            })
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        const res = await adapter.setDocumentStatus({ documentNumber: 'DWG-1', statusExtern: 'RE' });
+        expect(res).toEqual({ ok: true });
+        expect(calls[0].name).toBe('BAPI_DOCUMENT_SETSTATUS');
+        expect(calls[1].name).toBe('BAPI_TRANSACTION_COMMIT');
+    });
+});

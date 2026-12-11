@@ -25,6 +25,10 @@ entity SupplierDrawing : cuid {
     reviewedAt       : Timestamp;
     uploadedBy       : String(120);
     uploadedAt       : Timestamp;
+    dmsDocumentType  : String(3);
+    dmsDocumentPart  : String(3);
+    dmsDocumentVersion : String(2);
+    dmsSynced        : Boolean default false;
 }
 
 /**

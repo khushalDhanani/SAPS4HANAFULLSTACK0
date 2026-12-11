@@ -1,0 +1,156 @@
+'use strict';
+
+const LOG = require('../../../../common/logger')('dms-document-adapter');
+const { RfcClient } = require('../../RfcClient');
+const { classifyBapiReturn } = require('../maintenance-notification/mapper');
+
+const DEFAULT_DOC_TYPE = 'DRW';
+const DEFAULT_DOC_PART = '000';
+
+/**
+ * SAP S/4HANA DMS Adapter using standard RFC BAPIs:
+ * - BAPI_DOCUMENT_CREATE2
+ * - BAPI_DOCUMENT_GETDETAIL2
+ * - BAPI_DOCUMENT_SETSTATUS
+ */
+class DmsDocumentAdapter {
+    constructor(options = {}) {
+        this.rfc = options.rfc || null;
+    }
+
+    _getRfc() {
+        if (!this.rfc) this.rfc = new RfcClient();
+        return this.rfc;
+    }
+
+    async _safeRollback(call) {
+        try {
+            await call('BAPI_TRANSACTION_ROLLBACK', {});
+        } catch (err) {
+            LOG.warn('BAPI_TRANSACTION_ROLLBACK failed:', err?.message || err);
+        }
+    }
+
+    /**
+     * Creates a Document Info Record (DIR) in SAP DMS via BAPI_DOCUMENT_CREATE2.
+     * Links Equipment (EQUI) when provided (verified in TDWO for DRW).
+     */
+    async createDocumentInfoRecord({
+        documentType = DEFAULT_DOC_TYPE,
+        documentNumber,
+        documentPart = DEFAULT_DOC_PART,
+        documentVersion = '00',
+        description = '',
+        equipment = ''
+    }) {
+        const docType = String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase().slice(0, 3);
+        const docNum = String(documentNumber || '').trim().toUpperCase().slice(0, 25);
+        const docPart = String(documentPart || DEFAULT_DOC_PART).trim().slice(0, 3);
+        const docVer = String(documentVersion || '00').trim().toUpperCase().slice(0, 2);
+        const desc = String(description || docNum).trim().slice(0, 40);
+        const eq = String(equipment || '').trim();
+
+        const objectLinks = [];
+        if (eq) {
+            objectLinks.push({
+                OBJECTTYPE: 'EQUI',
+                OBJECTKEY: eq.padStart(18, '0')
+            });
+        }
+
+        const rfc = this._getRfc();
+        return rfc.withSession(async (call) => {
+            const res = await call('BAPI_DOCUMENT_CREATE2', {
+                DOCUMENTDATA: {
+                    DOCUMENTTYPE: docType,
+                    DOCUMENTNUMBER: docNum,
+                    DOCUMENTVERSION: docVer,
+                    DOCUMENTPART: docPart,
+                    DESCRIPTION: desc
+                },
+                OBJECTLINKS: objectLinks
+            });
+            const classified = classifyBapiReturn(res?.RETURN ? [res.RETURN] : []);
+            if (classified.hasErrors || (classified.errors && classified.errors.length > 0) || classified.hasSystemAbort) {
+                await this._safeRollback(call);
+                throw Object.assign(
+                    new Error(classified.primaryMessage || (classified.errors && classified.errors[0] && classified.errors[0].message) || 'BAPI_DOCUMENT_CREATE2 failed'),
+                    { status: 422, $sanitize: false }
+                );
+            }
+            await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            return {
+                documentType: String(res?.DOCUMENTTYPE || docType).trim(),
+                documentNumber: String(res?.DOCUMENTNUMBER || docNum).trim(),
+                documentPart: String(res?.DOCUMENTPART || docPart).trim(),
+                documentVersion: String(res?.DOCUMENTVERSION || docVer).trim()
+            };
+        });
+    }
+
+    /**
+     * Reads Document Info Record details from SAP DMS via BAPI_DOCUMENT_GETDETAIL2 (READ-ONLY).
+     */
+    async getDocumentDetail({
+        documentType = DEFAULT_DOC_TYPE,
+        documentNumber,
+        documentPart = DEFAULT_DOC_PART,
+        documentVersion = '00'
+    }) {
+        const rfc = this._getRfc();
+        const res = await rfc.call('BAPI_DOCUMENT_GETDETAIL2', {
+            DOCUMENTTYPE: String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase(),
+            DOCUMENTNUMBER: String(documentNumber || '').trim().toUpperCase(),
+            DOCUMENTPART: String(documentPart || DEFAULT_DOC_PART).trim(),
+            DOCUMENTVERSION: String(documentVersion || '00').trim().toUpperCase(),
+            GETDOCFILES: 'X',
+            GETOBJECTLINKS: 'X'
+        });
+        const classified = classifyBapiReturn(res?.RETURN ? [res.RETURN] : []);
+        if (classified.hasErrors || (classified.errors && classified.errors.length > 0) || classified.hasSystemAbort) {
+            throw Object.assign(
+                new Error(classified.primaryMessage || (classified.errors && classified.errors[0] && classified.errors[0].message) || 'BAPI_DOCUMENT_GETDETAIL2 failed'),
+                { status: 404, $sanitize: false }
+            );
+        }
+        return {
+            documentData: res?.DOCUMENTDATA || {},
+            files: Array.isArray(res?.DOCUMENTFILES) ? res.DOCUMENTFILES : [],
+            objectLinks: Array.isArray(res?.OBJECTLINKS) ? res.OBJECTLINKS : []
+        };
+    }
+
+    /**
+     * Updates Document Info Record status in SAP DMS via BAPI_DOCUMENT_SETSTATUS.
+     */
+    async setDocumentStatus({
+        documentType = DEFAULT_DOC_TYPE,
+        documentNumber,
+        documentPart = DEFAULT_DOC_PART,
+        documentVersion = '00',
+        statusExtern
+    }) {
+        const rfc = this._getRfc();
+        return rfc.withSession(async (call) => {
+            const res = await call('BAPI_DOCUMENT_SETSTATUS', {
+                DOCUMENTTYPE: String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase(),
+                DOCUMENTNUMBER: String(documentNumber || '').trim().toUpperCase(),
+                DOCUMENTPART: String(documentPart || DEFAULT_DOC_PART).trim(),
+                DOCUMENTVERSION: String(documentVersion || '00').trim().toUpperCase(),
+                STATUSEXTERN: String(statusExtern || '').trim().toUpperCase()
+            });
+            const classified = classifyBapiReturn(res?.RETURN ? [res.RETURN] : []);
+            if (classified.hasErrors || (classified.errors && classified.errors.length > 0) || classified.hasSystemAbort) {
+                await this._safeRollback(call);
+                throw Object.assign(
+                    new Error(classified.primaryMessage || (classified.errors && classified.errors[0] && classified.errors[0].message) || 'BAPI_DOCUMENT_SETSTATUS failed'),
+                    { status: 422, $sanitize: false }
+                );
+            }
+            await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            return { ok: true };
+        });
+    }
+}
+
+module.exports = DmsDocumentAdapter;

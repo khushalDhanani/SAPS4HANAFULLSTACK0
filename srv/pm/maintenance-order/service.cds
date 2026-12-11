@@ -257,8 +257,12 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         reviewComment    : String(255);
         reviewedBy       : String(120);
         reviewedAt       : Timestamp;
-        uploadedBy       : String(120);
-        uploadedAt       : Timestamp;
+        uploadedBy         : String(120);
+        uploadedAt         : Timestamp;
+        dmsDocumentType    : String(3);
+        dmsDocumentPart    : String(3);
+        dmsDocumentVersion : String(2);
+        dmsSynced          : Boolean;
     };
 
     type SupplierDrawingContent {
