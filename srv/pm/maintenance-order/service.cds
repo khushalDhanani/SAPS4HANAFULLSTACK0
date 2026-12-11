@@ -142,6 +142,32 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     @(requires: ['Admin', 'MaintenanceUser'])
     action createOrder(input : CreateMaintenanceOrderInput) returns MaintenanceOrderItem;
 
+    type AddOperationInput {
+        maintenanceOrder : String(12);
+        operation        : String(4);
+        controlKey       : String(4);
+        workCenter       : String(8);
+        plant            : String(4);
+        description      : String(40);
+    };
+
+    type AddComponentInput {
+        maintenanceOrder : String(12);
+        operation        : String(4);
+        product          : String(18);
+        requiredQuantity : Decimal(13, 3);
+        unit             : String(3);
+        plant            : String(4);
+        storageLocation  : String(4);
+        itemCategory     : String(1);
+    };
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action addOperation(input : AddOperationInput) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action addComponent(input : AddComponentInput) returns MaintenanceOrderDetail;
+
     type ValueHelpOption {
         code               : String(40);
         name               : String(100);

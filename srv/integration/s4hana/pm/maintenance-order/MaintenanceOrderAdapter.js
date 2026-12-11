@@ -699,6 +699,99 @@ class MaintenanceOrderAdapter {
         const [enriched] = await this._enrichRows([row]);
         return enriched || row;
     }
+
+    async _maintainAndRefresh(orderNo, bapiPayload) {
+        const rfc = this.rfc || new RfcClient();
+        await rfc.session(async (call) => {
+            const res = await call('BAPI_ALM_ORDER_MAINTAIN', bapiPayload);
+            const ret = classifyBapiReturn(res && res.RETURN);
+            if (ret.hasFailure) {
+                await _safeRollback(call);
+                throw Object.assign(
+                    new Error(ret.errors.map((e) => e.message).filter(Boolean).join('; ') || 'SAP rejected BAPI_ALM_ORDER_MAINTAIN.'),
+                    { status: 400, code: 'SAP_BAPI_ERROR', $sanitize: false, sapMessages: ret.all }
+                );
+            }
+            const commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            if (classifyBapiReturn(commitRes && commitRes.RETURN).hasFailure) {
+                throw Object.assign(new Error('BAPI_TRANSACTION_COMMIT failed after BAPI_ALM_ORDER_MAINTAIN.'), { status: 504, $sanitize: false });
+            }
+        });
+        return this.getDetail(orderNo);
+    }
+
+    /**
+     * Adds an operation to an existing maintenance order via BAPI_ALM_ORDER_MAINTAIN.
+     */
+    async addOperation(input = {}) {
+        const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
+        const activity = String(input.operation || '').trim().padStart(4, '0');
+        const workCenter = String(input.workCenter || '').trim().toUpperCase();
+        const plant = String(input.plant || '').trim().toUpperCase();
+        const controlKey = String(input.controlKey || 'PM01').trim().toUpperCase();
+        const description = String(input.description || '').trim();
+
+        if (!orderNo || !activity || !workCenter || !plant || !description) {
+            throw Object.assign(new Error('Order, Operation, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
+        }
+
+        const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: `${orderKey}${activity}` },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
+            ],
+            IT_OPERATION: [
+                {
+                    ACTIVITY: activity,
+                    CONTROL_KEY: controlKey,
+                    WORK_CNTR: workCenter,
+                    PLANT: plant,
+                    DESCRIPTION: description.slice(0, 40)
+                }
+            ]
+        };
+        return this._maintainAndRefresh(orderNo, bapiPayload);
+    }
+
+    /**
+     * Adds a material component to an existing maintenance order operation via BAPI_ALM_ORDER_MAINTAIN.
+     */
+    async addComponent(input = {}) {
+        const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
+        const activity = String(input.operation || '0010').trim().padStart(4, '0');
+        const material = String(input.product || '').trim().toUpperCase();
+        const qty = Number(input.requiredQuantity);
+        const uom = String(input.unit || 'NOS').trim().toUpperCase();
+        const plant = String(input.plant || '').trim().toUpperCase();
+        const storageLocation = String(input.storageLocation || '').trim().toUpperCase();
+        const itemCategory = String(input.itemCategory || 'L').trim().toUpperCase();
+
+        if (!orderNo || !material || !Number.isFinite(qty) || qty <= 0 || !plant) {
+            throw Object.assign(new Error('Order, Material, positive Quantity, and Plant are required.'), { status: 400, $sanitize: false });
+        }
+
+        const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const matKey = /^\d+$/.test(material) ? material.padStart(18, '0') : material;
+        const compRow = {
+            ACTIVITY: activity,
+            MATERIAL: matKey,
+            REQUIREMENT_QUANTITY: qty,
+            REQUIREMENT_QUANTITY_UNIT: uom,
+            PLANT: plant,
+            ITEM_CAT: itemCategory
+        };
+        if (storageLocation) compRow.STGE_LOC = storageLocation;
+
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'COMPONENT', METHOD: 'CREATE', OBJECTKEY: orderKey },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
+            ],
+            IT_COMPONENT: [compRow]
+        };
+        return this._maintainAndRefresh(orderNo, bapiPayload);
+    }
 }
 
 module.exports = MaintenanceOrderAdapter;

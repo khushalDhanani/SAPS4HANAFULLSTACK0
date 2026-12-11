@@ -34,6 +34,8 @@ MaintenanceNotificationService.createNotification,pm,action
 MaintenanceNotificationService.createPMNotification,pm,action
 MaintenanceOrderService,pm,service
 MaintenanceOrderService.createOrder,pm,action
+MaintenanceOrderService.addOperation,pm,action
+MaintenanceOrderService.addComponent,pm,action
 MaintenanceService,pm,service
 MaintenanceService.createPMNotification,pm,action
 MibLabelService,wm,service

@@ -181,6 +181,19 @@
                                             id="pmOrderOperationsTable"
                                             items="{pmOrderDetail>/order/operations}"
                                             noDataText="No operations maintained for this order.">
+                                            <headerToolbar>
+                                                <OverflowToolbar>
+                                                    <Title text="Operations" level="H5" />
+                                                    <ToolbarSpacer />
+                                                    <Button
+                                                        id="pmAddOperationBtn"
+                                                        text="Add Operation"
+                                                        icon="sap-icon://add"
+                                                        type="Emphasized"
+                                                        visible="{auth>/actions/pmCreateOrder}"
+                                                        press=".onOpenAddOperation" />
+                                                </OverflowToolbar>
+                                            </headerToolbar>
                                             <columns>
                                                 <Column width="6rem"><Text text="Operation" /></Column>
                                                 <Column width="6rem"><Text text="Ctrl Key" /></Column>
@@ -219,6 +232,19 @@
                                             id="pmOrderComponentsTable"
                                             items="{pmOrderDetail>/order/components}"
                                             noDataText="No components assigned to this order.">
+                                            <headerToolbar>
+                                                <OverflowToolbar>
+                                                    <Title text="Components" level="H5" />
+                                                    <ToolbarSpacer />
+                                                    <Button
+                                                        id="pmAddComponentBtn"
+                                                        text="Add Component"
+                                                        icon="sap-icon://add"
+                                                        type="Emphasized"
+                                                        visible="{auth>/actions/pmCreateOrder}"
+                                                        press=".onOpenAddComponent" />
+                                                </OverflowToolbar>
+                                            </headerToolbar>
                                             <columns>
                                                 <Column width="6rem"><Text text="Operation" /></Column>
                                                 <Column width="5rem"><Text text="Item" /></Column>

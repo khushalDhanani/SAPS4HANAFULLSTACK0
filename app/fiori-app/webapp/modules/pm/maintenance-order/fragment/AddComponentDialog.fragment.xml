@@ -1,0 +1,38 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="pmAddComponentDialog"
+        title="Add Component"
+        contentWidth="30rem"
+        busy="{pmOrderDetail>/compBusy}"
+        busyIndicatorDelay="0">
+        <content>
+            <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
+                <f:content>
+                    <Label text="Operation" required="true" />
+                    <Input id="pmAddCompOp" value="{pmOrderDetail>/compForm/operation}" placeholder="e.g. 0010" maxLength="4" />
+                    <Label text="Material" required="true" />
+                    <Input id="pmAddCompMaterial" value="{pmOrderDetail>/compForm/product}" placeholder="Material number" maxLength="18" />
+                    <Label text="Quantity" required="true" />
+                    <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="e.g. 1" />
+                    <Label text="Unit" required="true" />
+                    <Input id="pmAddCompUnit" value="{pmOrderDetail>/compForm/unit}" placeholder="e.g. NOS" maxLength="3" />
+                    <Label text="Plant" required="true" />
+                    <Input id="pmAddCompPlant" value="{pmOrderDetail>/compForm/plant}" placeholder="e.g. 1120" maxLength="4" />
+                    <Label text="Storage Location" />
+                    <Input id="pmAddCompSLoc" value="{pmOrderDetail>/compForm/storageLocation}" placeholder="e.g. HS01 (optional)" maxLength="4" />
+                    <Label text="Item Category" />
+                    <Input id="pmAddCompCat" value="{pmOrderDetail>/compForm/itemCategory}" placeholder="L (Stock) / N (Non-stock)" maxLength="1" />
+                </f:content>
+            </f:SimpleForm>
+        </content>
+        <beginButton>
+            <Button id="pmAddCompSubmitBtn" text="Add" type="Emphasized" press=".onSubmitAddComponent" />
+        </beginButton>
+        <endButton>
+            <Button id="pmAddCompCancelBtn" text="Cancel" press=".onCancelAddComponent" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>
