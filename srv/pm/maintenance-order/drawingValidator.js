@@ -35,7 +35,6 @@ function validateDrawingUpload(input = {}) {
 
     if (!maintenanceOrder) throw _badRequest('Maintenance Order number is required.');
     if (!tagNumber) throw _badRequest('Equipment Tag Number is required.');
-    if (!documentNumber) throw _badRequest('Document Number is required.');
     if (!revision) throw _badRequest('Revision is required.');
     if (!supplier) throw _badRequest('Supplier name is required.');
     if (!fileName) throw _badRequest('File name is required.');

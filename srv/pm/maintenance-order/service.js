@@ -158,6 +158,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
                 equipment: valid.equipment
             });
+            const resolvedDocNum = dir.documentNumber || valid.documentNumber;
             const dmsMeta = {
                 dmsDocumentType: dir.documentType,
                 dmsDocumentPart: dir.documentPart,
@@ -167,6 +168,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
             const row = {
                 ID: cds.utils.uuid(),
                 ...valid,
+                documentNumber: resolvedDocNum,
                 ...dmsMeta,
                 status: 'PENDING',
                 reviewComment: '',

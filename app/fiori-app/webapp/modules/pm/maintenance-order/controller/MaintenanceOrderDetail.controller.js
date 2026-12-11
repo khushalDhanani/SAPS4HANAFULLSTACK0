@@ -593,8 +593,8 @@ sap.ui.define([
         onConfirmUploadDrawing: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oForm = oModel.getProperty("/drawingForm") || {};
-            if (!oForm.tagNumber || !oForm.documentNumber || !oForm.revision || !oForm.supplier || !oForm.contentBase64) {
-                MessageToast.show("Tag Number, Document Number, Revision, Supplier, and File are required.");
+            if (!oForm.tagNumber || !oForm.revision || !oForm.supplier || !oForm.contentBase64) {
+                MessageToast.show("Tag Number, Revision, Supplier, and File are required.");
                 return;
             }
             oModel.setProperty("/drawingBusy", true);

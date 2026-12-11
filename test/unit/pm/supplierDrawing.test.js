@@ -50,6 +50,20 @@ describe('Supplier Drawing Upload Validator', () => {
         })).toThrow(/Unsupported file format/);
     });
 
+    test('allows blank documentNumber for SAP DMS auto-generation', () => {
+        const res = validateDrawingUpload({
+            maintenanceOrder: '4000056006',
+            tagNumber: 'TAG-1',
+            documentNumber: '',
+            revision: 'A',
+            supplier: 'Acme',
+            fileName: 'auto.pdf',
+            contentBase64: validBase64
+        });
+        expect(res.documentNumber).toBe('');
+        expect(res.tagNumber).toBe('TAG-1');
+    });
+
     test('rejects missing required metadata with 400', () => {
         expect(() => validateDrawingUpload({
             maintenanceOrder: '4000056006',

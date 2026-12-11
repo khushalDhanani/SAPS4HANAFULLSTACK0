@@ -27,8 +27,8 @@
                     <Label text="Equipment Tag Number" required="true" />
                     <Input value="{pmOrderDetail>/drawingForm/tagNumber}" placeholder="e.g. TAG-PUMP-101" maxLength="40" />
 
-                    <Label text="Document Number" required="true" />
-                    <Input value="{pmOrderDetail>/drawingForm/documentNumber}" placeholder="e.g. DWG-2026-001" maxLength="40" />
+                    <Label text="Document Number" required="false" />
+                    <Input value="{pmOrderDetail>/drawingForm/documentNumber}" placeholder="Leave blank to auto-generate in SAP DMS" maxLength="40" />
 
                     <Label text="Revision" required="true" />
                     <Input value="{pmOrderDetail>/drawingForm/revision}" placeholder="e.g. A or 01" maxLength="10" />

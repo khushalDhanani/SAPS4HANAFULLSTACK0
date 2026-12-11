@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const LOG = require('../../../../common/logger')('dms-document-adapter');
 const { RfcClient } = require('../../RfcClient');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
@@ -31,13 +32,21 @@ class DmsDocumentAdapter {
         }
     }
 
+    _generateCollisionFreeDocNumber() {
+        const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
+        return `DRW-${d}-${rand}`;
+    }
+
     /**
      * Creates a Document Info Record (DIR) in SAP DMS via BAPI_DOCUMENT_CREATE2.
      * Links Equipment (EQUI) when provided (verified in TDWO for DRW).
+     * When documentNumber is omitted, attempts SAP internal numbering first and
+     * falls back to a collision-free DRW-YYYYMMDD-<8HEX> number if external-only.
      */
     async createDocumentInfoRecord({
         documentType = DEFAULT_DOC_TYPE,
-        documentNumber,
+        documentNumber = '',
         documentPart = DEFAULT_DOC_PART,
         documentVersion = '00',
         description = '',
@@ -47,7 +56,7 @@ class DmsDocumentAdapter {
         const docNum = String(documentNumber || '').trim().toUpperCase().slice(0, 25);
         const docPart = String(documentPart || DEFAULT_DOC_PART).trim().slice(0, 3);
         const docVer = String(documentVersion || '00').trim().toUpperCase().slice(0, 2);
-        const desc = String(description || docNum).trim().slice(0, 40);
+        const desc = String(description || docNum || 'Supplier Drawing').trim().slice(0, 40);
         const eq = String(equipment || '').trim();
 
         const objectLinks = [];
@@ -59,11 +68,11 @@ class DmsDocumentAdapter {
         }
 
         const rfc = this._getRfc();
-        return rfc.session(async (call) => {
+        const attemptCreate = (candidateDocNum) => rfc.session(async (call) => {
             const res = await call('BAPI_DOCUMENT_CREATE2', {
                 DOCUMENTDATA: {
                     DOCUMENTTYPE: docType,
-                    DOCUMENTNUMBER: docNum,
+                    DOCUMENTNUMBER: candidateDocNum,
                     DOCUMENTVERSION: docVer,
                     DOCUMENTPART: docPart,
                     DESCRIPTION: desc
@@ -81,11 +90,22 @@ class DmsDocumentAdapter {
             await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
             return {
                 documentType: String(res?.DOCUMENTTYPE || docType).trim(),
-                documentNumber: String(res?.DOCUMENTNUMBER || docNum).trim(),
+                documentNumber: String(res?.DOCUMENTNUMBER || candidateDocNum).trim(),
                 documentPart: String(res?.DOCUMENTPART || docPart).trim(),
                 documentVersion: String(res?.DOCUMENTVERSION || docVer).trim()
             };
         });
+
+        try {
+            return await attemptCreate(docNum);
+        } catch (err) {
+            if (!docNum) {
+                const fallbackNum = this._generateCollisionFreeDocNumber();
+                LOG.warn(`SAP internal numbering failed for ${docType}; retrying with unique number ${fallbackNum}: ${err?.message || err}`);
+                return await attemptCreate(fallbackNum);
+            }
+            throw err;
+        }
     }
 
     /**

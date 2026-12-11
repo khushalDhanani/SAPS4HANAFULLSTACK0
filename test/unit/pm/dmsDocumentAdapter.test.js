@@ -54,6 +54,37 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
         expect(calls).toEqual(['BAPI_DOCUMENT_CREATE2', 'BAPI_TRANSACTION_ROLLBACK']);
     });
 
+    test('createDocumentInfoRecord retries with collision-free number when internal numbering is rejected', async () => {
+        const calls = [];
+        let attempt = 0;
+        const mockRfc = {
+            session: async (fn) => fn(async (name, params) => {
+                calls.push({ name, docNum: params?.DOCUMENTDATA?.DOCUMENTNUMBER });
+                if (name === 'BAPI_DOCUMENT_CREATE2') {
+                    attempt += 1;
+                    if (attempt === 1) {
+                        return { RETURN: { TYPE: 'E', MESSAGE: 'External number assignment required' } };
+                    }
+                    return {
+                        DOCUMENTTYPE: 'DRW',
+                        DOCUMENTNUMBER: params.DOCUMENTDATA.DOCUMENTNUMBER,
+                        DOCUMENTPART: '000',
+                        DOCUMENTVERSION: '00',
+                        RETURN: { TYPE: 'S' }
+                    };
+                }
+                return {};
+            })
+        };
+        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
+        const res = await adapter.createDocumentInfoRecord({ documentNumber: '' });
+        expect(res.documentNumber).toMatch(/^DRW-\d{8}-[0-9A-F]{8}$/);
+        expect(calls[0].docNum).toBe('');
+        expect(calls[1].name).toBe('BAPI_TRANSACTION_ROLLBACK');
+        expect(calls[2].docNum).toBe(res.documentNumber);
+        expect(calls[3].name).toBe('BAPI_TRANSACTION_COMMIT');
+    });
+
     test('getDocumentDetail calls BAPI_DOCUMENT_GETDETAIL2 and returns data/files/links', async () => {
         const mockRfc = {
             call: jest.fn(async () => ({
