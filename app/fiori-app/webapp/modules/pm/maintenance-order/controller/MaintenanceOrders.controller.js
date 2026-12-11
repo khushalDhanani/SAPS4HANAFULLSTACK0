@@ -334,6 +334,29 @@ sap.ui.define([
                 this._openSelectDialog("Filter by Priority", aList, function (oSel) {
                     this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oSel.code);
                 }.bind(this));
+            },
+
+            formatPriorityText: function (sPrio) {
+                var s = String(sPrio || "").trim();
+                var m = { "1": "1 - Very High", "2": "2 - High", "3": "3 - Medium", "4": "4 - Low" };
+                return m[s] || s || "—";
+            },
+
+            formatPriorityState: function (sPrio) {
+                var s = String(sPrio || "").trim();
+                if (s === "1") { return "Error"; }
+                if (s === "2") { return "Warning"; }
+                if (s === "3") { return "Information"; }
+                return "None";
+            },
+
+            formatOrderStatusState: function (sStatus) {
+                var s = String(sStatus || "").toUpperCase();
+                if (s.indexOf("DLT") !== -1 || s.indexOf("LOCK") !== -1) { return "Error"; }
+                if (s.indexOf("TECO") !== -1 || s.indexOf("CLSD") !== -1) { return "Success"; }
+                if (s.indexOf("REL") !== -1) { return "Information"; }
+                if (s.indexOf("CRTD") !== -1) { return "Warning"; }
+                return "None";
             }
         }
     );

@@ -233,8 +233,12 @@
                                     title="{= ${pmMaintOrdersView>equipmentName} || ${pmMaintOrdersView>equipment} || '-' }"
                                     text="{= ${pmMaintOrdersView>equipmentName} ? ${pmMaintOrdersView>equipment} : '' }" />
                                 <Text text="{pmMaintOrdersView>mainWorkCenter}" />
-                                <Text text="{pmMaintOrdersView>maintPriority}" />
-                                <Text text="{pmMaintOrdersView>systemStatusText}" />
+                                <ObjectStatus
+                                    text="{path: 'pmMaintOrdersView>maintPriority', formatter: '.formatPriorityText'}"
+                                    state="{path: 'pmMaintOrdersView>maintPriority', formatter: '.formatPriorityState'}" />
+                                <ObjectStatus
+                                    text="{pmMaintOrdersView>systemStatusText}"
+                                    state="{path: 'pmMaintOrdersView>systemStatusText', formatter: '.formatOrderStatusState'}" />
                                 <Text text="{path: 'pmMaintOrdersView>maintOrdBasicStartDate', formatter: '.formatter.formatDate'}" />
                                 <Text text="{path: 'pmMaintOrdersView>maintOrderCreationDateTime', formatter: '.formatTimestampDate'}" />
                                 <Text text="{pmMaintOrdersView>createdByUser}" />
