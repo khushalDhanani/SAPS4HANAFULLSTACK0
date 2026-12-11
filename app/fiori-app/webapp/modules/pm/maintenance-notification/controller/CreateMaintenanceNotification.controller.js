@@ -5,6 +5,7 @@ sap.ui.define([
     "sap/m/MessageToast",
     "sap/m/SelectDialog",
     "sap/m/StandardListItem",
+    "sap/ui/core/Fragment",
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthService"
@@ -574,21 +575,57 @@ sap.ui.define([
             });
         },
 
+        _loadEquipmentVh: function (sQuery, oDialog) {
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            var sPlant = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
+            var sUrl = "/odata/v4/notification/searchEquipment(query='" + encodeURIComponent(String(sQuery || "").trim()) + "',plant='" + encodeURIComponent(sPlant) + "')";
+            if (oDialog) { oDialog.setBusy(true); }
+            ODataClient.get(sUrl)
+                .then(function (res) {
+                    var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                    oModel.setProperty("/vhItems", aRows);
+                })
+                .catch(function (err) {
+                    oModel.setProperty("/vhItems", []);
+                    MessageToast.show((err && err.message) || "Failed to load equipment from SAP.");
+                })
+                .finally(function () {
+                    if (oDialog) { oDialog.setBusy(false); }
+                });
+        },
+
         onValueHelpEquipment: function () {
-            var that = this;
-            var sPlant = this.getView().getModel("pmCreateNotifView").getProperty("/form/plant");
-            this._openValueHelp({
-                title: sPlant ? ("Select Equipment (Plant " + sPlant + ")") : "Select Equipment",
-                noDataText: sPlant ? ("No equipment found for Plant " + sPlant + ".") : "No equipment found.",
-                path: "/odata/v4/notification/searchEquipment",
-                plantParam: true,
-                clearStateProp: "/validation/techObjState",
-                pickValue: function (r) { return r.code || ""; },
-                formatDesc: function (r) {
-                    return r.functionalLocation ? (r.name + " · Installed at FL: " + r.functionalLocation) : (r.name ? (r.name + " · Not installed") : "Not installed");
-                },
-                onConfirmRow: function (r) { that._applyEquipmentSelection(r); }
-            });
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            oModel.setProperty("/vhItems", []);
+            if (!this._oEquipVhDialog) {
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-notification.fragment.EquipmentValueHelpDialog",
+                    controller: this
+                }).then(function (oDlg) {
+                    this._oEquipVhDialog = oDlg;
+                    this.getView().addDependent(oDlg);
+                    oDlg.open("");
+                    this._loadEquipmentVh("", oDlg);
+                }.bind(this));
+            } else {
+                this._oEquipVhDialog.open("");
+                this._loadEquipmentVh("", this._oEquipVhDialog);
+            }
+        },
+
+        onEquipmentVhSearch: function (oEvent) {
+            this._loadEquipmentVh(oEvent.getParameter("value") || "", oEvent.getSource());
+        },
+
+        onEquipmentVhConfirm: function (oEvent) {
+            var oSelected = oEvent.getParameter("selectedItem");
+            var oCtx = oSelected && oSelected.getBindingContext("pmCreateNotifView");
+            var oRow = oCtx && oCtx.getObject();
+            if (oRow) {
+                this._applyEquipmentSelection(oRow);
+                this.getView().getModel("pmCreateNotifView").setProperty("/validation/techObjState", "None");
+            }
         },
 
         onValueHelpFuncLoc: function () {

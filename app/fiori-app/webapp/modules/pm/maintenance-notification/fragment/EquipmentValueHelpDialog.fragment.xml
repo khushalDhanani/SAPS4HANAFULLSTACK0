@@ -1,0 +1,33 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <TableSelectDialog
+        id="pmEquipmentVhDialog"
+        title="{= ${pmCreateNotifView>/form/plant} ? ('Select Equipment (Plant ' + ${pmCreateNotifView>/form/plant} + ')') : 'Select Equipment' }"
+        noDataText="No equipment found."
+        contentWidth="48rem"
+        busyIndicatorDelay="0"
+        items="{pmCreateNotifView>/vhItems}"
+        search=".onEquipmentVhSearch"
+        confirm=".onEquipmentVhConfirm">
+        <columns>
+            <Column width="9rem"><Text text="Equipment" /></Column>
+            <Column><Text text="Description" /></Column>
+            <Column width="15rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Installation Status" /></Column>
+            <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
+        </columns>
+        <items>
+            <ColumnListItem type="Active">
+                <cells>
+                    <ObjectIdentifier title="{pmCreateNotifView>code}" />
+                    <Text text="{pmCreateNotifView>name}" />
+                    <ObjectStatus
+                        text="{= ${pmCreateNotifView>functionalLocation} ? ('Installed · ' + ${pmCreateNotifView>functionalLocation}) : 'Not installed' }"
+                        tooltip="{pmCreateNotifView>functionalLocationName}"
+                        state="{= ${pmCreateNotifView>functionalLocation} ? 'Success' : 'None' }" />
+                    <Text text="{pmCreateNotifView>plant}" />
+                </cells>
+            </ColumnListItem>
+        </items>
+    </TableSelectDialog>
+</core:FragmentDefinition>
