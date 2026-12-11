@@ -24,7 +24,9 @@ sap.ui.define([
             planningPlantState: "None",
             planningPlantText: "",
             workCenterState: "None",
-            workCenterText: ""
+            workCenterText: "",
+            priorityState: "None",
+            priorityText: ""
         };
     }
 
@@ -462,11 +464,13 @@ sap.ui.define([
             var sPlanPlant = String(oForm.maintenancePlanningPlant || "").trim().toUpperCase();
             var sMaintPlant = String(oForm.maintenancePlant || sPlanPlant).trim().toUpperCase();
             var sWorkCenter = String(oForm.mainWorkCenter || "").trim().toUpperCase();
+            var sPriority = String(oForm.maintPriority || "").trim();
 
             if (!sOrderType) { oVal.orderTypeState = "Error"; oVal.orderTypeText = "Order Type is required"; bValid = false; }
             if (!sDesc) { oVal.descriptionState = "Error"; oVal.descriptionText = "Description is required"; bValid = false; }
             if (!sPlanPlant) { oVal.planningPlantState = "Error"; oVal.planningPlantText = "Planning Plant is required"; bValid = false; }
             if (!sWorkCenter) { oVal.workCenterState = "Error"; oVal.workCenterText = "Main Work Center is required"; bValid = false; }
+            if (!sPriority) { oVal.priorityState = "Error"; oVal.priorityText = "Priority is required"; bValid = false; }
 
             oModel.setProperty("/validation", oVal);
             oModel.setProperty("/errorText", "");
