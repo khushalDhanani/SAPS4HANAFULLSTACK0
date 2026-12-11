@@ -10,7 +10,7 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
                 calls.push({ name, params });
                 if (name === 'BAPI_DOCUMENT_CREATE2') {
                     return {
-                        DOCUMENTTYPE: 'DRW',
+                        DOCUMENTTYPE: 'ZPM',
                         DOCUMENTNUMBER: 'DWG-2026-001',
                         DOCUMENTPART: '000',
                         DOCUMENTVERSION: 'A',
@@ -28,7 +28,7 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
             equipment: '10000001'
         });
         expect(res).toEqual({
-            documentType: 'DRW',
+            documentType: 'ZPM',
             documentNumber: 'DWG-2026-001',
             documentPart: '000',
             documentVersion: 'A'
@@ -66,7 +66,7 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
                         return { RETURN: { TYPE: 'E', MESSAGE: 'External number assignment required' } };
                     }
                     return {
-                        DOCUMENTTYPE: 'DRW',
+                        DOCUMENTTYPE: 'ZPM',
                         DOCUMENTNUMBER: params.DOCUMENTDATA.DOCUMENTNUMBER,
                         DOCUMENTPART: '000',
                         DOCUMENTVERSION: '00',
@@ -121,7 +121,7 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
             session: async (fn) => fn(async (name) => {
                 if (name === 'BAPI_DOCUMENT_CREATE2') {
                     return {
-                        DOCUMENTTYPE: 'DRW',
+                        DOCUMENTTYPE: 'ZPM',
                         DOCUMENTNUMBER: '0000000000000010000000007',
                         DOCUMENTPART: '000',
                         DOCUMENTVERSION: '00',

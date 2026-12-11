@@ -5,7 +5,7 @@ const LOG = require('../../../../common/logger')('dms-document-adapter');
 const { RfcClient } = require('../../RfcClient');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 
-const DEFAULT_DOC_TYPE = 'DRW';
+const DEFAULT_DOC_TYPE = 'ZPM'; // Verified in SAP TDWAT: ZPM = Plant Maintenance
 const DEFAULT_DOC_PART = '000';
 const DEFAULT_STORAGE_CAT = 'DMS_C1_ST';
 const DRAO_CHUNK_SIZE = 2550;
