@@ -58,6 +58,60 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getMetrics() returns MaintenanceOrderMetrics;
 
+    type MaintenanceOrderOperationItem {
+        operation           : String(4);
+        subOperation        : String(4);
+        controlKey          : String(4);
+        workCenter          : String(8);
+        plant               : String(4);
+        description         : String(40);
+        duration            : String(24);
+        actualWork          : String(16);
+        status              : String(40);
+        purchaseRequisition : String(10);
+    };
+
+    type MaintenanceOrderPartnerItem {
+        partnerFunction : String(8);
+        partner         : String(12);
+        name            : String(80);
+    };
+
+    type MaintenanceOrderDetail {
+        maintenanceOrder           : String(12);
+        maintenanceOrderType       : String(4);
+        maintenanceOrderTypeName   : String(60);
+        maintenanceOrderDesc       : String(40);
+        maintenancePlan            : String(12);
+        maintenanceNotification    : String(12);
+        maintenancePlanningPlant   : String(4);
+        maintenancePlant           : String(4);
+        plantName                  : String(40);
+        planningPlantDiff          : String(4);
+        mainWorkCenter             : String(8);
+        equipment                  : String(18);
+        equipmentName              : String(40);
+        functionalLocation         : String(30);
+        functionalLocationLabel    : String(40);
+        functionalLocationName     : String(60);
+        maintPriority              : String(1);
+        systemStatusText           : String(40);
+        userStatusText             : String(40);
+        maintOrdBasicStartDate     : String(10);
+        maintOrdBasicEndDate       : String(10);
+        maintOrderCreationDate     : String(10);
+        maintOrderCreationDateTime : String(30);
+        createdByUser              : String(12);
+        costCenter                 : String(10);
+        controllingArea            : String(4);
+        operations                 : array of MaintenanceOrderOperationItem;
+        partners                   : array of MaintenanceOrderPartnerItem;
+    };
+
+    // Read-only: full detail of a single maintenance order (header + operations + partners).
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getDetail(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
     type CreateMaintenanceOrderInput {
         maintenanceOrderType     : String(4);
         maintenanceOrderDesc     : String(40);

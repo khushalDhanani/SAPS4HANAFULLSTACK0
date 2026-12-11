@@ -31,6 +31,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         };
         this.on('list', run((data) => adapter.list(data)));
         this.on('getMetrics', run(() => adapter.getMetrics()));
+        this.on('getDetail', run((data) => adapter.getDetail(data.maintenanceOrder)));
         this.on('createOrder', run((data, req) => {
             const input = data.input || data;
             assertCreatePlants(input, req.user);

@@ -170,6 +170,16 @@ sap.ui.define([
 
             onOpenCreateOrderDialog: function () {
                 this.getOwnerComponent().getRouter().navTo("createMaintenanceOrder");
+            },
+
+            onOrderPress: function (oEvent) {
+                var oCtx = oEvent.getSource() && oEvent.getSource().getBindingContext("pmMaintOrdersView");
+                var sOrder = oCtx && oCtx.getProperty("maintenanceOrder");
+                if (sOrder) {
+                    this.getOwnerComponent().getRouter().navTo("maintenanceOrderDetail", {
+                        orderId: sOrder
+                    });
+                }
             }
         }
     );

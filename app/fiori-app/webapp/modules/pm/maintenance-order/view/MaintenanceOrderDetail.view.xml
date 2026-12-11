@@ -1,0 +1,238 @@
+<mvc:View
+    controllerName="saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns:core="sap.ui.core"
+    xmlns:uxap="sap.uxap"
+    xmlns:f="sap.ui.layout.form"
+    class="sapUiSizeCompact">
+
+    <uxap:ObjectPageLayout
+        id="pmOrderObjectPage"
+        enableLazyLoading="false"
+        showTitleInHeaderContent="false"
+        showEditHeaderButton="false"
+        headerContentPinnable="true"
+        useIconTabBar="false"
+        busy="{pmOrderDetail>/busy}"
+        busyIndicatorDelay="0"
+        class="sapUiSizeCompact">
+
+        <uxap:headerTitle>
+            <uxap:ObjectPageDynamicHeaderTitle id="pmOrderHeaderTitle">
+                <uxap:breadcrumbs>
+                    <Breadcrumbs id="pmOrderBreadcrumbs" currentLocationText="{pmOrderDetail>/order/maintenanceOrder}">
+                        <Link text="Maintenance Orders" press=".onNavBack" />
+                    </Breadcrumbs>
+                </uxap:breadcrumbs>
+
+                <uxap:heading>
+                    <HBox alignItems="Center" wrap="Wrap">
+                        <Title
+                            id="pmOrderDetailTitle"
+                            text="{= ${pmOrderDetail>/order/maintenanceOrder} ? ('Maintenance Order ' + ${pmOrderDetail>/order/maintenanceOrder}) : 'Maintenance Order' }"
+                            class="sapUiTinyMarginEnd" />
+                        <ObjectStatus
+                            id="pmOrderDetailStatus"
+                            text="{pmOrderDetail>/order/systemStatusText}"
+                            state="{= ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') !== -1 || ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') !== -1 ? 'Success' : (${pmOrderDetail>/order/systemStatusText}.indexOf('REL') !== -1 ? 'Information' : 'None') }"
+                            visible="{= !!${pmOrderDetail>/order/systemStatusText} }" />
+                    </HBox>
+                </uxap:heading>
+
+                <uxap:snappedContent>
+                    <Text text="{pmOrderDetail>/order/maintenanceOrderDesc}" />
+                </uxap:snappedContent>
+
+                <uxap:expandedContent>
+                    <Text text="{pmOrderDetail>/order/maintenanceOrderDesc}" />
+                </uxap:expandedContent>
+
+                <uxap:actions>
+                    <Button
+                        id="pmOrderDetailBackBtn"
+                        text="Back to Orders"
+                        type="Transparent"
+                        press=".onNavBack" />
+                    <Button
+                        id="pmOrderDetailRefreshBtn"
+                        icon="sap-icon://refresh"
+                        tooltip="Refresh"
+                        type="Transparent"
+                        press=".onRefresh" />
+                </uxap:actions>
+            </uxap:ObjectPageDynamicHeaderTitle>
+        </uxap:headerTitle>
+
+        <uxap:headerContent>
+            <FlexBox wrap="Wrap" fitContainer="true" alignItems="Start">
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="Order Type" class="sapUiTinyMarginBottom" />
+                    <ObjectStatus text="{= ${pmOrderDetail>/order/maintenanceOrderTypeName} ? (${pmOrderDetail>/order/maintenanceOrderType} + ' — ' + ${pmOrderDetail>/order/maintenanceOrderTypeName}) : ${pmOrderDetail>/order/maintenanceOrderType} }" />
+                </VBox>
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="Planning Plant" class="sapUiTinyMarginBottom" />
+                    <Text text="{= ${pmOrderDetail>/order/plantName} ? (${pmOrderDetail>/order/maintenancePlanningPlant} + ' — ' + ${pmOrderDetail>/order/plantName}) : ${pmOrderDetail>/order/maintenancePlanningPlant} }" />
+                </VBox>
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="Main Work Center" class="sapUiTinyMarginBottom" />
+                    <Text text="{pmOrderDetail>/order/mainWorkCenter}" />
+                </VBox>
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="Priority" class="sapUiTinyMarginBottom" />
+                    <ObjectStatus text="{pmOrderDetail>/order/maintPriority}" state="{= ${pmOrderDetail>/order/maintPriority} === '1' ? 'Error' : (${pmOrderDetail>/order/maintPriority} === '2' ? 'Warning' : 'None') }" />
+                </VBox>
+                <VBox class="sapUiSmallMarginBottom">
+                    <Label text="Created By" class="sapUiTinyMarginBottom" />
+                    <Text text="{pmOrderDetail>/order/createdByUser}" />
+                </VBox>
+            </FlexBox>
+        </uxap:headerContent>
+
+        <uxap:sections>
+            <uxap:ObjectPageSection id="pmOrderGeneralSection" title="General Information" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderGeneralSubSection">
+                        <uxap:blocks>
+                            <VBox width="100%">
+                                <MessageStrip
+                                    id="pmOrderDetailErrorStrip"
+                                    text="{pmOrderDetail>/errorText}"
+                                    type="Error"
+                                    showIcon="true"
+                                    visible="{= !!${pmOrderDetail>/errorText} }"
+                                    class="sapUiSmallMarginBottom" />
+
+                                <f:Form editable="false">
+                                    <f:layout>
+                                        <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
+                                    </f:layout>
+                                    <f:formContainers>
+                                        <f:FormContainer title="Order Header">
+                                            <f:formElements>
+                                                <f:FormElement label="Order Number">
+                                                    <f:fields><Text text="{pmOrderDetail>/order/maintenanceOrder}" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Description">
+                                                    <f:fields><Text text="{pmOrderDetail>/order/maintenanceOrderDesc}" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Notification (IW21)">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintenanceNotification} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Maintenance Plan">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintenancePlan} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                            </f:formElements>
+                                        </f:FormContainer>
+
+                                        <f:FormContainer title="Technical Object &amp; Dates">
+                                            <f:formElements>
+                                                <f:FormElement label="Equipment">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/equipment} ? (${pmOrderDetail>/order/equipmentName} ? ${pmOrderDetail>/order/equipment} + ' — ' + ${pmOrderDetail>/order/equipmentName} : ${pmOrderDetail>/order/equipment}) : '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Functional Location">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/functionalLocationLabel} || ${pmOrderDetail>/order/functionalLocation} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Basic Start Date">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicStartDate} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Basic End Date">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicEndDate} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                            </f:formElements>
+                                        </f:FormContainer>
+
+                                        <f:FormContainer title="Organization &amp; Controlling">
+                                            <f:formElements>
+                                                <f:FormElement label="Maintenance Plant">
+                                                    <f:fields><Text text="{pmOrderDetail>/order/maintenancePlant}" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Cost Center">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/costCenter} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Controlling Area">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/controllingArea} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="User Status">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/userStatusText} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                            </f:formElements>
+                                        </f:FormContainer>
+                                    </f:formContainers>
+                                </f:Form>
+                            </VBox>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+
+            <uxap:ObjectPageSection id="pmOrderOperationsSection" title="Operations ({= (${pmOrderDetail>/order/operations} || []).length })" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderOperationsSubSection">
+                        <uxap:blocks>
+                            <Table
+                                id="pmOrderOperationsTable"
+                                items="{pmOrderDetail>/order/operations}"
+                                noDataText="No operations maintained for this order.">
+                                <columns>
+                                    <Column width="6rem"><Text text="Operation" /></Column>
+                                    <Column width="6rem"><Text text="Ctrl Key" /></Column>
+                                    <Column width="7rem"><Text text="Work Center" /></Column>
+                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
+                                    <Column><Text text="Description" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Duration" /></Column>
+                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Actual Work" /></Column>
+                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Status" /></Column>
+                                    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Purchase Req." /></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem>
+                                        <cells>
+                                            <ObjectIdentifier title="{pmOrderDetail>operation}" text="{pmOrderDetail>subOperation}" />
+                                            <Text text="{pmOrderDetail>controlKey}" />
+                                            <Text text="{pmOrderDetail>workCenter}" />
+                                            <Text text="{pmOrderDetail>plant}" />
+                                            <Text text="{pmOrderDetail>description}" />
+                                            <Text text="{pmOrderDetail>duration}" />
+                                            <Text text="{pmOrderDetail>actualWork}" />
+                                            <ObjectStatus text="{pmOrderDetail>status}" state="{= ${pmOrderDetail>status}.indexOf('TECO') !== -1 ? 'Success' : 'None' }" />
+                                            <Text text="{pmOrderDetail>purchaseRequisition}" />
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+
+            <uxap:ObjectPageSection id="pmOrderPartnersSection" title="Partners ({= (${pmOrderDetail>/order/partners} || []).length })" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderPartnersSubSection">
+                        <uxap:blocks>
+                            <Table
+                                id="pmOrderPartnersTable"
+                                items="{pmOrderDetail>/order/partners}"
+                                noDataText="No partners assigned to this order.">
+                                <columns>
+                                    <Column width="10rem"><Text text="Partner Function" /></Column>
+                                    <Column width="12rem"><Text text="Partner" /></Column>
+                                    <Column><Text text="Name" /></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem>
+                                        <cells>
+                                            <Text text="{pmOrderDetail>partnerFunction}" />
+                                            <Text text="{pmOrderDetail>partner}" />
+                                            <Text text="{pmOrderDetail>name}" />
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+        </uxap:sections>
+    </uxap:ObjectPageLayout>
+</mvc:View>

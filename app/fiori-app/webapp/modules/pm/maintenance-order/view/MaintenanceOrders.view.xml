@@ -127,7 +127,7 @@
                         </Column>
                     </columns>
                     <items>
-                        <ColumnListItem>
+                        <ColumnListItem type="Navigation" press=".onOrderPress">
                             <cells>
                                 <ObjectIdentifier
                                     title="{pmMaintOrdersView>maintenanceOrder}"

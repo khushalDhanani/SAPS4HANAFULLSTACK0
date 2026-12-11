@@ -367,6 +367,58 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Reads full Maintenance Order detail (header + operations + partners) from API_MAINTENANCEORDER;v=2.
+     */
+    async getDetail(maintenanceOrder) {
+        const orderNo = String(maintenanceOrder || '').trim().replace(/^0+/, '');
+        if (!orderNo) {
+            throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
+        }
+        const safeKey = encodeURIComponent(orderNo.replace(/'/g, "''"));
+        const url = `${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$expand=to_MaintenanceOrderOperation,to_MaintenanceOrderPartner&$format=json`;
+        let res;
+        try {
+            res = await this.client.get(url);
+        } catch (err) {
+            throw _toAdapterError(err, 'getDetail');
+        }
+        const raw = res && res.data && res.data.d ? res.data.d : null;
+        if (!raw || !raw.MaintenanceOrder) {
+            throw Object.assign(new Error(`Maintenance Order ${orderNo} not found.`), { status: 404, $sanitize: false });
+        }
+        const formatted = _formatRow(raw);
+        const [enriched] = await this._enrichRows([formatted]);
+        const ops = (raw.to_MaintenanceOrderOperation && Array.isArray(raw.to_MaintenanceOrderOperation.results))
+            ? raw.to_MaintenanceOrderOperation.results.map((op) => ({
+                operation: String(op.MaintenanceOrderOperation || '').trim(),
+                subOperation: String(op.MaintenanceOrderSubOperation || '').trim(),
+                controlKey: String(op.OperationControlKey || '').trim(),
+                workCenter: String(op.WorkCenter || '').trim(),
+                plant: String(op.Plant || '').trim(),
+                description: String(op.OperationDescription || '').trim(),
+                duration: op.MaintOrderOperationDuration !== undefined ? `${op.MaintOrderOperationDuration} ${op.MaintOrdOperationDurationUnit || ''}`.trim() : '',
+                actualWork: op.ActualWorkQuantity !== undefined ? String(op.ActualWorkQuantity).trim() : '',
+                status: String(op.SystemStatusText || '').trim(),
+                purchaseRequisition: String(op.PurchaseRequisition || '').trim()
+            }))
+            : [];
+        const partners = (raw.to_MaintenanceOrderPartner && Array.isArray(raw.to_MaintenanceOrderPartner.results))
+            ? raw.to_MaintenanceOrderPartner.results.map((p) => ({
+                partnerFunction: String(p.PartnerFunction || p.MaintOrderPartnerFunction || '').trim(),
+                partner: String(p.Partner || p.BusinessPartner || '').trim(),
+                name: String(p.PartnerName || p.FullName || '').trim()
+            }))
+            : [];
+        return {
+            ...enriched,
+            costCenter: String(raw.CostCenter || '').trim(),
+            controllingArea: String(raw.ControllingArea || '').trim(),
+            operations: ops,
+            partners
+        };
+    }
+
+    /**
      * Returns order types (filtered by T399X scheduling parameters when plant is provided)
      * and standard priorities for Create Maintenance Order value helps.
      */
