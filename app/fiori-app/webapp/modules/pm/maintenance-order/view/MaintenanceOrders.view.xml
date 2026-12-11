@@ -125,6 +125,26 @@
                             </suggestionItems>
                         </Input>
                     </VBox>
+                    <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+                        <Label text="Status" />
+                        <Input
+                            id="pmMaintOrdersFilterStatus"
+                            width="12rem"
+                            value="{pmMaintOrdersView>/filters/status}"
+                            placeholder="e.g. Released, TECO"
+                            maxLength="4"
+                            showValueHelp="true"
+                            valueHelpRequest=".onValueHelpFilterStatus"
+                            showSuggestion="true"
+                            startSuggestion="0"
+                            change=".onSearch"
+                            suggestionItemSelected=".onSelectFilterStatus"
+                            suggestionItems="{pmMaintOrdersView>/statusOptions}">
+                            <suggestionItems>
+                                <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>name}" additionalText="{pmMaintOrdersView>code}" />
+                            </suggestionItems>
+                        </Input>
+                    </VBox>
                     <HBox class="sapUiTinyMarginBottom">
                         <Button id="pmMaintOrdersFilterGo" text="Go" type="Emphasized" press=".onSearch" class="sapUiTinyMarginEnd" />
                         <Button id="pmMaintOrdersFilterClear" text="Clear" press=".onClearFilters" />
@@ -240,9 +260,16 @@
                                 <ObjectStatus
                                     text="{path: 'pmMaintOrdersView>maintPriority', formatter: '.formatPriorityText'}"
                                     state="{path: 'pmMaintOrdersView>maintPriority', formatter: '.formatPriorityState'}" />
-                                <ObjectStatus
-                                    text="{pmMaintOrdersView>systemStatusText}"
-                                    state="{path: 'pmMaintOrdersView>systemStatusText', formatter: '.formatOrderStatusState'}" />
+                                <VBox>
+                                    <ObjectStatus
+                                        text="{= ${pmMaintOrdersView>statusLabel} || ${pmMaintOrdersView>systemStatusText} || 'No Status' }"
+                                        state="{= ${pmMaintOrdersView>statusState} || ${path: 'pmMaintOrdersView>systemStatusText', formatter: '.formatOrderStatusState'} }"
+                                        tooltip="{pmMaintOrdersView>statusTooltip}" />
+                                    <Text
+                                        text="{= ${pmMaintOrdersView>userStatusText} ? ('User: ' + ${pmMaintOrdersView>userStatusText}) : '' }"
+                                        visible="{= !!${pmMaintOrdersView>userStatusText} }"
+                                        class="sapUiTinyText textMuted" />
+                                </VBox>
                                 <ObjectIdentifier
                                     title="{path: 'pmMaintOrdersView>maintOrdBasicStartDate', formatter: '.formatter.formatDate'}"
                                     text="{path: 'pmMaintOrdersView>maintOrdBasicEndDate', formatter: '.formatEndDateLabel'}" />

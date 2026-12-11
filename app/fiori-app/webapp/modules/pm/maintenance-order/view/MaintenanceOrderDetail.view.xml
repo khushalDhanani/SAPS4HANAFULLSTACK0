@@ -34,9 +34,10 @@
                             class="sapUiTinyMarginEnd" />
                         <ObjectStatus
                             id="pmOrderDetailStatus"
-                            text="{pmOrderDetail>/order/systemStatusText}"
+                            text="{= ${pmOrderDetail>/order/statusLabel} || ${pmOrderDetail>/order/systemStatusText} }"
+                            tooltip="{pmOrderDetail>/order/statusTooltip}"
                             state="{= ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') !== -1 || ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') !== -1 ? 'Success' : (${pmOrderDetail>/order/systemStatusText}.indexOf('REL') !== -1 ? 'Information' : 'None') }"
-                            visible="{= !!${pmOrderDetail>/order/systemStatusText} }" />
+                            visible="{= !!(${pmOrderDetail>/order/statusLabel} || ${pmOrderDetail>/order/systemStatusText}) }" />
                     </HBox>
                 </uxap:heading>
 

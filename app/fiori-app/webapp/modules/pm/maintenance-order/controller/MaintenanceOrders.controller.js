@@ -42,10 +42,12 @@ sap.ui.define([
                         plant: "",
                         orderType: "",
                         mainWorkCenter: "",
-                        priority: ""
+                        priority: "",
+                        status: ""
                     },
                     orderTypes: [],
                     priorities: [],
+                    statusOptions: [],
                     plantSuggestions: [],
                     workCenterSuggestions: []
                 });
@@ -65,6 +67,7 @@ sap.ui.define([
                 ODataClient.get(BASE_PATH + "/getValueHelps(plant='')").then(function (oData) {
                     oModel.setProperty("/orderTypes", Array.isArray(oData && oData.orderTypes) ? oData.orderTypes : []);
                     oModel.setProperty("/priorities", Array.isArray(oData && oData.priorities) ? oData.priorities : []);
+                    oModel.setProperty("/statusOptions", Array.isArray(oData && oData.statusOptions) ? oData.statusOptions : []);
                 }).catch(function () {});
             },
 
@@ -86,7 +89,8 @@ sap.ui.define([
                     plant: String(oFilters.plant || "").trim().toUpperCase(),
                     orderType: String(oFilters.orderType || "").trim().toUpperCase(),
                     mainWorkCenter: String(oFilters.mainWorkCenter || "").trim().toUpperCase(),
-                    priority: String(oFilters.priority || "").trim()
+                    priority: String(oFilters.priority || "").trim(),
+                    status: String(oFilters.status || "").trim().toUpperCase()
                 }, params);
 
                 var aParts = ["top=" + oParams.top, "skip=" + oParams.skip];
@@ -107,6 +111,9 @@ sap.ui.define([
                 }
                 if (oParams.priority) {
                     aParts.push("priority=" + encodeODataString(oParams.priority));
+                }
+                if (oParams.status) {
+                    aParts.push("status=" + encodeODataString(oParams.status));
                 }
 
                 var sUrl = BASE_PATH + "/list(" + aParts.join(",") + ")";
@@ -266,7 +273,8 @@ sap.ui.define([
                     plant: "",
                     orderType: "",
                     mainWorkCenter: "",
-                    priority: ""
+                    priority: "",
+                    status: ""
                 });
                 var oSearch = this.byId("pmMaintOrdersSearch");
                 if (oSearch && typeof oSearch.setValue === "function") {
@@ -398,6 +406,24 @@ sap.ui.define([
                 var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/priorities") || [];
                 this._openSelectDialog("Filter by Priority", aList, function (oSel) {
                     this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oSel.code);
+                    this._loadData({ skip: 0, append: false });
+                }.bind(this));
+            },
+
+            onSelectFilterStatus: function (oEvent) {
+                var oItem = oEvent.getParameter("selectedItem");
+                if (oItem) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/status", oItem.getKey());
+                    this._loadData({ skip: 0, append: false });
+                }
+            },
+            onValueHelpFilterStatus: function () {
+                var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/statusOptions") || [];
+                var aDisplay = aList.map(function (oItem) {
+                    return { code: oItem.name || oItem.code, name: oItem.code, _rawCode: oItem.code };
+                });
+                this._openSelectDialog("Filter by Status", aDisplay, function (oSel) {
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/status", oSel._rawCode || oSel.code);
                     this._loadData({ skip: 0, append: false });
                 }.bind(this));
             },

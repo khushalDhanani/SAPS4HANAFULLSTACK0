@@ -23,6 +23,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         maintPriority              : String(1);
         systemStatusText           : String(40);
         userStatusText             : String(40);
+        statusLabel                : String(80);
+        statusState                : String(20);
+        statusTooltip              : String(500);
         maintOrdBasicStartDate     : String(10); // formatted YYYY-MM-DD
         maintOrdBasicEndDate       : String(10);
         maintOrderCreationDate     : String(10); // formatted YYYY-MM-DD (UTC fallback)
@@ -49,6 +52,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         mainWorkCenter : String(8),
         orderType      : String(4),
         priority       : String(1),
+        status         : String(4),
         searchQuery    : String(100),
         top            : Integer,
         skip           : Integer
@@ -111,6 +115,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         maintPriority              : String(1);
         systemStatusText           : String(40);
         userStatusText             : String(40);
+        statusLabel                : String(80);
+        statusState                : String(20);
+        statusTooltip              : String(500);
         maintOrdBasicStartDate     : String(10);
         maintOrdBasicEndDate       : String(10);
         maintOrderCreationDate     : String(10);
@@ -189,8 +196,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     };
 
     type MaintenanceOrderValueHelps {
-        orderTypes : array of ValueHelpOption;
-        priorities : array of ValueHelpOption;
+        orderTypes    : array of ValueHelpOption;
+        priorities    : array of ValueHelpOption;
+        statusOptions : array of ValueHelpOption;
     };
 
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])

@@ -179,6 +179,69 @@ function _toAdapterError(err, context) {
     return out;
 }
 
+function _splitStatusCodes(raw) {
+    const seen = new Set();
+    const out = [];
+    String(raw || '').trim().split(/\s+/).forEach((tok) => {
+        const code = tok.trim().toUpperCase();
+        if (code && !seen.has(code)) {
+            seen.add(code);
+            out.push(code);
+        }
+    });
+    return out;
+}
+
+const STATUS_LIFECYCLE_ORDER = ['DLT', 'LOCK', 'CLSD', 'TECO', 'REL', 'CRTD'];
+
+function _statusStateForCode(code) {
+    if (code === 'DLT' || code === 'LOCK') return 'Error';
+    if (code === 'TECO' || code === 'CLSD') return 'Success';
+    if (code === 'REL') return 'Information';
+    if (code === 'CRTD') return 'Warning';
+    return 'None';
+}
+
+function _resolveStatusInfo(systemStatusText, userStatusText, sysMap, userMap) {
+    const sysCodes = _splitStatusCodes(systemStatusText);
+    const userCodes = _splitStatusCodes(userStatusText);
+
+    if (sysCodes.length === 0 && userCodes.length === 0) {
+        return {
+            statusLabel: 'No Status',
+            statusState: 'None',
+            statusTooltip: 'No status maintained in SAP'
+        };
+    }
+
+    const primarySys = STATUS_LIFECYCLE_ORDER.find((c) => sysCodes.includes(c)) || sysCodes[0] || '';
+    const primaryCode = primarySys || userCodes[0];
+    const primaryDesc = primarySys
+        ? (sysMap.get(primarySys) || primarySys)
+        : (userMap.get(primaryCode) || primaryCode);
+
+    const sysEntries = sysCodes.map((c) => {
+        const desc = sysMap.get(c);
+        return desc ? `${desc} (${c})` : c;
+    });
+    const userEntries = userCodes.map((c) => {
+        const desc = userMap.get(c);
+        return desc ? `${desc} (${c})` : c;
+    });
+
+    const tooltipParts = [];
+    if (sysEntries.length > 0) tooltipParts.push(`System Status: ${sysEntries.join(', ')}`);
+    if (userEntries.length > 0) tooltipParts.push(`User Status: ${userEntries.join(', ')}`);
+    const rawParts = [sysCodes.join(' '), userCodes.join(' ')].filter(Boolean).join(' | ');
+    if (rawParts) tooltipParts.push(`SAP Codes: ${rawParts}`);
+
+    return {
+        statusLabel: primaryDesc,
+        statusState: _statusStateForCode(primarySys),
+        statusTooltip: tooltipParts.join('\n')
+    };
+}
+
 class MaintenanceOrderAdapter {
     constructor(options = {}) {
         this.client = options.client || new S4HttpClient();
@@ -186,6 +249,49 @@ class MaintenanceOrderAdapter {
         this.plantCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.orderTypeCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.flCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 1000 });
+        this.statusCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5 });
+    }
+
+    async _getStatusMaps() {
+        const cached = this.statusCache.get('statusMaps');
+        if (cached) return cached;
+        const sysMap = new Map();
+        const userMap = new Map();
+        try {
+            const rfc = this.rfc || new RfcClient();
+            const [tj02, tj30] = await Promise.all([
+                rfc.call('RFC_READ_TABLE', {
+                    QUERY_TABLE: 'TJ02T',
+                    DELIMITER: '|',
+                    FIELDS: [{ FIELDNAME: 'TXT04' }, { FIELDNAME: 'TXT30' }],
+                    OPTIONS: [{ TEXT: "SPRAS = 'E'" }]
+                }, { allowSystemCredentials: true }).catch(() => null),
+                rfc.call('RFC_READ_TABLE', {
+                    QUERY_TABLE: 'TJ30T',
+                    DELIMITER: '|',
+                    FIELDS: [{ FIELDNAME: 'TXT04' }, { FIELDNAME: 'TXT30' }],
+                    OPTIONS: [{ TEXT: "SPRAS = 'E'" }]
+                }, { allowSystemCredentials: true }).catch(() => null)
+            ]);
+            (tj02 && Array.isArray(tj02.DATA) ? tj02.DATA : []).forEach((row) => {
+                const [codeRaw, textRaw] = String(row.WA || '').split('|');
+                const code = String(codeRaw || '').trim().toUpperCase();
+                const text = String(textRaw || '').trim();
+                if (code && text && !sysMap.has(code)) sysMap.set(code, text);
+            });
+            (tj30 && Array.isArray(tj30.DATA) ? tj30.DATA : []).forEach((row) => {
+                const [codeRaw, textRaw] = String(row.WA || '').split('|');
+                const code = String(codeRaw || '').trim().toUpperCase();
+                const text = String(textRaw || '').trim();
+                if (code && text && !userMap.has(code)) userMap.set(code, text);
+            });
+            const result = { sysMap, userMap };
+            if (sysMap.size > 0 || userMap.size > 0) this.statusCache.set('statusMaps', result);
+            return result;
+        } catch (err) {
+            LOG.warn(`_getStatusMaps skipped: ${err?.message || err}`);
+            return { sysMap, userMap };
+        }
     }
 
     async _getPlantMap() {
@@ -276,20 +382,27 @@ class MaintenanceOrderAdapter {
         if (!Array.isArray(items) || items.length === 0) return items;
 
         const flIds = items.map((item) => item.functionalLocation).filter(Boolean);
-        const [plantMap, orderTypeMap, flMap] = await Promise.all([
+        const [plantMap, orderTypeMap, flMap, statusMaps] = await Promise.all([
             this._getPlantMap(),
             this._getOrderTypeMap(),
-            flIds.length > 0 ? this._getFunctionalLocationMap(flIds) : Promise.resolve(new Map())
+            flIds.length > 0 ? this._getFunctionalLocationMap(flIds) : Promise.resolve(new Map()),
+            this._getStatusMaps()
         ]);
+        const sysMap = statusMaps?.sysMap || new Map();
+        const userMap = statusMaps?.userMap || new Map();
 
         return items.map((item) => {
             const fl = flMap.get(item.functionalLocation);
+            const statusInfo = _resolveStatusInfo(item.systemStatusText, item.userStatusText, sysMap, userMap);
             return {
                 ...item,
                 plantName: plantMap.get(item.maintenancePlant) || '',
                 maintenanceOrderTypeName: orderTypeMap.get(item.maintenanceOrderType) || '',
                 functionalLocationLabel: fl ? fl.label : '',
-                functionalLocationName: fl ? fl.name : ''
+                functionalLocationName: fl ? fl.name : '',
+                statusLabel: statusInfo.statusLabel,
+                statusState: statusInfo.statusState,
+                statusTooltip: statusInfo.statusTooltip
             };
         });
     }
@@ -312,13 +425,16 @@ class MaintenanceOrderAdapter {
     async list(params = {}) {
         const top = Math.max(1, Math.min(parseInt(params.top, 10) || DEFAULT_TOP, MAX_TOP));
         const skip = Math.max(0, parseInt(params.skip, 10) || 0);
+        const statusFilter = String(params.status || '').trim().toUpperCase();
         const filter = _buildFilter(params);
+        const sapTop = statusFilter ? MAX_TOP : top;
+        const sapSkip = statusFilter ? 0 : skip;
 
         const qsParts = [
             `$select=${SELECT_FIELDS}`,
             `$orderby=MaintOrderCreationDateTime desc`,
-            `$top=${top}`,
-            `$skip=${skip}`,
+            `$top=${sapTop}`,
+            `$skip=${sapSkip}`,
             `$inlinecount=allpages`,
             `$format=json`
         ];
@@ -338,6 +454,17 @@ class MaintenanceOrderAdapter {
         const totalCount = Number.isFinite(parsedCount) ? parsedCount : results.length;
         const formatted = results.map(_formatRow).filter(Boolean);
         const items = await this._enrichRows(formatted);
+
+        if (statusFilter) {
+            const matching = items.filter((item) => {
+                const tokens = _splitStatusCodes(`${item.systemStatusText || ''} ${item.userStatusText || ''}`);
+                return tokens.includes(statusFilter);
+            });
+            return {
+                totalCount: matching.length,
+                items: matching.slice(skip, skip + top)
+            };
+        }
 
         return {
             totalCount,
@@ -476,7 +603,13 @@ class MaintenanceOrderAdapter {
             { code: '3', name: 'Medium' },
             { code: '4', name: 'Low' }
         ];
-        return { orderTypes, priorities };
+        const statusMaps = await this._getStatusMaps();
+        const sysMap = statusMaps?.sysMap || new Map();
+        const statusOptions = ['CRTD', 'REL', 'TECO', 'CLSD', 'LOCK', 'DLT'].map((code) => ({
+            code,
+            name: sysMap.get(code) || code
+        }));
+        return { orderTypes, priorities, statusOptions };
     }
 
     /**
