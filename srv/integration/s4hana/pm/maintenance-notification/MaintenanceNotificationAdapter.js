@@ -4,6 +4,7 @@ const LOG = require('../../../../common/logger')('maintenance-notification-adapt
 const { RfcClient } = require('../../RfcClient');
 const { S4HttpClient } = require('../../S4HttpClient');
 const { odataString } = require('../../../../common/filterUtils');
+const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 const TtlCache = require('../../../../common/TtlCache');
 const { PM_NOTIFICATION_TYPES, PM_PRIORITIES } = require('./constants');
 
@@ -96,6 +97,9 @@ class MaintenanceNotificationAdapter {
      */
     async createNotification(rawInput, options = {}) {
         const input = validateCreateNotification(rawInput);
+        if (input.functionalLocation) {
+            input.functionalLocation = await resolveFunctionalLocationInternal(this._http, input.functionalLocation);
+        }
         const bapiParams = mapCreateInputToBapi(input);
         const failOnWarning = Boolean(options.failOnWarning);
 

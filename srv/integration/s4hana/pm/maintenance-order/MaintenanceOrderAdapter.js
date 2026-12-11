@@ -7,6 +7,7 @@ const { mapS4Error } = require('../../S4ErrorMapper');
 const { odataString } = require('../../../../common/filterUtils');
 const TtlCache = require('../../../../common/TtlCache');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
+const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
@@ -853,7 +854,7 @@ class MaintenanceOrderAdapter {
             SHORT_TEXT: desc.slice(0, 40)
         };
         if (equipment) headerRow.EQUIPMENT = /^\d+$/.test(equipment) ? equipment.padStart(18, '0') : equipment;
-        if (functionalLocation) headerRow.FUNCT_LOC = functionalLocation;
+        if (functionalLocation) headerRow.FUNCT_LOC = await resolveFunctionalLocationInternal(this.client, functionalLocation);
         if (priority) headerRow.PRIORITY = priority;
         if (notifNo) headerRow.NOTIF_NO = /^\d+$/.test(notifNo) ? notifNo.padStart(12, '0') : notifNo;
 
