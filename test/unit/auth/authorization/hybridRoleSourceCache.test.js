@@ -11,6 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const cds = require('@sap/cds');
 const sqliteService = require('@cap-js/sqlite');
+const sapSessionStore = require('../../../../srv/auth/sapSessionStore');
 const {
   applyDatabaseUserRolesMiddleware,
   prepareAuthorizationDatabase
@@ -59,6 +60,7 @@ describe('hybrid role source: role catalogue cache miss and expiry (F-06)', () =
 
   afterEach(async () => {
     jest.restoreAllMocks();
+    await sapSessionStore.clearAll();
     if (savedRoleSource === undefined) delete process.env.APP_USER_ROLE_SOURCE;
     else process.env.APP_USER_ROLE_SOURCE = savedRoleSource;
     if (db && typeof db.disconnect === 'function') await db.disconnect();
@@ -87,5 +89,30 @@ describe('hybrid role source: role catalogue cache miss and expiry (F-06)', () =
     await mw(second, {}, () => {});
     expect(second.user.is('Viewer')).toBe(true);
     expect(cache.get('db-roles', '__catalog__', 'active')).toEqual(catalogue);
+  });
+
+  test('suppresses SAP_SYNC roles for failed SAP lookup while preserving MANUAL and XSUAA grants', async () => {
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedAt, grantedBy) VALUES " +
+      "('hybrid-manual', 'FAILCLOSED', 'PurchasingManager', 'MANUAL', 'MANUAL', '', '', 'ACTIVE', '2026-12-01T00:00:00Z', 'SECADMIN'), " +
+      "('hybrid-sap', 'FAILCLOSED', 'SalesManager', 'Z_SALES', 'SAP_SYNC', 'S4D', '220', 'ACTIVE', '2026-12-01T00:00:00Z', 'SAP_SYNC')"
+    );
+    const session = sapSessionStore.createSession({
+      username: 'FAILCLOSED', password: 'test-only', sapRoleLookupUnavailable: true
+    });
+    const req = {
+      user: new cds.User({
+        id: 'FAILCLOSED', roles: { Viewer: 1 }, attr: { local_principal_id: 'FAILCLOSED' },
+        sapSessionId: session.sessionId
+      })
+    };
+
+    await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req, {}, () => {});
+
+    expect(req.user.is('PurchasingManager')).toBe(true);
+    expect(req.user.is('Viewer')).toBe(true);
+    expect(req.user.is('SalesManager')).toBe(false);
+    const rows = await db.run("SELECT status FROM saps4hana_authorization_UserRole WHERE principalId = 'FAILCLOSED' ORDER BY id");
+    expect(rows).toEqual([{ status: 'ACTIVE' }, { status: 'ACTIVE' }]);
   });
 });

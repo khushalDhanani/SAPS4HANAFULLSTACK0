@@ -23,6 +23,7 @@ const { RfcClient } = require('../RfcClient');
 const { S4HttpClient } = require('../S4HttpClient');
 const { sapLiteral, readUSH02 } = require('./UserHistoryReader');
 const LOG = require('../../../common/logger')('sap-auth-sync-reader');
+const loginPerfDiagnostics = require('../../../common/loginPerfDiagnostics');
 
 const DEFAULT_PAGE_SIZE = 500;
 const DEFAULT_HTTP_PAGE_SIZE = 200;
@@ -476,6 +477,10 @@ class SapAuthorizationReader {
    * and resolves `S_SERVICE` (`USOBHASH`) + `S_RFC` entitlements per SAP single role.
    */
   async readRoleCapabilitiesViaRfc(roleNames = []) {
+    return loginPerfDiagnostics.measure('sap.rfc.role_capabilities', () => this._readRoleCapabilitiesViaRfc(roleNames));
+  }
+
+  async _readRoleCapabilitiesViaRfc(roleNames = []) {
     const cleanRoles = [...new Set((roleNames || []).map((r) => String(r || '').trim().toUpperCase()).filter(Boolean))];
     const capMap = new Map();
     for (const role of cleanRoles) {
@@ -589,6 +594,10 @@ class SapAuthorizationReader {
    * and wildcards. Initializes an empty entry for every queried role so empty AGR_1252 never falls back to JSON.
    */
   async readRoleOrgScopesViaRfc(roleNames = []) {
+    return loginPerfDiagnostics.measure('sap.rfc.role_org_scopes', () => this._readRoleOrgScopesViaRfc(roleNames));
+  }
+
+  async _readRoleOrgScopesViaRfc(roleNames = []) {
     const cleanRoles = [...new Set((roleNames || []).map((r) => String(r || '').trim().toUpperCase()).filter(Boolean))];
     const scopeMap = new Map();
     if (cleanRoles.length === 0) return scopeMap;

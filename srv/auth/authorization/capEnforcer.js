@@ -19,6 +19,7 @@
 const path = require('path');
 const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
+const loginPerfDiagnostics = require('../../common/loginPerfDiagnostics');
 const { ensureAuthorizationSqliteSchema } = require('../../authorization/sqliteSchemaBootstrap');
 const { ensureAuthorizationCatalogueSeeded } = require('../../authorization/catalogueSeed');
 const {
@@ -44,6 +45,7 @@ const { withImpliedRoles } = require('../permissions');
 const { runtimeMode } = require('../../common/runtimeMode');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
+const sapSessionStore = require('../sapSessionStore');
 
 const NS = 'saps4hana.authorization';
 const ROOT_DIR = path.resolve(__dirname, '../../..');
@@ -1177,7 +1179,7 @@ function installCapDbAuthorization(srv, options = {}) {
  * principal's effective active `UserRole` rows (plus implied `SapLogsReader` for `Admin`) BEFORE CAP `@requires` runs.
  */
 function applyDatabaseUserRolesMiddleware(options = {}) {
-  return async function applyDatabaseUserRoles(req, _res, next) {
+  async function applyDatabaseUserRoles(req, _res, next, diagnosticState = null) {
     if (!userRoleAssignmentsEnforced()) return next();
     if (!req || !req.user || req.user._is_anonymous || !req.user.id || String(req.user.id).toLowerCase() === 'anonymous') {
       return next();
@@ -1214,7 +1216,12 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
           nextAttr.PmNotificationTypesCheck = 'OK';
         } else {
           const roleSource = effectiveRoleSource();
-          const dbRoles = await readEffectiveUserRoles(targetDb, resolvedPrincipal, targetCache);
+          const session = req.user.sapSessionId ? sapSessionStore.getSession(req.user.sapSessionId) : null;
+          const suppressStaleSapRoles = Boolean(session && session.sapRoleLookupUnavailable);
+          const dbRoles = await readEffectiveUserRoles(
+            targetDb, resolvedPrincipal, targetCache, new Date(),
+            suppressStaleSapRoles ? { excludeSources: ['SAP_SYNC'] } : {}
+          );
           let combinedRoles = dbRoles;
           if (roleSource === 'hybrid') {
             const activeRows = await targetCache.getOrSet('db-roles', '__catalog__', 'active', async () => {
@@ -1262,6 +1269,7 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
           }
         }
       } catch (err) {
+        if (diagnosticState) diagnosticState.error = err;
         LOG.warn(`Failed to resolve DB UserRole assignments for '${identity.principalId}': ${err.message}`);
         effectiveRoles = [];
       }
@@ -1281,6 +1289,17 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
     req._dbUserRolesApplied = true;
     if (cds.context) cds.context.user = dbUser;
     return next();
+  }
+
+  return function applyDatabaseUserRolesWithDiagnostics(req, res, next) {
+    const diagnosticContext = loginPerfDiagnostics.contextFromRequest(req);
+    if (!diagnosticContext || !loginPerfDiagnostics.isEnabled()) return applyDatabaseUserRoles(req, res, next);
+    const diagnosticState = { error: null };
+    return loginPerfDiagnostics.runWithContext(diagnosticContext, () => loginPerfDiagnostics.measure(
+      'auth.middleware.database_roles',
+      () => applyDatabaseUserRoles(req, res, next, diagnosticState),
+      { outcome: () => diagnosticState.error ? 'failure' : 'success', eventError: () => diagnosticState.error }
+    ));
   };
 }
 

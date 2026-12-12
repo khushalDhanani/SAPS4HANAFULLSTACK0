@@ -1719,7 +1719,7 @@ async function syncAllSapUsersAndRoles({
 /**
  * Reads active, currently effective `UserRole` codes for a principal from the database.
  */
-async function readEffectiveUserRoles(db, principalId, cache = null, now = new Date()) {
+async function readEffectiveUserRoles(db, principalId, cache = null, now = new Date(), options = {}) {
   const cleanId = normalizePrincipalId(principalId);
   if (!db || typeof db.run !== 'function' || !cleanId) return [];
   const { SELECT } = cds.ql;
@@ -1744,12 +1744,15 @@ async function readEffectiveUserRoles(db, principalId, cache = null, now = new D
 
   const roles = new Set();
   const activeAssignmentKeys = new Set();
+  const excludedSources = new Set([].concat(options.excludeSources || []).map((source) => String(source).trim().toUpperCase()));
   for (const row of rawRows || []) {
     if (row && row.role_code && isAssignmentEffective(row, now)) {
       const roleCode = String(row.role_code).trim();
+      const source = String(row.source || ASSIGNMENT_SOURCES.MANUAL).trim().toUpperCase();
+      if (excludedSources.has(source)) continue;
       const assignmentKey = [
         roleCode,
-        String(row.source || ASSIGNMENT_SOURCES.MANUAL).trim().toUpperCase(),
+        source,
         String(row.sapSystemId || '').trim().toUpperCase(),
         String(row.sapClient || '').trim()
       ].join('|');

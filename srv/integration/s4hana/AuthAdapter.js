@@ -2,6 +2,7 @@ const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
 const { S4HttpClient } = require('./S4HttpClient');
 const s4Config = require('./s4Config');
+const loginPerfDiagnostics = require('../../common/loginPerfDiagnostics');
 
 /**
  * Adapter class to encapsulate authentication and credential validation
@@ -100,8 +101,8 @@ class AuthAdapter {
     const sClient = options.client || (process.env.S4_CLIENT && process.env.S4_CLIENT.trim()) || s4Config.getClient();
 
     const lookupOpts = { ...options, username: sUser, password: sPass, sapClient: sClient };
-    const baseDest = options.destination || (await this._getDestination(lookupOpts));
-    const baseUrl = options.baseUrl || (await this.resolveBaseUrl(lookupOpts));
+    const baseDest = options.destination || (await loginPerfDiagnostics.measure('sap.http.destination_lookup', () => this._getDestination(lookupOpts)));
+    const baseUrl = options.baseUrl || (await loginPerfDiagnostics.measure('sap.http.base_url_resolution', () => this.resolveBaseUrl(lookupOpts)));
 
     if (!baseUrl) {
       LOG.error('S/4HANA destination URL is not configured.');
@@ -124,13 +125,13 @@ class AuthAdapter {
     const executeFn = options.executeHttpRequest || (options.fetchFn ? this._adaptFetch(options.fetchFn) : this.client._execute);
 
     try {
-      const response = await executeFn(targetDestination, {
+      const response = await loginPerfDiagnostics.measure('sap.http.gateway_credential_check', () => executeFn(targetDestination, {
         method: 'get',
         url: `/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/ServiceCollection?$top=1&sap-client=${sClient}`,
         headers: {
           'Accept': 'application/json'
         }
-      }, { fetchCsrfToken: false });
+      }, { fetchCsrfToken: false }));
 
       const status = response.status || 200;
       if (status >= 200 && status < 300) {

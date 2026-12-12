@@ -1,7 +1,8 @@
 sap.ui.define([
     "sap/base/Log",
-    "saps4hana/fiori/service/AuthStorage"
-], function (Log, AuthStorage) {
+    "saps4hana/fiori/service/AuthStorage",
+    "saps4hana/fiori/service/LoginPerformanceDiagnostics"
+], function (Log, AuthStorage, LoginPerformanceDiagnostics) {
     "use strict";
 
     var sCsrfToken = null;
@@ -150,18 +151,21 @@ sap.ui.define([
             return {};
         },
 
-        fetchCsrfToken: function (bForceRefresh) {
+        fetchCsrfToken: function (bForceRefresh, sDiagnosticId) {
             if (sCsrfToken && !bForceRefresh) {
                 return Promise.resolve(sCsrfToken);
             }
 
+            var oHeaders = {
+                "X-CSRF-Token": "Fetch",
+                "Accept": "application/json"
+            };
+            if (sDiagnosticId) oHeaders[LoginPerformanceDiagnostics.HEADER] = sDiagnosticId;
+            var oSpan = sDiagnosticId ? LoginPerformanceDiagnostics.start("frontend.http.csrf_fetch") : null;
             return fetch(CSRF_TOKEN_URL, {
                 method: "HEAD",
                 credentials: "same-origin",
-                headers: {
-                    "X-CSRF-Token": "Fetch",
-                    "Accept": "application/json"
-                }
+                headers: oHeaders
             })
                 .then(function (response) {
                     var sToken = response.headers.get("X-CSRF-Token") || response.headers.get("x-csrf-token");
@@ -169,10 +173,17 @@ sap.ui.define([
                         sCsrfToken = sToken;
                     } else if (!_isLocalDevHost()) {
                         // Fail closed: the server answered but issued no token, so a write must not be sent.
-                        throw _csrfUnavailable("The server issued no security token, so the request was not sent. Reload the page and try again.");
+                        var csrfError = _csrfUnavailable("The server issued no security token, so the request was not sent. Reload the page and try again.");
+                        if (oSpan) LoginPerformanceDiagnostics.record(oSpan.operation, oSpan, "failure", {
+                            statusCode: response.status,
+                            errorCategory: response.status >= 400 ? "http_4xx" : "unknown"
+                        });
+                        throw csrfError;
                     }
+                    if (oSpan) LoginPerformanceDiagnostics.record(oSpan.operation, oSpan, "success", { statusCode: response.status });
                     return sCsrfToken;
                 }, function (err) {
+                    if (oSpan) LoginPerformanceDiagnostics.record(oSpan.operation, oSpan, "failure", LoginPerformanceDiagnostics.errorDetails(err));
                     // Fail closed: a write is not sent when the token request itself failed.
                     throw _csrfUnavailable("The security token could not be obtained, so the request was not sent. Check the connection and try again.", err);
                 });
@@ -261,7 +272,8 @@ sap.ui.define([
             }
 
             function executeAttempt(iAttempt) {
-                var pCsrf = bRequiresCsrf ? that.fetchCsrfToken() : Promise.resolve(null);
+                var sDiagnosticId = options.headers && (options.headers[LoginPerformanceDiagnostics.HEADER] || options.headers[LoginPerformanceDiagnostics.HEADER.toLowerCase()]);
+                var pCsrf = bRequiresCsrf ? that.fetchCsrfToken(false, sDiagnosticId) : Promise.resolve(null);
 
                 return pCsrf.then(function (token) {
                     var mHeaders = Object.assign({
@@ -282,12 +294,24 @@ sap.ui.define([
                         bodyData = JSON.stringify(bodyData);
                     }
 
+                    var sPath = String(sUrl || "").split("?")[0];
+                    var sOperation = sPath.indexOf("/auth/login") >= 0 ? "frontend.http.login_api" :
+                        (sPath.indexOf("getPermissions") >= 0 ? "frontend.http.permissions" :
+                            (sPath.indexOf("getRouteAccess") >= 0 ? "frontend.http.route_access" :
+                                (sPath.indexOf("getUserInfo") >= 0 ? "frontend.http.user_info" : "frontend.http.other")));
+                    var oSpan = sDiagnosticId ? LoginPerformanceDiagnostics.start(sOperation) : null;
                     return fetch(sUrl, {
                         method: sMethod,
                         headers: mHeaders,
                         body: bodyData,
                         credentials: "same-origin",
                         signal: options.signal // optional AbortSignal for cancellable requests
+                    }).then(function (response) {
+                        if (oSpan) LoginPerformanceDiagnostics.record(oSpan.operation, oSpan, response.ok ? "success" : "failure", { statusCode: response.status });
+                        return response;
+                    }, function (err) {
+                        if (oSpan) LoginPerformanceDiagnostics.record(oSpan.operation, oSpan, "failure", LoginPerformanceDiagnostics.errorDetails(err));
+                        throw err;
                     });
                 })
                     .then(function (response) {
@@ -295,7 +319,7 @@ sap.ui.define([
                         if (response.status === 403 && bRequiresCsrf && iAttempt === 0 &&
                             String(response.headers.get("x-csrf-token") || "").toLowerCase() === "required") {
                             that.clearCsrfToken();
-                            return that.fetchCsrfToken(true).then(function (sNewToken) {
+                            return that.fetchCsrfToken(true, sDiagnosticId).then(function (sNewToken) {
                                 if (!sNewToken) {
                                     // The server requires a token and issued none: do not send the write again.
                                     return that.parseError(response).then(function (err) { throw err; });

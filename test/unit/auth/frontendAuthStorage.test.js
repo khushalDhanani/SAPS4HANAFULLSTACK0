@@ -107,7 +107,17 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             }
         };
         new Function('sap', authSrc)(sapDefineAuth);
-        AuthService = authFactory(MockBaseObject, MockJSONModel, MockLog, mockODataClient);
+        const mockLoginDiagnostics = {
+            HEADER: 'X-Login-Diagnostic-Id',
+            journeyId: () => null,
+            beginJourney: () => null,
+            headers: () => ({}),
+            start: () => null,
+            record: jest.fn(),
+            completeBootstrap: jest.fn(),
+            markReloadStart: jest.fn()
+        };
+        AuthService = authFactory(MockBaseObject, MockJSONModel, MockLog, mockODataClient, undefined, undefined, undefined, mockLoginDiagnostics);
 
         // Load ODataClient
         const odataSrc = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/service/ODataClient.js'), 'utf8');
@@ -120,7 +130,7 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             }
         };
         new Function('sap', odataSrc)(sapDefineOData);
-        ODataClient = odataFactory(MockBaseObject, MockLog);
+        ODataClient = odataFactory(MockBaseObject, MockLog, mockLoginDiagnostics);
     });
 
     afterEach(() => {
@@ -178,7 +188,7 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             expect(mockODataClient.post).toHaveBeenCalledWith('/odata/v4/auth/login', {
                 username: 'CB9980000001',
                 password
-            });
+            }, {});
         });
 
         test('rejects an all-whitespace password without sending a login request', async () => {

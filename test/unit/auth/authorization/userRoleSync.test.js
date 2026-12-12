@@ -66,6 +66,22 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'NARESH')).toEqual([]);
   });
 
+  test('can suppress SAP_SYNC roles after a failed SAP lookup without changing assignments or manual grants', async () => {
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedAt, grantedBy) VALUES " +
+      "('manual-failure-policy', 'FAILCLOSED', 'Viewer', 'MANUAL', 'MANUAL', '', '', 'ACTIVE', '2026-12-01T00:00:00Z', 'SECADMIN'), " +
+      "('sap-failure-policy', 'FAILCLOSED', 'SalesManager', 'Z_SALES', 'SAP_SYNC', 'S4D', '220', 'ACTIVE', '2026-12-01T00:00:00Z', 'SAP_SYNC')"
+    );
+
+    expect(await readEffectiveUserRoles(db, 'FAILCLOSED')).toEqual(['SalesManager', 'Viewer']);
+    expect(await readEffectiveUserRoles(db, 'FAILCLOSED', null, new Date(), { excludeSources: ['SAP_SYNC'] })).toEqual(['Viewer']);
+    const rows = await db.run("SELECT source, status FROM saps4hana_authorization_UserRole WHERE principalId = 'FAILCLOSED' ORDER BY source");
+    expect(rows).toEqual([
+      { source: 'MANUAL', status: 'ACTIVE' },
+      { source: 'SAP_SYNC', status: 'ACTIVE' }
+    ]);
+  });
+
   describe('configured users who already have UserRole rows are topped up (audit S-2)', () => {
     const insertSapSyncViewer = (principalId) => db.run(
       "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedAt, grantedBy) " +

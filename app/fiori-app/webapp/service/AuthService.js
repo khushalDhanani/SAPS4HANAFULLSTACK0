@@ -5,8 +5,9 @@ sap.ui.define([
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthStorage",
     "saps4hana/fiori/service/AuthUserHelper",
-    "saps4hana/fiori/service/AuthModelSync"
-], function (BaseObject, JSONModel, Log, ODataClient, AuthStorage, AuthUserHelper, AuthModelSync) {
+    "saps4hana/fiori/service/AuthModelSync",
+    "saps4hana/fiori/service/LoginPerformanceDiagnostics"
+], function (BaseObject, JSONModel, Log, ODataClient, AuthStorage, AuthUserHelper, AuthModelSync, LoginPerformanceDiagnostics) {
     "use strict";
 
     var STORAGE_KEY = "saps4hana_fiori_auth_session", REMEMBER_KEY = "saps4hana_fiori_remember_user";
@@ -177,14 +178,25 @@ sap.ui.define([
             this.syncModelHeaders(oComponent);
             var pPermissions = this.loadPermissions();
             var that = this;
+            var oBootstrapSpan = LoginPerformanceDiagnostics.journeyId() ? LoginPerformanceDiagnostics.start("frontend.auth.bootstrap_wait") : null;
             if (bRestored) {
                 return Promise.all([pPermissions, this.fetchCurrentUserInfo({ syncRestored: true })]).then(function () {
                     that._setUser(that.getCurrentUser());
+                    if (oBootstrapSpan) {
+                        var bAuthenticated = that.isAuthenticated();
+                        LoginPerformanceDiagnostics.record(oBootstrapSpan.operation, oBootstrapSpan, bAuthenticated ? "success" : "failure");
+                        LoginPerformanceDiagnostics.completeBootstrap(bAuthenticated ? "success" : "failure");
+                    }
                     return that.isAuthenticated();
                 });
             }
             return Promise.all([pPermissions, this.fetchCurrentUserInfo()]).then(function (aResults) {
                 that._setUser(that.getCurrentUser());
+                if (oBootstrapSpan) {
+                    var bAuthenticated = Boolean(aResults[1] && aResults[1].username);
+                    LoginPerformanceDiagnostics.record(oBootstrapSpan.operation, oBootstrapSpan, bAuthenticated ? "success" : "failure");
+                    LoginPerformanceDiagnostics.completeBootstrap(bAuthenticated ? "success" : "failure");
+                }
                 var oUser = aResults[1];
                 return Boolean(oUser && oUser.username);
             });
@@ -205,7 +217,7 @@ sap.ui.define([
                 return Promise.resolve(false);
             }
             var fnLoad = function (sPath, fnApply, sWhat) {
-                return ODataClient.get(sPath).then(function (oData) {
+                return ODataClient.get(sPath, LoginPerformanceDiagnostics.headers()).then(function (oData) {
                     fnApply.call(oHelper, oData && (oData.value !== undefined ? oData.value : oData));
                     return true;
                 }).catch(function (err) {
@@ -226,7 +238,7 @@ sap.ui.define([
             var that = this;
             var bSyncRestored = Boolean(mOptions && mOptions.syncRestored);
             if (!ODataClient || typeof ODataClient.get !== "function") return Promise.resolve(null);
-            return ODataClient.get("/odata/v4/auth/getUserInfo()").then(function (oData) {
+            return ODataClient.get("/odata/v4/auth/getUserInfo()", LoginPerformanceDiagnostics.headers()).then(function (oData) {
                 var oResult = oData && (oData.value !== undefined ? oData.value : oData);
                 if (oResult && oResult.authenticated) {
                     var oPrevUser = that.getCurrentUser();
@@ -303,11 +315,16 @@ sap.ui.define([
                     reject({ code: "REQUIRED_FIELDS", message: "Username and password are required." });
                     return;
                 }
-                ODataClient.post("/odata/v4/auth/login", { username: sUser, password: sPass }).then(function (oServerUser) {
+                var sDiagnosticId = LoginPerformanceDiagnostics.beginJourney();
+                var oLoginSpan = sDiagnosticId ? LoginPerformanceDiagnostics.start("frontend.auth.login_wait") : null;
+                ODataClient.post("/odata/v4/auth/login", { username: sUser, password: sPass }, LoginPerformanceDiagnostics.headers()).then(function (oServerUser) {
                     if (!oServerUser || oServerUser.authenticated === false) {
+                        if (oLoginSpan) LoginPerformanceDiagnostics.record(oLoginSpan.operation, oLoginSpan, "failure");
+                        LoginPerformanceDiagnostics.clearJourney();
                         reject({ code: "AUTH_FAILED", message: (oServerUser && oServerUser.message) || "Invalid username or password. Please verify your S/4HANA credentials." });
                         return;
                     }
+                    if (oLoginSpan) LoginPerformanceDiagnostics.record(oLoginSpan.operation, oLoginSpan, "success");
                     var oUserSession = {
                         username: oServerUser.username || sUser,
                         avatarInitials: oServerUser.avatarInitials || sUser.substring(0, 2).toUpperCase(),
@@ -324,6 +341,8 @@ sap.ui.define([
                     that.syncModelHeaders();
                     resolve(oUserSession);
                 }).catch(function (err) {
+                    if (oLoginSpan) LoginPerformanceDiagnostics.record(oLoginSpan.operation, oLoginSpan, "failure", LoginPerformanceDiagnostics.errorDetails(err));
+                    LoginPerformanceDiagnostics.clearJourney();
                     reject({ code: "AUTH_FAILED", message: (err && err.message) ? err.message : "Cannot connect to the authentication service. Please check your network connection and try again." });
                 });
             });

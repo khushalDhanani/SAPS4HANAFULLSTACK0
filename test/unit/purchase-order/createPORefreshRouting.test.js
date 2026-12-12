@@ -98,7 +98,8 @@ describe('Unit & Regression: Create PO Refresh and Routing State Management', ()
                             { post: jest.fn(), get: jest.fn().mockResolvedValue(null) },
                             undefined, // AuthStorage: not exercised by this suite
                             undefined, // AuthUserHelper: not exercised by this suite
-                            AuthModelSync
+                            AuthModelSync,
+                            { journeyId: () => null, beginJourney: () => null, headers: () => ({}), start: () => null, record: jest.fn(), completeBootstrap: jest.fn(), markReloadStart: jest.fn() }
                         );
                     } else {
                         PurchaseOrderModel = factory(MockJSONModel);
@@ -131,7 +132,11 @@ describe('Unit & Regression: Create PO Refresh and Routing State Management', ()
                 BaseObjectMock,
                 MockJSONModel,
                 log,
-                { post: jest.fn(), get: jest.fn().mockResolvedValue(null) }
+                { post: jest.fn(), get: jest.fn().mockResolvedValue(null) },
+                undefined,
+                undefined,
+                undefined,
+                { journeyId: () => null, beginJourney: () => null, headers: () => ({}), start: () => null, record: jest.fn(), completeBootstrap: jest.fn(), markReloadStart: jest.fn() }
             );
             service.init({ getModel: jest.fn(() => null), setModel: jest.fn() });
             service.getModel().setProperty("/user", { username: "admin", scopes: ["Admin"] });
@@ -229,7 +234,11 @@ describe('Unit & Regression: Create PO Refresh and Routing State Management', ()
                 BaseObjectMock,
                 MockJSONModel,
                 log,
-                { post: jest.fn(), get: jest.fn().mockResolvedValue(null) }
+                { post: jest.fn(), get: jest.fn().mockResolvedValue(null) },
+                undefined,
+                undefined,
+                undefined,
+                { journeyId: () => null, beginJourney: () => null, headers: () => ({}), start: () => null, record: jest.fn(), completeBootstrap: jest.fn(), markReloadStart: jest.fn() }
             );
 
             serviceWithoutSync.init(mockComponent);

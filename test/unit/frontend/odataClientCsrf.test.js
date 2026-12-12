@@ -25,7 +25,7 @@ function response(status, headers = {}, body = {}) {
 function loadClient(fetchMock, hostname = 'app.example.com') {
   let exported;
   vm.runInNewContext(fs.readFileSync(path.join(webapp, 'service/ODataClient.js'), 'utf8'), {
-    sap: { ui: { define: (_names, factory) => { exported = factory({}, undefined); } } },
+    sap: { ui: { define: (_names, factory) => { exported = factory({}, undefined, { HEADER: 'X-Login-Diagnostic-Id' }); } } },
     window: { location: { hostname } },
     fetch: fetchMock,
     Promise,

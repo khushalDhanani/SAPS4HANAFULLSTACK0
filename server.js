@@ -90,9 +90,19 @@ if (!isBtp() && process.env.S4_DESTINATION_URL) {
 const localTokenUtil = require('./srv/auth/localTokenUtil');
 const sessionCookie = require('./srv/auth/sessionCookie');
 const csrf = require('./srv/auth/csrf');
+const loginPerfDiagnostics = require('./srv/common/loginPerfDiagnostics');
 
 // Local development bootstrap handlers
 cds.on('bootstrap', (app) => {
+    // Optional login-only correlation context. The ID is metadata, validated by the diagnostics helper, and never
+    // participates in authentication or authorization decisions.
+    const loginPerfDiagnostics = require('./srv/common/loginPerfDiagnostics');
+    app.use((req, _res, next) => {
+        const diagnosticContext = loginPerfDiagnostics.contextFromRequest(req);
+        if (!diagnosticContext) return next();
+        return loginPerfDiagnostics.runWithContext(diagnosticContext, next);
+    });
+
     // Plain "the process answers" endpoint, used by Docker, CI and the smoke test. The Cloud Foundry readiness
     // check declared in mta.yaml uses /health/ready (srv/common/health.js). Registered before CAP mounts its
     // protocol adapters and auth middleware, so it needs no credentials and never touches S/4HANA.
@@ -201,7 +211,16 @@ cds.on('serving', (srv) => {
                     req.user = rawReq.user;
                 }
             }
-            await authorizeCapRequest({ srv, req });
+            const rawReq = req._?.req;
+            const diagnosticContext = loginPerfDiagnostics.contextFromRequest(rawReq);
+            return loginPerfDiagnostics.runWithContext(diagnosticContext, () => loginPerfDiagnostics.measure(
+                'auth.cap_database_authorization',
+                () => authorizeCapRequest({ srv, req }),
+                {
+                    outcome: (decision) => decision && decision.allowed === false ? 'failure' : 'success',
+                    eventError: (decision) => decision && decision.allowed === false ? { status: 403 } : null
+                }
+            ));
         });
         registerRowScopeFilter(srv);
     });

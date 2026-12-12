@@ -28,6 +28,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
         const roles = (res) => (res.scopes || []).map((s) => s.replace('$XSAPPNAME.', ''));
 
         beforeEach(() => {
+            process.env.APP_USER_ROLE_SOURCE = 'mapped';
             process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
             process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
             process.env.APP_ALLOW_ANY_SAP_USER = 'true';
@@ -68,8 +69,9 @@ describe('Unit: AuthService (CAP Authentication Handler) - Automatic Roles & Tok
             ['the BAPI call fails', () => jest.fn().mockRejectedValue(new Error('BAPI_USER_GET_DETAIL failed'))],
             ['the BAPI call times out', () => jest.fn().mockRejectedValue(Object.assign(new Error('RFC call timed out'), { code: 'RFC_TIMEOUT' }))],
             ['RFC is not available', () => null]
-        ])('when %s the user gets only APP_DEFAULT_ROLES, and a warning names the user', async (_case, fetchDetail) => {
+        ])('when %s SAP-derived grants are withheld despite APP_DEFAULT_ROLES, and a warning names the user', async (_case, fetchDetail) => {
             sapAccepts();
+            process.env.APP_DEFAULT_ROLES = 'Viewer,SalesManager';
             service._fetchDetail = fetchDetail();
             const LOG = require('../../../srv/common/logger')('auth');
             const warn = jest.spyOn(LOG, 'warn').mockImplementation(() => {});

@@ -13,6 +13,7 @@ const LOG = require('./logger')('rfc-client');
 const { resolveSapAuth } = require('./SapRequestContext');
 const sapSessionStore = require('../../auth/sapSessionStore');
 const { isBtp } = require('../../common/runtimeMode');
+const loginPerfDiagnostics = require('../../common/loginPerfDiagnostics');
 
 const unavailable = (msg) => Object.assign(new Error(msg), { status: 503 });
 
@@ -292,7 +293,7 @@ class RfcClient {
   async _withConcurrency(fn) {
     const limiter = this._limiter;
     if (limiter.active >= this.maxConcurrent) {
-      await new Promise((resolve, reject) => {
+      await loginPerfDiagnostics.measure('sap.rfc.queue_wait', () => new Promise((resolve, reject) => {
         let timer;
         if (this.timeoutMs > 0) {
           timer = setTimeout(() => {
@@ -303,7 +304,7 @@ class RfcClient {
           if (timer && typeof timer.unref === 'function') timer.unref();
         }
         limiter.queue.push({ resolve, timer });
-      });
+      }));
     }
     limiter.active++;
     try {
@@ -394,15 +395,15 @@ class RfcClient {
       throw unavailable(`node-rfc is not available (${why}). Install the SAP NW RFC SDK, then run: npm install node-rfc`);
     }
 
-    const params = await this.resolveConnectionParams(options);
+    const params = await loginPerfDiagnostics.measure('sap.rfc.destination_resolution', () => this.resolveConnectionParams(options));
     const sid = params && params._sessionId;
 
-    return this._withConcurrency(async () => {
+    return loginPerfDiagnostics.measure('sap.rfc.session_queue_and_release', () => this._withConcurrency(async () => {
       let client;
       let unregisterCleanup = null;
       let isFaulted = false;
       try {
-        client = await this._acquireConnection(noderfc, params);
+        client = await loginPerfDiagnostics.measure('sap.rfc.connection_acquire', () => this._acquireConnection(noderfc, params));
         if (sid && !this.poolEnabled && typeof client.close === 'function') {
           unregisterCleanup = sapSessionStore.registerRfcCleanup(sid, () => client.close().catch(() => {}));
         }
@@ -414,7 +415,7 @@ class RfcClient {
         if (unregisterCleanup) unregisterCleanup();
         await this._releaseConnection(client, isFaulted, params);
       }
-    });
+    }));
   }
 
   /**
@@ -428,12 +429,13 @@ class RfcClient {
       const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : this.timeoutMs;
       let callSent = false;
       const callWrapper = (fm, callParams = {}) => {
-        callSent = true;
-        const callPromise = client.call(fm, callParams);
-        if (timeoutMs > 0) {
-          return withTimeout(callPromise, timeoutMs, fm, timedOut);
-        }
-        return callPromise;
+        const safeFm = /^[A-Z0-9_]{1,50}$/.test(String(fm || '').toUpperCase()) ? String(fm).toUpperCase() : 'OTHER';
+        return loginPerfDiagnostics.measure(`sap.rfc.call.${safeFm}`, () => {
+          callSent = true;
+          const callPromise = client.call(fm, callParams);
+          if (timeoutMs > 0) return withTimeout(callPromise, timeoutMs, fm, timedOut);
+          return callPromise;
+        });
       };
 
       const sessionPromise = fn(callWrapper);

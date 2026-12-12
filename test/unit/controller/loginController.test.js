@@ -7,6 +7,7 @@ let LoginControllerClass;
 let mockAuthService;
 let mockMessageToast;
 let mockValueState;
+let mockLoginPerformanceDiagnostics;
 
 describe("Login.controller Unit Tests", () => {
     let controller;
@@ -28,6 +29,9 @@ describe("Login.controller Unit Tests", () => {
 
         mockMessageToast = {
             show: jest.fn()
+        };
+        mockLoginPerformanceDiagnostics = {
+            markReloadStart: jest.fn()
         };
 
         mockAuthService = {
@@ -77,7 +81,8 @@ describe("Login.controller Unit Tests", () => {
                         MockJSONModel,
                         MockCoreLibrary,
                         mockMessageToast,
-                        mockAuthService
+                        mockAuthService,
+                        mockLoginPerformanceDiagnostics
                     );
                 }
             }
@@ -246,6 +251,7 @@ describe("Login.controller Unit Tests", () => {
             await new Promise(process.nextTick);
             expect(global.window.location.reload).toHaveBeenCalled();
             expect(global.window.location.hash).toBe("dashboard");
+            expect(mockLoginPerformanceDiagnostics.markReloadStart).toHaveBeenCalled();
             expect(mockRouter.navTo).not.toHaveBeenCalled();
         } finally {
             delete global.window;

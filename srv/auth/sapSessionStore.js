@@ -115,6 +115,7 @@ class SapSessionStore {
     rolesValidUntil = null,
     scope = null,
     pmNotificationTypes = null,
+    sapRoleLookupUnavailable = false,
     ttlMs = DEFAULT_MAX_TTL_MS,
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
     env = process.env
@@ -147,6 +148,7 @@ class SapSessionStore {
       // PM notification types SAP lets the user create, checked at sign-in for a MaintenanceUser:
       // null = not checked (not applicable), { ok: true, types } = checked, { ok: false, types: [] } = check failed.
       pmNotificationTypes: _copyTypeCheck(pmNotificationTypes),
+      sapRoleLookupUnavailable: sapRoleLookupUnavailable === true,
       enc,
       key,
       createdAt: now,
@@ -166,6 +168,7 @@ class SapSessionStore {
       rolesValidUntil: record.rolesValidUntil,
       scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
+      sapRoleLookupUnavailable: record.sapRoleLookupUnavailable,
       expiresAt: record.expiresAt
     };
   }
@@ -196,6 +199,7 @@ class SapSessionStore {
       rolesValidUntil: record.rolesValidUntil,
       scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
+      sapRoleLookupUnavailable: record.sapRoleLookupUnavailable,
       createdAt: record.createdAt,
       lastAccessAt: record.lastAccessAt,
       expiresAt: record.expiresAt
