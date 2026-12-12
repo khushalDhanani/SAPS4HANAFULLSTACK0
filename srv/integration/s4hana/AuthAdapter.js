@@ -102,7 +102,8 @@ class AuthAdapter {
 
     const lookupOpts = { ...options, username: sUser, password: sPass, sapClient: sClient };
     const baseDest = options.destination || (await loginPerfDiagnostics.measure('sap.http.destination_lookup', () => this._getDestination(lookupOpts)));
-    const baseUrl = options.baseUrl || (await loginPerfDiagnostics.measure('sap.http.base_url_resolution', () => this.resolveBaseUrl(lookupOpts)));
+    // Reuse the resolved destination: resolveBaseUrl() would call _getDestination() a second time here.
+    const baseUrl = options.baseUrl || (baseDest && baseDest.url) || null;
 
     if (!baseUrl) {
       LOG.error('S/4HANA destination URL is not configured.');
