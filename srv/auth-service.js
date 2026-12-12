@@ -318,7 +318,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           return failed("Invalid username or password.");
         }
         // Validate against SAP first; if that fails, the user is simply refused.
-        authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(username, password), {
+        authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(sUser, password), {
           outcome: (result) => result && result.authenticated ? 'success' : 'failure'
         });
         if (!authResult.authenticated) {
@@ -348,7 +348,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         };
       } else {
         // SAP checks the password. The connection password (S4_PASSWORD) was refused above.
-        authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(username, password), {
+        authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(sUser, password), {
           outcome: (result) => result && result.authenticated ? 'success' : 'failure'
         });
         if (authResult.authenticated) {

@@ -148,6 +148,24 @@ describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev L
             expect(validate).not.toHaveBeenCalled();
         });
 
+        it('sends the normalized uppercase SAP username to the credential adapter in a non-test login', async () => {
+            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
+            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
+            process.env.APP_USER_ROLES = JSON.stringify({ case_user: ['Viewer'] });
+            process.env.NODE_ENV = 'development';
+            delete process.env.JEST_WORKER_ID;
+            const validate = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({
+                authenticated: false,
+                statusCode: 401,
+                message: 'Invalid username or password.'
+            });
+
+            const result = await service._handleLogin({ data: { username: 'case_user', password: 'own-password' } });
+
+            expect(result.authenticated).toBe(false);
+            expect(validate).toHaveBeenCalledWith('CASE_USER', 'own-password');
+        });
+
         it.each([
             ['test-clerk-1120', 'local-password', true, ''],
             ['khushal', 'local-password', false, 'without the Admin role'],
