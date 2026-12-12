@@ -24,6 +24,7 @@ sap.ui.define([
                 busy: false,
                 opBusy: false,
                 compBusy: false,
+                compError: "",
                 ccBusy: false,
                 drawingBusy: false,
                 previewBusy: false,
@@ -282,6 +283,8 @@ sap.ui.define([
             var oOrder = oModel.getProperty("/order") || {};
             var aOps = oOrder.operations || [];
             oModel.setProperty("/compBusy", false);
+            oModel.setProperty("/compError", "");
+            oModel.setProperty("/selectedMaterialName", "");
             oModel.setProperty("/compForm", {
                 operation: (aOps[0] && aOps[0].operation) || "0010",
                 product: "",
@@ -317,6 +320,7 @@ sap.ui.define([
                 return;
             }
             oModel.setProperty("/compBusy", true);
+            oModel.setProperty("/compError", "");
             ODataClient.post(BASE_PATH + "/addComponent", {
                 input: {
                     maintenanceOrder: this._orderId,
@@ -335,7 +339,9 @@ sap.ui.define([
                 MessageToast.show("Component added.");
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/compBusy", false);
-                MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to add component.");
+                var sErr = (oErr && oErr.message) ? oErr.message : "Failed to add component.";
+                oModel.setProperty("/compError", sErr);
+                MessageToast.show(sErr);
             });
         },
 
