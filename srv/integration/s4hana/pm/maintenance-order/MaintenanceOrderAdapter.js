@@ -773,10 +773,31 @@ class MaintenanceOrderAdapter {
         }
         // As the signed-in SAP user (G-03): SAP's table authorization decides what the user may see.
         const rows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], where, 25);
+        const unitMap = new Map();
+        const matnrs = rows.map((r) => String(r.MATNR || '').trim()).filter(Boolean);
+        if (matnrs.length) {
+            try {
+                // Keep every OPTIONS line <= 72 chars for RFC_READ_TABLE.
+                const inWhere = ['MATNR IN ('];
+                matnrs.forEach((m, idx) => {
+                    const escaped = m.replace(/'/g, "''");
+                    inWhere.push(`'${escaped}'${idx < matnrs.length - 1 ? ',' : ' )'}`);
+                });
+                const maraRows = await rfc.readTable('MARA', ['MATNR', 'MEINS'], inWhere, matnrs.length);
+                for (const mr of maraRows) {
+                    const key = String(mr.MATNR || '').trim();
+                    const meins = String(mr.MEINS || '').trim();
+                    if (key && meins) unitMap.set(key, meins);
+                }
+            } catch (err) {
+                LOG.warn(`searchMaterials MARA UoM lookup skipped: ${err?.message || err}`);
+            }
+        }
         return rows.map((row) => {
             const trimmed = row.MATNR;
             const code = /^\d+$/.test(trimmed) ? trimmed.replace(/^0+/, '') : trimmed;
-            return { code, name: row.MAKTX };
+            const unit = unitMap.get(String(trimmed || '').trim());
+            return unit ? { code, name: row.MAKTX, unit } : { code, name: row.MAKTX };
         }).filter((r) => r.code);
     }
 
@@ -938,7 +959,7 @@ class MaintenanceOrderAdapter {
             if (classifyBapiReturn(commitRes && commitRes.RETURN).hasFailure) {
                 throw Object.assign(new Error('BAPI_TRANSACTION_COMMIT failed after BAPI_ALM_ORDER_MAINTAIN.'), { status: 504, $sanitize: false });
             }
-        });
+        }, { timeoutMs: Math.max(rfc.timeoutMs || 0, 90000) });
         return this.getDetail(orderNo);
     }
 

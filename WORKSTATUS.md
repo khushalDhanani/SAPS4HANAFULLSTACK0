@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **PM Maintenance Order Add Component Fix (`#/pm/maintenance-orders/4000056086`, `2026-12-12 10:27 IST`) — PASS:** Diagnosed and fixed **Add Component** (`BAPI_ALM_ORDER_MAINTAIN` took 15.3–19.2s on SAP dev and could exceed the 30s default RFC timeout; `searchMaterials` did not return `MARA-MEINS` so `compForm/unit` stayed `'NOS'` even for `'KG'` materials; `AddComponentDialog` lacked a persistent error strip). Added `options.timeoutMs` support in `RfcClient.session` (`90000`ms in `MaintenanceOrderAdapter._maintainAndRefresh`), `MARA-MEINS` UoM lookup in `searchMaterials` + `ValueHelpOption.unit` in `service.cds`, `compForm/unit` auto-fill in `MaintenanceOrderDetail.controller.js`, and persistent `MessageStrip` (`compError`) in `AddComponentDialog.fragment.xml` (previous commit `40d3cff1`). Live SAP verification (authorized `"Go"`): `BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` succeeded on `4000056086` (`IW 085` `"Order 4000056086 saved with notification 10050588"`) and `getDetail('4000056086')` read back component `0010` (`8300000264`, `1.000 KG`, reservation `553548`); live `searchMaterials('8300000264')` returned `unit: 'KG'`. Validation: `npm run lint` (0 errors), `npm --prefix app/fiori-app run lint` (0 findings), `TZ=UTC npx jest test/unit/pm/` (10/10 suites, 101/101 tests) PASS.
 - **SAP GOS Attachment Attempt (`attachToMaintenanceOrderGos`, `2026-12-11 18:16 IST`) — PARTIAL:** Added `attachToMaintenanceOrderGos` (`SO_FOLDER_ROOT_ID_GET`, `SO_DOCUMENT_INSERT_API1`, `BINARY_RELATION_CREATE_COMMIT` for `BUS2007`) in `DmsDocumentAdapter.js` (`dmsDocumentAdapter.test.js` 8/8 PASS). Live SAP test on `4000056007` returned `SO 444` (`System error when accessing Knowledge Provider` in SAPoffice KPro), so `service.js` logs a warning and preserves the primary SAP DMS upload (`BAPI_DOCUMENT_CREATE2` + `CVAPI_DOC_CHECKIN` into `DMS_C1_ST`, which succeeded).
 - **Switch DMS Document Type to `ZPM` (Plant Maintenance) (`2026-12-11 18:08 IST`) — PASS:** Verified `TDWAT` (`ZPM = Plant Maintenance`) and `TDWO` (`ZPM`: `EQUI`, `IFLOT`, `PMQMEL`, etc.) in SAP (READ-ONLY) and updated `DEFAULT_DOC_TYPE` in `DmsDocumentAdapter.js` from `DRW` to `ZPM`. `npm run lint` (0 errors) and `TZ=UTC npx jest test/unit/pm/dmsDocumentAdapter.test.js` (7/7) PASS.
 - **SAP DMS Binary Check-In via `CVAPI_DOC_CHECKIN` (`2026-12-11 17:38 IST`) — PASS:** Verified `TDWP` workstation applications (`PDF`, `PNG`, `LIM` for `*.jpg`/`*.gif`, `GIF`, `TIF`, `ACD` for CAD) and live `CVAPI_DOC_CHECKIN` (`PF_CONTENT_PROVIDE='TBL'`, `DMS_C1_ST`) on `DRW / 10000000008 / 000 / 00` (`714B7vd8esL.jpg`, 218,497 bytes, 86 `DRAO` chunks; read back via `BAPI_DOCUMENT_GETDETAIL2` `DOCUMENTFILES`). Wired `checkInOriginalFile` into `DmsDocumentAdapter.js` and `MaintenanceOrderService.uploadDrawing` so all uploaded originals appear directly in SAP GUI `CV03N`. Validation: `npm run lint` (0 errors) and `TZ=UTC npx jest test/unit/pm/` (10/10 suites, 100/100 tests) PASS.
@@ -256,6 +257,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-12 10:27 IST — PM Maintenance Order Add Component: RFC timeout, Material Base UoM auto-fill, and Error Visibility — PASS
+
+- **REQUEST / SCOPE:** User reported Add Component not working on `#/pm/maintenance-orders/4000056086` and authorized live SAP test (`"Go"`).
+- **ROOT CAUSE:**
+  1. `BAPI_ALM_ORDER_MAINTAIN` takes ~15.3–19.2s per call on the SAP dev system, so `BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` could exceed `DEFAULT_RFC_TIMEOUT_MS = 30000` (`RFC call to BAPI_ALM_ORDER_MAINTAIN timed out after 30000ms`).
+  2. `searchMaterials` (`MAKT`) did not return `MARA-MEINS`, leaving `compForm/unit` defaulted to `'NOS'` even when the selected material's SAP base unit is `'KG'`.
+  3. `AddComponentDialog.fragment.xml` had no persistent `MessageStrip` for `compError` (fixed in `40d3cff1`).
+- **CHANGED:**
+  - `srv/integration/s4hana/rfcClient.js`: `session(fn, options = {})` honors `options.timeoutMs`.
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`: `_maintainAndRefresh` passes `{ timeoutMs: Math.max(rfc.timeoutMs || 0, 90000) }`; `searchMaterials` reads `MARA` (`MATNR`, `MEINS`) in <=72-char `OPTIONS` lines and attaches `unit` when present.
+  - `srv/pm/maintenance-order/service.cds`: added optional `unit : String(10)` to `ValueHelpOption`.
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js`: `onSelectMaterial` and `onMaterialVhConfirm` auto-fill `/compForm/unit` from the selected material's `unit`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT (`test/unit/pm/maintenanceOrderSearchIdentity.test.js`, `test/unit/pm/maintenanceOrderCreate.test.js`, `test/unit/pm/maintenanceOrderService.test.js`) + live SAP WRITE/READ-ONLY verification.
+- **EXECUTED:**
+  - Live SAP WRITE (authorized `"Go"`): `BAPI_ALM_ORDER_MAINTAIN` (`004000056086`, material `000000008300000264`, qty `1 KG`, plant `1130`, op `0010`) + `BAPI_TRANSACTION_COMMIT` → `IW 085` (`Order 4000056086 saved with notification 10050588`), elapsed `15278ms`.
+  - Live SAP READ-ONLY: `MaintenanceOrderAdapter.getDetail('4000056086')` → component `0010` (`8300000264`, `1.000 KG`, reservation `553548`) confirmed.
+  - Live SAP READ-ONLY: `MaintenanceOrderAdapter.searchMaterials('8300000264')` → `[{ code: "8300000264", name: "Mix Solvent MIBK+ Toluene", unit: "KG" }]`.
+  - `npm run lint` → PASS (0 errors); `npm --prefix app/fiori-app run lint` → PASS (0 findings); `TZ=UTC npx jest test/unit/pm/` → PASS (10/10 suites, 101/101 tests).
+- **NEXT:** Reload/restart the CAP server (`npm start`) if running, and test **Add Component** in the browser on `#/pm/maintenance-orders/4000056086`.
 
 ### 2026-12-11 16:20 IST — E2E harness: default user `khushal` back for development servers (opt-in test users) — PARTIAL, not committed
 

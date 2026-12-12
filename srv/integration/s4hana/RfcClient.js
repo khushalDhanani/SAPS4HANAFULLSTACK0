@@ -425,7 +425,7 @@ class RfcClient {
    */
   async session(fn, options = {}) {
     return this._withConnection(async (client) => {
-      const timeoutMs = this.timeoutMs;
+      const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : this.timeoutMs;
       let callSent = false;
       const callWrapper = (fm, callParams = {}) => {
         callSent = true;

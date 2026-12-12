@@ -193,6 +193,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         name               : String(100);
         plant              : String(4);
         functionalLocation : String(40);
+        unit               : String(10);
     };
 
     type MaintenanceOrderValueHelps {

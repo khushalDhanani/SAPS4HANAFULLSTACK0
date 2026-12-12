@@ -457,6 +457,11 @@ sap.ui.define([
                 var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
                 oModel.setProperty("/compForm/product", sCode);
                 oModel.setProperty("/selectedMaterialName", sName ? (sCode + " — " + sName) : "");
+                var aSug = oModel.getProperty("/materialSuggestions") || [];
+                var oMatch = aSug.find(function (m) { return m.code === sCode; });
+                if (oMatch && oMatch.unit) {
+                    oModel.setProperty("/compForm/unit", oMatch.unit);
+                }
             }
         },
         _loadMaterialVh: function (sQuery, oDialog) {
@@ -504,6 +509,9 @@ sap.ui.define([
                 var oModel = this.getView().getModel("pmOrderDetail");
                 oModel.setProperty("/compForm/product", oRow.code);
                 oModel.setProperty("/selectedMaterialName", oRow.name ? (oRow.code + " — " + oRow.name) : "");
+                if (oRow.unit) {
+                    oModel.setProperty("/compForm/unit", oRow.unit);
+                }
             }
         },
 
