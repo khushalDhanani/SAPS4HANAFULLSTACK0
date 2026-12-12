@@ -204,6 +204,28 @@ describe('Unit: sapRoleMapper (app roles derived from SAP authorization data; ro
       expect(r.readRoleOrgScopesViaRfc).toHaveBeenCalledWith(['Z_FX_SALES', 'Z_FX_PM', 'SAP_ALL']);
     });
 
+    it('starts capability and organizational scope reads concurrently', async () => {
+      const fetch = jest.fn().mockResolvedValue({ roles: [{ name: 'Z_FX_SALES' }] });
+      let releaseReads;
+      const readsGate = new Promise((resolve) => { releaseReads = resolve; });
+      const started = [];
+      const waitForBothReads = async (name, value) => {
+        started.push(name);
+        if (started.length === 2) releaseReads();
+        await readsGate;
+        return value;
+      };
+      const r = {
+        readRoleCapabilitiesViaRfc: jest.fn(() => waitForBothReads('capabilities', new Map([['Z_FX_SALES', SALES_MANAGER_DATA]]))),
+        readRoleOrgScopesViaRfc: jest.fn(() => waitForBothReads('scopes', new Map([['Z_FX_SALES', ORG.Z_FX_SALES]])))
+      };
+
+      const result = await fetchAndMapRolesDetailed('jsmith', fetch, {}, '/fake/absent.json', noMap, r);
+
+      expect(started).toEqual(['capabilities', 'scopes']);
+      expect(result.roles).toEqual(['SalesManager']);
+    });
+
     it('gives the same roles as the SAP sync derivation for the same SAP data (one translator, every mode)', async () => {
       const assignments = [
         { name: 'Z_FX_SALES', validFrom: '20200101', validTo: '99991231' },
