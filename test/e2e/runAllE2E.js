@@ -146,7 +146,7 @@ async function runSuitesAndSummarize(options) {
     { name: 'Role matrix per module role, API and UI (isolated server)', file: 'negative/verifyRoleMatrix.e2e.js', fn: verifyRoleMatrix, sapFree: true },
     // Submit-time failures on PO create with the write action mocked per case (UI handling, not SAP)
     ...SUBMIT_SHARDS.map((s) => ({ name: s.name, file: 'negative/verifySubmitFailures.e2e.js', fn: (o) => verifySubmitFailures({ ...o, only: s.only }) })),
-    // Quarantine labels screen; the label action is mocked in every case (SAP wrapper not yet activated)
+    // Quarantine labels screen; the label action is mocked in every case (SAP render not proven, off by default)
     { name: 'Quarantine labels (mocked)', file: 'wm/verifyQuarantineLabels.e2e.js', fn: verifyQuarantineLabels, sapFree: true },
     // MIB labels screen; the label action is mocked in every case (SAP wrapper not yet activated)
     { name: 'MIB labels (mocked)', file: 'wm/verifyMibLabels.e2e.js', fn: verifyMibLabels, sapFree: true },

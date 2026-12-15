@@ -3,10 +3,10 @@
 
 /**
  * Quarantine Labels screen (wm/quarantine-labels), write guard on. The generateLabels action is MOCKED per case —
- * this proves the UI flow, never SAP rendering (the SAP wrapper Z_MM_QUAR_LABEL_PDF is not yet activated):
+ * this proves the UI flow, never SAP rendering (the SAP render by Z_MM_QUAR_LABEL_PDF is not proven and off by default):
  * route opens without requests to SAP; invalid input is refused locally; a PDF answer shows the preview with
  * print/download; a 503 shows the "not available" warning; changing an input removes the preview. No case lets the
- * real action through: once the wrapper is active that would render in SAP (side effects not yet proven).
+ * real action through: switched on, it would render in SAP (side effects not yet proven).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -139,6 +139,26 @@ const CASES = [
             if (!st.pdfShown || !st.actionsShown) errs.push('PDF or print/download not shown');
             if (pdf.head !== '%PDF-') errs.push('not a PDF');
             if (pdf.boxes.length !== 2 || pdf.boxes.some((b) => !/\[0 0 288\.? 432\.?\]/.test(b))) errs.push(`MediaBox ${pdf.boxes.join(' ')}`);
+            return errs;
+        }
+    },
+    {
+        name: 'SAP data that could not be read (mocked): the labels are shown with a warning naming the document',
+        respond: (route) => route.fulfill(json(200, {
+            MaterialDocument: '9900000001', MaterialDocumentYear: '2026', Warnings: ['HEADER_NOT_READ', 'INSPECTION_LOT_NOT_READ'],
+            Rows: [{ Material: 'DEMO-MAT-1', MaterialDocument: '9900000001', Container: '1 OF 1', StorageUnit: '00000000009900000001' }]
+        })),
+        run: async (s) => {
+            await fill(s.page, '9900000001', '2026');
+            await s.page.click('[id$="--ql4x6"]');
+            await s.page.waitForFunction(() => {
+                const E = window.sap.ui.require('sap/ui/core/Element');
+                return /^blob:/.test(E.registry.filter((c) => c.getId().endsWith('--qlPdfViewer'))[0].getSource());
+            }, null, { timeout: 15000 });
+            const st = await state(s.page);
+            const errs = [];
+            if (st.messageType !== 'Warning') errs.push(`message type ${st.messageType}`);
+            if (!/document 9900000001: SAP header could not be read/.test(st.message) || !/inspection lot could not be read/.test(st.message)) errs.push(`message "${st.message}"`);
             return errs;
         }
     },

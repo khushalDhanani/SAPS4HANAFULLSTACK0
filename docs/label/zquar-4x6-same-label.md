@@ -125,4 +125,9 @@ Fixed values (storage types, characteristic numbers) are named constants in the 
 - Data the report reads but never prints is not read: LFA1, VEPO, VEKP.
 - When an MSEG match is missing, the report keeps the previous row's supplier. CAP leaves the field empty instead.
 - **INFERRED, not run for this flow:** reading MSEG through RFC_READ_TABLE works. Other adapters already do it (`ReservationProcessAdapter.js:1151`).
-- **Not verified:** whether characteristics 818/828 and the "date from" of 820/9999999400 mean what the captions say is also not verified: the report uses AUSP-DATE_FROM, and the label copies it.
+- **Checked 2026-12-15 (READ-ONLY, the SAP system of the local backend):** `AUSP-DATE_FROM` holds the date itself.
+  - SAP names 820 `ZBATCH_RETEST_DATE` ("Retest Date") and 9999999400 `LOBM_VFDAT` (linked to `MCH1-VFDAT`).
+  - `DATE_FROM` equals `ATFLV` in all 353 retest and 11,177 expiry rows; expiry equals `MCH1-VFDAT` for 11,165 batches and differs for 1; 11 rows had no batch in the read.
+- **Not verified:** what characteristics 818/828 mean.
+- **As built, differs from the decisions above (open, user decides):** an empty "INW. No" input falls back to MKPF (`XBLNR`, `LE_VBELN`, `FRBNR`, `BKTXT`), then `MSEG-VBELN_IM`; "Prepared by" prints `MKPF-USNAM`, otherwise the signed-in user.
+- **Failed reads:** if MKPF or QALS cannot be read, the label is still drawn and the screen names the document and the affected fields. Printing from the list asks first.

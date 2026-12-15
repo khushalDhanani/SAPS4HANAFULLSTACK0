@@ -46,6 +46,14 @@
                 return mTexts;
             },
 
+            /** Texts for SAP data the server could not read (labelRows Warnings), naming the document. */
+            _dataWarnings: function (oResult, sDocument) {
+                var that = this;
+                return ((oResult && oResult.Warnings) || []).map(function (sCode) {
+                    return that.getText("qlDataWarn_" + sCode, [sDocument]);
+                });
+            },
+
             _clearPreview: function () {
                 var oVm = this.getModel && this.getModel("qlView");
                 if (!oVm) {
@@ -171,7 +179,9 @@
                             oVm.setProperty("/fileName", "QuarantineLabels4x6_" + oResult.MaterialDocument + "_" + oResult.MaterialDocumentYear + ".pdf");
                             oVm.setProperty("/labelCount", oResult.Rows.length);
                             var sReady = that.getText("ql4x6Ready", [oResult.Rows.length]);
-                            var aWarn = oPdf.warnings.map(function (w) { return that.getText("qlLabelWarn_" + w.code, [w.label]); });
+                            var aWarn = that._dataWarnings(oResult, oResult.MaterialDocument).concat(oPdf.warnings.map(function (w) {
+                                return that.getText("qlLabelWarn_" + w.code, [w.label]);
+                            }));
                             oVm.setProperty("/message", aWarn.length ? sReady + " " + that.getText("ql4x6Warnings", [aWarn.join("; ")]) : sReady);
                             oVm.setProperty("/messageType", aWarn.length ? "Warning" : "Success");
                         });

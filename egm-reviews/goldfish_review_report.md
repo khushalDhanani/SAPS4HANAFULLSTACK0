@@ -14,6 +14,21 @@ every PROPOSE FIX is applied; CONTEST, ESCALATE and DECLINE items are not.
 Docs 5–7 (`zquar-4x6-design`, `sap-inquiry-service-extension-spec`, `zquaran-fiori-implementation-plan`) were already
 resolved by archiving them (commits `7b819812`, `4fdb3080`); their findings are not repeated here.
 
+Code defects reported for docs 5–7, status on 2026-12-15 (the stage reports keep their original text):
+
+| Finding | Status |
+| --- | --- |
+| Commit timeout loses the document number (inquiry, customer return, PM notification) | Fixed `cf74aabc` |
+| First item's delivery used for every item; MCH1 read by batch number only | Fixed `1cfec3c4` |
+| SAP label PDF reachable before its render is proven | Fixed `680715ef` (off by default) |
+| MKPF/QALS read errors hidden | Fixed 2026-12-15 (warning on the screen) |
+| No CAP-level test of the label service | Fixed 2026-12-15 (`test/integration/quarantineLabelService.test.js`) |
+| `AUSP-DATE_FROM` may not be the real date | Not a defect, checked in SAP 2026-12-15 |
+| "INW. No" and "Prepared by" differ from the recorded decision | Open, user decides |
+| Inquiry screen defaults to ZIN, which the app cannot create | Open, user decides |
+| LTAP fallback ignores the year | Open, low; the SAP report does the same |
+
+
 **Method.** Each doc's Stage 8 report triaged every Stage 5–7 finding into "essential" and "over-engineering". That
 triage is the FindingsList used here; each Stage 8 item below names the earlier ids it covers. Stage 9 items are listed
 where Stage 9 ran (doc 4).

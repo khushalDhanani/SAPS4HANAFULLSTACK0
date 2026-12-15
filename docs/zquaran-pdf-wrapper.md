@@ -80,8 +80,9 @@ DD03L and TACTZ). Still open before CAP/Fiori: rendering side effects, which onl
    call**): `EV_RESULT = 'OK'`, PDF bytes start with `%PDF`, label count and content match the report's printed output
    for the same document; check spool (`TSP01`) and output records before/after to confirm no side effects.
 5. CAP/Fiori: **built ahead of the SAP proof by user decision (26 Oct 2026), failing closed** — `srv/wm/quarantine-label/`,
-   `srv/integration/s4hana/wm/QuarantineLabelAdapter.js`, Fiori route `wm/quarantine-labels`. Until TFDIR shows
-   `Z_MM_QUAR_LABEL_PDF` as remote-enabled, the action answers 503 and calls nothing. After gate 4, re-run the screen
+   `srv/integration/s4hana/wm/QuarantineLabelAdapter.js`, Fiori route `wm/quarantine-labels`. Unless
+   `QUAR_LABEL_SAP_PDF_ENABLED=true`, the action answers 503 and calls nothing; switched on, it also needs TFDIR to show
+   `Z_MM_QUAR_LABEL_PDF` as remote-enabled. After gate 4, re-run the screen
    against SAP (written go) and compare the PDF with the report's output.
 
 ## Addendum 2026-10-27 — optional form name (draft)

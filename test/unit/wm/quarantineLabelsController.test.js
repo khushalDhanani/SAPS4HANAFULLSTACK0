@@ -149,6 +149,14 @@ describe('QuarantineLabels controller', () => {
             expect(d.message).toBe('ql4x6Ready ql4x6Warnings');
             expect(d.pdfUrl).toBe('blob:pdf-1');
         });
+        it('SAP data that could not be read is a warning, the PDF stays available', async () => {
+            Service.labelRows.mockResolvedValue({ ...rows, Warnings: ['HEADER_NOT_READ'] });
+            Pdf.toBlob.mockResolvedValue({ blob: {}, warnings: [] });
+            const { s, d } = subject();
+            s.getText = (k, a) => [k].concat(a || []).join('|');
+            await s.on4x6Labels();
+            expect([d.message, d.messageType, d.pdfUrl]).toEqual(['ql4x6Ready|2 ql4x6Warnings|qlDataWarn_HEADER_NOT_READ|9900000001', 'Warning', 'blob:pdf-1']);
+        });
         it('503 (SAP data interface not yet remote-enabled) is a warning and nothing is rendered', async () => {
             Service.labelRows.mockRejectedValue(Object.assign(new Error('not available yet'), { status: 503 }));
             const { s, d } = subject();
@@ -321,6 +329,26 @@ describe('QuarantineLabels controller: goods-receipt list', () => {
             await run(s, () => s.onRowPrint(rowEvent(DOC1)));
             expect(Pdf.print).toHaveBeenCalledWith([{ barcode: 'S1' }], expect.any(Object), { size: '4x6', variant: 'vertical' });
             expect(saved).toEqual([]);
+        });
+        it('row print with unread SAP data asks first: Cancel prints nothing, OK prints', async () => {
+            Service.labelRows.mockResolvedValue({ Rows: [{ StorageUnit: 'S1' }], Warnings: ['HEADER_NOT_READ'] });
+            const { s, d } = listSubject();
+            MessageBox.warning.mockImplementationOnce((t, o) => o.onClose('CANCEL'));
+            await run(s, () => s.onRowPrint(rowEvent(DOC1)));
+            expect(MessageBox.warning.mock.calls[0][0]).toBe('ql4x6Warnings|qlDataWarn_HEADER_NOT_READ|5000000001');
+            expect(Pdf.print).not.toHaveBeenCalled();
+            expect([d.message, d.busy]).toEqual(['', false]);
+            MessageBox.warning.mockImplementationOnce((t, o) => o.onClose('OK'));
+            await run(s, () => s.onRowPrint(rowEvent(DOC1)));
+            expect(Pdf.print).toHaveBeenCalledTimes(1);
+        });
+        it('download with unread SAP data names the affected document only', async () => {
+            Service.labelRows.mockResolvedValueOnce({ Rows: [{ StorageUnit: 'S1' }], Warnings: [] })
+                .mockResolvedValueOnce({ Rows: [{ StorageUnit: 'S2' }], Warnings: ['INSPECTION_LOT_NOT_READ'] });
+            const { s, d } = listSubject({ selected: [DOC1, DOC2] });
+            await run(s, () => s.onDownloadSelected());
+            expect(saved).toHaveLength(1);
+            expect([d.message, d.messageType]).toEqual(['qlListLabelsReady|2|2 ql4x6Warnings|qlDataWarn_INSPECTION_LOT_NOT_READ|5000000002', 'Warning']);
         });
         it('selected documents: rows read one after the other, one combined PDF', async () => {
             Service.labelRows.mockImplementation(async ({ materialDocument }) => ({ Rows: [{ StorageUnit: `SU-${materialDocument}` }] }));

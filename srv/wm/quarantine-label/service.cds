@@ -1,8 +1,8 @@
 namespace saps4hana.wm;
 
 // Quarantine labels (transaction ZQUARAN, report ZMM_R_062, Adobe form ZMM_AF_017) as a PDF for the Fiori app.
-// Rendered in SAP by the RFC Z_MM_QUAR_LABEL_PDF (docs/zquaran-pdf-wrapper.md); until that function is active the
-// action answers 503 and calls nothing.
+// Rendered in SAP by the RFC Z_MM_QUAR_LABEL_PDF (docs/zquaran-pdf-wrapper.md); switched off by default: unless
+// QUAR_LABEL_SAP_PDF_ENABLED=true the action answers 503 and calls nothing.
 @(requires: 'authenticated-user')
 service QuarantineLabelService @(path: '/odata/v4/quarantine-label') {
 
@@ -44,6 +44,8 @@ service QuarantineLabelService @(path: '/odata/v4/quarantine-label') {
         MaterialDocument     : String(10);
         MaterialDocumentYear : String(4);
         Rows                 : many LabelRow;
+        // Optional SAP data that could not be read: HEADER_NOT_READ, INSPECTION_LOT_NOT_READ (the screen warns before printing)
+        Warnings             : many String(30);
     }
 
     // One goods-receipt document (movement type 101) of the document list; PostingDate ISO yyyy-mm-dd or ''

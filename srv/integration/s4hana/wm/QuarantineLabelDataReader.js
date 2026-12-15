@@ -1,5 +1,6 @@
 'use strict';
 
+const cds = require('@sap/cds');
 const { sapKey } = require('../sapKey');
 const {
   QUARANTINE_STORAGE_TYPES,
@@ -30,9 +31,14 @@ async function documentPlants(rfc, mblnr, mjahr) {
 
 /**
  * The data part of ZMM_R_062_F01 with RFC_READ_TABLE: one label per TO item (LTAP) in a quarantine storage type for
- * the document's material/batch pairs.
+ * the document's material/batch pairs. A failed read of an optional table does not stop the label; its code is added to
+ * `warnings` so the user can check the label before printing.
  */
-async function readLabelRows(rfc, mblnr, mjahr, text) {
+async function readLabelRows(rfc, mblnr, mjahr, text, warnings = []) {
+  const unread = (code, table, e) => {
+    warnings.push(code);
+    cds.log('quarantine-label').warn(`${table} could not be read for ${mblnr}/${mjahr}: ${e.message}`);
+  };
   const read = (table, fields, where) => rfc.readTable(table, fields, where);
   const mseg = (await read('MSEG', ['ZEILE', 'MATNR', 'CHARG', 'MENGE', 'MEINS', 'BUDAT_MKPF', 'VBELN_IM', 'LIFNR', 'HSDAT'],
     [`MBLNR = ${quote(mblnr)}`, `AND MJAHR = ${quote(mjahr)}`])).sort((a, b) => a.ZEILE.localeCompare(b.ZEILE));
@@ -48,9 +54,8 @@ async function readLabelRows(rfc, mblnr, mjahr, text) {
       }
       sapInwNo = (mkpf[0].XBLNR || mkpf[0].LE_VBELN || mkpf[0].FRBNR || mkpf[0].BKTXT || '').trim();
     }
-  } catch {
-    preparedBy = '';
-    sapInwNo = '';
+  } catch (e) {
+    unread('HEADER_NOT_READ', 'MKPF', e);
   }
 
   const inwardNo = text || sapInwNo || String(mseg[0].VBELN_IM || '').trim();
@@ -70,8 +75,8 @@ async function readLabelRows(rfc, mblnr, mjahr, text) {
         if (!qalsMap.has('DEFAULT')) qalsMap.set('DEFAULT', lot);
       }
     });
-  } catch {
-    // QALS not configured or read denied
+  } catch (e) {
+    unread('INSPECTION_LOT_NOT_READ', 'QALS', e);
   }
 
   const pairs = [...new Map(mseg.map((m) => [key(m.MATNR, m.CHARG), m])).values()];

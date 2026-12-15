@@ -289,6 +289,20 @@ describe('QuarantineLabelAdapter', () => {
             });
             const resErr = await run(rfcError);
             expect(resErr.Rows[0].InspectionLot).toBe('');
+            expect(resErr.Warnings).toEqual(['INSPECTION_LOT_NOT_READ']);
+        });
+        it('warns when the document header cannot be read, and not when SAP simply has no data', async () => {
+            const rfc = tableFake();
+            const orig = rfc.readTable.getMockImplementation();
+            rfc.readTable.mockImplementation((t, ...args) => {
+                if (t === 'MKPF') throw Object.assign(new Error('not authorized'), { status: 403 });
+                return orig(t, ...args);
+            });
+            const res = await run(rfc);
+            expect(res.Warnings).toEqual(['HEADER_NOT_READ']);
+            expect(res.Rows).toHaveLength(3);
+            expect(res.Rows[0].PreparedBy).toBe('');
+            expect((await run(tableFake({ ...DB, MKPF: [], QALS: [] }))).Warnings).toEqual([]);
         });
         it('403 before any label table is read when a plant is outside the user scope', async () => {
             const rfc = tableFake();
