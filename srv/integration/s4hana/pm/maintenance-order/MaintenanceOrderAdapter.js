@@ -192,6 +192,7 @@ async function _safeRollback(call) {
 
 function _toAdapterError(err, context) {
     LOG.error(`${context}: ${err?.message || err}`);
+    if (err?.$sanitize === false) return err; // its text must reach the user (srv/common/visibleError.js)
     const mapped = mapS4Error(err);
     const status = (mapped.status && mapped.status !== 500) ? mapped.status : (err?.status || mapped.status || 502);
     const out = new Error(mapped.message || err?.message || 'SAP S/4HANA request failed');
@@ -943,8 +944,22 @@ class MaintenanceOrderAdapter {
         return enriched || row;
     }
 
+    /** The changed order, read back. SAP has saved the change here, so a failed read must not look like a failed change. */
+    async _readBackChanged(orderNo) {
+        try {
+            return await this.getDetail(orderNo);
+        } catch (err) {
+            throw Object.assign(
+                new Error(`SAP saved the change to maintenance order ${orderNo}, but the order could not be reloaded. Check it in SAP before making the change again.`),
+                { status: 502, code: 'SAP_READBACK_UNCONFIRMED', $sanitize: false, maintenanceOrder: orderNo, cause: err }
+            );
+        }
+    }
+
     async _maintainAndRefresh(orderNo, bapiPayload) {
         const rfc = this.rfc || new RfcClient();
+        // Kept outside the session: a session timeout during the commit must be reported as unconfirmed too.
+        let committing = false;
         await rfc.session(async (call) => {
             const res = await call('BAPI_ALM_ORDER_MAINTAIN', bapiPayload);
             const ret = classifyBapiReturn(res && res.RETURN);
@@ -955,12 +970,17 @@ class MaintenanceOrderAdapter {
                     { status: 400, code: 'SAP_BAPI_ERROR', $sanitize: false, sapMessages: ret.all }
                 );
             }
+            committing = true;
             const commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
-            if (classifyBapiReturn(commitRes && commitRes.RETURN).hasFailure) {
-                throw Object.assign(new Error('BAPI_TRANSACTION_COMMIT failed after BAPI_ALM_ORDER_MAINTAIN.'), { status: 504, $sanitize: false });
-            }
-        }, { timeoutMs: Math.max(rfc.timeoutMs || 0, 90000) });
-        return this.getDetail(orderNo);
+            if (classifyBapiReturn(commitRes && commitRes.RETURN).hasFailure) throw new Error('BAPI_TRANSACTION_COMMIT failed.');
+        }, { timeoutMs: Math.max(rfc.timeoutMs || 0, 90000) }).catch((err) => {
+            if (!committing) throw err;
+            throw Object.assign(
+                new Error(`SAP did not confirm saving the change to maintenance order ${orderNo}, so it is NOT confirmed. Check it in SAP before trying again.`),
+                { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, maintenanceOrder: orderNo, cause: err }
+            );
+        });
+        return this._readBackChanged(orderNo);
     }
 
     /**
@@ -968,13 +988,14 @@ class MaintenanceOrderAdapter {
      */
     async addOperation(input = {}) {
         const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
-        const activity = String(input.operation || '').trim().padStart(4, '0');
+        const operation = String(input.operation || '').trim();
+        const activity = operation.padStart(4, '0');
         const workCenter = String(input.workCenter || '').trim().toUpperCase();
         const plant = String(input.plant || '').trim().toUpperCase();
         const controlKey = String(input.controlKey || 'PM01').trim().toUpperCase();
         const description = String(input.description || '').trim();
 
-        if (!orderNo || !activity || !workCenter || !plant || !description) {
+        if (!orderNo || !operation || !workCenter || !plant || !description) {
             throw Object.assign(new Error('Order, Operation, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
         }
 
@@ -1048,7 +1069,7 @@ class MaintenanceOrderAdapter {
         } catch (err) {
             throw _toAdapterError(err, contextLabel);
         }
-        return this.getDetail(orderNo);
+        return this._readBackChanged(orderNo);
     }
 
     /** Releases a maintenance order in SAP via API_MAINTENANCEORDER;v=2/ReleaseMaintenanceOrder. */

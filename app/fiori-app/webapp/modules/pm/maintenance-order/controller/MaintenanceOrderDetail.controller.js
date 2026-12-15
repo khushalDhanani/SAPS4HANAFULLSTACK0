@@ -22,6 +22,7 @@ sap.ui.define([
             this._suggestSeq = {};
             this.getView().setModel(new JSONModel({
                 busy: false,
+                submitBlocked: false,
                 opBusy: false,
                 compBusy: false,
                 compError: "",
@@ -145,9 +146,25 @@ sap.ui.define([
             this._runLifecycleAction("tecoOrder", "Technically Complete (TECO) Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " technically completed (TECO).");
         },
 
+        /**
+         * Shows why a change failed. When SAP may already have saved it, also turns the dialog's submit off and
+         * reloads the order, so the user sees whether the change is there before sending it again.
+         */
+        _showChangeError: function (oErr, sFallback) {
+            var sMsg = (oErr && oErr.message) ? oErr.message : sFallback;
+            var sNotConfirmed = this.blockSubmitIfNotConfirmed(this.getView().getModel("pmOrderDetail"), sMsg);
+            if (sNotConfirmed) {
+                MessageBox.error(sNotConfirmed);
+                this._loadDetail();
+            } else {
+                MessageToast.show(sMsg);
+            }
+        },
+
         onOpenCostCenterDialog: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
+            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/ccBusy", false);
             oModel.setProperty("/ccForm", { costCenter: oOrder.costCenter || "" });
             if (!this._oCostCenterDlg) {
@@ -185,8 +202,8 @@ sap.ui.define([
                 MessageToast.show("Cost Center & Settlement Rule saved.");
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/ccBusy", false);
-                MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to save Cost Center.");
-            });
+                this._showChangeError(oErr, "Failed to save Cost Center.");
+            }.bind(this));
         },
 
         onSuggestCostCenter: function (oEvent) {
@@ -225,6 +242,7 @@ sap.ui.define([
         onOpenAddOperation: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
+            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/opBusy", false);
             oModel.setProperty("/opForm", {
                 operation: this._nextOperationNumber(),
@@ -274,14 +292,15 @@ sap.ui.define([
                 MessageToast.show("Operation added.");
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/opBusy", false);
-                MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to add operation.");
-            });
+                this._showChangeError(oErr, "Failed to add operation.");
+            }.bind(this));
         },
 
         onOpenAddComponent: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
             var aOps = oOrder.operations || [];
+            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/compBusy", false);
             oModel.setProperty("/compError", "");
             oModel.setProperty("/selectedMaterialName", "");
@@ -339,10 +358,9 @@ sap.ui.define([
                 MessageToast.show("Component added.");
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/compBusy", false);
-                var sErr = (oErr && oErr.message) ? oErr.message : "Failed to add component.";
-                oModel.setProperty("/compError", sErr);
-                MessageToast.show(sErr);
-            });
+                oModel.setProperty("/compError", (oErr && oErr.message) ? oErr.message : "Failed to add component.");
+                this._showChangeError(oErr, "Failed to add component.");
+            }.bind(this));
         },
 
         _debouncedSuggest: function (sKey, fnFetch, sTargetProp) {

@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Maintenance order changes report unconfirmed saves (`2026-12-15 11:02 IST`) — PARTIAL; committed, not in local Docker:** fixed and tested with simulated SAP answers; no live SAP proof.
 - **CI test step passes locally (`2026-12-15 10:57 IST`) — tests only, not committed:** 345/345 suites and every coverage limit met, limits unchanged. CI itself has not run on this yet.
 - **All 343 test suites pass (`2026-12-15 10:55 IST`), CI still red — PARTIAL:** the CI test step also enforces coverage limits, and five are missed. The previous CI run missed the same five with the same numbers.
 - **PM screen texts moved to i18n (`2026-12-15 10:53 IST`) — not committed, not in local Docker:** `uiConsistency` passes. Three suites still fail and keep CI red: `roleDefinitions`, `permissionsMatchCds`, `sapServiceRegistryContract`.
@@ -194,7 +195,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Maintenance order defects found while testing (`2026-12-15 10:57 IST`), NOT fixed:** (1) add operation/component, cost center, release, schedule, TECO: when SAP saved the change but the re-read fails, the user gets a plain error and may repeat it; (2) the same calls with an unanswered commit show "timeout" instead of "NOT confirmed, check in SAP", unlike `create`; (3) `addOperation` accepts a blank operation number and sends `0000`, because the value is padded before the check. Then push and watch the later CI steps.
+- **Maintenance orders (`2026-12-15 11:02 IST`):** the three defects found while testing are fixed (see Changes Log). Push and watch the later CI steps; rebuild both local containers. Open finding: `CreateMaintenanceOrder` shows the "NOT confirmed" text but does not turn its submit off.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
 - **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
 - **CI red (`2026-12-15 10:48 IST`):** (1) done, 189 PM texts moved to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`.
@@ -296,6 +297,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 11:02 IST — Fix three defects in maintenance order changes — PARTIAL (no live SAP proof)
+
+- **REQUEST / SCOPE:** user: "yes, fix the three bugs and commit".
+- **ROOT CAUSE / CHANGED:** `MaintenanceOrderAdapter.js`: (1) a failed re-read after a saved change was passed on as a plain error; `_readBackChanged` now says SAP saved it (502 `SAP_READBACK_UNCONFIRMED`); (2) an unanswered or refused commit is reported as NOT confirmed (504 `SAP_WRITE_NOT_CONFIRMED`), a timeout before the commit stays a plain timeout, and `_toAdapterError` keeps the text of an unanswered release/schedule/TECO; (3) a blank operation number is refused before padding. `MaintenanceOrderDetail.controller.js` and three dialogs use the existing `blockSubmitIfNotConfirmed`: submit off, message box, order reloaded.
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderDetailController.test.js`; TEST UPDATED — `maintenanceOrderActions.test.js`, `blockSubmitIfNotConfirmed.test.js`.
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 346/346 suites, 4506 passed, 13 skipped, all limits met (integration branches 75.07%, limit 75%). Temporary browser check on the isolated server for Add Operation: refusal leaves submit on; unconfirmed turns it off and reloads once; reopening turns it on. `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` passed. ESLint and UI5 lint clean.
+- **NOT VERIFIED:** real SAP; the component and cost center dialogs in a browser (unit tests only).
+- **ASSUMPTIONS:** a timeout before BAPI_TRANSACTION_COMMIT saves nothing, as in `create`.
 
 ### 2026-12-15 10:57 IST — Tests for the maintenance order adapter and service (not committed)
 

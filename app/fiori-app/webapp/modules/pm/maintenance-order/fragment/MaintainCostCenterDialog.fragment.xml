@@ -33,7 +33,7 @@
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button id="pmSetCostCenterSaveBtn" text="{i18n>maintOrderUiSave}" type="Emphasized" press=".onSubmitCostCenter" />
+            <Button id="pmSetCostCenterSaveBtn" text="{i18n>maintOrderUiSave}" type="Emphasized" enabled="{= !${pmOrderDetail>/submitBlocked} }" press=".onSubmitCostCenter" />
         </beginButton>
         <endButton>
             <Button id="pmSetCostCenterCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelCostCenter" />

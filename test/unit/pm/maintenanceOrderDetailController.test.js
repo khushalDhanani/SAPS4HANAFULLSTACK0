@@ -1,0 +1,57 @@
+'use strict';
+
+const { realBlockSubmit } = require('../helpers/realBlockSubmit');
+
+const NOT_CONFIRMED = 'SAP did not confirm saving the change to maintenance order 4000001, so it is NOT confirmed. Check it in SAP before trying again.';
+
+describe('MaintenanceOrderDetail: errors of order changes', () => {
+    let Controller;
+    let toast;
+    let box;
+    let client;
+
+    beforeAll(() => {
+        toast = { show: jest.fn() };
+        box = { error: jest.fn() };
+        client = { get: jest.fn(), post: jest.fn() };
+        const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
+        const define = (_deps, factory) => { Controller = factory(Base, class {}, toast, box, {}, {}, client); };
+        global.sap = { ui: { define } };
+        require('../../../app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js');
+    });
+    afterAll(() => { delete global.sap; });
+
+    function open() {
+        jest.clearAllMocks();
+        const data = {
+            '/ccForm/costCenter': '101120',
+            '/opForm': { operation: '0020', workCenter: 'MECH', plant: '1120', description: 'x' },
+            '/compForm': { product: 'A', requiredQuantity: '1', plant: '1120' }
+        };
+        const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
+        const c = new Controller();
+        Object.assign(c, { _orderId: '4000001', getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), _loadDetail: jest.fn() });
+        return { c, data };
+    }
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    test.each(['onSubmitAddOperation', 'onSubmitAddComponent', 'onSubmitCostCenter'])('%s: an unconfirmed change turns submit off and reloads the order', async (submit) => {
+        const { c, data } = open();
+        client.post.mockRejectedValue(new Error(NOT_CONFIRMED));
+        c[submit]();
+        await settle();
+        expect(data['/submitBlocked']).toBe(true);
+        expect(box.error).toHaveBeenCalledWith(expect.stringContaining(NOT_CONFIRMED));
+        expect(c._loadDetail).toHaveBeenCalledTimes(1);
+    });
+
+    test.each(['onSubmitAddOperation', 'onSubmitAddComponent', 'onSubmitCostCenter'])('%s: a refusal by SAP leaves submit on, so the user can correct it', async (submit) => {
+        const { c, data } = open();
+        client.post.mockRejectedValue(new Error('Work center does not exist'));
+        c[submit]();
+        await settle();
+        expect(data['/submitBlocked']).toBeUndefined();
+        expect(toast.show).toHaveBeenCalledWith('Work center does not exist');
+        expect(c._loadDetail).not.toHaveBeenCalled();
+    });
+});

@@ -135,7 +135,7 @@
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button id="pmAddCompSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" press=".onSubmitAddComponent" />
+            <Button id="pmAddCompSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" enabled="{= !${pmOrderDetail>/submitBlocked} }" press=".onSubmitAddComponent" />
         </beginButton>
         <endButton>
             <Button id="pmAddCompCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelAddComponent" />

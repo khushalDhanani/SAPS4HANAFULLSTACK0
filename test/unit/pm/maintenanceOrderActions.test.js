@@ -1,6 +1,7 @@
 'use strict';
 
 const { MaintenanceOrderAdapter } = require('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
+const { unansweredWrite } = require('../../../srv/integration/s4hana/S4HttpErrors');
 
 const ORDER = '4000001';
 const ORDER_KEY = '000004000001';
@@ -113,6 +114,7 @@ describe('MaintenanceOrderAdapter changes through BAPI_ALM_ORDER_MAINTAIN', () =
     });
 
     test.each([
+        ['addOperation', { ...OPERATION, operation: ' ' }],
         ['addOperation', { ...OPERATION, workCenter: '' }],
         ['addOperation', { ...OPERATION, description: ' ' }],
         ['addComponent', { ...COMPONENT, requiredQuantity: 0 }],
@@ -139,10 +141,36 @@ describe('MaintenanceOrderAdapter changes through BAPI_ALM_ORDER_MAINTAIN', () =
         await expect(adapter.addOperation(OPERATION)).rejects.toThrow('Order is locked');
     });
 
-    test('a refused commit is an error, not a success', async () => {
+    const NOT_CONFIRMED = { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, message: expect.stringMatching(/4000001.*NOT confirmed.*Check it in SAP before/) };
+
+    test('a refused commit is reported as not confirmed', async () => {
         const { adapter, client } = setup({ commit: { RETURN: [{ TYPE: 'E', MESSAGE: 'no' }] } });
-        await expect(adapter.addOperation(OPERATION)).rejects.toMatchObject({ status: 504 });
+        await expect(adapter.addOperation(OPERATION)).rejects.toMatchObject(NOT_CONFIRMED);
         expect(client.get).not.toHaveBeenCalled();
+    });
+
+    test('a commit without an answer is not confirmed, but a timeout before the commit saved nothing', async () => {
+        const timeoutOn = (name) => {
+            const s = setup();
+            const answer = s.call.getMockImplementation();
+            s.call.mockImplementation(async (fm) => { if (fm === name) throw Object.assign(new Error('timed out'), { status: 504, code: 'RFC_TIMEOUT' }); return answer(fm); });
+            return s.adapter;
+        };
+        await expect(timeoutOn('BAPI_TRANSACTION_COMMIT').addComponent(COMPONENT)).rejects.toMatchObject(NOT_CONFIRMED);
+        await expect(timeoutOn('BAPI_ALM_ORDER_MAINTAIN').addComponent(COMPONENT)).rejects.toMatchObject({ message: 'timed out', code: 'RFC_TIMEOUT' });
+    });
+
+    test.each([
+        ['addOperation', OPERATION],
+        ['addComponent', COMPONENT],
+        ['maintainAccountAssignment', { maintenanceOrder: ORDER, costCenter: '1' }],
+        ['releaseOrder', ORDER]
+    ])('%s says SAP saved the change when only the reload fails', async (method, input) => {
+        const { adapter, client } = setup();
+        client.get.mockRejectedValue(Object.assign(new Error('gateway down'), { status: 503 }));
+        await expect(adapter[method](input)).rejects.toMatchObject({
+            status: 502, code: 'SAP_READBACK_UNCONFIRMED', $sanitize: false, message: expect.stringMatching(/SAP saved the change.*Check it in SAP before/)
+        });
     });
 });
 
@@ -166,6 +194,12 @@ describe('MaintenanceOrderAdapter status changes', () => {
         client.post.mockRejectedValue(Object.assign(new Error('not allowed'), { status: 403 }));
         await expect(adapter.releaseOrder(ORDER)).rejects.toMatchObject({ status: 403 });
         expect(client.get).not.toHaveBeenCalled();
+    });
+
+    test('an unanswered release keeps the "NOT confirmed" text', async () => {
+        const { adapter, client } = setup();
+        client.post.mockRejectedValue(unansweredWrite(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })));
+        await expect(adapter.releaseOrder(ORDER)).rejects.toMatchObject({ code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, message: expect.stringContaining('NOT confirmed') });
     });
 });
 
