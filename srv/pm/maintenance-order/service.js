@@ -7,6 +7,7 @@ const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-orde
 const { rejectWithSapError } = require('../../common/sapRequestError');
 const { plantScope, isPlantAllowed, assertPlantsInScope } = require('../../auth/scope');
 const { validateDrawingUpload } = require('./drawingValidator');
+const { withOptionalIdempotency } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-order-service');
 
 /** A create may only name plants in the user's plant scope (both the planning and the maintenance plant). */
@@ -48,7 +49,15 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('createOrder', run((data, req) => {
             const input = data.input || data;
             assertCreatePlants(input, req.user);
-            return adapter.create(input);
+            return withOptionalIdempotency(req, {
+                flow: 'PM_ORD_CREATE',
+                userId: req.user?.id || 'anonymous',
+                payload: input,
+                log: LOG,
+                extractDocumentNumber: (res) => res?.maintenanceOrder || res?.MaintenanceOrder,
+                formatReplay: (docNum) => ({ maintenanceOrder: docNum }),
+                run: () => adapter.create(input)
+            });
         }));
         this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
@@ -214,17 +223,20 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
                 contentBase64: valid.contentBase64
             });
-            let orderAttached = true;
-            try {
-                await dmsAdapter.attachToMaintenanceOrderGos({
-                    maintenanceOrder: valid.maintenanceOrder,
-                    fileName: valid.fileName,
-                    description: valid.description || `${valid.tagNumber} (${dir.documentNumber})`,
-                    contentBase64: valid.contentBase64
-                });
-            } catch (gosErr) {
-                orderAttached = false;
-                LOG.warn('[maintenance-order] SAP GOS attachment skipped:', gosErr?.message || gosErr);
+            let orderAttached = false;
+            if (String(process.env.PM_DMS_GOS_ATTACH_ENABLED || '').trim().toLowerCase() === 'true') {
+                try {
+                    await dmsAdapter.attachToMaintenanceOrderGos({
+                        maintenanceOrder: valid.maintenanceOrder,
+                        fileName: valid.fileName,
+                        description: valid.description || `${valid.tagNumber} (${dir.documentNumber})`,
+                        contentBase64: valid.contentBase64
+                    });
+                    orderAttached = true;
+                } catch (gosErr) {
+                    orderAttached = false;
+                    LOG.warn('[maintenance-order] SAP GOS attachment skipped:', gosErr?.message || gosErr);
+                }
             }
             const resolvedDocNum = dir.documentNumber || valid.documentNumber;
             const dmsMeta = {

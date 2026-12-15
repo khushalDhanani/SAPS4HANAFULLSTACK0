@@ -1,6 +1,6 @@
 'use strict';
 
-const { applyPlantScope, assertPlantsInScope, isPlantAllowed, plantScope } = require('../../../srv/auth/scope');
+const { assertPlantsInScope, isPlantAllowed, plantScope } = require('../../../srv/auth/scope');
 
 const user = ({ admin = false, attr = {} } = {}) => ({
   attr,
@@ -13,20 +13,7 @@ describe('WM plant read scope', () => {
     expect(plantScope(user({ admin: true, attr: { Plant: ['1120'] } }))).toBeNull();
   });
 
-  test('adds an ANDed plant predicate without discarding existing OData filters', () => {
-    const query = { SELECT: { where: [{ ref: ['Status_code'] }, '=', { val: '02' }] } };
-    expect(applyPlantScope(query, ['1120', '1130'])).toBe(query);
-    expect(query.SELECT.where).toEqual([
-      { xpr: [{ ref: ['Status_code'] }, '=', { val: '02' }] },
-      'and',
-      { xpr: [{ ref: ['Plant'] }, 'in', { list: [{ val: '1120' }, { val: '1130' }] }] }
-    ]);
-  });
-
-  test('an empty plant claim produces a false predicate and never exposes a row', () => {
-    const query = { SELECT: {} };
-    applyPlantScope(query, []);
-    expect(query.SELECT.where).toEqual([{ val: 1 }, '=', { val: 0 }]);
+  test('an empty plant claim never exposes a row', () => {
     expect(isPlantAllowed('1120', [])).toBe(false);
   });
 

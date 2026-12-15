@@ -17,6 +17,12 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Retirements, GOS gate, AI PII defaults & `TransactionAttempt` rollout (`2026-12-15 14:46 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):**
+  - Retired `WM_ALLOW_MISMATCHED_TR` (`wmMismatchOverrideGuard.js`, `server.js`, `productionGuard.js`), unmounted `authorizationMiddleware.js`, and dead `applyPlantScope`/`plantClause` in `srv/auth/scope.js`.
+  - Gated `DmsDocumentAdapter.attachToMaintenanceOrderGos` behind `PM_DMS_GOS_ATTACH_ENABLED=true` (default off) in `srv/pm/maintenance-order/service.js`.
+  - Defaulted `AI_SAP_MASK_PII` to `true` when unset and added server-side PII/credential redaction (`redactExternalText`) for NVIDIA NIM chat & stream in `srv/common/aiClient.js`.
+  - Added `withOptionalIdempotency` in `srv/common/transactionAttempt.js` and wired optional `Idempotency-Key` + `TransactionAttempt` protection into `createSalesOrder` (`SD_SO_CREATE`), `createOutboundDelivery` (`LE_DLV_CREATE`), and `createOrder` (`PM_ORD_CREATE`) (`MaintenanceNotificationService` already has `NotificationAudit`).
+  - Validation: `45/45` suites (`614/614` tests) in `transactionAttempt`/`ai`/`pm`/`le`/`sd`, `5/5` retirement suites (`81/81` tests), ESLint, UI5 lint, and `scan:secrets` PASS.
 - **Admin circular forwarding wrappers removed (`2026-12-15 14:36 IST`) — PASS:** Removed `_protectionContext`, `_lockInput`, and `_changeLock` forwarding wrappers from `srv/admin/service.js` and called `getProtectionContext`, `validateLockInput`, and `executeLockChange` directly in `AdminUserQueryHandler.js` and `AdminUserLockHandler.js`; restored `_handleNotifySapLock` tested return shape (`26/26` admin suites, 450 passed / 13 live-SAP-gated skipped, ESLint, and secret scan PASS).
 - **Shared transport-option sanitization & `ActionResult` alignment (`2026-12-15 13:48 IST`) — PASS:** Extracted `sanitizeTransportOptions` into `srv/integration/s4hana/S4HttpUtils.js` and replaced duplicated `_cleanOptions` header-stripping logic in `CustomerInvoiceAdapter.js` and `customerReturnUtils.js`; verified `AuthService.js`/`ODataClient.js` standalone storage fallbacks are still required by `frontendAuthStorage.test.js` (`19/19` SD/integration/frontendAuthStorage suites, `249/249` tests, ESLint, and secret scan PASS).
 - **PM & WM shared helper consolidation (`2026-12-15 13:45 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP not run):** Consolidated `MaintenanceOrderAdapter` / `MaintenanceNotificationAdapter` OData V2 date parsing onto `srv/integration/s4hana/odataDateUtils.js`, `_safeRollback` across PM adapters onto `srv/integration/s4hana/pm/bapiRollback.js`, and duplicated WM label helpers/constants between `QuarantineLabelUtils.js` and `MibLabelUtils.js` onto `srv/integration/s4hana/wm/wmLabelUtils.js` (40/40 PM+WM+registry suites, 648/648 tests, ESLint, and secret scan PASS).
@@ -322,6 +328,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 14:46 IST — Execute approved retirements, GOS gate, AI PII defaults & `TransactionAttempt` rollout — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run)
+
+- **REQUEST / SCOPE:** User selected recommended options for retiring obsolete components, gating GOS attachment, enforcing AI PII masking defaults, and rolling out optional `TransactionAttempt` idempotency.
+- **CHANGED:**
+  - Deleted `srv/common/wmMismatchOverrideGuard.js`, `test/unit/wmMismatchOverrideGuard.test.js`, and `srv/auth/authorization/authorizationMiddleware.js`; removed `WM_ALLOW_MISMATCHED_TR` checks from `server.js` and `srv/common/productionGuard.js`; removed `plantClause` / `applyPlantScope` from `srv/auth/scope.js`; updated affected unit tests (`serverStartupGuards.test.js`, `productionGuard.test.js`, `auditTraceability.test.js`, `scopeReads.test.js`, `authorizationMiddlewareAndAudit.test.js`).
+  - `srv/pm/maintenance-order/service.js`: gated `attachToMaintenanceOrderGos` behind `PM_DMS_GOS_ATTACH_ENABLED=true` (default off) and wired `withOptionalIdempotency` into `createOrder` (`PM_ORD_CREATE`).
+  - `srv/common/aiClient.js` & `test/unit/ai/aiClient.test.js`: defaulted `AI_SAP_MASK_PII=true` when unset and added `redactExternalText` / `redactExternalMessages` for external providers (NVIDIA NIM chat & stream).
+  - `srv/common/transactionAttempt.js`, `test/unit/common/transactionAttempt.test.js`, `srv/sd/sales-order/handlers/salesOrder.handler.js` (`SD_SO_CREATE`), `srv/le/outbound-delivery/handlers/outboundDelivery.handler.js` (`LE_DLV_CREATE`): added `withOptionalIdempotency` and wired optional `Idempotency-Key` protection.
+- **TEST DECISION:** TEST ADDED + TEST UPDATED — added `aiClient.test.js` PII/default tests and `transactionAttempt.test.js` `withOptionalIdempotency` tests; updated retirement tests.
+- **EXECUTED:** `npm run lint` → PASS (0 errors, 0 warnings); `npm --prefix app/fiori-app run lint` → PASS (0 findings); `npm run scan:secrets` → PASS (1,376 files, 0 secrets); `TZ=UTC npx jest test/unit/serverStartupGuards.test.js test/unit/common/productionGuard.test.js test/unit/wm/auditTraceability.test.js test/unit/auth/scopeReads.test.js test/unit/auth/authorization/authorizationMiddlewareAndAudit.test.js --runInBand` → PASS (5/5 suites, 81/81 tests); `TZ=UTC npx jest test/unit/common/transactionAttempt.test.js test/unit/ai/ test/unit/pm/ test/unit/le/ test/unit/sd/ --runInBand` → PASS (45/45 suites, 614/614 tests).
+- **NEXT RECOMMENDED ACTION:** Review & commit changes; optionally add `Idempotency-Key` header generation to UI5 create forms (`CreateSalesOrder`, `OrdersDueForDelivery`, `CreateMaintenanceOrder`) so browser submits benefit from `TransactionAttempt` replay/conflict protection.
 
 ### 2026-12-15 14:36 IST — Remove circular forwarding wrappers in `srv/admin/` — PASS
 

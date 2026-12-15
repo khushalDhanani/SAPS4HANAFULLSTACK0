@@ -28,11 +28,6 @@ describe('server.js startup guards', () => {
         KEYS.forEach((k) => { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; });
     });
 
-    it('refuses to load when the WM mismatch override is on outside a sandbox', () => {
-        Object.assign(process.env, { NODE_ENV: 'test', WM_ALLOW_MISMATCHED_TR: 'true', SAP_SYSTEM_TYPE: 'dev' });
-        expect(() => loadServer('mocked')).toThrow('WM_ALLOW_MISMATCHED_TR=true requires SAP_SYSTEM_TYPE=sandbox');
-    });
-
     it('refuses to load in production with mocked authentication', () => {
         process.env.NODE_ENV = 'production';
         expect(() => loadServer('mocked')).toThrow("Authentication kind 'mocked' is not allowed in production");

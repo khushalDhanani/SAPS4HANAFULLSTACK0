@@ -65,12 +65,6 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     const hint = /Self-hosted Docker without BTP: set CDS_ENV=selfhosted \(with NODE_ENV=production\)/;
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' })).toThrow(hint);
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: 'x'.repeat(40) })).toThrow(hint);
-    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' })).toThrow(/WM_ALLOW_MISMATCHED_TR/);
-    try {
-      assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' });
-    } catch (err) {
-      expect(err.message).not.toMatch(hint);
-    }
   });
 
 
@@ -183,22 +177,6 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     });
   });
 
-  // ─── WM_ALLOW_MISMATCHED_TR=true in production ──────────────────────────
-
-  describe('WM_ALLOW_MISMATCHED_TR=true in production', () => {
-    test('throws ProductionGuardError', () => {
-      expect(() => assertDevFlagsOff({
-        NODE_ENV: 'production',
-        WM_ALLOW_MISMATCHED_TR: 'true'
-      })).toThrow(ProductionGuardError);
-    });
-
-    test('error message names WM_ALLOW_MISMATCHED_TR', () => {
-      const run = () => assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' });
-      expect(run).toThrow(/WM_ALLOW_MISMATCHED_TR/);
-    });
-  });
-
   // ─── S4_ALLOW_INSECURE_HTTP=true in production ───────────────────────────
 
   describe('S4_ALLOW_INSECURE_HTTP=true in production', () => {
@@ -221,13 +199,13 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
         NODE_ENV: 'production',
         ENABLE_DEV_TOKEN_ISSUER: 'true',
         LOCAL_AUTH_SECRET: 'secret',
-        WM_ALLOW_MISMATCHED_TR: 'true'
+        S4_ALLOW_INSECURE_HTTP: 'true'
       });
       expect(run).toThrow(ProductionGuardError);
       try { run(); } catch (e) {
         expect(e.message).toMatch(/ENABLE_DEV_TOKEN_ISSUER/);
         expect(e.message).toMatch(/LOCAL_AUTH_SECRET/);
-        expect(e.message).toMatch(/WM_ALLOW_MISMATCHED_TR/);
+        expect(e.message).toMatch(/S4_ALLOW_INSECURE_HTTP/);
         // All three numbered items should be present
         expect(e.message).toMatch(/1\./);
         expect(e.message).toMatch(/2\./);

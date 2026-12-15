@@ -71,4 +71,52 @@ async function finish({ key, status, documentNumber = '', errorCode = '', db = c
 /** Retention (ADR-0002): deletes the attempts not updated since `before` (ISO timestamp). */
 const purgeOlderThan = (before, db = cds.db) => db.run(cds.ql.DELETE.from(ENTITY).where({ updatedAt: { '<': before } }));
 
-module.exports = { claim, finish, purgeOlderThan, isValidKey, hashPayload, AttemptConflict, ENTITY };
+/**
+ * Optional idempotency wrapper for SAP write handlers: if `Idempotency-Key` is absent, runs directly;
+ * if present, validates, claims in TransactionAttempt, replays confirmed documents, and records outcomes.
+ */
+async function withOptionalIdempotency(req, {
+  flow,
+  userId,
+  payload,
+  run,
+  extractDocumentNumber = (res) => res,
+  formatReplay = (doc) => doc,
+  db = cds.db,
+  log = cds.log('tx-attempt')
+}) {
+  const key = req?.headers?.['idempotency-key'];
+  if (key === undefined) return run();
+  if (!isValidKey(key)) {
+    throw Object.assign(new Error('Invalid Idempotency-Key header.'), { status: 400, statusCode: 400, $sanitize: false });
+  }
+  const claimed = await claim({ key, flow, userId: String(userId || req?.user?.id || 'anonymous'), payload, db });
+  if (claimed.replay) return formatReplay(claimed.documentNumber);
+
+  try {
+    const result = await run();
+    const docNum = String(extractDocumentNumber(result) || '').trim();
+    if (!docNum) {
+      await finish({ key, status: 'UNCERTAIN', documentNumber: '', errorCode: 'NO_DOCUMENT_NUMBER', db })
+        .catch((dbErr) => log.error(`Could not record ${flow} outcome UNCERTAIN:`, dbErr.message));
+      return result;
+    }
+    await finish({ key, status: 'CONFIRMED', documentNumber: docNum, errorCode: '', db })
+      .catch((dbErr) => log.error(`Could not record ${flow} outcome CONFIRMED ${docNum}:`, dbErr.message));
+    return result;
+  } catch (err) {
+    const isUncertain = err?.$sanitize === false || err?.status === 504
+      || err?.code === 'SAP_WRITE_NOT_CONFIRMED' || err?.code === 'SALES_ORDER_CREATED_VERIFICATION_FAILED';
+    const docNum = String(err?.SalesOrder || err?.SalesDocument || err?.documentNumber || '').trim();
+    await finish({
+      key,
+      status: isUncertain ? 'UNCERTAIN' : 'REJECTED',
+      documentNumber: docNum,
+      errorCode: err?.code || err?.status || '',
+      db
+    }).catch((dbErr) => log.error(`Could not record ${flow} failure outcome:`, dbErr.message));
+    throw err;
+  }
+}
+
+module.exports = { claim, finish, purgeOlderThan, withOptionalIdempotency, isValidKey, hashPayload, AttemptConflict, ENTITY };

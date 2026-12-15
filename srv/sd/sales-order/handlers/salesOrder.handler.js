@@ -1,5 +1,6 @@
 const LOG = require('../../../common/logger')('sales-order');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
+const { withOptionalIdempotency } = require('../../../common/transactionAttempt');
 const salesInquiryAdapter = require('../../../integration/s4hana/sd/sales-inquiry/SalesInquiryAdapter');
 const { validateCreateSalesOrderPayload } = require('../../sales-inquiry/validation/salesInquiry.validation');
 const { normalizeSalesDocumentData } = require('../../sales-inquiry/mapping/salesInquiry.mapper');
@@ -64,14 +65,21 @@ function registerSalesOrderHandlers(srv) {
         }
 
         try {
-            const result = await salesInquiryAdapter.createSalesOrder(s4Payload.header, s4Payload.items, { user: authenticatedUser });
-            const orderId = result && (result.SalesOrder || result.SalesDocument || result.SalesOrderID);
-            if (!orderId || String(orderId).trim() === '') {
-                LOG.error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP.');
-                req.error(502, 'S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP.');
-                return;
-            }
-            return String(orderId).trim();
+            return await withOptionalIdempotency(req, {
+                flow: 'SD_SO_CREATE',
+                userId: authenticatedUser,
+                payload: req.data,
+                log: LOG,
+                run: async () => {
+                    const result = await salesInquiryAdapter.createSalesOrder(s4Payload.header, s4Payload.items, { user: authenticatedUser });
+                    const orderId = result && (result.SalesOrder || result.SalesDocument || result.SalesOrderID);
+                    if (!orderId || String(orderId).trim() === '') {
+                        LOG.error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP.');
+                        throw Object.assign(new Error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP.'), { status: 502, code: 'NO_DOCUMENT_NUMBER' });
+                    }
+                    return String(orderId).trim();
+                }
+            });
         } catch (error) {
             LOG.error('Error creating Sales Order:', error.message);
             if (error.SalesOrder || error.SalesDocument || error.documentNumber) {

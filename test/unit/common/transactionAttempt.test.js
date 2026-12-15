@@ -58,4 +58,47 @@ describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real
     expect(attempts.isValidKey('mm-po-abc123')).toBe(true);
     for (const bad of ['', 'short', 'x'.repeat(101), "key'; DROP", undefined]) expect(attempts.isValidKey(bad)).toBe(false);
   });
+
+  test('withOptionalIdempotency: passthrough without key, replay on CONFIRMED, UNCERTAIN on unanswered error', async () => {
+    const run = jest.fn().mockResolvedValue({ maintenanceOrder: '4000099999' });
+    const noKey = await attempts.withOptionalIdempotency({ headers: {} }, { flow: 'PM_ORD_CREATE', userId: 'U1', payload: { a: 1 }, run, db });
+    expect(noKey).toEqual({ maintenanceOrder: '4000099999' });
+    expect(run).toHaveBeenCalledTimes(1);
+
+    const req = { headers: { 'idempotency-key': 'idem-key-12345' } };
+    const first = await attempts.withOptionalIdempotency(req, {
+      flow: 'PM_ORD_CREATE',
+      userId: 'U1',
+      payload: { a: 1 },
+      extractDocumentNumber: (r) => r.maintenanceOrder,
+      formatReplay: (doc) => ({ maintenanceOrder: doc }),
+      run,
+      db
+    });
+    expect(first).toEqual({ maintenanceOrder: '4000099999' });
+    expect(run).toHaveBeenCalledTimes(2);
+
+    const replay = await attempts.withOptionalIdempotency(req, {
+      flow: 'PM_ORD_CREATE',
+      userId: 'U1',
+      payload: { a: 1 },
+      formatReplay: (doc) => ({ maintenanceOrder: doc }),
+      run,
+      db
+    });
+    expect(replay).toEqual({ maintenanceOrder: '4000099999' });
+    expect(run).toHaveBeenCalledTimes(2);
+
+    await expect(attempts.withOptionalIdempotency(
+      { headers: { 'idempotency-key': 'idem-key-uncertain' } },
+      {
+        flow: 'LE_DLV_CREATE',
+        userId: 'U1',
+        payload: { b: 2 },
+        run: async () => { throw Object.assign(new Error('timeout'), { status: 504, $sanitize: false }); },
+        db
+      }
+    )).rejects.toMatchObject({ status: 504 });
+    expect(await row('idem-key-uncertain')).toMatchObject({ status: 'UNCERTAIN' });
+  });
 });

@@ -83,13 +83,6 @@ function assertDevFlagsOff(env = process.env, auth) {
     );
   }
 
-  if (String(env.WM_ALLOW_MISMATCHED_TR || '').trim().toLowerCase() === 'true') {
-    violations.push(
-      'WM_ALLOW_MISMATCHED_TR=true is not allowed in production. ' +
-      'This flag is for sandbox testing only.'
-    );
-  }
-
   if (violations.length > 0) {
     // Self-hosted production (no BTP) runs NODE_ENV=production with CDS_ENV=selfhosted (srv/common/runtimeMode.js).
     const standaloneHint = violations.some((v) => v.startsWith('ENABLE_DEV_TOKEN_ISSUER') || v.startsWith('LOCAL_AUTH_SECRET'))

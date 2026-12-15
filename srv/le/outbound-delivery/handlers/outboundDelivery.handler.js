@@ -4,6 +4,7 @@ const deliveryNoRefAdapter = require('../../../integration/s4hana/le/delivery-no
 const { applyPaging, extractFilterParam, extractIfMatch } = require('../../../common/filterUtils');
 const { plantScope, plantContext, isPlantAllowed, assertPlantsInScope } = require('../../../auth/scope');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
+const { withOptionalIdempotency } = require('../../../common/transactionAttempt');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /** SAP posts by delivery number, so the plants on the delivery decide. */
@@ -109,10 +110,18 @@ function registerOutboundDeliveryHandlers(srv) {
         shippingPoint: resolvedSP,
         deliveryDate: DeliveryDate
       };
-      const result = ifMatch
-        ? await outboundDeliveryAdapter.createDeliveryFromOrder(payload, { ifMatch })
-        : await outboundDeliveryAdapter.createDeliveryFromOrder(payload);
-      return result.OutboundDelivery || '';
+      return await withOptionalIdempotency(req, {
+        flow: 'LE_DLV_CREATE',
+        userId: req.user?.id || 'anonymous',
+        payload: req.data,
+        log: LOG,
+        run: async () => {
+          const result = ifMatch
+            ? await outboundDeliveryAdapter.createDeliveryFromOrder(payload, { ifMatch })
+            : await outboundDeliveryAdapter.createDeliveryFromOrder(payload);
+          return result.OutboundDelivery || '';
+        }
+      });
     } catch (err) {
       LOG.error(`Error in createOutboundDelivery (${err.status || 500}): ${err.message}`);
       throwIfTextMustShow(err);
