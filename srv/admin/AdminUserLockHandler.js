@@ -80,14 +80,14 @@ async function executeLockChange(service, req, action, run, { username, reason }
  * lockUser(username, reason?) — lock SAP user account, unless it is protected.
  */
 async function handleLockUser(service, req) {
-  const input = service._lockInput(req);
+  const input = validateLockInput(req);
   if (!input) return undefined;
 
   const adapter = service._getAdapter();
   let locked = false;
   try {
-    return await service._changeLock(req, 'lock', async () => {
-      const context = await service._protectionContext(req);
+    return await executeLockChange(service, req, 'lock', async () => {
+      const context = await getProtectionContext(service, req);
       const nameReason = protectionReason({ username: input.username }, context);
       let userDetail = null;
       if (!nameReason) {
@@ -153,11 +153,11 @@ async function handleLockUser(service, req) {
  * F6, 2026-12-08). System, Service and connection users may still be unlocked, so they can be recovered from the app.
  */
 async function handleUnlockUser(service, req) {
-  const input = service._lockInput(req);
+  const input = validateLockInput(req);
   if (!input) return undefined;
 
-  const result = await service._changeLock(req, 'unlock', async () => {
-    const context = await service._protectionContext(req);
+  const result = await executeLockChange(service, req, 'unlock', async () => {
+    const context = await getProtectionContext(service, req);
     if (protectionReason({ username: input.username }, context) === 'self') {
       throw Object.assign(new Error(PROTECTED_MESSAGES.selfUnlock(input.username)), { status: 403 });
     }

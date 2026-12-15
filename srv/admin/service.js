@@ -6,9 +6,6 @@ const lockNotifier = require('./lockNotifier');
 const passwordExpiryNotifier = require('./passwordExpiryNotifier');
 
 const {
-  getProtectionContext,
-  validateLockInput,
-  executeLockChange,
   handleLockUser,
   handleUnlockUser,
   handleBulkLockEmailStatus,
@@ -69,7 +66,7 @@ module.exports = class UserManagementService extends cds.ApplicationService {
       fullName,
       ipAddress: ipAddress || req._?.req?.ip || req.headers?.['x-forwarded-for'] || '',
     });
-    return { success: true, ok: true, username: cleanUser, message: `Lock notification ${status}` };
+    return { ok: true, username: cleanUser, message: `Lock notification ${status}` };
   }
 
   _getAdapter() {
@@ -89,18 +86,6 @@ module.exports = class UserManagementService extends cds.ApplicationService {
 
   async _handleGetUserDetail(req) {
     return handleGetUserDetail(this, req);
-  }
-
-  async _protectionContext(req) {
-    return getProtectionContext(this, req);
-  }
-
-  _lockInput(req) {
-    return validateLockInput(req);
-  }
-
-  async _changeLock(req, action, run, payload) {
-    return executeLockChange(this, req, action, run, payload);
   }
 
   async _handleLockUser(req) {
