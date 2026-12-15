@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Drawing review (`2026-12-15 15:31 IST`) — PARTIAL (committed in `bb363c77`; tests pass, no browser test of this action):** people may approve or reject their own drawings; the plant check stays.
 - **EGM H6 `/$count` fail-closed & per-module scope docs (`2026-12-15 15:25 IST`) — PASS (unit/integration/lint/diff-check PASS):** `filterCapResultByScope` in `srv/auth/authorization/capEnforcer.js` now rejects scalar `/$count` responses with `403` for non-`Admin` callers when the entity's declared fields include a restricted org dimension; documented the per-module `_lacksLocationScope` and `/$count` rules in `docs/architecture/sign-in-and-roles.md`; marked `H6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (High: 3 open / 5 closed).
 - **EGM H6 (`2026-12-15 15:20 IST`) — PARTIAL (Jest and browser suites pass; committed in `fd2483a0`):** a role without any plant or warehouse limit is refused instead of unrestricted. `/$count` still counts rows outside the limits.
 - **EGM step 2, repository part (`2026-12-15 15:15 IST`) — PARTIAL (tests pass; committed in `fd2483a0`):** M8, M9 and H7 fixed. Open: H6 (owner decision), H4, H5, N1, N4, N5 (SAP Basis / IT / server).
@@ -230,7 +231,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9` are `fixed`. Remaining Step 2 items require external/owner input: `H4`/`N1` (SAP Basis removes `SAP_ALL` from connection user or confirms via READ-ONLY SAP check + owner names risk owner), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill), `N4` (check what SAPSERVER runs per section 2 of `docs/deployment/sapserver-update-checklist.md`). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
 - **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
 - **EGM step 2 (`2026-12-15 15:15 IST`):** SAP Basis: remove `SAP_ALL` from the connection user. IT: off-server copy of the backups.
-- **EGM step 1 (`2026-12-15 15:09 IST`):** confirm the CI result of `b4d0c87d`; then step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Owner to decide: keep or remove the four-eyes rule for drawings (added in `92b1e810`, declined earlier by the owner).
+- **EGM step 1 (`2026-12-15 15:09 IST`):** confirm the CI result of `b4d0c87d`; then step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Four-eyes rule for drawings: removed in `bb363c77` (owner decision 2026-12-15).
 - **EGM findings (`2026-12-15 14:55 IST`):** step 1 of the file's order of work (T1 CI tests, H1-H3 duplicate protection); waits for the owner's approval.
 - **CI speed test (`2026-12-15 12:31 IST`):** commit and push the test change; confirm with more than one CI run. If about 645 ms comes back, the cause is something else; do not raise the limit.
 - **SAPSERVER (`2026-12-15 12:19 IST`):** green CI on the commit to deploy; set up `age` and `backup-recipients.txt`; then the checklist, with the owner's go for each server step. If the timing test fails again, find the cause; do not raise the limit.
@@ -341,6 +342,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 15:31 IST — Drawing review: own drawings may be approved — PARTIAL (committed in `bb363c77`)
+
+- **REQUEST / SCOPE:** owner decision "Yes Approve Own". No SAP call.
+- **CHANGED:** `srv/pm/maintenance-order/service.js` (`reviewDrawing`): four-eyes refusal from `92b1e810` removed. Plant check, role check and audit entry (uploader and reviewer) unchanged. The screen needed no change.
+- **TEST DECISION:** TEST UPDATED (`test/unit/pm/supplierDrawingAuth.test.js`: own drawing approved, another plant refused).
+- **EXECUTED:** `npx jest --runInBand --ci --coverage --silent` exit 0: 348 suites, 4603 passed, 13 skipped; ESLint `srv test` clean; `git diff --check` clean.
+- **NOT VERIFIED:** the approve button in a browser.
+
+### 2026-12-15 15:27 IST — EGM H6: check of the `/$count` change, guide corrected — PASS (documentation)
+
+- **FOUND:** the `/$count` code of the 15:25 entry was already in `fd2483a0`: it was committed there with the rest of `capEnforcer.js` without being named in the message or checked first. Checked afterwards, see below.
+- **CHANGED:** `docs/architecture/sap-user-role-sync.md`: the known limit now names what is left, the list totals (`$count=true`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `test/unit/auth/authorization/capEnforcer.test.js` (`/$count`, commit `621bba5f`).
+- **EXECUTED (code of `fd2483a0` plus that test):** `npx jest --runInBand --ci --coverage --silent` exit 0: 348 suites, 4603 passed, 13 skipped; `npm run test:e2e:sap-free` 8/8; ESLint `srv test` clean.
+- **OPEN:** list totals, also the Ask AI status counts (`PurchaseOrderAiDataFetcher.js`), can include rows outside the user's limits. Only a filter in the SAP query fixes that.
 
 ### 2026-12-15 15:25 IST — EGM step 2 (H6 `/$count` fail-closed & per-module scope docs) — PASS
 
