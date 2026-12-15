@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM H6 (`2026-12-15 15:20 IST`) — PARTIAL (Jest and browser suites pass; committed in `fd2483a0`):** a role without any plant or warehouse limit is refused instead of unrestricted. `/$count` still counts rows outside the limits.
+- **EGM step 2, repository part (`2026-12-15 15:15 IST`) — PARTIAL (tests pass; committed in `fd2483a0`):** M8, M9 and H7 fixed. Open: H6 (owner decision), H4, H5, N1, N4, N5 (SAP Basis / IT / server).
 - **E2E A11y & Performance baselines (`2026-12-15 15:10 IST`) — PASS (`2/2` suites, `22/22` routes):** Refreshed `test/e2e/a11y/baseline.json` and `test/e2e/performance/baseline.json` via `E2E_UPDATE_BASELINE=1` to include the 5 parameterless routes (`createMaintenanceOrder`, `maintenanceNotifications`, `createMaintenanceNotification`, `installedEquipment`, `roleRights`), then verified clean `LOCAL_DEV_PASSWORD=e2e-temp-pass-123 node test/e2e/runAllE2E.js --only=a11y,performance` → `Total: 2 | Passed: 2 | Failed: 0` (`Accessibility (axe-core)` 22/22 routes in 38.4s, `Screen performance baseline` 22/22 routes in 91.4s). Temporary dev server stopped after verification.
 - **EGM step 1 (`2026-12-15 15:09 IST`) — PARTIAL (committed in `b4d0c87d`; tests pass; live SAP not run):** H1-H3 and T1 fixed. The record of a SAP write now survives a failed request; a lost SAP answer can no longer lead to a second create with the same key in the five create flows.
 - **EGM multi-reviewer review (`2026-12-15 14:55 IST`) — 26 findings open (0 Critical, 8 High, 12 Medium, 6 Low), nothing fixed yet:** [egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md](egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md). Owner's rule: keep that file until every finding is closed. Most urgent: H1, the duplicate protection loses its record when SAP does not answer.
@@ -224,6 +226,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
+- **EGM step 2 (`2026-12-15 15:15 IST`):** SAP Basis: remove `SAP_ALL` from the connection user. IT: off-server copy of the backups.
 - **EGM step 1 (`2026-12-15 15:09 IST`):** confirm the CI result of `b4d0c87d`; then step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Owner to decide: keep or remove the four-eyes rule for drawings (added in `92b1e810`, declined earlier by the owner).
 - **EGM findings (`2026-12-15 14:55 IST`):** step 1 of the file's order of work (T1 CI tests, H1-H3 duplicate protection); waits for the owner's approval.
 - **CI speed test (`2026-12-15 12:31 IST`):** commit and push the test change; confirm with more than one CI run. If about 645 ms comes back, the cause is something else; do not raise the limit.
@@ -335,6 +339,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 15:20 IST — EGM H6: a role without plant or warehouse limits is refused — PARTIAL (committed in `fd2483a0`; server not checked)
+
+- **REQUEST / SCOPE:** owner chose "1": list the affected users, then block. No SAP call; `data/db.sqlite` read with `mode=ro`.
+- **AFFECTED (local copy, last sync 2026-12-15):** 4 MaintenanceUser (SAP role `ZPP_PMREQ`, only notification types) lose the maintenance pages; 4 Viewer (`Z_WM_STOCK_ENGG`, only a warehouse) lose the pages no other role gives them, one of them is Admin and not affected. 31 other MaintenanceUser have no `PLANT` row but a maintenance plant and work plant, and 25 WarehouseClerk have a plant but no warehouse: these keep access.
+- **CHANGED:** `srv/auth/authorization/capEnforcer.js` (`_lacksLocationScope`, checked after the right and before the handler, database mode only, Admin exempt, own message). Rule documented in `sap-user-role-sync.md`; note in `sapserver-update-checklist.md`.
+- **TEST DECISION:** TEST ADDED (`test/integration/authorization/userWiseDbEnforcement.test.js`, 5 HTTP cases).
+- **EXECUTED:** `npx jest --runInBand --ci --coverage --silent` exit 0: 348 suites, 4602 passed, 13 skipped; ESLint `srv test` clean. `npm run test:e2e:sap-free` exit 0: 8/8 suites.
+- **NOT VERIFIED:** the users on SAPSERVER (its database may differ from the local copy).
+
+### 2026-12-15 15:15 IST — EGM step 2: unsafe settings refused at start, operating guides corrected (M8, M9, H7) — PARTIAL (committed in `fd2483a0`)
+
+- **REQUEST / SCOPE:** owner "Next" after step 1; step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`, the parts that need only the repository. No SAP call, no server access.
+- **CHANGED:**
+  - `srv/common/productionGuard.js`: self-hosted production refuses to start when `APP_USER_ROLE_SOURCE` is set to anything but `database`, or `CAP_SCOPE_ROW_MODE` to anything but `enforce` (M8). BTP and development unchanged. Comment in `capEnforcer.js` corrected.
+  - `docs/DOCKER.md`: replaced by a short page; it told readers to use `NODE_ENV=development` and compose commands without `-f`, which pick `compose.yaml`. `sign-in-and-roles.md`, `sap-user-role-sync.md`, `rfc-production-readiness.md`: production is self-hosted; `mapped` is BTP only. `rollback-and-reconciliation.md`: marked BTP only, with links to the self-hosted steps and a warning about `cds deploy` (H7).
+  - `goods-receipt-database-cleanup-plan.md`: read-only `sqlite3` command that cannot create an empty file (M9). `sapserver-update-checklist.md`: checks both settings before the update.
+- **TEST DECISION:** TEST ADDED (`test/unit/common/productionGuard.test.js`, 5 cases).
+- **EXECUTED:** `npx jest --runInBand --ci --coverage --silent` exit 0: 348 suites, 4597 passed, 13 skipped; ESLint `srv test` clean; `git diff --check` clean; `server.js` started with both unsafe values stops with both names in the message.
+- **NOT VERIFIED:** the values in SAPSERVER's `.env`; browser E2E not run (no screen changed).
+- **RISK:** if SAPSERVER has one of these settings, the next version does not start until it is removed; the checklist finds it first.
 
 ### 2026-12-15 15:10 IST — E2E A11y & Performance baselines updated for 22 parameterless routes — PASS
 
