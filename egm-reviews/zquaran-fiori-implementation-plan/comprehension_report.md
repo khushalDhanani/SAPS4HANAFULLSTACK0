@@ -78,7 +78,7 @@ The repo answers most of these questions. The doc does not. Answers known from S
 | Question | Answer and source |
 |---|---|
 | Q2 (write gate) | `AGENTS.md`: written go per call, recorded in `WORKSTATUS.md` |
-| Q3 | DEV client 220 |
+| Q3 | <SAP_DEV_CLIENT> |
 | Q5 | Browser print is built |
 | Q6 | Year is required |
 | Q10 | Roles WarehouseClerk, WarehouseManager, Admin |

@@ -25,7 +25,7 @@ D-R2 is the only finding that affects live behaviour. Its root cause is in the w
    - the current reference is `zquaran-pdf-wrapper.md`;
    - the label route is an open user decision.
 2. In `zquaran-pdf-wrapper.md`:
-   - correct the status at `:3-4` (active in DEV 220 as `$TMP`, render not proven);
+   - correct the status at `:3-4` (active in <SAP_DEV_CLIENT> as `$TMP`, render not proven);
    - repoint the link at `:5`;
    - rewrite gate 5 at `:81-83` to match the D-R2 fix.
 3. In `docs/e2e-coverage-matrix.md:58`, drop "not yet activated / 503".
@@ -49,8 +49,8 @@ D-R2 is the only finding that affects live behaviour. Its root cause is in the w
 - **Who has access:** `wmLabels` is held by WarehouseClerk and WarehouseManager (`srv/auth/permissions.json:33`).
 
 **Exposure beyond local dev: INFERRED.**
-- SAPSERVER (`/opt/sap`) serves real client-220 users. `WORKSTATUS.md:354-357` records 281 users synced, and `.env.docker.example:26` has `S4_CLIENT=220`.
-- `docker-compose.yml:54-66` mounts the RFC SDK only when it is present. Whether it is mounted on SAPSERVER is **Not verified**.
+- <SELF_HOSTED_SERVER> (`<self-hosted-app-dir>`) serves real client-<SAP_DEV_CLIENT> users. `WORKSTATUS.md:354-357` records 281 users synced, and `.env.docker.example:26` has `S4_CLIENT=<SAP_DEV_CLIENT>`.
+- `docker-compose.yml:54-66` mounts the RFC SDK only when it is present. Whether it is mounted on <SELF_HOSTED_SERVER> is **Not verified**.
 - If it is mounted, any warehouse user there can trigger the unproven render today.
 
 **Severity: 🔴, but not because of spool writes.**
@@ -121,9 +121,9 @@ D-R2 is the only finding that affects live behaviour. Its root cause is in the w
 
 ## Not checked
 
-- Whether SAPSERVER has the RFC SDK mounted.
+- Whether <SELF_HOSTED_SERVER> has the RFC SDK mounted.
 - The live FMODE value.
 - Whether `FP_JOB_CLOSE` with GETPDF and no device writes TSP01 records.
-- Which SAPSERVER users hold WarehouseClerk or WarehouseManager.
+- Which <SELF_HOSTED_SERVER> users hold WarehouseClerk or WarehouseManager.
 - Users' logon language.
 - Whether a GMP rule applies to quarantine labels.

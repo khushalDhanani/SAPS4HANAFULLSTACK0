@@ -29,7 +29,7 @@ A status-record rewrite would only repeat what the archived WORKSTATUS entries a
 | 1. SAP contract | Partly done | Wrapper `Z_MM_QUAR_LABEL_PDF` designed (`zquaran-pdf-wrapper.md`) and activated in DEV as `$TMP` (archive:150). The proof render and reference comparison were never done (archive:5242, `zquar-current-layout.md:15`). |
 | 2. Backend and controlled tests | Done | `srv/wm/quarantine-label/service.js:11-39`. Tests: `quarantineLabelAdapter.test.js`, `quarantineLabelOutput.test.js`, `quarantineLabelsController.test.js`, `quarantineLabelDocuments.test.js`. |
 | 3. Fiori screen, matrix and E2E | Done, with mocks only | Route `wm/quarantine-labels` (`manifest.json:300-302,414-417`), tile (`Dashboard.view.xml:253`), suite registered (`runAllE2E.js:149-150`), matrix row `:58`. 7/7 passed (archive:57). |
-| 4. Real SAP output and business acceptance | Adobe route: not done. Browser route: largely done | The browser route was checked live in client 220 (archive:64-72). The user reported a physical reprint with a successful barcode scan, and a 528-label document (archive:136). |
+| 4. Real SAP output and business acceptance | Adobe route: not done. Browser route: largely done | The browser route was checked live in <SAP_DEV_CLIENT> (archive:64-72). The user reported a physical reprint with a successful barcode scan, and a 528-label document (archive:136). |
 | 5. Focused diff and truthful WORKSTATUS | Not checked | |
 
 ## 🔴 Blockers

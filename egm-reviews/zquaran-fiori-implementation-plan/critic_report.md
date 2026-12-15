@@ -10,7 +10,7 @@
 
 **Main-session check:**
 - `QuarantineLabelAdapter.js:29-48` gates `generateLabels` only on TFDIR `FMODE = 'R'`.
-- `docs/archive/WORKSTATUS-archive-2026-10-31.md:150` records `Z_MM_QUAR_LABEL_PDF` as **active in client 220 since 2026-10-26, with FMODE R and the render NOT PROVEN**.
+- `docs/archive/WORKSTATUS-archive-2026-10-31.md:150` records `Z_MM_QUAR_LABEL_PDF` as **active in <SAP_DEV_CLIENT> since 2026-10-26, with FMODE R and the render NOT PROVEN**.
 - The Preview button (`QuarantineLabels.view.xml:38-39`) is enabled for anyone with `wmLabels`.
 
 Together these confirm D-R2 below for DEV.
@@ -32,7 +32,7 @@ Nothing has been fixed. Each item below needs your approval as a separate change
 | Plant authorization | Server check (`Adapter.js:106,72-80`) | Same server check (`Adapter.js:84`, `DataReader.js:176`) |
 | SAP authorization surface | TFDIR/MATDOC reads, S_RFC on the Z group, M_MSEG_WMB | RFC_READ_TABLE on ~11 tables |
 | Label content | 1:1 with ZMM_R_062_F01 | **Different label**: Text fallback chain, PreparedBy, InspectionLot, MARA 404, MAKT fixed to `E` |
-| Proven against SAP | **No.** Proof render and TSP01 check never run | **Yes.** Live in client 220, physical print and scan, 528 labels |
+| Proven against SAP | **No.** Proof render and TSP01 check never run | **Yes.** Live in <SAP_DEV_CLIENT>, physical print and scan, 528 labels |
 | Side effects | **Unknown** (spool or output records possible) | None (reads only) |
 | Prints at exact size | No. iframe fit-to-page (`ZquarLabelPdf.js:110-111`, `ActionCoordinator.js:166-174`) | Yes. `@page` at label size |
 | Batch | One document per call | Up to 20 documents in one PDF |
@@ -55,7 +55,7 @@ Nothing has been fixed. Each item below needs your approval as a separate change
 
 **D-R2. Preview may already run unproven SAP renders without a per-call go. Confirmed for DEV.**
 - The only gate is TFDIR FMODE (`Adapter.js:41-46`), and the wrapper is active with FMODE R (archive:150).
-- Any user with `wmLabels` who clicks **Preview** in an environment pointing at client 220 calls an SAP render whose side effects are unproven. The wrapper sets no DEST or device (`z_mm_quar_label.fugr.abap:375-378`), and the RFC commits implicitly, so any spool or output record would persist.
+- Any user with `wmLabels` who clicks **Preview** in an environment pointing at <SAP_DEV_CLIENT> calls an SAP render whose side effects are unproven. The wrapper sets no DEST or device (`z_mm_quar_label.fugr.abap:375-378`), and the RFC commits implicitly, so any spool or output record would persist.
 - This contradicts:
   - plan line 28;
   - wrapper §6 step 4;
@@ -115,7 +115,7 @@ Nothing has been fixed. Each item below needs your approval as a separate change
   - plan lines 27 and 30 forbid option 2.
 
   Fix: add an "Open decision: label route" section to the wrapper doc that quotes both sides, and a one-line "Route not decided" banner to each 4×6 doc.
-- **🔴 S-R2.** The wrapper doc contradicts itself. Lines 3–4 say "Nothing is created, activated"; line 88 says "active in DEV client 220". Fix the status line and mark gate 3 as done for `$TMP` only.
+- **🔴 S-R2.** The wrapper doc contradicts itself. Lines 3–4 say "Nothing is created, activated"; line 88 says "active in <SAP_DEV_CLIENT>". Fix the status line and mark gate 3 as done for `$TMP` only.
 - **🟡** The two 4×6 docs give different layout rules for the "same label":
   - same-label: 9 pt captions / 11 pt values;
   - Adobe spec: 10 pt everywhere.

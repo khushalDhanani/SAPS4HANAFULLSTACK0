@@ -101,7 +101,7 @@ The one new deliverable Stage 9 adds: **if the Adobe route stays, add a short ru
 
 - The page size and layout of the original `ZMM_AF_017`. It is inferred not to be 4×6.
 - The contents of the tests beyond their names and the lines cited.
-- Live SAP state: FMODE, TSP01 behaviour, the users on SAPSERVER.
+- Live SAP state: FMODE, TSP01 behaviour, the users on <SELF_HOSTED_SERVER>.
 - No tests were run.
 
 ## Summary

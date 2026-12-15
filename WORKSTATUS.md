@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM reviews upgrade (`2026-12-15 12:55 IST`) — docs only (PASS):** Redacted SAP client/system/host values (`DS4`, `220`/`110`, `SAPSERVER`, `/opt/sap`) across 14 files in `egm-reviews/`; aligned `egm-reviews/goldfish_review_report.md` with `ARCHITECTURE.md` / `ADR-0005`, reclassified `LTAP` fallback to **High (Security)**, marked `labelOutput.js` fixed, added owners/commits/links/Stage 8 dispositions/`Not checked` table, fixed stale citations, and added an EGM Process & Glossary + grandfathering note to `egm-reviews/README.md`.
 - **Whole-project review & P0/P1 remediation (`2026-12-15 12:45 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):** Fixed Supplier Drawing plant-scope & four-eyes bypass (`srv/pm/maintenance-order/service.js`), `sessionCookie.js` proxy-header trust boundary, `OutboundDeliveryCreator.js` silent empty-number success (now 502 `SAP_WRITE_NOT_CONFIRMED`), `PurchaseOrderAdapter.createDraft` `unansweredWrite` + scoped `TtlCache` for payment terms, `DmsDocumentAdapter` retry/padding guards, `MaintenanceOrderAdapter` / `BusinessConfigCustomizer` `RFC_READ_TABLE` key validation, `S4ErrorMapper` `405`/`501` codes, `logger.js` JSON/nested/Error scrubbing, `server.js` BTP XSUAA middleware on diagnostics & `cds.on('shutdown')` cleanup, `sapSyncScheduler` fail-closed lease, and `docs/e2e-coverage-matrix.md` snapshot counts. Remaining open items (e.g., `TransactionAttempt` on non-PO writes, AI PII masking policy, `sapSessionStore` key separation, UI5 `SelectDialog` & bare inputs) are documented in `project_review_report.md`.
 - **CI speed test (`2026-12-15 12:31 IST`) — FAIL on `fbeed3fa` and `a366dfcd`, success on `e78ecdfa` (same app code):** probable cause is a full garbage collection of the shared test process; fix in the test, not committed, not yet proven on CI.
 - **SAPSERVER update checklist (`2026-12-15 12:19 IST`) — prepared, server not contacted:** `docs/deployment/sapserver-update-checklist.md`. CI run 49481337233 (`fbeed3fa`) failed on one timing limit in `test/performance/servicePerformance.test.js` (645 ms, limit 350 ms); run 49481813433 (`e78ecdfa`, same app code) in progress.
@@ -315,6 +316,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 12:55 IST — EGM reviews multi-reviewer assessment & upgrade roadmap execution — docs only (PASS)
+
+- **REQUEST / SCOPE:** User approved `egm_reviews_assessment_report.md` (multi-reviewer Goldfish audit of all 34 files in `egm-reviews/`).
+- **CHANGED:**
+  - Redacted SAP system/client/host values (`DS4`, `ZDS4`, `220`, `110`, `SAPSERVER`, `/opt/sap`) across 14 files in `egm-reviews/` (Rule 6 / `AGENTS.md`).
+  - Upgraded `egm-reviews/goldfish_review_report.md`: aligned Doc 2 summary with `ARCHITECTURE.md` / `ADR-0005`; reclassified `LTAP` fallback (`D-B2`, `D-Y2`) to **High (Security)**; marked Doc 1 `labelOutput.js` follow-up fixed (`2026-12-11`); added `Owner`, `Fixing Commit`, `Severity`, normalized statuses, archive links (`docs/archive/...`), Docs 5–7 Stage 8 dispositions, and a `Not Checked / Pending Verification` table; fixed `#L1-L13` → `#L12-L35`, `SapAuthorizationReader.js:652`, `userRoleSync.js:1299-1313`, and `structural-1-1…3`.
+  - Upgraded `egm-reviews/README.md`: added EGM Process & Glossary (Stages 5–9, `/egm:egm-resolve` dispositions, SAP shorthand) and clarified grandfathering of historical 2026-12-10/11 stage reports.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run scan:secrets` and `npm run lint` (docs-only change).
+- **EXECUTED:** `npm run scan:secrets` → PASS (1,372 files, 0 secrets); `npm run lint` → PASS (0 errors); `grep` check on `egm-reviews/` for `DS4`/`220`/`SAPSERVER`/`/opt/sap` → CLEAN.
+- **NEXT RECOMMENDED ACTION:** Review & commit the `egm-reviews/` and `WORKSTATUS.md` updates; remediate the reclassified High-severity `LTAP` `LGNUM`/plant filter in `QuarantineLabelDataReader` when ready.
 
 ### 2026-12-15 12:45 IST — Whole-project review & security/SAP/architecture remediation — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run)
 

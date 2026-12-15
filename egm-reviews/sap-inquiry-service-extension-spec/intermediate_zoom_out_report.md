@@ -57,7 +57,7 @@ The code needs it, but there is no recorded business requirement.
   - "Validate Z1 up front, return 400" is not needed: SAP errors already come back as 400 (`salesDocBapi.js:62-66`).
 - **Stage 7 D7 (read-back compare):** speculative while no create works. Deferred.
 - **Stage 7 D10 (rollback after a failed commit):** harmless, and it matches the house pattern (`UserLockCoordinator.js:21`). Leave it.
-- **Stage 5 A1 / Stage 7 D3, "append + BAdI":** this may overstate the SAP work. For classic SD BAPIs, appends to `BAPE_VBAK`, `BAPE_VBAKX`, `VBAKKOM` and `VBAKKOMX` usually need no BAdI. **Not verified** on DS4, where the BAPI runs through Lean Order.
+- **Stage 5 A1 / Stage 7 D3, "append + BAdI":** this may overstate the SAP work. For classic SD BAPIs, appends to `BAPE_VBAK`, `BAPE_VBAKX`, `VBAKKOM` and `VBAKKOMX` usually need no BAdI. **Not verified** on <SAP_DEV_SYSTEM>, where the BAPI runs through Lean Order.
 - **Stage 7 D5** is right. The archive contradicts itself (`:2189` vs `:2161`). ZP is a partner incompletion (procedure TA), not a TVUVF field.
 
 ## Other findings
@@ -83,7 +83,7 @@ The code needs it, but there is no recorded business requirement.
 ## Not checked
 
 - No SAP access. Not verified:
-  - whether a BAdI is needed for the `BAPE_VBAK` route on DS4;
+  - whether a BAdI is needed for the `BAPE_VBAK` route on <SAP_DEV_SYSTEM>;
   - ZIN's item category;
   - the Z1 message type;
   - whether the BAPI accepts ZP.

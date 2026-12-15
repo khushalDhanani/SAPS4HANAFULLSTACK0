@@ -15,7 +15,7 @@ What it read:
 
 **Verdict: revise lightly, then approve.**
 - Accept the index drop, with one checklist line confirming no old app is running.
-- Run the inventory, including `/opt/sap` and the `queued` status.
+- Run the inventory, including `<self-hosted-app-dir>` and the `queued` status.
 - Export any rows, and **keep the table**.
 
 The plan should end up the same length or shorter. It should not grow into a feature spec.
@@ -36,15 +36,15 @@ The only risk that B removes (design-1-4) is covered by one checklist line (F4).
 
 ## Q2. Is the double-post risk (design-1-4) real?
 **In practice, no.**
-- **The code is gone everywhere.** HEAD has no Goods Receipt code in `srv/`, `app/` or `server.js`, and the decommission test enforces that. `/opt/sap` runs a descendant of `v1-RoleRightFix` (`WORKSTATUS.md:28`, `:259`), so it has none either.
-- **`/opt/sap` can't hit this risk.** It uses SQLite, not HDI, so no index is dropped there, and `sqliteFirstDeploy` never changes a database that already has tables (`docker.md:222-223`).
+- **The code is gone everywhere.** HEAD has no Goods Receipt code in `srv/`, `app/` or `server.js`, and the decommission test enforces that. `<self-hosted-app-dir>` runs a descendant of `v1-RoleRightFix` (`WORKSTATUS.md:28`, `:259`), so it has none either.
+- **`<self-hosted-app-dir>` can't hit this risk.** It uses SQLite, not HDI, so no index is dropped there, and `sqliteFirstDeploy` never changes a database that already has tables (`docker.md:222-223`).
 - **BTP/HANA:** there is no record that `cf deploy` was ever run.
   - The archives contain only "ready for `cf deploy`" (archive 2026-12-08:283) and "not deployed" (archive 2026-12-08:11) notes.
   - `WORKSTATUS.md:89` says "BTP checks BLOCKED (no `cf` access)".
   - So the risk would need both a HANA container that exists and an app older than `08a5f958` running there. Neither is shown.
-- **Which environments ever posted through the table:** only local development, against SAP DEV client 220 (archive 2026-10-22:10392; archive 2026-11-16:3608). The local table has 0 rows.
+- **Which environments ever posted through the table:** only local development, against <SAP_DEV_CLIENT> (archive 2026-10-22:10392; archive 2026-11-16:3608). The local table has 0 rows.
 
-## Q3. Can the `/opt/sap` SQLite database have rows in this table?
+## Q3. Can the `<self-hosted-app-dir>` SQLite database have rows in this table?
 **Possibly, but it is unlikely.**
 - The standalone Docker stack first appears on 2026-11-23 (archive 2026-12-08:115-118, :2678), two days after the entity was removed.
 - If the database was first created from an older branch, the table exists.
@@ -59,10 +59,10 @@ The only risk that B removes (design-1-4) is covered by one checklist line (F4).
 
 ## Findings
 
-### F1. 🟡 Major: §2 leaves out `/opt/sap`, and the HANA rows assume the containers exist
+### F1. 🟡 Major: §2 leaves out `<self-hosted-app-dir>`, and the HANA rows assume the containers exist
 - **Citation:** §2, lines 28–36; line 5.
 - **Recommendation:**
-  - Add a row: "`/opt/sap` `data/db.sqlite` (SQLite, never migrated by HDI): run the one-line check in Q3."
+  - Add a row: "`<self-hosted-app-dir>` `data/db.sqlite` (SQLite, never migrated by HDI): run the one-line check in Q3."
   - For HANA, add a step 0: "Is the app deployed in this space at all?" If not, that row is closed.
 
 ### F2. 🟡 Major (missed earlier): the filter for open attempts leaves out `queued`
@@ -103,7 +103,7 @@ With no table drop it isn't needed. The usual `/health/ready` check is enough.
 **Keep (essential, about one line each):**
 - A2 and A3: remove the routes that can't be carried out.
 - A4 and design-1-7: one sentence on why, or why not, to drop the table.
-- design-1-2: as the `/opt/sap` row.
+- design-1-2: as the `<self-hosted-app-dir>` row.
 - design-1-4: as the checklist line in F4.
 - C2: fix the broken reference.
 - C1, C4 and C8: background, approver and branch.
@@ -127,5 +127,5 @@ With no table drop it isn't needed. The usual `/health/ready` check is enough.
 
 ## Not checked
 - Git ancestry (no shell was available).
-- Whether `/opt/sap`'s database was first created from a branch from before the removal. The `sqlite3` command in Q3 settles it.
+- Whether `<self-hosted-app-dir>`'s database was first created from a branch from before the removal. The `sqlite3` command in Q3 settles it.
 - Whether any BTP space exists. The BTP cockpit settles it.

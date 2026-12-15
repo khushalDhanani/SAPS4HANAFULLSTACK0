@@ -17,7 +17,7 @@ The document ends with a test plan (SFP preview, a PDF checker script, print and
 
 Quarantine labels are printed by `ZMM_R_062` / `ZQUARAN`, using Adobe form `ZMM_AF_017`. The form takes one table, `GT_FINAL` (type `ZMM_TT_026`, rows `ZMM_S_013`). It prints captions and values (Material Name, GRN No./Date, INW. No, Qty/Container, Manufacturer, Supplier, Batch, Mfg/Expiry date, Net Weight, Prepared by), plus a 10-character Code 128 subset B barcode whose printed number equals its encoded value. The document only implies that `ZMM_R_062` is a report and `ZQUARAN` its transaction.
 
-A Fiori app ("Quarantine Labels") gets the label PDF through CAP, which calls the RFC wrapper `Z_MM_QUAR_LABEL_PDF`. The active wrapper (DEV client 220) always renders `ZMM_AF_017` and sits in package `$TMP`.
+A Fiori app ("Quarantine Labels") gets the label PDF through CAP, which calls the RFC wrapper `Z_MM_QUAR_LABEL_PDF`. The active wrapper (<SAP_DEV_CLIENT>) always renders `ZMM_AF_017` and sits in package `$TMP`.
 
 The document does not give the current page size or barcode dimensions; it only links to `docs/label/zquar-current-layout.md` for them.
 
@@ -52,11 +52,11 @@ The document does not give the current page size or barcode dimensions; it only 
   - "Where they live is undecided" is an open decision with no owner and no PENDING marker.
 
 ### C5. 🟡 Major: the status labels and evidence annotations are not defined
-- **Citation:** §1 (READ-ONLY, MEASURED, INFERRED, "Not verified"); the package row ("TDEVC READ-ONLY 2026-10-26, DLVUNIT HOME, parent ZDS4").
+- **Citation:** §1 (READ-ONLY, MEASURED, INFERRED, "Not verified"); the package row ("TDEVC READ-ONLY 2026-10-26, DLVUNIT HOME, parent <SAP_DEV_PKG_PARENT>").
 - **Problem:**
   - The document has no legend for its status words.
   - "READ-ONLY" next to an evidence file could mean a read-only SAP query or a file permission.
-  - The document does not say why `DLVUNIT HOME` and parent `ZDS4` make ZAMM a suitable package.
+  - The document does not say why `DLVUNIT HOME` and parent `<SAP_DEV_PKG_PARENT>` make ZAMM a suitable package.
   - "Decoding was done without printing the value" only makes sense once the reader reaches the no-real-data rule in §8, and the two are not linked.
 
 ### C6. 🟢 Nit: some numbers in §3 are not explained

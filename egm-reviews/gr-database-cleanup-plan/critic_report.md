@@ -36,11 +36,11 @@ It could not check `gen/db/` (not built), `@sap/hdi-deploy` (not installed), the
 ### design-1-2: the inventory leaves out the live self-hosted server
 - **Citation:** §2, lines 28–34; line 5, "in each database".
 - **Problem:**
-  - `WORKSTATUS.md:27` says `/opt/sap` runs `v1-RoleRightFix` on a persistent SQLite database in `./data`. It also keeps the old root `db.sqlite` for rollback, plus backups.
-  - `WORKSTATUS.md:128` treats `/opt/sap` SQLite as a production-like database.
+  - `WORKSTATUS.md:27` says `<self-hosted-app-dir>` runs `v1-RoleRightFix` on a persistent SQLite database in `./data`. It also keeps the old root `db.sqlite` for rollback, plus backups.
+  - `WORKSTATUS.md:128` treats `<self-hosted-app-dir>` SQLite as a production-like database.
   - If Goods Receipt was ever used there, these files may hold real open attempts.
   - Every step in §3 is specific to HANA/HDI, so this environment has no cleanup path at all.
-- **Fix:** add `/opt/sap` (the live `./data` database, the kept `db.sqlite` and the backups) as its own row, with its own SQLite inventory and export steps.
+- **Fix:** add `<self-hosted-app-dir>` (the live `./data` database, the kept `db.sqlite` and the backups) as its own row, with its own SQLite inventory and export steps.
 
 ## 🟡 Majors
 
@@ -115,11 +115,11 @@ It could not check `gen/db/` (not built), `@sap/hdi-deploy` (not installed), the
 | style-1-8 | lines 32–34 | A reason for UNKNOWN is given only for the dev row. |
 
 ## Not checked by the reviewers
-- Git history: the old `.cds` at `301434dd`, the `08a5f958` commit, and whether Goods Receipt was ever used on `/opt/sap`.
+- Git history: the old `.cds` at `301434dd`, the `08a5f958` commit, and whether Goods Receipt was ever used on `<self-hosted-app-dir>`.
 - The binary `db.sqlite`.
 - How `@sap/hdi-deploy` actually behaves.
 
 ## New since earlier stages
-- **design-1-2:** the live `/opt/sap` SQLite database is missing from the inventory.
+- **design-1-2:** the live `<self-hosted-app-dir>` SQLite database is missing from the inventory.
 - **design-1-3:** other deleted files may also be undeployed silently.
 - **design-1-4:** if an old app keeps running, dropping the index means it posts Goods Receipts without the double-post guard.

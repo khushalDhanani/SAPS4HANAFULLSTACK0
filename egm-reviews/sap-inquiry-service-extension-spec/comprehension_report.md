@@ -66,7 +66,7 @@ The aim is that ZIN inquiries are saved complete, so that ZQT can reference them
 - **Line 53 vs partner determination TA:** if `ContactPerson` is not sent, should TA still determine ZP?
 - **Lines 58–62:** it is unclear whether `C_Inquiryfs` is an alternative or an addition. "Field-level incompletion pre-flight" is not defined.
 - **Line 66 vs line 69:** metadata is cached per process, so a restart would be needed. That contradicts "no redeployment".
-- **Line 92, "routine 001":** in VTAA, 001 is usually a copy *requirement*; header data transfer is normally 051. No evidence is given. This is general SAP knowledge, **Not verified** in DS4.
+- **Line 92, "routine 001":** in VTAA, 001 is usually a copy *requirement*; header data transfer is normally 051. No evidence is given. This is general SAP knowledge, **Not verified** in <SAP_DEV_SYSTEM>.
 - **Line 98:** the doc leaves open whether to use a user exit or a VOFM routine. It does not confirm that `CVBAK` is filled on the RAP/draft path (`CreateWithRefFromSlsInquiry`).
 - **Lines 85–88:** the alias request is a Basis/Gateway task, and its justification is the removed quotation feature.
 - **Line 3:** the name `SalesInquiryToCreateSalesInquiry` is confusing for a "quotation feature".

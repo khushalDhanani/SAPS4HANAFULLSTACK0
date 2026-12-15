@@ -59,7 +59,7 @@ The findings below are facts to put in the archive banner, or into a one-page ch
 ## 🟡 Major
 
 - **R4. "No defaults" (line 53) clashes with standard SD.**
-  - Standard SD copies KVGR2 from KNVV, and partner procedure TA can determine ZP. Reference inquiry 1500124 has ZP 25641 at header level (archive `:2189`). This is standard behaviour, **Not verified** on DS4.
+  - Standard SD copies KVGR2 from KNVV, and partner procedure TA can determine ZP. Reference inquiry 1500124 has ZP 25641 at header level (archive `:2189`). This is standard behaviour, **Not verified** on <SAP_DEV_SYSTEM>.
   - **Fix:** write one rule per field, for example: "if not sent, keep SAP's own determination; a sent ZP replaces a determined one".
 - **R5. ZP handling (line 44) has three problems.**
   - ZP already works live on the order route. Order 5000534 has `VBPA ZP = 0000025799` (archive `:2085-2087`), sent as a deep-inserted `HeaderPartnerSet` (`SalesOrderDocumentCreator.js:122-130`), even though that set is marked `sap:creatable="false"`. So a new `ContactPerson` header property is probably unnecessary.
@@ -124,10 +124,10 @@ The findings below are facts to put in the archive banner, or into a one-page ch
 ## Not checked
 
 - No SAP access. These are **Not verified**:
-  - whether a BAdI is needed for the `BAPE_VBAK*` route on DS4;
+  - whether a BAdI is needed for the `BAPE_VBAK*` route on <SAP_DEV_SYSTEM>;
   - the internal PARVW key for ZP;
   - whether BAPIPARNR accepts a contact number;
-  - KVGR2 and ZP defaulting on DS4;
+  - KVGR2 and ZP defaulting on <SAP_DEV_SYSTEM>;
   - the ZPOL/ZPDI domains;
   - the `WERKS_EXT` data element.
 - No tests were run.

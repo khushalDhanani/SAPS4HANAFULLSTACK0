@@ -37,7 +37,7 @@ There is no evidence the request was ever sent. The last decision point is `docs
 | KVGR2 (`CUST_GRP2`) | BAPI header | Already sent |
 | BNDDT (`QT_VALID_T`) | BAPI header | Already sent |
 | Contact person `ZP` | Extra `INQUIRY_PARTNERS` row | **Not verified**. Today only AG/WE are sent (`:63-64`). The archive at :2106 calls it a standard input, yet the code refuses it. |
-| `ZZPORTOFL` / `ZZPORTOFD` | `EXTENSIONIN` with `BAPE_VBAK`/`BAPE_VBAKX` appends: a DDIC append plus a BAdI mapping | **Not verified** on DS4 |
+| `ZZPORTOFL` / `ZZPORTOFD` | `EXTENSIONIN` with `BAPE_VBAK`/`BAPE_VBAKX` appends: a DDIC append plus a BAdI mapping | **Not verified** on <SAP_DEV_SYSTEM> |
 
 - Even with this route, inquiry create is still blocked by `SLS_LORD 009` according to `docs/e2e-coverage-matrix.md:74`. The new change request must cover that cause too.
 
@@ -50,7 +50,7 @@ There is no evidence the request was ever sent. The last decision point is `docs
 ## 🟡 Major
 
 - **A3. Line 81 names a personal SAP username.** This breaks `AGENTS.md:120` ("Never … commit usernames"). Fix: "a developer user without a personnel number (infotype 0105)". The edit needs your approval, and the name stays in git history.
-- **A4. Lines 5, 18, 68, 74 and 86 name the system and clients** (DS4, 220/110). They also contain DEV document numbers (lines 18–20).
+- **A4. Lines 5, 18, 68, 74 and 86 name the system and clients** (<SAP_DEV_SYSTEM>, <SAP_DEV_CLIENT>/<SAP_OTHER_CLIENT>). They also contain DEV document numbers (lines 18–20).
   - This conflicts with the wording of `AGENTS.md:120` ("SAP clients"). `AGENTS.md:132`, though, requires documenting the client, and other tracked docs name it as well (`docs/e2e-coverage-matrix.md:74`).
   - Lower risk: these are identifiers, not credentials or hosts.
   - Fix: use neutral labels, or record a documentation exception next to `AGENTS.md:120`. Either needs a **user decision**.
@@ -81,7 +81,7 @@ There is no evidence the request was ever sent. The last decision point is `docs
 ## Not checked
 
 - No live SAP access. Not verified:
-  - BAPI `EXTENSIONIN`/`BAPE_VBAK` on DS4;
+  - BAPI `EXTENSIONIN`/`BAPE_VBAK` on <SAP_DEV_SYSTEM>;
   - whether ZP is accepted through the BAPI partners table;
   - whether incompletion status groups control referencing;
   - `API_SALES_QUOTATION_SRV` with `ZZ*` fields;

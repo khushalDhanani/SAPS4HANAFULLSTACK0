@@ -54,8 +54,8 @@ Someone new to the project could not run steps 1–6 safely without guessing. Th
   - the CF org and space;
   - the `saps4hana-db` service key or binding;
   - the HDI runtime user (needed for `CURRENT_SCHEMA` to resolve).
-- SQLite environments are not covered at all. The steps use HANA's `TABLES` view, but local `db.sqlite` and the SAPSERVER file under `/opt/sap/data` are SQLite (`WORKSTATUS.md:28`).
-- Fix: add SQLite variants of steps 1, 3, 5 and 6, using `sqlite_master`, a backup and an explicit `DROP TABLE`. List SAPSERVER as its own environment, and write "lowest first" out as an ordered list.
+- SQLite environments are not covered at all. The steps use HANA's `TABLES` view, but local `db.sqlite` and the <SELF_HOSTED_SERVER> file under `<self-hosted-app-dir>/data` are SQLite (`WORKSTATUS.md:28`).
+- Fix: add SQLite variants of steps 1, 3, 5 and 6, using `sqlite_master`, a backup and an explicit `DROP TABLE`. List <SELF_HOSTED_SERVER> as its own environment, and write "lowest first" out as an ordered list.
 
 ## 🟡 Major
 
@@ -101,7 +101,7 @@ Someone new to the project could not run steps 1–6 safely without guessing. Th
 
 - `@sap/hdi-deploy` behaviour (not installed).
 - Contents of `gen/db/` (not built).
-- Whether the SAPSERVER SQLite file contains the table.
+- Whether the <SELF_HOSTED_SERVER> SQLite file contains the table.
 - Whether `queued` was ever written for movement 101.
 
 ## Summary
