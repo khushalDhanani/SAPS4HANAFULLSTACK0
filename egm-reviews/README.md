@@ -2,6 +2,8 @@
 
 [`goldfish_review_report.md`](goldfish_review_report.md) is the current status of every finding. The stage reports in the folders are historical 2026-12-10/11 snapshots (with environment-specific SAP/host values redacted per Rule 6) and are not updated.
 
+[`EGM_OPEN_FINDINGS_2026-12-15.md`](EGM_OPEN_FINDINGS_2026-12-15.md) holds the open findings of the 2026-12-15 review. Do not delete, move or archive it until every finding in it is closed (repository owner, 2026-12-15).
+
 Rules for new reviews (repository owner, 2026-12-15; historical 2026-12-10/11 stage reports are grandfathered except for Rule 6 sanitization):
 
 1. One final report per document. Stage reports are working notes; do not commit them.

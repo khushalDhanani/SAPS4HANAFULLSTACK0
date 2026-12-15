@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM multi-reviewer review (`2026-12-15 14:55 IST`) — 26 findings open (0 Critical, 8 High, 12 Medium, 6 Low), nothing fixed yet:** [egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md](egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md). Owner's rule: keep that file until every finding is closed. Most urgent: H1, the duplicate protection loses its record when SAP does not answer.
 - **SAP-free Playwright E2E (`2026-12-15 14:55 IST`) — PASS (8/8 suites):** Ran `npm run test:e2e:sap-free` (`Negative UI paths`, `Administration menu`, `Roles & Rights admin UI`, `Purchase Orders Ask AI panel`, `Write authorization`, `Role matrix per module role, API and UI`, `Quarantine labels (mocked)`, `MIB labels (mocked)`) → `Total: 8 | Passed: 8 | Failed: 0`.
 - **UI5 `Idempotency-Key` wired into Sales Order, Delivery, and PM Order creates (`2026-12-15 14:52 IST`) — PARTIAL (unit/lint/secret-scan PASS; browser E2E & live SAP not run):** Generated per-form/dialog `Idempotency-Key` values and sent them via `Idempotency-Key` headers in `CreateSalesOrder.controller.js` / `SalesOrderService.js`, `OrdersDueDeliveryCreator.js` / `OutboundDeliveryService.js`, and `CreateMaintenanceOrder.controller.js`; `outboundDeliveryService.test.js` (9/9), ESLint, UI5 lint, and `scan:secrets` PASS (and `42/43` earlier PM/LE/SD/`TransactionAttempt` suites passed prior to fixing the 2-arg `post` call).
 - **Retirements, GOS gate, AI PII defaults & `TransactionAttempt` rollout (`2026-12-15 14:46 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):**
@@ -221,6 +222,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **EGM findings (`2026-12-15 14:55 IST`):** step 1 of the file's order of work (T1 CI tests, H1-H3 duplicate protection); waits for the owner's approval.
 - **CI speed test (`2026-12-15 12:31 IST`):** commit and push the test change; confirm with more than one CI run. If about 645 ms comes back, the cause is something else; do not raise the limit.
 - **SAPSERVER (`2026-12-15 12:19 IST`):** green CI on the commit to deploy; set up `age` and `backup-recipients.txt`; then the checklist, with the owner's go for each server step. If the timing test fails again, find the cause; do not raise the limit.
 - **Plant check (`2026-12-15 12:11 IST`):** watch CI after the push; try it once with a plant-restricted user.
@@ -330,6 +332,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 14:55 IST — EGM review report stored — PASS (document only)
+
+- **REQUEST / SCOPE:** owner: store the consolidated findings in a `.md` and do not remove it until they are fixed. No finding was fixed.
+- **CHANGED:** new `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`; link and keep rule in `egm-reviews/README.md`.
+- **EVIDENCE:** seven read-only reviewers on `ae71a5f8`; H1 reproduced on `67e5c602` in a temporary copy with SAP doubled (five create flows, two SAP create calls each for one key). No SAP call. The copy was deleted.
+- **TEST DECISION:** TEST NOT POSSIBLE — documents only. **EXECUTED:** `git diff --check`.
+- **NOT VERIFIED:** see "Not proven" in the file.
 
 ### 2026-12-15 14:55 IST — Run SAP-free Playwright E2E suite — PASS (8/8)
 
