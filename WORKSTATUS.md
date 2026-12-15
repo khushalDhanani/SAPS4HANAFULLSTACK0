@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **E2E A11y & Performance baselines (`2026-12-15 15:10 IST`) — PASS (`2/2` suites, `22/22` routes):** Refreshed `test/e2e/a11y/baseline.json` and `test/e2e/performance/baseline.json` via `E2E_UPDATE_BASELINE=1` to include the 5 parameterless routes (`createMaintenanceOrder`, `maintenanceNotifications`, `createMaintenanceNotification`, `installedEquipment`, `roleRights`), then verified clean `LOCAL_DEV_PASSWORD=e2e-temp-pass-123 node test/e2e/runAllE2E.js --only=a11y,performance` → `Total: 2 | Passed: 2 | Failed: 0` (`Accessibility (axe-core)` 22/22 routes in 38.4s, `Screen performance baseline` 22/22 routes in 91.4s). Temporary dev server stopped after verification.
 - **EGM step 1 (`2026-12-15 15:09 IST`) — PARTIAL (committed in `b4d0c87d`; tests pass; live SAP not run):** H1-H3 and T1 fixed. The record of a SAP write now survives a failed request; a lost SAP answer can no longer lead to a second create with the same key in the five create flows.
 - **EGM multi-reviewer review (`2026-12-15 14:55 IST`) — 26 findings open (0 Critical, 8 High, 12 Medium, 6 Low), nothing fixed yet:** [egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md](egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md). Owner's rule: keep that file until every finding is closed. Most urgent: H1, the duplicate protection loses its record when SAP does not answer.
 - **SAP-free Playwright E2E (`2026-12-15 14:55 IST`) — PASS (8/8 suites):** Ran `npm run test:e2e:sap-free` (`Negative UI paths`, `Administration menu`, `Roles & Rights admin UI`, `Purchase Orders Ask AI panel`, `Write authorization`, `Role matrix per module role, API and UI`, `Quarantine labels (mocked)`, `MIB labels (mocked)`) → `Total: 8 | Passed: 8 | Failed: 0`.
@@ -334,6 +335,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 15:10 IST — E2E A11y & Performance baselines updated for 22 parameterless routes — PASS
+
+- **REQUEST / SCOPE:** User selected option `1` to start a temporary dev server on `http://localhost:4004`, refresh `test/e2e/a11y/baseline.json` and `test/e2e/performance/baseline.json` for the 5 parameterless routes missing baselines (`createMaintenanceOrder`, `maintenanceNotifications`, `createMaintenanceNotification`, `installedEquipment`, `roleRights`), verify `node test/e2e/runAllE2E.js --only=a11y,performance`, stop the server, and update `WORKSTATUS.md`. No SAP calls or application source changes.
+- **CHANGED:**
+  - `test/e2e/a11y/baseline.json`: updated baseline entries to cover all 22 parameterless routes in `app/fiori-app/webapp/manifest.json`.
+  - `test/e2e/performance/baseline.json`: updated baseline entries to cover all 22 parameterless routes in `app/fiori-app/webapp/manifest.json`.
+  - `test-results/e2e-summary.json`: updated E2E summary report from the verification run.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/e2e/a11y/verifyA11yScreens.e2e.js` and `test/e2e/performance/verifyScreenPerformance.e2e.js`.
+- **EXECUTED:**
+  - `E2E_UPDATE_BASELINE=1 LOCAL_DEV_PASSWORD=e2e-temp-pass-123 node test/e2e/runAllE2E.js --only=a11y,performance` → `Total: 2 | Passed: 2 | Failed: 0`.
+  - `LOCAL_DEV_PASSWORD=e2e-temp-pass-123 node test/e2e/runAllE2E.js --only=a11y,performance` (without `E2E_UPDATE_BASELINE`) → **PASS** (`Total: 2 | Passed: 2 | Failed: 0`; `Accessibility (axe-core)` 22/22 routes in 38.4s, `Screen performance baseline` 22/22 routes in 91.4s).
+  - Temporary dev server daemon (`http://localhost:4004`) stopped after verification.
 
 ### 2026-12-15 15:09 IST — EGM H1-H3 and T1: duplicate protection survives a lost SAP answer — PARTIAL (committed in `b4d0c87d`; live SAP not run)
 
