@@ -385,4 +385,41 @@ describe('srv/auth/authorization/capEnforcer', () => {
       expect(fs.readFileSync(path.join(root, file), 'utf8')).toMatch(/^CAP_SCOPE_ROW_MODE=enforce$/m);
     }
   });
+
+  test('filterCapResultByScope rejects /$count on scope-restricted entities for non-Admin users (H6)', () => {
+    const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
+    const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');
+
+    const scopedUser = new cds.User({ id: 'po_scoped', roles: ['PurchasingManager'] });
+    setDbScope(scopedUser, { dimensions: { PLANT: { codes: ['1120'] } } });
+    const poTarget = { name: 'PurchaseOrders', elements: { PurchaseOrder: {}, Plant: {} } };
+    const req = {
+      user: scopedUser,
+      event: 'READ',
+      target: poTarget,
+      reject: (code, msg) => { throw Object.assign(new Error(msg), { code }); }
+    };
+
+    expect(() => filterCapResultByScope({
+      srv: { name: 'saps4hana.mm.PurchaseOrderService' },
+      req,
+      result: [{ $count: 42 }]
+    })).toThrow(/Count query is not allowed/);
+
+    // Entity without declared scope dimensions (e.g. value help) still allows /$count
+    const vhTarget = { name: 'CurrencyVH', elements: { Currency: {}, Description: {} } };
+    expect(filterCapResultByScope({
+      srv: { name: 'saps4hana.mm.PurchaseOrderService' },
+      req: { ...req, target: vhTarget },
+      result: [{ $count: 5 }]
+    })).toEqual([{ $count: 5 }]);
+
+    // Admin is unrestricted
+    const adminUser = new cds.User({ id: 'admin_user', roles: ['Admin'] });
+    expect(filterCapResultByScope({
+      srv: { name: 'saps4hana.mm.PurchaseOrderService' },
+      req: { ...req, user: adminUser },
+      result: [{ $count: 42 }]
+    })).toEqual([{ $count: 42 }]);
+  });
 });

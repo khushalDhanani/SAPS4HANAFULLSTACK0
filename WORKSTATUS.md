@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM H6 `/$count` fail-closed & per-module scope docs (`2026-12-15 15:25 IST`) — PASS (unit/integration/lint/diff-check PASS):** `filterCapResultByScope` in `srv/auth/authorization/capEnforcer.js` now rejects scalar `/$count` responses with `403` for non-`Admin` callers when the entity's declared fields include a restricted org dimension; documented the per-module `_lacksLocationScope` and `/$count` rules in `docs/architecture/sign-in-and-roles.md`; marked `H6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (High: 3 open / 5 closed).
 - **EGM H6 (`2026-12-15 15:20 IST`) — PARTIAL (Jest and browser suites pass; committed in `fd2483a0`):** a role without any plant or warehouse limit is refused instead of unrestricted. `/$count` still counts rows outside the limits.
 - **EGM step 2, repository part (`2026-12-15 15:15 IST`) — PARTIAL (tests pass; committed in `fd2483a0`):** M8, M9 and H7 fixed. Open: H6 (owner decision), H4, H5, N1, N4, N5 (SAP Basis / IT / server).
 - **E2E A11y & Performance baselines (`2026-12-15 15:10 IST`) — PASS (`2/2` suites, `22/22` routes):** Refreshed `test/e2e/a11y/baseline.json` and `test/e2e/performance/baseline.json` via `E2E_UPDATE_BASELINE=1` to include the 5 parameterless routes (`createMaintenanceOrder`, `maintenanceNotifications`, `createMaintenanceNotification`, `installedEquipment`, `roleRights`), then verified clean `LOCAL_DEV_PASSWORD=e2e-temp-pass-123 node test/e2e/runAllE2E.js --only=a11y,performance` → `Total: 2 | Passed: 2 | Failed: 0` (`Accessibility (axe-core)` 22/22 routes in 38.4s, `Screen performance baseline` 22/22 routes in 91.4s). Temporary dev server stopped after verification.
@@ -226,6 +227,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9` are `fixed`. Remaining Step 2 items require external/owner input: `H4`/`N1` (SAP Basis removes `SAP_ALL` from connection user or confirms via READ-ONLY SAP check + owner names risk owner), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill), `N4` (check what SAPSERVER runs per section 2 of `docs/deployment/sapserver-update-checklist.md`). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
 - **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
 - **EGM step 2 (`2026-12-15 15:15 IST`):** SAP Basis: remove `SAP_ALL` from the connection user. IT: off-server copy of the backups.
 - **EGM step 1 (`2026-12-15 15:09 IST`):** confirm the CI result of `b4d0c87d`; then step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Owner to decide: keep or remove the four-eyes rule for drawings (added in `92b1e810`, declined earlier by the owner).
@@ -339,6 +341,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 15:25 IST — EGM step 2 (H6 `/$count` fail-closed & per-module scope docs) — PASS
+
+- **REQUEST / SCOPE:** User asked for `Next` (Step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`). Verified `H7`, `M8`, and `M9` were already `fixed` (`fd2483a0`), and completed the remaining `H6` `/$count` fail-closed fix and per-module documentation. No SAP calls.
+- **CHANGED:**
+  - `srv/auth/authorization/capEnforcer.js`: in `filterCapResultByScope`, when `result` is `[{ $count }]` and `_declaredDimensions(scopedByDim, _declaredNames(elements), serviceName)` is non-empty, fail closed with `_rejectCapOrExpress(req, null, 403, 'Count query is not allowed on scope-restricted entities without an SAP-side filter')` instead of returning an unfiltered count.
+  - `docs/architecture/sign-in-and-roles.md`: documented the per-module `_lacksLocationScope` rules (`MM`, `SD`, `LE`, `WM`, `PM`, unscoped services) and the `/$count` 403 rule.
+  - `test/unit/auth/authorization/capEnforcer.test.js`: added unit test for `/$count` rejection on scope-restricted entities vs unscoped entities and `Admin`.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `H6` as `fixed` and updated High counts (`3` open, `5` closed).
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/authorization/capEnforcer.test.js`.
+- **EXECUTED:**
+  - `npx jest test/unit/auth/authorization/capEnforcer.test.js test/unit/auth/authorization/rowScopeFilter.test.js test/unit/auth/authorization/perRoleScope.test.js test/unit/common/productionGuard.test.js test/unit/common/runtimeMode.test.js test/unit/tools/dockerConfig.test.js --runInBand --silent` → `6 passed, 6 total` (`114 passed, 114 total`).
+  - `npx jest test/integration/authorization/userWiseDbEnforcement.test.js --silent` → `1 passed, 1 total` (`9 passed, 9 total`).
+  - `npx eslint srv/auth/authorization/capEnforcer.js test/unit/auth/authorization/capEnforcer.test.js && git diff --check` → exit 0, clean.
 
 ### 2026-12-15 15:20 IST — EGM H6: a role without plant or warehouse limits is refused — PARTIAL (committed in `fd2483a0`; server not checked)
 

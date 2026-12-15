@@ -14,7 +14,7 @@
 | Severity | Total | Open | Closed |
 |---|---|---|---|
 | Critical | 0 | 0 | 0 |
-| High | 8 | 4 | 4 |
+| High | 8 | 3 | 5 |
 | Medium | 12 | 10 | 2 |
 | Low | 6 | 6 | 0 |
 | CI tests (T1) | 1 | 0 | 1 |
@@ -29,7 +29,7 @@
 | H3 | Not in any EGM document | `DmsDocumentAdapter.js` ignores the commit RETURN and starts a second create for any error outside its timeout list, also after the commit started. **Checked** | Duplicate drawing documents in SAP | Never retry after the commit starts; check the commit RETURN; keep the document number | fixed | `b4d0c87d` |
 | H4 | `ARCHITECTURE.md` §6, §7 | The SAP connection user had `SAP_ALL` on 2026-12-08 (`docs/audits/f24-connection-user-minimum-role-2026-12-08.md`). Missing from the risk list. **Checked** in the audit; current state unknown | Whoever gets the server's `.env` has full SAP access | SAP Basis removes it; add the risk with an owner | open | |
 | H5 | ADR-0002, backup | `backup.sh` writes to the server's own disk and deletes after 14 days; no off-server copy, owner, recovery target or failure alert is defined. **Checked** | One disk failure can lose the database and every backup | Off-server copy, owner, recovery target, failure alert, restore drill | open | |
-| H6 | `ARCHITECTURE.md` §6.3; ADR-0002 "fails closed" | `capEnforcer.js` treats a dimension without scope rows as unrestricted, and `/$count` includes out-of-scope rows. **Checked** | A missing setup row shows all plants. SAP's own checks still apply to calls made as the user | Deny or report a scoped role without rows; document the rule per module. **Part done:** a role without any plant or warehouse row is refused and the rule is documented (`fd2483a0`). **Left:** `/$count` | open | |
+| H6 | `ARCHITECTURE.md` §6.3; ADR-0002 "fails closed" | `capEnforcer.js` treats a dimension without scope rows as unrestricted, and `/$count` includes out-of-scope rows. **Checked** | A missing setup row shows all plants. SAP's own checks still apply to calls made as the user | Deny or report a scoped role without rows; document the rule per module. **Part done:** a role without any plant or warehouse row is refused and the rule is documented (`fd2483a0`); `/$count` now fails closed (`403`) on scope-restricted entities (`capEnforcer.js`, `sign-in-and-roles.md`) | fixed | `fd2483a0` + current |
 | H7 | `ARCHITECTURE.md` §6.2; ADR-0005; `docs/runbooks/rollback-and-reconciliation.md` | Operating guides contradict the self-hosted decision: `sign-in-and-roles.md` and `sap-user-role-sync.md` say production is BTP; `docs/DOCKER.md` says to use `NODE_ENV=development`; the rollback runbook is for Cloud Foundry. **Checked** | Wrong steps in an incident, or an insecure setup | Correct or remove them (`test/unit/tools/dockerConfig.test.js` reads `docs/DOCKER.md`) | fixed | `fd2483a0` |
 | H8 | `docs/label/zquar-4x6-same-label.md`, layout, barcode, rules | It describes a label the app does not print by default. The default "vertical" layout fits 10 characters at the minimum bar width (0.375 mm) at 203 dpi; 11 are refused. The document says long values are cut with "…"; the code refuses the label. **Checked**, widths calculated | Barcodes may scan poorly; one long storage unit stops the whole PDF | Decide the barcode size, do a print and scan test, rewrite the document from the layout code | open | |
 
