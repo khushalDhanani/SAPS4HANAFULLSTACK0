@@ -245,14 +245,11 @@ class SapAuthorizationReader {
           getSorted: true,
           retryDelays: this._retryDelays
         }),
-        readPagedTable(this._rfc, {
-          table: 'USER_ADDR',
-          fields: ['BNAME', 'NAME_TEXTC'],
-          where,
-          pageSize: this._pageSize,
-          getSorted: true,
-          retryDelays: this._retryDelays
-        }).catch((err) => {
+        // One unpaged read: USER_ADDR is a view, so SAP refuses GET_SORTED on it, and ROWSKIPS needs GET_SORTED.
+        withRetries(
+          () => this._rfc.readTable('USER_ADDR', ['BNAME', 'NAME_TEXTC'], where, 0, 0, false, { allowSystemCredentials: true }),
+          { retryDelays: this._retryDelays }
+        ).catch((err) => {
           LOG.warn('USER_ADDR read failed; continuing without full names:', err.message);
           return [];
         }),

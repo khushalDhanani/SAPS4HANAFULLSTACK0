@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Full names in the SAP user sync (`2026-12-15 11:31 IST`) — PARTIAL; not committed, not in local Docker:** the fixed reader returns names from SAP without the `USER_ADDR` error.
+- **`CREATETONOTIF` proven in SAP (`2026-12-15 11:28 IST`) — PASS for the link:** order `4000056428`, created by the user in the app, is linked to notification `10050929` in both directions.
 - **Order from notification uses `CREATETONOTIF` (`2026-12-15 11:26 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers only; the link is not yet proven in SAP.
 - **CI passed on `9ed8443c`; local Docker rebuilt (`2026-12-15 11:17 IST`) — PARTIAL, signed-in check and live SAP proof pending:** both containers are healthy and include `bf2bbe62`.
 - **Maintenance order changes report unconfirmed saves (`2026-12-15 11:02 IST`) — PARTIAL; committed, not in local Docker:** fixed and tested with simulated SAP answers; no live SAP proof.
@@ -197,7 +199,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Order/notification link (`2026-12-15 11:26 IST`):** rebuild local Docker; then one real test order from a notification (needs the user's written go), and read AFIH-QMNUM / QMEL-AUFNR back. Order `4000056427` and notification `10050929` stay unlinked in SAP: the SAP maintenance team decides. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
+- **User sync names (`2026-12-15 11:31 IST`):** commit, rebuild the local backend, then confirm the warning is gone after a sign-in.
+- **Order/notification link (`2026-12-15 11:28 IST`):** both commits are pushed (by the user). Order `4000056427` is an unlinked duplicate of `4000056428` for the same job: the user / SAP maintenance team decides how to close it in SAP. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
 - **Maintenance orders (`2026-12-15 11:17 IST`):** sign in on port 5100 and check the order, inquiry and label screens; then push `bf2bbe62`.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
 - **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
@@ -300,6 +303,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 11:31 IST — Read full names from the view USER_ADDR in one call — PARTIAL (not deployed)
+
+- **REQUEST / SCOPE:** user: "Fix this issues" (the `USER_ADDR` warning and the duplicate order). The duplicate order `4000056427` is a change in SAP and was not touched.
+- **ROOT CAUSE (reproduced, SAP READ-ONLY):** `SapAuthorizationReader.readAllUsersViaRfc` read `USER_ADDR` with GET_SORTED; it is a view and SAP fails on ORDER BY PRIMARY KEY. Paging without sorting is refused too (ROWSKIPS requires GET_SORTED).
+- **CHANGED:** `srv/integration/s4hana/admin/SapAuthorizationReader.js` reads `USER_ADDR` in one unpaged call, as `UserTableReader.readFullNames` does; retries and the fallback without names are kept.
+- **TEST DECISION:** TEST ADDED — `test/unit/integration/sapAuthorizationReader.test.js` (fails without the fix).
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 346/346 suites, 4518 passed, 13 skipped; ESLint clean. Fixed reader against SAP (READ-ONLY): 282 users, 214 with a full name different from the user ID, 0 `USER_ADDR` warnings.
+- **NOT VERIFIED:** a full sync in the running app. **ASSUMPTIONS:** none.
+
+### 2026-12-15 11:28 IST — Live proof of the order/notification link — PASS (link only)
+
+- **REQUEST / SCOPE:** user rebuilt-and-tested flow: local Docker rebuilt 11:27 IST with `a57e0160` (rollback tag `before-notif-link`); the user created the order in the app.
+- **EVIDENCE (SAP READ-ONLY, RFC_READ_TABLE, connection user):** order `4000056428` (ZBDN, created 11:28:22, CRTD, operation 0010): AFIH-QMNUM = `10050929`; QMEL-AUFNR = `4000056428`; notification status changed from OSNO to NOPR ORAS. Order `4000056427` (created 11:19:52, before the fix) still has no notification and the same text, equipment and plant.
+- **NOT VERIFIED:** what the app displayed after the create; TECO of a linked order. **ASSUMPTIONS:** none.
 
 ### 2026-12-15 11:26 IST — Create a maintenance order for a notification with CREATETONOTIF — PARTIAL (no live proof)
 
