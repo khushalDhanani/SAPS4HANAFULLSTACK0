@@ -41,7 +41,10 @@ The app database is a permanent, required part of the application (user decision
     changes neither.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
-- Local development and the self-hosted Docker stack use SQLite (`db.sqlite`; tests use `:memory:`).
+- **Where the database lives:** the self-hosted Docker stack, the production target since
+  [ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md), uses SQLite (`/home/node/data/db.sqlite`, mounted from `data/` on the
+  host). That file now holds the authorization store, so losing it locks every user out: it must be backed up
+  ([`docker.md`](../deployment/docker.md)). Local development also uses SQLite, tests use `:memory:`. The HANA HDI container belongs to the frozen BTP setup.
 
 ## Alternatives
 - **Authorization from live SAP PFCG data and XSUAA only, with no local store:** not chosen because it cannot express
@@ -49,4 +52,4 @@ The app database is a permanent, required part of the application (user decision
 - **Storing the app's data in SAP custom (Z) tables:** the reason it was not chosen is not recorded.
 
 ## Open items (not decided here)
-- None.
+- Why SAP custom (Z) tables were not chosen (see Alternatives): the repository owner to supply the reason.

@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`) — PARTIAL; not committed, not in local Docker:** The list button, the detail-page button and the dashboard tile are hidden, because no inquiry type is proven to be creatable from the app. The route and the service still exist.
+- **Architecture documents aligned with ADR-0005 (`2026-12-15 10:43 IST`) — docs only, not committed:** `ARCHITECTURE.md`, ADR-0002 and the Goods Receipt cleanup plan now state that self-hosted Docker with SQLite is the production target and BTP is frozen.
+- **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`) — PARTIAL; committed by the user as `b7d5d003`, in local Docker since 10:42 IST, signed-in check pending:** The list button, the detail-page button and the dashboard tile are hidden, because no inquiry type is proven to be creatable from the app. The route and the service still exist.
 - **Sales inquiry: no ZIN default (`2026-12-15 10:36 IST`) — PARTIAL; committed by the user as `25c903ee`, in local Docker since 10:38 IST, signed-in check pending:** The create screen starts without an inquiry type, and the notice no longer says to finish fields in SAP after creation. Creating an inquiry from the app is still unproven for any type.
 - **Quarantine label: warn when SAP data could not be read (`2026-12-15 10:29 IST`) — PARTIAL; committed by the user as `b5e88c46`; local backend (10:33 IST) and approuter (10:34 IST) rebuilt, signed-in check pending:** Failed MKPF/QALS reads were hidden and the label printed as if complete. The label is still drawn, the screen now names the document and fields, and printing from the list asks first. Label dates checked against SAP (READ-ONLY): correct, no code change.
 - **SAP RFC pool connection leak (`2026-12-15 10:17 IST`) — PARTIAL; fixed in code, running backend still has the old image:** Failed pooled connections were never returned and every `RfcClient` opened its own pool. Both fixed in `RfcClient.js`. Real-SAP comparison (READ-ONLY): old code 48 open connections after 12 clients, new code 3. Browser login with the pool on: about 9.0 s (2026-12-15 10:04 IST, before this fix).
@@ -189,7 +190,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** review and commit; rebuild the local approuter and backend. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
+- **Architecture documents (`2026-12-15 10:43 IST`):** review and commit. Not done, separate findings: `ARCHITECTURE.md` sections 4 and 7 and ADR-0002 do not mention the `TransactionAttempt` table (PO duplicate protection, `28f8b6df`); `README.md` still describes BTP as the deployment; the owner's `AGENTS.md` amendment from ADR-0005 is pending; the read-only SQLite check on `/opt/sap` (cleanup plan step 1) is open.
+- **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** sign in on port 5100 and confirm the three controls are gone. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
 - **Sales inquiry (`2026-12-15 10:36 IST`):** open Create Sales Inquiry on port 5100 and check the empty type and the notice. Separate question: ZLIS creation was also refused as incomplete, so no inquiry type is proven to work from the app.
 - **Quarantine label (`2026-12-15 10:29 IST`):** sign in on port 5100 and open one document with 4x6 Labels (READ-ONLY). Batch data to check in SAP: 17 batches with a retest date after expiry (e.g. IN25000029), TS1C260006 (expiry only in classification), BFAL260002 (expiry only in the batch master, no date on the label).
 - **SAP RFC pool connection leak (`2026-12-15 10:17 IST`):** Rebuild and recreate the local `saps4hana-backend` (signs users out), sign in once, and check that open RFC connections stay flat over several SAP syncs. Keep the pool off on the server until then. Separate findings, not fixed: the `USER_ADDR` read fails at every sync (`ORDER BY PRIMARY KEY` rejected by SAP); four suites fail on the base commit too.
@@ -287,7 +289,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-15 10:41 IST — Hide the Create Sales Inquiry entry points — PARTIAL (not committed, not deployed)
+### 2026-12-15 10:43 IST — Align three architecture documents with ADR-0005 — docs only, not committed
+
+- **REQUEST / SCOPE:** user said "Next" to updating `ARCHITECTURE.md`, ADR-0002 and the Goods Receipt cleanup plan. No code changed.
+- **CHANGED:** `docs/architecture/ARCHITECTURE.md` (self-hosted topology first, BTP summarised as frozen; deployment, identity, roles, routes and credentials sections); `docs/decisions/ADR-0002-application-data-classes.md` (SQLite file is the production store and needs backup; Z-table reason listed as an open item); `docs/decisions/goods-receipt-database-cleanup-plan.md` (HANA steps apply only to an old BTP deployment).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/integration/goodsReceiptDecommissioned.test.js` covers the repository rules for the removed feature; documents have no other test.
+- **EXECUTED:** topology checked against `docker-compose.yml`, `srv/common/runtimeMode.js` and `sapRoleMapper.js`; relative links in the three documents resolve; `npx jest test/integration/goodsReceiptDecommissioned.test.js` (Tests: 17 passed, 17 total); `git diff --check` clean.
+- **NOT VERIFIED:** what is actually deployed on `/opt/sap` or BTP.
+- **ASSUMPTIONS:** none.
+- **NEXT:** user reviews and commits.
+
+### 2026-12-15 10:41 IST — Hide the Create Sales Inquiry entry points — PARTIAL (committed `b7d5d003`; local Docker only)
 
 - **REQUEST / SCOPE:** user: "yes, hide the Create Sales Inquiry button". All three entry points to the same screen are hidden; permissions, route and service unchanged.
 - **CHANGED:** `SalesInquiries.view.xml` (`btnCreateInquiry`), `SalesInquiryDetail.view.xml` (`btnCreateAnother`), `Dashboard.view.xml` (`tileSDCreateInquiry`): `visible="false"`. `docs/e2e-coverage-matrix.md` row updated.
@@ -295,7 +307,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **EXECUTED:** full `npx jest --silent` 339/343 suites, 4430 passed, 13 skipped, 4 failed, the same 4 suites as before. `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` both suites passed. UI5 lint and `git diff --check` clean.
 - **NOT VERIFIED:** the screens signed in on local Docker. Opening `#/sd/sales-inquiries/create` directly still works for users with a sales role.
 - **ASSUMPTIONS:** hiding covers the detail-page button and the dashboard tile as well as the list button.
-- **NEXT:** user reviews and commits, then rebuild the local containers.
+- **LOCAL DOCKER (10:42 IST):** backend and approuter rebuilt and recreated, both healthy; port 5100 serves all three views with the controls hidden. Rollback images: tag `before-inquiry-hidden` on both.
+- **NEXT:** user signs in and checks the screens.
 
 ### 2026-12-15 10:36 IST — Sales inquiry: remove the ZIN default and correct the notice — PARTIAL (committed `25c903ee`; local Docker only)
 

@@ -1,6 +1,6 @@
 # SAP S/4HANA Full-Stack Application Architecture
 
-Status: current description of the running system. Last updated 2026-12-11. Owner: repository owner.
+Status: current description of the running system. Last updated 2026-12-15. Owner: repository owner.
 Lists that already live in a tested or generated file are linked, not copied.
 
 ## 1. System Overview
@@ -12,46 +12,43 @@ Admin (users, SAP logs, roles and rights) and an AI assistant. Services per area
 
 S/4HANA is the system of record for business documents. CAP owns orchestration, authorization enforcement and
 application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-centric-integration-facade.md)
-(original façade decision) and [ADR-0002](../decisions/ADR-0002-application-data-classes.md) (application data, current).
+(original façade decision), [ADR-0002](../decisions/ADR-0002-application-data-classes.md) (application data, current) and
+[ADR-0005](../decisions/ADR-0005-self-hosted-production-btp-frozen.md) (production target).
 
 ---
 
 ## 2. Topology
 
+**Self-hosted Docker is the production target; SAP BTP is frozen**
+([ADR-0005](../decisions/ADR-0005-self-hosted-production-btp-frozen.md)). The running mode is decided in `srv/common/runtimeMode.js`.
+
 ```text
 ┌─────────────────────────────────────────────────────────────┐
-│                    End User Web Browser                     │
+│ End user web browser                                        │
 └──────────────────────────────┬──────────────────────────────┘
                                │ HTTPS
 ┌──────────────────────────────▼──────────────────────────────┐
-│  SAP BTP Cloud Foundry (or the self-hosted Docker stack)    │
-│                                                             │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │ Application Router (saps4hana-approuter)              │  │
-│  │ holds the user session; routes per app/router/xs-app  │  │
-│  └──────────────┬───────────────────────────┬────────────┘  │
-│                 │ /odata/v4/*, /health,     │ /*            │
-│                 │ /ai/chat/stream, lrep     │               │
-│  ┌──────────────▼───────────────┐  ┌────────▼────────────┐  │
-│  │ CAP service (saps4hana-srv)  │  │ HTML5 App Repo      │  │
-│  │ OData V4, authorization,     │  │ (saps4hana-fiori)   │  │
-│  │ validation, orchestration    │  └─────────────────────┘  │
-│  └───┬──────────────┬───────────┘                           │
-│      │              │ CDS                                   │
-│      │       ┌──────▼──────────────────────────┐            │
-│      │       │ App database: HANA HDI          │            │
-│      │       │ (saps4hana-db); SQLite locally  │            │
-│      │       │ and in Docker                   │            │
-│      │       └─────────────────────────────────┘            │
-└──────┼──────────────────────────────────────────────────────┘
-       │ Destination / Connectivity (Cloud Connector)
-       ├──────────────────────────┬───────────────────────────┐
-┌──────▼─────────────────┐ ┌──────▼─────────────────┐ ┌───────▼──────────────┐
-│ S/4HANA Gateway OData  │ │ S/4HANA RFC / BAPI     │ │ External AI provider │
-│ (per module, see       │ │ (node-rfc, SAP NW RFC  │ │ (SAP AI Core or      │
-│ service-map)           │ │ SDK)                   │ │ NVIDIA, AI_PROVIDER) │
-└────────────────────────┘ └────────────────────────┘ └──────────────────────┘
+│ TLS reverse proxy (compose profile tls)                     │
+└──────────────────────────────┬──────────────────────────────┘
+                               │ HTTP, host loopback / Docker network
+┌──────────────────────────────▼──────────────────────────────┐
+│ backend container (NODE_ENV=production, CDS_ENV=selfhosted) │
+│ - serves the UI5 app                                        │
+│ - CAP service: OData V4, SAP sign-in, authorization,        │
+│   validation, orchestration                                 │
+│ - app database: SQLite, data/db.sqlite on the host          │
+└──────┬──────────────────────────┬──────────────────────┬────┘
+       │ OData (HTTPS)            │ RFC / BAPI           │ HTTPS
+┌──────▼─────────────────┐ ┌──────▼──────────────┐ ┌─────▼────────────────┐
+│ S/4HANA Gateway        │ │ S/4HANA (node-rfc,  │ │ External AI provider │
+│ (per module, see       │ │ SAP NW RFC SDK      │ │ (SAP AI Core or      │
+│ service-map)           │ │ mounted from host)  │ │ NVIDIA, AI_PROVIDER) │
+└────────────────────────┘ └─────────────────────┘ └──────────────────────┘
 ```
+
+**BTP topology (frozen, kept for reference):** Application Router with XSUAA and the HTML5 repository in front of CAP, HANA HDI
+(`saps4hana-db`) as the app database, S/4 through Destination / Connectivity. It gets no new features and is not a
+supported production target. BTP has no SAP NW RFC SDK, which every RFC-based flow needs.
 
 ---
 
@@ -60,7 +57,7 @@ application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-ce
 | Layer | Path | Responsibility | Boundary |
 |---|---|---|---|
 | **Presentation** | `app/fiori-app/` | UI5 views, controllers, view models, client-side validation | Calls only CAP over HTTP/OData; no SAP calls, no credentials. |
-| **Routing** | `app/router/` | Approuter: login, user session, route dispatch | Forwards only to registered destinations and the HTML5 repository. |
+| **Routing (BTP only, frozen)** | `app/router/` | Approuter: login, user session, route dispatch | Forwards only to registered destinations and the HTML5 repository. |
 | **CAP service** | `srv/` | OData V4 services, authorization, validation, orchestration, error translation | Reaches S/4 only through `srv/integration/s4hana/`. |
 | **S/4 integration** | `srv/integration/s4hana/` | OData and RFC clients, adapters, payload mappings | The only place with S/4 technical communication (including the HTTP fallback of the SAP role sync, `admin/SapAuthorizationReader.js`). |
 | **Persistence** | `db/` | Application data only (section 4) | No business document is stored as a master copy. |
@@ -80,10 +77,13 @@ The database is a required runtime dependency: without it every authorization ch
 
 ## 5. Deployment
 
-[`mta.yaml`](../../mta.yaml) defines the modules (approuter, CAP service, UI5 build, HTML5 deployer, HDI deployer) and
+**Production target:** the self-hosted Docker stack, `docker-compose.yml` and the root `Dockerfile`; CAP profile `selfhosted` in
+`package.json`. Setup, TLS proxy and backups: [`docs/deployment/docker.md`](../deployment/docker.md). SAP RFC SDK and
+authorizations: [`docs/deployment/rfc-production-readiness.md`](../deployment/rfc-production-readiness.md).
+
+**BTP (frozen):** [`mta.yaml`](../../mta.yaml) defines the modules (approuter, CAP service, UI5 build, HTML5 deployer, HDI deployer) and
 the resources (XSUAA, Destination, Connectivity, HTML5 repository, HDI container `saps4hana-db`, plan `hdi-shared`).
-Environment values: `mta/extensions/<env>/`. Self-hosted Docker stack (SQLite): [`docs/deployment/docker.md`](../deployment/docker.md).
-RFC on Cloud Foundry needs the SAP NW RFC SDK: [`docs/deployment/rfc-production-readiness.md`](../deployment/rfc-production-readiness.md).
+Environment values: `mta/extensions/<env>/`.
 
 ---
 
@@ -93,27 +93,29 @@ RFC on Cloud Foundry needs the SAP NW RFC SDK: [`docs/deployment/rfc-production-
 
 | Runtime and path | Identity SAP sees | Evidence |
 |---|---|---|
-| Local or Docker, user request (OData and RFC) | The signed-in user's own SAP login. Without an SAP session the call is refused with 401; there is no fallback to a technical user. | `srv/integration/s4hana/SapRequestContext.js` (`resolveSapAuth`) |
-| BTP production, user request over OData | The user's JWT is forwarded to the Destination service. SAP sees the end user only if the destination uses `PrincipalPropagation`; the template does (`config/destinations/destination-service.json`), the BTP cutover is **not verified**. | `SapRequestContext.js`, `S4DestinationResolver.js` |
-| BTP production RFC; background jobs; SAP role sync; role derivation at sign-in | **The RFC destination's technical user.** The app's own authorization is then the only access control, and SAP change logs show the technical user. | `RfcClient.resolveConnectionParams` |
+| Self-hosted Docker or local, user request (OData and RFC) | The signed-in user's own SAP login. Without an SAP session the call is refused with 401; there is no fallback to a technical user. | `srv/integration/s4hana/SapRequestContext.js` (`resolveSapAuth`) |
+| Self-hosted Docker: background jobs, SAP role sync, role derivation at sign-in | **The SAP connection user** from the server's local settings. The app's own authorization is then the only access control, and SAP change logs show that user. | `RfcClient.connectionParams`, `allowSystemCredentials` |
+| BTP (frozen), user request over OData | The user's JWT is forwarded to the Destination service. SAP sees the end user only if the destination uses `PrincipalPropagation`; the template does (`config/destinations/destination-service.json`), the BTP cutover is **not verified**. | `SapRequestContext.js`, `S4DestinationResolver.js` |
+| BTP (frozen), RFC; background jobs; SAP role sync; role derivation at sign-in | **The RFC destination's technical user.** The app's own authorization is then the only access control, and SAP change logs show the technical user. | `RfcClient.resolveConnectionParams` |
 
 Sessions and caches are kept apart per user: `currentCacheScope` (`SapRequestContext.js`), tested by `test/unit/auth/sapSessionIsolation.test.js`.
 
 ### 6.2 Roles and authorization
 
-XSUAA issues the tokens (single-tenant, `tenant-mode: dedicated`); CAP enforces them with `@requires`, the database
-authorization store and row scope by `Plant` / `WarehouseNumber`. Roles are derived from SAP. Role list and rules:
+Self-hosted: users sign in with their SAP login and get a session cookie (`srv/auth/selfHostedAuth.js`); roles come from the app
+database (`APP_USER_ROLE_SOURCE` defaults to `database`). BTP (frozen): XSUAA issues the tokens (single-tenant,
+`tenant-mode: dedicated`). In both, CAP enforces roles with `@requires`, the database authorization store and row scope by `Plant` / `WarehouseNumber`. Roles are derived from SAP. Role list and rules:
 [`sign-in-and-roles.md`](sign-in-and-roles.md), [`sap-user-role-sync.md`](sap-user-role-sync.md), `xs-security.json`, `srv/auth/permissions.json`.
 
-### 6.3 Routes that differ from the default
+### 6.3 Approuter routes that differ from the default (BTP, frozen)
 
 In [`app/router/xs-app.json`](../../app/router/xs-app.json): `/health` needs no login, and `/sap/bc/lrep/*` has `csrfProtection: false`.
 Every other route requires XSUAA.
 
 ### 6.4 Credentials
 
-No credentials in the repository. Deployed systems take S/4 URLs and credentials from BTP Destination / Connectivity
-bindings; local development uses `.env.local`. Exception recorded in `AGENTS.md`: SMTP settings come from environment variables everywhere.
+No credentials in the repository. The self-hosted stack takes its S/4 settings from the server's `.env`, outside Git; local development uses
+`.env.local`. BTP (frozen) used Destination / Connectivity bindings. SMTP settings come from environment variables everywhere (`AGENTS.md`).
 
 ---
 

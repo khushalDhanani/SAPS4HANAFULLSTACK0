@@ -1,6 +1,6 @@
 # Goods Receipt — database cleanup plan
 
-Date: 2026-11-21, revised 2026-12-11. Status: **PLAN ONLY. Nothing in this document has been executed.**
+Date: 2026-11-21, revised 2026-12-11 and 2026-12-15. Status: **PLAN ONLY. Nothing in this document has been executed.**
 Approver for every step marked "approval": the repository owner. Record each approval and each result in `WORKSTATUS.md`.
 
 **Background.** Until 2026-11-21 the app guarded movement-101 goods receipts against double posting with the table of
@@ -11,7 +11,11 @@ in commit `08a5f958` (contained in `v1-RoleRightFix`, `main` and `development`).
 **Decision (repository owner, 2026-12-11): keep the table, accept the index drop.** Export any rows for audit. The
 table is not dropped by this plan; dropping it later is a separate, approved change (section 5).
 
-## 1. What the next deployment does
+**Scope since ADR-0005 (2026-12-11).** Self-hosted Docker with SQLite is the production target and BTP is frozen
+([ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md)). What is left to do is the SQLite check of environment 2. Section 1 and
+the HANA steps apply only if an old BTP deployment turns out to exist, or if BTP is ever used again.
+
+## 1. What the next HANA deployment would do (BTP, frozen)
 
 Verified by compiling the model before the removal (`301434dd`) and after it (`npx cds compile db --to hana`); not
 verified by a real deployment.
@@ -37,10 +41,10 @@ SQLite databases (local development, the self-hosted Docker stack) are never mig
 | # | Environment | Database | Known state |
 | --- | --- | --- | --- |
 | 1 | Local development | `db.sqlite` (project root) | Table present, 0 rows (copy read 2026-11-21) |
-| 2 | Self-hosted Docker (`/opt/sap`) | `data/db.sqlite` (SQLite; stack first set up 2026-11-23) | **UNKNOWN**: table exists only if the file was first created from an older branch |
-| 3 | BTP dev space | HANA HDI `saps4hana-db` | **UNKNOWN**: no record that `cf deploy` was ever run |
-| 4 | BTP test space | HANA HDI | **UNKNOWN** |
-| 5 | BTP prod space | HANA HDI | **UNKNOWN** |
+| 2 | Self-hosted Docker (`/opt/sap`), **production target** | `data/db.sqlite` (SQLite; stack first set up 2026-11-23) | **UNKNOWN**: table exists only if the file was first created from an older branch |
+| 3 | BTP dev space (frozen) | HANA HDI `saps4hana-db` | **UNKNOWN**: no record that `cf deploy` was ever run |
+| 4 | BTP test space (frozen) | HANA HDI | **UNKNOWN** |
+| 5 | BTP prod space (frozen) | HANA HDI | **UNKNOWN** |
 
 Stop rule: if any check below gives a result other than the expected one, stop in that environment, record the
 result in `WORKSTATUS.md`, tell the approver, and do not continue to the next environment until the approver decides.
