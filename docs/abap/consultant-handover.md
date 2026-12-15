@@ -63,7 +63,7 @@ Matched strictly by `MATNR`, `WERKS`, and $|\text{TO Time} - \text{MIGO Time}| \
   2. The earlier read stating `(VLTYP 001, VLPLA 01-01-01, NPPOS 0001045079)` was **WRONG**: `VLTYP` is `920` (not `001`); `VLPLA` is `TRANSFER` (not `01-01-01`, which was an artifact from a unit test mock `reservationMonitorRetry.test.js`); and `NPPOS` is blank `''` (`0001045079` is the quant number `VLQNR`/`NLQNR`, not the bin position).
 
 ### 2. Reconciliation of Completed App TOs vs LQUA Balance in 921/920
-Calculated from live `LTAP` (`NLTYP/VLTYP IN ('921', '920')`, `PQUIT = 'X'`, `BNAME = 'KHUSHAL'`) and `LQUA` (`CONFIRMED: read from LTAP/LQUA`):
+Calculated from live `LTAP` (`NLTYP/VLTYP IN ('921', '920')`, `PQUIT = 'X'`, `BNAME = 'SAP_USER_1'`) and `LQUA` (`CONFIRMED: read from LTAP/LQUA`):
 
 | Material | Total TOs IN (`921+920`) | Total TOs OUT (`921+920`) | Net $\Delta$ (`IN - OUT`) | Current `LQUA` Balance | Balance == Net? |
 | :--- | :--- | :--- | :--- | :--- | :--- |

@@ -80,7 +80,7 @@ must list the four properties on `EntityType Name="Header"`. Then in the applica
 
 ## Related SAP-side items (not application defects)
 
-- Transaction VA22 rejects user `KHUSHAL` with the custom message `ZSDM001/019`
+- Transaction VA22 rejects user `SAP_USER_1` with the custom message `ZSDM001/019`
   ("&1 Inquiry does not belongs to &2"). The user has no personnel number linked (infotype 0105), so
   it is never the inquiry's employee responsible (partner `ZE`). Please advise whether developers in
   DEV should be linked to a personnel number or exempted from this check.

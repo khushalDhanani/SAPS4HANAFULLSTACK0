@@ -69,7 +69,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 
 - **Zquar Label: INW. No from SAP MKPF Reference & Fallback (2026-10-30 IST) — PASS:** Resolved root cause of "INW. No is not coming": when user leaves "Label Text" input empty (or clicks row "4x6 Labels" on Goods Receipts list), `text` was `""`, resulting in blank `inwNo`. In SAP S/4HANA, inward document/reference is stored in `MKPF-XBLNR` (Reference / Vendor Delivery Challan / Inward Note) and `MKPF-LE_VBELN` / `MSEG-VBELN_IM` (Inbound Delivery number), with `MKPF-FRBNR` and `MKPF-BKTXT` as fallbacks. `QuarantineLabelAdapter.readLabelRows` now queries `MKPF` for `['USNAM', 'XBLNR', 'LE_VBELN', 'FRBNR', 'BKTXT']` and cascades: user override `Text` -> `MKPF.XBLNR` -> `MKPF.LE_VBELN` -> `MKPF.FRBNR` -> `MKPF.BKTXT` -> `MSEG.VBELN_IM` -> `""`. Populated both `InwardNo` and `Text` on `LabelRow`, declared `InwardNo : String(50);` in `service.cds`, updated `ZquarLabelRows.toLabels` to map `inwNo: r.InwardNo || r.Text || ""`, and updated UI i18n labels to `qlText=INW. No (Optional)` / `qlTextPlaceholder=Optional, defaults to SAP inward reference`. Verified live in browser with Chrome DevTools MCP against running CAP and live S/4HANA client 220: document `5000005753` -> `inwNo = "34567"`, document `5000005750` -> `inwNo = "0180000157"`, and custom user override `INW-CUSTOM-888` confirmed. All 147 Jest unit/integration tests and 7/7 Playwright browser E2E tests PASS; root ESLint & UI5 lint clean.
 
-- **Zquar Label: Material Code & SAP Prepared by (2026-10-29 IST) — PASS:** Replaced caption "Item Code" with "Material Code" in i18n properties (`zqItemCode` and `zqMaterialCode`). Resolved root cause of "Prepared by Coming wrong": previous session used `AuthService.getCurrentUserName()` which showed the current viewing user (`KHUSHAL` or `alice`), whereas the SAP document creator is `MKPF-USNAM`. `QuarantineLabelAdapter.readLabelRows` now reads `MKPF-USNAM` via RFC_READ_TABLE, adds `PreparedBy` to CAP `LabelRow`, and `ZquarLabelRows.toLabels` prioritizes the SAP row's `PreparedBy`. Verified live in browser with Chrome DevTools MCP against S/4HANA client 220 (`5000005753` -> `SAP_USER_12`, `5000005750` -> `SAP_USER_14`, caption `Material Code`). All 141 Jest unit/integration tests and 7/7 Playwright browser E2E tests PASS; root/UI5 lint clean.
+- **Zquar Label: Material Code & SAP Prepared by (2026-10-29 IST) — PASS:** Replaced caption "Item Code" with "Material Code" in i18n properties (`zqItemCode` and `zqMaterialCode`). Resolved root cause of "Prepared by Coming wrong": previous session used `AuthService.getCurrentUserName()` which showed the current viewing user (`SAP_USER_1` or `alice`), whereas the SAP document creator is `MKPF-USNAM`. `QuarantineLabelAdapter.readLabelRows` now reads `MKPF-USNAM` via RFC_READ_TABLE, adds `PreparedBy` to CAP `LabelRow`, and `ZquarLabelRows.toLabels` prioritizes the SAP row's `PreparedBy`. Verified live in browser with Chrome DevTools MCP against S/4HANA client 220 (`5000005753` -> `SAP_USER_12`, `5000005750` -> `SAP_USER_14`, caption `Material Code`). All 141 Jest unit/integration tests and 7/7 Playwright browser E2E tests PASS; root/UI5 lint clean.
 
 - **P-3 CI browser E2E: `browser-e2e` job in GitHub Actions (2026-10-29 18:05 IST) — PARTIAL, uncommitted:** manual-dispatch job runs the full 23-suite `npm run test:e2e` against a CAP server bound to the `dev-sandbox` secrets, after the P-2 RFC preflight, and uploads summary, traces/screenshots and the server log as `browser-e2e-evidence`. Every step command verified locally; the job itself is NOT run (needs a runner with SAP network + SAP NW RFC SDK and two new secrets). See Changes Log.
 
@@ -83,7 +83,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 
 - **Full E2E scan, browser + Tier C dry-run (2026-10-29 17:04 IST) — PARTIAL, no code change:** `npm run test:e2e` on :4004: 21/23 PASS; both `verifyActionFailures` shards FAIL (Mac slept 16:49–16:51 IST mid-run: `ERR_NETWORK_IO_SUSPENDED`, stalled Orders Due reads; HU unpack 400 case picked an HU with nothing to unpack). `npm run test:e2e:sap` dry-run: 13 PASS, HU stock transfer FAIL (storage-type rules 1120/W01 not configured), Orders Due PARTIAL (PGI/billing skipped). Runner `closeBrowser` change verified: 0 leftover Chromium. See Changes Log.
 
-- **SAP S/4HANA Live Connectivity & Credentials Verified (2026-10-29 IST) — PASS:** Verified SAP credentials for user `KHUSHAL` against S/4HANA (`DS4` Client 220). Direct READ-ONLY OData probes return HTTP 200 OK (`MM_PUR_PO_MAINT_V2_SRV`, `API_MATERIAL_DOCUMENT_SRV`), and RFC connectivity test (`tools/check-service-connectivity.js`) returns `HEALTHY` (connected to Client 220). Configured `.env.local` with verified credentials. Previous 401 logon blockers are RESOLVED.
+- **SAP S/4HANA Live Connectivity & Credentials Verified (2026-10-29 IST) — PASS:** Verified SAP credentials for user `SAP_USER_1` against S/4HANA (`DS4` Client 220). Direct READ-ONLY OData probes return HTTP 200 OK (`MM_PUR_PO_MAINT_V2_SRV`, `API_MATERIAL_DOCUMENT_SRV`), and RFC connectivity test (`tools/check-service-connectivity.js`) returns `HEALTHY` (connected to Client 220). Configured `.env.local` with verified credentials. Previous 401 logon blockers are RESOLVED.
 
 - **Local Development Authentication & .env.local Configuration Hardening (2026-10-29 IST) — VERIFIED:** Added `PORT=4004`, `NODE_ENV=development`, and `LOCAL_DEV_PASSWORD=init` to `.env.local`, and ensured `S4_DESTINATION_URL=http://sap-host.invalid:8000` is well-formed. Resolved the local mock login blockage ("Local mock users are disabled: set LOCAL_DEV_PASSWORD to enable them") across `alice`, `bob`, and `khushal`. Auth unit suites (3 suites / 39 tests) and AuthAdapter/Login controller (2 suites / 21 tests) PASS (60/60 total).
 
@@ -441,12 +441,12 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
   - Execution Sequence & Direct SAP Evidence:
     1. **Movement 201 (Goods Issue to Cost Center `1011201301`):**
        - Step 1 (Reservation & TR): `POST /odata/v4/reservation-entry/createReservationEntry` for Material `8000009754` (qty 1 NOS, Plant 1120, SLoc HS01, CostCenter 1011201301). Generated SAP Reservation `0000533316` / Item `0001` and Transfer Requirement `0001000904`.
-         - RFC Read-back `RKPF`: `{ RSNUM: '0000533316', BWART: '201', KOSTL: '1011201301', USNAM: 'KHUSHAL', RSDAT: '20261024' }`
+         - RFC Read-back `RKPF`: `{ RSNUM: '0000533316', BWART: '201', KOSTL: '1011201301', USNAM: 'SAP_USER_1', RSDAT: '20261024' }`
          - RFC Read-back `RESB`: `{ RSNUM: '0000533316', RSPOS: '0001', MATNR: '000000008000009754', WERKS: '1120', LGORT: 'HS01', BDMNG: '1.000', ENMNG: '0.000', KZEAR: '' }`
          - RFC Read-back `LTBK`: `{ LGNUM: 'W01', TBNUM: '0001000904', BWLVS: '201', BETYP: 'K', BENUM: '1011201301', RSNUM: '0000533316', STATU: '' }`
          - RFC Read-back `LTBP`: `{ LGNUM: 'W01', TBNUM: '0001000904', TBPOS: '0001', MATNR: '000000008000009754', MENGA: '1.000' }`
        - Step 2 (TO Create & Confirm): `POST /odata/v4/tr-to/createTOFromTR` with `lgnum: 'W01'`, `tbnum: '0001000904'`, `autoConfirm: true`, and `serials: ['ABS1234567']`. Generated and confirmed Transfer Order `0001037381`.
-         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037381', BWLVS: '201', TBNUM: '0001000904', KQUIT: 'X', BNAME: 'KHUSHAL', BDATU: '20261024' }`
+         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037381', BWLVS: '201', TBNUM: '0001000904', KQUIT: 'X', BNAME: 'SAP_USER_1', BDATU: '20261024' }`
          - RFC Read-back `LTAP`: `{ LGNUM: 'W01', TANUM: '0001037381', TAPOS: '0001', MATNR: '000000008000009754', VLTYP: '911', VLPLA: '1011103003', NLTYP: '911', NLPLA: '1011201301', PQUIT: 'X', NSOLA: '1.000' }`
        - Step 3 (Goods Issue / MIGO): `POST /odata/v4/reservation-entry/postMigoGoodsMovement` with Reservation `0000533316/0001` and serial `ABS1234567`. Generated Material Document `4900050304` / Year `2026`.
          - RFC Read-back `MATDOC`: `{ MBLNR: '4900050304', MJAHR: '2026', ZEILE: '0001', BWART: '201', MATNR: '000000008000009754', WERKS: '1120', LGORT: 'HS01', MENGE: '1.000', MEINS: 'NOS', KOSTL: '1011201301' }`
@@ -454,19 +454,19 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
          - RFC Read-back `LQUA`: Quant position consumed and cleared at `911/1011201301`.
     2. **Movement 241 (Goods Issue to Asset `000000400001` / `0000`):**
        - Step 1 (Reservation & TR): `POST /odata/v4/reservation-entry/createReservationEntry` for Material `8900000004` (qty 1 KG, Batch `INJW260001`, Plant 1120, SLoc CS01, AssetNo `400001`, SubNumber `0000`). Generated SAP Reservation `0000533317` / Item `0001` and Transfer Requirement `0001000906`.
-         - RFC Read-back `RKPF`: `{ RSNUM: '0000533317', BWART: '241', USNAM: 'KHUSHAL', RSDAT: '20261024' }`
+         - RFC Read-back `RKPF`: `{ RSNUM: '0000533317', BWART: '241', USNAM: 'SAP_USER_1', RSDAT: '20261024' }`
          - RFC Read-back `RESB`: `{ RSNUM: '0000533317', RSPOS: '0001', MATNR: '000000008900000004', WERKS: '1120', LGORT: 'CS01', CHARG: 'INJW260001', BDMNG: '1.000', ANLN1: '000000400001', ANLN2: '0000' }`
          - RFC Read-back `LTBK`: `{ LGNUM: 'W01', TBNUM: '0001000906', BWLVS: '241', BETYP: 'A', BENUM: '0000400001', RSNUM: '0000533317' }`
          - RFC Read-back `LTBP`: `{ LGNUM: 'W01', TBNUM: '0001000906', TBPOS: '0001', MATNR: '000000008900000004', CHARG: 'INJW260001', MENGA: '1.000' }`
        - Step 2 (TO Create & Confirm): `POST /odata/v4/tr-to/createTOFromTR` with `lgnum: 'W01'`, `tbnum: '0001000906'`, `batch: 'INJW260001'`, `autoConfirm: true`. Generated and confirmed Transfer Order `0001037382`.
-         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037382', BWLVS: '241', TBNUM: '0001000906', KQUIT: 'X', BNAME: 'KHUSHAL' }`
+         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037382', BWLVS: '241', TBNUM: '0001000906', KQUIT: 'X', BNAME: 'SAP_USER_1' }`
          - RFC Read-back `LTAP`: `{ LGNUM: 'W01', TANUM: '0001037382', TAPOS: '0001', MATNR: '000000008900000004', CHARG: 'INJW260001', VLTYP: '912', VLPLA: '0000400001', NLTYP: '912', NLPLA: '0000400001', PQUIT: 'X', NSOLA: '1.000' }`
        - Step 3 (Goods Issue / MIGO): `POST /odata/v4/reservation-entry/postMigoGoodsMovement` with Reservation `0000533317/0001` and Batch `INJW260001`. Generated Material Document `4900050305` / Year `2026`.
          - RFC Read-back `MATDOC`: `{ MBLNR: '4900050305', MJAHR: '2026', ZEILE: '0001', BWART: '241', MATNR: '000000008900000004', WERKS: '1120', LGORT: 'CS01', CHARG: 'INJW260001', MENGE: '1.000', MEINS: 'KG', ANLN1: '000000400001', ANLN2: '0000' }`
          - RFC Read-back `RESB`: `{ RSNUM: '0000533317', RSPOS: '0001', ENMNG: '1.000', KZEAR: 'X' }` (Confirmed withdrawn quantity updated and final issue flag persisted in SAP).
     3. **Movement 311 (Storage Location Transfer 1120/CS01 -> 1120/HS01):**
        - Step 1 (Reservation & TR): `POST /odata/v4/reservation-entry/createReservationEntry` for Material `8900000004` (qty 2 KG, Batch `INJW260001`, Plant 1120, SLoc CS01, ReceivingSLoc HS01). Generated SAP Reservation `0000533318` / Item `0001` and Transfer Requirement `0001000908`.
-         - RFC Read-back `RKPF`: `{ RSNUM: '0000533318', BWART: '311', USNAM: 'KHUSHAL', RSDAT: '20261024' }`
+         - RFC Read-back `RKPF`: `{ RSNUM: '0000533318', BWART: '311', USNAM: 'SAP_USER_1', RSDAT: '20261024' }`
          - RFC Read-back `RESB`: `{ RSNUM: '0000533318', RSPOS: '0001', MATNR: '000000008900000004', WERKS: '1120', LGORT: 'CS01', UMLGO: 'HS01', CHARG: 'INJW260001', BDMNG: '2.000' }`
          - RFC Read-back `LTBK`: `{ LGNUM: 'W01', TBNUM: '0001000908', BWLVS: '311', BETYP: 'L', RSNUM: '0000533318' }`
          - RFC Read-back `LTBP`: `{ LGNUM: 'W01', TBNUM: '0001000908', TBPOS: '0001', MATNR: '000000008900000004', CHARG: 'INJW260001', MENGA: '2.000' }`
@@ -480,12 +480,12 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
          - Inventory conservation verified across storage locations in SAP DDIC!
     4. **Movement 301 (Plant-to-Plant Transfer Posting 1120/CS01 -> 1110/CS01):**
        - Step 1 (Reservation & TR): `POST /odata/v4/reservation-entry/createReservationEntry` for Material `8900000004` (qty 1 KG, Batch `INJW260001`, IssuingPlant 1120, SLoc CS01, ReceivingPlant 1110, ReceivingSLoc CS01). Generated SAP Reservation `0000533320` / Item `0001` and Transfer Requirement `0001000910`.
-         - RFC Read-back `RKPF`: `{ RSNUM: '0000533320', BWART: '301', USNAM: 'KHUSHAL', RSDAT: '20261024' }`
+         - RFC Read-back `RKPF`: `{ RSNUM: '0000533320', BWART: '301', USNAM: 'SAP_USER_1', RSDAT: '20261024' }`
          - RFC Read-back `RESB`: `{ RSNUM: '0000533320', RSPOS: '0001', MATNR: '000000008900000004', WERKS: '1120', LGORT: 'CS01', UMWRK: '1110', UMLGO: 'CS01', CHARG: 'INJW260001', BDMNG: '1.000' }`
          - RFC Read-back `LTBK`: `{ LGNUM: 'W01', TBNUM: '0001000910', BWLVS: '301', BETYP: 'U', BENUM: '1110', RSNUM: '0000533320' }`
          - RFC Read-back `LTBP`: `{ LGNUM: 'W01', TBNUM: '0001000910', TBPOS: '0001', MATNR: '000000008900000004', CHARG: 'INJW260001', MENGA: '1.000' }`
        - Step 2 (TO Create & Confirm): `POST /odata/v4/tr-to/createTOFromTR` with `lgnum: 'W01'`, `tbnum: '0001000910'`, `batch: 'INJW260001'`, `autoConfirm: true`. Generated and confirmed Transfer Order `0001037383`.
-         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037383', BWLVS: '301', TBNUM: '0001000910', KQUIT: 'X', BNAME: 'KHUSHAL' }`
+         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037383', BWLVS: '301', TBNUM: '0001000910', KQUIT: 'X', BNAME: 'SAP_USER_1' }`
          - RFC Read-back `LTAP`: `{ LGNUM: 'W01', TANUM: '0001037383', TAPOS: '0001', MATNR: '000000008900000004', CHARG: 'INJW260001', VLTYP: '920', VLPLA: 'TRANSFER', NLTYP: '920', NLPLA: 'TRANSFER', PQUIT: 'X', NSOLA: '1.000' }`
        - Step 3 (Goods Issue / Transfer Posting 301): `POST /odata/v4/reservation-entry/postMigoGoodsMovement` with Reservation `0000533320/0001`. Generated Material Document `4900050307` / Year `2026`.
          - RFC Read-back `MATDOC` (Dual-Line Cross-Plant Posting):
@@ -500,7 +500,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
          - RFC Read-back `LTBK`: `{ LGNUM: 'W01', TBNUM: '0001000912', BWLVS: '261', BETYP: 'F', BENUM: '0001002790', STATU: '' }`
          - RFC Read-back `LTBP`: `{ LGNUM: 'W01', TBNUM: '0001000912', TBPOS: '0001', MATNR: '000000008900000004', CHARG: 'IN26001170', MENGA: '1.000' }`
        - Step 2 (TO Create & Confirm): `POST /odata/v4/tr-to/createTOFromTR` with `lgnum: 'W01'`, `tbnum: '0001000912'`, `batch: 'IN26001170'`, `autoConfirm: true`. Generated and confirmed Transfer Order `0001037384`.
-         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037384', BWLVS: '261', TBNUM: '0001000912', KQUIT: 'X', BNAME: 'KHUSHAL' }`
+         - RFC Read-back `LTAK`: `{ LGNUM: 'W01', TANUM: '0001037384', BWLVS: '261', TBNUM: '0001000912', KQUIT: 'X', BNAME: 'SAP_USER_1' }`
          - RFC Read-back `LTAP`: `{ LGNUM: 'W01', TANUM: '0001037384', TAPOS: '0001', MATNR: '000000008900000004', CHARG: 'IN26001170', VLTYP: '914', VLPLA: '0001002790', NLTYP: '914', NLPLA: '0001002790', PQUIT: 'X', NSOLA: '1.000' }`
        - Step 3 (Goods Issue to Order): Posted Goods Issue via `Mvt261Service` / `ReservationEntryService` for Process Order `1002790` and Material `8900000004` (Batch `IN26001170`). Generated Material Document `4900050240` / Year `2026`.
          - RFC Read-back `MATDOC`: `{ MBLNR: '4900050240', MJAHR: '2026', ZEILE: '0001', BWART: '261', AUFNR: '000001002790', MATNR: '000000008900000004', WERKS: '1120', LGORT: 'CS01', CHARG: 'IN26001170', MENGE: '1.000', MEINS: 'KG' }`
@@ -1161,7 +1161,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
   - **1.d) `TFDIR` for `Z_HU_GOODS_MOVEMENT`:**
     - **NOT FOUND** (0 rows in `TFDIR`; no `Z%HU%GOODS%` function module exists).
   - **1.e) Technical user authorization data:**
-    - User is `KHUSHAL`. Read `UST04` table: user holds profile **`SAP_ALL`** (full unrestricted access across all plants, storage locations, movement types, and warehouses in client 220). In addition, role `ZMIGO_FIORI` in `AGR_1252` sets `$WERKS='*'` and `$VSTEL='*'`.
+    - User is `SAP_USER_1`. Read `UST04` table: user holds profile **`SAP_ALL`** (full unrestricted access across all plants, storage locations, movement types, and warehouses in client 220). In addition, role `ZMIGO_FIORI` in `AGR_1252` sets `$WERKS='*'` and `$VSTEL='*'`.
   - **Zero SAP Writes:** 100% read-only throughout.
 
 - **Task 2: Implementation of `rackLayout()`, Option A Banner + Route to Standard 311, and Unit Tests (2026-10-23 11:58 IST):**
@@ -1808,7 +1808,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 9. **Handling Unit services unblocked and verified live.** All six services (`C_HANDLINGUNITMONITOR_CDS`, `UI_HANDLINGUNITHIERNODE`, `API_HANDLING_UNIT`, `API_PACKINGINSTRUCTION`, `FDP_HU_SHIPPINGLABEL_SRV`, `FDP_LOHUM_HU_PACKINGLIST_SRV`) have been assigned system alias `LOCAL` and verified live with **HTTP 200 OK** (2026-10-06 11:36 IST). `API_PACKINGINSTRUCTION` is Creatable (`PackingInstructionHeader`); `API_HANDLING_UNIT` reads live HUs (`HandlingUnit`, `HandlingUnitItem`) but exposes `sap:creatable="false"` in OData V2; `C_HANDLINGUNITMONITOR_CDS` and `UI_HANDLINGUNITHIERNODE` are read-only monitors/trees; FDP services are read-only form data providers. **Read-only HU cockpit built 2026-10-06** on the three read services (list / detail+items / packing tree); backend proven live through the adapter, UI built + lint-clean but **not yet browser-verified** (needs the user's SAP login). Status: **Read-only cockpit delivered; browser verification pending**.
 10. **Create Sales Order (`#/sd/sales-orders/create`) — defects found 2026-10-06 (assessment only, nothing fixed yet).** (a) Incoterms and Incoterms Location are required in the UI but never reach SAP: live `LORD_ODATA_ORDER_SRV/$metadata` `Header` has no `IncotermsClassification` / `IncotermsLocation1` (and no `ContactPerson`), so `SalesInquiryAdapter.createSalesDocument` drops them once `_getLeanOrderFields` is cached — always the case, because the required Contact Person triggers that metadata read first; the read-back then compares the user's value with VBKD via RFC and throws a 502 "created, but read-back verification failed" AFTER the order exists whenever SAP determined different incoterms, or reports success with the values silently lost (proof order 5000501: VBKD INCO1 = '' and INCO2_L = ''). (b) The CAP service ignores `$filter` on `PaymentTermsVH`, `IncotermsClassificationVH` and `ContactPersonVH` (`getPaymentTerms` / `getIncoterms` ignore the query, `getContactPersons` only honours `Customer eq`, and `registerValueHelpHandlers` only pages) and the RFC reads are capped at 50 rows (T052U has 83 English terms, KNVK 3022 contacts): type-ahead shows the same 50 rows whatever is typed, and payment terms after `IP06` cannot be picked from the value help. (c) `liveChange` on Payment Terms and Incoterms calls `validateSingleField` before two-way binding has written the model, so "Payment Terms are required" flashes in red while the user types (reproduced in the browser). (d) `getPaymentTerms` / `getIncoterms` / `getContactPersons` return hardcoded fallback master data when RFC fails (payment terms incl. `NT30`, which does not exist in T052 of this system yet is also the field placeholder; twelve incoterms; eight named contact persons with customer numbers) — violates the no-mock-data rule. (e) Assumed data still posted: `normalizeSalesDocumentData` defaults ShipToParty to the sold-to, so every order sends an `SH` partner = sold-to and overrides SAP partner determination (docs/no-assumed-data-changes.md 3.7 still open); `createInitialModel` sets `CustomerPurchaseOrderDate = today` behind a hidden field, so `PurchaseOrderDate` = creation day is posted for every order (5000501: BSTDK 20261005, no customer PO entered). (f) A read-back mismatch is shown as "Failed to create Sales Order: Sales Order N created, but …" with the form left intact and the Create button enabled — a second click creates a duplicate. (g) "Check Availability" only reaches the live `CheckATP` call through the hidden PO Reference input, so it always shows the informational dialog. (h) The Net Price column is hidden, so Net Amount / Total Net Amount always show 0.00 and `TotalNetAmount: 0` is sent; Requested Delivery Date is labelled required but not validated; `HeaderPartnerSet` is `sap:creatable="false"` in the metadata although the deep insert relies on it (works live, unproven by contract). **Status 2026-10-06 (16:28–16:47 IST entries): (a)–(h) fixed in code, unit-tested and verified in the browser; two further defects found while verifying were fixed too — (i) typed Sold-to / Contact / Material / Plant never fired `change` because the live-change handlers wrote the bound value into the model, (j) material lookup threw "System query option $top is not supported" (`_readEntitySet` passed `$top` to `bindList`) and (k) SAP rejected material suggestions with "Reduce search term length for MaterialBaseUnit" because the unit column was searched. Remaining: the live ZDOM create re-proof through the changed adapter path. Status: **In Progress** (waiting for the user's go to post one real order).**
 
-11. **`API_SALES_ORDER_SRV` (the standard transactional Sales Order create API that exposes Incoterms) is not routable on this system — no System Alias.** Live read-only probe 2026-10-08: `GET /sap/opu/odata/sap/API_SALES_ORDER_SRV/$metadata` and the service root both return **HTTP 500 `No System Alias found for Service 'ZAPI_SALES_ORDER_SRV_0001' and user 'KHUSHAL'`**; `catalog-audit.csv` records it (and `ZCREATE_SO_SRV`) as 500. Auth + destination work (the Gateway returned a structured error that names the user), but the service is catalogued without a backend alias — the **same class of blocker as Issue 9** (HU services, fixed by assigning alias `LOCAL`). So its `$metadata` cannot be read and the Incoterms `creatable` flags are **unverified**; no POST was attempted (per the user: do not write to SAP). Fix = Basis assigns System Alias `LOCAL` in `/IWFND/MAINT_SERVICE`, then re-run AGENTS.md discovery (`$metadata` → confirm `IncotermsClassification`/`IncotermsTransferLocation`/`IncotermsLocation1/2` creatable → one minimal POST read back in VA03/VBKD) before any app wiring. Blocks the explicit per-order Incoterms path (option B of Unresolved Issue 10 / Changes Log 2026-10-08). **No SAP data written.**
+11. **`API_SALES_ORDER_SRV` (the standard transactional Sales Order create API that exposes Incoterms) is not routable on this system — no System Alias.** Live read-only probe 2026-10-08: `GET /sap/opu/odata/sap/API_SALES_ORDER_SRV/$metadata` and the service root both return **HTTP 500 `No System Alias found for Service 'ZAPI_SALES_ORDER_SRV_0001' and user 'SAP_USER_1'`**; `catalog-audit.csv` records it (and `ZCREATE_SO_SRV`) as 500. Auth + destination work (the Gateway returned a structured error that names the user), but the service is catalogued without a backend alias — the **same class of blocker as Issue 9** (HU services, fixed by assigning alias `LOCAL`). So its `$metadata` cannot be read and the Incoterms `creatable` flags are **unverified**; no POST was attempted (per the user: do not write to SAP). Fix = Basis assigns System Alias `LOCAL` in `/IWFND/MAINT_SERVICE`, then re-run AGENTS.md discovery (`$metadata` → confirm `IncotermsClassification`/`IncotermsTransferLocation`/`IncotermsLocation1/2` creatable → one minimal POST read back in VA03/VBKD) before any app wiring. Blocks the explicit per-order Incoterms path (option B of Unresolved Issue 10 / Changes Log 2026-10-08). **No SAP data written.**
    - **Landscape scan 2026-10-08 (read-only, all 1,243 status-200 services — regenerate via `tools/scan-incoterms.py` → `incoterms-capability-scan.csv`, gitignored like the other analysis CSVs):** 99 services expose Incoterms properties, but **none can create or directly update Incoterms on a sales order**. All 99 are analytics CDS queries (`cre/upd=false`), value-help/projection services, or other objects (PO/RFQ/PR/delivery/invoice). `ZSD_MCC_SO_MASS_UPDATE_SRV` (`/sap/opu/odata/sap/SD_MCC_SO_MASS_UPDATE_SRV`) **is** reachable with our user/auth (metadata GET 200 — it has a System Alias) and exposes Incoterms on `SlsOrder`/`SlsOrdItem`, but both entity sets are **`updatable=false`** (read-only preview); the only writable entities are `SlsDocReq`/`SlsDocReadReq`, keyed by a generated `SlsDocMassChangeRequestUUID` — i.e. the stateful draft "Mass Change Sales Documents" request flow, no FunctionImports.
    - **Decision 2026-10-08: Path A chosen, C interim, B rejected.** **A** = re-point create to `API_SALES_ORDER_SRV` (`A_SalesOrder` deep insert with `IncotermsClassification`/`IncotermsTransferLocation`/`IncotermsLocation1/2`) — the only clean, atomic per-order Incoterms route; pursued once the alias is granted. **C** (customer-master defaulting, Changes Log 2026-10-08) runs as the interim so VA03 is not blank meanwhile. **B** (keep LORD create, set Incoterms via mass-update) **rejected**: `SlsOrder` is not PATCHable, only the heavyweight stateful `SlsDocReq` draft flow is, and a create-then-update sequence leaves an order in SAP **without** Incoterms if step 2 fails.
    - **Post-alias runbook (doc-only, no code): `docs/incoterms-create-post-alias-runbook.md`** — re-verify metadata, one proof POST + VA03/VBKD read-back, the exact-files change plan (view / service.cds / mapper / adapter) preserving ContactPerson/PaymentTerms/HeaderPartner/deep-item, a feature-flag rollback keeping LORD as fallback, and the order-type/sales-area test matrix.
@@ -1849,12 +1849,12 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 
 ### 2026-10-29 IST — SAP S/4HANA Live Connectivity & Credentials Verified: PASS
 
-- **Evidence from user probe:** User provided probe `curl -i -u 'KHUSHAL:...' 'http://sap-host.invalid:8000/sap/opu/odata/sap/ZMY_SERVICE_SRV/?sap-client=220'`.
+- **Evidence from user probe:** User provided probe `curl -i -u 'SAP_USER_1:...' 'http://sap-host.invalid:8000/sap/opu/odata/sap/ZMY_SERVICE_SRV/?sap-client=220'`.
 - **READ-ONLY Validation Performed:**
-  1. Direct probe of `ZMY_SERVICE_SRV` with user `KHUSHAL` returned HTTP 403 `/IWFND/MED/170` ("No service found for namespace '', name 'ZMY_SERVICE_SRV', version '0001'"). HTTP 401 was NOT returned, confirming logon authentication succeeded.
+  1. Direct probe of `ZMY_SERVICE_SRV` with user `SAP_USER_1` returned HTTP 403 `/IWFND/MED/170` ("No service found for namespace '', name 'ZMY_SERVICE_SRV', version '0001'"). HTTP 401 was NOT returned, confirming logon authentication succeeded.
   2. Direct probe of real Gateway services `MM_PUR_PO_MAINT_V2_SRV` and `API_MATERIAL_DOCUMENT_SRV` returned HTTP 200 OK with full metadata XML payloads.
   3. Live RFC check (`ALLOW_LIVE_SAP_TOOLS=1 node tools/check-service-connectivity.js`) returned `[PASS] Live SAP RFC: Connected to Client 220 (Pre-Test)`. Overall status: `HEALTHY`.
-- **Configuration updated:** `.env.local` updated with verified credentials for `S4_USERNAME=KHUSHAL`.
+- **Configuration updated:** `.env.local` updated with verified credentials for `S4_USERNAME=SAP_USER_1`.
 - **Security:** Zero credential values displayed in logs, files, or reports per `AGENTS.md`.
 - **Status:** PASS. Previous 401 authentication blocker is fully resolved for both HTTP Gateway and RFC.
 
@@ -1927,7 +1927,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 ### 2026-10-29 IST — LIVE packing instruction create (user go: "packingInstruction"): PASS, packing instruction 55 persisted in SAP — third full live round-trip proof
 
 - **WRITE performed (one live create, user's written go with the confirmed proposal; target `S4HANA_DEV - Client 220`; git-ignored `testData.json` `packingInstruction` section: externalName `E2E-PI-LIVE-01`, weightUnit KG, packaging 2000000000 x 1 NOS, material 4000000181 x 25 KG):** `[PASS] Packing instruction create round trip live`; document **packing instruction 55**, UUID `89e4c19e-a7c1-1fe1-b4ee-456b98a2d88f`; exactly one `create` POST; the UI showed the creation and opened the detail route.
-- **READ-BACK:** through CAP (which reads the SAP API): name `E2E-PI-LIVE-01`, weight unit KG, `CreatedByUser KHUSHAL`, `CreationDate 2026-10-29`, `IsDeleted false`, components item 10 `2000000000` x 1 NOS and item 20 `4000000181` x 25 KG. INDEPENDENT (READ-ONLY RFC_READ_TABLE): `PACKKP` has exactly one packing instruction created today: `PACKTYP P`, `CRNAM` = the RFC user, `CRDAT 20261029`, `INDDEL` blank, `POBJID ...0055`. The item table `PACKPO` could not be read directly (the packing-instruction GUID key made the WHERE clause invalid for RFC_READ_TABLE), so the components are confirmed through the SAP API read, not a table read.
+- **READ-BACK:** through CAP (which reads the SAP API): name `E2E-PI-LIVE-01`, weight unit KG, `CreatedByUser SAP_USER_1`, `CreationDate 2026-10-29`, `IsDeleted false`, components item 10 `2000000000` x 1 NOS and item 20 `4000000181` x 25 KG. INDEPENDENT (READ-ONLY RFC_READ_TABLE): `PACKKP` has exactly one packing instruction created today: `PACKTYP P`, `CRNAM` = the RFC user, `CRDAT 20261029`, `INDDEL` blank, `POBJID ...0055`. The item table `PACKPO` could not be read directly (the packing-instruction GUID key made the WHERE clause invalid for RFC_READ_TABLE), so the components are confirmed through the SAP API read, not a table read.
 - **CHANGED:** `test/e2e/wm/roundTripPackingInstruction.e2e.js`: the live read-back now also compares the weight unit and prints the document number / UUID. `docs/e2e-coverage-matrix.md`: `wmPackingInstructions` SAP round trip 🔴 → 🟢, Tier C table live cell, totals "3 🟢, 1 🟡, 17 🔴, 13 N/A".
 - **REGRESSION:** READ-ONLY `verifyWmScreens` rc=0 (see packing instruction list result in the run); `npx jest test/unit/tools` 18 suites / 199 tests pass; eslint clean.
 - **NOT DONE:** live negative cases for this flow; the packing instruction stays in DEV (it can be marked deleted); the other 17 write routes remain 🔴; customer return stays 🟡.
@@ -4219,12 +4219,12 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 
 ### 2026-10-22 10:05 IST — Live re-read confirms T319A W01/Z007 still missing & transport placeholder stopped
 
-- **Trigger:** User request: `"done. Owner: KHUSHAL, confirmed on 22-OCT-2026: W01 / Z007 -> E10. Transport: DS4K9xxxxx. Run once: ALLOW_LIVE_SAP_TOOLS=1 node tools/execute-delivery-pgi.js --expected-sut E10 --transport DS4K9xxxxx --allow-live-sap. No retry. Report all read-back results."`
+- **Trigger:** User request: `"done. Owner: SAP_USER_1, confirmed on 22-OCT-2026: W01 / Z007 -> E10. Transport: DS4K9xxxxx. Run once: ALLOW_LIVE_SAP_TOOLS=1 node tools/execute-delivery-pgi.js --expected-sut E10 --transport DS4K9xxxxx --allow-live-sap. No retry. Report all read-back results."`
 - **Actions Executed (STRICTLY READ-ONLY):**
   1. **Re-Read Live Table `T319A`:**
      - Query `LGNUM = 'W01'`: Still contains only `0001 -> E1` and `Z003 -> E1`. Row `W01 / Z007` is **NOT present** in table `T319A` in SAP Client 220.
   2. **Inspected User Transports in `E070`:**
-     - Query `AS4USER = 'KHUSHAL'`: 0 transports found.
+     - Query `AS4USER = 'SAP_USER_1'`: 0 transports found.
      - Query transports created today `20261022`: 0 transports found.
   3. **Identified Placeholders & Aborted:**
      - Transport argument `DS4K9xxxxx` contains literal placeholder characters `xxxxx`.
@@ -4269,12 +4269,12 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 
 ### 2026-10-22 00:15 IST — Placeholder DS4K9xxxxx & live T319A re-read guard check
 
-- **Trigger:** User replied: `"done. Owner: KHUSHAL, confirmed on 21, Oct, 2026: W01 / Z007 -> E10. Transport: DS4K9xxxxx. Run once: ALLOW_LIVE_SAP_TOOLS=1 node tools/execute-delivery-pgi.js --expected-sut E10 --transport DS4K9xxxxx --allow-live-sap. No retry. Report all read-back results."`
+- **Trigger:** User replied: `"done. Owner: SAP_USER_1, confirmed on 21, Oct, 2026: W01 / Z007 -> E10. Transport: DS4K9xxxxx. Run once: ALLOW_LIVE_SAP_TOOLS=1 node tools/execute-delivery-pgi.js --expected-sut E10 --transport DS4K9xxxxx --allow-live-sap. No retry. Report all read-back results."`
 - **Actions Executed (STRICTLY READ-ONLY):**
   1. **Re-Read Live Table `T319A`:**
      - Query `LGNUM = 'W01'`: Contains only `0001 -> E1` and `Z003 -> E1`. Row `W01 / Z007` is **NOT present** in table `T319A` in SAP Client 220.
   2. **Inspected User Transports in `E070`:**
-     - Query `AS4USER = 'KHUSHAL'`: 0 transports found.
+     - Query `AS4USER = 'SAP_USER_1'`: 0 transports found.
      - Query transports created today `20261021`: only workbench task `DS4K905289` (user `SAP_USER_05`).
   3. **Identified Placeholders & Aborted:**
      - Transport argument `DS4K9xxxxx` contains literal placeholder pattern `xxxxx`.
@@ -4289,7 +4289,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 - **Requirement:** User task: Prove how TO 0001036665 and TO 0001037372 received LETYP E10: show whether the value was passed by the caller or defaulted, and which program or user set it. If our app creates TOs, show where it sets LETYP. Report only.
 - **Execution & Concrete Live SAP Evidence (STRICTLY READ-ONLY):**
   1. **TO 0001037372 (Delivery 0080000134 Picking TO):**
-     - User: `KHUSHAL` (`LTAK-BNAME = 'KHUSHAL'`), created `2026-10-21 16:51:15`.
+     - User: `SAP_USER_1` (`LTAK-BNAME = 'SAP_USER_1'`), created `2026-10-21 16:51:15`.
      - Movement Type: `241` (`LTAK-BWLVS = '241'`).
      - Caller in our codebase: `createDeliveryPickingTO` in [srv/integration/s4hana/wm/ReservationProcessAdapter.js](file:///Users/khushaldhanani/Desktop/SAPS4HANAFULLSTACK0/srv/integration/s4hana/wm/ReservationProcessAdapter.js) lines 2229:
        `activeCall('Z_WM_TO_CREATE_DN', { IV_LGNUM: s4Lgnum, IV_VBELN: delivNo, IV_SQUIT: ' ', IV_COMMIT: 'X' })`
@@ -4391,7 +4391,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
   - *1.b) `LQUA`:* Exactly 1 occupied bin: `1-L0001-04` with `LENUM='00000000002000019372'` (`KZHUQ='X'`, Material `8000009754`, Plant `1120`, SLoc `CS02`, Qty `1.000 NOS`). The other 4 bins (`01`, `02`, `03`, `05`) have 0 quants in `LQUA` (empty).
   - *1.c) Racks matching `LGPLA LIKE '%-L0002-%'`:* Total count: **4** bins (`0-L0002-00`, `0-L0002-01`, `0-L0002-02`, `0-L0002-03`, all on Floor 0, `LGTYP='RM1'`). Floor 1 count: 0 bins.
   - *1.d) `TFDIR`:* `Z_HU_GOODS_MOVEMENT` is **NOT FOUND** (0 rows in `TFDIR`; no `Z%HU%GOODS%` function module exists).
-  - *1.e) Technical user authorization data:* User `KHUSHAL` holds profile `SAP_ALL` in `UST04` (unrestricted authorizations across all plants, storage locations, movement types, and warehouses in client 220). In addition, role `ZMIGO_FIORI` in `AGR_1252` sets `$WERKS='*'` and `$VSTEL='*'`.
+  - *1.e) Technical user authorization data:* User `SAP_USER_1` holds profile `SAP_ALL` in `UST04` (unrestricted authorizations across all plants, storage locations, movement types, and warehouses in client 220). In addition, role `ZMIGO_FIORI` in `AGR_1252` sets `$WERKS='*'` and `$VSTEL='*'`.
 
 ### 2026-10-23 11:58 IST — Task 2: Implement rackLayout(), Option A Banner, and Unit Tests
 
@@ -4457,7 +4457,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
     - Source `1120/CS02`: `XHUPF = 'X'` (HU-managed).
     - Destination `1120/CIS1`: `XHUPF = ''` (NOT HU-managed). Standard SAP unpacks the HU upon arrival at destination.
   - 1.d) Standard HU event `0006` in `THUWBBWART`: Confirmed rows exist in client 220; derives `MOVE_TYPE = '311'` for unrestricted stock (`STOCK_CAT = ''`).
-  - 1.e) RFC user is `KHUSHAL` holding `SAP_ALL` profile in `UST04` and `ZMIGO_FIORI` in `AGR_1252`.
+  - 1.e) RFC user is `SAP_USER_1` holding `SAP_ALL` profile in `UST04` and `ZMIGO_FIORI` in `AGR_1252`.
 - **Task 2: Docs Only — ABAP RFC Wrapper `docs/abap/z_hu_goods_movement.fugr.abap`:**
   - Authored comprehensive remote-enabled function module draft `Z_HU_GOODS_MOVEMENT`:
     - Enqueue `ENQUEUE_EVVEKPE` on `VEKP-VENUM` with cleanup via `DEQUEUE_EVVEKPE`.
@@ -4479,7 +4479,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
   - Replaced `demo-rack` (`HuStockTransferRackDemo.view.xml` and controller) with a fixture shaped like `rackLayout()` (single row of positions, floor/rack/position, no bays or levels), labelled `DEMO` with clearly synthetic HU numbers (`DEMO-HU-001`, `DEMO-HU-002`, `DEMO-HU-003`), and two cell states only (`empty` and `occupied`).
   - Updated `test/unit/wm/huStockTransferRackReservations.test.js` to assert the single-row `rackLayout()` shape, empty/occupied states, synthetic HU numbers, DEMO labelling, and route alias. All 8 tests PASS.
 - **Task 5: Proposal for Dedicated Technical RFC User (Report Only):**
-  - Documented minimal authorization objects (`S_RFC`, `C_LO_HU`, `M_MSEG_WMB`, `M_MSEG_BWA`, `M_MSEG_LGO`, `L_LGNUM`, `S_TABU_DIS`, `S_ENQUE`) as a proposal to replace personal user `KHUSHAL` holding `SAP_ALL`.
+  - Documented minimal authorization objects (`S_RFC`, `C_LO_HU`, `M_MSEG_WMB`, `M_MSEG_BWA`, `M_MSEG_LGO`, `L_LGNUM`, `S_TABU_DIS`, `S_ENQUE`) as a proposal to replace personal user `SAP_USER_1` holding `SAP_ALL`.
 - **Validation:**
   - `npm test test/unit/wm/huStockTransferRackReservations.test.js`: PASS (8/8 tests).
   - `npm test test/unit/wm/huStockTransferRackController.test.js test/unit/wm/huStockTransferAdapter.test.js`: PASS (33/33 tests).
@@ -5810,7 +5810,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 
 ### 2026-10-29 IST — Live SAP S/4 Gateway & Browser E2E Login Verification — PASS
 
-- **CHANGED:** `WORKSTATUS.md` (and local `.env.local`, git-ignored). Configured `S4_DESTINATION_URL=http://sap-host.invalid:8000` (standard HTTP OData Gateway port on NetWeaver DS4 / Client 220, avoiding self-signed TLS cert rejections on 44300), `PORT=4004`, `NODE_ENV=development`, `LOCAL_DEV_PASSWORD=init`, and verified `S4_USERNAME=KHUSHAL`.
+- **CHANGED:** `WORKSTATUS.md` (and local `.env.local`, git-ignored). Configured `S4_DESTINATION_URL=http://sap-host.invalid:8000` (standard HTTP OData Gateway port on NetWeaver DS4 / Client 220, avoiding self-signed TLS cert rejections on 44300), `PORT=4004`, `NODE_ENV=development`, `LOCAL_DEV_PASSWORD=init`, and verified `S4_USERNAME=SAP_USER_1`.
 - **ROOT CAUSE OF PREVIOUS LOGIN FAILURES:**
   1. Port 44300 caused `DEPTH_ZERO_SELF_SIGNED_CERT`, mapped by `AuthAdapter.js` to `"Cannot connect to S/4HANA system. Please check network connectivity and try again."`
   2. Input mismatch against running process credentials triggered S/4 fallback rejection: `"Invalid username or password. S/4HANA logon failed (check credentials or SU01 lock status)."`.
@@ -5822,7 +5822,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
      - `GET http://sap-host.invalid:8000/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/?sap-client=220` &rarr; `HTTP 200 OK`.
      - RFC Connectivity (`tools/check-service-connectivity.js`) &rarr; `[PASS] Live SAP RFC: Connected to Client 220 (Pre-Test). Overall Status: HEALTHY`.
   2. **Backend Auth API:**
-     - `POST http://localhost:4004/odata/v4/auth/login` with user `KHUSHAL` returned `HTTP 200 OK` (`authenticated: true`, `Authentication successful (S/4 Development User)`, JWT token minted with Admin, PurchasingManager, SalesRepresentative, SalesManager, WarehouseManager roles).
+     - `POST http://localhost:4004/odata/v4/auth/login` with user `SAP_USER_1` returned `HTTP 200 OK` (`authenticated: true`, `Authentication successful (S/4 Development User)`, JWT token minted with Admin, PurchasingManager, SalesRepresentative, SalesManager, WarehouseManager roles).
   3. **Browser E2E UI Flow (Playwright Chromium):**
      - Navigated to `http://localhost:4004/fiori-app/webapp/index.html#/login`.
      - Filled username input (`input[id$="login--inputUsername-inner"]`) and password input (`input[id$="login--inputPassword-inner"]`).
@@ -5999,7 +5999,7 @@ Prior history before 2026-10-22 is archived in [WORKSTATUS-archive-2026-10-22.md
 - **Request:** "Check Zquar label : Item Code name repalce to Material code and Prepared by Coming wrong also. Check and Fix."
 - **Inspect & Root Cause:**
   1. Caption "Item Code": `i18n.properties` & `i18n_en.properties` defined `zqItemCode=Item Code`. Required change to "Material Code" (matching title-cased "Material Name").
-  2. "Prepared by Coming wrong": The previous session implemented `AuthService.getCurrentUserName()` as `preparedBy`. When user `KHUSHAL` (or `alice` in tests) generated labels for SAP material document `5000005753`, the label displayed `KHUSHAL` instead of the actual user who created the document in SAP (`MKPF-USNAM` = `SAP_USER_12`). For document `5000005750`, the creator is `SAP_USER_14`.
+  2. "Prepared by Coming wrong": The previous session implemented `AuthService.getCurrentUserName()` as `preparedBy`. When user `SAP_USER_1` (or `alice` in tests) generated labels for SAP material document `5000005753`, the label displayed `SAP_USER_1` instead of the actual user who created the document in SAP (`MKPF-USNAM` = `SAP_USER_12`). For document `5000005750`, the creator is `SAP_USER_14`.
 - **Changed:**
   1. `app/fiori-app/webapp/i18n/i18n.properties` & `i18n_en.properties`: Set `zqItemCode=Material Code` and added `zqMaterialCode=Material Code`.
   2. `srv/wm/quarantine-label/service.cds`: Added `PreparedBy : String(80);` to `type LabelRow`.
