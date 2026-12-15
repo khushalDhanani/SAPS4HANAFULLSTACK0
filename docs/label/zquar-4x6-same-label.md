@@ -85,7 +85,8 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 | Material Name | MaterialDescription ← MAKT-MAKTX | as is | INFERRED, confirmed: "Yes, use them" |
 | GRN No. | MaterialDocument ← MSEG-MBLNR | 9999999999 | shape matches MBLNR CHAR 10; confirmed |
 | GRN Date | PostingDate ← MSEG-BUDAT_MKPF | DD/MM/YYYY | shape 99/99/9999; day first MEASURED (a first part > 12) |
-| INW. No | Text ← the screen's "Label Text" input (report P_TEXT) | as typed | user: "The Label Text input" |
+| INW. No | Text ← the screen's "Label Text" input (report P_TEXT); if empty, MKPF `XBLNR`, `LE_VBELN`, `FRBNR`, `BKTXT`, then `MSEG-VBELN_IM` | as typed, or the SAP value | user: "The Label Text input"; SAP fallback kept by user decision 2026-12-15 |
+| Prepared by | PreparedBy ← `MKPF-USNAM`, otherwise the signed-in user | as is | user decision 2026-12-15; replaces the blank area of the sample |
 | Qty. Received | PostedQuantity ← MSEG-MENGE (2 decimals) + " " + MEINS | 999.99 UoM | shape `999.99 AA` matches the report's QTY_R |
 | Container No | Container ← "n OF total" | 9 OF 99 | MEASURED |
 | Manufacturer | BatchCharacteristics ← AUSP 818 + 828 | as is | user: "Batch characteristics" (meaning of 818/828 not verified) |
@@ -129,5 +130,4 @@ Fixed values (storage types, characteristic numbers) are named constants in the 
   - SAP names 820 `ZBATCH_RETEST_DATE` ("Retest Date") and 9999999400 `LOBM_VFDAT` (linked to `MCH1-VFDAT`).
   - `DATE_FROM` equals `ATFLV` in all 353 retest and 11,177 expiry rows; expiry equals `MCH1-VFDAT` for 11,165 batches and differs for 1; 11 rows had no batch in the read.
 - **Not verified:** what characteristics 818/828 mean.
-- **As built, differs from the decisions above (open, user decides):** an empty "INW. No" input falls back to MKPF (`XBLNR`, `LE_VBELN`, `FRBNR`, `BKTXT`), then `MSEG-VBELN_IM`; "Prepared by" prints `MKPF-USNAM`, otherwise the signed-in user.
 - **Failed reads:** if MKPF or QALS cannot be read, the label is still drawn and the screen names the document and the affected fields. Printing from the list asks first.

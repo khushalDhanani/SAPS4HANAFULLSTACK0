@@ -24,7 +24,7 @@ Code defects reported for docs 5–7, status on 2026-12-15 (the stage reports ke
 | MKPF/QALS read errors hidden | Fixed 2026-12-15 (warning on the screen) |
 | No CAP-level test of the label service | Fixed 2026-12-15 (`test/integration/quarantineLabelService.test.js`) |
 | `AUSP-DATE_FROM` may not be the real date | Not a defect, checked in SAP 2026-12-15 |
-| "INW. No" and "Prepared by" differ from the recorded decision | Open, user decides |
+| "INW. No" and "Prepared by" differ from the recorded decision | Resolved 2026-12-15: user keeps the SAP values, decision updated |
 | Inquiry screen defaults to ZIN, which the app cannot create | Open, user decides |
 | LTAP fallback ignores the year | Open, low; the SAP report does the same |
 
