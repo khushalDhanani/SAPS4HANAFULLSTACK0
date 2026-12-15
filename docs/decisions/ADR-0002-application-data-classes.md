@@ -44,7 +44,9 @@ The app database is a permanent, required part of the application (user decision
   - Authorization audit log (principal ids): rows older than 1 year are deleted at each successful full sync.
   - SAP write attempts (`TransactionAttempt`, user ids): rows not updated for 1 year are deleted after each successful full sync
     (repository owner, 2026-12-15). If that fails, it is logged and the sync still counts.
-  - All three are enforced in `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta sync or a failed sync
+  - Supplier drawing files and their audit rows (user ids): kept with no time limit (repository owner, 2026-12-15), because
+    preview and download read the app's copy. The database grows with every upload.
+  - The first three are enforced in `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta sync or a failed sync
     changes none of them.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
@@ -56,8 +58,7 @@ The app database is a permanent, required part of the application (user decision
 ## Alternatives
 - **Authorization from live SAP PFCG data and XSUAA only, with no local store:** not chosen because it cannot express
   the app's row scope by plant and warehouse number or its four-eyes approval of authorization changes (repository owner, 2026-12-11).
-- **Storing the app's data in SAP custom (Z) tables:** the reason it was not chosen is not recorded.
+- **Storing the app's data in SAP custom (Z) tables:** the reason it was not chosen is not known (repository owner, 2026-12-15).
 
 ## Open items (not decided here)
-- Why SAP custom (Z) tables were not chosen (see Alternatives): the repository owner to supply the reason.
-- How long supplier drawing files and their audit rows are kept; nothing deletes them today.
+None.

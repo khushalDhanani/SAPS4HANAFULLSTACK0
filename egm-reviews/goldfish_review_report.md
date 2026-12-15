@@ -111,7 +111,7 @@ Stage 8: freeze ADR-0001, write a one-page ADR-0002, fix the other false claims 
 | 5 | Migration doc still plans removal (Z7, Z8) | Major | PROPOSE FIX | `sap-only-persistence-migration.md` status: superseded by ADR-0002. |
 | 6 | Index drop on next deploy (Z6, design-1-6) | Nit | PROPOSE FIX | One line in ADR-0002 linking the GR plan. |
 | 7 | Out-of-date SAP user directory admits blocked users (Z5) | Major | **ESCALATE → resolved 2026-12-11** (user: no limit, risk accepted; recorded in ADR-0002) | Behaviour recorded in ADR-0002 (checked: `isSapUserLifecycleBlocked` returns false without a row). A maximum age, and any code change, need a user decision; listed under ADR-0002 "Open items". |
-| 8 | Why the alternatives were rejected (Z2 item 6, design-1-4) | Major | **ESCALATE → partly resolved 2026-12-11** (user: live PFCG + XSUAA cannot express row scope or four-eyes; Z-table reason still not recorded) | The reasons are recorded nowhere. ADR-0002 lists the two alternatives and states "the reasons are not recorded". |
+| 8 | Why the alternatives were rejected (Z2 item 6, design-1-4) | Major | **ESCALATE → partly resolved 2026-12-11** (user: live PFCG + XSUAA cannot express row scope or four-eyes; Z-table reason not known, closed 2026-12-15) | The reasons are recorded nowhere. ADR-0002 lists the two alternatives and states "the reasons are not recorded". |
 | 9 | Circuit breaker, rule for uncertain writes (B3) | Major | DECLINE | New design (Stage 8). |
 | 10 | Caching policy (B2) | Major | DECLINE | TTLs are implementation detail; class 1 holds the rule. |
 | 11 | Problem / Goals / Architecture sections (structural-1-1…3) | Major | DECLINE | Feature-spec standard applied to an ADR (Stage 8). |
@@ -148,6 +148,6 @@ Rewritten for the user's decision "keep the table": the drop step became a point
 
 ## Remaining unaddressed (handed to the user)
 
-- ESCALATE doc 3 #8 (rest): why SAP Z tables were not chosen.
+- ESCALATE doc 3 #8 (rest), why SAP Z tables were not chosen: closed 2026-12-15, the reason is not known (repository owner).
 - Retention: decided 2026-12-11, recorded in ADR-0002 and enforced at each full sync: a deleted SAP user's personal data is cleared (the row stays so the user stays blocked); audit rows older than 1 year are deleted.
 - Code follow-up from doc 1: remove the unused per-plant label settings code (`labelOutput.js`, `resolveOutput` branches and their tests).

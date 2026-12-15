@@ -18,7 +18,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Current Status
 
 - **Plant check for order changes (`2026-12-15 12:11 IST`) — PARTIAL; commits `08f07c38`, `ce3b4b1c`, in local Docker:** every change to a maintenance order, including drawing upload, is refused for an order outside the user's plants. Not yet tried with a real plant-restricted user.
-- **EGM leftovers (`2026-12-15 12:02 IST`) — PARTIAL, committed `21236032`, not pushed:** 1-year retention of SAP write attempts, supplier drawings in ADR-0002, username removed from one review file. The Z-table reason is still missing.
+- **EGM leftovers (`2026-12-15 12:12 IST`) — decisions closed:** ADR-0002 has no open items; left is the SAPSERVER check of the old Goods Receipt table.
 - **TECO completes the linked notification (`2026-12-15 11:57 IST`) — PARTIAL; committed `b6e4d388`, pushed, in local Docker since 11:58 IST:** tested with simulated SAP answers; not yet proven in SAP. CI run 49479590270 in progress; CI on `92a4acc5` passed.
 - **Create Order form cannot send the same order twice (`2026-12-15 11:49 IST`) — PARTIAL; committed `92a4acc5`, pushed, in local Docker since 11:50 IST:** tested with simulated SAP answers; CI run 49478377595 in progress.
 - **Full names in the SAP user sync (`2026-12-15 11:33 IST`) — committed `97133405`, in local Docker, not pushed:** the reader in the container returns names without the `USER_ADDR` error; a full sync after a sign-in is not yet seen.
@@ -204,12 +204,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **Plant check (`2026-12-15 12:11 IST`):** watch CI after the push; try it once with a plant-restricted user.
-- **EGM leftovers (`2026-12-15 12:02 IST`):** repository owner supplies the reason Z tables were not chosen and how long drawing files are kept; check SAPSERVER for the old Goods Receipt table at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
-- **Create Order form (`2026-12-15 11:50 IST`):** confirm CI run 49478377595, and Create turning off with the next real order.
-- **TECO with the linked notification (`2026-12-15 11:58 IST`):** confirm CI run 49479590270; after the first real TECO in the app, read order and notification back (READ-ONLY).
-- **User sync names (`2026-12-15 11:33 IST`):** push `97133405`; confirm no `USER_ADDR` warning after the next sign-in.
-- **Duplicate order `4000056427` (2026-12-15) — waiting for the user / SAP team:** the user decided that a person sets the deletion flag in SAP, so it is recorded under their name; no write from the app or agent. Afterwards read both orders back (READ-ONLY).
-- **Order/notification link (`2026-12-15 11:28 IST`):** both commits are pushed (by the user). Order `4000056427` is an unlinked duplicate of `4000056428` for the same job: the user / SAP maintenance team decides how to close it in SAP. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
+- **EGM leftovers (`2026-12-15 12:12 IST`):** only the read-only check of SAPSERVER for the old Goods Receipt table is left, at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
+- **Create Order form (`2026-12-15 11:50 IST`):** confirm that Create turns off with the next real order.
+- **User sync names (`2026-12-15 11:33 IST`):** confirm no `USER_ADDR` warning after the next sign-in.
+- **Set aside by the user (2026-12-15), do not ask again:** the deletion flag on duplicate order `4000056427` (unflagged when last read, 11:36 IST) and a TECO of `4000056428` as live proof. TECO with the linked notification therefore stays unproven in SAP until a real order is completed in the app.
 - **Maintenance orders (`2026-12-15 11:17 IST`):** sign in on port 5100 and check the order, inquiry and label screens; then push `bf2bbe62`.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
 - **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
@@ -312,6 +310,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 12:12 IST — ADR-0002 open items closed — docs only
+
+- **REQUEST / SCOPE:** user: "Fix this." after two suggestions, taken as accepting both: the reason Z tables were not chosen is not known; supplier drawing files are kept with no time limit.
+- **CHANGED:** `docs/decisions/ADR-0002-application-data-classes.md`, `egm-reviews/goldfish_review_report.md`, finished next steps removed here.
+- **TEST DECISION:** TEST NOT POSSIBLE — text only, no behaviour changed. **EXECUTED:** `git diff --check` clean.
+- **ASSUMPTIONS:** the reading of "Fix this." above.
 
 ### 2026-12-15 12:11 IST — Plant check also for add operation, add component and drawing upload; local Docker rebuilt — PARTIAL
 
