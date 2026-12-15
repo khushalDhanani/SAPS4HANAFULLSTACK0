@@ -13,23 +13,9 @@ const DEFAULT_RETURN_TYPE = 'ZRET'; // Standard Return Order Type in Client 220
 const MAX_READBACK_ATTEMPTS = 3;
 const READBACK_DELAYS_MS = [0, 800, 1500];
 
-/**
- * Strips client authorization headers from options so they never override S4HttpClient
- * configured destination credentials (e.g. S4_USERNAME / S4_PASSWORD).
- *
- * @param {Object} options
- * @returns {Object}
- */
-function _cleanOptions(options = {}) {
-  const clean = { ...options };
-  if (clean.headers) {
-    const safeHeaders = { ...clean.headers };
-    delete safeHeaders.authorization;
-    delete safeHeaders.Authorization;
-    clean.headers = safeHeaders;
-  }
-  return clean;
-}
+const { sanitizeTransportOptions } = require('../../S4HttpUtils');
+
+const _cleanOptions = (options = {}) => sanitizeTransportOptions(options, ['authorization']);
 
 /**
  * Helper to pause execution.

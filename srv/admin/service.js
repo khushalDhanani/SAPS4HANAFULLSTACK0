@@ -69,7 +69,7 @@ module.exports = class UserManagementService extends cds.ApplicationService {
       fullName,
       ipAddress: ipAddress || req._?.req?.ip || req.headers?.['x-forwarded-for'] || '',
     });
-    return { ok: true, username: cleanUser, message: `Lock notification ${status}` };
+    return { success: true, ok: true, username: cleanUser, message: `Lock notification ${status}` };
   }
 
   _getAdapter() {

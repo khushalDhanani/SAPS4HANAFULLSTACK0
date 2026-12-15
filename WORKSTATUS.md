@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Shared transport-option sanitization & `ActionResult` alignment (`2026-12-15 13:48 IST`) — PASS:** Extracted `sanitizeTransportOptions` into `srv/integration/s4hana/S4HttpUtils.js` and replaced duplicated `_cleanOptions` header-stripping logic in `CustomerInvoiceAdapter.js` and `customerReturnUtils.js`; added `success: true` to `_handleNotifySapLock` in `srv/admin/service.js` to match `ActionResult` in `service.cds`; verified `AuthService.js`/`ODataClient.js` standalone storage fallbacks are still required by `frontendAuthStorage.test.js` (`19/19` SD/integration/frontendAuthStorage suites, `249/249` tests, ESLint, and secret scan PASS).
 - **PM & WM shared helper consolidation (`2026-12-15 13:45 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP not run):** Consolidated `MaintenanceOrderAdapter` / `MaintenanceNotificationAdapter` OData V2 date parsing onto `srv/integration/s4hana/odataDateUtils.js`, `_safeRollback` across PM adapters onto `srv/integration/s4hana/pm/bapiRollback.js`, and duplicated WM label helpers/constants between `QuarantineLabelUtils.js` and `MibLabelUtils.js` onto `srv/integration/s4hana/wm/wmLabelUtils.js` (40/40 PM+WM+registry suites, 648/648 tests, ESLint, and secret scan PASS).
 - **Dead-code & complexity cleanup (`2026-12-15 13:42 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):** Executed approved cleanup items from `cleanup_audit_report.md`: deleted dead `PurchaseOrderDetailDialog.fragment.xml` and `BaseController.js` PO dialog methods; removed duplicate `Object.assign` in `App.controller.js`; removed empty `SERVICE_WIDE_RIGHT_ACTIONS` in `capEnforcer.js`, dead `_audit`/`recordAudit` in `srv/admin/service.js`, and 6 expired entries in `tools/dependency-audit-allowlist.json`; fixed fail-open `_canCreateOrder` in `CreateMaintenanceOrder.controller.js` (`AuthService.can('pmCreateOrder')`); updated `KNOWN_ROLES` in `tools/import-users.js`; removed full-payload `LOG.info` in `CustomerReturnWriter.js` and hardcoded `'DS4'` in `PurchaseOrderAdapter.js`; consolidated 5 OData V2 date helpers onto `srv/integration/s4hana/odataDateUtils.js`.
 - **In-memory session key separation (`2026-12-15 13:02 IST`) — PASS:** Moved AES-256-GCM session keys out of `record` into a module-private `WeakMap` (`_sessionKeys`) in `srv/auth/sapSessionStore.js`, zeroed on `destroySession`; `sapSessionIsolation.test.js` + `sessionCookie.test.js` (10/10), `npm run lint`, and `npm run scan:secrets` PASS.
@@ -320,6 +321,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 13:48 IST — Consolidate transport-option sanitization & align `ActionResult` — PASS
+
+- **REQUEST / SCOPE:** User: "Next" — continue `SAFE TO DELETE` consolidations from `cleanup_audit_report.md`.
+- **CHANGED:** `srv/integration/s4hana/S4HttpUtils.js` (`sanitizeTransportOptions`), `srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter.js` & `srv/integration/s4hana/sd/customer-return/customerReturnUtils.js` (delegated `_cleanOptions` to `sanitizeTransportOptions`), `srv/admin/service.js` (`_handleNotifySapLock` returns `success: true` matching `ActionResult`). Kept `AuthService.js`/`ODataClient.js` standalone storage fallbacks because `test/unit/auth/frontendAuthStorage.test.js` exercises them without `AuthStorage`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — SD, integration, and `frontendAuthStorage` unit suites.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/sd/ test/unit/integration/ test/unit/auth/frontendAuthStorage.test.js --runInBand` → PASS (19/19 suites, 249/249 tests); `npm run lint` → PASS (0 errors, 0 warnings); `npm run scan:secrets` → PASS (1,376 files, 0 secrets).
+- **NEXT RECOMMENDED ACTION:** Review & commit changes; decide on the remaining `NEEDS INVESTIGATION` retirement items (`compose.yaml`, `WM_ALLOW_MISMATCHED_TR`, `authorizationMiddleware.js`, `MaintenanceService`, `applyPlantScope`, `createSalesInquiry`).
 
 ### 2026-12-15 13:45 IST — Consolidate duplicated PM & WM adapter helpers — PARTIAL (unit/lint/secret-scan PASS; live SAP not run)
 

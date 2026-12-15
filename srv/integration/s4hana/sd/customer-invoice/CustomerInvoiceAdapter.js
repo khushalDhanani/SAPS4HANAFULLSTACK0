@@ -1,5 +1,6 @@
 const LOG = require('../../../../common/logger')('customer-invoice-adapter');
 const { S4HttpClient } = require('../../S4HttpClient');
+const { sanitizeTransportOptions } = require('../../S4HttpUtils');
 const { odataString } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 
@@ -71,17 +72,7 @@ function _cleanOptions(options = {}) {
     }
     return res;
   }
-  const clean = { ...options };
-  if (clean.headers) {
-    const headers = { ...clean.headers };
-    delete headers.authorization;
-    delete headers.Authorization;
-    delete headers['x-csrf-token'];
-    delete headers['X-CSRF-Token'];
-    delete headers.cookie;
-    delete headers.Cookie;
-    clean.headers = headers;
-  }
+  const clean = sanitizeTransportOptions(options, ['authorization', 'x-csrf-token', 'cookie']);
   const ifMatch = clean.ifMatch || clean.etag || clean.headers?.['if-match'] || clean.headers?.['If-Match'];
   if (ifMatch) {
     clean.ifMatch = ifMatch;
