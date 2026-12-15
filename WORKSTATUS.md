@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **All 343 test suites pass (`2026-12-15 10:55 IST`), CI still red — PARTIAL:** the CI test step also enforces coverage limits, and five are missed. The previous CI run missed the same five with the same numbers.
 - **PM screen texts moved to i18n (`2026-12-15 10:53 IST`) — not committed, not in local Docker:** `uiConsistency` passes. Three suites still fail and keep CI red: `roleDefinitions`, `permissionsMatchCds`, `sapServiceRegistryContract`.
 - **Equipment search dialog texts moved to i18n (`2026-12-15 10:48 IST`) — PARTIAL; not committed:** the dialog is done, but `uiConsistency` still fails: it stops at the first bad file, and 12 more PM views/fragments hold 189 literal texts. CI on `v1-RoleRightFix` stays red (4 failing suites).
 - **Architecture documents aligned with ADR-0005 (`2026-12-15 10:43 IST`) — docs only, committed on `v1-RoleRightFix`:** `README.md`, `ARCHITECTURE.md`, ADR-0002 and the Goods Receipt cleanup plan now state that self-hosted Docker with SQLite is the production target and BTP is frozen.
@@ -192,6 +193,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
+- **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
 - **CI red (`2026-12-15 10:48 IST`):** (1) done, 189 PM texts moved to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`.
 - **Architecture documents (`2026-12-15 10:43 IST`):** open: ADR-0002 and `ARCHITECTURE.md` do not mention `SupplierDrawing` (`db/pm/supplier-drawing.cds`), which stores drawing files in the app database; `TransactionAttempt` rows hold user names and no code deletes them, so a retention rule is the owner's decision; the owner's `AGENTS.md` amendment from ADR-0005 is pending; the read-only SQLite check on `/opt/sap` (cleanup plan step 1) is open.
 - **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** sign in on port 5100 and confirm the three controls are gone. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
@@ -291,6 +294,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 10:55 IST — Approved baselines and SAP access list for maintenance orders — PARTIAL (CI coverage still short)
+
+- **REQUEST / SCOPE:** repository owner approved (2026-12-15) the current `sapRoleMapper.js` and the 21 `MaintenanceOrderService` members for `MaintenanceUser`, and asked to check and complete the SAP access list.
+- **CHANGED:** `sapServiceRegistry.js`: `CVAPI_DOC_CHECKIN`, `SO_FOLDER_ROOT_ID_GET`, `SO_DOCUMENT_INSERT_API1`, `BINARY_RELATION_CREATE_COMMIT` (drawing upload, `DmsDocumentAdapter.js`) and `MARA` (unit of measure in material search, `MaintenanceOrderAdapter.js`). `permissionsMatchCds.test.js`: digest of `sapRoleMapper.js`; its only change since the approved `eee03506` is `4365dbfb` (two reads in parallel). `roleDefinitions.test.js`: 21 members. No access right changed.
+- **TEST DECISION:** TEST UPDATED — `permissionsMatchCds`, `roleDefinitions`; EXISTING TEST SUFFICIENT — `sapServiceRegistryContract`.
+- **EXECUTED:** `npx jest --coverage --silent`: 343/343 suites, 4434 passed, 13 skipped, exit 1 for coverage: functions 80.27% (global limit 83%); `srv/integration/s4hana/` branches 72.11% (75%), functions 93.42% (96%), lines 90.53% (91%), statements 89.13% (90%). ESLint, `scan:secrets`, `scan:dependencies`, `test:performance`, `test:a11y`, `test:monitoring` passed. `validate:mta` NOT RUN: the `mbt` binary is missing on this machine.
+- **NOT VERIFIED:** CI steps after the test step (smoke test, MTA build, image, browser suites); SAP authorization of users for the four functions.
+- **ASSUMPTIONS:** none.
 
 ### 2026-12-15 10:53 IST — 189 literal texts of 12 PM views and dialogs moved to i18n (not committed)
 

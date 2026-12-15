@@ -277,9 +277,11 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     writeOData: Object.freeze([]),
     rfcFunctions: Object.freeze([
       'BAPI_ALM_ORDER_MAINTAIN', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE',
-      'BAPI_DOCUMENT_CREATE2', 'BAPI_DOCUMENT_GETDETAIL2', 'BAPI_DOCUMENT_SETSTATUS'
+      'BAPI_DOCUMENT_CREATE2', 'BAPI_DOCUMENT_GETDETAIL2', 'BAPI_DOCUMENT_SETSTATUS',
+      // Supplier drawing upload: original into DMS, attachment on the order (DmsDocumentAdapter)
+      'CVAPI_DOC_CHECKIN', 'SO_FOLDER_ROOT_ID_GET', 'SO_DOCUMENT_INSERT_API1', 'BINARY_RELATION_CREATE_COMMIT'
     ]),
-    tables: Object.freeze(['TJ02T', 'TJ30T', 'T399X', 'MAKT', 'T001L', 'CSKT'])
+    tables: Object.freeze(['TJ02T', 'TJ30T', 'T399X', 'MAKT', 'MARA', 'T001L', 'CSKT'])
   }),
   MaintenanceNotificationService: Object.freeze({
     module: 'pm',

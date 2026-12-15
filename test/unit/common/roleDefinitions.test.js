@@ -72,15 +72,37 @@ describe('Unit: CDS roles match xs-security.json', () => {
     }
     // Audit F8 (2026-12-08): MaintenanceUser also reads maintenance orders and the AI service, and nothing else.
     // Amended 2026-12-11 (repository owner): MaintenanceUser may also create maintenance orders (pmCreateOrder).
+    // Amended 2026-12-15 (repository owner): and process orders, upload and review supplier drawings, and use their searches.
     // DashboardService only returns the figures of modules the caller may read (PM counts for this role).
     expect(otherMaintenanceUserRefs.sort()).toEqual([
       'AIService',
       'AIService.askAI',
       'AIService.chat',
       'DashboardService',
+      'saps4hana.pm.MaintenanceOrderService.addComponent',
+      'saps4hana.pm.MaintenanceOrderService.addOperation',
       'saps4hana.pm.MaintenanceOrderService.createOrder',
+      'saps4hana.pm.MaintenanceOrderService.getDetail',
+      'saps4hana.pm.MaintenanceOrderService.getDrawingAuditLog',
+      'saps4hana.pm.MaintenanceOrderService.getDrawingContent',
       'saps4hana.pm.MaintenanceOrderService.getMetrics',
+      'saps4hana.pm.MaintenanceOrderService.getValueHelps',
       'saps4hana.pm.MaintenanceOrderService.list',
+      'saps4hana.pm.MaintenanceOrderService.listDrawings',
+      'saps4hana.pm.MaintenanceOrderService.maintainAccountAssignment',
+      'saps4hana.pm.MaintenanceOrderService.releaseOrder',
+      'saps4hana.pm.MaintenanceOrderService.reviewDrawing',
+      'saps4hana.pm.MaintenanceOrderService.scheduleOrder',
+      'saps4hana.pm.MaintenanceOrderService.searchCostCenters',
+      'saps4hana.pm.MaintenanceOrderService.searchEquipment',
+      'saps4hana.pm.MaintenanceOrderService.searchFunctionalLocations',
+      'saps4hana.pm.MaintenanceOrderService.searchMaterials',
+      'saps4hana.pm.MaintenanceOrderService.searchNotifications',
+      'saps4hana.pm.MaintenanceOrderService.searchPlants',
+      'saps4hana.pm.MaintenanceOrderService.searchStorageLocations',
+      'saps4hana.pm.MaintenanceOrderService.searchWorkCenters',
+      'saps4hana.pm.MaintenanceOrderService.tecoOrder',
+      'saps4hana.pm.MaintenanceOrderService.uploadDrawing',
     ]);
   });
 
