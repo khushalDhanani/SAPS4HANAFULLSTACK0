@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Sales inquiry: no ZIN default (`2026-12-15 10:36 IST`) — PARTIAL; not committed, not in local Docker:** The create screen starts without an inquiry type, and the notice no longer says to finish fields in SAP after creation. Creating an inquiry from the app is still unproven for any type.
+- **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`) — PARTIAL; not committed, not in local Docker:** The list button, the detail-page button and the dashboard tile are hidden, because no inquiry type is proven to be creatable from the app. The route and the service still exist.
+- **Sales inquiry: no ZIN default (`2026-12-15 10:36 IST`) — PARTIAL; committed by the user as `25c903ee`, in local Docker since 10:38 IST, signed-in check pending:** The create screen starts without an inquiry type, and the notice no longer says to finish fields in SAP after creation. Creating an inquiry from the app is still unproven for any type.
 - **Quarantine label: warn when SAP data could not be read (`2026-12-15 10:29 IST`) — PARTIAL; committed by the user as `b5e88c46`; local backend (10:33 IST) and approuter (10:34 IST) rebuilt, signed-in check pending:** Failed MKPF/QALS reads were hidden and the label printed as if complete. The label is still drawn, the screen now names the document and fields, and printing from the list asks first. Label dates checked against SAP (READ-ONLY): correct, no code change.
 - **SAP RFC pool connection leak (`2026-12-15 10:17 IST`) — PARTIAL; fixed in code, running backend still has the old image:** Failed pooled connections were never returned and every `RfcClient` opened its own pool. Both fixed in `RfcClient.js`. Real-SAP comparison (READ-ONLY): old code 48 open connections after 12 clients, new code 3. Browser login with the pool on: about 9.0 s (2026-12-15 10:04 IST, before this fix).
 - **Slow login in local Docker (`2026-12-15 10:00 IST`) — PARTIAL; browser login not timed:** Each login opened about 73 separate SAP RFC connections because `S4_RFC_POOL_ENABLED` was off. Enabled in the local git-ignored `.env`; backend recreated and healthy. Role lookup for the test user: 18.9/21.4 s before, 10.4 s first and 4.2 s second after.
@@ -188,7 +189,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Sales inquiry (`2026-12-15 10:36 IST`):** review and commit; rebuild the local backend and approuter; open Create Sales Inquiry and check the empty type and the notice. Separate question: ZLIS creation was also refused as incomplete, so no inquiry type is proven to work from the app.
+- **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** review and commit; rebuild the local approuter and backend. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
+- **Sales inquiry (`2026-12-15 10:36 IST`):** open Create Sales Inquiry on port 5100 and check the empty type and the notice. Separate question: ZLIS creation was also refused as incomplete, so no inquiry type is proven to work from the app.
 - **Quarantine label (`2026-12-15 10:29 IST`):** sign in on port 5100 and open one document with 4x6 Labels (READ-ONLY). Batch data to check in SAP: 17 batches with a retest date after expiry (e.g. IN25000029), TS1C260006 (expiry only in classification), BFAL260002 (expiry only in the batch master, no date on the label).
 - **SAP RFC pool connection leak (`2026-12-15 10:17 IST`):** Rebuild and recreate the local `saps4hana-backend` (signs users out), sign in once, and check that open RFC connections stay flat over several SAP syncs. Keep the pool off on the server until then. Separate findings, not fixed: the `USER_ADDR` read fails at every sync (`ORDER BY PRIMARY KEY` rejected by SAP); four suites fail on the base commit too.
 - **Slow login in local Docker (`2026-12-15 10:00 IST`):** User signs in once on `http://localhost:5100` and confirms the time. Check a login after a long idle period (hours) before enabling the pool on the server. Optional, not approved: run the `USOBHASH` batches in `SapAuthorizationReader.js:435` in parallel with a limit.
@@ -285,7 +287,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-15 10:36 IST — Sales inquiry: remove the ZIN default and correct the notice — PARTIAL (not committed, not deployed)
+### 2026-12-15 10:41 IST — Hide the Create Sales Inquiry entry points — PARTIAL (not committed, not deployed)
+
+- **REQUEST / SCOPE:** user: "yes, hide the Create Sales Inquiry button". All three entry points to the same screen are hidden; permissions, route and service unchanged.
+- **CHANGED:** `SalesInquiries.view.xml` (`btnCreateInquiry`), `SalesInquiryDetail.view.xml` (`btnCreateAnother`), `Dashboard.view.xml` (`tileSDCreateInquiry`): `visible="false"`. `docs/e2e-coverage-matrix.md` row updated.
+- **TEST DECISION:** TEST ADDED — `test/unit/sales-inquiry/salesInquiriesController.test.js` (3 cases). EXISTING TEST SUFFICIENT for the role rules: `verifyRoleMatrix.e2e.js`.
+- **EXECUTED:** full `npx jest --silent` 339/343 suites, 4430 passed, 13 skipped, 4 failed, the same 4 suites as before. `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` both suites passed. UI5 lint and `git diff --check` clean.
+- **NOT VERIFIED:** the screens signed in on local Docker. Opening `#/sd/sales-inquiries/create` directly still works for users with a sales role.
+- **ASSUMPTIONS:** hiding covers the detail-page button and the dashboard tile as well as the list button.
+- **NEXT:** user reviews and commits, then rebuild the local containers.
+
+### 2026-12-15 10:36 IST — Sales inquiry: remove the ZIN default and correct the notice — PARTIAL (committed `25c903ee`; local Docker only)
 
 - **REQUEST / SCOPE:** user: "No, stop defaulting to ZIN and fix the message". ZIN stays selectable.
 - **REASON:** the RFC route refuses the port and contact fields ZIN needs (`SalesInquiryRfcCreator.js:22`), and SAP refused the real creates as incomplete (ZLIS, 2026-10-29), so "maintain after creation" could not work.
@@ -294,7 +306,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **EXECUTED:** full `npx jest --silent` 339/343 suites, 4426 passed, 13 skipped, 4 failed, the same 4 suites as before (`permissionsMatchCds`, `roleDefinitions`, `uiConsistency`, `sapServiceRegistryContract`); the notice case was added afterwards and `npx jest test/unit/sales-inquiry` re-run: Test Suites: 20 passed, 20 total Tests: 206 passed, 206 total. `E2E_ONLY="Negative UI" npm run test:e2e:sap-free` 11/11, including the empty sales inquiry submit. ESLint, UI5 lint and `git diff --check` clean.
 - **NOT VERIFIED:** `roundTripSalesInquiry.e2e.js` and `verifySubmitFailures.e2e.js` (need SAP sign-in); the screen in local Docker. No SAP call was made.
 - **ASSUMPTIONS:** none.
-- **NEXT:** user reviews and commits, then rebuild the local containers.
+- **LOCAL DOCKER (10:38 IST):** backend and approuter rebuilt and recreated, both healthy; port 5100 serves the new placeholder and notice, the old ZIN default is gone. Rollback images: tag `before-zin-change` on both.
+- **NEXT:** user signs in and opens Create Sales Inquiry.
 
 ### 2026-12-15 10:29 IST — Quarantine label: warn when SAP data could not be read — PARTIAL (committed `b5e88c46`; local Docker only)
 

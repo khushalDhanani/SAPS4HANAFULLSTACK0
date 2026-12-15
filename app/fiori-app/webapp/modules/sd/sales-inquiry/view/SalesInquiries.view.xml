@@ -18,8 +18,10 @@
                         <Text text="{i18n>salesInquiriesSubtitle}" class="textMuted" />
                     </VBox>
                     <HBox alignItems="Center">
+                        <!-- Hidden until SAP accepts inquiries from the app: no inquiry type is proven to be creatable -->
                         <Button
                             id="btnCreateInquiry"
+                            visible="false"
                             text="{i18n>salesInquiryBtnCreate}"
                             icon="sap-icon://add"
                             type="Emphasized"
