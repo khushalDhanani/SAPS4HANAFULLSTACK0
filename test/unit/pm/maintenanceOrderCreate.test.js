@@ -41,6 +41,25 @@ describe('MaintenanceOrderAdapter.create', () => {
         expect(order.maintenanceOrder).toBeTruthy();
     });
 
+    test('a chosen notification is linked with CREATETONOTIF and its number in positions 13-24 of the key', async () => {
+        const { adapter, call } = setup({ readBack: [{ MaintenanceOrder: '004000000001', MaintenanceNotification: '000010050929' }] });
+        const order = await adapter.create({ ...INPUT, maintenanceNotification: '10050929' });
+        const { IT_METHODS, IT_HEADER } = call.mock.calls[0][1];
+        expect(IT_METHODS.map((m) => [m.OBJECTTYPE, m.METHOD, m.OBJECTKEY])).toEqual([
+            ['HEADER', 'CREATETONOTIF', '%00000000001000010050929'],
+            ['OPERATION', 'CREATE', '%000000000010010'],
+            ['', 'SAVE', '%00000000001']
+        ]);
+        expect(IT_HEADER[0]).not.toHaveProperty('NOTIF_NO');
+        expect(order.maintenanceNotification).toBe('10050929');
+    });
+
+    test('without a notification the order is a plain CREATE', async () => {
+        const { adapter, call } = setup();
+        await adapter.create(INPUT);
+        expect(call.mock.calls[0][1].IT_METHODS[0]).toMatchObject({ METHOD: 'CREATE', OBJECTKEY: '%00000000001' });
+    });
+
     test('runs as the signed-in user: no system credentials are requested', async () => {
         const { adapter, rfc } = setup();
         await adapter.create(INPUT);

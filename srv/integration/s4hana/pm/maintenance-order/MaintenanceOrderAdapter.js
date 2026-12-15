@@ -878,11 +878,13 @@ class MaintenanceOrderAdapter {
         if (equipment) headerRow.EQUIPMENT = /^\d+$/.test(equipment) ? equipment.padStart(18, '0') : equipment;
         if (functionalLocation) headerRow.FUNCT_LOC = await resolveFunctionalLocationInternal(this.client, functionalLocation);
         if (priority) headerRow.PRIORITY = priority;
-        if (notifNo) headerRow.NOTIF_NO = /^\d+$/.test(notifNo) ? notifNo.padStart(12, '0') : notifNo;
+        // SAP ignores IT_HEADER-NOTIF_NO on CREATE (live read 2026-12-15: 5 of 5 orders unlinked). The link needs method
+        // CREATETONOTIF with the notification number in positions 13-24 of OBJECTKEY (BAPI documentation, IT_METHODS).
+        const notifKey = /^\d+$/.test(notifNo) ? notifNo.padStart(12, '0') : notifNo;
 
         const bapiPayload = {
             IT_METHODS: [
-                { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: 'CREATE', OBJECTKEY: tempKey },
+                { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: notifNo ? 'CREATETONOTIF' : 'CREATE', OBJECTKEY: `${tempKey}${notifKey}` },
                 { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: `${tempKey}0010` },
                 { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: tempKey }
             ],

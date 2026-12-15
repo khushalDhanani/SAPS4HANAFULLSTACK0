@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Order from notification uses `CREATETONOTIF` (`2026-12-15 11:26 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers only; the link is not yet proven in SAP.
+- **CI passed on `9ed8443c`; local Docker rebuilt (`2026-12-15 11:17 IST`) — PARTIAL, signed-in check and live SAP proof pending:** both containers are healthy and include `bf2bbe62`.
 - **Maintenance order changes report unconfirmed saves (`2026-12-15 11:02 IST`) — PARTIAL; committed, not in local Docker:** fixed and tested with simulated SAP answers; no live SAP proof.
 - **CI test step passes locally (`2026-12-15 10:57 IST`) — tests only, not committed:** 345/345 suites and every coverage limit met, limits unchanged. CI itself has not run on this yet.
 - **All 343 test suites pass (`2026-12-15 10:55 IST`), CI still red — PARTIAL:** the CI test step also enforces coverage limits, and five are missed. The previous CI run missed the same five with the same numbers.
@@ -195,7 +197,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Maintenance orders (`2026-12-15 11:02 IST`):** the three defects found while testing are fixed (see Changes Log). Push and watch the later CI steps; rebuild both local containers. Open finding: `CreateMaintenanceOrder` shows the "NOT confirmed" text but does not turn its submit off.
+- **Order/notification link (`2026-12-15 11:26 IST`):** rebuild local Docker; then one real test order from a notification (needs the user's written go), and read AFIH-QMNUM / QMEL-AUFNR back. Order `4000056427` and notification `10050929` stay unlinked in SAP: the SAP maintenance team decides. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
+- **Maintenance orders (`2026-12-15 11:17 IST`):** sign in on port 5100 and check the order, inquiry and label screens; then push `bf2bbe62`.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
 - **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
 - **CI red (`2026-12-15 10:48 IST`):** (1) done, 189 PM texts moved to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`.
@@ -297,6 +300,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 11:26 IST — Create a maintenance order for a notification with CREATETONOTIF — PARTIAL (no live proof)
+
+- **REQUEST / SCOPE:** the user created notification `10050929` and order `4000056427` in the app and asked for a check; then "yes, fix it with CREATETONOTIF and commit".
+- **EVIDENCE (SAP READ-ONLY, RFC_READ_TABLE, connection user):** both documents exist with matching text, plant, equipment, functional location and priority; order status CRTD, one operation, not deleted. AFIH-QMNUM and QMEL-AUFNR are empty; all 5 ZBDN orders since 2026-12-01 have no notification. SAP documentation in the system (DOKTL, `BAPI_ALM_ORDER_MAINTAIN` / IT_METHODS): HEADER method `CREATETONOTIF`, OBJECTKEY 1-12 order number, 13-24 notification number.
+- **ROOT CAUSE / CHANGED:** `MaintenanceOrderAdapter.create` sent method CREATE with NOTIF_NO in the header, which SAP ignores. It now sends CREATETONOTIF with the combined key when a notification is given, CREATE otherwise. `CreateMaintenanceOrder.controller.js` compares the notification read back with the one sent and, if it is missing, warns and turns submit off (new i18n key in both files).
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderCreate.test.js`, `maintenanceOrderDetailController.test.js`.
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 346/346 suites, 4517 passed, 13 skipped. Temporary browser check with simulated answers: linked and unlinked cases correct. `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` passed. ESLint and UI5 lint clean.
+- **NOT VERIFIED:** CREATETONOTIF in this SAP system (one part of the documentation lists it under DIMP features).
+- **ASSUMPTIONS:** INFERRED: `API_MAINTENANCEORDER` MaintenanceNotification shows the linked notification; if not, the app would warn although the link exists.
+
+### 2026-12-15 11:17 IST — Unconfirmed order create and drawing attachment, CI result, local rebuild — PARTIAL
+
+- **REQUEST / SCOPE:** user said "Next" to fixing both findings, committing, and rebuilding local Docker. The user committed the change as `bf2bbe62`; not pushed.
+- **CHANGED:** `CreateMaintenanceOrder` controller/view: submit off after an unconfirmed create, form cleared on the next visit. `uploadDrawing` returns `orderAttached` (`service.cds`, `service.js`) and notes a failed attachment in the drawing history; the order page shows a warning with the document number (new i18n key in both files).
+- **TEST DECISION:** TEST ADDED / UPDATED — `maintenanceOrderDetailController.test.js`, `maintenanceOrderService.test.js`, `blockSubmitIfNotConfirmed.test.js`.
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 346/346 suites, 4511 passed, 13 skipped. Temporary browser check with simulated answers of both screens passed. `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` passed. UI5 lint and ESLint clean.
+- **CI:** run 49471909330 on `9ed8443c`: build/test, self-hosted image and SAP-free browser jobs passed; the two SAP jobs are manual and were skipped.
+- **LOCAL DOCKER:** backend and approuter rebuilt and recreated, healthy, `/health` 200, port 5100 serves the changes. Rollback images: tag `before-pm-fixes`.
+- **NOT VERIFIED:** signed-in screens; real SAP; SAPSERVER. **ASSUMPTIONS:** none.
 
 ### 2026-12-15 11:02 IST — Fix three defects in maintenance order changes — PARTIAL (no live SAP proof)
 

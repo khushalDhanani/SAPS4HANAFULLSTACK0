@@ -482,10 +482,11 @@ sap.ui.define([
                 return;
             }
 
+            var sNotif = String(oForm.maintenanceNotification || "").trim();
             oModel.setProperty("/busy", true);
             ODataClient.post(BASE_PATH + "/createOrder", {
                 input: {
-                    maintenanceNotification: String(oForm.maintenanceNotification || "").trim(),
+                    maintenanceNotification: sNotif,
                     maintenanceOrderType: sOrderType,
                     maintenanceOrderDesc: sDesc,
                     maintenancePlanningPlant: sPlanPlant,
@@ -501,7 +502,14 @@ sap.ui.define([
                 var sMsg = sOrderNo ? ("Maintenance Order " + sOrderNo + " created successfully.") : "Maintenance Order created successfully.";
                 oModel.setProperty("/successText", sMsg);
                 MessageToast.show(sMsg);
-            }).catch(function (oErr) {
+                var sLinked = String((oRes && oRes.maintenanceNotification) || "");
+                if (sNotif && sLinked.replace(/^0+/, "") !== sNotif.replace(/^0+/, "")) {
+                    // The order exists: a second create would duplicate it, so submit stays off until the form is reset.
+                    oModel.setProperty("/submitBlocked", true);
+                    oModel.setProperty("/errorText", this.getText("maintOrderNotifNotLinked", [sOrderNo, sNotif],
+                        "Order " + sOrderNo + " was created, but SAP does not show notification " + sNotif + " on it. Do not create the order again."));
+                }
+            }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/busy", false);
                 var sMsg = (oErr && oErr.message) ? oErr.message : "Failed to create Maintenance Order.";
                 oModel.setProperty("/errorText", this.blockSubmitIfNotConfirmed(oModel, sMsg) || sMsg);
