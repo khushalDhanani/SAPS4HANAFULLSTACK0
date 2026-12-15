@@ -278,6 +278,8 @@ database to `data/db.sqlite` (owned by 1000:1000, mode 600) and start it again; 
 
 ### Updating the stack on the server
 
+Next update of SAPSERVER: use [`sapserver-update-checklist.md`](sapserver-update-checklist.md) together with these steps.
+
 Steps for a server that already runs this stack, in this order. The first update after audit S-5 also moves the
 database into `./data` (step 4); later updates skip that step.
 

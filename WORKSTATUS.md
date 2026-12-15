@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **SAPSERVER update checklist (`2026-12-15 12:19 IST`) — prepared, server not contacted:** `docs/deployment/sapserver-update-checklist.md`. CI run 49481337233 (`fbeed3fa`) failed on one timing limit in `test/performance/servicePerformance.test.js` (645 ms, limit 350 ms); run 49481813433 (`e78ecdfa`, same app code) in progress.
 - **Plant check for order changes (`2026-12-15 12:11 IST`) — PARTIAL; commits `08f07c38`, `ce3b4b1c`, in local Docker:** every change to a maintenance order, including drawing upload, is refused for an order outside the user's plants. Not yet tried with a real plant-restricted user.
 - **EGM review (`2026-12-15 12:14 IST`) — closed except one check:** SAPSERVER's database for the old Goods Receipt table, at the next deployment there.
 - **TECO completes the linked notification (`2026-12-15 11:57 IST`) — PARTIAL; committed `b6e4d388`, pushed, in local Docker since 11:58 IST:** tested with simulated SAP answers; not yet proven in SAP. CI run 49479590270 in progress; CI on `92a4acc5` passed.
@@ -203,6 +204,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **SAPSERVER (`2026-12-15 12:19 IST`):** green CI on the commit to deploy; set up `age` and `backup-recipients.txt`; then the checklist, with the owner's go for each server step. If the timing test fails again, find the cause; do not raise the limit.
 - **Plant check (`2026-12-15 12:11 IST`):** watch CI after the push; try it once with a plant-restricted user.
 - **EGM leftovers (`2026-12-15 12:12 IST`):** only the read-only check of SAPSERVER for the old Goods Receipt table is left, at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
 - **Create Order form (`2026-12-15 11:50 IST`):** confirm that Create turns off with the next real order.
@@ -310,6 +312,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 12:19 IST — Checklist for the next SAPSERVER update — docs only
+
+- **REQUEST / SCOPE:** user: "Next" (prepare the checklist from project files only).
+- **CHANGED:** new `docs/deployment/sapserver-update-checklist.md`; link in `docs/deployment/docker.md`.
+- **EVIDENCE:** last recorded server code `86906388` (2026-12-09) compared with HEAD: production mode now fixed in `docker-compose.yml` (the server's `.env` had `NODE_ENV=development`), three new tables created at start (`sqliteFirstDeploy.js`), no change to the authorization tables, `backup.sh` needs `age` and a public key, the Caddyfile changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npx jest` on `test/unit/tools` and `dockerConfig.test.js`: 308 passed.
+- **NOT VERIFIED:** the server's real state; the checklist has not been run; going back was never rehearsed. **ASSUMPTIONS:** INFERRED: the server still runs the state recorded on 2026-12-09.
 
 ### 2026-12-15 12:14 IST — EGM review: SAP username removed from documents, rules for future reviews — docs only
 
