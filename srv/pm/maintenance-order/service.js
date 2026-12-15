@@ -32,6 +32,15 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'SAP S/4HANA request failed' });
             }
         };
+        // A plant named by the request proves nothing about the order: its own plants are read from SAP before a change.
+        const assertOrderPlants = (user, maintenanceOrder) => assertPlantsInScope(user, async () => {
+            const order = await adapter.getDetail(maintenanceOrder);
+            return [order.maintenancePlanningPlant, order.maintenancePlant].filter(Boolean);
+        }, `maintenance order ${maintenanceOrder}`);
+        const inOrderPlant = (change) => run(async (data, req) => {
+            await assertOrderPlants(req.user, data.maintenanceOrder);
+            return change(data);
+        });
         this.on('list', run((data) => adapter.list(data)));
         this.on('getMetrics', run(() => adapter.getMetrics()));
         this.on('getDetail', run((data) => adapter.getDetail(data.maintenanceOrder)));
@@ -40,24 +49,18 @@ class MaintenanceOrderService extends cds.ApplicationService {
             assertCreatePlants(input, req.user);
             return adapter.create(input);
         }));
-        this.on('addOperation', run((data, req) => {
+        this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
+            await assertOrderPlants(req.user, input.maintenanceOrder);
             return adapter.addOperation(input);
         }));
-        this.on('addComponent', run((data, req) => {
+        this.on('addComponent', run(async (data, req) => {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
+            await assertOrderPlants(req.user, input.maintenanceOrder);
             return adapter.addComponent(input);
         }));
-        // These requests name only the order, so its planning and maintenance plant are read from SAP before the change.
-        const inOrderPlant = (change) => run(async (data, req) => {
-            await assertPlantsInScope(req.user, async () => {
-                const order = await adapter.getDetail(data.maintenanceOrder);
-                return [order.maintenancePlanningPlant, order.maintenancePlant].filter(Boolean);
-            }, `maintenance order ${data.maintenanceOrder}`);
-            return change(data);
-        });
         this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));
         this.on('tecoOrder', inOrderPlant((data) => adapter.tecoOrder(data.maintenanceOrder)));
@@ -158,6 +161,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('uploadDrawing', run(async (data, req) => {
             const { SupplierDrawing } = getDrawingEntities();
             const valid = validateDrawingUpload(data.input || data);
+            await assertOrderPlants(req.user, valid.maintenanceOrder);
             const now = new Date().toISOString();
             const actor = req.user?.id || 'anonymous';
             const dir = await dmsAdapter.createDocumentInfoRecord({

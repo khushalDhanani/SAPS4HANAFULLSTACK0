@@ -65,18 +65,27 @@ describe('Integration: MaintenanceOrderService', () => {
         expect(mockOrder.create).not.toHaveBeenCalled();
         expect(mockOrder.addOperation).not.toHaveBeenCalled();
         expect(mockOrder.addComponent).not.toHaveBeenCalled();
+        mockOrder.getDetail.mockResolvedValue({ maintenancePlanningPlant: '1120', maintenancePlant: '1120' });
         await send('addOperation', { input: { ...op, plant: '1120' } }, maint);
         expect(mockOrder.addOperation).toHaveBeenCalledWith(expect.objectContaining({ plant: '1120' }));
     });
 
-    describe.each(['releaseOrder', 'scheduleOrder', 'tecoOrder', 'maintainAccountAssignment'])('%s and the plant of the order', (action) => {
-        const data = { maintenanceOrder: '1', ...(action === 'maintainAccountAssignment' ? { costCenter: '2' } : {}) };
+    describe.each([
+        ['releaseOrder', { maintenanceOrder: '1' }],
+        ['scheduleOrder', { maintenanceOrder: '1' }],
+        ['tecoOrder', { maintenanceOrder: '1' }],
+        ['maintainAccountAssignment', { maintenanceOrder: '1', costCenter: '2' }],
+        ['addOperation', { input: { maintenanceOrder: '1', operation: '0020', workCenter: 'MECH', description: 'x', plant: '1120' } }],
+        ['addComponent', { input: { maintenanceOrder: '1', product: 'A', requiredQuantity: 1, plant: '1120' } }],
+        ['uploadDrawing', { input: { maintenanceOrder: '1', tagNumber: 'T', documentNumber: '', revision: 'A', supplier: 'S', fileName: 'a.pdf', contentBase64: Buffer.from('%PDF-1.4 x').toString('base64') } }]
+    ])('%s and the plant of the order', (action, data) => {
+        const sapCall = action === 'uploadDrawing' ? mockDms.createDocumentInfoRecord : mockOrder[action];
         const order = (planning, maintenance) => mockOrder.getDetail.mockResolvedValue({ maintenancePlanningPlant: planning, maintenancePlant: maintenance });
 
         test('is sent to SAP when both plants are the user\'s', async () => {
             order('1120', '1120');
             await send(action, data, maint);
-            expect(mockOrder[action]).toHaveBeenCalledTimes(1);
+            expect(sapCall).toHaveBeenCalledTimes(1);
         });
 
         test.each([
@@ -88,7 +97,7 @@ describe('Integration: MaintenanceOrderService', () => {
         ])('is refused before SAP when %s', async (_case, arrange, status) => {
             arrange();
             await expect(send(action, data, maint)).rejects.toMatchObject({ status });
-            expect(mockOrder[action]).not.toHaveBeenCalled();
+            expect(sapCall).not.toHaveBeenCalled();
         });
     });
 
