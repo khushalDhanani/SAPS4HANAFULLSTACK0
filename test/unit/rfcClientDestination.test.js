@@ -288,10 +288,11 @@ describe('RfcClient timeout protection and lifecycle', () => {
     expect(mockPool.acquire).toHaveBeenCalledTimes(1);
     expect(mockPool.release).toHaveBeenCalledWith(fakeClient);
 
-    // On error, faulted client is closed rather than released back to pool
+    // After an error too: node-rfc refuses close() on a pooled client
     fakeClient.call.mockRejectedValueOnce(new Error('SAP ABAP Dump'));
     await expect(rfc.call('TEST_FAIL')).rejects.toThrow('SAP ABAP Dump');
-    expect(fakeClient.close).toHaveBeenCalledTimes(1);
+    expect(mockPool.release).toHaveBeenCalledTimes(2);
+    expect(fakeClient.close).not.toHaveBeenCalled();
 
     await rfc.close();
     expect(mockPool.closeAll).toHaveBeenCalledTimes(1);

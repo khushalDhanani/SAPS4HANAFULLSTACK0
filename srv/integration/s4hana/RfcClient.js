@@ -9,6 +9,7 @@
  * A session is one SAP LUW: a BAPI and its BAPI_TRANSACTION_COMMIT must run inside the same session().
  */
 const REQUIRED_ENV = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT', 'S4_USERNAME', 'S4_PASSWORD'];
+const crypto = require('node:crypto');
 const LOG = require('./logger')('rfc-client');
 const { resolveSapAuth } = require('./SapRequestContext');
 const sapSessionStore = require('../../auth/sapSessionStore');
@@ -52,6 +53,13 @@ const LIMITERS = new WeakMap();
 function limiterFor(env) {
   if (!LIMITERS.has(env)) LIMITERS.set(env, { active: 0, queue: [] });
   return LIMITERS.get(env);
+}
+// Connection pools, shared the same way: a pool per RfcClient would leave its idle SAP connections open each time an
+// adapter creates a client for one call. Key: the SAP session, or a hash of the connection parameters (no password in clear).
+const POOLS = new WeakMap();
+function poolsFor(env) {
+  if (!POOLS.has(env)) POOLS.set(env, new Map());
+  return POOLS.get(env);
 }
 const DESTINATION_PARAMS_TTL_MS = 5 * 60 * 1000;
 
@@ -116,8 +124,7 @@ class RfcClient {
     this.maxConcurrent = parseInt(this.env.S4_RFC_MAX_CONCURRENT, 10) || DEFAULT_MAX_CONCURRENT;
     this.poolEnabled = String(this.env.S4_RFC_POOL_ENABLED || '').toLowerCase() === 'true';
     this._limiter = limiterFor(env);
-    this._pool = null;
-    this._sessionPools = new Map();
+    this._pools = poolsFor(env);
   }
 
   /** Check whether all local environment connection variables are present. */
@@ -324,59 +331,63 @@ class RfcClient {
     const cleanParams = { ...params };
     delete cleanParams._sessionId;
 
-    if (sid) {
-      let pool = this._sessionPools.get(sid);
-      if (!pool) {
-        const low = parseInt(this.env.S4_RFC_POOL_LOW, 10) || 1;
-        const high = parseInt(this.env.S4_RFC_POOL_HIGH, 10) || parseInt(cleanParams.peak_limit, 10) || this.maxConcurrent;
-        pool = new noderfc.Pool({
-          connectionParameters: cleanParams,
-          poolOptions: { low, high }
-        });
-        this._sessionPools.set(sid, pool);
-        sapSessionStore.registerRfcCleanup(sid, async () => {
-          this._sessionPools.delete(sid);
-          if (typeof pool.closeAll === 'function') await pool.closeAll();
-        });
-      }
-      return pool;
-    }
-
-    if (!this._pool) {
-      const low = parseInt(this.env.S4_RFC_POOL_LOW, 10) || 2;
+    const key = sid ? `session:${sid}` : crypto.createHash('sha256').update(JSON.stringify(cleanParams)).digest('hex');
+    let pool = this._pools.get(key);
+    if (!pool) {
+      const low = parseInt(this.env.S4_RFC_POOL_LOW, 10) || (sid ? 1 : 2);
       const high = parseInt(this.env.S4_RFC_POOL_HIGH, 10) || parseInt(cleanParams.peak_limit, 10) || this.maxConcurrent;
-      this._pool = new noderfc.Pool({
+      pool = new noderfc.Pool({
         connectionParameters: cleanParams,
         poolOptions: { low, high }
       });
+      this._pools.set(key, pool);
+      if (sid) {
+        sapSessionStore.registerRfcCleanup(sid, async () => {
+          this._pools.delete(key);
+          if (typeof pool.closeAll === 'function') await pool.closeAll();
+        });
+      }
     }
-    return this._pool;
+    return pool;
   }
 
   async _acquireConnection(noderfc, params) {
     if (this.poolEnabled && typeof noderfc.Pool === 'function') {
       const pool = this._getPool(noderfc, params);
-      return await withTimeout(pool.acquire(), this.timeoutMs, 'pool acquire');
+      const acquiring = pool.acquire();
+      try {
+        return { client: await withTimeout(acquiring, this.timeoutMs, 'pool acquire'), pool };
+      } catch (err) {
+        // A connection that arrives after the timeout has no user: give it back.
+        Promise.resolve(acquiring).then((late) => pool.release(late)).catch(() => {});
+        throw err;
+      }
     }
     const cleanParams = { ...params };
     delete cleanParams._sessionId;
     const client = new noderfc.Client(cleanParams);
     await withTimeout(client.open(), this.timeoutMs, 'connection open');
-    return client;
+    return { client, pool: null };
   }
 
-  async _releaseConnection(client, isFaulted, params) {
+  /**
+   * A pooled connection always goes back through pool.release(), also after an error: node-rfc refuses close() on it.
+   * release() resets the ABAP session (uncommitted work and locks are dropped) and discards a broken connection.
+   */
+  async _releaseConnection(client, pool, inFlight) {
     if (!client) return;
     try {
-      const sid = params && params._sessionId;
-      const pool = sid ? this._sessionPools.get(sid) : this._pool;
-      if (this.poolEnabled && pool && typeof pool.release === 'function' && !isFaulted) {
-        await pool.release(client);
+      if (!pool) {
+        if (typeof client.close === 'function') await client.close();
         return;
       }
-      if (typeof client.close === 'function') {
-        await client.close();
+      if (inFlight.size > 0) {
+        // A timed-out call still runs in SAP. release() would block the whole pool until it ends, so wait in the background.
+        Promise.allSettled([...inFlight]).then(() => pool.release(client))
+          .catch((e) => LOG.warn('RFC connection release after a timeout failed:', e.message));
+        return;
       }
+      await pool.release(client);
     } catch (e) {
       LOG.warn('RFC connection close/release failed:', e.message);
     }
@@ -384,7 +395,8 @@ class RfcClient {
 
   /**
    * Acquire a connection (pooled or direct) under concurrency and timeout guards, run `fn(client)`,
-   * and release or discard/close the connection on completion or error.
+   * and release (pooled) or close (direct) the connection on completion or error. `lease.track(promise)` registers a
+   * call sent on the connection; `lease.ended` is true once the connection was given up.
    */
   async _withConnection(fn, options = {}) {
     let noderfc;
@@ -400,20 +412,28 @@ class RfcClient {
 
     return loginPerfDiagnostics.measure('sap.rfc.session_queue_and_release', () => this._withConcurrency(async () => {
       let client;
+      let pool = null;
       let unregisterCleanup = null;
-      let isFaulted = false;
+      const inFlight = new Set();
+      const lease = {
+        ended: false,
+        track: (promise) => {
+          inFlight.add(promise);
+          const done = () => inFlight.delete(promise);
+          promise.then(done, done);
+          return promise;
+        }
+      };
       try {
-        client = await loginPerfDiagnostics.measure('sap.rfc.connection_acquire', () => this._acquireConnection(noderfc, params));
+        ({ client, pool } = await loginPerfDiagnostics.measure('sap.rfc.connection_acquire', () => this._acquireConnection(noderfc, params)));
         if (sid && !this.poolEnabled && typeof client.close === 'function') {
           unregisterCleanup = sapSessionStore.registerRfcCleanup(sid, () => client.close().catch(() => {}));
         }
-        return await fn(client);
-      } catch (err) {
-        isFaulted = true;
-        throw err;
+        return await fn(client, lease);
       } finally {
+        lease.ended = true;
         if (unregisterCleanup) unregisterCleanup();
-        await this._releaseConnection(client, isFaulted, params);
+        await this._releaseConnection(client, pool, inFlight);
       }
     }));
   }
@@ -421,18 +441,20 @@ class RfcClient {
   /**
    * Run several function modules on ONE connection (= one ABAP session / LUW), e.g.
    * `session(async (call) => { await call('BAPI_HU_CREATE', ...); await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' }); })`.
-   * Enforces concurrency limits and timeout protection. On error or timeout, the connection is closed/discarded.
+   * Enforces concurrency limits and timeout protection. After an error or timeout no further call is sent on the connection.
    * A timeout of a call that was sent rejects with 504 / RFC_TIMEOUT / timedOut; a timeout before that with 503.
    */
   async session(fn, options = {}) {
-    return this._withConnection(async (client) => {
+    return this._withConnection(async (client, lease) => {
       const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : this.timeoutMs;
       let callSent = false;
       const callWrapper = (fm, callParams = {}) => {
         const safeFm = /^[A-Z0-9_]{1,50}$/.test(String(fm || '').toUpperCase()) ? String(fm).toUpperCase() : 'OTHER';
+        // The session already ended (timeout): a late step, e.g. a COMMIT, must not reach SAP.
+        if (lease.ended) return Promise.reject(timedOut(`RFC call to ${safeFm} not sent: the session has already ended`));
         return loginPerfDiagnostics.measure(`sap.rfc.call.${safeFm}`, () => {
           callSent = true;
-          const callPromise = client.call(fm, callParams);
+          const callPromise = lease.track(Promise.resolve(client.call(fm, callParams)));
           if (timeoutMs > 0) return withTimeout(callPromise, timeoutMs, fm, timedOut);
           return callPromise;
         });
@@ -449,10 +471,10 @@ class RfcClient {
 
   /** Verify gateway reachability and session authentication via native client.ping() (or RFC_PING fallback). */
   async ping() {
-    return this._withConnection(async (client) => {
-      const op = typeof client.ping === 'function'
+    return this._withConnection(async (client, lease) => {
+      const op = lease.track(Promise.resolve(typeof client.ping === 'function'
         ? client.ping()
-        : client.call('RFC_PING', {});
+        : client.call('RFC_PING', {})));
       if (this.timeoutMs > 0) {
         return await withTimeout(op, this.timeoutMs, 'ping', timedOut);
       }
@@ -531,17 +553,13 @@ class RfcClient {
     });
   }
 
+  /** Closes every pool of this settings object (shared by all its clients). */
   async close() {
-    if (this._pool && typeof this._pool.closeAll === 'function') {
-      await this._pool.closeAll();
-      this._pool = null;
-    }
-    for (const [sid, pool] of this._sessionPools.entries()) {
-      this._sessionPools.delete(sid);
-      if (pool && typeof pool.closeAll === 'function') {
-        await pool.closeAll().catch(() => {});
-      }
-    }
+    const pools = [...this._pools.values()];
+    this._pools.clear();
+    await Promise.allSettled(pools.map(async (pool) => {
+      if (typeof pool.closeAll === 'function') await pool.closeAll();
+    }));
   }
 }
 
