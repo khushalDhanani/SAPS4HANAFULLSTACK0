@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **CI test step passes locally (`2026-12-15 10:57 IST`) — tests only, not committed:** 345/345 suites and every coverage limit met, limits unchanged. CI itself has not run on this yet.
 - **All 343 test suites pass (`2026-12-15 10:55 IST`), CI still red — PARTIAL:** the CI test step also enforces coverage limits, and five are missed. The previous CI run missed the same five with the same numbers.
 - **PM screen texts moved to i18n (`2026-12-15 10:53 IST`) — not committed, not in local Docker:** `uiConsistency` passes. Three suites still fail and keep CI red: `roleDefinitions`, `permissionsMatchCds`, `sapServiceRegistryContract`.
 - **Equipment search dialog texts moved to i18n (`2026-12-15 10:48 IST`) — PARTIAL; not committed:** the dialog is done, but `uiConsistency` still fails: it stops at the first bad file, and 12 more PM views/fragments hold 189 literal texts. CI on `v1-RoleRightFix` stays red (4 failing suites).
@@ -193,6 +194,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Maintenance order defects found while testing (`2026-12-15 10:57 IST`), NOT fixed:** (1) add operation/component, cost center, release, schedule, TECO: when SAP saved the change but the re-read fails, the user gets a plain error and may repeat it; (2) the same calls with an unanswered commit show "timeout" instead of "NOT confirmed, check in SAP", unlike `create`; (3) `addOperation` accepts a blank operation number and sends `0000`, because the value is padded before the check. Then push and watch the later CI steps.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
 - **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
 - **CI red (`2026-12-15 10:48 IST`):** (1) done, 189 PM texts moved to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`.
@@ -294,6 +296,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 10:57 IST — Tests for the maintenance order adapter and service (not committed)
+
+- **REQUEST / SCOPE:** user approved tests with simulated SAP answers until the coverage limits are met. No production code and no limit changed; no SAP call made.
+- **CHANGED:** new `test/unit/pm/maintenanceOrderActions.test.js` (detail mapping, BAPI payloads, commit/rollback, status changes, value helps) and `test/integration/maintenanceOrderService.test.js` (all service functions, plant scope, roles, supplier drawings with in-memory database).
+- **TEST DECISION:** TEST ADDED.
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 345/345 suites, 4488 passed, 13 skipped. Coverage: global functions 84.00 (limit 83), branches 80.33 (limit 78), lines 91.11 (limit 88), statements 89.56 (limit 87); ./srv/integration/s4hana/ functions 96.62 (limit 96), branches 75.06 (limit 75), lines 92.87 (limit 91), statements 91.37 (limit 90). ESLint on the new files clean. A temporary probe with simulated answers confirmed the three defects in Next Steps; the tests do not assert the defective behaviour.
+- **NOT VERIFIED:** any of these actions against real SAP; CI steps after the test step.
+- **ASSUMPTIONS:** none.
 
 ### 2026-12-15 10:55 IST — Approved baselines and SAP access list for maintenance orders — PARTIAL (CI coverage still short)
 

@@ -1,0 +1,145 @@
+'use strict';
+
+const cds = require('@sap/cds');
+
+jest.mock('../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
+jest.mock('../../srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
+const OrderAdapter = require('../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
+const DmsAdapter = require('../../srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
+
+const METHODS = ['list', 'getMetrics', 'getDetail', 'create', 'addOperation', 'addComponent', 'releaseOrder', 'scheduleOrder', 'tecoOrder',
+    'maintainAccountAssignment', 'getValueHelps', 'searchPlants', 'searchWorkCenters', 'searchEquipment', 'searchFunctionalLocations',
+    'searchNotifications', 'searchMaterials', 'searchStorageLocations', 'searchCostCenters'];
+const mockOrder = Object.fromEntries(METHODS.map((m) => [m, jest.fn()]));
+const mockDms = { createDocumentInfoRecord: jest.fn(), checkInOriginalFile: jest.fn(), attachToMaintenanceOrderGos: jest.fn() };
+OrderAdapter.mockImplementation(() => mockOrder);
+DmsAdapter.mockImplementation(() => mockDms);
+
+cds.test(__dirname + '/../../');
+
+const DRAWING = 'saps4hana.pm.SupplierDrawing';
+const AUDIT = 'saps4hana.pm.SupplierDrawingAudit';
+
+describe('Integration: MaintenanceOrderService', () => {
+    let srv;
+    const admin = new cds.User({ id: 'khushal', roles: ['Admin'] });
+    const maint = new cds.User({ id: 'maint', roles: ['MaintenanceUser'], attr: { Plant: ['1120'] } });
+    const send = (event, data = {}, user = admin) => srv.tx({ user }, (tx) => tx.send(event, data));
+
+    beforeAll(async () => { srv = await cds.connect.to('saps4hana.pm.MaintenanceOrderService'); });
+    beforeEach(async () => {
+        Object.values(mockOrder).forEach((m) => m.mockReset().mockResolvedValue({ maintenanceOrder: '4000001' }));
+        mockDms.createDocumentInfoRecord.mockReset().mockResolvedValue({ documentType: 'ZPM', documentNumber: 'DOC-9', documentPart: '000', documentVersion: '00' });
+        mockDms.checkInOriginalFile.mockReset().mockResolvedValue({ ok: true });
+        mockDms.attachToMaintenanceOrderGos.mockReset().mockResolvedValue({ ok: true });
+        await cds.db.run(cds.ql.DELETE.from(DRAWING));
+        await cds.db.run(cds.ql.DELETE.from(AUDIT));
+    });
+
+    test.each([
+        ['getDetail', { maintenanceOrder: '1' }, 'getDetail', ['1']],
+        ['releaseOrder', { maintenanceOrder: '1' }, 'releaseOrder', ['1']],
+        ['scheduleOrder', { maintenanceOrder: '1' }, 'scheduleOrder', ['1']],
+        ['tecoOrder', { maintenanceOrder: '1' }, 'tecoOrder', ['1']],
+        ['maintainAccountAssignment', { maintenanceOrder: '1', costCenter: '2' }, 'maintainAccountAssignment', [{ maintenanceOrder: '1', costCenter: '2' }]],
+        ['getValueHelps', { plant: '1120' }, 'getValueHelps', ['1120']],
+        ['searchPlants', { query: 'a' }, 'searchPlants', ['a']],
+        ['searchWorkCenters', { query: 'a', plant: '1120' }, 'searchWorkCenters', ['a', '1120']],
+        ['searchEquipment', { query: 'a', plant: '1120' }, 'searchEquipment', ['a', '1120']],
+        ['searchFunctionalLocations', { query: 'a', plant: '1120' }, 'searchFunctionalLocations', ['a', '1120']],
+        ['searchNotifications', { query: 'a' }, 'searchNotifications', ['a']],
+        ['searchMaterials', { query: 'a' }, 'searchMaterials', ['a']],
+        ['searchStorageLocations', { query: 'a', plant: '1120' }, 'searchStorageLocations', ['a', '1120']],
+        ['searchCostCenters', { query: 'a', controllingArea: '1000' }, 'searchCostCenters', ['a', '1000']]
+    ])('%s hands its input to the SAP adapter', async (event, data, method, args) => {
+        await send(event, data);
+        expect(mockOrder[method]).toHaveBeenCalledTimes(1);
+        expect(mockOrder[method]).toHaveBeenCalledWith(...args);
+    });
+
+    test('create, operation and component are refused for a plant outside the user\'s scope, before SAP', async () => {
+        const op = { maintenanceOrder: '1', operation: '0020', workCenter: 'MECH', description: 'x' };
+        await expect(send('createOrder', { input: { maintenancePlanningPlant: '9999' } }, maint)).rejects.toMatchObject({ status: 403 });
+        await expect(send('addOperation', { input: { ...op, plant: '9999' } }, maint)).rejects.toMatchObject({ status: 403 });
+        await expect(send('addComponent', { input: { maintenanceOrder: '1', product: 'A', requiredQuantity: 1, plant: '9999' } }, maint)).rejects.toMatchObject({ status: 403 });
+        expect(mockOrder.create).not.toHaveBeenCalled();
+        expect(mockOrder.addOperation).not.toHaveBeenCalled();
+        expect(mockOrder.addComponent).not.toHaveBeenCalled();
+        await send('addOperation', { input: { ...op, plant: '1120' } }, maint);
+        expect(mockOrder.addOperation).toHaveBeenCalledWith(expect.objectContaining({ plant: '1120' }));
+    });
+
+    test('a user who may only display cannot change an order or a drawing', async () => {
+        const viewer = new cds.User({ id: 'viewer', roles: ['MaintenanceViewer'] });
+        await expect(send('releaseOrder', { maintenanceOrder: '1' }, viewer)).rejects.toMatchObject({ code: 403 });
+        await expect(send('reviewDrawing', { drawingId: cds.utils.uuid(), decision: 'APPROVED' }, viewer)).rejects.toMatchObject({ code: 403 });
+        expect(mockOrder.releaseOrder).not.toHaveBeenCalled();
+    });
+
+    test('the SAP status and text of a refusal reach the caller', async () => {
+        mockOrder.releaseOrder.mockRejectedValue(Object.assign(new Error('Order is locked'), { status: 409 }));
+        await expect(send('releaseOrder', { maintenanceOrder: '1' })).rejects.toMatchObject({ message: expect.stringContaining('Order is locked') });
+    });
+
+    describe('supplier drawings', () => {
+        const CONTENT = Buffer.from('%PDF-1.4 drawing').toString('base64');
+        const input = { maintenanceOrder: '4000001', tagNumber: 'tag-1', documentNumber: '', revision: 'a', supplier: 'Acme', fileName: 'pump.pdf', contentBase64: CONTENT };
+        const audit = () => send('getDrawingAuditLog').then((rows) => rows.map((r) => r.action));
+
+        test('upload stores the drawing in SAP first, then locally with the SAP document number and without sending the file back', async () => {
+            const out = await send('uploadDrawing', { input });
+            expect(out).toMatchObject({ documentNumber: 'DOC-9', tagNumber: 'TAG-1', status: 'PENDING', uploadedBy: 'khushal', dmsSynced: true });
+            expect(out).not.toHaveProperty('contentBase64');
+            expect(mockDms.checkInOriginalFile).toHaveBeenCalledWith(expect.objectContaining({ documentNumber: 'DOC-9', contentBase64: CONTENT }));
+            expect(await audit()).toEqual(['UPLOADED']);
+        });
+
+        test('nothing is stored locally when SAP refuses the document or the file', async () => {
+            mockDms.checkInOriginalFile.mockRejectedValue(Object.assign(new Error('No storage'), { status: 422, $sanitize: false }));
+            await expect(send('uploadDrawing', { input })).rejects.toThrow('No storage');
+            mockDms.createDocumentInfoRecord.mockRejectedValue(Object.assign(new Error('No number'), { status: 422, $sanitize: false }));
+            await expect(send('uploadDrawing', { input })).rejects.toThrow('No number');
+            expect(await send('listDrawings')).toEqual([]);
+        });
+
+        test('the list filters by order, tag, status and text', async () => {
+            await send('uploadDrawing', { input });
+            const count = async (data) => (await send('listDrawings', data)).length;
+            expect(await count({ maintenanceOrder: '004000001', tagNumber: 'tag', status: 'pending', searchQuery: 'acme' })).toBe(1);
+            expect(await count({ maintenanceOrder: '4000002' })).toBe(0);
+            expect(await count({ tagNumber: 'other' })).toBe(0);
+            expect(await count({ status: 'APPROVED' })).toBe(0);
+            expect(await count({ searchQuery: 'nothing' })).toBe(0);
+        });
+
+        test('preview and download return the file and are recorded with the user', async () => {
+            const { ID } = await send('uploadDrawing', { input });
+            expect(await send('getDrawingContent', { drawingId: ID, mode: 'preview' })).toMatchObject({ ID, fileName: 'pump.pdf', contentBase64: CONTENT });
+            await send('getDrawingContent', { drawingId: ID });
+            expect((await audit()).sort()).toEqual(['DOWNLOADED', 'PREVIEWED', 'UPLOADED']);
+            const log = (data) => send('getDrawingAuditLog', data);
+            expect(await log({ maintenanceOrder: '4000001', tagNumber: 'TAG-1', documentNumber: 'DOC-9' })).toHaveLength(3);
+            expect(await log({ maintenanceOrder: '4000002' })).toEqual([]);
+            expect(await log({ tagNumber: 'TAG-2' })).toEqual([]);
+            expect(await log({ documentNumber: 'DOC-1' })).toEqual([]);
+        });
+
+        test('a review records the decision, the reviewer and the comment', async () => {
+            const { ID } = await send('uploadDrawing', { input });
+            const out = await send('reviewDrawing', { drawingId: ID, decision: 'rejected', comment: 'Wrong revision' }, maint);
+            expect(out).toMatchObject({ status: 'REJECTED', reviewedBy: 'maint', reviewComment: 'Wrong revision' });
+            expect((await audit()).sort()).toEqual(['REJECTED', 'UPLOADED']);
+        });
+
+        test('missing, unknown and invalid requests are refused', async () => {
+            const unknown = cds.utils.uuid();
+            await expect(send('getDrawingContent', {})).rejects.toMatchObject({ status: 400 });
+            await expect(send('getDrawingContent', { drawingId: unknown })).rejects.toMatchObject({ status: 404 });
+            await expect(send('reviewDrawing', { decision: 'APPROVED' })).rejects.toMatchObject({ status: 400 });
+            await expect(send('reviewDrawing', { drawingId: unknown, decision: 'MAYBE' })).rejects.toMatchObject({ status: 400 });
+            await expect(send('reviewDrawing', { drawingId: unknown, decision: 'APPROVED' })).rejects.toMatchObject({ status: 404 });
+            await expect(send('uploadDrawing', { input: { ...input, fileName: 'x.exe' } })).rejects.toMatchObject({ status: 400 });
+            expect(mockDms.createDocumentInfoRecord).not.toHaveBeenCalled();
+        });
+    });
+});
