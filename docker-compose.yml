@@ -3,9 +3,13 @@ services:
   # SAP CAP Backend Service & Fiori Host
   # ----------------------------------------------------------------------------
   backend:
+    platform: ${PLATFORM:-linux/amd64}
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        PLATFORM: ${PLATFORM:-linux/amd64}
+        INSTALL_RFC_PREBUILD: ${INSTALL_RFC_PREBUILD:-true}
     image: saps4hana-fullstack:latest
     container_name: saps4hana-backend
     restart: unless-stopped
@@ -33,6 +37,10 @@ services:
       # values under environment win over env_file. Development: docker-compose.dev.yml.
       - NODE_ENV=production
       - CDS_ENV=selfhosted
+      # This profile authenticates with SAP credentials and the self-hosted session cookie.
+      # Never enable the local token issuer in the production-guarded self-hosted container.
+      - ENABLE_DEV_TOKEN_ISSUER=false
+      - LOCAL_AUTH_SECRET=
       - PORT=4004
       - TZ=${TZ:-Asia/Kolkata}
       - PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}

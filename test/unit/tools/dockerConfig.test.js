@@ -24,6 +24,15 @@ describe('Docker Configuration Integrity', () => {
     expect(dev).toMatch(/^\s*- CDS_ENV=\s*$/m);
   });
 
+  test('docker-compose.yml applies the documented platform, installs the RFC prebuild, and disables the dev token issuer', () => {
+    const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}proxy:/m)[0];
+    expect(backend).toMatch(/^\s*platform: \$\{PLATFORM:-linux\/amd64\}\s*$/m);
+    expect(backend).toMatch(/^\s*PLATFORM: \$\{PLATFORM:-linux\/amd64\}\s*$/m);
+    expect(backend).toMatch(/^\s*INSTALL_RFC_PREBUILD: \$\{INSTALL_RFC_PREBUILD:-true\}\s*$/m);
+    expect(backend).toMatch(/^\s*- ENABLE_DEV_TOKEN_ISSUER=false\s*$/m);
+    expect(backend).toMatch(/^\s*- LOCAL_AUTH_SECRET=\s*$/m);
+  });
+
   test('Dockerfile defaults to self-hosted production and does not hardcode CDS_ENV=production or srv/csn.json', () => {
     const dockerfileContent = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
     expect(dockerfileContent).toMatch(/^ENV NODE_ENV=production\b/m);
