@@ -1,7 +1,7 @@
 # Automatic SAP S/4HANA User & Authorization Synchronization
 
 **Verified as of:** 2026-12-08  
-**Scope:** Self-hosted / local database-authoritative mode (`NODE_ENV=development` or `APP_USER_ROLE_SOURCE=database`). BTP XSUAA (`NODE_ENV=production`) stays on `'mapped'` until target identity/XSUAA cutover is separately approved.
+**Scope:** Self-hosted production (`NODE_ENV=production` with `CDS_ENV=selfhosted`, ADR-0005) and local development: roles come from the app database. BTP (frozen; `NODE_ENV=production` without that profile) stays on `'mapped'`.
 
 ## 1. Audited SAP S/4HANA 2024 Private Cloud APIs
 
@@ -64,10 +64,12 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 - **Per-Role Scope Isolation (F4):** `UserScope.role_code` binds SAP-synced org scopes to the granting role; `resolveDbScope` evaluates only scopes matching active resource roles so `SalesManager` `PLANT:*` never widens `WarehouseClerk` operations.
 - **Clamping & Revocation:** Manual `UserScope` rows are intersected (`SAP_SYNC ∩ MANUAL`) and validated at write time in `scopeManagement.js` so manual grants cannot exceed the active SAP ceiling (`403`). When a dimension or role right is removed in SAP, sync writes `explicitlyRevoked = true` / revokes `UserRole` immediately (`EMPTY_SAP_SNAPSHOT_ABORTED` protects against accidental full-wipe on empty SAP responses).
 
+- **No location, no access (2026-12-15, database mode):** a role that grants a service, but holds none of the location limits that service uses, is refused with 403 "Your role has no plant or warehouse assigned for this app". Any one of them is enough: purchasing, sales, delivery and quarantine labels need `PLANT`; handling units, packing instructions and MIB labels `PLANT` or `WAREHOUSE`; maintenance `PLANT`, `MAINT_PLANT` or `WORK_PLANT`. Admin is exempt. The fix is in SAP (PFCG org levels), or a manual scope for a manual role. Known limit: a plain `/$count` request still counts rows outside the user's limits (number only).
+
 ### XSUAA Identity Reconciliation, Distributed Lease & Rollback Strategy
 - `PrincipalIdentityMap` links external XSUAA/email subjects (`(origin, externalSubject)`) to `(sapSystemId, sapClient, sapUsername)`.
 - `SapSyncState` coordinates scheduled/manual runs via `claimOwner` / `claimExpiresAt` DB leases; every run logs immutable telemetry and counts in `SapSyncRun`.
-- **Rollback Strategy (`APP_USER_ROLE_SOURCE`):** Setting `APP_USER_ROLE_SOURCE=mapped` (the production default when unset) immediately reverts runtime role evaluation to verified XSUAA role collections without rolling back DB schema migrations. `hybrid` or `database` enables DB-authoritative `UserRole` and `PrincipalIdentityMap` evaluation once SAP NW RFC SDK and identity mappings are verified.
+- **Rollback Strategy (`APP_USER_ROLE_SOURCE`):** BTP only: setting `APP_USER_ROLE_SOURCE=mapped` (the BTP default when unset) immediately reverts runtime role evaluation to verified XSUAA role collections without rolling back DB schema migrations. `hybrid` or `database` enables DB-authoritative `UserRole` and `PrincipalIdentityMap` evaluation once SAP NW RFC SDK and identity mappings are verified.
 
 ## 3. Root-cause fixes (`v3`, 2026-12-08)
 
@@ -84,7 +86,7 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 
 The literal AGR_1251 org field names (`WERKS`, `EKORG`, `EKGRP`, `VKORG`, `VTWEG`, `SPART`, `VSTEL`, `LGNUM`, `SWERK`, `IWERK`, `QMART`) follow the AGR_1252 `$VARBL` names already in `SapAuthorizationReader.js`; that the tracked objects carry exactly these fields is **Not verified** against a live AGR_1251 read here.
 
-Unchanged by design: `APP_USER_ROLE_SOURCE=mapped` (production default) still takes roles from XSUAA / sign-in mapping; this sync drives access only in `database` / `hybrid` mode.
+Unchanged by design: `APP_USER_ROLE_SOURCE=mapped` (BTP default) still takes roles from XSUAA / sign-in mapping; this sync drives access only in `database` / `hybrid` mode.
 
 ### Migration
 
@@ -95,7 +97,7 @@ Unchanged by design: `APP_USER_ROLE_SOURCE=mapped` (production default) still ta
 
 ### Rollback
 
-- Access engine: `APP_USER_ROLE_SOURCE=mapped` (instant; no data change).
+- Access engine: `APP_USER_ROLE_SOURCE=mapped` (instant; no data change). Not in self-hosted production, which refuses to start with it: go back to the previous image instead ([`docker.md`](../deployment/docker.md), "Updating the stack on the server").
 - HTTP name-based grants (non-production only): `SAP_HTTP_FALLBACK_MODE=mapped_unverified`.
 - Viewer default: set `APP_DEFAULT_ROLES=Viewer`.
 - Code: revert the `v3` commit. Revoked `SAP_SYNC` rows are re-granted by the next full sync once the code or SAP data justifies them; nothing is deleted (revocations are status changes and audited).

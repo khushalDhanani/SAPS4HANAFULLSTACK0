@@ -70,6 +70,22 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
 
   // ─── Non-production: guard is a no-op ───────────────────────────────────
 
+  describe('Self-hosted production refuses settings that weaken roles or plant limits', () => {
+    const env = (extra) => ({ NODE_ENV: 'production', CDS_ENV: 'selfhosted', ...extra });
+    test.each([
+      ['APP_USER_ROLE_SOURCE', 'mapped'], ['APP_USER_ROLE_SOURCE', 'hybrid'],
+      ['CAP_SCOPE_ROW_MODE', 'shadow'], ['CAP_SCOPE_ROW_MODE', 'off']
+    ])('%s=%s stops the start and names the setting', (name, value) => {
+      expect(() => assertDevFlagsOff(env({ [name]: value }))).toThrow(new RegExp(`${name} must be`));
+    });
+    test('the safe values, unset values and other run modes pass', () => {
+      expect(() => assertDevFlagsOff(env({}))).not.toThrow();
+      expect(() => assertDevFlagsOff(env({ APP_USER_ROLE_SOURCE: ' Database ', CAP_SCOPE_ROW_MODE: 'enforce' }))).not.toThrow();
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'production', APP_USER_ROLE_SOURCE: 'mapped' })).not.toThrow(); // BTP takes roles from XSUAA
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'development', CAP_SCOPE_ROW_MODE: 'shadow' })).not.toThrow();
+    });
+  });
+
   describe('Non-production environments — guard is a no-op', () => {
     test('does not throw when NODE_ENV=development regardless of dev flags', () => {
       expect(() => assertDevFlagsOff({

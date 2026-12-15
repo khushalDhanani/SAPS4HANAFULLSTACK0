@@ -63,8 +63,8 @@ const EXTERNAL_PROXY_SERVICES = new Set([
 
 /**
  * Baseline transitional role source ('mapped'). Effective runtime role source:
- *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database') in any environment (allows prod DB/hybrid cutover or instant rollback to 'mapped');
- *   - production default when unset: 'mapped';
+ *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database'); self-hosted production starts only with 'database' (productionGuard.js);
+ *   - self-hosted production default when unset: 'database'; BTP: 'mapped';
  *   - test/Jest default when unset: 'mapped';
  *   - local/self-hosted development default when unset: 'database' (UserRole authoritative).
  */
@@ -124,6 +124,16 @@ const SERVICE_ORG_DIMENSIONS = Object.freeze({
   MaintenanceNotificationService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
   MaintenanceService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE'])
 });
+
+const LOCATION_DIMENSIONS = Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'WAREHOUSE']);
+
+/** True when the service shows plant or warehouse data and none of `populated` limits it there (EGM finding H6). */
+function _lacksLocationScope(serviceName, populated) {
+  const dims = (SERVICE_ORG_DIMENSIONS[serviceName] || []).filter((dim) => LOCATION_DIMENSIONS.includes(dim));
+  // A plant also limits warehouse labels: scope.js derives the warehouses from it.
+  if (dims.includes('WAREHOUSE')) dims.push('PLANT');
+  return dims.length > 0 && !dims.some((dim) => populated.has(dim));
+}
 
 const PLANT_SCOPED_SERVICES = new Set([
   'PurchaseOrderService',
@@ -759,10 +769,12 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
 
   // Evaluate rights & F4 matchedRoles first without scope checks, then compute per-role F4 clamped scopes
   let rightProbe;
+  let hasRight = false;
   if (scopeRoles.length > 0) {
     const matchingGrants = await readers.readMatchingGrants(scopeRoles, resource, operation);
     const matchedRoles = [...new Set((matchingGrants || []).map((g) => g.roleCode).filter(Boolean))].sort();
-    rightProbe = matchedRoles.length > 0 ? matchedRoles : scopeRoles;
+    hasRight = matchedRoles.length > 0;
+    rightProbe = hasRight ? matchedRoles : scopeRoles;
   } else {
     rightProbe = scopeRoles;
   }
@@ -781,6 +793,22 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
       if (dimInfo && (dimInfo.explicitlyRevoked || (Array.isArray(dimInfo.codes) && dimInfo.codes.length > 0))) {
         populatedDimensions.add(dim);
       }
+    }
+    if (roleSource === 'database' && hasRight && !scopeRoles.includes('Admin') && _lacksLocationScope(serviceName, populatedDimensions)) {
+      return {
+        ...buildDecisionContract({
+          allowed: false,
+          principalId: resolvedIdentity.principalId,
+          resource,
+          operation,
+          policyVersion: cache.sharedVersion || cache.version,
+          evaluationStatus: EVALUATION_STATUS.DENIED_SCOPE,
+          detailReason: 'MISSING_LOCATION_SCOPE'
+        }),
+        evaluationStatus: EVALUATION_STATUS.DENIED_SCOPE,
+        missingLocationScope: true,
+        identity: resolvedIdentity
+      };
     }
     dbScope = _rowScopeFromResolved(rightProbe, resolvedDb);
     if (roleSource === 'mapped') dbScope = _narrowToMatchedRoleScope(dbScope, rightProbe, req && req.user);
@@ -908,9 +936,8 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
     if (evaluation.evaluationStatus === EVALUATION_STATUS.UNAUTHENTICATED) {
       return _rejectCapOrExpress(req, null, 401, 'Unauthorized');
     }
-    const message = evaluation.evaluationStatus === EVALUATION_STATUS.DENIED_SCOPE
-      ? 'Access denied by authorization scope'
-      : 'Forbidden';
+    let message = evaluation.evaluationStatus === EVALUATION_STATUS.DENIED_SCOPE ? 'Access denied by authorization scope' : 'Forbidden';
+    if (evaluation.missingLocationScope) message = 'Your role has no plant or warehouse assigned for this app. Ask an administrator to add it.';
     LOG.warn(
       `capEnforcer denied ${target.resource} (${target.operation}) for user=${evaluation.identity?.runtimeIdentity || 'unknown'} ` +
       `status=${evaluation.evaluationStatus} reason=${evaluation.reason}`
@@ -1054,8 +1081,13 @@ function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE
   };
 
   if (Array.isArray(result)) {
-    // shortcut: a /$count answer ([{ $count }]) passes unfiltered, so it counts out-of-scope rows; scope the SAP query to fix.
-    if (result.length === 1 && result[0] && Object.keys(result[0]).join() === '$count') return result;
+    if (result.length === 1 && result[0] && Object.keys(result[0]).join() === '$count') {
+      const countDims = _declaredDimensions(scopedByDim, _declaredNames(elements), serviceName);
+      if (Object.keys(countDims).length > 0) {
+        return _rejectCapOrExpress(req, null, 403, 'Count query is not allowed on scope-restricted entities without an SAP-side filter');
+      }
+      return result;
+    }
     const filtered = filterRows(result, elements);
     // OData $count rides on the array; keep it, less the rows dropped here.
     if (typeof result.$count === 'number') filtered.$count = Math.max(0, result.$count - (result.length - filtered.length));

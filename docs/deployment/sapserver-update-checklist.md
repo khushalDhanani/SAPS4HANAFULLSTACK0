@@ -29,6 +29,7 @@ df -h /opt/sap                                        # room for a new image and
 grep -cE '^ENABLE_DEV_TOKEN_ISSUER=true' .env         # expected after clean-up: 0
 grep -cE '^S4_RFC_POOL_ENABLED=true' .env             # expected: 0, see section 3
 grep -cE '^S4_DESTINATION_URL=https://' .env          # expected: 1
+grep -E '^(APP_USER_ROLE_SOURCE|CAP_SCOPE_ROW_MODE)=' .env  # expected: nothing, or database / enforce
 # Old Goods Receipt table (docs/decisions/goods-receipt-database-cleanup-plan.md, environment 2):
 sqlite3 "file:data/db.sqlite?mode=ro" "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%GoodsReceipt%'"
 ```
@@ -40,7 +41,7 @@ sqlite3 "file:data/db.sqlite?mode=ro" "SELECT name FROM sqlite_master WHERE type
 
 - [ ] Run the name comparison from runbook step 2 and review every name it prints.
 - [ ] Keep `S4_RFC_POOL_ENABLED` off. The pool makes sign-in faster, but idle connections have not been tested over hours.
-- [ ] `CAP_SCOPE_ROW_MODE`: the default is `enforce`; do not weaken it to solve a missing role or plant.
+- [ ] `APP_USER_ROLE_SOURCE` and `CAP_SCOPE_ROW_MODE`: leave both unset. With any value other than `database` and `enforce` the server refuses to start.
 - [ ] Leave `QUAR_LABEL_SAP_PDF_ENABLED` and `CSP_ENFORCE` unset (off) for this update.
 
 ## 4. Update
@@ -63,6 +64,7 @@ sqlite3 "file:backups/db-before-update-2.sqlite?mode=ro" "PRAGMA integrity_check
 
 ## 5. Check with real users
 
+- [ ] Users whose role has no plant or warehouse limit are now refused instead of seeing all plants. On the local copy of 2026-12-15 these were 4 holders of SAP role `ZPP_PMREQ` (maintenance) and 3 of `Z_WM_STOCK_ENGG` (pages they had only through Viewer). Fix the org levels of both roles in SAP first, then run the sync.
 - [ ] A normal user signs in with the SAP user and password. The local development login no longer exists.
 - [ ] A user limited to one plant sees only that plant's rows, and is refused when releasing an order of another plant.
 - [ ] A user who lost apps has the right SAP roles: `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce` removes app roles when the SAP role lacks the Gateway services.

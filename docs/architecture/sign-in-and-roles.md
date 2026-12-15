@@ -1,8 +1,9 @@
-# Sign-in and roles (login screen, non-production)
+# Sign-in and roles (login screen)
 
-Applies to the standalone and local stacks, where users sign in on the login screen. In production the
-application is reached through SAP BTP single sign-on (XSUAA): the login action answers HTTP 403 there and
-nothing on this page applies.
+Applies to self-hosted Docker, which is the production target (ADR-0005), and to local development: users sign in on
+the login screen. In self-hosted production the app database decides the roles (`UserRole`, filled by the
+[SAP sync](sap-user-role-sync.md)), and the server refuses to start with another `APP_USER_ROLE_SOURCE`.
+On BTP (frozen) users come in through XSUAA single sign-on; the login action answers HTTP 403 there.
 
 ## Who may sign in
 
@@ -58,7 +59,7 @@ BTP role collection and template scopes. The same code is the CAP role (`@requir
   the test proves each bundle adds no right the template's own role lacks.
 - **One SAP translation (role audit step 1, 2026-12-09; closes D1).** Every mode derives app roles with
   `sapCapabilityMatrix.deriveUserCapabilities` from SAP authorization data: the SAP sync for `database`/`hybrid` mode,
-  sign-in for `mapped` mode (production default). The same SAP role therefore gives the same app role in every mode;
+  sign-in for `mapped` mode (BTP default; refused in self-hosted production). The same SAP role therefore gives the same app role in every mode;
   `test/unit/auth/sapRoleMapper.test.js` proves sign-in and sync agree on the same SAP data. Before, `mapped` mode
   mapped SAP role names through `config/role-map.json` and could differ (e.g. `Z_SALES_GROUP_L2`/`L3`:
   `SalesRepresentative` by name, `SalesManager` by capability in the local database). The SAP sync's fallbacks that

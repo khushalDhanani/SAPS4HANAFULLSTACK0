@@ -12,6 +12,7 @@
  *                              it keys the server-side SAP sessions (srv/auth/sapSessionStore.js)
  *   WM_ALLOW_MISMATCHED_TR   – sandbox-only WM override (also checked in wmMismatchOverrideGuard)
  *   S4_ALLOW_INSECURE_HTTP   – lets a non-production profile send SAP passwords over plain http (see assertS4ConnectionConfig)
+ *   APP_USER_ROLE_SOURCE, CAP_SCOPE_ROW_MODE – self-hosted only: a value that weakens roles or plant limits
  *   auth.kind                – mocked/dummy/basic authentication (dev profile) must not reach production
  */
 
@@ -81,6 +82,14 @@ function assertDevFlagsOff(env = process.env, auth) {
       'S4_ALLOW_INSECURE_HTTP=true is not allowed in production. ' +
       'It lets user passwords travel to SAP over plain http; production reaches SAP through BTP destinations.'
     );
+  }
+
+  if (runtimeMode(env) === 'selfhosted') {
+    // Left over from a migration or a test, these would silently weaken access control (ADR-0007; EGM finding M8).
+    for (const [name, required] of [['APP_USER_ROLE_SOURCE', 'database'], ['CAP_SCOPE_ROW_MODE', 'enforce']]) {
+      const value = String(env[name] || '').trim().toLowerCase();
+      if (value && value !== required) violations.push(`${name} must be '${required}' or unset in self-hosted production.`);
+    }
   }
 
   if (violations.length > 0) {

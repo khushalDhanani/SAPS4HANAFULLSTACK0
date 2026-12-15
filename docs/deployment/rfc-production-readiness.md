@@ -247,4 +247,4 @@ ALLOW_LIVE_SAP_TOOLS=1 node tools/rfc-preflight.js --allow-live-sap
 
 ### Step 5: Universal PFCG Capability Synchronization & Rollback
 - **Automatic role/capability grants:** Full `SAP_SYNC` capability derivation (`USR02`, `AGR_USERS`, `AGR_AGRS`, `UST04`, `AGR_1251`, `AGR_TCODES`, `AGR_1252`) requires `RfcClient.isAvailable() === true` (NW RFC SDK present). HTTP-only Gateway fallback (`/iwfnd/USERSERVICE`) does not expose `USR02` flags/validity or `AGR_1251`/`AGR_1252` and is rejected for automatic role grants in production (`RFC_REQUIRED_FOR_AUTO_GRANTS`).
-- **Rollback:** Setting `APP_USER_ROLE_SOURCE=mapped` (the production default when unset) reverts runtime role evaluation back to verified XSUAA role collections immediately without schema rollback.
+- **Rollback (BTP only; self-hosted production refuses this value at start):** Setting `APP_USER_ROLE_SOURCE=mapped` (the BTP default when unset) reverts runtime role evaluation back to verified XSUAA role collections immediately without schema rollback.

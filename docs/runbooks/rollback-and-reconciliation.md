@@ -1,4 +1,10 @@
-# Production Runbook: Application Rollback & SAP Transaction Reconciliation Procedures
+# BTP Runbook (frozen): Application Rollback & SAP Transaction Reconciliation Procedures
+
+> **Not for the production server.** Production is self-hosted Docker (ADR-0005); this runbook is for BTP Cloud Foundry,
+> which is frozen. To go back to the previous version on SAPSERVER, use section 6 of
+> [`sapserver-update-checklist.md`](../deployment/sapserver-update-checklist.md). To restore a backup, use
+> "Backups and restore drill" in [`docker.md`](../deployment/docker.md).
+> **Never run `cds deploy` from section 5.2 on the server's database:** it drops and recreates the tables.
 
 > **Decommission note (2026-11-21):** the Goods Receipt feature (movement 101) was removed from this application on branch `feature01`. Passages below that describe Goods Receipt screens, the `/odata/v4/goods-receipt` service, `GoodsReceipt*` code or the posting-attempt store are historical: that code no longer exists. See `WORKSTATUS.md` (entry "Goods Receipt feature removal").
 

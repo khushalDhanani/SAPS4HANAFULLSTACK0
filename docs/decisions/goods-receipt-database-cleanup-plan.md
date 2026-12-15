@@ -60,7 +60,9 @@ are the upper-case CDS element names (archived `posting-attempt-lifecycle.md`, s
   - `SELECT TABLE_NAME FROM SYS.TABLES WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'SAPS4HANA_WM_GOODSRECEIPTPOSTINGATTEMPT'`
   - `SELECT COLUMN_NAME FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'SAPS4HANA_WM_GOODSRECEIPTPOSTINGATTEMPT'` (older containers may have an older column set)
   - `SELECT STATUS, COUNT(*) FROM SAPS4HANA_WM_GOODSRECEIPTPOSTINGATTEMPT GROUP BY STATUS`
-- SQLite: `sqlite3 data/db.sqlite "SELECT Status, COUNT(*) FROM saps4hana_wm_GoodsReceiptPostingAttempt GROUP BY Status"` ("no such table" closes the row).
+- SQLite: `test -s data/db.sqlite && sqlite3 "file:data/db.sqlite?mode=ro" "SELECT Status, COUNT(*) FROM saps4hana_wm_GoodsReceiptPostingAttempt GROUP BY Status"`
+  (run in `/opt/sap`). "no such table" closes the row. No output at all does not: the file is missing or empty, or the
+  table has no rows; check which with `ls -l data/`. Without `mode=ro`, `sqlite3` creates a missing file and then reports "no such table".
 - **Open rows:** `STATUS IS NULL OR STATUS NOT IN ('posted', 'rejected', 'not_posted', 'delivery_created')`. That covers
   the documented open statuses `sending`, `unconfirmed` and `queued` (lifecycle `OPEN_STATUSES`) and rows without a status.
   List them with `ID, STATUS, REFERENCEDOCUMENT, RESERVATIONNO (delivery number), RESERVATIONITEM, ISSUEQTY, MATERIALDOCUMENT, MATERIALDOCYEAR, DELIVERYNUMBER, CREATEDAT, LASTERROR`.
