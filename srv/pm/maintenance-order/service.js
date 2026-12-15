@@ -5,7 +5,7 @@ const { throwIfTextMustShow } = require('../../common/visibleError');
 const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
 const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
 const { rejectWithSapError } = require('../../common/sapRequestError');
-const { plantScope, isPlantAllowed } = require('../../auth/scope');
+const { plantScope, isPlantAllowed, assertPlantsInScope } = require('../../auth/scope');
 const { validateDrawingUpload } = require('./drawingValidator');
 
 /** A create may only name plants in the user's plant scope (both the planning and the maintenance plant). */
@@ -50,10 +50,18 @@ class MaintenanceOrderService extends cds.ApplicationService {
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
             return adapter.addComponent(input);
         }));
-        this.on('releaseOrder', run((data) => adapter.releaseOrder(data.maintenanceOrder)));
-        this.on('scheduleOrder', run((data) => adapter.scheduleOrder(data.maintenanceOrder)));
-        this.on('tecoOrder', run((data) => adapter.tecoOrder(data.maintenanceOrder)));
-        this.on('maintainAccountAssignment', run((data) => adapter.maintainAccountAssignment(data)));
+        // These requests name only the order, so its planning and maintenance plant are read from SAP before the change.
+        const inOrderPlant = (change) => run(async (data, req) => {
+            await assertPlantsInScope(req.user, async () => {
+                const order = await adapter.getDetail(data.maintenanceOrder);
+                return [order.maintenancePlanningPlant, order.maintenancePlant].filter(Boolean);
+            }, `maintenance order ${data.maintenanceOrder}`);
+            return change(data);
+        });
+        this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
+        this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));
+        this.on('tecoOrder', inOrderPlant((data) => adapter.tecoOrder(data.maintenanceOrder)));
+        this.on('maintainAccountAssignment', inOrderPlant((data) => adapter.maintainAccountAssignment(data)));
         this.on('getValueHelps', run((data) => adapter.getValueHelps(data.plant)));
         this.on('searchPlants', run((data) => adapter.searchPlants(data.query)));
         this.on('searchWorkCenters', run((data) => adapter.searchWorkCenters(data.query, data.plant)));

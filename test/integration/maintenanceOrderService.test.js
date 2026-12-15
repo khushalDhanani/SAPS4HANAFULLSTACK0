@@ -69,6 +69,29 @@ describe('Integration: MaintenanceOrderService', () => {
         expect(mockOrder.addOperation).toHaveBeenCalledWith(expect.objectContaining({ plant: '1120' }));
     });
 
+    describe.each(['releaseOrder', 'scheduleOrder', 'tecoOrder', 'maintainAccountAssignment'])('%s and the plant of the order', (action) => {
+        const data = { maintenanceOrder: '1', ...(action === 'maintainAccountAssignment' ? { costCenter: '2' } : {}) };
+        const order = (planning, maintenance) => mockOrder.getDetail.mockResolvedValue({ maintenancePlanningPlant: planning, maintenancePlant: maintenance });
+
+        test('is sent to SAP when both plants are the user\'s', async () => {
+            order('1120', '1120');
+            await send(action, data, maint);
+            expect(mockOrder[action]).toHaveBeenCalledTimes(1);
+        });
+
+        test.each([
+            ['the maintenance plant is another', () => order('1120', '9999'), 403],
+            ['the planning plant is another', () => order('9999', '1120'), 403],
+            ['SAP returns no plant', () => order('', ''), 503],
+            ['the order cannot be read', () => mockOrder.getDetail.mockRejectedValue(new Error('gateway down')), 503],
+            ['the order does not exist', () => mockOrder.getDetail.mockRejectedValue(Object.assign(new Error('not found'), { status: 404, $sanitize: false })), 404]
+        ])('is refused before SAP when %s', async (_case, arrange, status) => {
+            arrange();
+            await expect(send(action, data, maint)).rejects.toMatchObject({ status });
+            expect(mockOrder[action]).not.toHaveBeenCalled();
+        });
+    });
+
     test('a user who may only display cannot change an order or a drawing', async () => {
         const viewer = new cds.User({ id: 'viewer', roles: ['MaintenanceViewer'] });
         await expect(send('releaseOrder', { maintenanceOrder: '1' }, viewer)).rejects.toMatchObject({ code: 403 });

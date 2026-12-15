@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **EGM leftovers (`2026-12-15 12:02 IST`) — PARTIAL, not committed:** 1-year retention of SAP write attempts, supplier drawings in ADR-0002, username removed from one review file. The Z-table reason is still missing.
+- **Plant check for order changes (`2026-12-15 12:07 IST`) — PARTIAL; committed, not pushed, not in local Docker:** release, schedule, TECO and cost center change are refused for an order outside the user's plants.
+- **EGM leftovers (`2026-12-15 12:02 IST`) — PARTIAL, committed `21236032`, not pushed:** 1-year retention of SAP write attempts, supplier drawings in ADR-0002, username removed from one review file. The Z-table reason is still missing.
 - **TECO completes the linked notification (`2026-12-15 11:57 IST`) — PARTIAL; committed `b6e4d388`, pushed, in local Docker since 11:58 IST:** tested with simulated SAP answers; not yet proven in SAP. CI run 49479590270 in progress; CI on `92a4acc5` passed.
 - **Create Order form cannot send the same order twice (`2026-12-15 11:49 IST`) — PARTIAL; committed `92a4acc5`, pushed, in local Docker since 11:50 IST:** tested with simulated SAP answers; CI run 49478377595 in progress.
 - **Full names in the SAP user sync (`2026-12-15 11:33 IST`) — committed `97133405`, in local Docker, not pushed:** the reader in the container returns names without the `USER_ADDR` error; a full sync after a sign-in is not yet seen.
@@ -202,9 +203,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **EGM leftovers (`2026-12-15 12:02 IST`):** commit; repository owner supplies the reason Z tables were not chosen and how long drawing files are kept; check SAPSERVER for the old Goods Receipt table at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
+- **Plant check (`2026-12-15 12:07 IST`):** rebuild local Docker, push, watch CI. Open finding: add operation, add component and drawing upload do not check the plant of the order itself.
+- **EGM leftovers (`2026-12-15 12:02 IST`):** repository owner supplies the reason Z tables were not chosen and how long drawing files are kept; check SAPSERVER for the old Goods Receipt table at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
 - **Create Order form (`2026-12-15 11:50 IST`):** confirm CI run 49478377595, and Create turning off with the next real order.
-- **TECO with the linked notification (`2026-12-15 11:58 IST`):** confirm CI run 49479590270; after the first real TECO in the app, read order and notification back (READ-ONLY). Then: plant check for release, schedule and TECO (finding of 2026-12-15).
+- **TECO with the linked notification (`2026-12-15 11:58 IST`):** confirm CI run 49479590270; after the first real TECO in the app, read order and notification back (READ-ONLY).
 - **User sync names (`2026-12-15 11:33 IST`):** push `97133405`; confirm no `USER_ADDR` warning after the next sign-in.
 - **Duplicate order `4000056427` (2026-12-15) — waiting for the user / SAP team:** the user decided that a person sets the deletion flag in SAP, so it is recorded under their name; no write from the app or agent. Afterwards read both orders back (READ-ONLY).
 - **Order/notification link (`2026-12-15 11:28 IST`):** both commits are pushed (by the user). Order `4000056427` is an unlinked duplicate of `4000056428` for the same job: the user / SAP maintenance team decides how to close it in SAP. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
@@ -310,6 +312,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 12:07 IST — Release, schedule, TECO and cost center change check the plant of the order — PARTIAL (not deployed)
+
+- **REQUEST / SCOPE:** user: "yes, add the plant check and commit it".
+- **ROOT CAUSE / CHANGED:** these four requests name only the order, and `srv/pm/maintenance-order/service.js` sent them on without a plant check. It now reads the planning and maintenance plant from SAP first and uses the existing `assertPlantsInScope` (`srv/auth/scope.js`): other plant 403, plant not readable 503, order not found 404; unrestricted users need no extra read.
+- **TEST DECISION:** TEST ADDED — `test/integration/maintenanceOrderService.test.js` (24 cases).
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 346/346 suites, 4549 passed, 13 skipped; ESLint clean; `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` passed. SAP READ-ONLY: the order service returns both plants for `4000056428` and `4000048115`.
+- **NOT VERIFIED:** with a real plant-restricted user in the app. **ASSUMPTIONS:** none.
+- **FINDINGS (not changed):** `addOperation` and `addComponent` check only the plant typed in, not the plant of the order; `uploadDrawing` attaches to an order without any plant check.
 
 ### 2026-12-15 12:02 IST — EGM review leftovers: retention, drawings in ADR-0002, username — PARTIAL
 
