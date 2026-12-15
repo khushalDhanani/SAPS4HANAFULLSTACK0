@@ -275,7 +275,20 @@ function _classifyS4Error(error) {
         sMessageLower.includes('does not exist in plant')) {
         status = 422;
     }
-    // 7. Invalid Input / Bad Request (400)
+    // 7. Method Not Allowed (405) / Not Implemented (501)
+    else if (httpStatus === 405) {
+        status = 405;
+        if (!code || code === 'UNKNOWN') {
+            code = 'METHOD_NOT_ALLOWED';
+        }
+    }
+    else if (httpStatus === 501) {
+        status = 501;
+        if (!code || code === 'UNKNOWN') {
+            code = 'NOT_IMPLEMENTED';
+        }
+    }
+    // 8. Invalid Input / Bad Request (400)
     else if (httpStatus === 400) {
         status = 400;
     }

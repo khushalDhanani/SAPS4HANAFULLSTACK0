@@ -34,13 +34,11 @@ describe('Unit: OutboundDeliveryAdapter - Delivery Creation & Statuses', () => {
       expect(mockClient.post).not.toHaveBeenCalled();
     });
 
-    test('returns an empty delivery number, never a made-up one, when SAP answers success without a number', async () => {
+    test('throws 502 SAP_WRITE_NOT_CONFIRMED when SAP answers success without a delivery number', async () => {
       mockClient.post.mockResolvedValue({ status: 201, data: { d: { ReferenceSDDocument: '5000104' } } });
 
-      const result = await adapter.createDeliveryFromOrder({ salesOrder: '5000104', shippingPoint: '1120' });
-
-      expect(result.OutboundDelivery).toBe('');
-      expect(result.ReferenceSDDocument).toBe('5000104');
+      await expect(adapter.createDeliveryFromOrder({ salesOrder: '5000104', shippingPoint: '1120' }))
+        .rejects.toMatchObject({ status: 502, code: 'SAP_WRITE_NOT_CONFIRMED' });
     });
 
     test('POSTs minimal payload with ReferenceSDDocument and ShippingPoint only', async () => {

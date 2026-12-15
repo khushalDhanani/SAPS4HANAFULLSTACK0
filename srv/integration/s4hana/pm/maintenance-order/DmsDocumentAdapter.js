@@ -90,7 +90,7 @@ class DmsDocumentAdapter {
         if (eq) {
             objectLinks.push({
                 OBJECTTYPE: 'EQUI',
-                OBJECTKEY: eq.padStart(18, '0')
+                OBJECTKEY: /^\d+$/.test(eq) ? eq.padStart(18, '0') : eq
             });
         }
 
@@ -126,7 +126,8 @@ class DmsDocumentAdapter {
         try {
             return await attemptCreate(docNum);
         } catch (err) {
-            if (!docNum) {
+            const isTransientOrTimeout = err?.status === 503 || err?.status === 504 || err?.code === 'RFC_TIMEOUT' || err?.code === 'ETIMEDOUT' || err?.code === 'ECONNRESET';
+            if (!docNum && !isTransientOrTimeout) {
                 const fallbackNum = this._generateCollisionFreeDocNumber();
                 LOG.warn(`SAP internal numbering failed for ${docType}; retrying with unique number ${fallbackNum}: ${err?.message || err}`);
                 return await attemptCreate(fallbackNum);

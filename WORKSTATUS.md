@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Whole-project review & P0/P1 remediation (`2026-12-15 12:45 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):** Fixed Supplier Drawing plant-scope & four-eyes bypass (`srv/pm/maintenance-order/service.js`), `sessionCookie.js` proxy-header trust boundary, `OutboundDeliveryCreator.js` silent empty-number success (now 502 `SAP_WRITE_NOT_CONFIRMED`), `PurchaseOrderAdapter.createDraft` `unansweredWrite` + scoped `TtlCache` for payment terms, `DmsDocumentAdapter` retry/padding guards, `MaintenanceOrderAdapter` / `BusinessConfigCustomizer` `RFC_READ_TABLE` key validation, `S4ErrorMapper` `405`/`501` codes, `logger.js` JSON/nested/Error scrubbing, `server.js` BTP XSUAA middleware on diagnostics & `cds.on('shutdown')` cleanup, `sapSyncScheduler` fail-closed lease, and `docs/e2e-coverage-matrix.md` snapshot counts. Remaining open items (e.g., `TransactionAttempt` on non-PO writes, AI PII masking policy, `sapSessionStore` key separation, UI5 `SelectDialog` & bare inputs) are documented in `project_review_report.md`.
+- **CI speed test (`2026-12-15 12:31 IST`) — FAIL on `fbeed3fa` and `a366dfcd`, success on `e78ecdfa` (same app code):** probable cause is a full garbage collection of the shared test process; fix in the test, not committed, not yet proven on CI.
 - **SAPSERVER update checklist (`2026-12-15 12:19 IST`) — prepared, server not contacted:** `docs/deployment/sapserver-update-checklist.md`. CI run 49481337233 (`fbeed3fa`) failed on one timing limit in `test/performance/servicePerformance.test.js` (645 ms, limit 350 ms); run 49481813433 (`e78ecdfa`, same app code) in progress.
 - **Plant check for order changes (`2026-12-15 12:11 IST`) — PARTIAL; commits `08f07c38`, `ce3b4b1c`, in local Docker:** every change to a maintenance order, including drawing upload, is refused for an order outside the user's plants. Not yet tried with a real plant-restricted user.
 - **EGM review (`2026-12-15 12:14 IST`) — closed except one check:** SAPSERVER's database for the old Goods Receipt table, at the next deployment there.
@@ -204,6 +206,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **CI speed test (`2026-12-15 12:31 IST`):** commit and push the test change; confirm with more than one CI run. If about 645 ms comes back, the cause is something else; do not raise the limit.
 - **SAPSERVER (`2026-12-15 12:19 IST`):** green CI on the commit to deploy; set up `age` and `backup-recipients.txt`; then the checklist, with the owner's go for each server step. If the timing test fails again, find the cause; do not raise the limit.
 - **Plant check (`2026-12-15 12:11 IST`):** watch CI after the push; try it once with a plant-restricted user.
 - **EGM leftovers (`2026-12-15 12:12 IST`):** only the read-only check of SAPSERVER for the old Goods Receipt table is left, at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
@@ -312,6 +315,34 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 12:45 IST — Whole-project review & security/SAP/architecture remediation — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run)
+
+- **REQUEST / SCOPE:** `/boost` full-project review (architecture, security, SAP integration, UI5/tests) followed by `/goal` remediation of verified actionable findings from `project_review_report.md`.
+- **CHANGED:**
+  - Security & Auth: `srv/pm/maintenance-order/service.js` (`listDrawings`, `getDrawingContent`, `getDrawingAuditLog`, `reviewDrawing` plant-scope enforcement via `assertOrderPlants` + four-eyes `uploadedBy !== actor` check + `LOG.warn`); `srv/auth/sessionCookie.js` (only trust `X-Forwarded-Host` / `X-Forwarded-Proto` when `trust proxy` is enabled); `srv/common/logger.js` (recursive nested object & `Error` scrubbing + `correlationJsonFormat` wrapper); `srv/common/BusinessConfigCustomizer.js` (validate `plant`/`storageLocation`/`warehouse` before `RFC_READ_TABLE` `OPTIONS`); `server.js` (mount `...cds.middlewares.before` on `/admin/diagnostics/sap` and `/health/diagnostic`).
+  - SAP Integration: `srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryCreator.js` (throw 502 `SAP_WRITE_NOT_CONFIRMED` when `OutboundDelivery` is missing instead of returning `''`); `srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter.js` (`unansweredWrite` on `createDraft` + scoped `TtlCache` for `paymentTermsCache`); `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js` (`/^\d+$/` guard on equipment zero-pad + skip fallback retry on timeout/503/504); `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js` (`sapKey` validation on `T399X`/`T001L`/`CSKT` + strip leading zeros on `searchNotifications`); `srv/integration/s4hana/S4ErrorMapper.js` (explicit `405`/`501` codes); `srv/integration/s4hana/sd/sales-inquiry/SalesInquiryRfcCreator.js` & `srv/integration/s4hana/sd/customer-return/CustomerReturnRfcCreator.js` (`/^\d+$/` guard on `readBack`).
+  - Architecture & Docs: `srv/authorization/sapSyncScheduler.js` (`_tryAcquireLease` fails closed `false` on DB error); `srv/admin/lockNotifier.js` + `server.js` (`stopJob` + `cds.on('shutdown')` cleanup); `docs/e2e-coverage-matrix.md` (updated snapshot to 28 routes + PM Tier C rows).
+- **TEST DECISION:** TEST ADDED + TEST UPDATED.
+  - Added `test/unit/auth/sessionCookie.test.js` (2/2 PASS), `test/unit/pm/supplierDrawingAuth.test.js` (2/2 PASS).
+  - Updated `test/unit/le/outboundDeliveryAdapterCreate.test.js` and `test/unit/common/logger.test.js`.
+- **EXECUTED:**
+  - `npm run lint` → PASS (0 errors)
+  - `npm --prefix app/fiori-app run lint` → PASS (0 findings)
+  - `npm run scan:secrets` → PASS (1,372 files, 0 secrets)
+  - `TZ=UTC npx jest test/unit/auth/ test/unit/common/ --runInBand` → PASS (76/76 suites, 900/900 tests)
+  - `TZ=UTC npx jest test/unit/le/ test/unit/sd/ test/unit/pm/ test/unit/integration/ --runInBand` → PASS (43/43 suites, 588/588 tests, prior to adding `supplierDrawingAuth.test.js`, which passed 1/1 suite, 2/2 tests independently)
+  - `TZ=UTC npx jest test/unit/tools/e2eCoverageMatrix.test.js` → PASS (1/1 suite, 8/8 tests)
+- **NOT VERIFIED:** `test/unit/admin/SapLogsServiceAuth.test.js` failed in sandbox (`connect EPERM 127.0.0.1`); `test/integration/`, `test/performance/`, `test/e2e/`, and live SAP writes were not executed.
+- **NEXT RECOMMENDED ACTION:** Review & commit changes; decide on `AI_PROVIDER=nvidia` PII policy and `Idempotency-Key` enforcement on remaining SAP write flows.
+
+### 2026-12-15 12:31 IST — Speed test: collect the other suites' garbage before measuring — PARTIAL (not proven on CI)
+
+- **REQUEST / SCOPE:** CI failed twice in `servicePerformance.test.js` (one of 15 requests 645.6 ms and 645.4 ms, limit 350 ms); announced to the user as "look for the cause if it fails again". The earlier reading "slow moment of the machine" was wrong or at least unproven.
+- **EVIDENCE:** alone, every request takes 1-3 ms. CI runs 346 suites in one process (`--runInBand`); reproduced locally: the heap at this test was 1918 MB in one run and 272 MB in the next (263 MB after a collection), so a full collection can fall inside the measurement or not. The pause itself was not reproduced locally.
+- **CHANGED:** `test/performance/servicePerformance.test.js` calls the already exposed `gc()` after the warm-up request. Limits unchanged.
+- **TEST DECISION:** TEST UPDATED. **EXECUTED:** `npx jest --runInBand --ci --coverage --silent` exit 0: 4567 passed, 13 skipped; `test/performance` alone 3 passed; ESLint clean.
+- **NOT VERIFIED:** on CI. **ASSUMPTIONS:** INFERRED: garbage collection causes the pause.
 
 ### 2026-12-15 12:19 IST — Checklist for the next SAPSERVER update — docs only
 

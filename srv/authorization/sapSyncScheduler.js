@@ -82,8 +82,9 @@ async function _tryAcquireLease(db, ownerId, nowDate = new Date()) {
       );
       return true;
     });
-  } catch {
-    return true;
+  } catch (err) {
+    LOG.warn('Failed to acquire SAP sync lease; skipping cycle:', err?.message || err);
+    return false;
   }
 }
 

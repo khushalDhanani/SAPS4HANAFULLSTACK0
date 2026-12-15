@@ -65,7 +65,7 @@ From each `srv/**/service.cds`; which screen calls which action is **Not verifie
 | `installedEquipment` | `pm/installed-equipment` | PM · Installed Equipment List (`EAM_OBJPG_TECHNICALOBJECT_SRV`) | `/odata/v4/notification` | 🟢 | N/A | Installed Equipment list (`InstalledEquipment.view.xml`) querying `C_ObjPgTechnicalObject` (`SuperiorTechnicalObjectLabel ne ''`) with Plant filter, pagination, and `Create Notification` pre-fill handoff to `createMaintenanceNotification` (`test/e2e/pm/roundTripMaintenanceNotification.e2e.js` covers the target create flow). SAP N/A: read-only list. |
 | `roleRights` | `admin/role-rights` | Security Governance · Roles & Rights workspace | `/odata/v4/authorization` | 🟢 | N/A | `test/e2e/admin/verifyRoleRightsScreens.e2e.js`: `SecurityAdmin` sidebar navigation & 7 tabs (`matrix`, `users`, `roles`, `rights`, `scopes`, `audit`, `policies`), `SecurityAuditor` read-only workspace + 403 write block, business `Admin` & `Viewer` UI refusal + 403 API separation. SAP N/A: `AuthorizationService` manages local CAP DB metadata only; no SAP S/4HANA read or write. |
 
-Recorded coverage snapshot (21 routes after the Goods Receipt removal on 2026-11-21; evidence cutoff 2026-11-14): Browser E2E 🟢 21 / 🟡 0 / 🔴 0, based on the last full run on 2026-11-14 plus the five affected-suite rerun after harness changes. The full suite has not been rerun since those harness changes. SAP round trip, counted from the table above: 3 🟢, 2 🟡, 9 🔴, 7 N/A (the two Goods Receipt routes, both 🟡, were removed). These classifications reflect dated evidence only, not fresh current-HEAD SAP writes.
+Recorded coverage snapshot (28 routes; evidence cutoff 2026-12-11): Browser E2E 🟢 28 / 🟡 0 / 🔴 0 (not all suites rerun together since 2026-11-14). SAP round trip, counted from the table above: 5 🟢, 2 🟡, 10 🔴, 11 N/A. These classifications reflect dated evidence only, not fresh current-HEAD SAP writes.
 
 ## Tier C SAP round trips
 
@@ -82,6 +82,8 @@ Recorded coverage snapshot (21 routes after the Goods Receipt removal on 2026-11
 | Orders due: delivery, no-ref delivery, PGI, billing | `test/e2e/le/roundTripOrdersDue.e2e.js` | PARTIAL — deliveries PASS; PGI only with `E2E_DRYRUN_PGI_DELIVERY`; billing NOT VERIFIED | pending go |
 | HU create / pack / unpack / remove | `test/e2e/wm/roundTripHandlingUnit.e2e.js` | PASS | pending go |
 | Packing instruction create | `test/e2e/wm/roundTripPackingInstruction.e2e.js` | PASS | **Historical live PASS 2026-10-29: packing instruction 55, read-back VERIFIED (CAP + PACKKP)** |
+| Maintenance order create | `test/e2e/pm/roundTripMaintenanceOrder.e2e.js` | PASS (2026-12-11) | **Live PASS 2026-12-11: order 4000056006, read-back VERIFIED (`API_MAINTENANCEORDER;v=2`)** |
+| Maintenance notification create | `test/e2e/pm/roundTripMaintenanceNotification.e2e.js` | PASS (2026-12-03) | **Live PASS 2026-12-03: notification 000010049726, read-back VERIFIED (`BAPI_ALM_NOTIF_GET_DETAIL`)** |
 
 ## Authorization E2E
 

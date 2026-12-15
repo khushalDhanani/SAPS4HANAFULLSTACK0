@@ -235,6 +235,8 @@ async function runCycle(adapter, options) {
   }
 }
 
+let activeTimer = null;
+
 /**
  * Runs on one instance only: production's 2 instances would otherwise each send the same cycle.
  * Starts without SMTP too: detection must not depend on the mail server.
@@ -245,9 +247,17 @@ function startJob(getAdapter, env = process.env) {
   if (isTestProfile(env) || everySec <= 0 || (instance !== undefined && String(instance) !== '0')) {
     return null;
   }
-  const timer = setInterval(() => runCycle(getAdapter()), everySec * 1000);
-  timer.unref();
-  return timer;
+  if (activeTimer) return activeTimer;
+  activeTimer = setInterval(() => runCycle(getAdapter()), everySec * 1000);
+  activeTimer.unref();
+  return activeTimer;
+}
+
+function stopJob() {
+  if (activeTimer) {
+    clearInterval(activeTimer);
+    activeTimer = null;
+  }
 }
 
 module.exports = {
@@ -265,6 +275,7 @@ module.exports = {
   runCycle,
   sendPending,
   startJob,
+  stopJob,
   recordAppLock,
   recordAppLockHistory,
   discardAppLock,

@@ -7,6 +7,7 @@ const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-orde
 const { rejectWithSapError } = require('../../common/sapRequestError');
 const { plantScope, isPlantAllowed, assertPlantsInScope } = require('../../auth/scope');
 const { validateDrawingUpload } = require('./drawingValidator');
+const LOG = require('../../common/logger')('maintenance-order-service');
 
 /** A create may only name plants in the user's plant scope (both the planning and the maintenance plant). */
 function assertCreatePlants(input, user) {
@@ -93,8 +94,36 @@ class MaintenanceOrderService extends cds.ApplicationService {
             });
         };
 
-        this.on('listDrawings', run(async (data) => {
+        const filterRowsByOrderPlantScope = async (user, rows) => {
+            if (plantScope(user) === null) return rows;
+            const decisionByOrder = new Map();
+            const out = [];
+            for (const row of rows) {
+                const orderId = String(row.maintenanceOrder || '').trim();
+                if (!orderId) continue;
+                if (!decisionByOrder.has(orderId)) {
+                    try {
+                        await assertOrderPlants(user, orderId);
+                        decisionByOrder.set(orderId, true);
+                    } catch (err) {
+                        if (err.status === 403 || err.statusCode === 403) {
+                            decisionByOrder.set(orderId, false);
+                        } else {
+                            throw err;
+                        }
+                    }
+                }
+                if (decisionByOrder.get(orderId)) out.push(row);
+            }
+            return out;
+        };
+
+        this.on('listDrawings', run(async (data, req) => {
             const { SupplierDrawing } = getDrawingEntities();
+            const orderFilter = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
+            if (orderFilter) {
+                await assertOrderPlants(req.user, orderFilter);
+            }
             const q = SELECT.from(SupplierDrawing).columns(
                 'ID', 'maintenanceOrder', 'equipment', 'tagNumber', 'documentNumber', 'revision',
                 'description', 'supplier', 'fileName', 'mimeType', 'fileExtension', 'fileSize',
@@ -102,11 +131,10 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 'dmsDocumentType', 'dmsDocumentPart', 'dmsDocumentVersion', 'dmsSynced'
             ).orderBy('uploadedAt desc');
             const rows = await q;
-            const orderFilter = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
             const tagFilter = String(data.tagNumber || '').trim().toUpperCase();
             const statusFilter = String(data.status || '').trim().toUpperCase();
             const search = String(data.searchQuery || '').trim().toUpperCase();
-            return rows.filter((r) => {
+            const matched = rows.filter((r) => {
                 if (orderFilter && String(r.maintenanceOrder || '').replace(/^0+/, '') !== orderFilter) return false;
                 if (tagFilter && !String(r.tagNumber || '').toUpperCase().includes(tagFilter)) return false;
                 if (statusFilter && String(r.status || '').toUpperCase() !== statusFilter) return false;
@@ -116,6 +144,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 }
                 return true;
             });
+            return orderFilter ? matched : filterRowsByOrderPlantScope(req.user, matched);
         }));
 
         this.on('getDrawingContent', run(async (data, req) => {
@@ -124,6 +153,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
             if (!id) throw Object.assign(new Error('Drawing ID is required.'), { status: 400, $sanitize: false });
             const row = await SELECT.one.from(SupplierDrawing).where({ ID: id });
             if (!row) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+            await assertOrderPlants(req.user, row.maintenanceOrder);
             const action = String(data.mode || '').toUpperCase() === 'PREVIEW' ? 'PREVIEWED' : 'DOWNLOADED';
             await recordAudit({
                 drawingId: row.ID,
@@ -144,18 +174,22 @@ class MaintenanceOrderService extends cds.ApplicationService {
             };
         }));
 
-        this.on('getDrawingAuditLog', run(async (data) => {
+        this.on('getDrawingAuditLog', run(async (data, req) => {
             const { SupplierDrawingAudit } = getDrawingEntities();
-            const rows = await SELECT.from(SupplierDrawingAudit).orderBy('createdAt desc');
             const orderFilter = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
+            if (orderFilter) {
+                await assertOrderPlants(req.user, orderFilter);
+            }
+            const rows = await SELECT.from(SupplierDrawingAudit).orderBy('createdAt desc');
             const tagFilter = String(data.tagNumber || '').trim().toUpperCase();
             const docFilter = String(data.documentNumber || '').trim().toUpperCase();
-            return rows.filter((r) => {
+            const matched = rows.filter((r) => {
                 if (orderFilter && String(r.maintenanceOrder || '').replace(/^0+/, '') !== orderFilter) return false;
                 if (tagFilter && String(r.tagNumber || '').toUpperCase() !== tagFilter) return false;
                 if (docFilter && String(r.documentNumber || '').toUpperCase() !== docFilter) return false;
                 return true;
             });
+            return orderFilter ? matched : filterRowsByOrderPlantScope(req.user, matched);
         }));
 
         this.on('uploadDrawing', run(async (data, req) => {
@@ -190,7 +224,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 });
             } catch (gosErr) {
                 orderAttached = false;
-                console.warn('[maintenance-order] SAP GOS attachment skipped:', gosErr?.message || gosErr);
+                LOG.warn('[maintenance-order] SAP GOS attachment skipped:', gosErr?.message || gosErr);
             }
             const resolvedDocNum = dir.documentNumber || valid.documentNumber;
             const dmsMeta = {
@@ -236,9 +270,17 @@ class MaintenanceOrderService extends cds.ApplicationService {
             }
             const existing = await SELECT.one.from(SupplierDrawing).where({ ID: id });
             if (!existing) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+            await assertOrderPlants(req.user, existing.maintenanceOrder);
 
             const now = new Date().toISOString();
             const actor = req.user?.id || 'anonymous';
+            if (existing.uploadedBy && existing.uploadedBy.toLowerCase() === actor.toLowerCase()) {
+                throw Object.assign(new Error('Uploader cannot approve or reject their own drawing (four-eyes policy).'), {
+                    status: 403,
+                    statusCode: 403,
+                    $sanitize: false
+                });
+            }
             await UPDATE(SupplierDrawing).set({
                 status: decision,
                 reviewComment: comment,

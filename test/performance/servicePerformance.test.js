@@ -30,6 +30,9 @@ describe('Release Automation: Performance & Scalability Benchmarks', () => {
     // Warm-up request
     await GET('/odata/v4/auth/getUserInfo()');
 
+    // CI runs all suites in one process: collect their garbage now, or one full GC of that heap counts as a slow request.
+    gc();
+
     for (let i = 0; i < ITERATIONS; i++) {
       const start = process.hrtime.bigint();
       const res = await GET('/odata/v4/auth/getUserInfo()');

@@ -159,7 +159,8 @@ cds.on('bootstrap', (app) => {
     app.use(csrf.issueCsrfToken);
     app.use(csrf.verifyCsrfToken);
 
-    // Mount authenticated SAP diagnostics behind session cookie, bearer token, DB user roles, and capEnforcer.
+    // Mount authenticated SAP diagnostics behind session cookie, bearer token, DB user roles, CAP auth, and capEnforcer.
+    app.use(['/admin/diagnostics/sap', '/health/diagnostic'], ...cds.middlewares.before);
     require('./srv/common/health').registerHealth(app, { includePublic: false });
 
     // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
@@ -237,6 +238,19 @@ cds.on('served', async () => {
     } catch (err) {
         require('./srv/common/logger')('auth').error(`Authorization catalogue preparation failed: ${err.message}`);
     }
+});
+
+cds.on('shutdown', () => {
+    try { require('./srv/authorization/sapSyncScheduler').stopJob(); } catch (_) {}
+    try { require('./srv/admin/passwordExpiryNotifier').stopJob(); } catch (_) {}
+    try { require('./srv/admin/lockNotifier').stopJob(); } catch (_) {}
+    try {
+        const { sapSessionStore } = require('./srv/auth/sapSessionStore');
+        if (sapSessionStore && sapSessionStore._sweepTimer) {
+            clearInterval(sapSessionStore._sweepTimer);
+            sapSessionStore._sweepTimer = null;
+        }
+    } catch (_) {}
 });
 
 // Finding DEBT-02 (Boundary 2 - CAP Protocol Middleware Chain):

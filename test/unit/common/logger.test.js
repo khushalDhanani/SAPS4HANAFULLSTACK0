@@ -92,6 +92,23 @@ describe('Unit: Logger Module (srv/common/logger.js)', () => {
       expect(formattedObj[1].token).toBe('[REDACTED_CREDENTIAL]');
       expect(formattedObj[1].nested).toBe('normal');
     });
+
+    it('scrubs nested objects and Error messages without mutating clean Error identity', () => {
+      cds.context = { id: 'req-sec-2' };
+      const nested = { outer: { authorization: 'Bearer secret-token-12345', ok: 1 } };
+      const formattedNested = correlationPlainFormat('auth', 2, 'Nested:', nested);
+      expect(formattedNested[1].outer.authorization).toBe('[REDACTED_CREDENTIAL]');
+      expect(formattedNested[1].outer.ok).toBe(1);
+
+      const cleanErr = new Error('Plain failure');
+      expect(correlationPlainFormat('auth', 1, cleanErr)[1]).toBe(cleanErr);
+
+      const dirtyErr = new Error('Failed with Bearer secret-token-12345');
+      const formattedErr = correlationPlainFormat('auth', 1, dirtyErr);
+      expect(formattedErr[1]).toBeInstanceOf(Error);
+      expect(formattedErr[1].message).toBe('Failed with [REDACTED_CREDENTIAL]');
+      expect(dirtyErr.message).toBe('Failed with Bearer secret-token-12345');
+    });
   });
 
   describe('Log Level Control', () => {

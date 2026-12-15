@@ -599,7 +599,7 @@ class MaintenanceOrderAdapter {
         let orderTypes = Array.from(orderTypeMap.entries()).map(([code, name]) => ({ code, name }));
 
         const p = String(plant || '').trim().toUpperCase();
-        if (p) {
+        if (p && /^[A-Za-z0-9_-]{1,4}$/.test(p)) {
             try {
                 const { RfcClient } = require('../../RfcClient');
                 const rfc = this.rfc || new RfcClient();
@@ -608,7 +608,7 @@ class MaintenanceOrderAdapter {
                     QUERY_TABLE: 'T399X',
                     DELIMITER: '|',
                     FIELDS: [{ FIELDNAME: 'AUART' }],
-                    OPTIONS: [{ TEXT: `WERKS = '${p.replace(/'/g, "''")}'` }]
+                    OPTIONS: [{ TEXT: `WERKS = '${p}'` }]
                 }, { allowSystemCredentials: true });
                 const allowed = new Set(
                     (res && Array.isArray(res.DATA) ? res.DATA : [])
@@ -748,15 +748,19 @@ class MaintenanceOrderAdapter {
             parts.push(`$filter=${encodeURIComponent(`(substringof(${safe},MaintenanceNotification) or substringof(${safe},NotificationText))`)}`);
         }
         const res = await this.client.get(`${NOTIF_VH_URL}?${parts.join('&')}`);
-        return (res?.data?.d?.results || []).map((r) => ({
-            code: String(r.MaintenanceNotification || '').trim(),
-            notificationType: String(r.NotificationType || '').trim(),
-            name: String(r.NotificationText || '').trim(),
-            plant: String(r.MaintenancePlanningPlant || '').trim(),
-            equipment: String(r.TechnicalObjectLabel || '').trim(),
-            functionalLocation: String(r.FunctionalLocationLabelName || '').trim(),
-            priority: String(r.MaintPriority || '').trim()
-        })).filter((r) => r.code);
+        return (res?.data?.d?.results || []).map((r) => {
+            const rawCode = String(r.MaintenanceNotification || '').trim();
+            const code = /^\d+$/.test(rawCode) ? rawCode.replace(/^0+/, '') : rawCode;
+            return {
+                code,
+                notificationType: String(r.NotificationType || '').trim(),
+                name: String(r.NotificationText || '').trim(),
+                plant: String(r.MaintenancePlanningPlant || '').trim(),
+                equipment: String(r.TechnicalObjectLabel || '').trim(),
+                functionalLocation: String(r.FunctionalLocationLabelName || '').trim(),
+                priority: String(r.MaintPriority || '').trim()
+            };
+        }).filter((r) => r.code);
     }
 
     /**
@@ -807,7 +811,11 @@ class MaintenanceOrderAdapter {
      */
     async searchStorageLocations(query = '', plant = '') {
         const q = String(query || '').trim().toUpperCase();
-        const p = String(plant || '').trim().toUpperCase().replace(/'/g, "''");
+        const rawPlant = String(plant || '').trim().toUpperCase();
+        if (rawPlant && !/^[A-Za-z0-9_-]{1,4}$/.test(rawPlant)) {
+            throw Object.assign(new Error('Invalid plant code format.'), { status: 400, $sanitize: false });
+        }
+        const p = rawPlant;
         const rfc = this.rfc || new RfcClient();
         // T001L has no upper-case description field, so the match runs here, case-insensitively, on the plant's rows
         // (live 2026-12-11: at most 72 per plant, 719 in total).
@@ -824,7 +832,10 @@ class MaintenanceOrderAdapter {
      */
     async searchCostCenters(query = '', controllingArea = '1000') {
         const q = String(query || '').trim().toUpperCase();
-        const kokrs = String(controllingArea || '1000').trim().toUpperCase().replace(/'/g, "''");
+        const kokrs = String(controllingArea || '1000').trim().toUpperCase();
+        if (!/^[A-Za-z0-9_-]{1,4}$/.test(kokrs)) {
+            throw Object.assign(new Error('Invalid controlling area format.'), { status: 400, $sanitize: false });
+        }
         const rfc = this.rfc || new RfcClient();
         const where = [`SPRAS = 'E' AND KOKRS = '${kokrs}'`];
         if (q) {
