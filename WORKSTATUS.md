@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Full names in the SAP user sync (`2026-12-15 11:31 IST`) — PARTIAL; not committed, not in local Docker:** the fixed reader returns names from SAP without the `USER_ADDR` error.
+- **Full names in the SAP user sync (`2026-12-15 11:33 IST`) — committed `97133405`, in local Docker, not pushed:** the reader in the container returns names without the `USER_ADDR` error; a full sync after a sign-in is not yet seen.
 - **`CREATETONOTIF` proven in SAP (`2026-12-15 11:28 IST`) — PASS for the link:** order `4000056428`, created by the user in the app, is linked to notification `10050929` in both directions.
 - **Order from notification uses `CREATETONOTIF` (`2026-12-15 11:26 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers only; the link is not yet proven in SAP.
 - **CI passed on `9ed8443c`; local Docker rebuilt (`2026-12-15 11:17 IST`) — PARTIAL, signed-in check and live SAP proof pending:** both containers are healthy and include `bf2bbe62`.
@@ -199,7 +199,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **User sync names (`2026-12-15 11:31 IST`):** commit, rebuild the local backend, then confirm the warning is gone after a sign-in.
+- **User sync names (`2026-12-15 11:33 IST`):** push `97133405`; confirm no `USER_ADDR` warning after the next sign-in.
+- **Duplicate order `4000056427` (2026-12-15) — waiting for the user / SAP team:** the user decided that a person sets the deletion flag in SAP, so it is recorded under their name; no write from the app or agent. Afterwards read both orders back (READ-ONLY).
 - **Order/notification link (`2026-12-15 11:28 IST`):** both commits are pushed (by the user). Order `4000056427` is an unlinked duplicate of `4000056428` for the same job: the user / SAP maintenance team decides how to close it in SAP. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
 - **Maintenance orders (`2026-12-15 11:17 IST`):** sign in on port 5100 and check the order, inquiry and label screens; then push `bf2bbe62`.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
@@ -303,6 +304,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 11:33 IST — Local backend rebuilt with the full-name fix; duplicate order checked — PARTIAL
+
+- **EXECUTED:** backend image built and recreated (rollback tag `before-user-names`), healthy; approuter route 200. Reader in the container against SAP (READ-ONLY): 282 users, 214 full names, 0 `USER_ADDR` warnings.
+- **DUPLICATE ORDER (SAP READ-ONLY):** `4000056427` is not released, has no deletion flag, notification, confirmation, goods movement, component or cost line (COEP). No SAP write was made.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/integration/sapAuthorizationReader.test.js`.
+- **NOT VERIFIED:** full sync after a sign-in. **ASSUMPTIONS:** INFERRED: the user's "Fix this also" means the duplicate order.
 
 ### 2026-12-15 11:31 IST — Read full names from the view USER_ADDR in one call — PARTIAL (not deployed)
 
