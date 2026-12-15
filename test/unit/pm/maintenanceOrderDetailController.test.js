@@ -55,6 +55,16 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(c._loadDetail).not.toHaveBeenCalled();
     });
 
+    test.each([['10050929', true], ['', false]])('TECO names the linked notification "%s" before the user confirms: %s', (notification, named) => {
+        const { c, data } = open();
+        data['/order/maintenanceNotification'] = notification;
+        c._runLifecycleAction = jest.fn();
+        c.onTecoOrder();
+        const [action, confirmText] = c._runLifecycleAction.mock.calls[0];
+        expect(action).toBe('tecoOrder');
+        expect(confirmText.includes('Notification 10050929 will be completed')).toBe(named);
+    });
+
     test('a drawing that could not be attached to the order gives a warning, not plain success', async () => {
         const { c, data } = open();
         Object.assign(c, { _loadDrawings: jest.fn() });

@@ -1059,13 +1059,13 @@ class MaintenanceOrderAdapter {
         return this._maintainAndRefresh(orderNo, bapiPayload);
     }
 
-    async _callOrderFunctionImport(maintenanceOrder, functionImport, contextLabel) {
+    async _callOrderFunctionImport(maintenanceOrder, functionImport, contextLabel, extraQuery = '') {
         const orderNo = String(maintenanceOrder || '').trim().replace(/^0+/, '');
         if (!orderNo) {
             throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
         }
         const safeKey = encodeURIComponent(`'${orderNo.replace(/'/g, "''")}'`);
-        const url = `${SERVICE_PATH}/${functionImport}?MaintenanceOrder=${safeKey}&$format=json`;
+        const url = `${SERVICE_PATH}/${functionImport}?MaintenanceOrder=${safeKey}${extraQuery}&$format=json`;
         try {
             await this.client.post(url, {});
         } catch (err) {
@@ -1084,9 +1084,14 @@ class MaintenanceOrderAdapter {
         return this._callOrderFunctionImport(maintenanceOrder, 'ScheduleMaintenanceOrder', 'scheduleOrder');
     }
 
-    /** Technically completes (TECO) a maintenance order via API_MAINTENANCEORDER;v=2/SetMaintOrdToTechCompleted. */
+    /**
+     * Technically completes (TECO) a maintenance order via API_MAINTENANCEORDER;v=2/SetMaintOrdToTechCompleted.
+     * A linked notification is completed with it, as IW32 does here; SAP only does so when asked (live $metadata, 2026-12-15).
+     */
     async tecoOrder(maintenanceOrder) {
-        return this._callOrderFunctionImport(maintenanceOrder, 'SetMaintOrdToTechCompleted', 'tecoOrder');
+        const linked = String(maintenanceOrder || '').trim() && (await this.getDetail(maintenanceOrder)).maintenanceNotification;
+        return this._callOrderFunctionImport(maintenanceOrder, 'SetMaintOrdToTechCompleted', 'tecoOrder',
+            linked ? '&AssignedMaintNotifIsToBeClosed=true' : '');
     }
 
     /**

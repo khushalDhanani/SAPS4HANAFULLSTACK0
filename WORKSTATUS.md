@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Create Order form cannot send the same order twice (`2026-12-15 11:49 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers. CI passed on `2253eec0`.
+- **TECO completes the linked notification (`2026-12-15 11:57 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers; not yet proven in SAP.
+- **Create Order form cannot send the same order twice (`2026-12-15 11:49 IST`) — PARTIAL; committed `92a4acc5`, pushed, in local Docker since 11:50 IST:** tested with simulated SAP answers; CI run 49478377595 in progress.
 - **Full names in the SAP user sync (`2026-12-15 11:33 IST`) — committed `97133405`, in local Docker, not pushed:** the reader in the container returns names without the `USER_ADDR` error; a full sync after a sign-in is not yet seen.
 - **`CREATETONOTIF` proven in SAP (`2026-12-15 11:28 IST`) — PASS for the link:** order `4000056428`, created by the user in the app, is linked to notification `10050929` in both directions.
 - **Order from notification uses `CREATETONOTIF` (`2026-12-15 11:26 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers only; the link is not yet proven in SAP.
@@ -200,7 +201,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Create Order form (`2026-12-15 11:49 IST`):** rebuild the local approuter (it serves the UI) and the backend, push, watch CI. Open: whether TECO of `4000056428` also completes notification `10050929`.
+- **Create Order form (`2026-12-15 11:50 IST`):** confirm CI run 49478377595, and Create turning off with the next real order.
+- **TECO with the linked notification (`2026-12-15 11:57 IST`):** rebuild local Docker, push, then read order and notification back (READ-ONLY) after the first real TECO in the app. Until then do not TECO `4000056428` in the app.
 - **User sync names (`2026-12-15 11:33 IST`):** push `97133405`; confirm no `USER_ADDR` warning after the next sign-in.
 - **Duplicate order `4000056427` (2026-12-15) — waiting for the user / SAP team:** the user decided that a person sets the deletion flag in SAP, so it is recorded under their name; no write from the app or agent. Afterwards read both orders back (READ-ONLY).
 - **Order/notification link (`2026-12-15 11:28 IST`):** both commits are pushed (by the user). Order `4000056427` is an unlinked duplicate of `4000056428` for the same job: the user / SAP maintenance team decides how to close it in SAP. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
@@ -306,6 +308,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 11:57 IST — TECO also completes the linked notification — PARTIAL (no live proof)
+
+- **REQUEST / SCOPE:** user: "yes, complete the linked notification with the order and commit".
+- **EVIDENCE (SAP READ-ONLY, 11:52 IST):** live $metadata of `API_MAINTENANCEORDER;v=2`: `SetMaintOrdToTechCompleted` has the optional Boolean `AssignedMaintNotifIsToBeClosed` ("Complete Assigned Notifications"), which the app did not send. 3 of 3 linked BD orders with TECO since 2026-09-01 (IW32) completed the notification in the same second.
+- **CHANGED:** `MaintenanceOrderAdapter.tecoOrder` reads the order first and sends the parameter only when a notification is linked; if the read fails nothing is sent. `MaintenanceOrderDetail.controller.js` names the notification in the confirmation (new key `maintOrderTecoWithNotif`, both i18n files).
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderActions.test.js`, `maintenanceOrderDetailController.test.js`.
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 346/346 suites, 4525 passed, 13 skipped; ESLint and UI5 lint clean; `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` passed (it does not cover TECO).
+- **NOT VERIFIED:** a real TECO; the app does not itself check afterwards that the notification is completed. **ASSUMPTIONS:** INFERRED: SAP leaves the notification open when the parameter is missing.
+- **FINDING (not changed):** `releaseOrder`, `scheduleOrder` and `tecoOrder` in `srv/pm/maintenance-order/service.js` have no plant check, while create, addOperation and addComponent have one.
+
+### 2026-12-15 11:50 IST — Local Docker rebuilt with the Create Order fix; pushed
+
+- **EXECUTED:** backend and approuter images built and recreated from `92a4acc5` (rollback tag `before-create-once`), both healthy; `/health` 200, approuter route 200, port 5100 serves the new form code and text. Pushed `92a4acc5`; CI run 49478377595 started.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/pm/maintenanceOrderDetailController.test.js`.
+- **NOT VERIFIED:** CI result; a real SAP order with the new form. **ASSUMPTIONS:** none.
 
 ### 2026-12-15 11:49 IST — Create Order form: no second create after success — PARTIAL (not deployed)
 

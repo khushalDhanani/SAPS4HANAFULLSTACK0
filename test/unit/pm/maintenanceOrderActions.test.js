@@ -187,6 +187,24 @@ describe('MaintenanceOrderAdapter status changes', () => {
         expect(out.maintenanceOrder).toBe(ORDER);
     });
 
+    test.each([
+        ['000010050929', true],
+        ['', false]
+    ])('tecoOrder with linked notification "%s" asks SAP to complete it: %s', async (notification, asked) => {
+        const { adapter, client } = setup();
+        jest.spyOn(adapter, 'getDetail').mockResolvedValue({ maintenanceOrder: ORDER, maintenanceNotification: notification });
+        await adapter.tecoOrder(ORDER);
+        expect(client.post.mock.calls[0][0].includes('&AssignedMaintNotifIsToBeClosed=true&')).toBe(asked);
+    });
+
+    test('tecoOrder changes nothing in SAP when the order cannot be read first', async () => {
+        const { adapter, client } = setup();
+        jest.spyOn(adapter, 'getDetail').mockRejectedValue(Object.assign(new Error('gateway down'), { status: 503 }));
+        await expect(adapter.tecoOrder(ORDER)).rejects.toMatchObject({ status: 503 });
+        await expect(adapter.tecoOrder('')).rejects.toMatchObject({ status: 400 });
+        expect(client.post).not.toHaveBeenCalled();
+    });
+
     test('an empty number sends nothing, and an SAP refusal is passed on', async () => {
         const { adapter, client } = setup();
         await expect(adapter.releaseOrder('')).rejects.toMatchObject({ status: 400 });

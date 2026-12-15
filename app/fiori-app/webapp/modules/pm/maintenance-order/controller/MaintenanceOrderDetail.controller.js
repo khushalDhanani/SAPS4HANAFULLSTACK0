@@ -143,7 +143,12 @@ sap.ui.define([
         },
 
         onTecoOrder: function () {
-            this._runLifecycleAction("tecoOrder", "Technically Complete (TECO) Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " technically completed (TECO).");
+            var sNotif = this.getView().getModel("pmOrderDetail").getProperty("/order/maintenanceNotification");
+            var sConfirm = "Technically Complete (TECO) Maintenance Order " + this._orderId + "?";
+            if (sNotif) {
+                sConfirm += " " + this.getText("maintOrderTecoWithNotif", [sNotif], "Notification " + sNotif + " will be completed with it.");
+            }
+            this._runLifecycleAction("tecoOrder", sConfirm, "Order " + this._orderId + " technically completed (TECO).");
         },
 
         /**
