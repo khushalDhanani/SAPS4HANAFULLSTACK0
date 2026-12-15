@@ -83,6 +83,8 @@ function normalizeSapUsername(username) {
   return s;
 }
 
+const _sessionKeys = new WeakMap();
+
 class SapSessionStore {
   constructor() {
     this._sessions = new Map();
@@ -150,7 +152,6 @@ class SapSessionStore {
       pmNotificationTypes: _copyTypeCheck(pmNotificationTypes),
       sapRoleLookupUnavailable: sapRoleLookupUnavailable === true,
       enc,
-      key,
       createdAt: now,
       lastAccessAt: now,
       expiresAt: now + maxTtl,
@@ -158,6 +159,7 @@ class SapSessionStore {
       rfcCleanups: new Set()
     };
 
+    _sessionKeys.set(record, key);
     this._sessions.set(sessionId, record);
     return {
       sessionId,
@@ -224,10 +226,12 @@ class SapSessionStore {
     }
 
     record.lastAccessAt = now;
+    const key = _sessionKeys.get(record);
+    if (!key) return null;
     return {
       sessionId: record.sessionId,
       username: record.username,
-      password: _decryptPassword(record.enc, record.key),
+      password: _decryptPassword(record.enc, key),
       sapClient: record.sapClient
     };
   }
@@ -262,6 +266,11 @@ class SapSessionStore {
     if (!record) return false;
 
     this._sessions.delete(sessionId);
+    const key = _sessionKeys.get(record);
+    if (key) {
+      _zeroBuffer(key);
+      _sessionKeys.delete(record);
+    }
     if (record.enc) {
       _zeroBuffer(record.enc.iv);
       _zeroBuffer(record.enc.tag);

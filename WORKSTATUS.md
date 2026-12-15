@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **In-memory session key separation (`2026-12-15 13:02 IST`) — PASS:** Moved AES-256-GCM session keys out of `record` into a module-private `WeakMap` (`_sessionKeys`) in `srv/auth/sapSessionStore.js`, zeroed on `destroySession`; `sapSessionIsolation.test.js` + `sessionCookie.test.js` (10/10), `npm run lint`, and `npm run scan:secrets` PASS.
 - **Quarantine label `LTAP` warehouse/plant filter (`2026-12-15 12:58 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP not run):** `QuarantineLabelDataReader.js` now filters `LTAP` rows against `MSEG.LGNUM` and `authorizedPlants` (`LTAP.WERKS`) to prevent cross-warehouse/cross-plant label leakage in the `WENUM = MBLNR` fallback (`quarantineLabelAdapter.test.js` 486/486 WM + registry tests PASS).
 - **EGM reviews upgrade (`2026-12-15 12:55 IST`) — docs only (PASS):** Redacted SAP client/system/host values (`DS4`, `220`/`110`, `SAPSERVER`, `/opt/sap`) across 14 files in `egm-reviews/`; aligned `egm-reviews/goldfish_review_report.md` with `ARCHITECTURE.md` / `ADR-0005`, reclassified `LTAP` fallback to **High (Security)**, marked `labelOutput.js` fixed, added owners/commits/links/Stage 8 dispositions/`Not checked` table, fixed stale citations, and added an EGM Process & Glossary + grandfathering note to `egm-reviews/README.md`.
 - **Whole-project review & P0/P1 remediation (`2026-12-15 12:45 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):** Fixed Supplier Drawing plant-scope & four-eyes bypass (`srv/pm/maintenance-order/service.js`), `sessionCookie.js` proxy-header trust boundary, `OutboundDeliveryCreator.js` silent empty-number success (now 502 `SAP_WRITE_NOT_CONFIRMED`), `PurchaseOrderAdapter.createDraft` `unansweredWrite` + scoped `TtlCache` for payment terms, `DmsDocumentAdapter` retry/padding guards, `MaintenanceOrderAdapter` / `BusinessConfigCustomizer` `RFC_READ_TABLE` key validation, `S4ErrorMapper` `405`/`501` codes, `logger.js` JSON/nested/Error scrubbing, `server.js` BTP XSUAA middleware on diagnostics & `cds.on('shutdown')` cleanup, `sapSyncScheduler` fail-closed lease, and `docs/e2e-coverage-matrix.md` snapshot counts. Remaining open items (e.g., `TransactionAttempt` on non-PO writes, AI PII masking policy, `sapSessionStore` key separation, UI5 `SelectDialog` & bare inputs) are documented in `project_review_report.md`.
@@ -317,6 +318,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 13:02 IST — Separate session encryption keys from in-memory session records — PASS
+
+- **REQUEST / SCOPE:** User: "Next" — remediate High-severity `enc` + `key` co-location in `srv/auth/sapSessionStore.js`.
+- **CHANGED:** `srv/auth/sapSessionStore.js` (store per-session encryption keys in a module-private `WeakMap` `_sessionKeys` instead of `record.key`; zero and delete on `destroySession`), `test/unit/auth/sapSessionIsolation.test.js` (assert `rawRecord.key` is `undefined`).
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/sapSessionIsolation.test.js`.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/auth/sapSessionIsolation.test.js test/unit/auth/sessionCookie.test.js --runInBand` → PASS (2/2 suites, 10/10 tests); `npm run lint` → PASS (0 errors); `npm run scan:secrets` → PASS (1,374 files, 0 secrets).
+- **NEXT RECOMMENDED ACTION:** Review & commit changes; address remaining policy items (`AI_PROVIDER=nvidia` PII masking, `Idempotency-Key` rollout on non-PO writes).
 
 ### 2026-12-15 12:58 IST — Quarantine label `LTAP` warehouse/plant scope filter — PARTIAL (unit/lint/secret-scan PASS; live SAP not run)
 
