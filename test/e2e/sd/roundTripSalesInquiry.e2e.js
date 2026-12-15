@@ -19,6 +19,8 @@ async function deriveData(read) {
     const extra = ['PortOfLoading', 'PortOfDischarge', 'ContactPerson'].filter((f) => caps[f]);
     if (extra.length) throw new Error(`SAP now requires ${extra.join(', ')} on the inquiry; extend this suite to derive them`);
     const d = await read(`${SVC}/getSalesInquiryDefaults()`);
+    const inquiryType = d.SalesInquiryType || ((await read(`${SVC}/SalesInquiryTypeVH`, { $top: 1 }))[0] || {}).SalesDocumentType;
+    if (!inquiryType) throw new Error('SAP offers no sales inquiry type');
     const area = { SalesOrganization: d.SalesOrganization, DistributionChannel: d.DistributionChannel, Division: d.OrganizationDivision };
 
     let soldTo = null;
@@ -36,7 +38,7 @@ async function deriveData(read) {
             if ((await read(`${SVC}/PlantVH`, { $filter: `Plant eq '${Plant}'`, $top: 1 })).length) {
                 return {
                     header: {
-                        SalesInquiryType: d.SalesInquiryType, SalesOrganization: d.SalesOrganization, DistributionChannel: d.DistributionChannel,
+                        SalesInquiryType: inquiryType, SalesOrganization: d.SalesOrganization, DistributionChannel: d.DistributionChannel,
                         OrganizationDivision: d.OrganizationDivision, SoldToParty: soldTo, TransactionCurrency: d.TransactionCurrency,
                         // 'By Sea' in docs/archive/sap-inquiry-service-extension-spec.md; confirm it in TVV2 before a live run.
                         CustomerGroup2: 'SEA'

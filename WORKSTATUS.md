@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Quarantine label: warn when SAP data could not be read (`2026-12-15 10:29 IST`) — PARTIAL; committed by the user as `b5e88c46`, not in the running backend:** Failed MKPF/QALS reads were hidden and the label printed as if complete. The label is still drawn, the screen now names the document and fields, and printing from the list asks first. Label dates checked against SAP (READ-ONLY): correct, no code change.
+- **Sales inquiry: no ZIN default (`2026-12-15 10:36 IST`) — PARTIAL; not committed, not in local Docker:** The create screen starts without an inquiry type, and the notice no longer says to finish fields in SAP after creation. Creating an inquiry from the app is still unproven for any type.
+- **Quarantine label: warn when SAP data could not be read (`2026-12-15 10:29 IST`) — PARTIAL; committed by the user as `b5e88c46`; local backend (10:33 IST) and approuter (10:34 IST) rebuilt, signed-in check pending:** Failed MKPF/QALS reads were hidden and the label printed as if complete. The label is still drawn, the screen now names the document and fields, and printing from the list asks first. Label dates checked against SAP (READ-ONLY): correct, no code change.
 - **SAP RFC pool connection leak (`2026-12-15 10:17 IST`) — PARTIAL; fixed in code, running backend still has the old image:** Failed pooled connections were never returned and every `RfcClient` opened its own pool. Both fixed in `RfcClient.js`. Real-SAP comparison (READ-ONLY): old code 48 open connections after 12 clients, new code 3. Browser login with the pool on: about 9.0 s (2026-12-15 10:04 IST, before this fix).
 - **Slow login in local Docker (`2026-12-15 10:00 IST`) — PARTIAL; browser login not timed:** Each login opened about 73 separate SAP RFC connections because `S4_RFC_POOL_ENABLED` was off. Enabled in the local git-ignored `.env`; backend recreated and healthy. Role lookup for the test user: 18.9/21.4 s before, 10.4 s first and 4.2 s second after.
 - **Select Material 503 exact-root-cause fix (`2026-12-12 15:35 IST`) — PARTIAL; Docker runtime fixed, authenticated SAP result pending:** Root Docker Compose ignored documented `PLATFORM=linux/amd64` and Dockerfile installed dependencies with `--ignore-scripts`, leaving the running ARM64 Node 22 image without `node-rfc`. The SDK library found in Downloads is x86-64. Fixed root Dockerfile to install Debian packages via HTTPS using Node’s bundled public roots, optionally install and verify the x64 `node-rfc` prebuild, and fixed root Compose to pass the configured platform/build args and force off dev-token issuer flags for this production-guarded profile. Standard `docker compose -f docker-compose.yml up -d --build backend` succeeded. Running backend is healthy; `node-rfc` loads (`Node v22.23.5`, `x64`), mounted SDK library is present, `/health` is HTTP 200, and unauthenticated search through port 5100 is HTTP 401 (not 503). Backend restart invalidated the prior SAP login session; the actual authenticated material result has not yet been retried. No SAP call or write was made.
@@ -187,7 +188,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Quarantine label (`2026-12-15 10:29 IST`):** commit the decision update (3 documents); rebuild the backend image to use the change. User decision open: is ZIN inquiry creation needed, otherwise stop defaulting to ZIN. Batch data to check in SAP: 17 batches with a retest date after expiry (e.g. IN25000029), TS1C260006 (expiry only in classification), BFAL260002 (expiry only in the batch master, no date on the label).
+- **Sales inquiry (`2026-12-15 10:36 IST`):** review and commit; rebuild the local backend and approuter; open Create Sales Inquiry and check the empty type and the notice. Separate question: ZLIS creation was also refused as incomplete, so no inquiry type is proven to work from the app.
+- **Quarantine label (`2026-12-15 10:29 IST`):** sign in on port 5100 and open one document with 4x6 Labels (READ-ONLY). Batch data to check in SAP: 17 batches with a retest date after expiry (e.g. IN25000029), TS1C260006 (expiry only in classification), BFAL260002 (expiry only in the batch master, no date on the label).
 - **SAP RFC pool connection leak (`2026-12-15 10:17 IST`):** Rebuild and recreate the local `saps4hana-backend` (signs users out), sign in once, and check that open RFC connections stay flat over several SAP syncs. Keep the pool off on the server until then. Separate findings, not fixed: the `USER_ADDR` read fails at every sync (`ORDER BY PRIMARY KEY` rejected by SAP); four suites fail on the base commit too.
 - **Slow login in local Docker (`2026-12-15 10:00 IST`):** User signs in once on `http://localhost:5100` and confirms the time. Check a login after a long idle period (hours) before enabling the pool on the server. Optional, not approved: run the `USOBHASH` batches in `SapAuthorizationReader.js:435` in parallel with a limit.
 - **Docker Select Material 503 (`2026-12-12 15:35 IST`) — PARTIAL:** Runtime root cause is fixed and the standard Docker Compose backend is healthy with x64 `node-rfc`. User should sign in again after the container restart, then retry Select Material at the intended material value help. Confirm the result is no longer 503 and materials load. Browser `unload` policy warning is unrelated. Actual SAP material response remains unverified because the old in-memory SAP session was lost when the backend restarted; no SAP write occurred.
@@ -283,7 +285,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-15 10:29 IST — Quarantine label: warn when SAP data could not be read — PARTIAL (committed `b5e88c46`, not deployed)
+### 2026-12-15 10:36 IST — Sales inquiry: remove the ZIN default and correct the notice — PARTIAL (not committed, not deployed)
+
+- **REQUEST / SCOPE:** user: "No, stop defaulting to ZIN and fix the message". ZIN stays selectable.
+- **REASON:** the RFC route refuses the port and contact fields ZIN needs (`SalesInquiryRfcCreator.js:22`), and SAP refused the real creates as incomplete (ZLIS, 2026-10-29), so "maintain after creation" could not work.
+- **CHANGED:** `SalesInquiryPayloadBuilder.js` (no default type), `SalesInquiryValidator.js` (notice and incompletion hint), `salesInquiryMasterData.js` (server default empty unless configured), placeholder in both i18n files, `roundTripSalesInquiry.e2e.js` (takes the first type SAP offers when there is no default), `egm-reviews/goldfish_review_report.md`.
+- **TEST DECISION:** TEST UPDATED and ADDED — `test/unit/sales-inquiry/` (model, controller, validation, adapter; new notice case).
+- **EXECUTED:** full `npx jest --silent` 339/343 suites, 4426 passed, 13 skipped, 4 failed, the same 4 suites as before (`permissionsMatchCds`, `roleDefinitions`, `uiConsistency`, `sapServiceRegistryContract`); the notice case was added afterwards and `npx jest test/unit/sales-inquiry` re-run: Test Suites: 20 passed, 20 total Tests: 206 passed, 206 total. `E2E_ONLY="Negative UI" npm run test:e2e:sap-free` 11/11, including the empty sales inquiry submit. ESLint, UI5 lint and `git diff --check` clean.
+- **NOT VERIFIED:** `roundTripSalesInquiry.e2e.js` and `verifySubmitFailures.e2e.js` (need SAP sign-in); the screen in local Docker. No SAP call was made.
+- **ASSUMPTIONS:** none.
+- **NEXT:** user reviews and commits, then rebuild the local containers.
+
+### 2026-12-15 10:29 IST — Quarantine label: warn when SAP data could not be read — PARTIAL (committed `b5e88c46`; local Docker only)
 
 - **REQUEST / SCOPE:** review of `egm-reviews/`, then "1" (check the label dates), then "Fix necessry things." Not changed, user decision: ZIN default.
 - **ROOT CAUSE:** `QuarantineLabelDataReader.readLabelRows` swallowed MKPF and QALS read errors, so a refused read looked like empty SAP data.
@@ -295,7 +308,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** a real refused MKPF/QALS read in SAP; a printed label; the change in the running backend.
 - **DECISION (user, 2026-12-15):** answered "1" to the open decisions: "INW. No" and "Prepared by" keep their SAP values; label document and review table updated, no code change (existing tests in `quarantineLabelAdapter.test.js` cover both fallbacks).
 - **ASSUMPTIONS:** "1" was read as accepting the recommendation for decision 1 (keep), not as approval to commit or restart.
-- **NEXT:** commit the decision update (3 documents), then rebuild the backend image.
+- **LOCAL DOCKER (10:33 IST):** decision documents committed by the user (`ed1471cf`). Backend image rebuilt and `saps4hana-backend` recreated: healthy, `/health` 200, pool on; rollback image `saps4hana-fullstack:before-label-warning`. `approuter-dev` rebuilt and recreated (10:34 IST): healthy, port 5100 serves the new texts and reaches the backend; rollback image `saps4hana-approuter-dev:before-label-warning`. Its earlier override file in `/private/tmp` no longer exists; the replacement (backend `http://backend:4004`, port 5100, network `saps4hanafullstack0_default`) is also a temporary file outside the repository.
+- **NEXT:** user signs in and opens one document with 4x6 Labels (READ-ONLY).
 
 ### 2026-12-15 10:17 IST — Fix the SAP RFC connection pool leak — PARTIAL (not in the running backend)
 

@@ -108,11 +108,20 @@ describe("SalesInquiryModel - Configuration Defaults & Cascading Derivations", (
         ]
     };
 
-    test("applyConfigurationDefaults prefers ZIN when available", () => {
+    test("applyConfigurationDefaults leaves the inquiry type empty for the user to pick", () => {
         const oModel = SalesInquiryModel.createInitialModel("khushal");
         oModel.setProperty("/header/SalesInquiryType", "");
         SalesInquiryModel.applyConfigurationDefaults(oModel, mockConfig);
-        expect(oModel.getProperty("/header/SalesInquiryType")).toBe("ZIN");
+        expect(oModel.getProperty("/header/SalesInquiryType")).toBe("");
+        expect(oModel.getProperty("/header/SalesOrganization")).toBe("1000");
+    });
+
+    test("applyCapabilities says what the app cannot send and never promises to finish it in SAP afterwards", () => {
+        const oModel = SalesInquiryModel.createInitialModel("khushal");
+        SalesInquiryModel.applyCapabilities(oModel, { CustomerGroup2: true, Plant: true });
+        const sNotice = oModel.getProperty("/readinessNotice");
+        expect(sNotice).toContain("This app cannot send: Port of Loading, Port of Discharge, Contact Person.");
+        expect(sNotice).not.toContain("after creation");
     });
 
     test("applyConfigurationDefaults respects user modification flag", () => {
