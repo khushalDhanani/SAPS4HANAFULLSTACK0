@@ -113,8 +113,7 @@ function registerPurchaseOrderHandlers(srv) {
             const result = await purchaseOrderAdapter.createPurchaseOrder(s4Payload);
             poNumber = String((result && (result.PurchaseOrder || result.PurchaseOrderNumber)) || '').trim();
         } catch (error) {
-            // $sanitize false = sent but unanswered: SAP may hold the PO (S4HttpErrors.unansweredWrite).
-            await record(error.$sanitize === false ? 'UNCERTAIN' : 'REJECTED', '', error.code || error.status);
+            await record(attempts.isNotConfirmed(error) ? 'UNCERTAIN' : 'REJECTED', '', error.code || error.status);
             throwIfTextMustShow(error);
             const sapError = mapS4Error(error);
             LOG.error(`Error creating PO (${sapError.status}):`, sapError.message);

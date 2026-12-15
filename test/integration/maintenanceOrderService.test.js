@@ -116,6 +116,7 @@ describe('Integration: MaintenanceOrderService', () => {
     describe('supplier drawings', () => {
         const CONTENT = Buffer.from('%PDF-1.4 drawing').toString('base64');
         const input = { maintenanceOrder: '4000001', tagNumber: 'tag-1', documentNumber: '', revision: 'a', supplier: 'Acme', fileName: 'pump.pdf', contentBase64: CONTENT };
+        afterEach(() => { delete process.env.PM_DMS_GOS_ATTACH_ENABLED; });
         const audit = () => send('getDrawingAuditLog').then((rows) => rows.map((r) => r.action));
 
         test('upload stores the drawing in SAP first, then locally with the SAP document number and without sending the file back', async () => {
@@ -127,11 +128,17 @@ describe('Integration: MaintenanceOrderService', () => {
         });
 
         test('a failed attachment to the order is reported and logged; the drawing itself is kept', async () => {
+            process.env.PM_DMS_GOS_ATTACH_ENABLED = 'true';
             expect((await send('uploadDrawing', { input })).orderAttached).toBe(true);
             mockDms.attachToMaintenanceOrderGos.mockRejectedValue(new Error('no folder'));
             expect(await send('uploadDrawing', { input })).toMatchObject({ orderAttached: false, documentNumber: 'DOC-9', status: 'PENDING' });
             expect((await send('getDrawingAuditLog')).filter((r) => /^Not attached to the order in SAP/.test(r.comment))).toHaveLength(1);
             expect(await send('listDrawings')).toHaveLength(2);
+        });
+
+        test('without PM_DMS_GOS_ATTACH_ENABLED the attachment to the order is not attempted', async () => {
+            expect(await send('uploadDrawing', { input })).toMatchObject({ orderAttached: false, documentNumber: 'DOC-9' });
+            expect(mockDms.attachToMaintenanceOrderGos).not.toHaveBeenCalled();
         });
 
         test('nothing is stored locally when SAP refuses the document or the file', async () => {
@@ -165,6 +172,7 @@ describe('Integration: MaintenanceOrderService', () => {
         });
 
         test('a review records the decision, the reviewer and the comment', async () => {
+            mockOrder.getDetail.mockResolvedValue({ maintenancePlanningPlant: '1120', maintenancePlant: '1120' });
             const { ID } = await send('uploadDrawing', { input });
             const out = await send('reviewDrawing', { drawingId: ID, decision: 'rejected', comment: 'Wrong revision' }, maint);
             expect(out).toMatchObject({ status: 'REJECTED', reviewedBy: 'maint', reviewComment: 'Wrong revision' });

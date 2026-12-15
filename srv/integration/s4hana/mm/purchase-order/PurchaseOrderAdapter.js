@@ -160,9 +160,7 @@ class PurchaseOrderAdapter {
         'Content-Type': 'application/json',
         ...(options.headers || {})
       }
-    }, { fetchCsrfToken: options.fetchCsrfToken !== undefined ? options.fetchCsrfToken : true }).catch((err) => {
-      throw unansweredWrite(err) || err;
-    });
+    }, { fetchCsrfToken: options.fetchCsrfToken !== undefined ? options.fetchCsrfToken : true }); // a lost answer needs no "may have been saved" warning: a draft is not an order until it is activated
 
     const draftResult = draftResp.data;
     const draftData = draftResult.d || draftResult;

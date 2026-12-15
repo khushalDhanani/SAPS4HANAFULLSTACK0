@@ -91,6 +91,8 @@ class DmsDocumentAdapter {
         }
 
         const rfc = this._getRfc();
+        // Kept outside the session: once COMMIT was sent, SAP may hold the document, so no second create may follow.
+        let committing = '';
         const attemptCreate = (candidateDocNum) => rfc.session(async (call) => {
             const res = await call('BAPI_DOCUMENT_CREATE2', {
                 DOCUMENTDATA: {
@@ -110,23 +112,36 @@ class DmsDocumentAdapter {
                     { status: 422, $sanitize: false }
                 );
             }
-            await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            const documentNumber = _normalizeDocNumberDisplay(res?.DOCUMENTNUMBER || candidateDocNum);
+            committing = documentNumber || '(number unknown)';
+            const commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            const commitReturn = classifyBapiReturn(commitRes?.RETURN);
+            if (commitReturn.hasFailure) throw new Error(commitReturn.errors[0].message || 'BAPI_TRANSACTION_COMMIT failed');
             return {
                 documentType: String(res?.DOCUMENTTYPE || docType).trim(),
-                documentNumber: _normalizeDocNumberDisplay(res?.DOCUMENTNUMBER || candidateDocNum),
+                documentNumber,
                 documentPart: String(res?.DOCUMENTPART || docPart).trim(),
                 documentVersion: String(res?.DOCUMENTVERSION || docVer).trim()
             };
         });
 
+        const unconfirmed = (cause) => {
+            LOG.error(`Commit of document ${docType} ${committing} not confirmed: ${cause?.message || cause}`);
+            return Object.assign(
+                new Error(`SAP created document ${docType} ${committing}, but the commit is NOT confirmed. Check it in SAP before uploading the drawing again.`),
+                { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: committing, cause }
+            );
+        };
+
         try {
             return await attemptCreate(docNum);
         } catch (err) {
+            if (committing) throw unconfirmed(err);
             const isTransientOrTimeout = err?.status === 503 || err?.status === 504 || err?.code === 'RFC_TIMEOUT' || err?.code === 'ETIMEDOUT' || err?.code === 'ECONNRESET';
             if (!docNum && !isTransientOrTimeout) {
                 const fallbackNum = this._generateCollisionFreeDocNumber();
                 LOG.warn(`SAP internal numbering failed for ${docType}; retrying with unique number ${fallbackNum}: ${err?.message || err}`);
-                return await attemptCreate(fallbackNum);
+                return await attemptCreate(fallbackNum).catch((retryErr) => { throw committing ? unconfirmed(retryErr) : retryErr; });
             }
             throw err;
         }

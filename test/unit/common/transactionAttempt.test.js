@@ -46,6 +46,23 @@ describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real
     await expect(claim('key-uncertain')).rejects.toMatchObject({ status: 409, code: 'SAP_WRITE_NOT_CONFIRMED', message: expect.stringMatching(/NOT confirmed.*4500009999.*Check it in SAP before/) });
   });
 
+  test('a REJECTED key takes a corrected body, but not another user', async () => {
+    await claim('key-corrected');
+    await attempts.finish({ key: 'key-corrected', status: 'REJECTED', db });
+    await expect(claim('key-corrected', { userId: 'BUYER2' })).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    const payload = { header: { Supplier: 'CORRECTED' }, items: [] };
+    expect(await claim('key-corrected', { payload })).toEqual({ replay: false });
+    expect((await row('key-corrected')).payloadHash).toBe(attempts.hashPayload(payload));
+  });
+
+  test.each([
+    ['an input error with a visible text', { status: 400, $sanitize: false }, false],
+    ['a refusal by SAP', { status: 400, code: 'SAP_BAPI_ERROR', $sanitize: false }, false],
+    ['a write without an answer', { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED' }, true],
+    ['a create without a number', { status: 502, code: 'NO_DOCUMENT_NUMBER' }, true],
+    ['an error that names the maintenance order', { status: 502, maintenanceOrder: '4000001' }, true]
+  ])('isNotConfirmed: %s', (_case, err, expected) => expect(attempts.isNotConfirmed(err)).toBe(expected));
+
   test('same key with another body, user or flow is refused (no replay of someone else\'s document)', async () => {
     await claim('key-owned');
     await attempts.finish({ key: 'key-owned', status: 'CONFIRMED', documentNumber: '4500000001', db });

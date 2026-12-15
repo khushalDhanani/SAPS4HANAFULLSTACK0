@@ -25,6 +25,18 @@ class AttemptConflict extends Error {
   }
 }
 
+/**
+ * Runs one query in its own transaction, never in the request's: a request that ends in an error rolls back, and the
+ * record of a write that SAP may hold must survive exactly that (same rule as srv/admin/lockEventStore.js).
+ * The SQLite pool has one connection: a handler that read the database with a plain db.run before this call would wait forever.
+ */
+const runInOwnTx = (query, db = cds.db) => db.tx({ user: cds.User.privileged }, (tx) => tx.run(query));
+
+const NOT_CONFIRMED_CODES = new Set(['SAP_WRITE_NOT_CONFIRMED', 'SAP_READBACK_UNCONFIRMED', 'SALES_ORDER_CREATED_VERIFICATION_FAILED', 'NO_DOCUMENT_NUMBER']);
+const documentOf = (err) => String(err?.SalesOrder || err?.SalesDocument || err?.maintenanceOrder || err?.documentNumber || '').trim();
+/** True when SAP may hold the document. `$sanitize: false` is no sign of it: plain input errors carry it too, to keep their text. */
+const isNotConfirmed = (err) => NOT_CONFIRMED_CODES.has(err?.code) || err?.status === 504 || documentOf(err) !== '';
+
 const hashPayload = (payload) => crypto.createHash('sha256').update(JSON.stringify(payload ?? null)).digest('hex');
 const isValidKey = (key) => KEY_PATTERN.test(String(key || ''));
 
@@ -38,19 +50,22 @@ async function claim({ key, flow, userId, payload, db = cds.db }) {
   const now = new Date().toISOString();
   const row = { idempotencyKey: key, flow, userId, payloadHash, status: 'PENDING', documentNumber: '', errorCode: '', createdAt: now, updatedAt: now };
   try {
-    await db.run(cds.ql.INSERT.into(ENTITY).entries(row));
+    await runInOwnTx(cds.ql.INSERT.into(ENTITY).entries(row), db);
     return { replay: false };
   } catch (insertErr) {
-    const existing = await db.run(cds.ql.SELECT.one.from(ENTITY).where({ idempotencyKey: key }));
+    const existing = await runInOwnTx(cds.ql.SELECT.one.from(ENTITY).where({ idempotencyKey: key }), db);
     if (!existing) throw insertErr;
-    if (existing.flow !== flow || existing.userId !== userId || existing.payloadHash !== payloadHash) {
-      throw new AttemptConflict('This request key was already used for a different request. Reload the form and try again.', 'IDEMPOTENCY_KEY_REUSED');
+    const reused = () => new AttemptConflict('This request key was already used for a different request. Reload the form and try again.', 'IDEMPOTENCY_KEY_REUSED');
+    if (existing.flow !== flow || existing.userId !== userId) throw reused();
+    if (existing.status === 'CONFIRMED') {
+      if (existing.payloadHash !== payloadHash) throw reused();
+      return { replay: true, documentNumber: existing.documentNumber };
     }
-    if (existing.status === 'CONFIRMED') return { replay: true, documentNumber: existing.documentNumber };
     if (existing.status === 'REJECTED') {
+      // Nothing was created, so the user may correct the form (other body, same key) and send it again.
       // Only one retry may take the row back to PENDING: the status condition makes the update the claim.
-      const taken = await db.run(cds.ql.UPDATE(ENTITY).set({ status: 'PENDING', errorCode: '', updatedAt: now })
-        .where({ idempotencyKey: key, status: 'REJECTED' }));
+      const taken = await runInOwnTx(cds.ql.UPDATE(ENTITY).set({ status: 'PENDING', payloadHash, errorCode: '', updatedAt: now })
+        .where({ idempotencyKey: key, status: 'REJECTED' }), db);
       if (taken === 1) return { replay: false };
     }
     if (existing.status === 'UNCERTAIN') {
@@ -63,9 +78,9 @@ async function claim({ key, flow, userId, payload, db = cds.db }) {
 }
 
 async function finish({ key, status, documentNumber = '', errorCode = '', db = cds.db }) {
-  await db.run(cds.ql.UPDATE(ENTITY).set({
+  await runInOwnTx(cds.ql.UPDATE(ENTITY).set({
     status, documentNumber: String(documentNumber || ''), errorCode: String(errorCode || '').slice(0, 60), updatedAt: new Date().toISOString()
-  }).where({ idempotencyKey: key }));
+  }).where({ idempotencyKey: key }), db);
 }
 
 /** Retention (ADR-0002): deletes the attempts not updated since `before` (ISO timestamp). */
@@ -105,13 +120,10 @@ async function withOptionalIdempotency(req, {
       .catch((dbErr) => log.error(`Could not record ${flow} outcome CONFIRMED ${docNum}:`, dbErr.message));
     return result;
   } catch (err) {
-    const isUncertain = err?.$sanitize === false || err?.status === 504
-      || err?.code === 'SAP_WRITE_NOT_CONFIRMED' || err?.code === 'SALES_ORDER_CREATED_VERIFICATION_FAILED';
-    const docNum = String(err?.SalesOrder || err?.SalesDocument || err?.documentNumber || '').trim();
     await finish({
       key,
-      status: isUncertain ? 'UNCERTAIN' : 'REJECTED',
-      documentNumber: docNum,
+      status: isNotConfirmed(err) ? 'UNCERTAIN' : 'REJECTED',
+      documentNumber: documentOf(err),
       errorCode: err?.code || err?.status || '',
       db
     }).catch((dbErr) => log.error(`Could not record ${flow} failure outcome:`, dbErr.message));
@@ -119,4 +131,4 @@ async function withOptionalIdempotency(req, {
   }
 }
 
-module.exports = { claim, finish, purgeOlderThan, withOptionalIdempotency, isValidKey, hashPayload, AttemptConflict, ENTITY };
+module.exports = { claim, finish, purgeOlderThan, withOptionalIdempotency, runInOwnTx, isNotConfirmed, isValidKey, hashPayload, AttemptConflict, ENTITY };

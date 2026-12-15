@@ -87,7 +87,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         await expect(
             srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
                 .send('createNotification', reqData)
-        ).rejects.toThrow(/Commit timed out/);
+        ).rejects.toThrow(/10000888.*NOT confirmed. Check it in SAP before/);
 
         const audit = await cds.db.run(cds.ql.SELECT.one.from(AUDIT_ENTITY).where({ requestKey: 'req-timeout-1' }));
         expect(audit.status).toBe('UNCERTAIN_TIMEOUT');

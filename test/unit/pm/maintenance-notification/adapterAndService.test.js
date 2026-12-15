@@ -120,6 +120,33 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
             .rejects.toMatchObject({ status: 504, uncertainCommit: true, candidateNumber: '000010000999' });
     });
 
+    describe('after COMMIT was sent every failure leaves the result open', () => {
+        const failingAt = (failAt, answer) => makeRfc(async (fm) => {
+            if (fm === failAt) return answer();
+            if (fm === 'BAPI_ALM_NOTIF_CREATE') return { NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' }, RETURN: [] };
+            if (fm === 'BAPI_ALM_NOTIF_SAVE') return { NOTIFHEADER: { NOTIF_NO: '000010000999' }, RETURN: [] };
+            return {};
+        });
+        const create = (rfc) => new MaintenanceNotificationAdapter({ rfcClient: rfc })
+            .createNotification({ notificationType: 'M1', description: 'Test', plant: '1120', equipment: '10000000' });
+        const dropped = () => { throw Object.assign(new Error('connection closed'), { code: 'RFC_COMMUNICATION_FAILURE' }); };
+
+        test.each([
+            ['connection dropped during COMMIT', 'BAPI_TRANSACTION_COMMIT', dropped],
+            ['COMMIT refused', 'BAPI_TRANSACTION_COMMIT', () => ({ RETURN: { TYPE: 'E', MESSAGE: 'Update terminated' } })],
+            ['read-back failed', 'BAPI_ALM_NOTIF_GET_DETAIL', dropped],
+            ['read-back without the notification', 'BAPI_ALM_NOTIF_GET_DETAIL', () => ({})]
+        ])('%s', async (_case, failAt, answer) => {
+            await expect(create(failingAt(failAt, answer))).rejects.toMatchObject({ uncertainCommit: true, candidateNumber: '000010000999' });
+        });
+
+        test('a connection dropped before COMMIT saved nothing', async () => {
+            const err = await create(failingAt('BAPI_ALM_NOTIF_SAVE', dropped)).catch((e) => e);
+            expect(err.message).toBe('connection closed');
+            expect(err.uncertainCommit).toBeUndefined();
+        });
+    });
+
     test('getNotificationDetail and getValueHelps return expected shapes', async () => {
         const rfc = makeRfc(async (fm) => {
             if (fm === 'BAPI_ALM_NOTIF_GET_DETAIL') {

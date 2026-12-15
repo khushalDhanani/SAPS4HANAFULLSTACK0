@@ -116,6 +116,45 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
         expect(calls[1].name).toBe('BAPI_TRANSACTION_COMMIT');
     });
 
+    describe('createDocumentInfoRecord and a second attempt', () => {
+        const run = async ({ create = [], commit = () => ({}) }) => {
+            const creates = [];
+            const adapter = new DmsDocumentAdapter({ rfc: { session: async (fn) => fn(async (name, params) => {
+                if (name === 'BAPI_DOCUMENT_CREATE2') {
+                    creates.push(params.DOCUMENTDATA.DOCUMENTNUMBER);
+                    return create[creates.length - 1] || { DOCUMENTNUMBER: '0000000000000010000000007', RETURN: { TYPE: 'S' } };
+                }
+                return name === 'BAPI_TRANSACTION_COMMIT' ? commit(creates.length) : {};
+            }) } });
+            const result = await adapter.createDocumentInfoRecord({ documentNumber: '' }).catch((e) => e);
+            return { creates, result };
+        };
+        const numberingRefused = { RETURN: { TYPE: 'E', MESSAGE: 'Only external numbering' } };
+        const dropped = () => { throw Object.assign(new Error('connection closed'), { code: 'RFC_COMMUNICATION_FAILURE' }); };
+        const notConfirmed = { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, message: expect.stringMatching(/NOT confirmed. Check it in SAP before/) };
+
+        test('SAP refused its own numbering: one more create with a generated number', async () => {
+            const { creates, result } = await run({ create: [numberingRefused] });
+            expect(creates).toEqual(['', expect.stringMatching(/^DRW-/)]);
+            expect(result.documentNumber).toBe('10000000007');
+        });
+
+        test.each([
+            ['connection dropped during COMMIT', dropped],
+            ['COMMIT refused', () => ({ RETURN: { TYPE: 'A', MESSAGE: 'Update terminated' } })]
+        ])('%s: no second create, and the error names the document', async (_case, commit) => {
+            const { creates, result } = await run({ commit });
+            expect(creates).toHaveLength(1);
+            expect(result).toMatchObject({ ...notConfirmed, documentNumber: '10000000007' });
+        });
+
+        test('COMMIT lost on the second create is not confirmed either', async () => {
+            const { creates, result } = await run({ create: [numberingRefused], commit: dropped });
+            expect(creates).toHaveLength(2);
+            expect(result).toMatchObject(notConfirmed);
+        });
+    });
+
     test('createDocumentInfoRecord strips leading zeros from SAP numeric documentNumber', async () => {
         const mockRfc = {
             session: async (fn) => fn(async (name) => {

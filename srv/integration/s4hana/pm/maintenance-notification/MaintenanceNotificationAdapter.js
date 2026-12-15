@@ -100,7 +100,7 @@ class MaintenanceNotificationAdapter {
         const bapiParams = mapCreateInputToBapi(input);
         const failOnWarning = Boolean(options.failOnWarning);
 
-        // Kept outside the session: its own timer can fire while COMMIT or the read-back waits; that timeout must still carry the number.
+        // Kept outside the session: its own timer can fire while COMMIT or the read-back waits, and that error must still carry the number.
         let committing = '';
         return this._rfc.session(async (call) => {
             // 1. BAPI_ALM_NOTIF_CREATE
@@ -146,17 +146,8 @@ class MaintenanceNotificationAdapter {
             }
 
             // 3. BAPI_TRANSACTION_COMMIT (WAIT = 'X')
-            let commitRes;
             committing = savedNumber;
-            try {
-                commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
-            } catch (commitErr) {
-                if (commitErr && (commitErr.timedOut || commitErr.code === 'RFC_TIMEOUT')) {
-                    commitErr.uncertainCommit = true;
-                    commitErr.candidateNumber = savedNumber;
-                }
-                throw commitErr;
-            }
+            const commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
 
             const commitReturn = classifyBapiReturn(commitRes?.RETURN);
             if (commitReturn.hasFailure) {
@@ -194,7 +185,8 @@ class MaintenanceNotificationAdapter {
                 sapMessages: allMessages
             };
         }).catch((err) => {
-            if (committing && err && (err.timedOut || err.code === 'RFC_TIMEOUT') && !err.candidateNumber) {
+            // Once COMMIT was sent, any failure (timeout, dropped connection, refused commit, failed read-back) leaves the result open.
+            if (committing && err) {
                 err.uncertainCommit = true;
                 err.candidateNumber = committing;
             }

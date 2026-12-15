@@ -180,7 +180,8 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
 
   const sNewOrderId = createResp.data?.d?.SalesOrderID || createResp.data?.SalesOrderID;
   if (!sNewOrderId) {
-    throw new Error('Sales Order number not returned from SAP S/4HANA');
+    throw Object.assign(new Error('Sales Order number not returned from SAP S/4HANA: the order is NOT confirmed. Check it in SAP before trying again.'),
+      { status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false });
   }
 
   // Read-back verification from SAP

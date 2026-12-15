@@ -75,7 +75,7 @@ function registerSalesOrderHandlers(srv) {
                     const orderId = result && (result.SalesOrder || result.SalesDocument || result.SalesOrderID);
                     if (!orderId || String(orderId).trim() === '') {
                         LOG.error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP.');
-                        throw Object.assign(new Error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP.'), { status: 502, code: 'NO_DOCUMENT_NUMBER' });
+                        throw Object.assign(new Error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP. It is NOT confirmed. Check it in SAP before trying again.'), { status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false });
                     }
                     return String(orderId).trim();
                 }
