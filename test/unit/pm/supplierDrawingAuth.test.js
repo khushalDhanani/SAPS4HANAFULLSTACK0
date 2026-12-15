@@ -4,7 +4,7 @@ const path = require('path');
 const cds = require('@sap/cds');
 const express = require('express');
 
-describe('Supplier Drawing Plant-Scope & Four-Eyes Enforcement', () => {
+describe('Supplier Drawing Plant-Scope & Review', () => {
   let service;
   let mockDrawingRow;
 
@@ -59,15 +59,11 @@ describe('Supplier Drawing Plant-Scope & Four-Eyes Enforcement', () => {
     jest.dontMock('../../../srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
   });
 
-  test('blocks self-approval in reviewDrawing (four-eyes policy)', async () => {
-    const uploader = new cds.User({ id: 'khushal', roles: ['MaintenanceUser', 'Admin'], attr: { Plant: ['1120'] } });
-    await expect(
-      service.tx({ user: uploader }).send('reviewDrawing', {
-        drawingId: mockDrawingRow.ID,
-        decision: 'APPROVED',
-        comment: 'Self-approve attempt'
-      })
-    ).rejects.toMatchObject({ status: 403 });
+  test('the uploader may approve their own drawing (owner decision 2026-12-15), but not one of another plant', async () => {
+    const review = (plant) => service.tx({ user: new cds.User({ id: 'khushal', roles: ['MaintenanceUser'], attr: { Plant: [plant] } }) })
+      .send('reviewDrawing', { drawingId: mockDrawingRow.ID, decision: 'APPROVED', comment: 'Own drawing' });
+    await expect(review('1130')).rejects.toMatchObject({ status: 403 });
+    await expect(review('1120')).resolves.toMatchObject({ status: 'APPROVED', uploadedBy: 'khushal', reviewedBy: 'khushal' });
   });
 
   test('blocks listDrawings and getDrawingContent for an out-of-scope plant', async () => {

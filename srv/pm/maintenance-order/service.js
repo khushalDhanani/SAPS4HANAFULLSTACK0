@@ -286,13 +286,6 @@ class MaintenanceOrderService extends cds.ApplicationService {
 
             const now = new Date().toISOString();
             const actor = req.user?.id || 'anonymous';
-            if (existing.uploadedBy && existing.uploadedBy.toLowerCase() === actor.toLowerCase()) {
-                throw Object.assign(new Error('Uploader cannot approve or reject their own drawing (four-eyes policy).'), {
-                    status: 403,
-                    statusCode: 403,
-                    $sanitize: false
-                });
-            }
             await UPDATE(SupplierDrawing).set({
                 status: decision,
                 reviewComment: comment,
