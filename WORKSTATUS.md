@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **UI5 `Idempotency-Key` wired into Sales Order, Delivery, and PM Order creates (`2026-12-15 14:52 IST`) — PARTIAL (unit/lint/secret-scan PASS; browser E2E & live SAP not run):** Generated per-form/dialog `Idempotency-Key` values and sent them via `Idempotency-Key` headers in `CreateSalesOrder.controller.js` / `SalesOrderService.js`, `OrdersDueDeliveryCreator.js` / `OutboundDeliveryService.js`, and `CreateMaintenanceOrder.controller.js`; `outboundDeliveryService.test.js` (9/9), ESLint, UI5 lint, and `scan:secrets` PASS (and `42/43` earlier PM/LE/SD/`TransactionAttempt` suites passed prior to fixing the 2-arg `post` call).
 - **Retirements, GOS gate, AI PII defaults & `TransactionAttempt` rollout (`2026-12-15 14:46 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):**
   - Retired `WM_ALLOW_MISMATCHED_TR` (`wmMismatchOverrideGuard.js`, `server.js`, `productionGuard.js`), unmounted `authorizationMiddleware.js`, and dead `applyPlantScope`/`plantClause` in `srv/auth/scope.js`.
   - Gated `DmsDocumentAdapter.attachToMaintenanceOrderGos` behind `PM_DMS_GOS_ATTACH_ENABLED=true` (default off) in `srv/pm/maintenance-order/service.js`.
@@ -328,6 +329,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 14:52 IST — Wire `Idempotency-Key` into UI5 Sales Order, Delivery, and PM Order creates — PARTIAL (unit/lint/secret-scan PASS; browser E2E & live SAP not run)
+
+- **REQUEST / SCOPE:** User: "Next" — wire `Idempotency-Key` header generation into UI5 create forms so browser submissions use `TransactionAttempt`.
+- **CHANGED:** `CreateMaintenanceOrder.controller.js` (`pm-ord-*` key on init/reset, sent on `createOrder`), `CreateSalesOrder.controller.js` & `SalesOrderService.js` (`sd-so-*` key on reset, sent on `createSalesOrder`), `OrdersDueDeliveryCreator.js` & `OutboundDeliveryService.js` (`le-dlv-*` key on dialog open, sent on `createOutboundDelivery`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/le/outboundDeliveryService.test.js` + `test/unit/pm/` + `test/unit/sd/` + UI5 lint + ESLint.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/le/outboundDeliveryService.test.js --runInBand` → PASS (9/9); `npm run lint` → PASS (0 errors, 0 warnings); `npm --prefix app/fiori-app run lint` → PASS (0 findings); `npm run scan:secrets` → PASS (1,373 files, 0 secrets).
+- **NEXT RECOMMENDED ACTION:** Review & commit changes; run browser E2E (`npm run test:e2e:sap-free`) outside the sandbox when ready.
 
 ### 2026-12-15 14:46 IST — Execute approved retirements, GOS gate, AI PII defaults & `TransactionAttempt` rollout — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run)
 

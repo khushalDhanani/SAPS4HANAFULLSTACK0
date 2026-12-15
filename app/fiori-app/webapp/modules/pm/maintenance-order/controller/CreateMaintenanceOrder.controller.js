@@ -10,6 +10,13 @@ sap.ui.define([
 
     var BASE_PATH = "/odata/v4/maintenance-order";
 
+    function _newIdempotencyKey(sPrefix) {
+        if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+            return sPrefix + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+        }
+        return sPrefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+
     function encodeODataString(sVal) {
         return "'" + encodeURIComponent(String(sVal || "").trim().replace(/'/g, "''")) + "'";
     }
@@ -52,6 +59,7 @@ sap.ui.define([
             this.getView().setModel(new JSONModel({
                 busy: false,
                 submitBlocked: false,
+                idempotencyKey: _newIdempotencyKey("pm-ord-"),
                 valueHelpBusy: false,
                 canCreate: this._canCreateOrder(),
                 errorText: "",
@@ -448,6 +456,7 @@ sap.ui.define([
         onResetForm: function () {
             var oModel = this.getView().getModel("pmCreateOrderView");
             oModel.setProperty("/submitBlocked", false);
+            oModel.setProperty("/idempotencyKey", _newIdempotencyKey("pm-ord-"));
             oModel.setProperty("/form", emptyForm());
             oModel.setProperty("/validation", emptyValidation());
             oModel.setProperty("/errorText", "");
@@ -489,8 +498,9 @@ sap.ui.define([
             }
 
             var sNotif = String(oForm.maintenanceNotification || "").trim();
+            var sIdemKey = oModel.getProperty("/idempotencyKey");
             oModel.setProperty("/busy", true);
-            ODataClient.post(BASE_PATH + "/createOrder", {
+            var oBody = {
                 input: {
                     maintenanceNotification: sNotif,
                     maintenanceOrderType: sOrderType,
@@ -502,7 +512,11 @@ sap.ui.define([
                     functionalLocation: String(oForm.functionalLocation || "").trim(),
                     maintPriority: sPriority
                 }
-            }).then(function (oRes) {
+            };
+            var pCreate = sIdemKey
+                ? ODataClient.post(BASE_PATH + "/createOrder", oBody, { "Idempotency-Key": sIdemKey })
+                : ODataClient.post(BASE_PATH + "/createOrder", oBody);
+            pCreate.then(function (oRes) {
                 oModel.setProperty("/busy", false);
                 var sOrderNo = oRes && oRes.maintenanceOrder ? oRes.maintenanceOrder : "";
                 var sMsg = sOrderNo ? ("Maintenance Order " + sOrderNo + " created successfully.") : "Maintenance Order created successfully.";
