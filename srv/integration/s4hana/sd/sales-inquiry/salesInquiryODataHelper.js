@@ -11,13 +11,7 @@ const INQUIRY_EXTENSION_FIELDS = ['CustomerGroup2', 'PortOfLoading', 'PortOfDisc
 /**
  * Formats a Date instance or ISO string to OData v2 Edm.DateTime JSON representation (/Date(ms)/).
  */
-function _formatODataV2Date(dateVal) {
-  if (!dateVal) return undefined;
-  if (typeof dateVal === 'string' && dateVal.startsWith('/Date(')) return dateVal;
-  const d = new Date(dateVal);
-  if (isNaN(d.getTime())) return undefined;
-  return `/Date(${d.getTime()})/`;
-}
+const { formatODataV2Date: _formatODataV2Date } = require('../../odataDateUtils');
 
 /**
  * Formats a primitive or date value as an OData v2 literal in $filter.

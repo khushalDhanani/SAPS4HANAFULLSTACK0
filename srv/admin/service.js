@@ -7,7 +7,6 @@ const passwordExpiryNotifier = require('./passwordExpiryNotifier');
 
 const {
   getProtectionContext,
-  recordAudit,
   validateLockInput,
   executeLockChange,
   handleLockUser,
@@ -94,10 +93,6 @@ module.exports = class UserManagementService extends cds.ApplicationService {
 
   async _protectionContext(req) {
     return getProtectionContext(this, req);
-  }
-
-  _audit(req, action, username, result, reason) {
-    recordAudit(req, action, username, result, reason);
   }
 
   _lockInput(req) {

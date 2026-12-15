@@ -229,56 +229,6 @@ sap.ui.define([
         },
 
         /**
-         * Handles table item press to show Purchase Order detail dialog.
-         *
-         * @param {sap.ui.base.Event} oEvent
-         */
-        onItemPress: function (oEvent) {
-            var oItem = oEvent.getParameter("listItem") || oEvent.getSource();
-            var oContext = oItem ? oItem.getBindingContext() : null;
-            if (!oContext) {
-                return;
-            }
-            this.openPoDetailDialog(oContext);
-        },
-
-        /**
-         * Loads and opens the Purchase Order detail dialog bound to the entity context.
-         *
-         * @param {sap.ui.model.Context} oContext
-         */
-        openPoDetailDialog: function (oContext) {
-            var that = this;
-            if (!this._pPoDetailDialog) {
-                this._pPoDetailDialog = Fragment.load({
-                    id: this.getView().getId(),
-                    name: "saps4hana.fiori.fragment.PurchaseOrderDetailDialog",
-                    controller: this
-                }).then(function (oDialog) {
-                    that.getView().addDependent(oDialog);
-                    oDialog.addStyleClass(that.getContentDensityClass());
-                    return oDialog;
-                });
-            }
-
-            this._pPoDetailDialog.then(function (oDialog) {
-                oDialog.setBindingContext(oContext);
-                oDialog.open();
-            });
-        },
-
-        /**
-         * Closes the Purchase Order detail dialog.
-         */
-        onClosePoDetailDialog: function () {
-            if (this._pPoDetailDialog) {
-                this._pPoDetailDialog.then(function (oDialog) {
-                    oDialog.close();
-                });
-            }
-        },
-
-        /**
          * Navigates back in the browser history, or to a fallback route if history is empty.
          *
          * @param {string} sFallbackRoute The route name to fallback to

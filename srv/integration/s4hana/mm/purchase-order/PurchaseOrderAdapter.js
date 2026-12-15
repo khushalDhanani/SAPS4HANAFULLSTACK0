@@ -390,7 +390,7 @@ class PurchaseOrderAdapter {
       metrics.asOf = new Date().toISOString();
       if (unavailable.length === keys.length && lastError) {
         if (lastError.includes('401')) {
-          metrics.error = `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system DS4 client ${s4Config.getClient()}.`;
+          metrics.error = `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system ${s4Config.getSystemName()} client ${s4Config.getClient()}.`;
         } else if (allFailuresForbidden) {
           metrics.error = SAP_NOT_AUTHORIZED_MESSAGE;
         } else {

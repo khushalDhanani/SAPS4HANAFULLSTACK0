@@ -64,18 +64,16 @@ const SELECT_FIELDS = [
  * @param {string|Date|null|undefined} dateVal
  * @returns {string}
  */
+const { parseODataV2Date: _sharedParseODataV2Date } = require('../../odataDateUtils');
+const { safeRollback } = require('../bapiRollback');
+
 function _parseODataV2Date(dateVal) {
     if (!dateVal) return '';
-    if (typeof dateVal === 'string') {
-        const match = dateVal.match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-        if (match) {
-            const d = new Date(parseInt(match[1], 10));
-            return d.toISOString().slice(0, 10);
-        }
-        if (/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) return dateVal;
+    if (typeof dateVal === 'string' && !dateVal.includes('/Date(')) {
+        return /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? dateVal : '';
     }
-    if (dateVal instanceof Date) {
-        return dateVal.toISOString().slice(0, 10);
+    if (typeof dateVal === 'string' || dateVal instanceof Date) {
+        return _sharedParseODataV2Date(dateVal) || '';
     }
     return '';
 }
@@ -182,13 +180,7 @@ function _buildFilter(params = {}) {
     return parts.join(' and ');
 }
 
-async function _safeRollback(call) {
-    try {
-        await call('BAPI_TRANSACTION_ROLLBACK', {});
-    } catch (rbErr) {
-        LOG.warn('BAPI_TRANSACTION_ROLLBACK failed:', rbErr?.message || rbErr);
-    }
-}
+const _safeRollback = (call) => safeRollback(call, LOG);
 
 function _toAdapterError(err, context) {
     LOG.error(`${context}: ${err?.message || err}`);

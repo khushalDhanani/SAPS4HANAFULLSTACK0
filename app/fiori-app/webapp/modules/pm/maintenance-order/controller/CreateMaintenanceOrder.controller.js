@@ -94,11 +94,16 @@ sap.ui.define([
         },
 
         _canCreateOrder: function () {
-            var aRoles = AuthService && typeof AuthService.getRoles === "function" ? AuthService.getRoles() : [];
-            if (!Array.isArray(aRoles) || aRoles.length === 0) {
-                return true;
+            if (!AuthService) {
+                return false;
             }
-            return aRoles.indexOf("Admin") !== -1 || aRoles.indexOf("MaintenanceUser") !== -1;
+            if (typeof AuthService.can === "function") {
+                return Boolean(AuthService.can("pmCreateOrder"));
+            }
+            if (typeof AuthService.hasAnyRole === "function") {
+                return Boolean(AuthService.hasAnyRole(["Admin", "MaintenanceUser"]));
+            }
+            return false;
         },
 
         _syncCreatePermission: function () {

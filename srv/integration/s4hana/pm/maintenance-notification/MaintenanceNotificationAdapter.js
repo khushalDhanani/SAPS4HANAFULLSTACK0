@@ -32,11 +32,14 @@ const NOTIF_LIST_SELECT = [
     'ReportedByUser'
 ].join(',');
 
+const { parseODataV2Date } = require('../../odataDateUtils');
+const { safeRollback } = require('../bapiRollback');
+
 function _parseODataDate(dateVal) {
     if (!dateVal) return '';
-    const match = String(dateVal).match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-    if (match) return new Date(parseInt(match[1], 10)).toISOString().slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}/.test(String(dateVal))) return String(dateVal).slice(0, 10);
+    const s = String(dateVal);
+    if (s.includes('/Date(')) return parseODataV2Date(s) || '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     return '';
 }
 
@@ -66,13 +69,7 @@ function _buildSapError(stage, classified, fallbackStatus = 422) {
     });
 }
 
-async function _safeRollback(call) {
-    try {
-        await call('BAPI_TRANSACTION_ROLLBACK', {});
-    } catch (rbErr) {
-        LOG.warn('BAPI_TRANSACTION_ROLLBACK failed:', rbErr?.message || rbErr);
-    }
-}
+const _safeRollback = (call) => safeRollback(call, LOG);
 
 class MaintenanceNotificationAdapter {
     /**

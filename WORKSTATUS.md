@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **PM & WM shared helper consolidation (`2026-12-15 13:45 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP not run):** Consolidated `MaintenanceOrderAdapter` / `MaintenanceNotificationAdapter` OData V2 date parsing onto `srv/integration/s4hana/odataDateUtils.js`, `_safeRollback` across PM adapters onto `srv/integration/s4hana/pm/bapiRollback.js`, and duplicated WM label helpers/constants between `QuarantineLabelUtils.js` and `MibLabelUtils.js` onto `srv/integration/s4hana/wm/wmLabelUtils.js` (40/40 PM+WM+registry suites, 648/648 tests, ESLint, and secret scan PASS).
+- **Dead-code & complexity cleanup (`2026-12-15 13:42 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):** Executed approved cleanup items from `cleanup_audit_report.md`: deleted dead `PurchaseOrderDetailDialog.fragment.xml` and `BaseController.js` PO dialog methods; removed duplicate `Object.assign` in `App.controller.js`; removed empty `SERVICE_WIDE_RIGHT_ACTIONS` in `capEnforcer.js`, dead `_audit`/`recordAudit` in `srv/admin/service.js`, and 6 expired entries in `tools/dependency-audit-allowlist.json`; fixed fail-open `_canCreateOrder` in `CreateMaintenanceOrder.controller.js` (`AuthService.can('pmCreateOrder')`); updated `KNOWN_ROLES` in `tools/import-users.js`; removed full-payload `LOG.info` in `CustomerReturnWriter.js` and hardcoded `'DS4'` in `PurchaseOrderAdapter.js`; consolidated 5 OData V2 date helpers onto `srv/integration/s4hana/odataDateUtils.js`.
 - **In-memory session key separation (`2026-12-15 13:02 IST`) — PASS:** Moved AES-256-GCM session keys out of `record` into a module-private `WeakMap` (`_sessionKeys`) in `srv/auth/sapSessionStore.js`, zeroed on `destroySession`; `sapSessionIsolation.test.js` + `sessionCookie.test.js` (10/10), `npm run lint`, and `npm run scan:secrets` PASS.
 - **Quarantine label `LTAP` warehouse/plant filter (`2026-12-15 12:58 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP not run):** `QuarantineLabelDataReader.js` now filters `LTAP` rows against `MSEG.LGNUM` and `authorizedPlants` (`LTAP.WERKS`) to prevent cross-warehouse/cross-plant label leakage in the `WENUM = MBLNR` fallback (`quarantineLabelAdapter.test.js` 486/486 WM + registry tests PASS).
 - **EGM reviews upgrade (`2026-12-15 12:55 IST`) — docs only (PASS):** Redacted SAP client/system/host values (`DS4`, `220`/`110`, `SAPSERVER`, `/opt/sap`) across 14 files in `egm-reviews/`; aligned `egm-reviews/goldfish_review_report.md` with `ARCHITECTURE.md` / `ADR-0005`, reclassified `LTAP` fallback to **High (Security)**, marked `labelOutput.js` fixed, added owners/commits/links/Stage 8 dispositions/`Not checked` table, fixed stale citations, and added an EGM Process & Glossary + grandfathering note to `egm-reviews/README.md`.
@@ -318,6 +320,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 13:45 IST — Consolidate duplicated PM & WM adapter helpers — PARTIAL (unit/lint/secret-scan PASS; live SAP not run)
+
+- **REQUEST / SCOPE:** User: "Next" — execute remaining `SAFE TO DELETE` helper consolidations from `cleanup_audit_report.md`.
+- **CHANGED:**
+  - `srv/integration/s4hana/pm/bapiRollback.js` (new shared helper) + `MaintenanceOrderAdapter.js`, `MaintenanceNotificationAdapter.js`, `DmsDocumentAdapter.js` (delegated `_safeRollback` and PM OData V2 date parsing onto `odataDateUtils.js`).
+  - `srv/integration/s4hana/wm/wmLabelUtils.js` (new shared helper) + `QuarantineLabelUtils.js`, `MibLabelUtils.js` (consolidated `MAKT_LANGUAGE`, `LIST_MAX_DAYS`, `LIST_MAX_ITEMS`, `LOOKUP_CHUNK`, `httpError`, `sapDate`, `isoDate`, `quote`, `orLines`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — PM, WM, and `sapServiceRegistryContract` unit suites.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/pm/ test/unit/wm/ test/unit/integration/sapServiceRegistryContract.test.js --runInBand` → PASS (40/40 suites, 648/648 tests); `npm run lint` → PASS (0 errors, 0 warnings); `npm run scan:secrets` → PASS (1,374 files, 0 secrets).
+- **NEXT RECOMMENDED ACTION:** Review & commit changes; confirm decisions on the remaining `NEEDS INVESTIGATION` items in `cleanup_audit_report.md`.
+
+### 2026-12-15 13:42 IST — Dead-code & complexity cleanup — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run)
+
+- **REQUEST / SCOPE:** User approved `cleanup_audit_report.md` (EGM multi-reviewer dead-code & complexity audit).
+- **CHANGED:**
+  - Deleted `app/fiori-app/webapp/fragment/PurchaseOrderDetailDialog.fragment.xml` and removed `onItemPress` / `openPoDetailDialog` / `onClosePoDetailDialog` from `app/fiori-app/webapp/controller/BaseController.js`; removed duplicate `Object.assign` in `app/fiori-app/webapp/controller/App.controller.js`.
+  - Fixed fail-open `_canCreateOrder` in `app/fiori-app/webapp/modules/pm/maintenance-order/controller/CreateMaintenanceOrder.controller.js` (`AuthService.can('pmCreateOrder')` / `hasAnyRole`).
+  - Removed empty `SERVICE_WIDE_RIGHT_ACTIONS` from `srv/auth/authorization/capEnforcer.js`, unused `_audit` / `recordAudit` from `srv/admin/service.js`, and 6 expired (`2026-11-25`) entries from `tools/dependency-audit-allowlist.json`.
+  - Added `MaintenanceUser`, `MaintenanceViewer`, `SecurityAdmin`, `SecurityAuditor`, `BusinessAdmin` to `KNOWN_ROLES` in `tools/import-users.js`.
+  - Removed full `deepPayload` logging in `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js` and replaced hardcoded `'DS4'` with `s4Config.getSystemName()` in `srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter.js`.
+  - Consolidated 5 OData V2 date helper copies onto `srv/integration/s4hana/odataDateUtils.js` (`outboundDeliveryDateUtils.js`, `CustomerInvoiceAdapter.js`, `customerReturnUtils.js`, `DeliveryNoRefAdapter.js`, `salesInquiryODataHelper.js`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — 121 unit suites across all modified modules + ESLint + UI5 lint + secret scan.
+- **EXECUTED:** `npm run lint` → PASS (0 errors, 0 warnings); `npm --prefix app/fiori-app run lint` → PASS (0 findings); `npm run scan:secrets` → PASS (1,374 files, 0 secrets); `TZ=UTC npx jest test/unit/le/ test/unit/sd/ test/unit/pm/ test/unit/auth/ test/unit/common/ test/unit/integration/ test/unit/tools/e2eCoverageMatrix.test.js --runInBand` → PASS (121/121 suites, 1,498/1,498 tests).
+- **NEXT RECOMMENDED ACTION:** Review & commit changes; confirm whether to retire `compose.yaml`, `WM_ALLOW_MISMATCHED_TR`, `authorizationMiddleware.js`, `MaintenanceService`, and `applyPlantScope` (`NEEDS INVESTIGATION` items in `cleanup_audit_report.md`).
 
 ### 2026-12-15 13:02 IST — Separate session encryption keys from in-memory session records — PASS
 

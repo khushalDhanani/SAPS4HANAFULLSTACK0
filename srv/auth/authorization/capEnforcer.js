@@ -109,12 +109,6 @@ const READ_ONLY_ACTION_RESOURCES = Object.freeze({
   'MibLabelService.listTransferOrders': Object.freeze({ resource: 'MibLabelService', operation: 'read' })
 });
 
-/**
- * Legacy empty map: UserManagementService write actions (`lockUser`, `unlockUser`, `notifySapLock`)
- * are governed cleanly as `'execute'` writes on `${Service}.${action}` -> `UserManagementService.write`.
- */
-const SERVICE_WIDE_RIGHT_ACTIONS = Object.freeze({});
-
 const SERVICE_ORG_DIMENSIONS = Object.freeze({
   PurchaseOrderService: Object.freeze(['PLANT', 'COMPANY_CODE', 'PURCH_ORG', 'PURCH_GROUP']),
   SalesInquiryService: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
@@ -370,7 +364,7 @@ function resolveCapOperation(srv, req) {
 
   if (opDef && opDef.kind === 'action') {
     const fullResource = `${serviceName}.${event}`;
-    const mapped = READ_ONLY_ACTION_RESOURCES[fullResource] || SERVICE_WIDE_RIGHT_ACTIONS[fullResource];
+    const mapped = READ_ONLY_ACTION_RESOURCES[fullResource];
     if (mapped) {
       return { exempt: false, serviceName, resource: mapped.resource, operation: mapped.operation };
     }
@@ -1313,7 +1307,6 @@ module.exports = {
   prepareAuthorizationDatabase,
   applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,
-  SERVICE_WIDE_RIGHT_ACTIONS,
   PLANT_SCOPED_SERVICES,
   WAREHOUSE_SCOPED_SERVICES,
   extractScopeRequests,

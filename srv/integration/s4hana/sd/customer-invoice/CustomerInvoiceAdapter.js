@@ -13,20 +13,7 @@ const DEFAULT_SD_CATEGORY = 'M'; // Standard Billing Document
  * @param {string|Date} dateVal
  * @returns {string|null}
  */
-function _parseODataV2Date(dateVal) {
-  if (!dateVal) return null;
-  if (typeof dateVal === 'string') {
-    const match = dateVal.match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-    if (match) {
-      const d = new Date(parseInt(match[1], 10));
-      return d.toISOString().slice(0, 10);
-    }
-  }
-  if (dateVal instanceof Date) {
-    return dateVal.toISOString().slice(0, 10);
-  }
-  return String(dateVal);
-}
+const { parseODataV2Date: _parseODataV2Date } = require('../../odataDateUtils');
 
 /**
  * Normalizes a raw SAP C_BillingDocument_F0797 row to a clean domain object.

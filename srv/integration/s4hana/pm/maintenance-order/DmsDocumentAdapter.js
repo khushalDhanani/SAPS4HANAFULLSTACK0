@@ -51,12 +51,8 @@ class DmsDocumentAdapter {
         return this.rfc;
     }
 
-    async _safeRollback(call) {
-        try {
-            await call('BAPI_TRANSACTION_ROLLBACK', {});
-        } catch (err) {
-            LOG.warn('BAPI_TRANSACTION_ROLLBACK failed:', err?.message || err);
-        }
+    _safeRollback(call) {
+        return require('../bapiRollback').safeRollback(call, LOG);
     }
 
     _generateCollisionFreeDocNumber() {
