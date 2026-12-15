@@ -17,7 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **TECO completes the linked notification (`2026-12-15 11:57 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers; not yet proven in SAP.
+- **EGM leftovers (`2026-12-15 12:02 IST`) — PARTIAL, not committed:** 1-year retention of SAP write attempts, supplier drawings in ADR-0002, username removed from one review file. The Z-table reason is still missing.
+- **TECO completes the linked notification (`2026-12-15 11:57 IST`) — PARTIAL; committed `b6e4d388`, pushed, in local Docker since 11:58 IST:** tested with simulated SAP answers; not yet proven in SAP. CI run 49479590270 in progress; CI on `92a4acc5` passed.
 - **Create Order form cannot send the same order twice (`2026-12-15 11:49 IST`) — PARTIAL; committed `92a4acc5`, pushed, in local Docker since 11:50 IST:** tested with simulated SAP answers; CI run 49478377595 in progress.
 - **Full names in the SAP user sync (`2026-12-15 11:33 IST`) — committed `97133405`, in local Docker, not pushed:** the reader in the container returns names without the `USER_ADDR` error; a full sync after a sign-in is not yet seen.
 - **`CREATETONOTIF` proven in SAP (`2026-12-15 11:28 IST`) — PASS for the link:** order `4000056428`, created by the user in the app, is linked to notification `10050929` in both directions.
@@ -201,8 +202,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **EGM leftovers (`2026-12-15 12:02 IST`):** commit; repository owner supplies the reason Z tables were not chosen and how long drawing files are kept; check SAPSERVER for the old Goods Receipt table at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
 - **Create Order form (`2026-12-15 11:50 IST`):** confirm CI run 49478377595, and Create turning off with the next real order.
-- **TECO with the linked notification (`2026-12-15 11:57 IST`):** rebuild local Docker, push, then read order and notification back (READ-ONLY) after the first real TECO in the app. Until then do not TECO `4000056428` in the app.
+- **TECO with the linked notification (`2026-12-15 11:58 IST`):** confirm CI run 49479590270; after the first real TECO in the app, read order and notification back (READ-ONLY). Then: plant check for release, schedule and TECO (finding of 2026-12-15).
 - **User sync names (`2026-12-15 11:33 IST`):** push `97133405`; confirm no `USER_ADDR` warning after the next sign-in.
 - **Duplicate order `4000056427` (2026-12-15) — waiting for the user / SAP team:** the user decided that a person sets the deletion flag in SAP, so it is recorded under their name; no write from the app or agent. Afterwards read both orders back (READ-ONLY).
 - **Order/notification link (`2026-12-15 11:28 IST`):** both commits are pushed (by the user). Order `4000056427` is an unlinked duplicate of `4000056428` for the same job: the user / SAP maintenance team decides how to close it in SAP. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
@@ -308,6 +310,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 12:02 IST — EGM review leftovers: retention, drawings in ADR-0002, username — PARTIAL
+
+- **REQUEST / SCOPE:** the user returned the recommendation "Fix 3, 4 and the two related gaps together", taken as approval including 1 year for purchase order attempts. No reason for rejecting Z tables was given, so ADR-0002 still lists it as open.
+- **CHANGED:** `srv/common/transactionAttempt.js` (`purgeOlderThan`), called by `srv/authorization/userRoleSync.js` after a saved full sync; a failure is logged and never fails the sync. ADR-0002: retention rule, supplier drawings (exception to class 1: the app keeps its own copy of the file), new open item on their retention. `egm-reviews/sap-inquiry-service-extension-spec/zoom_out_report.md`: personal SAP username removed (it stays in git history and in other documents).
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/authorization/userRoleSync.test.js` (364 and 366 days; a delta sync deletes nothing).
+- **EXECUTED:** a first version inside the sync transaction failed 5 tests, because a missing attempts table made the whole user sync fail; moved after the sync. Final `npx jest --coverage --silent` exit 0: 346/346 suites, 4525 passed, 13 skipped; ESLint clean.
+- **NOT VERIFIED:** a full sync in the running app; browser suites not run (no UI change). **ASSUMPTIONS:** the user accepts 1 year, as recommended.
+
+### 2026-12-15 11:58 IST — Local Docker rebuilt with the TECO fix; pushed
+
+- **EXECUTED:** backend and approuter images built and recreated from `b6e4d388` (rollback tag `before-teco-notif`), both healthy; `/health` 200, approuter route 200, new code and text present. Pushed; CI run 49479590270 started. CI run 49478377595 (`92a4acc5`): success.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/pm/maintenanceOrderActions.test.js`.
+- **NOT VERIFIED:** CI result; a real TECO. **ASSUMPTIONS:** none.
 
 ### 2026-12-15 11:57 IST — TECO also completes the linked notification — PARTIAL (no live proof)
 

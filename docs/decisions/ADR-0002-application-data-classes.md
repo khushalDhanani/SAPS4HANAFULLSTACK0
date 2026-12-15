@@ -21,6 +21,9 @@ The app database is a permanent, required part of the application (user decision
    the authorization audit log (`db/auth/`), the PM notification audit (`db/pm/`), admin monitoring (`db/admin/`)
    and, since ADR-0008, the SAP write attempts (`db/tx/`, `TransactionAttempt`): request key, user, hash of the request, outcome
    and SAP document number, not the document itself.
+   Also the supplier drawings of maintenance orders (`db/pm/supplier-drawing.cds`): file content, review status and audit.
+   **Exception to class 1:** the file is checked in to SAP DMS at upload, and the app keeps its own copy, which preview and
+   download read. A later change to the document in SAP does not reach that copy.
 3. **Copies of SAP data:** `SapUserDirectory` and the `UserRole` / `UserScope` rows written by the SAP sync. Each has
    one source, the SAP sync (`srv/authorization/userRoleSync.js`).
 
@@ -39,8 +42,10 @@ The app database is a permanent, required part of the application (user decision
     without a row, `isSapUserLifecycleBlocked` returns false and a user whose roles come from the IdP token would get
     access again (repository owner, 2026-12-11; this replaces the earlier rule of removing the row).
   - Authorization audit log (principal ids): rows older than 1 year are deleted at each successful full sync.
-  - Both are enforced in `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta sync or a failed sync
-    changes neither.
+  - SAP write attempts (`TransactionAttempt`, user ids): rows not updated for 1 year are deleted after each successful full sync
+    (repository owner, 2026-12-15). If that fails, it is logged and the sync still counts.
+  - All three are enforced in `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta sync or a failed sync
+    changes none of them.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
 - **Where the database lives:** the self-hosted Docker stack, the production target since
@@ -55,3 +60,4 @@ The app database is a permanent, required part of the application (user decision
 
 ## Open items (not decided here)
 - Why SAP custom (Z) tables were not chosen (see Alternatives): the repository owner to supply the reason.
+- How long supplier drawing files and their audit rows are kept; nothing deletes them today.

@@ -49,7 +49,7 @@ There is no evidence the request was ever sent. The last decision point is `docs
 
 ## 🟡 Major
 
-- **A3. Line 81 names a personal SAP username (`KHUSHAL`).** This breaks `AGENTS.md:120` ("Never … commit usernames"). Fix: "a developer user without a personnel number (infotype 0105)". The edit needs your approval, and the name stays in git history.
+- **A3. Line 81 names a personal SAP username.** This breaks `AGENTS.md:120` ("Never … commit usernames"). Fix: "a developer user without a personnel number (infotype 0105)". The edit needs your approval, and the name stays in git history.
 - **A4. Lines 5, 18, 68, 74 and 86 name the system and clients** (DS4, 220/110). They also contain DEV document numbers (lines 18–20).
   - This conflicts with the wording of `AGENTS.md:120` ("SAP clients"). `AGENTS.md:132`, though, requires documenting the client, and other tracked docs name it as well (`docs/e2e-coverage-matrix.md:74`).
   - Lower risk: these are identifiers, not credentials or hosts.

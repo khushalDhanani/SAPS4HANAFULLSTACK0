@@ -68,4 +68,7 @@ async function finish({ key, status, documentNumber = '', errorCode = '', db = c
   }).where({ idempotencyKey: key }));
 }
 
-module.exports = { claim, finish, isValidKey, hashPayload, AttemptConflict, ENTITY };
+/** Retention (ADR-0002): deletes the attempts not updated since `before` (ISO timestamp). */
+const purgeOlderThan = (before, db = cds.db) => db.run(cds.ql.DELETE.from(ENTITY).where({ updatedAt: { '<': before } }));
+
+module.exports = { claim, finish, purgeOlderThan, isValidKey, hashPayload, AttemptConflict, ENTITY };

@@ -30,6 +30,7 @@ describe('srv/authorization/userRoleSync', () => {
     const dbFile = path.join(tmpDir, 'sync.sqlite');
     const model = cds.linked(await cds.load([
       path.join(ROOT, 'db/auth/authorization-schema.cds'),
+      path.join(ROOT, 'db/tx/transaction-attempt.cds'),
       path.join(ROOT, 'srv/authorization-service.cds')
     ]));
     db = await cds.connect.to({
@@ -376,15 +377,22 @@ describe('srv/authorization/userRoleSync', () => {
     expect((await readSapUserDirectoryEntry(db, 'EXPIRED_1')).directoryStatus).toBe('EXPIRED');
     expect((await readSapUserDirectoryEntry(db, 'BATCH_SYS')).directoryStatus).toBe('NON_DIALOG');
 
-    // Audit retention fixtures (1 year, ADR-0002): only a full sync purges
+    // Retention fixtures for audit rows and SAP write attempts (1 year, ADR-0002): only a full sync purges
     const insertAudit = (id, occurredAt) => db.run(
       `INSERT INTO saps4hana_authorization_AuthorizationAuditLog (id, occurredAt, channel, eventType, principalId) VALUES ('${id}', '${occurredAt}', 'admin', 'role_change', 'X')`
     );
     await insertAudit('aud-old', '2025-12-07T10:00:00.000Z'); // 366 days before the deletion sync
     await insertAudit('aud-keep', '2025-12-09T10:00:00.000Z'); // 364 days before
-    const auditIds = async () => (await db.run(
-      "SELECT id FROM saps4hana_authorization_AuthorizationAuditLog WHERE id IN ('aud-old', 'aud-keep') ORDER BY id"
-    )).map((r) => r.id);
+    await db.run('CREATE TABLE IF NOT EXISTS saps4hana_tx_TransactionAttempt (idempotencyKey PRIMARY KEY, createdAt, updatedAt)');
+    const insertAttempt = (id, updatedAt) => db.run(
+      `INSERT INTO saps4hana_tx_TransactionAttempt (idempotencyKey, createdAt, updatedAt) VALUES ('${id}', '2025-12-01T10:00:00.000Z', '${updatedAt}')`
+    );
+    await insertAttempt('att-old', '2025-12-07T10:00:00.000Z');
+    await insertAttempt('att-keep', '2025-12-09T10:00:00.000Z');
+    const retainedIds = async () => [
+      ...(await db.run("SELECT id FROM saps4hana_authorization_AuthorizationAuditLog WHERE id IN ('aud-old', 'aud-keep') ORDER BY id")),
+      ...(await db.run('SELECT idempotencyKey AS id FROM saps4hana_tx_TransactionAttempt ORDER BY idempotencyKey'))
+    ].map((r) => r.id);
 
     // Incremental delta run with no USH02 changes within fullReconcileIntervalMs fast-skips full scan
     sapState.deltaRows = [];
@@ -421,7 +429,7 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
     // Other users untouched (not deleted by partial delta run)
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).existsInSap).toBeTruthy();
-    expect(await auditIds()).toEqual(['aud-keep', 'aud-old']); // delta runs purge nothing
+    expect(await retainedIds()).toEqual(['aud-keep', 'aud-old', 'att-keep', 'att-old']); // delta runs purge nothing
 
     // Delete DISPATCH1 from SAP & remove role on full sync -> marked DELETED + SAP_SYNC roles/scopes revoked
     sapState.users = sapState.users.filter((u) => u.username !== 'DISPATCH1');
@@ -434,7 +442,7 @@ describe('srv/authorization/userRoleSync', () => {
     expect(deletedRow).toMatchObject({ fullName: '', email: '', validFrom: '', validTo: '', sapProfiles: '', capabilitiesSummary: '' });
     expect(isSapUserLifecycleBlocked(deletedRow)).toBe(true);
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).fullName).toBe('Kishan Shiyal');
-    expect(await auditIds()).toEqual(['aud-keep']);
+    expect(await retainedIds()).toEqual(['aud-keep', 'att-keep']);
 
     await sessionStore.clearAll();
   });

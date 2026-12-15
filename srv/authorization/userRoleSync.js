@@ -43,6 +43,7 @@ const {
   ASSIGNMENT_STATUSES
 } = require('../auth/authorization/policyValidator');
 const { recordAuditEvent } = require('./audit/authorizationAudit');
+const { purgeOlderThan } = require('../common/transactionAttempt');
 
 const NS = 'saps4hana.authorization';
 const SYNC_STATE_ID = 'sap-user-sync';
@@ -1189,6 +1190,7 @@ async function syncAllSapUsersAndRoles({
   let nextCursorAt = (prevState && prevState.lastCursorAt) || '';
   let nextCursorKey = (prevState && prevState.lastCursorKey) || '';
   let isFullSnapshot = false;
+  const retentionCutoff = new Date(nowDate.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
   let scopeLookupSucceeded = false;
   let hasCapabilityReader = false;
 
@@ -1572,9 +1574,8 @@ async function syncAllSapUsersAndRoles({
             validFrom: '', validTo: '', lastSapModDate: '', syncWarnings: ''
           }).where({ existsInSap: false })
         );
-        const auditCutoff = new Date(nowDate.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
         await runner.run(
-          cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ occurredAt: { '<': auditCutoff } })
+          cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ occurredAt: { '<': retentionCutoff } })
         );
       }
 
@@ -1695,6 +1696,12 @@ async function syncAllSapUsersAndRoles({
       }, runner);
     });
     throw err;
+  }
+
+  if (isFullSnapshot) {
+    // After the sync is saved and never fatal: purchase order records must not be able to stop the user sync.
+    await _runPrivileged(db, (runner) => purgeOlderThan(retentionCutoff, runner)).catch((err) =>
+      cds.log('sap-auth-sync').warn('Old SAP write attempts were not deleted:', err.message));
   }
 
   return {
