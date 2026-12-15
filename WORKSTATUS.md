@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **SAP-free Playwright E2E (`2026-12-15 14:55 IST`) — PASS (8/8 suites):** Ran `npm run test:e2e:sap-free` (`Negative UI paths`, `Administration menu`, `Roles & Rights admin UI`, `Purchase Orders Ask AI panel`, `Write authorization`, `Role matrix per module role, API and UI`, `Quarantine labels (mocked)`, `MIB labels (mocked)`) → `Total: 8 | Passed: 8 | Failed: 0`.
 - **UI5 `Idempotency-Key` wired into Sales Order, Delivery, and PM Order creates (`2026-12-15 14:52 IST`) — PARTIAL (unit/lint/secret-scan PASS; browser E2E & live SAP not run):** Generated per-form/dialog `Idempotency-Key` values and sent them via `Idempotency-Key` headers in `CreateSalesOrder.controller.js` / `SalesOrderService.js`, `OrdersDueDeliveryCreator.js` / `OutboundDeliveryService.js`, and `CreateMaintenanceOrder.controller.js`; `outboundDeliveryService.test.js` (9/9), ESLint, UI5 lint, and `scan:secrets` PASS (and `42/43` earlier PM/LE/SD/`TransactionAttempt` suites passed prior to fixing the 2-arg `post` call).
 - **Retirements, GOS gate, AI PII defaults & `TransactionAttempt` rollout (`2026-12-15 14:46 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):**
   - Retired `WM_ALLOW_MISMATCHED_TR` (`wmMismatchOverrideGuard.js`, `server.js`, `productionGuard.js`), unmounted `authorizationMiddleware.js`, and dead `applyPlantScope`/`plantClause` in `srv/auth/scope.js`.
@@ -329,6 +330,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 14:55 IST — Run SAP-free Playwright E2E suite — PASS (8/8)
+
+- **REQUEST / SCOPE:** User chose `1` (run `npm run test:e2e:sap-free` outside sandbox).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run test:e2e:sap-free`.
+- **EXECUTED:** `npm run test:e2e:sap-free` → **PASS** (`8/8` suites, `0` failed; `test-results/e2e-summary.json`).
+- **NEXT RECOMMENDED ACTION:** Review & commit `WORKSTATUS.md` if desired; run live SAP READ-ONLY `QUAR_LABEL` `LTAP` check or Tier C round trips with explicit `"go"` when ready.
 
 ### 2026-12-15 14:52 IST — Wire `Idempotency-Key` into UI5 Sales Order, Delivery, and PM Order creates — PARTIAL (unit/lint/secret-scan PASS; browser E2E & live SAP not run)
 
