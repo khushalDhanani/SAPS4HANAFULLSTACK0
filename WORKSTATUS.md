@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Equipment search dialog texts moved to i18n (`2026-12-15 10:48 IST`) — PARTIAL; not committed:** the dialog is done, but `uiConsistency` still fails: it stops at the first bad file, and 12 more PM views/fragments hold 189 literal texts. CI on `v1-RoleRightFix` stays red (4 failing suites).
 - **Architecture documents aligned with ADR-0005 (`2026-12-15 10:43 IST`) — docs only, committed on `v1-RoleRightFix`:** `README.md`, `ARCHITECTURE.md`, ADR-0002 and the Goods Receipt cleanup plan now state that self-hosted Docker with SQLite is the production target and BTP is frozen.
 - **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`) — PARTIAL; committed by the user as `b7d5d003`, in local Docker since 10:42 IST, signed-in check pending:** The list button, the detail-page button and the dashboard tile are hidden, because no inquiry type is proven to be creatable from the app. The route and the service still exist.
 - **Sales inquiry: no ZIN default (`2026-12-15 10:36 IST`) — PARTIAL; committed by the user as `25c903ee`, in local Docker since 10:38 IST, signed-in check pending:** The create screen starts without an inquiry type, and the notice no longer says to finish fields in SAP after creation. Creating an inquiry from the app is still unproven for any type.
@@ -190,6 +191,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **CI red (`2026-12-15 10:48 IST`):** (1) move the 189 texts of 12 PM files to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`.
 - **Architecture documents (`2026-12-15 10:43 IST`):** open: ADR-0002 and `ARCHITECTURE.md` do not mention `SupplierDrawing` (`db/pm/supplier-drawing.cds`), which stores drawing files in the app database; `TransactionAttempt` rows hold user names and no code deletes them, so a retention rule is the owner's decision; the owner's `AGENTS.md` amendment from ADR-0005 is pending; the read-only SQLite check on `/opt/sap` (cleanup plan step 1) is open.
 - **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** sign in on port 5100 and confirm the three controls are gone. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
 - **Sales inquiry (`2026-12-15 10:36 IST`):** open Create Sales Inquiry on port 5100 and check the empty type and the notice. Separate question: ZLIS creation was also refused as incomplete, so no inquiry type is proven to work from the app.
@@ -288,6 +290,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 10:48 IST — Equipment search dialog texts from i18n — PARTIAL (not committed)
+
+- **REQUEST / SCOPE:** user declined a change to drawing approval ("No Need to Approval of drawing"); drawing review is unchanged, so an uploader can still approve their own drawing. Only the dialog text was moved.
+- **CHANGED:** `EquipmentValueHelpDialog.fragment.xml`; 5 new keys in `i18n.properties` and `i18n_en.properties`, 3 existing keys reused. Wording unchanged.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `uiConsistency.test.js` covers it; it no longer reports this file but still FAILS on `InstalledEquipment.view.xml`, the next one.
+- **EXECUTED:** `npx jest test/unit/controller test/unit/pm` 182 passed, 1 failed (`uiConsistency`); UI5 lint and `git diff --check` clean; temporary browser check on the isolated server with mocked equipment: title with and without plant, empty text, 4 columns and both statuses correct.
+- **PUSHED earlier:** `b7d5d003`, `8cebd011`, `c219d65f` to `origin/v1-RoleRightFix`.
+- **NOT VERIFIED:** the dialog with real SAP data. **ASSUMPTIONS:** "No need" means no second-person check, not removal of the review feature.
 
 ### 2026-12-15 10:44 IST — PO duplicate protection and Docker target in the documents — docs only
 
