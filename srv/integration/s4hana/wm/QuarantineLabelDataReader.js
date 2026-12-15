@@ -34,13 +34,13 @@ async function documentPlants(rfc, mblnr, mjahr) {
  * the document's material/batch pairs. A failed read of an optional table does not stop the label; its code is added to
  * `warnings` so the user can check the label before printing.
  */
-async function readLabelRows(rfc, mblnr, mjahr, text, warnings = []) {
+async function readLabelRows(rfc, mblnr, mjahr, text, warnings = [], authorizedPlants = null) {
   const unread = (code, table, e) => {
     warnings.push(code);
     cds.log('quarantine-label').warn(`${table} could not be read for ${mblnr}/${mjahr}: ${e.message}`);
   };
   const read = (table, fields, where) => rfc.readTable(table, fields, where);
-  const mseg = (await read('MSEG', ['ZEILE', 'MATNR', 'CHARG', 'MENGE', 'MEINS', 'BUDAT_MKPF', 'VBELN_IM', 'LIFNR', 'HSDAT'],
+  const mseg = (await read('MSEG', ['ZEILE', 'MATNR', 'CHARG', 'MENGE', 'MEINS', 'BUDAT_MKPF', 'VBELN_IM', 'LIFNR', 'HSDAT', 'WERKS', 'LGNUM'],
     [`MBLNR = ${quote(mblnr)}`, `AND MJAHR = ${quote(mjahr)}`])).sort((a, b) => a.ZEILE.localeCompare(b.ZEILE));
   if (!mseg.length) return [];
 
@@ -84,12 +84,22 @@ async function readLabelRows(rfc, mblnr, mjahr, text, warnings = []) {
   const byDelivery = Boolean(mseg[0].VBELN_IM);
   const ltapKeys = byDelivery ? [...new Map(mseg.map((m) => [key(m.MATNR, m.CHARG, m.VBELN_IM || ''), m])).values()] : pairs;
   const vltyp = `AND ( ${QUARANTINE_STORAGE_TYPES.map((t) => `VLTYP = ${quote(t)}`).join(' OR ')} )`;
+  const msegWarehouses = new Set(mseg.map((m) => String(m.LGNUM || '').trim().toUpperCase()).filter(Boolean));
+  const allowedPlantSet = Array.isArray(authorizedPlants) && authorizedPlants.length
+    ? new Set(authorizedPlants.map((p) => String(p || '').trim().toUpperCase()).filter(Boolean))
+    : null;
   const ltap = new Map();
   for (const p of ltapKeys) {
-    const items = await read('LTAP', ['LGNUM', 'TANUM', 'TAPOS', 'MATNR', 'CHARG', 'VSOLM', 'MEINS', 'NLENR'], [
+    const items = await read('LTAP', ['LGNUM', 'WERKS', 'TANUM', 'TAPOS', 'MATNR', 'CHARG', 'VSOLM', 'MEINS', 'NLENR'], [
       `MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`,
       byDelivery ? `AND VBELN = ${quote(p.VBELN_IM || '')}` : `AND WENUM = ${quote(mblnr)}`, vltyp]);
-    items.forEach((i) => ltap.set(key(i.LGNUM, i.TANUM, i.TAPOS), i));
+    items.forEach((i) => {
+      const rowLgnum = String(i.LGNUM || '').trim().toUpperCase();
+      const rowWerks = String(i.WERKS || '').trim().toUpperCase();
+      if (msegWarehouses.size > 0 && rowLgnum && !msegWarehouses.has(rowLgnum)) return;
+      if (allowedPlantSet && rowWerks && !allowedPlantSet.has(rowWerks)) return;
+      ltap.set(key(i.LGNUM, i.TANUM, i.TAPOS), i);
+    });
   }
   const mch1 = [];
   for (const p of pairs) {

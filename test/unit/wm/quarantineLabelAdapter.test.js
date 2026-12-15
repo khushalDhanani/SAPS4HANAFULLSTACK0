@@ -241,6 +241,19 @@ describe('QuarantineLabelAdapter', () => {
             expect(rfc.where).toContain("AND ( VLTYP = '920' OR VLTYP = '902' )");
             rfc.where.forEach((w) => expect(w.length).toBeLessThanOrEqual(72));
         });
+        it('excludes LTAP rows from foreign warehouses (LGNUM) or unauthorized plants (WERKS)', async () => {
+            const db = {
+                ...DB,
+                MSEG: DB.MSEG.map((m) => ({ ...m, WERKS: 'DM01', LGNUM: 'DM1' })),
+                LTAP: [
+                    ...DB.LTAP.map((l) => ({ ...l, WERKS: 'DM01' })),
+                    { LGNUM: 'OT2', WERKS: 'DM01', TANUM: '0000000098', TAPOS: '0001', MATNR: 'DEMO-MAT-1', CHARG: 'DEMOB1', VSOLM: '10.000', MEINS: 'KG', NLENR: 'FOREIGN-WH', WENUM: '4900050304', VBELN: '', VLTYP: '920' },
+                    { LGNUM: 'DM1', WERKS: 'OT99', TANUM: '0000000099', TAPOS: '0001', MATNR: 'DEMO-MAT-1', CHARG: 'DEMOB1', VSOLM: '10.000', MEINS: 'KG', NLENR: 'FOREIGN-PLANT', WENUM: '4900050304', VBELN: '', VLTYP: '920' }
+                ]
+            };
+            const res = await run(tableFake(db));
+            expect(res.Rows.map((r) => r.StorageUnit)).toEqual(['DEMO-SU-0001', 'DEMO-SU-0002', 'DEMO-SU-0003']);
+        });
         it('falls back to empty PreparedBy when MKPF row is missing or USNAM is blank', async () => {
             const resNoMkpf = await run(tableFake({ ...DB, MKPF: [] }));
             expect(resNoMkpf.Rows[0].PreparedBy).toBe('');

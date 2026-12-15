@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Quarantine label `LTAP` warehouse/plant filter (`2026-12-15 12:58 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP not run):** `QuarantineLabelDataReader.js` now filters `LTAP` rows against `MSEG.LGNUM` and `authorizedPlants` (`LTAP.WERKS`) to prevent cross-warehouse/cross-plant label leakage in the `WENUM = MBLNR` fallback (`quarantineLabelAdapter.test.js` 486/486 WM + registry tests PASS).
 - **EGM reviews upgrade (`2026-12-15 12:55 IST`) — docs only (PASS):** Redacted SAP client/system/host values (`DS4`, `220`/`110`, `SAPSERVER`, `/opt/sap`) across 14 files in `egm-reviews/`; aligned `egm-reviews/goldfish_review_report.md` with `ARCHITECTURE.md` / `ADR-0005`, reclassified `LTAP` fallback to **High (Security)**, marked `labelOutput.js` fixed, added owners/commits/links/Stage 8 dispositions/`Not checked` table, fixed stale citations, and added an EGM Process & Glossary + grandfathering note to `egm-reviews/README.md`.
 - **Whole-project review & P0/P1 remediation (`2026-12-15 12:45 IST`) — PARTIAL (unit/lint/secret-scan PASS; live SAP & browser E2E not run):** Fixed Supplier Drawing plant-scope & four-eyes bypass (`srv/pm/maintenance-order/service.js`), `sessionCookie.js` proxy-header trust boundary, `OutboundDeliveryCreator.js` silent empty-number success (now 502 `SAP_WRITE_NOT_CONFIRMED`), `PurchaseOrderAdapter.createDraft` `unansweredWrite` + scoped `TtlCache` for payment terms, `DmsDocumentAdapter` retry/padding guards, `MaintenanceOrderAdapter` / `BusinessConfigCustomizer` `RFC_READ_TABLE` key validation, `S4ErrorMapper` `405`/`501` codes, `logger.js` JSON/nested/Error scrubbing, `server.js` BTP XSUAA middleware on diagnostics & `cds.on('shutdown')` cleanup, `sapSyncScheduler` fail-closed lease, and `docs/e2e-coverage-matrix.md` snapshot counts. Remaining open items (e.g., `TransactionAttempt` on non-PO writes, AI PII masking policy, `sapSessionStore` key separation, UI5 `SelectDialog` & bare inputs) are documented in `project_review_report.md`.
 - **CI speed test (`2026-12-15 12:31 IST`) — FAIL on `fbeed3fa` and `a366dfcd`, success on `e78ecdfa` (same app code):** probable cause is a full garbage collection of the shared test process; fix in the test, not committed, not yet proven on CI.
@@ -316,6 +317,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 12:58 IST — Quarantine label `LTAP` warehouse/plant scope filter — PARTIAL (unit/lint/secret-scan PASS; live SAP not run)
+
+- **REQUEST / SCOPE:** User: "Next" — remediate the High-severity `LTAP` `LGNUM`/plant filter gap (`D-B2`, `D-Y2`) in `QuarantineLabelDataReader`.
+- **CHANGED:** `srv/integration/s4hana/wm/QuarantineLabelAdapter.js` (pass `docPlants` to `readLabelRows`), `srv/integration/s4hana/wm/QuarantineLabelDataReader.js` (read `WERKS`/`LGNUM` from `MSEG`, `WERKS` from `LTAP`, and filter `LTAP` rows against `msegWarehouses` and `authorizedPlants`), `egm-reviews/goldfish_review_report.md` (`D-B2`/`D-Y2` status updated).
+- **TEST DECISION:** TEST ADDED — `test/unit/wm/quarantineLabelAdapter.test.js` (`excludes LTAP rows from foreign warehouses (LGNUM) or unauthorized plants (WERKS)`).
+- **EXECUTED:** `TZ=UTC npx jest test/unit/wm/ test/unit/integration/sapServiceRegistryContract.test.js --runInBand` → PASS (27/27 suites, 486/486 tests); `npm run lint` → PASS (0 errors); `npm run scan:secrets` → PASS (1,374 files, 0 secrets).
+- **NOT VERIFIED:** Live SAP `MSEG.LGNUM` / `LTAP.WERKS` filtering against DEV/self-hosted SAP.
+- **NEXT RECOMMENDED ACTION:** Review & commit the remediation, and verify `QUAR_LABEL` `LTAP` fallback on a live READ-ONLY SAP check if needed.
 
 ### 2026-12-15 12:55 IST — EGM reviews multi-reviewer assessment & upgrade roadmap execution — docs only (PASS)
 

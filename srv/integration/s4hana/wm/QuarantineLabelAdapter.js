@@ -62,15 +62,15 @@ class QuarantineLabelAdapter {
 
   async labelRows({ MaterialDocument, MaterialDocumentYear, Text, allowedPlants }) {
     const { mblnr, mjahr, text } = normalizeInput({ MaterialDocument, MaterialDocumentYear, Text });
-    await this.authorizedPlants(mblnr, mjahr, allowedPlants);
+    const docPlants = await this.authorizedPlants(mblnr, mjahr, allowedPlants);
     const warnings = [];
-    const rows = await this.readLabelRows(mblnr, mjahr, text, warnings);
+    const rows = await this.readLabelRows(mblnr, mjahr, text, warnings, docPlants);
     if (!rows.length) throw httpError(404, `No quarantine label rows for material document ${mblnr}/${mjahr}.`);
     return { MaterialDocument: mblnr, MaterialDocumentYear: mjahr, Rows: rows, Warnings: warnings };
   }
 
-  async readLabelRows(mblnr, mjahr, text, warnings) {
-    return readLabelRows(this.rfc, mblnr, mjahr, text, warnings);
+  async readLabelRows(mblnr, mjahr, text, warnings, docPlants = null) {
+    return readLabelRows(this.rfc, mblnr, mjahr, text, warnings, docPlants);
   }
 
   async listDocuments(input) {

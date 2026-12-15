@@ -28,7 +28,7 @@ Code defects reported for docs 5–7, status on 2026-12-15 (the stage reports ke
 | `Z2` | `AUSP-DATE_FROM` may not be the real date | Major | declined (not a defect) | Repository owner | Checked in SAP 2026-12-15 (single batch check) |
 | `P4`, `D-Y2` | "INW. No" and "Prepared by" differ from the recorded decision | Major | fixed | Repository owner | Resolved 2026-12-15: user keeps SAP values, decision updated |
 | `D1` | Inquiry screen defaults to ZIN, which the app cannot create | Major | fixed | Repository owner | `25c903ee`, `b7d5d003` (2026-12-15): ZIN creation not needed; no default type, button hidden |
-| `D-B2`, `D-Y2` | `LTAP` fallback ignores the year and lacks `LGNUM`/plant filter (cross-plant bypass) | **High (Security)** | **open** | Repository owner | Reclassified 2026-12-15 from `Open, low`: add `LGNUM` plant filter + year constraint in `QuarantineLabelDataReader` |
+| `D-B2`, `D-Y2` | `LTAP` fallback lacks `LGNUM`/plant filter and ignores the year | **High (Security)** | **fixed (scope); open (year parity)** | Repository owner | `QuarantineLabelDataReader.js` updated 2026-12-15 to filter `LTAP` by `MSEG.LGNUM` and `authorizedPlants` (`LTAP.WERKS`); year-filter parity with ABAP remains open |
 
 **Docs 5–7 Stage 8 Dispositions (reconciliation):**
 - `P5` (`zquar-4x6-design` Stage 8: `MARA` read only feeds a 404) and `D-Y1`, `D-Y3`–`D-Y6` (`zquaran-fiori-implementation-plan` Stage 8: N+1 RFC calls, batch cap, route A 4x6, double render, 4x memory copies): **accepted risk / archived** with Docs 5 and 7 (`7b819812`); `D-Y1`–`D-Y6` remain applicable only if high-volume batch label generation is expanded.
