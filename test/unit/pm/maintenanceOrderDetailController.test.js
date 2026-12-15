@@ -12,7 +12,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
 
     beforeAll(() => {
         toast = { show: jest.fn() };
-        box = { error: jest.fn() };
+        box = { error: jest.fn(), warning: jest.fn() };
         client = { get: jest.fn(), post: jest.fn() };
         const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
         const define = (_deps, factory) => { Controller = factory(Base, class {}, toast, box, {}, {}, client); };
@@ -53,5 +53,46 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(data['/submitBlocked']).toBeUndefined();
         expect(toast.show).toHaveBeenCalledWith('Work center does not exist');
         expect(c._loadDetail).not.toHaveBeenCalled();
+    });
+
+    test('a drawing that could not be attached to the order gives a warning, not plain success', async () => {
+        const { c, data } = open();
+        Object.assign(c, { _loadDrawings: jest.fn() });
+        data['/drawingForm'] = { maintenanceOrder: '4000001', tagNumber: 'T', documentNumber: 'D', revision: 'A', supplier: 'S', fileName: 'a.pdf', contentBase64: 'QQ==' };
+        client.post.mockResolvedValue({ documentNumber: 'DOC-9', orderAttached: false });
+        c.onConfirmUploadDrawing();
+        await settle();
+        expect(box.warning).toHaveBeenCalledWith(expect.stringContaining('DOC-9'));
+        expect(toast.show).not.toHaveBeenCalled();
+        client.post.mockResolvedValue({ documentNumber: 'DOC-9', orderAttached: true });
+        c.onConfirmUploadDrawing();
+        await settle();
+        expect(toast.show).toHaveBeenCalledWith('Drawing uploaded successfully.');
+        expect(box.warning).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('CreateMaintenanceOrder: an unconfirmed create', () => {
+    test('turns submit off, and coming back to the page starts with an empty form', async () => {
+        let Controller;
+        const client = { get: jest.fn().mockResolvedValue({}), post: jest.fn().mockRejectedValue(new Error(NOT_CONFIRMED)) };
+        const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
+        global.sap = { ui: { define: (_deps, factory) => { Controller = factory(Base, class {}, { show: jest.fn() }, {}, client, {}); } } };
+        require('../../../app/fiori-app/webapp/modules/pm/maintenance-order/controller/CreateMaintenanceOrder.controller.js');
+        delete global.sap;
+        const data = { '/form': { maintenanceOrderType: 'ZBDN', maintenanceOrderDesc: 'x', maintenancePlanningPlant: '1120', mainWorkCenter: 'MECH', maintPriority: '2' } };
+        const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
+        const c = new Controller();
+        Object.assign(c, {
+            getView: () => ({ getModel: () => model }), getOwnerComponent: () => null, getText: (_k, _a, f) => f,
+            blockSubmitIfNotConfirmed: realBlockSubmit(), _canCreateOrder: () => true, _loadValueHelps: jest.fn()
+        });
+        c.onSubmit();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(data['/submitBlocked']).toBe(true);
+        expect(data['/errorText']).toContain(NOT_CONFIRMED);
+        c._onRouteMatched();
+        expect(data['/submitBlocked']).toBe(false);
+        expect(data['/form'].maintenanceOrderDesc).toBe('');
     });
 });

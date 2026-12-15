@@ -94,6 +94,14 @@ describe('Integration: MaintenanceOrderService', () => {
             expect(await audit()).toEqual(['UPLOADED']);
         });
 
+        test('a failed attachment to the order is reported and logged; the drawing itself is kept', async () => {
+            expect((await send('uploadDrawing', { input })).orderAttached).toBe(true);
+            mockDms.attachToMaintenanceOrderGos.mockRejectedValue(new Error('no folder'));
+            expect(await send('uploadDrawing', { input })).toMatchObject({ orderAttached: false, documentNumber: 'DOC-9', status: 'PENDING' });
+            expect((await send('getDrawingAuditLog')).filter((r) => /^Not attached to the order in SAP/.test(r.comment))).toHaveLength(1);
+            expect(await send('listDrawings')).toHaveLength(2);
+        });
+
         test('nothing is stored locally when SAP refuses the document or the file', async () => {
             mockDms.checkInOriginalFile.mockRejectedValue(Object.assign(new Error('No storage'), { status: 422, $sanitize: false }));
             await expect(send('uploadDrawing', { input })).rejects.toThrow('No storage');

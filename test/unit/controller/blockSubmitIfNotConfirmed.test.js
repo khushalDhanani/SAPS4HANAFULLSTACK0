@@ -17,6 +17,7 @@ describe('BaseController.blockSubmitIfNotConfirmed', () => {
     ['a customer return', 'SAP created customer return 4500099, but it could not be read back from SAP, so it is NOT confirmed. Check it in SAP before creating it again.'],
     ['a packing instruction', "SAP accepted packing instruction 'BOX1' (PI-1), but it could not be read back, so it is NOT confirmed. Check it in SAP before creating it again."],
     ['a handling unit', 'Create handling unit: SAP may have saved this change to handling unit 2000020166, but it could not be read back, so it is NOT confirmed. Check it in SAP before trying again.'],
+    ['an unconfirmed maintenance order', 'SAP created maintenance order 4000001, but the commit got no answer, so it is NOT confirmed. Check it in SAP before creating it again.'],
     ['an unconfirmed order change', 'SAP did not confirm saving the change to maintenance order 4000001, so it is NOT confirmed. Check it in SAP before trying again.'],
     ['a saved order change that could not be reloaded', 'SAP saved the change to maintenance order 4000001, but the order could not be reloaded. Check it in SAP before making the change again.'],
     ['a failed commit', 'SAP created inquiry 0001500200 but the commit failed: Update terminated. Check it in SAP before creating it again.'],
@@ -54,6 +55,7 @@ describe('BaseController.blockSubmitIfNotConfirmed', () => {
     ['modules/wm/packing-instruction/view/CreatePackingInstructionDialog.fragment.xml', 'piCreate', 1],
     ['modules/wm/handling-unit/view/CreateHandlingUnitDialog.fragment.xml', 'huCreate', 1],
     ['modules/le/outbound-delivery/view/CreateDeliveryNoRefDialog.fragment.xml', 'deliveryNoRefDialog', 1],
+    ['modules/pm/maintenance-order/view/CreateMaintenanceOrder.view.xml', 'pmCreateOrderView', 1],
     ['modules/pm/maintenance-order/fragment/AddOperationDialog.fragment.xml', 'pmOrderDetail', 1],
     ['modules/pm/maintenance-order/fragment/AddComponentDialog.fragment.xml', 'pmOrderDetail', 1],
     ['modules/pm/maintenance-order/fragment/MaintainCostCenterDialog.fragment.xml', 'pmOrderDetail', 1]

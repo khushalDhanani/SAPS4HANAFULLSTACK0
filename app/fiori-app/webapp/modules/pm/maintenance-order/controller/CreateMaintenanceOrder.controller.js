@@ -51,6 +51,7 @@ sap.ui.define([
 
             this.getView().setModel(new JSONModel({
                 busy: false,
+                submitBlocked: false,
                 valueHelpBusy: false,
                 canCreate: this._canCreateOrder(),
                 errorText: "",
@@ -107,6 +108,8 @@ sap.ui.define([
         _onRouteMatched: function () {
             var oModel = this.getView().getModel("pmCreateOrderView");
             oModel.setProperty("/canCreate", this._canCreateOrder());
+            // The form keeps its data between visits: after an unconfirmed create, that order must not be ready to send again.
+            if (oModel.getProperty("/submitBlocked")) { this.onResetForm(); }
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/successText", "");
             var oComp = this.getOwnerComponent();
@@ -439,6 +442,7 @@ sap.ui.define([
 
         onResetForm: function () {
             var oModel = this.getView().getModel("pmCreateOrderView");
+            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/form", emptyForm());
             oModel.setProperty("/validation", emptyValidation());
             oModel.setProperty("/errorText", "");
@@ -500,8 +504,8 @@ sap.ui.define([
             }).catch(function (oErr) {
                 oModel.setProperty("/busy", false);
                 var sMsg = (oErr && oErr.message) ? oErr.message : "Failed to create Maintenance Order.";
-                oModel.setProperty("/errorText", sMsg);
-            });
+                oModel.setProperty("/errorText", this.blockSubmitIfNotConfirmed(oModel, sMsg) || sMsg);
+            }.bind(this));
         }
     });
 });

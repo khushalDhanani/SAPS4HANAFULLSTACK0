@@ -35,7 +35,7 @@
                             type="Emphasized"
                             icon="sap-icon://accept"
                             press=".onSubmit"
-                            enabled="{= !${pmCreateOrderView>/busy} &amp;&amp; ${pmCreateOrderView>/canCreate} }"
+                            enabled="{= !${pmCreateOrderView>/busy} &amp;&amp; !${pmCreateOrderView>/submitBlocked} &amp;&amp; ${pmCreateOrderView>/canCreate} }"
                             tooltip="{= ${pmCreateOrderView>/canCreate} ? '' : 'Missing Maintenance Order create permission' }" />
                     </HBox>
                 </HBox>

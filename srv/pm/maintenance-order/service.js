@@ -168,6 +168,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
                 contentBase64: valid.contentBase64
             });
+            let orderAttached = true;
             try {
                 await dmsAdapter.attachToMaintenanceOrderGos({
                     maintenanceOrder: valid.maintenanceOrder,
@@ -176,6 +177,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                     contentBase64: valid.contentBase64
                 });
             } catch (gosErr) {
+                orderAttached = false;
                 console.warn('[maintenance-order] SAP GOS attachment skipped:', gosErr?.message || gosErr);
             }
             const resolvedDocNum = dir.documentNumber || valid.documentNumber;
@@ -206,9 +208,9 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 revision: row.revision,
                 action: 'UPLOADED',
                 actor,
-                comment: `Uploaded ${row.fileName} (${row.fileExtension})`
+                comment: `${orderAttached ? '' : 'Not attached to the order in SAP. '}Uploaded ${row.fileName} (${row.fileExtension})`.slice(0, 255)
             });
-            return toSummary(row);
+            return { ...toSummary(row), orderAttached };
         }));
 
         this.on('reviewDrawing', run(async (data, req) => {

@@ -656,10 +656,15 @@ sap.ui.define([
             }
             oModel.setProperty("/drawingBusy", true);
             ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oForm })
-                .then(function () {
+                .then(function (oDrawing) {
                     oModel.setProperty("/drawingBusy", false);
                     if (this._oUploadDrawingDialog) { this._oUploadDrawingDialog.close(); }
-                    MessageToast.show("Drawing uploaded successfully.");
+                    if (oDrawing && oDrawing.orderAttached === false) {
+                        MessageBox.warning(this.getText("maintOrderDrawingNotAttached", [oDrawing.documentNumber],
+                            "The drawing was saved in SAP as document " + oDrawing.documentNumber + ", but the attachment to the maintenance order is not confirmed."));
+                    } else {
+                        MessageToast.show("Drawing uploaded successfully.");
+                    }
                     this._loadDrawings();
                 }.bind(this))
                 .catch(function (oErr) {

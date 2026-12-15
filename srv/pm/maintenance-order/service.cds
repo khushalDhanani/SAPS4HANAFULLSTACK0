@@ -264,6 +264,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         dmsDocumentPart    : String(3);
         dmsDocumentVersion : String(2);
         dmsSynced          : Boolean;
+        orderAttached      : Boolean; // uploadDrawing only: false = the file is in DMS, but not on the order
     };
 
     type SupplierDrawingContent {
