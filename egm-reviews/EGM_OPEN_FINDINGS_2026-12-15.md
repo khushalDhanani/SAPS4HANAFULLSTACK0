@@ -14,19 +14,19 @@
 | Severity | Total | Open | Closed |
 |---|---|---|---|
 | Critical | 0 | 0 | 0 |
-| High | 8 | 8 | 0 |
+| High | 8 | 5 | 3 |
 | Medium | 12 | 12 | 0 |
 | Low | 6 | 6 | 0 |
-| CI tests (T1) | 1 | 1 | 0 |
+| CI tests (T1) | 1 | 0 | 1 |
 | Unproven points (N1-N6) | 6 | 6 | 0 |
 
 ## High
 
 | ID | Document and section | Finding and evidence | Impact | Correction | Status | Fixing commit |
 |---|---|---|---|---|---|---|
-| H1 | `ARCHITECTURE.md` §4, §7; ADR-0002 class 2 | The write-attempt record is rolled back with the failed request, because `srv/common/transactionAttempt.js` and the notification service write with `db.run` inside the request transaction. After a lost SAP answer the row was gone, and the same key reached the SAP create call twice in all five flows: purchase order, sales order, delivery, PM order, PM notification. **Tested** | Duplicate SAP documents. Four screens block a resend after "NOT confirmed"; the PM notification screen does not | Commit the claim and the outcome in their own transactions, as `srv/admin/lockEventStore.js` does. Fix together with H2 (see "Order of work") | open | |
-| H2 | `goldfish_review_report.md`, D2 "fixed" | Outcomes are misclassified. Notification saved but not read back, or connection dropped during commit: stored as `FAILED`. Sales order without a number (`NO_DOCUMENT_NUMBER`): stored as `REJECTED`. PM order input errors: `UNCERTAIN`, because `$sanitize === false` is used as the signal; the PM order number is not recorded. **Checked** | A resend is allowed when SAP may hold the document, and simple input errors look like "may have been saved" | Treat every error after the SAP commit starts as not confirmed; classify on an explicit code, not on `$sanitize` | open | |
-| H3 | Not in any EGM document | `DmsDocumentAdapter.js` ignores the commit RETURN and starts a second create for any error outside its timeout list, also after the commit started. **Checked** | Duplicate drawing documents in SAP | Never retry after the commit starts; check the commit RETURN; keep the document number | open | |
+| H1 | `ARCHITECTURE.md` §4, §7; ADR-0002 class 2 | The write-attempt record is rolled back with the failed request, because `srv/common/transactionAttempt.js` and the notification service write with `db.run` inside the request transaction. After a lost SAP answer the row was gone, and the same key reached the SAP create call twice in all five flows: purchase order, sales order, delivery, PM order, PM notification. **Tested** | Duplicate SAP documents. Four screens block a resend after "NOT confirmed"; the PM notification screen does not | Commit the claim and the outcome in their own transactions, as `srv/admin/lockEventStore.js` does. Fix together with H2 (see "Order of work") | fixed | `b4d0c87d` |
+| H2 | `goldfish_review_report.md`, D2 "fixed" | Outcomes are misclassified. Notification saved but not read back, or connection dropped during commit: stored as `FAILED`. Sales order without a number (`NO_DOCUMENT_NUMBER`): stored as `REJECTED`. PM order input errors: `UNCERTAIN`, because `$sanitize === false` is used as the signal; the PM order number is not recorded. **Checked** | A resend is allowed when SAP may hold the document, and simple input errors look like "may have been saved" | Treat every error after the SAP commit starts as not confirmed; classify on an explicit code, not on `$sanitize` | fixed | `b4d0c87d` |
+| H3 | Not in any EGM document | `DmsDocumentAdapter.js` ignores the commit RETURN and starts a second create for any error outside its timeout list, also after the commit started. **Checked** | Duplicate drawing documents in SAP | Never retry after the commit starts; check the commit RETURN; keep the document number | fixed | `b4d0c87d` |
 | H4 | `ARCHITECTURE.md` §6, §7 | The SAP connection user had `SAP_ALL` on 2026-12-08 (`docs/audits/f24-connection-user-minimum-role-2026-12-08.md`). Missing from the risk list. **Checked** in the audit; current state unknown | Whoever gets the server's `.env` has full SAP access | SAP Basis removes it; add the risk with an owner | open | |
 | H5 | ADR-0002, backup | `backup.sh` writes to the server's own disk and deletes after 14 days; no off-server copy, owner, recovery target or failure alert is defined. **Checked** | One disk failure can lose the database and every backup | Off-server copy, owner, recovery target, failure alert, restore drill | open | |
 | H6 | `ARCHITECTURE.md` §6.3; ADR-0002 "fails closed" | `capEnforcer.js` treats a dimension without scope rows as unrestricted, and `/$count` includes out-of-scope rows. **Checked** | A missing setup row shows all plants. SAP's own checks still apply to calls made as the user | Deny or report a scoped role without rows; document the rule per module | open | |
@@ -65,7 +65,7 @@
 
 | ID | Finding | Correction | Status | Fixing commit |
 |---|---|---|---|---|
-| T1 | CI on `ae71a5f8` failed: 4 tests in `createPurchaseOrderFlow.test.js`, `maintenanceOrderService.test.js` (2) and `permissionsMatchCds.test.js`. One shows a purchase order draft error that now wrongly says it "may have been saved" | Find the cause of each in the code; do not weaken the tests | open | |
+| T1 | CI on `ae71a5f8` failed: 4 tests in `createPurchaseOrderFlow.test.js`, `maintenanceOrderService.test.js` (2) and `permissionsMatchCds.test.js`. One shows a purchase order draft error that now wrongly says it "may have been saved" | Find the cause of each in the code; do not weaken the tests | fixed | `b4d0c87d` |
 
 ## Not proven
 

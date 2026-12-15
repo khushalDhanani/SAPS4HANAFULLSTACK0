@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM step 1 (`2026-12-15 15:09 IST`) — PARTIAL (committed in `b4d0c87d`; tests pass; live SAP not run):** H1-H3 and T1 fixed. The record of a SAP write now survives a failed request; a lost SAP answer can no longer lead to a second create with the same key in the five create flows.
 - **EGM multi-reviewer review (`2026-12-15 14:55 IST`) — 26 findings open (0 Critical, 8 High, 12 Medium, 6 Low), nothing fixed yet:** [egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md](egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md). Owner's rule: keep that file until every finding is closed. Most urgent: H1, the duplicate protection loses its record when SAP does not answer.
 - **SAP-free Playwright E2E (`2026-12-15 14:55 IST`) — PASS (8/8 suites):** Ran `npm run test:e2e:sap-free` (`Negative UI paths`, `Administration menu`, `Roles & Rights admin UI`, `Purchase Orders Ask AI panel`, `Write authorization`, `Role matrix per module role, API and UI`, `Quarantine labels (mocked)`, `MIB labels (mocked)`) → `Total: 8 | Passed: 8 | Failed: 0`.
 - **UI5 `Idempotency-Key` wired into Sales Order, Delivery, and PM Order creates (`2026-12-15 14:52 IST`) — PARTIAL (unit/lint/secret-scan PASS; browser E2E & live SAP not run):** Generated per-form/dialog `Idempotency-Key` values and sent them via `Idempotency-Key` headers in `CreateSalesOrder.controller.js` / `SalesOrderService.js`, `OrdersDueDeliveryCreator.js` / `OutboundDeliveryService.js`, and `CreateMaintenanceOrder.controller.js`; `outboundDeliveryService.test.js` (9/9), ESLint, UI5 lint, and `scan:secrets` PASS (and `42/43` earlier PM/LE/SD/`TransactionAttempt` suites passed prior to fixing the 2-arg `post` call).
@@ -222,6 +223,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **EGM step 1 (`2026-12-15 15:09 IST`):** confirm the CI result of `b4d0c87d`; then step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Owner to decide: keep or remove the four-eyes rule for drawings (added in `92b1e810`, declined earlier by the owner).
 - **EGM findings (`2026-12-15 14:55 IST`):** step 1 of the file's order of work (T1 CI tests, H1-H3 duplicate protection); waits for the owner's approval.
 - **CI speed test (`2026-12-15 12:31 IST`):** commit and push the test change; confirm with more than one CI run. If about 645 ms comes back, the cause is something else; do not raise the limit.
 - **SAPSERVER (`2026-12-15 12:19 IST`):** green CI on the commit to deploy; set up `age` and `backup-recipients.txt`; then the checklist, with the owner's go for each server step. If the timing test fails again, find the cause; do not raise the limit.
@@ -332,6 +334,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 15:09 IST — EGM H1-H3 and T1: duplicate protection survives a lost SAP answer — PARTIAL (committed in `b4d0c87d`; live SAP not run)
+
+- **REQUEST / SCOPE:** owner approved step 1 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. No SAP call, no database of the app touched.
+- **ROOT CAUSE (H1):** `TransactionAttempt` and `NotificationAudit` were written in the request transaction, which rolls back when the request fails. Reproduced over HTTP. Existing tests used `srv.send()`, which has no such rollback.
+- **CHANGED:**
+  - `srv/common/transactionAttempt.js`: own transaction per query (`runInOwnTx`); `isNotConfirmed` classifies by code, 504 or a known document number, no longer by `$sanitize`; a REJECTED key accepts a corrected body from the same user.
+  - `srv/pm/maintenance-notification/service.js`, `MaintenanceNotificationAdapter.js`: atomic claim; every failure after COMMIT was sent is uncertain and shows the number with "NOT confirmed"; the same key then reads SAP instead of creating again.
+  - `DmsDocumentAdapter.js`: no second create once COMMIT was sent; COMMIT RETURN is checked.
+  - `SalesOrderDocumentCreator.js`, `salesOrder.handler.js`: a create without a number is "NOT confirmed", not refused. `purchaseOrder.handler.js` uses the shared classification.
+  - `PurchaseOrderAdapter.createDraft`: removed the "may have been saved" warning added in `92b1e810`; a draft is not an order (T1).
+- **TESTS (T1):** `maintenanceOrderService.test.js` follows the approved `PM_DMS_GOS_ATTACH_ENABLED` switch and the plant check on review; `permissionsMatchCds.test.js` digest of `srv/auth/scope.js` renewed after comparing: only the unused `applyPlantScope`/`plantClause` were removed.
+- **TEST DECISION:** TEST ADDED (`test/integration/lostSapAnswerIsRemembered.test.js`, 16 cases over HTTP; adapter and unit cases) and TEST UPDATED.
+- **EXECUTED:** `npx jest --runInBand --ci --coverage --silent` exit 0: 348 suites, 4592 passed, 13 skipped; `npm run test:e2e:sap-free` 8/8; ESLint `srv test` clean; `git diff --check` clean. The 16 cases also passed on a temporary SQLite file with `APP_USER_ROLE_SOURCE=database`.
+- **RISK:** the SQLite pool has one connection, so `runInOwnTx` waits forever if the same request still holds it through a plain `db.run`. Reproduced on purpose; the five create flows do not do this (noted in the code).
+- **NOT VERIFIED:** real SAP behaviour on a lost commit; HANA. `test/e2e/*/baseline.json` were changed by someone else during this work and are not part of it.
 
 ### 2026-12-15 14:55 IST — EGM review report stored — PASS (document only)
 
