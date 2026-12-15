@@ -66,9 +66,10 @@ supported production target. BTP has no SAP NW RFC SDK, which every RFC-based fl
 
 ## 4. Application data
 
-The CAP model ([`db/schema.cds`](../../db/schema.cds)) holds three groups; the rules for them are in ADR-0002:
+The CAP model ([`db/schema.cds`](../../db/schema.cds)) holds these groups; the rules for them are in ADR-0002:
 - **Authorization store** (`db/auth/`): roles, rights, scopes, user assignments, the four-eyes change queue, the audit log, and a copy of SAP's user directory and role assignments from the SAP sync.
 - **PM notification audit** (`db/pm/`): idempotency and reconciliation markers for notification creates.
+- **SAP write attempts** (`db/tx/`, `TransactionAttempt`): one row per purchase order create sent with a request key: user, hash of the request, outcome and document number. It prevents a second send of the same request; SAP stays the system of record.
 - **Admin monitoring** (`db/admin/`): user-lock notifications and password-expiry monitoring.
 
 The database is a required runtime dependency: without it every authorization check denies (403) and only sign-in works.
@@ -125,4 +126,4 @@ No credentials in the repository. The self-hosted stack takes its S/4 settings f
 - **RFC SDK:** if the SAP NW RFC SDK cannot load, every RFC-based function returns 503 (`srv/common/health.js`).
 - **App database:** without it, every service returns 403 (section 4; ADR-0002).
 - **External AI provider:** prompts, and any SAP data in them, leave the system boundary (`srv/ai/`, `srv/common/aiClient.js`).
-- **Writes without an answer:** when SAP does not answer a create (for example PO activation), SAP may still have saved it. The user is told "NOT confirmed … Check it in SAP before trying again" (`unansweredWrite`, `S4HttpErrors.js`) and the form's submit button is turned off (`blockSubmitIfNotConfirmed`). No local record is kept, so a user who reopens the form and submits again can still create a duplicate.
+- **Writes without an answer:** when SAP does not answer a create (for example PO activation), SAP may still have saved it. The user is told "NOT confirmed … Check it in SAP before trying again" (`unansweredWrite`, `S4HttpErrors.js`) and the form's submit button is turned off (`blockSubmitIfNotConfirmed`). Purchase order create also records each attempt (`srv/common/transactionAttempt.js`), so submitting the same form again cannot create a second order. The key belongs to one open form: a user who reopens the form and enters the order again can still create a duplicate. The other create flows do not use this record.

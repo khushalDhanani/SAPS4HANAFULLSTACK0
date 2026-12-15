@@ -18,7 +18,9 @@ The app database is a permanent, required part of the application (user decision
 1. **SAP business documents: never stored locally as a master copy.** Short-lived in-memory read caches are allowed
    (per user, `currentCacheScope`); stored copies are not. S/4HANA stays the system of record.
 2. **Operational data owned by the app:** the authorization catalogue and assignments, the four-eyes change queue,
-   the authorization audit log (`db/auth/`), the PM notification audit (`db/pm/`) and admin monitoring (`db/admin/`).
+   the authorization audit log (`db/auth/`), the PM notification audit (`db/pm/`), admin monitoring (`db/admin/`)
+   and, since ADR-0008, the SAP write attempts (`db/tx/`, `TransactionAttempt`): request key, user, hash of the request, outcome
+   and SAP document number, not the document itself.
 3. **Copies of SAP data:** `SapUserDirectory` and the `UserRole` / `UserScope` rows written by the SAP sync. Each has
    one source, the SAP sync (`srv/authorization/userRoleSync.js`).
 

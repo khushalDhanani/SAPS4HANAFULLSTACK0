@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Architecture documents aligned with ADR-0005 (`2026-12-15 10:43 IST`) — docs only, not committed:** `ARCHITECTURE.md`, ADR-0002 and the Goods Receipt cleanup plan now state that self-hosted Docker with SQLite is the production target and BTP is frozen.
+- **Architecture documents aligned with ADR-0005 (`2026-12-15 10:43 IST`) — docs only, committed on `v1-RoleRightFix`:** `README.md`, `ARCHITECTURE.md`, ADR-0002 and the Goods Receipt cleanup plan now state that self-hosted Docker with SQLite is the production target and BTP is frozen.
 - **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`) — PARTIAL; committed by the user as `b7d5d003`, in local Docker since 10:42 IST, signed-in check pending:** The list button, the detail-page button and the dashboard tile are hidden, because no inquiry type is proven to be creatable from the app. The route and the service still exist.
 - **Sales inquiry: no ZIN default (`2026-12-15 10:36 IST`) — PARTIAL; committed by the user as `25c903ee`, in local Docker since 10:38 IST, signed-in check pending:** The create screen starts without an inquiry type, and the notice no longer says to finish fields in SAP after creation. Creating an inquiry from the app is still unproven for any type.
 - **Quarantine label: warn when SAP data could not be read (`2026-12-15 10:29 IST`) — PARTIAL; committed by the user as `b5e88c46`; local backend (10:33 IST) and approuter (10:34 IST) rebuilt, signed-in check pending:** Failed MKPF/QALS reads were hidden and the label printed as if complete. The label is still drawn, the screen now names the document and fields, and printing from the list asks first. Label dates checked against SAP (READ-ONLY): correct, no code change.
@@ -190,7 +190,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Architecture documents (`2026-12-15 10:43 IST`):** review and commit. Not done, separate findings: `ARCHITECTURE.md` sections 4 and 7 and ADR-0002 do not mention the `TransactionAttempt` table (PO duplicate protection, `28f8b6df`); `README.md` still describes BTP as the deployment; the owner's `AGENTS.md` amendment from ADR-0005 is pending; the read-only SQLite check on `/opt/sap` (cleanup plan step 1) is open.
+- **Architecture documents (`2026-12-15 10:43 IST`):** open: ADR-0002 and `ARCHITECTURE.md` do not mention `SupplierDrawing` (`db/pm/supplier-drawing.cds`), which stores drawing files in the app database; `TransactionAttempt` rows hold user names and no code deletes them, so a retention rule is the owner's decision; the owner's `AGENTS.md` amendment from ADR-0005 is pending; the read-only SQLite check on `/opt/sap` (cleanup plan step 1) is open.
 - **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** sign in on port 5100 and confirm the three controls are gone. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
 - **Sales inquiry (`2026-12-15 10:36 IST`):** open Create Sales Inquiry on port 5100 and check the empty type and the notice. Separate question: ZLIS creation was also refused as incomplete, so no inquiry type is proven to work from the app.
 - **Quarantine label (`2026-12-15 10:29 IST`):** sign in on port 5100 and open one document with 4x6 Labels (READ-ONLY). Batch data to check in SAP: 17 batches with a retest date after expiry (e.g. IN25000029), TS1C260006 (expiry only in classification), BFAL260002 (expiry only in the batch master, no date on the label).
@@ -288,6 +288,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 10:44 IST — PO duplicate protection and Docker target in the documents — docs only
+
+- **REQUEST / SCOPE:** user said "Next" to correcting the duplicate-PO text and the BTP wording in `README.md`, then committing without a push.
+- **CHANGED:** `ARCHITECTURE.md` sections 4 and 7 and ADR-0002 (class 2) describe `TransactionAttempt`; `README.md` names self-hosted Docker as the production target and BTP as frozen.
+- **EVIDENCE:** `purchaseOrder.handler.js` claims the key before SAP is called; `CreatePurchaseOrder.controller.js` makes one key per form, so a reopened form is not protected; no other handler uses `transactionAttempt.js`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `skillLinks`, `noGiQueueGuard` and `goodsReceiptDecommissioned`, which reference repository documents or their features.
+- **EXECUTED:** those three suites: Tests: 43 passed, 43 total; relative links resolve; `git diff --check` clean.
+- **NOT VERIFIED:** the state of SAPSERVER. **ASSUMPTIONS:** none.
 
 ### 2026-12-15 10:43 IST — Align three architecture documents with ADR-0005 — docs only, not committed
 
