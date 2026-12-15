@@ -108,7 +108,7 @@ sap.ui.define([
         _onRouteMatched: function () {
             var oModel = this.getView().getModel("pmCreateOrderView");
             oModel.setProperty("/canCreate", this._canCreateOrder());
-            // The form keeps its data between visits: after an unconfirmed create, that order must not be ready to send again.
+            // The form keeps its data between visits: after a create (done or unconfirmed), that order must not be ready to send again.
             if (oModel.getProperty("/submitBlocked")) { this.onResetForm(); }
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/successText", "");
@@ -457,6 +457,7 @@ sap.ui.define([
 
         onSubmit: function () {
             var oModel = this.getView().getModel("pmCreateOrderView");
+            if (oModel.getProperty("/busy") || oModel.getProperty("/submitBlocked")) { return; }
             var oForm = oModel.getProperty("/form") || {};
             var oVal = emptyValidation();
             var bValid = true;
@@ -500,12 +501,12 @@ sap.ui.define([
                 oModel.setProperty("/busy", false);
                 var sOrderNo = oRes && oRes.maintenanceOrder ? oRes.maintenanceOrder : "";
                 var sMsg = sOrderNo ? ("Maintenance Order " + sOrderNo + " created successfully.") : "Maintenance Order created successfully.";
-                oModel.setProperty("/successText", sMsg);
+                // The order exists: a second create would duplicate it, so submit stays off until the form is reset.
+                oModel.setProperty("/submitBlocked", true);
+                oModel.setProperty("/successText", sMsg + " " + this.getText("maintOrderResetForNext", [], "Press Reset to create another order."));
                 MessageToast.show(sMsg);
                 var sLinked = String((oRes && oRes.maintenanceNotification) || "");
                 if (sNotif && sLinked.replace(/^0+/, "") !== sNotif.replace(/^0+/, "")) {
-                    // The order exists: a second create would duplicate it, so submit stays off until the form is reset.
-                    oModel.setProperty("/submitBlocked", true);
                     oModel.setProperty("/errorText", this.getText("maintOrderNotifNotLinked", [sOrderNo, sNotif],
                         "Order " + sOrderNo + " was created, but SAP does not show notification " + sNotif + " on it. Do not create the order again."));
                 }

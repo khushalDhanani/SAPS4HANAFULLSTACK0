@@ -100,8 +100,29 @@ describe('CreateMaintenanceOrder', () => {
         const { c, data } = openCreate(jest.fn().mockResolvedValue({ maintenanceOrder: '4000001', maintenanceNotification: linked }), sent);
         await submit(c);
         expect(data['/successText']).toContain('4000001');
-        expect(Boolean(data['/submitBlocked'])).toBe(reported);
+        expect(data['/submitBlocked']).toBe(true);
         expect(/Do not create the order again/.test(data['/errorText'])).toBe(reported);
+    });
+
+    test('a created order cannot be sent twice; Reset or coming back starts a new, empty one', async () => {
+        const post = jest.fn().mockResolvedValue({ maintenanceOrder: '4000001' });
+        const { c, data } = openCreate(post);
+        c.onSubmit();
+        await submit(c);
+        await submit(c);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(data['/successText']).toContain('Press Reset');
+        c._onRouteMatched();
+        expect(data['/submitBlocked']).toBe(false);
+        expect(data['/form'].maintenanceOrderDesc).toBe('');
+    });
+
+    test('a create SAP refused can be corrected and sent again', async () => {
+        const post = jest.fn().mockRejectedValue(new Error('Work center WC01 does not exist'));
+        const { c } = openCreate(post);
+        await submit(c);
+        await submit(c);
+        expect(post).toHaveBeenCalledTimes(2);
     });
 
     test('an unconfirmed create turns submit off, and coming back to the page starts with an empty form', async () => {

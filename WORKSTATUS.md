@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Create Order form cannot send the same order twice (`2026-12-15 11:49 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers. CI passed on `2253eec0`.
 - **Full names in the SAP user sync (`2026-12-15 11:33 IST`) — committed `97133405`, in local Docker, not pushed:** the reader in the container returns names without the `USER_ADDR` error; a full sync after a sign-in is not yet seen.
 - **`CREATETONOTIF` proven in SAP (`2026-12-15 11:28 IST`) — PASS for the link:** order `4000056428`, created by the user in the app, is linked to notification `10050929` in both directions.
 - **Order from notification uses `CREATETONOTIF` (`2026-12-15 11:26 IST`) — PARTIAL; committed, not pushed, not in local Docker:** tested with simulated SAP answers only; the link is not yet proven in SAP.
@@ -199,6 +200,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Create Order form (`2026-12-15 11:49 IST`):** rebuild the local approuter (it serves the UI) and the backend, push, watch CI. Open: whether TECO of `4000056428` also completes notification `10050929`.
 - **User sync names (`2026-12-15 11:33 IST`):** push `97133405`; confirm no `USER_ADDR` warning after the next sign-in.
 - **Duplicate order `4000056427` (2026-12-15) — waiting for the user / SAP team:** the user decided that a person sets the deletion flag in SAP, so it is recorded under their name; no write from the app or agent. Afterwards read both orders back (READ-ONLY).
 - **Order/notification link (`2026-12-15 11:28 IST`):** both commits are pushed (by the user). Order `4000056427` is an unlinked duplicate of `4000056428` for the same job: the user / SAP maintenance team decides how to close it in SAP. Open: how TECO through `API_MAINTENANCEORDER` treats a linked notification.
@@ -304,6 +306,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-15 11:49 IST — Create Order form: no second create after success — PARTIAL (not deployed)
+
+- **REQUEST / SCOPE:** user: "yes, fix the Create Order form and commit it".
+- **ROOT CAUSE / CHANGED:** after a successful create the form stayed filled with Create active. `CreateMaintenanceOrder.controller.js` now sets the existing `/submitBlocked` on every success, ignores a submit while busy or blocked, and tells the user to press Reset for another order (new key `maintOrderResetForNext` in both i18n files). Returning to the page also starts an empty form. A create SAP refused can still be corrected and resent.
+- **TEST DECISION:** TEST ADDED / UPDATED — `test/unit/pm/maintenanceOrderDetailController.test.js`.
+- **EXECUTED:** `npx jest --coverage --silent` exit 0: 346/346 suites, 4520 passed, 13 skipped; temporary browser check with simulated answers: Create is off after success; `E2E_ONLY="Role matrix,Negative UI" npm run test:e2e:sap-free` passed; ESLint and UI5 lint clean. CI runs 49475144793 (`a57e0160`) and 49476296014 (`2253eec0`): success, the two SAP jobs skipped.
+- **NOT VERIFIED:** with a real SAP order. **ASSUMPTIONS:** none.
 
 ### 2026-12-15 11:33 IST — Local backend rebuilt with the full-name fix; duplicate order checked — PARTIAL
 
