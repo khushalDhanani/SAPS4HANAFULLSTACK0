@@ -3,20 +3,20 @@
     xmlns:core="sap.ui.core">
     <Dialog
         id="pmDrawingAuditDialog"
-        title="Drawing Revision &amp; Audit History"
+        title="{i18n>maintOrderUiDrawingRevisionAuditHistory}"
         contentWidth="46rem"
         contentHeight="24rem"
         resizable="true">
         <content>
-            <Table items="{pmOrderDetail>/drawingAudit}" noDataText="No audit history found.">
+            <Table items="{pmOrderDetail>/drawingAudit}" noDataText="{i18n>maintOrderUiNoAuditHistoryFound}">
                 <columns>
-                    <Column width="7rem"><Text text="Action" /></Column>
-                    <Column width="8rem"><Text text="Document" /></Column>
-                    <Column width="4rem"><Text text="Rev." /></Column>
-                    <Column width="8rem"><Text text="Tag Number" /></Column>
-                    <Column width="7rem"><Text text="Actor" /></Column>
-                    <Column><Text text="Comment" /></Column>
-                    <Column width="9rem"><Text text="Timestamp" /></Column>
+                    <Column width="7rem"><Text text="{i18n>maintOrderUiAction}" /></Column>
+                    <Column width="8rem"><Text text="{i18n>maintOrderUiDocument}" /></Column>
+                    <Column width="4rem"><Text text="{i18n>maintOrderUiRev}" /></Column>
+                    <Column width="8rem"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
+                    <Column width="7rem"><Text text="{i18n>maintOrderUiActor}" /></Column>
+                    <Column><Text text="{i18n>maintOrderUiComment}" /></Column>
+                    <Column width="9rem"><Text text="{i18n>maintOrderUiTimestamp}" /></Column>
                 </columns>
                 <items>
                     <ColumnListItem>
@@ -36,7 +36,7 @@
             </Table>
         </content>
         <endButton>
-            <Button text="Close" press=".onCloseDrawingAudit" />
+            <Button text="{i18n>maintOrderUiClose}" press=".onCloseDrawingAudit" />
         </endButton>
     </Dialog>
 </core:FragmentDefinition>

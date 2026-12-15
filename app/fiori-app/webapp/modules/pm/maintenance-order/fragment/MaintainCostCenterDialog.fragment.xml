@@ -4,18 +4,18 @@
     xmlns:f="sap.ui.layout.form">
     <Dialog
         id="pmMaintainCostCenterDialog"
-        title="Maintain Cost Center / Settlement Rule"
+        title="{i18n>maintOrderUiMaintainCostCenterSettlementRule}"
         contentWidth="30rem"
         busy="{pmOrderDetail>/ccBusy}"
         busyIndicatorDelay="0">
         <content>
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
                 <f:content>
-                    <Label text="Cost Center" required="true" />
+                    <Label text="{i18n>maintOrderUiCostCenter}" required="true" />
                     <Input
                         id="pmSetCostCenterInput"
                         value="{pmOrderDetail>/ccForm/costCenter}"
-                        placeholder="Search Cost Center (e.g. 1011202101)"
+                        placeholder="{i18n>maintOrderUiSearchCostCenterEG1011202101}"
                         maxLength="10"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpCostCenter"
@@ -33,10 +33,10 @@
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button id="pmSetCostCenterSaveBtn" text="Save" type="Emphasized" press=".onSubmitCostCenter" />
+            <Button id="pmSetCostCenterSaveBtn" text="{i18n>maintOrderUiSave}" type="Emphasized" press=".onSubmitCostCenter" />
         </beginButton>
         <endButton>
-            <Button id="pmSetCostCenterCancelBtn" text="Cancel" press=".onCancelCostCenter" />
+            <Button id="pmSetCostCenterCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelCostCenter" />
         </endButton>
     </Dialog>
 </core:FragmentDefinition>

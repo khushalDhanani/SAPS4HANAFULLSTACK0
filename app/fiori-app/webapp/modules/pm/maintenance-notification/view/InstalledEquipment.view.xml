@@ -10,13 +10,13 @@
             <VBox class="sapUiResponsiveMargin" width="auto">
 
                 <VBox class="sapUiTinyMarginBottom">
-                    <Title text="Installed Equipment" level="H3" titleStyle="H4" />
-                    <Text text="SAP Equipment actively installed at a Functional Location. Create a Maintenance Notification directly from any installed equipment." class="textMuted" />
+                    <Title text="{i18n>maintNotifUiInstalledEquipment}" level="H3" titleStyle="H4" />
+                    <Text text="{i18n>maintNotifUiSAPEquipmentActivelyInstalledAtA}" class="textMuted" />
                 </VBox>
 
                 <HBox wrap="Wrap" alignItems="End" class="sapUiSmallMarginTop sapUiTinyMarginBottom">
                     <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-                        <Label text="Plant" />
+                        <Label text="{i18n>maintNotifUiPlant}" />
                         <Input
                             id="pmInstalledEquipPlant"
                             width="9rem"
@@ -39,14 +39,14 @@
                     </VBox>
                     <HBox class="sapUiTinyMarginBottom">
                         <Button text="Go" type="Emphasized" press=".onSearch" class="sapUiTinyMarginEnd" />
-                        <Button text="Clear" press=".onClearFilters" />
+                        <Button text="{i18n>maintNotifUiClear}" press=".onClearFilters" />
                     </HBox>
                 </HBox>
 
                 <Table
                     id="pmInstalledEquipTable"
                     items="{pmInstalledEquipView>/items}"
-                    noDataText="No installed equipment found in SAP."
+                    noDataText="{i18n>maintNotifUiNoInstalledEquipmentFoundInSAP}"
                     sticky="ColumnHeaders,HeaderToolbar"
                     busy="{pmInstalledEquipView>/busy}"
                     busyIndicatorDelay="0"
@@ -60,21 +60,21 @@
                             <SearchField
                                 id="pmInstalledEquipSearch"
                                 width="18rem"
-                                placeholder="Search equipment, description, or FL"
+                                placeholder="{i18n>maintNotifUiSearchEquipmentDescriptionOrFL}"
                                 search=".onSearch" />
                             <Button
                                 icon="sap-icon://refresh"
-                                tooltip="Refresh"
+                                tooltip="{i18n>maintNotifUiRefresh}"
                                 press=".onRefresh"
                                 enabled="{= !${pmInstalledEquipView>/busy} }" />
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>
-                        <Column width="10rem"><Text text="Equipment" /></Column>
-                        <Column><Text text="Description" /></Column>
-                        <Column width="12rem"><Text text="Installed At (Func. Loc.)" /></Column>
-                        <Column width="6rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
-                        <Column width="12rem"><Text text="Action" /></Column>
+                        <Column width="10rem"><Text text="{i18n>maintNotifUiEquipment}" /></Column>
+                        <Column><Text text="{i18n>maintNotifUiDescription}" /></Column>
+                        <Column width="12rem"><Text text="{i18n>maintNotifUiInstalledAtFuncLoc}" /></Column>
+                        <Column width="6rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintNotifUiPlant}" /></Column>
+                        <Column width="12rem"><Text text="{i18n>maintNotifUiAction}" /></Column>
                     </columns>
                     <items>
                         <ColumnListItem>
@@ -86,7 +86,7 @@
                                     text="{pmInstalledEquipView>functionalLocationName}" />
                                 <Text text="{pmInstalledEquipView>plant}" />
                                 <Button
-                                    text="Create Notification"
+                                    text="{i18n>maintNotifUiCreateNotification}"
                                     icon="sap-icon://add"
                                     type="Emphasized"
                                     enabled="{= ${auth>/perm/pmCreateNotification} === true }"
@@ -101,7 +101,7 @@
                     id="pmInstalledEquipPaginationBar"
                     visible="{= ${pmInstalledEquipView>/totalCount} !== null &amp;&amp; ${pmInstalledEquipView>/totalCount} > 0 }"
                     class="sapUiSmallMarginTop">
-                    <Label text="Rows per page:" labelFor="selInstalledEquipPageSize" />
+                    <Label text="{i18n>maintNotifUiRowsPerPage}" labelFor="selInstalledEquipPageSize" />
                     <Select
                         id="selInstalledEquipPageSize"
                         selectedKey="{pmInstalledEquipView>/pageSize}"
@@ -115,23 +115,23 @@
                     <Text text="{pmInstalledEquipView>/pageRangeText}" class="sapUiSmallMarginEnd textMuted" />
                     <Button
                         icon="sap-icon://close-command-field"
-                        tooltip="First Page"
+                        tooltip="{i18n>maintNotifUiFirstPage}"
                         enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
                         press=".onFirstPage" />
                     <Button
                         icon="sap-icon://navigation-left-arrow"
-                        tooltip="Previous Page"
+                        tooltip="{i18n>maintNotifUiPreviousPage}"
                         enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
                         press=".onPrevPage" />
                     <Text text="{= 'Page ' + ${pmInstalledEquipView>/currentPage} + ' of ' + ${pmInstalledEquipView>/totalPages} }" class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
                     <Button
                         icon="sap-icon://navigation-right-arrow"
-                        tooltip="Next Page"
+                        tooltip="{i18n>maintNotifUiNextPage}"
                         enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
                         press=".onNextPage" />
                     <Button
                         icon="sap-icon://open-command-field"
-                        tooltip="Last Page"
+                        tooltip="{i18n>maintNotifUiLastPage}"
                         enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
                         press=".onLastPage" />
                 </OverflowToolbar>

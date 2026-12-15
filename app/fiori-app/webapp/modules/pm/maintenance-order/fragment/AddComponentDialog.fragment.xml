@@ -4,7 +4,7 @@
     xmlns:f="sap.ui.layout.form">
     <Dialog
         id="pmAddComponentDialog"
-        title="Add Component"
+        title="{i18n>maintOrderUiAddComponent}"
         contentWidth="32rem"
         busy="{pmOrderDetail>/compBusy}"
         busyIndicatorDelay="0">
@@ -17,11 +17,11 @@
                 class="sapUiSmallMargin" />
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
                 <f:content>
-                    <Label text="Operation" required="true" />
+                    <Label text="{i18n>maintOrderUiOperation}" required="true" />
                     <Input
                         id="pmAddCompOp"
                         value="{pmOrderDetail>/compForm/operation}"
-                        placeholder="Select Operation (e.g. 0010)"
+                        placeholder="{i18n>maintOrderUiSelectOperationEG0010}"
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpCompOperation"
@@ -34,11 +34,11 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="Material" required="true" />
+                    <Label text="{i18n>maintOrderUiMaterial}" required="true" />
                     <Input
                         id="pmAddCompMaterial"
                         value="{pmOrderDetail>/compForm/product}"
-                        placeholder="Search Material number or description"
+                        placeholder="{i18n>maintOrderUiSearchMaterialNumberOrDescription}"
                         maxLength="18"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpMaterial"
@@ -57,14 +57,14 @@
                         visible="{= !!${pmOrderDetail>/selectedMaterialName} }"
                         class="sapUiTinyText textMuted" />
 
-                    <Label text="Quantity" required="true" />
+                    <Label text="{i18n>maintOrderUiQuantity}" required="true" />
                     <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="e.g. 1" />
 
-                    <Label text="Unit" required="true" />
+                    <Label text="{i18n>maintOrderUiUnit}" required="true" />
                     <Input
                         id="pmAddCompUnit"
                         value="{pmOrderDetail>/compForm/unit}"
-                        placeholder="Select Unit (e.g. NOS)"
+                        placeholder="{i18n>maintOrderUiSelectUnitEGNOS}"
                         maxLength="3"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpUnit"
@@ -77,11 +77,11 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="Plant" required="true" />
+                    <Label text="{i18n>maintOrderUiPlant}" required="true" />
                     <Input
                         id="pmAddCompPlant"
                         value="{pmOrderDetail>/compForm/plant}"
-                        placeholder="Search Plant (e.g. 1120)"
+                        placeholder="{i18n>maintOrderUiSearchPlantEG1120}"
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpCompPlant"
@@ -96,11 +96,11 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="Storage Location" />
+                    <Label text="{i18n>maintOrderUiStorageLocation}" />
                     <Input
                         id="pmAddCompSLoc"
                         value="{pmOrderDetail>/compForm/storageLocation}"
-                        placeholder="Search Storage Location (optional)"
+                        placeholder="{i18n>maintOrderUiSearchStorageLocationOptional}"
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpStorageLocation"
@@ -115,11 +115,11 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="Item Category" />
+                    <Label text="{i18n>maintOrderUiItemCategory}" />
                     <Input
                         id="pmAddCompCat"
                         value="{pmOrderDetail>/compForm/itemCategory}"
-                        placeholder="Select Item Category (L / N)"
+                        placeholder="{i18n>maintOrderUiSelectItemCategoryLN}"
                         maxLength="1"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpItemCategory"
@@ -135,10 +135,10 @@
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button id="pmAddCompSubmitBtn" text="Add" type="Emphasized" press=".onSubmitAddComponent" />
+            <Button id="pmAddCompSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" press=".onSubmitAddComponent" />
         </beginButton>
         <endButton>
-            <Button id="pmAddCompCancelBtn" text="Cancel" press=".onCancelAddComponent" />
+            <Button id="pmAddCompCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelAddComponent" />
         </endButton>
     </Dialog>
 </core:FragmentDefinition>

@@ -42,7 +42,7 @@
                 <!-- Filter bar -->
                 <HBox wrap="Wrap" alignItems="End" class="sapUiSmallMarginTop sapUiTinyMarginBottom">
                     <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-                        <Label text="Plant" />
+                        <Label text="{i18n>maintOrderUiPlant}" />
                         <Input
                             id="pmMaintOrdersFilterPlant"
                             width="9rem"
@@ -64,12 +64,12 @@
                         </Input>
                     </VBox>
                     <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-                        <Label text="Order Type" />
+                        <Label text="{i18n>maintOrderUiOrderType}" />
                         <Input
                             id="pmMaintOrdersFilterType"
                             width="9rem"
                             value="{pmMaintOrdersView>/filters/orderType}"
-                            placeholder="e.g. ZBDN"
+                            placeholder="{i18n>maintOrderUiEGZBDN}"
                             maxLength="4"
                             showValueHelp="true"
                             valueHelpRequest=".onValueHelpFilterOrderType"
@@ -84,12 +84,12 @@
                         </Input>
                     </VBox>
                     <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-                        <Label text="Work Center" />
+                        <Label text="{i18n>maintOrderUiWorkCenter}" />
                         <Input
                             id="pmMaintOrdersFilterWorkCenter"
                             width="9rem"
                             value="{pmMaintOrdersView>/filters/mainWorkCenter}"
-                            placeholder="e.g. MECH"
+                            placeholder="{i18n>maintOrderUiEGMECH}"
                             maxLength="8"
                             showValueHelp="true"
                             valueHelpRequest=".onValueHelpFilterWorkCenter"
@@ -106,7 +106,7 @@
                         </Input>
                     </VBox>
                     <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-                        <Label text="Priority" />
+                        <Label text="{i18n>maintOrderUiPriority}" />
                         <Input
                             id="pmMaintOrdersFilterPriority"
                             width="8rem"
@@ -126,12 +126,12 @@
                         </Input>
                     </VBox>
                     <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-                        <Label text="Status" />
+                        <Label text="{i18n>maintOrderUiStatus}" />
                         <Input
                             id="pmMaintOrdersFilterStatus"
                             width="12rem"
                             value="{pmMaintOrdersView>/filters/status}"
-                            placeholder="e.g. Released, TECO"
+                            placeholder="{i18n>maintOrderUiEGReleasedTECO}"
                             maxLength="4"
                             showValueHelp="true"
                             valueHelpRequest=".onValueHelpFilterStatus"
@@ -147,7 +147,7 @@
                     </VBox>
                     <HBox class="sapUiTinyMarginBottom">
                         <Button id="pmMaintOrdersFilterGo" text="Go" type="Emphasized" press=".onSearch" class="sapUiTinyMarginEnd" />
-                        <Button id="pmMaintOrdersFilterClear" text="Clear" press=".onClearFilters" />
+                        <Button id="pmMaintOrdersFilterClear" text="{i18n>maintOrderUiClear}" press=".onClearFilters" />
                     </HBox>
                 </HBox>
 
@@ -285,7 +285,7 @@
                     id="pmMaintOrdersPaginationBar"
                     visible="{= ${pmMaintOrdersView>/filteredCount} !== null &amp;&amp; ${pmMaintOrdersView>/filteredCount} > 0 }"
                     class="sapUiSmallMarginTop">
-                    <Label text="Rows per page:" labelFor="selMaintOrdersPageSize" />
+                    <Label text="{i18n>maintOrderUiRowsPerPage}" labelFor="selMaintOrdersPageSize" />
                     <Select
                         id="selMaintOrdersPageSize"
                         selectedKey="{pmMaintOrdersView>/pageSize}"
@@ -300,13 +300,13 @@
                     <Button
                         id="btnMaintOrdersFirst"
                         icon="sap-icon://close-command-field"
-                        tooltip="First Page"
+                        tooltip="{i18n>maintOrderUiFirstPage}"
                         enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasPrevPage} }"
                         press=".onFirstPage" />
                     <Button
                         id="btnMaintOrdersPrev"
                         icon="sap-icon://navigation-left-arrow"
-                        text="Previous"
+                        text="{i18n>maintOrderUiPrevious}"
                         enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasPrevPage} }"
                         press=".onPrevPage" />
                     <Text
@@ -317,13 +317,13 @@
                         id="btnMaintOrdersNext"
                         icon="sap-icon://navigation-right-arrow"
                         iconFirst="false"
-                        text="Next"
+                        text="{i18n>maintOrderUiNext}"
                         enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasNextPage} }"
                         press=".onNextPage" />
                     <Button
                         id="btnMaintOrdersLast"
                         icon="sap-icon://open-command-field"
-                        tooltip="Last Page"
+                        tooltip="{i18n>maintOrderUiLastPage}"
                         enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasNextPage} }"
                         press=".onLastPage" />
                 </OverflowToolbar>

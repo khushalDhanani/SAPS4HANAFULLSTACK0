@@ -23,17 +23,17 @@
                     showDownloadButton="false"
                     visible="{= ${pmOrderDetail>/preview/isPdf} === true }" />
                 <MessageStrip
-                    text="This file format cannot be previewed inline in the browser. Click Download to open it locally."
+                    text="{i18n>maintOrderUiThisFileFormatCannotBePreviewed}"
                     type="Information"
                     showIcon="true"
                     visible="{= !${pmOrderDetail>/preview/isImage} &amp;&amp; !${pmOrderDetail>/preview/isPdf} &amp;&amp; !${pmOrderDetail>/previewBusy} }" />
             </VBox>
         </content>
         <beginButton>
-            <Button text="Download" icon="sap-icon://download" type="Emphasized" press=".onDownloadPreviewDrawing" enabled="{= !!${pmOrderDetail>/preview/url} }" />
+            <Button text="{i18n>maintOrderUiDownload}" icon="sap-icon://download" type="Emphasized" press=".onDownloadPreviewDrawing" enabled="{= !!${pmOrderDetail>/preview/url} }" />
         </beginButton>
         <endButton>
-            <Button text="Close" press=".onClosePreviewDrawing" />
+            <Button text="{i18n>maintOrderUiClose}" press=".onClosePreviewDrawing" />
         </endButton>
     </Dialog>
 </core:FragmentDefinition>

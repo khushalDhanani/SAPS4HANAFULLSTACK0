@@ -12,26 +12,26 @@
 
                 <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
                     <VBox>
-                        <Title text="Create Maintenance Order" level="H3" titleStyle="H4" />
-                        <Text text="Create a new Plant Maintenance order in SAP S/4HANA" class="textMuted" />
+                        <Title text="{i18n>maintOrderUiCreateMaintenanceOrder}" level="H3" titleStyle="H4" />
+                        <Text text="{i18n>maintOrderUiCreateANewPlantMaintenanceOrder}" class="textMuted" />
                     </VBox>
                     <HBox wrap="Wrap" class="sapUiTinyMarginTop">
                         <Button
                             id="btnMaintOrderBack"
-                            text="Back to Orders"
+                            text="{i18n>maintOrderUiBackToOrders}"
                             type="Transparent"
                             press=".onNavBack"
                             class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnMaintOrderReset"
-                            text="Reset"
+                            text="{i18n>maintOrderUiReset}"
                             type="Default"
                             press=".onResetForm"
                             enabled="{= !${pmCreateOrderView>/busy} }"
                             class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnMaintOrderSubmit"
-                            text="Create Order"
+                            text="{i18n>maintOrderUiCreateOrder}"
                             type="Emphasized"
                             icon="sap-icon://accept"
                             press=".onSubmit"
@@ -42,7 +42,7 @@
 
                 <MessageStrip
                     id="pmCreateOrderNoPermStrip"
-                    text="You do not have permission to create Maintenance Orders."
+                    text="{i18n>maintOrderUiYouDoNotHavePermissionTo}"
                     type="Error"
                     showIcon="true"
                     visible="{= !${pmCreateOrderView>/canCreate} }"
@@ -64,19 +64,19 @@
                     visible="{= !!${pmCreateOrderView>/successText} }"
                     class="sapUiSmallMarginBottom" />
 
-                <Panel headerText="Maintenance Order Details" busy="{= ${pmCreateOrderView>/busy} || ${pmCreateOrderView>/valueHelpBusy} }" busyIndicatorDelay="0">
+                <Panel headerText="{i18n>maintOrderUiMaintenanceOrderDetails}" busy="{= ${pmCreateOrderView>/busy} || ${pmCreateOrderView>/valueHelpBusy} }" busyIndicatorDelay="0">
                     <f:Form id="pmCreateOrderForm" editable="true">
                         <f:layout>
                             <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
                         </f:layout>
                         <f:formContainers>
-                            <f:FormContainer title="General Information">
+                            <f:FormContainer title="{i18n>maintOrderUiGeneralInformation}">
                                 <f:formElements>
                                     <f:FormElement label="Notification (IW21)">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderNotif"
-                                                placeholder="Search notification to auto-fill (optional)"
+                                                placeholder="{i18n>maintOrderUiSearchNotificationToAutoFillOptional}"
                                                 value="{pmCreateOrderView>/form/maintenanceNotification}"
                                                 maxLength="12"
                                                 showValueHelp="true"
@@ -98,7 +98,7 @@
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderType"
-                                                placeholder="Select or type Order Type (e.g. ZBDN)"
+                                                placeholder="{i18n>maintOrderUiSelectOrTypeOrderTypeE}"
                                                 value="{pmCreateOrderView>/form/maintenanceOrderType}"
                                                 valueState="{pmCreateOrderView>/validation/orderTypeState}"
                                                 valueStateText="{pmCreateOrderView>/validation/orderTypeText}"
@@ -136,7 +136,7 @@
                                                 valueStateText="{pmCreateOrderView>/validation/descriptionText}"
                                                 maxLength="40"
                                                 required="true"
-                                                placeholder="Short description (max 40 chars)" />
+                                                placeholder="{i18n>maintOrderUiShortDescriptionMax40Chars}" />
                                         </f:fields>
                                     </f:FormElement>
 
@@ -144,7 +144,7 @@
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderPriority"
-                                                placeholder="Select priority (1-4)"
+                                                placeholder="{i18n>maintOrderUiSelectPriority14}"
                                                 value="{pmCreateOrderView>/form/maintPriority}"
                                                 valueState="{pmCreateOrderView>/validation/priorityState}"
                                                 valueStateText="{pmCreateOrderView>/validation/priorityText}"
@@ -175,7 +175,7 @@
                                 </f:formElements>
                             </f:FormContainer>
 
-                            <f:FormContainer title="Planning &amp; Responsibility">
+                            <f:FormContainer title="{i18n>maintOrderUiPlanningResponsibility}">
                                 <f:formElements>
                                     <f:FormElement label="Planning Plant">
                                         <f:fields>
@@ -223,7 +223,7 @@
                                                 suggest=".onSuggestPlant"
                                                 suggestionItemSelected=".onSelectMaintPlant"
                                                 suggestionItems="{pmCreateOrderView>/plantSuggestions}"
-                                                placeholder="Defaults to Planning Plant">
+                                                placeholder="{i18n>maintOrderUiDefaultsToPlanningPlant}">
                                                 <suggestionItems>
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
@@ -254,7 +254,7 @@
                                                 suggest=".onSuggestWorkCenter"
                                                 suggestionItemSelected=".onSelectWorkCenter"
                                                 suggestionItems="{pmCreateOrderView>/workCenterSuggestions}"
-                                                placeholder="e.g. MECH">
+                                                placeholder="{i18n>maintOrderUiEGMECH}">
                                                 <suggestionItems>
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
@@ -270,7 +270,7 @@
                                 </f:formElements>
                             </f:FormContainer>
 
-                            <f:FormContainer title="Technical Object">
+                            <f:FormContainer title="{i18n>maintOrderUiTechnicalObject}">
                                 <f:formElements>
                                     <f:FormElement label="Equipment">
                                         <f:fields>
@@ -286,7 +286,7 @@
                                                 suggest=".onSuggestEquipment"
                                                 suggestionItemSelected=".onSelectEquipment"
                                                 suggestionItems="{pmCreateOrderView>/equipmentSuggestions}"
-                                                placeholder="Search equipment (optional)">
+                                                placeholder="{i18n>maintOrderUiSearchEquipmentOptional}">
                                                 <suggestionItems>
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>
@@ -314,7 +314,7 @@
                                                 suggest=".onSuggestFuncLoc"
                                                 suggestionItemSelected=".onSelectFuncLoc"
                                                 suggestionItems="{pmCreateOrderView>/funcLocSuggestions}"
-                                                placeholder="Search functional location (optional)">
+                                                placeholder="{i18n>maintOrderUiSearchFunctionalLocationOptional}">
                                                 <suggestionItems>
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>

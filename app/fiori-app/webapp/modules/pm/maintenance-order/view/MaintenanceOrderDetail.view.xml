@@ -22,7 +22,7 @@
             <uxap:ObjectPageDynamicHeaderTitle id="pmOrderHeaderTitle">
                 <uxap:breadcrumbs>
                     <Breadcrumbs id="pmOrderBreadcrumbs" currentLocationText="{pmOrderDetail>/order/maintenanceOrder}">
-                        <Link text="Maintenance Orders" press=".onNavBack" />
+                        <Link text="{i18n>maintOrderUiMaintenanceOrders}" press=".onNavBack" />
                     </Breadcrumbs>
                 </uxap:breadcrumbs>
 
@@ -52,7 +52,7 @@
                 <uxap:actions>
                     <Button
                         id="pmOrderReleaseBtn"
-                        text="Release"
+                        text="{i18n>maintOrderUiRelease}"
                         icon="sap-icon://begin"
                         type="Emphasized"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('REL') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
@@ -60,7 +60,7 @@
                         press=".onReleaseOrder" />
                     <Button
                         id="pmOrderScheduleBtn"
-                        text="Schedule"
+                        text="{i18n>maintOrderUiSchedule}"
                         icon="sap-icon://calendar"
                         type="Default"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
@@ -68,7 +68,7 @@
                         press=".onScheduleOrder" />
                     <Button
                         id="pmOrderTecoBtn"
-                        text="TECO"
+                        text="{i18n>maintOrderUiTECO}"
                         icon="sap-icon://complete"
                         type="Accept"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
@@ -76,7 +76,7 @@
                         press=".onTecoOrder" />
                     <Button
                         id="pmOrderCostCenterBtn"
-                        text="Set Cost Center"
+                        text="{i18n>maintOrderUiSetCostCenter}"
                         icon="sap-icon://customer-financial-fact-sheet"
                         type="Default"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; !${pmOrderDetail>/order/costCenter} &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
@@ -84,13 +84,13 @@
                         press=".onOpenCostCenterDialog" />
                     <Button
                         id="pmOrderDetailBackBtn"
-                        text="Back to Orders"
+                        text="{i18n>maintOrderUiBackToOrders}"
                         type="Transparent"
                         press=".onNavBack" />
                     <Button
                         id="pmOrderDetailRefreshBtn"
                         icon="sap-icon://refresh"
-                        tooltip="Refresh"
+                        tooltip="{i18n>maintOrderUiRefresh}"
                         type="Transparent"
                         press=".onRefresh" />
                 </uxap:actions>
@@ -100,30 +100,30 @@
         <uxap:headerContent>
             <FlexBox wrap="Wrap" fitContainer="true" alignItems="Start">
                 <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
-                    <Label text="Order Type" class="sapUiTinyMarginBottom" />
+                    <Label text="{i18n>maintOrderUiOrderType}" class="sapUiTinyMarginBottom" />
                     <ObjectStatus text="{= ${pmOrderDetail>/order/maintenanceOrderTypeName} ? (${pmOrderDetail>/order/maintenanceOrderType} + ' — ' + ${pmOrderDetail>/order/maintenanceOrderTypeName}) : ${pmOrderDetail>/order/maintenanceOrderType} }" />
                 </VBox>
                 <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
-                    <Label text="Planning Plant" class="sapUiTinyMarginBottom" />
+                    <Label text="{i18n>maintOrderUiPlanningPlant}" class="sapUiTinyMarginBottom" />
                     <Text text="{= ${pmOrderDetail>/order/plantName} ? (${pmOrderDetail>/order/maintenancePlanningPlant} + ' — ' + ${pmOrderDetail>/order/plantName}) : ${pmOrderDetail>/order/maintenancePlanningPlant} }" />
                 </VBox>
                 <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
-                    <Label text="Main Work Center" class="sapUiTinyMarginBottom" />
+                    <Label text="{i18n>maintOrderUiMainWorkCenter}" class="sapUiTinyMarginBottom" />
                     <Text text="{pmOrderDetail>/order/mainWorkCenter}" />
                 </VBox>
                 <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
-                    <Label text="Priority" class="sapUiTinyMarginBottom" />
+                    <Label text="{i18n>maintOrderUiPriority}" class="sapUiTinyMarginBottom" />
                     <ObjectStatus text="{pmOrderDetail>/order/maintPriority}" state="{= ${pmOrderDetail>/order/maintPriority} === '1' ? 'Error' : (${pmOrderDetail>/order/maintPriority} === '2' ? 'Warning' : 'None') }" />
                 </VBox>
                 <VBox class="sapUiSmallMarginBottom">
-                    <Label text="Created By" class="sapUiTinyMarginBottom" />
+                    <Label text="{i18n>maintOrderUiCreatedBy}" class="sapUiTinyMarginBottom" />
                     <Text text="{pmOrderDetail>/order/createdByUser}" />
                 </VBox>
             </FlexBox>
         </uxap:headerContent>
 
         <uxap:sections>
-            <uxap:ObjectPageSection id="pmOrderGeneralSection" title="General Information" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderGeneralSection" title="{i18n>maintOrderUiGeneralInformation}" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderGeneralSubSection">
                         <uxap:blocks>
@@ -141,7 +141,7 @@
                                         <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
                                     </f:layout>
                                     <f:formContainers>
-                                        <f:FormContainer title="Order Header">
+                                        <f:FormContainer title="{i18n>maintOrderUiOrderHeader}">
                                             <f:formElements>
                                                 <f:FormElement label="Order Number">
                                                     <f:fields><Text text="{pmOrderDetail>/order/maintenanceOrder}" /></f:fields>
@@ -158,7 +158,7 @@
                                             </f:formElements>
                                         </f:FormContainer>
 
-                                        <f:FormContainer title="Technical Object &amp; Dates">
+                                        <f:FormContainer title="{i18n>maintOrderUiTechnicalObjectDates}">
                                             <f:formElements>
                                                 <f:FormElement label="Equipment">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/equipment} ? (${pmOrderDetail>/order/equipmentName} ? ${pmOrderDetail>/order/equipment} + ' — ' + ${pmOrderDetail>/order/equipmentName} : ${pmOrderDetail>/order/equipment}) : '—' }" /></f:fields>
@@ -175,7 +175,7 @@
                                             </f:formElements>
                                         </f:FormContainer>
 
-                                        <f:FormContainer title="Organization &amp; Controlling">
+                                        <f:FormContainer title="{i18n>maintOrderUiOrganizationControlling}">
                                             <f:formElements>
                                                 <f:FormElement label="Maintenance Plant">
                                                     <f:fields><Text text="{pmOrderDetail>/order/maintenancePlant}" /></f:fields>
@@ -206,14 +206,14 @@
                             <Table
                                 id="pmOrderOperationsTable"
                                 items="{pmOrderDetail>/order/operations}"
-                                noDataText="No operations maintained for this order.">
+                                noDataText="{i18n>maintOrderUiNoOperationsMaintainedForThisOrder}">
                                 <headerToolbar>
                                     <OverflowToolbar>
-                                        <Title text="Operations" level="H5" />
+                                        <Title text="{i18n>maintOrderUiOperations}" level="H5" />
                                         <ToolbarSpacer />
                                         <Button
                                             id="pmAddOperationBtn"
-                                            text="Add Operation"
+                                            text="{i18n>maintOrderUiAddOperation}"
                                             icon="sap-icon://add"
                                             type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
@@ -221,15 +221,15 @@
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>
-                                    <Column width="6rem"><Text text="Operation" /></Column>
-                                    <Column width="6rem"><Text text="Ctrl Key" /></Column>
-                                    <Column width="7rem"><Text text="Work Center" /></Column>
-                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
-                                    <Column><Text text="Description" /></Column>
-                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Duration" /></Column>
-                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Actual Work" /></Column>
-                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Status" /></Column>
-                                    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Purchase Req." /></Column>
+                                    <Column width="6rem"><Text text="{i18n>maintOrderUiOperation}" /></Column>
+                                    <Column width="6rem"><Text text="{i18n>maintOrderUiCtrlKey}" /></Column>
+                                    <Column width="7rem"><Text text="{i18n>maintOrderUiWorkCenter}" /></Column>
+                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiPlant}" /></Column>
+                                    <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiDuration}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiActualWork}" /></Column>
+                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiStatus}" /></Column>
+                                    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiPurchaseReq}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>
@@ -259,14 +259,14 @@
                             <Table
                                 id="pmOrderComponentsTable"
                                 items="{pmOrderDetail>/order/components}"
-                                noDataText="No components assigned to this order.">
+                                noDataText="{i18n>maintOrderUiNoComponentsAssignedToThisOrder}">
                                 <headerToolbar>
                                     <OverflowToolbar>
-                                        <Title text="Components" level="H5" />
+                                        <Title text="{i18n>maintOrderUiComponents}" level="H5" />
                                         <ToolbarSpacer />
                                         <Button
                                             id="pmAddComponentBtn"
-                                            text="Add Component"
+                                            text="{i18n>maintOrderUiAddComponent}"
                                             icon="sap-icon://add"
                                             type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
@@ -274,17 +274,17 @@
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>
-                                    <Column width="6rem"><Text text="Operation" /></Column>
-                                    <Column width="5rem"><Text text="Item" /></Column>
-                                    <Column width="9rem"><Text text="Material" /></Column>
-                                    <Column><Text text="Description" /></Column>
-                                    <Column width="7rem"><Text text="Req. Qty" /></Column>
-                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Withdrawn" /></Column>
-                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Plant" /></Column>
-                                    <Column width="5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="SLoc" /></Column>
-                                    <Column width="4rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Cat." /></Column>
-                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Reservation" /></Column>
-                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Price" /></Column>
+                                    <Column width="6rem"><Text text="{i18n>maintOrderUiOperation}" /></Column>
+                                    <Column width="5rem"><Text text="{i18n>maintOrderUiItem}" /></Column>
+                                    <Column width="9rem"><Text text="{i18n>maintOrderUiMaterial}" /></Column>
+                                    <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
+                                    <Column width="7rem"><Text text="{i18n>maintOrderUiReqQty}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiWithdrawn}" /></Column>
+                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiPlant}" /></Column>
+                                    <Column width="5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiSLoc}" /></Column>
+                                    <Column width="4rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiCat}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiReservation}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiPrice}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>
@@ -316,26 +316,26 @@
                             <Table
                                 id="pmOrderDrawingsTable"
                                 items="{pmOrderDetail>/drawings}"
-                                noDataText="No supplier drawings uploaded for this order.">
+                                noDataText="{i18n>maintOrderUiNoSupplierDrawingsUploadedForThis}">
                                 <headerToolbar>
                                     <OverflowToolbar>
-                                        <Title text="Supplier Drawings &amp; Tag Numbers" level="H5" />
+                                        <Title text="{i18n>maintOrderUiSupplierDrawingsTagNumbers}" level="H5" />
                                         <ToolbarSpacer />
                                         <Input
                                             id="pmDrawingTagFilter"
                                             width="11rem"
                                             value="{pmOrderDetail>/drawingFilters/tagNumber}"
-                                            placeholder="Filter by Tag Number"
+                                            placeholder="{i18n>maintOrderUiFilterByTagNumber}"
                                             change=".onFilterDrawings" />
                                         <SearchField
                                             id="pmDrawingSearch"
                                             width="14rem"
                                             value="{pmOrderDetail>/drawingFilters/searchQuery}"
-                                            placeholder="Search Doc / Supplier"
+                                            placeholder="{i18n>maintOrderUiSearchDocSupplier}"
                                             search=".onFilterDrawings" />
                                         <Button
                                             id="pmUploadDrawingBtn"
-                                            text="Upload Drawing"
+                                            text="{i18n>maintOrderUiUploadDrawing}"
                                             icon="sap-icon://upload"
                                             type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
@@ -343,12 +343,12 @@
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>
-                                    <Column><Text text="Document / Rev." /></Column>
-                                    <Column width="9rem"><Text text="Tag Number" /></Column>
-                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Supplier" /></Column>
-                                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="File" /></Column>
-                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Status" /></Column>
-                                    <Column width="12rem"><Text text="Actions" /></Column>
+                                    <Column><Text text="{i18n>maintOrderUiDocumentRev}" /></Column>
+                                    <Column width="9rem"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
+                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiSupplier}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiFile}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiStatus}" /></Column>
+                                    <Column width="12rem"><Text text="{i18n>maintOrderUiActions}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>
@@ -362,21 +362,21 @@
                                                 tooltip="{pmOrderDetail>reviewComment}"
                                                 state="{= ${pmOrderDetail>status} === 'APPROVED' ? 'Success' : (${pmOrderDetail>status} === 'REJECTED' ? 'Error' : 'Warning') }" />
                                             <HBox wrap="Wrap">
-                                                <Button icon="sap-icon://show" tooltip="Preview" type="Transparent" press=".onPreviewDrawing" />
-                                                <Button icon="sap-icon://download" tooltip="Download" type="Transparent" press=".onDownloadDrawing" />
+                                                <Button icon="sap-icon://show" tooltip="{i18n>maintOrderUiPreview}" type="Transparent" press=".onPreviewDrawing" />
+                                                <Button icon="sap-icon://download" tooltip="{i18n>maintOrderUiDownload}" type="Transparent" press=".onDownloadDrawing" />
                                                 <Button
                                                     icon="sap-icon://accept"
-                                                    tooltip="Approve"
+                                                    tooltip="{i18n>maintOrderUiApprove}"
                                                     type="Transparent"
                                                     visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
                                                     press=".onApproveDrawing" />
                                                 <Button
                                                     icon="sap-icon://decline"
-                                                    tooltip="Reject"
+                                                    tooltip="{i18n>maintOrderUiReject}"
                                                     type="Transparent"
                                                     visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
                                                     press=".onRejectDrawing" />
-                                                <Button icon="sap-icon://history" tooltip="Audit History" type="Transparent" press=".onOpenDrawingAudit" />
+                                                <Button icon="sap-icon://history" tooltip="{i18n>maintOrderUiAuditHistory}" type="Transparent" press=".onOpenDrawingAudit" />
                                             </HBox>
                                         </cells>
                                     </ColumnListItem>
@@ -394,11 +394,11 @@
                             <Table
                                 id="pmOrderPartnersTable"
                                 items="{pmOrderDetail>/order/partners}"
-                                noDataText="No partners assigned to this order.">
+                                noDataText="{i18n>maintOrderUiNoPartnersAssignedToThisOrder}">
                                 <columns>
-                                    <Column width="10rem"><Text text="Partner Function" /></Column>
-                                    <Column width="12rem"><Text text="Partner" /></Column>
-                                    <Column><Text text="Name" /></Column>
+                                    <Column width="10rem"><Text text="{i18n>maintOrderUiPartnerFunction}" /></Column>
+                                    <Column width="12rem"><Text text="{i18n>maintOrderUiPartner}" /></Column>
+                                    <Column><Text text="{i18n>maintOrderUiName}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>

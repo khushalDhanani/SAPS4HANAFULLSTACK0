@@ -5,7 +5,7 @@
     xmlns:u="sap.ui.unified">
     <Dialog
         id="pmUploadDrawingDialog"
-        title="Upload Supplier Drawing"
+        title="{i18n>maintOrderUiUploadSupplierDrawing}"
         contentWidth="34rem"
         busy="{pmOrderDetail>/drawingBusy}"
         busyIndicatorDelay="0">
@@ -18,42 +18,42 @@
                 columnsL="1"
                 columnsM="1">
                 <f:content>
-                    <Label text="Maintenance Order" />
+                    <Label text="{i18n>maintOrderUiMaintenanceOrder}" />
                     <Input value="{pmOrderDetail>/drawingForm/maintenanceOrder}" editable="false" />
 
-                    <Label text="Equipment" />
-                    <Input value="{pmOrderDetail>/drawingForm/equipment}" placeholder="Optional Equipment ID" maxLength="18" />
+                    <Label text="{i18n>maintOrderUiEquipment}" />
+                    <Input value="{pmOrderDetail>/drawingForm/equipment}" placeholder="{i18n>maintOrderUiOptionalEquipmentID}" maxLength="18" />
 
-                    <Label text="Equipment Tag Number" required="true" />
-                    <Input value="{pmOrderDetail>/drawingForm/tagNumber}" placeholder="e.g. TAG-PUMP-101" maxLength="40" />
+                    <Label text="{i18n>maintOrderUiEquipmentTagNumber}" required="true" />
+                    <Input value="{pmOrderDetail>/drawingForm/tagNumber}" placeholder="{i18n>maintOrderUiEGTAGPUMP101}" maxLength="40" />
 
-                    <Label text="Document Number" required="false" />
-                    <Input value="{pmOrderDetail>/drawingForm/documentNumber}" placeholder="Leave blank to auto-generate in SAP DMS" maxLength="40" />
+                    <Label text="{i18n>maintOrderUiDocumentNumber}" required="false" />
+                    <Input value="{pmOrderDetail>/drawingForm/documentNumber}" placeholder="{i18n>maintOrderUiLeaveBlankToAutoGenerateIn}" maxLength="40" />
 
-                    <Label text="Revision" required="true" />
+                    <Label text="{i18n>maintOrderUiRevision}" required="true" />
                     <Input value="{pmOrderDetail>/drawingForm/revision}" placeholder="e.g. A or 01" maxLength="10" />
 
-                    <Label text="Supplier" required="true" />
-                    <Input value="{pmOrderDetail>/drawingForm/supplier}" placeholder="Supplier name or code" maxLength="80" />
+                    <Label text="{i18n>maintOrderUiSupplier}" required="true" />
+                    <Input value="{pmOrderDetail>/drawingForm/supplier}" placeholder="{i18n>maintOrderUiSupplierNameOrCode}" maxLength="80" />
 
-                    <Label text="Description" />
-                    <Input value="{pmOrderDetail>/drawingForm/description}" placeholder="Drawing description" maxLength="255" />
+                    <Label text="{i18n>maintOrderUiDescription}" />
+                    <Input value="{pmOrderDetail>/drawingForm/description}" placeholder="{i18n>maintOrderUiDrawingDescription}" maxLength="255" />
 
-                    <Label text="Drawing File (PDF, DWG, DXF, Image)" required="true" />
+                    <Label text="{i18n>maintOrderUiDrawingFilePDFDWGDXFImage}" required="true" />
                     <u:FileUploader
                         id="pmDrawingFileUploader"
                         width="100%"
                         fileType="pdf,dwg,dxf,png,jpg,jpeg,tif,tiff"
-                        placeholder="Select PDF, DWG, DXF, PNG, JPG, or TIF (max 10 MB)"
+                        placeholder="{i18n>maintOrderUiSelectPDFDWGDXFPNGJPG}"
                         change=".onDrawingFileSelected" />
                 </f:content>
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button text="Upload" type="Emphasized" press=".onConfirmUploadDrawing" enabled="{= !${pmOrderDetail>/drawingBusy} }" />
+            <Button text="{i18n>maintOrderUiUpload}" type="Emphasized" press=".onConfirmUploadDrawing" enabled="{= !${pmOrderDetail>/drawingBusy} }" />
         </beginButton>
         <endButton>
-            <Button text="Cancel" press=".onCancelUploadDrawing" />
+            <Button text="{i18n>maintOrderUiCancel}" press=".onCancelUploadDrawing" />
         </endButton>
     </Dialog>
 </core:FragmentDefinition>

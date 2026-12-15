@@ -4,21 +4,21 @@
     xmlns:f="sap.ui.layout.form">
     <Dialog
         id="pmAddOperationDialog"
-        title="Add Operation"
+        title="{i18n>maintOrderUiAddOperation}"
         contentWidth="32rem"
         busy="{pmOrderDetail>/opBusy}"
         busyIndicatorDelay="0">
         <content>
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
                 <f:content>
-                    <Label text="Operation" required="true" />
+                    <Label text="{i18n>maintOrderUiOperation}" required="true" />
                     <Input id="pmAddOpNumber" value="{pmOrderDetail>/opForm/operation}" placeholder="e.g. 0030" maxLength="4" />
 
-                    <Label text="Control Key" required="true" />
+                    <Label text="{i18n>maintOrderUiControlKey}" required="true" />
                     <Input
                         id="pmAddOpCtrlKey"
                         value="{pmOrderDetail>/opForm/controlKey}"
-                        placeholder="Select or type Control Key (e.g. PM01)"
+                        placeholder="{i18n>maintOrderUiSelectOrTypeControlKeyE}"
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpControlKey"
@@ -31,11 +31,11 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="Work Center" required="true" />
+                    <Label text="{i18n>maintOrderUiWorkCenter}" required="true" />
                     <Input
                         id="pmAddOpWorkCenter"
                         value="{pmOrderDetail>/opForm/workCenter}"
-                        placeholder="Search Work Center (e.g. MECH)"
+                        placeholder="{i18n>maintOrderUiSearchWorkCenterEGMECH}"
                         maxLength="8"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpOpWorkCenter"
@@ -50,11 +50,11 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="Plant" required="true" />
+                    <Label text="{i18n>maintOrderUiPlant}" required="true" />
                     <Input
                         id="pmAddOpPlant"
                         value="{pmOrderDetail>/opForm/plant}"
-                        placeholder="Search Plant (e.g. 1120)"
+                        placeholder="{i18n>maintOrderUiSearchPlantEG1120}"
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpOpPlant"
@@ -69,16 +69,16 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="Description" required="true" />
-                    <Input id="pmAddOpDesc" value="{pmOrderDetail>/opForm/description}" placeholder="Operation short text" maxLength="40" />
+                    <Label text="{i18n>maintOrderUiDescription}" required="true" />
+                    <Input id="pmAddOpDesc" value="{pmOrderDetail>/opForm/description}" placeholder="{i18n>maintOrderUiOperationShortText}" maxLength="40" />
                 </f:content>
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button id="pmAddOpSubmitBtn" text="Add" type="Emphasized" press=".onSubmitAddOperation" />
+            <Button id="pmAddOpSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" press=".onSubmitAddOperation" />
         </beginButton>
         <endButton>
-            <Button id="pmAddOpCancelBtn" text="Cancel" press=".onCancelAddOperation" />
+            <Button id="pmAddOpCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelAddOperation" />
         </endButton>
     </Dialog>
 </core:FragmentDefinition>
