@@ -118,4 +118,25 @@ describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real
     )).rejects.toMatchObject({ status: 504 });
     expect(await row('idem-key-uncertain')).toMatchObject({ status: 'UNCERTAIN' });
   });
+
+  it('purgeOlderThan deletes old CONFIRMED and REJECTED rows but preserves PENDING and UNCERTAIN rows', async () => {
+    const oldTs = '2025-01-01T00:00:00.000Z';
+    const newTs = '2026-12-17T00:00:00.000Z';
+    const cutoff = '2026-01-01T00:00:00.000Z';
+    await db.run(cds.ql.INSERT.into(attempts.ENTITY).entries([
+      { idempotencyKey: 'old-confirmed', flow: 'MM_PO_CREATE', userId: 'U1', payloadHash: 'h1', status: 'CONFIRMED', documentNumber: '4500000001', errorCode: '', createdAt: oldTs, updatedAt: oldTs },
+      { idempotencyKey: 'old-rejected', flow: 'MM_PO_CREATE', userId: 'U1', payloadHash: 'h2', status: 'REJECTED', documentNumber: '', errorCode: '400', createdAt: oldTs, updatedAt: oldTs },
+      { idempotencyKey: 'old-pending', flow: 'MM_PO_CREATE', userId: 'U1', payloadHash: 'h3', status: 'PENDING', documentNumber: '', errorCode: '', createdAt: oldTs, updatedAt: oldTs },
+      { idempotencyKey: 'old-uncertain', flow: 'MM_PO_CREATE', userId: 'U1', payloadHash: 'h4', status: 'UNCERTAIN', documentNumber: '', errorCode: 'SAP_WRITE_NOT_CONFIRMED', createdAt: oldTs, updatedAt: oldTs },
+      { idempotencyKey: 'new-confirmed', flow: 'MM_PO_CREATE', userId: 'U1', payloadHash: 'h5', status: 'CONFIRMED', documentNumber: '4500000002', errorCode: '', createdAt: newTs, updatedAt: newTs }
+    ]));
+
+    await attempts.purgeOlderThan(cutoff, db);
+
+    expect(await row('old-confirmed')).toBeUndefined();
+    expect(await row('old-rejected')).toBeUndefined();
+    expect(await row('old-pending')).toMatchObject({ status: 'PENDING' });
+    expect(await row('old-uncertain')).toMatchObject({ status: 'UNCERTAIN' });
+    expect(await row('new-confirmed')).toMatchObject({ status: 'CONFIRMED' });
+  });
 });

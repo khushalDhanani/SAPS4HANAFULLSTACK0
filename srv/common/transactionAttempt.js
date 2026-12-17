@@ -7,8 +7,8 @@
  *
  * Outcomes: CONFIRMED (SAP document read back), REJECTED (SAP or the app refused; nothing was created, the same
  * key may try again), UNCERTAIN (sent, answer lost or read-back failed; never retried automatically).
- * shortcut: a PENDING row left by a crash stays PENDING and blocks its key; the reconciler job (M2 step 3)
- * resolves PENDING and UNCERTAIN rows by reading SAP.
+ * A PENDING row left by a crash stays PENDING and blocks its key; PENDING and UNCERTAIN rows are never purged
+ * automatically and must be checked in SAP by the repository owner / operations before manual resolution.
  */
 
 const crypto = require('node:crypto');
@@ -83,8 +83,10 @@ async function finish({ key, status, documentNumber = '', errorCode = '', db = c
   }).where({ idempotencyKey: key }), db);
 }
 
-/** Retention (ADR-0002): deletes the attempts not updated since `before` (ISO timestamp). */
-const purgeOlderThan = (before, db = cds.db) => db.run(cds.ql.DELETE.from(ENTITY).where({ updatedAt: { '<': before } }));
+/** Retention (ADR-0002): deletes finalized attempts (`CONFIRMED` / `REJECTED`) not updated since `before` (ISO timestamp). Never purges `PENDING` or `UNCERTAIN` rows. */
+const purgeOlderThan = (before, db = cds.db) => db.run(
+  cds.ql.DELETE.from(ENTITY).where({ updatedAt: { '<': before }, status: { in: ['CONFIRMED', 'REJECTED'] } })
+);
 
 /**
  * Optional idempotency wrapper for SAP write handlers: if `Idempotency-Key` is absent, runs directly;

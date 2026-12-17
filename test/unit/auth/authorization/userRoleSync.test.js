@@ -383,12 +383,13 @@ describe('srv/authorization/userRoleSync', () => {
     );
     await insertAudit('aud-old', '2025-12-07T10:00:00.000Z'); // 366 days before the deletion sync
     await insertAudit('aud-keep', '2025-12-09T10:00:00.000Z'); // 364 days before
-    await db.run('CREATE TABLE IF NOT EXISTS saps4hana_tx_TransactionAttempt (idempotencyKey PRIMARY KEY, createdAt, updatedAt)');
-    const insertAttempt = (id, updatedAt) => db.run(
-      `INSERT INTO saps4hana_tx_TransactionAttempt (idempotencyKey, createdAt, updatedAt) VALUES ('${id}', '2025-12-01T10:00:00.000Z', '${updatedAt}')`
+    await db.run('CREATE TABLE IF NOT EXISTS saps4hana_tx_TransactionAttempt (idempotencyKey PRIMARY KEY, status, createdAt, updatedAt)');
+    const insertAttempt = (id, updatedAt, status = 'CONFIRMED') => db.run(
+      `INSERT INTO saps4hana_tx_TransactionAttempt (idempotencyKey, status, createdAt, updatedAt) VALUES ('${id}', '${status}', '2025-12-01T10:00:00.000Z', '${updatedAt}')`
     );
-    await insertAttempt('att-old', '2025-12-07T10:00:00.000Z');
-    await insertAttempt('att-keep', '2025-12-09T10:00:00.000Z');
+    await insertAttempt('att-old', '2025-12-07T10:00:00.000Z', 'CONFIRMED');
+    await insertAttempt('att-keep', '2025-12-09T10:00:00.000Z', 'CONFIRMED');
+    await insertAttempt('att-uncertain', '2025-12-07T10:00:00.000Z', 'UNCERTAIN');
     const retainedIds = async () => [
       ...(await db.run("SELECT id FROM saps4hana_authorization_AuthorizationAuditLog WHERE id IN ('aud-old', 'aud-keep') ORDER BY id")),
       ...(await db.run('SELECT idempotencyKey AS id FROM saps4hana_tx_TransactionAttempt ORDER BY idempotencyKey'))
@@ -429,7 +430,7 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
     // Other users untouched (not deleted by partial delta run)
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).existsInSap).toBeTruthy();
-    expect(await retainedIds()).toEqual(['aud-keep', 'aud-old', 'att-keep', 'att-old']); // delta runs purge nothing
+    expect(await retainedIds()).toEqual(['aud-keep', 'aud-old', 'att-keep', 'att-old', 'att-uncertain']); // delta runs purge nothing
 
     // Delete DISPATCH1 from SAP & remove role on full sync -> marked DELETED + SAP_SYNC roles/scopes revoked
     sapState.users = sapState.users.filter((u) => u.username !== 'DISPATCH1');
@@ -442,7 +443,7 @@ describe('srv/authorization/userRoleSync', () => {
     expect(deletedRow).toMatchObject({ fullName: '', email: '', validFrom: '', validTo: '', sapProfiles: '', capabilitiesSummary: '' });
     expect(isSapUserLifecycleBlocked(deletedRow)).toBe(true);
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).fullName).toBe('Kishan Shiyal');
-    expect(await retainedIds()).toEqual(['aud-keep', 'att-keep']);
+    expect(await retainedIds()).toEqual(['aud-keep', 'att-keep', 'att-uncertain']);
 
     await sessionStore.clearAll();
   });
