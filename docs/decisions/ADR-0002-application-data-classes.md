@@ -42,8 +42,10 @@ The app database is a permanent, required part of the application (user decision
     without a row, `isSapUserLifecycleBlocked` returns false and a user whose roles come from the IdP token would get
     access again (repository owner, 2026-12-11; this replaces the earlier rule of removing the row).
   - Authorization audit log (principal ids): rows older than 1 year are deleted at each successful full sync.
-  - SAP write attempts (`TransactionAttempt`, user ids): rows not updated for 1 year are deleted after each successful full sync
-    (repository owner, 2026-12-15). If that fails, it is logged and the sync still counts.
+  - SAP write attempts (`TransactionAttempt`, user ids): finalized rows (`CONFIRMED` or `REJECTED`) not updated for 1 year are
+    deleted after each successful full sync (repository owner, 2026-12-15; status filter added 2026-12-17). `PENDING` and
+    `UNCERTAIN` rows are never purged automatically; the repository owner reviews them periodically against SAP before any
+    manual cleanup. If the purge fails, it is logged and the sync still counts.
   - Supplier drawing files and their audit rows (user ids): kept with no time limit (repository owner, 2026-12-15), because
     preview and download read the app's copy. The database grows with every upload.
   - The first three are enforced in `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta sync or a failed sync

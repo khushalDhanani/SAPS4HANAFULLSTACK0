@@ -55,3 +55,12 @@ Remove: `SAP_ALL`, `SAP_NEW` (if present) and every composite or single role not
 
 - **BTP:** the BTP destination's technical user runs **every** SAP call on BTP (F1), so it needs the union of all module authorities. That is a separate design decision (principal propagation, recommendation 1). Whether it is the same SAP user is NOT VERIFIED.
 - The exact `S_RFC` function-group or function-name values and the authorization needed for `AUTHORITY_CHECK` on another user are NOT VERIFIED.
+
+## 2026-12-17 Re-verification (N1 / H4)
+
+- **READ-ONLY SAP check (`2026-12-17`):** Executed `BAPI_USER_GET_DETAIL` inside the self-hosted `saps4hana-backend` container for `S4_USERNAME` (username withheld per `AGENTS.md`). Result: `hasSapAll: true`, `hasSapNew: false`, `profileCount: 103`, `ustyp: "A"` (Dialog user, not System user `B`), `agrUsersCount: 1007`. (`RFC_READ_TABLE` on `UST04` returned `AD 718`.) **CONFIRMED: `SAP_ALL` is still assigned.**
+- **Additional connection-user paths found in `srv/` (`2026-12-17`):** Besides rows 1–5 above, the current codebase also uses `{ allowSystemCredentials: true }` in:
+  - `srv/integration/s4hana/admin/SapAuthorizationReader.js` (`userRoleSync.js` / `sapSyncScheduler.js`): `RFC_READ_TABLE` on `USR02`, `USER_ADDR`, `UST04`, `USH02`, `AGR_USERS`, `AGR_AGRS`, `USOBHASH`, `AGR_1251`, `AGR_TCODES`, `AGR_1252`; plus HTTP OData fallback `/sap/opu/odata/iwfnd/USERSERVICE/UserCollection` and `/roles`.
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js:285, 291, 604`: `RFC_READ_TABLE` on `TJ02T`, `TJ30T`, `T399X` (`shortcut:` customizing reads).
+  - `srv/common/health.js:43, 204`: destination resolution and non-user-scoped diagnostics.
+- **Basis note:** Include `AGR_USERS`, `AGR_AGRS`, `USOBHASH`, `AGR_1251`, `AGR_TCODES`, `AGR_1252`, `TJ02T`, `TJ30T`, and `T399X` in `S_TABU_NAM` (plus `USERSERVICE` OData authorization if the HTTP fallback is used) when running the `STAUTHTRACE` / `SU53` trace before removing `SAP_ALL`.

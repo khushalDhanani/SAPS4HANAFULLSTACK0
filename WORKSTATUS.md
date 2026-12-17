@@ -17,6 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM M6 `TransactionAttempt` retention (`2026-12-17 10:22 IST`) — PASS:** Restricted `purgeOlderThan` in `srv/common/transactionAttempt.js` to `status IN ('CONFIRMED', 'REJECTED')` so `PENDING` and `UNCERTAIN` rows are never purged automatically; replaced the non-existent reconciler comment and updated `docs/decisions/ADR-0002-application-data-classes.md` to name the repository owner's periodic SAP review; marked `M6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 9 open / 3 closed`). Validation: `transactionAttempt.test.js` (13/13) + `userRoleSync.test.js` (14/14), `npm run lint`, `npm run scan:secrets`, `git diff --check` PASS.
+- **EGM N4 / H5 (`2026-12-17 10:18 IST`) — `N4` closed, `H5` PARTIAL (`age` encrypted backups live on `sapserver`; off-server copy/RPO/RTO/alert/restore drill pending):** Updated [egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md](egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md) to close `N4` (reflecting today's `sapserver` update to `62121d15`, `.env` cleanup, healthy `backend`/`proxy`, and `age` backup setup) and record `H5` partial progress (`db-2026-12-17-1000.sqlite.age`, `config-2026-12-17-1000.tgz.age`, private key moved off-server). Mac-side `scp` restore drill hit `Permission denied` because `sudo backup.sh` created the `.age` files as `root:root` (`600`).
+- **EGM H4 / N1 Connection user `SAP_ALL` (`2026-12-17 10:15 IST`) — PARTIAL (`N1` verified; `ARCHITECTURE.md` risk + owner added; SAP Basis removal pending):** READ-ONLY `BAPI_USER_GET_DETAIL` on `sapserver` confirmed `S4_USERNAME` still holds `SAP_ALL` (`hasSapAll: true`, `hasSapNew: false`, 103 profiles, 1,007 roles, `ustyp: "A"`). Audited all `{ allowSystemCredentials: true }` paths in `srv/` (including `SapAuthorizationReader.js`, `MaintenanceOrderAdapter.js` `TJ02T`/`TJ30T`/`T399X`, and `health.js`), added the risk + owner (`SAP Basis + Repository Owner`) to `docs/architecture/ARCHITECTURE.md` §7, updated `docs/audits/f24-connection-user-minimum-role-2026-12-08.md`, closed `N1` and updated `H4` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`open` pending SAP Basis removal). Validation: `npm run lint`, `npm run scan:secrets`, `dockerConfig.test.js` (28/28), `git diff --check` PASS.
 - **Drawing review (`2026-12-15 15:31 IST`) — PARTIAL (committed in `bb363c77`; tests pass, no browser test of this action):** people may approve or reject their own drawings; the plant check stays.
 - **EGM H6 `/$count` fail-closed & per-module scope docs (`2026-12-15 15:25 IST`) — PASS (unit/integration/lint/diff-check PASS):** `filterCapResultByScope` in `srv/auth/authorization/capEnforcer.js` now rejects scalar `/$count` responses with `403` for non-`Admin` callers when the entity's declared fields include a restricted org dimension; documented the per-module `_lacksLocationScope` and `/$count` rules in `docs/architecture/sign-in-and-roles.md`; marked `H6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (High: 3 open / 5 closed).
 - **EGM H6 (`2026-12-15 15:20 IST`) — PARTIAL (Jest and browser suites pass; committed in `fd2483a0`):** a role without any plant or warehouse limit is refused instead of unrestricted. `/$count` still counts rows outside the limits.
@@ -228,7 +231,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9` are `fixed`. Remaining Step 2 items require external/owner input: `H4`/`N1` (SAP Basis removes `SAP_ALL` from connection user or confirms via READ-ONLY SAP check + owner names risk owner), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill), `N4` (check what SAPSERVER runs per section 2 of `docs/deployment/sapserver-update-checklist.md`). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
+- **EGM H4 (`2026-12-17 10:15 IST`):** Hand off updated [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis to trace (`STAUTHTRACE`/`SU53`) in a non-production client, switch `S4_USERNAME` to System user (`B`), assign the least-privilege role, and remove `SAP_ALL`; then re-run READ-ONLY `BAPI_USER_GET_DETAIL` to close `H4`.
+- **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9`, `N1` are closed/fixed. Remaining Step 2 items require external/owner input: `H4` (SAP Basis removes `SAP_ALL`), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill; `age` + `backup-recipients.txt` now set up on `sapserver`), `N4` (`sapserver` updated to `62121d15` on `2026-12-17`, tracker row still open). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
 - **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
 - **EGM step 2 (`2026-12-15 15:15 IST`):** SAP Basis: remove `SAP_ALL` from the connection user. IT: off-server copy of the backups.
 - **EGM step 1 (`2026-12-15 15:09 IST`):** confirm the CI result of `b4d0c87d`; then step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Four-eyes rule for drawings: removed in `bb363c77` (owner decision 2026-12-15).
@@ -342,6 +346,38 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:22 IST — EGM M6: `TransactionAttempt` retention status filter & owner check — PASS
+
+- **REQUEST / SCOPE:** Fix EGM Step 3 finding `M6` (`purgeOlderThan` status filter and reconciler documentation). No SAP calls.
+- **CHANGED:**
+  - `srv/common/transactionAttempt.js`: `purgeOlderThan` now deletes only `status IN ('CONFIRMED', 'REJECTED')`, preserving `PENDING` and `UNCERTAIN`; updated header comment to remove non-existent reconciler reference.
+  - `docs/decisions/ADR-0002-application-data-classes.md`: documented the status filter and repository owner periodic SAP review for `PENDING` / `UNCERTAIN` rows.
+  - `test/unit/common/transactionAttempt.test.js`: added `purgeOlderThan` test verifying `CONFIRMED` / `REJECTED` deletion and `PENDING` / `UNCERTAIN` preservation.
+  - `test/unit/auth/authorization/userRoleSync.test.js`: updated `saps4hana_tx_TransactionAttempt` test fixture to include `status` and verify `UNCERTAIN` preservation during full sync.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `M6` as `fixed` (`Medium: 9 open / 3 closed`).
+- **TEST DECISION:** TEST ADDED + TEST UPDATED — `test/unit/common/transactionAttempt.test.js`, `test/unit/auth/authorization/userRoleSync.test.js`.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/common/transactionAttempt.test.js test/unit/auth/authorization/userRoleSync.test.js` (2/2 suites, 27/27 tests PASS), `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), `git diff --check` (clean).
+
+### 2026-12-17 10:18 IST — EGM N4 closed & H5 partial progress recorded — PARTIAL
+
+- **REQUEST / SCOPE:** User asked to proceed (`Go`) with `H5`/`N5` and closing `N4` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`.
+- **CHANGED:** `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: closed `N4` (`6` total / `4` open / `2` closed) with today's verified `sapserver` state (`62121d15`); updated `H5` to record `age` + `/opt/sap/backup-recipients.txt` setup while keeping `H5` `open` for off-server copy (`N5`), owner, RPO/RTO target, failure alert, and restore drill.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js` (tracker-only update).
+- **EXECUTED:** `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), `git diff --check` (clean). Live Mac `scp` restore drill failed (`Permission denied`: `.age` files created by `sudo backup.sh` are `root:root` `600`).
+- **OPEN:** Fix ownership/permissions if `cis` needs to copy `.age` files (`sudo chown cis:cis /opt/sap/backups/*.age`), run restore drill on Mac, and confirm `N5` / owner / RPO-RTO / alert with IT.
+
+### 2026-12-17 10:15 IST — EGM H4 / N1: Connection user `SAP_ALL` verification & risk documentation — PARTIAL
+
+- **REQUEST / SCOPE:** Resolve EGM finding `H4` (connection user `SAP_ALL`) and `N1` with owner approval of `implementation_plan.md` (`Owner: SAP Basis + Repository Owner`, `READ-ONLY` `N1` SAP check approved).
+- **READ-ONLY SAP CHECK (`N1`):** Executed `BAPI_USER_GET_DETAIL` inside `saps4hana-backend` on `sapserver` for `S4_USERNAME` (username withheld): `hasSapAll: true`, `hasSapNew: false`, `profileCount: 103`, `ustyp: "A"` (Dialog), `agrUsersCount: 1007` (`RFC_READ_TABLE` on `UST04` returned `AD 718`).
+- **CHANGED:**
+  - `docs/architecture/ARCHITECTURE.md`: added `Connection user over-privilege (SAP_ALL)` risk with owner `SAP Basis + Repository Owner` in §7.
+  - `docs/audits/f24-connection-user-minimum-role-2026-12-08.md`: added `2026-12-17` `N1` re-verification and additional `{ allowSystemCredentials: true }` paths (`SapAuthorizationReader.js`, `MaintenanceOrderAdapter.js` `TJ02T`/`TJ30T`/`T399X`, `health.js`).
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: closed `N1` (`6` total / `5` open / `1` closed); updated `H4` (`open` pending SAP Basis removal of `SAP_ALL`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js` (docs-only change; SAP Basis removal cannot be tested from this repository).
+- **EXECUTED:** `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets across 1,375 tracked files), `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js` (1/1 suite, 28/28 tests PASS).
+- **BLOCKED / PENDING:** Removing `SAP_ALL` and switching `S4_USERNAME` to System user (`B`) requires SAP Basis in SAP S/4HANA.
 
 ### 2026-12-15 15:31 IST — Drawing review: own drawings may be approved — PARTIAL (committed in `bb363c77`)
 
