@@ -47,7 +47,6 @@
     "openai": "^7.21.0"
   },
   "devDependencies": {
-    "@cap-js/cds-test": "^1.0.2",
     "@sap/cds-dk": "^10.0.7",
     "@ui5/cli": "^4.0.71",
     "axe-core": "4.14.0",

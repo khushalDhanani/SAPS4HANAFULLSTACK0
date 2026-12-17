@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Dead-code cleanup & Stage 3 P1 verification (`2026-12-17 10:58 IST`) — PASS:** Removed approved dead code: `app/fiori-app/webapp/service/BarcodeScanService.js` + `test/unit/wm/barcodeScanService.test.js`, `releaseCreditDelivery` from `OutboundDeliveryAdapter.js` / `OutboundDeliveryBilling.js`, `@cap-js/cds-test` from `package.json`, and duplicate `srv/pm/maintenance-notification/maintenance-service.{cds,js}` (plus `srv/service.cds`, `permissions.json`, `capEnforcer.js`, seed CSVs, `permissionsMatchCds.test.js`, `roleDefinitions.test.js`, `sapServiceRegistryAndReadiness.test.js`). Verified `G-SD1` (`SalesOrderDocumentCreator.js:69`) and `G-SD3` (`customerInvoice.handler.js:143,183`) were already fixed in the codebase.
 - **EGM L6 archive superseded plans (`2026-12-17 10:48 IST`) — PASS:** Moved superseded `docs/audits/phase1-db-authority-migration-readiness.md` to `docs/archive/phase1-db-authority-migration-readiness.md` with a superseded banner pointing to `ADR-0005` / `sign-in-and-roles.md`, and marked `L6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Low: 0 open / 6 closed`, `Medium: 0 open / 12 closed`).
 - **EGM Step 4 policy & retention (`M1`, `M3`, `M11`, `L3`, `2026-12-17 10:45 IST`) — PASS:** Owner confirmed all 4 decisions: implemented 1-year purge at full sync for `UserLockNotification`, `UserPasswordNotification`, and finalized `NotificationAudit` in `srv/authorization/userRoleSync.js` + `ADR-0002` + `userRoleSync.test.js` (`M1`); documented 80% disk alert + 1 GB `db.sqlite` review threshold in `ADR-0002` (`M3`); documented AI PII masking policy (`AI_SAP_MASK_PII=true`, `redactExternalText`, summary fields only) in `ARCHITECTURE.md` §7 (`L3`); amended `AGENTS.md` to align with `ADR-0005` (self-hosted `.env` primary, BTP frozen) and marked `ADR-0008` Accepted (`M11`). Marked `M1`, `M3`, `M11`, `L3` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 0 open / 12 closed`, `Low: 1 open / 5 closed`).
 - **EGM Step 4 cleanup (`M10`, `L4`, `L5`, `2026-12-17 10:40 IST`) — PASS:** Redacted remaining SAP client (`<SAP_CLIENT>`) and sample doc/partner/material numbers in `egm-reviews/` (`L4`), marked `LTAP` year parity as `accepted risk` (`L5`), and updated `egm-reviews/goldfish_review_report.md` counts, `Doc 3 #9` (`b4d0c87d`), `:145` line ref, and consolidated tracker link (`M10`); marked `M10`, `L4`, `L5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 3 open / 9 closed`, `Low: 2 open / 4 closed`).
@@ -353,6 +354,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:58 IST — Dead-code cleanup & Stage 3 P1 (`G-SD1`/`G-SD3`) verification — PASS
+
+- **REQUEST / SCOPE:** Execute user-approved Phase 1 dead-code cleanup and verify Stage 3 P1 gaps (`G-SD1`, `G-SD3`). No SAP calls.
+- **DELETED / CHANGED:**
+  - Deleted `app/fiori-app/webapp/service/BarcodeScanService.js` and `test/unit/wm/barcodeScanService.test.js` (0 active UI5 callers).
+  - Removed dead `releaseCreditDelivery` + `CREDIT_BLOCK_SERVICE_PATH` from `srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryAdapter.js` and `OutboundDeliveryBilling.js`.
+  - Removed unused `@cap-js/cds-test` from `package.json`.
+  - Deleted duplicate `srv/pm/maintenance-notification/maintenance-service.cds` & `maintenance-service.js` and updated `srv/service.cds`, `srv/auth/permissions.json`, `srv/auth/authorization/capEnforcer.js`, `srv/authorization/seed/saps4hana.authorization-{Resource,RightResource}.csv`, `test/unit/auth/permissionsMatchCds.test.js`, `test/unit/common/roleDefinitions.test.js`, and `test/unit/auth/authorization/sapServiceRegistryAndReadiness.test.js`.
+  - Confirmed `G-SD1` (`SalesOrderDocumentCreator.js:69`) and `G-SD3` (`customerInvoice.handler.js:143,183`) were already fixed.
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/permissionsMatchCds.test.js`, `test/unit/common/roleDefinitions.test.js`, `test/unit/auth/authorization/sapServiceRegistryAndReadiness.test.js`.
+- **EXECUTED:** `npx cds compile srv/ --to sql`, `npm run lint` (0 errors), `npm --prefix app/fiori-app run lint` (0 findings), `npm run scan:secrets` (0 secrets), `git diff --check` (clean), and `TZ=UTC npx jest --runInBand --silent --testPathIgnorePatterns='claude'` (see validation run below).
 
 ### 2026-12-17 10:48 IST — EGM L6: Archive superseded plan — PASS
 

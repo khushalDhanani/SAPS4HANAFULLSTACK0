@@ -121,8 +121,7 @@ const SERVICE_ORG_DIMENSIONS = Object.freeze({
   QuarantineLabelService: Object.freeze(['PLANT']),
   MibLabelService: Object.freeze(['WAREHOUSE']),
   MaintenanceOrderService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT']),
-  MaintenanceNotificationService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
-  MaintenanceService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE'])
+  MaintenanceNotificationService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE'])
 });
 
 const LOCATION_DIMENSIONS = Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'WAREHOUSE']);
@@ -146,8 +145,7 @@ const PLANT_SCOPED_SERVICES = new Set([
   'PackingInstructionService',
   'QuarantineLabelService',
   'MaintenanceOrderService',
-  'MaintenanceNotificationService',
-  'MaintenanceService'
+  'MaintenanceNotificationService'
 ]);
 
 const WAREHOUSE_SCOPED_SERVICES = new Set([
@@ -176,9 +174,6 @@ const SERVICE_DIMENSION_FIELD_OVERRIDES = Object.freeze({
     WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
   }),
   MaintenanceNotificationService: Object.freeze({
-    WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
-  }),
-  MaintenanceService: Object.freeze({
     WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
   })
 });
