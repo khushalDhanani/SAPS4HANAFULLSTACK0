@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Faster CI pipeline (`2026-12-17 17:56 IST`) — PARTIAL (passes locally; not yet run on GitHub), uncommitted:** Jest with coverage runs on 4 workers, the browser E2E and Docker image gates start together with `ci`, the duplicate a11y and monitoring steps are gone, and the wrong filename case that failed CI run `50049851842` is fixed. Deploy still waits for all three gates. Expected about 6.5 min instead of 15.5 (estimate).
 - **One database query at a time per connection (`2026-12-17 17:38 IST`) — PASS locally, uncommitted:** `srv/common/PostgresService.js` queues parallel queries itself, which ends the `pg` `client.query()` deprecation traced earlier today. Unit `312/312`, integration `38/38`, PostgreSQL `4/4`, SAP-free E2E `8/8` suites; no `pg` warning in their logs. `pg@9` itself is not tested.
 - **PostgreSQL suite (`2026-12-17 17:27 IST`) — PASS:** `npx jest test/postgres --runInBand` → `3/3` suites, `24/24` tests, on a throwaway PostgreSQL 18 container. No real database was used.
 - **SAP-free browser E2E (`2026-12-17 17:26 IST`) — PASS:** `npm run test:e2e:sap-free` → `8/8` suites, no skipped steps. The MM/SD/LE/WM/PM screen suites and the other SAP-connected suites were not run.
@@ -390,6 +391,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 17:56 IST — Faster CI pipeline — PARTIAL (GitHub run pending)
+
+- **REQUEST / REASON:** owner: "Apply steps 1-4" of the CI plan. Run `50046704124` took 15m 26s, of which Jest 512 s in one process.
+- **CHANGE:**
+  - `test/unit/admin/lockMonitorModules.test.js`: requires `LockNotifierStatus` / `LockAppContext` with the real filename case (failed on Linux only). A sweep of relative requires and mocks in `srv`, `test`, `tools` found no other case mismatch.
+  - `package.json` `test:coverage`: `--maxWorkers=4` instead of `--runInBand`; leaves out `test/performance`, which keeps its own serial CI step.
+  - `.github/workflows/ci.yml`: no `needs: ci` on `docker-image` and `browser-e2e-sap-free`; separate a11y and monitoring steps removed (both are in the coverage run). Job names, which the `MainBranch` ruleset requires, are unchanged.
+  - `docs/release-evidence-checklist.md`: test command updated.
+- **TEST DECISION:** TEST UPDATED — `test/unit/tools/e2eRunner.test.js` checks that the gates start in parallel, deploy needs all three, and the performance step stays.
+- **EXECUTED:** `npm run test:coverage -- --ci` twice → `356/356` suites, `4,592` passed, `13` skipped, coverage limits met, 63 s each (macOS); `npm run test:performance` 3/3; `npm run test:e2e:sap-free` 8/8; `npm run lint`, `scan:secrets`, `scan:dependencies`, `git diff --check` PASS. No SAP call made.
+- **NOT VERIFIED:** time, memory and stability on GitHub's runners; the filename fix on Linux.
+- **NOT DONE:** `v1-RoleRightFix` still starts two CI runs per commit while a PR is open (push and pull_request); left as the owner chose earlier.
+- **NEXT STEP:** commit and push, then compare the GitHub run with 15m 26s.
 
 ### 2026-12-17 17:38 IST — One database query at a time per connection — PASS (local)
 

@@ -37,8 +37,8 @@ describe('Admin lock monitor helpers (LockNotifierStatus & LockAppContext)', () 
         jest.doMock('../../../srv/admin/LockNotifierConfig', () => mockConfig);
         jest.doMock('../../../srv/admin/LockNotificationSender', () => mockSender);
 
-        statusMod = require('../../../srv/admin/lockNotifierStatus');
-        ctxMod = require('../../../srv/admin/lockAppContext');
+        statusMod = require('../../../srv/admin/LockNotifierStatus');
+        ctxMod = require('../../../srv/admin/LockAppContext');
     });
 
     afterEach(() => {

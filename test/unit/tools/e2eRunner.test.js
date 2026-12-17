@@ -64,6 +64,14 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(JSON.stringify(job)).not.toMatch(/secrets\.|S4_|ALLOW_LIVE_SAP/);
         expect(job.steps.map((s) => s.run)).toContain('npm run test:e2e:sap-free');
     });
+
+    it('starts the gates in parallel and deploys only after all of them', () => {
+        const gates = ['ci', 'docker-image', 'browser-e2e-sap-free'];
+        for (const gate of gates) expect(ci.jobs[gate].needs).toBeUndefined();
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(gates);
+        // test:coverage leaves the performance suite out, so its own step must stay
+        expect(ci.jobs.ci.steps.map((s) => s.run)).toContain('npm run test:performance');
+    });
 });
 
 describe('E2E failure evidence', () => {
