@@ -142,3 +142,5 @@ db.sqlite-*
 db.sqlite.*
 *.sqlite.bak*
 *.sqlite.old*
+# Age public-key recipients file created on sapserver
+backup-recipients.txt

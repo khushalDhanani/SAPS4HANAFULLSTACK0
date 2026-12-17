@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - main
+      - development
       - 'feature/**'
       - feature01
       - v1-RoleRightFix
   pull_request:
     branches:
       - main
+      - development
       - feature01
   workflow_dispatch:
     inputs:
@@ -293,3 +295,24 @@ jobs:
             test-results/e2e-evidence/
             test-results/cap-server.log
           if-no-files-found: warn
+
+  deploy-sapserver:
+    name: Auto-Deploy to sapserver (/opt/sap)
+    needs: [ci, docker-image, browser-e2e-sap-free]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: [self-hosted, linux, x64, sapserver]
+    environment: sapserver-production
+    concurrency:
+      group: deploy-sapserver
+      cancel-in-progress: false
+    timeout-minutes: 20
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v5
+
+      - name: Deploy tested commit to /opt/sap
+        env:
+          DEPLOY_DIR: /opt/sap
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+          TARGET_SHA: ${{ github.sha }}
+        run: "$GITHUB_WORKSPACE/tools/docker/deploy-sapserver.sh"

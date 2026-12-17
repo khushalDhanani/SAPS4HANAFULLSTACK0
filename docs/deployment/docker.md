@@ -308,3 +308,7 @@ Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](pos
    ```
 
 The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For future updates, run `sudo /opt/sap/backup.sh` before rebuilding and keep backups until normal use is verified.
+
+### Automated CI/CD deployment (`deploy-sapserver`)
+
+Pushes to `development` and `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). When a push to `main` passes all three gates, the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).

@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Automated CI/CD deployment pipeline to `sapserver` (`2026-12-17 14:43 IST`) — PARTIAL (pipeline & runner active; live `main` push & `loginctl enable-linger` pending):** Added `development` CI trigger and `deploy-sapserver` job (`needs: [ci, docker-image, browser-e2e-sap-free]`, `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`, `environment: sapserver-production`) in `.github/workflows/ci.yml`, created `tools/docker/deploy-sapserver.sh` (with clean-tree check, healthy-image `:before-update` tagging, `/health/ready` polling before proxy recreate, Caddy validation, and automatic Git + image rollback), ignored `backup-recipients.txt` in `.gitignore`, documented in `docs/deployment/docker.md`, and registered `sapserver` self-hosted runner (`~/actions-runner`, `actions-runner.service` `active (running)` + `online` on GitHub). `bash -n`, `npm run lint`, `dockerConfig.test.js` (`29/29`), `e2eRunner.test.js` (`10/10`), and `git diff --check` PASS.
 - **Dead-code removal across `srv/`, `app/`, and `scripts/config` (`2026-12-17 14:16 IST`) — PASS (3 area commits on `v1-RoleRightFix`, unpushed; baseline preserved):**
   - `srv/` (`de9adc50`): removed unused `cds` import in `salesInquiry.handler.js:1` and dead `SD_VALUE_HELP_ENTITIES` + export in `valueHelp.config.js:7,80`.
   - `app/` (`2c5fd20c`): deleted unreferenced `AetherLogoForSAP.svg`; removed unused `Device` (`Component.js`), `MessageToast` (`SapLogsLogic.js`), `onNavigateToCreateMaintNotif` (`Dashboard.controller.js`), `onNavigateToSapLogs` (`AdminLogsSection.js`), `_openMaterialValueHelp` (`ValueHelpService.js`), `oModel` (`MaintenanceOrderDetail.controller.js`), `snap` (`MibBarcodeLayout.js`), 3 unused `eslint-disable` directives (`HandlingUnitLabelActions.js`, `HandlingUnitLabelReader.js`), 43 unused i18n keys, and earlier shadowed duplicate i18n keys (`i18n.properties` `651,652,1558,1623`; `i18n_en.properties` `1552,1617`).
@@ -370,6 +371,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 14:43 IST — Automated CI/CD deployment pipeline (`development` → `main` → `sapserver`) — PARTIAL
+
+- **REQUEST / SCOPE:** Configured CI/CD so pushes/PRs to `development` and `main` run all CI gates, and pushes to `main` that pass `ci`, `docker-image`, and `browser-e2e-sap-free` auto-deploy to `sapserver` (`/opt/sap`):
+  - Added `tools/docker/deploy-sapserver.sh` (clean tracked-tree check, healthy-image `:before-update` tagging, `git merge --ff-only "$TARGET_SHA"`, `backend` rebuild, 60s `/health/ready` check before `proxy` recreate, Caddyfile validation, HTTPS `/health` `404` check, image prune `>168h`, and automatic Git + container rollback on failure).
+  - Updated `.github/workflows/ci.yml` (`development` in `on.push`/`on.pull_request`, `deploy-sapserver` job on `refs/heads/main` with `environment: sapserver-production`).
+  - Added `backup-recipients.txt` to `.gitignore` and documented `deploy-sapserver` in `docs/deployment/docker.md`.
+  - Installed and started GitHub Actions self-hosted runner on `sapserver` (`~/actions-runner`, `actions-runner.service`, label `sapserver`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js` and `test/unit/tools/e2eRunner.test.js` + `bash -n`.
+- **EXECUTED:** `bash -n tools/docker/deploy-sapserver.sh` PASS; `npm run lint` PASS; `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/unit/tools/e2eRunner.test.js` (`39/39`) PASS; `git diff --check` PASS; `actions-runner.service` `active (running)` (`√ Connected to GitHub`).
+- **NEXT STEPS:** On `sapserver`, run `sudo loginctl enable-linger cis` (so the runner survives SSH logout/reboot); commit and push `v1-RoleRightFix`, then merge `v1-RoleRightFix` → `development` → `main` to verify the first live `deploy-sapserver` run.
 
 ### 2026-12-17 14:16 IST — Dead-code removal (`srv/`, `app/`, `scripts/config`) — PASS
 
