@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Repository file-placement standard in `AGENTS.md` (`2026-12-17 13:50 IST`) — PASS:** Added Section 4 (`Repository file-placement standard (no ad-hoc root files)`) to `AGENTS.md` so all agents place new docs, specs, audits, ABAP docs, SAP metadata workbooks, EGM reviews, tools, tests, and scratch files in their standard directories instead of creating files at the repository root.
 - **Project root reorganization (`2026-12-17 13:48 IST`) — PASS (`28` tracked root files retained; `4` moved into `docs/`):** Moved `SAP_SYSLOG_DISCOVERY.md` → `docs/abap/SAP_SYSLOG_DISCOVERY.md`, `SCAN_REPORT.md` → `docs/audits/SCAN_REPORT.md`, `STANDARD.md` → `docs/architecture/STANDARD.md`, and `creatable-services.xlsx` → `docs/sap-metadata-reference/creatable-services.xlsx` via `git mv`; removed untracked `_noderfc.log` and `dev_rfc.log`; kept `backup.sh` and `healthcheck.sh` at root (both verified in `sapserver` `crontab -l`); updated `.gitignore`, `AGENTS.md`, `README.md`, `tools/build-creatable-xlsx.py`, `PmValueHelp.js`, `tools/archive/syslog-investigations/README.md`, `docs/creatable-services-classification.md`, `docs/creatable_services_report.md`, `SAP_INTEGRATION_TARGET_ARCHITECTURE.md`, and `ARCHITECTURAL_GAP_REGISTER.md`. `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm --prefix app/fiori-app run build`, `py_compile`, `git diff --check`, `dockerConfig.test.js` (`29/29`), and `e2eCoverageMatrix.test.js` (`8/8`) PASS; `scanSecrets.test.js` (`23/24`) hit only the pre-existing `.env.example:55` local-env placeholder match.
 - **Fix container `NODE_EXTRA_CA_CERTS` override in Compose (`2026-12-17 13:36 IST`) — PARTIAL (local Docker healthy, browser SAP sign-in retry pending):** Local `.env` set `NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem` (a macOS host path), overriding `docker-compose.yml` and causing `DEPTH_ZERO_SELF_SIGNED_CERT` inside `saps4hana-backend`. Pinned `NODE_EXTRA_CA_CERTS=/run/certs/ca-bundle.pem` in `docker-compose.yml` and `docker-compose.dev.yml` (matching `compose.yaml` and `./certs:/run/certs:ro`), recreated `saps4hana-backend`, and verified `/run/certs/ca-bundle.pem` (1,233 bytes) and `/health/ready` `{"status":"UP"}`. `test/unit/tools/dockerConfig.test.js` (`29/29`), `npm run lint`, and `git diff --check` PASS.
 - **Deep-dive SQLite audit & remaining doc alignment (`2026-12-17 13:25 IST`) — PASS (`npm ci` + `dockerConfig` & `test/postgres/` 4/4 suites, 53/53 tests PASS):** Deep-dive audit at `497a1662` confirmed `package.json`, `srv/`, `db/`, `Dockerfile`, `docker-compose.yml`, `compose.yaml`, `.github/workflows/ci.yml`, raw `.run()` SQL, and `test/e2e/support/` are 100% SQLite-free; updated `SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md:42` and `goods-receipt-database-cleanup-plan.md:14-15`. `npm ci`, `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/postgres/` (4/4 suites, 53/53 tests), `npm run lint`, `git diff --check`, and deep `git grep` allowlist verification all PASS. Remaining operational items: stop `PID 1077` holding local `data/db.sqlite*`, and run `backup.sh` + restore drill on `sapserver`.
@@ -363,6 +364,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 13:50 IST — Add repository file-placement standard to `AGENTS.md` — PASS
+
+- **REQUEST / SCOPE:** Added Section 4 (`Repository file-placement standard (no ad-hoc root files)`) to `AGENTS.md` defining the reserved root files and mandatory target directories (`docs/architecture/`, `docs/decisions/`, `docs/audits/`, `docs/abap/`, `docs/deployment/`, `docs/runbooks/`, `docs/sap-metadata-reference/`, `docs/archive/`, `egm-reviews/`, `tools/`, `test/`) for all agents (`GEMINI.md`, `.cursor/rules/project.mdc`, Claude, Codex).
+- **TEST DECISION:** TEST NOT POSSIBLE (documentation rule change only; verified via `git diff --check`).
+- **EXECUTED:** `git diff --check` PASS.
+- **NEXT STEPS:** None.
 
 ### 2026-12-17 13:48 IST — Project root reorganization — PASS
 

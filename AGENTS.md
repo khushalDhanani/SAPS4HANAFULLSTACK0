@@ -106,6 +106,27 @@ Keep responsibilities separated according to this repository structure:
 - Use adapters to translate between CAP domain models and S/4 OData payloads.
 - Keep modules independently testable through explicit interfaces and dependency injection where appropriate.
 
+### 4. Repository file-placement standard (no ad-hoc root files)
+
+Never create new documents, reports, specs, spreadsheets, logs, or ad-hoc scripts in the repository root or arbitrary folders. Place every new or moved file strictly in its standard location:
+
+| File / Artifact Type | Standard Directory | Notes |
+| --- | --- | --- |
+| Root entrypoints & config | `/` (repository root) | **Reserved only** for `package.json`, `server.js`, `Dockerfile*`, `docker-compose*.yml`, `compose*.yaml`, `.env*.example`, `backup.sh`, `healthcheck.sh`, `AGENTS.md`, `GEMINI.md`, `README.md`, `WORKSTATUS.md`, `mta.yaml`, `xs-security.json`, and root linter/test/git/MCP dotfiles |
+| Architecture standards & specs | `docs/architecture/` | Transformation docs under `docs/architecture/transformation/` |
+| ADRs & cleanup plans | `docs/decisions/` | Numbered `ADR-XXXX-*.md` or dated decision plans |
+| Audits & scan reports | `docs/audits/` | Security audits, RBAC audits, codebase scan reports |
+| ABAP specs & SAP discovery | `docs/abap/` | ABAP handovers, syslog discovery, system metadata |
+| Deployment & runbooks | `docs/deployment/`, `docs/runbooks/` | Docker/PostgreSQL/server checklists and rollback runbooks |
+| SAP metadata & workbooks | `docs/sap-metadata-reference/` | Including `creatable-services.xlsx` |
+| Superseded / historical docs | `docs/archive/` | Never delete history; move with a superseded banner |
+| EGM review reports | `egm-reviews/<topic>/` | Goldfish & Elephant review outputs |
+| Scripts & operational tools | `tools/<domain>/` | Archived one-off scripts under `tools/archive/` |
+| Automated tests | `test/unit/<module>/`, `test/integration/`, `test/postgres/`, `test/e2e/` | Playwright `*.e2e.js` only under `test/e2e/`; Jest elsewhere |
+| Scratch files & runtime logs | Outside the repo (`/tmp` or agent scratch dir) | Never commit `*.log`, `*.sqlite*`, or temporary outputs |
+
+If a new root file or top-level directory is genuinely required, ask the user before creating it.
+
 ## Agent skills and MCP servers
 
 - `AGENTS.md` is the repository-wide source of project rules. IDE-specific instruction entry points must stay as short pointers to this file rather than copied rule sets.
