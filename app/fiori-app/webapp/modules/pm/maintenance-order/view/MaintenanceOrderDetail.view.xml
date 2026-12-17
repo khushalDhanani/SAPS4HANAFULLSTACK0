@@ -1,0 +1,419 @@
+<mvc:View
+    controllerName="saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns:core="sap.ui.core"
+    xmlns:uxap="sap.uxap"
+    xmlns:f="sap.ui.layout.form"
+    class="sapUiSizeCompact">
+
+    <uxap:ObjectPageLayout
+        id="pmOrderObjectPage"
+        enableLazyLoading="false"
+        showTitleInHeaderContent="false"
+        showEditHeaderButton="false"
+        headerContentPinnable="true"
+        useIconTabBar="false"
+        busy="{pmOrderDetail>/busy}"
+        busyIndicatorDelay="0"
+        class="sapUiSizeCompact">
+
+        <uxap:headerTitle>
+            <uxap:ObjectPageDynamicHeaderTitle id="pmOrderHeaderTitle">
+                <uxap:breadcrumbs>
+                    <Breadcrumbs id="pmOrderBreadcrumbs" currentLocationText="{pmOrderDetail>/order/maintenanceOrder}">
+                        <Link text="{i18n>maintOrderUiMaintenanceOrders}" press=".onNavBack" />
+                    </Breadcrumbs>
+                </uxap:breadcrumbs>
+
+                <uxap:heading>
+                    <HBox alignItems="Center" wrap="Wrap">
+                        <Title
+                            id="pmOrderDetailTitle"
+                            text="{= ${pmOrderDetail>/order/maintenanceOrder} ? ('Maintenance Order ' + ${pmOrderDetail>/order/maintenanceOrder}) : 'Maintenance Order' }"
+                            class="sapUiTinyMarginEnd" />
+                        <ObjectStatus
+                            id="pmOrderDetailStatus"
+                            text="{= ${pmOrderDetail>/order/statusLabel} || ${pmOrderDetail>/order/systemStatusText} }"
+                            tooltip="{pmOrderDetail>/order/statusTooltip}"
+                            state="{= ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') !== -1 || ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') !== -1 ? 'Success' : (${pmOrderDetail>/order/systemStatusText}.indexOf('REL') !== -1 ? 'Information' : 'None') }"
+                            visible="{= !!(${pmOrderDetail>/order/statusLabel} || ${pmOrderDetail>/order/systemStatusText}) }" />
+                    </HBox>
+                </uxap:heading>
+
+                <uxap:snappedContent>
+                    <Text text="{pmOrderDetail>/order/maintenanceOrderDesc}" />
+                </uxap:snappedContent>
+
+                <uxap:expandedContent>
+                    <Text text="{pmOrderDetail>/order/maintenanceOrderDesc}" />
+                </uxap:expandedContent>
+
+                <uxap:actions>
+                    <Button
+                        id="pmOrderReleaseBtn"
+                        text="{i18n>maintOrderUiRelease}"
+                        icon="sap-icon://begin"
+                        type="Emphasized"
+                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('REL') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onReleaseOrder" />
+                    <Button
+                        id="pmOrderScheduleBtn"
+                        text="{i18n>maintOrderUiSchedule}"
+                        icon="sap-icon://calendar"
+                        type="Default"
+                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onScheduleOrder" />
+                    <Button
+                        id="pmOrderTecoBtn"
+                        text="{i18n>maintOrderUiTECO}"
+                        icon="sap-icon://complete"
+                        type="Accept"
+                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onTecoOrder" />
+                    <Button
+                        id="pmOrderCostCenterBtn"
+                        text="{i18n>maintOrderUiSetCostCenter}"
+                        icon="sap-icon://customer-financial-fact-sheet"
+                        type="Default"
+                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; !${pmOrderDetail>/order/costCenter} &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        enabled="{= !${pmOrderDetail>/busy} }"
+                        press=".onOpenCostCenterDialog" />
+                    <Button
+                        id="pmOrderDetailBackBtn"
+                        text="{i18n>maintOrderUiBackToOrders}"
+                        type="Transparent"
+                        press=".onNavBack" />
+                    <Button
+                        id="pmOrderDetailRefreshBtn"
+                        icon="sap-icon://refresh"
+                        tooltip="{i18n>maintOrderUiRefresh}"
+                        type="Transparent"
+                        press=".onRefresh" />
+                </uxap:actions>
+            </uxap:ObjectPageDynamicHeaderTitle>
+        </uxap:headerTitle>
+
+        <uxap:headerContent>
+            <FlexBox wrap="Wrap" fitContainer="true" alignItems="Start">
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="{i18n>maintOrderUiOrderType}" class="sapUiTinyMarginBottom" />
+                    <ObjectStatus text="{= ${pmOrderDetail>/order/maintenanceOrderTypeName} ? (${pmOrderDetail>/order/maintenanceOrderType} + ' — ' + ${pmOrderDetail>/order/maintenanceOrderTypeName}) : ${pmOrderDetail>/order/maintenanceOrderType} }" />
+                </VBox>
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="{i18n>maintOrderUiPlanningPlant}" class="sapUiTinyMarginBottom" />
+                    <Text text="{= ${pmOrderDetail>/order/plantName} ? (${pmOrderDetail>/order/maintenancePlanningPlant} + ' — ' + ${pmOrderDetail>/order/plantName}) : ${pmOrderDetail>/order/maintenancePlanningPlant} }" />
+                </VBox>
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="{i18n>maintOrderUiMainWorkCenter}" class="sapUiTinyMarginBottom" />
+                    <Text text="{pmOrderDetail>/order/mainWorkCenter}" />
+                </VBox>
+                <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                    <Label text="{i18n>maintOrderUiPriority}" class="sapUiTinyMarginBottom" />
+                    <ObjectStatus text="{pmOrderDetail>/order/maintPriority}" state="{= ${pmOrderDetail>/order/maintPriority} === '1' ? 'Error' : (${pmOrderDetail>/order/maintPriority} === '2' ? 'Warning' : 'None') }" />
+                </VBox>
+                <VBox class="sapUiSmallMarginBottom">
+                    <Label text="{i18n>maintOrderUiCreatedBy}" class="sapUiTinyMarginBottom" />
+                    <Text text="{pmOrderDetail>/order/createdByUser}" />
+                </VBox>
+            </FlexBox>
+        </uxap:headerContent>
+
+        <uxap:sections>
+            <uxap:ObjectPageSection id="pmOrderGeneralSection" title="{i18n>maintOrderUiGeneralInformation}" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderGeneralSubSection">
+                        <uxap:blocks>
+                            <VBox width="100%">
+                                <MessageStrip
+                                    id="pmOrderDetailErrorStrip"
+                                    text="{pmOrderDetail>/errorText}"
+                                    type="Error"
+                                    showIcon="true"
+                                    visible="{= !!${pmOrderDetail>/errorText} }"
+                                    class="sapUiSmallMarginBottom" />
+
+                                <f:Form editable="false">
+                                    <f:layout>
+                                        <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
+                                    </f:layout>
+                                    <f:formContainers>
+                                        <f:FormContainer title="{i18n>maintOrderUiOrderHeader}">
+                                            <f:formElements>
+                                                <f:FormElement label="Order Number">
+                                                    <f:fields><Text text="{pmOrderDetail>/order/maintenanceOrder}" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Description">
+                                                    <f:fields><Text text="{pmOrderDetail>/order/maintenanceOrderDesc}" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Notification (IW21)">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintenanceNotification} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Maintenance Plan">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintenancePlan} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                            </f:formElements>
+                                        </f:FormContainer>
+
+                                        <f:FormContainer title="{i18n>maintOrderUiTechnicalObjectDates}">
+                                            <f:formElements>
+                                                <f:FormElement label="Equipment">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/equipment} ? (${pmOrderDetail>/order/equipmentName} ? ${pmOrderDetail>/order/equipment} + ' — ' + ${pmOrderDetail>/order/equipmentName} : ${pmOrderDetail>/order/equipment}) : '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Functional Location">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/functionalLocationLabel} || ${pmOrderDetail>/order/functionalLocation} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Basic Start Date">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicStartDate} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Basic End Date">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicEndDate} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                            </f:formElements>
+                                        </f:FormContainer>
+
+                                        <f:FormContainer title="{i18n>maintOrderUiOrganizationControlling}">
+                                            <f:formElements>
+                                                <f:FormElement label="Maintenance Plant">
+                                                    <f:fields><Text text="{pmOrderDetail>/order/maintenancePlant}" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Cost Center">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/costCenter} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="Controlling Area">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/controllingArea} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                                <f:FormElement label="User Status">
+                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/userStatusText} || '—' }" /></f:fields>
+                                                </f:FormElement>
+                                            </f:formElements>
+                                        </f:FormContainer>
+                                    </f:formContainers>
+                                </f:Form>
+                            </VBox>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+
+            <uxap:ObjectPageSection id="pmOrderOperationsSection" title="Operations ({= (${pmOrderDetail>/order/operations} || []).length })" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderOperationsSubSection">
+                        <uxap:blocks>
+                            <Table
+                                id="pmOrderOperationsTable"
+                                items="{pmOrderDetail>/order/operations}"
+                                noDataText="{i18n>maintOrderUiNoOperationsMaintainedForThisOrder}">
+                                <headerToolbar>
+                                    <OverflowToolbar>
+                                        <Title text="{i18n>maintOrderUiOperations}" level="H5" />
+                                        <ToolbarSpacer />
+                                        <Button
+                                            id="pmAddOperationBtn"
+                                            text="{i18n>maintOrderUiAddOperation}"
+                                            icon="sap-icon://add"
+                                            type="Emphasized"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            press=".onOpenAddOperation" />
+                                    </OverflowToolbar>
+                                </headerToolbar>
+                                <columns>
+                                    <Column width="6rem"><Text text="{i18n>maintOrderUiOperation}" /></Column>
+                                    <Column width="6rem"><Text text="{i18n>maintOrderUiCtrlKey}" /></Column>
+                                    <Column width="7rem"><Text text="{i18n>maintOrderUiWorkCenter}" /></Column>
+                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiPlant}" /></Column>
+                                    <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiDuration}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiActualWork}" /></Column>
+                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiStatus}" /></Column>
+                                    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiPurchaseReq}" /></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem>
+                                        <cells>
+                                            <ObjectIdentifier title="{pmOrderDetail>operation}" text="{pmOrderDetail>subOperation}" />
+                                            <Text text="{pmOrderDetail>controlKey}" />
+                                            <Text text="{pmOrderDetail>workCenter}" />
+                                            <Text text="{pmOrderDetail>plant}" />
+                                            <Text text="{pmOrderDetail>description}" />
+                                            <Text text="{pmOrderDetail>duration}" />
+                                            <Text text="{pmOrderDetail>actualWork}" />
+                                            <ObjectStatus text="{pmOrderDetail>status}" state="{= ${pmOrderDetail>status}.indexOf('TECO') !== -1 ? 'Success' : 'None' }" />
+                                            <Text text="{pmOrderDetail>purchaseRequisition}" />
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+
+            <uxap:ObjectPageSection id="pmOrderComponentsSection" title="Components ({= (${pmOrderDetail>/order/components} || []).length })" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderComponentsSubSection">
+                        <uxap:blocks>
+                            <Table
+                                id="pmOrderComponentsTable"
+                                items="{pmOrderDetail>/order/components}"
+                                noDataText="{i18n>maintOrderUiNoComponentsAssignedToThisOrder}">
+                                <headerToolbar>
+                                    <OverflowToolbar>
+                                        <Title text="{i18n>maintOrderUiComponents}" level="H5" />
+                                        <ToolbarSpacer />
+                                        <Button
+                                            id="pmAddComponentBtn"
+                                            text="{i18n>maintOrderUiAddComponent}"
+                                            icon="sap-icon://add"
+                                            type="Emphasized"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            press=".onOpenAddComponent" />
+                                    </OverflowToolbar>
+                                </headerToolbar>
+                                <columns>
+                                    <Column width="6rem"><Text text="{i18n>maintOrderUiOperation}" /></Column>
+                                    <Column width="5rem"><Text text="{i18n>maintOrderUiItem}" /></Column>
+                                    <Column width="9rem"><Text text="{i18n>maintOrderUiMaterial}" /></Column>
+                                    <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
+                                    <Column width="7rem"><Text text="{i18n>maintOrderUiReqQty}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiWithdrawn}" /></Column>
+                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiPlant}" /></Column>
+                                    <Column width="5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiSLoc}" /></Column>
+                                    <Column width="4rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiCat}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiReservation}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiPrice}" /></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem>
+                                        <cells>
+                                            <Text text="{pmOrderDetail>operation}" />
+                                            <Text text="{pmOrderDetail>component}" />
+                                            <Text text="{pmOrderDetail>product}" />
+                                            <Text text="{pmOrderDetail>description}" />
+                                            <Text text="{pmOrderDetail>requiredQuantity}" />
+                                            <Text text="{pmOrderDetail>withdrawnQuantity}" />
+                                            <Text text="{pmOrderDetail>plant}" />
+                                            <Text text="{pmOrderDetail>storageLocation}" />
+                                            <Text text="{pmOrderDetail>itemCategory}" />
+                                            <Text text="{pmOrderDetail>reservation}" />
+                                            <Text text="{pmOrderDetail>price}" />
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+
+            <uxap:ObjectPageSection id="pmOrderDrawingsSection" title="Supplier Drawings &amp; Tags ({= (${pmOrderDetail>/drawings} || []).length })" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderDrawingsSubSection">
+                        <uxap:blocks>
+                            <Table
+                                id="pmOrderDrawingsTable"
+                                items="{pmOrderDetail>/drawings}"
+                                noDataText="{i18n>maintOrderUiNoSupplierDrawingsUploadedForThis}">
+                                <headerToolbar>
+                                    <OverflowToolbar>
+                                        <Title text="{i18n>maintOrderUiSupplierDrawingsTagNumbers}" level="H5" />
+                                        <ToolbarSpacer />
+                                        <Input
+                                            id="pmDrawingTagFilter"
+                                            width="11rem"
+                                            value="{pmOrderDetail>/drawingFilters/tagNumber}"
+                                            placeholder="{i18n>maintOrderUiFilterByTagNumber}"
+                                            change=".onFilterDrawings" />
+                                        <SearchField
+                                            id="pmDrawingSearch"
+                                            width="14rem"
+                                            value="{pmOrderDetail>/drawingFilters/searchQuery}"
+                                            placeholder="{i18n>maintOrderUiSearchDocSupplier}"
+                                            search=".onFilterDrawings" />
+                                        <Button
+                                            id="pmUploadDrawingBtn"
+                                            text="{i18n>maintOrderUiUploadDrawing}"
+                                            icon="sap-icon://upload"
+                                            type="Emphasized"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            press=".onOpenUploadDrawing" />
+                                    </OverflowToolbar>
+                                </headerToolbar>
+                                <columns>
+                                    <Column><Text text="{i18n>maintOrderUiDocumentRev}" /></Column>
+                                    <Column width="9rem"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
+                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiSupplier}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiFile}" /></Column>
+                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiStatus}" /></Column>
+                                    <Column width="12rem"><Text text="{i18n>maintOrderUiActions}" /></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem>
+                                        <cells>
+                                            <ObjectIdentifier title="{pmOrderDetail>documentNumber} (Rev {pmOrderDetail>revision})" text="{pmOrderDetail>description}" />
+                                            <ObjectIdentifier title="{pmOrderDetail>tagNumber}" text="{pmOrderDetail>equipment}" />
+                                            <Text text="{pmOrderDetail>supplier}" />
+                                            <ObjectIdentifier title="{pmOrderDetail>fileName}" text="{pmOrderDetail>uploadedBy}" />
+                                            <ObjectStatus
+                                                text="{pmOrderDetail>status}"
+                                                tooltip="{pmOrderDetail>reviewComment}"
+                                                state="{= ${pmOrderDetail>status} === 'APPROVED' ? 'Success' : (${pmOrderDetail>status} === 'REJECTED' ? 'Error' : 'Warning') }" />
+                                            <HBox wrap="Wrap">
+                                                <Button icon="sap-icon://show" tooltip="{i18n>maintOrderUiPreview}" type="Transparent" press=".onPreviewDrawing" />
+                                                <Button icon="sap-icon://download" tooltip="{i18n>maintOrderUiDownload}" type="Transparent" press=".onDownloadDrawing" />
+                                                <Button
+                                                    icon="sap-icon://accept"
+                                                    tooltip="{i18n>maintOrderUiApprove}"
+                                                    type="Transparent"
+                                                    visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
+                                                    press=".onApproveDrawing" />
+                                                <Button
+                                                    icon="sap-icon://decline"
+                                                    tooltip="{i18n>maintOrderUiReject}"
+                                                    type="Transparent"
+                                                    visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
+                                                    press=".onRejectDrawing" />
+                                                <Button icon="sap-icon://history" tooltip="{i18n>maintOrderUiAuditHistory}" type="Transparent" press=".onOpenDrawingAudit" />
+                                            </HBox>
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+
+            <uxap:ObjectPageSection id="pmOrderPartnersSection" title="Partners ({= (${pmOrderDetail>/order/partners} || []).length })" titleUppercase="false">
+                <uxap:subSections>
+                    <uxap:ObjectPageSubSection id="pmOrderPartnersSubSection">
+                        <uxap:blocks>
+                            <Table
+                                id="pmOrderPartnersTable"
+                                items="{pmOrderDetail>/order/partners}"
+                                noDataText="{i18n>maintOrderUiNoPartnersAssignedToThisOrder}">
+                                <columns>
+                                    <Column width="10rem"><Text text="{i18n>maintOrderUiPartnerFunction}" /></Column>
+                                    <Column width="12rem"><Text text="{i18n>maintOrderUiPartner}" /></Column>
+                                    <Column><Text text="{i18n>maintOrderUiName}" /></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem>
+                                        <cells>
+                                            <Text text="{pmOrderDetail>partnerFunction}" />
+                                            <Text text="{pmOrderDetail>partner}" />
+                                            <Text text="{pmOrderDetail>name}" />
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </uxap:blocks>
+                    </uxap:ObjectPageSubSection>
+                </uxap:subSections>
+            </uxap:ObjectPageSection>
+        </uxap:sections>
+    </uxap:ObjectPageLayout>
+</mvc:View>

@@ -96,8 +96,14 @@
                         if (!sMsg) {
                             sMsg = (oErr && oErr.error && oErr.error.message) || (oErr && oErr.message) || JSON.stringify(oErr);
                         }
-                        MessageBox.error(that.blockSubmitIfNotConfirmed(oModel, sMsg) || that.getText("msgCreateReturnFailed", [sMsg]), {
-                            title: that.getText("titleCreateReturnFailed") || "Create Customer Return Failed",
+                        var sBlocked = that.blockSubmitIfNotConfirmed(oModel, sMsg);
+                        var sAuthMsg = !sBlocked && that.isSapForbiddenError && that.isSapForbiddenError(oErr)
+                            ? that.formatAuthorizationError(oErr)
+                            : "";
+                        MessageBox.error(sBlocked || sAuthMsg || that.getText("msgCreateReturnFailed", [sMsg]), {
+                            title: (that.isSapForbiddenError && that.isSapForbiddenError(oErr))
+                                ? that.getText("poErrTitleSapAuthDenied", null, "Authorization Denied in SAP S/4HANA")
+                                : (that.getText("titleCreateReturnFailed") || "Create Customer Return Failed"),
                             details: (oErr && oErr.originalError && oErr.originalError.message) || (oErr && oErr.stack) || ""
                         });
                     });

@@ -5,7 +5,7 @@
  * result with the session; a failed check stores "none allowed" (fail closed) and does not block the sign-in.
  */
 
-const { AuthServiceHandler, authAdapter, resetAuthEnv } = require('./authServiceHelper');
+const { AuthServiceHandler, authAdapter, resetAuthEnv, FIXTURE_SAP_ROLES, capabilityReaderFor } = require('./authServiceHelper');
 const sapSessionStore = require('../../../srv/auth/sapSessionStore');
 
 describe('Unit: AuthService - PM notification types checked at sign-in', () => {
@@ -18,6 +18,7 @@ describe('Unit: AuthService - PM notification types checked at sign-in', () => {
 
     beforeEach(() => {
         service = new AuthServiceHandler();
+        service._capabilityReader = capabilityReaderFor(FIXTURE_SAP_ROLES);
         resetAuthEnv();
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
@@ -33,7 +34,7 @@ describe('Unit: AuthService - PM notification types checked at sign-in', () => {
     });
 
     test('a MaintenanceUser gets the types SAP allows', async () => {
-        sapRoles('Z_PM_L2_MECH');
+        sapRoles('Z_FX_PM');
         service._fetchNotificationTypes = jest.fn().mockResolvedValue(['BD', 'PD']);
 
         expect((await login('PMUSER')).authenticated).toBe(true);
@@ -42,7 +43,7 @@ describe('Unit: AuthService - PM notification types checked at sign-in', () => {
     });
 
     test('a failed check still signs the user in, with no type allowed, and logs a warning', async () => {
-        sapRoles('Z_PM_L2_MECH');
+        sapRoles('Z_FX_PM');
         service._fetchNotificationTypes = jest.fn().mockRejectedValue(new Error('RFC_COMMUNICATION_FAILURE'));
         const LOG = require('../../../srv/common/logger')('auth');
         const warn = jest.spyOn(LOG, 'warn').mockImplementation(() => {});
@@ -53,13 +54,13 @@ describe('Unit: AuthService - PM notification types checked at sign-in', () => {
     });
 
     test('no check for a user without MaintenanceUser, nor for Admin', async () => {
-        sapRoles('Z_SALES_GROUP_L1');
+        sapRoles('Z_FX_SALES');
         service._fetchNotificationTypes = jest.fn();
         await login('SALESUSER');
         expect(createSession).toHaveBeenLastCalledWith(expect.objectContaining({ pmNotificationTypes: null }));
 
         process.env.APP_ADMIN_USERS = 'boss';
-        sapRoles('Z_PM_L2_MECH');
+        sapRoles('Z_FX_PM');
         await login('BOSS');
         expect(createSession).toHaveBeenLastCalledWith(expect.objectContaining({ pmNotificationTypes: null }));
         expect(service._fetchNotificationTypes).not.toHaveBeenCalled();

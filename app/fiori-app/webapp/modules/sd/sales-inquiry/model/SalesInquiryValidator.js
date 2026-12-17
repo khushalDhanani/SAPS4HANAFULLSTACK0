@@ -44,8 +44,8 @@
             });
             if (!oMerged.Plant) aUnsupported.push("Plant");
             var sNotice = aUnsupported.length === 0 ? "" :
-                "SAP requires Customer Group 2, Port of Loading, Port of Discharge, a Contact Person and a Plant. " +
-                "The SAP inquiry service does not yet accept: " + aUnsupported.join(", ") + ". Maintain these directly in SAP after creation.";
+                "SAP can require Customer Group 2, Port of Loading, Port of Discharge, a Contact Person and a Plant. " +
+                "This app cannot send: " + aUnsupported.join(", ") + ". If SAP refuses the inquiry as incomplete, create it directly in SAP.";
             oModel.setProperty("/readinessNotice", sNotice);
             oModel.setProperty("/showReadinessNotice", sNotice !== "");
         },
@@ -58,7 +58,7 @@
             var aGaps = [];
 
             var sHint = function (bSupported) {
-                return bSupported ? "Required by SAP" : "Required by SAP; not yet supported by the SAP inquiry service, maintain directly in SAP after creation";
+                return bSupported ? "Required by SAP" : "Required by SAP, but this app cannot send it; SAP may refuse the inquiry without it";
             };
 
             INCOMPLETION_HEADER_FIELDS.forEach(function (f) {

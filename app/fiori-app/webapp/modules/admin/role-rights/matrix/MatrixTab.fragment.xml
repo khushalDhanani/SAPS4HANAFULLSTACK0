@@ -1,0 +1,48 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <OverflowToolbar class="sapUiTinyMarginBottom">
+            <Title text="{i18n>roleRightsMatrixHeading}" level="H4" />
+            <ToolbarSpacer />
+            <SearchField
+                id="searchRoleMatrix"
+                placeholder="{i18n>roleRightsMatrixSearchPlaceholder}"
+                liveChange=".onSearchMatrix"
+                width="18rem" />
+        </OverflowToolbar>
+        <Table
+            id="tblRoleMatrix"
+            items="{roleRightsView>/matrix}"
+            noDataText="{i18n>roleRightsMatrixEmpty}">
+            <columns>
+                <Column width="14rem">
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column minScreenWidth="Tablet" demandPopin="true">
+                    <Text text="{i18n>roleRightsColDescription}" />
+                </Column>
+                <Column width="7rem" hAlign="End">
+                    <Text text="{i18n>roleRightsColRightCount}" />
+                </Column>
+                <Column minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColRights}" />
+                </Column>
+                <Column minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColScopes}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <ObjectIdentifier title="{roleRightsView>roleCode}" />
+                        <Text text="{roleRightsView>description}" />
+                        <ObjectNumber number="{roleRightsView>rightCount}" />
+                        <Text text="{roleRightsView>rightsSummary}" />
+                        <Text text="{roleRightsView>scopesSummary}" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

@@ -7,6 +7,13 @@
  * or customizer provider function for BusinessConfigResolver.
  */
 
+const SAP_CUSTOMIZING_KEY_RE = /^[A-Za-z0-9_-]{1,10}$/;
+
+function _safeKey(value) {
+  const s = String(value || '').trim();
+  return SAP_CUSTOMIZING_KEY_RE.test(s) ? s : null;
+}
+
 async function querySapCustomizing(context, defaultSapCustomizing, defaultRfc) {
   const customizer = context.sapCustomizing || defaultSapCustomizing;
   if (typeof customizer === 'function') {
@@ -23,9 +30,9 @@ async function querySapCustomizing(context, defaultSapCustomizing, defaultRfc) {
   const rfc = context.rfc || defaultRfc;
   if (rfc && typeof rfc.readTable === 'function') {
     const result = {};
-    const plant = context.plant;
-    const sLoc = context.storageLocation;
-    const wh = context.warehouse;
+    const plant = _safeKey(context.plant);
+    const sLoc = _safeKey(context.storageLocation);
+    const wh = _safeKey(context.warehouse);
     const sapReadErrors = [];
     const readFailed = (table, e) => sapReadErrors.push(`${table}: ${e && e.message ? e.message : e}`);
 

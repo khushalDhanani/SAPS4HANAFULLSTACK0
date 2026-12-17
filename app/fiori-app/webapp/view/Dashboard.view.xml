@@ -20,7 +20,7 @@
                 <MessageStrip
                     id="dashboardMetricsError"
                     text="{dashboardView>/metricsError}"
-                    type="Error"
+                    type="{dashboardView>/metricsMessageType}"
                     showIcon="true"
                     visible="{= !!${dashboardView>/metricsError} }"
                     class="sapUiSmallMarginBottom" />
@@ -198,7 +198,8 @@
                                             <NumericContent value="{path: 'dashboardView>/salesInquiryCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer-and-supplier" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDCreateInquiry" state="{= ${auth>/route/createSalesInquiry} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesInquiry} === true ? '' : ${i18n>noPerm_sdCreateSalesInquiry} }" header="{i18n>dashCreateInquiry}" subheader="{i18n>dashNewSalesInquiry}" press=".onNavigateToCreateSalesInquiry" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <!-- Hidden until SAP accepts inquiries from the app: no inquiry type is proven to be creatable -->
+                                    <GenericTile id="tileSDCreateInquiry" visible="false" state="{= ${auth>/route/createSalesInquiry} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesInquiry} === true ? '' : ${i18n>noPerm_sdCreateSalesInquiry} }" header="{i18n>dashCreateInquiry}" subheader="{i18n>dashNewSalesInquiry}" press=".onNavigateToCreateSalesInquiry" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashAction}">
                                             <NumericContent icon="sap-icon://add" valueColor="Neutral" />
                                         </TileContent>
@@ -724,7 +725,7 @@
                                                                         text="{i18n>adminBtnUnlockUser}"
                                                                         type="Emphasized"
                                                                         icon="sap-icon://unlocked"
-                                                                        visible="{= ${adminView>detailsAvailable} &amp;&amp; ${adminView>isLocked} === true }"
+                                                                        visible="{= ${adminView>detailsAvailable} &amp;&amp; ${adminView>isLocked} === true &amp;&amp; ${adminView>protectedReason} !== 'self' }"
                                                                         press=".onUnlockUser" />
                                                                 </HBox>
                                                             </cells>

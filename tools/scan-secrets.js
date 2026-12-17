@@ -5,7 +5,7 @@
  * tools/scan-secrets.js
  *
  * Automated Secret Scanner for SAP S/4HANA Full-Stack Project.
- * Scans git-tracked files for credential leaks, tokens, private keys, and sensitive environment patterns.
+ * Scans git-tracked files, and new files Git does not ignore, for credential leaks, tokens, private keys, and sensitive environment patterns.
  * Strictly adheres to AGENTS.md Security and Environment rules.
  */
 
@@ -56,14 +56,21 @@ const SECRET_RULES = [
     nonTestOnly: true
   },
   {
+    // Audit F-13 (2026-12-09): deployment and configuration templates must not carry a real person's address.
+    // Reserved example domains (RFC 2606 / 6761) and the template placeholder domain stay allowed.
+    name: 'Email address in deployment configuration',
+    regex: /[A-Za-z0-9._%+-]+@(?!(?:[A-Za-z0-9-]+\.)*(?:example\.(?:com|org|net)|example|test|invalid|localhost|your-company\.com)(?![A-Za-z0-9-]|\.[A-Za-z0-9]))[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/,
+    appliesTo: (relPath) => /^(?:mta\/|mta\.yaml$|config\/|xs-security\.json$|docker-compose[^/]*\.ya?ml$|compose\.ya?ml$|docker\/|app\/router\/|\.env[^/]*\.example$)/.test(relPath)
+  },
+  {
     name: 'Private network address',
     regex: /(?<![\d.])(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}(?![\d.])/,
     nonTestOnly: true
   }
 ];
 
-// Keys in .env.local whose real values must never be in a tracked file, in any form.
-const LOCAL_SECRET_KEYS = ['S4_PASSWORD', 'LOCAL_DEV_PASSWORD', 'LOCAL_AUTH_SECRET', 'NVIDIA_API_KEY', 'AICORE_SERVICE_KEY'];
+// Keys in .env.local and .env whose real values must never be in a tracked file, in any form.
+const LOCAL_SECRET_KEYS = ['S4_PASSWORD', 'LOCAL_DEV_PASSWORD', 'LOCAL_AUTH_SECRET', 'NVIDIA_API_KEY', 'AICORE_SERVICE_KEY', 'POSTGRES_PASSWORD', 'CDS_REQUIRES_DB_CREDENTIALS_PASSWORD'];
 const MIN_LOCAL_VALUE_LENGTH = 8; // shorter values match ordinary words and would only produce noise
 
 // File exclusions
@@ -81,7 +88,7 @@ const IGNORED_PATHS = [
 function getTrackedFiles(exec = execSync) {
   let stdout;
   try {
-    stdout = exec('git ls-files', { cwd: PROJECT_ROOT, encoding: 'utf8' });
+    stdout = exec('git ls-files --cached --others --exclude-standard', { cwd: PROJECT_ROOT, encoding: 'utf8' });
   } catch (err) {
     throw new Error(`Cannot list tracked files (git ls-files failed): ${err.message}`);
   }
@@ -130,8 +137,11 @@ function verifyGitignore(exec = execSync) {
   return { ok: true };
 }
 
-/** Real secret values and the SAP host from .env.local; none in CI, where that file does not exist. */
-function localSecretValues(read = () => fs.readFileSync(path.join(PROJECT_ROOT, '.env.local'), 'utf8')) {
+/** Real secret values and the SAP host from the local environment files; none in CI, where they do not exist. */
+function localSecretValues(read) {
+  if (!read) {
+    return [...new Set(['.env.local', '.env'].flatMap((file) => localSecretValues(() => fs.readFileSync(path.join(PROJECT_ROOT, file), 'utf8'))))];
+  }
   let env;
   try {
     env = require('dotenv').parse(read());
@@ -179,6 +189,7 @@ function scanFile(relPath, localValues = []) {
   lines.forEach((line, idx) => {
     SECRET_RULES.forEach((rule) => {
       if (rule.nonTestOnly && isTest) return;
+      if (typeof rule.appliesTo === 'function' && !rule.appliesTo(relPath)) return;
 
       if (rule.regex.test(line)) {
         findings.push({

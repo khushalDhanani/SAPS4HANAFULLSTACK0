@@ -2,6 +2,7 @@
 
 const LOG = require('../logger')('handling-unit-adapter');
 const { strip, num, httpError, inPlantScope, clean, text, pad18, huKey, bapiError, RE } = require('./handlingUnitUtils');
+const { preserveSapError } = require('../S4HttpErrors');
 
 class HandlingUnitBapiWriter {
   constructor(options = {}) {
@@ -35,9 +36,9 @@ class HandlingUnitBapiWriter {
         const hu = key ? ` to handling unit ${strip(key)}` : '';
         throw Object.assign(httpError(502, `${context}: SAP may have saved this change${hu}, but it could not be read back, so it is NOT confirmed. Check it in SAP before trying again.`), { $sanitize: false });
       }
-      if (e.status) throw e;
+      if (e.status) throw preserveSapError(e, e.message, { fallbackStatus: e.status });
       LOG.error(`${context}: ${e.message}`);
-      throw httpError(502, `${context}: ${e.message}`);
+      throw preserveSapError(e, `${context}: ${e.message}`, { fallbackStatus: 502 });
     }
   }
 

@@ -14,19 +14,7 @@
 
             var oUserMod = oModel.getProperty("/userModified") || {};
 
-            // 1. Inquiry Type: Default to ZIN if valid in Inquiry Types, otherwise first valid
-            if (!oUserMod.SalesInquiryType) {
-                var aTypes = oConfigData.inquiryTypes || [];
-                var bHasZIN = aTypes.some(function (t) { return (t.SalesDocumentType || t.SalesInquiryType) === "ZIN"; });
-                var bHasIN = aTypes.some(function (t) { return (t.SalesDocumentType || t.SalesInquiryType) === "IN"; });
-                if (bHasZIN) {
-                    oModel.setProperty("/header/SalesInquiryType", "ZIN");
-                } else if (bHasIN) {
-                    oModel.setProperty("/header/SalesInquiryType", "IN");
-                } else if (aTypes.length > 0) {
-                    oModel.setProperty("/header/SalesInquiryType", aTypes[0].SalesDocumentType || aTypes[0].SalesInquiryType);
-                }
-            }
+            // 1. Inquiry Type: no default. The user picks it; no type is proven to be creatable from here (ZIN is refused by SAP).
 
             // 2. Sales Organization: Default to 1000 only if valid in Sales Organizations
             if (!oUserMod.SalesOrganization) {

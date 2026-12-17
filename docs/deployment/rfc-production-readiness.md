@@ -186,16 +186,19 @@ Which role the technical user actually has was not read. Nothing was changed in 
 ### Connection Lifecycle & SAP LUW Isolation
 - **Single Calls (`call`)**: A connection is acquired, the function module is executed, and the connection is returned to the pool or closed.
 - **Sessions / SAP LUW (`session`)**: SAP LUWs require that chained calls (such as `BAPI_HU_CREATE` followed by `BAPI_TRANSACTION_COMMIT`) execute on the **exact same ABAP work process and connection**. The session wrapper guarantees that the BAPI and its commit/rollback execute sequentially on the same connection.
-- **Faulted State Isolation**: If any call inside a session throws an error, times out, or fails, the connection is marked **faulted** (`isFaulted = true`). Faulted connections are forcefully closed and never returned to the pool, guaranteeing that uncommitted SAP locks or dirty rollback state cannot pollute subsequent requests.
+- **Faulted State Isolation**: If any call inside a session throws an error, times out, or fails, no further call is sent on that connection. A direct connection is closed. A pooled one goes back through `pool.release()`, which resets the ABAP session (uncommitted work and locks are dropped) and discards a broken connection; after a timeout this waits until the running call has ended in SAP. `close()` is not possible on pooled connections: node-rfc refuses it and the connection would leak.
 
 ### Connection Pooling (`noderfc.Pool`)
 - Controlled via `S4_RFC_POOL_ENABLED=true` (or `mta/extensions/prod/prod.mtaext`).
 - When enabled, `RfcClient` initializes `noderfc.Pool` with `low` (default 2) and `high` (default `peak_limit` or `maxConcurrent`).
+- Pools are shared by every `RfcClient` built from the same settings object: one for the SAP connection user, one per signed-in SAP session (closed at logout).
 - Connection acquisition is guarded by `withTimeout` to prevent indefinite blocking under connection starvation.
 
 ### Concurrency Throttling & Wait Queue
-- Controlled via `S4_RFC_MAX_CONCURRENT` (default 10).
-- When active RFC sessions reach `maxConcurrent`, incoming callers enter an asynchronous FIFO wait queue (`_waitQueue`).
+- Controlled via `S4_RFC_MAX_CONCURRENT` (default 10), for the whole process: every `RfcClient` built from the same
+  settings object (in the app, `process.env`) shares one limit and one queue (since 2026-12-11; before, each client
+  instance had its own).
+- When active RFC sessions reach `maxConcurrent`, incoming callers enter an asynchronous FIFO wait queue.
 - As running sessions complete, the queue head is dispatched immediately.
 - If queue wait exceeds `timeoutMs`, the request fails fast with status 503 (`RFC concurrency limit reached (...) and wait queue timed out`).
 
@@ -241,3 +244,7 @@ ALLOW_LIVE_SAP_TOOLS=1 node tools/rfc-preflight.js --allow-live-sap
 - `network`: SAP host unreachable (`RFC_COMMUNICATION_FAILURE`, timeout, or port 33XX closed).
 - `client`: Connected, but specified SAP client does not exist in `T000`.
 - `ok`: Successful read-only read from `T000`.
+
+### Step 5: Universal PFCG Capability Synchronization & Rollback
+- **Automatic role/capability grants:** Full `SAP_SYNC` capability derivation (`USR02`, `AGR_USERS`, `AGR_AGRS`, `UST04`, `AGR_1251`, `AGR_TCODES`, `AGR_1252`) requires `RfcClient.isAvailable() === true` (NW RFC SDK present). HTTP-only Gateway fallback (`/iwfnd/USERSERVICE`) does not expose `USR02` flags/validity or `AGR_1251`/`AGR_1252` and is rejected for automatic role grants in production (`RFC_REQUIRED_FOR_AUTO_GRANTS`).
+- **Rollback (BTP only; self-hosted production refuses this value at start):** Setting `APP_USER_ROLE_SOURCE=mapped` (the BTP default when unset) reverts runtime role evaluation back to verified XSUAA role collections immediately without schema rollback.

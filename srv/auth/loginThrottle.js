@@ -12,6 +12,15 @@
  *   LOGIN_MAX_FAILURES_PER_USER  default 3
  *   LOGIN_MAX_FAILURES_PER_IP    default 20
  *   LOGIN_FAILURE_WINDOW_SEC     default 900 (15 minutes)
+ *   LOGIN_MAX_FAILURES_PER_USER_TOTAL  default 0 = off
+ *   LOGIN_TOTAL_WINDOW_SEC       default 86400 (24 hours), used only when the TOTAL limit is on
+ *
+ * The TOTAL limit (audit S-3) is a second per-user limit over a long window. SAP counts wrong passwords until the next
+ * successful logon, whereas the short window above forgets them after 15 minutes: three tries per window, repeated,
+ * reach SAP's lock all the same. With the TOTAL limit on (set it below SAP's login/fails_to_user_lock), the failures
+ * of a user add up over the long window however they are spread, and further attempts are refused here without
+ * asking SAP. A success clears it; a restart clears it too. Off by default: choose the value with Basis, who know
+ * how and when SAP resets its own counter.
  *
  * The per-user limit is not tied to the client address on purpose: a second address would otherwise get its own
  * three attempts, and five wrong passwords lock the user in SAP itself, which only an administrator undoes.
@@ -41,14 +50,22 @@ class LoginThrottle {
       user: positiveInt(this._env.LOGIN_MAX_FAILURES_PER_USER, 3),
       ip: positiveInt(this._env.LOGIN_MAX_FAILURES_PER_IP, 20),
       windowMs: positiveInt(this._env.LOGIN_FAILURE_WINDOW_SEC, 900) * 1000,
+      total: positiveInt(this._env.LOGIN_MAX_FAILURES_PER_USER_TOTAL, 0),
+      totalWindowMs: positiveInt(this._env.LOGIN_TOTAL_WINDOW_SEC, 86400) * 1000,
     };
   }
 
-  _keys(username, ip) {
+  /** The window a counter of this kind runs over. */
+  _windowOf(kind, limits) {
+    return kind === 'total' ? limits.totalWindowMs : limits.windowMs;
+  }
+
+  _keys(username, ip, withTotal = false) {
     const keys = [];
     const user = String(username || '').trim().toLowerCase();
     const address = String(ip || '').trim();
     if (user) keys.push(['user', `u:${user}`]);
+    if (user && withTotal) keys.push(['total', `t:${user}`]);
     if (address) keys.push(['ip', `ip:${address}`]);
     return keys;
   }
@@ -65,29 +82,32 @@ class LoginThrottle {
 
   /**
    * Whether a sign-in attempt may proceed. Call before any credential check.
-   * @returns {{allowed: boolean, retryAfterSec: number}}
+   * @returns {{allowed: boolean, retryAfterSec: number, reason: ''|'user'|'ip'|'total'}} reason: the counter that blocks longest
    */
   check(username, ip) {
     const limits = this._limits();
     let retryAfterMs = 0;
-    for (const [kind, key] of this._keys(username, ip)) {
-      const entry = this._entry(key, limits.windowMs);
+    let reason = '';
+    for (const [kind, key] of this._keys(username, ip, limits.total > 0)) {
+      const windowMs = this._windowOf(kind, limits);
+      const entry = this._entry(key, windowMs);
       if (entry && entry.count >= limits[kind]) {
-        retryAfterMs = Math.max(retryAfterMs, entry.first + limits.windowMs - this._now());
+        const waitMs = entry.first + windowMs - this._now();
+        if (waitMs > retryAfterMs) { retryAfterMs = waitMs; reason = kind; }
       }
     }
-    return { allowed: retryAfterMs <= 0, retryAfterSec: Math.max(0, Math.ceil(retryAfterMs / 1000)) };
+    return { allowed: retryAfterMs <= 0, retryAfterSec: Math.max(0, Math.ceil(retryAfterMs / 1000)), reason: retryAfterMs > 0 ? reason : '' };
   }
 
   /** Counts one failed attempt against the user name and the client address. */
   recordFailure(username, ip) {
-    const { windowMs } = this._limits();
-    for (const [, key] of this._keys(username, ip)) {
-      const entry = this._entry(key, windowMs);
+    const limits = this._limits();
+    for (const [kind, key] of this._keys(username, ip, limits.total > 0)) {
+      const entry = this._entry(key, this._windowOf(kind, limits));
       if (entry) {
         entry.count++;
       } else {
-        if (this._failures.size >= MAX_ENTRIES) this._prune(windowMs);
+        if (this._failures.size >= MAX_ENTRIES) this._prune(limits);
         this._failures.set(key, { count: 1, first: this._now() });
       }
     }
@@ -96,12 +116,16 @@ class LoginThrottle {
   /** A successful sign-in clears the user's counter; the address counter runs out on its own. */
   recordSuccess(username) {
     const user = String(username || '').trim().toLowerCase();
-    if (user) this._failures.delete(`u:${user}`);
+    if (user) {
+      this._failures.delete(`u:${user}`);
+      this._failures.delete(`t:${user}`);
+    }
   }
 
-  _prune(windowMs) {
+  _prune(limits) {
     const now = this._now();
     for (const [key, entry] of this._failures) {
+      const windowMs = key.startsWith('t:') ? limits.totalWindowMs : limits.windowMs;
       if (now - entry.first >= windowMs) this._failures.delete(key);
     }
     // Still full of live entries: drop the oldest so the map cannot grow without bound.

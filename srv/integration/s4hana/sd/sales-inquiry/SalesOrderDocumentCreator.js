@@ -1,7 +1,6 @@
-const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const { unansweredWrite } = require('../../S4HttpClient');
-const s4Config = require('../../s4Config');
+const { preserveSapError } = require('../../S4HttpErrors');
 const { INQUIRY_EXTENSION_FIELDS, _formatODataV2Date } = require('./salesInquiryODataHelper');
 
 function validateItems(items) {
@@ -40,8 +39,6 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
     for (let idx = 0; idx < items.length; idx++) {
       const itm = items[idx];
       const qty = parseFloat(itm.OrderQuantity);
-      const price = parseFloat(itm.NetPriceAmount) || 0;
-      const net = itm.NetAmount !== undefined && itm.NetAmount !== null ? parseFloat(itm.NetAmount) : (qty * price);
 
       const _lineNum = itm.SalesOrderItem || itm.SalesInquiryItem || String((idx + 1) * 10).padStart(6, '0');
       const resolvedMaterial = await adapter.resolveMaterial(itm.Material);
@@ -69,34 +66,7 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
         if (formattedDate) itemObj.RequestedDeliveryDate = formattedDate;
       }
 
-      const effectivePrice = price > 0 ? price : (qty > 0 && net > 0 ? (net / qty) : 0);
-      if (effectivePrice > 0) {
-        let condType = 'ZPR1';
-        try {
-          if (typeof s4Config.getConditionType === 'function') {
-            condType = s4Config.getConditionType();
-          } else {
-            const cfg = await (adapter.resolver || businessConfigResolver).resolve({
-              plant: itm.Plant || header.Plant || '1120',
-              flow: 'sd',
-              fields: ['conditionType'],
-              isTrusted: true
-            });
-            condType = cfg.conditionType || 'ZPR1';
-          }
-        } catch (_) {
-          condType = 'ZPR1';
-        }
-        itemObj.PriceCondSet = [
-          {
-            CondTypeCode: condType,
-            AmountInternal: String(effectivePrice.toFixed(2)),
-            RateUnitExternal: header.TransactionCurrency ? String(header.TransactionCurrency).trim().toUpperCase() : '',
-            PriceUnit: '1.000',
-            UnitOfMeasure: cleanItemUnit
-          }
-        ];
-      }
+      // No PriceCondSet: SAP pricing determines the price; a typed price is never posted (gap G-SD1, user answer A3).
       deepItems.push(itemObj);
     }
   }
@@ -205,14 +175,13 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
       orderErr.response?.data?.error?.innererror?.errordetails?.[0]?.message ||
       orderErr.message;
     LOG.error('Failed to create Sales Order in S/4HANA:', sapMsg);
-    const err = new Error(sapMsg);
-    err.status = orderErr.response?.status || 502;
-    throw err;
+    throw preserveSapError(orderErr, sapMsg, { fallbackStatus: 502 });
   }
 
   const sNewOrderId = createResp.data?.d?.SalesOrderID || createResp.data?.SalesOrderID;
   if (!sNewOrderId) {
-    throw new Error('Sales Order number not returned from SAP S/4HANA');
+    throw Object.assign(new Error('Sales Order number not returned from SAP S/4HANA: the order is NOT confirmed. Check it in SAP before trying again.'),
+      { status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false });
   }
 
   // Read-back verification from SAP
@@ -233,9 +202,18 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
         readHeader = readResp.data?.d || readResp.data;
         s4Header = readHeader;
         readPartners = readHeader.HeaderPartnerSet?.results || (Array.isArray(readHeader.HeaderPartnerSet) ? readHeader.HeaderPartnerSet : []);
+      } else {
+        throw new Error('SAP returned no order data');
       }
     } catch (readErr) {
+      // The order number came from SAP, but the order is not confirmed until it is read back (AGENTS.md DoD).
+      // SalesOrder on the error makes the handler answer SALES_ORDER_CREATED_VERIFICATION_FAILED: the UI then
+      // tells the user the order exists and must not be entered again.
       LOG.warn(`Could not read back HeaderSet for order ${sNewOrderId}:`, readErr.message);
+      const unverified = new Error(`Sales Order ${sNewOrderId} was created in SAP S/4HANA, but it could not be read back to confirm it (${readErr.message}). Check the order in SAP before entering it again.`);
+      unverified.status = 502;
+      unverified.SalesOrder = sNewOrderId;
+      throw unverified;
     }
 
     const mismatches = [];

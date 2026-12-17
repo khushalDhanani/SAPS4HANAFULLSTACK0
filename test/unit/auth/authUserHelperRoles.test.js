@@ -45,9 +45,15 @@ describe('AuthUserHelper role evaluation', () => {
     expect(helper.hasAnyRole(user('admin'), ['Admin'])).toBe(false);
   });
 
-  test('Admin satisfies every role check', () => {
-    expect(helper.hasAnyRole(user('Admin'), ['SapLogsReader'])).toBe(true);
-    expect(helper.hasAnyRole(user('saps4hana!t123.Admin'), ['WarehouseManager'])).toBe(true);
+  test('does not escalate Admin to SecurityAdmin/SecurityAuditor while preserving Admin on business and SAP log checks', () => {
+    expect(helper.hasAnyRole(user('Admin'), ['Admin', 'SapLogsReader'])).toBe(true);
+    expect(helper.hasAnyRole(user('saps4hana!t123.Admin'), ['Admin'])).toBe(true);
+    expect(helper.hasAnyRole(user('Admin'), ['SecurityAdmin'])).toBe(false);
+    expect(helper.hasAnyRole(user('Admin'), ['SecurityAdmin', 'SecurityAuditor'])).toBe(false);
+    expect(helper.hasAnyRole(user('SecurityAdmin'), ['Admin'])).toBe(false);
+    expect(helper.hasAnyRole(user('SecurityAdmin'), ['SecurityAdmin', 'SecurityAuditor'])).toBe(true);
+    expect(helper.hasAnyRole(user('SecurityAuditor'), ['SecurityAdmin'])).toBe(false);
+    expect(helper.hasAnyRole(user('SecurityAuditor'), ['SecurityAdmin', 'SecurityAuditor'])).toBe(true);
   });
 
   test('ignores scope entries that are not strings', () => {
@@ -69,9 +75,17 @@ describe('AuthUserHelper role evaluation', () => {
     expect(helper.can(sales, 'sdCreateSalesInquiry')).toBe(true);
     expect(helper.can(sales, 'leCreateDelivery')).toBe(true);
     expect(helper.can(sales, 'leCreateBillingDocument')).toBe(false);
+    expect(helper.can(sales, 'sdCreateBillingDocument')).toBe(false);
   });
 
-  test.each(['SapLogsReader', 'Viewer', 'PurchaseOrderCreator'])('%s may not create deliveries', (role) => {
-    expect(helper.canCreateDelivery(user(role))).toBe(false);
+  test('billing permission retains the legacy action key and supports the SD key', () => {
+    const sales = user('SalesRepresentative');
+    expect(helper.can(sales, 'sdCreateBillingDocument')).toBe(true);
+    expect(helper.can(sales, 'leCreateBillingDocument')).toBe(true);
   });
+
+  test.each(['SapLogsReader', 'Viewer', 'PurchaseOrderCreator', 'SecurityAdmin', 'SecurityAuditor'])(
+    '%s may not create deliveries', (role) => {
+      expect(helper.canCreateDelivery(user(role))).toBe(false);
+    });
 });

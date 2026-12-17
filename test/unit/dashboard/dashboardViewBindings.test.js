@@ -97,7 +97,7 @@ describe('Unit: Dashboard view binds only live figures', () => {
     const controllerSource = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/controller/Dashboard.controller.js'), 'utf8');
     const metricKeys = [...controllerSource.match(/var METRIC_KEYS = \[([\s\S]*?)\];/)[1].matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
     const nonMetricModelKeys = [
-        'selectedTab', 'metricsError'
+        'selectedTab', 'metricsError', 'metricsMessageType'
     ];
 
     test('every dashboardView binding is a live SAP metric or a status field', () => {
@@ -146,10 +146,12 @@ describe('Unit: Dashboard view binds only live figures', () => {
 
     test('the sidebar items and the dashboard sections offer the same keys, in order', () => {
         const appViewXml = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/view/App.view.xml'), 'utf8');
+        const navManager = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/controller/AppShellNavigationManager.js'), 'utf8');
         const navKeys = [...appViewXml.matchAll(/<tnt:NavigationListItem[^>]*?key="([a-zA-Z-]+)"/g)].map((m) => m[1]);
         const sectionKeys = [...viewXml.matchAll(/dashboardView>\/selectedTab\} === '([a-zA-Z-]+)'/g)].map((m) => m[1]);
-        expect(navKeys).toEqual(['overview', 'mm', 'sd', 'ewm', 'pm', 'user-master', 'sap-logs']);
-        expect(sectionKeys).toEqual(navKeys);
+        expect(navKeys).toEqual(['overview', 'mm', 'sd', 'ewm', 'pm', 'user-master', 'sap-logs', 'role-rights']);
+        expect(sectionKeys).toEqual(navKeys.filter((key) => key !== 'role-rights'));
+        expect(navManager).toMatch(/sKey === ["']role-rights["'][\s\S]*?navTo\(["']roleRights["']\)/);
     });
 
     test('every press handler used by the view exists on the controller', () => {

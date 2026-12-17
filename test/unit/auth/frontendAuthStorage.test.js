@@ -107,7 +107,17 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             }
         };
         new Function('sap', authSrc)(sapDefineAuth);
-        AuthService = authFactory(MockBaseObject, MockJSONModel, MockLog, mockODataClient);
+        const mockLoginDiagnostics = {
+            HEADER: 'X-Login-Diagnostic-Id',
+            journeyId: () => null,
+            beginJourney: () => null,
+            headers: () => ({}),
+            start: () => null,
+            record: jest.fn(),
+            completeBootstrap: jest.fn(),
+            markReloadStart: jest.fn()
+        };
+        AuthService = authFactory(MockBaseObject, MockJSONModel, MockLog, mockODataClient, undefined, undefined, undefined, mockLoginDiagnostics);
 
         // Load ODataClient
         const odataSrc = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/service/ODataClient.js'), 'utf8');
@@ -120,7 +130,7 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             }
         };
         new Function('sap', odataSrc)(sapDefineOData);
-        ODataClient = odataFactory(MockBaseObject, MockLog);
+        ODataClient = odataFactory(MockBaseObject, MockLog, mockLoginDiagnostics);
     });
 
     afterEach(() => {
@@ -163,6 +173,30 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             expect(AuthService.getModel().getProperty('/isAuthenticated')).toBe(true);
             expect(AuthService.getModel().getProperty('/rememberMe')).toBe(true);
             expect(AuthService.getModel().getProperty('/savedUsername')).toBe('CB9980000001');
+        });
+
+        test('sends SAP password exactly as entered', async () => {
+            mockODataClient.post.mockResolvedValue({
+                authenticated: true,
+                username: 'CB9980000001',
+                token: null
+            });
+            const password = '  ValidPassword123!  ';
+
+            await AuthService.login('CB9980000001', password, false);
+
+            expect(mockODataClient.post).toHaveBeenCalledWith('/odata/v4/auth/login', {
+                username: 'CB9980000001',
+                password
+            }, {});
+        });
+
+        test('rejects an all-whitespace password without sending a login request', async () => {
+            await expect(AuthService.login('CB9980000001', '   ', false)).rejects.toMatchObject({
+                code: 'REQUIRED_FIELDS'
+            });
+
+            expect(mockODataClient.post).not.toHaveBeenCalled();
         });
 
         test('when rememberMe is false, session is in sessionStorage, localStorage has NO token and NO username hint', async () => {

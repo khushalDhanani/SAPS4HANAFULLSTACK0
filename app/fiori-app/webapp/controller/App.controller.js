@@ -80,8 +80,5 @@ sap.ui.define([
 
     Object.assign(oMembers, mTitles, mNav);
 
-    var ControllerClass = BaseController.extend("saps4hana.fiori.controller.App", oMembers);
-    Object.assign(ControllerClass.prototype || ControllerClass, mTitles, mNav);
-
-    return ControllerClass;
+    return BaseController.extend("saps4hana.fiori.controller.App", oMembers);
 });

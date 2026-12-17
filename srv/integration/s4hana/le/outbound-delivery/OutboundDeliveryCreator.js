@@ -47,7 +47,7 @@ class OutboundDeliveryCreator {
 
     // Verify approval status unless explicitly skipped
     if (!options.skipApprovalCheck) {
-      const approvalMap = await this.adapter._fetchApprovalStatusMap(cleanOrder, options);
+      const approvalMap = await this.adapter._fetchApprovalStatusMap(cleanOrder, { ...options, throwOnAuthError: true });
       if (approvalMap === null) {
         const err = new Error(`Could not verify approval status for Sales Order ${cleanOrder}. Outbound delivery creation blocked.`);
         err.status = 502;
@@ -94,13 +94,13 @@ class OutboundDeliveryCreator {
       const outboundDelivery = d.OutboundDelivery;
 
       if (!outboundDelivery) {
-        LOG.warn('S/4HANA POST succeeded but no OutboundDelivery number was returned.');
-        return {
-          OutboundDelivery: '',
-          ReferenceSDDocument: cleanOrder,
-          ShippingPoint: cleanSP,
-          rawResponse: d
-        };
+        LOG.error('S/4HANA POST succeeded but no OutboundDelivery number was returned.');
+        const err = new Error('SAP S/4HANA did not return an OutboundDelivery number; check SAP before retrying.');
+        err.status = 502;
+        err.statusCode = 502;
+        err.code = 'SAP_WRITE_NOT_CONFIRMED';
+        err.$sanitize = false;
+        throw err;
       }
 
       LOG.info(`Successfully created Outbound Delivery: ${outboundDelivery} for Order ${cleanOrder}`);
@@ -118,6 +118,7 @@ class OutboundDeliveryCreator {
       const error = new Error(sapErr.message);
       error.status = sapErr.status;
       error.statusCode = sapErr.status;
+      error.sapOrigin = sapErr.sapOrigin;
       error.code = sapErr.code;
       error.details = sapErr.details;
       throw error;

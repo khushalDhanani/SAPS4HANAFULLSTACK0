@@ -3,8 +3,9 @@ sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "sap/ui/core/library",
     "sap/m/MessageToast",
-    "saps4hana/fiori/service/AuthService"
-], function (Controller, JSONModel, coreLibrary, MessageToast, AuthService) {
+    "saps4hana/fiori/service/AuthService",
+    "saps4hana/fiori/service/LoginPerformanceDiagnostics"
+], function (Controller, JSONModel, coreLibrary, MessageToast, AuthService, LoginPerformanceDiagnostics) {
     "use strict";
 
     var ValueState = coreLibrary.ValueState;
@@ -165,6 +166,7 @@ sap.ui.define([
                     // re-creates all models with the stored session.
                     if (typeof window !== "undefined" && window.location && typeof window.location.reload === "function") {
                         window.location.hash = "dashboard";
+                        LoginPerformanceDiagnostics.markReloadStart();
                         window.location.reload();
                         return;
                     }

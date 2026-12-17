@@ -1,0 +1,42 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <Dialog
+        id="pmDrawingAuditDialog"
+        title="{i18n>maintOrderUiDrawingRevisionAuditHistory}"
+        contentWidth="46rem"
+        contentHeight="24rem"
+        resizable="true">
+        <content>
+            <Table items="{pmOrderDetail>/drawingAudit}" noDataText="{i18n>maintOrderUiNoAuditHistoryFound}">
+                <columns>
+                    <Column width="7rem"><Text text="{i18n>maintOrderUiAction}" /></Column>
+                    <Column width="8rem"><Text text="{i18n>maintOrderUiDocument}" /></Column>
+                    <Column width="4rem"><Text text="{i18n>maintOrderUiRev}" /></Column>
+                    <Column width="8rem"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
+                    <Column width="7rem"><Text text="{i18n>maintOrderUiActor}" /></Column>
+                    <Column><Text text="{i18n>maintOrderUiComment}" /></Column>
+                    <Column width="9rem"><Text text="{i18n>maintOrderUiTimestamp}" /></Column>
+                </columns>
+                <items>
+                    <ColumnListItem>
+                        <cells>
+                            <ObjectStatus
+                                text="{pmOrderDetail>action}"
+                                state="{= ${pmOrderDetail>action} === 'APPROVED' ? 'Success' : (${pmOrderDetail>action} === 'REJECTED' ? 'Error' : (${pmOrderDetail>action} === 'UPLOADED' ? 'Information' : 'None')) }" />
+                            <Text text="{pmOrderDetail>documentNumber}" />
+                            <Text text="{pmOrderDetail>revision}" />
+                            <Text text="{pmOrderDetail>tagNumber}" />
+                            <Text text="{pmOrderDetail>actor}" />
+                            <Text text="{pmOrderDetail>comment}" />
+                            <Text text="{pmOrderDetail>createdAt}" />
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </content>
+        <endButton>
+            <Button text="{i18n>maintOrderUiClose}" press=".onCloseDrawingAudit" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

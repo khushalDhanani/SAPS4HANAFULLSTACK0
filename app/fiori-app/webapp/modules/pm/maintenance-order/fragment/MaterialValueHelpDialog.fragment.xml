@@ -1,0 +1,26 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <TableSelectDialog
+        id="pmMaterialVhDialog"
+        title="{i18n>maintOrderUiSelectMaterial}"
+        noDataText="{i18n>maintOrderUiNoMaterialsFoundInSAP}"
+        contentWidth="44rem"
+        busyIndicatorDelay="0"
+        items="{pmOrderDetail>/materialVhItems}"
+        search=".onMaterialVhSearch"
+        confirm=".onMaterialVhConfirm">
+        <columns>
+            <Column width="13rem"><Text text="{i18n>maintOrderUiMaterialNumber}" /></Column>
+            <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
+        </columns>
+        <items>
+            <ColumnListItem type="Active">
+                <cells>
+                    <ObjectIdentifier title="{pmOrderDetail>code}" />
+                    <Text text="{pmOrderDetail>name}" />
+                </cells>
+            </ColumnListItem>
+        </items>
+    </TableSelectDialog>
+</core:FragmentDefinition>

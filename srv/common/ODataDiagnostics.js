@@ -1,6 +1,7 @@
 'use strict';
 
 const { S4HttpClient } = require('../integration/s4hana/S4HttpClient');
+const { listAllODataServices, getODataServiceDefinition } = require('../integration/s4hana/sapServiceRegistry');
 const s4Config = require('./s4Config');
 const {
   NEVER_SENT_CODES,
@@ -160,6 +161,109 @@ async function diagnoseOData({ s4HttpClient, env = process.env, options = {} } =
   };
 }
 
+/**
+ * Read-only per-service OData authorization probe across the centralized SAP service registry.
+ * Uses `options` (e.g. caller session credentials or `{ allowSystemCredentials: true }`).
+ * Never bypasses user authorization when `options.allowSystemCredentials` is not set.
+ *
+ * @param {object} [params]
+ * @param {object} [params.s4HttpClient]
+ * @param {object} [params.env]
+ * @param {object} [params.options]
+ * @param {string[]|null} [params.serviceKeys]
+ * @returns {Promise<object>}
+ */
+async function diagnoseODataServices({
+  s4HttpClient,
+  env = process.env,
+  options = {},
+  serviceKeys = null,
+} = {}) {
+  const client = s4HttpClient || new S4HttpClient({ env });
+  const destination = await client.resolveDestination(options);
+  const targets = Array.isArray(serviceKeys) && serviceKeys.length > 0
+    ? serviceKeys.map((k) => getODataServiceDefinition(k)).filter(Boolean)
+    : listAllODataServices().filter((s) => !s.systemOnly);
+
+  if (!destination || !destination.url) {
+    return {
+      status: 'FAILED',
+      totalServices: targets.length,
+      authorizedCount: 0,
+      forbiddenCount: 0,
+      errorCount: targets.length,
+      services: targets.map((svc) => ({
+        serviceName: svc.serviceName,
+        gatewayServiceId: svc.gatewayServiceId,
+        module: svc.module,
+        status: 'NOT_CONFIGURED',
+        httpStatus: null,
+        code: 'DESTINATION_NOT_CONFIGURED',
+        details: 'S/4HANA HTTP destination could not be resolved'
+      }))
+    };
+  }
+
+  const results = [];
+  for (const svc of targets) {
+    const start = Date.now();
+    try {
+      const res = await client.get(svc.probePath || svc.basePath, {
+        ...options,
+        destination,
+        headers: { Accept: 'application/json' },
+      });
+      const httpStatus = Number(res && res.status) || 200;
+      const ok = httpStatus >= 200 && httpStatus < 300;
+      results.push({
+        serviceName: svc.serviceName,
+        gatewayServiceId: svc.gatewayServiceId,
+        module: svc.module,
+        status: ok ? 'AUTHORIZED' : (httpStatus === 403 ? 'FORBIDDEN' : httpStatus === 401 ? 'UNAUTHORIZED' : 'ERROR'),
+        httpStatus,
+        code: httpStatus === 403 ? 'SAP_FORBIDDEN' : (httpStatus === 401 ? 'SAP_UNAUTHORIZED' : ''),
+        latencyMs: Date.now() - start,
+        details: ok ? 'Read-only probe succeeded' : `HTTP ${httpStatus}`
+      });
+    } catch (err) {
+      const httpStatus = Number(err && (err.status || err.statusCode || err.response?.status)) || 502;
+      const status = httpStatus === 403
+        ? 'FORBIDDEN'
+        : httpStatus === 401
+          ? 'UNAUTHORIZED'
+          : 'ERROR';
+      const code = httpStatus === 403
+        ? 'SAP_FORBIDDEN'
+        : httpStatus === 401
+          ? 'SAP_UNAUTHORIZED'
+          : (err && err.code) || 'SAP_ERROR';
+      results.push({
+        serviceName: svc.serviceName,
+        gatewayServiceId: svc.gatewayServiceId,
+        module: svc.module,
+        status,
+        httpStatus,
+        code,
+        latencyMs: Date.now() - start,
+        details: String((err && err.message) || err).split('\n')[0]
+      });
+    }
+  }
+
+  const authorizedCount = results.filter((r) => r.status === 'AUTHORIZED').length;
+  const forbiddenCount = results.filter((r) => r.status === 'FORBIDDEN').length;
+  const errorCount = results.filter((r) => r.status !== 'AUTHORIZED').length;
+  return {
+    status: errorCount === 0 ? 'HEALTHY' : (authorizedCount > 0 ? 'DEGRADED' : 'FAILED'),
+    totalServices: results.length,
+    authorizedCount,
+    forbiddenCount,
+    errorCount,
+    services: results
+  };
+}
+
 module.exports = {
   diagnoseOData,
+  diagnoseODataServices,
 };

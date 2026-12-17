@@ -287,4 +287,96 @@ describe('MaintenanceOrderAdapter', () => {
             expect(result.totalCount).toBe(0);
         });
     });
+
+    // ─── SAP status enrichment & filtering ────────────────────────────────────
+
+    describe('SAP status enrichment & filtering', () => {
+        test('resolves TJ02T/TJ30T descriptions, primary lifecycle label, state, and tooltip', async () => {
+            const mockRfc = {
+                call: jest.fn(async (_fn, params) => {
+                    if (params.QUERY_TABLE === 'TJ02T') {
+                        return {
+                            DATA: [
+                                { WA: 'TECO | Technically completed' },
+                                { WA: 'CNF  | Confirmed' },
+                                { WA: 'CRTD | Created' },
+                                { WA: 'REL  | Released' }
+                            ]
+                        };
+                    }
+                    if (params.QUERY_TABLE === 'TJ30T') {
+                        return { DATA: [{ WA: 'Z001 | Awaiting Spares' }] };
+                    }
+                    return { DATA: [] };
+                })
+            };
+            const a = new MaintenanceOrderAdapter({ client: mockClient, rfc: mockRfc });
+            mockClient.get.mockImplementation(async (url) => {
+                if (url.includes('MaintenanceOrder?')) {
+                    return {
+                        data: {
+                            d: {
+                                __count: '3',
+                                results: [
+                                    { MaintenanceOrder: '400001', SystemStatusText: 'CNF TECO', UserStatusText: 'Z001' },
+                                    { MaintenanceOrder: '400002', SystemStatusText: 'XXXX', UserStatusText: '' },
+                                    { MaintenanceOrder: '400003', SystemStatusText: '', UserStatusText: '' }
+                                ]
+                            }
+                        }
+                    };
+                }
+                return { data: { d: { results: [] } } };
+            });
+
+            const res = await a.list({});
+            expect(res.items[0].statusLabel).toBe('Technically completed');
+            expect(res.items[0].statusState).toBe('Success');
+            expect(res.items[0].statusTooltip).toContain('Technically completed (TECO)');
+            expect(res.items[0].statusTooltip).toContain('Awaiting Spares (Z001)');
+            expect(res.items[0].systemStatusText).toBe('CNF TECO');
+
+            expect(res.items[1].statusLabel).toBe('XXXX');
+            expect(res.items[1].statusState).toBe('None');
+
+            expect(res.items[2].statusLabel).toBe('No Status');
+            expect(res.items[2].statusState).toBe('None');
+        });
+
+        test('filters list by status code when status param is provided and returns statusOptions in getValueHelps', async () => {
+            const mockRfc = {
+                call: jest.fn(async (_fn, params) => {
+                    if (params.QUERY_TABLE === 'TJ02T') {
+                        return { DATA: [{ WA: 'CRTD | Created' }, { WA: 'TECO | Technically completed' }] };
+                    }
+                    return { DATA: [] };
+                })
+            };
+            const a = new MaintenanceOrderAdapter({ client: mockClient, rfc: mockRfc });
+            mockClient.get.mockImplementation(async (url) => {
+                if (url.includes('MaintenanceOrder?')) {
+                    return {
+                        data: {
+                            d: {
+                                __count: '2',
+                                results: [
+                                    { MaintenanceOrder: '400001', SystemStatusText: 'TECO PRC', UserStatusText: '' },
+                                    { MaintenanceOrder: '400002', SystemStatusText: 'CRTD NMAT', UserStatusText: '' }
+                                ]
+                            }
+                        }
+                    };
+                }
+                return { data: { d: { results: [] } } };
+            });
+
+            const filtered = await a.list({ status: 'TECO' });
+            expect(filtered.totalCount).toBe(1);
+            expect(filtered.items[0].maintenanceOrder).toBe('400001');
+
+            const vh = await a.getValueHelps('');
+            const tecoOpt = vh.statusOptions.find((o) => o.code === 'TECO');
+            expect(tecoOpt).toEqual({ code: 'TECO', name: 'Technically completed' });
+        });
+    });
 });

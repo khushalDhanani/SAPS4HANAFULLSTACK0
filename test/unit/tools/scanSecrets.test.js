@@ -14,6 +14,9 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
   it('returns tracked files minus ignored paths', () => {
     expect(getTrackedFiles(() => 'srv/a.js\nnode_modules/b.js\n\ntools/c.js\n')).toEqual(['srv/a.js', 'tools/c.js']);
     expect(getTrackedFiles().length).toBeGreaterThan(0);
+    const exec = jest.fn(() => 'srv/new.js\n');
+    getTrackedFiles(exec);
+    expect(exec.mock.calls[0][0]).toContain('--others --exclude-standard'); // a new file is scanned before its first commit
   });
 
   it('validates that .gitignore contains necessary environment secret rules', () => {
@@ -120,6 +123,23 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
     expect(rule).toBeDefined();
     ['10.20.30.40', 'https://172.16.0.5:44300', '172.31.255.1', '192.168.1.1'].forEach((v) => expect(rule.regex.test(v)).toBe(true));
     ['8.8.8.8', '172.15.0.1', '172.32.0.1', 'version 10.1.1', '1.10.20.30.40'].forEach((v) => expect(rule.regex.test(v)).toBe(false));
+  });
+
+  it('detects a real email address in deployment configuration only (audit F-13)', () => {
+    const rule = SECRET_RULES.find((r) => r.name === 'Email address in deployment configuration');
+    expect(rule).toBeDefined();
+    ['LOCK_NOTIFY_TO: someone@corp.co.in', 'LOCK_NOTIFY_TO=a.person@company.com', 'x: ops@mail.example.de'].forEach((v) => expect(rule.regex.test(v)).toBe(true));
+    ['LOCK_NOTIFY_TO=', 'security-alerts@example.com', 'a@example.test', 'b@sub.example.org', 'c@host.invalid', 'd@your-company.com', 'no address here']
+      .forEach((v) => expect(rule.regex.test(v)).toBe(false));
+
+    ['mta/extensions/prod/prod.mtaext', 'mta.yaml', 'config/role-map.json', 'xs-security.json', 'docker-compose.yml', 'compose.yaml',
+      '.env.example', '.env.docker.example', 'app/router/xs-app.json'].forEach((f) => expect(rule.appliesTo(f)).toBe(true));
+    ['srv/admin/lockNotifier.js', 'docs/deployment/docker.md', 'test/integration/lockNotificationHelper.js', 'WORKSTATUS.md']
+      .forEach((f) => expect(rule.appliesTo(f)).toBe(false));
+
+    for (const file of ['mta/extensions/prod/prod.mtaext', '.env.example']) {
+      expect(scanFile(file).filter((x) => x.rule === rule.name)).toEqual([]);
+    }
   });
 
   describe('real values from the local environment file', () => {

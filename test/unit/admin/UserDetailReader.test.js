@@ -91,10 +91,22 @@ describe('Unit: UserDetailReader.readUserDetail (BAPI_USER_GET_DETAIL)', () => {
     jest.spyOn(authLog, 'warn').mockImplementation(() => {});
     jest.spyOn(authLog, 'info').mockImplementation(() => {});
     const call = callWith(answer({ RETURN: [NOTICE] }));
-    // SAP role names are mapped only through role-map.json (exact names)
-    const roleMap = { readFileSync: () => JSON.stringify({ ZAPP_SALESMANAGER: ['SalesManager'] }) };
+    // Sign-in derives app roles from the SAP authorization data of these roles (role audit step 1). Test fixture, not real
+    // SAP data: ZAPP_SALESMANAGER carries SalesManager authorization data.
+    const noRoleMap = { readFileSync: () => { const e = new Error('ENOENT'); e.code = 'ENOENT'; throw e; } };
+    const capabilityReader = {
+      readRoleCapabilitiesViaRfc: async (names) => new Map(names.map((n) => [n, n === 'ZAPP_SALESMANAGER' ? {
+        entries: [
+          { object: 'V_VBAK_VKO', auth: 'S1', field: 'ACTVT', low: '01', high: '' },
+          { object: 'V_VBRK_VKO', auth: 'S2', field: 'ACTVT', low: '01', high: '' },
+          { object: 'V_VBRK_VKO', auth: 'S3', field: 'ACTVT', low: '06', high: '' }
+        ],
+        tcodes: ['VA01']
+      } : { entries: [], tcodes: [] }])),
+      readRoleOrgScopesViaRfc: async (names) => new Map(names.map((n) => [n, { plants: ['1110'], warehouses: [] }]))
+    };
 
-    const roles = await fetchAndMapRoles('JSMITH', (username) => reader.readUserDetail(call, username), {}, '/fake/role-map.json', roleMap);
+    const roles = await fetchAndMapRoles('JSMITH', (username) => reader.readUserDetail(call, username), {}, '/fake/role-map.json', noRoleMap, capabilityReader);
     expect(roles).toEqual(['SalesManager']);
   });
 });

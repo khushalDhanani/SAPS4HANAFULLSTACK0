@@ -73,6 +73,13 @@
                                 text="{= ${pmMaintNotifsView>/filteredCount} !== null ? ${i18n>maintNotifsTitle} + ' (' + ${pmMaintNotifsView>/filteredCountDisplay} + ')' : ${i18n>maintNotifsTitle} }"
                                 level="H4" />
                             <ToolbarSpacer />
+                            <Button
+                                id="pmMaintNotifsInstalledEquipBtn"
+                                text="{i18n>maintNotifUiInstalledEquipment}"
+                                icon="sap-icon://machine"
+                                type="Default"
+                                visible="{auth>/route/installedEquipment}"
+                                press=".onOpenInstalledEquipment" />
                             <SearchField
                                 id="pmMaintNotifsSearch"
                                 width="12rem"
@@ -150,6 +157,9 @@
                         <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>maintNotifsColCreatedBy}" />
                         </Column>
+                        <Column width="11rem" hAlign="End">
+                            <Text text="{i18n>maintNotifUiActions}" />
+                        </Column>
                     </columns>
                     <items>
                         <ColumnListItem>
@@ -170,10 +180,78 @@
                                     state="{path: 'pmMaintNotifsView>status', formatter: '.formatStatusState'}" />
                                 <Text text="{= ${pmMaintNotifsView>createdTime} ? ${pmMaintNotifsView>createdDate} + ' ' + ${pmMaintNotifsView>createdTime} : ${pmMaintNotifsView>createdDate} }" />
                                 <Text text="{= ${pmMaintNotifsView>createdBy} || '-' }" />
+                                <HBox justifyContent="End" wrap="NoWrap">
+                                    <Button
+                                        icon="sap-icon://process"
+                                        tooltip="{i18n>maintNotifUiSetInProcess}"
+                                        type="Transparent"
+                                        visible="{= ${auth>/perm/pmCreateNotification} === true &amp;&amp; ${pmMaintNotifsView>status} === '1' }"
+                                        press=".onSetInProcess" />
+                                    <Button
+                                        icon="sap-icon://complete"
+                                        tooltip="{i18n>maintNotifUiCompleteNotification}"
+                                        type="Transparent"
+                                        visible="{= ${auth>/perm/pmCreateNotification} === true &amp;&amp; ${pmMaintNotifsView>status} !== '4' }"
+                                        press=".onCompleteNotification" />
+                                    <Button
+                                        icon="sap-icon://add-document"
+                                        tooltip="{i18n>maintNotifUiCreateMaintenanceOrder}"
+                                        type="Transparent"
+                                        visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                        press=".onCreateOrderFromNotif" />
+                                </HBox>
                             </cells>
                         </ColumnListItem>
                     </items>
                 </Table>
+
+                <!-- Standard Pagination Bar -->
+                <OverflowToolbar
+                    id="pmMaintNotifsPaginationBar"
+                    visible="{= ${pmMaintNotifsView>/filteredCount} !== null &amp;&amp; ${pmMaintNotifsView>/filteredCount} > 0 }"
+                    class="sapUiSmallMarginTop">
+                    <Label text="{i18n>maintNotifUiRowsPerPage}" labelFor="selMaintNotifsPageSize" />
+                    <Select
+                        id="selMaintNotifsPageSize"
+                        selectedKey="{pmMaintNotifsView>/pageSize}"
+                        change=".onPageSizeChange"
+                        enabled="{= !${pmMaintNotifsView>/busy} }">
+                        <core:Item key="25" text="25" />
+                        <core:Item key="50" text="50" />
+                        <core:Item key="100" text="100" />
+                    </Select>
+                    <ToolbarSpacer />
+                    <Text id="txtMaintNotifsPageRange" text="{pmMaintNotifsView>/pageRangeText}" class="sapUiSmallMarginEnd textMuted" />
+                    <Button
+                        id="btnMaintNotifsFirst"
+                        icon="sap-icon://close-command-field"
+                        tooltip="{i18n>maintNotifUiFirstPage}"
+                        enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasPrevPage} }"
+                        press=".onFirstPage" />
+                    <Button
+                        id="btnMaintNotifsPrev"
+                        icon="sap-icon://navigation-left-arrow"
+                        text="{i18n>maintNotifUiPrevious}"
+                        enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasPrevPage} }"
+                        press=".onPrevPage" />
+                    <Text
+                        id="txtMaintNotifsPageInfo"
+                        text="{= 'Page ' + ${pmMaintNotifsView>/currentPage} + ' of ' + ${pmMaintNotifsView>/totalPages} }"
+                        class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
+                    <Button
+                        id="btnMaintNotifsNext"
+                        icon="sap-icon://navigation-right-arrow"
+                        iconFirst="false"
+                        text="{i18n>maintNotifUiNext}"
+                        enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasNextPage} }"
+                        press=".onNextPage" />
+                    <Button
+                        id="btnMaintNotifsLast"
+                        icon="sap-icon://open-command-field"
+                        tooltip="{i18n>maintNotifUiLastPage}"
+                        enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasNextPage} }"
+                        press=".onLastPage" />
+                </OverflowToolbar>
 
             </VBox>
         </content>

@@ -78,6 +78,30 @@ sap.ui.define([
             return sMessage + "\n\n" + this.getText("msgSubmitBlockedNotConfirmed", null, "Create is turned off on this form so this cannot be sent twice. After you have checked SAP, leave this form and start again.");
         },
 
+        isSapForbiddenError: function (oError) {
+            if (!oError) { return false; }
+            var sCode = oError.code || (oError.error && oError.error.code) || "";
+            if (!sCode && oError.responseText) {
+                try {
+                    var oParsed = JSON.parse(oError.responseText);
+                    sCode = (oParsed && oParsed.error && oParsed.error.code) || "";
+                } catch (_e) { /* ignore non-JSON */ }
+            }
+            return sCode === "SAP_FORBIDDEN";
+        },
+
+        formatAuthorizationError: function (oError, sGenericPrefix) {
+            var sRaw = (oError && oError.message) ? String(oError.message) : "";
+            var iStatus = (oError && (oError.status || oError.statusCode || (oError.response && oError.response.statusCode))) || 0;
+            if (this.isSapForbiddenError(oError)) {
+                return this.getText("sapForbiddenSubmitPrefix", [sRaw], "Authorization Denied in SAP S/4HANA (HTTP 403): " + sRaw);
+            }
+            if (iStatus === 403) {
+                return this.getText("capForbiddenSubmitPrefix", [sRaw], "Fiori App Authorization Denied (HTTP 403): " + sRaw);
+            }
+            return sGenericPrefix ? (sGenericPrefix + sRaw) : sRaw;
+        },
+
         getText: function (sKey, aArgs, sFallback) {
             var oResourceModel = this.getOwnerComponent() ? this.getOwnerComponent().getModel("i18n") : (this.getView() ? this.getView().getModel("i18n") : null);
             var oBundle = oResourceModel ? oResourceModel.getResourceBundle() : null;
@@ -202,56 +226,6 @@ sap.ui.define([
                     }
                 }
             });
-        },
-
-        /**
-         * Handles table item press to show Purchase Order detail dialog.
-         *
-         * @param {sap.ui.base.Event} oEvent
-         */
-        onItemPress: function (oEvent) {
-            var oItem = oEvent.getParameter("listItem") || oEvent.getSource();
-            var oContext = oItem ? oItem.getBindingContext() : null;
-            if (!oContext) {
-                return;
-            }
-            this.openPoDetailDialog(oContext);
-        },
-
-        /**
-         * Loads and opens the Purchase Order detail dialog bound to the entity context.
-         *
-         * @param {sap.ui.model.Context} oContext
-         */
-        openPoDetailDialog: function (oContext) {
-            var that = this;
-            if (!this._pPoDetailDialog) {
-                this._pPoDetailDialog = Fragment.load({
-                    id: this.getView().getId(),
-                    name: "saps4hana.fiori.fragment.PurchaseOrderDetailDialog",
-                    controller: this
-                }).then(function (oDialog) {
-                    that.getView().addDependent(oDialog);
-                    oDialog.addStyleClass(that.getContentDensityClass());
-                    return oDialog;
-                });
-            }
-
-            this._pPoDetailDialog.then(function (oDialog) {
-                oDialog.setBindingContext(oContext);
-                oDialog.open();
-            });
-        },
-
-        /**
-         * Closes the Purchase Order detail dialog.
-         */
-        onClosePoDetailDialog: function () {
-            if (this._pPoDetailDialog) {
-                this._pPoDetailDialog.then(function (oDialog) {
-                    oDialog.close();
-                });
-            }
         },
 
         /**

@@ -251,12 +251,6 @@ sap.ui.define([
             }
         },
 
-        _openMaterialValueHelp: function (oView, oInput, oModel, sPath, oConf, aActiveContextFilters, fnCallback) {
-            if (MaterialValueHelpDialog && typeof MaterialValueHelpDialog.open === "function") {
-                MaterialValueHelpDialog.open(oView, oInput, oModel, sPath, oConf, aActiveContextFilters, fnCallback);
-            }
-        },
-
         applySuggestionFilter: function (oInput, sValue, aContextFilters) {
             var oBinding = oInput.getBinding("suggestionRows") || oInput.getBinding("suggestionItems");
             if (!oBinding) return;

@@ -13,23 +13,9 @@ const DEFAULT_RETURN_TYPE = 'ZRET'; // Standard Return Order Type in Client 220
 const MAX_READBACK_ATTEMPTS = 3;
 const READBACK_DELAYS_MS = [0, 800, 1500];
 
-/**
- * Strips client authorization headers from options so they never override S4HttpClient
- * configured destination credentials (e.g. S4_USERNAME / S4_PASSWORD).
- *
- * @param {Object} options
- * @returns {Object}
- */
-function _cleanOptions(options = {}) {
-  const clean = { ...options };
-  if (clean.headers) {
-    const safeHeaders = { ...clean.headers };
-    delete safeHeaders.authorization;
-    delete safeHeaders.Authorization;
-    clean.headers = safeHeaders;
-  }
-  return clean;
-}
+const { sanitizeTransportOptions } = require('../../S4HttpUtils');
+
+const _cleanOptions = (options = {}) => sanitizeTransportOptions(options, ['authorization']);
 
 /**
  * Helper to pause execution.
@@ -47,20 +33,7 @@ function _sleep(ms) {
  * @param {string|Date} dateVal
  * @returns {string|null}
  */
-function _parseODataV2Date(dateVal) {
-  if (!dateVal) return null;
-  if (typeof dateVal === 'string') {
-    const match = dateVal.match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-    if (match) {
-      const d = new Date(parseInt(match[1], 10));
-      return d.toISOString().slice(0, 10);
-    }
-  }
-  if (dateVal instanceof Date) {
-    return dateVal.toISOString().slice(0, 10);
-  }
-  return String(dateVal);
-}
+const { parseODataV2Date: _parseODataV2Date } = require('../../odataDateUtils');
 
 /**
  * Normalizes a raw SAP C_CustomerReturnOPg row to a clean domain object.

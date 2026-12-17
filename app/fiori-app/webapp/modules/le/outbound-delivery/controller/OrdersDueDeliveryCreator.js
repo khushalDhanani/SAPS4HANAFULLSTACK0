@@ -47,6 +47,7 @@
                     oDialogModel.setProperty("/shippingPointValueState", "None");
                     oDialogModel.setProperty("/shippingPointValueStateText", "");
                     oDialogModel.setProperty("/deliveryDate", sGoodsIssueDate);
+                    oDialogModel.setProperty("/idempotencyKey", "le-dlv-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
                 }
 
                 this._openCreateDeliveryDialog();
@@ -128,7 +129,8 @@
                 OutboundDeliveryService.createOutboundDelivery({
                     salesOrder: sSalesOrder,
                     shippingPoint: sShippingPoint,
-                    deliveryDate: sDeliveryDate
+                    deliveryDate: sDeliveryDate,
+                    idempotencyKey: oDialogModel ? oDialogModel.getProperty("/idempotencyKey") : undefined
                 })
                     .then(function (sDeliveryNo) {
                         that.onCancelCreateDelivery();
@@ -167,7 +169,10 @@
                             that._oUnconfirmedOrders = that._oUnconfirmedOrders || {};
                             that._oUnconfirmedOrders[sSalesOrder] = sNotConfirmed;
                         }
-                        MessageBox.error(sNotConfirmed || sErrorMessage);
+                        var sAuthMsg = !sNotConfirmed && that.isSapForbiddenError && that.isSapForbiddenError(err)
+                            ? that.formatAuthorizationError(err)
+                            : "";
+                        MessageBox.error(sNotConfirmed || sAuthMsg || sErrorMessage);
                     })
                     .finally(function () {
                         that._setDialogBusy(false);

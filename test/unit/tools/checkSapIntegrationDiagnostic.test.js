@@ -23,7 +23,7 @@ describe('check-sap-integration-diagnostic bootstrapping', () => {
     fs.writeFileSync(caFile, '-----BEGIN CERTIFICATE-----\ntest\n-----END CERTIFICATE-----');
 
     try {
-      const { env, needsRespawn } = resolveBootstrapEnv({}, { rootDir: tmpRoot, homedir: tmpHome });
+      const { env, needsRespawn } = resolveBootstrapEnv({}, { rootDir: tmpRoot, homedir: tmpHome, systemSdkDirs: [] });
       expect(needsRespawn).toBe(true);
       expect(env.NODE_EXTRA_CA_CERTS).toBe(caFile);
     } finally {
@@ -41,7 +41,7 @@ describe('check-sap-integration-diagnostic bootstrapping', () => {
     fs.writeFileSync(homeCert, '-----BEGIN CERTIFICATE-----\nhome\n-----END CERTIFICATE-----');
 
     try {
-      const { env, needsRespawn } = resolveBootstrapEnv({}, { rootDir: tmpRoot, homedir: tmpHome });
+      const { env, needsRespawn } = resolveBootstrapEnv({}, { rootDir: tmpRoot, homedir: tmpHome, systemSdkDirs: [] });
       expect(needsRespawn).toBe(true);
       expect(env.NODE_EXTRA_CA_CERTS).toBe(homeCert);
     } finally {
@@ -58,7 +58,7 @@ describe('check-sap-integration-diagnostic bootstrapping', () => {
     try {
       const { env, needsRespawn } = resolveBootstrapEnv(
         { NODE_EXTRA_CA_CERTS: customCa },
-        { rootDir: tmpRoot, homedir: tmpHome }
+        { rootDir: tmpRoot, homedir: tmpHome, systemSdkDirs: [] }
       );
       expect(env.NODE_EXTRA_CA_CERTS).toBe(customCa);
       expect(needsRespawn).toBe(false);
@@ -81,7 +81,7 @@ describe('check-sap-integration-diagnostic bootstrapping', () => {
     try {
       const { env, needsRespawn } = resolveBootstrapEnv(
         { NODE_EXTRA_CA_CERTS: '/dummy/ca.pem' },
-        { rootDir: tmpRoot, homedir: tmpHome }
+        { rootDir: tmpRoot, homedir: tmpHome, systemSdkDirs: [] }
       );
 
       expect(needsRespawn).toBe(true);
@@ -89,6 +89,28 @@ describe('check-sap-integration-diagnostic bootstrapping', () => {
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
       fs.rmSync(tmpHome, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to a machine-wide NW RFC SDK folder (systemSdkDirs) when the project and home have none', () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sys-root-'));
+    const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sys-home-'));
+    const tmpSystem = fs.mkdtempSync(path.join(os.tmpdir(), 'sys-sdk-'));
+    const libFile = process.platform === 'darwin' ? 'libsapnwrfc.dylib' : 'libsapnwrfc.so';
+    const envKey = process.platform === 'darwin' ? 'DYLD_LIBRARY_PATH' : 'LD_LIBRARY_PATH';
+    fs.writeFileSync(path.join(tmpSystem, libFile), '');
+
+    try {
+      const { env, needsRespawn } = resolveBootstrapEnv(
+        { NODE_EXTRA_CA_CERTS: '/dummy/ca.pem' },
+        { rootDir: tmpRoot, homedir: tmpHome, systemSdkDirs: [tmpSystem] }
+      );
+      expect(needsRespawn).toBe(true);
+      expect(env[envKey].split(path.delimiter)[0]).toBe(tmpSystem);
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+      fs.rmSync(tmpHome, { recursive: true, force: true });
+      fs.rmSync(tmpSystem, { recursive: true, force: true });
     }
   });
 

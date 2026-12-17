@@ -64,7 +64,11 @@ class S4HttpClient {
   }
 
   get _execute() {
-    return this._customExecute || httpClient.executeHttpRequest;
+    const execute = this._customExecute || httpClient.executeHttpRequest;
+    // Adapters that call the raw executor (PO draft, sales order, readers) get the same timeout as get/post,
+    // so a hung SAP call fails instead of hanging the request; an explicit timeout in the config wins.
+    return (destination, requestConfig = {}, options) =>
+      execute(destination, { ...requestConfig, timeout: requestConfig.timeout ?? requestTimeoutMs() }, options);
   }
 
   static requestTimeoutMs() {

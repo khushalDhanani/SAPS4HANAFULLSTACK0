@@ -1,7 +1,9 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-inquiry-worklist-reader');
+const { preserveSapError } = require('../../S4HttpErrors');
 
 /**
  * Retrieves Sales Inquiries list from S/4HANA worklist service.
@@ -36,7 +38,7 @@ async function getInquiries(adapter, query) {
     if (query?.SELECT?.count) {
       execQuery.SELECT.count = true;
     }
-    const res = await adapter.s4hanaWL.run(execQuery);
+    const res = await runRemoteService(adapter.s4hanaWL, execQuery);
     const list = Array.isArray(res) ? res : (res?.value || res?.d?.results || []);
     if (res?.$count !== undefined) {
       list.$count = res.$count;
@@ -44,8 +46,7 @@ async function getInquiries(adapter, query) {
     return list;
   } catch (err) {
     LOG.error('Error fetching inquiries from SD_F2370_INQY_WL_SRV:', err.message);
-    if (!err.status) err.status = 502;
-    throw err;
+    throw preserveSapError(err, err.message, { fallbackStatus: 502 });
   }
 }
 
@@ -93,9 +94,7 @@ async function getSalesMetrics(adapter, options = {}) {
       request('$inlinecount=allpages&$top=1')
     ]);
   } catch (e) {
-    const err = new Error(`${docLabel} metrics could not be read from ${serviceName}: ${e.message}`);
-    err.status = 502;
-    throw err;
+    throw preserveSapError(e, `${docLabel} metrics could not be read from ${serviceName}: ${e.message}`, { fallbackStatus: 502 });
   }
 
   const openOrdersCount = countOf(resOpen);

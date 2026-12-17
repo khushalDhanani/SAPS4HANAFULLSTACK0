@@ -9,6 +9,12 @@ cdsTest.defaults.auth = { username: 'khushal', password: '' };
 require('../support/sapSession').useSapSession(cdsTest);
 const { POST } = cdsTest;
 
+// The handler reads a created PO back from SAP (C_PurchaseOrderFs by number): the double answers with that PO.
+const readBackEcho = async (query) => {
+    const po = (JSON.stringify(query?.SELECT?.where || []).match(/"val":"(\d+)"/) || [])[1];
+    return po ? [{ PurchaseOrder: po }] : [];
+};
+
 // Browser-side service -> real CAP action -> real adapter, with only the S/4 HTTP call doubled.
 // The SAP responses are the repo fixtures: this does not prove the SAP contract (see test/e2e/mm/roundTripPurchaseOrder.e2e.js).
 describe('Integration (S/4 HTTP doubled): UI payload through PurchaseOrderService and CAP to the S/4 draft request', () => {
@@ -30,6 +36,7 @@ describe('Integration (S/4 HTTP doubled): UI payload through PurchaseOrderServic
     });
 
     beforeEach(() => {
+        jest.spyOn(purchaseOrderAdapter, 'readFsData').mockImplementation(readBackEcho);
         s4Requests = [];
         originalClient = purchaseOrderAdapter.client;
         purchaseOrderAdapter.client = new S4HttpClient({
@@ -44,6 +51,7 @@ describe('Integration (S/4 HTTP doubled): UI payload through PurchaseOrderServic
 
     afterEach(() => {
         purchaseOrderAdapter.client = originalClient;
+        jest.restoreAllMocks();
     });
 
     // What the Create PO screen model holds, including its UI-only fields.

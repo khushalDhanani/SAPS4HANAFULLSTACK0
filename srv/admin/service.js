@@ -6,10 +6,6 @@ const lockNotifier = require('./lockNotifier');
 const passwordExpiryNotifier = require('./passwordExpiryNotifier');
 
 const {
-  getProtectionContext,
-  recordAudit,
-  validateLockInput,
-  executeLockChange,
   handleLockUser,
   handleUnlockUser,
   handleBulkLockEmailStatus,
@@ -41,19 +37,7 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     this.on('getUserDetail', this._handleGetUserDetail.bind(this));
     this.on('lockUser', this._handleLockUser.bind(this));
     this.on('unlockUser', this._handleUnlockUser.bind(this));
-    this.on('notifySapLock', async (req) => {
-      const { username, reason = '', ipAddress = '', lockedBy = '', fullName = '' } = req.data || {};
-      const cleanUser = String(username || '').trim().toUpperCase();
-      if (!cleanUser) return req.reject(400, 'username is required');
-      const status = await lockNotifier.notifyAppLock({
-        username: cleanUser,
-        actor: lockedBy || req.user?.id || 'SAP_GUI',
-        reason: reason || 'Locked in SAP',
-        fullName,
-        ipAddress: ipAddress || req._.req?.ip || req.headers?.['x-forwarded-for'] || '',
-      });
-      return { ok: true, username: cleanUser, message: `Lock notification ${status}` };
-    });
+    this.on('notifySapLock', this._handleNotifySapLock.bind(this));
     this.on('getLockMonitor', () => lockNotifier.monitorStatus());
     this.on('getBulkLockEmailStatus', this._handleBulkLockEmailStatus.bind(this));
     this.on('getPasswordExpirySummary', this._handleGetPasswordExpirySummary.bind(this));
@@ -61,15 +45,39 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     this.on('getPasswordExpiryMonitor', this._handleGetPasswordExpiryMonitor.bind(this));
     this.on('runIntegrationDiagnostics', this._handleRunIntegrationDiagnostics.bind(this));
 
-    lockNotifier.startJob(() => this._getAdapter());
-    passwordExpiryNotifier.startJob(() => this._getAdapter());
+    lockNotifier.startJob(() => this._getJobAdapter());
+    passwordExpiryNotifier.startJob(() => this._getJobAdapter());
 
     await super.init();
+  }
+
+  /**
+   * Lock notification from SAP. The recorded actor is the authenticated caller (audit F-12): the request's
+   * `lockedBy` is caller-supplied and is ignored, so a caller cannot record someone else as the one who locked.
+   */
+  async _handleNotifySapLock(req) {
+    const { username, reason = '', ipAddress = '', fullName = '' } = req.data || {};
+    const cleanUser = String(username || '').trim().toUpperCase();
+    if (!cleanUser) return req.reject(400, 'username is required');
+    const status = await lockNotifier.notifyAppLock({
+      username: cleanUser,
+      actor: req.user?.id || 'SAP_GUI',
+      reason: reason || 'Locked in SAP',
+      fullName,
+      ipAddress: ipAddress || req._?.req?.ip || req.headers?.['x-forwarded-for'] || '',
+    });
+    return { ok: true, username: cleanUser, message: `Lock notification ${status}` };
   }
 
   _getAdapter() {
     if (!this._adapter) this._adapter = new UserManagementAdapter();
     return this._adapter;
+  }
+
+  /** The monitors run from timers with no user request, so they read SAP as the connection user; never use it for a request. */
+  _getJobAdapter() {
+    if (!this._jobAdapter) this._jobAdapter = new UserManagementAdapter({ systemCredentials: true });
+    return this._jobAdapter;
   }
 
   async _handleListUsers(req) {
@@ -78,22 +86,6 @@ module.exports = class UserManagementService extends cds.ApplicationService {
 
   async _handleGetUserDetail(req) {
     return handleGetUserDetail(this, req);
-  }
-
-  async _protectionContext(req) {
-    return getProtectionContext(this, req);
-  }
-
-  _audit(req, action, username, result, reason) {
-    recordAudit(req, action, username, result, reason);
-  }
-
-  _lockInput(req) {
-    return validateLockInput(req);
-  }
-
-  async _changeLock(req, action, run, payload) {
-    return executeLockChange(this, req, action, run, payload);
   }
 
   async _handleLockUser(req) {

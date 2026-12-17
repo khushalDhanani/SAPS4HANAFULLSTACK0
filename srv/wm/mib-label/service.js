@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const { MibLabelAdapter } = require('../../integration/s4hana/wm/MibLabelAdapter');
 const { warehouseScope, assertWarehouseAllowed } = require('../../auth/scope');
+const { rejectWithSapError } = require('../../common/sapRequestError');
 
 /**
  * CAP Service Implementation for MibLabelService.
@@ -25,7 +26,7 @@ module.exports = class MibLabelService extends cds.ApplicationService {
         assertWarehouseAllowed(payload.WarehouseNumber, allowedWarehouses);
         return await adapter.generateMibSticker(payload, { allowedWarehouses });
       } catch (err) {
-        return req.error(err.status || 500, err.message || 'Failed to generate Material Issued Batch Sticker');
+        return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to generate Material Issued Batch Sticker' });
       }
     });
 
@@ -36,7 +37,7 @@ module.exports = class MibLabelService extends cds.ApplicationService {
         assertWarehouseAllowed(payload.WarehouseNumber, allowedWarehouses);
         return await adapter.readMibStickerData(payload, { allowedWarehouses });
       } catch (err) {
-        return req.error(err.status || 500, err.message || 'Failed to read Material Issued Batch Sticker data');
+        return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to read Material Issued Batch Sticker data' });
       }
     });
 
@@ -47,7 +48,7 @@ module.exports = class MibLabelService extends cds.ApplicationService {
         assertWarehouseAllowed(payload.WarehouseNumber, allowedWarehouses);
         return await adapter.listTransferOrders(payload, { allowedWarehouses });
       } catch (err) {
-        return req.error(err.status || 500, err.message || 'Transfer orders could not be read');
+        return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Transfer orders could not be read' });
       }
     });
 

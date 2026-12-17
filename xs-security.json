@@ -42,6 +42,22 @@
     {
       "name": "$XSAPPNAME.MaintenanceUser",
       "description": "Create maintenance notifications and read PM notification value helps"
+    },
+    {
+      "name": "$XSAPPNAME.MaintenanceViewer",
+      "description": "Display PM maintenance orders and notifications (no create)"
+    },
+    {
+      "name": "$XSAPPNAME.SecurityAdmin",
+      "description": "Administer authorization roles, rights, scopes, policies, and principal assignments"
+    },
+    {
+      "name": "$XSAPPNAME.SecurityAuditor",
+      "description": "Read-only access to authorization roles, rights, policies, and audit logs"
+    },
+    {
+      "name": "$XSAPPNAME.BusinessAdmin",
+      "description": "Delegated administration of non-privileged business roles and organizational scopes"
     }
   ],
   "attributes": [
@@ -66,7 +82,8 @@
         "$XSAPPNAME.Viewer"
       ],
       "attribute-references": [
-        "Plant"
+        "Plant",
+        "WarehouseNumber"
       ]
     },
     {
@@ -82,14 +99,14 @@
         "$XSAPPNAME.WarehouseClerk",
         "$XSAPPNAME.WarehouseManager",
         "$XSAPPNAME.SapLogsReader",
-        "$XSAPPNAME.MaintenanceUser"
+        "$XSAPPNAME.MaintenanceUser",
+        "$XSAPPNAME.MaintenanceViewer"
       ]
     },
     {
       "name": "PurchasingManager",
       "description": "Purchasing operations",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.PurchasingManager"
       ]
     },
@@ -97,32 +114,37 @@
       "name": "SalesRepresentative",
       "description": "Sales inquiry processing",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.SalesRepresentative"
+      ],
+      "attribute-references": [
+        "Plant"
       ]
     },
     {
       "name": "SalesRepresentativeNoBilling",
       "description": "Sales operations without billing document creation",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.SalesRepresentativeNoBilling"
+      ],
+      "attribute-references": [
+        "Plant"
       ]
     },
     {
       "name": "SalesManager",
       "description": "Sales management",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.SalesRepresentative",
         "$XSAPPNAME.SalesManager"
+      ],
+      "attribute-references": [
+        "Plant"
       ]
     },
     {
       "name": "WarehouseClerk",
       "description": "Warehouse goods movements and task execution",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.WarehouseClerk"
       ],
       "attribute-references": [
@@ -134,7 +156,6 @@
       "name": "WarehouseManager",
       "description": "Warehouse management",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.WarehouseClerk",
         "$XSAPPNAME.WarehouseManager"
       ],
@@ -154,8 +175,36 @@
       "name": "MaintenanceUser",
       "description": "Maintenance notification creation",
       "scope-references": [
-        "$XSAPPNAME.Viewer",
         "$XSAPPNAME.MaintenanceUser"
+      ]
+    },
+    {
+      "name": "MaintenanceViewer",
+      "description": "Maintenance orders and notifications (display)",
+      "scope-references": [
+        "$XSAPPNAME.MaintenanceViewer"
+      ]
+    },
+    {
+      "name": "SecurityAdmin",
+      "description": "Security and authorization governance administration",
+      "scope-references": [
+        "$XSAPPNAME.SecurityAdmin",
+        "$XSAPPNAME.SecurityAuditor"
+      ]
+    },
+    {
+      "name": "SecurityAuditor",
+      "description": "Read-only audit and inspection of authorization policies",
+      "scope-references": [
+        "$XSAPPNAME.SecurityAuditor"
+      ]
+    },
+    {
+      "name": "BusinessAdmin",
+      "description": "Delegated business-role and organizational scope administration",
+      "scope-references": [
+        "$XSAPPNAME.BusinessAdmin"
       ]
     }
   ],
@@ -228,6 +277,34 @@
       "description": "SAP S/4HANA Full-Stack: maintenance notification creation",
       "role-template-references": [
         "$XSAPPNAME.MaintenanceUser"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_MaintenanceViewer",
+      "description": "SAP S/4HANA Full-Stack: maintenance orders and notifications (display)",
+      "role-template-references": [
+        "$XSAPPNAME.MaintenanceViewer"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_SecurityAdmin",
+      "description": "SAP S/4HANA Full-Stack: security and authorization governance administration",
+      "role-template-references": [
+        "$XSAPPNAME.SecurityAdmin"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_SecurityAuditor",
+      "description": "SAP S/4HANA Full-Stack: read-only authorization and audit inspection",
+      "role-template-references": [
+        "$XSAPPNAME.SecurityAuditor"
+      ]
+    },
+    {
+      "name": "SAPS4HANA_BusinessAdmin",
+      "description": "SAP S/4HANA Full-Stack: delegated business role and scope administration",
+      "role-template-references": [
+        "$XSAPPNAME.BusinessAdmin"
       ]
     }
   ],

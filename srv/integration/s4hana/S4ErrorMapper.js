@@ -1,3 +1,5 @@
+const { isSapOrigin } = require('./S4HttpErrors');
+
 /**
  * S4ErrorMapper
  * Extracts and formats user-friendly error messages and maps them to semantic
@@ -133,9 +135,16 @@ const POSTING_PERIOD_CLOSED_REGEX = /Posting only possible in periods?\s+(.+?)\s
  * - 500: Actual internal application failure
  *
  * @param {Error|Object} error
- * @returns {{ status: number, message: string, code: string, details: Array<any> }}
+ * @returns {{ status: number, message: string, code: string, details: Array<any>, sapOrigin: boolean }}
  */
 function mapS4Error(error) {
+    const mapped = _classifyS4Error(error);
+    // Carried so a handler can tell SAP's refusal from the application's own (see srv/common/sapRequestError.js).
+    if (mapped !== error) mapped.sapOrigin = isSapOrigin(error);
+    return mapped;
+}
+
+function _classifyS4Error(error) {
     if (!error) {
         return {
             status: 500,
@@ -266,7 +275,20 @@ function mapS4Error(error) {
         sMessageLower.includes('does not exist in plant')) {
         status = 422;
     }
-    // 7. Invalid Input / Bad Request (400)
+    // 7. Method Not Allowed (405) / Not Implemented (501)
+    else if (httpStatus === 405) {
+        status = 405;
+        if (!code || code === 'UNKNOWN') {
+            code = 'METHOD_NOT_ALLOWED';
+        }
+    }
+    else if (httpStatus === 501) {
+        status = 501;
+        if (!code || code === 'UNKNOWN') {
+            code = 'NOT_IMPLEMENTED';
+        }
+    }
+    // 8. Invalid Input / Bad Request (400)
     else if (httpStatus === 400) {
         status = 400;
     }

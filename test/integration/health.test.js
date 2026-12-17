@@ -52,8 +52,10 @@ describe('Integration: /health/live, /health/ready and /health/dependencies', ()
         expect((await open('/health/ready')).data).toEqual({ status: 'UP' });
 
         const { data } = await open('/health/dependencies');
-        expect(Object.keys(data.dependencies).sort()).toEqual(['database', 'rfcSdk', 's4Destination', 'sapOData']);
+        expect(Object.keys(data.dependencies).sort()).toEqual(['database', 'rfcSdk', 's4Destination', 'sapOData', 'sapSync']);
         expect(data.dependencies.database).toBe('UP');
+        // The test profile does not schedule the SAP sync (audit F-03).
+        expect(data.dependencies.sapSync).toBe('DISABLED');
         expect(data.dependencies.sapOData).toBe('NOT_CHECKED');
         expect(['CONFIGURED', 'NOT_CONFIGURED']).toContain(data.dependencies.s4Destination);
         expect(data.dependencies.rfcSdk).toBe(RfcClient.isAvailable() ? 'UP' : 'DOWN');
@@ -79,7 +81,8 @@ describe('health endpoints with controlled checks', () => {
             checks: {
                 database: async () => { calls++; return state.database; },
                 s4Destination: async () => state.s4Destination,
-                rfcSdk: () => state.rfcSdk
+                rfcSdk: () => state.rfcSdk,
+                sapSync: async () => state.sapSync
             }
         });
         server = app.listen(0, '127.0.0.1', () => {
@@ -91,7 +94,7 @@ describe('health endpoints with controlled checks', () => {
     beforeEach(() => {
         clock = (clock || 0) + 5000; // past the cache
         calls = 0;
-        state = { database: 'UP', s4Destination: 'CONFIGURED', rfcSdk: 'UP' };
+        state = { database: 'UP', s4Destination: 'CONFIGURED', rfcSdk: 'UP', sapSync: 'FRESH' };
     });
     const get = (path) => axios.get(base + path, { validateStatus: () => true });
 
@@ -108,6 +111,21 @@ describe('health endpoints with controlled checks', () => {
         expect(deps.status).toBe(200);
         expect(deps.data).toMatchObject({ status: 'DEGRADED', dependencies: { s4Destination: 'NOT_CONFIGURED', rfcSdk: 'DOWN' } });
         expect((await get('/health/ready')).status).toBe(200);
+    });
+
+    it('a stale or never-successful SAP sync degrades the dependency report but not readiness (audit F-03)', async () => {
+        for (const sapSync of ['STALE', 'NEVER_SUCCEEDED', 'UNKNOWN']) {
+            clock += 5000;
+            state.sapSync = sapSync;
+            const deps = await get('/health/dependencies');
+            expect(deps.data).toMatchObject({ status: 'DEGRADED', dependencies: { sapSync } });
+            expect((await get('/health/ready')).status).toBe(200);
+        }
+        for (const sapSync of ['FRESH', 'DISABLED']) {
+            clock += 5000;
+            state.sapSync = sapSync;
+            expect((await get('/health/dependencies')).data.status).toBe('UP');
+        }
     });
 
     it('all up reports UP, and repeated calls inside the cache window run the checks once', async () => {

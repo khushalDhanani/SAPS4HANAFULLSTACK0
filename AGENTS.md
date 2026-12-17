@@ -100,10 +100,32 @@ Keep responsibilities separated according to this repository structure:
 | `mta/` and `mta.yaml` | Deployment topology and environment extensions | Credentials or duplicate modules/resources |
 
 - UI5 communicates only through defined HTTP/OData APIs.
+- All SAPUI5 forms, dialogs, Object Pages, and CAP/S4 adapters across every module (`MM`, `SD`, `LE`, `WM`, `PM`, `Admin`) must follow [STANDARD.md](docs/architecture/STANDARD.md) (value help + live suggestions, ALPHA zero-stripping, display names alongside codes, and no-assumptions SAP verification).
 - CAP business logic must not be duplicated in UI controllers or integration adapters.
 - S/4 technical communication belongs exclusively in `srv/integration/s4hana/`.
 - Use adapters to translate between CAP domain models and S/4 OData payloads.
 - Keep modules independently testable through explicit interfaces and dependency injection where appropriate.
+
+### 4. Repository file-placement standard (no ad-hoc root files)
+
+Never create new documents, reports, specs, spreadsheets, logs, or ad-hoc scripts in the repository root or arbitrary folders. Place every new or moved file strictly in its standard location:
+
+| File / Artifact Type | Standard Directory | Notes |
+| --- | --- | --- |
+| Root entrypoints & config | `/` (repository root) | **Reserved only** for `package.json`, `server.js`, `Dockerfile*`, `docker-compose*.yml`, `compose*.yaml`, `.env*.example`, `backup.sh`, `healthcheck.sh`, `AGENTS.md`, `GEMINI.md`, `README.md`, `WORKSTATUS.md`, `mta.yaml`, `xs-security.json`, and root linter/test/git/MCP dotfiles |
+| Architecture standards & specs | `docs/architecture/` | Transformation docs under `docs/architecture/transformation/` |
+| ADRs & cleanup plans | `docs/decisions/` | Numbered `ADR-XXXX-*.md` or dated decision plans |
+| Audits & scan reports | `docs/audits/` | Security audits, RBAC audits, codebase scan reports |
+| ABAP specs & SAP discovery | `docs/abap/` | ABAP handovers, syslog discovery, system metadata |
+| Deployment & runbooks | `docs/deployment/`, `docs/runbooks/` | Docker/PostgreSQL/server checklists and rollback runbooks |
+| SAP metadata & workbooks | `docs/sap-metadata-reference/` | Including `creatable-services.xlsx` |
+| Superseded / historical docs | `docs/archive/` | Never delete history; move with a superseded banner |
+| EGM review reports | `egm-reviews/<topic>/` | Goldfish & Elephant review outputs |
+| Scripts & operational tools | `tools/<domain>/` | Archived one-off scripts under `tools/archive/` |
+| Automated tests | `test/unit/<module>/`, `test/integration/`, `test/postgres/`, `test/e2e/` | Playwright `*.e2e.js` only under `test/e2e/`; Jest elsewhere |
+| Scratch files & runtime logs | Outside the repo (`/tmp` or agent scratch dir) | Never commit `*.log`, `*.sqlite*`, or temporary outputs |
+
+If a new root file or top-level directory is genuinely required, ask the user before creating it.
 
 ## Agent skills and MCP servers
 
@@ -119,9 +141,9 @@ Keep responsibilities separated according to this repository structure:
 
 - Never hardcode or commit usernames, passwords, client secrets, OAuth tokens, API keys, certificates, private keys, URLs, SAP clients, or environment-specific values.
 - Treat `.env`, `.env.*`, credential files, service keys, and local configuration as secrets. Do not display their values in logs, test output, error reports, commits, or documentation.
-- Use local environment variables only for local development. Use BTP Destination, Connectivity, and XSUAA service bindings for deployed environments.
-  Recorded exception (user's choice, 2026-11-05): SMTP settings for lock notification email come from env variables in every environment; in deployed systems they are set with `cf set-env`, outside Git.
-- Place environment-specific deployment configuration under `mta/extensions/dev/`, `mta/extensions/test/`, or `mta/extensions/prod/`; production secrets must remain outside Git.
+- Use local `.env` / environment variables (outside Git) for local development and the self-hosted Docker production stack ([ADR-0005](docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md)). BTP Destination, Connectivity, and XSUAA service bindings apply only to the frozen BTP setup.
+  Recorded exception (user's choice, 2026-11-05): SMTP settings for lock notification email come from env variables in every environment; in deployed BTP systems they were set with `cf set-env`, outside Git.
+- Place BTP-specific deployment configuration (frozen) under `mta/extensions/dev/`, `mta/extensions/test/`, or `mta/extensions/prod/`; production secrets must remain outside Git.
 - Do not bypass certificate validation, authorization checks, CSRF protection, or destination/connectivity mechanisms merely to make a request work.
 
 ## SAP S/4HANA integration discipline
@@ -312,9 +334,9 @@ Before finishing:
 
 Never describe a change as complete, working, deployed, secure, or production-ready when relevant validation has not passed.
 
-## Creatable-services workbook (`creatable-services.xlsx`)
+## Creatable-services workbook (`docs/sap-metadata-reference/creatable-services.xlsx`)
 
-`creatable-services.xlsx` is the single reference for which SAP OData services are creatable (Summary, All, one sheet per module).
+`docs/sap-metadata-reference/creatable-services.xlsx` is the single reference for which SAP OData services are creatable (Summary, All, one sheet per module).
 It is generated — never hand-edit it. Whenever service/creatable findings change:
 
 1. `ALLOW_LIVE_SAP_TOOLS=1 python3 tools/find-creatable.py --allow-live-sap` — explicitly opt in to re-scan live `$metadata` (GET only) → `catalog-creatable.csv`

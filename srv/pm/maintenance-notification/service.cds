@@ -102,6 +102,8 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
     type NotificationListResult {
         totalCount : Integer;
         items      : array of NotificationListItem;
+        // Rows of this SAP page removed by the user's plant scope (capEnforcer); the next page starts after them.
+        scopeFilteredCount : Integer;
     };
 
     type ValueHelpOption {
@@ -196,25 +198,25 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         partners                  : array of NotificationPartnerInput
     ) returns CreateNotificationResult;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getNotificationDetail(notificationNumber: String(12)) returns NotificationDetail;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getValueHelps() returns NotificationValueHelps;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchPlants(query: String(40)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchEquipment(query: String(40), plant: String(4)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchFunctionalLocations(query: String(40), plant: String(4)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function searchUsers(query: String(40)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin', 'MaintenanceUser'])
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function list(
         searchQuery : String(100),
         status      : String(4),
@@ -222,4 +224,38 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         top         : Integer,
         skip        : Integer
     ) returns NotificationListResult;
+
+    type NotificationLifecycleResult {
+        notificationNumber : String(12);
+        status             : String(4);
+        statusText         : String(40);
+    };
+
+    type InstalledEquipmentItem {
+        equipment              : String(40);
+        description            : String(80);
+        plant                  : String(4);
+        functionalLocation     : String(40);
+        functionalLocationName : String(80);
+    };
+
+    type InstalledEquipmentListResult {
+        totalCount         : Integer;
+        items              : array of InstalledEquipmentItem;
+        scopeFilteredCount : Integer;
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function listInstalledEquipment(
+        plant       : String(4),
+        searchQuery : String(100),
+        top         : Integer,
+        skip        : Integer
+    ) returns InstalledEquipmentListResult;
+
+    @(requires: ['MaintenanceUser', 'Admin'])
+    action setInProcess(notificationNumber : String(12)) returns NotificationLifecycleResult;
+
+    @(requires: ['MaintenanceUser', 'Admin'])
+    action completeNotification(notificationNumber : String(12)) returns NotificationLifecycleResult;
 }

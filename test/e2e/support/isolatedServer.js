@@ -4,7 +4,7 @@
  * Starts a private CAP server for write-authorization E2E that cannot reach SAP:
  * - The test-only localConfigGuard preload prevents CAP from re-importing .env/default-env.json.
  * - NODE_ENV=test, so server.js skips .env/.env.local and the cds [test] profile points every external S/4 OData
- *   service at http://127.0.0.1:1 with dummy credentials, uses an in-memory DB and the test mock users;
+ *   service at http://127.0.0.1:1 with dummy credentials, uses a throwaway PostgreSQL database and the test mock users;
  * - every S4_* / AI / NVIDIA variable is removed from the child environment, so no OData or RFC connection can be built;
  * - assertSapUnreachable() must pass before any write is sent: a SAP-backed read has to fail without data.
  * A request that wrongly passes authorization therefore fails at the S/4 connection and never reaches SAP.
@@ -15,8 +15,10 @@ const { basicAuth } = require('./basicAuth');
 const net = require('net');
 const path = require('path');
 
+const { startServer, createDatabase, envFor } = require('../../../tools/postgres/throwaway');
+
 const ROOT = path.join(__dirname, '../../..');
-const STRIPPED = /^(S4_|SAP_|AI_|AICORE_|NVIDIA_|CDS_REQUIRES_|VCAP_)/;
+const STRIPPED = /^(S4_|SAP_|AI_|AICORE_|NVIDIA_|CDS_REQUIRES_(?!DB_)|VCAP_)/;
 
 function freePort() {
     return new Promise((resolve, reject) => {
@@ -51,7 +53,8 @@ async function startIsolatedServer(options = {}, attempts = 3) {
 
 async function startOnce({ timeoutMs = 60000 } = {}) {
     const port = await freePort();
-    const env = isolatedEnv(port);
+    await startServer();
+    const env = { ...isolatedEnv(port), ...envFor(await createDatabase('e2e')) };
     const child = spawn(process.execPath, ['--require', path.join(ROOT, 'test/localConfigGuard.js'), require.resolve('@sap/cds/bin/serve', { paths: [ROOT] }), '--port', String(port)], {
         cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe']
     });

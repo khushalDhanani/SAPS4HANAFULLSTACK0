@@ -57,7 +57,7 @@ describe("Create Sales Inquiry Controller - Incompletion & Validation", () => {
             expect(controller._oMessagePopover.getModel().getData()).toEqual([{
                 type: "Warning",
                 title: "Customer Group 2 is missing",
-                subtitle: "Required by SAP; not yet supported by the SAP inquiry service, maintain directly in SAP after creation"
+                subtitle: "Required by SAP, but this app cannot send it; SAP may refuse the inquiry without it"
             }]);
         });
 

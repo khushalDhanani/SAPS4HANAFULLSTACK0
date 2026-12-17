@@ -2,7 +2,7 @@
   "login": {},
   "dashboard": {
     "aria-allowed-attr": 6,
-    "label-content-name-mismatch": 9
+    "label-content-name-mismatch": 2
   },
   "purchaseOrders": {
     "aria-allowed-attr": 6,
@@ -10,7 +10,6 @@
   },
   "createPurchaseOrder": {
     "aria-allowed-attr": 6,
-    "aria-input-field-name": 1,
     "label-content-name-mismatch": 1
   },
   "salesInquiries": {
@@ -19,7 +18,6 @@
   },
   "createSalesInquiry": {
     "aria-allowed-attr": 6,
-    "aria-input-field-name": 1,
     "label-content-name-mismatch": 1
   },
   "salesOrders": {
@@ -28,7 +26,6 @@
   },
   "createSalesOrder": {
     "aria-allowed-attr": 6,
-    "aria-input-field-name": 1,
     "label-content-name-mismatch": 1
   },
   "ordersDueForDelivery": {
@@ -43,7 +40,7 @@
   },
   "customerReturns": {
     "aria-allowed-attr": 6,
-    "label-content-name-mismatch": 5
+    "label-content-name-mismatch": 1
   },
   "createCustomerReturn": {
     "aria-allowed-attr": 6,
@@ -67,6 +64,26 @@
   },
   "maintenanceOrders": {
     "aria-allowed-attr": 6,
+    "label-content-name-mismatch": 1
+  },
+  "createMaintenanceOrder": {
+    "aria-allowed-attr": 6,
+    "label-content-name-mismatch": 1
+  },
+  "maintenanceNotifications": {
+    "aria-allowed-attr": 6,
+    "label-content-name-mismatch": 1
+  },
+  "createMaintenanceNotification": {
+    "aria-allowed-attr": 6,
+    "label-content-name-mismatch": 1
+  },
+  "installedEquipment": {
+    "aria-allowed-attr": 6,
+    "label-content-name-mismatch": 1
+  },
+  "roleRights": {
+    "aria-allowed-attr": 2,
     "label-content-name-mismatch": 1
   }
 }

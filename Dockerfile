@@ -26,12 +26,17 @@ RUN npm run build
 FROM node:22.23.5-bookworm-slim AS runtime
 
 # Install dumb-init for proper PID 1 signal forwarding (SIGTERM / SIGINT) and curl for healthcheck
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends dumb-init curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN node -e 'require("fs").writeFileSync("/tmp/node-ca.pem", require("tls").rootCertificates.join("\n"))' \
+    && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::https::CaInfo=/tmp/node-ca.pem update \
+    && apt-get -o Acquire::https::CaInfo=/tmp/node-ca.pem install -y --no-install-recommends dumb-init curl \
+    && rm -rf /var/lib/apt/lists/* /tmp/node-ca.pem
 
-# Runtime environment settings (defaults to development for standalone execution without BTP XSUAA binding)
-ENV NODE_ENV=development \
+# Self-hosted production (ADR-0005): NODE_ENV=production with the CAP profile 'selfhosted' (package.json cds.requires):
+# SAP login + session cookie, PostgreSQL, roles from the app database, every production check on.
+# Development (mocked auth, dev token issuer) runs only from Dockerfile.dev / docker-compose.dev.yml.
+ENV NODE_ENV=production \
+    CDS_ENV=selfhosted \
     PORT=4004
 
 # Create app directory with non-root ownership
@@ -42,8 +47,19 @@ RUN chown -R node:node /home/node/app
 USER node
 
 # Copy package descriptors and install runtime dependencies
-COPY --chown=node:node package*.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+COPY --chown=node:node package*.json .npmrc ./
+ARG PLATFORM=""
+ARG INSTALL_RFC_PREBUILD=false
+# Keep the default image's install-script policy. The opt-in RFC build follows
+# docker/cap/Dockerfile: build node-rfc's x64 prebuild only when an SDK is
+# mounted at runtime, and defer its load check until then.
+RUN if [ "$INSTALL_RFC_PREBUILD" = "true" ]; then \
+      test "$PLATFORM" = "linux/amd64" || { echo "RFC prebuild requires PLATFORM=linux/amd64" >&2; exit 1; }; \
+      NODE_RFC=1 npm ci --omit=dev --no-audit --no-fund; \
+      test -f node_modules/node-rfc/prebuilds/linux-x64/node.napi.node; \
+    else \
+      npm ci --omit=dev --ignore-scripts; \
+    fi && npm cache clean --force
 
 # Copy backend CAP services, server bootstrap, schemas, and configurations
 COPY --chown=node:node server.js ./
@@ -68,5 +84,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 # Use dumb-init as init system for robust graceful shutdown
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
-# Launch CAP application server
-CMD ["node", "server.js"]
+# Launch through cds serve (as npm start does), which loads server.js and installs CAP's SIGTERM handler: docker stop
+# then stops new requests and lets running ones (SAP calls up to 30 s) finish; see force_exit_timeout in package.json.
+CMD ["node", "node_modules/@sap/cds/bin/serve.js"]

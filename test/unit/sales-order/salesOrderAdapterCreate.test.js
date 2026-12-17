@@ -65,10 +65,8 @@ describe('Unit: Sales Order Adapter - Creation & Validation', () => {
             expect(payload.ItemSet[0].Plant).toBe('1120');
             expect(payload.ItemSet[0].RequestedDeliveryDate).toMatch(/^\/Date\(\d+\)\/$/);
 
-            // Verify nested PriceCondSet inside ItemSet
-            expect(payload.ItemSet[0].PriceCondSet).toHaveLength(1);
-            expect(payload.ItemSet[0].PriceCondSet[0].CondTypeCode).toBe('ZPR1');
-            expect(payload.ItemSet[0].PriceCondSet[0].AmountInternal).toBe('250.00');
+            // Prices come from SAP pricing only (G-SD1): a typed NetPriceAmount is never posted as a condition.
+            expect(payload.ItemSet[0]).not.toHaveProperty('PriceCondSet');
         });
 
         test('reads authentic NetAmount, TotalAmount, TaxAmount and DocumentCurrency from S/4HANA instead of local qty x price formula', async () => {
@@ -239,6 +237,44 @@ describe('Unit: Sales Order Adapter - Creation & Validation', () => {
 
             // Verify ItemDescr on ItemSet
             expect(payload.ItemSet[0].ItemDescr).toBe('Custom item description for chemical order');
+        });
+
+        // G-05: an order SAP numbered but that cannot be read back is not reported as created.
+        test.each([
+            ['the read-back call fails', (fn) => fn.mockRejectedValueOnce(new Error('timeout of 30000ms exceeded'))],
+            ['the read-back returns no data', (fn) => fn.mockResolvedValueOnce({ status: 200, data: null })]
+        ])('reports the order as not confirmed, with its number, when %s', async (_case, readBack) => {
+            const mockExecute = jest.fn().mockResolvedValueOnce({
+                status: 201,
+                data: { d: { SalesOrderID: '5000470', NetAmount: '100.00', DocumentCurrency: 'INR' } }
+            });
+            readBack(mockExecute);
+
+            const err = await adapter.createSalesOrder({
+                SalesOrderType: 'ZDOM', SalesOrganization: '1000', DistributionChannel: '10',
+                OrganizationDivision: '52', SoldToParty: '10135'
+            }, [], { destination: { url: 'http://sap.mock' }, executeHttpRequest: mockExecute }).catch((e) => e);
+
+            expect(mockExecute).toHaveBeenCalledTimes(2);
+            expect(err).toBeInstanceOf(Error);
+            expect(err.status).toBe(502);
+            expect(err.SalesOrder).toBe('5000470');
+            // The UI extracts the order number from this text (CreateSalesOrder.controller.js).
+            expect(err.message).toMatch(/^Sales Order 5000470 was created in SAP S\/4HANA, but it could not be read back/);
+        });
+
+        test('skips the read-back only when the caller turns it off', async () => {
+            const mockExecute = jest.fn().mockResolvedValueOnce({
+                status: 201,
+                data: { d: { SalesOrderID: '5000471' } }
+            });
+            const result = await adapter.createSalesOrder({
+                SalesOrderType: 'ZDOM', SalesOrganization: '1000', DistributionChannel: '10',
+                OrganizationDivision: '52', SoldToParty: '10135'
+            }, [], { destination: { url: 'http://sap.mock' }, executeHttpRequest: mockExecute, readBack: false });
+
+            expect(result.SalesOrder).toBe('5000471');
+            expect(mockExecute).toHaveBeenCalledTimes(1);
         });
     });
 });

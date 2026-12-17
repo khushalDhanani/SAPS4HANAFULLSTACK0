@@ -109,20 +109,67 @@ describe('RfcClient: a timeout before anything was sent stays 503', () => {
 });
 
 describe('RfcClient: connection pool after a failure', () => {
-  test('a timed-out connection is closed and never returned to the pool', async () => {
-    const client = { call: jest.fn(never), close: jest.fn(async () => {}) };
-    const pool = { acquire: jest.fn(async () => client), release: jest.fn(async () => {}), closeAll: jest.fn(async () => {}) };
+  // Like node-rfc 3.3.1: a pooled client refuses close(); only pool.release() gives the connection back.
+  const managed = (call) => ({ call: jest.fn(call), close: jest.fn(async () => { throw new Error('close() method not allowed for managed clients'); }) });
+  const fakePool = (...clients) => {
+    const acquire = jest.fn();
+    clients.forEach((c) => acquire.mockResolvedValueOnce(c));
+    return { acquire, release: jest.fn(async () => {}), closeAll: jest.fn(async () => {}) };
+  };
+
+  test('a failed call gives the connection back with release(), never close()', async () => {
+    const client = managed(async () => { throw new Error('ABAP error'); });
+    const pool = fakePool(client);
+
+    await expect(pooled(pool).call('BAPI_X')).rejects.toThrow('ABAP error');
+
+    expect(pool.release).toHaveBeenCalledTimes(1);
+    expect(pool.release).toHaveBeenCalledWith(client);
+    expect(client.close).not.toHaveBeenCalled();
+  });
+
+  test('a timed-out connection is released only after its call has ended in SAP', async () => {
+    const client = managed(() => later(80, {}));
+    const pool = fakePool(client);
 
     await expect(pooled(pool).call('BAPI_X')).rejects.toMatchObject({ status: 504 });
-
     expect(pool.release).not.toHaveBeenCalled();
-    expect(client.close).toHaveBeenCalledTimes(1);
+
+    await later(90);
+    expect(pool.release).toHaveBeenCalledTimes(1);
+    expect(client.close).not.toHaveBeenCalled();
+  });
+
+  test('after a timeout the next step of the session, e.g. the COMMIT, is not sent', async () => {
+    const client = managed(() => later(60, { RETURN: [] }));
+    const pool = fakePool(client);
+
+    await expect(pooled(pool).session(async (call) => {
+      await call('BAPI_DO_IT').catch(() => {});
+      await later(60);
+      await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+    })).rejects.toMatchObject({ status: 504 });
+    await later(120);
+
+    expect(client.call.mock.calls.map(([fm]) => fm)).toEqual(['BAPI_DO_IT']);
+    expect(pool.release).toHaveBeenCalledTimes(1);
+  });
+
+  test('a connection that arrives after the acquire timeout is given back', async () => {
+    const client = managed(async () => ({}));
+    const pool = { acquire: jest.fn(() => later(60, client)), release: jest.fn(async () => {}) };
+
+    await expect(pooled(pool).call('BAPI_X')).rejects.toMatchObject({ status: 503 });
+    await later(60);
+
+    expect(pool.release).toHaveBeenCalledWith(client);
+    expect(client.call).not.toHaveBeenCalled();
   });
 
   test('the next call after a timeout gets a different connection and works', async () => {
-    const stuck = { call: jest.fn(never), close: jest.fn(async () => {}) };
-    const healthy = { call: jest.fn(async () => ({ OK: true })), close: jest.fn(async () => {}) };
-    const pool = { acquire: jest.fn().mockResolvedValueOnce(stuck).mockResolvedValueOnce(healthy), release: jest.fn(async () => {}), closeAll: jest.fn(async () => {}) };
+    const stuck = managed(never);
+    const healthy = managed(async () => ({ OK: true }));
+    const pool = fakePool(stuck, healthy);
     const rfc = pooled(pool);
 
     await expect(rfc.call('BAPI_X')).rejects.toMatchObject({ status: 504 });
@@ -130,6 +177,21 @@ describe('RfcClient: connection pool after a failure', () => {
 
     expect(pool.release).toHaveBeenCalledTimes(1);
     expect(pool.release).toHaveBeenCalledWith(healthy);
+  });
+
+  test('clients of the same settings share one pool; other credentials get their own', async () => {
+    const env = { ...ENV, S4_RFC_POOL_ENABLED: 'true' };
+    const Pool = jest.fn(() => ({ acquire: jest.fn(async () => managed(async () => ({}))), release: jest.fn(async () => {}), closeAll: jest.fn(async () => {}) }));
+    const loader = () => ({ Client: jest.fn(), Pool });
+
+    await new RfcClient(env, loader).call('FM_A');
+    await new RfcClient(env, loader).call('FM_B');
+    expect(Pool).toHaveBeenCalledTimes(1);
+
+    env.S4_USERNAME = 'OTHER';
+    await new RfcClient(env, loader).call('FM_C');
+    expect(Pool).toHaveBeenCalledTimes(2);
+    expect(Pool.mock.calls[1][0].connectionParameters.user).toBe('OTHER');
   });
 
   test('a timeout frees the concurrency slot for the next caller', async () => {
@@ -146,5 +208,34 @@ describe('RfcClient: connection pool after a failure', () => {
 
     await expect(direct(client).call('BAPI_X')).rejects.toMatchObject({ status: 504, code: 'RFC_TIMEOUT' });
     warn.mockRestore();
+  });
+});
+
+// The session timer starts before the create call, so it fires before the COMMIT's own timer. The create flows
+// must still report the document number SAP gave, or the user retries and creates a duplicate.
+describe('RfcClient: a create whose COMMIT hangs still names the document (real session timers)', () => {
+  const { runCreateBapi } = require('../../srv/integration/s4hana/sd/salesDocBapi');
+  const MaintenanceNotificationAdapter = require('../../srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
+
+  test('sales document (inquiry / customer return): partial error with the number, not a bare 504', async () => {
+    const client = fakeClient((fm) => (fm === 'BAPI_TRANSACTION_COMMIT' ? never() : Promise.resolve({ SALESDOCUMENT: '0001500200', RETURN: [] })));
+    const labels = { noun: 'inquiry', partialName: 'PartialSalesInquiryError', keyProp: 'SalesInquiry' };
+
+    const err = await runCreateBapi(direct(client), 'BAPI_INQUIRY_CREATEFROMDATA2', {}, { labels }).catch((e) => e);
+
+    expect(err).toMatchObject({ status: 502, $sanitize: false, SalesInquiry: '0001500200', name: 'PartialSalesInquiryError', message: expect.stringContaining('inquiry 0001500200') });
+  });
+
+  test('maintenance notification: uncertainCommit with the candidate number', async () => {
+    const client = fakeClient((fm) => {
+      if (fm === 'BAPI_ALM_NOTIF_CREATE') return Promise.resolve({ NOTIFHEADER_EXPORT: { NOTIF_NO: '%00000000001' }, RETURN: [] });
+      if (fm === 'BAPI_ALM_NOTIF_SAVE') return Promise.resolve({ NOTIFHEADER: { NOTIF_NO: '000010000999' }, RETURN: [] });
+      return never();
+    });
+    const adapter = new MaintenanceNotificationAdapter({ rfcClient: direct(client) });
+
+    const err = await adapter.createNotification({ notificationType: 'M1', description: 'Test', plant: '1120', equipment: '10000000' }).catch((e) => e);
+
+    expect(err).toMatchObject({ status: 504, uncertainCommit: true, candidateNumber: '000010000999' });
   });
 });

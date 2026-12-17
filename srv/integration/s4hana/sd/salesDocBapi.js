@@ -49,6 +49,9 @@ const describe = (m) => `${m.text}${m.vars && m.vars.length ? ` [${m.vars.join('
  * or a failed commit. A test run is never committed (closing the session discards the LUW).
  */
 async function runCreateBapi(rfc, bapi, input, { testRun = false, labels, log } = {}) {
+    // Kept outside the session: its own timer can fire while COMMIT waits, and that error must still name the document.
+    let committing = '';
+    const unconfirmed = (docNo) => failure(`SAP created ${labels.noun} ${docNo}, but the commit got no answer, so it is NOT confirmed. Check it in SAP before creating it again.`, 502, { $sanitize: false, [labels.keyProp]: docNo, name: labels.partialName });
     return rfc.session(async (call) => {
         const res = await call(bapi, { ...input, TESTRUN: testRun ? 'X' : '' });
         const msgs = messages(res && res.RETURN);
@@ -66,9 +69,10 @@ async function runCreateBapi(rfc, bapi, input, { testRun = false, labels, log } 
             throw failure(`SAP rejected the ${labels.noun}: ${why}`, errs.length ? 400 : 502, { messages: msgs });
         }
 
+        committing = docNo;
         const commit = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' }).catch((e) => {
             if (log) log.error(`${bapi}: commit of ${docNo} got no answer: ${e.message}`);
-            throw failure(`SAP created ${labels.noun} ${docNo}, but the commit got no answer, so it is NOT confirmed. Check it in SAP before creating it again.`, 502, { $sanitize: false, [labels.keyProp]: docNo, name: labels.partialName });
+            throw unconfirmed(docNo);
         });
         const commitErrors = errorsOf(messages([].concat((commit && commit.RETURN) || [])));
         if (commitErrors.length) {
@@ -77,6 +81,12 @@ async function runCreateBapi(rfc, bapi, input, { testRun = false, labels, log } 
         }
         if (log) log.info(`${labels.noun} ${docNo} committed via ${bapi}`);
         return { documentNumber: docNo, testRun: false, messages: msgs };
+    }).catch((e) => {
+        if (committing && !e[labels.keyProp]) {
+            if (log) log.error(`${bapi}: commit of ${committing} not confirmed: ${e.message}`);
+            throw unconfirmed(committing);
+        }
+        throw e;
     });
 }
 

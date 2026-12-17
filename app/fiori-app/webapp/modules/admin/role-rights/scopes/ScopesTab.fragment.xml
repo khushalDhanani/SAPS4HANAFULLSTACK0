@@ -1,0 +1,256 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <Panel headerText="{i18n>roleRightsRoleScopePanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsColRole}" />
+                <Select
+                    id="selectRoleScopeRole"
+                    selectedKey="{roleRightsView>/roleScopeForm/roleCode}"
+                    items="{roleRightsView>/roles}"
+                    width="14rem">
+                    <items>
+                        <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColDimension}" />
+                <Select
+                    id="selectRoleScopeDimension"
+                    selectedKey="{roleRightsView>/roleScopeForm/dimension}"
+                    width="10rem">
+                    <items>
+                        <core:Item key="PLANT" text="{i18n>roleRightsDimPlant}" />
+                        <core:Item key="WAREHOUSE" text="{i18n>roleRightsDimWarehouse}" />
+                        <core:Item key="COMPANY_CODE" text="{i18n>roleRightsDimCompanyCode}" />
+                        <core:Item key="PURCH_ORG" text="{i18n>roleRightsDimPurchOrg}" />
+                        <core:Item key="PURCH_GROUP" text="{i18n>roleRightsDimPurchGroup}" />
+                        <core:Item key="SALES_ORG" text="{i18n>roleRightsDimSalesOrg}" />
+                        <core:Item key="DIST_CHANNEL" text="{i18n>roleRightsDimDistChannel}" />
+                        <core:Item key="DIVISION" text="{i18n>roleRightsDimDivision}" />
+                        <core:Item key="SHIPPING_POINT" text="{i18n>roleRightsDimShippingPoint}" />
+                        <core:Item key="MAINT_PLANT" text="{i18n>roleRightsDimMaintPlant}" />
+                        <core:Item key="WORK_PLANT" text="{i18n>roleRightsDimWorkPlant}" />
+                        <core:Item key="PM_NOTIF_TYPE" text="{i18n>roleRightsDimPmNotifType}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColScopeCode}" />
+                <Input
+                    id="inputRoleScopeCode"
+                    value="{roleRightsView>/roleScopeForm/code}"
+                    valueLiveUpdate="true"
+                    placeholder="{i18n>roleRightsScopeCodePlaceholder}"
+                    width="9rem" />
+                <Button
+                    id="btnSetRoleScope"
+                    text="{i18n>roleRightsBtnAddScope}"
+                    type="Emphasized"
+                    icon="sap-icon://add"
+                    enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                    tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onSetRoleScope" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblRoleScopes"
+            items="{roleRightsView>/roleScopes}"
+            noDataText="{i18n>roleRightsRoleScopesEmpty}"
+            class="sapUiSmallMarginBottom">
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColDimension}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColScopeCode}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSource}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSapSystem}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColGrantedBy}" />
+                </Column>
+                <Column hAlign="End" width="8rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>role_code}" />
+                        <Text text="{roleRightsView>dimension}" />
+                        <Text text="{roleRightsView>code}" />
+                        <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />
+                        <Text text="{= ${roleRightsView>sapSystemId} ? (${roleRightsView>sapSystemId} + (${roleRightsView>sapClient} ? '/' + ${roleRightsView>sapClient} : '')) : '-' }" />
+                        <ObjectStatus
+                            text="{= ${roleRightsView>status} || 'ACTIVE' }"
+                            state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>grantedBy} || '-' }" />
+                        <Button
+                            text="{i18n>roleRightsBtnRemove}"
+                            type="Reject"
+                            enabled="{= (${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true) &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
+                            tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                            press=".onRemoveRoleScope" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+
+        <Panel headerText="{i18n>roleRightsUserScopePanel}" class="sapUiSmallMarginBottom">
+            <OverflowToolbar>
+                <Label text="{i18n>roleRightsLabelPrincipalId}" />
+                <Input
+                    id="inputUserScopePrincipal"
+                    value="{roleRightsView>/userScopeForm/principalId}"
+                    valueLiveUpdate="true"
+                    showSuggestion="true"
+                    startSuggestion="1"
+                    filterSuggests="true"
+                    suggestionItemSelected=".onSelectUserScopePrincipalSuggestion"
+                    suggestionItems="{path: 'roleRightsView>/sapUsersAll', templateShareable: false}"
+                    placeholder="{i18n>roleRightsPrincipalPlaceholder}"
+                    width="15rem">
+                    <suggestionItems>
+                        <core:ListItem
+                            key="{roleRightsView>principalId}"
+                            text="{roleRightsView>principalId}"
+                            additionalText="{= ${roleRightsView>fullName} || ${roleRightsView>directoryStatus} || '' }" />
+                    </suggestionItems>
+                </Input>
+                <Label text="{i18n>roleRightsColDimension}" />
+                <Select
+                    id="selectUserScopeDimension"
+                    selectedKey="{roleRightsView>/userScopeForm/dimension}"
+                    width="10rem">
+                    <items>
+                        <core:Item key="PLANT" text="{i18n>roleRightsDimPlant}" />
+                        <core:Item key="WAREHOUSE" text="{i18n>roleRightsDimWarehouse}" />
+                        <core:Item key="COMPANY_CODE" text="{i18n>roleRightsDimCompanyCode}" />
+                        <core:Item key="PURCH_ORG" text="{i18n>roleRightsDimPurchOrg}" />
+                        <core:Item key="PURCH_GROUP" text="{i18n>roleRightsDimPurchGroup}" />
+                        <core:Item key="SALES_ORG" text="{i18n>roleRightsDimSalesOrg}" />
+                        <core:Item key="DIST_CHANNEL" text="{i18n>roleRightsDimDistChannel}" />
+                        <core:Item key="DIVISION" text="{i18n>roleRightsDimDivision}" />
+                        <core:Item key="SHIPPING_POINT" text="{i18n>roleRightsDimShippingPoint}" />
+                        <core:Item key="MAINT_PLANT" text="{i18n>roleRightsDimMaintPlant}" />
+                        <core:Item key="WORK_PLANT" text="{i18n>roleRightsDimWorkPlant}" />
+                        <core:Item key="PM_NOTIF_TYPE" text="{i18n>roleRightsDimPmNotifType}" />
+                    </items>
+                </Select>
+                <Label text="{i18n>roleRightsColScopeCode}" />
+                <Input
+                    id="inputUserScopeCode"
+                    value="{roleRightsView>/userScopeForm/code}"
+                    valueLiveUpdate="true"
+                    placeholder="{i18n>roleRightsScopeCodePlaceholder}"
+                    width="9rem" />
+                <Button
+                    id="btnSetUserScope"
+                    text="{i18n>roleRightsBtnAddScope}"
+                    type="Emphasized"
+                    icon="sap-icon://add"
+                    enabled="{= ${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true }"
+                    tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                    press=".onSetUserScope" />
+            </OverflowToolbar>
+        </Panel>
+
+        <Table
+            id="tblUserScopes"
+            items="{roleRightsView>/userScopes}"
+            growing="true"
+            growingThreshold="25"
+            noDataText="{i18n>roleRightsUserScopesEmpty}">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <Title text="{i18n>roleRightsUserScopePanel}" level="H4" />
+                    <ToolbarSpacer />
+                    <SearchField
+                        id="searchUserScopes"
+                        value="{roleRightsView>/scopeFilter/search}"
+                        placeholder="{i18n>roleRightsUserScopesSearchPlaceholder}"
+                        liveChange=".onFilterUserScopes"
+                        width="16rem" />
+                    <Select
+                        id="selectUserScopeStatus"
+                        selectedKey="{roleRightsView>/scopeFilter/status}"
+                        change=".onFilterUserScopes"
+                        width="9rem">
+                        <items>
+                            <core:Item key="ALL" text="{i18n>roleRightsFilterAllStatuses}" />
+                            <core:Item key="ACTIVE" text="{i18n>roleRightsStatusActive}" />
+                            <core:Item key="REVOKED" text="{i18n>roleRightsStatusRevoked}" />
+                            <core:Item key="EXPIRED" text="{i18n>roleRightsStatusExpired}" />
+                        </items>
+                    </Select>
+                    <Button
+                        id="btnClearUserScopeFilters"
+                        text="{i18n>roleRightsBtnClear}"
+                        icon="sap-icon://clear-filter"
+                        press=".onClearUserScopeFilters" />
+                </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+                <Column>
+                    <Text text="{i18n>roleRightsLabelPrincipalId}" />
+                </Column>
+                <Column width="9rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColRole}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColDimension}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColScopeCode}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSource}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColSapSystem}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColGrantedBy}" />
+                </Column>
+                <Column hAlign="End" width="8rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>principalId}" />
+                        <Text text="{= ${roleRightsView>role_code} || '*' }" />
+                        <Text text="{roleRightsView>dimension}" />
+                        <Text text="{roleRightsView>code}" />
+                        <Text text="{= ${roleRightsView>source} || 'MANUAL' }" />
+                        <Text text="{= ${roleRightsView>sapSystemId} ? (${roleRightsView>sapSystemId} + (${roleRightsView>sapClient} ? '/' + ${roleRightsView>sapClient} : '')) : '-' }" />
+                        <ObjectStatus
+                            text="{= ${roleRightsView>status} || 'ACTIVE' }"
+                            state="{path: 'roleRightsView>status', formatter: '.formatAssignmentStatusState'}" />
+                        <Text text="{= ${roleRightsView>grantedBy} || '-' }" />
+                        <Button
+                            text="{i18n>roleRightsBtnRemove}"
+                            type="Reject"
+                            enabled="{= (${roleRightsView>/canManage} === true || ${roleRightsView>/canDelegateBusiness} === true) &amp;&amp; (${roleRightsView>status} || 'ACTIVE') === 'ACTIVE' }"
+                            tooltip="{= (${roleRightsView>/canManage} || ${roleRightsView>/canDelegateBusiness}) ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                            press=".onRemoveUserScope" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

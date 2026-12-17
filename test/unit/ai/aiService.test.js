@@ -147,4 +147,23 @@ describe('AIService & prepareChat Security & Validation', () => {
     await srv._run(req, { messages: [{ role: 'user', content: 'hi' }] });
     expect(mockReject).toHaveBeenCalledWith(403, 'Forbidden');
   });
+
+  test('AIService._run keeps AI disabled in production unless explicitly enabled', async () => {
+    const previous = { nodeEnv: process.env.NODE_ENV, aiEnabled: process.env.AI_ENABLED };
+    process.env.NODE_ENV = 'production';
+    delete process.env.AI_ENABLED;
+    try {
+      const srv = new AIService();
+      const reject = jest.fn();
+      const req = {
+        user: { id: 'allowed-user', is: (role) => role === 'authenticated-user' || role === 'Viewer' },
+        reject
+      };
+      await srv._run(req, { messages: [{ role: 'user', content: 'hi' }] });
+      expect(reject).toHaveBeenCalledWith(503, 'AI chat is disabled');
+    } finally {
+      if (previous.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous.nodeEnv;
+      if (previous.aiEnabled === undefined) delete process.env.AI_ENABLED; else process.env.AI_ENABLED = previous.aiEnabled;
+    }
+  });
 });

@@ -31,6 +31,9 @@ modules:
       readiness-health-check-type: http
       readiness-health-check-http-endpoint: /health/ready
     properties:
+      # Explicit, so the CAP production profile (XSUAA jwt auth, production guards) never depends on a buildpack default
+      # (RBAC audit F12, 2026-12-08). Every space (dev, test, prod) authenticates through XSUAA.
+      NODE_ENV: production
       SAPNWRFC_HOME: /home/vcap/deps/0/nwrfcsdk
       LD_LIBRARY_PATH: /home/vcap/deps/0/nwrfcsdk/lib:/usr/sap/nwrfcsdk/lib:/home/vcap/app/lib:$LD_LIBRARY_PATH
     build-parameters:

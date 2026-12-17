@@ -99,7 +99,7 @@ sap.ui.define([
                     oViewModel.setProperty("/openCount", "-");
                 });
 
-            var pCustomerMetrics = ODataClient.get("/odata/v4/purchase-order/getDashboardMetrics()")
+            var pCustomerMetrics = ODataClient.get("/odata/v4/dashboard/getDashboardMetrics()")
                 .then(function (res) {
                     var oMetrics = res;
                     if (typeof oMetrics === "string") {

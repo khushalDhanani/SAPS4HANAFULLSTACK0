@@ -1,0 +1,77 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <OverflowToolbar class="sapUiTinyMarginBottom">
+            <Title text="{i18n>roleRightsApprovalsHeading}" level="H4" />
+            <ToolbarSpacer />
+            <Label text="{i18n>roleRightsLabelDecisionReason}" />
+            <Input
+                id="inputApprovalDecisionReason"
+                value="{roleRightsView>/approvalForm/reason}"
+                valueLiveUpdate="true"
+                placeholder="{i18n>roleRightsDecisionReasonPlaceholder}"
+                width="20rem" />
+        </OverflowToolbar>
+
+        <Table
+            id="tblChangeRequests"
+            items="{roleRightsView>/changeRequests}"
+            noDataText="{i18n>roleRightsApprovalsEmpty}">
+            <columns>
+                <Column width="12rem">
+                    <Text text="{i18n>roleRightsColActionType}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColTarget}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColStatus}" />
+                </Column>
+                <Column width="16rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColSensitivityReason}" />
+                </Column>
+                <Column width="9rem">
+                    <Text text="{i18n>roleRightsColRequestedBy}" />
+                </Column>
+                <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColDecidedBy}" />
+                </Column>
+                <Column hAlign="End" width="13rem">
+                    <Text text="{i18n>roleRightsColAction}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <ObjectIdentifier title="{roleRightsView>actionType}" text="{roleRightsView>id}" />
+                        <Text text="{path: 'roleRightsView>', formatter: '.formatApprovalTarget'}" />
+                        <ObjectStatus
+                            text="{roleRightsView>status}"
+                            state="{path: 'roleRightsView>status', formatter: '.formatApprovalStatusState'}" />
+                        <Text text="{= ${roleRightsView>sensitivityReason} || '-' }" />
+                        <Text text="{roleRightsView>requestedBy}" />
+                        <Text text="{= ${roleRightsView>decidedBy} || '-' }" />
+                        <HBox justifyContent="End">
+                            <Button
+                                text="{i18n>roleRightsBtnApprove}"
+                                type="Accept"
+                                icon="sap-icon://accept"
+                                enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; ${roleRightsView>status} === 'PENDING_APPROVAL' }"
+                                tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                                press=".onApproveChangeRequest"
+                                class="sapUiTinyMarginEnd" />
+                            <Button
+                                text="{i18n>roleRightsBtnReject}"
+                                type="Reject"
+                                icon="sap-icon://decline"
+                                enabled="{= ${roleRightsView>/canManage} === true &amp;&amp; ${roleRightsView>status} === 'PENDING_APPROVAL' }"
+                                tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
+                                press=".onRejectChangeRequest" />
+                        </HBox>
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

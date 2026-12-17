@@ -7,11 +7,24 @@ const dest = (originalProperties) => jest.fn(async () => ({ originalProperties }
 const fullProps = { 'jco.client.ashost': 'sap.internal', 'jco.client.sysnr': '00', 'jco.client.client': '220', 'jco.client.user': 'TECH', 'jco.client.passwd': 'secret' };
 
 describe('RfcClient.resolveConnectionParams — BTP RFC destination first, local env only outside production', () => {
+  test('production non-HTTP resolution requires explicit system-credential opt-in', async () => {
+    const getDestination = dest(fullProps);
+    const rfc = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, noLoader, getDestination);
+    await expect(rfc.resolveConnectionParams()).rejects.toMatchObject({
+      status: 403,
+      code: 'SAP_SYSTEM_CREDENTIALS_NOT_ALLOWED'
+    });
+    expect(getDestination).not.toHaveBeenCalled();
+
+    await expect(rfc.resolveConnectionParams({ allowSystemCredentials: true })).resolves.toMatchObject({ user: 'TECH' });
+    expect(getDestination).toHaveBeenCalledTimes(1);
+  });
+
   test('maps the RFC destination properties and caches them per instance', async () => {
     const getDestination = dest(fullProps);
     const rfc = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, noLoader, getDestination);
-    await expect(rfc.resolveConnectionParams()).resolves.toEqual({ ashost: 'sap.internal', sysnr: '00', client: '220', user: 'TECH', passwd: 'secret', lang: 'EN', trace: '0' });
-    await rfc.resolveConnectionParams();
+    await expect(rfc.resolveConnectionParams({ allowSystemCredentials: true })).resolves.toEqual({ ashost: 'sap.internal', sysnr: '00', client: '220', user: 'TECH', passwd: 'secret', lang: 'EN', trace: '0' });
+    await rfc.resolveConnectionParams({ allowSystemCredentials: true });
     expect(getDestination).toHaveBeenCalledTimes(1);
     expect(getDestination).toHaveBeenCalledWith({ destinationName: 'S4_RFC' });
   });
@@ -46,7 +59,7 @@ describe('RfcClient.resolveConnectionParams — BTP RFC destination first, local
       S4_PASSWORD: 'P'
     };
     const rfc = new RfcClient(localEnv, noLoader, dest({ URL: 'https://x', Name: 'S4_RFC' }));
-    await expect(rfc.resolveConnectionParams()).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/lacks jco\.client\.ashost/) });
+    await expect(rfc.resolveConnectionParams({ allowSystemCredentials: true })).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/lacks jco\.client\.ashost/) });
   });
 
   test('destination lookup error and missing destination are 503 with the destination name', async () => {
@@ -59,7 +72,7 @@ describe('RfcClient.resolveConnectionParams — BTP RFC destination first, local
   test('without a destination name: local env in development, refused in production', async () => {
     const env = { S4_DESTINATION_URL: 'https://sap.local:44300', S4_RFC_SYSNR: '00', S4_CLIENT: '100', S4_USERNAME: 'U', S4_PASSWORD: 'P' };
     await expect(new RfcClient(env, noLoader).resolveConnectionParams()).resolves.toMatchObject({ ashost: 'sap.local', client: '100' });
-    await expect(new RfcClient({ ...env, NODE_ENV: 'production' }, noLoader).resolveConnectionParams())
+    await expect(new RfcClient({ ...env, NODE_ENV: 'production' }, noLoader).resolveConnectionParams({ allowSystemCredentials: true }))
       .rejects.toMatchObject({ status: 503, message: expect.stringContaining('S4_RFC_DESTINATION_NAME') });
   });
 
@@ -165,6 +178,33 @@ describe('RfcClient concurrency limits and queueing', () => {
     expect(active).toBe(0);
   });
 
+  test('clients built from the same settings share one limit; separate settings objects do not (M3)', async () => {
+    let active = 0;
+    let maxObservedActive = 0;
+    const makeMockClient = () => ({
+      open: jest.fn(async () => { active++; maxObservedActive = Math.max(maxObservedActive, active); }),
+      call: jest.fn(async () => { await new Promise((r) => setTimeout(r, 20)); return { ok: true }; }),
+      close: jest.fn(async () => { active--; })
+    });
+    const loader = () => ({ Client: jest.fn(() => makeMockClient()) });
+    const settings = () => ({
+      S4_DESTINATION_URL: 'https://sap.local:44300', S4_RFC_SYSNR: '00', S4_CLIENT: '100',
+      S4_USERNAME: 'U', S4_PASSWORD: 'P', S4_RFC_MAX_CONCURRENT: '2', S4_RFC_TIMEOUT_MS: '2000'
+    });
+
+    // like the app: every adapter builds its own client from process.env, some per call
+    const shared = settings();
+    const clients = [1, 2, 3].map(() => new RfcClient(shared, loader));
+    await Promise.all(clients.flatMap((c) => [c.call('FM1'), c.call('FM2')]));
+    expect(maxObservedActive).toBeLessThanOrEqual(2);
+
+    maxObservedActive = 0;
+    const separate = [1, 2].map(() => new RfcClient(settings(), loader));
+    await Promise.all(separate.flatMap((c) => [c.call('FM1'), c.call('FM2')]));
+    expect(maxObservedActive).toBe(4);
+    expect(active).toBe(0);
+  });
+
   test('queue wait times out with 503 if concurrency slots do not free up in time', async () => {
     const makeHangingClient = () => ({
       open: jest.fn(async () => {}),
@@ -248,10 +288,11 @@ describe('RfcClient timeout protection and lifecycle', () => {
     expect(mockPool.acquire).toHaveBeenCalledTimes(1);
     expect(mockPool.release).toHaveBeenCalledWith(fakeClient);
 
-    // On error, faulted client is closed rather than released back to pool
+    // After an error too: node-rfc refuses close() on a pooled client
     fakeClient.call.mockRejectedValueOnce(new Error('SAP ABAP Dump'));
     await expect(rfc.call('TEST_FAIL')).rejects.toThrow('SAP ABAP Dump');
-    expect(fakeClient.close).toHaveBeenCalledTimes(1);
+    expect(mockPool.release).toHaveBeenCalledTimes(2);
+    expect(fakeClient.close).not.toHaveBeenCalled();
 
     await rfc.close();
     expect(mockPool.closeAll).toHaveBeenCalledTimes(1);
@@ -273,7 +314,7 @@ describe('RfcClient.readTable sorted paging', () => {
       ROWCOUNT: 500,
       GET_SORTED: 'X',
       ROWSKIPS: 500,
-    });
+    }, {});
   });
 });
 

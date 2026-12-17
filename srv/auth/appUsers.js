@@ -32,12 +32,13 @@ const fs = require('fs');
 const LOG = require('../common/logger')('auth');
 
 const KNOWN_ROLES = Object.freeze([
-  'Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager',
-  'WarehouseClerk', 'WarehouseManager', 'SapLogsReader', 'MaintenanceUser'
+  'Admin', 'SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'Viewer', 'PurchasingManager', 'SalesRepresentative',
+  'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader',
+  'MaintenanceUser', 'MaintenanceViewer'
 ]);
 
-/** Roles that APP_ALLOW_ANY_SAP_USER may never grant, even via APP_DEFAULT_ROLES. */
-const NEVER_DEFAULT_ROLES = new Set(['Admin']);
+/** Privileged roles that APP_ALLOW_ANY_SAP_USER, defaults, and mock configs may never grant. */
+const NEVER_DEFAULT_ROLES = new Set(['Admin', 'SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']);
 
 function rolesOf(config) {
   if (!config || !config.roles) return [];
@@ -75,7 +76,7 @@ function parseAppUserRoles(env = process.env) {
     if (!Array.isArray(value) || unknown.length) {
       throw new Error(`APP_USER_ROLES: roles of '${name}' must be a list drawn from ${KNOWN_ROLES.join(', ')}`);
     }
-    users.set(user, roles.length ? roles : ['Viewer']);
+    users.set(user, roles);
   }
   return users;
 }
@@ -86,7 +87,7 @@ function parseAppUserRoles(env = process.env) {
  *
  * @param {string[]} roles
  * @param {string} context – for error messages
- * @returns {string[]} deduplicated, known roles; falls back to ['Viewer'] when empty
+ * @returns {string[]} deduplicated, known roles; empty when none are listed (no Viewer fallback)
  */
 function validateRoles(roles, context) {
   const unknown = roles.filter((r) => !KNOWN_ROLES.includes(r));
@@ -94,7 +95,7 @@ function validateRoles(roles, context) {
     throw new Error(`${context}: unknown role(s) ${unknown.join(', ')}; allowed: ${KNOWN_ROLES.join(', ')}`);
   }
   const deduped = [...new Set(roles)];
-  return deduped.length ? deduped : ['Viewer'];
+  return deduped;
 }
 
 /**
@@ -217,14 +218,14 @@ function usersFileOrNobody(env, fsImpl) {
 
 /**
  * Parses APP_DEFAULT_ROLES (comma-separated string). Never includes Admin.
- * Returns ['Viewer'] when the var is unset or empty.
+ * Returns [] when the var is unset or empty: no role is granted by default (fail closed).
  *
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {string[]}
  */
 function parseDefaultRoles(env = process.env) {
   const raw = String(env.APP_DEFAULT_ROLES || '').trim();
-  if (!raw) return ['Viewer'];
+  if (!raw) return [];
   const roles = raw.split(',').map((r) => r.trim()).filter(Boolean);
   const unknown = roles.filter((r) => !KNOWN_ROLES.includes(r));
   if (unknown.length) {
@@ -232,9 +233,9 @@ function parseDefaultRoles(env = process.env) {
   }
   const safe = roles.filter((r) => !NEVER_DEFAULT_ROLES.has(r));
   if (safe.length !== roles.length) {
-    throw new Error(`APP_DEFAULT_ROLES must not include Admin; Admin is never granted to unlisted users`);
+    throw new Error('APP_DEFAULT_ROLES must not include Admin, SecurityAdmin, SecurityAuditor, or BusinessAdmin; privileged roles are never granted to unlisted users');
   }
-  return safe.length ? safe : ['Viewer'];
+  return safe;
 }
 
 /**
@@ -272,24 +273,34 @@ function isAdminUser(username, env = process.env, fsImpl = fs) {
 }
 
 /**
- * The Admin rule: Admin is stripped from untrusted sources (cds.requires.auth.users, SAP roles, defaults)
- * and granted when APP_ADMIN_USERS names the user or APP_USER_ROLES / APP_USERS_FILE explicitly lists Admin.
- * A user left without any role gets APP_DEFAULT_ROLES (never Admin).
+ * Privileged governance rule: Admin, SecurityAdmin, SecurityAuditor and BusinessAdmin (NEVER_DEFAULT_ROLES) are
+ * stripped from untrusted sources (cds.requires.auth.users, SAP roles, defaults). Admin is granted when
+ * APP_ADMIN_USERS names the user or APP_USER_ROLES / APP_USERS_FILE explicitly lists Admin; SecurityAdmin,
+ * SecurityAuditor and BusinessAdmin are granted only when APP_USER_ROLES / APP_USERS_FILE explicitly lists them.
+ * Never escalates Admin to SecurityAdmin/SecurityAuditor/BusinessAdmin.
+ * A user left without any role gets APP_DEFAULT_ROLES (never privileged roles).
  *
  * @param {string} username
  * @param {string[]} roles - roles from a list, the SAP role lookup or the defaults
  * @param {NodeJS.ProcessEnv} [env]
  * @param {object} [fsImpl]
- * @returns {string[]} non-empty
+ * @returns {string[]} may be empty (no default role)
  */
 function applyAdminRule(username, roles, env = process.env, fsImpl = fs) {
-  const result = [...new Set(roles || [])].filter((role) => role !== 'Admin');
-  if (isAdminUser(username, env, fsImpl)) return [...result, 'Admin'];
+  const user = String(username || '').trim().toLowerCase();
+  const explicit = user ? listedExplicitRoles(user, env, fsImpl) : null;
+  const result = [...new Set(roles || [])].filter((role) => !NEVER_DEFAULT_ROLES.has(role));
+  if (isAdminUser(username, env, fsImpl)) result.push('Admin');
+  if (explicit) {
+    for (const secRole of ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']) {
+      if (explicit.includes(secRole) && !result.includes(secRole)) result.push(secRole);
+    }
+  }
   if (result.length) return result;
   try {
     return parseDefaultRoles(env);
   } catch {
-    return ['Viewer']; // a malformed APP_DEFAULT_ROLES is reported at startup
+    return []; // a malformed APP_DEFAULT_ROLES is reported at startup; fail closed
   }
 }
 
@@ -352,7 +363,7 @@ function holdsConfiguredAdmin(username, auth, env = process.env, fsImpl = fs) {
   if (!user) return false;
   if (isAdminUser(user, env)) return true;
   const listed = listedRoles(user, auth, env, fsImpl);
-  return Boolean(listed && listed.includes('Admin'));
+  return Boolean(listed && listed.some((r) => NEVER_DEFAULT_ROLES.has(r)));
 }
 
 /**

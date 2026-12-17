@@ -4,11 +4,14 @@ on:
   push:
     branches:
       - main
+      - development
       - 'feature/**'
       - feature01
+      - v1-RoleRightFix
   pull_request:
     branches:
       - main
+      - development
       - feature01
   workflow_dispatch:
     inputs:
@@ -71,7 +74,7 @@ jobs:
       - name: Run automated test suite with coverage thresholds
         run: |
           mkdir -p test-results
-          npx jest --runInBand --ci --coverage --json --outputFile=test-results/jest-results.json
+          npm run test:coverage -- --ci --json --outputFile=test-results/jest-results.json
 
       - name: Run performance & scalability benchmarks
         run: npm run test:performance
@@ -85,7 +88,7 @@ jobs:
       - name: Run post-deployment smoke tests against server
         # Test profile: this job has no SAP; any other profile fails closed in srv/common/productionGuard.js (S4 config missing).
         run: |
-          NODE_ENV=test npx cds-serve &
+          NODE_ENV=test node tools/postgres/throwaway.js npx cds-serve &
           PID=$!
           node tools/smoke-test-deployment.js --wait=30
           kill $PID || true
@@ -157,6 +160,23 @@ jobs:
           S4_USERNAME: ${{ secrets.S4_DEV_USERNAME }}
           S4_PASSWORD: ${{ secrets.S4_DEV_PASSWORD }}
         run: npm run validate:sap:sandbox
+
+  docker-image:
+    # PR gate: builds the self-hosted production image (ADR-0005) and smoke-tests it. No secrets, no SAP: the image is
+    # started with a reserved .invalid S/4 host (tools/docker/smoke-selfhosted.sh).
+    name: Self-hosted image build and smoke test (PR gate)
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Build the production image
+        run: docker build -t saps4hana-fullstack:ci .
+
+      - name: Smoke test (health, CSP, auth refusals, non-root, self-hosted profile, graceful stop, dev-flag refusal)
+        run: tools/docker/smoke-selfhosted.sh saps4hana-fullstack:ci
 
   browser-e2e-sap-free:
     # PR gate: runs on every push/PR. No environment, no secrets, no SAP; the runner starts its own test-profile server.
@@ -254,7 +274,7 @@ jobs:
       - name: Start CAP server and wait for database readiness (/health/ready)
         run: |
           mkdir -p test-results
-          CDS_CONFIG="$(node -p "require('./test/testUsers').cdsConfig")" npx cds-serve > test-results/cap-server.log 2>&1 &
+          CDS_CONFIG="$(node -p "require('./test/testUsers').cdsConfig")" node tools/postgres/throwaway.js npx cds-serve > test-results/cap-server.log 2>&1 &
           echo "CAP_PID=$!" >> "$GITHUB_ENV"
           node tools/smoke-test-deployment.js --wait=60
 
@@ -275,3 +295,24 @@ jobs:
             test-results/e2e-evidence/
             test-results/cap-server.log
           if-no-files-found: warn
+
+  deploy-sapserver:
+    name: Auto-Deploy to sapserver (/opt/sap)
+    needs: [ci, docker-image, browser-e2e-sap-free]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: [self-hosted, linux, x64, sapserver]
+    environment: sapserver-production
+    concurrency:
+      group: deploy-sapserver
+      cancel-in-progress: false
+    timeout-minutes: 20
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v5
+
+      - name: Deploy tested commit to /opt/sap
+        env:
+          DEPLOY_DIR: /opt/sap
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+          TARGET_SHA: ${{ github.sha }}
+        run: "$GITHUB_WORKSPACE/tools/docker/deploy-sapserver.sh"

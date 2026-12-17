@@ -13,34 +13,10 @@ const SERVICE_PATH = '/sap/opu/odata/sap/LE_SHP_QC_DLVNOREF_SRV';
  * @param {string|Date|number} dateVal
  * @returns {string|undefined}
  */
-function _formatODataV2Date(dateVal) {
-  if (!dateVal) return undefined;
-  if (typeof dateVal === 'string' && dateVal.startsWith('/Date(')) return dateVal;
-  const d = new Date(dateVal);
-  if (isNaN(d.getTime())) return undefined;
-  return `/Date(${d.getTime()})/`;
-}
-
-/**
- * Parses an OData v2 /Date(ms)/ timestamp to ISO Date format (YYYY-MM-DD).
- *
- * @param {string|Date} dateVal
- * @returns {string|null}
- */
-function _parseODataV2Date(dateVal) {
-  if (!dateVal) return null;
-  if (typeof dateVal === 'string') {
-    const match = dateVal.match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-    if (match) {
-      const d = new Date(parseInt(match[1], 10));
-      return d.toISOString().slice(0, 10);
-    }
-  }
-  if (dateVal instanceof Date) {
-    return dateVal.toISOString().slice(0, 10);
-  }
-  return String(dateVal);
-}
+const {
+  formatODataV2Date: _formatODataV2Date,
+  parseODataV2Date: _parseODataV2Date
+} = require('../../odataDateUtils');
 
 function _toError(mapped) {
   const err = new Error(mapped.message);
@@ -48,6 +24,7 @@ function _toError(mapped) {
   err.statusCode = mapped.status;
   err.code = mapped.code;
   err.details = mapped.details;
+  err.sapOrigin = mapped.sapOrigin;
   return err;
 }
 

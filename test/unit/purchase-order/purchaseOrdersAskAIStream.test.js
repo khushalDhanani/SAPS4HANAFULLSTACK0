@@ -44,6 +44,8 @@ describe('PurchaseOrders Ask AI helpers - streaming, retrieval and status/item b
         c._refreshAIMessages = function (a, now) { seen.push(a[a.length - 1].content); return origRefresh.call(this, a, now); };
         await c.onAIAsk();
         expect(global.fetch).toHaveBeenCalledWith('/ai/chat/stream', expect.objectContaining({ method: 'POST' }));
+        // The server checks the CSRF token on cookie-session writes (srv/auth/csrf.js, audit F5).
+        expect(global.fetch.mock.calls[0][1].headers['X-CSRF-Token']).toBe('csrf-t');
         expect(mockPost).not.toHaveBeenCalled();
         expect(seen).toContain('Hel');
         expect(data.messages[1]).toMatchObject({ role: 'assistant', content: 'Hello **x**', html: '<p>Hello <strong>x</strong></p>' });

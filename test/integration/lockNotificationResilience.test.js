@@ -2,7 +2,7 @@
 
 /**
  * Integration: lock monitor - resilience, retries, flood control & non-overlapping ticks.
- * Real CAP HTTP, role gate, service, adapter, monitor and store on SQLite.
+ * Real CAP HTTP, role gate, service, adapter, monitor and store on PostgreSQL.
  */
 
 jest.mock('../../srv/common/mailer', () => ({ isConfigured: jest.fn(() => true), sendMail: jest.fn() }));

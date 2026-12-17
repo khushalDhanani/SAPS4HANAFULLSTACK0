@@ -50,7 +50,7 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
 
             const pLoad = controller._loadConfigurationAndDefaults();
 
-            expect(ctx.mockModel.getProperty("/header/SalesInquiryType")).toBe("ZIN");
+            expect(ctx.mockModel.getProperty("/header/SalesInquiryType")).toBe("");
             expect(ctx.mockModel.getProperty("/header/SalesOrganization")).toBe("1000");
             expect(ctx.mockModel.getProperty("/header/DistributionChannel")).toBe("10");
             expect(ctx.mockModel.getProperty("/header/OrganizationDivision")).toBe("52");

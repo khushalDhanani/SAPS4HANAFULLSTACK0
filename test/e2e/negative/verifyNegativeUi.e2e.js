@@ -6,7 +6,8 @@
  * B1 signed-out deep link → login; B2 empty-form double submit on every create screen → validation feedback and
  * no write request attempted; B3 simulated list read failure (mocked HTTP 500, not SAP) → load-error text, no crash;
  * B4 PM notification create when the user's SAP check at sign-in allowed no type or failed (value help mocked) →
- * warning strip and Create disabled; with allowed types → no strip, Create enabled.
+ * warning strip and Create disabled; with allowed types → no strip, Create enabled; B5 login sends the typed
+ * password unchanged to a mocked auth endpoint.
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -123,13 +124,46 @@ async function b4PmNotificationTypes(baseUrl, c) {
     }
 }
 
+async function b5PasswordWhitespace(baseUrl) {
+    const session = await openSession({ baseUrl, user: null });
+    try {
+        await openHash(session, 'login');
+        const password = '  e2e password  ';
+        let submitted;
+        await session.page.route('**/odata/v4/auth/login', async (route) => {
+            submitted = route.request().postDataJSON();
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ authenticated: false, message: 'E2E intercepted sign-in' })
+            });
+        });
+
+        await session.page.locator('[id$="--inputUsername-inner"]').first().fill('E2E_USER');
+        await session.page.locator('[id$="--inputPassword-inner"]').first().fill(password);
+        const response = session.page.waitForResponse((res) => res.url().endsWith('/odata/v4/auth/login'));
+        await session.page.locator('[id$="--btnLogin"]').first().click();
+        await response;
+
+        const errors = [];
+        if (!submitted) errors.push('the mocked sign-in request was not intercepted');
+        else if (submitted.username !== 'E2E_USER' || submitted.password !== password) {
+            errors.push('sign-in payload did not preserve the entered credentials');
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
     const cases = [{ name: 'B1 signed-out deep link redirects to login', run: () => b1SignedOut(baseUrl) }]
         .concat(CREATE_SCREENS.map((s) => ({ name: `B2 ${s.name}: empty double submit`, run: () => b2EmptySubmit(baseUrl, s) })))
         .concat(FAILING_LISTS.map((l) => ({ name: `B3 ${l.name}`, run: () => b3ListFailure(baseUrl, l) })))
-        .concat(PM_TYPE_CASES.map((c) => ({ name: `B4 PM notification create, ${c.name}`, run: () => b4PmNotificationTypes(baseUrl, c) })));
+        .concat(PM_TYPE_CASES.map((c) => ({ name: `B4 PM notification create, ${c.name}`, run: () => b4PmNotificationTypes(baseUrl, c) })))
+        .concat([{ name: 'B5 Login preserves password whitespace', run: () => b5PasswordWhitespace(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

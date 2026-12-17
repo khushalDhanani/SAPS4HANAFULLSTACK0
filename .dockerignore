@@ -9,9 +9,10 @@ node_modules
 coverage
 test-results
 test
-*.sqlite
-*.sqlite3
+*.sqlite*
 *.db
+# the database directory of the former SQLite setup: never part of the build context
+data
 .env
 .env.*
 !.env.example

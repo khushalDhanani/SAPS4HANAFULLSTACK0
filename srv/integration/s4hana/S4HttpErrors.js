@@ -98,6 +98,78 @@ function toS4HttpError(err, method, path) {
   });
 }
 
+/** Codes of failures that happen before S/4HANA is reached (no destination): not an answer from SAP. */
+const NOT_FROM_SAP_CODES = new Set([DESTINATION_NOT_CONFIGURED, DESTINATION_LOOKUP_FAILED]);
+
+/**
+ * True when the error (or an error in its cause chain) is S/4HANA's own answer or the failure to reach it:
+ * an S4HttpError, an HTTP response from SAP, a node-rfc ABAP or RFC library error, or an error an adapter
+ * marked with sapOrigin. Lets a handler tell "SAP refused" apart from the application's own 401/403.
+ */
+function isSapOrigin(err) {
+  let e = err;
+  for (let depth = 0; e && typeof e === 'object' && depth < 6; depth += 1, e = e.cause) {
+    if (NOT_FROM_SAP_CODES.has(e.code)) return false;
+    if (e.sapOrigin === true) return true;
+    if (e instanceof S4HttpError || e.name === 'ABAPError' || e.name === 'RfcLibError') return true;
+    if (Number.isInteger(e.response?.status)) return true;
+  }
+  return false;
+}
+
+/**
+ * Resolves an HTTP auth status (401 or 403) from an SAP/RFC/HTTP error chain when the raw library error
+ * (e.g. axios response or node-rfc ABAPError RFC_NO_AUTHORITY/NOT_AUTHORIZED) lacks a top-level `.status`.
+ */
+function sapAuthFailureStatus(err) {
+  let e = err;
+  for (let depth = 0; e && typeof e === 'object' && depth < 6; depth += 1, e = e.cause) {
+    if (NOT_FROM_SAP_CODES.has(e.code)) return null;
+    if (e.status === 401 || e.status === 403) return e.status;
+    if (e.statusCode === 401 || e.statusCode === 403) return e.statusCode;
+    if (e.response?.status === 401 || e.response?.status === 403) return e.response.status;
+    if (e.name === 'ABAPError' || e.sapOrigin === true) {
+      const hint = `${e.key || ''} ${e.code || ''} ${e.message || ''}`.toUpperCase();
+      if (hint.includes('RFC_NO_AUTHORITY') || hint.includes('NOT_AUTHORIZED') || hint.includes('NO_AUTHORITY') || hint.includes('NO AUTHORIZATION')) {
+        return 403;
+      }
+      if (hint.includes('RFC_LOGON_FAILURE')) {
+        return 401;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Wraps or rethrows an SAP/HTTP/RFC failure without masking 401/403 refusals or dropping `sapOrigin` / `cause`.
+ */
+function preserveSapError(err, message, { fallbackStatus = 502, keepAuthStatus = true } = {}) {
+  const origin = isSapOrigin(err);
+  const authStatus = sapAuthFailureStatus(err);
+  const directStatus = (Number.isInteger(err?.status) && err.status >= 400 && err.status < 600)
+    ? err.status
+    : ((Number.isInteger(err?.statusCode) && err.statusCode >= 400 && err.statusCode < 600)
+      ? err.statusCode
+      : ((Number.isInteger(err?.response?.status) && err.response.status >= 400 && err.response.status < 600)
+        ? err.response.status
+        : null));
+  const status = (keepAuthStatus && authStatus) ? authStatus : (directStatus || authStatus || fallbackStatus);
+  if (err && typeof err === 'object' && err.$sanitize === false) {
+    if (!err.status) err.status = status;
+    if (origin && err.sapOrigin !== true) err.sapOrigin = true;
+    return err;
+  }
+  const wrapped = Object.assign(new Error(message || err?.message || 'SAP S/4HANA request failed'), {
+    status,
+    cause: err,
+    ...(origin ? { sapOrigin: true } : {}),
+    ...(typeof err?.code === 'string' && err.code ? { code: err.code } : {}),
+    ...(err?.sapMessage ? { sapMessage: err.sapMessage } : {})
+  });
+  return wrapped;
+}
+
 module.exports = {
   DESTINATION_NOT_CONFIGURED,
   DESTINATION_LOOKUP_FAILED,
@@ -109,4 +181,7 @@ module.exports = {
   unansweredWrite,
   sapMessageOf,
   toS4HttpError,
+  isSapOrigin,
+  sapAuthFailureStatus,
+  preserveSapError,
 };

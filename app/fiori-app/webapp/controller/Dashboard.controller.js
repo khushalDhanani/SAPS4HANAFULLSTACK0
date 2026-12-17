@@ -91,7 +91,9 @@ sap.ui.define([
                 lockMonitor: { text: "", state: "None" }, noDataText: this._text("adminNoUsers", "No SAP users found."),
                 selectedUser: null, detailBusy: false, detailError: ""
             }), "adminView");
-            this.getView().setModel(new JSONModel({ selectedTab: "overview", metricsError: "" }), "dashboardView");
+            this.getView().setModel(new JSONModel({
+                selectedTab: "overview", metricsError: "", metricsMessageType: "Error"
+            }), "dashboardView");
 
             if (SapLogsLogic && typeof SapLogsLogic.createModel === "function") {
                 this._oSapLogsModel = SapLogsLogic.createModel();
@@ -212,7 +214,6 @@ sap.ui.define([
         onNavigateToCustomerReturns: function () { this.getOwnerComponent().getRouter().navTo("customerReturns"); },
         onNavigateToMaintenanceOrders: function () { this.getOwnerComponent().getRouter().navTo("maintenanceOrders"); },
         onNavigateToMaintNotifs: function () { this.getOwnerComponent().getRouter().navTo("maintenanceNotifications"); },
-        onNavigateToCreateMaintNotif: function () { this.getOwnerComponent().getRouter().navTo("createMaintenanceNotification"); },
 
         switchToTab: function (sKey) {
             this.getOwnerComponent().getRouter().navTo("dashboard", { section: sKey });

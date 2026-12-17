@@ -181,7 +181,7 @@
           "name": "GET Function: getDashboardMetrics",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/odata/v4/purchase-order/getDashboardMetrics()"
+            "url": "{{baseUrl}}/odata/v4/dashboard/getDashboardMetrics()"
           }
         },
         {

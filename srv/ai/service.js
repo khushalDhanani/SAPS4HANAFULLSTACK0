@@ -4,6 +4,8 @@ const cds = require('@sap/cds');
 const aiClient = require('../common/aiClient');
 const getLogger = require('../common/logger');
 const { readRoles } = require('../auth/permissions');
+const { authorizeExpressRequest } = require('../auth/authorization/capEnforcer');
+const { isAIChatEnabled } = require('../common/productionGuard');
 
 const logger = getLogger('ai-service');
 const MAX_QUESTION_LENGTH = aiClient.num('AI_MAX_QUESTION_LENGTH', 8000);
@@ -112,10 +114,17 @@ async function streamHandler(req, res) {
     logger.warn('streamHandler: rejected unauthenticated request');
     return res.status(401).json({ error: 'Unauthorized' });
   }
-  if (!isAuthorized(user)) {
-    logger.warn(`streamHandler: rejected unauthorized user ${user.id} (lacks operational role)`);
-    return res.status(403).json({ error: 'Forbidden' });
+  const authResult = await authorizeExpressRequest({
+    req: { ...req, user },
+    res,
+    resource: 'AIService',
+    operation: 'read'
+  });
+  if (!authResult.allowed) {
+    return;
   }
+
+  if (!isAIChatEnabled()) return res.status(503).json({ error: 'AI chat is disabled' });
 
   let input;
   try { input = prepareChat(req.body || {}); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
@@ -151,6 +160,7 @@ module.exports = class AIService extends cds.ApplicationService {
     if (!isAuthorized(req && req.user)) {
       return req.reject(403, 'Forbidden');
     }
+    if (!isAIChatEnabled()) return req.reject(503, 'AI chat is disabled');
     let input;
     try { input = prepareChat(data); } catch (e) { return req.reject(e.status || 400, e.message); }
     try {

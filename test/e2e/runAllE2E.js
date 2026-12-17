@@ -15,6 +15,7 @@ const { verifyLeScreens } = require('./le/verifyLeScreens.e2e');
 const { verifyWmScreens } = require('./wm/verifyWmScreens.e2e');
 const { verifyNegativeUi } = require('./negative/verifyNegativeUi.e2e');
 const { verifyAdministrationMenu } = require('./negative/verifyAdministrationMenu.e2e');
+const { verifyRoleRightsScreens } = require('./admin/verifyRoleRightsScreens.e2e');
 const { verifyPurchaseOrderAskAI } = require('./negative/verifyPurchaseOrderAskAI.e2e');
 const { verifyPlantIsolation } = require('./negative/verifyPlantIsolation.e2e');
 const { verifyWriteAuthorization } = require('./negative/verifyWriteAuthorization.e2e');
@@ -137,6 +138,7 @@ async function runSuitesAndSummarize(options) {
     // Tier B negative paths (write guard on; list failures use a mocked 500, not SAP)
     { name: 'Negative UI paths', file: 'negative/verifyNegativeUi.e2e.js', fn: verifyNegativeUi, sapFree: true },
     { name: 'Administration menu (isolated server)', file: 'negative/verifyAdministrationMenu.e2e.js', fn: verifyAdministrationMenu, sapFree: true },
+    { name: 'Roles & Rights admin UI (isolated server)', file: 'admin/verifyRoleRightsScreens.e2e.js', fn: verifyRoleRightsScreens, sapFree: true },
     { name: 'Purchase Orders Ask AI panel (isolated server)', file: 'negative/verifyPurchaseOrderAskAI.e2e.js', fn: verifyPurchaseOrderAskAI, sapFree: true },
     // Authorization: plant isolation as a plant-scoped Viewer (READ-ONLY) and write denial on an isolated server without SAP
     { name: 'Plant isolation', file: 'negative/verifyPlantIsolation.e2e.js', fn: verifyPlantIsolation },
@@ -144,7 +146,7 @@ async function runSuitesAndSummarize(options) {
     { name: 'Role matrix per module role, API and UI (isolated server)', file: 'negative/verifyRoleMatrix.e2e.js', fn: verifyRoleMatrix, sapFree: true },
     // Submit-time failures on PO create with the write action mocked per case (UI handling, not SAP)
     ...SUBMIT_SHARDS.map((s) => ({ name: s.name, file: 'negative/verifySubmitFailures.e2e.js', fn: (o) => verifySubmitFailures({ ...o, only: s.only }) })),
-    // Quarantine labels screen; the label action is mocked in every case (SAP wrapper not yet activated)
+    // Quarantine labels screen; the label action is mocked in every case (SAP render not proven, off by default)
     { name: 'Quarantine labels (mocked)', file: 'wm/verifyQuarantineLabels.e2e.js', fn: verifyQuarantineLabels, sapFree: true },
     // MIB labels screen; the label action is mocked in every case (SAP wrapper not yet activated)
     { name: 'MIB labels (mocked)', file: 'wm/verifyMibLabels.e2e.js', fn: verifyMibLabels, sapFree: true },

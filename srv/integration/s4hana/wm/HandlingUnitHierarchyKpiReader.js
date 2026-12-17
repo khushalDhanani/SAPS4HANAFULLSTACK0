@@ -2,6 +2,7 @@
 
 const LOG = require('../logger')('handling-unit-adapter');
 const { strip, num, httpError, inPlantScope, plantClause, clean, RE } = require('./handlingUnitUtils');
+const { preserveSapError } = require('../S4HttpErrors');
 
 const MONITOR = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/HandlingUnit';
 const HIERNODE = '/sap/opu/odata/sap/UI_HANDLINGUNITHIERNODE/C_HandlingUnitHierarchyNode';
@@ -93,7 +94,7 @@ class HandlingUnitHierarchyKpiReader {
       return Number.isFinite(n) ? n : 0;
     } catch (e) {
       LOG.error(`Count handling units: ${e.message}`);
-      throw httpError(e.status || 502, `Count handling units: ${e.message}`);
+      throw preserveSapError(e, `Count handling units: ${e.message}`, { fallbackStatus: 502 });
     }
   }
 

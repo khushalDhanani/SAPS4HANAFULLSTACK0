@@ -1,0 +1,33 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <TableSelectDialog
+        id="pmEquipmentVhDialog"
+        title="{= ${pmCreateNotifView>/form/plant} ? (${i18n>createMaintNotifEquipVhTitle} + ' (' + ${i18n>createMaintNotifPlantLabel} + ' ' + ${pmCreateNotifView>/form/plant} + ')') : ${i18n>createMaintNotifEquipVhTitle} }"
+        noDataText="{i18n>createMaintNotifEquipVhNoData}"
+        contentWidth="48rem"
+        busyIndicatorDelay="0"
+        items="{pmCreateNotifView>/vhItems}"
+        search=".onEquipmentVhSearch"
+        confirm=".onEquipmentVhConfirm">
+        <columns>
+            <Column width="9rem"><Text text="{i18n>createMaintNotifEquipLabel}" /></Column>
+            <Column><Text text="{i18n>maintNotifsColDesc}" /></Column>
+            <Column width="15rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>createMaintNotifEquipVhStatus}" /></Column>
+            <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>createMaintNotifPlantLabel}" /></Column>
+        </columns>
+        <items>
+            <ColumnListItem type="Active">
+                <cells>
+                    <ObjectIdentifier title="{pmCreateNotifView>code}" />
+                    <Text text="{pmCreateNotifView>name}" />
+                    <ObjectStatus
+                        text="{= ${pmCreateNotifView>functionalLocation} ? (${i18n>createMaintNotifEquipVhInstalled} + ' · ' + ${pmCreateNotifView>functionalLocation}) : ${i18n>createMaintNotifEquipVhNotInstalled} }"
+                        tooltip="{pmCreateNotifView>functionalLocationName}"
+                        state="{= ${pmCreateNotifView>functionalLocation} ? 'Success' : 'None' }" />
+                    <Text text="{pmCreateNotifView>plant}" />
+                </cells>
+            </ColumnListItem>
+        </items>
+    </TableSelectDialog>
+</core:FragmentDefinition>

@@ -84,7 +84,7 @@ describe('App shell sidebar', () => {
 
   test('every manifest route highlights the sidebar item of its module', () => {
     const controller = makeController();
-    const expected = { mm: 'mm', sd: 'sd', le: 'sd', wm: 'ewm', pm: 'pm' };
+    const expected = { mm: 'mm', sd: 'sd', le: 'sd', wm: 'ewm', pm: 'pm', admin: 'role-rights' };
     routes.forEach((route) => {
       const prefix = route.pattern.split('/')[0];
       expect(`${route.name}: ${controller._getSideNavKey(route.name, {})}`).toBe(`${route.name}: ${expected[prefix] || 'overview'}`);
@@ -133,20 +133,32 @@ describe('App shell sidebar', () => {
     expect(toolPage.setSideExpanded).not.toHaveBeenCalled();
   });
 
-  // Audit step 5 (2026-12-04): the group also holds SAP Logs, so it shows for Admin and SapLogsReader; User Master
-  // inside it stays Admin-only.
-  test('Administration is a group for Admin and SapLogsReader holding an Admin-only User Master, with i18n texts', () => {
+  // Administration group holds User Master (Admin), SAP Logs (Admin/SapLogsReader), and Roles & Rights (SecurityAdmin/SecurityAuditor).
+  test('Administration group shows for Admin, SapLogsReader, SecurityAdmin, or SecurityAuditor with per-item gates', () => {
     const webapp = path.join(__dirname, '../../../app/fiori-app/webapp');
     const view = fs.readFileSync(path.join(webapp, 'view/App.view.xml'), 'utf8');
     const group = view.match(/<tnt:NavigationListItem id="sideNavAdministration"([^\n]*)>\s*<tnt:items>([\s\S]*?)<\/tnt:items>/);
     expect(group).not.toBeNull();
     expect(group[1]).toContain('selectable="false"');
-    expect(group[1]).toContain("visible=\"{path: 'auth>/user/scopes', formatter: '.canReadLogs'}\"");
+    expect(group[1]).toContain("visible=\"{path: 'auth>/user/scopes', formatter: '.canOpenAdminNav'}\"");
     expect(group[1]).toContain('text="{i18n>tabAdminTitle}"');
     expect(group[2]).toContain('id="sideNavUserMaster" key="user-master"');
     expect(group[2]).toContain('text="{i18n>tabUserMasterTitle}"');
     expect(group[2]).toMatch(/id="sideNavUserMaster"[^\n]*visible="\{path: 'auth>\/user\/scopes', formatter: '\.isAdmin'\}"/);
+    expect(group[2]).toMatch(/id="sideNavSapLogs"[^\n]*visible="\{path: 'auth>\/user\/scopes', formatter: '\.canReadLogs'\}"/);
+    expect(group[2]).toMatch(/id="sideNavRoleRights"[^\n]*visible="\{auth>\/section\/admin\}"/);
     expect(view.split('id="sideNavUserMaster"')).toHaveLength(2);
+
+    const controller = makeController();
+    mockAuthService.hasAnyRole.mockImplementation((roles) => roles.includes('SecurityAdmin'));
+    expect(controller.canOpenAdminNav()).toBe(true);
+    expect(controller.isAdmin()).toBe(false);
+    expect(controller.canReadLogs()).toBe(false);
+    mockAuthService.hasAnyRole.mockImplementation((roles) => roles.includes('BusinessAdmin'));
+    expect(controller.canOpenAdminNav()).toBe(true);
+    expect(controller.isAdmin()).toBe(false);
+    expect(controller.canReadLogs()).toBe(false);
+    mockAuthService.hasAnyRole.mockReturnValue(false);
     ['i18n.properties', 'i18n_en.properties'].forEach((file) => {
       const bundle = fs.readFileSync(path.join(webapp, 'i18n', file), 'utf8');
       expect(bundle).toContain('tabAdminTitle=Administration\n');

@@ -1,5 +1,17 @@
 'use strict';
 
+const {
+  MAKT_LANGUAGE,
+  LIST_MAX_DAYS,
+  LIST_MAX_ITEMS,
+  LOOKUP_CHUNK,
+  httpError,
+  sapDate,
+  isoDate,
+  quote,
+  orLines,
+} = require('./wmLabelUtils');
+
 /**
  * MibLabelUtils.js
  *
@@ -7,10 +19,6 @@
  */
 
 const FUNCTION_NAME = 'Z_MM_MIB_LABEL_PDF';
-const MAKT_LANGUAGE = 'E';
-const LIST_MAX_DAYS = 31;
-const LIST_MAX_ITEMS = 5000;
-const LOOKUP_CHUNK = 50;
 
 const RESULT_STATUS = {
   INVALID_INPUT: 400,
@@ -18,24 +26,6 @@ const RESULT_STATUS = {
   NOT_AUTHORIZED: 403,
   FORM_ERROR: 502,
   EMPTY_PDF: 502,
-};
-
-function httpError(status, message) {
-  const err = new Error(message);
-  err.status = status;
-  return err;
-}
-
-const isoDate = (v) => {
-  const s = String(v ?? '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  const d = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
-};
-
-const sapDate = (v) => {
-  const s = String(v ?? '').trim();
-  return /^\d{8}$/.test(s) && s !== '00000000' ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : '';
 };
 
 function normalizeInput(input = {}) {
@@ -88,11 +78,6 @@ function normalizeListInput(input = {}) {
   }
   return { lgnum, from, to };
 }
-
-const quote = (v) => `'${String(v).replace(/'/g, "''")}'`;
-
-const orLines = (prefix, field, values) => values.map((v, i) => `${i ? 'OR' : `${prefix} (`} ${field} = ${quote(v)}`)
-  .concat(')');
 
 module.exports = {
   FUNCTION_NAME,

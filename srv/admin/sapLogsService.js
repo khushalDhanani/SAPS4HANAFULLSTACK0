@@ -5,6 +5,7 @@ const { SystemLogAdapter }       = require('../integration/s4hana/admin/SystemLo
 const { SecurityAuditLogAdapter } = require('../integration/s4hana/admin/SecurityAuditLogAdapter');
 const LOG = require('../common/logger')('sap-logs-service');
 const { readRoles } = require('../auth/permissions');
+const { rejectWithSapError } = require('../common/sapRequestError');
 
 /** Default and boundary constants. */
 const DEFAULT_ROW_CAP          = 500;
@@ -136,8 +137,7 @@ module.exports = class SapLogsService extends cds.ApplicationService {
       });
     } catch (err) {
       LOG.error('getSystemLog adapter error', { message: err.message, status: err.status });
-      const httpStatus = err.status === 400 ? 400 : 503;
-      return req.error(httpStatus, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 503, fallbackMessage: 'Failed to read system log' });
     }
 
     const allEntries = result.entries || [];
@@ -200,8 +200,7 @@ module.exports = class SapLogsService extends cds.ApplicationService {
       });
     } catch (err) {
       LOG.error('getSecurityAuditLog adapter error', { message: err.message, status: err.status });
-      const httpStatus = err.status === 400 ? 400 : (err.status === 502 ? 502 : 503);
-      return req.error(httpStatus, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 503, fallbackMessage: 'Failed to read security audit log' });
     }
 
     const allEntries = result.entries || [];

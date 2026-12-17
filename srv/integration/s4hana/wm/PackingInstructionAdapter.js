@@ -2,6 +2,7 @@
 
 const LOG = require('../logger')('packing-instruction-adapter');
 const { S4HttpClient } = require('../S4HttpClient');
+const { preserveSapError } = require('../S4HttpErrors');
 
 /**
  * Packing instructions via API_PACKINGINSTRUCTION (OData V2). Live-verified contract (client 220, 2026-10-06):
@@ -78,7 +79,7 @@ class PackingInstructionAdapter {
       return data?.d || {};
     } catch (e) {
       LOG.error(`${context}: ${e.message}`);
-      throw httpError(e.status || 502, `${context}: ${e.message}`);
+      throw preserveSapError(e, `${context}: ${e.message}`, { fallbackStatus: 502 });
     }
   }
 
@@ -128,7 +129,7 @@ class PackingInstructionAdapter {
     } catch (e) {
       LOG.error(`${context}: ${e.message}`);
       if (e.$sanitize === false) throw e;
-      throw httpError(e.status || 502, `${context}: ${e.message}`);
+      throw preserveSapError(e, `${context}: ${e.message}`, { fallbackStatus: 502 });
     }
   }
 

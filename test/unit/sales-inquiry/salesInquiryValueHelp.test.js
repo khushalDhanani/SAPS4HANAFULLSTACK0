@@ -17,6 +17,7 @@ describe('Unit: Sales Inquiry Value Help readers', () => {
         };
         salesInquiryAdapter.s4hanaWL = services.wl;
         salesInquiryAdapter.s4hanaFS = services.fs;
+        salesInquiryAdapter.s4hanaSO = null;
         purchaseOrderAdapter.s4hana = services.poFs;
         purchaseOrderAdapter.s4hanaMaint = services.poMaint;
         salesInquiryAdapter.clearCache();
@@ -44,14 +45,16 @@ describe('Unit: Sales Inquiry Value Help readers', () => {
         expect(cfg.entityDeduplicateBy).toEqual({ ContactPersonVH: 'ContactPerson' });
     });
 
-    test('UnitOfMeasureVH reads the purchase order FS service, not the maintenance service', async () => {
+    test('UnitOfMeasureVH reads SD_F2370_INQY_WL_SRV.SAP__UnitsOfMeasure and does not call MM PO services', async () => {
+        services.wl.run.mockResolvedValueOnce([{ UnitCode: 'KGM', ExternalCode: 'KG', ISOCode: 'KGM', Text: 'Kilogram' }]);
         const query = { SELECT: {} };
 
         const rows = await configOf('UnitOfMeasureVH').read(query);
 
-        expect(services.poFs.run).toHaveBeenCalledWith(query);
+        expect(services.wl.run.mock.calls[0][0].SELECT.from.ref[0]).toBe('SD_F2370_INQY_WL_SRV.SAP__UnitsOfMeasure');
+        expect(services.poFs.run).not.toHaveBeenCalled();
         expect(services.poMaint.run).not.toHaveBeenCalled();
-        expect(rows).toEqual([{ UnitOfMeasure: 'KG' }]);
+        expect(rows).toEqual([{ UnitOfMeasure: 'KG', UnitOfMeasure_Text: 'Kilogram', ISOCode: 'KGM' }]);
     });
 
     test('PlantVH reads the purchase order maintenance service, not the FS service', async () => {

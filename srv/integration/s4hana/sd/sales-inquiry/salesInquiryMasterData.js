@@ -1,6 +1,7 @@
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
 const { sapKey } = require('../../sapKey');
+const { preserveSapError } = require('../../S4HttpErrors');
 
 /**
  * SalesInquiryAdapter methods: creation defaults and RFC master data (payment terms, contact persons).
@@ -23,7 +24,6 @@ module.exports = {
       });
     } catch (_) {
       cfg = {
-        inquiryType: 'ZIN',
         salesOrganization: '1000',
         distributionChannel: '10',
         division: '52',
@@ -31,7 +31,7 @@ module.exports = {
       };
     }
     return {
-      SalesInquiryType: cfg.inquiryType || 'ZIN',
+      SalesInquiryType: cfg.inquiryType || '', // no default unless configured: SAP refuses ZIN from this app
       SalesOrganization: cfg.salesOrganization || '1000',
       DistributionChannel: cfg.distributionChannel || '10',
       OrganizationDivision: cfg.division || '52',
@@ -52,9 +52,7 @@ module.exports = {
       return await this.rfc.readTable(table, fields, where, 0);
     } catch (err) {
       LOG.warn(`RFC readTable ${table} failed:`, err.message);
-      const e = new Error(`SAP table ${table} could not be read via RFC: ${err.message}`);
-      e.status = err.status || 503;
-      throw e;
+      throw preserveSapError(err, `SAP table ${table} could not be read via RFC: ${err.message}`, { fallbackStatus: 503 });
     }
   },
 

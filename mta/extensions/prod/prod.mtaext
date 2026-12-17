@@ -12,7 +12,9 @@ modules:
       #   - ((sap-nwrfc-supply-buildpack-url))
       #   - nodejs_buildpack
     properties:
-      LOCK_NOTIFY_TO: khushal@aether.co.in
+      # LOCK_NOTIFY_TO: <recipient list> - set outside Git with `cf set-env` like the other SMTP settings
+      # (AGENTS.md recorded exception, 2026-11-05); no personal address in this file (audit F-13).
+      S4_DESTINATION_NAME: S4HANA_PO_API
       S4_RFC_DESTINATION_NAME: S4HANA_RFC
       S4_RFC_TIMEOUT_MS: 30000
       S4_RFC_MAX_CONCURRENT: 10

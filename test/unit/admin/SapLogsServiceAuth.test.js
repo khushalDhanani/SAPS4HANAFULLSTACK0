@@ -16,7 +16,7 @@ const cds = require('@sap/cds');
 const { SystemLogAdapter } = require('../../../srv/integration/s4hana/admin/SystemLogAdapter');
 const { SecurityAuditLogAdapter } = require('../../../srv/integration/s4hana/admin/SecurityAuditLogAdapter');
 
-const { GET } = cds.test(__dirname + '/../../..', 'srv/admin/sap-logs-service.cds');
+const { GET } = cds.test(__dirname + '/../../..');
 
 describe('SapLogsService — HTTP-level CAP authorization pipeline (cds.test)', () => {
   beforeAll(() => {

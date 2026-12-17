@@ -328,3 +328,19 @@ describe("SalesInquiries.controller", () => {
         });
     });
 });
+
+describe("Create Sales Inquiry entry points", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const WEBAPP = path.join(__dirname, "../../../app/fiori-app/webapp");
+
+    test.each([
+        ["modules/sd/sales-inquiry/view/SalesInquiries.view.xml", "btnCreateInquiry"],
+        ["modules/sd/sales-inquiry/view/SalesInquiryDetail.view.xml", "btnCreateAnother"],
+        ["view/Dashboard.view.xml", "tileSDCreateInquiry"]
+    ])("%s: %s is hidden until SAP accepts inquiries from the app", (file, id) => {
+        const xml = fs.readFileSync(path.join(WEBAPP, file), "utf8");
+        const tag = xml.match(new RegExp(`<\\w+\\s+id="${id}"[^>]*`));
+        expect(tag && tag[0]).toContain('visible="false"');
+    });
+});

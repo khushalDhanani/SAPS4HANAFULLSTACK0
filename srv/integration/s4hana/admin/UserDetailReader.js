@@ -8,6 +8,7 @@
  */
 
 const LOG = require('../../../common/logger')('user-management-adapter');
+const { preserveSapError, sapAuthFailureStatus } = require('../S4HttpErrors');
 
 const toMessage = (m) => ({ type: m.TYPE, id: m.ID, number: m.NUMBER, message: m.MESSAGE });
 
@@ -110,6 +111,9 @@ async function readUserDetail(call, username) {
     res = await call('BAPI_USER_GET_DETAIL', { USERNAME: username });
   } catch (e) {
     LOG.error('BAPI_USER_GET_DETAIL failed:', e.message);
+    if (sapAuthFailureStatus(e) || e.status === 401 || e.status === 403) {
+      throw preserveSapError(e, e.message || 'SAP user detail refused authorization', { fallbackStatus: e.status || 403 });
+    }
     throw Object.assign(new Error('Failed to retrieve user detail from SAP'), { status: 502, cause: e });
   }
 

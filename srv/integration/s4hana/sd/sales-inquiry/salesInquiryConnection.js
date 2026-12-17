@@ -1,5 +1,6 @@
 const cds = require('@sap/cds');
 const { runRemoteService } = require('../../SapRequestContext');
+const { preserveSapError } = require('../../S4HttpErrors');
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 
 /**
@@ -59,8 +60,7 @@ module.exports = {
       return await runRemoteService(this.s4hanaWL, query);
     } catch (error) {
       LOG.error('Error reading data from WL service:', error.message);
-      if (!error.status) error.status = 502;
-      throw error;
+      throw preserveSapError(error, error.message, { fallbackStatus: 502 });
     }
   },
 
@@ -76,9 +76,7 @@ module.exports = {
       return await runRemoteService(this.s4hanaFS, query);
     } catch (error) {
       LOG.error('Error reading data from FS service:', error.message);
-      const err = new Error(`Sales inquiry factsheet data could not be read from SAP S/4HANA: ${error.message}`);
-      err.status = error.status || 502;
-      throw err;
+      throw preserveSapError(error, `Sales inquiry factsheet data could not be read from SAP S/4HANA: ${error.message}`, { fallbackStatus: 502 });
     }
   },
 
@@ -94,8 +92,7 @@ module.exports = {
       return await runRemoteService(this.s4hanaSO, query);
     } catch (error) {
       LOG.error('Error reading data from SO service:', error.message);
-      if (!error.status) error.status = 502;
-      throw error;
+      throw preserveSapError(error, error.message, { fallbackStatus: 502 });
     }
   }
 };

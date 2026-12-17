@@ -31,7 +31,8 @@ const path = require('path');
 
 const KNOWN_ROLES = new Set([
   'Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager',
-  'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'
+  'WarehouseClerk', 'WarehouseManager', 'MaintenanceUser', 'MaintenanceViewer',
+  'SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'SapLogsReader'
 ]);
 
 function parseArgs(argv) {

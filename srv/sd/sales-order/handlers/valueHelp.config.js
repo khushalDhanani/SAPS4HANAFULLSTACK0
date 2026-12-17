@@ -38,7 +38,11 @@ const soValueHelpConfig = [
     },
     {
         entities: ['UnitOfMeasureVH'],
-        read: (query) => purchaseOrderAdapter.readFsData(query)
+        read: (query) => salesInquiryAdapter.getUnitsOfMeasure(query, { preferSo: true }),
+        filterInMemory: true,
+        entityDeduplicateBy: {
+            UnitOfMeasureVH: 'UnitOfMeasure'
+        }
     },
     {
         entities: ['PlantVH', 'IncotermsClassificationVH'],

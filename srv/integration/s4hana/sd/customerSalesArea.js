@@ -20,6 +20,7 @@ async function resolveCustomerSalesArea(rfc, customer, requested = {}) {
   try {
     rows = await rfc.readTable('KNVV', ['VKORG', 'VTWEG', 'SPART', 'LOEVM'], [`KUNNR = '${kunnr}'`]);
   } catch (e) {
+    if (e && (e.status === 400 || e.status === 401 || e.status === 403)) throw e;
     throw Object.assign(fail(502, `Sales areas of customer ${customer} could not be read from SAP (KNVV): ${e.message}`), { cause: e });
   }
   const areas = (rows || [])

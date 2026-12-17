@@ -47,7 +47,8 @@ async function verifyA11yScreens(options = {}) {
     const errors = [];
     console.log('\n=== Accessibility (axe-core, serious/critical; READ-ONLY, write guard on) ===');
     for (const r of routes()) {
-        const session = await openSession({ baseUrl, user: r.signedOut ? null : 'khushal' });
+        const user = r.signedOut ? null : (r.name === 'roleRights' ? 'test-security-admin' : 'khushal');
+        const session = await openSession({ baseUrl, user });
         try {
             await rt.openHash(session, r.hash);
             const screen = await inspectScreen(session.page);

@@ -63,14 +63,19 @@ const initDashboardController = () => {
     return DashboardControllerClass;
 };
 
-const makeController = (oViewModel) => {
+const makeController = (oViewModel, aOpenRoutes = ['salesOrders']) => {
     const Controller = initDashboardController();
     const controller = new Controller();
     controller.getView = () => ({
         getModel: (name) => (name === 'dashboardView' ? oViewModel : null),
         setModel: jest.fn()
     });
-    controller.getOwnerComponent = () => ({ getRouter: () => mockRouter, getModel: () => null });
+    controller.getOwnerComponent = () => ({
+        getRouter: () => mockRouter,
+        getModel: (name) => name === 'auth' && Array.isArray(aOpenRoutes)
+            ? { getProperty: (path) => aOpenRoutes.some((r) => path === '/route/' + r) }
+            : null
+    });
     return controller;
 };
 

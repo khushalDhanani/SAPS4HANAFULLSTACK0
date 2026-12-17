@@ -131,6 +131,14 @@ describe('Unit: Purchase Order Creation Payload Sanitization', () => {
         expect(sentPayload.header).not.toHaveProperty('PurchaseOrderTypeText');
     });
 
+    it('PurchaseOrderService.createPurchaseOrder sends the form\'s key as Idempotency-Key header, and none when absent', async () => {
+        mockODataClient.post.mockResolvedValue({ value: '4500001010' });
+        await PurchaseOrderService.createPurchaseOrder({ header: {} }, 'mm-po-id-123');
+        expect(mockODataClient.post.mock.calls[0][2]).toEqual({ 'Idempotency-Key': 'mm-po-id-123' });
+        await PurchaseOrderService.createPurchaseOrder({ header: {} });
+        expect(mockODataClient.post.mock.calls[1][2]).toBeUndefined();
+    });
+
     it.each([
         ['null response', null],
         ['empty object', {}],

@@ -31,9 +31,18 @@ const { spawnSync } = require('child_process');
 
 const { runIntegrationDiagnostics } = require('../srv/common/integrationDiagnostics');
 
+// Machine-wide NW RFC SDK location searched after the project and home folders.
+const SYSTEM_SDK_LIB_DIRS = Object.freeze(['/usr/local/sap/nwrfcsdk/lib']);
+
+/**
+ * Environment the diagnostic needs (CA bundle, NW RFC SDK library path) and whether the process must restart to
+ * apply it. options.rootDir / homedir / systemSdkDirs replace the project root, home folder and machine-wide SDK
+ * folders, so a caller (a test) can check the lookup in isolation from the machine it runs on.
+ */
 function resolveBootstrapEnv(currentEnv = process.env, options = {}) {
   const rootDir = options.rootDir || path.resolve(__dirname, '..');
   const homedir = options.homedir || os.homedir();
+  const systemSdkDirs = Array.isArray(options.systemSdkDirs) ? options.systemSdkDirs : SYSTEM_SDK_LIB_DIRS;
   const env = { ...currentEnv };
   let needsRespawn = false;
 
@@ -57,7 +66,7 @@ function resolveBootstrapEnv(currentEnv = process.env, options = {}) {
     env.SAPNWRFC_HOME && path.join(env.SAPNWRFC_HOME, 'lib'),
     path.resolve(rootDir, 'nwrfcsdk/lib'),
     path.join(homedir, 'nwrfcsdk/lib'),
-    '/usr/local/sap/nwrfcsdk/lib',
+    ...systemSdkDirs,
   ].filter(Boolean)) {
     if (fs.existsSync(path.join(d, lib))) {
       const cur = env[k] ? env[k].split(path.delimiter) : [];

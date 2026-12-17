@@ -117,7 +117,8 @@ class CustomerReturnRfcCreator {
 
     /** What SAP stored for the document (VBAK header + VBAP items), for the caller's persistence check. */
     async readBack(docNo) {
-        const vbeln = sapKey(clean(docNo).padStart(10, '0'), 'vbeln', 'Document number');
+        const raw = clean(docNo);
+        const vbeln = sapKey(/^\d+$/.test(raw) ? raw.padStart(10, '0') : raw, 'vbeln', 'Document number');
         const [head] = await this.rfc.readTable('VBAK', ['VBELN', 'AUART', 'AUGRU', 'KUNNR', 'VGBEL'], [`VBELN = '${vbeln}'`], 1);
         if (!head) return null;
         const items = await this.rfc.readTable('VBAP', ['POSNR', 'MATNR', 'KWMENG', 'VRKME', 'WERKS', 'LGORT', 'VGBEL', 'VGPOS'], [`VBELN = '${vbeln}'`], 50);

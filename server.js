@@ -14,14 +14,17 @@ if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
     dotenv.config({ path: path.resolve(__dirname, '.env') });
 }
 
-require('./srv/common/wmMismatchOverrideGuard').assertMismatchOverrideAllowed();
+const { isBtp, assertRuntimeMode } = require('./srv/common/runtimeMode');
+assertRuntimeMode(process.env);
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
+const { authorizeCapRequest, registerRowScopeFilter, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
-if (process.env.NODE_ENV !== 'production') {
+// Everywhere the SAP login is used, i.e. everywhere but BTP (srv/common/runtimeMode.js).
+if (!isBtp()) {
     const appUsers = require('./srv/auth/appUsers');
     appUsers.parseAppUserRoles(process.env);
     appUsers.parseDefaultRoles(process.env);   // validates APP_DEFAULT_ROLES (never Admin)
@@ -57,7 +60,8 @@ if (process.env.NODE_ENV !== 'production') {
 const { registerDestination } = require('@sap-cloud-sdk/connectivity');
 
 // In local development, configure credentials and register local destination if running outside BTP
-if (process.env.NODE_ENV !== 'production' && process.env.S4_DESTINATION_URL) {
+// Without BTP (development and self-hosted production) SAP is reached through S4_DESTINATION_URL.
+if (!isBtp() && process.env.S4_DESTINATION_URL) {
     const s4Config = require('./srv/common/s4Config');
     const client = s4Config.getClient();
     const headers = { 'sap-client': client };
@@ -84,9 +88,20 @@ if (process.env.NODE_ENV !== 'production' && process.env.S4_DESTINATION_URL) {
 
 const localTokenUtil = require('./srv/auth/localTokenUtil');
 const sessionCookie = require('./srv/auth/sessionCookie');
+const csrf = require('./srv/auth/csrf');
+const loginPerfDiagnostics = require('./srv/common/loginPerfDiagnostics');
 
 // Local development bootstrap handlers
 cds.on('bootstrap', (app) => {
+    // Optional login-only correlation context. The ID is metadata, validated by the diagnostics helper, and never
+    // participates in authentication or authorization decisions.
+    const loginPerfDiagnostics = require('./srv/common/loginPerfDiagnostics');
+    app.use((req, _res, next) => {
+        const diagnosticContext = loginPerfDiagnostics.contextFromRequest(req);
+        if (!diagnosticContext) return next();
+        return loginPerfDiagnostics.runWithContext(diagnosticContext, next);
+    });
+
     // Plain "the process answers" endpoint, used by Docker, CI and the smoke test. The Cloud Foundry readiness
     // check declared in mta.yaml uses /health/ready (srv/common/health.js). Registered before CAP mounts its
     // protocol adapters and auth middleware, so it needs no credentials and never touches S/4HANA.
@@ -99,8 +114,8 @@ cds.on('bootstrap', (app) => {
     app.get('/health', (req, res) => {
         res.set('Cache-Control', 'no-store').status(200).json({ status: 'UP' });
     });
-    // /health/live, /health/ready and /health/dependencies; /health above stays as the process-level check.
-    require('./srv/common/health').registerHealth(app);
+    // /health/live, /health/ready and /health/dependencies; authenticated diagnostics mount after auth middlewares.
+    require('./srv/common/health').registerHealth(app, { includeDiagnostics: false });
 
     // Set Permissions-Policy header to eliminate Chromium 'unload is not allowed' violation warnings
     app.use((req, res, next) => {
@@ -119,14 +134,14 @@ cds.on('bootstrap', (app) => {
             }
             return originalSetHeader.apply(this, arguments);
         };
-        // Issue CSRF security token when requested via standard SAP X-CSRF-Token: Fetch
-        const csrfHeader = req.headers['x-csrf-token'];
-        if (csrfHeader && csrfHeader.toLowerCase() === 'fetch') {
-            const crypto = require('crypto');
-            res.setHeader('X-CSRF-Token', crypto.randomBytes(16).toString('hex'));
-        }
         next();
     });
+
+    // Content Security Policy, report-only unless CSP_ENFORCE=true. The report endpoint sits before the CSRF check:
+    // browsers send reports without a token.
+    const csp = require('./srv/common/contentSecurityPolicy');
+    app.use(csp.applyPolicy);
+    app.post('/csp-report', require('express').json({ type: ['application/csp-report', 'application/json'], limit: '8kb' }), csp.receiveReport);
 
     // Finding DEBT-02 (Boundary 1 - Express Bootstrap Layer):
     // Verifies Bearer tokens for all root Express endpoints mounted outside the CAP OData dispatcher
@@ -137,10 +152,21 @@ cds.on('bootstrap', (app) => {
     app.use(sessionCookie.requireHttpsOutsideLocalhost);
     app.use(sessionCookie.applySessionCookie);
     app.use(localTokenUtil.applyBearerToken);
+    app.use(applyDatabaseUserRolesMiddleware());
+    // CSRF (audit F5): "X-CSRF-Token: Fetch" gets the session-bound token, and a write that authenticates with the
+    // session cookie must present it (srv/auth/csrf.js).
+    app.use(csrf.issueCsrfToken);
+    app.use(csrf.verifyCsrfToken);
+
+    // Mount authenticated SAP diagnostics behind session cookie, bearer token, DB user roles, CAP auth, and capEnforcer.
+    app.use(['/admin/diagnostics/sap', '/health/diagnostic'], ...cds.middlewares.before);
+    require('./srv/common/health').registerHealth(app, { includePublic: false });
 
     // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
     const express = require('express');
     app.post('/ai/chat/stream', express.json({ limit: '4mb' }), ...cds.middlewares.before, require('./srv/ai/service').streamHandler);
+    // Allow up to 15 MB JSON payloads (10 MB base64-encoded drawing) on uploadDrawing without raising the global 100 KB OData limit.
+    app.post('/odata/v4/maintenance-order/uploadDrawing', express.json({ limit: '15mb' }));
 
     // Serve Component-preload.js from dist in production, or return empty JS comment with HTTP 200 in development
     // to eliminate 404 net::ERR_ABORTED and module system loading failure warnings
@@ -173,18 +199,57 @@ cds.on('bootstrap', (app) => {
     });
 });
 
-// Ensure CAP service request context inherits verified user from Express in local development
+// Propagate verified Express users in non-production and enforce active DB authorization
+// (RoleRight / RightResource and populated DB scopes) at every CAP service/action boundary.
 cds.on('serving', (srv) => {
-    if (process.env.NODE_ENV !== 'production') {
-        srv.prepend(() => {
-            srv.before('*', (req) => {
+    if (!(srv instanceof cds.ApplicationService)) return;
+    srv.prepend(() => {
+        srv.before('*', async (req) => {
+            if (!isBtp()) {
                 const rawReq = req._?.req;
                 if (rawReq?.user && (!req.user || req.user._is_anonymous)) {
                     req.user = rawReq.user;
                 }
-            });
+            }
+            const rawReq = req._?.req;
+            const diagnosticContext = loginPerfDiagnostics.contextFromRequest(rawReq);
+            return loginPerfDiagnostics.runWithContext(diagnosticContext, () => loginPerfDiagnostics.measure(
+                'auth.cap_database_authorization',
+                () => authorizeCapRequest({ srv, req }),
+                {
+                    outcome: (decision) => decision && decision.allowed === false ? 'failure' : 'success',
+                    eventError: (decision) => decision && decision.allowed === false ? { status: 403 } : null
+                }
+            ));
         });
+        registerRowScopeFilter(srv);
+    });
+});
+
+// Seed the authorization catalogue once if the database has none (HANA included; the seed CSVs are not HDI-owned
+// .hdbtabledata, see srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
+cds.on('served', async () => {
+    if (!cds.db) return;
+    try {
+        await prepareAuthorizationDatabase(cds.db);
+        const sapSyncScheduler = require('./srv/authorization/sapSyncScheduler');
+        sapSyncScheduler.startJob({ getDb: () => cds.db });
+    } catch (err) {
+        require('./srv/common/logger')('auth').error(`Authorization catalogue preparation failed: ${err.message}`);
     }
+});
+
+cds.on('shutdown', () => {
+    try { require('./srv/authorization/sapSyncScheduler').stopJob(); } catch (_) {}
+    try { require('./srv/admin/passwordExpiryNotifier').stopJob(); } catch (_) {}
+    try { require('./srv/admin/lockNotifier').stopJob(); } catch (_) {}
+    try {
+        const { sapSessionStore } = require('./srv/auth/sapSessionStore');
+        if (sapSessionStore && sapSessionStore._sweepTimer) {
+            clearInterval(sapSessionStore._sweepTimer);
+            sapSessionStore._sweepTimer = null;
+        }
+    } catch (_) {}
 });
 
 // Finding DEBT-02 (Boundary 2 - CAP Protocol Middleware Chain):
@@ -194,6 +259,7 @@ cds.on('serving', (srv) => {
 // Full specification: docs/architecture/authentication-middleware-ordering.md
 cds.middlewares.add(sessionCookie.applySessionCookie, { before: 'auth' });
 cds.middlewares.add(localTokenUtil.applyBearerToken, { before: 'auth' });
+cds.middlewares.add(applyDatabaseUserRolesMiddleware(), { before: 'auth' });
 
 // HTTP Basic with LOCAL_DEV_PASSWORD exists on a development server only (srv/auth/mockUserPasswords.js). There it
 // gets the failed sign-in limit of the login action, ahead of CAP's own Basic handler, which has none.
@@ -201,9 +267,16 @@ if (process.env.NODE_ENV === 'development') {
     cds.middlewares.add(require('./srv/auth/basicAuthThrottle'), { before: 'auth' });
 }
 
-// Delegate to default CAP server bootstrap
+// Delegate to default CAP server bootstrap, once the database schema is up to date (srv/common/databaseDeploy.js).
+const startServer = async (...args) => {
+    await require('./srv/common/databaseDeploy').deployAtStart();
+    return cds.server(...args);
+};
 if (require.main === module) {
-    cds.server();
+    startServer().catch((err) => {
+        console.error(err);
+        process.exit(1);
+    });
 } else {
-    module.exports = cds.server;
+    module.exports = startServer;
 }

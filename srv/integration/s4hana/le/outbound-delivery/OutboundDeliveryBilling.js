@@ -5,7 +5,6 @@ const { odataString } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { _parseODataV2Date } = require('./outboundDeliveryDateUtils');
 
-const CREDIT_BLOCK_SERVICE_PATH = '/sap/opu/odata/sap/SD_SOFM_CREDIT_BLOCK_SRV';
 const BILLING_SERVICE_PATH = '/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_CREATE';
 const DELIVERY_READ_PATH = '/sap/opu/odata/sap/SD_SOF';
 const SD_DOC_CATEGORY_DELIVERY = 'J';
@@ -52,29 +51,6 @@ class OutboundDeliveryBilling {
       OverallSDProcessStatus: r.OverallSDProcessStatus || '',
       ActualGoodsMovementDate: _parseODataV2Date(r.ActualGoodsMovementDate)
     };
-  }
-
-  /**
-   * Releases credit block for an outbound delivery via SD_SOFM_CREDIT_BLOCK_SRV/ReleaseCreditDelivery.
-   */
-  async releaseCreditDelivery(deliveryDocument, options = {}) {
-    const dlv = String(deliveryDocument || '').trim();
-    if (!dlv) {
-      const err = new Error('DeliveryDocument is required to release credit block.');
-      err.status = 400;
-      throw err;
-    }
-    const url = `${CREDIT_BLOCK_SERVICE_PATH}/ReleaseCreditDelivery?DeliveryNumber=${odataString(dlv)}`;
-    LOG.info(`Releasing credit block for delivery: POST ${url}`);
-    let res;
-    try {
-      res = await this.client.post(url, { data: {}, ...options });
-    } catch (err) {
-      throw mapS4Error(err, 'releaseCreditDelivery');
-    }
-    const d = (res.data && (res.data.d || res.data)) || {};
-    const info = d.ReleaseCreditDelivery || d;
-    return { DeliveryDocument: dlv, Done: info.Done === true };
   }
 
   /**

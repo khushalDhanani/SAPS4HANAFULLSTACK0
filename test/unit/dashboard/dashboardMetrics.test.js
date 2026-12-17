@@ -48,7 +48,7 @@ describe('Unit: Dashboard Controller live figures', () => {
         await controller._loadMetrics();
 
         expect(mockODataClient.get).toHaveBeenCalledTimes(1);
-        expect(mockODataClient.get).toHaveBeenCalledWith('/odata/v4/purchase-order/getDashboardMetrics()');
+        expect(mockODataClient.get).toHaveBeenCalledWith('/odata/v4/dashboard/getDashboardMetrics()');
         controller.METRIC_KEYS.forEach((key) => expect(oViewModel.getProperty('/' + key)).toBe(payload[key]));
         expect(oViewModel.getProperty('/metricsError')).toBe('');
     });
@@ -101,6 +101,7 @@ describe('Unit: Dashboard Controller live figures', () => {
         expect(mockODataClient.get).toHaveBeenCalledTimes(1);
         controller.METRIC_KEYS.forEach((key) => expect(oViewModel.getProperty('/' + key)).toBeNull());
         expect(oViewModel.getProperty('/metricsError')).toContain('destination not found');
+        expect(oViewModel.getProperty('/metricsMessageType')).toBe('Error');
     });
 
     test('displays backend error message in metricsError when all figures are unavailable in resolved payload', async () => {
@@ -115,6 +116,80 @@ describe('Unit: Dashboard Controller live figures', () => {
 
         await controller._loadMetrics();
         expect(oViewModel.getProperty('/metricsError')).toContain('HTTP 401 Unauthorized');
+    });
+
+    test.each([
+        ['no module page may be opened', []],
+        ['permissions not loaded yet', null]
+    ])('does not request metrics when %s and shows a neutral notice', async (_label, aOpenRoutes) => {
+        const oViewModel = new MockJSONModel({});
+        const controller = makeController(oViewModel, aOpenRoutes);
+
+        await controller._loadMetrics();
+
+        expect(mockODataClient.get).not.toHaveBeenCalled();
+        controller.METRIC_KEYS.forEach((key) => expect(oViewModel.getProperty('/' + key)).toBeNull());
+        expect(oViewModel.getProperty('/metricsError')).toMatch(/role does not allow access/i);
+        expect(oViewModel.getProperty('/metricsMessageType')).toBe('Information');
+    });
+
+    test('a user who may open only a maintenance page still gets the dashboard call (no purchase-order route needed)', async () => {
+        const oViewModel = new MockJSONModel({});
+        const controller = makeController(oViewModel, ['maintenanceOrders']);
+        mockODataClient.get.mockResolvedValue(JSON.stringify(fullPayload()));
+
+        await controller._loadMetrics();
+
+        expect(mockODataClient.get).toHaveBeenCalledWith('/odata/v4/dashboard/getDashboardMetrics()');
+    });
+
+    test('a 403 from the dashboard service shows the neutral no-permission notice, not an error', async () => {
+        const oViewModel = new MockJSONModel({});
+        const controller = makeController(oViewModel);
+        const err = Object.assign(new Error('Forbidden'), { status: 403 });
+        mockODataClient.get.mockRejectedValue(err);
+
+        await controller._loadMetrics();
+
+        controller.METRIC_KEYS.forEach((key) => expect(oViewModel.getProperty('/' + key)).toBeNull());
+        expect(oViewModel.getProperty('/metricsError')).toMatch(/role does not allow access/i);
+        expect(oViewModel.getProperty('/metricsMessageType')).toBe('Information');
+    });
+
+    test('figures listed in notPermitted stay unavailable even if a value is present; the rest load', async () => {
+        const oViewModel = new MockJSONModel({});
+        const controller = makeController(oViewModel);
+        mockODataClient.get.mockResolvedValue(JSON.stringify({ ...fullPayload({ salesInquiryCount: 7 }), notPermitted: ['salesInquiryCount'] }));
+
+        await controller._loadMetrics();
+
+        expect(oViewModel.getProperty('/salesInquiryCount')).toBeNull();
+        expect(typeof oViewModel.getProperty('/totalCount')).toBe('number');
+        expect(oViewModel.getProperty('/metricsError')).toBe('');
+    });
+
+    test('when every figure is notPermitted, shows the no-permission notice', async () => {
+        const oViewModel = new MockJSONModel({});
+        const controller = makeController(oViewModel);
+        const notPermitted = [...controller.METRIC_KEYS];
+        mockODataClient.get.mockResolvedValue(JSON.stringify({ notPermitted }));
+
+        await controller._loadMetrics();
+
+        expect(oViewModel.getProperty('/metricsError')).toMatch(/role does not allow access/i);
+        expect(oViewModel.getProperty('/metricsMessageType')).toBe('Information');
+    });
+
+    test('a count SAP refused for the user is unavailable and flagged with a warning', async () => {
+        const oViewModel = new MockJSONModel({});
+        const controller = makeController(oViewModel);
+        mockODataClient.get.mockResolvedValue(JSON.stringify({ ...fullPayload({ customerInvoiceCount: null }), status: { customerInvoiceCount: 'sap_forbidden' } }));
+
+        await controller._loadMetrics();
+
+        expect(oViewModel.getProperty('/customerInvoiceCount')).toBeNull();
+        expect(oViewModel.getProperty('/metricsMessageType')).toBe('Warning');
+        expect(oViewModel.getProperty('/metricsError')).toMatch(/refused some figures/i);
     });
 
     test('a refresh clears previous figures back to "loading" before the new call resolves', async () => {

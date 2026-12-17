@@ -75,9 +75,6 @@ sap.ui.define([], function () {
                     return sScope === sTargetRole || sScope.endsWith("." + sTargetRole);
                 });
             };
-            if (hasRole("Admin")) {
-                return true;
-            }
             return aRoles.some(function (sRole) {
                 return hasRole(sRole);
             });
@@ -85,7 +82,7 @@ sap.ui.define([], function () {
 
         /**
          * The write roles per action, received from the backend (AuthService.getPermissions(), which reads
-         * srv/auth/permissions.json, the one permission source). Admin may always act (hasAnyRole). Empty until
+         * srv/auth/permissions.json, the one permission source). Business Admin may act via can(). Empty until
          * loaded: every action is then refused (fail closed). The CDS @requires of the backend actions always enforce.
          */
         ACTION_ROLES: {},

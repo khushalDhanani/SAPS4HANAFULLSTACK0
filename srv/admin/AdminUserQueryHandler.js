@@ -2,6 +2,8 @@
 
 const LOG = require('../common/logger')('user-management-service');
 const { protectionReason } = require('./protectedUsers');
+const { getProtectionContext } = require('./AdminUserLockHandler');
+const { rejectWithSapError } = require('../common/sapRequestError');
 
 /**
  * AdminUserQueryHandler
@@ -24,7 +26,7 @@ async function handleListUsers(service, req) {
   try {
     const [users, context, expiryData] = await Promise.all([
       service._getAdapter().listUsers({ search, maxRows }),
-      service._protectionContext(req),
+      getProtectionContext(service, req),
       service._getAdapter().readPasswordExpiryData().catch((err) => {
         LOG.warn('readPasswordExpiryData failed, continuing without expiry fields:', err.message);
         return [];
@@ -45,7 +47,7 @@ async function handleListUsers(service, req) {
     });
   } catch (e) {
     LOG.error('listUsers error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to list SAP users');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to list SAP users' });
   }
 }
 
@@ -63,7 +65,7 @@ async function handleGetUserDetail(service, req) {
   try {
     const [detail, context, [expiryItem]] = await Promise.all([
       service._getAdapter().getUserDetail(username),
-      service._protectionContext(req),
+      getProtectionContext(service, req),
       service._getAdapter().readPasswordExpiryData({ username }).catch((err) => {
         LOG.warn('readPasswordExpiryData for user detail failed:', err.message);
         return [];
@@ -80,7 +82,7 @@ async function handleGetUserDetail(service, req) {
     };
   } catch (e) {
     LOG.error('getUserDetail error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to get user detail from SAP');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to get user detail from SAP' });
   }
 }
 
@@ -112,7 +114,7 @@ async function handleRunIntegrationDiagnostics(req) {
     };
   } catch (e) {
     LOG.error('runIntegrationDiagnostics error:', e.message);
-    return req.reject(e.status || 502, e.message || 'Failed to execute integration diagnostics');
+    return rejectWithSapError(req, e, { fallbackStatus: 502, fallbackMessage: 'Failed to execute integration diagnostics' });
   }
 }
 

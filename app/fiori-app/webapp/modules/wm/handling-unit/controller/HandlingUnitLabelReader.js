@@ -76,7 +76,6 @@
 
             /** Per-chunk fallback: console.warn per chunk, one toast per job, then the slow per-HU path for this chunk. */
             _fallbackChunk: function (aChunkRows, oState, fnStopped, sReason) {
-                // eslint-disable-next-line no-console
                 console.warn("[HU print] fast label service unavailable (" + sReason + "); using slow per-HU mode");
                 if (!oState.warned) { oState.warned = true; MessageToast.show(this.getText("huPrintFallback")); }
                 return this._readLabelRecordsFallback(aChunkRows, function () { }, fnStopped);

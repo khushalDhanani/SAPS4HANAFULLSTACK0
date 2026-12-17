@@ -5,6 +5,7 @@
  * All RFC calls are mocked; no live SAP connection.
  */
 
+const cds = require('@sap/cds');
 const {
   UserManagementAdapter,
   RfcClient,
@@ -126,7 +127,15 @@ describe('UserManagementAdapter.lockUser self-lock guard with a real RfcClient',
     originalProperties: { 'jco.client.ashost': 'sap.internal', 'jco.client.sysnr': '00', 'jco.client.client': '220', 'jco.client.user': 'TECH_USER', 'jco.client.passwd': 'x' },
   });
 
+  // In production a lock request is an HTTP request that carries the administrator's JWT; a call without one is refused
+  // (srv/integration/s4hana/SapRequestContext.js). The local-connection test below needs no such context.
+  const asProductionAdminRequest = () => {
+    cds.context = { http: { req: { headers: {} } }, user: { id: 'ADMIN1', token: 'caller.jwt.value' } };
+  };
+  afterEach(() => { cds.context = undefined; });
+
   test('refuses to lock the user the BTP destination connects with', async () => {
+    asProductionAdminRequest();
     const { called, noderfc } = fakeNodeRfc();
     const rfcClient = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, () => noderfc, destination);
     const adapter = new UserManagementAdapter({ rfcClient });
@@ -139,6 +148,7 @@ describe('UserManagementAdapter.lockUser self-lock guard with a real RfcClient',
   });
 
   test('still locks another user through that destination', async () => {
+    asProductionAdminRequest();
     const { called, noderfc } = fakeNodeRfc();
     const rfcClient = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, () => noderfc, destination);
     const adapter = new UserManagementAdapter({ rfcClient });
@@ -157,6 +167,7 @@ describe('UserManagementAdapter.lockUser self-lock guard with a real RfcClient',
   });
 
   test('locks nothing when the connection user cannot be read', async () => {
+    asProductionAdminRequest();
     const { called, noderfc } = fakeNodeRfc();
     const unreachable = async () => { throw new Error('Destination service down'); };
     const rfcClient = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, () => noderfc, unreachable);

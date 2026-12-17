@@ -19,6 +19,20 @@ function _deriveKey(env = process.env) {
   return EPHEMERAL_KEY;
 }
 
+/** A copy of a plant / warehouse scope ({plants, warehouses, byRole?}) with string values; null when none. */
+function _copyScope(scope) {
+  if (!scope || typeof scope !== 'object') return null;
+  const list = (values) => [].concat(values || []).map(String);
+  const copy = { plants: list(scope.plants), warehouses: list(scope.warehouses) };
+  if (scope.byRole && typeof scope.byRole === 'object') {
+    copy.byRole = {};
+    for (const [role, s] of Object.entries(scope.byRole)) {
+      copy.byRole[String(role)] = { plants: list(s && s.plants), warehouses: list(s && s.warehouses) };
+    }
+  }
+  return copy;
+}
+
 function _encryptPassword(password, key) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -69,6 +83,8 @@ function normalizeSapUsername(username) {
   return s;
 }
 
+const _sessionKeys = new WeakMap();
+
 class SapSessionStore {
   constructor() {
     this._sessions = new Map();
@@ -101,6 +117,7 @@ class SapSessionStore {
     rolesValidUntil = null,
     scope = null,
     pmNotificationTypes = null,
+    sapRoleLookupUnavailable = false,
     ttlMs = DEFAULT_MAX_TTL_MS,
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
     env = process.env
@@ -127,15 +144,14 @@ class SapSessionStore {
       roles: Array.isArray(roles) ? [...roles] : [],
       roleSource: String(roleSource || ''),
       rolesValidUntil: rolesValidUntil ? String(rolesValidUntil) : null,
-      // Plant / warehouse scope fixed at sign-in (config/role-scope.json); null = none recorded.
-      scope: scope && typeof scope === 'object'
-        ? { plants: [].concat(scope.plants || []).map(String), warehouses: [].concat(scope.warehouses || []).map(String) }
-        : null,
+      // Plant / warehouse scope fixed at sign-in (derived from SAP authorization data); null = none recorded.
+      // scope.byRole (optional): the same values per derived app role, read by the request check (capEnforcer).
+      scope: _copyScope(scope),
       // PM notification types SAP lets the user create, checked at sign-in for a MaintenanceUser:
       // null = not checked (not applicable), { ok: true, types } = checked, { ok: false, types: [] } = check failed.
       pmNotificationTypes: _copyTypeCheck(pmNotificationTypes),
+      sapRoleLookupUnavailable: sapRoleLookupUnavailable === true,
       enc,
-      key,
       createdAt: now,
       lastAccessAt: now,
       expiresAt: now + maxTtl,
@@ -143,6 +159,7 @@ class SapSessionStore {
       rfcCleanups: new Set()
     };
 
+    _sessionKeys.set(record, key);
     this._sessions.set(sessionId, record);
     return {
       sessionId,
@@ -151,8 +168,9 @@ class SapSessionStore {
       roles: record.roles,
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
-      scope: record.scope,
+      scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
+      sapRoleLookupUnavailable: record.sapRoleLookupUnavailable,
       expiresAt: record.expiresAt
     };
   }
@@ -181,8 +199,9 @@ class SapSessionStore {
       roles: [...record.roles],
       roleSource: record.roleSource,
       rolesValidUntil: record.rolesValidUntil,
-      scope: record.scope ? { plants: [...record.scope.plants], warehouses: [...record.scope.warehouses] } : null,
+      scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
+      sapRoleLookupUnavailable: record.sapRoleLookupUnavailable,
       createdAt: record.createdAt,
       lastAccessAt: record.lastAccessAt,
       expiresAt: record.expiresAt
@@ -207,10 +226,12 @@ class SapSessionStore {
     }
 
     record.lastAccessAt = now;
+    const key = _sessionKeys.get(record);
+    if (!key) return null;
     return {
       sessionId: record.sessionId,
       username: record.username,
-      password: _decryptPassword(record.enc, record.key),
+      password: _decryptPassword(record.enc, key),
       sapClient: record.sapClient
     };
   }
@@ -245,6 +266,11 @@ class SapSessionStore {
     if (!record) return false;
 
     this._sessions.delete(sessionId);
+    const key = _sessionKeys.get(record);
+    if (key) {
+      _zeroBuffer(key);
+      _sessionKeys.delete(record);
+    }
     if (record.enc) {
       _zeroBuffer(record.enc.iv);
       _zeroBuffer(record.enc.tag);
@@ -258,6 +284,29 @@ class SapSessionStore {
       await Promise.allSettled(cleanups.map((fn) => Promise.resolve().then(() => fn())));
     }
     return true;
+  }
+
+  /**
+   * Immediately terminates every active SAP session belonging to `username` (case-insensitive).
+   * Used when SAP synchronization detects user lock, expiry, deactivation, or full privilege loss.
+   *
+   * @param {string} username
+   * @returns {Promise<number>} count of destroyed sessions
+   */
+  async destroySessionsForUser(username) {
+    const clean = String(username || '').trim().toUpperCase();
+    if (!clean) return 0;
+    const sids = [];
+    for (const [sid, record] of this._sessions.entries()) {
+      if (record && String(record.username || '').trim().toUpperCase() === clean) {
+        sids.push(sid);
+      }
+    }
+    let destroyed = 0;
+    for (const sid of sids) {
+      if (await this.destroySession(sid)) destroyed += 1;
+    }
+    return destroyed;
   }
 
   sweepExpired() {

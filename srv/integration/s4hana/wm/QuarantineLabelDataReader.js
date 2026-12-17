@@ -1,5 +1,6 @@
 'use strict';
 
+const cds = require('@sap/cds');
 const { sapKey } = require('../sapKey');
 const {
   QUARANTINE_STORAGE_TYPES,
@@ -30,11 +31,16 @@ async function documentPlants(rfc, mblnr, mjahr) {
 
 /**
  * The data part of ZMM_R_062_F01 with RFC_READ_TABLE: one label per TO item (LTAP) in a quarantine storage type for
- * the document's material/batch pairs.
+ * the document's material/batch pairs. A failed read of an optional table does not stop the label; its code is added to
+ * `warnings` so the user can check the label before printing.
  */
-async function readLabelRows(rfc, mblnr, mjahr, text) {
+async function readLabelRows(rfc, mblnr, mjahr, text, warnings = [], authorizedPlants = null) {
+  const unread = (code, table, e) => {
+    warnings.push(code);
+    cds.log('quarantine-label').warn(`${table} could not be read for ${mblnr}/${mjahr}: ${e.message}`);
+  };
   const read = (table, fields, where) => rfc.readTable(table, fields, where);
-  const mseg = (await read('MSEG', ['ZEILE', 'MATNR', 'CHARG', 'MENGE', 'MEINS', 'BUDAT_MKPF', 'VBELN_IM', 'LIFNR', 'HSDAT'],
+  const mseg = (await read('MSEG', ['ZEILE', 'MATNR', 'CHARG', 'MENGE', 'MEINS', 'BUDAT_MKPF', 'VBELN_IM', 'LIFNR', 'HSDAT', 'WERKS', 'LGNUM'],
     [`MBLNR = ${quote(mblnr)}`, `AND MJAHR = ${quote(mjahr)}`])).sort((a, b) => a.ZEILE.localeCompare(b.ZEILE));
   if (!mseg.length) return [];
 
@@ -48,9 +54,8 @@ async function readLabelRows(rfc, mblnr, mjahr, text) {
       }
       sapInwNo = (mkpf[0].XBLNR || mkpf[0].LE_VBELN || mkpf[0].FRBNR || mkpf[0].BKTXT || '').trim();
     }
-  } catch {
-    preparedBy = '';
-    sapInwNo = '';
+  } catch (e) {
+    unread('HEADER_NOT_READ', 'MKPF', e);
   }
 
   const inwardNo = text || sapInwNo || String(mseg[0].VBELN_IM || '').trim();
@@ -70,20 +75,42 @@ async function readLabelRows(rfc, mblnr, mjahr, text) {
         if (!qalsMap.has('DEFAULT')) qalsMap.set('DEFAULT', lot);
       }
     });
-  } catch {
-    // QALS not configured or read denied
+  } catch (e) {
+    unread('INSPECTION_LOT_NOT_READ', 'QALS', e);
   }
 
   const pairs = [...new Map(mseg.map((m) => [key(m.MATNR, m.CHARG), m])).values()];
-  const vbeln = mseg[0].VBELN_IM;
+  // ZMM_R_062_F01: the first item picks delivery vs document; FOR ALL ENTRIES then matches each item on its own VBELN_IM.
+  const byDelivery = Boolean(mseg[0].VBELN_IM);
+  const ltapKeys = byDelivery ? [...new Map(mseg.map((m) => [key(m.MATNR, m.CHARG, m.VBELN_IM || ''), m])).values()] : pairs;
   const vltyp = `AND ( ${QUARANTINE_STORAGE_TYPES.map((t) => `VLTYP = ${quote(t)}`).join(' OR ')} )`;
+  const msegWarehouses = new Set(mseg.map((m) => String(m.LGNUM || '').trim().toUpperCase()).filter(Boolean));
+  const allowedPlantSet = Array.isArray(authorizedPlants) && authorizedPlants.length
+    ? new Set(authorizedPlants.map((p) => String(p || '').trim().toUpperCase()).filter(Boolean))
+    : null;
   const ltap = new Map();
+  let ltapFiltered = false;
+  for (const p of ltapKeys) {
+    const items = await read('LTAP', ['LGNUM', 'WERKS', 'TANUM', 'TAPOS', 'MATNR', 'CHARG', 'VSOLM', 'MEINS', 'NLENR'], [
+      `MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`,
+      byDelivery ? `AND VBELN = ${quote(p.VBELN_IM || '')}` : `AND WENUM = ${quote(mblnr)}`, vltyp]);
+    items.forEach((i) => {
+      const rowLgnum = String(i.LGNUM || '').trim().toUpperCase();
+      const rowWerks = String(i.WERKS || '').trim().toUpperCase();
+      if (msegWarehouses.size > 0 && rowLgnum && !msegWarehouses.has(rowLgnum)) {
+        ltapFiltered = true;
+        return;
+      }
+      if (allowedPlantSet && rowWerks && !allowedPlantSet.has(rowWerks)) {
+        ltapFiltered = true;
+        return;
+      }
+      ltap.set(key(i.LGNUM, i.TANUM, i.TAPOS), i);
+    });
+  }
+  if (ltapFiltered) warnings.push('LTAP_ROWS_FILTERED');
   const mch1 = [];
   for (const p of pairs) {
-    const items = await read('LTAP', ['LGNUM', 'TANUM', 'TAPOS', 'MATNR', 'CHARG', 'VSOLM', 'MEINS', 'NLENR'], [
-      `MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`,
-      vbeln ? `AND VBELN = ${quote(vbeln)}` : `AND WENUM = ${quote(mblnr)}`, vltyp]);
-    items.forEach((i) => ltap.set(key(i.LGNUM, i.TANUM, i.TAPOS), i));
     mch1.push(...await read('MCH1', ['MATNR', 'CHARG', 'CUOBJ_BM', 'LICHA'], [`MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`]));
   }
   if (!ltap.size) return [];
@@ -125,7 +152,7 @@ async function readLabelRows(rfc, mblnr, mjahr, text) {
     const group = key(l.MATNR, l.CHARG);
     seen.set(group, (seen.get(group) || 0) + 1);
     const m = mseg.find((x) => x.MATNR === l.MATNR && x.CHARG === l.CHARG) || {};
-    const batch = mch1.find((c) => c.CHARG === l.CHARG);
+    const batch = mch1.find((c) => c.MATNR === l.MATNR && c.CHARG === l.CHARG);
     const o = batch ? objek(batch) : null;
     const retest = o ? sapDate(value(o, ATINN.retest, 'DATE_FROM')) : '';
     return {

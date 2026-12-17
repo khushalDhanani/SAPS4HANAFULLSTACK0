@@ -1,8 +1,9 @@
 # ZQUARAN quarantine labels over RFC — PDF wrapper proposal
 
-> **Status**: proposal for review — 26 Oct 2026. Source: `docs/abap/z_mm_quar_label.fugr.abap`.
-> Nothing is created, activated or transported in SAP; the function modules have never run.
-> Plan: `docs/zquaran-fiori-implementation-plan.md` (Phase 1, step 4). Evidence: `docs/evidence/2026-10-26/zquaran/`.
+> **Status (2026-12-11)**: single reference for the ZQUARAN PDF route. Source: `docs/abap/z_mm_quar_label.fugr.abap`.
+> Created and activated in DEV client 220 as `$TMP` on 2026-10-26 (no transport); the label render has never run and is NOT PROVEN
+> (`docs/archive/WORKSTATUS-archive-2026-10-31.md:150`). The app's Preview is switched off by default until it is (`QUAR_LABEL_SAP_PDF_ENABLED`).
+> Former plan (archived): `docs/archive/zquaran-fiori-implementation-plan.md`. Evidence: `docs/evidence/2026-10-26/zquaran/`.
 
 ## 1. Why a wrapper
 
@@ -79,10 +80,11 @@ DD03L and TACTZ). Still open before CAP/Fiori: rendering side effects, which onl
    call**): `EV_RESULT = 'OK'`, PDF bytes start with `%PDF`, label count and content match the report's printed output
    for the same document; check spool (`TSP01`) and output records before/after to confirm no side effects.
 5. CAP/Fiori: **built ahead of the SAP proof by user decision (26 Oct 2026), failing closed** — `srv/wm/quarantine-label/`,
-   `srv/integration/s4hana/wm/QuarantineLabelAdapter.js`, Fiori route `wm/quarantine-labels`. Until TFDIR shows
-   `Z_MM_QUAR_LABEL_PDF` as remote-enabled, the action answers 503 and calls nothing. After gate 4, re-run the screen
+   `srv/integration/s4hana/wm/QuarantineLabelAdapter.js`, Fiori route `wm/quarantine-labels`. Unless
+   `QUAR_LABEL_SAP_PDF_ENABLED=true`, the action answers 503 and calls nothing; switched on, it also needs TFDIR to show
+   `Z_MM_QUAR_LABEL_PDF` as remote-enabled. After gate 4, re-run the screen
    against SAP (written go) and compare the PDF with the report's output.
 
 ## Addendum 2026-10-27 — optional form name (draft)
 
-`Z_MM_QUAR_LABEL_PDF` in `docs/abap/z_mm_quar_label.fugr.abap` now has an optional `IV_FORM TYPE FPNAME DEFAULT 'ZMM_AF_017'`, accepted only for active forms on interface `ZMM_FI_017`. Backward compatible; draft only — the function active in DEV client 220 does not have it yet. Purpose and the 4 x 6 in layout copy: `docs/abap/zmm_af_017_4x6-spec.md`.
+`Z_MM_QUAR_LABEL_PDF` in `docs/abap/z_mm_quar_label.fugr.abap` now has an optional `IV_FORM TYPE FPNAME DEFAULT 'ZMM_AF_017'`, accepted only for active forms on interface `ZMM_FI_017`. Backward compatible; draft only — the function active in DEV client 220 does not have it yet. Purpose and the 4 x 6 in layout copy: `docs/abap/zmm_af_017_4x6-spec.md` (shelved 2026-12-11: the 4 x 6 label is the browser label only, so `IV_FORM` is not needed).

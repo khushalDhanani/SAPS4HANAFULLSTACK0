@@ -162,7 +162,14 @@ sap.ui.define([
                 DeliveryDate: sDeliveryDate ? String(sDeliveryDate).trim() : null
             };
 
-            return ODataClient.post(SERVICE_BASE + "/createOutboundDelivery", oPayload).then(function (result) {
+            var mHeaders = (mParams && mParams.idempotencyKey)
+                ? { "Idempotency-Key": String(mParams.idempotencyKey) }
+                : null;
+            var pPost = mHeaders
+                ? ODataClient.post(SERVICE_BASE + "/createOutboundDelivery", oPayload, mHeaders)
+                : ODataClient.post(SERVICE_BASE + "/createOutboundDelivery", oPayload);
+
+            return pPost.then(function (result) {
                 var sDeliveryNo = (result && result.value !== undefined) ? result.value : result;
                 return String(sDeliveryNo || "");
             });

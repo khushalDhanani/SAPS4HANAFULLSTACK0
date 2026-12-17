@@ -14,6 +14,17 @@ const {
 describe('Docker runtime configuration', () => {
   let tempDir;
 
+  test('keeps the root image RFC prebuild opt-in and restricted to linux/amd64', () => {
+    const dockerfile = fs.readFileSync(path.join(__dirname, '../../../Dockerfile'), 'utf8');
+    expect(dockerfile).toContain('require("tls").rootCertificates.join("\\n")');
+    expect(dockerfile).toContain('Acquire::https::CaInfo=/tmp/node-ca.pem');
+    expect(dockerfile).toContain('ARG INSTALL_RFC_PREBUILD=false');
+    expect(dockerfile).toContain('test "$PLATFORM" = "linux/amd64" || { echo "RFC prebuild requires PLATFORM=linux/amd64"');
+    expect(dockerfile).toContain('NODE_RFC=1 npm ci --omit=dev --no-audit --no-fund');
+    expect(dockerfile).toContain('node_modules/node-rfc/prebuilds/linux-x64/node.napi.node');
+    expect(dockerfile).toContain('npm ci --omit=dev --ignore-scripts');
+  });
+
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 's4-docker-runtime-'));
   });

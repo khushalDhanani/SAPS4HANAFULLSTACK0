@@ -1,6 +1,6 @@
 'use strict';
 
-const { applyPlantScope, assertPlantsInScope, isPlantAllowed, plantScope } = require('../../../srv/auth/scope');
+const { assertPlantsInScope, isPlantAllowed, plantScope } = require('../../../srv/auth/scope');
 
 const user = ({ admin = false, attr = {} } = {}) => ({
   attr,
@@ -13,20 +13,7 @@ describe('WM plant read scope', () => {
     expect(plantScope(user({ admin: true, attr: { Plant: ['1120'] } }))).toBeNull();
   });
 
-  test('adds an ANDed plant predicate without discarding existing OData filters', () => {
-    const query = { SELECT: { where: [{ ref: ['Status_code'] }, '=', { val: '02' }] } };
-    expect(applyPlantScope(query, ['1120', '1130'])).toBe(query);
-    expect(query.SELECT.where).toEqual([
-      { xpr: [{ ref: ['Status_code'] }, '=', { val: '02' }] },
-      'and',
-      { xpr: [{ ref: ['Plant'] }, 'in', { list: [{ val: '1120' }, { val: '1130' }] }] }
-    ]);
-  });
-
-  test('an empty plant claim produces a false predicate and never exposes a row', () => {
-    const query = { SELECT: {} };
-    applyPlantScope(query, []);
-    expect(query.SELECT.where).toEqual([{ val: 1 }, '=', { val: 0 }]);
+  test('an empty plant claim never exposes a row', () => {
     expect(isPlantAllowed('1120', [])).toBe(false);
   });
 
@@ -84,6 +71,25 @@ describe('WM plant read scope', () => {
 
     test('a blank plant among the rows refuses with 503, even when another row is in scope', async () => {
       await expect(assertPlantsInScope(clerk1120, async () => ['1120', '  '], 'delivery 1')).rejects.toMatchObject({ status: 503 });
+    });
+
+    describe('read mode (audit F11)', () => {
+      const read = { read: true };
+
+      test('no plant at all means the document does not exist: 404', async () => {
+        await expect(assertPlantsInScope(clerk1120, async () => [], 'delivery 1', read))
+          .rejects.toMatchObject({ status: 404, message: 'Delivery 1 was not found in S/4HANA.' });
+      });
+
+      test('an unreadable plant answers 503 without speaking of posting', async () => {
+        await expect(assertPlantsInScope(clerk1120, async () => { throw new Error('socket hang up'); }, 'delivery 1', read))
+          .rejects.toMatchObject({ status: 503, message: 'The plant of delivery 1 could not be read from SAP. Try again.' });
+      });
+
+      test('a plant outside the scope still answers 403, and one inside passes', async () => {
+        await expect(assertPlantsInScope(clerk1120, async () => ['1130'], 'delivery 1', read)).rejects.toMatchObject({ status: 403 });
+        await expect(assertPlantsInScope(clerk1120, async () => ['1120'], 'delivery 1', read)).resolves.toBeUndefined();
+      });
     });
   });
 });

@@ -2,7 +2,8 @@
 
 /**
  * Who must never be locked. This is the one place to change it: listUsers flags the rows from it and
- * lockUser enforces it, so the UI holds no copy of the rule.
+ * lockUser enforces it, so the UI holds no copy of the rule. unlockUser refuses only 'self' (audit F6, 2026-12-08):
+ * the other protected users may be unlocked, so they can be recovered.
  */
 
 // Domain XUUSTYP on DS4/220 (DD07T, 2026-11-05): B = System, S = Service.

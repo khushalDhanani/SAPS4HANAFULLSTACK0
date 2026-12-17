@@ -64,4 +64,4 @@ Proves the diagnosis before any development:
 
 ### Priority
 **High / Blocker.**
-This blocks automated quotation creation from inquiries for all API/Fiori channels and creates unnecessary retyping in SAP GUI. It is much smaller than the `LORD_ODATA_ORDER_SRV` extension ([docs/sap-inquiry-service-extension-spec.md](sap-inquiry-service-extension-spec.md)) and should be transported first.
+This blocks automated quotation creation from inquiries for all API/Fiori channels and creates unnecessary retyping in SAP GUI. It is much smaller than the `LORD_ODATA_ORDER_SRV` extension ([docs/archive/sap-inquiry-service-extension-spec.md](sap-inquiry-service-extension-spec.md)) and should be transported first.

@@ -112,7 +112,7 @@ Dry-run 19-Sep-2026, no document posted:
 - Every field the adapter sends **exists** on `GR4PO_DL_Header` and `GR4PO_DL_Item`. No invalid names.
 - `Header2Items` is a real navigation property; the nesting is correct. `Header2Refs` exists, which is
   where the code reads the material document number back.
-- CSRF token **issued** for `KHUSHAL` on this service. The write channel is open.
+- CSRF token **issued** for `SAP_USER_1` on this service. The write channel is open.
 
 Not proven: that SAP accepts the payload semantically — movement type 101, the `SourceOfGR` values
 (`INBDELIV` / `PURORD`), and the `Temp_Key` format. Only a real posting closes that.
@@ -133,7 +133,7 @@ field comes off the screen. See the correction in `service-map.md`.
 ## Method note
 
 One earlier run of the drill-down script parsed `.env.local` without stripping the quotes around
-`S4_PASSWORD`, sent 12 requests with an 18-character password and locked user `KHUSHAL`. The scripts in
+`S4_PASSWORD`, sent 12 requests with an 18-character password and locked user `SAP_USER_1`. The scripts in
 this repository now strip quotes, and `verify-catalog-depth.py` aborts on the first `401` rather than
 continuing — repeated attempts extend a lockout. Anything written against SAP should keep both guards.
 

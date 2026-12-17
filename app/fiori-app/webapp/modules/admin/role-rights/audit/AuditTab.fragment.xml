@@ -1,0 +1,71 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <VBox class="sapUiSmallMarginTop">
+        <OverflowToolbar class="sapUiTinyMarginBottom">
+            <Label text="{i18n>roleRightsColChannel}" />
+            <Select
+                id="selectAuditChannel"
+                selectedKey="{roleRightsView>/auditFilter/channel}"
+                change=".onFilterAuditLogs"
+                width="10rem">
+                <items>
+                    <core:Item key="ALL" text="{i18n>roleRightsChannelAll}" />
+                    <core:Item key="admin" text="{i18n>roleRightsChannelAdmin}" />
+                    <core:Item key="shadow" text="{i18n>roleRightsChannelShadow}" />
+                    <core:Item key="engine" text="{i18n>roleRightsChannelEngine}" />
+                </items>
+            </Select>
+            <ToolbarSpacer />
+            <SearchField
+                id="searchAuditLogs"
+                value="{roleRightsView>/auditFilter/search}"
+                placeholder="{i18n>roleRightsAuditSearchPlaceholder}"
+                liveChange=".onFilterAuditLogs"
+                width="18rem" />
+        </OverflowToolbar>
+        <Table
+            id="tblAuthorizationAudit"
+            items="{roleRightsView>/auditLogs}"
+            noDataText="{i18n>roleRightsAuditEmpty}">
+            <columns>
+                <Column width="12rem">
+                    <Text text="{i18n>roleRightsColTimestamp}" />
+                </Column>
+                <Column width="7rem">
+                    <Text text="{i18n>roleRightsColChannel}" />
+                </Column>
+                <Column width="10rem">
+                    <Text text="{i18n>roleRightsColActor}" />
+                </Column>
+                <Column>
+                    <Text text="{i18n>roleRightsColResource}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColDecision}" />
+                </Column>
+                <Column width="8rem">
+                    <Text text="{i18n>roleRightsColMatched}" />
+                </Column>
+                <Column minScreenWidth="Desktop" demandPopin="true">
+                    <Text text="{i18n>roleRightsColReason}" />
+                </Column>
+            </columns>
+            <items>
+                <ColumnListItem>
+                    <cells>
+                        <Text text="{roleRightsView>occurredAt}" />
+                        <Text text="{roleRightsView>channel}" />
+                        <Text text="{roleRightsView>actor}" />
+                        <Text text="{roleRightsView>resource}" />
+                        <ObjectStatus
+                            text="{roleRightsView>decision}"
+                            state="{path: 'roleRightsView>decision', formatter: '.formatAuditState'}" />
+                        <Text text="{path: 'roleRightsView>matched', formatter: '.formatAuditMatchedText'}" />
+                        <Text text="{roleRightsView>reason}" />
+                    </cells>
+                </ColumnListItem>
+            </items>
+        </Table>
+    </VBox>
+</core:FragmentDefinition>

@@ -2,6 +2,10 @@ const LOG = require('../../../common/logger')('customer-invoice');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const customerInvoiceAdapter = require('../../../integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
 const { applyPaging, extractFilterParam } = require('../../../common/filterUtils');
+const { rejectWithSapError } = require('../../../common/sapRequestError');
+const { rowInWriteScope } = require('../../../auth/authorization/capEnforcer');
+
+const OUT_OF_SCOPE = 'Access denied by authorization scope';
 
 /**
  * Registers Customer Invoice business handlers on the CAP service.
@@ -82,7 +86,7 @@ function registerCustomerInvoiceHandlers(srv) {
       return applyPaging(filtered, req);
     } catch (err) {
       LOG.error(`Failed to read customer invoices: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -119,7 +123,7 @@ function registerCustomerInvoiceHandlers(srv) {
       };
     } catch (err) {
       LOG.error(`Failed to get invoice metrics: ${err.message}`);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -135,6 +139,8 @@ function registerCustomerInvoiceHandlers(srv) {
     try {
       // Check current invoice status to guard against redundant release
       const current = await customerInvoiceAdapter.getBillingDocument(doc);
+      // The action carries only the document number, so the document's own sales org decides (gap G-SD3).
+      if (!rowInWriteScope({ srv, req, row: current })) return req.error(403, OUT_OF_SCOPE);
       if (current?.BillingDocumentIsCancelled || current?.AccountingTransferStatus === 'E' || current?.SDDocumentCategory === 'N') {
         return req.error(400, `Cannot release cancelled billing document ${doc} to accounting.`);
       }
@@ -159,7 +165,7 @@ function registerCustomerInvoiceHandlers(srv) {
     } catch (err) {
       LOG.error(`releaseInvoiceToAccounting failed for ${doc}: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
@@ -174,6 +180,7 @@ function registerCustomerInvoiceHandlers(srv) {
 
     try {
       const current = await customerInvoiceAdapter.getBillingDocument(doc);
+      if (!rowInWriteScope({ srv, req, row: current })) return req.error(403, OUT_OF_SCOPE);
       if (current?.BillingDocumentIsCancelled || current?.AccountingTransferStatus === 'E' || current?.SDDocumentCategory === 'N') {
         return req.error(400, `Billing document ${doc} is already cancelled.`);
       }
@@ -182,7 +189,7 @@ function registerCustomerInvoiceHandlers(srv) {
     } catch (err) {
       LOG.error(`cancelBillingDocument failed for ${doc}: ${err.message}`);
       throwIfTextMustShow(err);
-      return req.error(err.status || 500, err.message);
+      return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 }

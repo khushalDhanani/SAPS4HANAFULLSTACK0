@@ -1,4 +1,5 @@
 const { applyPaging, applyWhere } = require('../common/filterUtils');
+const { rejectWithSapError } = require('../common/sapRequestError');
 
 /**
  * The projection's own `where` (e.g. `where Language = 'EN'`) of a value help entity. CAP does not forward it when
@@ -67,7 +68,7 @@ function registerValueHelpHandlers(srv, groups) {
             try {
                 results = await read(req.query);
             } catch (err) {
-                return req.error(err.status || 502, err.message);
+                return rejectWithSapError(req, err, { fallbackStatus: 502 });
             }
 
             // RFC-backed readers return the whole SAP table; apply the client's $filter here.

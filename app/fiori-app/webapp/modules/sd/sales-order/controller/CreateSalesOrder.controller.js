@@ -82,6 +82,13 @@ sap.ui.define([
         SalesOrderModel: SalesOrderModel
     }) : {};
 
+    function _newIdempotencyKey(sPrefix) {
+        if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+            return sPrefix + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+        }
+        return sPrefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+
     var oMembers = {
         onInit: function () {
             if (AuthService && typeof AuthService.syncModelHeaders === "function") {
@@ -97,6 +104,7 @@ sap.ui.define([
         _resetModel: function (bLoadConfig) {
             var sUser = SalesOrderModel.getCurrentUserName(this.getOwnerComponent());
             var oModel = SalesOrderModel.createInitialModel(sUser);
+            oModel.setProperty("/idempotencyKey", _newIdempotencyKey("sd-so-"));
             this.getView().setModel(oModel, "newOrder");
             SalesOrderModel.updateStatus(oModel);
 
@@ -196,7 +204,7 @@ sap.ui.define([
             BusyIndicator.show(0);
             var oPayload = SalesOrderModel.buildPayload(oModel);
 
-            SalesOrderService.createSalesOrder(oPayload).then(function (sOrderId) {
+            SalesOrderService.createSalesOrder(oPayload, oModel.getProperty("/idempotencyKey")).then(function (sOrderId) {
                 BusyIndicator.hide();
                 var sSuccessMsg = (typeof that.getText === "function" && that.getText("msgOrderCreatedInApproval", [sOrderId])) ||
                     ("Sales Order " + sOrderId + " has been successfully created in SAP S/4HANA (Approval Status: In Approval via SAP Flexible Workflow WS02000006). An authorized approver must release the order before an outbound delivery can be created.");
@@ -250,7 +258,9 @@ sap.ui.define([
                         "\u2022 Or select a material already listed for this sold-to party.";
                 }
 
-                MessageBox.error(that.blockSubmitIfNotConfirmed(oModel, sErrMsg) || (PREFIX + sErrMsg));
+                var sDisplayMsg = that.blockSubmitIfNotConfirmed(oModel, sErrMsg)
+                    || (that.formatAuthorizationError ? that.formatAuthorizationError(error, PREFIX) : (PREFIX + sErrMsg));
+                MessageBox.error(sDisplayMsg);
                 SalesOrderModel.updateStatus(oModel);
             });
         },

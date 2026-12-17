@@ -1,6 +1,17 @@
 'use strict';
 
 const { parseSapNumber } = require('../sapFacts');
+const {
+  MAKT_LANGUAGE,
+  LIST_MAX_DAYS,
+  LIST_MAX_ITEMS,
+  LOOKUP_CHUNK,
+  httpError,
+  sapDate,
+  isoDate,
+  quote,
+  orLines,
+} = require('./wmLabelUtils');
 
 /**
  * QuarantineLabelUtils.js
@@ -11,7 +22,6 @@ const { parseSapNumber } = require('../sapFacts');
 const FUNCTION_NAME = 'Z_MM_QUAR_LABEL_PDF';
 const QUARANTINE_STORAGE_TYPES = ['920', '902'];
 const ATINN = { names: ['0000000818', '0000000828'], retest: '0000000820', expiry: '9999999400' };
-const MAKT_LANGUAGE = 'E';
 
 const RESULT_STATUS = {
   INVALID_INPUT: 400,
@@ -21,12 +31,6 @@ const RESULT_STATUS = {
   FORM_ERROR: 502,
   EMPTY_PDF: 502,
 };
-
-function httpError(status, message) {
-  const err = new Error(message);
-  err.status = status;
-  return err;
-}
 
 function normalizeInput({ MaterialDocument, MaterialDocumentYear, Text }) {
   const doc = String(MaterialDocument ?? '').trim();
@@ -38,11 +42,6 @@ function normalizeInput({ MaterialDocument, MaterialDocumentYear, Text }) {
   if (/[\u0000-\u001f\u007f]/.test(text)) throw httpError(400, 'Text contains an unsupported character.');
   return { mblnr: doc.padStart(10, '0'), mjahr: year, text };
 }
-
-const sapDate = (v) => {
-  const s = String(v ?? '').trim();
-  return /^\d{8}$/.test(s) && s !== '00000000' ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : '';
-};
 
 const quantity = (v) => {
   const n = parseSapNumber(v);
@@ -56,20 +55,8 @@ const quantity2 = (v) => {
   return `${n < 0 && r ? '-' : ''}${r.toFixed(2)}`;
 };
 
-const quote = (v) => `'${String(v).replace(/'/g, "''")}'`;
 const key = (...parts) => parts.join('|');
-
 const GR_MOVEMENT_TYPE = '101';
-const LIST_MAX_DAYS = 31;
-const LIST_MAX_ITEMS = 5000;
-const LOOKUP_CHUNK = 50;
-
-const isoDate = (v) => {
-  const s = String(v ?? '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  const d = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
-};
 
 function normalizeListInput({ Plant, DateFrom, DateTo, MaterialDocument, MaterialDocumentYear }) {
   const plant = String(Plant ?? '').trim().toUpperCase();
@@ -88,14 +75,11 @@ function normalizeListInput({ Plant, DateFrom, DateTo, MaterialDocument, Materia
   return { plant, from, to };
 }
 
-const orLines = (prefix, field, values) => values.map((v, i) => `${i ? 'OR' : `${prefix} (`} ${field} = ${quote(v)}`)
-  .concat(')');
-
 function assertResultOk(res, mblnr, mjahr) {
   const result = String(res.EV_RESULT || '').trim();
   const message = String(res.EV_MESSAGE || '').trim();
   if (result !== 'OK') {
-    throw httpError(RESULT_STATUS[result] || 502, message || `SAP returned ${result || 'no result'} for ${mblnr}/${mjahr}.`);
+    throw Object.assign(httpError(RESULT_STATUS[result] || 502, message || `SAP returned ${result || 'no result'} for ${mblnr}/${mjahr}.`), { sapOrigin: true });
   }
 }
 

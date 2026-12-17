@@ -4,7 +4,7 @@ const LOG = require('../logger')('handling-unit-adapter');
 const { S4HttpClient } = require('../S4HttpClient');
 const { RfcClient } = require('../RfcClient');
 const TtlCache = require('../../../common/TtlCache');
-const { httpError } = require('./handlingUnitUtils');
+const { preserveSapError } = require('../S4HttpErrors');
 
 const HandlingUnitListReader = require('./HandlingUnitListReader');
 const HandlingUnitDetailReader = require('./HandlingUnitDetailReader');
@@ -39,7 +39,7 @@ class HandlingUnitAdapter {
       return data?.d || {};
     } catch (e) {
       LOG.error(`${context}: ${e.message}`);
-      throw httpError(e.status || 502, `${context}: ${e.message}`);
+      throw preserveSapError(e, `${context}: ${e.message}`, { fallbackStatus: 502 });
     }
   }
 

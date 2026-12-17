@@ -39,9 +39,9 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
         });
 
         it('a user left without a role gets APP_DEFAULT_ROLES, never Admin', () => {
-            expect(applyAdminRule('jsmith', ['Admin'], {})).toEqual(['Viewer']);
+            expect(applyAdminRule('jsmith', ['Admin'], {})).toEqual([]);
             expect(applyAdminRule('jsmith', ['Admin'], { APP_DEFAULT_ROLES: 'SalesRepresentative' })).toEqual(['SalesRepresentative']);
-            expect(applyAdminRule('jsmith', ['Admin'], { APP_DEFAULT_ROLES: 'Admin' })).toEqual(['Viewer']);
+            expect(applyAdminRule('jsmith', ['Admin'], { APP_DEFAULT_ROLES: 'Admin' })).toEqual([]);
         });
 
         it('an Admin entry in APP_USER_ROLES or APP_USERS_FILE grants Admin without APP_ADMIN_USERS', () => {
@@ -74,10 +74,29 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
         });
 
         it('holdsConfiguredAdmin sees an administrator in every source', () => {
-            const env = { APP_USER_ROLES: '{"MADMIN":["Admin"],"CLERK":["Viewer"]}', APP_USERS_FILE: '/fake/users.json', APP_ADMIN_USERS: 'boss' };
-            const fsImpl = fileWith({ FADMIN: ['Admin'] });
-            for (const name of ['khushal', 'MADMIN', 'fadmin', 'Boss']) expect(holdsConfiguredAdmin(name, auth, env, fsImpl)).toBe(true);
+            const env = { APP_USER_ROLES: '{"MADMIN":["Admin"],"SECADMIN":["SecurityAdmin"],"CLERK":["Viewer"]}', APP_USERS_FILE: '/fake/users.json', APP_ADMIN_USERS: 'boss' };
+            const fsImpl = fileWith({ FADMIN: ['Admin'], AUDITOR: ['SecurityAuditor'] });
+            for (const name of ['khushal', 'MADMIN', 'fadmin', 'Boss', 'secadmin', 'auditor']) expect(holdsConfiguredAdmin(name, auth, env, fsImpl)).toBe(true);
             for (const name of ['clerk', 'stranger', '']) expect(holdsConfiguredAdmin(name, auth, env, fsImpl)).toBe(false);
+        });
+
+        it('keeps SecurityAdmin, SecurityAuditor, and BusinessAdmin isolated from Admin, mocks, and defaults', () => {
+            const mockWithSec = { users: { rogue: { roles: ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'Viewer'] } } };
+            expect(resolveAppUser('rogue', mockWithSec, {})).toEqual(['Viewer']);
+            expect(resolveAppUser('khushal', auth, { APP_ADMIN_USERS: 'khushal' })).toEqual(['Viewer', 'Admin']);
+
+            const env = {
+                APP_USER_ROLES: '{"SECADMIN":["SecurityAdmin"],"SECAUD":["SecurityAuditor"],"BIZADMIN":["BusinessAdmin"]}',
+                APP_USERS_FILE: '/fake/users.json'
+            };
+            const fsImpl = fileWith({ FILEAUD: ['SecurityAuditor'], FILEBIZ: ['BusinessAdmin'] });
+            expect(resolveAppUser('secadmin', auth, env, fsImpl)).toEqual(['SecurityAdmin']);
+            expect(resolveAppUser('secaud', auth, env, fsImpl)).toEqual(['SecurityAuditor']);
+            expect(resolveAppUser('bizadmin', auth, env, fsImpl)).toEqual(['BusinessAdmin']);
+            expect(resolveAppUser('fileaud', auth, env, fsImpl)).toEqual(['SecurityAuditor']);
+            expect(resolveAppUser('filebiz', auth, env, fsImpl)).toEqual(['BusinessAdmin']);
+            expect(getExplicitAppUserRoles('secadmin', env, fsImpl)).toEqual(['SecurityAdmin']);
+            expect(getExplicitAppUserRoles('bizadmin', env, fsImpl)).toEqual(['BusinessAdmin']);
         });
     });
 
@@ -91,7 +110,7 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
         const env = { APP_USER_ROLES: '{"JSmith":["Viewer","SalesManager"],"cream":["Viewer","SalesRepresentativeNoBilling"],"clerk":[]}' };
         expect(resolveAppUser('jsmith', auth, env)).toEqual(['Viewer', 'SalesManager']);
         expect(resolveAppUser('cream', auth, env)).toEqual(['Viewer', 'SalesRepresentativeNoBilling']);
-        expect(resolveAppUser('CLERK', auth, env)).toEqual(['Viewer']);
+        expect(resolveAppUser('CLERK', auth, env)).toBeNull(); // listed with no role: not permitted (no Viewer fallback)
         expect(resolveAppUser('other', auth, env)).toBeNull();
     });
 
@@ -129,11 +148,11 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
             expect(resolveAppUser('stranger', {}, env, fsImpl)).toBeNull();
         });
 
-        it('falls back to ["Viewer"] for an empty roles array in the file', () => {
+        it('gives no role (no Viewer fallback) for an empty roles array in the file', () => {
             const fsImpl = makeFs('{"NOROLESUSER":[]}');
             const env = { APP_USERS_FILE: '/fake/users.json' };
             const result = loadUsersFile(env, fsImpl).get('norolesuser');
-            expect(result).toEqual(['Viewer']);
+            expect(result).toEqual([]);
         });
 
         it('throws on invalid JSON in the file', () => {
@@ -277,8 +296,8 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
     });
 
     describe('parseDefaultRoles', () => {
-        it('returns ["Viewer"] when APP_DEFAULT_ROLES is unset', () => {
-            expect(parseDefaultRoles({})).toEqual(['Viewer']);
+        it('returns [] when APP_DEFAULT_ROLES is unset (no Viewer fallback)', () => {
+            expect(parseDefaultRoles({})).toEqual([]);
         });
 
         it('parses a comma-separated list of valid roles', () => {
@@ -286,8 +305,11 @@ describe('Unit: appUsers (who may sign in, and with which roles)', () => {
                 .toEqual(['Viewer', 'SalesManager']);
         });
 
-        it('throws when Admin is included', () => {
+        it('throws when Admin, SecurityAdmin, SecurityAuditor, or BusinessAdmin is included', () => {
             expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'Admin' })).toThrow(/Admin/);
+            expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'SecurityAdmin' })).toThrow(/SecurityAdmin/);
+            expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'SecurityAuditor' })).toThrow(/SecurityAuditor/);
+            expect(() => parseDefaultRoles({ APP_DEFAULT_ROLES: 'BusinessAdmin' })).toThrow(/BusinessAdmin/);
         });
 
         it('throws on an unknown role', () => {

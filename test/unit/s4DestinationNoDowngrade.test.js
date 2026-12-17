@@ -16,6 +16,10 @@ const { S4HttpClient, DESTINATION_NOT_CONFIGURED, DESTINATION_LOOKUP_FAILED } = 
 const { LOCAL_CREDENTIAL_SOURCES } = require('../../srv/integration/s4hana/S4HttpUtils');
 const { assertS4ConnectionConfig } = require('../../srv/common/productionGuard');
 const pkg = require('../../package.json');
+const cds = require('@sap/cds');
+
+// A destination lookup that belongs to no caller (health, background work) must say so in production.
+const SYSTEM = { allowSystemCredentials: true };
 
 /** cds.requires as the production profile resolves it: base entry overlaid with its [production] block. */
 function productionRequires() {
@@ -77,8 +81,8 @@ describe('S/4HANA destination: no silent authentication downgrade in a deployed 
     const getDestination = makeLookup();
     const client = productionClient(getDestination);
 
-    await expect(client.resolveDestination()).resolves.toBeNull();
-    await expect(client._requireDestination()).rejects.toMatchObject({ status: 502, code: DESTINATION_NOT_CONFIGURED });
+    await expect(client.resolveDestination(SYSTEM)).resolves.toBeNull();
+    await expect(client._requireDestination(SYSTEM)).rejects.toMatchObject({ status: 502, code: DESTINATION_NOT_CONFIGURED });
     expect(getDestination).toHaveBeenCalledWith(expect.objectContaining({ destinationName: 'S4_TEST_DESTINATION' }));
   });
 
@@ -87,7 +91,7 @@ describe('S/4HANA destination: no silent authentication downgrade in a deployed 
     const cause = new Error('destination service unavailable');
     const client = productionClient(jest.fn().mockRejectedValue(cause));
 
-    await expect(client.resolveDestination()).rejects.toMatchObject({ status: 503, code: DESTINATION_LOOKUP_FAILED, cause });
+    await expect(client.resolveDestination(SYSTEM)).rejects.toMatchObject({ status: 503, code: DESTINATION_LOOKUP_FAILED, cause });
     error.mockRestore();
   });
 
@@ -101,8 +105,8 @@ describe('S/4HANA destination: no silent authentication downgrade in a deployed 
       cdsRequires: productionRequires
     });
 
-    await expect(client.get('/sap/opu/odata/sap/SOME_SRV/Entity')).rejects.toMatchObject({ code: DESTINATION_LOOKUP_FAILED });
-    await expect(client.post('/sap/opu/odata/sap/SOME_SRV/Entity', { data: {} })).rejects.toMatchObject({ code: DESTINATION_LOOKUP_FAILED, status: 503 });
+    await expect(client.get('/sap/opu/odata/sap/SOME_SRV/Entity', SYSTEM)).rejects.toMatchObject({ code: DESTINATION_LOOKUP_FAILED });
+    await expect(client.post('/sap/opu/odata/sap/SOME_SRV/Entity', { data: {}, ...SYSTEM })).rejects.toMatchObject({ code: DESTINATION_LOOKUP_FAILED, status: 503 });
     expect(executeHttpRequest).not.toHaveBeenCalled();
     error.mockRestore();
   });
@@ -113,15 +117,21 @@ describe('S/4HANA destination: no silent authentication downgrade in a deployed 
     const localRequires = () => ({ MM_PUR_PO_MAINT_V2_SRV: { credentials: { url: 'https://s4.example.corp:44300/sap/opu', username: 'tech', password: 'p' } } });
     const make = (getDestination) => new S4HttpClient({ getDestination, executeHttpRequest: jest.fn(), env: leakyEnv, cdsRequires: localRequires });
 
-    await expect(make(jest.fn().mockRejectedValue(new Error('down'))).resolveDestination()).rejects.toMatchObject({ code: DESTINATION_LOOKUP_FAILED });
-    await expect(make(jest.fn().mockResolvedValue(null)).resolveDestination()).resolves.toBeNull();
+    await expect(make(jest.fn().mockRejectedValue(new Error('down'))).resolveDestination(SYSTEM)).rejects.toMatchObject({ code: DESTINATION_LOOKUP_FAILED });
+    await expect(make(jest.fn().mockResolvedValue(null)).resolveDestination(SYSTEM)).resolves.toBeNull();
     error.mockRestore();
   });
 
   describe('Principal Propagation', () => {
     const PP_DEST = { url: 'https://s4.example.corp:44300', authentication: 'PrincipalPropagation', proxyType: 'OnPremise', sapClient: '220' };
 
+    // In production these are user requests: an HTTP request context, with the caller's JWT passed as userJwt. The context
+    // is set inside each test: AsyncLocalStorage does not carry a value set in beforeEach into the test body.
+    const asUserRequest = () => { cds.context = { http: { req: { headers: {} } }, user: { id: 'CALLER' } }; };
+    afterEach(() => { cds.context = undefined; });
+
     test('the caller JWT reaches the lookup, the CSRF probe and the write', async () => {
+      asUserRequest();
       const getDestination = jest.fn().mockResolvedValue(PP_DEST);
       const executeHttpRequest = jest.fn()
         .mockResolvedValueOnce({ status: 200, data: {}, headers: { 'x-csrf-token': 'T' } })
@@ -136,6 +146,7 @@ describe('S/4HANA destination: no silent authentication downgrade in a deployed 
     });
 
     test('the destination is used as resolved: no Authorization header or Basic credentials are added', async () => {
+      asUserRequest();
       const executeHttpRequest = jest.fn().mockResolvedValue({ status: 200, data: {}, headers: {} });
       const client = new S4HttpClient({ getDestination: jest.fn().mockResolvedValue(PP_DEST), executeHttpRequest, env: PRODUCTION_ENV, cdsRequires: productionRequires });
 
@@ -148,6 +159,7 @@ describe('S/4HANA destination: no silent authentication downgrade in a deployed 
     });
 
     test('a failed token exchange for the caller is a lookup failure; the shared technical user is not used instead', async () => {
+      asUserRequest();
       const error = jest.spyOn(console, 'error').mockImplementation(() => {});
       const getDestination = jest.fn().mockRejectedValue(new Error('token exchange failed'));
       const executeHttpRequest = jest.fn();
@@ -159,6 +171,14 @@ describe('S/4HANA destination: no silent authentication downgrade in a deployed 
       expect(executeHttpRequest).not.toHaveBeenCalled();
       error.mockRestore();
     });
+  });
+
+  test('production refuses a destination lookup that has neither an HTTP request nor the explicit system opt-in', async () => {
+    const getDestination = jest.fn().mockResolvedValue(null);
+    const client = productionClient(getDestination);
+
+    await expect(client.resolveDestination()).rejects.toMatchObject({ status: 403, code: 'SAP_SYSTEM_CREDENTIALS_NOT_ALLOWED' });
+    expect(getDestination).not.toHaveBeenCalled();
   });
 
   // Known behaviour outside production, recorded so that a change to it is deliberate.
