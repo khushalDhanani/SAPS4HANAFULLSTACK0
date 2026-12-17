@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Deep-dive SQLite audit & remaining doc alignment (`2026-12-17 13:25 IST`) — PARTIAL (`sapserver` cutover live on PostgreSQL 18; local Jest needs `npm ci`):** Deep-dive audit at `497a1662` confirmed `package.json`, `srv/`, `db/`, `Dockerfile`, `docker-compose.yml`, `compose.yaml`, `.github/workflows/ci.yml`, raw `.run()` SQL, and `test/e2e/support/` are 100% SQLite-free; updated the two missed active-doc references (`SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md:42` `app-data`/`app.db WAL` and `goods-receipt-database-cleanup-plan.md:14-15`). `npm run lint`, `git diff --check`, and deep `git grep` allowlist verification PASS.
 - **SQLite migration tooling & documentation cleanup (`2026-12-17 13:25 IST`) — PARTIAL (`sapserver` cutover live on PostgreSQL 18; local Jest blocked by missing `pg` in `node_modules`):** Retired `tools/postgres/copy-from-sqlite.js`, `test/postgres/migrate.test.js`, and `Dockerfile` lines 70–71 after `sapserver` completed its PostgreSQL 18 cutover (`Copied and verified.` across all 22 non-empty tables); updated `ADR-0002`, `ADR-0005`, `goods-receipt-database-cleanup-plan.md`, `docker.md`, `postgresql.md`, `sapserver-update-checklist.md`, and all 7 `docs/architecture/transformation/*` documents to reflect PostgreSQL 18; removed untracked root `db.sqlite*` files (`data/db.sqlite*` left untouched because `PID 1077` `com.apple` holds them open). Kept permanent guards (`test/unit/tools/dockerConfig.test.js`, `.gitignore`, `.dockerignore`). `npm run lint`, `git diff --check`, and `git grep -il 'sqlite'` allowlist verification PASS; `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/postgres/` failed in `globalSetup` (`Cannot find module 'pg'`, needs local `npm ci`).
 - **`v1-RoleRightFix` merged into `pilot/postgresql` (`2026-12-17 12:57 IST`) — PARTIAL (merge commit `3f751973`, pushed, not deployed):** local tests pass on the merged code.
 - **PostgreSQL verification and fixes (`2026-12-17`) — PARTIAL (branch `pilot/postgresql`, committed in `dc1eac73`, pushed with `3f751973`, not deployed):** the server survives a PostgreSQL restart; an older version starts after a text was made longer; the move refuses a file without data. Local checks pass; CI, `sapserver` and live SAP not run. See the top Changes Log entry.
@@ -360,6 +361,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 13:25 IST — Deep-dive SQLite audit & remaining doc alignment — PARTIAL
+
+- **REQUEST / SCOPE:** Deep-dive zero-assumptions audit at `497a1662` across dependencies, configs, connections, schemas, raw SQL / `cds.ql` queries, CI/Docker, docs, and on-disk files:
+  - Updated `docs/architecture/transformation/SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md:42` (`app-data`/`app.db WAL` → `PostgreSQL 18 / postgres-data`) and `docs/decisions/goods-receipt-database-cleanup-plan.md:14-15` (PostgreSQL 18 on `sapserver`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js` (blocked locally until `npm ci` installs `pg`).
+- **EXECUTED:** `npm run lint` PASS; `git diff --check` PASS; deep `git grep` (`sqlite_`, `.sqlite`, `db.sqlite`, `app.db`, `app-data`, `better-sqlite`, `node:sqlite`, `@cap-js/sqlite`, `pragma`) returned only permanent guards (`.dockerignore`, `.gitignore`, `test/unit/tools/dockerConfig.test.js`) and historical/cutover docs.
+- **NEXT STEPS:** Run `npm ci` locally + `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/postgres/`; stop local container holding `data/db.sqlite*` (`PID 1077`) if no longer needed; on `sapserver`, run `sudo /opt/sap/backup.sh`, move `/opt/sap/backups/db-last.sqlite` out of `/opt/sap/backups/`, and complete the `age -d` + `pg_restore` drill.
 
 ### 2026-12-17 13:25 IST — SQLite migration tooling & documentation cleanup — PARTIAL
 

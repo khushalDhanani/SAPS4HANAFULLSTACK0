@@ -39,7 +39,7 @@ flowchart LR
       bkp[backup: host cron<br/>pg_dump → age encrypt → off-host]
     end
     caddy --> cap
-    cap --- data[(volume: app-data<br/>app.db WAL)]
+    cap --- data[(PostgreSQL 18<br/>volume: postgres-data)]
     bkp --- data
     cap --- sdk[/ro bind: NW RFC SDK + SAP CommonCryptoLib for SNC/]
     cap --- sec[/ro: /run/secrets/*/]

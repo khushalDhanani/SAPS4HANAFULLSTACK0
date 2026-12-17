@@ -11,8 +11,8 @@ in commit `08a5f958` (contained in `v1-RoleRightFix`, `main` and `development`).
 **Decision (repository owner, 2026-12-11): keep the table, accept the index drop.** Export any rows for audit. The
 table is not dropped by this plan; dropping it later is a separate, approved change (section 5).
 
-**Scope since ADR-0005 (2026-12-11).** Self-hosted Docker with SQLite is the production target and BTP is frozen
-([ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md)). What is left to do is the SQLite check of environment 2. Section 1 and
+**Scope since ADR-0005 (updated 2026-12-17).** Self-hosted Docker with PostgreSQL 18 (`postgres-data`; cutover from SQLite completed `2026-12-17`) is the production target and BTP is frozen
+([ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md)). What is left to do is the PostgreSQL check of environment 2 (`\dt *goodsreceipt*`). Section 1 and
 the HANA steps apply only if an old BTP deployment turns out to exist, or if BTP is ever used again.
 
 ## 1. What the next HANA deployment would do (BTP, frozen)
