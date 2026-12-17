@@ -126,6 +126,8 @@
 
 ## ADR-0008 Common SAP transaction executor with `TransactionAttempt`
 
+- **Status.** **Accepted** (2026-12-17, repository owner). Implemented in `srv/common/transactionAttempt.js` across PO, Sales Order, Outbound Delivery, and PM Order creates (`NotificationAudit` for PM Notification).
+
 - **Problem.**
   - Five divergent write implementations.
   - PO has no server idempotency and no read-back.

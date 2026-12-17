@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM Step 4 policy & retention (`M1`, `M3`, `M11`, `L3`, `2026-12-17 10:45 IST`) — PASS:** Owner confirmed all 4 decisions: implemented 1-year purge at full sync for `UserLockNotification`, `UserPasswordNotification`, and finalized `NotificationAudit` in `srv/authorization/userRoleSync.js` + `ADR-0002` + `userRoleSync.test.js` (`M1`); documented 80% disk alert + 1 GB `db.sqlite` review threshold in `ADR-0002` (`M3`); documented AI PII masking policy (`AI_SAP_MASK_PII=true`, `redactExternalText`, summary fields only) in `ARCHITECTURE.md` §7 (`L3`); amended `AGENTS.md` to align with `ADR-0005` (self-hosted `.env` primary, BTP frozen) and marked `ADR-0008` Accepted (`M11`). Marked `M1`, `M3`, `M11`, `L3` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 0 open / 12 closed`, `Low: 1 open / 5 closed`).
 - **EGM Step 4 cleanup (`M10`, `L4`, `L5`, `2026-12-17 10:40 IST`) — PASS:** Redacted remaining SAP client (`<SAP_CLIENT>`) and sample doc/partner/material numbers in `egm-reviews/` (`L4`), marked `LTAP` year parity as `accepted risk` (`L5`), and updated `egm-reviews/goldfish_review_report.md` counts, `Doc 3 #9` (`b4d0c87d`), `:145` line ref, and consolidated tracker link (`M10`); marked `M10`, `L4`, `L5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 3 open / 9 closed`, `Low: 2 open / 4 closed`).
 - **EGM Step 4 docs (`M2`, `M7`, `L1`, `L2`, `2026-12-17 10:36 IST`) — PASS:** Documented `SupplierDrawing` (+ all 5 `TransactionAttempt`/`NotificationAudit` create flows) in `docs/architecture/ARCHITECTURE.md` §3–4 (`M2`), listed `allowSystemCredentials: true` exceptions (`TJ02T`/`TJ30T`, `T399X`, `TQ80`/`AUTHORITY_CHECK`, `health.js`) in §6.1 (`M7`), clarified `LOCAL_AUTH_SECRET` is optional in `ADR-0005` (`L1`), and corrected `ARCHITECTURE.md` §4 + `ADR-0002` to state `srv/auth-service.js` reads `SapUserDirectory` and `UserRole` (`L2`). Marked `M2`, `M7`, `L1`, `L2` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 4 open / 8 closed`, `Low: 4 open / 2 closed`).
 - **EGM M4 Class-3 stale access & lock-verified sync alert (`2026-12-17 10:32 IST`) — PASS:** Widened `docs/decisions/ADR-0002-application-data-classes.md` ("Class 3 can be out of date") to include stale `UserRole`/`UserScope` rows and HTTP fallback sync limits; added `lastLockVerifiedAt` to `SapSyncState` (`db/auth/authorization-schema.cds` + `sqliteSchemaBootstrap.js`), preserved it without advancing on HTTP fallback (`srv/authorization/userRoleSync.js`, logging warning + `LIFECYCLE_UNVERIFIED`), and updated `checkSapSync` in `srv/common/health.js` to return `LOCKS_UNVERIFIED` when HTTP fallback runs without a fresh lock-verified RFC sync; marked `M4` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 6 open / 6 closed`).
@@ -351,6 +352,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:45 IST — EGM Step 4 policy & retention (`M1`, `M3`, `M11`, `L3`) — PASS
+
+- **REQUEST / SCOPE:** Implement owner-approved decisions for EGM findings `M1`, `M3`, `M11`, and `L3`. No SAP calls.
+- **CHANGED:**
+  - `srv/authorization/userRoleSync.js`: added 1-year purge at full sync for `UserLockNotification`, `UserPasswordNotification`, and finalized `NotificationAudit` (`CREATED`, `FAILED`, `ROLLED_BACK`).
+  - `docs/decisions/ADR-0002-application-data-classes.md`: recorded 1-year retention (`M1`) and 80% disk alert / 1 GB `db.sqlite` review threshold (`M3`).
+  - `docs/architecture/ARCHITECTURE.md`: recorded AI PII masking policy in §7 (`L3`).
+  - `AGENTS.md` & `docs/architecture/transformation/ARCHITECTURAL_DECISION_RECORDS.md`: aligned `AGENTS.md` with `ADR-0005` and marked `ADR-0008` Accepted (`M11`).
+  - `test/unit/auth/authorization/userRoleSync.test.js`: added retention purge assertions for `NotificationAudit`, `UserLockNotification`, and `UserPasswordNotification`.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `M1`, `M3`, `M11`, `L3` as `fixed` (`Medium: 0 open / 12 closed`, `Low: 1 open / 5 closed`).
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/authorization/userRoleSync.test.js`.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/auth/authorization/userRoleSync.test.js` (1/1 suite, 15/15 tests PASS), `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), `git diff --check` (clean).
 
 ### 2026-12-17 10:40 IST — EGM Step 4 cleanup (`M10`, `L4`, `L5`) — PASS
 

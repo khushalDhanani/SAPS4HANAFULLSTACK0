@@ -53,10 +53,15 @@ The app database is a permanent, required part of the application (user decision
     deleted after each successful full sync (repository owner, 2026-12-15; status filter added 2026-12-17). `PENDING` and
     `UNCERTAIN` rows are never purged automatically; the repository owner reviews them periodically against SAP before any
     manual cleanup. If the purge fails, it is logged and the sync still counts.
+  - PM notification audit (`NotificationAudit`, creator ids), lock notifications (`UserLockNotification`, names and IP addresses),
+    and password-expiry notifications (`UserPasswordNotification`, names): rows older than 1 year are deleted after each
+    successful full sync (repository owner, 2026-12-17; `NotificationAudit` preserves `PENDING` and `UNCERTAIN_TIMEOUT`
+    rows, purging only `CREATED`, `FAILED`, or `ROLLED_BACK`).
   - Supplier drawing files and their audit rows (user ids): kept with no time limit (repository owner, 2026-12-15), because
-    preview and download read the app's copy. The database grows with every upload.
-  - The first three are enforced in `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta sync or a failed sync
-    changes none of them.
+    preview and download read the app's copy. The database grows with every upload. **Operational bound (repository owner,
+    2026-12-17):** monitor host disk usage (alert at 80% used) and review this storage decision if `db.sqlite` reaches 1 GB.
+  - Operational retention purges run at the end of `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta
+    sync or a failed sync changes none of them.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
 - **Where the database lives:** the self-hosted Docker stack, the production target since

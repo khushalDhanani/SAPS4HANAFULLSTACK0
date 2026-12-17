@@ -120,9 +120,9 @@ Keep responsibilities separated according to this repository structure:
 
 - Never hardcode or commit usernames, passwords, client secrets, OAuth tokens, API keys, certificates, private keys, URLs, SAP clients, or environment-specific values.
 - Treat `.env`, `.env.*`, credential files, service keys, and local configuration as secrets. Do not display their values in logs, test output, error reports, commits, or documentation.
-- Use local environment variables only for local development. Use BTP Destination, Connectivity, and XSUAA service bindings for deployed environments.
-  Recorded exception (user's choice, 2026-11-05): SMTP settings for lock notification email come from env variables in every environment; in deployed systems they are set with `cf set-env`, outside Git.
-- Place environment-specific deployment configuration under `mta/extensions/dev/`, `mta/extensions/test/`, or `mta/extensions/prod/`; production secrets must remain outside Git.
+- Use local `.env` / environment variables (outside Git) for local development and the self-hosted Docker production stack ([ADR-0005](docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md)). BTP Destination, Connectivity, and XSUAA service bindings apply only to the frozen BTP setup.
+  Recorded exception (user's choice, 2026-11-05): SMTP settings for lock notification email come from env variables in every environment; in deployed BTP systems they were set with `cf set-env`, outside Git.
+- Place BTP-specific deployment configuration (frozen) under `mta/extensions/dev/`, `mta/extensions/test/`, or `mta/extensions/prod/`; production secrets must remain outside Git.
 - Do not bypass certificate validation, authorization checks, CSRF protection, or destination/connectivity mechanisms merely to make a request work.
 
 ## SAP S/4HANA integration discipline

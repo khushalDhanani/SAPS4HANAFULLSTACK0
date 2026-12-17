@@ -1729,9 +1729,19 @@ async function syncAllSapUsersAndRoles({
   }
 
   if (isFullSnapshot) {
-    // After the sync is saved and never fatal: purchase order records must not be able to stop the user sync.
+    // After the sync is saved and never fatal: operational retention must not stop the user sync.
     await _runPrivileged(db, (runner) => purgeOlderThan(retentionCutoff, runner)).catch((err) =>
       cds.log('sap-auth-sync').warn('Old SAP write attempts were not deleted:', err.message));
+    await _runPrivileged(db, (runner) => runner.run(
+      cds.ql.DELETE.from('saps4hana.pm.NotificationAudit')
+        .where({ updatedAt: { '<': retentionCutoff }, status: { in: ['CREATED', 'FAILED', 'ROLLED_BACK'] } })
+    )).catch((err) => cds.log('sap-auth-sync').warn('Old notification audit rows were not deleted:', err.message));
+    await _runPrivileged(db, (runner) => runner.run(
+      cds.ql.DELETE.from('saps4hana.admin.UserLockNotification').where({ detectedAt: { '<': retentionCutoff } })
+    )).catch((err) => cds.log('sap-auth-sync').warn('Old lock notification rows were not deleted:', err.message));
+    await _runPrivileged(db, (runner) => runner.run(
+      cds.ql.DELETE.from('saps4hana.admin.UserPasswordNotification').where({ detectedAt: { '<': retentionCutoff } })
+    )).catch((err) => cds.log('sap-auth-sync').warn('Old password notification rows were not deleted:', err.message));
   }
 
   return {

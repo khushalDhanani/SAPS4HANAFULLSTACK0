@@ -390,6 +390,12 @@ describe('srv/authorization/userRoleSync', () => {
     await insertAttempt('att-old', '2025-12-07T10:00:00.000Z', 'CONFIRMED');
     await insertAttempt('att-keep', '2025-12-09T10:00:00.000Z', 'CONFIRMED');
     await insertAttempt('att-uncertain', '2025-12-07T10:00:00.000Z', 'UNCERTAIN');
+    await db.run('CREATE TABLE IF NOT EXISTS saps4hana_pm_NotificationAudit (requestKey PRIMARY KEY, status, updatedAt)');
+    await db.run("INSERT INTO saps4hana_pm_NotificationAudit (requestKey, status, updatedAt) VALUES ('na-old-created', 'CREATED', '2025-12-07T10:00:00.000Z'), ('na-old-uncertain', 'UNCERTAIN_TIMEOUT', '2025-12-07T10:00:00.000Z'), ('na-keep', 'CREATED', '2025-12-09T10:00:00.000Z')");
+    await db.run('CREATE TABLE IF NOT EXISTS saps4hana_admin_UserLockNotification (username, lockedAt, detectedAt, PRIMARY KEY (username, lockedAt))');
+    await db.run("INSERT INTO saps4hana_admin_UserLockNotification (username, lockedAt, detectedAt) VALUES ('UL1', '20251207100000', '2025-12-07T10:00:00.000Z'), ('UL2', '20251209100000', '2025-12-09T10:00:00.000Z')");
+    await db.run('CREATE TABLE IF NOT EXISTS saps4hana_admin_UserPasswordNotification (username, milestone, cycleDate, detectedAt, PRIMARY KEY (username, milestone, cycleDate))');
+    await db.run("INSERT INTO saps4hana_admin_UserPasswordNotification (username, milestone, cycleDate, detectedAt) VALUES ('UP1', '7_days', '20251207', '2025-12-07T10:00:00.000Z'), ('UP2', '7_days', '20251209', '2025-12-09T10:00:00.000Z')");
     const retainedIds = async () => [
       ...(await db.run("SELECT id FROM saps4hana_authorization_AuthorizationAuditLog WHERE id IN ('aud-old', 'aud-keep') ORDER BY id")),
       ...(await db.run('SELECT idempotencyKey AS id FROM saps4hana_tx_TransactionAttempt ORDER BY idempotencyKey'))
@@ -444,6 +450,12 @@ describe('srv/authorization/userRoleSync', () => {
     expect(isSapUserLifecycleBlocked(deletedRow)).toBe(true);
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).fullName).toBe('Kishan Shiyal');
     expect(await retainedIds()).toEqual(['aud-keep', 'att-keep', 'att-uncertain']);
+    expect((await db.run('SELECT requestKey FROM saps4hana_pm_NotificationAudit ORDER BY requestKey')).map((r) => r.requestKey))
+      .toEqual(['na-keep', 'na-old-uncertain']);
+    expect((await db.run('SELECT username FROM saps4hana_admin_UserLockNotification ORDER BY username')).map((r) => r.username))
+      .toEqual(['UL2']);
+    expect((await db.run('SELECT username FROM saps4hana_admin_UserPasswordNotification ORDER BY username')).map((r) => r.username))
+      .toEqual(['UP2']);
 
     await sessionStore.clearAll();
   });
