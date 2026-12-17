@@ -775,7 +775,6 @@ sap.ui.define([
         },
 
         _reviewDrawing: function (sId, sDecision, sComment) {
-            var oModel = this.getView().getModel("pmOrderDetail");
             ODataClient.post(BASE_PATH + "/reviewDrawing", {
                 drawingId: sId,
                 decision: sDecision,

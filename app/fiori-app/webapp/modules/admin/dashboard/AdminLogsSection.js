@@ -80,10 +80,6 @@ sap.ui.define([], function () {
 
             formatSapLogsUtc: function (sIso) {
                 return SapLogsLogic && typeof SapLogsLogic.formatUtcTimestamp === "function" ? SapLogsLogic.formatUtcTimestamp(sIso) : "";
-            },
-
-            onNavigateToSapLogs: function () {
-                this.getOwnerComponent().getRouter().navTo("dashboard", { section: "sap-logs" });
             }
         };
     }

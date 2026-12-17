@@ -214,7 +214,6 @@ sap.ui.define([
         onNavigateToCustomerReturns: function () { this.getOwnerComponent().getRouter().navTo("customerReturns"); },
         onNavigateToMaintenanceOrders: function () { this.getOwnerComponent().getRouter().navTo("maintenanceOrders"); },
         onNavigateToMaintNotifs: function () { this.getOwnerComponent().getRouter().navTo("maintenanceNotifications"); },
-        onNavigateToCreateMaintNotif: function () { this.getOwnerComponent().getRouter().navTo("createMaintenanceNotification"); },
 
         switchToTab: function (sKey) {
             this.getOwnerComponent().getRouter().navTo("dashboard", { section: sKey });
