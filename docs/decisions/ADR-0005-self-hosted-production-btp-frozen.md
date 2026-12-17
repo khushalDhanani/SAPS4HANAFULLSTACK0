@@ -24,7 +24,7 @@ In the `selfhosted` profile (`package.json` `cds.requires`):
 - **Database:** SQLite at `/home/node/data/db.sqlite`.
 - **Roles:** come from the app database (`APP_USER_ROLE_SOURCE` defaults to `database`).
 - **SAP connection:** comes from local settings (`S4_DESTINATION_URL`, `S4_CLIENT`) and the RFC settings.
-- **`LOCAL_AUTH_SECRET`:** required and strength-checked.
+- **`LOCAL_AUTH_SECRET`:** optional; strength-checked when set.
 - **`ENABLE_DEV_TOKEN_ISSUER` and the other dev flags:** still refused.
 
 Changes still pending:

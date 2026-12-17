@@ -60,7 +60,7 @@ supported production target. BTP has no SAP NW RFC SDK, which every RFC-based fl
 | **Routing (BTP only, frozen)** | `app/router/` | Approuter: login, user session, route dispatch | Forwards only to registered destinations and the HTML5 repository. |
 | **CAP service** | `srv/` | OData V4 services, authorization, validation, orchestration, error translation | Reaches S/4 only through `srv/integration/s4hana/`. |
 | **S/4 integration** | `srv/integration/s4hana/` | OData and RFC clients, adapters, payload mappings | The only place with S/4 technical communication (including the HTTP fallback of the SAP role sync, `admin/SapAuthorizationReader.js`). |
-| **Persistence** | `db/` | Application data only (section 4) | No business document is stored as a master copy. |
+| **Persistence** | `db/` | Application data only (section 4) | No business document is stored as a master copy (except the `SupplierDrawing` cache, ADR-0002). |
 
 ---
 
@@ -68,11 +68,11 @@ supported production target. BTP has no SAP NW RFC SDK, which every RFC-based fl
 
 The CAP model ([`db/schema.cds`](../../db/schema.cds)) holds these groups; the rules for them are in ADR-0002:
 - **Authorization store** (`db/auth/`): roles, rights, scopes, user assignments, the four-eyes change queue, the audit log, and a copy of SAP's user directory and role assignments from the SAP sync.
-- **PM notification audit** (`db/pm/`): idempotency and reconciliation markers for notification creates.
-- **SAP write attempts** (`db/tx/`, `TransactionAttempt`): one row per purchase order create sent with a request key: user, hash of the request, outcome and document number. It prevents a second send of the same request; SAP stays the system of record.
+- **PM notification audit & supplier drawings** (`db/pm/`): idempotency and reconciliation markers (`NotificationAudit`) for notification creates; and supplier drawings of maintenance orders (`db/pm/supplier-drawing.cds`: `SupplierDrawing`, `SupplierDrawingAudit` — file content, review status, and audit). **Exception to class 1 (ADR-0002):** uploaded originals are checked in to SAP DMS (`BAPI_DOCUMENT_CREATE2` + `CVAPI_DOC_CHECKIN`), and the app keeps its own copy for preview and download.
+- **SAP write attempts** (`db/tx/`, `TransactionAttempt`): one row per SAP write sent with an `Idempotency-Key` (purchase order, sales order, outbound delivery, and PM order creates; PM notification creates use `NotificationAudit`): user, hash of the request, outcome and document number. It prevents a second send of the same request; SAP stays the system of record.
 - **Admin monitoring** (`db/admin/`): user-lock notifications and password-expiry monitoring.
 
-The database is a required runtime dependency: without it every authorization check denies (403) and only sign-in works.
+The database is a required runtime dependency: without it every CAP authorization check denies (403), and sign-in (`srv/auth-service.js`) also reads `SapUserDirectory` and `UserRole` from the database (only the `capEnforcer` pre-check exempts `AuthService`).
 
 ---
 
@@ -94,7 +94,7 @@ Environment values: `mta/extensions/<env>/`.
 
 | Runtime and path | Identity SAP sees | Evidence |
 |---|---|---|
-| Self-hosted Docker or local, user request (OData and RFC) | The signed-in user's own SAP login. Without an SAP session the call is refused with 401; there is no fallback to a technical user. | `srv/integration/s4hana/SapRequestContext.js` (`resolveSapAuth`) |
+| Self-hosted Docker or local, user request (OData and RFC) | The signed-in user's own SAP login. Without an SAP session the call is refused with 401; there is no fallback to a technical user for business calls. **Exceptions (`allowSystemCredentials: true`):** PM status texts (`TJ02T`/`TJ30T`) and order types (`T399X`) in `MaintenanceOrderAdapter.js`, allowed PM notification types (`TQ80` + `AUTHORITY_CHECK` for the signing-in user) in `MaintenanceNotificationAdapter.js`, and non-user-scoped admin diagnostics in `srv/common/health.js`. | `srv/integration/s4hana/SapRequestContext.js` (`resolveSapAuth`) |
 | Self-hosted Docker: background jobs, SAP role sync, role derivation at sign-in | **The SAP connection user** from the server's local settings. The app's own authorization is then the only access control, and SAP change logs show that user. | `RfcClient.connectionParams`, `allowSystemCredentials` |
 | BTP (frozen), user request over OData | The user's JWT is forwarded to the Destination service. SAP sees the end user only if the destination uses `PrincipalPropagation`; the template does (`config/destinations/destination-service.json`), the BTP cutover is **not verified**. | `SapRequestContext.js`, `S4DestinationResolver.js` |
 | BTP (frozen), RFC; background jobs; SAP role sync; role derivation at sign-in | **The RFC destination's technical user.** The app's own authorization is then the only access control, and SAP change logs show the technical user. | `RfcClient.resolveConnectionParams` |

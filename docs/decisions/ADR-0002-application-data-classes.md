@@ -29,8 +29,9 @@ The app database is a permanent, required part of the application (user decision
 
 ## Consequences
 - **The database is a second single point of failure, next to S/4HANA.** Authorization fails closed without it: no
-  database or any lookup error gives 403 (`srv/auth/authorization/capEnforcer.js`, `authorizeCapRequest`); only
-  `AuthService` (sign-in) is exempt, and `/health/ready` answers 503.
+  database or any lookup error gives 403 (`srv/auth/authorization/capEnforcer.js`, `authorizeCapRequest`); `AuthService`
+  is exempt from `capEnforcer` itself, though its sign-in handler (`srv/auth-service.js`) still reads `SapUserDirectory`
+  and `UserRole` from the database, and `/health/ready` answers 503.
 - **Class 3 can be out of date.** Stale `SapUserDirectory`, `UserRole`, and `UserScope` rows can keep removed SAP
   access alive (not only block it): a user who is locked in SAP, has a role/org scope removed in SAP, or has no directory
   row yet keeps app access until the next successful lock-verified sync (`isSapUserLifecycleBlocked` returns false without

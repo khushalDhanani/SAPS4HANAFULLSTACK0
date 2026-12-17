@@ -15,8 +15,8 @@
 |---|---|---|---|
 | Critical | 0 | 0 | 0 |
 | High | 8 | 3 | 5 |
-| Medium | 12 | 6 | 6 |
-| Low | 6 | 6 | 0 |
+| Medium | 12 | 4 | 8 |
+| Low | 6 | 4 | 2 |
 | CI tests (T1) | 1 | 0 | 1 |
 | Unproven points (N1-N6) | 6 | 4 | 2 |
 
@@ -38,12 +38,12 @@
 | ID | Document and section | Finding and evidence | Impact | Correction | Status | Fixing commit |
 |---|---|---|---|---|---|---|
 | M1 | ADR-0002, retention | No rule for `UserLockNotification` (name, IP address), `UserPasswordNotification` (name) and `NotificationAudit` (creator). **Reviewer (3)** | Personal data kept without limit | Decide a period per table, then purge and test | open | |
-| M2 | `ARCHITECTURE.md` §3, §4 | Supplier drawings stored in the database are not mentioned. **Reviewer (4)** | Backup size and privacy misjudged | Add them and link the ADR-0002 exception | open | |
+| M2 | `ARCHITECTURE.md` §3, §4 | Supplier drawings stored in the database are not mentioned. **Reviewer (4)** | Backup size and privacy misjudged | Add them and link the ADR-0002 exception (added to `ARCHITECTURE.md` §3 and §4, plus all 5 `TransactionAttempt`/`NotificationAudit` create flows) | fixed | current |
 | M3 | ADR-0002, drawings | No total limit, in the same database that controls access. **Reviewer (2)** | A full disk stops writes to the access tables | Disk alert and a size at which the decision is reviewed | open | |
 | M4 | ADR-0002, class 3 | Old role and plant rows can keep access alive, not only block it. The HTTP fallback sync cannot see SAP locks (`lifecycleVerified: false`) but counts as successful. **Checked** in part | Removed access may continue | Widen the accepted risk; show the last lock-verified sync; alert on it (`ADR-0002` widened to cover stale `UserRole`/`UserScope`; `SapSyncState.lastLockVerifiedAt` tracks RFC lock-verified syncs, HTTP fallback logs warning + `LIFECYCLE_UNVERIFIED`, and `checkSapSync` alerts `LOCKS_UNVERIFIED`) | fixed | current |
 | M5 | ADR-0002, user cleanup | Only an empty SAP user list stops the sync; a partial list is accepted. **Checked** | Many users could be locked out and their data cleared | Stop when the number of users drops sharply (`SHARP_USER_DROP_ABORTED` aborts full sync when >50% drop with ≥10 existing SAP users, documented in `ADR-0002`, tested in `userRoleSync.test.js`) | fixed | current |
 | M6 | ADR-0002, write attempts | The reconciler named in `transactionAttempt.js` does not exist, and the one-year purge ignores the status. **Checked** | Unclear SAP documents are never followed up | Name an owner and a check; do not purge `PENDING` or `UNCERTAIN` (`purgeOlderThan` now filters `status IN ('CONFIRMED','REJECTED')`, `ADR-0002` names repository owner review, and `transactionAttempt.test.js` + `userRoleSync.test.js` verify `PENDING`/`UNCERTAIN` preservation) | fixed | current |
-| M7 | `ARCHITECTURE.md` §6.1 | "No fallback to a technical user" has exceptions: PM status texts, order types, notification-type check, admin diagnostics. **Reviewer (3)** | Misleads an auditor | List the exceptions | open | |
+| M7 | `ARCHITECTURE.md` §6.1 | "No fallback to a technical user" has exceptions: PM status texts, order types, notification-type check, admin diagnostics. **Reviewer (3)** | Misleads an auditor | List the exceptions (listed in `ARCHITECTURE.md` §6.1: `TJ02T`/`TJ30T`, `T399X`, `TQ80`/`AUTHORITY_CHECK`, and `srv/common/health.js` diagnostics) | fixed | current |
 | M8 | ADR-0005, safeguards | `APP_USER_ROLE_SOURCE=mapped` and `CAP_SCOPE_ROW_MODE=shadow` are not refused in production. **Checked** | One leftover setting weakens access control | Refuse them at startup in the self-hosted profile | fixed | `fd2483a0` |
 | M9 | `goods-receipt-database-cleanup-plan.md`, step 1 | The "read-only" `sqlite3` command can create an empty file and answer "no such table". **Checked** | A false all-clear | Use the `mode=ro` command from `docs/deployment/sapserver-update-checklist.md` after checking that the file exists | fixed | `fd2483a0` |
 | M10 | `goldfish_review_report.md` | Wrong finding IDs (docs 5-7), wrong counts (Doc 2, Doc 3), missing owners, open items missing from the closing list, stale line references. **Reviewer (3)** | Open work gets lost | Rebuild it around one open-items table | open | |
@@ -54,8 +54,8 @@
 
 | ID | Document and section | Finding and evidence | Impact | Correction | Status | Fixing commit |
 |---|---|---|---|---|---|---|
-| L1 | ADR-0005, line 27 | Says `LOCAL_AUTH_SECRET` is required; it is optional. **Checked** | Needless troubleshooting | "Optional; strength-checked when set" | open | |
-| L2 | `ARCHITECTURE.md` §4; ADR-0002 | Says sign-in works without the database, but sign-in reads it. **Checked**, not run | Wrong assumption in an outage | Test, then correct | open | |
+| L1 | ADR-0005, line 27 | Says `LOCAL_AUTH_SECRET` is required; it is optional. **Checked** | Needless troubleshooting | "Optional; strength-checked when set" (updated in `ADR-0005-self-hosted-production-btp-frozen.md` line 27) | fixed | current |
+| L2 | `ARCHITECTURE.md` §4; ADR-0002 | Says sign-in works without the database, but sign-in reads it. **Checked**, not run | Wrong assumption in an outage | Test, then correct (corrected in `ARCHITECTURE.md` §4 and `ADR-0002`: `AuthService` is exempt from `capEnforcer` pre-check, though `srv/auth-service.js` reads `SapUserDirectory` and `UserRole`) | fixed | current |
 | L3 | `ARCHITECTURE.md` §7 | No decision on which SAP data may go to an AI provider. **Reviewer (1)** | A setting decides data protection | Owner decision | open | |
 | L4 | Stage reports in `egm-reviews/` | A client number and some document numbers remain after redaction. **Reviewer (1)** | Unsafe to share as "clean" | Redact them | open | |
 | L5 | `goldfish_review_report.md`, LTAP row | Shows the missing year filter as open; the owner decided to leave it, as in the SAP report. **Reviewer (3)** | Someone may "fix" it | Mark as accepted risk | open | |

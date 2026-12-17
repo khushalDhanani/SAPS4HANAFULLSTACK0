@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM Step 4 docs (`M2`, `M7`, `L1`, `L2`, `2026-12-17 10:36 IST`) — PASS:** Documented `SupplierDrawing` (+ all 5 `TransactionAttempt`/`NotificationAudit` create flows) in `docs/architecture/ARCHITECTURE.md` §3–4 (`M2`), listed `allowSystemCredentials: true` exceptions (`TJ02T`/`TJ30T`, `T399X`, `TQ80`/`AUTHORITY_CHECK`, `health.js`) in §6.1 (`M7`), clarified `LOCAL_AUTH_SECRET` is optional in `ADR-0005` (`L1`), and corrected `ARCHITECTURE.md` §4 + `ADR-0002` to state `srv/auth-service.js` reads `SapUserDirectory` and `UserRole` (`L2`). Marked `M2`, `M7`, `L1`, `L2` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 4 open / 8 closed`, `Low: 4 open / 2 closed`).
 - **EGM M4 Class-3 stale access & lock-verified sync alert (`2026-12-17 10:32 IST`) — PASS:** Widened `docs/decisions/ADR-0002-application-data-classes.md` ("Class 3 can be out of date") to include stale `UserRole`/`UserScope` rows and HTTP fallback sync limits; added `lastLockVerifiedAt` to `SapSyncState` (`db/auth/authorization-schema.cds` + `sqliteSchemaBootstrap.js`), preserved it without advancing on HTTP fallback (`srv/authorization/userRoleSync.js`, logging warning + `LIFECYCLE_UNVERIFIED`), and updated `checkSapSync` in `srv/common/health.js` to return `LOCKS_UNVERIFIED` when HTTP fallback runs without a fresh lock-verified RFC sync; marked `M4` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 6 open / 6 closed`).
 - **EGM M5 SAP user sync sharp-drop guard (`2026-12-17 10:28 IST`) — PASS:** Added `SHARP_USER_DROP_ABORTED` guard in `srv/authorization/userRoleSync.js` (aborts full sync before mutating `SapUserDirectory`/`UserRole` when user count drops by >50% from ≥10 existing SAP users, configurable via `SAP_SYNC_MAX_USER_DROP_RATIO` / `SAP_SYNC_MIN_DROP_BASELINE` / `SAP_SYNC_ALLOW_SHARP_DROP`), documented in `docs/decisions/ADR-0002-application-data-classes.md`, added test in `test/unit/auth/authorization/userRoleSync.test.js` (`15/15`), and marked `M5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 7 open / 5 closed`).
 - **EGM M12 `LTAP` filter warning (`2026-12-17 10:25 IST`) — PASS (unit/lint/secret-scan PASS; browser E2E not run):** `QuarantineLabelDataReader.js` now emits `LTAP_ROWS_FILTERED` in `Warnings` whenever `LTAP` rows are excluded for another warehouse (`LGNUM`) or unauthorized plant (`WERKS`); added `qlDataWarn_LTAP_ROWS_FILTERED` in both i18n bundles, documented the filter and warning in `docs/label/zquar-4x6-same-label.md`, updated `test/unit/wm/quarantineLabelAdapter.test.js`, and marked `M12` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 8 open / 4 closed`).
@@ -349,6 +350,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:36 IST — EGM Step 4 docs (`M2`, `M7`, `L1`, `L2`) — PASS
+
+- **REQUEST / SCOPE:** Fix EGM Step 4 documentation findings `M2`, `M7`, `L1`, and `L2`. No code or SAP calls.
+- **CHANGED:**
+  - `docs/architecture/ARCHITECTURE.md`: added `SupplierDrawing` & all 5 create-flow idempotency stores (§3–4, `M2`), listed `allowSystemCredentials: true` exceptions (§6.1, `M7`), and clarified `srv/auth-service.js` reads `SapUserDirectory` and `UserRole` (§4, `L2`).
+  - `docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md`: updated `LOCAL_AUTH_SECRET` to optional (`L1`).
+  - `docs/decisions/ADR-0002-application-data-classes.md`: aligned DB dependency note with `srv/auth-service.js` (`L2`).
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `M2`, `M7`, `L1`, `L2` as `fixed` (`Medium: 4 open / 8 closed`, `Low: 4 open / 2 closed`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js` (docs-only change).
+- **EXECUTED:** `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js` (28/28 PASS), `git diff --check` (clean).
 
 ### 2026-12-17 10:32 IST — EGM M4: Class-3 stale access & lock-verified sync visibility/alert — PASS
 
