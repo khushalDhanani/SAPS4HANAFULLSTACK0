@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Fix container `NODE_EXTRA_CA_CERTS` override in Compose (`2026-12-17 13:36 IST`) — PARTIAL (local Docker healthy, browser SAP sign-in retry pending):** Local `.env` set `NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem` (a macOS host path), overriding `docker-compose.yml` and causing `DEPTH_ZERO_SELF_SIGNED_CERT` inside `saps4hana-backend`. Pinned `NODE_EXTRA_CA_CERTS=/run/certs/ca-bundle.pem` in `docker-compose.yml` and `docker-compose.dev.yml` (matching `compose.yaml` and `./certs:/run/certs:ro`), recreated `saps4hana-backend`, and verified `/run/certs/ca-bundle.pem` (1,233 bytes) and `/health/ready` `{"status":"UP"}`. `test/unit/tools/dockerConfig.test.js` (`29/29`), `npm run lint`, and `git diff --check` PASS.
 - **Deep-dive SQLite audit & remaining doc alignment (`2026-12-17 13:25 IST`) — PASS (`npm ci` + `dockerConfig` & `test/postgres/` 4/4 suites, 53/53 tests PASS):** Deep-dive audit at `497a1662` confirmed `package.json`, `srv/`, `db/`, `Dockerfile`, `docker-compose.yml`, `compose.yaml`, `.github/workflows/ci.yml`, raw `.run()` SQL, and `test/e2e/support/` are 100% SQLite-free; updated `SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md:42` and `goods-receipt-database-cleanup-plan.md:14-15`. `npm ci`, `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/postgres/` (4/4 suites, 53/53 tests), `npm run lint`, `git diff --check`, and deep `git grep` allowlist verification all PASS. Remaining operational items: stop `PID 1077` holding local `data/db.sqlite*`, and run `backup.sh` + restore drill on `sapserver`.
 - **SQLite migration tooling & documentation cleanup (`2026-12-17 13:25 IST`) — PARTIAL (`sapserver` cutover live on PostgreSQL 18; local Jest blocked by missing `pg` in `node_modules`):** Retired `tools/postgres/copy-from-sqlite.js`, `test/postgres/migrate.test.js`, and `Dockerfile` lines 70–71 after `sapserver` completed its PostgreSQL 18 cutover (`Copied and verified.` across all 22 non-empty tables); updated `ADR-0002`, `ADR-0005`, `goods-receipt-database-cleanup-plan.md`, `docker.md`, `postgresql.md`, `sapserver-update-checklist.md`, and all 7 `docs/architecture/transformation/*` documents to reflect PostgreSQL 18; removed untracked root `db.sqlite*` files (`data/db.sqlite*` left untouched because `PID 1077` `com.apple` holds them open). Kept permanent guards (`test/unit/tools/dockerConfig.test.js`, `.gitignore`, `.dockerignore`). `npm run lint`, `git diff --check`, and `git grep -il 'sqlite'` allowlist verification PASS; `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/postgres/` failed in `globalSetup` (`Cannot find module 'pg'`, needs local `npm ci`).
 - **`v1-RoleRightFix` merged into `pilot/postgresql` (`2026-12-17 12:57 IST`) — PARTIAL (merge commit `3f751973`, pushed, not deployed):** local tests pass on the merged code.
@@ -361,6 +362,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 13:36 IST — Pin container `NODE_EXTRA_CA_CERTS` in `docker-compose.yml` & `docker-compose.dev.yml` — PARTIAL
+
+- **REQUEST / SCOPE:** User reported SAP S/4HANA certificate rejection (`DEPTH_ZERO_SELF_SIGNED_CERT` in `saps4hana-backend` logs) during local Docker sign-in. Root cause: `.env` set `NODE_EXTRA_CA_CERTS` to a macOS host path (`/etc/ssl/cert.pem`), overriding `docker-compose.yml` so the Linux container could not find the CA file. Pinned `NODE_EXTRA_CA_CERTS=/run/certs/ca-bundle.pem` in `docker-compose.yml` and `docker-compose.dev.yml` (matching `compose.yaml` and the `./certs:/run/certs:ro` mount).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js`.
+- **EXECUTED:** Recreated `saps4hana-backend`, verified `NODE_EXTRA_CA_CERTS=/run/certs/ca-bundle.pem` inside container and `/health/ready` `{"status":"UP"}`; `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js` (`29/29`), `npm run lint`, and `git diff --check` PASS.
+- **NEXT STEPS:** Retry real SAP user sign-in in the browser at `http://127.0.0.1:4004/fiori-app/webapp/index.html#/login`.
 
 ### 2026-12-17 13:25 IST — Deep-dive SQLite audit & remaining doc alignment — PASS
 
