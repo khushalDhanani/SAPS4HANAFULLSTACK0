@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds creatable-services.xlsx from catalog-creatable.csv: Summary + All + one sheet per module.
+"""Builds docs/sap-metadata-reference/creatable-services.xlsx from catalog-creatable.csv: Summary + All + one sheet per module.
 Re-run after every tools/find-creatable.py scan:   python3 tools/build-creatable-xlsx.py
 Module = first matching rule below, tested against "NAME | description". Fix a wrong module by adding
 the service to OVERRIDES (exact name) - do not hand-edit the workbook, it is regenerated."""
@@ -81,9 +81,11 @@ def main():
     for m in sorted(cnt):
         ws = wb.create_sheet(m[:31]); ws.append(HDR)
         [ws.append([i] + r) for i, r in enumerate([r for r in rows if r[0] == m], 1)]; style(ws, W)
-    wb.save(os.path.join(ROOT, 'creatable-services.xlsx'))
+    out_path = os.path.join(ROOT, 'docs', 'sap-metadata-reference', 'creatable-services.xlsx')
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    wb.save(out_path)
     assert sum(cnt.values()) == len(rows) == sum(wb[m[:31]].max_row - 1 for m in cnt), 'sheet totals do not add up'
     for m, c in sorted(cnt.items(), key=lambda kv: -kv[1]): print('%4d  %s' % (c, m))
-    print('%4d  TOTAL -> creatable-services.xlsx' % len(rows))
+    print('%4d  TOTAL -> docs/sap-metadata-reference/creatable-services.xlsx' % len(rows))
 
 if __name__ == '__main__': main()

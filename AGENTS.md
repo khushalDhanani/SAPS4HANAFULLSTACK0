@@ -100,7 +100,7 @@ Keep responsibilities separated according to this repository structure:
 | `mta/` and `mta.yaml` | Deployment topology and environment extensions | Credentials or duplicate modules/resources |
 
 - UI5 communicates only through defined HTTP/OData APIs.
-- All SAPUI5 forms, dialogs, Object Pages, and CAP/S4 adapters across every module (`MM`, `SD`, `LE`, `WM`, `PM`, `Admin`) must follow [STANDARD.md](STANDARD.md) (value help + live suggestions, ALPHA zero-stripping, display names alongside codes, and no-assumptions SAP verification).
+- All SAPUI5 forms, dialogs, Object Pages, and CAP/S4 adapters across every module (`MM`, `SD`, `LE`, `WM`, `PM`, `Admin`) must follow [STANDARD.md](docs/architecture/STANDARD.md) (value help + live suggestions, ALPHA zero-stripping, display names alongside codes, and no-assumptions SAP verification).
 - CAP business logic must not be duplicated in UI controllers or integration adapters.
 - S/4 technical communication belongs exclusively in `srv/integration/s4hana/`.
 - Use adapters to translate between CAP domain models and S/4 OData payloads.
@@ -313,9 +313,9 @@ Before finishing:
 
 Never describe a change as complete, working, deployed, secure, or production-ready when relevant validation has not passed.
 
-## Creatable-services workbook (`creatable-services.xlsx`)
+## Creatable-services workbook (`docs/sap-metadata-reference/creatable-services.xlsx`)
 
-`creatable-services.xlsx` is the single reference for which SAP OData services are creatable (Summary, All, one sheet per module).
+`docs/sap-metadata-reference/creatable-services.xlsx` is the single reference for which SAP OData services are creatable (Summary, All, one sheet per module).
 It is generated — never hand-edit it. Whenever service/creatable findings change:
 
 1. `ALLOW_LIVE_SAP_TOOLS=1 python3 tools/find-creatable.py --allow-live-sap` — explicitly opt in to re-scan live `$metadata` (GET only) → `catalog-creatable.csv`

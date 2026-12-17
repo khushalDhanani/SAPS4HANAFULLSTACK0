@@ -2,7 +2,7 @@
 
 This directory preserves one-off discovery, inspection, and verification scripts used during the initial research into SAP System Log (SM21) and Security Audit Log (SM20/RSAU) remote function modules (RFCs).
 
-These scripts are **not** application entry points, CI tasks, or supported operations commands. They have no callers in the application runtime or package scripts. Their findings and results were consolidated into `SAP_SYSLOG_DISCOVERY.md` and culminated in the production implementation of `srv/admin/sap-logs-service.cds`, `srv/admin/sapLogsService.js`, `SystemLogAdapter.js`, and `SecurityAuditLogAdapter.js`.
+These scripts are **not** application entry points, CI tasks, or supported operations commands. They have no callers in the application runtime or package scripts. Their findings and results were consolidated into `docs/abap/SAP_SYSLOG_DISCOVERY.md` and culminated in the production implementation of `srv/admin/sap-logs-service.cds`, `srv/admin/sapLogsService.js`, `SystemLogAdapter.js`, and `SecurityAuditLogAdapter.js`.
 
 ## Inventory of Archived Files
 

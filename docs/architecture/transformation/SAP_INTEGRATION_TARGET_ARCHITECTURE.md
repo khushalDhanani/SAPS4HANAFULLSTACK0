@@ -6,7 +6,7 @@
 - **SAP facts in this document:**
   - API names that appear in the repository are cited.
   - Anything about the live system that the repository does not prove is marked **Not verified**.
-  - The repository's `creatable-services.xlsx` and the `sap-s4hana-api-discovery` skill remain the source for service capability.
+  - The repository's `docs/sap-metadata-reference/creatable-services.xlsx` and the `sap-s4hana-api-discovery` skill remain the source for service capability.
   - AGENTS.md's discovery protocol applies to every change below.
 
 ## 1. Current position (summary)

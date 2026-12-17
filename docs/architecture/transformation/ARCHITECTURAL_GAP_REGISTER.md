@@ -313,6 +313,6 @@ Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is re
 
 - The `package.json` `start` inline launcher.
 - `_parseODataV2Date` and `_safeRollback` duplicated across adapters.
-- Root files such as `SCAN_REPORT.md` and `SAP_SYSLOG_DISCOVERY.md`.
+- Root files such as `SCAN_REPORT.md` and `SAP_SYSLOG_DISCOVERY.md` (moved `2026-12-17` to `docs/audits/SCAN_REPORT.md` and `docs/abap/SAP_SYSLOG_DISCOVERY.md`).
 
 **Complexity / risk.** S / L.

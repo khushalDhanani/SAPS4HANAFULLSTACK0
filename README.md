@@ -117,7 +117,7 @@ run for current validation results.
 - Self-hosted: users sign in with their SAP login; connection settings come from the server's `.env`.
 - BTP (frozen): configuration uses Destination, Connectivity, and XSUAA bindings. Environment
   extensions are under `mta/extensions/dev/`, `test/`, and `prod/`.
-- `creatable-services.xlsx` is generated. Follow the regeneration steps in `AGENTS.md`; do not
+- `docs/sap-metadata-reference/creatable-services.xlsx` is generated. Follow the regeneration steps in `AGENTS.md`; do not
   edit the workbook manually.
 
 ## Deployment

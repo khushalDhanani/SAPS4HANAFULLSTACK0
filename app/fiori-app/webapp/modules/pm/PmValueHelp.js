@@ -9,7 +9,7 @@ sap.ui.define([
     "use strict";
 
     /**
-     * Opens a standard SAPUI5 TableSelectDialog (STANDARD.md Section 6) with
+     * Opens a standard SAPUI5 TableSelectDialog (docs/architecture/STANDARD.md Section 6) with
      * Code/Number and Description columns, busy indicator, and live search.
      */
     function openTableSelectDialog(oView, sTitle, aItems, fnOnConfirm, fnSearch) {
