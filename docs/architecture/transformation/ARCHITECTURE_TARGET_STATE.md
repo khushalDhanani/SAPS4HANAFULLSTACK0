@@ -61,7 +61,7 @@ flowchart TB
       business -->|reads| integ
       dash --> business
     end
-    cap --> vol[(Volume: app.db SQLite WAL)]
+    cap --> vol[(PostgreSQL 18<br/>Volume: postgres-data)]
     backup[backup job<br/>encrypted, off-host copy] --> vol
   end
   integ -->|OData: user via OAuth/X.509| s4[S/4HANA 2024 · client 220]
@@ -77,7 +77,7 @@ flowchart TB
 | Domain | One CAP service namespace per business module. Modules call each other only through ports, never another module's adapter. | same | G-19 |
 | Service | CAP actions stay the public API. No change for the UI except the shared idempotency header. | same | — |
 | Integration | Channel policy: released API, then documented UI service, then BAPI, then Z function module, then `RFC_READ_TABLE` (read-only, by exception). One client factory. The registry is an executable contract. Contract versioning. | [SAP integration](SAP_INTEGRATION_TARGET_ARCHITECTURE.md) | G-08, G-16, G-22 |
-| Database | SQLite (WAL) on a named volume, portable to PostgreSQL. Data classes enforced. No business documents. | [Persistence](PERSISTENCE_OWNERSHIP_ARCHITECTURE.md) | G-14 |
+| Database | PostgreSQL 18 (`postgres-data`) on a named volume. Data classes enforced. No business documents. | [Persistence](PERSISTENCE_OWNERSHIP_ARCHITECTURE.md) | G-14 |
 | Identity | IdP OIDC sign-in. The app never sees SAP passwords. Each user's SAP identity via principal propagation. Interim: a hardened SAP-password login. | [RBAC](ENTERPRISE_RBAC_TARGET_ARCHITECTURE.md) §2 | G-02, G-03 |
 | Authorization | The database is the sole authority. Explicit rights, scopes, validity, four-eyes approval, SoD, governed identity mapping. Retire `mapped` / `hybrid`. | [RBAC](ENTERPRISE_RBAC_TARGET_ARCHITECTURE.md) | G-06, G-09, G-10, G-12, G-18, G-20 |
 | Deployment | One compose file: Caddy plus one CAP container. Persistent volume, encrypted backups, file secrets, NW RFC SDK and SNC libraries mounted. A dedicated self-hosted production profile. | [Self-hosted deployment](SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md) | G-01, G-13, G-15 |

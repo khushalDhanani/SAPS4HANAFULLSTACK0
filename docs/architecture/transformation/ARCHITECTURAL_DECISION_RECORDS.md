@@ -15,7 +15,7 @@
 | 0007 | The application database is the sole authorization authority | G-06, G-18 |
 | 0008 | Common SAP transaction executor with `TransactionAttempt` | G-04, G-05, G-07, G-22 |
 | 0009 | Integration client factory and executable service registry | G-08, G-23 |
-| 0010 | Persistence ownership: SQLite single host, no business documents | G-14 |
+| 0010 | Persistence ownership: PostgreSQL 18 single host, no business documents | G-14 |
 | 0011 | Documentation reconciliation | G-21 |
 | 0012 | Observability: correlation, structured logs, metrics | G-17 |
 | 0013 | Governance integrity: atomic approvals, mandatory audit, governed identity mapping | G-09, G-10, G-11, G-12, G-20 |
@@ -174,7 +174,7 @@
 - **Security impact.** Positive (system-credential use becomes visible and tested).
 - **Rejected.** Option 3 (no generator fits RFC; disproportionate).
 
-## ADR-0010 Persistence ownership: SQLite single host, no business documents
+## ADR-0010 Persistence ownership: PostgreSQL 18 single host, no business documents
 
 - **Problem.**
   - No production db profile for self-hosted.
@@ -183,12 +183,12 @@
 - **Existing decision.** ADR-0002 (data classes; permanent app DB): **kept**.
 - **Decision.**
   - Extend ADR-0002 with C4 (transaction control) and C5 (sessions).
-  - SQLite in WAL mode on a named volume; model kept portable to PostgreSQL.
+  - PostgreSQL 18 on a named volume (`postgres-data`), replacing SQLite (`2026-12-17`).
   - Drawing content moves to SAP DMS once confirmed.
-  - Encrypted off-host backups with a restore drill.
+  - Encrypted off-host backups (`pg_dump` + `age`) with a restore drill.
 - **Options considered.** SQLite / PostgreSQL / HANA.
 - **Rejected.**
-  - PostgreSQL now: no multi-instance requirement; adds a container.
+  - SQLite: single-writer contention and no concurrent multi-instance locking.
   - HANA: BTP only.
 - **Migration impact.** M.
 - **Security impact.** Positive (encrypted backups; secrets not in the archive).

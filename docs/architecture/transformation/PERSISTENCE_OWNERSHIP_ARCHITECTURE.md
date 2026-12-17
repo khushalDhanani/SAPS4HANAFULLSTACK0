@@ -44,13 +44,13 @@
 
 | Option | Fit for single host | Notes |
 |---|---|---|
-| **SQLite (WAL) on a named Docker volume (recommended)** | Good | Already used (`@cap-js/sqlite` 3.1.1). No extra container. Online backup with `sqlite3 .backup` / `VACUUM INTO`. Single writer is fine at this load (INFERRED from user counts; **Not verified**). |
-| PostgreSQL (`@cap-js/postgres`) | Good, heavier | Needed only for multi-instance. Not installed today, so a new dependency. Keep the model portable so this is a configuration change later. |
+| **PostgreSQL 18 (`@cap-js/postgres`)** | Good (selected) | Production database on `postgres-data` (`docker-compose.yml`), local dev (`5434`), and CI/tests. Online `pg_dump` encrypted with `age` (`backup.sh`). Replaces former SQLite setup (`2026-12-17`). |
+| SQLite (retired) | Replaced | Retired on `2026-12-17` in favor of PostgreSQL 18 due to single-writer contention and multi-instance locking limits. |
 | HANA HDI | No (self-hosted) | BTP only; frozen with ADR-0005 |
 
 **Portability rules**
 - CDS types only.
-- No SQLite-specific SQL in handlers.
+- No dialect-specific SQL in handlers outside `db/postgres/indexes.sql`.
 - The unique constraints the executor relies on (`TransactionAttempt` key) are declared in CDS (`@assert.unique`).
 
 ## 4. Backup, restore, retention
@@ -67,7 +67,7 @@
 
 ## 5. Schema evolution
 
-- CDS deploy on start (`server.js` `startServer`) is acceptable for SQLite. Additive changes only within a release.
+- CDS deploy on start (`srv/common/databaseDeploy.js`) applies additive schema changes to PostgreSQL 18 at startup. Additive changes only within a release.
 - Destructive changes (drop or rename) use a two-release pattern: (1) stop using, (2) drop. Each is recorded in an ADR addendum, as the Goods Receipt cleanup did.
 
 ## 6. Complexity and risk

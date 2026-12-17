@@ -34,14 +34,14 @@ The index drop is **accepted**: it loses no rows and protects nothing, because n
 Gate: before the first HANA deployment of this branch to a space, confirm that no app built before `08a5f958` is
 running there (step 0).
 
-SQLite databases (local development, the self-hosted Docker stack) are never migrated by HDI; nothing changes there.
+Self-hosted Docker and local development now use PostgreSQL 18 (`postgres-data`); they are never migrated by HDI.
 
 ## 2. Environments, lowest first
 
 | # | Environment | Database | Known state |
 | --- | --- | --- | --- |
-| 1 | Local development | `db.sqlite` (project root) | Table present, 0 rows (copy read 2026-11-21) |
-| 2 | Self-hosted Docker (`/opt/sap`), **production target** | `data/db.sqlite` (SQLite; stack first set up 2026-11-23) | **UNKNOWN**: table exists only if the file was first created from an older branch |
+| 1 | Local development | PostgreSQL 18 (`127.0.0.1:5434`) | Legacy `db.sqlite` had 0 rows (copy read 2026-11-21); PostgreSQL starts clean |
+| 2 | Self-hosted Docker (`/opt/sap`), **production target** | PostgreSQL 18 (`postgres-data`; cutover from SQLite on `2026-12-17`) | **UNKNOWN** until checked in PostgreSQL (`\dt *goodsreceipt*`) |
 | 3 | BTP dev space (frozen) | HANA HDI `saps4hana-db` | **UNKNOWN**: no record that `cf deploy` was ever run |
 | 4 | BTP test space (frozen) | HANA HDI | **UNKNOWN** |
 | 5 | BTP prod space (frozen) | HANA HDI | **UNKNOWN** |
@@ -60,9 +60,7 @@ are the upper-case CDS element names (archived `posting-attempt-lifecycle.md`, s
   - `SELECT TABLE_NAME FROM SYS.TABLES WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'SAPS4HANA_WM_GOODSRECEIPTPOSTINGATTEMPT'`
   - `SELECT COLUMN_NAME FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'SAPS4HANA_WM_GOODSRECEIPTPOSTINGATTEMPT'` (older containers may have an older column set)
   - `SELECT STATUS, COUNT(*) FROM SAPS4HANA_WM_GOODSRECEIPTPOSTINGATTEMPT GROUP BY STATUS`
-- SQLite: `test -s data/db.sqlite && sqlite3 "file:data/db.sqlite?mode=ro" "SELECT Status, COUNT(*) FROM saps4hana_wm_GoodsReceiptPostingAttempt GROUP BY Status"`
-  (run in `/opt/sap`). "no such table" closes the row. No output at all does not: the file is missing or empty, or the
-  table has no rows; check which with `ls -l data/`. Without `mode=ro`, `sqlite3` creates a missing file and then reports "no such table".
+- PostgreSQL (self-hosted): `docker exec saps4hana-postgres psql -U saps4hana -d saps4hana -c "SELECT status, COUNT(*) FROM saps4hana_wm_goodsreceiptpostingattempt GROUP BY status"` (a `does not exist` error closes the row).
 - **Open rows:** `STATUS IS NULL OR STATUS NOT IN ('posted', 'rejected', 'not_posted', 'delivery_created')`. That covers
   the documented open statuses `sending`, `unconfirmed` and `queued` (lifecycle `OPEN_STATUSES`) and rows without a status.
   List them with `ID, STATUS, REFERENCEDOCUMENT, RESERVATIONNO (delivery number), RESERVATIONITEM, ISSUEQTY, MATERIALDOCUMENT, MATERIALDOCYEAR, DELIVERYNUMBER, CREATEDAT, LASTERROR`.

@@ -34,7 +34,7 @@ flowchart LR
   end
   UI --> CADDY
   UI --> AR
-  CAP[CAP server.js<br/>auth chain + capEnforcer] --> DB[(SQLite db.sqlite<br/>dev profile only)]
+  CAP[CAP server.js<br/>auth chain + capEnforcer] --> DB[(PostgreSQL 18<br/>postgres-data)]
   CAPB --> HDI[(HANA HDI)]
   CAP --> INT[srv/integration/s4hana<br/>RfcClient · S4HttpClient]
   CAPB --> INT
@@ -186,11 +186,11 @@ Entities (CONFIRMED, `db/**`):
 
 The full ownership analysis is in [PERSISTENCE_OWNERSHIP_ARCHITECTURE.md](PERSISTENCE_OWNERSHIP_ARCHITECTURE.md).
 
-**Runtime database by profile**
-- `[development]`: SQLite `db.sqlite` (`package.json:67-72`).
-- `[test]`: `:memory:`.
-- `[production]`: no db kind declared; BTP binds HDI (`mta.yaml:111-117`). The HANA default is INFERRED.
-- Standalone Docker sets `CDS_REQUIRES_DB_CREDENTIALS_URL` to an SQLite file "for the development profile" (`docker-compose.yml:60-61`).
+**Runtime database by profile (updated 2026-12-17 for PostgreSQL 18)**
+- `[development]`: PostgreSQL 18 on `127.0.0.1:5434` (`package.json` `cds.requires.db`).
+- `[test]`: PostgreSQL 18 throwaway container (`test/support/database.js`).
+- `[production]`: HANA (`mta.yaml:111-117`, frozen BTP).
+- `[selfhosted]`: PostgreSQL 18 container (`postgres:5432`, volume `postgres-data` in `docker-compose.yml`).
 
 ## 7. Deployment architecture
 
@@ -198,7 +198,7 @@ The full ownership analysis is in [PERSISTENCE_OWNERSHIP_ARCHITECTURE.md](PERSIS
 |---|---|---|
 | `mta.yaml` + `mta/extensions/*` | BTP CF: srv, approuter, html5 repo, HDI, XSUAA, destination, connectivity | Maintained (CI `mbt build`). NW RFC SDK **not provisioned** on CF (`mta.yaml:18-25`, commented out), so RFC functions return 503. |
 | `compose.yaml` + `docker/cap/Dockerfile` + `docker/approuter/*` | "BTP-like" with bindings mounted from `./secrets` | Hardened (`read_only`, `cap_drop ALL`). No TLS. |
-| `docker-compose.yml` + root `Dockerfile` + `app/router/Dockerfile` + Caddy | Standalone SQLite | **Defaults to `NODE_ENV=production`** (`Dockerfile:36`, `docker-compose.yml:32`), which needs XSUAA. `docs/deployment/docker.md:249` tells operators to set `NODE_ENV=development`, which turns on mocked auth and local login. `app/router/Dockerfile` runs `npm ci` with an untracked lockfile. |
+| `docker-compose.yml` + root `Dockerfile` + Caddy | Self-hosted PostgreSQL 18 | Runs `NODE_ENV=production` + `CDS_ENV=selfhosted` with PostgreSQL 18 (`postgres-data`). |
 | `compose.sap-dev.yaml`, `docker-compose.dev.yml`, `Dockerfile.dev` | dev overrides | — |
 | `backup.sh`, `healthcheck.sh` | ops scripts | `backup.sh` tars `.env` and certs unencrypted, path hard-coded to `/opt/sap`. `healthcheck.sh` is not wired to anything. |
 

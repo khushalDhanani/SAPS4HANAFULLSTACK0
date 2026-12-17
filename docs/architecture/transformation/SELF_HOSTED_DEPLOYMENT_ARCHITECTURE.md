@@ -36,7 +36,7 @@ flowchart LR
     end
     subgraph net_app[network: app internal]
       cap[cap: one image<br/>CAP srv + built UI5 static<br/>non-root · read_only · cap_drop ALL]
-      bkp[backup: sidecar or host cron<br/>sqlite .backup → encrypt → off-host]
+      bkp[backup: host cron<br/>pg_dump → age encrypt → off-host]
     end
     caddy --> cap
     cap --- data[(volume: app-data<br/>app.db WAL)]
@@ -57,10 +57,10 @@ flowchart LR
 | HTTPS | Terminated at Caddy. CAP sees the proxy only (`TRUST_PROXY_HOPS=1`). `isHttpsRequest` honours `X-Forwarded-Proto` only when trust proxy is set. |
 | CAP isolation | CAP port not published on the host. Internal network only. No approuter: the approuter is an XSUAA component, and the target uses OIDC validated in CAP. |
 | Fiori hosting | The built UI5 app (`app/fiori-app/dist`) is served as static files by CAP from the same image. The UI5 runtime comes from the CDN (today, `index.html:10`) or is vendored for offline hosts; your call. |
-| Runtime profile | A new CAP profile (e.g. `[selfhosted]`, used with `NODE_ENV=production`):<br/>- `db: sqlite` on `/data/app.db`<br/>- `auth`: OIDC (target), or a hardened SAP login (interim)<br/>- Production guards on, dev issuer off, mocked users off.<br/>`development` must never be used in production; a startup guard refuses it when `SELFHOSTED_PRODUCTION=1`. |
+| Runtime profile | CAP profile `[selfhosted]` (`NODE_ENV=production`, `CDS_ENV=selfhosted`):<br/>- `db: postgres` (`saps4hana-postgres`, volume `postgres-data`)<br/>- `auth`: OIDC (target), or hardened SAP login (interim)<br/>- Production guards on, dev issuer off, mocked users off. |
 | Environment management | One `.env` (non-secret settings), from `.env.docker.example`. Secrets only as files. |
 | Secrets | Docker secrets or files in `/run/secrets`, mode 0400. Contents: session/encryption key, CSRF secret, OIDC client secret, technical-user credentials, SMTP (AGENTS.md exception), SNC PSE. No secret in env vars where the library accepts a file. |
-| Persistent volume | `app-data`, a named volume, for SQLite and WAL only. Nothing else writable except tmpfs. |
+| Persistent volume | `postgres-data`, a named volume for PostgreSQL 18. Nothing else writable except tmpfs. |
 | Database backup | See [persistence §4](PERSISTENCE_OWNERSHIP_ARCHITECTURE.md): encrypted, off-host, restore drill. |
 | SAP RFC SDK | Mounted read-only (`SAPNWRFC_HOME`); version pinned in docs. Licence prevents baking it into the image (INFERRED from the current `.dockerignore` choice). Add CommonCryptoLib for SNC when principal propagation is enabled. |
 | SAP connectivity | Direct from the host network to S/4 (no Cloud Connector). Outbound only. Firewall rule for Gateway HTTPS and RFC ports (**Not verified**). |

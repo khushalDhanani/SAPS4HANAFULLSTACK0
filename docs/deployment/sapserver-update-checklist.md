@@ -11,8 +11,7 @@ Every step on the server needs the owner's go. Steps marked READ change nothing.
 | Mode | `NODE_ENV=development` in `.env` | always `NODE_ENV=production`, `CDS_ENV=selfhosted` (ADR-0005); `.env` cannot change it |
 | New tables | | `TransactionAttempt`, `SupplierDrawing`, `SupplierDrawingAudit`: created at start, existing tables are not changed |
 
-**This checklist is for the SQLite version (`v1-RoleRightFix`).** To deploy a version that contains the PostgreSQL change, use
-sections 1 to 3 and 5 here, and replace sections 4 and 6 with [`postgresql.md`](postgresql.md), "Moving an existing server from SQLite".
+**Updated for PostgreSQL 18 (2026-12-17):** `sapserver` now runs PostgreSQL 18 (`postgres-data`). Follow [`docker.md`](docker.md), "Updating the stack on the server" for all future updates; [`postgresql.md`](postgresql.md) records the completed SQLite → PostgreSQL cutover.
 
 ## 1. Before the day
 
@@ -34,7 +33,7 @@ grep -cE '^S4_RFC_POOL_ENABLED=true' .env             # expected: 0, see section
 grep -cE '^S4_DESTINATION_URL=https://' .env          # expected: 1
 grep -E '^(APP_USER_ROLE_SOURCE|CAP_SCOPE_ROW_MODE)=' .env  # expected: nothing, or database / enforce
 # Old Goods Receipt table (docs/decisions/goods-receipt-database-cleanup-plan.md, environment 2):
-sqlite3 "file:data/db.sqlite?mode=ro" "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%GoodsReceipt%'"
+docker exec saps4hana-postgres psql -U saps4hana -d saps4hana -c "\dt *goodsreceipt*"
 ```
 
 - No output from the last command closes that item. If it prints a table, continue with step 1 of the cleanup plan (it only reads).
@@ -51,14 +50,11 @@ sqlite3 "file:data/db.sqlite?mode=ro" "SELECT name FROM sqlite_master WHERE type
 
 - [ ] Keep the running image for going back:
       `docker tag saps4hana-fullstack:latest saps4hana-fullstack:before-update`
-- [ ] Back up with the backend stopped. The database is already in `data/`, so **skip runbook step 4** and copy from there:
+- [ ] Take an encrypted PostgreSQL backup with `sudo /opt/sap/backup.sh` and save `.env`:
 
 ```sh
-docker compose -f docker-compose.yml stop backend
-ls data/                                              # no db.sqlite-wal after a clean stop; if there is one, copy it too
-cp -p data/db.sqlite backups/db-before-update-2.sqlite && cp -p .env backups/env-before-update-2
-chmod 600 backups/db-before-update-2.sqlite backups/env-before-update-2
-sqlite3 "file:backups/db-before-update-2.sqlite?mode=ro" "PRAGMA integrity_check"   # must print: ok
+sudo /opt/sap/backup.sh
+cp -p .env backups/env-before-update-2 && chmod 600 backups/env-before-update-2
 ```
 
 - [ ] `git pull --ff-only`, then check that `git log --oneline -1` shows the commit from section 1.
@@ -73,7 +69,7 @@ sqlite3 "file:backups/db-before-update-2.sqlite?mode=ro" "PRAGMA integrity_check
 - [ ] A user who lost apps has the right SAP roles: `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce` removes app roles when the SAP role lacks the Gateway services.
 - [ ] Create Sales Inquiry is hidden on purpose.
 - [ ] Open one label, one purchase order and one maintenance order (display only).
-- [ ] The next morning: new `db-*.sqlite.age` and `config-*.tgz.age` files are in `backups/`.
+- [ ] The next morning: new `db-*.dump.age` and `config-*.tgz.age` files are in `backups/`.
 
 Creating or completing documents to test is a real change in SAP and needs its own go.
 
@@ -84,5 +80,4 @@ Creating or completing documents to test is a real change in SAP and needs its o
 3. `docker tag saps4hana-fullstack:before-update saps4hana-fullstack:latest`
 4. `docker compose -f docker-compose.yml --profile tls up -d --no-build --force-recreate`
 
-Keep `data/db.sqlite`: the old version ignores the three new tables. Restore the backup only if the database is damaged,
-because that loses everything written since the update. Going back has never been rehearsed on the server.
+PostgreSQL data in `postgres-data` stays intact across container recreates; see "Rules for schema changes" in [`postgresql.md`](postgresql.md). Restore from `db-*.dump.age` only if the database is damaged, because that loses everything written since the backup.

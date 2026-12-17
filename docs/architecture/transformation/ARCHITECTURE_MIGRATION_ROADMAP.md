@@ -98,7 +98,7 @@ The steps below run in this order. Each step lists **current component → targe
   6. CI job.
   7. Retire the old files.
 - **Data migration:**
-  - Copy the existing `db.sqlite` into the `app-data` volume (backup first).
+  - Cut over existing data into PostgreSQL 18 (`postgres-data`) per `docs/deployment/postgresql.md` (completed `2026-12-17`).
   - Sessions are not migrated: users sign in once more.
 - **API compatibility:** unchanged.
 - **User authorization impact:**

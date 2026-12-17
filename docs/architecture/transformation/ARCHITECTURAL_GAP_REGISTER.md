@@ -50,13 +50,13 @@ Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is re
 - **Current.**
   - `Dockerfile:36` and `docker-compose.yml:32` default to `NODE_ENV=production`.
   - The production profile requires an XSUAA JWT (`package.json:120-125`).
-  - SQLite is defined only for `[development]` (`package.json:67-72`); `docker-compose.yml:60-61` says so.
+  - Previously, SQLite was defined only for `[development]` (`package.json:67-72`), before the PostgreSQL 18 cutover (`2026-12-17`).
   - `docs/deployment/docker.md:249` says the image "default[s] to production, which this stack cannot run in", and tells operators to set `NODE_ENV=development`.
 - **Weakness.** Production traffic runs a profile that enables mocked auth, the dev token issuer and the local login (`docker-compose.yml:29-31` comment). Development-only guards (e.g. `sessionCookie.js:132`) are then off.
 - **Consequence.** The security posture of production equals development. Audits and tests made against "production" do not apply.
 - **Change.** Add a dedicated self-hosted production profile:
   - Production security guards stay on.
-  - Database: SQLite on a volume.
+  - Database: PostgreSQL 18 on `postgres-data`.
   - Auth: OIDC (G-02), with the hardened SAP login only as an interim mode.
 - **SAP alignment.** n/a (platform).
 - **Target.** [SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md](SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md) §3.
@@ -205,7 +205,7 @@ Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is re
 - **Current.**
   - `db/pm/supplier-drawing.cds:21` `contentBase64 LargeString not null`.
   - DMS fields exist (`:28-30`), and DMS BAPIs are integrated (`DmsDocumentAdapter.js`).
-- **Weakness.** Conflicts with ADR-0002 data class 1 (business documents belong to SAP). It also grows the SQLite file and the backups.
+- **Weakness.** Conflicts with ADR-0002 data class 1 (business documents belong to SAP). It also grows the database and backups.
 - **Change.** SAP DMS (or the SAP attachment service) is the master, and the local table keeps metadata and workflow state only. This is **BLOCKED** until it is confirmed that DMS stores the original file (content transfer via `BAPI_DOCUMENT_CREATE2` file parameters is Not verified).
 - **Complexity / risk.** M / M (data migration of existing rows).
 

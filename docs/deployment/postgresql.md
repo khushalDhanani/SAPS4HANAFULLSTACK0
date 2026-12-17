@@ -1,8 +1,7 @@
 # PostgreSQL
 
 The application's own data (roles, scopes, sync state, notifications, drawings) is in PostgreSQL 18. SQLite was removed on
-branch `pilot/postgresql` (2026-12-17). **The production server still runs the earlier SQLite version** until the move below
-is done there. The frozen BTP setup stays on HANA.
+branch `pilot/postgresql` (`2026-12-17`), and the `sapserver` production cutover to PostgreSQL 18 was completed on `2026-12-17`. The frozen BTP setup stays on HANA.
 
 | Where | Database |
 | --- | --- |
@@ -17,7 +16,9 @@ a change that would lose data. `db/postgres/indexes.sql` adds the unique indexes
 `POSTGRES_PASSWORD` in `.env` is required. The database keeps the password it was created with: to change it, run
 `ALTER USER` in the database as well.
 
-## Moving an existing server from SQLite
+## Completed server cutover (2026-12-17, archived reference)
+
+> **Status:** Completed on `sapserver` (`/opt/sap`) on `2026-12-17` (`Copied and verified.` across all 22 non-empty tables). `tools/postgres/copy-from-sqlite.js` was retired after cutover and remains in Git history at `32aa21d2` if ever needed again.
 
 Needs a quiet time: the app is down from step 1 to step 6. `data/db.sqlite` is only read, so it stays as the way back.
 
@@ -34,16 +35,7 @@ Needs a quiet time: the app is down from step 1 to step 6. `data/db.sqlite` is o
    `cp -p .env backups/env-before-postgres`. Note the commit that is checked out.
 3. Put the new version on the server and add `POSTGRES_PASSWORD` to `.env` (`openssl rand -hex 24`).
 4. Build the image: `docker compose -f docker-compose.yml build backend`
-5. Copy the data **before the app starts for the first time**, because the app fills an empty role catalogue:
-
-   ```sh
-   docker compose -f docker-compose.yml run --rm --user "$(id -u)" -v "$PWD/backups/db-last.sqlite:/tmp/old.sqlite:ro" \
-     backend node tools/postgres/copy-from-sqlite.js /tmp/old.sqlite
-   ```
-
-   It must end with `Copied and verified.` It copies in one transaction, compares every table and leaves the target empty
-   if anything differs. A file without data of this app is refused. Run it as the user who made the backup in step 1, who
-   alone can read it. Review every `NOT COPIED` line: those tables no longer exist in the app.
+5. Copy the data **before the app starts for the first time**, because the app fills an empty role catalogue (using `tools/postgres/copy-from-sqlite.js` from commit `32aa21d2`).
 6. Start and check as in [`docker.md`](docker.md), "Updating the stack on the server", steps 5 and 6.
 7. Run `backup.sh` and the restore drill. Backups are now `db-<date>.dump.age`. `backup.sh` deletes files older than 14 days
    in `backups/`, so move `db-last.sqlite` elsewhere if it should be kept longer.

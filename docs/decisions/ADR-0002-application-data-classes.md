@@ -65,9 +65,8 @@ The app database is a permanent, required part of the application (user decision
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
 - **Where the database lives:** the self-hosted Docker stack, the production target since
-  [ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md), uses PostgreSQL (volume `postgres-data`; SQLite until the server is
-  moved, see [`postgresql.md`](../deployment/postgresql.md)). It holds the authorization store, so losing it locks every user out: it must be backed up
-  ([`docker.md`](../deployment/docker.md)). Local development and tests also use PostgreSQL. The HANA HDI container belongs to the frozen BTP setup.
+  [ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md), uses PostgreSQL 18 (volume `postgres-data`; cutover from SQLite on `sapserver` completed `2026-12-17`). It holds the authorization store, so losing it locks every user out: it must be backed up
+  ([`docker.md`](../deployment/docker.md)). Local development and tests also use PostgreSQL 18. The HANA HDI container belongs to the frozen BTP setup.
 
 ## Alternatives
 - **Authorization from live SAP PFCG data and XSUAA only, with no local store:** not chosen because it cannot express

@@ -67,8 +67,6 @@ COPY --chown=node:node xs-security.json ./
 COPY --chown=node:node srv ./srv
 COPY --chown=node:node db ./db
 COPY --chown=node:node config ./config
-# One-time move of an existing server's SQLite database (docs/deployment/postgresql.md)
-COPY --chown=node:node tools/postgres/copy-from-sqlite.js ./tools/postgres/
 
 # Copy UI5 source webapp and optimized dist bundle from Stage 1
 COPY --chown=node:node app/fiori-app/package*.json ./app/fiori-app/

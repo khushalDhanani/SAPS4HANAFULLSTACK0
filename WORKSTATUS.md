@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **SQLite migration tooling & documentation cleanup (`2026-12-17 13:25 IST`) — PARTIAL (`sapserver` cutover live on PostgreSQL 18; local Jest blocked by missing `pg` in `node_modules`):** Retired `tools/postgres/copy-from-sqlite.js`, `test/postgres/migrate.test.js`, and `Dockerfile` lines 70–71 after `sapserver` completed its PostgreSQL 18 cutover (`Copied and verified.` across all 22 non-empty tables); updated `ADR-0002`, `ADR-0005`, `goods-receipt-database-cleanup-plan.md`, `docker.md`, `postgresql.md`, `sapserver-update-checklist.md`, and all 7 `docs/architecture/transformation/*` documents to reflect PostgreSQL 18; removed untracked root `db.sqlite*` files (`data/db.sqlite*` left untouched because `PID 1077` `com.apple` holds them open). Kept permanent guards (`test/unit/tools/dockerConfig.test.js`, `.gitignore`, `.dockerignore`). `npm run lint`, `git diff --check`, and `git grep -il 'sqlite'` allowlist verification PASS; `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/postgres/` failed in `globalSetup` (`Cannot find module 'pg'`, needs local `npm ci`).
 - **`v1-RoleRightFix` merged into `pilot/postgresql` (`2026-12-17 12:57 IST`) — PARTIAL (merge commit `3f751973`, pushed, not deployed):** local tests pass on the merged code.
 - **PostgreSQL verification and fixes (`2026-12-17`) — PARTIAL (branch `pilot/postgresql`, committed in `dc1eac73`, pushed with `3f751973`, not deployed):** the server survives a PostgreSQL restart; an older version starts after a text was made longer; the move refuses a file without data. Local checks pass; CI, `sapserver` and live SAP not run. See the top Changes Log entry.
 - **SQLite removed, PostgreSQL only (`2026-12-17 11:25 IST`) — PARTIAL (branch `pilot/postgresql`, committed in `dc1eac73`, pushed with `3f751973`, not deployed):** production profile, development, tests and CI configuration use PostgreSQL 18; frozen BTP stays on HANA. All local checks pass, including the move of a local database, backup and restore. `sapserver` still runs SQLite and must follow [docs/deployment/postgresql.md](docs/deployment/postgresql.md) before it gets this version.
@@ -359,6 +360,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 13:25 IST — SQLite migration tooling & documentation cleanup — PARTIAL
+
+- **REQUEST / SCOPE:** Audited the repository at `32aa21d2` (`v1-RoleRightFix`) and executed the approved removal/alignment plan (`implementation_plan.md`, reviewed by `egm-codebase-details` and `egm-design`):
+  - Deleted `tools/postgres/copy-from-sqlite.js` and `test/postgres/migrate.test.js`; removed `COPY --chown=node:node tools/postgres/copy-from-sqlite.js ./tools/postgres/` from `Dockerfile`.
+  - Updated active ADRs, deployment runbooks, and transformation architecture docs to PostgreSQL 18: `docs/decisions/ADR-0002-application-data-classes.md`, `docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md`, `docs/decisions/goods-receipt-database-cleanup-plan.md`, `docs/deployment/docker.md`, `docs/deployment/postgresql.md`, `docs/deployment/sapserver-update-checklist.md`, and all 7 files in `docs/architecture/transformation/`.
+  - Kept permanent SQLite-exclusion guards (`test/unit/tools/dockerConfig.test.js`, `.gitignore`, `.dockerignore`) and `package.json`/`Dockerfile.dev` `--exclude data`.
+  - Removed untracked root `db.sqlite`, `db.sqlite-shm`, `db.sqlite-wal`; left `data/db.sqlite*` untouched because `lsof` showed `com.apple` (`PID 1077`) holding them open.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js`.
+- **EXECUTED:** `npm run lint` PASS; `git diff --check` PASS; `git grep -il 'sqlite' -- ':!WORKSTATUS.md' ':!docs/archive/*' ':!egm-reviews/*' ':!SCAN_REPORT.md' ':!package-lock.json'` returned only the expected allowlist (`.dockerignore`, `.gitignore`, `test/unit/tools/dockerConfig.test.js`, and historical/decision/audit docs). `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js test/postgres/` failed in `test/support/database.js` (`Cannot find module 'pg'` — local `node_modules` needs `npm ci`); `npm run scan:secrets` flagged pre-existing `.env.example:55 [Value from the local environment file]` (`.env.example` untouched).
+- **NEXT STEPS:** Run `npm ci` locally and re-run `TZ=UTC npx jest test/unit/tools/dockerConfig.test.js`; on `sapserver`, run `sudo /opt/sap/backup.sh`, move `/opt/sap/backups/db-last.sqlite` out of `/opt/sap/backups/` (14-day retention), and complete the `age -d` + `pg_restore` drill.
 
 ### 2026-12-17 12:57 IST — Merge `v1-RoleRightFix` into `pilot/postgresql` — PARTIAL
 

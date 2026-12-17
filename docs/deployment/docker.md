@@ -191,10 +191,10 @@ Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is eve
 
 ### Database
 
-The stack keeps its data in PostgreSQL: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is
+The stack keeps its data in PostgreSQL 18: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is
 published on `127.0.0.1` only. `docker compose down` keeps the volume; **`down -v` deletes the data**. The app creates and
-upgrades the schema at start. A server that still has `data/db.sqlite` must first be moved with
-[`postgresql.md`](postgresql.md); started without that, the new version begins with an empty database and nobody has a role.
+upgrades the schema at start. (The `sapserver` cutover from `data/db.sqlite` to PostgreSQL 18 completed on `2026-12-17`; see
+[`postgresql.md`](postgresql.md).)
 
 ### Backups and restore drill
 
@@ -252,8 +252,7 @@ Restore `.env` and `certs/` from the config archive only if they were lost.
 
 Next update of SAPSERVER: use [`sapserver-update-checklist.md`](sapserver-update-checklist.md) together with these steps.
 
-Steps for a server that already runs this stack on PostgreSQL, in this order. The update that moves a server from SQLite
-follows [`postgresql.md`](postgresql.md) instead.
+Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](postgresql.md) for the completed 2026-12-17 cutover record):
 
 1. Put the new version of the repository on the server, the way you usually do (git pull of the merged branch, or a
    copy). Do not restart anything yet.
@@ -308,5 +307,4 @@ follows [`postgresql.md`](postgresql.md) instead.
    docker compose -f docker-compose.yml --profile tls up -d --no-build --force-recreate
    ```
 
-The SQLite version of these steps was run once on the self-hosted server on 2026-12-09. **The PostgreSQL version has not been
-run on the server.** Run it with someone watching, and keep the backups until a week of normal use has passed.
+The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For future updates, run `sudo /opt/sap/backup.sh` before rebuilding and keep backups until normal use is verified.
