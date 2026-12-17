@@ -52,27 +52,27 @@ describe('srv/authorization/audit/authorizationAudit', () => {
     expect(logger.info).toHaveBeenCalledTimes(1);
     expect(dbOk.run).toHaveBeenCalledTimes(1);
 
-    const dbFail = { run: jest.fn().mockRejectedValue(new Error('SQLITE_BUSY')) };
+    const dbFail = { run: jest.fn().mockRejectedValue(new Error('DB_UNAVAILABLE')) };
     const softRes = await recordAuditEvent(
       { resource: 'PurchaseOrderService', decision: 'ALLOW' },
       { db: dbFail, logger, bestEffort: true }
     );
-    expect(softRes).toMatchObject({ persisted: false, error: 'SQLITE_BUSY' });
+    expect(softRes).toMatchObject({ persisted: false, error: 'DB_UNAVAILABLE' });
     expect(logger.warn).toHaveBeenCalledTimes(1);
 
     await expect(
       recordAuditEvent({ resource: 'PurchaseOrderService' }, { db: dbFail, logger, bestEffort: false })
-    ).rejects.toThrow('SQLITE_BUSY');
+    ).rejects.toThrow('DB_UNAVAILABLE');
   });
 
   test('requires durable audit persistence for successful role and policy changes', async () => {
     const logger = { info: jest.fn(), warn: jest.fn() };
-    const dbFail = { run: jest.fn().mockRejectedValue(new Error('SQLITE_BUSY')) };
+    const dbFail = { run: jest.fn().mockRejectedValue(new Error('DB_UNAVAILABLE')) };
     for (const eventType of ['role_change', 'policy_change']) {
       await expect(recordAuditEvent(
         { eventType, decision: 'ALLOW', actor: 'synthetic-admin' },
         { db: dbFail, logger, bestEffort: true }
-      )).rejects.toThrow('SQLITE_BUSY');
+      )).rejects.toThrow('DB_UNAVAILABLE');
       await expect(recordAuditEvent(
         { eventType, decision: 'ALLOW', actor: 'synthetic-admin' },
         { logger }

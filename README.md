@@ -14,7 +14,7 @@ MM, WM, LE, SD, FI, and AI service areas, automated tests, and deployment files.
 | Fiori application | `app/fiori-app/` | SAPUI5 views, controllers, routing, and user experience |
 | CAP services | `srv/` | HTTP/OData APIs, authorization, validation, and orchestration |
 | S/4HANA integration | `srv/integration/s4hana/` | Technical clients, adapters, and SAP payload mappings |
-| Persistence | `db/` | App data: authorization store, PM notification audit, admin monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)); SQLite (HANA HDI only on the frozen BTP setup) |
+| Persistence | `db/` | App data: authorization store, PM notification audit, admin monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)); [PostgreSQL](docs/deployment/postgresql.md) (HANA HDI only on the frozen BTP setup) |
 | Deployment | `docker-compose.yml`, `Dockerfile`, `docker/` | Self-hosted Docker stack (production target) |
 | BTP configuration (frozen) | `config/`, `mta/`, `mta.yaml`, `xs-security.json` | Destination/Connectivity templates, deployment topology, and XSUAA roles |
 | Tests | `test/` | Unit, integration, and end-to-end tests with controlled fixtures |
@@ -68,9 +68,11 @@ For local SAP connections, review `.env.example` and create `.env.local` with on
 needed for your environment. The local server loads `.env.local` when present. Keep credentials
 out of source control; the self-hosted server reads its values from a `.env` file that exists only there.
 
-Start the CAP application and UI5 development integration:
+Start the database (Docker; set the two password lines described in `.env.example` first), then the CAP application and
+UI5 development integration:
 
 ```sh
+docker compose -f docker-compose.yml up -d postgres
 npm run watch
 ```
 
@@ -86,7 +88,8 @@ npm --prefix app/fiori-app start
 
 ## Tests and checks
 
-Use the scripts defined in `package.json` and `app/fiori-app/package.json`:
+Docker must be running: Jest and the browser tests start a throwaway PostgreSQL container. Use the scripts defined in
+`package.json` and `app/fiori-app/package.json`:
 
 | Command | Check |
 | --- | --- |

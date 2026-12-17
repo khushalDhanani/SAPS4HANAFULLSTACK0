@@ -61,7 +61,7 @@ describe.each(FLOWS)('%s', (name, url, body, adapter, method) => {
 
   test('two parallel requests with one key: SAP is called once', async () => {
     const create = jest.spyOn(adapter, method).mockImplementation(async () => {
-      await new Promise((resolve) => { setTimeout(resolve, 50); });
+      await new Promise((resolve) => { setTimeout(resolve, 500); }); // long enough for the other request to arrive
       throw lostAnswer();
     });
 
@@ -114,7 +114,7 @@ describe('maintenance notification', () => {
 
   test('two parallel requests with one key: SAP is called once', async () => {
     const create = jest.spyOn(NotificationAdapter.prototype, 'createNotification').mockImplementation(async () => {
-      await new Promise((resolve) => { setTimeout(resolve, 50); });
+      await new Promise((resolve) => { setTimeout(resolve, 500); }); // long enough for the other request to arrive
       throw refused();
     });
 

@@ -36,7 +36,7 @@ application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-ce
 │ - serves the UI5 app                                        │
 │ - CAP service: OData V4, SAP sign-in, authorization,        │
 │   validation, orchestration                                 │
-│ - app database: SQLite, data/db.sqlite on the host          │
+│ - app database: PostgreSQL container, same Docker network   │
 └──────┬──────────────────────────┬──────────────────────┬────┘
        │ OData (HTTPS)            │ RFC / BAPI           │ HTTPS
 ┌──────▼─────────────────┐ ┌──────▼──────────────┐ ┌─────▼────────────────┐

@@ -28,7 +28,7 @@ class AttemptConflict extends Error {
 /**
  * Runs one query in its own transaction, never in the request's: a request that ends in an error rolls back, and the
  * record of a write that SAP may hold must survive exactly that (same rule as srv/admin/lockEventStore.js).
- * The SQLite pool has one connection: a handler that read the database with a plain db.run before this call would wait forever.
+ * The request may hold a connection of its own meanwhile, so each request can need two from the pool.
  */
 const runInOwnTx = (query, db = cds.db) => db.tx({ user: cds.User.privileged }, (tx) => tx.run(query));
 

@@ -15,7 +15,7 @@
     "test:e2e": "node test/e2e/runAllE2E.js",
     "test:e2e:sap-free": "node test/e2e/runAllE2E.js --sap-free",
     "test:e2e:sap": "node test/e2e/runSapRoundTrips.js",
-    "test:coverage": "jest --coverage --runInBand",
+    "test:coverage": "node --max-old-space-size=6144 node_modules/jest/bin/jest.js --coverage --runInBand",
     "test:performance": "jest test/performance --runInBand",
     "test:a11y": "jest test/a11y --runInBand",
     "test:smoke": "node tools/smoke-test-deployment.js",
@@ -36,7 +36,7 @@
   "license": "ISC",
   "dependencies": {
     "@cap-js/hana": "^3",
-    "@cap-js/sqlite": "^3.0.2",
+    "@cap-js/postgres": "^3.1.3",
     "@sap-ai-sdk/orchestration": "^2.16.0",
     "@sap-cloud-sdk/connectivity": "^4",
     "@sap-cloud-sdk/http-client": "^4",
@@ -48,6 +48,7 @@
   },
   "devDependencies": {
     "@cap-js/cds-test": "^1.0.2",
+    "@eslint/js": "^9.39.5",
     "@sap/cds-dk": "^10.0.7",
     "@ui5/cli": "^4.0.71",
     "axe-core": "4.14.0",
@@ -63,22 +64,52 @@
   },
   "cds": {
     "requires": {
+      "kinds": {
+        "postgres": {
+          "impl": "srv/common/PostgresService.js"
+        }
+      },
       "db": {
         "[development]": {
-          "kind": "sqlite",
+          "kind": "postgres",
           "credentials": {
-            "url": "db.sqlite"
+            "host": "127.0.0.1",
+            "port": 5434,
+            "user": "saps4hana",
+            "database": "saps4hana"
+          },
+          "pool": {
+            "max": 30,
+            "acquireTimeoutMillis": 30000
           }
         },
         "[test]": {
+          "kind": "postgres",
           "credentials": {
-            "url": ":memory:"
+            "host": "127.0.0.1",
+            "port": 5434,
+            "user": "saps4hana",
+            "database": "saps4hana"
+          },
+          "pool": {
+            "max": 30,
+            "acquireTimeoutMillis": 30000
           }
         },
+        "[production]": {
+          "kind": "hana"
+        },
         "[selfhosted]": {
-          "kind": "sqlite",
+          "kind": "postgres",
           "credentials": {
-            "url": "/home/node/data/db.sqlite"
+            "host": "postgres",
+            "port": 5432,
+            "user": "saps4hana",
+            "database": "saps4hana"
+          },
+          "pool": {
+            "max": 30,
+            "acquireTimeoutMillis": 30000
           }
         }
       },

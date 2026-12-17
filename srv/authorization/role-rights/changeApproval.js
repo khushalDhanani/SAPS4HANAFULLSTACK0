@@ -8,6 +8,7 @@
 
 const cds = require('@sap/cds');
 const { CHANGE_ACTION_TYPES, verifyFourEyesApprover } = require('../../auth/authorization/separationOfDuties');
+const { lockAssignments } = require('../assignmentLock');
 const { rejectRequest, requireText } = require('./sharedHelpers');
 const { requireAuthorizedCaller, auditAndReject, safeAudit } = require('./sodGuard');
 const { applyUpsertRole, applyGrantRoleRight, applyRevokeRoleRight } = require('./roleManagement');
@@ -45,6 +46,8 @@ async function _loadAndVerifyDecisionTarget(req, data = {}, deps = {}, { resourc
   const requestId = requireText(req, data.requestId, 'requestId');
   const reason = typeof data.reason === 'string' ? data.reason.trim().slice(0, 255) : '';
 
+  // Two decisions on one request run one after the other: the second then finds it decided.
+  await lockAssignments(db);
   const requestRecord = await db.run(
     SELECT.one.from(`${NS}.AuthorizationChangeRequest`).where({ id: requestId })
   );

@@ -14,6 +14,9 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
   it('returns tracked files minus ignored paths', () => {
     expect(getTrackedFiles(() => 'srv/a.js\nnode_modules/b.js\n\ntools/c.js\n')).toEqual(['srv/a.js', 'tools/c.js']);
     expect(getTrackedFiles().length).toBeGreaterThan(0);
+    const exec = jest.fn(() => 'srv/new.js\n');
+    getTrackedFiles(exec);
+    expect(exec.mock.calls[0][0]).toContain('--others --exclude-standard'); // a new file is scanned before its first commit
   });
 
   it('validates that .gitignore contains necessary environment secret rules', () => {

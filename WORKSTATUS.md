@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **PostgreSQL verification and fixes (`2026-12-17`) — PARTIAL (branch `pilot/postgresql`, uncommitted, not deployed):** the server survives a PostgreSQL restart; an older version starts after a text was made longer; the move refuses a file without data. Local checks pass; CI, `sapserver` and live SAP not run. See the top Changes Log entry.
+- **SQLite removed, PostgreSQL only (`2026-12-17 11:25 IST`) — PARTIAL (branch `pilot/postgresql`, uncommitted, not deployed):** production profile, development, tests and CI configuration use PostgreSQL 18; frozen BTP stays on HANA. All local checks pass, including the move of a local database, backup and restore. `sapserver` still runs SQLite and must follow [docs/deployment/postgresql.md](docs/deployment/postgresql.md) before it gets this version.
 - **EGM L6 archive superseded plans (`2026-12-17 10:48 IST`) — PASS:** Moved superseded `docs/audits/phase1-db-authority-migration-readiness.md` to `docs/archive/phase1-db-authority-migration-readiness.md` with a superseded banner pointing to `ADR-0005` / `sign-in-and-roles.md`, and marked `L6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Low: 0 open / 6 closed`, `Medium: 0 open / 12 closed`).
 - **EGM Step 4 policy & retention (`M1`, `M3`, `M11`, `L3`, `2026-12-17 10:45 IST`) — PASS:** Owner confirmed all 4 decisions: implemented 1-year purge at full sync for `UserLockNotification`, `UserPasswordNotification`, and finalized `NotificationAudit` in `srv/authorization/userRoleSync.js` + `ADR-0002` + `userRoleSync.test.js` (`M1`); documented 80% disk alert + 1 GB `db.sqlite` review threshold in `ADR-0002` (`M3`); documented AI PII masking policy (`AI_SAP_MASK_PII=true`, `redactExternalText`, summary fields only) in `ARCHITECTURE.md` §7 (`L3`); amended `AGENTS.md` to align with `ADR-0005` (self-hosted `.env` primary, BTP frozen) and marked `ADR-0008` Accepted (`M11`). Marked `M1`, `M3`, `M11`, `L3` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 0 open / 12 closed`, `Low: 1 open / 5 closed`).
 - **EGM Step 4 cleanup (`M10`, `L4`, `L5`, `2026-12-17 10:40 IST`) — PASS:** Redacted remaining SAP client (`<SAP_CLIENT>`) and sample doc/partner/material numbers in `egm-reviews/` (`L4`), marked `LTAP` year parity as `accepted risk` (`L5`), and updated `egm-reviews/goldfish_review_report.md` counts, `Doc 3 #9` (`b4d0c87d`), `:145` line ref, and consolidated tracker link (`M10`); marked `M10`, `L4`, `L5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 3 open / 9 closed`, `Low: 2 open / 4 closed`).
@@ -238,6 +240,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) and allows the commit; merge the four newer commits of `v1-RoleRightFix` (keep `@cap-js/cds-test` in `package.json`: that branch removed it, `cds.test` requires it, and npm no longer installs peers here); run CI; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
 - **EGM H4 (`2026-12-17 10:15 IST`):** Hand off updated [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis to trace (`STAUTHTRACE`/`SU53`) in a non-production client, switch `S4_USERNAME` to System user (`B`), assign the least-privilege role, and remove `SAP_ALL`; then re-run READ-ONLY `BAPI_USER_GET_DETAIL` to close `H4`.
 - **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9`, `N1` are closed/fixed. Remaining Step 2 items require external/owner input: `H4` (SAP Basis removes `SAP_ALL`), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill; `age` + `backup-recipients.txt` now set up on `sapserver`), `N4` (`sapserver` updated to `62121d15` on `2026-12-17`, tracker row still open). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
 - **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
@@ -353,6 +356,74 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 12:50 IST — PostgreSQL: independent verification and fixes — PARTIAL
+
+- **REQUEST / SCOPE:** owner: prove the SQLite removal works, then "Fix All Necessary things". Branch `pilot/postgresql`. No SAP calls; nothing committed, pushed or deployed. Database copies used for the checks were deleted.
+- **CHANGED:**
+  - `srv/common/PostgresService.js` (new), `package.json` (`requires.kinds.postgres.impl`): one lost PostgreSQL connection used to stop the server; it now logs a warning and reconnects.
+  - `srv/common/databaseDeploy.js`: an older version also starts when only texts were made longer; it logs newer required columns it cannot fill.
+  - `tools/postgres/copy-from-sqlite.js`: refuses a file without data of this app (an empty file was reported as "Copied and verified").
+  - `srv/authorization/sapSyncScheduler.js`: lease 5 min → 1 min. `srv/authorization-service.js`: a manual sync that did not run answers 409 instead of "ok".
+  - `srv/authorization-service.cds`: lengths on `reconcilePrincipalIdentity`, so a too long value gives 400, not 500.
+  - Coverage ran out of memory once in five runs: `tools/postgres/throwaway.js` loads `pg` only when used; `test:coverage` and CI use a 6 GB limit.
+  - `tools/scan-secrets.js`: also scans new files and the PostgreSQL password; reads `.env` too. Docs: `postgresql.md`, `docker.md`; comment in `db/postgres/indexes.sql`.
+- **TEST DECISION:** TEST ADDED — `test/postgres/connectionLoss.test.js`, cases in `concurrency`, `migrate`, `databaseDeploy`. TEST UPDATED — `scanSecrets.test.js`.
+- **EXECUTED:**
+  - Full Jest with coverage limits → exit 0, 350/350 suites, 4,623 passed, 13 skipped; memory in use after collection 3,055 MB (3,253 before). `npm run test:e2e:sap-free` → exit 0. `npm run lint`, `scan:secrets`, `git diff --check` PASS.
+  - Nine fixes undone one at a time in a copy: each made its own test fail; with nothing undone all passed.
+  - PostgreSQL stopped and killed under load: the app never restarted; 1,473 grants confirmed, 1,473 saved, none duplicated. App killed during a sync: rolled back, and a later sync completed.
+  - Production image: `smoke-selfhosted.sh` all passed; move of a copy of the local database as a non-root user: 7,230 rows identical.
+- **NOT VERIFIED:** CI on GitHub, Jest on Node 22, live SAP, a production backup, `sapserver`, the merge with `v1-RoleRightFix` after these fixes (it passed before them).
+
+### 2026-12-17 11:25 IST — SQLite removed, PostgreSQL only — PARTIAL
+
+- **REQUEST / SCOPE:** owner: "I want to remove Totally SQLite." Done on `pilot/postgresql` only. No SAP calls, nothing committed or deployed; real database files were only read. Supersedes the two pilot entries below: no SQLite default, `docker-compose.postgres.yml`, `tools/postgres/migrate.js` or `test:postgres` any more.
+- **CHANGED:**
+  - Removed: `@cap-js/sqlite`, `srv/common/sqliteFirstDeploy.js`, `srv/authorization/sqliteSchemaBootstrap.js` and their tests, SQLite branches in `capEnforcer.js`, `authorization-service.js`, `userRoleSync.js`, `catalogueSeed.js`.
+  - `package.json`: `[development]`, `[test]`, `[selfhosted]` = PostgreSQL; `[production]` (frozen BTP) = HANA. `srv/common/databaseDeploy.js` (new) creates and upgrades the schema at start.
+  - `docker-compose.yml` (service `postgres`; `POSTGRES_PASSWORD` required), `compose.yaml` (`postgres-dev`), `Dockerfile`, `backup.sh` (`pg_dump`), `.env*.example`, `.github/workflows/ci.yml`, `tools/docker/smoke-selfhosted.sh`.
+  - `tools/postgres/copy-from-sqlite.js`: one-time move of an old database. It is the only code that still reads SQLite, with Node's built-in reader.
+  - Tests: one throwaway PostgreSQL container (`tools/postgres/throwaway.js`, `test/support/`), own database per test file. Docs: `docs/deployment/postgresql.md` (replaces the pilot document), `docker.md`, ADR-0002, ADR-0005, README, runbooks.
+- **TEST DECISION:** TEST ADDED — `test/postgres/databaseDeploy.test.js` (2). TEST UPDATED — `dockerConfig.test.js` and the suites that used SQLite. Three tests assumed a fixed or immediate database answer; one failed once in a full run, and all three now wait properly.
+- **EXECUTED:**
+  - `npx jest` → 349/349 suites, 4,614 passed, 13 skipped, twice on the final code (six more clean runs before the last two test edits). With coverage limits (`--runInBand --ci --coverage`, before the last start-up fix): exit 0.
+  - `npm run test:e2e:sap-free` (real browser, before the last start-up fix) → 8/8.
+  - Production image: `tools/docker/smoke-selfhosted.sh` → 11/11; no SQLite package in the image.
+  - Rehearsal with a snapshot of the local database (372 roles, 3,193 scopes): copy verified; `backup.sh` with `age`, restore, every table identical; a backup with the database down exits with an error and writes no file. The commands in `postgresql.md` step 5 and the restore and drill commands in `docker.md` were run as written.
+  - **Found and fixed:** CAP refused to start an older version on a newer schema, so going back would have left the app down. It now starts with a warning; proven with containers and a test.
+  - Development start, the CI smoke step (run locally) and the isolated `compose.yaml` stack → `/health/ready` 200. `npm run lint`, `scan:secrets`, `scan:dependencies`, `git diff --check`, `docker compose config` PASS. `cds build --production` still produces HANA tables.
+  - `npm run test:smoke` was also run once by mistake against the unrelated app on `:4004` (2 of 9 checks failed there: it needs a login). It says nothing about this change.
+- **NOT VERIFIED:** CI on GitHub, a real SAP sync on PostgreSQL, SAP-connected browser tests, a production backup, the move on `sapserver`, `Dockerfile.dev` (not built), `mbt` build.
+
+### 2026-12-17 10:52 IST — PostgreSQL pilot: dependency gate — PASS
+
+- **REQUEST / SCOPE:** owner's choice "Add the setting": `legacy-peer-deps=true`. No SAP calls, uncommitted. Resolves the failed `scan:dependencies` of the entry below.
+- **CHANGED:** `.npmrc` (new); `package-lock.json` regenerated; `@eslint/js` ^9.39.5 listed in `package.json`, because `eslint.config.js` uses it and npm no longer installs it as a peer; `Dockerfile`, `Dockerfile.dev`, `docker/cap/Dockerfile` copy `.npmrc`. Out of the lockfile: `chai`, `chai-as-promised`, `check-error` (unused peers of `@cap-js/cds-test`).
+- **TEST DECISION:** TEST ADDED — `test/unit/tools/dockerConfig.test.js` (3 cases: every image copies `.npmrc`).
+- **EXECUTED:**
+  - `npm run scan:dependencies` → exit 0. `npm run lint` PASS. `git diff --check` clean.
+  - `npx jest` → 348/348 suites, 4,610 passed, 13 skipped. `npm run test:postgres` → 40/40 suites, 473 passed.
+  - `docker build` (Node 22.23.5) and `tools/docker/smoke-selfhosted.sh` → 10/10 checks. The same image on PostgreSQL 18: `/health/ready` 200, clean stop. `@sap/cds-dk` is not in the image.
+- **NOT VERIFIED:** CI, the images `Dockerfile.dev` and `docker/cap/Dockerfile` (not built), the MTA build, browser E2E.
+
+### 2026-12-17 10:47 IST — PostgreSQL pilot — PARTIAL
+
+- **REQUEST / SCOPE:** "Build the pilot" on a separate branch. No SAP calls, nothing deployed, uncommitted.
+- **CHANGED:**
+  - `package.json`, `package-lock.json`: `@cap-js/postgres` 3.1.3; profile `[postgres]` (pool 30, wait 30 s); `[production]` pinned to HANA, because the new adapter silently changed it to PostgreSQL; script `test:postgres`; `cross-spawn` 7.0.6 → 7.1.2 (critical finding). Dependency reason: no installed package connects CAP to PostgreSQL.
+  - `docker-compose.postgres.yml`, `tools/postgres/migrate.js` (deploy, copy), `tools/postgres/test.sh`, `db/postgres/indexes.sql`.
+  - `srv/authorization/assignmentLock.js` (new), `userRoleSync.js`, `sapSyncScheduler.js`, `role-rights/sodGuard.js`, `role-rights/changeApproval.js`, `srv/admin/lockEventStore.js`, `srv/admin/passwordExpiryStore.js`: the fixes listed in the pilot document. The lease changes and the claim check also apply on SQLite.
+- **TEST DECISION:** TEST ADDED — `test/postgres/concurrency.test.js` (15), `test/postgres/migrate.test.js` (3), one profile test in `test/unit/tools/dockerConfig.test.js`.
+- **EXECUTED:**
+  - Race tests with the fixes reversed: 9 of 14 failed; the 15th failed without its own fix. With the fixes: all pass.
+  - `npm run test:postgres` → 40/40 suites, 473 passed (includes the 38 integration suites).
+  - `npx jest` (SQLite) → 348/348 suites, 4,607 passed, 13 skipped. An earlier run had 7 label suites failing because `app/fiori-app` packages were not installed in this worktree.
+  - A copy of a local database (21 tables with data, 372 roles, 3,193 scopes) was copied and compared equal. Two app instances with the production profile on it: `/health/live` and `/health/ready` 200 (SAP address unreachable on purpose, sync off).
+  - Load probe, 5,000 synthetic users, 40 parallel admin writes: first sync 8.7 s, unchanged 0.15 s, all changed 2.4 s; no request failed with the pool of 30, but one read waited up to 8.5 s. With the default pool of 10 and 1 s wait, reads failed.
+  - `npm run lint` PASS; `npm run scan:secrets` PASS; `docker compose config` PASS; `git diff --check` clean.
+  - `npm run scan:dependencies` → **FAILED**: 3 high (`@sap/cds-dk`, `body-parser`, `ws`), all through the optional peer. A production install grows from 88 MB to 135 MB.
+- **NOT VERIFIED:** Node 22 and the Docker image (tests ran on Node 26.13.1), CI and coverage limits, browser E2E, a real SAP sync on PostgreSQL, production data, PostgreSQL backup and restore.
 
 ### 2026-12-17 10:48 IST — EGM L6: Archive superseded plan — PASS
 

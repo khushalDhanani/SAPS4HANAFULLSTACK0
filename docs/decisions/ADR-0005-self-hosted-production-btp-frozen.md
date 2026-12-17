@@ -21,7 +21,8 @@ Under `NODE_ENV=production`, CAP required XSUAA JWT and HANA, so the self-hosted
 In the `selfhosted` profile (`package.json` `cds.requires`):
 
 - **Auth:** `kind: custom`, implemented in `srv/auth/selfHostedAuth.js`. Only a valid SAP session cookie signs a user in; everything else is anonymous.
-- **Database:** SQLite at `/home/node/data/db.sqlite`.
+- **Database:** PostgreSQL 18 in the same Compose stack (repository owner, 2026-12-17: remove SQLite completely). It replaced
+  SQLite at `/home/node/data/db.sqlite`; the server is moved with [`postgresql.md`](../deployment/postgresql.md).
 - **Roles:** come from the app database (`APP_USER_ROLE_SOURCE` defaults to `database`).
 - **SAP connection:** comes from local settings (`S4_DESTINATION_URL`, `S4_CLIENT`) and the RFC settings.
 - **`LOCAL_AUTH_SECRET`:** optional; strength-checked when set.

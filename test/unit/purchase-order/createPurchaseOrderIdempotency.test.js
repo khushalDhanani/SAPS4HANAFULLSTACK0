@@ -1,7 +1,7 @@
 'use strict';
 
 // createPurchaseOrder: request-key claim before SAP, read-back after (M2 step 1, gap G-04). SAP is mocked; the
-// TransactionAttempt table is real (in-memory SQLite).
+// TransactionAttempt table is real (PostgreSQL).
 
 jest.mock('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter', () => ({
     readFsData: jest.fn(),
@@ -20,7 +20,7 @@ jest.mock('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderMapper
 
 const path = require('node:path');
 const cds = require('@sap/cds');
-const sqliteService = require('@cap-js/sqlite');
+const { connectEmptyDatabase } = require('../../support/database');
 const adapter = require('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter');
 const registerPurchaseOrderHandlers = require('../../../srv/mm/purchase-order/handlers/purchaseOrder.handler');
 const { ENTITY } = require('../../../srv/common/transactionAttempt');
@@ -46,8 +46,7 @@ describe('createPurchaseOrder duplicate protection and read-back', () => {
     let db;
     beforeAll(async () => {
         const model = cds.linked(await cds.load(path.join(ROOT, 'db/tx/transaction-attempt.cds')));
-        db = await cds.connect.to({ kind: 'sqlite', impl: sqliteService, model, credentials: { url: ':memory:' } });
-        for (const ddl of cds.compile(model).to.sql({ dialect: 'sqlite' })) await db.run(ddl);
+        db = await connectEmptyDatabase(model);
         cds.db = db;
     });
     afterAll(async () => { await db.disconnect(); cds.db = undefined; });
@@ -72,7 +71,7 @@ describe('createPurchaseOrder duplicate protection and read-back', () => {
         const first = request('mm-po-key-0002');
         const second = request('mm-po-key-0002');
         const p1 = run(first);
-        await new Promise((r) => setImmediate(r));
+        while (!release) await new Promise((r) => setTimeout(r, 5)); // the first request holds the key and is in SAP
         await run(second);
         expect(second.failed).toMatchObject({ status: 409, code: 'REQUEST_IN_PROGRESS' });
         release();

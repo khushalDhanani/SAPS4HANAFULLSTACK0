@@ -2,19 +2,18 @@
 
 const path = require('node:path');
 const cds = require('@sap/cds');
-const sqliteService = require('@cap-js/sqlite');
+const { connectEmptyDatabase } = require('../../support/database');
 const attempts = require('../../../srv/common/transactionAttempt');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const base = { flow: 'MM_PO_CREATE', userId: 'BUYER1', payload: { header: { Supplier: '17300001' }, items: [{ Material: 'M1' }] } };
 
-describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real SQLite)', () => {
+describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real PostgreSQL)', () => {
   let db;
 
   beforeAll(async () => {
     const model = cds.linked(await cds.load(path.join(ROOT, 'db/tx/transaction-attempt.cds')));
-    db = await cds.connect.to({ kind: 'sqlite', impl: sqliteService, model, credentials: { url: ':memory:' } });
-    for (const ddl of cds.compile(model).to.sql({ dialect: 'sqlite' })) await db.run(ddl);
+    db = await connectEmptyDatabase(model);
   });
   afterAll(() => db.disconnect());
 

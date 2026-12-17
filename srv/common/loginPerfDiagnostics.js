@@ -63,7 +63,8 @@ function errorCategory(err) {
   if (status >= 400 && status < 500) return ERROR_CATEGORIES.http4xx;
   if (status >= 500) return ERROR_CATEGORIES.http5xx;
   if (/ECONN|ENOTFOUND|EAI_AGAIN|NETWORK|SOCKET/i.test(code)) return ERROR_CATEGORIES.network;
-  if (/SQLITE|HANA|DATABASE|DB_/i.test(code)) return ERROR_CATEGORIES.database;
+  // PostgreSQL reports five-character codes that start with a digit, such as 42P01.
+  if (/HANA|DATABASE|DB_|^\d[\dA-Z]{4}$/i.test(code)) return ERROR_CATEGORIES.database;
   return ERROR_CATEGORIES.unknown;
 }
 

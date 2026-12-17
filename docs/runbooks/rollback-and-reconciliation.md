@@ -157,20 +157,11 @@ The application's SAP HANA Cloud HDI Container (`saps4hana-db`) stores **only** 
 - **Zero Column Deletions**: Never drop columns or rename existing tables in production CDS definitions.
 - **Backward Compatibility**: If a new version of `saps4hana-srv` is rolled back, the existing HDI container schema remains fully compatible with the older version.
 
-### 5.2 Emergency Schema Recovery (Local Development / SQLite)
+### 5.2 Emergency Schema Recovery (PostgreSQL)
 
-If `db.sqlite` becomes corrupted or exhibits schema mismatch:
-```bash
-# 1. Back up corrupt database
-mkdir -p .backup-db-recovery
-cp db.sqlite .backup-db-recovery/db-corrupt-$(date +%Y%m%d%H%M%S).sqlite
-
-# 2. Re-deploy schema via CDS CLI
-npx cds deploy --to sqlite:db.sqlite
-
-# 3. Verify health
-npm run test:smoke
-```
+The app creates and upgrades its schema at start, and stops with an error on a change that would lose data.
+- **Server:** restore the last backup ([`docker.md`](../deployment/docker.md), "Backups and restore drill").
+- **Local development:** `docker compose -f docker-compose.yml down -v` **deletes the local database**; the next start creates an empty one.
 
 ---
 

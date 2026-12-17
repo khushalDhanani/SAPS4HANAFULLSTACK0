@@ -6,11 +6,9 @@
  * threw inside the middleware; the catch left the user with no roles at all.
  */
 
-const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const cds = require('@sap/cds');
-const sqliteService = require('@cap-js/sqlite');
+const { connectEmptyDatabase } = require('../../../support/database');
 const sapSessionStore = require('../../../../srv/auth/sapSessionStore');
 const {
   applyDatabaseUserRolesMiddleware,
@@ -21,22 +19,14 @@ const { AuthorizationCache, resetSharedAuthorizationCache } = require('../../../
 const ROOT = path.resolve(__dirname, '../../../..');
 const TTL_MS = 1000;
 
-async function createIsolatedDb(tmpDir) {
+async function createIsolatedDb() {
   const model = cds.linked(
     await cds.load([
       path.join(ROOT, 'db/auth/authorization-schema.cds'),
       path.join(ROOT, 'srv/authorization-service.cds')
     ])
   );
-  const db = await cds.connect.to({
-    kind: 'sqlite',
-    impl: sqliteService,
-    model,
-    credentials: { url: path.join(tmpDir, 'hybrid-cache.sqlite') }
-  });
-  for (const ddl of cds.compile(model).to.sql({ dialect: 'sqlite' })) {
-    await db.run(ddl);
-  }
+  const db = await connectEmptyDatabase(model);
   await prepareAuthorizationDatabase(db);
   return db;
 }
@@ -46,15 +36,13 @@ function viewerRequest() {
 }
 
 describe('hybrid role source: role catalogue cache miss and expiry (F-06)', () => {
-  let tmpDir;
   let db;
   let savedRoleSource;
 
   beforeEach(async () => {
     savedRoleSource = process.env.APP_USER_ROLE_SOURCE;
     resetSharedAuthorizationCache();
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hybrid-cache-'));
-    db = await createIsolatedDb(tmpDir);
+    db = await createIsolatedDb();
     process.env.APP_USER_ROLE_SOURCE = 'hybrid';
   });
 
@@ -64,7 +52,6 @@ describe('hybrid role source: role catalogue cache miss and expiry (F-06)', () =
     if (savedRoleSource === undefined) delete process.env.APP_USER_ROLE_SOURCE;
     else process.env.APP_USER_ROLE_SOURCE = savedRoleSource;
     if (db && typeof db.disconnect === 'function') await db.disconnect();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   test('keeps the token role mapped on the first request and again after the catalogue entry expires', async () => {

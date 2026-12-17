@@ -59,15 +59,15 @@ The app database is a permanent, required part of the application (user decision
     rows, purging only `CREATED`, `FAILED`, or `ROLLED_BACK`).
   - Supplier drawing files and their audit rows (user ids): kept with no time limit (repository owner, 2026-12-15), because
     preview and download read the app's copy. The database grows with every upload. **Operational bound (repository owner,
-    2026-12-17):** monitor host disk usage (alert at 80% used) and review this storage decision if `db.sqlite` reaches 1 GB.
+    2026-12-17):** monitor host disk usage (alert at 80% used) and review this storage decision if the database reaches 1 GB.
   - Operational retention purges run at the end of `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta
     sync or a failed sync changes none of them.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
 - **Where the database lives:** the self-hosted Docker stack, the production target since
-  [ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md), uses SQLite (`/home/node/data/db.sqlite`, mounted from `data/` on the
-  host). That file now holds the authorization store, so losing it locks every user out: it must be backed up
-  ([`docker.md`](../deployment/docker.md)). Local development also uses SQLite, tests use `:memory:`. The HANA HDI container belongs to the frozen BTP setup.
+  [ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md), uses PostgreSQL (volume `postgres-data`; SQLite until the server is
+  moved, see [`postgresql.md`](../deployment/postgresql.md)). It holds the authorization store, so losing it locks every user out: it must be backed up
+  ([`docker.md`](../deployment/docker.md)). Local development and tests also use PostgreSQL. The HANA HDI container belongs to the frozen BTP setup.
 
 ## Alternatives
 - **Authorization from live SAP PFCG data and XSUAA only, with no local store:** not chosen because it cannot express

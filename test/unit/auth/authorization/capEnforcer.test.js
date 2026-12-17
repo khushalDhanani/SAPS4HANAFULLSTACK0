@@ -218,7 +218,8 @@ describe('srv/auth/authorization/capEnforcer', () => {
 
   test('external principals require exactly one active identity mapping; SAP-session principals use their server identity', async () => {
     const readAlias = async (rows, identity) => {
-      const db = { kind: 'sqlite', run: jest.fn().mockResolvedValue(rows) };
+      const entity = 'saps4hana.authorization.PrincipalIdentityMap';
+      const db = { kind: 'postgres', model: { definitions: { [entity]: { name: entity } } }, run: jest.fn().mockResolvedValue(rows) };
       const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
       return readers.resolvePrincipalAlias(identity);
     };
@@ -235,7 +236,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
       { id: 'map-1', sapUsername: 'SAPUSER1', status: 'REVOKED' }
     ], externalIdentity)).resolves.toEqual({ principalId: null, denialReason: 'IDENTITY_NOT_MAPPED' });
 
-    const db = { kind: 'sqlite', run: jest.fn() };
+    const db = { kind: 'postgres', run: jest.fn() };
     const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
     await expect(readers.resolvePrincipalAlias({
       principalId: 'localuser1',
@@ -245,7 +246,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
   });
 
   test('reads the shared authorization cache stamp from the existing policy catalogue', async () => {
-    const db = { kind: 'sqlite', run: jest.fn().mockResolvedValue({ version: 'remote-stamp-1' }) };
+    const db = { kind: 'postgres', run: jest.fn().mockResolvedValue({ version: 'remote-stamp-1' }) };
     const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
     await expect(readers.readSharedAuthorizationVersion()).resolves.toBe('remote-stamp-1');
   });

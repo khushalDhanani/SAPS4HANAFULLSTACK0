@@ -5,7 +5,7 @@
  *   'btp'         – NODE_ENV=production on SAP BTP (XSUAA, Destination service). Frozen, kept for reference.
  *   'selfhosted'  – NODE_ENV=production with the CAP profile 'selfhosted' (CDS_ENV=selfhosted): the self-hosted
  *                   Docker production. Every production hardening stays on; only the BTP services are replaced
- *                   (SAP login + session cookie, local SAP connection settings, SQLite, roles from the app database).
+ *                   (SAP login + session cookie, local SAP connection settings, PostgreSQL, roles from the app database).
  *   'development' – any other NODE_ENV except 'test'.
  *   'test'        – NODE_ENV=test.
  * A check that hardens production keeps reading NODE_ENV === 'production' (true for btp and selfhosted). A check that

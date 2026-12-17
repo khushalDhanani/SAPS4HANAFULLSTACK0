@@ -33,7 +33,7 @@ RUN node -e 'require("fs").writeFileSync("/tmp/node-ca.pem", require("tls").root
     && rm -rf /var/lib/apt/lists/* /tmp/node-ca.pem
 
 # Self-hosted production (ADR-0005): NODE_ENV=production with the CAP profile 'selfhosted' (package.json cds.requires):
-# SAP login + session cookie, SQLite in /home/node/data, roles from the app database, every production check on.
+# SAP login + session cookie, PostgreSQL, roles from the app database, every production check on.
 # Development (mocked auth, dev token issuer) runs only from Dockerfile.dev / docker-compose.dev.yml.
 ENV NODE_ENV=production \
     CDS_ENV=selfhosted \
@@ -41,15 +41,13 @@ ENV NODE_ENV=production \
 
 # Create app directory with non-root ownership
 WORKDIR /home/node/app
-# The SQLite database lives in /home/node/data, a directory the standalone compose file mounts from the host (audit S-5).
-RUN chown -R node:node /home/node/app \
-    && mkdir -p /home/node/data && chown node:node /home/node/data
+RUN chown -R node:node /home/node/app
 
 # Drop root privileges for container security
 USER node
 
 # Copy package descriptors and install runtime dependencies
-COPY --chown=node:node package*.json ./
+COPY --chown=node:node package*.json .npmrc ./
 ARG PLATFORM=""
 ARG INSTALL_RFC_PREBUILD=false
 # Keep the default image's install-script policy. The opt-in RFC build follows
@@ -69,6 +67,8 @@ COPY --chown=node:node xs-security.json ./
 COPY --chown=node:node srv ./srv
 COPY --chown=node:node db ./db
 COPY --chown=node:node config ./config
+# One-time move of an existing server's SQLite database (docs/deployment/postgresql.md)
+COPY --chown=node:node tools/postgres/copy-from-sqlite.js ./tools/postgres/
 
 # Copy UI5 source webapp and optimized dist bundle from Stage 1
 COPY --chown=node:node app/fiori-app/package*.json ./app/fiori-app/

@@ -11,7 +11,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install root dependencies including dev tooling (@sap/cds-dk, cds-plugin-ui5)
-COPY package*.json ./
+COPY package*.json .npmrc ./
 RUN npm install
 
 # Copy UI5 dependencies and install

@@ -2,7 +2,7 @@
 
 /**
  * One-time seed of the authorization catalogue (Module, Role, Resource, Right, RightResource, RoleRight) for every
- * database kind (SQLite, HANA).
+ * database kind (PostgreSQL, HANA).
  *
  * The seed CSVs live in srv/authorization/seed/ (shipped with the CAP server module), NOT in db/data/: CAP turns db/data CSVs into HANA .hdbtabledata, and
  * HDI then owns those tables and resets them on every deployment, undoing grant/revoke/upsert changes made through
@@ -24,12 +24,12 @@ const SEED_RELATIVE_DIR = path.join('srv', 'authorization', 'seed');
 
 /** Insert order respects the associations (Module/Role/Resource before Right, Right before its links). */
 const CATALOGUE_SEEDS = Object.freeze([
-  { entity: `${NS}.Module`, tableName: 'saps4hana_authorization_Module', csvFile: 'saps4hana.authorization-Module.csv' },
-  { entity: `${NS}.Role`, tableName: 'saps4hana_authorization_Role', csvFile: 'saps4hana.authorization-Role.csv' },
-  { entity: `${NS}.Resource`, tableName: 'saps4hana_authorization_Resource', csvFile: 'saps4hana.authorization-Resource.csv' },
-  { entity: `${NS}.Right`, tableName: 'saps4hana_authorization_Right', csvFile: 'saps4hana.authorization-Right.csv' },
-  { entity: `${NS}.RightResource`, tableName: 'saps4hana_authorization_RightResource', csvFile: 'saps4hana.authorization-RightResource.csv' },
-  { entity: `${NS}.RoleRight`, tableName: 'saps4hana_authorization_RoleRight', csvFile: 'saps4hana.authorization-RoleRight.csv' }
+  { entity: `${NS}.Module`, csvFile: 'saps4hana.authorization-Module.csv' },
+  { entity: `${NS}.Role`, csvFile: 'saps4hana.authorization-Role.csv' },
+  { entity: `${NS}.Resource`, csvFile: 'saps4hana.authorization-Resource.csv' },
+  { entity: `${NS}.Right`, csvFile: 'saps4hana.authorization-Right.csv' },
+  { entity: `${NS}.RightResource`, csvFile: 'saps4hana.authorization-RightResource.csv' },
+  { entity: `${NS}.RoleRight`, csvFile: 'saps4hana.authorization-RoleRight.csv' }
 ].map(Object.freeze));
 
 /**

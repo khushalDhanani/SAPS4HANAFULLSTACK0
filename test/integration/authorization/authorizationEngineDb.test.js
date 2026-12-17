@@ -51,7 +51,7 @@ function makeDbReaders(db) {
   };
 }
 
-describe('Integration: authorization engine with seeded SQLite catalogue', () => {
+describe('Integration: authorization engine with seeded catalogue', () => {
   const createdPrincipals = [];
   const createdAuditIds = [];
   const createdRoleScopes = [];

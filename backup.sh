@@ -11,19 +11,17 @@ d=$(date +%F-%H%M)
 
 command -v age >/dev/null || { echo "age is not installed (apt install age)" >&2; exit 1; }
 [ -s "$recipients" ] || { echo "$recipients is missing or empty: put the backup public key (age1...) there" >&2; exit 1; }
-# data/ is the directory docker-compose.yml mounts into the container (audit S-5). sqlite3 would create and back up an
-# empty database if the file were missing, so stop instead.
-[ -f data/db.sqlite ] || { echo "data/db.sqlite not found: see docs/deployment/docker.md (Database directory)" >&2; exit 1; }
 
 mkdir -p backups
 # The plain copy lives only in this directory, next to the backups (not /tmp), and is removed on exit.
 tmp=$(mktemp -d "$PWD/backups/.tmp-XXXXXX")
 trap 'rm -rf -- "${tmp:?}"' EXIT
 
-# .backup is SQLite's online backup: consistent while the app writes (WAL mode).
-sqlite3 data/db.sqlite ".backup '$tmp/db.sqlite'"
-[ "$(sqlite3 "$tmp/db.sqlite" 'PRAGMA integrity_check')" = ok ] || { echo "backup copy failed the integrity check" >&2; exit 1; }
-age -R "$recipients" -o "backups/db-$d.sqlite.age" "$tmp/db.sqlite"
+# pg_dump takes a consistent snapshot while the app writes. cds_model is the schema record the app always creates.
+docker exec saps4hana-postgres pg_dump -U saps4hana -Fc saps4hana > "$tmp/db.dump"
+docker exec -i saps4hana-postgres pg_restore --list < "$tmp/db.dump" > "$tmp/contents"
+grep -q 'TABLE DATA public cds_model' "$tmp/contents" || { echo "the database dump does not contain the application's tables" >&2; exit 1; }
+age -R "$recipients" -o "backups/db-$d.dump.age" "$tmp/db.dump"
 tar czf - .env certs docker-compose.yml docker/proxy/Caddyfile | age -R "$recipients" -o "backups/config-$d.tgz.age"
 
 chmod 600 backups/*

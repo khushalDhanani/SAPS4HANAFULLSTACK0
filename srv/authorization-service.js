@@ -3,7 +3,6 @@
 const cds = require('@sap/cds');
 const { getSharedAuthorizationCache } = require('./auth/authorization/authorizationCache');
 const { recordAuditEvent } = require('./authorization/audit/authorizationAudit');
-const { ensureAuthorizationSqliteSchema } = require('./authorization/sqliteSchemaBootstrap');
 const {
   upsertRole,
   grantRoleRight,
@@ -34,27 +33,8 @@ const { runSyncCycle } = require('./authorization/sapSyncScheduler');
 module.exports = class AuthorizationServiceHandler extends cds.ApplicationService {
   async init() {
     this.cache = this.cache || getSharedAuthorizationCache();
-    this._ensureSchema = () => {
-      if (!this._schemaPromise) {
-        const db = this.db || cds.db;
-        this._schemaPromise = ensureAuthorizationSqliteSchema({ db }).catch((err) => {
-          this._schemaPromise = null;
-          throw err;
-        });
-      }
-      return this._schemaPromise;
-    };
 
     const deps = () => ({ db: this.db || cds.db, cache: this.cache, audit: recordAuditEvent });
-
-    this.before('*', async () => {
-      await this._ensureSchema();
-    });
-    if (typeof cds.once === 'function') {
-      cds.once('served', () => {
-        this._ensureSchema().catch(() => {});
-      });
-    }
 
     this.on('getRoleMatrix', () => getRoleMatrix(deps()));
     this.on('validateCurrentPolicy', () => validateCurrentPolicy(deps()));
@@ -90,13 +70,15 @@ module.exports = class AuthorizationServiceHandler extends cds.ApplicationServic
     const { requireAuthorizedCaller } = require('./authorization/role-rights/sodGuard');
     const caller = await requireAuthorizedCaller(req, { allowBusinessAdmin: false, resource: 'AuthorizationService.triggerSapSync', db: deps.db }, deps);
     const mode = req.data && req.data.mode ? String(req.data.mode) : 'auto';
-    return runSyncCycle({
+    const result = await runSyncCycle({
       db: deps.db,
       cache: deps.cache,
       mode,
       actor: (caller && caller.principalId) || (caller && caller.actor) || 'SecurityAdmin',
       respectBackoff: false
     });
+    // The administrator must not be told that a sync completed when none ran.
+    return result.skipped ? req.reject(409, result.message) : result;
   }
 
   async _reconcilePrincipalIdentity(req, deps = {}) {

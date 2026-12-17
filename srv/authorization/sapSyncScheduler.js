@@ -9,7 +9,8 @@
  *     userRoleAssignmentsEnforced(env) is true (role source 'database' or 'hybrid', e.g. local development).
  *   - Off when SAP_SYNC_ENABLED=false, SAP_SYNC_INTERVAL_SEC <= 0, or in test profiles; only CF instance 0 runs it.
  *   - Freshness (SapSyncState.lastSuccessAt) is reported by /health/dependencies as `sapSync`.
- *   - Non-overlapping execution guard prevents concurrent SAP pulls.
+ *   - One sync at a time: a guard in this process, and across instances a lease in SapSyncState that is renewed while
+ *     the sync runs. A manual sync needs the lease as well.
  *   - Respects durable exponential backoff (`SapSyncState.nextRetryAt`) during automatic ticks while
  *     allowing SecurityAdmin `triggerSapSync()` calls to execute immediately.
  */
@@ -26,7 +27,8 @@ const { isTestProfile } = require('../admin/LockNotifierConfig');
 const { SYNC_STATE_ID, seedConfiguredLocalUserRoles, syncAllSapUsersAndRoles } = require('./userRoleSync');
 
 const DEFAULT_SYNC_INTERVAL_SEC = 120;
-const LEASE_DURATION_MS = 5 * 60 * 1000;
+// Renewed every 20 s while a sync runs, so this is only how long a crashed instance keeps the others from syncing.
+const LEASE_DURATION_MS = 60 * 1000;
 const INSTANCE_OWNER = `${os.hostname()}:${process.pid}:${crypto.randomBytes(3).toString('hex')}`;
 
 let inFlight = null;
@@ -50,10 +52,10 @@ async function _readSyncState(db) {
   }
 }
 
-async function _tryAcquireLease(db, ownerId, nowDate = new Date()) {
+async function _tryAcquireLease(db, ownerId, nowDate, leaseMs) {
   if (!db || typeof db.tx !== 'function') return true;
   const nowIso = nowDate.toISOString();
-  const expiresIso = new Date(nowDate.getTime() + LEASE_DURATION_MS).toISOString();
+  const expiresIso = new Date(nowDate.getTime() + leaseMs).toISOString();
   try {
     return await db.tx({ user: cds.User.privileged }, async (tx) => {
       const existing = await tx.run(
@@ -70,22 +72,32 @@ async function _tryAcquireLease(db, ownerId, nowDate = new Date()) {
         );
         return true;
       }
-      const currentOwner = String(existing.claimOwner || '').trim();
-      const claimExpiresMs = existing.claimExpiresAt ? Date.parse(existing.claimExpiresAt) : 0;
-      if (currentOwner && currentOwner !== ownerId && Number.isFinite(claimExpiresMs) && claimExpiresMs > nowDate.getTime()) {
-        return false;
-      }
-      await tx.run(
+      // The condition is part of the update, so of two instances only one can take a free or expired lease.
+      const taken = await tx.run(
         cds.ql.UPDATE('saps4hana.authorization.SapSyncState')
           .set({ claimOwner: ownerId, claimExpiresAt: expiresIso, lastRunAt: nowIso })
-          .where({ id: SYNC_STATE_ID })
+          .where`id = ${SYNC_STATE_ID} and (claimOwner is null or claimOwner = '' or claimOwner = ${ownerId} or claimExpiresAt is null or claimExpiresAt <= ${nowIso})`
       );
-      return true;
+      return taken === 1;
     });
   } catch (err) {
     LOG.warn('Failed to acquire SAP sync lease; skipping cycle:', err?.message || err);
     return false;
   }
+}
+
+/** Extends the lease while the sync runs (SAP can take longer than one lease). Returns the function that stops it. */
+function _keepLease(db, ownerId, leaseMs) {
+  if (!db || typeof db.tx !== 'function') return () => {};
+  const timer = setInterval(() => {
+    db.tx({ user: cds.User.privileged }, (tx) => tx.run(
+      cds.ql.UPDATE('saps4hana.authorization.SapSyncState')
+        .set({ claimExpiresAt: new Date(Date.now() + leaseMs).toISOString() })
+        .where({ id: SYNC_STATE_ID, claimOwner: ownerId })
+    )).catch((err) => LOG.warn('Could not renew the SAP sync lease:', err?.message || err));
+  }, leaseMs / 3);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 async function runSyncCycle({
@@ -97,6 +109,7 @@ async function runSyncCycle({
   mode = 'auto',
   actor = 'SAP_SYNC',
   respectBackoff = true,
+  leaseMs = LEASE_DURATION_MS,
   now = new Date()
 } = {}) {
   if (inFlight) {
@@ -153,39 +166,44 @@ async function runSyncCycle({
           };
         }
       }
-      const acquired = await _tryAcquireLease(targetDb, INSTANCE_OWNER, refDate);
-      if (!acquired) {
-        return {
-          ok: true,
-          skipped: true,
-          mode: String(mode || 'auto'),
-          transport: 'none',
-          usersScanned: 0,
-          rolesGranted: 0,
-          rolesRevoked: 0,
-          scopesGranted: 0,
-          scopesRevoked: 0,
-          capabilitiesDerived: 0,
-          usersRevoked: 0,
-          sessionsEnded: 0,
-          durationMs: 0,
-          message: 'Another instance holds the active SAP sync lease'
-        };
-      }
+    }
+    const acquired = await _tryAcquireLease(targetDb, INSTANCE_OWNER, refDate, leaseMs);
+    if (!acquired) {
+      return {
+        ok: true,
+        skipped: true,
+        mode: String(mode || 'auto'),
+        transport: 'none',
+        usersScanned: 0,
+        rolesGranted: 0,
+        rolesRevoked: 0,
+        scopesGranted: 0,
+        scopesRevoked: 0,
+        capabilitiesDerived: 0,
+        usersRevoked: 0,
+        sessionsEnded: 0,
+        durationMs: 0,
+        message: 'Another SAP synchronization is running, or one was interrupted. Nothing was synchronized; try again in a minute.'
+      };
     }
 
-    await seedConfiguredLocalUserRoles({ db: targetDb, env, cache, now: refDate });
-    const activeReader = reader || new SapAuthorizationReader();
-    return syncAllSapUsersAndRoles({
-      db: targetDb,
-      reader: activeReader,
-      env,
-      cache,
-      sessionStore,
-      mode,
-      actor,
-      now: refDate
-    });
+    const stopRenewing = _keepLease(targetDb, INSTANCE_OWNER, leaseMs);
+    try {
+      await seedConfiguredLocalUserRoles({ db: targetDb, env, cache, now: refDate });
+      const activeReader = reader || new SapAuthorizationReader();
+      return await syncAllSapUsersAndRoles({
+        db: targetDb,
+        reader: activeReader,
+        env,
+        cache,
+        sessionStore,
+        mode,
+        actor,
+        now: refDate
+      });
+    } finally {
+      stopRenewing();
+    }
   })();
 
   try {

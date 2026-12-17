@@ -7,16 +7,23 @@ image=${1:?usage: smoke-selfhosted.sh <image>}
 name=smoke-selfhosted-$$
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: expected '$3', got '$2'"; fails=$((fails + 1)); fi; }
-cleanup() { docker rm -f "$name" "$name-dev" >/dev/null 2>&1; }
+cleanup() { docker rm -f "$name" "$name-dev" "$name-db" >/dev/null 2>&1; docker network rm "$name" >/dev/null 2>&1; }
 trap cleanup EXIT
 
-docker run -d --name "$name" --cap-drop ALL --security-opt no-new-privileges:true -p 127.0.0.1::4004 \
+docker network create "$name" >/dev/null
+db_password=smoke$RANDOM$RANDOM
+docker run -d --name "$name-db" --network "$name" --network-alias postgres --tmpfs /var/lib/postgresql \
+  -e POSTGRES_USER=saps4hana -e POSTGRES_DB=saps4hana -e POSTGRES_PASSWORD="$db_password" postgres:18 >/dev/null
+for _ in $(seq 1 60); do docker exec "$name-db" pg_isready -q -h 127.0.0.1 -U saps4hana && break; sleep 1; done
+
+docker run -d --name "$name" --network "$name" -e CDS_REQUIRES_DB_CREDENTIALS_PASSWORD="$db_password" --cap-drop ALL --security-opt no-new-privileges:true -p 127.0.0.1::4004 \
   -e S4_DESTINATION_URL=https://s4.example.invalid:443 -e S4_CLIENT=100 -e LOCK_POLL_INTERVAL_SEC=0 "$image" >/dev/null
 port=$(docker port "$name" 4004/tcp | head -1 | sed 's/.*://')
 base=http://127.0.0.1:$port
 for _ in $(seq 1 60); do curl -fs -o /dev/null "$base/health" && break; sleep 1; done
 
 check "health" "$(curl -s -o /dev/null -w '%{http_code}' "$base/health")" 200
+check "database ready, schema created" "$(curl -s -o /dev/null -w '%{http_code}' "$base/health/ready")" 200
 check "app page" "$(curl -s -o /dev/null -w '%{http_code}' "$base/fiori-app/webapp/index.html")" 200
 check "CSP header (report-only)" "$(curl -s -D - -o /dev/null "$base/fiori-app/webapp/index.html" | grep -ci '^content-security-policy-report-only:')" 1
 check "API refuses anonymous" "$(curl -s -o /dev/null -w '%{http_code}' "$base/odata/v4/purchase-order/")" 401

@@ -144,7 +144,8 @@ async function claimPendingEvents(workerId, { limit = 100, leaseMs = 60000, nowI
             username: c.username,
             milestone: c.milestone,
             cycleDate: c.cycleDate,
-            status: c.status
+            status: c.status,
+            claimOwner: c.claimOwner // taking over an expired claim keeps 'processing': only the owner changes
           })
       );
 

@@ -6,11 +6,9 @@
  * (srv/auth/sapRoleMapper.js scope.byRole -> session -> user attr RoleScope) and applied by capEnforcer.
  */
 
-const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const cds = require('@sap/cds');
-const sqliteService = require('@cap-js/sqlite');
+const { connectEmptyDatabase } = require('../../../support/database');
 const { authorizeCapRequest, prepareAuthorizationDatabase } = require('../../../../srv/auth/authorization/capEnforcer');
 const { getDbScope } = require('../../../../srv/auth/dbScopeContext');
 const { plantScope, warehouseScope } = require('../../../../srv/auth/scope');
@@ -19,22 +17,14 @@ const { resetSharedAuthorizationCache, getSharedAuthorizationCache } = require('
 
 const ROOT = path.resolve(__dirname, '../../../..');
 
-async function createIsolatedDb(tmpDir) {
+async function createIsolatedDb() {
   const model = cds.linked(
     await cds.load([
       path.join(ROOT, 'db/auth/authorization-schema.cds'),
       path.join(ROOT, 'srv/authorization-service.cds')
     ])
   );
-  const db = await cds.connect.to({
-    kind: 'sqlite',
-    impl: sqliteService,
-    model,
-    credentials: { url: path.join(tmpDir, 'per-role-scope.sqlite') }
-  });
-  for (const ddl of cds.compile(model).to.sql({ dialect: 'sqlite' })) {
-    await db.run(ddl);
-  }
+  const db = await connectEmptyDatabase(model);
   await prepareAuthorizationDatabase(db);
   return db;
 }
@@ -61,22 +51,19 @@ const userOf = (session, roles = ['SalesManager', 'WarehouseClerk']) => new cds.
 const readReq = (user, entity) => ({ event: 'READ', target: { name: entity }, user, data: {} });
 
 describe('per-role plant / warehouse scope (mapped mode)', () => {
-  let tmpDir;
   let db;
   let cache;
 
   beforeEach(async () => {
     resetSharedAuthorizationCache();
     process.env.APP_USER_ROLE_SOURCE = 'mapped';
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'per-role-scope-'));
-    db = await createIsolatedDb(tmpDir);
+    db = await createIsolatedDb();
     cache = getSharedAuthorizationCache();
   });
 
   afterEach(async () => {
     delete process.env.APP_USER_ROLE_SOURCE;
     if (db && typeof db.disconnect === 'function') await db.disconnect();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   test('the session exposes the per-role scope next to the union attributes', () => {

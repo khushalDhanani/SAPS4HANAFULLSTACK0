@@ -8,8 +8,11 @@ describe('Supplier Drawing Plant-Scope & Review', () => {
   let service;
   let mockDrawingRow;
 
+  afterAll(() => cds.db.disconnect());
+
   beforeAll(async () => {
-    await cds.deploy(path.resolve(__dirname, '../../../db')).to('sqlite::memory:');
+    const db = await cds.connect.to('db');
+    db.model = cds.compile.for.nodejs(await cds.load(path.resolve(__dirname, '../../../db')));
 
     jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter', () => {
       return class MockMaintenanceOrderAdapter {

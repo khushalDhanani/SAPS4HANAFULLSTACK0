@@ -7,10 +7,10 @@ const { spawnSync } = require('child_process');
 describe('Docker Configuration Integrity', () => {
   const rootDir = path.resolve(__dirname, '../../..');
 
-  test('package.json has @cap-js/sqlite in dependencies for standalone container runtime', () => {
+  test('package.json ships the PostgreSQL adapter and no SQLite one', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-    expect(pkg.dependencies['@cap-js/sqlite']).toBeDefined();
-    expect(pkg.devDependencies['@cap-js/sqlite']).toBeUndefined();
+    expect(pkg.dependencies['@cap-js/postgres']).toBeDefined();
+    expect({ ...pkg.dependencies, ...pkg.devDependencies }['@cap-js/sqlite']).toBeUndefined();
   });
 
   test('docker-compose.yml always runs self-hosted production; .env cannot switch it (audit F-07, ADR-0005)', () => {
@@ -64,18 +64,14 @@ describe('Docker Configuration Integrity', () => {
     expect(composeContent).toContain('./certs:/run/certs:ro');
   });
 
-  test('docker-compose.yml mounts a database directory, not the single db.sqlite file (audit S-5)', () => {
-    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    const backend = compose.split(/^ {2}proxy:/m)[0];
-    // SQLite runs in WAL mode: a single-file mount leaves db.sqlite-wal and db.sqlite-shm inside the container.
-    expect(backend).not.toMatch(/-\s*\.\/db\.sqlite\b/);
-    const mount = backend.match(/^\s*-\s*\.\/data:(\/home\/node\/data)\s*$/m);
-    expect(mount).not.toBeNull();
-    const url = backend.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m);
-    expect(url).not.toBeNull();
-    expect(path.posix.dirname(url[1])).toBe(mount[1]);
-    expect(fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8')).toMatch(/^\/data\/$/m);
-    expect(fs.readFileSync(path.join(rootDir, '.dockerignore'), 'utf8')).toMatch(/^data$/m);
+  test('docker-compose.yml keeps the database in a volume, needs its password from .env, and starts the backend after it', () => {
+    const { services, volumes } = require('yaml').parse(fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8'));
+    expect(services.postgres.volumes).toEqual(['postgres-data:/var/lib/postgresql']);
+    expect(volumes).toHaveProperty('postgres-data');
+    expect(services.backend.depends_on.postgres).toEqual({ condition: 'service_healthy' });
+    for (const [service, variable] of [['postgres', 'POSTGRES_PASSWORD'], ['backend', 'CDS_REQUIRES_DB_CREDENTIALS_PASSWORD']]) {
+      expect(services[service].environment).toContain(`${variable}=\${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}`);
+    }
   });
 
   test('docker stop lets running requests finish: cds serve handles SIGTERM, compose waits longer than CAP', () => {
@@ -105,48 +101,33 @@ describe('Docker Configuration Integrity', () => {
     expect(fs.readFileSync(script, 'utf8')).toMatch(/S4_DESTINATION_URL=https:\/\/s4\.example\.invalid/);
   });
 
-  test('the selfhosted profile keeps its database in the mounted directory', () => {
-    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    const url = compose.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m)[1];
-    const probe = "const e = require('@sap/cds').env.requires; console.log(JSON.stringify({ kind: e.db.kind, url: e.db.credentials.url, auth: e.auth.kind }))";
-    const env = { ...process.env, NODE_ENV: 'production', CDS_ENV: 'selfhosted' };
-    delete env.CDS_REQUIRES_DB_CREDENTIALS_URL;
-    const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env });
-    expect(run.status).toBe(0);
-    expect(JSON.parse(run.stdout.trim().split('\n').pop())).toEqual({ kind: 'sqlite', url, auth: 'custom' });
+  test.each(['Dockerfile', 'Dockerfile.dev', 'docker/cap/Dockerfile'])('%s installs with the npm settings the lockfile was made with', (file) => {
+    // without legacy-peer-deps, npm ci refuses the lockfile
+    expect(fs.readFileSync(path.join(rootDir, '.npmrc'), 'utf8')).toMatch(/^legacy-peer-deps=true$/m);
+    expect(fs.readFileSync(path.join(rootDir, file), 'utf8')).toMatch(/^COPY .*package.*\.json \.npmrc \.\/$/m);
   });
 
-  test('the development profile of CAP takes its database file from that environment variable', () => {
-    const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    const url = compose.match(/^\s*-\s*CDS_REQUIRES_DB_CREDENTIALS_URL=(\S+)\s*$/m)[1];
-    const probe = "const e = require('@sap/cds').env.requires.db; console.log(JSON.stringify({ kind: e.kind, url: e.credentials.url }))";
-    const run = spawnSync(process.execPath, ['-e', probe], {
-      cwd: rootDir, encoding: 'utf8',
-      env: { ...process.env, NODE_ENV: 'development', CDS_REQUIRES_DB_CREDENTIALS_URL: url }
-    });
-    expect(run.status).toBe(0);
-    expect(JSON.parse(run.stdout.trim().split('\n').pop())).toEqual({ kind: 'sqlite', url });
-  });
-
-  test('the image creates the data directory for the unprivileged user; backup.sh reads the database from it (audit S-5)', () => {
-    const dockerfile = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
-    expect(dockerfile).toContain('mkdir -p /home/node/data && chown node:node /home/node/data');
-    expect(dockerfile.indexOf('/home/node/data')).toBeLessThan(dockerfile.indexOf('USER node'));
-    const backup = fs.readFileSync(path.join(rootDir, 'backup.sh'), 'utf8');
-    expect(backup).toContain('sqlite3 data/db.sqlite ".backup');
-    expect(backup).toMatch(/\[ -f data\/db\.sqlite \] \|\|/);
-    expect(backup).not.toMatch(/sqlite3 db\.sqlite/);
-    expect(backup.indexOf('[ -f data/db.sqlite ]')).toBeLessThan(backup.indexOf('sqlite3 data/db.sqlite'));
+  test('every profile uses PostgreSQL, except frozen BTP production on HANA', () => {
+    const probe = "const e = require('@sap/cds').env.requires; console.log(JSON.stringify([e.db.kind, e.db.credentials?.host]))";
+    const db = (NODE_ENV, CDS_ENV) => {
+      const env = { ...process.env, NODE_ENV, CDS_ENV };
+      delete env.CDS_REQUIRES_DB_CREDENTIALS_HOST;
+      return JSON.parse(spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env }).stdout.trim().split('\n').pop());
+    };
+    expect(db('production', '')[0]).toBe('hana');
+    expect(db('production', 'selfhosted')).toEqual(['postgres', 'postgres']);
+    expect(db('development', '')).toEqual(['postgres', '127.0.0.1']);
+    expect(db('test', '')).toEqual(['postgres', '127.0.0.1']);
   });
 
   test('backup.sh writes only age-encrypted files: the .env and the TLS key never land in backups/ in clear', () => {
     const backup = fs.readFileSync(path.join(rootDir, 'backup.sh'), 'utf8');
-    expect(backup).toMatch(/age -R "\$recipients" -o "backups\/db-\$d\.sqlite\.age"/);
+    expect(backup).toMatch(/age -R "\$recipients" -o "backups\/db-\$d\.dump\.age"/);
     expect(backup).toMatch(/tar czf - \.env certs .*\| age -R "\$recipients" -o "backups\/config-\$d\.tgz\.age"/);
     expect(backup).not.toMatch(/tar czf backups\//); // the old plain archive
-    expect(backup).not.toMatch(/-o "?backups\/[^"]*\.sqlite"/); // no plain database copy in backups/
+    expect(backup).not.toMatch(/-o "?backups\/[^"]*\.dump"/); // no plain database copy in backups/
     expect(backup).toMatch(/^umask 077$/m);
-    expect(backup).toContain('PRAGMA integrity_check');
+    expect(backup.indexOf('pg_restore --list')).toBeLessThan(backup.indexOf('age -R "$recipients" -o "backups/db-')); // checked before it is kept
   });
 
   test('docker-compose.yml publishes the plain-HTTP services on loopback only and the TLS proxy alone on the network', () => {
@@ -154,6 +135,7 @@ describe('Docker Configuration Integrity', () => {
     const published = compose.split('\n').filter((line) => /^\s*- "[^"]*:\d+"\s*$/.test(line)).map((line) => line.trim());
     expect(published).toEqual([
       '- "127.0.0.1:${PORT:-4004}:4004"',
+      '- "127.0.0.1:${POSTGRES_HOST_PORT:-5434}:5432"',
       '- "${HTTPS_PORT:-443}:443"'
     ]);
     expect(compose).toMatch(/proxy:[\s\S]*profiles:\s*\n\s*- tls/);

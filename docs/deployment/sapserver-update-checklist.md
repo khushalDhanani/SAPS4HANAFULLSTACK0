@@ -11,6 +11,9 @@ Every step on the server needs the owner's go. Steps marked READ change nothing.
 | Mode | `NODE_ENV=development` in `.env` | always `NODE_ENV=production`, `CDS_ENV=selfhosted` (ADR-0005); `.env` cannot change it |
 | New tables | | `TransactionAttempt`, `SupplierDrawing`, `SupplierDrawingAudit`: created at start, existing tables are not changed |
 
+**This checklist is for the SQLite version (`v1-RoleRightFix`).** To deploy a version that contains the PostgreSQL change, use
+sections 1 to 3 and 5 here, and replace sections 4 and 6 with [`postgresql.md`](postgresql.md), "Moving an existing server from SQLite".
+
 ## 1. Before the day
 
 - [ ] CI is green on the exact commit to deploy. Write the commit here: `________`

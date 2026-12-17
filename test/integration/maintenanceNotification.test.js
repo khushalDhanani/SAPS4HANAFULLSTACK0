@@ -185,8 +185,8 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         const p2 = srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
             .send('createNotification', { requestKey: 'req-conc-2', notificationType: 'M1', description: 'Concurrent 2' });
 
-        // Wait a tick for p1 to persist PENDING, then fire duplicate req-conc-1
-        await new Promise((r) => setTimeout(r, 20));
+        // p1 calls SAP only after PENDING is stored: then fire duplicate req-conc-1
+        while (!mockCreate.mock.calls.some(([d]) => d.requestKey === 'req-conc-1')) await new Promise((r) => setTimeout(r, 5));
         await expect(
             srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
                 .send('createNotification', { requestKey: 'req-conc-1', notificationType: 'M1', description: 'Concurrent 1' })

@@ -20,7 +20,6 @@ const path = require('path');
 const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
 const loginPerfDiagnostics = require('../../common/loginPerfDiagnostics');
-const { ensureAuthorizationSqliteSchema } = require('../../authorization/sqliteSchemaBootstrap');
 const { ensureAuthorizationCatalogueSeeded } = require('../../authorization/catalogueSeed');
 const {
   seedConfiguredLocalUserRoles,
@@ -191,7 +190,6 @@ function _dimensionFieldSet(serviceName, dim) {
 
 const READ_ENTITY_EVENTS = new Set(['READ']);
 
-const bootstrapPromisesByDb = new WeakMap();
 const seedPromisesByDb = new WeakMap();
 const localUserSeedPromisesByDb = new WeakMap();
 let fallbackAuthDefsPromise = null;
@@ -233,24 +231,6 @@ async function _resolveAuthEntity(db, shortEntityName) {
     throw new Error(`Authorization entity definition missing: ${fullName}`);
   }
   return fallbackDefs[fullName];
-}
-
-async function _ensureSqliteBootstrap(db) {
-  if (!db || db.kind !== 'sqlite') return;
-  let promise = bootstrapPromisesByDb.get(db);
-  if (!promise) {
-    promise = _runDetachedRead(db, (runner) =>
-      ensureAuthorizationSqliteSchema({
-        db: { kind: db.kind, model: db.model, run: (...args) => runner.run(...args) },
-        rootDir: ROOT_DIR
-      })
-    ).catch((err) => {
-      bootstrapPromisesByDb.delete(db);
-      throw err;
-    });
-    bootstrapPromisesByDb.set(db, promise);
-  }
-  await promise;
 }
 
 function _addScopeValues(set, raw) {
@@ -428,11 +408,10 @@ async function _ensureLocalUsersSeeded(db) {
 }
 
 /**
- * Prepares the authorization database at server start (SQLite additive schema, one-time catalogue seed, and
- * initial local configured UserRole seed when DB roles are enforced). Memoized; on failure the next request retries.
+ * Prepares the authorization database at server start (one-time catalogue seed, and initial
+ * local configured UserRole seed when DB roles are enforced). Memoized; on failure the next request retries.
  */
 async function prepareAuthorizationDatabase(db = cds.db) {
-  await _ensureSqliteBootstrap(db);
   await _ensureCatalogueSeed(db);
   if (userRoleAssignmentsEnforced()) {
     await _ensureLocalUsersSeeded(db);
@@ -447,7 +426,7 @@ function _hasCqnModelEntity(db, shortEntityName) {
 
 function _runDetachedRead(db, fn) {
   if (db && typeof db.tx === 'function') {
-    // Run authorization catalog reads in a short-lived detached transaction so CAP/SQLite
+    // Run authorization catalog reads in a short-lived detached transaction so CAP
     // does not hold an outer connection across downstream handlers (e.g. LockNotifier inTx).
     return db.tx({ user: cds.User.privileged }, fn);
   }
@@ -456,14 +435,9 @@ function _runDetachedRead(db, fn) {
 
 function _buildDbReaders(db, cache) {
   const { SELECT } = cds.ql;
-  const useSqliteFallback = (shortEntityName) => db.kind === 'sqlite' && !_hasCqnModelEntity(db, shortEntityName);
 
   return {
     readActiveDbRoles: async () => {
-      if (useSqliteFallback('Role')) {
-        const rows = await _runDetachedRead(db, (runner) => runner.run('SELECT code FROM saps4hana_authorization_Role'));
-        return (rows || []).map((r) => r.code).filter(Boolean);
-      }
       const entity = await _resolveAuthEntity(db, 'Role');
       const rows = await _runDetachedRead(db, (runner) => runner.run(SELECT.from(entity).columns('code')));
       return (rows || []).map((r) => r.code).filter(Boolean);
@@ -480,21 +454,6 @@ function _buildDbReaders(db, cache) {
       if (roleList.length === 0 || !resource) return [];
       const cacheKey = `${operation}:${resource}:${roleList.join(',')}`;
       return cache.getOrSet('right-grants', '__catalog__', cacheKey, async () => {
-        if (useSqliteFallback('RoleRight') || useSqliteFallback('RightResource')) {
-          const placeholders = roleList.map(() => '?').join(', ');
-          const rows = await _runDetachedRead(db, (runner) =>
-            runner.run(
-              `SELECT rr.role_code AS roleCode, rr.right_code AS rightCode, rres.resource_code AS resourceCode ` +
-              `FROM saps4hana_authorization_RoleRight rr ` +
-              `JOIN saps4hana_authorization_RightResource rres ON rres.right_code = rr.right_code ` +
-              `JOIN saps4hana_authorization_Right r ON r.code = rr.right_code ` +
-              `WHERE rr.role_code IN (${placeholders}) AND rres.resource_code = ? AND r.operation = ?`,
-              [...roleList, resource, operation]
-            )
-          );
-          return rows || [];
-        }
-
         const [roleRightEntity, rightResourceEntity] = await Promise.all([
           _resolveAuthEntity(db, 'RoleRight'),
           _resolveAuthEntity(db, 'RightResource')
@@ -531,15 +490,6 @@ function _buildDbReaders(db, cache) {
       const roleList = [...new Set((roles || []).map((r) => String(r || '').trim()).filter(Boolean))].sort();
       if (roleList.length === 0) return [];
       const raw = await cache.getOrSet('role-scopes', '__catalog__', roleList.join(','), async () => {
-        if (useSqliteFallback('RoleScope')) {
-          const placeholders = roleList.map(() => '?').join(', ');
-          return _runDetachedRead(db, (runner) =>
-            runner.run(
-              `SELECT role_code, dimension, code, source, status, validFrom, validTo, revokedBy FROM saps4hana_authorization_RoleScope WHERE role_code IN (${placeholders})`,
-              roleList
-            )
-          );
-        }
         const entity = await _resolveAuthEntity(db, 'RoleScope');
         return _runDetachedRead(db, (runner) =>
           runner.run(
@@ -557,14 +507,6 @@ function _buildDbReaders(db, cache) {
       if (!cleanId) return [];
       const upperId = cleanId.toUpperCase();
       const raw = await cache.getOrSet('user-scopes', upperId, 'all', async () => {
-        if (useSqliteFallback('UserScope')) {
-          return _runDetachedRead(db, (runner) =>
-            runner.run(
-              'SELECT role_code, dimension, code, source, status, validFrom, validTo, revokedBy FROM saps4hana_authorization_UserScope WHERE UPPER(principalId) = ?',
-              [upperId]
-            )
-          );
-        }
         const entity = await _resolveAuthEntity(db, 'UserScope');
         const rows = await _runDetachedRead(db, (runner) =>
           runner.run(
@@ -595,21 +537,14 @@ function _buildDbReaders(db, cache) {
         if (identity.principalSource === 'attr.local_principal_id') {
           return { principalId: subject.toUpperCase(), denialReason: null };
         }
-        if (!_hasCqnModelEntity(db, 'PrincipalIdentityMap') && db.kind !== 'sqlite') {
+        if (!_hasCqnModelEntity(db, 'PrincipalIdentityMap')) {
           throw new Error('PrincipalIdentityMap is unavailable for external identity resolution');
         }
         let rows;
-        if (useSqliteFallback('PrincipalIdentityMap')) {
-          rows = await _runDetachedRead(db, (runner) => runner.run(
-            'SELECT id, sapUsername, status FROM saps4hana_authorization_PrincipalIdentityMap WHERE externalSubject = ?',
-            [subject]
-          ));
-        } else {
-          const entity = await _resolveAuthEntity(db, 'PrincipalIdentityMap');
-          rows = await _runDetachedRead(db, (runner) =>
-            runner.run(SELECT.from(entity).columns('id', 'sapUsername', 'status').where({ externalSubject: subject }))
-          );
-        }
+        const entity = await _resolveAuthEntity(db, 'PrincipalIdentityMap');
+        rows = await _runDetachedRead(db, (runner) =>
+          runner.run(SELECT.from(entity).columns('id', 'sapUsername', 'status').where({ externalSubject: subject }))
+        );
         const activeRows = (rows || []).filter((row) => String(row.status || '').toUpperCase() === 'ACTIVE');
         if (activeRows.length > 1) return { principalId: null, denialReason: 'IDENTITY_AMBIGUOUS' };
         if (activeRows.length !== 1) return { principalId: null, denialReason: 'IDENTITY_NOT_MAPPED' };
