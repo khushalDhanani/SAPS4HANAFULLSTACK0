@@ -16,7 +16,7 @@
 | Critical | 0 | 0 | 0 |
 | High | 8 | 3 | 5 |
 | Medium | 12 | 0 | 12 |
-| Low | 6 | 1 | 5 |
+| Low | 6 | 0 | 6 |
 | CI tests (T1) | 1 | 0 | 1 |
 | Unproven points (N1-N6) | 6 | 4 | 2 |
 
@@ -59,7 +59,7 @@
 | L3 | `ARCHITECTURE.md` §7 | No decision on which SAP data may go to an AI provider. **Reviewer (1)** | A setting decides data protection | Owner decision (`ARCHITECTURE.md` §7 updated: `AI_SAP_MASK_PII=true` default, PII/credentials redacted, summary fields only) | fixed | current |
 | L4 | Stage reports in `egm-reviews/` | A client number and some document numbers remain after redaction. **Reviewer (1)** | Unsafe to share as "clean" | Redact them (redacted `<SAP_CLIENT>` in `zquaran-fiori-implementation-plan/intermediate_zoom_out_report.md` and sample order/partner/material/ZIN numbers in `sap-inquiry-service-extension-spec/implementation_readiness_report.md`) | fixed | current |
 | L5 | `goldfish_review_report.md`, LTAP row | Shows the missing year filter as open; the owner decided to leave it, as in the SAP report. **Reviewer (3)** | Someone may "fix" it | Mark as accepted risk (marked `accepted risk (year parity)` in `goldfish_review_report.md` lines 31 & 58) | fixed | current |
-| L6 | Old plans and stage reports | Finished or superseded plans still look active. **Reviewer (1)** | Extra reading, confusion | Archive them; this file stays | open | |
+| L6 | Old plans and stage reports | Finished or superseded plans still look active. **Reviewer (1)** | Extra reading, confusion | Archive them; this file stays (moved `phase1-db-authority-migration-readiness.md` to `docs/archive/` with superseded banner; `sap-only-persistence-migration.md` & `egm-reviews/README.md` carry historical/superseded banners) | fixed | current |
 
 ## CI tests
 

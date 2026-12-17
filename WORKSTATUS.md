@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM L6 archive superseded plans (`2026-12-17 10:48 IST`) — PASS:** Moved superseded `docs/audits/phase1-db-authority-migration-readiness.md` to `docs/archive/phase1-db-authority-migration-readiness.md` with a superseded banner pointing to `ADR-0005` / `sign-in-and-roles.md`, and marked `L6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Low: 0 open / 6 closed`, `Medium: 0 open / 12 closed`).
 - **EGM Step 4 policy & retention (`M1`, `M3`, `M11`, `L3`, `2026-12-17 10:45 IST`) — PASS:** Owner confirmed all 4 decisions: implemented 1-year purge at full sync for `UserLockNotification`, `UserPasswordNotification`, and finalized `NotificationAudit` in `srv/authorization/userRoleSync.js` + `ADR-0002` + `userRoleSync.test.js` (`M1`); documented 80% disk alert + 1 GB `db.sqlite` review threshold in `ADR-0002` (`M3`); documented AI PII masking policy (`AI_SAP_MASK_PII=true`, `redactExternalText`, summary fields only) in `ARCHITECTURE.md` §7 (`L3`); amended `AGENTS.md` to align with `ADR-0005` (self-hosted `.env` primary, BTP frozen) and marked `ADR-0008` Accepted (`M11`). Marked `M1`, `M3`, `M11`, `L3` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 0 open / 12 closed`, `Low: 1 open / 5 closed`).
 - **EGM Step 4 cleanup (`M10`, `L4`, `L5`, `2026-12-17 10:40 IST`) — PASS:** Redacted remaining SAP client (`<SAP_CLIENT>`) and sample doc/partner/material numbers in `egm-reviews/` (`L4`), marked `LTAP` year parity as `accepted risk` (`L5`), and updated `egm-reviews/goldfish_review_report.md` counts, `Doc 3 #9` (`b4d0c87d`), `:145` line ref, and consolidated tracker link (`M10`); marked `M10`, `L4`, `L5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 3 open / 9 closed`, `Low: 2 open / 4 closed`).
 - **EGM Step 4 docs (`M2`, `M7`, `L1`, `L2`, `2026-12-17 10:36 IST`) — PASS:** Documented `SupplierDrawing` (+ all 5 `TransactionAttempt`/`NotificationAudit` create flows) in `docs/architecture/ARCHITECTURE.md` §3–4 (`M2`), listed `allowSystemCredentials: true` exceptions (`TJ02T`/`TJ30T`, `T399X`, `TQ80`/`AUTHORITY_CHECK`, `health.js`) in §6.1 (`M7`), clarified `LOCAL_AUTH_SECRET` is optional in `ADR-0005` (`L1`), and corrected `ARCHITECTURE.md` §4 + `ADR-0002` to state `srv/auth-service.js` reads `SapUserDirectory` and `UserRole` (`L2`). Marked `M2`, `M7`, `L1`, `L2` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 4 open / 8 closed`, `Low: 4 open / 2 closed`).
@@ -352,6 +353,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:48 IST — EGM L6: Archive superseded plan — PASS
+
+- **REQUEST / SCOPE:** Fix EGM Step 4 finding `L6` (archive finished/superseded plans). Docs-only, no SAP calls.
+- **CHANGED:**
+  - `docs/archive/phase1-db-authority-migration-readiness.md` (moved from `docs/audits/`): added superseded banner pointing to `ADR-0005` and `sign-in-and-roles.md`.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `L6` as `fixed` (`Low: 0 open / 6 closed`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js` (docs-only change).
+- **EXECUTED:** `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), `git diff --check` (clean).
 
 ### 2026-12-17 10:45 IST — EGM Step 4 policy & retention (`M1`, `M3`, `M11`, `L3`) — PASS
 

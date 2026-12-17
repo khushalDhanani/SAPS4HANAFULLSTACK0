@@ -1,3 +1,5 @@
+> **Archived / Superseded (2026-12-17):** Historical 2026-12-09 readiness snapshot. Production now runs `APP_USER_ROLE_SOURCE=database` in `selfhosted` mode ([ADR-0005](../decisions/ADR-0005-self-hosted-production-btp-frozen.md), [sign-in-and-roles.md](../architecture/sign-in-and-roles.md)).
+
 # Phase 1 — Database authority migration readiness
 
 **Review date:** 2026-12-09  
