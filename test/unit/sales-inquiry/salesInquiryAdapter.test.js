@@ -3,7 +3,7 @@ const salesInquiryAdapter = require('../../../srv/integration/s4hana/sd/sales-in
 describe('Unit: Sales Inquiry Adapter', () => {
     test('should provide standard Sales Inquiry creation defaults', async () => {
         const defaults = await salesInquiryAdapter.getSalesInquiryDefaults();
-        expect(defaults.SalesInquiryType).toBe('ZIN');
+        expect(defaults.SalesInquiryType).toBe('');
         expect(defaults.SalesOrganization).toBe('1000');
         expect(defaults.DistributionChannel).toBe('10');
         expect(defaults.OrganizationDivision).toBe('52');

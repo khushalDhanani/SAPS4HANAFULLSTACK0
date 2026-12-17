@@ -299,12 +299,12 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     action triggerSapSync(mode: String) returns SapSyncResult;
     @(requires: 'SecurityAdmin')
     action reconcilePrincipalIdentity(
-        origin          : String,
-        externalSubject : String,
-        sapUsername     : String,
-        verifiedEmail   : String,
-        sapSystemId     : String,
-        sapClient       : String,
+        origin          : String(80),
+        externalSubject : String(255),
+        sapUsername     : String(80),
+        verifiedEmail   : String(255),
+        sapSystemId     : String(20),
+        sapClient       : String(10),
         notes           : String
     ) returns PrincipalIdentityMaps;
     @(requires: 'SecurityAdmin')

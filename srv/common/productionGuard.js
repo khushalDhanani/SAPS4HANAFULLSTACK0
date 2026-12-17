@@ -8,15 +8,18 @@
  *
  * Checked flags:
  *   ENABLE_DEV_TOKEN_ISSUER  – local JWT issuer, must be absent / 'false' in prod
- *   LOCAL_AUTH_SECRET        – JWT signing secret for local dev, must be absent in prod
+ *   LOCAL_AUTH_SECRET        – must be absent on BTP; required and strength-checked in self-hosted production, where
+ *                              it keys the server-side SAP sessions (srv/auth/sapSessionStore.js)
  *   WM_ALLOW_MISMATCHED_TR   – sandbox-only WM override (also checked in wmMismatchOverrideGuard)
  *   S4_ALLOW_INSECURE_HTTP   – lets a non-production profile send SAP passwords over plain http (see assertS4ConnectionConfig)
+ *   APP_USER_ROLE_SOURCE, CAP_SCOPE_ROW_MODE – self-hosted only: a value that weakens roles or plant limits
  *   auth.kind                – mocked/dummy/basic authentication (dev profile) must not reach production
  */
 
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { runtimeMode, isBtp } = require('./runtimeMode');
 
 const MIN_LOCAL_AUTH_SECRET_BYTES = 32;
 // Files in Git whose values everybody with the repository knows.
@@ -67,7 +70,7 @@ function assertDevFlagsOff(env = process.env, auth) {
     );
   }
 
-  if (env.LOCAL_AUTH_SECRET && env.LOCAL_AUTH_SECRET.trim() !== '') {
+  if (isBtp(env) && env.LOCAL_AUTH_SECRET && env.LOCAL_AUTH_SECRET.trim() !== '') {
     violations.push(
       'LOCAL_AUTH_SECRET must not be set in production. ' +
       'It is a local dev JWT signing secret. Use XSUAA service bindings in deployed environments.'
@@ -81,19 +84,19 @@ function assertDevFlagsOff(env = process.env, auth) {
     );
   }
 
-  if (String(env.WM_ALLOW_MISMATCHED_TR || '').trim().toLowerCase() === 'true') {
-    violations.push(
-      'WM_ALLOW_MISMATCHED_TR=true is not allowed in production. ' +
-      'This flag is for sandbox testing only.'
-    );
+  if (runtimeMode(env) === 'selfhosted') {
+    // Left over from a migration or a test, these would silently weaken access control (ADR-0007; EGM finding M8).
+    for (const [name, required] of [['APP_USER_ROLE_SOURCE', 'database'], ['CAP_SCOPE_ROW_MODE', 'enforce']]) {
+      const value = String(env[name] || '').trim().toLowerCase();
+      if (value && value !== required) violations.push(`${name} must be '${required}' or unset in self-hosted production.`);
+    }
   }
 
   if (violations.length > 0) {
-    // The standalone Docker stack (no BTP) keeps these two settings in its .env and runs under NODE_ENV=development;
-    // docker-compose.yml defaults to production, so a .env without that line lands here.
+    // Self-hosted production (no BTP) runs NODE_ENV=production with CDS_ENV=selfhosted (srv/common/runtimeMode.js).
     const standaloneHint = violations.some((v) => v.startsWith('ENABLE_DEV_TOKEN_ISSUER') || v.startsWith('LOCAL_AUTH_SECRET'))
-      ? '\nOn the standalone Docker stack (no BTP) set NODE_ENV=development in .env instead (docs/deployment/docker.md, ' +
-        '"Standalone stack"). Production needs the BTP service bindings.'
+      ? '\nSelf-hosted Docker without BTP: set CDS_ENV=selfhosted (with NODE_ENV=production) and remove ' +
+        'ENABLE_DEV_TOKEN_ISSUER; the SAP login needs no dev token issuer there.'
       : '';
     throw new ProductionGuardError(
       `Production startup check failed — dev flags detected:\n` +
@@ -150,7 +153,8 @@ function assertS4ConnectionConfig(env = process.env) {
   const missing = [];
   const forbidden = [];
   const insecure = [];
-  if (nodeEnv === 'production') {
+  // BTP takes SAP from its destinations; self-hosted production uses the local connection settings like development.
+  if (isBtp(env)) {
     let hasDestinationBinding = false;
     try { hasDestinationBinding = Boolean(JSON.parse(env.VCAP_SERVICES || '{}').destination); } catch (_) { hasDestinationBinding = false; }
     if (!hasDestinationBinding) missing.push('Destination service binding (VCAP_SERVICES.destination)');
@@ -192,7 +196,7 @@ function exampleEnvValues(rootDir, fsImpl) {
  *
  * Refused: a LOCAL_AUTH_SECRET under 32 bytes, and one equal to a value in .env.example or .env.docker.example.
  * Checked when the secret is set or ENABLE_DEV_TOKEN_ISSUER=true. Not checked under NODE_ENV=test (tests use
- * fixed secrets) or in production, where assertDevFlagsOff() already refuses any LOCAL_AUTH_SECRET.
+ * fixed secrets) or on BTP, where assertDevFlagsOff() refuses any LOCAL_AUTH_SECRET.
  * The message never contains the secret.
  *
  * @param {NodeJS.ProcessEnv} [env]
@@ -200,11 +204,12 @@ function exampleEnvValues(rootDir, fsImpl) {
  * @throws {ProductionGuardError}
  */
 function assertLocalAuthSecret(env = process.env, { rootDir = path.resolve(__dirname, '../..'), fsImpl = fs } = {}) {
-  const nodeEnv = String(env.NODE_ENV || '').trim().toLowerCase();
-  if (nodeEnv === 'test' || nodeEnv === 'production') return;
+  const mode = runtimeMode(env);
+  if (mode === 'test' || mode === 'btp') return;
 
   const secret = String(env.LOCAL_AUTH_SECRET || '').trim();
   const issuerOn = String(env.ENABLE_DEV_TOKEN_ISSUER || '').trim().toLowerCase() === 'true';
+  // Not required: unset, sapSessionStore.js keys the in-memory SAP passwords with a per-process random key.
   if (!secret && !issuerOn) return;
 
   const howTo = 'Set LOCAL_AUTH_SECRET to a new random value, for example the output of: ' +

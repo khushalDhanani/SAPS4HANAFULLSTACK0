@@ -19,7 +19,7 @@
 const path = require('path');
 const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
-const { ensureAuthorizationSqliteSchema } = require('../../authorization/sqliteSchemaBootstrap');
+const loginPerfDiagnostics = require('../../common/loginPerfDiagnostics');
 const { ensureAuthorizationCatalogueSeeded } = require('../../authorization/catalogueSeed');
 const {
   seedConfiguredLocalUserRoles,
@@ -41,8 +41,10 @@ const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
 const { resolveDbScope } = require('./scopeResolver');
 const { withImpliedRoles } = require('../permissions');
+const { runtimeMode } = require('../../common/runtimeMode');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
 const { mapCapRolesToDbRoles, verifyAuthenticatedPrincipal, PRINCIPAL_TRUST_STATUS } = require('./roleMapping');
+const sapSessionStore = require('../sapSessionStore');
 
 const NS = 'saps4hana.authorization';
 const ROOT_DIR = path.resolve(__dirname, '../../..');
@@ -60,8 +62,8 @@ const EXTERNAL_PROXY_SERVICES = new Set([
 
 /**
  * Baseline transitional role source ('mapped'). Effective runtime role source:
- *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database') in any environment (allows prod DB/hybrid cutover or instant rollback to 'mapped');
- *   - production default when unset: 'mapped';
+ *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database'); self-hosted production starts only with 'database' (productionGuard.js);
+ *   - self-hosted production default when unset: 'database'; BTP: 'mapped';
  *   - test/Jest default when unset: 'mapped';
  *   - local/self-hosted development default when unset: 'database' (UserRole authoritative).
  */
@@ -73,6 +75,8 @@ function effectiveRoleSource(env = process.env) {
   if (override === 'mapped' || override === 'hybrid' || override === 'database') {
     return override;
   }
+  // Self-hosted production: the app database is the authority (ADR-0007); BTP keeps XSUAA-mapped roles until M4.
+  if (runtimeMode(env) === 'selfhosted') return 'database';
   if (env.NODE_ENV === 'production') return 'mapped';
   if (env.NODE_ENV === 'test' || env.JEST_WORKER_ID) return 'mapped';
   if (env.NODE_ENV === 'development') return 'database';
@@ -104,12 +108,6 @@ const READ_ONLY_ACTION_RESOURCES = Object.freeze({
   'MibLabelService.listTransferOrders': Object.freeze({ resource: 'MibLabelService', operation: 'read' })
 });
 
-/**
- * Legacy empty map: UserManagementService write actions (`lockUser`, `unlockUser`, `notifySapLock`)
- * are governed cleanly as `'execute'` writes on `${Service}.${action}` -> `UserManagementService.write`.
- */
-const SERVICE_WIDE_RIGHT_ACTIONS = Object.freeze({});
-
 const SERVICE_ORG_DIMENSIONS = Object.freeze({
   PurchaseOrderService: Object.freeze(['PLANT', 'COMPANY_CODE', 'PURCH_ORG', 'PURCH_GROUP']),
   SalesInquiryService: Object.freeze(['PLANT', 'COMPANY_CODE', 'SALES_ORG', 'DIST_CHANNEL', 'DIVISION', 'SHIPPING_POINT']),
@@ -122,9 +120,18 @@ const SERVICE_ORG_DIMENSIONS = Object.freeze({
   QuarantineLabelService: Object.freeze(['PLANT']),
   MibLabelService: Object.freeze(['WAREHOUSE']),
   MaintenanceOrderService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT']),
-  MaintenanceNotificationService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE']),
-  MaintenanceService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE'])
+  MaintenanceNotificationService: Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'PM_NOTIF_TYPE'])
 });
+
+const LOCATION_DIMENSIONS = Object.freeze(['PLANT', 'MAINT_PLANT', 'WORK_PLANT', 'WAREHOUSE']);
+
+/** True when the service shows plant or warehouse data and none of `populated` limits it there (EGM finding H6). */
+function _lacksLocationScope(serviceName, populated) {
+  const dims = (SERVICE_ORG_DIMENSIONS[serviceName] || []).filter((dim) => LOCATION_DIMENSIONS.includes(dim));
+  // A plant also limits warehouse labels: scope.js derives the warehouses from it.
+  if (dims.includes('WAREHOUSE')) dims.push('PLANT');
+  return dims.length > 0 && !dims.some((dim) => populated.has(dim));
+}
 
 const PLANT_SCOPED_SERVICES = new Set([
   'PurchaseOrderService',
@@ -137,8 +144,7 @@ const PLANT_SCOPED_SERVICES = new Set([
   'PackingInstructionService',
   'QuarantineLabelService',
   'MaintenanceOrderService',
-  'MaintenanceNotificationService',
-  'MaintenanceService'
+  'MaintenanceNotificationService'
 ]);
 
 const WAREHOUSE_SCOPED_SERVICES = new Set([
@@ -168,9 +174,6 @@ const SERVICE_DIMENSION_FIELD_OVERRIDES = Object.freeze({
   }),
   MaintenanceNotificationService: Object.freeze({
     WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
-  }),
-  MaintenanceService: Object.freeze({
-    WORK_PLANT: new Set(['plant', 'planningplant', 'maintenanceplanningplant', 'iwerk'])
   })
 });
 
@@ -182,7 +185,6 @@ function _dimensionFieldSet(serviceName, dim) {
 
 const READ_ENTITY_EVENTS = new Set(['READ']);
 
-const bootstrapPromisesByDb = new WeakMap();
 const seedPromisesByDb = new WeakMap();
 const localUserSeedPromisesByDb = new WeakMap();
 let fallbackAuthDefsPromise = null;
@@ -224,24 +226,6 @@ async function _resolveAuthEntity(db, shortEntityName) {
     throw new Error(`Authorization entity definition missing: ${fullName}`);
   }
   return fallbackDefs[fullName];
-}
-
-async function _ensureSqliteBootstrap(db) {
-  if (!db || db.kind !== 'sqlite') return;
-  let promise = bootstrapPromisesByDb.get(db);
-  if (!promise) {
-    promise = _runDetachedRead(db, (runner) =>
-      ensureAuthorizationSqliteSchema({
-        db: { kind: db.kind, model: db.model, run: (...args) => runner.run(...args) },
-        rootDir: ROOT_DIR
-      })
-    ).catch((err) => {
-      bootstrapPromisesByDb.delete(db);
-      throw err;
-    });
-    bootstrapPromisesByDb.set(db, promise);
-  }
-  await promise;
 }
 
 function _addScopeValues(set, raw) {
@@ -365,7 +349,7 @@ function resolveCapOperation(srv, req) {
 
   if (opDef && opDef.kind === 'action') {
     const fullResource = `${serviceName}.${event}`;
-    const mapped = READ_ONLY_ACTION_RESOURCES[fullResource] || SERVICE_WIDE_RIGHT_ACTIONS[fullResource];
+    const mapped = READ_ONLY_ACTION_RESOURCES[fullResource];
     if (mapped) {
       return { exempt: false, serviceName, resource: mapped.resource, operation: mapped.operation };
     }
@@ -419,11 +403,10 @@ async function _ensureLocalUsersSeeded(db) {
 }
 
 /**
- * Prepares the authorization database at server start (SQLite additive schema, one-time catalogue seed, and
- * initial local configured UserRole seed when DB roles are enforced). Memoized; on failure the next request retries.
+ * Prepares the authorization database at server start (one-time catalogue seed, and initial
+ * local configured UserRole seed when DB roles are enforced). Memoized; on failure the next request retries.
  */
 async function prepareAuthorizationDatabase(db = cds.db) {
-  await _ensureSqliteBootstrap(db);
   await _ensureCatalogueSeed(db);
   if (userRoleAssignmentsEnforced()) {
     await _ensureLocalUsersSeeded(db);
@@ -438,7 +421,7 @@ function _hasCqnModelEntity(db, shortEntityName) {
 
 function _runDetachedRead(db, fn) {
   if (db && typeof db.tx === 'function') {
-    // Run authorization catalog reads in a short-lived detached transaction so CAP/SQLite
+    // Run authorization catalog reads in a short-lived detached transaction so CAP
     // does not hold an outer connection across downstream handlers (e.g. LockNotifier inTx).
     return db.tx({ user: cds.User.privileged }, fn);
   }
@@ -447,14 +430,9 @@ function _runDetachedRead(db, fn) {
 
 function _buildDbReaders(db, cache) {
   const { SELECT } = cds.ql;
-  const useSqliteFallback = (shortEntityName) => db.kind === 'sqlite' && !_hasCqnModelEntity(db, shortEntityName);
 
   return {
     readActiveDbRoles: async () => {
-      if (useSqliteFallback('Role')) {
-        const rows = await _runDetachedRead(db, (runner) => runner.run('SELECT code FROM saps4hana_authorization_Role'));
-        return (rows || []).map((r) => r.code).filter(Boolean);
-      }
       const entity = await _resolveAuthEntity(db, 'Role');
       const rows = await _runDetachedRead(db, (runner) => runner.run(SELECT.from(entity).columns('code')));
       return (rows || []).map((r) => r.code).filter(Boolean);
@@ -471,21 +449,6 @@ function _buildDbReaders(db, cache) {
       if (roleList.length === 0 || !resource) return [];
       const cacheKey = `${operation}:${resource}:${roleList.join(',')}`;
       return cache.getOrSet('right-grants', '__catalog__', cacheKey, async () => {
-        if (useSqliteFallback('RoleRight') || useSqliteFallback('RightResource')) {
-          const placeholders = roleList.map(() => '?').join(', ');
-          const rows = await _runDetachedRead(db, (runner) =>
-            runner.run(
-              `SELECT rr.role_code AS roleCode, rr.right_code AS rightCode, rres.resource_code AS resourceCode ` +
-              `FROM saps4hana_authorization_RoleRight rr ` +
-              `JOIN saps4hana_authorization_RightResource rres ON rres.right_code = rr.right_code ` +
-              `JOIN saps4hana_authorization_Right r ON r.code = rr.right_code ` +
-              `WHERE rr.role_code IN (${placeholders}) AND rres.resource_code = ? AND r.operation = ?`,
-              [...roleList, resource, operation]
-            )
-          );
-          return rows || [];
-        }
-
         const [roleRightEntity, rightResourceEntity] = await Promise.all([
           _resolveAuthEntity(db, 'RoleRight'),
           _resolveAuthEntity(db, 'RightResource')
@@ -522,15 +485,6 @@ function _buildDbReaders(db, cache) {
       const roleList = [...new Set((roles || []).map((r) => String(r || '').trim()).filter(Boolean))].sort();
       if (roleList.length === 0) return [];
       const raw = await cache.getOrSet('role-scopes', '__catalog__', roleList.join(','), async () => {
-        if (useSqliteFallback('RoleScope')) {
-          const placeholders = roleList.map(() => '?').join(', ');
-          return _runDetachedRead(db, (runner) =>
-            runner.run(
-              `SELECT role_code, dimension, code, source, status, validFrom, validTo, revokedBy FROM saps4hana_authorization_RoleScope WHERE role_code IN (${placeholders})`,
-              roleList
-            )
-          );
-        }
         const entity = await _resolveAuthEntity(db, 'RoleScope');
         return _runDetachedRead(db, (runner) =>
           runner.run(
@@ -548,14 +502,6 @@ function _buildDbReaders(db, cache) {
       if (!cleanId) return [];
       const upperId = cleanId.toUpperCase();
       const raw = await cache.getOrSet('user-scopes', upperId, 'all', async () => {
-        if (useSqliteFallback('UserScope')) {
-          return _runDetachedRead(db, (runner) =>
-            runner.run(
-              'SELECT role_code, dimension, code, source, status, validFrom, validTo, revokedBy FROM saps4hana_authorization_UserScope WHERE UPPER(principalId) = ?',
-              [upperId]
-            )
-          );
-        }
         const entity = await _resolveAuthEntity(db, 'UserScope');
         const rows = await _runDetachedRead(db, (runner) =>
           runner.run(
@@ -586,21 +532,14 @@ function _buildDbReaders(db, cache) {
         if (identity.principalSource === 'attr.local_principal_id') {
           return { principalId: subject.toUpperCase(), denialReason: null };
         }
-        if (!_hasCqnModelEntity(db, 'PrincipalIdentityMap') && db.kind !== 'sqlite') {
+        if (!_hasCqnModelEntity(db, 'PrincipalIdentityMap')) {
           throw new Error('PrincipalIdentityMap is unavailable for external identity resolution');
         }
         let rows;
-        if (useSqliteFallback('PrincipalIdentityMap')) {
-          rows = await _runDetachedRead(db, (runner) => runner.run(
-            'SELECT id, sapUsername, status FROM saps4hana_authorization_PrincipalIdentityMap WHERE externalSubject = ?',
-            [subject]
-          ));
-        } else {
-          const entity = await _resolveAuthEntity(db, 'PrincipalIdentityMap');
-          rows = await _runDetachedRead(db, (runner) =>
-            runner.run(SELECT.from(entity).columns('id', 'sapUsername', 'status').where({ externalSubject: subject }))
-          );
-        }
+        const entity = await _resolveAuthEntity(db, 'PrincipalIdentityMap');
+        rows = await _runDetachedRead(db, (runner) =>
+          runner.run(SELECT.from(entity).columns('id', 'sapUsername', 'status').where({ externalSubject: subject }))
+        );
         const activeRows = (rows || []).filter((row) => String(row.status || '').toUpperCase() === 'ACTIVE');
         if (activeRows.length > 1) return { principalId: null, denialReason: 'IDENTITY_AMBIGUOUS' };
         if (activeRows.length !== 1) return { principalId: null, denialReason: 'IDENTITY_NOT_MAPPED' };
@@ -760,10 +699,12 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
 
   // Evaluate rights & F4 matchedRoles first without scope checks, then compute per-role F4 clamped scopes
   let rightProbe;
+  let hasRight = false;
   if (scopeRoles.length > 0) {
     const matchingGrants = await readers.readMatchingGrants(scopeRoles, resource, operation);
     const matchedRoles = [...new Set((matchingGrants || []).map((g) => g.roleCode).filter(Boolean))].sort();
-    rightProbe = matchedRoles.length > 0 ? matchedRoles : scopeRoles;
+    hasRight = matchedRoles.length > 0;
+    rightProbe = hasRight ? matchedRoles : scopeRoles;
   } else {
     rightProbe = scopeRoles;
   }
@@ -782,6 +723,22 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
       if (dimInfo && (dimInfo.explicitlyRevoked || (Array.isArray(dimInfo.codes) && dimInfo.codes.length > 0))) {
         populatedDimensions.add(dim);
       }
+    }
+    if (roleSource === 'database' && hasRight && !scopeRoles.includes('Admin') && _lacksLocationScope(serviceName, populatedDimensions)) {
+      return {
+        ...buildDecisionContract({
+          allowed: false,
+          principalId: resolvedIdentity.principalId,
+          resource,
+          operation,
+          policyVersion: cache.sharedVersion || cache.version,
+          evaluationStatus: EVALUATION_STATUS.DENIED_SCOPE,
+          detailReason: 'MISSING_LOCATION_SCOPE'
+        }),
+        evaluationStatus: EVALUATION_STATUS.DENIED_SCOPE,
+        missingLocationScope: true,
+        identity: resolvedIdentity
+      };
     }
     dbScope = _rowScopeFromResolved(rightProbe, resolvedDb);
     if (roleSource === 'mapped') dbScope = _narrowToMatchedRoleScope(dbScope, rightProbe, req && req.user);
@@ -909,9 +866,8 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
     if (evaluation.evaluationStatus === EVALUATION_STATUS.UNAUTHENTICATED) {
       return _rejectCapOrExpress(req, null, 401, 'Unauthorized');
     }
-    const message = evaluation.evaluationStatus === EVALUATION_STATUS.DENIED_SCOPE
-      ? 'Access denied by authorization scope'
-      : 'Forbidden';
+    let message = evaluation.evaluationStatus === EVALUATION_STATUS.DENIED_SCOPE ? 'Access denied by authorization scope' : 'Forbidden';
+    if (evaluation.missingLocationScope) message = 'Your role has no plant or warehouse assigned for this app. Ask an administrator to add it.';
     LOG.warn(
       `capEnforcer denied ${target.resource} (${target.operation}) for user=${evaluation.identity?.runtimeIdentity || 'unknown'} ` +
       `status=${evaluation.evaluationStatus} reason=${evaluation.reason}`
@@ -954,36 +910,93 @@ function _rowMatchesAllowed(row, allowedByDim, serviceName = '', { denyMissing =
   return true;
 }
 
-/**
- * Post-handler result scope filter enforcing DB-derived org bounds across MM/SD/LE/WM/PM read responses.
- */
-function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE_ROW_MODE || 'shadow' } = {}) {
-  if (result === null || result === undefined || typeof result !== 'object') return result;
-  const user = req && req.user;
-  if (!user || (typeof user.is === 'function' && user.is('Admin'))) return result;
+/** The element definitions of a CDS type/element, following a named type; null when unknown. */
+function _elementsOf(def) {
+  if (!def) return null;
+  if (def.elements) return def.elements;
+  const named = def.type && cds.model && cds.model.definitions && cds.model.definitions[def.type];
+  return (named && named.elements) || null;
+}
 
-  const { getDbScope, getDbDimensionScope } = require('../dbScopeContext');
-  const serviceName = _shortName((srv && srv.name) || (req && req.target && req.target._service && req.target._service.name));
+/** The elements a read result declares: the READ target, or the return type of the function / read-only action. */
+function _resultElements(srv, req) {
+  const event = String((req && req.event) || '');
+  if (event === 'READ') return _elementsOf(req && req.target);
+  const op = (req && req.target && req.target.actions && req.target.actions[event]) || _serviceOperations(srv)[event];
+  const returns = op && op.returns;
+  return returns ? _elementsOf(returns.items || returns) : null;
+}
+
+/** Lower-case element names; null (unknown) keeps every dimension, so an unknown shape fails closed. */
+function _declaredNames(elements) {
+  return elements ? new Set(Object.keys(elements).map((k) => k.toLowerCase())) : null;
+}
+
+/** The scoped dimensions this result shape declares a field for (all of them when the shape is unknown). */
+function _declaredDimensions(allowedByDim, declared, serviceName) {
+  if (!declared) return allowedByDim;
+  const out = {};
+  for (const [dim, list] of Object.entries(allowedByDim)) {
+    const fieldSet = _dimensionFieldSet(serviceName, dim);
+    if (fieldSet && [...fieldSet].some((f) => declared.has(f))) out[dim] = list;
+  }
+  return out;
+}
+
+/** The user's DB-recorded org scope per dimension of this service; null when no dimension is limited. */
+function _scopedByDim(user, serviceName) {
   const dims = SERVICE_ORG_DIMENSIONS[serviceName];
-  if (!dims || dims.length === 0) return result;
-
+  if (!dims || dims.length === 0) return null;
+  const { getDbScope, getDbDimensionScope } = require('../dbScopeContext');
   const baseDb = getDbScope(user);
-  const allowedByDim = {};
-  let hasAnyLimit = false;
+  const scopedByDim = {};
   for (const dim of dims) {
     let list = getDbDimensionScope(user, dim);
     if (list === null && dim === 'PLANT' && baseDb && Array.isArray(baseDb.plants)) list = baseDb.plants;
     if (list === null && dim === 'WAREHOUSE' && baseDb && Array.isArray(baseDb.warehouses)) list = baseDb.warehouses;
-    if (Array.isArray(list)) {
-      allowedByDim[dim] = list;
-      hasAnyLimit = true;
-    }
+    if (Array.isArray(list)) scopedByDim[dim] = list;
   }
-  if (!hasAnyLimit) return result;
+  return Object.keys(scopedByDim).length ? scopedByDim : null;
+}
 
-  const rowMode = String(mode || 'shadow').trim().toLowerCase();
-  const enforceMissing = rowMode === 'enforce';
-  const filterRows = (rows) => {
+/**
+ * For a write action that names its target by key only (e.g. a billing document number), the payload carries no org
+ * value for extractScopeRequests to check. The handler reads the target from SAP first and asks here: every scoped
+ * dimension the row has a field for must hold an in-scope value; a present but empty field fails closed.
+ */
+function rowInWriteScope({ srv, req, row } = {}) {
+  const user = req && req.user;
+  if (!user || (typeof user.is === 'function' && user.is('Admin'))) return true;
+  const serviceName = _shortName(srv && srv.name);
+  const scopedByDim = _scopedByDim(user, serviceName);
+  if (!scopedByDim) return true;
+  const allowedByDim = _declaredDimensions(scopedByDim, _declaredNames(row && typeof row === 'object' ? row : null), serviceName);
+  return _rowMatchesAllowed(row, allowedByDim, serviceName, { denyMissing: true });
+}
+
+/**
+ * Post-handler result scope filter enforcing DB-derived org bounds across MM/SD/LE/WM/PM read responses.
+ * Runs on reads only (resolveCapOperation 'read'): a write action's result is never refused after SAP saved it; its
+ * scope is checked before the call (extractScopeRequests). A dimension applies only where the result's CDS type
+ * declares a field for it. List rows: in 'enforce' a row without a value for an applied dimension is dropped.
+ * A single object is refused only when it carries an out-of-scope value.
+ */
+function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE_ROW_MODE || 'enforce' } = {}) {
+  if (result === null || result === undefined || typeof result !== 'object') return result;
+  const user = req && req.user;
+  if (!user || (typeof user.is === 'function' && user.is('Admin'))) return result;
+  const operation = resolveCapOperation(srv, req);
+  if (operation.exempt || operation.operation !== 'read') return result;
+
+  const serviceName = _shortName((srv && srv.name) || (req && req.target && req.target._service && req.target._service.name));
+  const scopedByDim = _scopedByDim(user, serviceName);
+  if (!scopedByDim) return result;
+
+  const elements = _resultElements(srv, req);
+  const enforceMissing = String(mode || 'shadow').trim().toLowerCase() === 'enforce';
+  const filterRows = (rows, rowElements) => {
+    const allowedByDim = _declaredDimensions(scopedByDim, _declaredNames(rowElements), serviceName);
+    if (Object.keys(allowedByDim).length === 0) return rows;
     let wouldDenyMissing = 0;
     const filtered = rows.filter((row) => {
       const currentMatch = _rowMatchesAllowed(row, allowedByDim, serviceName);
@@ -998,28 +1011,45 @@ function filterCapResultByScope({ srv, req, result, mode = process.env.CAP_SCOPE
   };
 
   if (Array.isArray(result)) {
-    return filterRows(result);
+    if (result.length === 1 && result[0] && Object.keys(result[0]).join() === '$count') {
+      const countDims = _declaredDimensions(scopedByDim, _declaredNames(elements), serviceName);
+      if (Object.keys(countDims).length > 0) {
+        return _rejectCapOrExpress(req, null, 403, 'Count query is not allowed on scope-restricted entities without an SAP-side filter');
+      }
+      return result;
+    }
+    const filtered = filterRows(result, elements);
+    // OData $count rides on the array; keep it, less the rows dropped here.
+    if (typeof result.$count === 'number') filtered.$count = Math.max(0, result.$count - (result.length - filtered.length));
+    return filtered;
   }
   for (const listKey of ['items', 'Items', 'Documents', 'TransferOrders', 'value']) {
     if (Array.isArray(result[listKey])) {
-      const filtered = filterRows(result[listKey]);
-      return {
-        ...result,
-        [listKey]: filtered,
-        ...(typeof result.totalCount === 'number' ? { totalCount: filtered.length } : {}),
-        ...(typeof result.TotalCount === 'number' ? { TotalCount: filtered.length } : {})
-      };
+      const listElement = elements ? elements[listKey] : null;
+      const rowElements = listElement ? _elementsOf(listElement.items || listElement) : null;
+      const filtered = filterRows(result[listKey], rowElements);
+      const dropped = result[listKey].length - filtered.length;
+      // Counts stay SAP's total less the rows dropped here, never the page size: the list can still load more.
+      const out = { ...result, [listKey]: filtered };
+      if (typeof result.totalCount === 'number') out.totalCount = Math.max(0, result.totalCount - dropped);
+      if (typeof result.TotalCount === 'number') out.TotalCount = Math.max(0, result.TotalCount - dropped);
+      if (elements && elements.scopeFilteredCount) out.scopeFilteredCount = dropped;
+      return out;
     }
   }
-  const currentMatch = _rowMatchesAllowed(result, allowedByDim, serviceName);
-  const scopedMatch = _rowMatchesAllowed(result, allowedByDim, serviceName, { denyMissing: true });
-  if (!enforceMissing && currentMatch && !scopedMatch) {
-    LOG.info(`CAP row-scope shadow service=${serviceName} dimensions=${Object.keys(allowedByDim).join(',')} wouldDenyMissingScope=1 rows=1`);
-  }
-  if (!(enforceMissing ? scopedMatch : currentMatch)) {
+  const allowedByDim = _declaredDimensions(scopedByDim, _declaredNames(elements), serviceName);
+  if (!_rowMatchesAllowed(result, allowedByDim, serviceName)) {
     return _rejectCapOrExpress(req, null, 403, 'Access denied by authorization scope');
   }
   return result;
+}
+
+/**
+ * Registers filterCapResultByScope on a service. CAP ignores an after-handler's return value and answers with
+ * req.results, so the filtered value is written back there.
+ */
+function registerRowScopeFilter(srv) {
+  srv.after('*', (_results, req) => { req.results = filterCapResultByScope({ srv, req, result: req.results }); });
 }
 
 /**
@@ -1105,7 +1135,7 @@ function installCapDbAuthorization(srv, options = {}) {
  * principal's effective active `UserRole` rows (plus implied `SapLogsReader` for `Admin`) BEFORE CAP `@requires` runs.
  */
 function applyDatabaseUserRolesMiddleware(options = {}) {
-  return async function applyDatabaseUserRoles(req, _res, next) {
+  async function applyDatabaseUserRoles(req, _res, next, diagnosticState = null) {
     if (!userRoleAssignmentsEnforced()) return next();
     if (!req || !req.user || req.user._is_anonymous || !req.user.id || String(req.user.id).toLowerCase() === 'anonymous') {
       return next();
@@ -1142,7 +1172,12 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
           nextAttr.PmNotificationTypesCheck = 'OK';
         } else {
           const roleSource = effectiveRoleSource();
-          const dbRoles = await readEffectiveUserRoles(targetDb, resolvedPrincipal, targetCache);
+          const session = req.user.sapSessionId ? sapSessionStore.getSession(req.user.sapSessionId) : null;
+          const suppressStaleSapRoles = Boolean(session && session.sapRoleLookupUnavailable);
+          const dbRoles = await readEffectiveUserRoles(
+            targetDb, resolvedPrincipal, targetCache, new Date(),
+            suppressStaleSapRoles ? { excludeSources: ['SAP_SYNC'] } : {}
+          );
           let combinedRoles = dbRoles;
           if (roleSource === 'hybrid') {
             const activeRows = await targetCache.getOrSet('db-roles', '__catalog__', 'active', async () => {
@@ -1190,6 +1225,7 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
           }
         }
       } catch (err) {
+        if (diagnosticState) diagnosticState.error = err;
         LOG.warn(`Failed to resolve DB UserRole assignments for '${identity.principalId}': ${err.message}`);
         effectiveRoles = [];
       }
@@ -1209,6 +1245,17 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
     req._dbUserRolesApplied = true;
     if (cds.context) cds.context.user = dbUser;
     return next();
+  }
+
+  return function applyDatabaseUserRolesWithDiagnostics(req, res, next) {
+    const diagnosticContext = loginPerfDiagnostics.contextFromRequest(req);
+    if (!diagnosticContext || !loginPerfDiagnostics.isEnabled()) return applyDatabaseUserRoles(req, res, next);
+    const diagnosticState = { error: null };
+    return loginPerfDiagnostics.runWithContext(diagnosticContext, () => loginPerfDiagnostics.measure(
+      'auth.middleware.database_roles',
+      () => applyDatabaseUserRoles(req, res, next, diagnosticState),
+      { outcome: () => diagnosticState.error ? 'failure' : 'success', eventError: () => diagnosticState.error }
+    ));
   };
 }
 
@@ -1222,13 +1269,14 @@ module.exports = {
   prepareAuthorizationDatabase,
   applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,
-  SERVICE_WIDE_RIGHT_ACTIONS,
   PLANT_SCOPED_SERVICES,
   WAREHOUSE_SCOPED_SERVICES,
   extractScopeRequests,
   resolveCapOperation,
   authorizeCapRequest,
   filterCapResultByScope,
+  rowInWriteScope,
+  registerRowScopeFilter,
   readableResources,
   authorizeExpressRequest,
   installCapDbAuthorization

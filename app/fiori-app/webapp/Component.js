@@ -1,6 +1,5 @@
 sap.ui.define([
     "sap/ui/core/UIComponent",
-    "sap/ui/Device",
     "sap/m/MessageToast",
     "saps4hana/fiori/model/models",
     "saps4hana/fiori/service/AuthService",
@@ -10,7 +9,7 @@ sap.ui.define([
     "saps4hana/fiori/modules/le/outbound-delivery/service/OutboundDeliveryService",
     "saps4hana/fiori/modules/sd/customer-invoice/service/CustomerInvoiceService",
     "saps4hana/fiori/service/ThemeService"
-], function (UIComponent, Device, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, OutboundDeliveryService, CustomerInvoiceService, ThemeService) {
+], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, OutboundDeliveryService, CustomerInvoiceService, ThemeService) {
     "use strict";
 
     // Defensive normalization for UI5 MessageToast dock validation issue (SAP DINC0487249)

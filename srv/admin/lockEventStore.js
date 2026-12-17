@@ -222,6 +222,7 @@ async function claimPendingEvents({
             username: candidate.username,
             lockedAt: candidate.lockedAt,
             status: candidate.status,
+            claimOwner: candidate.claimOwner // taking over an expired claim keeps 'processing': only the owner changes
           })
       );
 

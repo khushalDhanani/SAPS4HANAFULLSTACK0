@@ -7,9 +7,13 @@ module.exports = {
     '**/test/integration/**/*.test.js',
     '**/test/performance/**/*.test.js',
     '**/test/a11y/**/*.test.js',
-    '**/test/smoke/**/*.test.js'
+    '**/test/smoke/**/*.test.js',
+    '**/test/postgres/**/*.test.js'
   ],
+  // One PostgreSQL server in Docker for the run, one database per test file.
+  globalSetup: '<rootDir>/test/support/database.js',
   setupFiles: ['<rootDir>/test/setupEnv.js'],
+  setupFilesAfterEnv: ['<rootDir>/test/support/databasePerFile.js'],
   moduleNameMapper: {
     '^node-rfc$': '<rootDir>/test/mocks/node-rfc.js'
   },

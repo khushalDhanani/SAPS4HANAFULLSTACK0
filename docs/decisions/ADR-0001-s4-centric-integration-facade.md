@@ -1,7 +1,7 @@
 # ADR-0001: Pure S/4HANA Integration Façade Architecture
 
 ## Status
-**Accepted** (2026-09-05)
+**Accepted** (2026-09-05). **Superseded in part** by [ADR-0002](ADR-0002-application-data-classes.md) (2026-12-11) on application data storage: "zero local database persistence", the no-HDI cost and topology arguments, and the addenda below are historical. The decision that S/4HANA is the system of record for business documents still stands.
 
 ## Context
 The SAP S/4HANA Full-Stack Purchase Order application provides a modern Fiori interface backed by SAP Cloud Application Programming Model (CAP) for viewing and creating Purchase Orders in SAP S/4HANA.

@@ -1,8 +1,7 @@
 sap.ui.define([
     "sap/ui/model/json/JSONModel",
-    "saps4hana/fiori/service/ODataClient",
-    "sap/m/MessageToast"
-], function (JSONModel, ODataClient, MessageToast) {
+    "saps4hana/fiori/service/ODataClient"
+], function (JSONModel, ODataClient) {
     "use strict";
 
     var PRESETS_SM21_MINUTES = {

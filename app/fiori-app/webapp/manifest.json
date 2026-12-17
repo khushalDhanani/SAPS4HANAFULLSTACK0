@@ -312,6 +312,16 @@
           "target": "TargetMaintenanceOrders"
         },
         {
+          "name": "createMaintenanceOrder",
+          "pattern": "pm/maintenance-orders/create",
+          "target": "TargetCreateMaintenanceOrder"
+        },
+        {
+          "name": "maintenanceOrderDetail",
+          "pattern": "pm/maintenance-orders/{orderId}",
+          "target": "TargetMaintenanceOrderDetail"
+        },
+        {
           "name": "maintenanceNotifications",
           "pattern": "pm/maintenance-notifications",
           "target": "TargetMaintenanceNotifications"
@@ -320,6 +330,11 @@
           "name": "createMaintenanceNotification",
           "pattern": "pm/maintenance-notifications/create",
           "target": "TargetCreateMaintenanceNotification"
+        },
+        {
+          "name": "installedEquipment",
+          "pattern": "pm/installed-equipment",
+          "target": "TargetInstalledEquipment"
         },
         {
           "name": "roleRights",
@@ -431,6 +446,16 @@
           "name": "MaintenanceOrders",
           "path": "saps4hana.fiori.modules.pm.maintenance-order.view"
         },
+        "TargetCreateMaintenanceOrder": {
+          "id": "createMaintenanceOrder",
+          "name": "CreateMaintenanceOrder",
+          "path": "saps4hana.fiori.modules.pm.maintenance-order.view"
+        },
+        "TargetMaintenanceOrderDetail": {
+          "id": "maintenanceOrderDetail",
+          "name": "MaintenanceOrderDetail",
+          "path": "saps4hana.fiori.modules.pm.maintenance-order.view"
+        },
         "TargetMaintenanceNotifications": {
           "id": "maintenanceNotifications",
           "name": "MaintenanceNotifications",
@@ -439,6 +464,11 @@
         "TargetCreateMaintenanceNotification": {
           "id": "createMaintenanceNotification",
           "name": "CreateMaintenanceNotification",
+          "path": "saps4hana.fiori.modules.pm.maintenance-notification.view"
+        },
+        "TargetInstalledEquipment": {
+          "id": "installedEquipment",
+          "name": "InstalledEquipment",
           "path": "saps4hana.fiori.modules.pm.maintenance-notification.view"
         },
         "TargetRoleRights": {

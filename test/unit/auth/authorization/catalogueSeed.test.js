@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const cds = require('@sap/cds');
-const sqliteService = require('@cap-js/sqlite');
+const { connectEmptyDatabase } = require('../../../support/database');
 const {
   SEED_RELATIVE_DIR,
   CATALOGUE_SEEDS,
@@ -22,16 +22,10 @@ const { applyUnlinkRightResource } = require('../../../../srv/authorization/role
 const ROOT = path.resolve(__dirname, '../../../..');
 const NS = 'saps4hana.authorization';
 
-/** Connects an empty temp SQLite DB with the authorization tables created but no rows (as after an HDI deploy). */
-async function connectEmptyCatalogue(tmpDir) {
+/** Connects an empty database: the tables exist, without rows (as after a deployment). */
+async function connectEmptyCatalogue() {
   const model = cds.linked(await cds.load([path.join(ROOT, 'db/auth/authorization-schema.cds')]));
-  const db = await cds.connect.to({
-    kind: 'sqlite',
-    impl: sqliteService,
-    model,
-    credentials: { url: path.join(tmpDir, 'seed.sqlite') }
-  });
-  for (const ddl of cds.compile(model).to.sql({ dialect: 'sqlite' })) await db.run(ddl);
+  const db = await connectEmptyDatabase(model);
   return db;
 }
 
@@ -46,7 +40,7 @@ describe('srv/authorization/catalogueSeed', () => {
 
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-seed-'));
-    db = await connectEmptyCatalogue(tmpDir);
+    db = await connectEmptyCatalogue();
   });
 
   afterEach(async () => {

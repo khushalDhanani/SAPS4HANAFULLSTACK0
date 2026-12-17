@@ -1,6 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-order-reader');
 const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
 const { preserveSapError } = require('../../S4HttpErrors');
@@ -39,7 +40,7 @@ async function getSalesOrders(adapter, query, options = {}) {
       if (query?.SELECT?.count) {
         execQuery.SELECT.count = true;
       }
-      const res = await adapter.s4hanaSO.run(execQuery);
+      const res = await runRemoteService(adapter.s4hanaSO, execQuery);
       const list = Array.isArray(res) ? res : (res?.value || res?.d?.results || []);
       if (res?.$count !== undefined) {
         list.$count = res.$count;
@@ -144,7 +145,7 @@ async function getSalesOrder(adapter, sId, options = {}) {
   await adapter.init();
   if (adapter.s4hanaSO) {
     try {
-      const order = await adapter.s4hanaSO.run(
+      const order = await runRemoteService(adapter.s4hanaSO,
         cds.ql.SELECT.one.from('SD_F1873_SO_WL_SRV.C_SalesOrderWl_F1873', so => {
           so('*');
           so.to_SalesDocumentItemWl('*');
@@ -153,7 +154,7 @@ async function getSalesOrder(adapter, sId, options = {}) {
       if (order) return order;
     } catch (_err) {
       try {
-        const order = await adapter.s4hanaSO.run(
+        const order = await runRemoteService(adapter.s4hanaSO,
           cds.ql.SELECT.one.from('SD_F1873_SO_WL_SRV.C_SalesOrderWl_F1873').where({ SalesOrder: sKey })
         );
         if (order) return order;

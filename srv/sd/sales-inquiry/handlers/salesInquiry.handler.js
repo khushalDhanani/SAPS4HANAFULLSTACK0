@@ -1,4 +1,3 @@
-const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const LOG = require('../../../common/logger')('sales-inquiry');
 const salesInquiryAdapter = require('../../../integration/s4hana/sd/sales-inquiry/SalesInquiryAdapter');

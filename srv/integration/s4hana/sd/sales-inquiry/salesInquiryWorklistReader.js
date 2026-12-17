@@ -1,6 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-inquiry-worklist-reader');
 const { preserveSapError } = require('../../S4HttpErrors');
 
@@ -37,7 +38,7 @@ async function getInquiries(adapter, query) {
     if (query?.SELECT?.count) {
       execQuery.SELECT.count = true;
     }
-    const res = await adapter.s4hanaWL.run(execQuery);
+    const res = await runRemoteService(adapter.s4hanaWL, execQuery);
     const list = Array.isArray(res) ? res : (res?.value || res?.d?.results || []);
     if (res?.$count !== undefined) {
       list.$count = res.$count;

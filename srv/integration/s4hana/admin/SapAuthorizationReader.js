@@ -23,6 +23,7 @@ const { RfcClient } = require('../RfcClient');
 const { S4HttpClient } = require('../S4HttpClient');
 const { sapLiteral, readUSH02 } = require('./UserHistoryReader');
 const LOG = require('../../../common/logger')('sap-auth-sync-reader');
+const loginPerfDiagnostics = require('../../../common/loginPerfDiagnostics');
 
 const DEFAULT_PAGE_SIZE = 500;
 const DEFAULT_HTTP_PAGE_SIZE = 200;
@@ -244,14 +245,11 @@ class SapAuthorizationReader {
           getSorted: true,
           retryDelays: this._retryDelays
         }),
-        readPagedTable(this._rfc, {
-          table: 'USER_ADDR',
-          fields: ['BNAME', 'NAME_TEXTC'],
-          where,
-          pageSize: this._pageSize,
-          getSorted: true,
-          retryDelays: this._retryDelays
-        }).catch((err) => {
+        // One unpaged read: USER_ADDR is a view, so SAP refuses GET_SORTED on it, and ROWSKIPS needs GET_SORTED.
+        withRetries(
+          () => this._rfc.readTable('USER_ADDR', ['BNAME', 'NAME_TEXTC'], where, 0, 0, false, { allowSystemCredentials: true }),
+          { retryDelays: this._retryDelays }
+        ).catch((err) => {
           LOG.warn('USER_ADDR read failed; continuing without full names:', err.message);
           return [];
         }),
@@ -476,6 +474,10 @@ class SapAuthorizationReader {
    * and resolves `S_SERVICE` (`USOBHASH`) + `S_RFC` entitlements per SAP single role.
    */
   async readRoleCapabilitiesViaRfc(roleNames = []) {
+    return loginPerfDiagnostics.measure('sap.rfc.role_capabilities', () => this._readRoleCapabilitiesViaRfc(roleNames));
+  }
+
+  async _readRoleCapabilitiesViaRfc(roleNames = []) {
     const cleanRoles = [...new Set((roleNames || []).map((r) => String(r || '').trim().toUpperCase()).filter(Boolean))];
     const capMap = new Map();
     for (const role of cleanRoles) {
@@ -589,6 +591,10 @@ class SapAuthorizationReader {
    * and wildcards. Initializes an empty entry for every queried role so empty AGR_1252 never falls back to JSON.
    */
   async readRoleOrgScopesViaRfc(roleNames = []) {
+    return loginPerfDiagnostics.measure('sap.rfc.role_org_scopes', () => this._readRoleOrgScopesViaRfc(roleNames));
+  }
+
+  async _readRoleOrgScopesViaRfc(roleNames = []) {
     const cleanRoles = [...new Set((roleNames || []).map((r) => String(r || '').trim().toUpperCase()).filter(Boolean))];
     const scopeMap = new Map();
     if (cleanRoles.length === 0) return scopeMap;

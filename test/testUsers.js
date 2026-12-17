@@ -7,6 +7,10 @@
  *   CDS_CONFIG="$(node -p "require('./test/testUsers').cdsConfig")" npx cds-serve
  */
 const USERS = {
+  // The browser E2E harness's default user (test/e2e/support/screenCheck.js, runAllE2E.js preflight). It left the
+  // development profile in 06ae3416 (least privilege), so a development server has it only through this opt-in file.
+  // Same roles as the [test] profile in package.json.
+  khushal: { roles: ['Admin', 'Viewer', 'PurchasingManager', 'SalesRepresentative', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader'] },
   'test-viewer-1120': { roles: ['Viewer'], attr: { Plant: ['1120'] } },
   'test-clerk-1130': { roles: ['Viewer', 'WarehouseClerk'], attr: { Plant: ['1130'] } },
   'test-viewer-noplant': { roles: ['Viewer'] },

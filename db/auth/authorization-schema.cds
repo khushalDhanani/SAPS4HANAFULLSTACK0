@@ -210,6 +210,7 @@ entity SapSyncState {
     lastRunAt           : Timestamp;
     lastSuccessAt       : Timestamp;
     lastFullSyncAt      : Timestamp;
+    lastLockVerifiedAt  : Timestamp;
     lastStatus          : String(30) default 'idle'; // idle | running | ok | degraded | failed
     lastTransport       : String(30) default '';     // rfc_full | rfc_delta | http_userservice | none
     claimOwner          : String(120) default '';

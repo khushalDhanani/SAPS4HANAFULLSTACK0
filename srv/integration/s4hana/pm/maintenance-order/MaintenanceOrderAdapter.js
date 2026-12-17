@@ -2,17 +2,39 @@
 
 const LOG = require('../../../../common/logger')('maintenance-order-adapter');
 const { S4HttpClient } = require('../../S4HttpClient');
+const { RfcClient } = require('../../RfcClient');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { odataString } = require('../../../../common/filterUtils');
 const TtlCache = require('../../../../common/TtlCache');
+const { classifyBapiReturn } = require('../maintenance-notification/mapper');
+const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
-const PLANT_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant?$select=Plant,PlantName&$format=json';
+const PLANT_VH_BASE = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant';
+const PLANT_VH_URL = `${PLANT_VH_BASE}?$select=Plant,PlantName&$format=json`;
+const WORK_CENTER_VH_BASE = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/C_PMWorkCenterVH';
 const ORDER_TYPE_VH_URL = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/C_MaintOrderTypeVH?$top=100&$select=MaintenanceOrderType,MaintenanceOrderTypeName&$format=json';
 const TECH_OBJECT_SERVICE = '/sap/opu/odata/sap/EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject';
+const NOTIF_VH_URL = '/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification';
 const FL_BATCH_SIZE = 15;
 const DEFAULT_TOP = 25;
+
+/**
+ * RFC_READ_TABLE WHERE lines for "query contained in any of these fields", or null when no field can hold it.
+ * SAP rejects a LIKE pattern longer than the field (live 2026-12-11: '%ANALYTICAL%' on T001L-LGORT, CHAR 4), so a
+ * field is only compared when '%query%' fits its length (lengths read from SAP DDIC, READ-ONLY, same day).
+ * One condition per line keeps every line within RFC_READ_TABLE's 72 characters.
+ * @param {string} query - already upper-cased; compared against upper-case SAP fields only
+ * @param {Array<[string, number]>} fields - [field name, field length]
+ */
+function containsWhere(query, fields) {
+    const pattern = `%${query}%`;
+    const fit = fields.filter(([, length]) => pattern.length <= length);
+    if (!fit.length) return null;
+    const escaped = pattern.replace(/'/g, "''");
+    return fit.map(([name], i) => `${i === 0 ? 'AND (' : 'OR'} ${name} LIKE '${escaped}'${i === fit.length - 1 ? ' )' : ''}`);
+}
 const MAX_TOP = 200;
 const SELECT_FIELDS = [
     'MaintenanceOrder',
@@ -42,18 +64,16 @@ const SELECT_FIELDS = [
  * @param {string|Date|null|undefined} dateVal
  * @returns {string}
  */
+const { parseODataV2Date: _sharedParseODataV2Date } = require('../../odataDateUtils');
+const { safeRollback } = require('../bapiRollback');
+
 function _parseODataV2Date(dateVal) {
     if (!dateVal) return '';
-    if (typeof dateVal === 'string') {
-        const match = dateVal.match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-        if (match) {
-            const d = new Date(parseInt(match[1], 10));
-            return d.toISOString().slice(0, 10);
-        }
-        if (/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) return dateVal;
+    if (typeof dateVal === 'string' && !dateVal.includes('/Date(')) {
+        return /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? dateVal : '';
     }
-    if (dateVal instanceof Date) {
-        return dateVal.toISOString().slice(0, 10);
+    if (typeof dateVal === 'string' || dateVal instanceof Date) {
+        return _sharedParseODataV2Date(dateVal) || '';
     }
     return '';
 }
@@ -81,6 +101,12 @@ function _parseODataV2DateTime(dateVal) {
     return '';
 }
 
+function _stripNumericZeros(val) {
+    const s = String(val || '').trim();
+    if (/^\d+$/.test(s)) return s.replace(/^0+/, '') || '0';
+    return s;
+}
+
 /**
  * Normalizes a raw SAP MaintenanceOrder row to a clean domain object.
  *
@@ -92,18 +118,18 @@ function _formatRow(row) {
     const maintPlant = row.MaintenancePlant || row.MaintenancePlanningPlant || '';
     const planPlant = row.MaintenancePlanningPlant || '';
     return {
-        maintenanceOrder: String(row.MaintenanceOrder || '').trim(),
+        maintenanceOrder: _stripNumericZeros(row.MaintenanceOrder),
         maintenanceOrderType: row.MaintenanceOrderType || '',
         maintenanceOrderTypeName: '',
         maintenanceOrderDesc: row.MaintenanceOrderDesc || '',
-        maintenancePlan: row.MaintenancePlan || '',
-        maintenanceNotification: row.MaintenanceNotification || '',
+        maintenancePlan: _stripNumericZeros(row.MaintenancePlan),
+        maintenanceNotification: _stripNumericZeros(row.MaintenanceNotification),
         maintenancePlanningPlant: planPlant,
         maintenancePlant: maintPlant,
         plantName: '',
         planningPlantDiff: (row.MaintenancePlant && planPlant && planPlant !== row.MaintenancePlant) ? planPlant : '',
         mainWorkCenter: row.MainWorkCenter || '',
-        equipment: row.Equipment || '',
+        equipment: _stripNumericZeros(row.Equipment),
         equipmentName: row.EquipmentName || '',
         functionalLocation: row.FunctionalLocation || '',
         functionalLocationLabel: '',
@@ -154,8 +180,11 @@ function _buildFilter(params = {}) {
     return parts.join(' and ');
 }
 
+const _safeRollback = (call) => safeRollback(call, LOG);
+
 function _toAdapterError(err, context) {
     LOG.error(`${context}: ${err?.message || err}`);
+    if (err?.$sanitize === false) return err; // its text must reach the user (srv/common/visibleError.js)
     const mapped = mapS4Error(err);
     const status = (mapped.status && mapped.status !== 500) ? mapped.status : (err?.status || mapped.status || 502);
     const out = new Error(mapped.message || err?.message || 'SAP S/4HANA request failed');
@@ -166,12 +195,120 @@ function _toAdapterError(err, context) {
     return out;
 }
 
+function _splitStatusCodes(raw) {
+    const seen = new Set();
+    const out = [];
+    String(raw || '').trim().split(/\s+/).forEach((tok) => {
+        const code = tok.trim().toUpperCase();
+        if (code && !seen.has(code)) {
+            seen.add(code);
+            out.push(code);
+        }
+    });
+    return out;
+}
+
+const STATUS_LIFECYCLE_ORDER = ['DLT', 'LOCK', 'CLSD', 'TECO', 'REL', 'CRTD'];
+
+function _statusStateForCode(code) {
+    if (code === 'DLT' || code === 'LOCK') return 'Error';
+    if (code === 'TECO' || code === 'CLSD') return 'Success';
+    if (code === 'REL') return 'Information';
+    if (code === 'CRTD') return 'Warning';
+    return 'None';
+}
+
+function _resolveStatusInfo(systemStatusText, userStatusText, sysMap, userMap) {
+    const sysCodes = _splitStatusCodes(systemStatusText);
+    const userCodes = _splitStatusCodes(userStatusText);
+
+    if (sysCodes.length === 0 && userCodes.length === 0) {
+        return {
+            statusLabel: 'No Status',
+            statusState: 'None',
+            statusTooltip: 'No status maintained in SAP'
+        };
+    }
+
+    const primarySys = STATUS_LIFECYCLE_ORDER.find((c) => sysCodes.includes(c)) || sysCodes[0] || '';
+    const primaryCode = primarySys || userCodes[0];
+    const primaryDesc = primarySys
+        ? (sysMap.get(primarySys) || primarySys)
+        : (userMap.get(primaryCode) || primaryCode);
+
+    const sysEntries = sysCodes.map((c) => {
+        const desc = sysMap.get(c);
+        return desc ? `${desc} (${c})` : c;
+    });
+    const userEntries = userCodes.map((c) => {
+        const desc = userMap.get(c);
+        return desc ? `${desc} (${c})` : c;
+    });
+
+    const tooltipParts = [];
+    if (sysEntries.length > 0) tooltipParts.push(`System Status: ${sysEntries.join(', ')}`);
+    if (userEntries.length > 0) tooltipParts.push(`User Status: ${userEntries.join(', ')}`);
+    const rawParts = [sysCodes.join(' '), userCodes.join(' ')].filter(Boolean).join(' | ');
+    if (rawParts) tooltipParts.push(`SAP Codes: ${rawParts}`);
+
+    return {
+        statusLabel: primaryDesc,
+        statusState: _statusStateForCode(primarySys),
+        statusTooltip: tooltipParts.join('\n')
+    };
+}
+
 class MaintenanceOrderAdapter {
     constructor(options = {}) {
         this.client = options.client || new S4HttpClient();
+        this.rfc = options.rfc || null; // created on first create(); tests inject a mock
         this.plantCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.orderTypeCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.flCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 1000 });
+        this.statusCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5 });
+    }
+
+    async _getStatusMaps() {
+        const cached = this.statusCache.get('statusMaps');
+        if (cached) return cached;
+        const sysMap = new Map();
+        const userMap = new Map();
+        try {
+            const rfc = this.rfc || new RfcClient();
+            // shortcut: shared status texts (customizing, not personal) read as the connection user and cached; move to the registry's reference-data allowlist in M3 (ADR-0004).
+            const [tj02, tj30] = await Promise.all([
+                rfc.call('RFC_READ_TABLE', {
+                    QUERY_TABLE: 'TJ02T',
+                    DELIMITER: '|',
+                    FIELDS: [{ FIELDNAME: 'TXT04' }, { FIELDNAME: 'TXT30' }],
+                    OPTIONS: [{ TEXT: "SPRAS = 'E'" }]
+                }, { allowSystemCredentials: true }).catch(() => null),
+                rfc.call('RFC_READ_TABLE', {
+                    QUERY_TABLE: 'TJ30T',
+                    DELIMITER: '|',
+                    FIELDS: [{ FIELDNAME: 'TXT04' }, { FIELDNAME: 'TXT30' }],
+                    OPTIONS: [{ TEXT: "SPRAS = 'E'" }]
+                }, { allowSystemCredentials: true }).catch(() => null)
+            ]);
+            (tj02 && Array.isArray(tj02.DATA) ? tj02.DATA : []).forEach((row) => {
+                const [codeRaw, textRaw] = String(row.WA || '').split('|');
+                const code = String(codeRaw || '').trim().toUpperCase();
+                const text = String(textRaw || '').trim();
+                if (code && text && !sysMap.has(code)) sysMap.set(code, text);
+            });
+            (tj30 && Array.isArray(tj30.DATA) ? tj30.DATA : []).forEach((row) => {
+                const [codeRaw, textRaw] = String(row.WA || '').split('|');
+                const code = String(codeRaw || '').trim().toUpperCase();
+                const text = String(textRaw || '').trim();
+                if (code && text && !userMap.has(code)) userMap.set(code, text);
+            });
+            const result = { sysMap, userMap };
+            if (sysMap.size > 0 || userMap.size > 0) this.statusCache.set('statusMaps', result);
+            return result;
+        } catch (err) {
+            LOG.warn(`_getStatusMaps skipped: ${err?.message || err}`);
+            return { sysMap, userMap };
+        }
     }
 
     async _getPlantMap() {
@@ -262,20 +399,27 @@ class MaintenanceOrderAdapter {
         if (!Array.isArray(items) || items.length === 0) return items;
 
         const flIds = items.map((item) => item.functionalLocation).filter(Boolean);
-        const [plantMap, orderTypeMap, flMap] = await Promise.all([
+        const [plantMap, orderTypeMap, flMap, statusMaps] = await Promise.all([
             this._getPlantMap(),
             this._getOrderTypeMap(),
-            flIds.length > 0 ? this._getFunctionalLocationMap(flIds) : Promise.resolve(new Map())
+            flIds.length > 0 ? this._getFunctionalLocationMap(flIds) : Promise.resolve(new Map()),
+            this._getStatusMaps()
         ]);
+        const sysMap = statusMaps?.sysMap || new Map();
+        const userMap = statusMaps?.userMap || new Map();
 
         return items.map((item) => {
             const fl = flMap.get(item.functionalLocation);
+            const statusInfo = _resolveStatusInfo(item.systemStatusText, item.userStatusText, sysMap, userMap);
             return {
                 ...item,
                 plantName: plantMap.get(item.maintenancePlant) || '',
                 maintenanceOrderTypeName: orderTypeMap.get(item.maintenanceOrderType) || '',
                 functionalLocationLabel: fl ? fl.label : '',
-                functionalLocationName: fl ? fl.name : ''
+                functionalLocationName: fl ? fl.name : '',
+                statusLabel: statusInfo.statusLabel,
+                statusState: statusInfo.statusState,
+                statusTooltip: statusInfo.statusTooltip
             };
         });
     }
@@ -298,13 +442,16 @@ class MaintenanceOrderAdapter {
     async list(params = {}) {
         const top = Math.max(1, Math.min(parseInt(params.top, 10) || DEFAULT_TOP, MAX_TOP));
         const skip = Math.max(0, parseInt(params.skip, 10) || 0);
+        const statusFilter = String(params.status || '').trim().toUpperCase();
         const filter = _buildFilter(params);
+        const sapTop = statusFilter ? MAX_TOP : top;
+        const sapSkip = statusFilter ? 0 : skip;
 
         const qsParts = [
             `$select=${SELECT_FIELDS}`,
             `$orderby=MaintOrderCreationDateTime desc`,
-            `$top=${top}`,
-            `$skip=${skip}`,
+            `$top=${sapTop}`,
+            `$skip=${sapSkip}`,
             `$inlinecount=allpages`,
             `$format=json`
         ];
@@ -324,6 +471,17 @@ class MaintenanceOrderAdapter {
         const totalCount = Number.isFinite(parsedCount) ? parsedCount : results.length;
         const formatted = results.map(_formatRow).filter(Boolean);
         const items = await this._enrichRows(formatted);
+
+        if (statusFilter) {
+            const matching = items.filter((item) => {
+                const tokens = _splitStatusCodes(`${item.systemStatusText || ''} ${item.userStatusText || ''}`);
+                return tokens.includes(statusFilter);
+            });
+            return {
+                totalCount: matching.length,
+                items: matching.slice(skip, skip + top)
+            };
+        }
 
         return {
             totalCount,
@@ -350,6 +508,630 @@ class MaintenanceOrderAdapter {
         const parsedCount = d.__count !== undefined ? parseInt(d.__count, 10) : NaN;
         const totalCount = Number.isFinite(parsedCount) ? parsedCount : 0;
         return { totalCount };
+    }
+
+    /**
+     * Reads full Maintenance Order detail (header + operations + partners) from API_MAINTENANCEORDER;v=2.
+     */
+    async getDetail(maintenanceOrder) {
+        const orderNo = String(maintenanceOrder || '').trim().replace(/^0+/, '');
+        if (!orderNo) {
+            throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
+        }
+        const safeKey = encodeURIComponent(orderNo.replace(/'/g, "''"));
+        const url = `${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$expand=to_MaintenanceOrderOperation/to_MaintOrderOpComponent_2,to_MaintenanceOrderPartner&$format=json`;
+        let res;
+        try {
+            res = await this.client.get(url);
+        } catch (err) {
+            throw _toAdapterError(err, 'getDetail');
+        }
+        const raw = res && res.data && res.data.d ? res.data.d : null;
+        if (!raw || !raw.MaintenanceOrder) {
+            throw Object.assign(new Error(`Maintenance Order ${orderNo} not found.`), { status: 404, $sanitize: false });
+        }
+        const formatted = _formatRow(raw);
+        const [enriched] = await this._enrichRows([formatted]);
+        const rawOps = (raw.to_MaintenanceOrderOperation && Array.isArray(raw.to_MaintenanceOrderOperation.results))
+            ? raw.to_MaintenanceOrderOperation.results
+            : [];
+        const ops = rawOps.map((op) => ({
+            operation: String(op.MaintenanceOrderOperation || '').trim(),
+            subOperation: String(op.MaintenanceOrderSubOperation || '').trim(),
+            controlKey: String(op.OperationControlKey || '').trim(),
+            workCenter: String(op.WorkCenter || '').trim(),
+            plant: String(op.Plant || '').trim(),
+            description: String(op.OperationDescription || '').trim(),
+            duration: op.MaintOrderOperationDuration !== undefined ? `${op.MaintOrderOperationDuration} ${op.MaintOrdOperationDurationUnit || ''}`.trim() : '',
+            actualWork: op.ActualWorkQuantity !== undefined ? String(op.ActualWorkQuantity).trim() : '',
+            status: String(op.SystemStatusText || '').trim(),
+            purchaseRequisition: String(op.PurchaseRequisition || '').trim()
+        }));
+        const components = rawOps.flatMap((op) => {
+            const list = (op.to_MaintOrderOpComponent_2 && Array.isArray(op.to_MaintOrderOpComponent_2.results))
+                ? op.to_MaintOrderOpComponent_2.results
+                : [];
+            return list.map((c) => ({
+                operation: String(c.MaintenanceOrderOperation || op.MaintenanceOrderOperation || '').trim(),
+                component: String(c.MaintenanceOrderComponent || '').trim(),
+                product: String(c.Product || '').trim(),
+                description: String(c.MaintOrdOperationComponentText || '').trim(),
+                requiredQuantity: c.MaintOrdOpCompRequiredQuantity !== undefined ? `${c.MaintOrdOpCompRequiredQuantity} ${c.BaseUnit || ''}`.trim() : '',
+                withdrawnQuantity: c.QuantityWithdrawnInBaseUnit !== undefined ? `${c.QuantityWithdrawnInBaseUnit} ${c.BaseUnit || ''}`.trim() : '',
+                plant: String(c.Plant || '').trim(),
+                storageLocation: String(c.StorageLocation || '').trim(),
+                itemCategory: String(c.MaintComponentItemCategory || '').trim(),
+                reservation: String(c.Reservation || '').trim(),
+                price: c.MaintOrderOpComponentPrice !== undefined ? `${c.MaintOrderOpComponentPrice} ${c.MaintOrdOpComponentCurrency || ''}`.trim() : ''
+            }));
+        });
+        const partners = (raw.to_MaintenanceOrderPartner && Array.isArray(raw.to_MaintenanceOrderPartner.results))
+            ? raw.to_MaintenanceOrderPartner.results.map((p) => ({
+                partnerFunction: String(p.PartnerFunction || p.MaintOrderPartnerFunction || '').trim(),
+                partner: String(p.Partner || p.BusinessPartner || '').trim(),
+                name: String(p.PartnerName || p.FullName || '').trim()
+            }))
+            : [];
+        return {
+            ...enriched,
+            costCenter: _stripNumericZeros(raw.CostCenter),
+            controllingArea: String(raw.ControllingArea || '').trim(),
+            operations: ops,
+            components,
+            partners
+        };
+    }
+
+    /**
+     * Returns order types (filtered by T399X scheduling parameters when plant is provided)
+     * and standard priorities for Create Maintenance Order value helps.
+     */
+    async getValueHelps(plant = '') {
+        const orderTypeMap = await this._getOrderTypeMap();
+        let orderTypes = Array.from(orderTypeMap.entries()).map(([code, name]) => ({ code, name }));
+
+        const p = String(plant || '').trim().toUpperCase();
+        if (p && /^[A-Za-z0-9_-]{1,4}$/.test(p)) {
+            try {
+                const { RfcClient } = require('../../RfcClient');
+                const rfc = this.rfc || new RfcClient();
+                // shortcut: order types per plant (customizing, not personal) read as the connection user; move to the registry's reference-data allowlist in M3 (ADR-0004).
+                const res = await rfc.call('RFC_READ_TABLE', {
+                    QUERY_TABLE: 'T399X',
+                    DELIMITER: '|',
+                    FIELDS: [{ FIELDNAME: 'AUART' }],
+                    OPTIONS: [{ TEXT: `WERKS = '${p}'` }]
+                }, { allowSystemCredentials: true });
+                const allowed = new Set(
+                    (res && Array.isArray(res.DATA) ? res.DATA : [])
+                        .map((row) => String(row.WA || '').trim().toUpperCase())
+                        .filter(Boolean)
+                );
+                if (allowed.size > 0) {
+                    orderTypes = orderTypes.filter((t) => allowed.has(String(t.code || '').trim().toUpperCase()));
+                }
+            } catch (err) {
+                LOG.warn(`getValueHelps T399X filter skipped for plant ${p}: ${err?.message || err}`);
+            }
+        }
+
+        const priorities = [
+            { code: '1', name: 'Very High' },
+            { code: '2', name: 'High' },
+            { code: '3', name: 'Medium' },
+            { code: '4', name: 'Low' }
+        ];
+        const statusMaps = await this._getStatusMaps();
+        const sysMap = statusMaps?.sysMap || new Map();
+        const statusOptions = ['CRTD', 'REL', 'TECO', 'CLSD', 'LOCK', 'DLT'].map((code) => ({
+            code,
+            name: sysMap.get(code) || code
+        }));
+        return { orderTypes, priorities, statusOptions };
+    }
+
+    /**
+     * Searches SAP Plants (READ-ONLY) via EAM_ORDER_MONITOR/I_Plant.
+     */
+    async searchPlants(query = '') {
+        const q = String(query || '').trim();
+        const parts = ['$select=Plant,PlantName', '$top=25', '$format=json'];
+        if (q) {
+            const safe = odataString(q);
+            parts.push(`$filter=${encodeURIComponent(`substringof(${safe},Plant) or substringof(${safe},PlantName)`)}`);
+        }
+        const res = await this.client.get(`${PLANT_VH_BASE}?${parts.join('&')}`);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.Plant || '').trim(),
+            name: String(r.PlantName || '').trim()
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP PM Work Centers (READ-ONLY) via EAM_ORDER_MONITOR/C_PMWorkCenterVH.
+     */
+    async searchWorkCenters(query = '', plant = '') {
+        const q = String(query || '').trim();
+        const p = String(plant || '').trim().toUpperCase();
+        const filters = [];
+        if (p) filters.push(`Plant eq ${odataString(p)}`);
+        if (q) {
+            const safe = odataString(q);
+            filters.push(`(substringof(${safe},WorkCenter) or substringof(${safe},WorkCenter_Text))`);
+        }
+        const parts = ['$select=WorkCenter,WorkCenter_Text,Plant', '$top=25', '$format=json'];
+        if (filters.length) parts.push(`$filter=${encodeURIComponent(filters.join(' and '))}`);
+        const res = await this.client.get(`${WORK_CENTER_VH_BASE}?${parts.join('&')}`);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.WorkCenter || '').trim(),
+            name: String(r.WorkCenter_Text || '').trim(),
+            plant: String(r.Plant || '').trim()
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Equipment (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject.
+     */
+    async searchEquipment(query = '', plant = '') {
+        const q = String(query || '').trim();
+        const p = String(plant || '').trim().toUpperCase();
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_EQUI'";
+        if (p) {
+            const safePlant = odataString(p);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
+        if (q) {
+            const safe = odataString(q);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},Equipment) or substringof(${safe},TechnicalObjectDescription))`;
+        }
+        const select = 'Equipment,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant,MaintenancePlanningPlant,SuperiorTechnicalObjectLabel,SuperiorObjIsEquipOrFuncnlLoc';
+        const url = `${TECH_OBJECT_SERVICE}?$filter=${encodeURIComponent(filter)}&$select=${select}&$top=25&$format=json`;
+        const res = await this.client.get(url);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.Equipment || r.TechnicalObjectLabel || '').trim(),
+            name: String(r.TechnicalObjectDescription || '').trim(),
+            plant: String(r.MaintenancePlant || r.MaintenancePlanningPlant || '').trim(),
+            functionalLocation: r.SuperiorObjIsEquipOrFuncnlLoc === 'EAMS_FL' ? String(r.SuperiorTechnicalObjectLabel || '').trim() : ''
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Functional Locations (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject.
+     */
+    async searchFunctionalLocations(query = '', plant = '') {
+        const q = String(query || '').trim();
+        const p = String(plant || '').trim().toUpperCase();
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_FL'";
+        if (p) {
+            const safePlant = odataString(p);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
+        if (q) {
+            const safe = odataString(q);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},TechnicalObject))`;
+        }
+        const url = `${TECH_OBJECT_SERVICE}?$filter=${encodeURIComponent(filter)}&$select=TechnicalObject,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant&$top=25&$format=json`;
+        const res = await this.client.get(url);
+        return (res?.data?.d?.results || []).map((r) => ({
+            code: String(r.TechnicalObjectLabel || r.TechnicalObject || '').trim(),
+            name: String(r.TechnicalObjectDescription || '').trim(),
+            plant: String(r.MaintenancePlant || '').trim()
+        })).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Maintenance Notifications (READ-ONLY) via API_MAINTNOTIFICATION/MaintenanceNotification
+     * so Create Maintenance Order can auto-fill fields from an IW21 notification.
+     */
+    async searchNotifications(query = '') {
+        const q = String(query || '').trim();
+        const select = [
+            'MaintenanceNotification',
+            'NotificationType',
+            'NotificationText',
+            'TechnicalObjectLabel',
+            'FunctionalLocationLabelName',
+            'MaintenancePlanningPlant',
+            'MaintPriority'
+        ].join(',');
+        const parts = [`$select=${select}`, '$orderby=CreationDate desc,CreationTime desc', '$top=25', '$format=json'];
+        if (q) {
+            const safe = odataString(q);
+            parts.push(`$filter=${encodeURIComponent(`(substringof(${safe},MaintenanceNotification) or substringof(${safe},NotificationText))`)}`);
+        }
+        const res = await this.client.get(`${NOTIF_VH_URL}?${parts.join('&')}`);
+        return (res?.data?.d?.results || []).map((r) => {
+            const rawCode = String(r.MaintenanceNotification || '').trim();
+            const code = /^\d+$/.test(rawCode) ? rawCode.replace(/^0+/, '') : rawCode;
+            return {
+                code,
+                notificationType: String(r.NotificationType || '').trim(),
+                name: String(r.NotificationText || '').trim(),
+                plant: String(r.MaintenancePlanningPlant || '').trim(),
+                equipment: String(r.TechnicalObjectLabel || '').trim(),
+                functionalLocation: String(r.FunctionalLocationLabelName || '').trim(),
+                priority: String(r.MaintPriority || '').trim()
+            };
+        }).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Materials (READ-ONLY) via RFC_READ_TABLE on MAKT (SPRAS = 'E').
+     */
+    async searchMaterials(query = '') {
+        const q = String(query || '').trim().toUpperCase();
+        const rfc = this.rfc || new RfcClient();
+        const where = ["SPRAS = 'E'"];
+        if (q) {
+            // MAKTG: SAP's upper-case copy of MAKTX for searching, so a description search ignores case.
+            const match = containsWhere(q, [['MATNR', 40], ['MAKTG', 40]]);
+            if (!match) return [];
+            where.push(...match);
+        }
+        // As the signed-in SAP user (G-03): SAP's table authorization decides what the user may see.
+        const rows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], where, 25);
+        const unitMap = new Map();
+        const matnrs = rows.map((r) => String(r.MATNR || '').trim()).filter(Boolean);
+        if (matnrs.length) {
+            try {
+                // Keep every OPTIONS line <= 72 chars for RFC_READ_TABLE.
+                const inWhere = ['MATNR IN ('];
+                matnrs.forEach((m, idx) => {
+                    const escaped = m.replace(/'/g, "''");
+                    inWhere.push(`'${escaped}'${idx < matnrs.length - 1 ? ',' : ' )'}`);
+                });
+                const maraRows = await rfc.readTable('MARA', ['MATNR', 'MEINS'], inWhere, matnrs.length);
+                for (const mr of maraRows) {
+                    const key = String(mr.MATNR || '').trim();
+                    const meins = String(mr.MEINS || '').trim();
+                    if (key && meins) unitMap.set(key, meins);
+                }
+            } catch (err) {
+                LOG.warn(`searchMaterials MARA UoM lookup skipped: ${err?.message || err}`);
+            }
+        }
+        return rows.map((row) => {
+            const trimmed = row.MATNR;
+            const code = /^\d+$/.test(trimmed) ? trimmed.replace(/^0+/, '') : trimmed;
+            const unit = unitMap.get(String(trimmed || '').trim());
+            return unit ? { code, name: row.MAKTX, unit } : { code, name: row.MAKTX };
+        }).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Storage Locations (READ-ONLY) via RFC_READ_TABLE on T001L.
+     */
+    async searchStorageLocations(query = '', plant = '') {
+        const q = String(query || '').trim().toUpperCase();
+        const rawPlant = String(plant || '').trim().toUpperCase();
+        if (rawPlant && !/^[A-Za-z0-9_-]{1,4}$/.test(rawPlant)) {
+            throw Object.assign(new Error('Invalid plant code format.'), { status: 400, $sanitize: false });
+        }
+        const p = rawPlant;
+        const rfc = this.rfc || new RfcClient();
+        // T001L has no upper-case description field, so the match runs here, case-insensitively, on the plant's rows
+        // (live 2026-12-11: at most 72 per plant, 719 in total).
+        // shortcut: reads at most 1000 rows; matches beyond them are missed. Push the match into SAP if T001L grows past that.
+        const rows = await rfc.readTable('T001L', ['LGORT', 'LGOBE'], p ? [`WERKS = '${p}'`] : [], 1000);
+        return rows
+            .map((row) => ({ code: row.LGORT, name: row.LGOBE }))
+            .filter((r) => r.code && (!q || r.code.toUpperCase().includes(q) || r.name.toUpperCase().includes(q)))
+            .slice(0, 25);
+    }
+
+    /**
+     * Searches SAP Cost Centers (READ-ONLY) via RFC_READ_TABLE on CSKT (SPRAS = 'E').
+     */
+    async searchCostCenters(query = '', controllingArea = '1000') {
+        const q = String(query || '').trim().toUpperCase();
+        const kokrs = String(controllingArea || '1000').trim().toUpperCase();
+        if (!/^[A-Za-z0-9_-]{1,4}$/.test(kokrs)) {
+            throw Object.assign(new Error('Invalid controlling area format.'), { status: 400, $sanitize: false });
+        }
+        const rfc = this.rfc || new RfcClient();
+        const where = [`SPRAS = 'E' AND KOKRS = '${kokrs}'`];
+        if (q) {
+            // MCTXT: SAP's upper-case search term for the name (live 2026-12-11: KTEXT upper-cased in every row read).
+            const match = containsWhere(q, [['KOSTL', 10], ['MCTXT', 20]]);
+            if (!match) return [];
+            where.push(...match);
+        }
+        // As the signed-in SAP user (G-03).
+        const rows = await rfc.readTable('CSKT', ['KOSTL', 'KTEXT'], where, 25);
+        return rows.map((row) => {
+            const trimmed = row.KOSTL;
+            const code = /^\d+$/.test(trimmed) ? trimmed.replace(/^0+/, '') : trimmed;
+            return { code, name: row.KTEXT };
+        }).filter((r) => r.code);
+    }
+
+    /**
+     * Creates a maintenance order in SAP S/4HANA, as the signed-in user, in one RFC session:
+     * BAPI_ALM_ORDER_MAINTAIN (header + one operation + SAVE) -> BAPI_TRANSACTION_COMMIT (WAIT = 'X'),
+     * rolled back on any BAPI error. The order is then read back through API_MAINTENANCEORDER; only a
+     * read-back order is reported as created.
+     *
+     * @param {object} input - CreateMaintenanceOrderInput (srv/pm/maintenance-order/service.cds)
+     * @returns {Promise<object>} the read-back MaintenanceOrderItem
+     */
+    async create(input = {}) {
+        const orderType = String(input.maintenanceOrderType || '').trim().toUpperCase();
+        const desc = String(input.maintenanceOrderDesc || '').trim();
+        const planningPlant = String(input.maintenancePlanningPlant || '').trim().toUpperCase();
+        const maintPlant = String(input.maintenancePlant || planningPlant).trim().toUpperCase();
+        const workCenter = String(input.mainWorkCenter || '').trim().toUpperCase();
+        const equipment = String(input.equipment || '').trim();
+        const functionalLocation = String(input.functionalLocation || '').trim();
+        const priority = String(input.maintPriority || '').trim();
+        const notifNo = String(input.maintenanceNotification || '').trim();
+
+        if (!orderType || !desc || !planningPlant || !workCenter) {
+            throw Object.assign(new Error('Order Type, Description, Planning Plant, and Main Work Center are required.'), { status: 400, $sanitize: false });
+        }
+
+        const tempKey = '%00000000001';
+        const headerRow = {
+            ORDERID: tempKey,
+            ORDER_TYPE: orderType,
+            PLANPLANT: planningPlant,
+            PLANT: maintPlant,
+            MN_WK_CTR: workCenter,
+            SHORT_TEXT: desc.slice(0, 40)
+        };
+        if (equipment) headerRow.EQUIPMENT = /^\d+$/.test(equipment) ? equipment.padStart(18, '0') : equipment;
+        if (functionalLocation) headerRow.FUNCT_LOC = await resolveFunctionalLocationInternal(this.client, functionalLocation);
+        if (priority) headerRow.PRIORITY = priority;
+        // SAP ignores IT_HEADER-NOTIF_NO on CREATE (live read 2026-12-15: 5 of 5 orders unlinked). The link needs method
+        // CREATETONOTIF with the notification number in positions 13-24 of OBJECTKEY (BAPI documentation, IT_METHODS).
+        const notifKey = /^\d+$/.test(notifNo) ? notifNo.padStart(12, '0') : notifNo;
+
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: notifNo ? 'CREATETONOTIF' : 'CREATE', OBJECTKEY: `${tempKey}${notifKey}` },
+                { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: `${tempKey}0010` },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: tempKey }
+            ],
+            IT_HEADER: [headerRow],
+            IT_OPERATION: [{ ACTIVITY: '0010', WORK_CNTR: workCenter, PLANT: maintPlant, DESCRIPTION: desc.slice(0, 40) }]
+        };
+
+        const rfc = this.rfc || new RfcClient();
+        // Kept outside the session: a timeout after SAVE must still name the order SAP may have saved.
+        let committing = '';
+        const unconfirmed = (orderNo, cause) => Object.assign(
+            new Error(`SAP created maintenance order ${orderNo.replace(/^0+/, '')}, but the commit got no answer, so it is NOT confirmed. Check it in SAP before creating it again.`),
+            { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, maintenanceOrder: orderNo, cause }
+        );
+        const orderNo = await rfc.session(async (call) => {
+            const res = await call('BAPI_ALM_ORDER_MAINTAIN', bapiPayload);
+            const ret = classifyBapiReturn(res && res.RETURN);
+            if (ret.hasFailure) {
+                await _safeRollback(call);
+                throw Object.assign(
+                    new Error(ret.errors.map((e) => e.message).filter(Boolean).join('; ') || 'SAP rejected the maintenance order (BAPI_ALM_ORDER_MAINTAIN).'),
+                    { status: 400, code: 'SAP_BAPI_ERROR', $sanitize: false, sapMessages: ret.all }
+                );
+            }
+            const numbers = Array.isArray(res && res.ET_NUMBERS) ? res.ET_NUMBERS : [];
+            const newNo = String((numbers[0] && numbers[0].AUFNR_NEW) || '').trim();
+            if (!newNo || newNo.startsWith('%')) {
+                await _safeRollback(call);
+                throw Object.assign(
+                    new Error('BAPI_ALM_ORDER_MAINTAIN returned no order number; nothing was saved.'),
+                    { status: 502, code: 'SAP_MISSING_ORDER_NO', sapMessages: ret.all }
+                );
+            }
+            committing = newNo;
+            const commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            if (classifyBapiReturn(commitRes && commitRes.RETURN).hasFailure) throw unconfirmed(newNo);
+            return newNo;
+        }).catch((err) => {
+            if (committing && !err.maintenanceOrder) throw unconfirmed(committing, err);
+            throw err;
+        });
+
+        let row = null;
+        try {
+            const url = `${SERVICE_PATH}/${ENTITY_SET}?$select=${SELECT_FIELDS}&$filter=${encodeURIComponent(`MaintenanceOrder eq ${odataString(orderNo)}`)}&$top=1&$format=json`;
+            const res = await this.client.get(url);
+            const results = res && res.data && res.data.d && Array.isArray(res.data.d.results) ? res.data.d.results : [];
+            row = results.length ? _formatRow(results[0]) : null;
+        } catch (err) {
+            LOG.warn(`Maintenance order ${orderNo} committed; read-back failed: ${err && err.message}`);
+        }
+        if (!row) {
+            throw Object.assign(
+                new Error(`Maintenance order ${orderNo.replace(/^0+/, '')} was committed, but SAP did not return it on read-back. Check it in SAP before creating it again.`),
+                { status: 502, code: 'SAP_READBACK_UNCONFIRMED', $sanitize: false, maintenanceOrder: orderNo }
+            );
+        }
+        const [enriched] = await this._enrichRows([row]);
+        return enriched || row;
+    }
+
+    /** The changed order, read back. SAP has saved the change here, so a failed read must not look like a failed change. */
+    async _readBackChanged(orderNo) {
+        try {
+            return await this.getDetail(orderNo);
+        } catch (err) {
+            throw Object.assign(
+                new Error(`SAP saved the change to maintenance order ${orderNo}, but the order could not be reloaded. Check it in SAP before making the change again.`),
+                { status: 502, code: 'SAP_READBACK_UNCONFIRMED', $sanitize: false, maintenanceOrder: orderNo, cause: err }
+            );
+        }
+    }
+
+    async _maintainAndRefresh(orderNo, bapiPayload) {
+        const rfc = this.rfc || new RfcClient();
+        // Kept outside the session: a session timeout during the commit must be reported as unconfirmed too.
+        let committing = false;
+        await rfc.session(async (call) => {
+            const res = await call('BAPI_ALM_ORDER_MAINTAIN', bapiPayload);
+            const ret = classifyBapiReturn(res && res.RETURN);
+            if (ret.hasFailure) {
+                await _safeRollback(call);
+                throw Object.assign(
+                    new Error(ret.errors.map((e) => e.message).filter(Boolean).join('; ') || 'SAP rejected BAPI_ALM_ORDER_MAINTAIN.'),
+                    { status: 400, code: 'SAP_BAPI_ERROR', $sanitize: false, sapMessages: ret.all }
+                );
+            }
+            committing = true;
+            const commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            if (classifyBapiReturn(commitRes && commitRes.RETURN).hasFailure) throw new Error('BAPI_TRANSACTION_COMMIT failed.');
+        }, { timeoutMs: Math.max(rfc.timeoutMs || 0, 90000) }).catch((err) => {
+            if (!committing) throw err;
+            throw Object.assign(
+                new Error(`SAP did not confirm saving the change to maintenance order ${orderNo}, so it is NOT confirmed. Check it in SAP before trying again.`),
+                { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, maintenanceOrder: orderNo, cause: err }
+            );
+        });
+        return this._readBackChanged(orderNo);
+    }
+
+    /**
+     * Adds an operation to an existing maintenance order via BAPI_ALM_ORDER_MAINTAIN.
+     */
+    async addOperation(input = {}) {
+        const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
+        const operation = String(input.operation || '').trim();
+        const activity = operation.padStart(4, '0');
+        const workCenter = String(input.workCenter || '').trim().toUpperCase();
+        const plant = String(input.plant || '').trim().toUpperCase();
+        const controlKey = String(input.controlKey || 'PM01').trim().toUpperCase();
+        const description = String(input.description || '').trim();
+
+        if (!orderNo || !operation || !workCenter || !plant || !description) {
+            throw Object.assign(new Error('Order, Operation, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
+        }
+
+        const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: `${orderKey}${activity}` },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
+            ],
+            IT_OPERATION: [
+                {
+                    ACTIVITY: activity,
+                    CONTROL_KEY: controlKey,
+                    WORK_CNTR: workCenter,
+                    PLANT: plant,
+                    DESCRIPTION: description.slice(0, 40)
+                }
+            ]
+        };
+        return this._maintainAndRefresh(orderNo, bapiPayload);
+    }
+
+    /**
+     * Adds a material component to an existing maintenance order operation via BAPI_ALM_ORDER_MAINTAIN.
+     */
+    async addComponent(input = {}) {
+        const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
+        const activity = String(input.operation || '0010').trim().padStart(4, '0');
+        const material = String(input.product || '').trim().toUpperCase();
+        const qty = Number(input.requiredQuantity);
+        const uom = String(input.unit || 'NOS').trim().toUpperCase();
+        const plant = String(input.plant || '').trim().toUpperCase();
+        const storageLocation = String(input.storageLocation || '').trim().toUpperCase();
+        const itemCategory = String(input.itemCategory || 'L').trim().toUpperCase();
+
+        if (!orderNo || !material || !Number.isFinite(qty) || qty <= 0 || !plant) {
+            throw Object.assign(new Error('Order, Material, positive Quantity, and Plant are required.'), { status: 400, $sanitize: false });
+        }
+
+        const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const matKey = /^\d+$/.test(material) ? material.padStart(18, '0') : material;
+        const compRow = {
+            ACTIVITY: activity,
+            MATERIAL: matKey,
+            REQUIREMENT_QUANTITY: qty,
+            REQUIREMENT_QUANTITY_UNIT: uom,
+            PLANT: plant,
+            ITEM_CAT: itemCategory
+        };
+        if (storageLocation) compRow.STGE_LOC = storageLocation;
+
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'COMPONENT', METHOD: 'CREATE', OBJECTKEY: orderKey },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
+            ],
+            IT_COMPONENT: [compRow]
+        };
+        return this._maintainAndRefresh(orderNo, bapiPayload);
+    }
+
+    async _callOrderFunctionImport(maintenanceOrder, functionImport, contextLabel, extraQuery = '') {
+        const orderNo = String(maintenanceOrder || '').trim().replace(/^0+/, '');
+        if (!orderNo) {
+            throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
+        }
+        const safeKey = encodeURIComponent(`'${orderNo.replace(/'/g, "''")}'`);
+        const url = `${SERVICE_PATH}/${functionImport}?MaintenanceOrder=${safeKey}${extraQuery}&$format=json`;
+        try {
+            await this.client.post(url, {});
+        } catch (err) {
+            throw _toAdapterError(err, contextLabel);
+        }
+        return this._readBackChanged(orderNo);
+    }
+
+    /** Releases a maintenance order in SAP via API_MAINTENANCEORDER;v=2/ReleaseMaintenanceOrder. */
+    async releaseOrder(maintenanceOrder) {
+        return this._callOrderFunctionImport(maintenanceOrder, 'ReleaseMaintenanceOrder', 'releaseOrder');
+    }
+
+    /** Schedules a maintenance order in SAP via API_MAINTENANCEORDER;v=2/ScheduleMaintenanceOrder. */
+    async scheduleOrder(maintenanceOrder) {
+        return this._callOrderFunctionImport(maintenanceOrder, 'ScheduleMaintenanceOrder', 'scheduleOrder');
+    }
+
+    /**
+     * Technically completes (TECO) a maintenance order via API_MAINTENANCEORDER;v=2/SetMaintOrdToTechCompleted.
+     * A linked notification is completed with it, as IW32 does here; SAP only does so when asked (live $metadata, 2026-12-15).
+     */
+    async tecoOrder(maintenanceOrder) {
+        const linked = String(maintenanceOrder || '').trim() && (await this.getDetail(maintenanceOrder)).maintenanceNotification;
+        return this._callOrderFunctionImport(maintenanceOrder, 'SetMaintOrdToTechCompleted', 'tecoOrder',
+            linked ? '&AssignedMaintNotifIsToBeClosed=true' : '');
+    }
+
+    /**
+     * Maintains Cost Center (Header Account Assignment) and 100% Cost Center Settlement Rule
+     * on an existing Maintenance Order via BAPI_ALM_ORDER_MAINTAIN.
+     */
+    async maintainAccountAssignment(input = {}) {
+        const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
+        const costCenter = String(input.costCenter || '').trim().toUpperCase();
+        if (!orderNo || !costCenter) {
+            throw Object.assign(new Error('Maintenance Order and Cost Center are required.'), { status: 400, $sanitize: false });
+        }
+        const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const ccKey = /^\d+$/.test(costCenter) ? costCenter.padStart(10, '0') : costCenter;
+        const compCode = String(input.companyCode || '1000').trim().toUpperCase();
+        const bapiPayload = {
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: 'CHANGE', OBJECTKEY: orderKey },
+                { REFNUMBER: '000001', OBJECTTYPE: 'SRULE', METHOD: 'CREATE', OBJECTKEY: orderKey },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
+            ],
+            IT_HEADER: [{ ORDERID: orderKey, LOC_COMP_CODE: compCode, COSTCENTER: ccKey }],
+            IT_HEADER_UP: [{ ORDERID: orderKey, LOC_COMP_CODE: 'X', COSTCENTER: 'X' }],
+            IT_SRULE: [{
+                SETTL_TYPE: 'FUL',
+                PERCENTAGE: 100,
+                COSTCENTER: ccKey,
+                COMP_CODE: compCode
+            }],
+            IT_SRULE_UP: [{
+                SETTL_TYPE: 'X',
+                PERCENTAGE: 'X',
+                COSTCENTER: 'X',
+                COMP_CODE: 'X'
+            }]
+        };
+        return this._maintainAndRefresh(orderNo, bapiPayload);
     }
 }
 

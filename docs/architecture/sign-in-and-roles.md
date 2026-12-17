@@ -1,8 +1,9 @@
-# Sign-in and roles (login screen, non-production)
+# Sign-in and roles (login screen)
 
-Applies to the standalone and local stacks, where users sign in on the login screen. In production the
-application is reached through SAP BTP single sign-on (XSUAA): the login action answers HTTP 403 there and
-nothing on this page applies.
+Applies to self-hosted Docker, which is the production target (ADR-0005), and to local development: users sign in on
+the login screen. In self-hosted production the app database decides the roles (`UserRole`, filled by the
+[SAP sync](sap-user-role-sync.md)), and the server refuses to start with another `APP_USER_ROLE_SOURCE`.
+On BTP (frozen) users come in through XSUAA single sign-on; the login action answers HTTP 403 there.
 
 ## Who may sign in
 
@@ -58,7 +59,7 @@ BTP role collection and template scopes. The same code is the CAP role (`@requir
   the test proves each bundle adds no right the template's own role lacks.
 - **One SAP translation (role audit step 1, 2026-12-09; closes D1).** Every mode derives app roles with
   `sapCapabilityMatrix.deriveUserCapabilities` from SAP authorization data: the SAP sync for `database`/`hybrid` mode,
-  sign-in for `mapped` mode (production default). The same SAP role therefore gives the same app role in every mode;
+  sign-in for `mapped` mode (BTP default; refused in self-hosted production). The same SAP role therefore gives the same app role in every mode;
   `test/unit/auth/sapRoleMapper.test.js` proves sign-in and sync agree on the same SAP data. Before, `mapped` mode
   mapped SAP role names through `config/role-map.json` and could differ (e.g. `Z_SALES_GROUP_L2`/`L3`:
   `SalesRepresentative` by name, `SalesManager` by capability in the local database). The SAP sync's fallbacks that
@@ -216,6 +217,14 @@ to the scope of the roles that grant the service it calls: a user holding SalesM
 WarehouseClerk with plant 1120 sees only 1120 in WM services, and the union of both in a service both roles grant.
 A matched role without a recorded scope adds nothing. `database` mode is unchanged: its `SAP_SYNC` scope rows already
 carry their role. Users without a per-role scope (`APP_USER_ROLES`, XSUAA) keep the union attributes.
+In `database` mode, every non-`Admin` call to a plant- or warehouse-scoped service fails closed (`403`,
+`MISSING_LOCATION_SCOPE` in `srv/auth/authorization/capEnforcer.js`) unless at least one location dimension required
+by that module is populated (`RoleScope` or `UserScope`):
+- **MM** (`PurchaseOrderService`), **SD** (`SalesInquiryService`, `SalesOrderService`, `CustomerInvoiceService`, `CustomerReturnService`), **LE** (`OutboundDeliveryService`), and **WM** (`QuarantineLabelService`): require `PLANT`.
+- **WM** (`HandlingUnitService`, `PackingInstructionService`): require `PLANT` or `WAREHOUSE`; `MibLabelService` requires `WAREHOUSE` or `PLANT` (since `scope.js` derives warehouses from plants).
+- **PM** (`MaintenanceOrderService`, `MaintenanceNotificationService`, `MaintenanceService`): require `PLANT`, `MAINT_PLANT`, or `WORK_PLANT` (`PM_NOTIF_TYPE` alone is not a location scope).
+- **Unscoped / governance services** (`AuthService`, `AuthorizationService`, `DashboardService`, `AIService`, `AdminService`, `SapLogsService`): no location dimension required.
+- **Count queries (`/$count`)**: `filterCapResultByScope` rejects scalar `/$count` responses with `403` for non-`Admin` callers on any entity whose declared fields include a restricted org dimension, so out-of-scope rows are never counted.
 `config/role-scope.json` is no longer read at sign-in; it now scopes only the
 two Viewer overrides, for the SAP sync without AGR_1252 data. The paragraph and table below describe the file-based
 scope that applied until 2026-12-08 and are kept for history; the `Z_SD_DISPATCH_ASCL` W01 pin decided on 2026-12-04

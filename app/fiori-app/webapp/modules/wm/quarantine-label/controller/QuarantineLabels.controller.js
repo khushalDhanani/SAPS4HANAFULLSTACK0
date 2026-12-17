@@ -107,6 +107,19 @@ sap.ui.define([
          * List actions run far from the page-top message strip (a long list scrolls it out of view): repeat the result
          * where the user is — errors and warnings in a dialog, success as a toast. The strip keeps the same text.
          */
+        _confirmPrint: function (aWarnings) {
+            if (!aWarnings.length) {
+                return Promise.resolve(true);
+            }
+            var sText = this.getText("ql4x6Warnings", [aWarnings.join("; ")]);
+            return new Promise(function (resolve) {
+                MessageBox.warning(sText, {
+                    actions: ["OK", "CANCEL"],
+                    onClose: function (sAction) { resolve(sAction === "OK"); }
+                });
+            });
+        },
+
         _notifyResult: function () {
             var oVm = this.getModel("qlView");
             var sText = oVm.getProperty("/message");

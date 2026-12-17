@@ -39,7 +39,7 @@ inferred from the HTTP status. All 74 return `/IWFND/CM_COS/064`. Verbatim examp
 
 ```xml
 <code>/IWFND/CM_COS/064</code>
-<message xml:lang="en">No System Alias found for Service '/BDTS/COMMAND_SRV_0001' and user 'KHUSHAL'</message>
+<message xml:lang="en">No System Alias found for Service '/BDTS/COMMAND_SRV_0001' and user 'SAP_USER_1'</message>
 ```
 
 Gateway transaction ID `E6A502D9234E0200E006AA64AC28AB84`, timestamp `20260918124446`.
@@ -278,7 +278,7 @@ sourcing-project functionality, plus the eight AIL custom services listed above.
 
 ## Follow-up check after Item 2
 
-Once the service is registered, a separate authorisation check may be required for user `KHUSHAL`:
+Once the service is registered, a separate authorisation check may be required for user `SAP_USER_1`:
 `S_SERVICE` for the service, and `M_MSEG_BWA` for movement type 261. This cannot be tested until
 the service exists.
 

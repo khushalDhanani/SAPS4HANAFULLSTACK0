@@ -83,7 +83,7 @@ module.exports = {
         execQuery.where(fgCondition);
       }
 
-      const raw = await this.s4hanaFS.run(execQuery);
+      const raw = await runRemoteService(this.s4hanaFS, execQuery);
       const rawList = Array.isArray(raw) ? raw : (raw?.value || raw?.d?.results || []);
 
       const items = rawList.map(m => ({
@@ -159,7 +159,7 @@ module.exports = {
             execQuery.limit(lRows, lOffset || 0);
           }
         }
-        const raw = await this.s4hanaFS.run(execQuery);
+        const raw = await runRemoteService(this.s4hanaFS, execQuery);
         rawList = Array.isArray(raw) ? raw : (raw?.value || raw?.d?.results || []);
       } catch (error) {
         failures.push(`SD_F2369_INQY_FS_SRV: ${error.message}`);
@@ -185,7 +185,7 @@ module.exports = {
         if (query && query.SELECT && query.SELECT.count) {
           wlQuery.SELECT.count = true;
         }
-        const rawWl = await this.s4hanaWL.run(wlQuery);
+        const rawWl = await runRemoteService(this.s4hanaWL, wlQuery);
         rawList = Array.isArray(rawWl) ? rawWl : (rawWl?.value || rawWl?.d?.results || []);
       } catch (wlError) {
         failures.push(`SD_F2370_INQY_WL_SRV: ${wlError.message}`);
@@ -249,7 +249,7 @@ module.exports = {
     await this.init();
     if (this.s4hanaFS) {
       try {
-        const rows = await this.s4hanaFS.run(
+        const rows = await runRemoteService(this.s4hanaFS,
           SELECT.from('SD_F2369_INQY_FS_SRV.I_Material').where({ Material_Text: raw }).limit(1)
         );
         if (rows && rows[0]?.Material) {

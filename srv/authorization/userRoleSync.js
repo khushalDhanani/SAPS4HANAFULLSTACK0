@@ -43,6 +43,8 @@ const {
   ASSIGNMENT_STATUSES
 } = require('../auth/authorization/policyValidator');
 const { recordAuditEvent } = require('./audit/authorizationAudit');
+const { purgeOlderThan } = require('../common/transactionAttempt');
+const { lockAssignments } = require('./assignmentLock');
 
 const NS = 'saps4hana.authorization';
 const SYNC_STATE_ID = 'sap-user-sync';
@@ -297,7 +299,7 @@ async function reconcileSapRolesAtSignIn({
     .filter((e) => isRoleAssignmentValidToday(e, now instanceof Date ? now : new Date(now)))
     .map((e) => String((typeof e === 'string' ? e : e && e.name) || '').trim())
     .filter(Boolean);
-  return _runPrivileged(db, async (runner) => {
+  return _runAssignmentChange(db, async (runner) => {
     const rows = (await runner.run(cds.ql.SELECT.from(`${NS}.UserRole`).where({ principalId: cleanPrincipal }))) || [];
     return _syncRolesInRunner(runner, db, {
       cleanPrincipal,
@@ -316,8 +318,9 @@ async function reconcileSapRolesAtSignIn({
 }
 
 async function _safeAudit(auditFn, event, db) {
-  const requiredMutationAudit = event && event.decision === 'ALLOW' &&
-    (event.eventType === 'role_change' || event.eventType === 'policy_change');
+  // PostgreSQL rolls the whole transaction back after any failed statement, so there the error must surface.
+  const requiredMutationAudit = db?.kind === 'postgres' || (event && event.decision === 'ALLOW' &&
+    (event.eventType === 'role_change' || event.eventType === 'policy_change'));
   try {
     await (auditFn || recordAuditEvent)(event, { db, bestEffort: !requiredMutationAudit });
   } catch (error) {
@@ -333,16 +336,22 @@ async function _runPrivileged(db, fn) {
   return fn(db);
 }
 
+/** For transactions that read assignments in order to change them. */
+function _runAssignmentChange(db, fn) {
+  return _runPrivileged(db, async (runner) => {
+    await lockAssignments(runner);
+    return fn(runner);
+  });
+}
+
 function _hasEntity(db, entityName) {
   const defs = (db && db.model && db.model.definitions) || (cds.model && cds.model.definitions);
   return Boolean(defs && defs[entityName]);
 }
 
-async function _activeDbRoleSetFromRunner(runner, dbForKind = runner) {
+async function _activeDbRoleSetFromRunner(runner) {
   const { SELECT } = cds.ql;
-  const rows = dbForKind && dbForKind.kind === 'sqlite' && !_hasEntity(dbForKind, `${NS}.Role`)
-    ? await runner.run('SELECT code FROM saps4hana_authorization_Role')
-    : await runner.run(SELECT.from(`${NS}.Role`).columns('code'));
+  const rows = await runner.run(SELECT.from(`${NS}.Role`).columns('code'));
   return new Set((rows || []).map((r) => r && r.code).filter(Boolean));
 }
 
@@ -351,13 +360,6 @@ async function readSapUserDirectoryEntry(db, principalId) {
   if (!db || typeof db.run !== 'function' || !cleanId) return null;
   const { SELECT } = cds.ql;
   return _runPrivileged(db, async (runner) => {
-    if (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)) {
-      const rows = await runner.run(
-        'SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE principalId = ? LIMIT 1',
-        [cleanId]
-      );
-      return Array.isArray(rows) && rows[0] ? rows[0] : null;
-    }
     return runner.run(SELECT.one.from(`${NS}.SapUserDirectory`).where({ principalId: cleanId }));
   });
 }
@@ -394,9 +396,7 @@ async function _upsertDirectoryRow(runner, db, entry, existingOverride = undefin
   const { SELECT, INSERT, UPDATE } = cds.ql;
   const existing = existingOverride !== undefined
     ? existingOverride
-    : (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapUserDirectory`)
-        ? ((await runner.run('SELECT * FROM saps4hana_authorization_SapUserDirectory WHERE principalId = ? LIMIT 1', [entry.principalId])) || [])[0] || null
-        : await runner.run(SELECT.one.from(`${NS}.SapUserDirectory`).where({ principalId: entry.principalId })));
+    : await runner.run(SELECT.one.from(`${NS}.SapUserDirectory`).where({ principalId: entry.principalId }));
 
   if (!existing) {
     await runner.run(INSERT.into(`${NS}.SapUserDirectory`).entries(entry));
@@ -510,7 +510,7 @@ async function seedConfiguredLocalUserRoles({
 } = {}) {
   if (!db || typeof db.run !== 'function') return { seededUsers: [] };
   const { SELECT, INSERT, UPDATE } = cds.ql;
-  return _runPrivileged(db, async (runner) => {
+  return _runAssignmentChange(db, async (runner) => {
     const usernames = new Set();
     let configComplete = true;
     for (const u of parseAdminUsers(env)) usernames.add(u);
@@ -522,7 +522,7 @@ async function seedConfiguredLocalUserRoles({
     } catch { configComplete = false; /* startup validation reports unreadable APP_USERS_FILE */ }
 
     const connUser = String(env.S4_USERNAME || '').trim().toLowerCase();
-    const validDbRoles = await _activeDbRoleSetFromRunner(runner, db);
+    const validDbRoles = await _activeDbRoleSetFromRunner(runner);
     const nowIso = (now instanceof Date ? now : new Date(now)).toISOString();
     const seededUsers = [];
     const toppedUpUsers = [];
@@ -657,7 +657,7 @@ async function _syncRolesInRunner(runner, db, {
   const nowIso = nowDate.toISOString();
   const normSid = _normalizeSapSystemId(sapSystemId);
   const normClient = _normalizeSapClient(sapClient);
-  const allowedDbRoles = validDbRoles || (await _activeDbRoleSetFromRunner(runner, db));
+  const allowedDbRoles = validDbRoles || (await _activeDbRoleSetFromRunner(runner));
 
   const safeMapped = accountBlocked
     ? []
@@ -857,7 +857,7 @@ async function syncSapRolesToUserRoles({
   if (!db || typeof db.run !== 'function' || !cleanPrincipal) {
     return { granted: [], revoked: [], keptManual: [] };
   }
-  return _runPrivileged(db, (runner) =>
+  return _runAssignmentChange(db, (runner) =>
     _syncRolesInRunner(runner, db, {
       cleanPrincipal,
       validEntries,
@@ -1077,7 +1077,7 @@ async function syncSapScopesToUserScopes({
     return { granted: [], revoked: [] };
   }
   const desiredScopes = _deriveDesiredSapScopes({ validEntries, roleMap, agrScopeMap, snapshotScopes }, now);
-  return _runPrivileged(db, (runner) =>
+  return _runAssignmentChange(db, (runner) =>
     _syncScopesInRunner(runner, db, {
       cleanPrincipal,
       desiredScopes,
@@ -1093,18 +1093,14 @@ async function syncSapScopesToUserScopes({
   );
 }
 
-async function _readSyncState(runner, db) {
+async function _readSyncState(runner) {
   const { SELECT } = cds.ql;
-  if (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.SapSyncState`)) {
-    const rows = await runner.run('SELECT * FROM saps4hana_authorization_SapSyncState WHERE id = ? LIMIT 1', [SYNC_STATE_ID]);
-    return Array.isArray(rows) && rows[0] ? rows[0] : null;
-  }
   return runner.run(SELECT.one.from(`${NS}.SapSyncState`).where({ id: SYNC_STATE_ID }));
 }
 
 async function _writeSyncState(runner, db, fields) {
   const { INSERT, UPDATE } = cds.ql;
-  const existing = await _readSyncState(runner, db);
+  const existing = await _readSyncState(runner);
   if (!existing) {
     await runner.run(INSERT.into(`${NS}.SapSyncState`).entries({ id: SYNC_STATE_ID, ...fields }));
   } else {
@@ -1114,10 +1110,11 @@ async function _writeSyncState(runner, db, fields) {
 
 async function _recordSyncRun(runner, db, runEntry) {
   const { INSERT } = cds.ql;
-  if (!_hasEntity(db, `${NS}.SapSyncRun`) && !(db && db.kind === 'sqlite')) return;
+  if (!_hasEntity(db, `${NS}.SapSyncRun`)) return;
   try {
     await runner.run(INSERT.into(`${NS}.SapSyncRun`).entries({ id: _uuid(), ...runEntry }));
-  } catch {
+  } catch (err) {
+    if (runner.kind === 'postgres') throw err; // the transaction can only roll back now; see _safeAudit
     // Non-fatal if optional SapSyncRun table isn't bootstrapped in custom mock DBs
   }
 }
@@ -1173,7 +1170,7 @@ async function syncAllSapUsersAndRoles({
     snapshotScopes = {};
   }
 
-  const prevState = await _runPrivileged(db, (runner) => _readSyncState(runner, db));
+  const prevState = await _runPrivileged(db, (runner) => _readSyncState(runner));
   const lastFullAtMs = prevState && prevState.lastFullSyncAt ? Date.parse(prevState.lastFullSyncAt) : 0;
   const forceFull = String(mode || 'auto').toLowerCase() === 'full' ||
     !prevState ||
@@ -1189,6 +1186,7 @@ async function syncAllSapUsersAndRoles({
   let nextCursorAt = (prevState && prevState.lastCursorAt) || '';
   let nextCursorKey = (prevState && prevState.lastCursorKey) || '';
   let isFullSnapshot = false;
+  const retentionCutoff = new Date(nowDate.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
   let scopeLookupSucceeded = false;
   let hasCapabilityReader = false;
 
@@ -1310,16 +1308,34 @@ async function syncAllSapUsersAndRoles({
       throw new Error('No SAP synchronization transport available (node-rfc unavailable and HTTP fallback disabled)');
     }
 
-    await _runPrivileged(db, async (runner) => {
+    await _runAssignmentChange(db, async (runner) => {
       const seenPrincipals = new Set();
       const { SELECT } = cds.ql;
 
       const [validDbRoles, allDirRows, allUserRoles, allUserScopes] = await Promise.all([
-        _activeDbRoleSetFromRunner(runner, db),
+        _activeDbRoleSetFromRunner(runner),
         runner.run(SELECT.from(`${NS}.SapUserDirectory`)),
         runner.run(SELECT.from(`${NS}.UserRole`)),
         runner.run(SELECT.from(`${NS}.UserScope`))
       ]);
+
+      if (isFullSnapshot) {
+        const previousExistingCount = (allDirRows || []).filter((r) => r.existsInSap !== false).length;
+        const minBaseline = Math.max(1, Number(env.SAP_SYNC_MIN_DROP_BASELINE || 10));
+        const rawDropRatio = env.SAP_SYNC_MAX_USER_DROP_RATIO !== undefined ? Number(env.SAP_SYNC_MAX_USER_DROP_RATIO) : 0.5;
+        const maxDropRatio = Number.isFinite(rawDropRatio) ? Math.min(1, Math.max(0, rawDropRatio)) : 0.5;
+        if (
+          String(env.SAP_SYNC_ALLOW_SHARP_DROP || '').toLowerCase() !== 'true'
+          && previousExistingCount >= minBaseline
+          && users.length < previousExistingCount * (1 - maxDropRatio)
+        ) {
+          const dropErr = new Error(
+            `SAP full user snapshot dropped sharply (${users.length} vs ${previousExistingCount} existing); aborting sync to preserve existing authorizations (SHARP_USER_DROP_ABORTED)`
+          );
+          dropErr.code = 'SHARP_USER_DROP_ABORTED';
+          throw dropErr;
+        }
+      }
       const dirByPrincipal = new Map();
       for (const d of allDirRows || []) {
         const pid = normalizePrincipalId(d && d.principalId);
@@ -1563,6 +1579,18 @@ async function syncAllSapUsersAndRoles({
             sessionsEnded += await sessionStore.destroySessionsForUser(pid);
           }
         }
+
+        // Retention (ADR-0002): a deleted user's row stays as the block marker (no row = not blocked);
+        // only its personal data is cleared. Audit rows are kept for one year.
+        await runner.run(
+          cds.ql.UPDATE(`${NS}.SapUserDirectory`).set({
+            fullName: '', email: '', sapProfiles: '', capabilitiesSummary: '',
+            validFrom: '', validTo: '', lastSapModDate: '', syncWarnings: ''
+          }).where({ existsInSap: false })
+        );
+        await runner.run(
+          cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ occurredAt: { '<': retentionCutoff } })
+        );
       }
 
       const durationMs = Date.now() - startMs;
@@ -1573,6 +1601,7 @@ async function syncAllSapUsersAndRoles({
         lastRunAt: nowIso,
         lastSuccessAt: nowIso,
         lastFullSyncAt: isFullSnapshot ? nowIso : (prevState && prevState.lastFullSyncAt) || nowIso,
+        lastLockVerifiedAt: transport === 'http_userservice' ? ((prevState && prevState.lastLockVerifiedAt) || null) : nowIso,
         lastStatus: statusLabel,
         lastTransport: transport,
         claimOwner: '',
@@ -1588,6 +1617,13 @@ async function syncAllSapUsersAndRoles({
         durationMs
       });
 
+      const syncWarnings = transport === 'http_userservice'
+        ? [allowHttpRoleGrants ? 'HTTP_PARTIAL_CAPABILITY_UNVERIFIED' : 'RFC_REQUIRED_FOR_AUTO_GRANTS', 'LIFECYCLE_UNVERIFIED'].join(',')
+        : '';
+      if (transport === 'http_userservice') {
+        cds.log('sap-auth-sync').warn('SAP HTTP fallback sync completed without lock/expiry verification (lifecycleVerified=false); lastLockVerifiedAt not advanced.');
+      }
+
       await _recordSyncRun(runner, db, {
         startedAt: nowIso,
         finishedAt: new Date().toISOString(),
@@ -1600,7 +1636,7 @@ async function syncAllSapUsersAndRoles({
         scopesSynced: scopesGranted + scopesRevoked,
         capabilitiesDerived: capabilitiesDerivedCount,
         revokedUsers: usersRevoked,
-        warnings: transport === 'http_userservice' ? (allowHttpRoleGrants ? 'HTTP_PARTIAL_CAPABILITY_UNVERIFIED' : 'RFC_REQUIRED_FOR_AUTO_GRANTS') : '',
+        warnings: syncWarnings,
         errorMessage: '',
         durationMs
       });
@@ -1637,7 +1673,9 @@ async function syncAllSapUsersAndRoles({
     const delayMs = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * Math.pow(2, Math.max(0, consecutiveFailures - 1)));
     const nextRetryAt = new Date(nowDate.getTime() + delayMs).toISOString();
     const safeError = String((err && err.message) || 'SAP synchronization failed').slice(0, 500);
-    const runStatus = err && err.code === 'EMPTY_SAP_SNAPSHOT_ABORTED' ? 'aborted_empty_snapshot' : 'failed';
+    const runStatus = err && err.code === 'EMPTY_SAP_SNAPSHOT_ABORTED'
+      ? 'aborted_empty_snapshot'
+      : (err && err.code === 'SHARP_USER_DROP_ABORTED' ? 'aborted_sharp_drop' : 'failed');
     const durationMs = Date.now() - startMs;
     await _runPrivileged(db, async (runner) => {
       await _writeSyncState(runner, db, {
@@ -1677,11 +1715,29 @@ async function syncAllSapUsersAndRoles({
         decision: 'DENY',
         legacyDecision: 'DENY',
         matched: false,
-        reason: runStatus === 'aborted_empty_snapshot' ? 'EMPTY_SAP_SNAPSHOT_ABORTED' : 'SAP_SYNC_FAILED',
+        reason: runStatus === 'aborted_empty_snapshot'
+          ? 'EMPTY_SAP_SNAPSHOT_ABORTED'
+          : (runStatus === 'aborted_sharp_drop' ? 'SHARP_USER_DROP_ABORTED' : 'SAP_SYNC_FAILED'),
         details: { consecutiveFailures, nextRetryAt, error: safeError }
       }, runner);
     });
     throw err;
+  }
+
+  if (isFullSnapshot) {
+    // After the sync is saved and never fatal: operational retention must not stop the user sync.
+    await _runPrivileged(db, (runner) => purgeOlderThan(retentionCutoff, runner)).catch((err) =>
+      cds.log('sap-auth-sync').warn('Old SAP write attempts were not deleted:', err.message));
+    await _runPrivileged(db, (runner) => runner.run(
+      cds.ql.DELETE.from('saps4hana.pm.NotificationAudit')
+        .where({ updatedAt: { '<': retentionCutoff }, status: { in: ['CREATED', 'FAILED', 'ROLLED_BACK'] } })
+    )).catch((err) => cds.log('sap-auth-sync').warn('Old notification audit rows were not deleted:', err.message));
+    await _runPrivileged(db, (runner) => runner.run(
+      cds.ql.DELETE.from('saps4hana.admin.UserLockNotification').where({ detectedAt: { '<': retentionCutoff } })
+    )).catch((err) => cds.log('sap-auth-sync').warn('Old lock notification rows were not deleted:', err.message));
+    await _runPrivileged(db, (runner) => runner.run(
+      cds.ql.DELETE.from('saps4hana.admin.UserPasswordNotification').where({ detectedAt: { '<': retentionCutoff } })
+    )).catch((err) => cds.log('sap-auth-sync').warn('Old password notification rows were not deleted:', err.message));
   }
 
   return {
@@ -1706,18 +1762,12 @@ async function syncAllSapUsersAndRoles({
 /**
  * Reads active, currently effective `UserRole` codes for a principal from the database.
  */
-async function readEffectiveUserRoles(db, principalId, cache = null, now = new Date()) {
+async function readEffectiveUserRoles(db, principalId, cache = null, now = new Date(), options = {}) {
   const cleanId = normalizePrincipalId(principalId);
   if (!db || typeof db.run !== 'function' || !cleanId) return [];
   const { SELECT } = cds.ql;
 
   const loader = async () => _runPrivileged(db, async (runner) => {
-    if (db && db.kind === 'sqlite' && !_hasEntity(db, `${NS}.UserRole`)) {
-      return runner.run(
-        'SELECT role_code, source, sapSystemId, sapClient, status, validFrom, validTo FROM saps4hana_authorization_UserRole WHERE principalId = ? AND status = ?',
-        [cleanId, ASSIGNMENT_STATUSES.ACTIVE]
-      );
-    }
     return runner.run(
       SELECT.from(`${NS}.UserRole`)
         .columns('role_code', 'source', 'sapSystemId', 'sapClient', 'status', 'validFrom', 'validTo')
@@ -1731,12 +1781,15 @@ async function readEffectiveUserRoles(db, principalId, cache = null, now = new D
 
   const roles = new Set();
   const activeAssignmentKeys = new Set();
+  const excludedSources = new Set([].concat(options.excludeSources || []).map((source) => String(source).trim().toUpperCase()));
   for (const row of rawRows || []) {
     if (row && row.role_code && isAssignmentEffective(row, now)) {
       const roleCode = String(row.role_code).trim();
+      const source = String(row.source || ASSIGNMENT_SOURCES.MANUAL).trim().toUpperCase();
+      if (excludedSources.has(source)) continue;
       const assignmentKey = [
         roleCode,
-        String(row.source || ASSIGNMENT_SOURCES.MANUAL).trim().toUpperCase(),
+        source,
         String(row.sapSystemId || '').trim().toUpperCase(),
         String(row.sapClient || '').trim()
       ].join('|');

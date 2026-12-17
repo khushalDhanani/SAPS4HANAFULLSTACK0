@@ -25,11 +25,9 @@ const AUDIT_ENTITY = 'saps4hana.pm.NotificationAudit';
 
 describe('Integration: MaintenanceNotificationService idempotency, reconciliation & CAP persistence', () => {
     let srv;
-    let maintSrv;
 
     beforeAll(async () => {
         srv = await cds.connect.to('saps4hana.pm.MaintenanceNotificationService');
-        maintSrv = await cds.connect.to('saps4hana.pm.MaintenanceService');
     });
 
     beforeEach(async () => {
@@ -87,7 +85,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         await expect(
             srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
                 .send('createNotification', reqData)
-        ).rejects.toThrow(/Commit timed out/);
+        ).rejects.toThrow(/10000888.*NOT confirmed. Check it in SAP before/);
 
         const audit = await cds.db.run(cds.ql.SELECT.one.from(AUDIT_ENTITY).where({ requestKey: 'req-timeout-1' }));
         expect(audit.status).toBe('UNCERTAIN_TIMEOUT');
@@ -156,7 +154,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             sapMessages: []
         });
 
-        const res = await maintSrv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+        const res = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
             .send('createPMNotification', {
                 requestId: 'req-maint-555',
                 notificationType: 'M1',
@@ -185,8 +183,8 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         const p2 = srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
             .send('createNotification', { requestKey: 'req-conc-2', notificationType: 'M1', description: 'Concurrent 2' });
 
-        // Wait a tick for p1 to persist PENDING, then fire duplicate req-conc-1
-        await new Promise((r) => setTimeout(r, 20));
+        // p1 calls SAP only after PENDING is stored: then fire duplicate req-conc-1
+        while (!mockCreate.mock.calls.some(([d]) => d.requestKey === 'req-conc-1')) await new Promise((r) => setTimeout(r, 5));
         await expect(
             srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
                 .send('createNotification', { requestKey: 'req-conc-1', notificationType: 'M1', description: 'Concurrent 1' })
@@ -206,7 +204,6 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         const data = { requestKey: 'req-pmviewer-1', notificationType: 'M1', description: 'Viewer must not create' };
         await expect(srv.tx({ user: viewer }).send('createNotification', data)).rejects.toMatchObject({ code: 403 });
         await expect(srv.tx({ user: viewer }).send('createPMNotification', data)).rejects.toMatchObject({ code: 403 });
-        await expect(maintSrv.tx({ user: viewer }).send('createPMNotification', data)).rejects.toMatchObject({ code: 403 });
         expect(mockCreate).not.toHaveBeenCalled();
     });
 
@@ -220,11 +217,6 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             srv.tx({ user: cds.User.anonymous })
                 .send('createNotification', { notificationType: 'M1', description: 'Unauthenticated' })
         ).rejects.toMatchObject({ code: 401 });
-
-        await expect(
-            maintSrv.tx({ user: new cds.User({ id: 'viewer1', roles: ['Viewer'] }) })
-                .send('createPMNotification', { notificationType: 'M1', description: 'Unauthorized' })
-        ).rejects.toMatchObject({ code: 403 });
     });
 
     test('MaintenanceUser can create notifications and read PM value helps, but is denied other write access', async () => {
@@ -254,7 +246,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             message: 'Notification 000010001000 created',
             sapMessages: []
         });
-        const res2 = await maintSrv.tx({ user: standaloneMaintUser })
+        const res2 = await srv.tx({ user: standaloneMaintUser })
             .send('createPMNotification', { requestKey: 'req-mu-2', notificationType: 'M1', description: 'Valve leak', plant: '1120' });
         expect(res2.notificationNumber).toBe('000010001000');
 
@@ -345,19 +337,17 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             expect(mockCreate).not.toHaveBeenCalled();
         });
 
-        test('the alias endpoints apply the same type limit: createPMNotification and /maintenance/createPMNotification', async () => {
+        test('the alias endpoint applies the same type limit: createPMNotification', async () => {
             const allowedBd = pmUser({ PmNotificationTypesCheck: 'OK', PmNotificationTypes: ['BD'] });
-            for (const [service, key] of [[srv, 'req-type-alias-1'], [maintSrv, 'req-type-alias-2']]) {
-                await expect(service.tx({ user: allowedBd })
-                    .send('createPMNotification', { requestKey: key, notificationType: 'M1', description: 'Not allowed', plant: '1120' }))
-                    .rejects.toMatchObject({ code: 403, message: expect.stringContaining('do not allow creating notification type M1') });
-            }
+            await expect(srv.tx({ user: allowedBd })
+                .send('createPMNotification', { requestKey: 'req-type-alias-1', notificationType: 'M1', description: 'Not allowed', plant: '1120' }))
+                .rejects.toMatchObject({ code: 403, message: expect.stringContaining('do not allow creating notification type M1') });
             expect(mockCreate).not.toHaveBeenCalled();
 
             mockCreate.mockResolvedValueOnce({
                 success: true, notificationNumber: '000010002001', notificationType: 'BD', status: 'CREATED', message: 'created', sapMessages: []
             });
-            const ok = await maintSrv.tx({ user: allowedBd })
+            const ok = await srv.tx({ user: allowedBd })
                 .send('createPMNotification', { requestKey: 'req-type-alias-3', notificationType: 'BD', description: 'Pump breakdown', plant: '1120' });
             expect(ok.notificationNumber).toBe('000010002001');
         });

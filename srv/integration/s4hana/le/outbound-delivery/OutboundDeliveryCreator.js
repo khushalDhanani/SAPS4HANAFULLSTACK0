@@ -94,13 +94,13 @@ class OutboundDeliveryCreator {
       const outboundDelivery = d.OutboundDelivery;
 
       if (!outboundDelivery) {
-        LOG.warn('S/4HANA POST succeeded but no OutboundDelivery number was returned.');
-        return {
-          OutboundDelivery: '',
-          ReferenceSDDocument: cleanOrder,
-          ShippingPoint: cleanSP,
-          rawResponse: d
-        };
+        LOG.error('S/4HANA POST succeeded but no OutboundDelivery number was returned.');
+        const err = new Error('SAP S/4HANA did not return an OutboundDelivery number; check SAP before retrying.');
+        err.status = 502;
+        err.statusCode = 502;
+        err.code = 'SAP_WRITE_NOT_CONFIRMED';
+        err.$sanitize = false;
+        throw err;
       }
 
       LOG.info(`Successfully created Outbound Delivery: ${outboundDelivery} for Order ${cleanOrder}`);

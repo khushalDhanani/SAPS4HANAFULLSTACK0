@@ -8,6 +8,7 @@ const {
 } = require('./S4HttpUtils');
 const { S4HttpError, DESTINATION_NOT_CONFIGURED, DESTINATION_LOOKUP_FAILED } = require('./S4HttpErrors');
 const { resolveSapAuth } = require('./SapRequestContext');
+const { isBtp } = require('../../common/runtimeMode');
 const LOG = require('../../common/logger')('s4-client');
 
 /**
@@ -29,7 +30,8 @@ async function resolveDestination(client, options = {}) {
   const env = client._env;
   const sapAuth = resolveSapAuth({ ...options, env });
   const userJwt = sapAuth.mode === 'userJwt' ? sapAuth.userJwt : extractUserJwt(options);
-  const isProduction = String(env.NODE_ENV || '').trim().toLowerCase() === 'production';
+  // Only BTP refuses the local configuration: self-hosted production has no Destination service.
+  const onBtp = isBtp(env);
 
   const applySessionCredentials = (dest) => {
     if (!dest) return null;
@@ -52,7 +54,7 @@ async function resolveDestination(client, options = {}) {
     }) : null;
     if (dest && dest.url) return applySessionCredentials(dest);
   } catch (err) {
-    if (isProduction) {
+    if (onBtp) {
       LOG.error(`Lookup of S/4HANA destination '${client.destinationName}' failed: ${err.message}`);
       throw new S4HttpError(`S/4HANA destination '${client.destinationName}' could not be looked up; the request was not sent to SAP.`, {
         status: 503,
@@ -63,7 +65,7 @@ async function resolveDestination(client, options = {}) {
     // Local development without a Destination service binding: use local configuration.
     LOG.warn(`Lookup of S/4HANA destination '${client.destinationName}' failed (${err.message}); using local configuration.`);
   }
-  if (isProduction) return null;
+  if (onBtp) return null;
 
   if (env.S4_DESTINATION_URL) {
     return applySessionCredentials({

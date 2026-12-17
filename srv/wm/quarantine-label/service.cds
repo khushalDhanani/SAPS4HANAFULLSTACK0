@@ -1,8 +1,8 @@
 namespace saps4hana.wm;
 
 // Quarantine labels (transaction ZQUARAN, report ZMM_R_062, Adobe form ZMM_AF_017) as a PDF for the Fiori app.
-// Rendered in SAP by the RFC Z_MM_QUAR_LABEL_PDF (docs/zquaran-pdf-wrapper.md); until that function is active the
-// action answers 503 and calls nothing.
+// Rendered in SAP by the RFC Z_MM_QUAR_LABEL_PDF (docs/zquaran-pdf-wrapper.md); switched off by default: unless
+// QUAR_LABEL_SAP_PDF_ENABLED=true the action answers 503 and calls nothing.
 @(requires: 'authenticated-user')
 service QuarantineLabelService @(path: '/odata/v4/quarantine-label') {
 
@@ -11,13 +11,6 @@ service QuarantineLabelService @(path: '/odata/v4/quarantine-label') {
         MaterialDocumentYear : String(4);
         LabelCount           : Integer;
         FileName             : String(80);
-        // Configured label size of the document's plant ('4x6'), null when none is configured
-        LabelSize            : String(10);
-        // First page size of the PDF in points (1/72 in), null when unreadable
-        PageWidthPt          : Double;
-        PageHeightPt         : Double;
-        // null: no size configured; false: the PDF does not have the configured size
-        PageSizeOk           : Boolean;
         // The SAP-rendered PDF, base64-encoded
         PdfBase64            : LargeString;
     }
@@ -50,9 +43,9 @@ service QuarantineLabelService @(path: '/odata/v4/quarantine-label') {
     type LabelRows {
         MaterialDocument     : String(10);
         MaterialDocumentYear : String(4);
-        // Configured label size of the document's plant; null = the app's default size
-        LabelSize            : String(10);
         Rows                 : many LabelRow;
+        // Optional SAP data that could not be read: HEADER_NOT_READ, INSPECTION_LOT_NOT_READ (the screen warns before printing)
+        Warnings             : many String(30);
     }
 
     // One goods-receipt document (movement type 101) of the document list; PostingDate ISO yyyy-mm-dd or ''

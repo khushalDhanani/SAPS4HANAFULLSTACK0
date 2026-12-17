@@ -8,7 +8,7 @@ retain XSUAA and external HANA/HDI.
 ## Local development profile
 
 The local profile uses the repository's `NODE_ENV=test` configuration: mocked
-CAP auth, a local development login, and in-memory SQLite. Data is discarded on
+CAP auth, a local development login, and an in-memory PostgreSQL (`postgres-dev`). Data is discarded on
 restart. It does not mount BTP bindings or the RFC SDK, and its CAP container
 does not join the SAP egress network. The router and CAP API are published only
 through the loopback-bound local approuter; this profile must not be used for
@@ -60,7 +60,7 @@ Use the explicit override for all commands against this connected local stack:
 docker compose --env-file .env.example -f compose.yaml -f compose.sap-dev.yaml --profile dev up --build -d --force-recreate cap-dev approuter-dev
 ```
 
-Recreation reloads the environment file and clears the local in-memory database.
+Recreation reloads the environment file. Recreate `postgres-dev` too to clear the local in-memory database.
 This override adds SAP egress and a read-only CA mount; local authentication,
 loopback-only browser access, and the test database remain unchanged. The
 existing server bootstrap replaces test service URLs with the configured SAP
@@ -149,13 +149,16 @@ enforcement, HANA persistence, SAP TLS, or RFC connectivity.
 
 ## Standalone stack (`docker-compose.yml`) and its TLS proxy
 
-`docker-compose.yml` runs the application without BTP bindings. The image and the
-compose file default to `NODE_ENV=production`; the development profile this stack needs
-(local login, dev token issuer) is an explicit opt-in: set `NODE_ENV=development` in
-`.env` (audit F-07, 2026-12-09). It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
+`docker-compose.yml` is the self-hosted production stack (ADR-0005, 2026-12-11). It always runs
+`NODE_ENV=production` with the CAP profile `selfhosted` (`CDS_ENV=selfhosted`); `.env` cannot change either.
+The profile signs users in with their SAP user and password (session cookie), keeps its data in PostgreSQL
+(service `postgres`), takes roles from the app database, and keeps every production check on: it refuses
+`ENABLE_DEV_TOKEN_ISSUER`, mocked users and the other development flags. Development runs only through
+`docker-compose.dev.yml`. It speaks plain HTTP, so it is published on `127.0.0.1` only and must never
 be bound to a network interface. Remote users reach it through the `proxy` service:
 
 1. Set `SERVER_NAME` in `.env` to the host name on the certificate.
+   Set `POSTGRES_PASSWORD` there too (`openssl rand -hex 24`); the stack does not start without it.
 2. Place `certs/server.crt` (certificate and chain) and `certs/server.key` on the host.
 3. Start both services, naming the file because `compose.yaml` otherwise takes precedence:
 
@@ -165,14 +168,17 @@ docker compose -f docker-compose.yml --profile tls up -d --build
 
 4. Allow only the HTTPS port (default 443) through the host firewall.
 
+The app sends a Content Security Policy (`srv/common/contentSecurityPolicy.js`): report-only by default, so
+violations are only logged (`[csp] - CSP violation` in `docker compose logs backend`). After a period of normal use
+with no such lines, set `CSP_ENFORCE=true` in `.env` and recreate the backend to enforce it.
 The proxy adds HSTS and basic security headers and forwards the client address;
 `TRUST_PROXY_HOPS` defaults to 1 in this file so the failed sign-in limit counts it.
-This stack is an interim arrangement: it has one shared SAP connection user and no
-single sign-on. A production deployment uses the `qa`/`prod` profiles above.
+Sign-in stays the SAP password login, with no single sign-on, until the corporate IdP step (roadmap M5). The BTP
+`qa`/`prod` profiles above are frozen (ADR-0005) and are not a supported production target.
 
 ### Sign-in passwords in memory
 
-With `NODE_ENV=development` this stack checks each user's own SAP password at sign-in and keeps it for the session
+This stack checks each user's own SAP password at sign-in and keeps it for the session
 (8 hours at most, 1 hour idle) in the server process's memory, encrypted with AES-256-GCM. The key is in the same
 process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
 session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). Nothing is written to
@@ -180,60 +186,73 @@ disk and a restart signs everybody out. What limits the exposure: the container 
 user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
 (`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
 account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
-The sign-in action itself is refused when `NODE_ENV=production` (srv/auth-service.js), which is the BTP profile.
+The sign-in action is refused only on BTP (`NODE_ENV=production` without the `selfhosted` profile, srv/auth-service.js).
+Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is ever written to disk or to a backup.
 
-### Database directory (`./data`)
+### Database
 
-The stack keeps its SQLite database in `./data/db.sqlite` on the host, mounted at `/home/node/data`
-(`CDS_REQUIRES_DB_CREDENTIALS_URL` points the application there). An earlier version mounted only the
-file `./db.sqlite`. CAP runs SQLite in WAL mode, so writes first go to `db.sqlite-wal`; with a single-file
-mount that file lived inside the container, where `docker compose up --force-recreate`, `down` or an image
-update discards it, and where the host `backup.sh` could not see it (audit S-5, 2026-12-09). A directory
-mount keeps the database, `-wal` and `-shm` together on the host.
+The stack keeps its data in PostgreSQL 18: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is
+published on `127.0.0.1` only. `docker compose down` keeps the volume; **`down -v` deletes the data**. The app creates and
+upgrades the schema at start. (The `sapserver` cutover from `data/db.sqlite` to PostgreSQL 18 completed on `2026-12-17`; see
+[`postgresql.md`](postgresql.md).)
 
-First start, before `docker compose up`: Docker would otherwise create `data` owned by root, and the
-container user (uid 1000) could not write to it (the server then stops at start with a message that names the
-directory and this command).
+### Backups and restore drill
+
+`backup.sh` (run as root from cron, for example daily) writes two files per run into `backups/`, both encrypted with
+[age](https://age-encryption.org) to a public key (decision 2026-12-11):
+
+- `db-<date>.dump.age`: a consistent `pg_dump` of the running database, checked to be readable and to hold the app's tables;
+- `config-<date>.tgz.age`: `.env` (holds the SAP connection password), `certs/` (holds the TLS key),
+  `docker-compose.yml` and the Caddyfile.
+
+The server holds only the public key, so it can write backups but cannot read them: a break-in on the server does
+not expose old backups. Files older than 14 days are deleted. Backups stay on the server's disk; copying them to
+another machine is up to IT (they are safe to copy, being encrypted).
+
+One-time setup, with the private key created **off the server** (an admin workstation) and kept there, plus a
+second copy in a safe place. Without it no backup can be restored:
 
 ```sh
-mkdir -p data && chown 1000:1000 data && chmod 700 data
+age-keygen -o backup-key.txt          # on the admin workstation; prints the public key "age1..."
+# on the server, as root:
+apt install age
+echo 'age1...' > /opt/sap/backup-recipients.txt   # the public key only
+/opt/sap/backup.sh && ls -l /opt/sap/backups
 ```
 
-Moving an existing server from the single-file mount (`/opt/sap` is the path `backup.sh` uses; the old
-`db.sqlite` is left where it is; for going back see "Updating the stack on the server" below):
+`BACKUP_ROOT` (default `/opt/sap`) and `BACKUP_AGE_RECIPIENTS` (default `backup-recipients.txt` there) change the
+paths. Backups written by an earlier `backup.sh` (`db-*.sqlite`, `config-*.tgz`) are not encrypted: delete them
+once the first encrypted backups exist.
+
+Restore drill, at least once after setup and then regularly, on the admin workstation (never decrypt on the server):
 
 ```sh
-cd /opt/sap
-docker compose -f docker-compose.yml stop backend          # a clean stop checkpoints and removes the WAL
-mkdir -p data && chown 1000:1000 data && chmod 700 data
-cp -p db.sqlite data/db.sqlite
-# Writes that were never checkpointed stayed in the old container: bring them next to the copy (fails if there are none).
-docker compose -f docker-compose.yml cp backend:/home/node/app/db.sqlite-wal data/db.sqlite-wal || true
-sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA integrity_check;"   # last line must be: ok
-chown 1000:1000 data/db.sqlite*
-# a snapshot with the stranded writes included (the old db.sqlite does not have them):
-mkdir -p backups && cp -p data/db.sqlite backups/db-before-data-dir.sqlite && chmod 600 backups/db-before-data-dir.sqlite
-# now update the repository files (docker-compose.yml, Dockerfile, backup.sh), then:
-docker compose -f docker-compose.yml --profile tls up -d --build
-ls -l data/                                                 # db.sqlite, and -wal/-shm while the app runs
+age -d -i backup-key.txt -o restored.dump db-<date>.dump.age
+docker run -d --name restore-drill -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=saps4hana postgres:18 && sleep 10
+docker exec -i restore-drill pg_restore -U saps4hana -d saps4hana --exit-on-error < restored.dump && echo restored
+docker exec restore-drill psql -U saps4hana -c 'select count(*) from saps4hana_authorization_userrole'   # not 0
+docker rm -fv restore-drill && rm restored.dump
+age -d -i backup-key.txt config-<date>.tgz.age | tar tzf -
 ```
 
-A new, empty `data/` needs no deployment step: when the database file has no table at all, the server deploys the
-CDS schema once at start (`srv/common/sqliteFirstDeploy.js`; the image has no `cds` command). A database that has any
-table is never touched, because `cds deploy` drops and recreates tables; when a release changes the schema of an
-existing database, the release notes give the additive migration, and the authorization tables are upgraded
-automatically (`sqliteSchemaBootstrap.js`).
+To restore on the server, put the decrypted dump there for as long as it is needed and load it into an empty database. The
+current one is kept under another name:
 
-After a week of good backups, remove the old `db.sqlite*` files from the project root. `backup.sh` now
-reads `data/db.sqlite` and stops with an error if it is missing; test a backup with
-`sqlite3 backups/db-<date>.sqlite "PRAGMA integrity_check"`. Keep `data/` on a local disk of the Linux
-server: SQLite's WAL mode needs every process that opens the database (the container and the host
-`sqlite3`) on the same machine and does not work over NFS or SMB.
+```sh
+docker compose -f docker-compose.yml stop backend
+docker exec saps4hana-postgres psql -U saps4hana -d postgres -c 'ALTER DATABASE saps4hana RENAME TO saps4hana_before_restore'
+docker exec saps4hana-postgres createdb -U saps4hana saps4hana
+docker exec -i saps4hana-postgres pg_restore -U saps4hana -d saps4hana --exit-on-error < restored.dump
+docker compose -f docker-compose.yml start backend && rm restored.dump
+```
+
+Restore `.env` and `certs/` from the config archive only if they were lost.
 
 ### Updating the stack on the server
 
-Steps for a server that already runs this stack, in this order. The first update after audit S-5 also moves the
-database into `./data` (step 4); later updates skip that step.
+Next update of SAPSERVER: use [`sapserver-update-checklist.md`](sapserver-update-checklist.md) together with these steps.
+
+Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](postgresql.md) for the completed 2026-12-17 cutover record):
 
 1. Put the new version of the repository on the server, the way you usually do (git pull of the merged branch, or a
    copy). Do not restart anything yet.
@@ -246,20 +265,13 @@ database into `./data` (step 4); later updates skip that step.
             <(grep -oE '^#? ?[A-Z][A-Z0-9_]+=' .env | tr -d '# =' | sort -u)
    ```
 
-   - `NODE_ENV=development` is set (the image and compose default to production, which this stack cannot run in).
+   - `ENABLE_DEV_TOKEN_ISSUER` is removed or commented out: production refuses to start with it. A `NODE_ENV` line has
+     no effect any more (the stack always runs `NODE_ENV=production` with `CDS_ENV=selfhosted`).
    - `S4_DESTINATION_URL` starts with `https://` (the server refuses plain http except to loopback).
-   - `LOCAL_AUTH_SECRET` is your own random value of 32 bytes or more.
+   - `LOCAL_AUTH_SECRET`, if set, is your own random value of 32 bytes or more (it is optional).
    - Optional: `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, set below SAP's `login/fails_to_user_lock` (audit S-3).
-3. Take a backup in the layout the server still has. `backup.sh` of the new version reads `data/db.sqlite`, which
-   does not exist yet on the first update, so stop the backend and copy the files by hand:
-
-   ```sh
-   docker compose -f docker-compose.yml stop backend
-   mkdir -p backups && cp -p db.sqlite backups/db-before-update.sqlite && chmod 600 backups/db-before-update.sqlite
-   cp -p .env backups/env-before-update && chmod 600 backups/env-before-update
-   ```
-4. First update only: move the database into `./data` with the commands under "Database directory" above (they
-   continue from the stopped backend).
+3. Take a backup: run `backup.sh`, and copy `.env` to `backups/env-before-update` (mode 600).
+4. Keep the running image for going back: `docker tag saps4hana-fullstack:latest saps4hana-fullstack:before-update`.
 5. Build and start, then recreate the proxy:
 
    ```sh
@@ -279,8 +291,7 @@ database into `./data` (step 4); later updates skip that step.
    ```sh
    docker compose -f docker-compose.yml ps                       # backend: healthy
    curl -fsS http://127.0.0.1:4004/health/ready                  # {"status":"UP"}
-   docker compose -f docker-compose.yml logs --tail 80 backend   # none of: "no such table", "cannot be written", "refused"
-   ls -l data/                                                   # db.sqlite, -wal and -shm while the app runs
+   docker compose -f docker-compose.yml logs --tail 80 backend   # none of: "does not exist", "refused"
    SN=$(grep -E '^SERVER_NAME=' .env | cut -d= -f2-)
    curl -sk -o /dev/null -w '%{http_code}\n' --resolve "$SN:443:127.0.0.1" "https://$SN/health"   # 404
    ```
@@ -288,20 +299,16 @@ database into `./data` (step 4); later updates skip that step.
    From another machine, `https://<SERVER_NAME>/health` must answer 404 (the proxy hides it on purpose), and a sign-in
    with a real SAP user must work. `/health/ready` also answers 503 when the database has no schema, which
    `/health` (the container's own check) does not notice.
-7. Going back (the old `db.sqlite` in the project root lacks everything written since step 5, so carry it over):
+7. Going back: check out the previous commit, restore `.env`, then start the previous image. Added tables and columns
+   and longer texts stay in the database; see "Rules for schema changes" in [`postgresql.md`](postgresql.md):
 
    ```sh
-   docker compose -f docker-compose.yml stop backend
-   sqlite3 data/db.sqlite "PRAGMA wal_checkpoint(TRUNCATE);"
-   cp -p data/db.sqlite db.sqlite              # the old mount needs this file to exist, or Docker creates a directory
-   # restore the previous docker-compose.yml, Dockerfile, backup.sh, docker/proxy/Caddyfile and .env
-   # (backups/env-before-update), then:
-   docker compose -f docker-compose.yml --profile tls up -d --build
-   docker compose -f docker-compose.yml --profile tls up -d --force-recreate --no-deps proxy
+   docker tag saps4hana-fullstack:before-update saps4hana-fullstack:latest
+   docker compose -f docker-compose.yml --profile tls up -d --no-build --force-recreate
    ```
 
-   The new `CatalogueSeedLedger` table stays in the database; the previous version ignores it.
+The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For future updates, run `sudo /opt/sap/backup.sh` before rebuilding and keep backups until normal use is verified.
 
-Steps 1 to 6 were run once on the self-hosted server on 2026-12-09, including the first-update move into `./data`;
-the proxy recreate in step 5 was added after that run showed it was missing. Step 7 has not been run. Run the steps
-with someone watching, and keep the backups until a week of normal use has passed.
+### Automated CI/CD deployment (`deploy-sapserver`)
+
+Pushes to `development` and `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). When a push to `main` passes all three gates, the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).

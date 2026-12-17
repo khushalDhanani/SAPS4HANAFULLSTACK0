@@ -319,8 +319,10 @@ async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env
   let derived;
   try {
     // READ-ONLY table reads under the technical RFC user, the same reads as the SAP sync.
-    const capabilityMap = await reader.readRoleCapabilitiesViaRfc(agrNames);
-    const agrScopeMap = await reader.readRoleOrgScopesViaRfc(agrNames);
+    const [capabilityMap, agrScopeMap] = await Promise.all([
+      reader.readRoleCapabilitiesViaRfc(agrNames),
+      reader.readRoleOrgScopesViaRfc(agrNames)
+    ]);
     const { deriveUserCapabilities } = require('../authorization/sapCapabilityMatrix');
     derived = deriveUserCapabilities({
       validEntries,

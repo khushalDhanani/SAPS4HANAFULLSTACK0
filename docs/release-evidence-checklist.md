@@ -47,7 +47,7 @@ Full production release certification requires documented evidence across all **
 ### Objectives & Safety Boundaries
 - **Execution Mode**: Continuous and automatic on every commit, push, and pull request.
 - **Target Environment**: GitHub-hosted runner (`ubuntu-24.04`) or local development workstation.
-- **Runtime Profile**: `NODE_ENV=test`, in-memory SQLite (`:memory:`), mock authentication (`ENABLE_DEV_TOKEN_ISSUER=true`).
+- **Runtime Profile**: `NODE_ENV=test`, throwaway PostgreSQL container (Docker required), mock authentication (`ENABLE_DEV_TOKEN_ISSUER=true`).
 - **Network Boundaries**: Outbound SAP network egress is blocked (`assertSapUnreachable`). SAP-backed OData/RFC calls return HTTP 502 / simulated unreachable. All write operations are caught and mocked by `test/e2e/support/writeGuard.js`.
 
 ### Required Verification Surface & Commands

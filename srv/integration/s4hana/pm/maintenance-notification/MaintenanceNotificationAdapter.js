@@ -4,6 +4,7 @@ const LOG = require('../../../../common/logger')('maintenance-notification-adapt
 const { RfcClient } = require('../../RfcClient');
 const { S4HttpClient } = require('../../S4HttpClient');
 const { odataString } = require('../../../../common/filterUtils');
+const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 const TtlCache = require('../../../../common/TtlCache');
 const { PM_NOTIFICATION_TYPES, PM_PRIORITIES } = require('./constants');
 
@@ -31,11 +32,14 @@ const NOTIF_LIST_SELECT = [
     'ReportedByUser'
 ].join(',');
 
+const { parseODataV2Date } = require('../../odataDateUtils');
+const { safeRollback } = require('../bapiRollback');
+
 function _parseODataDate(dateVal) {
     if (!dateVal) return '';
-    const match = String(dateVal).match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-    if (match) return new Date(parseInt(match[1], 10)).toISOString().slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}/.test(String(dateVal))) return String(dateVal).slice(0, 10);
+    const s = String(dateVal);
+    if (s.includes('/Date(')) return parseODataV2Date(s) || '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     return '';
 }
 
@@ -65,13 +69,7 @@ function _buildSapError(stage, classified, fallbackStatus = 422) {
     });
 }
 
-async function _safeRollback(call) {
-    try {
-        await call('BAPI_TRANSACTION_ROLLBACK', {});
-    } catch (rbErr) {
-        LOG.warn('BAPI_TRANSACTION_ROLLBACK failed:', rbErr?.message || rbErr);
-    }
-}
+const _safeRollback = (call) => safeRollback(call, LOG);
 
 class MaintenanceNotificationAdapter {
     /**
@@ -96,9 +94,14 @@ class MaintenanceNotificationAdapter {
      */
     async createNotification(rawInput, options = {}) {
         const input = validateCreateNotification(rawInput);
+        if (input.functionalLocation) {
+            input.functionalLocation = await resolveFunctionalLocationInternal(this._http, input.functionalLocation);
+        }
         const bapiParams = mapCreateInputToBapi(input);
         const failOnWarning = Boolean(options.failOnWarning);
 
+        // Kept outside the session: its own timer can fire while COMMIT or the read-back waits, and that error must still carry the number.
+        let committing = '';
         return this._rfc.session(async (call) => {
             // 1. BAPI_ALM_NOTIF_CREATE
             const createRes = await call('BAPI_ALM_NOTIF_CREATE', bapiParams);
@@ -143,16 +146,8 @@ class MaintenanceNotificationAdapter {
             }
 
             // 3. BAPI_TRANSACTION_COMMIT (WAIT = 'X')
-            let commitRes;
-            try {
-                commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
-            } catch (commitErr) {
-                if (commitErr && (commitErr.timedOut || commitErr.code === 'RFC_TIMEOUT')) {
-                    commitErr.uncertainCommit = true;
-                    commitErr.candidateNumber = savedNumber;
-                }
-                throw commitErr;
-            }
+            committing = savedNumber;
+            const commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
 
             const commitReturn = classifyBapiReturn(commitRes?.RETURN);
             if (commitReturn.hasFailure) {
@@ -189,6 +184,13 @@ class MaintenanceNotificationAdapter {
                 detail: confirmed,
                 sapMessages: allMessages
             };
+        }).catch((err) => {
+            // Once COMMIT was sent, any failure (timeout, dropped connection, refused commit, failed read-back) leaves the result open.
+            if (committing && err) {
+                err.uncertainCommit = true;
+                err.candidateNumber = committing;
+            }
+            throw err;
         });
     }
 
@@ -438,6 +440,49 @@ class MaintenanceNotificationAdapter {
     }
 
     /**
+     * Lists actually installed SAP Equipment (SuperiorTechnicalObjectLabel != '')
+     * via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject (READ-ONLY).
+     */
+    async listInstalledEquipment(params = {}) {
+        const top = Math.max(1, Math.min(parseInt(params.top, 10) || 25, 200));
+        const skip = Math.max(0, parseInt(params.skip, 10) || 0);
+        const plant = String(params.plant || '').trim().toUpperCase();
+        const q = String(params.searchQuery || '').trim();
+
+        let filter = "TechObjIsEquipOrFuncnlLoc eq 'EAMS_EQUI' and SuperiorTechnicalObjectLabel ne ''";
+        if (plant) {
+            const safePlant = odataString(plant);
+            filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
+        }
+        if (q) {
+            const safe = odataString(q);
+            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},Equipment) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},SuperiorTechnicalObjectLabel))`;
+        }
+        const select = [
+            'Equipment', 'TechnicalObjectLabel', 'TechnicalObjectDescription',
+            'MaintenancePlant', 'MaintenancePlanningPlant',
+            'SuperiorTechnicalObjectLabel', 'SuperiorTechnicalObjectName', 'SuperiorObjIsEquipOrFuncnlLoc'
+        ].join(',');
+        const url = `${TECH_OBJECT_VH_URL}?$filter=${encodeURIComponent(filter)}&$select=${select}&$top=${top}&$skip=${skip}&$inlinecount=allpages&$format=json`;
+        const res = await this._http.get(url);
+        const d = res?.data?.d || {};
+        const totalCount = d.__count !== undefined ? parseInt(d.__count, 10) : (d.results || []).length;
+        const items = (d.results || []).map((r) => {
+            const rawEq = String(r.TechnicalObjectLabel || r.Equipment || '').trim();
+            const equipment = /^\d+$/.test(rawEq) ? (rawEq.replace(/^0+/, '') || '0') : rawEq;
+            return {
+                equipment,
+                description: String(r.TechnicalObjectDescription || '').trim(),
+                plant: String(r.MaintenancePlant || r.MaintenancePlanningPlant || '').trim(),
+                functionalLocation: String(r.SuperiorTechnicalObjectLabel || '').trim(),
+                functionalLocationName: String(r.SuperiorTechnicalObjectName || '').trim()
+            };
+        }).filter((r) => r.equipment);
+
+        return { totalCount, items };
+    }
+
+    /**
      * Searches SAP Users (READ-ONLY) via BAPI_USER_GETLIST (cached, client-side filtered).
      *
      * @param {string} [query]
@@ -532,6 +577,30 @@ class MaintenanceNotificationAdapter {
         });
 
         return { totalCount, items };
+    }
+
+    async _callNotificationFunction(notificationNumber, functionImport) {
+        const num = String(notificationNumber || '').trim().replace(/^0+/, '');
+        if (!num) {
+            throw Object.assign(new Error('Notification number is required.'), { status: 400, $sanitize: false });
+        }
+        const safeKey = encodeURIComponent(`'${num.replace(/'/g, "''")}'`);
+        const url = `/sap/opu/odata/sap/API_MAINTNOTIFICATION/${functionImport}?MaintenanceNotification=${safeKey}&$format=json`;
+        const res = await this._http.post(url, {});
+        const row = res && res.data && res.data.d ? res.data.d : {};
+        return {
+            notificationNumber: String(row.MaintenanceNotification || num).trim(),
+            status: String(row.NotifProcessingPhase || '').trim(),
+            statusText: String(row.NotifProcessingPhaseDesc || '').trim()
+        };
+    }
+
+    async setInProcess(notificationNumber) {
+        return this._callNotificationFunction(notificationNumber, 'SetMaintNotifToInProcess');
+    }
+
+    async completeNotification(notificationNumber) {
+        return this._callNotificationFunction(notificationNumber, 'CompleteMaintNotification');
     }
 }
 

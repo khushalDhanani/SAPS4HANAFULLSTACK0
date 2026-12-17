@@ -22,8 +22,30 @@ function num(name, fallback) {
   return process.env[name] !== undefined && process.env[name] !== '' && !Number.isNaN(v) ? v : fallback;
 }
 
-function flag(name) {
-  return /^(1|true|yes)$/i.test((process.env[name] || '').trim());
+function flag(name, defaultValue = false) {
+  const raw = process.env[name];
+  if (raw === undefined || String(raw).trim() === '') return defaultValue;
+  return /^(1|true|yes)$/i.test(String(raw).trim());
+}
+
+const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const PHONE_RE = /(?:\+\d{1,3}[\s.-]?\(?\d{2,4}\)?[\s.-]?\d{3,4}[\s.-]?\d{3,4})|(?:\(\d{3}\)\s*\d{3}[\s.-]?\d{4})/g;
+const IBAN_RE = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g;
+const CREDENTIAL_RE = /(?:Bearer\s+[A-Za-z0-9\-._~+/]+=*)|(?:Basic\s+[A-Za-z0-9+/]+=*)|(?:nvapi-[A-Za-z0-9\-_]{20,})|(?:sk-[A-Za-z0-9\-_]{20,})/gi;
+
+function redactExternalText(text) {
+  return String(text ?? '')
+    .replace(CREDENTIAL_RE, '[REDACTED_CREDENTIAL]')
+    .replace(EMAIL_RE, '[REDACTED_EMAIL]')
+    .replace(PHONE_RE, '[REDACTED_PHONE]')
+    .replace(IBAN_RE, '[REDACTED_IBAN]');
+}
+
+function redactExternalMessages(messages) {
+  if (!flag('AI_EXTERNAL_MASK_PII', true) || !Array.isArray(messages)) return messages;
+  return messages.map((m) => (m && typeof m.content === 'string'
+    ? { ...m, content: redactExternalText(m.content) }
+    : m));
 }
 
 /**
@@ -89,7 +111,7 @@ function sapClient(model, options) {
       }
     }
   };
-  if (flag('AI_SAP_MASK_PII')) {
+  if (flag('AI_SAP_MASK_PII', true)) {
     // SAP Data Privacy Integration: pseudonymize personal data before it reaches the LLM, restored in the answer.
     config.masking = {
       providers: [buildDpiMaskingProvider({
@@ -146,9 +168,10 @@ function resolveNvidiaModel(requestedModel) {
 
 async function chatNvidia(messages, options) {
   const model = resolveNvidiaModel(options.model);
+  const safeMessages = redactExternalMessages(messages);
   const res = await getNvidia().chat.completions.create({
     model,
-    messages,
+    messages: safeMessages,
     temperature: options.temperature ?? num('AI_TEMPERATURE', 0.2),
     max_tokens: options.maxTokens ?? num('AI_MAX_TOKENS', 4096)
   });
@@ -190,8 +213,9 @@ async function* chatStream(messages, options = {}) {
     return { model };
   }
   const model = resolveNvidiaModel(options.model);
+  const safeMessages = redactExternalMessages(messages);
   const stream = await getNvidia().chat.completions.create({
-    model, messages, stream: true,
+    model, messages: safeMessages, stream: true,
     temperature: options.temperature ?? num('AI_TEMPERATURE', 0.2),
     max_tokens: options.maxTokens ?? num('AI_MAX_TOKENS', 4096)
   });
@@ -221,4 +245,4 @@ function _reset() {
   _nvidia = null;
 }
 
-module.exports = { chat, chatStream, askAI, getDefaultModel, getProvider, num, _reset };
+module.exports = { chat, chatStream, askAI, getDefaultModel, getProvider, num, redactExternalText, _reset };

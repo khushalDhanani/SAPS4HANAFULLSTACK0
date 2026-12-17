@@ -90,8 +90,8 @@ claude output/
 *.xlsx
 # Authorization catalogue seed (one-time seed, see srv/authorization/catalogueSeed.js) — keep it tracked
 !srv/authorization/seed/*.csv
-# creatable-services.xlsx is the one committed workbook (see AGENTS.md) — keep it tracked
-!creatable-services.xlsx
+# docs/sap-metadata-reference/creatable-services.xlsx is the one committed workbook (see AGENTS.md) — keep it tracked
+!docs/sap-metadata-reference/creatable-services.xlsx
 # Regenerable raw catalog dump (rebuilt by tools/refresh-catalog.sh); do not commit
 srv/external/all_catalog_services.json
 
@@ -142,3 +142,5 @@ db.sqlite-*
 db.sqlite.*
 *.sqlite.bak*
 *.sqlite.old*
+# Age public-key recipients file created on sapserver
+backup-recipients.txt

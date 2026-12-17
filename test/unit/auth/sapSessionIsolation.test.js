@@ -26,6 +26,7 @@ describe('Per-user SAP session isolation (Option 1)', () => {
 
     const rawRecord = sapSessionStore._sessions.get(sess.sessionId);
     expect(rawRecord.enc.data.toString('utf8')).not.toContain('SecretPassword123!');
+    expect(rawRecord.key).toBeUndefined();
 
     const creds = sapSessionStore.getCredentials(sess.sessionId);
     expect(creds).toMatchObject({

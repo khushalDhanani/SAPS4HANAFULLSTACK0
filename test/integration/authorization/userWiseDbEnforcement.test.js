@@ -150,6 +150,29 @@ describe('Integration: User-wise DB UserRole & UserScope enforcement (database m
     expect(metrics.status.maintenanceOrderCount).not.toBe('not_permitted');
   });
 
+  // EGM finding H6: a role without any plant or warehouse row used to be read as "all plants".
+  test.each([
+    ['no limit at all', 'Viewer', null, '/odata/v4/purchase-order/PurchaseOrders?$top=1', true],
+    ['a warehouse does not limit purchase orders', 'Viewer', 'WAREHOUSE', '/odata/v4/purchase-order/PurchaseOrders?$top=1', true],
+    ['a notification type is no plant', 'MaintenanceUser', 'PM_NOTIF_TYPE', '/odata/v4/maintenance-order/list()', true],
+    ['a plant is enough', 'Viewer', 'PLANT', '/odata/v4/purchase-order/PurchaseOrders?$top=1', false],
+    ['a maintenance plant is enough for PM', 'MaintenanceUser', 'MAINT_PLANT', '/odata/v4/maintenance-order/list()', false]
+  ])('missing plant limits: %s', async (_name, role, dimension, url, refused) => {
+    const common = { principalId: 'LOCAL_USER_1', role_code: role, source: 'SAP_SYNC', status: 'ACTIVE' };
+    await cds.db.run(cds.ql.INSERT.into(`${NS}.UserRole`).entries({ id: 'ur-h6', sapSystemId: '', sapClient: '', ...common }));
+    if (dimension) await cds.db.run(cds.ql.INSERT.into(`${NS}.UserScope`).entries({ id: 'us-h6', dimension, code: '1120', ...common }));
+    resetSharedAuthorizationCache();
+    const res = await axios.get(url, bearerFor('LOCAL_USER_1', ['Viewer']));
+    const text = JSON.stringify(res.data);
+    if (refused) {
+      expect(res.status).toBe(403);
+      expect(text).toContain('no plant or warehouse assigned');
+    } else {
+      expect(text).not.toContain('no plant or warehouse assigned');
+      expect([401, 403, 404]).not.toContain(res.status);
+    }
+  });
+
   test('local UserScope narrows WarehouseClerk plants and four-eyes approval activates privileged Admin role', async () => {
     const sec1 = bearerFor('SEC_ADMIN_1', ['SecurityAdmin']);
     const sec2 = bearerFor('SEC_ADMIN_2', ['SecurityAdmin']);

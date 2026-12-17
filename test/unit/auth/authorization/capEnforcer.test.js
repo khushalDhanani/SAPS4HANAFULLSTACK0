@@ -218,7 +218,8 @@ describe('srv/auth/authorization/capEnforcer', () => {
 
   test('external principals require exactly one active identity mapping; SAP-session principals use their server identity', async () => {
     const readAlias = async (rows, identity) => {
-      const db = { kind: 'sqlite', run: jest.fn().mockResolvedValue(rows) };
+      const entity = 'saps4hana.authorization.PrincipalIdentityMap';
+      const db = { kind: 'postgres', model: { definitions: { [entity]: { name: entity } } }, run: jest.fn().mockResolvedValue(rows) };
       const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
       return readers.resolvePrincipalAlias(identity);
     };
@@ -235,7 +236,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
       { id: 'map-1', sapUsername: 'SAPUSER1', status: 'REVOKED' }
     ], externalIdentity)).resolves.toEqual({ principalId: null, denialReason: 'IDENTITY_NOT_MAPPED' });
 
-    const db = { kind: 'sqlite', run: jest.fn() };
+    const db = { kind: 'postgres', run: jest.fn() };
     const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
     await expect(readers.resolvePrincipalAlias({
       principalId: 'localuser1',
@@ -245,7 +246,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
   });
 
   test('reads the shared authorization cache stamp from the existing policy catalogue', async () => {
-    const db = { kind: 'sqlite', run: jest.fn().mockResolvedValue({ version: 'remote-stamp-1' }) };
+    const db = { kind: 'postgres', run: jest.fn().mockResolvedValue({ version: 'remote-stamp-1' }) };
     const readers = buildAuthorizationDbReaders(db, new AuthorizationCache());
     await expect(readers.readSharedAuthorizationVersion()).resolves.toBe('remote-stamp-1');
   });
@@ -295,13 +296,37 @@ describe('srv/auth/authorization/capEnforcer', () => {
     expect(installCapDbAuthorization({ name: 'C_PURCHASEORDER_FS_SRV' })).toBe(false);
   });
 
+  test('rowInWriteScope checks a key-only write target by its own org fields and fails closed on an empty one', () => {
+    const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
+    const { rowInWriteScope } = require('../../../../srv/auth/authorization/capEnforcer');
+    const srv = { name: 'saps4hana.sd.CustomerInvoiceService' };
+    const user = new cds.User({ id: 'sd_user', roles: ['SalesManager'] });
+    setDbScope(user, { dimensions: { SALES_ORG: { codes: ['1000'] } } });
+    const req = { user };
+
+    expect(rowInWriteScope({ srv, req, row: { BillingDocument: '90000001', SalesOrganization: '1000' } })).toBe(true);
+    expect(rowInWriteScope({ srv, req, row: { BillingDocument: '90000002', SalesOrganization: '2000' } })).toBe(false);
+    expect(rowInWriteScope({ srv, req, row: { BillingDocument: '90000003', SalesOrganization: '' } })).toBe(false);
+    expect(rowInWriteScope({ srv, req, row: null })).toBe(false);
+    // A dimension the row has no field for (billing header has no Plant) is not applied.
+    setDbScope(user, { dimensions: { SALES_ORG: { codes: ['1000'] }, PLANT: { codes: ['1120'] } } });
+    expect(rowInWriteScope({ srv, req, row: { SalesOrganization: '1000' } })).toBe(true);
+
+    const unscoped = new cds.User({ id: 'sd_free', roles: ['SalesManager'] });
+    expect(rowInWriteScope({ srv, req: { user: unscoped }, row: { SalesOrganization: '2000' } })).toBe(true);
+    const admin = new cds.User({ id: 'admin', roles: ['Admin'] });
+    setDbScope(admin, { dimensions: { SALES_ORG: { codes: ['1000'] } } });
+    expect(rowInWriteScope({ srv, req: { user: admin }, row: { SalesOrganization: '2000' } })).toBe(true);
+  });
+
   test('filterCapResultByScope filters WORK_PLANT on PM notification plant field and PascalCase containers (Items/Documents/TransferOrders)', () => {
     const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
     const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');
 
     const pmUser = new cds.User({ id: 'pm_user', roles: ['MaintenanceUser'] });
     setDbScope(pmUser, { dimensions: { WORK_PLANT: { codes: ['1120'] } } });
-    const pmReq = { user: pmUser };
+    // A READ without a declared target type: every service dimension applies (fail closed).
+    const pmReq = { user: pmUser, event: 'READ', target: { name: 'Notifications' } };
     const pmFiltered = filterCapResultByScope({
       srv: { name: 'saps4hana.pm.MaintenanceNotificationService' },
       req: pmReq,
@@ -320,7 +345,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
     setDbScope(wmUser, { dimensions: { PLANT: { codes: ['1120'] } } });
     const huFiltered = filterCapResultByScope({
       srv: { name: 'saps4hana.wm.HandlingUnitService' },
-      req: { user: wmUser },
+      req: { user: wmUser, event: 'READ', target: { name: 'HandlingUnits' } },
       result: {
         TotalCount: 2,
         Items: [
@@ -333,7 +358,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
     expect(huFiltered.TotalCount).toBe(1);
   });
 
-  test('missing scoped fields are compared in shadow mode and denied only in enforce mode', () => {
+  test('enforced row scope is the default; shadow remains opt-in and allows rows missing scoped fields', () => {
     const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
     const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');
     const user = new cds.User({ id: 'pm_scope_user', roles: ['MaintenanceUser'] });
@@ -342,12 +367,60 @@ describe('srv/auth/authorization/capEnforcer', () => {
       { notificationNumber: '1001', plant: '1120' },
       { notificationNumber: '1002' }
     ];
-    const args = { srv: { name: 'saps4hana.pm.MaintenanceNotificationService' }, req: { user }, result: input };
+    const args = { srv: { name: 'saps4hana.pm.MaintenanceNotificationService' }, req: { user, event: 'READ', target: { name: 'Notifications' } }, result: input };
+    const previousMode = process.env.CAP_SCOPE_ROW_MODE;
+    delete process.env.CAP_SCOPE_ROW_MODE;
+    try {
+      expect(filterCapResultByScope(args)).toEqual([{ notificationNumber: '1001', plant: '1120' }]);
+    } finally {
+      if (previousMode === undefined) delete process.env.CAP_SCOPE_ROW_MODE;
+      else process.env.CAP_SCOPE_ROW_MODE = previousMode;
+    }
+    expect(filterCapResultByScope({ ...args, mode: 'shadow' })).toEqual(input);
+  });
 
-    const shadow = filterCapResultByScope({ ...args, mode: 'shadow' });
-    expect(shadow).toEqual(input);
+  test('both example environment files opt into enforced row scope', () => {
+    const fs = require('fs');
+    const root = path.resolve(__dirname, '../../../..');
+    for (const file of ['.env.example', '.env.docker.example']) {
+      expect(fs.readFileSync(path.join(root, file), 'utf8')).toMatch(/^CAP_SCOPE_ROW_MODE=enforce$/m);
+    }
+  });
 
-    const enforced = filterCapResultByScope({ ...args, mode: 'enforce' });
-    expect(enforced).toEqual([{ notificationNumber: '1001', plant: '1120' }]);
+  test('filterCapResultByScope rejects /$count on scope-restricted entities for non-Admin users (H6)', () => {
+    const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
+    const { filterCapResultByScope } = require('../../../../srv/auth/authorization/capEnforcer');
+
+    const scopedUser = new cds.User({ id: 'po_scoped', roles: ['PurchasingManager'] });
+    setDbScope(scopedUser, { dimensions: { PLANT: { codes: ['1120'] } } });
+    const poTarget = { name: 'PurchaseOrders', elements: { PurchaseOrder: {}, Plant: {} } };
+    const req = {
+      user: scopedUser,
+      event: 'READ',
+      target: poTarget,
+      reject: (code, msg) => { throw Object.assign(new Error(msg), { code }); }
+    };
+
+    expect(() => filterCapResultByScope({
+      srv: { name: 'saps4hana.mm.PurchaseOrderService' },
+      req,
+      result: [{ $count: 42 }]
+    })).toThrow(/Count query is not allowed/);
+
+    // Entity without declared scope dimensions (e.g. value help) still allows /$count
+    const vhTarget = { name: 'CurrencyVH', elements: { Currency: {}, Description: {} } };
+    expect(filterCapResultByScope({
+      srv: { name: 'saps4hana.mm.PurchaseOrderService' },
+      req: { ...req, target: vhTarget },
+      result: [{ $count: 5 }]
+    })).toEqual([{ $count: 5 }]);
+
+    // Admin is unrestricted
+    const adminUser = new cds.User({ id: 'admin_user', roles: ['Admin'] });
+    expect(filterCapResultByScope({
+      srv: { name: 'saps4hana.mm.PurchaseOrderService' },
+      req: { ...req, user: adminUser },
+      result: [{ $count: 42 }]
+    })).toEqual([{ $count: 42 }]);
   });
 });

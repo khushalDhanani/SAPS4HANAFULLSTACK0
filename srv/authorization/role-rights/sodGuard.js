@@ -19,6 +19,7 @@ const {
   isSensitiveResource
 } = require('../../auth/authorization/separationOfDuties');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
+const { lockAssignments } = require('../assignmentLock');
 const { rejectRequest } = require('./sharedHelpers');
 
 const NS = 'saps4hana.authorization';
@@ -37,9 +38,12 @@ function _asArray(res) {
 
 async function safeAudit(auditFn, event, db) {
   const fn = auditFn || recordAuditEvent;
+  // PostgreSQL rolls back the change made with this audit entry once the entry fails, so the caller must be told.
+  const required = db?.kind === 'postgres' && event?.decision === 'ALLOW';
   try {
-    await fn(event, { db });
-  } catch {
+    await fn(event, required ? { db, bestEffort: false } : { db });
+  } catch (err) {
+    if (required) throw err;
     // Audit persistence is best-effort so denials still fail closed with HTTP 401/403.
   }
 }
@@ -248,6 +252,7 @@ async function executeWithSodAndApproval({
 }) {
   const db = deps.db || cds.db;
   const caller = await requireAuthorizedCaller(req, { allowBusinessAdmin, resource, db }, deps);
+  await lockAssignments(db);
 
   const prepared = await prepareFn(caller, db);
   if (prepared && prepared.shortCircuit) {

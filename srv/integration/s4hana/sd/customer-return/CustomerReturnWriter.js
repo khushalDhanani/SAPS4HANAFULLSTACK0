@@ -137,7 +137,7 @@ class CustomerReturnWriter {
     const endpoint = `${TRANSACTIONAL_SERVICE_PATH}/HeaderSet`;
 
     try {
-      LOG.info(`Creating Customer Return via LORD_ODATA_ORDER_SRV deep insert: POST ${endpoint}`, deepPayload);
+      LOG.info(`Creating Customer Return via LORD_ODATA_ORDER_SRV deep insert: POST ${endpoint} (${Array.isArray(deepPayload.ItemSet) ? deepPayload.ItemSet.length : 0} items)`);
 
       const response = await this.client.post(endpoint, { data: deepPayload }, cleanOpts);
       const createdHeader = response?.data?.d || response?.data;

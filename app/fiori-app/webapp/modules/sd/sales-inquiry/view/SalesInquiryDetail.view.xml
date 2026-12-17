@@ -66,8 +66,10 @@
                         icon="sap-icon://refresh"
                         press=".onRefresh"
                         type="Transparent" />
+                    <!-- Hidden until SAP accepts inquiries from the app: no inquiry type is proven to be creatable -->
                     <Button
                         id="btnCreateAnother"
+                        visible="false"
                         text="{i18n>salesInquiryBtnCreate}"
                         icon="sap-icon://add"
                         type="Emphasized"

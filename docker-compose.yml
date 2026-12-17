@@ -3,15 +3,20 @@ services:
   # SAP CAP Backend Service & Fiori Host
   # ----------------------------------------------------------------------------
   backend:
+    platform: ${PLATFORM:-linux/amd64}
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        PLATFORM: ${PLATFORM:-linux/amd64}
+        INSTALL_RFC_PREBUILD: ${INSTALL_RFC_PREBUILD:-true}
     image: saps4hana-fullstack:latest
     container_name: saps4hana-backend
     restart: unless-stopped
+    # Longer than cds.server.force_exit_timeout (35 s, package.json [selfhosted]), so docker stop lets running SAP calls finish.
+    stop_grace_period: 40s
     # No Linux capabilities and no privilege gain (audit S-6): the app runs as the unprivileged node user and only
-    # listens on 4004. The root file system stays writable on purpose: the SQLite database and its journal are
-    # written under /home/node/app.
+    # listens on 4004.
     cap_drop:
       - ALL
     security_opt:
@@ -27,9 +32,14 @@ services:
     ports:
       - "127.0.0.1:${PORT:-4004}:4004"
     environment:
-      # Production unless .env opts in with NODE_ENV=development (audit F-07); the development profile enables the
-      # local login and dev token issuer, so it is never the default.
-      - NODE_ENV=${NODE_ENV:-production}
+      # Self-hosted production (ADR-0005, gap G-01). Fixed here, so .env cannot switch it to development:
+      # values under environment win over env_file. Development: docker-compose.dev.yml.
+      - NODE_ENV=production
+      - CDS_ENV=selfhosted
+      # This profile authenticates with SAP credentials and the self-hosted session cookie.
+      # Never enable the local token issuer in the production-guarded self-hosted container.
+      - ENABLE_DEV_TOKEN_ISSUER=false
+      - LOCAL_AUTH_SECRET=
       - PORT=4004
       - TZ=${TZ:-Asia/Kolkata}
       - PWD_NOTIFY_HOUR=${PWD_NOTIFY_HOUR:-10}
@@ -37,13 +47,10 @@ services:
       - S4_SYSTEM_NAME=${S4_SYSTEM_NAME:-S4HANA_DEV}
       - S4_DESTINATION_URL=${S4_DESTINATION_URL:-https://s4hana.your-company.com:44300}
       - S4_CLIENT=${S4_CLIENT:-220}
-      - S4_CONNECTION_TYPE=${S4_CONNECTION_TYPE:-abap_catalog}
       - S4_USERNAME=${S4_USERNAME:-}
       - S4_PASSWORD=${S4_PASSWORD:-}
       - S4_DESTINATION_NAME=${S4_DESTINATION_NAME:-S4HANA_PO_API}
-      - EWM_WAREHOUSE_NUMBER=${EWM_WAREHOUSE_NUMBER:-}
-      - SU_HU_SERVICE_PATH=${SU_HU_SERVICE_PATH:-}
-      - NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-/run/certs/ca-bundle.pem}
+      - NODE_EXTRA_CA_CERTS=/run/certs/ca-bundle.pem
       - APP_USER_ROLES=${APP_USER_ROLES:-}
       - APP_USERS_FILE=${APP_USERS_FILE:-}
       - APP_ALLOW_ANY_SAP_USER=${APP_ALLOW_ANY_SAP_USER:-false}
@@ -57,20 +64,20 @@ services:
       # local RFC parameters directly without triggering Cloud SDK destination binding warnings.
       - S4_RFC_DESTINATION_NAME=${S4_RFC_DESTINATION_NAME:-}
       - S4_RFC_SYSNR=${S4_RFC_SYSNR:-}
-      # Where the development profile keeps its SQLite database (package.json cds.requires.db): inside the mounted directory.
-      - CDS_REQUIRES_DB_CREDENTIALS_URL=/home/node/data/db.sqlite
+      - CDS_REQUIRES_DB_CREDENTIALS_HOST=postgres
+      - CDS_REQUIRES_DB_CREDENTIALS_PORT=5432
+      - CDS_REQUIRES_DB_CREDENTIALS_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       - SAPNWRFC_HOME=/usr/sap/nwrfcsdk
       - LD_LIBRARY_PATH=/usr/sap/nwrfcsdk/lib
     volumes:
       - ./certs:/run/certs:ro
       - ${RFC_SDK_HOST_PATH:-./nwrfcsdk}:/usr/sap/nwrfcsdk:ro
-      # The database directory, not the single file (audit S-5): SQLite runs in WAL mode, and a single-file mount leaves
-      # db.sqlite-wal and db.sqlite-shm inside the container, where a recreate discards them and the host backup cannot see
-      # them. Create it first, owned by the container user: mkdir -p data && chown 1000:1000 data (docs/deployment/docker.md).
-      - ./data:/home/node/data
     env_file:
       - path: .env
         required: false
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:4004/health || exit 1"]
       interval: 30s
@@ -84,28 +91,29 @@ services:
         max-file: "3"
 
   # ----------------------------------------------------------------------------
-  # Standalone SAP App Router (Dual-Container BTP Architecture)
-  # Activated via: docker compose --profile approuter up
+  # Application database. The backend creates and upgrades the schema when it starts.
   # ----------------------------------------------------------------------------
-  approuter:
-    build:
-      context: .
-      dockerfile: app/router/Dockerfile
-    image: saps4hana-approuter:latest
-    container_name: saps4hana-approuter
+  postgres:
+    image: postgres:18
+    container_name: saps4hana-postgres
     restart: unless-stopped
-    profiles:
-      - approuter
-      - full
-    ports:
-      - "127.0.0.1:${ROUTER_PORT:-5000}:5000"
+    security_opt:
+      - no-new-privileges:true
     environment:
-      - PORT=5000
-      - NODE_ENV=production
-      - destinations=[{"name":"srv-api","url":"http://backend:4004","forwardAuthToken":false},{"name":"cap-api","url":"http://backend:4004","forwardAuthToken":false}]
-    depends_on:
-      backend:
-        condition: service_healthy
+      - POSTGRES_USER=saps4hana
+      - POSTGRES_DB=saps4hana
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Loopback only, for a development server on the host; the backend uses the compose network.
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5434}:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data in a version directory below this path.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U saps4hana -d saps4hana"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     logging:
       driver: "json-file"
       options:
@@ -142,5 +150,6 @@ services:
         max-file: "3"
 
 volumes:
+  postgres-data:
   proxy-data:
   proxy-config:

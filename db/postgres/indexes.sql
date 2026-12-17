@@ -1,0 +1,15 @@
+-- PostgreSQL objects CDS cannot express. Applied by srv/common/databaseDeploy.js at every start; repeatable.
+
+-- One ACTIVE assignment per identity: readers refuse a user who has two (DUPLICATE_ACTIVE_ASSIGNMENT).
+CREATE UNIQUE INDEX IF NOT EXISTS ux_userrole_active ON saps4hana_authorization_UserRole
+  (principalId, role_code, COALESCE(source, ''), COALESCE(sapSystemId, ''), COALESCE(sapClient, '')) WHERE status = 'ACTIVE';
+CREATE UNIQUE INDEX IF NOT EXISTS ux_userscope_active ON saps4hana_authorization_UserScope
+  (principalId, COALESCE(role_code, ''), dimension, code, COALESCE(source, ''), COALESCE(sapSystemId, ''), COALESCE(sapClient, '')) WHERE status = 'ACTIVE';
+CREATE UNIQUE INDEX IF NOT EXISTS ux_rolescope_active ON saps4hana_authorization_RoleScope
+  (role_code, dimension, code, COALESCE(source, ''), COALESCE(sapSystemId, ''), COALESCE(sapClient, '')) WHERE status = 'ACTIVE';
+
+-- Read on every authorization decision, for all statuses.
+CREATE INDEX IF NOT EXISTS ix_userrole_principal ON saps4hana_authorization_UserRole (principalId);
+CREATE INDEX IF NOT EXISTS ix_userscope_principal ON saps4hana_authorization_UserScope (principalId);
+-- Retention deletes by age.
+CREATE INDEX IF NOT EXISTS ix_auditlog_occurred ON saps4hana_authorization_AuthorizationAuditLog (occurredAt);

@@ -75,6 +75,13 @@ describe('AuthUserHelper role evaluation', () => {
     expect(helper.can(sales, 'sdCreateSalesInquiry')).toBe(true);
     expect(helper.can(sales, 'leCreateDelivery')).toBe(true);
     expect(helper.can(sales, 'leCreateBillingDocument')).toBe(false);
+    expect(helper.can(sales, 'sdCreateBillingDocument')).toBe(false);
+  });
+
+  test('billing permission retains the legacy action key and supports the SD key', () => {
+    const sales = user('SalesRepresentative');
+    expect(helper.can(sales, 'sdCreateBillingDocument')).toBe(true);
+    expect(helper.can(sales, 'leCreateBillingDocument')).toBe(true);
   });
 
   test.each(['SapLogsReader', 'Viewer', 'PurchaseOrderCreator', 'SecurityAdmin', 'SecurityAuditor'])(

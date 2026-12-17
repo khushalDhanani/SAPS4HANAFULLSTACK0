@@ -1,0 +1,147 @@
+'use strict';
+
+const { realBlockSubmit } = require('../helpers/realBlockSubmit');
+
+const NOT_CONFIRMED = 'SAP did not confirm saving the change to maintenance order 4000001, so it is NOT confirmed. Check it in SAP before trying again.';
+
+describe('MaintenanceOrderDetail: errors of order changes', () => {
+    let Controller;
+    let toast;
+    let box;
+    let client;
+
+    beforeAll(() => {
+        toast = { show: jest.fn() };
+        box = { error: jest.fn(), warning: jest.fn() };
+        client = { get: jest.fn(), post: jest.fn() };
+        const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
+        const define = (_deps, factory) => { Controller = factory(Base, class {}, toast, box, {}, {}, client); };
+        global.sap = { ui: { define } };
+        require('../../../app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js');
+    });
+    afterAll(() => { delete global.sap; });
+
+    function open() {
+        jest.clearAllMocks();
+        const data = {
+            '/ccForm/costCenter': '101120',
+            '/opForm': { operation: '0020', workCenter: 'MECH', plant: '1120', description: 'x' },
+            '/compForm': { product: 'A', requiredQuantity: '1', plant: '1120' }
+        };
+        const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
+        const c = new Controller();
+        Object.assign(c, { _orderId: '4000001', getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), _loadDetail: jest.fn() });
+        return { c, data };
+    }
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    test.each(['onSubmitAddOperation', 'onSubmitAddComponent', 'onSubmitCostCenter'])('%s: an unconfirmed change turns submit off and reloads the order', async (submit) => {
+        const { c, data } = open();
+        client.post.mockRejectedValue(new Error(NOT_CONFIRMED));
+        c[submit]();
+        await settle();
+        expect(data['/submitBlocked']).toBe(true);
+        expect(box.error).toHaveBeenCalledWith(expect.stringContaining(NOT_CONFIRMED));
+        expect(c._loadDetail).toHaveBeenCalledTimes(1);
+    });
+
+    test.each(['onSubmitAddOperation', 'onSubmitAddComponent', 'onSubmitCostCenter'])('%s: a refusal by SAP leaves submit on, so the user can correct it', async (submit) => {
+        const { c, data } = open();
+        client.post.mockRejectedValue(new Error('Work center does not exist'));
+        c[submit]();
+        await settle();
+        expect(data['/submitBlocked']).toBeUndefined();
+        expect(toast.show).toHaveBeenCalledWith('Work center does not exist');
+        expect(c._loadDetail).not.toHaveBeenCalled();
+    });
+
+    test.each([['10050929', true], ['', false]])('TECO names the linked notification "%s" before the user confirms: %s', (notification, named) => {
+        const { c, data } = open();
+        data['/order/maintenanceNotification'] = notification;
+        c._runLifecycleAction = jest.fn();
+        c.onTecoOrder();
+        const [action, confirmText] = c._runLifecycleAction.mock.calls[0];
+        expect(action).toBe('tecoOrder');
+        expect(confirmText.includes('Notification 10050929 will be completed')).toBe(named);
+    });
+
+    test('a drawing that could not be attached to the order gives a warning, not plain success', async () => {
+        const { c, data } = open();
+        Object.assign(c, { _loadDrawings: jest.fn() });
+        data['/drawingForm'] = { maintenanceOrder: '4000001', tagNumber: 'T', documentNumber: 'D', revision: 'A', supplier: 'S', fileName: 'a.pdf', contentBase64: 'QQ==' };
+        client.post.mockResolvedValue({ documentNumber: 'DOC-9', orderAttached: false });
+        c.onConfirmUploadDrawing();
+        await settle();
+        expect(box.warning).toHaveBeenCalledWith(expect.stringContaining('DOC-9'));
+        expect(toast.show).not.toHaveBeenCalled();
+        client.post.mockResolvedValue({ documentNumber: 'DOC-9', orderAttached: true });
+        c.onConfirmUploadDrawing();
+        await settle();
+        expect(toast.show).toHaveBeenCalledWith('Drawing uploaded successfully.');
+        expect(box.warning).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('CreateMaintenanceOrder', () => {
+    function openCreate(post, notification = '') {
+        let Controller;
+        const client = { get: jest.fn().mockResolvedValue({}), post };
+        const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
+        global.sap = { ui: { define: (_deps, factory) => { Controller = factory(Base, class {}, { show: jest.fn() }, {}, client, {}); } } };
+        jest.isolateModules(() => require('../../../app/fiori-app/webapp/modules/pm/maintenance-order/controller/CreateMaintenanceOrder.controller.js'));
+        delete global.sap;
+        const data = { '/form': { maintenanceOrderType: 'ZBDN', maintenanceOrderDesc: 'x', maintenancePlanningPlant: '1120', mainWorkCenter: 'MECH', maintPriority: '2', maintenanceNotification: notification } };
+        const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
+        const c = new Controller();
+        Object.assign(c, {
+            getView: () => ({ getModel: () => model }), getOwnerComponent: () => null, getText: (_k, _a, f) => f,
+            blockSubmitIfNotConfirmed: realBlockSubmit(), _canCreateOrder: () => true, _loadValueHelps: jest.fn()
+        });
+        return { c, data };
+    }
+    const submit = async (c) => { c.onSubmit(); await new Promise((resolve) => setImmediate(resolve)); };
+
+    test.each([
+        ['10050929', '10050929', false],
+        ['000010050929', '10050929', false],
+        ['', '', false],
+        ['10050929', '', true]
+    ])('notification "%s" sent, "%s" read back from SAP: missing link reported = %s', async (sent, linked, reported) => {
+        const { c, data } = openCreate(jest.fn().mockResolvedValue({ maintenanceOrder: '4000001', maintenanceNotification: linked }), sent);
+        await submit(c);
+        expect(data['/successText']).toContain('4000001');
+        expect(data['/submitBlocked']).toBe(true);
+        expect(/Do not create the order again/.test(data['/errorText'])).toBe(reported);
+    });
+
+    test('a created order cannot be sent twice; Reset or coming back starts a new, empty one', async () => {
+        const post = jest.fn().mockResolvedValue({ maintenanceOrder: '4000001' });
+        const { c, data } = openCreate(post);
+        c.onSubmit();
+        await submit(c);
+        await submit(c);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(data['/successText']).toContain('Press Reset');
+        c._onRouteMatched();
+        expect(data['/submitBlocked']).toBe(false);
+        expect(data['/form'].maintenanceOrderDesc).toBe('');
+    });
+
+    test('a create SAP refused can be corrected and sent again', async () => {
+        const post = jest.fn().mockRejectedValue(new Error('Work center WC01 does not exist'));
+        const { c } = openCreate(post);
+        await submit(c);
+        await submit(c);
+        expect(post).toHaveBeenCalledTimes(2);
+    });
+
+    test('an unconfirmed create turns submit off, and coming back to the page starts with an empty form', async () => {
+        const { c, data } = openCreate(jest.fn().mockRejectedValue(new Error(NOT_CONFIRMED)));
+        await submit(c);
+        expect(data['/submitBlocked']).toBe(true);
+        expect(data['/errorText']).toContain(NOT_CONFIRMED);
+        c._onRouteMatched();
+        expect(data['/submitBlocked']).toBe(false);
+        expect(data['/form'].maintenanceOrderDesc).toBe('');
+    });
+});

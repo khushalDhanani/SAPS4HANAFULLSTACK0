@@ -83,6 +83,8 @@ function normalizeSapUsername(username) {
   return s;
 }
 
+const _sessionKeys = new WeakMap();
+
 class SapSessionStore {
   constructor() {
     this._sessions = new Map();
@@ -115,6 +117,7 @@ class SapSessionStore {
     rolesValidUntil = null,
     scope = null,
     pmNotificationTypes = null,
+    sapRoleLookupUnavailable = false,
     ttlMs = DEFAULT_MAX_TTL_MS,
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
     env = process.env
@@ -147,8 +150,8 @@ class SapSessionStore {
       // PM notification types SAP lets the user create, checked at sign-in for a MaintenanceUser:
       // null = not checked (not applicable), { ok: true, types } = checked, { ok: false, types: [] } = check failed.
       pmNotificationTypes: _copyTypeCheck(pmNotificationTypes),
+      sapRoleLookupUnavailable: sapRoleLookupUnavailable === true,
       enc,
-      key,
       createdAt: now,
       lastAccessAt: now,
       expiresAt: now + maxTtl,
@@ -156,6 +159,7 @@ class SapSessionStore {
       rfcCleanups: new Set()
     };
 
+    _sessionKeys.set(record, key);
     this._sessions.set(sessionId, record);
     return {
       sessionId,
@@ -166,6 +170,7 @@ class SapSessionStore {
       rolesValidUntil: record.rolesValidUntil,
       scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
+      sapRoleLookupUnavailable: record.sapRoleLookupUnavailable,
       expiresAt: record.expiresAt
     };
   }
@@ -196,6 +201,7 @@ class SapSessionStore {
       rolesValidUntil: record.rolesValidUntil,
       scope: _copyScope(record.scope),
       pmNotificationTypes: _copyTypeCheck(record.pmNotificationTypes),
+      sapRoleLookupUnavailable: record.sapRoleLookupUnavailable,
       createdAt: record.createdAt,
       lastAccessAt: record.lastAccessAt,
       expiresAt: record.expiresAt
@@ -220,10 +226,12 @@ class SapSessionStore {
     }
 
     record.lastAccessAt = now;
+    const key = _sessionKeys.get(record);
+    if (!key) return null;
     return {
       sessionId: record.sessionId,
       username: record.username,
-      password: _decryptPassword(record.enc, record.key),
+      password: _decryptPassword(record.enc, key),
       sapClient: record.sapClient
     };
   }
@@ -258,6 +266,11 @@ class SapSessionStore {
     if (!record) return false;
 
     this._sessions.delete(sessionId);
+    const key = _sessionKeys.get(record);
+    if (key) {
+      _zeroBuffer(key);
+      _sessionKeys.delete(record);
+    }
     if (record.enc) {
       _zeroBuffer(record.enc.iv);
       _zeroBuffer(record.enc.tag);

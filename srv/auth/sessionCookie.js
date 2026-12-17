@@ -2,6 +2,7 @@
 
 const cds = require('@sap/cds');
 const sapSessionStore = require('./sapSessionStore');
+const { isBtp } = require('../common/runtimeMode');
 
 const SESSION_COOKIE_NAME = 'saps4_sid';
 const LOCALHOST_NAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -27,8 +28,14 @@ function extractSessionId(req) {
   return sid && /^[a-f0-9]{64}$/i.test(sid) ? sid : null;
 }
 
+function _trustsProxy(req) {
+  const tp = req && req.app && typeof req.app.get === 'function' ? req.app.get('trust proxy') : false;
+  return Boolean(tp);
+}
+
 function _requestHostname(req) {
-  const hostHeader = (req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '';
+  const forwarded = _trustsProxy(req) ? req.headers['x-forwarded-host'] : null;
+  const hostHeader = (req && req.headers && (forwarded || req.headers.host)) || '';
   const first = String(hostHeader).split(',')[0].trim().toLowerCase();
   if (!first) return String((req && req.hostname) || '').toLowerCase();
   if (first.startsWith('[')) {
@@ -47,6 +54,7 @@ function isHttpsRequest(req) {
   if (!req) return false;
   if (req.secure === true) return true;
   if (req.connection && req.connection.encrypted) return true;
+  if (!_trustsProxy(req)) return false;
   const proto = String((req.headers && req.headers['x-forwarded-proto']) || '').split(',')[0].trim().toLowerCase();
   return proto === 'https';
 }
@@ -129,7 +137,8 @@ function sessionRoles(session) {
  */
 function sessionAttr(session) {
   const attr = { logon_name: session.username };
-  if (process.env.NODE_ENV !== 'production' && session.username) {
+  // The SAP user is the app principal wherever sign-in is the SAP login, i.e. everywhere but BTP (XSUAA).
+  if (!isBtp() && session.username) {
     attr.local_principal_id = String(session.username).trim().toUpperCase();
   }
   if (session.scope) {

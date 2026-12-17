@@ -3,7 +3,7 @@ const cds = require('@sap/cds');
 const LOG = require('../../../../common/logger')('purchase-order-adapter');
 const SessionContext = require('../../SessionContext');
 const { S4HttpClient, unansweredWrite } = require('../../S4HttpClient');
-const { runRemoteService } = require('../../SapRequestContext');
+const { runRemoteService, currentCacheScope } = require('../../SapRequestContext');
 const s4Config = require('../../s4Config');
 const TtlCache = require('../../../../common/TtlCache');
 const { SAP_NOT_AUTHORIZED_MESSAGE } = require('../../S4ErrorMapper');
@@ -39,7 +39,7 @@ class PurchaseOrderAdapter {
     this.s4hanaMaint = null; // For PO maintenance service
     this.metricsCache = new TtlCache({ defaultTtlMs: 30000 }); // 30s TTL for aggregated dashboard
     this.masterDataCountCache = new TtlCache({ defaultTtlMs: 300000 }); // 5m TTL for master data counts
-    this._validPaymentTermsCache = null;
+    this.paymentTermsCache = new TtlCache({ defaultTtlMs: 300000 }); // 5m TTL scoped per user/destination
   }
 
   /**
@@ -48,19 +48,21 @@ class PurchaseOrderAdapter {
   clearMetricsCache() {
     this.metricsCache.clear();
     this.masterDataCountCache.clear();
-    this._validPaymentTermsCache = null;
+    this.paymentTermsCache.clear();
   }
 
   /**
    * Retrieves the set of valid PaymentTerms defined in S/4HANA customizing (C_MM_PaymentTermValueHelp).
-   * Cached to avoid repeated roundtrips.
+   * Cached with TTL and request scope to avoid repeated roundtrips.
    *
    * @param {Object} [options]
    * @returns {Promise<Set<string>|null>}
    */
   async getValidPaymentTerms(options = {}) {
-    if (this._validPaymentTermsCache && this._validPaymentTermsCache.size > 0 && !options.forceRefresh) {
-      return this._validPaymentTermsCache;
+    const scopeKey = `paymentTerms:${currentCacheScope()}`;
+    const cached = !options.forceRefresh ? this.paymentTermsCache.get(scopeKey) : null;
+    if (cached && cached.size > 0) {
+      return cached;
     }
     try {
       const dest = options.destination || await this._getDestination(options);
@@ -78,7 +80,7 @@ class PurchaseOrderAdapter {
       const results = res.data?.d?.results || [];
       const termsSet = new Set(results.map(r => String(r.PaymentTerms || '').trim().toUpperCase()).filter(Boolean));
       if (termsSet.size > 0) {
-        this._validPaymentTermsCache = termsSet;
+        this.paymentTermsCache.set(scopeKey, termsSet);
         return termsSet;
       }
       return null;
@@ -158,7 +160,7 @@ class PurchaseOrderAdapter {
         'Content-Type': 'application/json',
         ...(options.headers || {})
       }
-    }, { fetchCsrfToken: options.fetchCsrfToken !== undefined ? options.fetchCsrfToken : true });
+    }, { fetchCsrfToken: options.fetchCsrfToken !== undefined ? options.fetchCsrfToken : true }); // a lost answer needs no "may have been saved" warning: a draft is not an order until it is activated
 
     const draftResult = draftResp.data;
     const draftData = draftResult.d || draftResult;
@@ -386,7 +388,7 @@ class PurchaseOrderAdapter {
       metrics.asOf = new Date().toISOString();
       if (unavailable.length === keys.length && lastError) {
         if (lastError.includes('401')) {
-          metrics.error = `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system DS4 client ${s4Config.getClient()}.`;
+          metrics.error = `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system ${s4Config.getSystemName()} client ${s4Config.getClient()}.`;
         } else if (allFailuresForbidden) {
           metrics.error = SAP_NOT_AUTHORIZED_MESSAGE;
         } else {

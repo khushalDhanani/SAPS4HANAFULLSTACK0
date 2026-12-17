@@ -50,12 +50,18 @@ sap.ui.define([], function () {
                     this._updateShell("customerReturns");
                 } else if (sHash.indexOf("dashboard") === 0) {
                     this._updateShell("dashboard");
+                } else if (sHash.indexOf("pm/maintenance-orders/create") === 0) {
+                    this._updateShell("createMaintenanceOrder");
+                } else if (sHash.indexOf("pm/maintenance-orders/") === 0) {
+                    this._updateShell("maintenanceOrderDetail");
                 } else if (sHash.indexOf("pm/maintenance-orders") === 0) {
                     this._updateShell("maintenanceOrders");
                 } else if (sHash.indexOf("pm/maintenance-notifications/create") === 0) {
                     this._updateShell("createMaintenanceNotification");
                 } else if (sHash.indexOf("pm/maintenance-notifications") === 0) {
                     this._updateShell("maintenanceNotifications");
+                } else if (sHash.indexOf("pm/installed-equipment") === 0) {
+                    this._updateShell("installedEquipment");
                 } else if (sHash.indexOf("admin/role-rights") === 0) {
                     this._updateShell("roleRights");
                 }
@@ -162,12 +168,24 @@ sap.ui.define([], function () {
                         sTitle = oBundle ? oBundle.getText("maintOrdersShellTitle") : "Maintenance Orders";
                         bShowNav = true;
                         break;
+                    case "createMaintenanceOrder":
+                        sTitle = "Create Maintenance Order";
+                        bShowNav = true;
+                        break;
+                    case "maintenanceOrderDetail":
+                        sTitle = "Maintenance Order Detail";
+                        bShowNav = true;
+                        break;
                     case "maintenanceNotifications":
                         sTitle = oBundle ? oBundle.getText("maintNotifsTitle") : "Maintenance Notifications";
                         bShowNav = true;
                         break;
                     case "createMaintenanceNotification":
                         sTitle = oBundle ? oBundle.getText("createMaintNotifTitle") : "Create Maintenance Notification";
+                        bShowNav = true;
+                        break;
+                    case "installedEquipment":
+                        sTitle = "Installed Equipment";
                         bShowNav = true;
                         break;
                     case "roleRights":

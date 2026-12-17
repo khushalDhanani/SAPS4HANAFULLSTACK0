@@ -6,8 +6,7 @@ const { normalizeInput, FUNCTION_NAME } = QuarantineLabelAdapter;
 const PDF = Buffer.from('%PDF-1.7\n...');
 
 /** RFC fake: TFDIR / MATDOC rows and the wrapper's export parameters. */
-const WRAPPER_WITH_FORM = ['IV_MBLNR', 'IV_MJAHR', 'IV_TEXT', 'IV_FORM'].map((p) => ({ PARAMCLASS: 'I', PARAMETER: p }));
-function rfcFake({ fmode = 'R', plants = ['1120'], result = { EV_RESULT: 'OK', EV_PDF: PDF, EV_LABEL_COUNT: 3 }, tfdirError, ifaceParams = WRAPPER_WITH_FORM } = {}) {
+function rfcFake({ fmode = 'R', plants = ['1120'], result = { EV_RESULT: 'OK', EV_PDF: PDF, EV_LABEL_COUNT: 3 }, tfdirError } = {}) {
     return {
         readTable: jest.fn(async (table) => {
             if (table === 'TFDIR') {
@@ -17,12 +16,34 @@ function rfcFake({ fmode = 'R', plants = ['1120'], result = { EV_RESULT: 'OK', E
             if (table === 'MATDOC') return plants.flatMap((p) => [{ WERKS: p }, { WERKS: p }]);
             throw new Error(`unexpected table ${table}`);
         }),
-        call: jest.fn(async (fm) => (fm === 'RFC_GET_FUNCTION_INTERFACE' ? { PARAMS: ifaceParams } : result))
+        call: jest.fn(async () => result)
     };
 }
 const input = { MaterialDocument: '4900050304', MaterialDocumentYear: '2026', Text: 'Hold' };
 
 describe('QuarantineLabelAdapter', () => {
+    // generate() is switched off by default; the existing cases test it switched on.
+    beforeEach(() => { process.env.QUAR_LABEL_SAP_PDF_ENABLED = 'true'; });
+    afterEach(() => { delete process.env.QUAR_LABEL_SAP_PDF_ENABLED; });
+
+    describe('SAP PDF switch', () => {
+        it.each([[undefined], ['false'], ['yes']])('QUAR_LABEL_SAP_PDF_ENABLED=%p -> 503 before any SAP call', async (value) => {
+            if (value === undefined) delete process.env.QUAR_LABEL_SAP_PDF_ENABLED;
+            else process.env.QUAR_LABEL_SAP_PDF_ENABLED = value;
+            const rfc = rfcFake();
+            await expect(new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null }))
+                .rejects.toMatchObject({ status: 503, message: expect.stringMatching(/switched off/) });
+            expect(rfc.readTable).not.toHaveBeenCalled();
+            expect(rfc.call).not.toHaveBeenCalled();
+        });
+        it('does not affect the 4x6 label rows', async () => {
+            delete process.env.QUAR_LABEL_SAP_PDF_ENABLED;
+            const adapter = new QuarantineLabelAdapter(rfcFake());
+            adapter.readLabelRows = jest.fn(async () => [{ Material: 'M1' }]);
+            await expect(adapter.labelRows({ ...input, allowedPlants: null })).resolves.toMatchObject({ Rows: [{ Material: 'M1' }] });
+        });
+    });
+
     describe('normalizeInput', () => {
         it('pads the document number and keeps year and text', () => {
             expect(normalizeInput({ MaterialDocument: ' 50304 ', MaterialDocumentYear: '2026', Text: ' Hold ' }))
@@ -153,8 +174,9 @@ describe('QuarantineLabelAdapter', () => {
         });
 
         it('one label per quarantine TO item, sorted and counted per material/batch, like ZMM_R_062', async () => {
-            const res = await run(tableFake(), { resolveOutput: async () => ({ formName: null, labelSize: '4x6' }) });
-            expect(res).toMatchObject({ MaterialDocument: '4900050304', MaterialDocumentYear: '2026', LabelSize: '4x6' });
+            const res = await run(tableFake());
+            expect(res).toMatchObject({ MaterialDocument: '4900050304', MaterialDocumentYear: '2026' });
+            expect(res).not.toHaveProperty('LabelSize');
             expect(res.Rows.map((r) => [r.StorageUnit, r.Container])).toEqual([
                 ['DEMO-SU-0001', '1 of 2'], ['DEMO-SU-0002', '2 of 2'], ['DEMO-SU-0003', '1 of 1']
             ]);
@@ -186,6 +208,29 @@ describe('QuarantineLabelAdapter', () => {
             expect(byDelivery.where).not.toContain("AND WENUM = '4900050304'");
             expect(res.Rows).toHaveLength(3);
         });
+        it('matches each item on its own inbound delivery, like FOR ALL ENTRIES in ZMM_R_062_F01', async () => {
+            const db = {
+                ...DB,
+                MSEG: DB.MSEG.map((m) => ({ ...m, VBELN_IM: m.MATNR === 'DEMO-MAT-2' ? 'DEMODLV02' : 'DEMODLV01' })),
+                LTAP: DB.LTAP.map((l) => ({ ...l, VBELN: l.MATNR === 'DEMO-MAT-2' ? 'DEMODLV02' : 'DEMODLV01', WENUM: '' }))
+            };
+            const rfc = tableFake(db);
+            const res = await run(rfc);
+            expect(rfc.where).toEqual(expect.arrayContaining(["AND VBELN = 'DEMODLV01'", "AND VBELN = 'DEMODLV02'"]));
+            expect(res.Rows.map((r) => r.StorageUnit)).toEqual(['DEMO-SU-0001', 'DEMO-SU-0002', 'DEMO-SU-0003']);
+        });
+        it('takes the batch master of the label material, not another material with the same batch number', async () => {
+            const db = {
+                ...DB,
+                LTAP: DB.LTAP.map((l) => (l.MATNR === 'DEMO-MAT-2' ? { ...l, CHARG: 'DEMOB1' } : l)),
+                MSEG: DB.MSEG.map((m) => (m.MATNR === 'DEMO-MAT-2' ? { ...m, CHARG: 'DEMOB1' } : m)),
+                MCH1: [...DB.MCH1, { MATNR: 'DEMO-MAT-2', CHARG: 'DEMOB1', CUOBJ_BM: '456', LICHA: 'DEMO-SB-2' }]
+            };
+            const res = await run(tableFake(db));
+            expect(res.Rows.map((r) => [r.Material, r.SupplierBatch])).toEqual([
+                ['DEMO-MAT-1', 'DEMO-SB-1'], ['DEMO-MAT-1', 'DEMO-SB-1'], ['DEMO-MAT-2', 'DEMO-SB-2']
+            ]);
+        });
         it('reads only, within the year, with RFC_READ_TABLE WHERE lines of at most 72 characters', async () => {
             const rfc = tableFake();
             await run(rfc);
@@ -195,6 +240,20 @@ describe('QuarantineLabelAdapter', () => {
             expect(rfc.where).toContain("AND SPRAS = 'E'");
             expect(rfc.where).toContain("AND ( VLTYP = '920' OR VLTYP = '902' )");
             rfc.where.forEach((w) => expect(w.length).toBeLessThanOrEqual(72));
+        });
+        it('excludes LTAP rows from foreign warehouses (LGNUM) or unauthorized plants (WERKS)', async () => {
+            const db = {
+                ...DB,
+                MSEG: DB.MSEG.map((m) => ({ ...m, WERKS: 'DM01', LGNUM: 'DM1' })),
+                LTAP: [
+                    ...DB.LTAP.map((l) => ({ ...l, WERKS: 'DM01' })),
+                    { LGNUM: 'OT2', WERKS: 'DM01', TANUM: '0000000098', TAPOS: '0001', MATNR: 'DEMO-MAT-1', CHARG: 'DEMOB1', VSOLM: '10.000', MEINS: 'KG', NLENR: 'FOREIGN-WH', WENUM: '4900050304', VBELN: '', VLTYP: '920' },
+                    { LGNUM: 'DM1', WERKS: 'OT99', TANUM: '0000000099', TAPOS: '0001', MATNR: 'DEMO-MAT-1', CHARG: 'DEMOB1', VSOLM: '10.000', MEINS: 'KG', NLENR: 'FOREIGN-PLANT', WENUM: '4900050304', VBELN: '', VLTYP: '920' }
+                ]
+            };
+            const res = await run(tableFake(db));
+            expect(res.Rows.map((r) => r.StorageUnit)).toEqual(['DEMO-SU-0001', 'DEMO-SU-0002', 'DEMO-SU-0003']);
+            expect(res.Warnings).toEqual(['LTAP_ROWS_FILTERED']);
         });
         it('falls back to empty PreparedBy when MKPF row is missing or USNAM is blank', async () => {
             const resNoMkpf = await run(tableFake({ ...DB, MKPF: [] }));
@@ -244,6 +303,20 @@ describe('QuarantineLabelAdapter', () => {
             });
             const resErr = await run(rfcError);
             expect(resErr.Rows[0].InspectionLot).toBe('');
+            expect(resErr.Warnings).toEqual(['INSPECTION_LOT_NOT_READ']);
+        });
+        it('warns when the document header cannot be read, and not when SAP simply has no data', async () => {
+            const rfc = tableFake();
+            const orig = rfc.readTable.getMockImplementation();
+            rfc.readTable.mockImplementation((t, ...args) => {
+                if (t === 'MKPF') throw Object.assign(new Error('not authorized'), { status: 403 });
+                return orig(t, ...args);
+            });
+            const res = await run(rfc);
+            expect(res.Warnings).toEqual(['HEADER_NOT_READ']);
+            expect(res.Rows).toHaveLength(3);
+            expect(res.Rows[0].PreparedBy).toBe('');
+            expect((await run(tableFake({ ...DB, MKPF: [], QALS: [] }))).Warnings).toEqual([]);
         });
         it('403 before any label table is read when a plant is outside the user scope', async () => {
             const rfc = tableFake();
@@ -268,52 +341,14 @@ describe('QuarantineLabelAdapter', () => {
             expect(rfc.call).toHaveBeenCalledWith(FUNCTION_NAME, { IV_MBLNR: '4900050304', IV_MJAHR: '2026', IV_TEXT: 'Hold' });
             expect(res).toEqual({
                 MaterialDocument: '4900050304', MaterialDocumentYear: '2026', LabelCount: 3,
-                FileName: 'QuarantineLabels_4900050304_2026.pdf', LabelSize: null, PdfBase64: PDF.toString('base64')
+                FileName: 'QuarantineLabels_4900050304_2026.pdf', PdfBase64: PDF.toString('base64')
             });
         });
-        it('sends IV_FORM only when a form is configured for the plants', async () => {
-            const rfc = rfcFake({ plants: ['DM01'] });
-            const resolveOutput = jest.fn(async () => ({ formName: 'ZDEMO_4X6', labelSize: '4x6' }));
-            const res = await new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null, resolveOutput });
-            expect(resolveOutput).toHaveBeenCalledWith(['DM01']);
-            expect(rfc.call).toHaveBeenCalledWith(FUNCTION_NAME, { IV_MBLNR: '4900050304', IV_MJAHR: '2026', IV_TEXT: 'Hold', IV_FORM: 'ZDEMO_4X6' });
-            expect(res.LabelSize).toBe('4x6');
-        });
-        it('a configured form fails clearly, without rendering, when the active wrapper has no IV_FORM', async () => {
-            const rfc = rfcFake({ plants: ['DM01'], ifaceParams: ['IV_MBLNR', 'IV_MJAHR', 'IV_TEXT'].map((p) => ({ PARAMCLASS: 'I', PARAMETER: p })) });
-            const resolveOutput = async () => ({ formName: 'ZDEMO_4X6', labelSize: '4x6' });
-            await expect(new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null, resolveOutput }))
-                .rejects.toMatchObject({ status: 409, message: expect.stringMatching(/ZDEMO_4X6.*does not accept a form name \(IV_FORM\).*Nothing was printed/) });
-            expect(rfc.call.mock.calls.map((c) => c[0])).toEqual(['RFC_GET_FUNCTION_INTERFACE']); // never rendered
-        });
-        it('an export parameter named IV_FORM does not count; an unreadable interface is 503', async () => {
-            const resolveOutput = async () => ({ formName: 'ZDEMO_4X6', labelSize: '4x6' });
-            const rfc = rfcFake({ ifaceParams: [{ PARAMCLASS: 'E', PARAMETER: 'IV_FORM' }] });
-            await expect(new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null, resolveOutput })).rejects.toMatchObject({ status: 409 });
-            const down = rfcFake();
-            down.call.mockImplementation(async (fm) => { if (fm === 'RFC_GET_FUNCTION_INTERFACE') throw new Error('RFC down'); return {}; });
-            await expect(new QuarantineLabelAdapter(down).generate({ ...input, allowedPlants: null, resolveOutput })).rejects.toMatchObject({ status: 503 });
-        });
-        it('checks the wrapper interface only when a form is configured, once per adapter', async () => {
+        it('never sends IV_FORM and never reads the wrapper interface (4x6 is the browser label only)', async () => {
             const rfc = rfcFake();
-            const a = new QuarantineLabelAdapter(rfc);
-            await a.generate({ ...input, allowedPlants: null, resolveOutput: async () => ({ formName: null, labelSize: null }) });
-            expect(rfc.call.mock.calls.map((c) => c[0])).not.toContain('RFC_GET_FUNCTION_INTERFACE');
-            const withForm = async () => ({ formName: 'ZDEMO_4X6', labelSize: '4x6' });
-            await a.generate({ ...input, allowedPlants: null, resolveOutput: withForm });
-            await a.generate({ ...input, allowedPlants: null, resolveOutput: withForm });
-            expect(rfc.call.mock.calls.filter((c) => c[0] === 'RFC_GET_FUNCTION_INTERFACE')).toHaveLength(1);
-        });
-        it('without configuration the call has no IV_FORM (accepted by the activated wrapper)', async () => {
-            const rfc = rfcFake();
-            await new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null, resolveOutput: async () => ({ formName: null, labelSize: null }) });
+            await new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null });
+            expect(rfc.call.mock.calls.map((c) => c[0])).toEqual([FUNCTION_NAME]);
             expect(rfc.call.mock.calls[0][1]).not.toHaveProperty('IV_FORM');
-        });
-        it('a settings conflict stops before rendering', async () => {
-            const rfc = rfcFake();
-            const resolveOutput = async () => { throw Object.assign(new Error('different settings'), { status: 409 }); };
-            await expect(new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null, resolveOutput })).rejects.toMatchObject({ status: 409 });
-            expect(rfc.call).not.toHaveBeenCalled();
         });
         it.each([
             ['NOT_FOUND', 404], ['NOT_AUTHORIZED', 403], ['NO_LABEL_ROWS', 404], ['INVALID_INPUT', 400],

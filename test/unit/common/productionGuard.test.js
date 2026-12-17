@@ -61,20 +61,30 @@ describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of t
 });
 
 describe('Unit: productionGuard — assertDevFlagsOff()', () => {
-  it('points a standalone Docker .env without NODE_ENV to the development profile, and only then', () => {
-    const hint = /standalone Docker stack \(no BTP\) set NODE_ENV=development in \.env/;
+  it('points a self-hosted Docker .env to the selfhosted profile, and only then', () => {
+    const hint = /Self-hosted Docker without BTP: set CDS_ENV=selfhosted \(with NODE_ENV=production\)/;
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' })).toThrow(hint);
     expect(() => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: 'x'.repeat(40) })).toThrow(hint);
-    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' })).toThrow(/WM_ALLOW_MISMATCHED_TR/);
-    try {
-      assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' });
-    } catch (err) {
-      expect(err.message).not.toMatch(hint);
-    }
   });
 
 
   // ─── Non-production: guard is a no-op ───────────────────────────────────
+
+  describe('Self-hosted production refuses settings that weaken roles or plant limits', () => {
+    const env = (extra) => ({ NODE_ENV: 'production', CDS_ENV: 'selfhosted', ...extra });
+    test.each([
+      ['APP_USER_ROLE_SOURCE', 'mapped'], ['APP_USER_ROLE_SOURCE', 'hybrid'],
+      ['CAP_SCOPE_ROW_MODE', 'shadow'], ['CAP_SCOPE_ROW_MODE', 'off']
+    ])('%s=%s stops the start and names the setting', (name, value) => {
+      expect(() => assertDevFlagsOff(env({ [name]: value }))).toThrow(new RegExp(`${name} must be`));
+    });
+    test('the safe values, unset values and other run modes pass', () => {
+      expect(() => assertDevFlagsOff(env({}))).not.toThrow();
+      expect(() => assertDevFlagsOff(env({ APP_USER_ROLE_SOURCE: ' Database ', CAP_SCOPE_ROW_MODE: 'enforce' }))).not.toThrow();
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'production', APP_USER_ROLE_SOURCE: 'mapped' })).not.toThrow(); // BTP takes roles from XSUAA
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'development', CAP_SCOPE_ROW_MODE: 'shadow' })).not.toThrow();
+    });
+  });
 
   describe('Non-production environments — guard is a no-op', () => {
     test('does not throw when NODE_ENV=development regardless of dev flags', () => {
@@ -183,22 +193,6 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     });
   });
 
-  // ─── WM_ALLOW_MISMATCHED_TR=true in production ──────────────────────────
-
-  describe('WM_ALLOW_MISMATCHED_TR=true in production', () => {
-    test('throws ProductionGuardError', () => {
-      expect(() => assertDevFlagsOff({
-        NODE_ENV: 'production',
-        WM_ALLOW_MISMATCHED_TR: 'true'
-      })).toThrow(ProductionGuardError);
-    });
-
-    test('error message names WM_ALLOW_MISMATCHED_TR', () => {
-      const run = () => assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' });
-      expect(run).toThrow(/WM_ALLOW_MISMATCHED_TR/);
-    });
-  });
-
   // ─── S4_ALLOW_INSECURE_HTTP=true in production ───────────────────────────
 
   describe('S4_ALLOW_INSECURE_HTTP=true in production', () => {
@@ -221,13 +215,13 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
         NODE_ENV: 'production',
         ENABLE_DEV_TOKEN_ISSUER: 'true',
         LOCAL_AUTH_SECRET: 'secret',
-        WM_ALLOW_MISMATCHED_TR: 'true'
+        S4_ALLOW_INSECURE_HTTP: 'true'
       });
       expect(run).toThrow(ProductionGuardError);
       try { run(); } catch (e) {
         expect(e.message).toMatch(/ENABLE_DEV_TOKEN_ISSUER/);
         expect(e.message).toMatch(/LOCAL_AUTH_SECRET/);
-        expect(e.message).toMatch(/WM_ALLOW_MISMATCHED_TR/);
+        expect(e.message).toMatch(/S4_ALLOW_INSECURE_HTTP/);
         // All three numbered items should be present
         expect(e.message).toMatch(/1\./);
         expect(e.message).toMatch(/2\./);

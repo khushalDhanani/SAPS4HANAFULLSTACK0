@@ -124,7 +124,8 @@ class SalesInquiryRfcCreator {
 
     /** Confirms the committed document exists in SAP (VBAK) before the caller reports success. */
     async readBack(docNo) {
-        const vbeln = sapKey(clean(docNo).padStart(10, '0'), 'vbeln', 'Document number');
+        const raw = clean(docNo);
+        const vbeln = sapKey(/^\d+$/.test(raw) ? raw.padStart(10, '0') : raw, 'vbeln', 'Document number');
         const rows = await this.rfc.readTable('VBAK', ['VBELN', 'AUART', 'VBTYP', 'KUNNR'], [`VBELN = '${vbeln}'`], 1);
         return rows && rows[0] ? rows[0] : null;
     }

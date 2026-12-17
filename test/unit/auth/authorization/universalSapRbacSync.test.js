@@ -1,10 +1,8 @@
 'use strict';
 
-const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const cds = require('@sap/cds');
-const sqliteService = require('@cap-js/sqlite');
+const { connectEmptyDatabase } = require('../../../support/database');
 const { RfcClient } = require('../../../../srv/integration/s4hana/RfcClient');
 const { SapAuthorizationReader } = require('../../../../srv/integration/s4hana/admin/SapAuthorizationReader');
 const {
@@ -33,40 +31,29 @@ const { getSharedAuthorizationCache, resetSharedAuthorizationCache } = require('
 
 const ROOT = path.resolve(__dirname, '../../../..');
 
-async function createIsolatedDb(tmpDir) {
+async function createIsolatedDb() {
   const model = cds.linked(
     await cds.load([
       path.join(ROOT, 'db/auth/authorization-schema.cds'),
       path.join(ROOT, 'srv/authorization-service.cds')
     ])
   );
-  const db = await cds.connect.to({
-    kind: 'sqlite',
-    impl: sqliteService,
-    model,
-    credentials: { url: path.join(tmpDir, 'universal-rbac.sqlite') }
-  });
-  for (const ddl of cds.compile(model).to.sql({ dialect: 'sqlite' })) {
-    await db.run(ddl);
-  }
+  const db = await connectEmptyDatabase(model);
   await prepareAuthorizationDatabase(db);
   return db;
 }
 
 describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
-  let tmpDir;
   let db;
 
   beforeEach(async () => {
     resetSharedAuthorizationCache();
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'universal-rbac-'));
-    db = await createIsolatedDb(tmpDir);
+    db = await createIsolatedDb();
   });
 
   afterEach(async () => {
     delete process.env.APP_USER_ROLE_SOURCE;
     if (db && typeof db.disconnect === 'function') await db.disconnect();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   test('RfcClient.readTable uses FIELDS offsets when available so literal "|" never corrupts columns', async () => {
@@ -308,7 +295,8 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
     // Post-read filter blocks cross-org PO rows for BUYER
     const filteredPos = filterCapResultByScope({
       srv: poSrv,
-      req: allowedPoReq,
+      // PO headers declare no Plant (srv/mm/purchase-order/service.cds), so only the org dimensions apply.
+      req: { ...allowedPoReq, event: 'READ', target: { name: 'PurchaseOrders', elements: { PurchaseOrder: {}, PurchasingOrganization: {}, CompanyCode: {} } } },
       result: [
         { PurchaseOrder: '1', PurchasingOrganization: '1000', CompanyCode: '1000' },
         { PurchaseOrder: '2', PurchasingOrganization: '9999', CompanyCode: '1000' }

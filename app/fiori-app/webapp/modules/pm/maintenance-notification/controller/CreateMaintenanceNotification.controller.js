@@ -3,12 +3,16 @@ sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageBox",
     "sap/m/MessageToast",
-    "sap/m/SelectDialog",
-    "sap/m/StandardListItem",
+    "sap/m/TableSelectDialog",
+    "sap/m/Column",
+    "sap/m/ColumnListItem",
+    "sap/m/ObjectIdentifier",
+    "sap/m/Text",
+    "sap/ui/core/Fragment",
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthService"
-], function (BaseController, JSONModel, MessageBox, MessageToast, SelectDialog, StandardListItem, uid, ODataClient, AuthService) {
+], function (BaseController, JSONModel, MessageBox, MessageToast, TableSelectDialog, Column, ColumnListItem, ObjectIdentifier, Text, Fragment, uid, ODataClient, AuthService) {
     "use strict";
 
     function _pad2(n) {
@@ -160,6 +164,34 @@ sap.ui.define([
                 oModel.setProperty("/form/malfunctionStartTime", localTimeNow());
             }
 
+            try {
+                if (typeof window !== "undefined" && window.sessionStorage) {
+                    var sPrefill = window.sessionStorage.getItem("pmPrefillNotifEquip");
+                    if (sPrefill) {
+                        window.sessionStorage.removeItem("pmPrefillNotifEquip");
+                        var oPrefill = JSON.parse(sPrefill);
+                        if (oPrefill.plant) {
+                            oModel.setProperty("/form/plant", oPrefill.plant);
+                            this._lastPlant = String(oPrefill.plant).trim().toUpperCase();
+                            ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(oPrefill.plant) + "')")
+                                .then(function (res) {
+                                    var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                                    var oP = aRows.find(function (r) { return String(r.code || "").toUpperCase() === String(oPrefill.plant).trim().toUpperCase(); });
+                                    if (oP && oP.name) { oModel.setProperty("/selectedPlantName", oP.code + " — " + oP.name); }
+                                }).catch(function () {});
+                        }
+                        if (oPrefill.equipment) { oModel.setProperty("/form/equipment", oPrefill.equipment); }
+                        if (oPrefill.equipmentName) { oModel.setProperty("/selectedEquipName", oPrefill.equipment + " — " + oPrefill.equipmentName); }
+                        if (oPrefill.functionalLocation) { oModel.setProperty("/form/functionalLocation", oPrefill.functionalLocation); }
+                        if (oPrefill.functionalLocationName) {
+                            oModel.setProperty("/equipmentFlInfo", oPrefill.functionalLocation + " — " + oPrefill.functionalLocationName);
+                        } else if (oPrefill.functionalLocation) {
+                            oModel.setProperty("/equipmentFlInfo", "Installed at Functional Location: " + oPrefill.functionalLocation);
+                        }
+                    }
+                }
+            } catch (_e) { /* ignore storage errors */ }
+
             var sUser = this._getLoggedInUsername();
             if (sUser && !oModel.getProperty("/form/reportedBy")) {
                 oModel.setProperty("/form/reportedBy", sUser);
@@ -275,15 +307,21 @@ sap.ui.define([
             oModel.setProperty("/selectedPriorityInfo", Object.assign({}, oPrio, { summaryText: aParts.join(" · ") }));
         },
 
-        _applyPlantChange: function (sPlantCode) {
+        _applyPlantChange: function (sPlantCode, sPlantName) {
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sNewPlant = String(sPlantCode || "").trim().toUpperCase();
             var sPrevPlant = String(this._lastPlant || "").trim().toUpperCase();
             oModel.setProperty("/form/plant", sNewPlant);
+            if (sPlantName !== undefined) {
+                oModel.setProperty("/selectedPlantName", sPlantName ? (sNewPlant + " — " + sPlantName) : "");
+            } else if (!sNewPlant) {
+                oModel.setProperty("/selectedPlantName", "");
+            }
             if (sNewPlant !== sPrevPlant) {
                 this._lastPlant = sNewPlant;
                 oModel.setProperty("/form/equipment", "");
                 oModel.setProperty("/form/functionalLocation", "");
+                oModel.setProperty("/selectedEquipName", "");
                 oModel.setProperty("/equipmentFlInfo", "");
                 oModel.setProperty("/equipmentSuggestions", []);
                 oModel.setProperty("/funcLocSuggestions", []);
@@ -296,13 +334,16 @@ sap.ui.define([
             this._equipLookupSeq++;
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sCode = String((oEquipRow && oEquipRow.code) || "").trim().toUpperCase();
+            var sName = String((oEquipRow && oEquipRow.name) || "").trim();
             var sFl = String((oEquipRow && oEquipRow.functionalLocation) || "").trim().toUpperCase();
+            var sFlName = String((oEquipRow && oEquipRow.functionalLocationName) || "").trim();
             oModel.setProperty("/form/equipment", sCode);
+            oModel.setProperty("/selectedEquipName", sCode && sName ? (sCode + " — " + sName) : sName);
             oModel.setProperty("/form/functionalLocation", sFl);
             if (!sCode) {
                 oModel.setProperty("/equipmentFlInfo", "");
             } else if (sFl) {
-                oModel.setProperty("/equipmentFlInfo", "Auto-filled from Equipment " + sCode);
+                oModel.setProperty("/equipmentFlInfo", sFlName ? (sFl + " — " + sFlName) : ("Auto-filled from Equipment " + sCode));
             } else {
                 oModel.setProperty("/equipmentFlInfo", "No Functional Location installed on this equipment. You can select one manually.");
             }
@@ -350,12 +391,26 @@ sap.ui.define([
         onSelectPlant: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
-                this._applyPlantChange(oItem.getKey());
+                this._applyPlantChange(oItem.getKey(), oItem.getAdditionalText ? oItem.getAdditionalText() : undefined);
             }
         },
 
         onPlantChange: function (oEvent) {
-            this._applyPlantChange(oEvent.getParameter("value"));
+            var sVal = String(oEvent.getParameter("value") || "").trim().toUpperCase();
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            var aSugg = oModel.getProperty("/plantSuggestions") || [];
+            var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+            this._applyPlantChange(sVal, oMatch ? oMatch.name : undefined);
+            if (sVal && !oMatch) {
+                ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(sVal) + "')")
+                    .then(function (res) {
+                        var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                        var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+                        if (oFound && oFound.name && String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() === sVal) {
+                            oModel.setProperty("/selectedPlantName", oFound.code + " — " + oFound.name);
+                        }
+                    }).catch(function () {});
+            }
         },
 
         onSuggestEquipment: function (oEvent) {
@@ -378,13 +433,15 @@ sap.ui.define([
             var that = this;
             var iSeq = ++this._equipLookupSeq;
             oModel.setProperty("/form/equipment", sVal);
+            oModel.setProperty("/selectedEquipName", "");
             oModel.setProperty("/form/functionalLocation", "");
             oModel.setProperty("/equipmentFlInfo", "");
             if (!sVal) {
                 return;
             }
+            var sNorm = sVal.replace(/^0+/, "");
             var aSugg = oModel.getProperty("/equipmentSuggestions") || [];
-            var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+            var oMatch = aSugg.find(function (r) { return String(r.code || "").replace(/^0+/, "").toUpperCase() === sNorm; });
             if (oMatch) {
                 this._applyEquipmentSelection(oMatch);
                 return;
@@ -397,7 +454,7 @@ sap.ui.define([
                     if (String(oModel.getProperty("/form/equipment") || "").trim().toUpperCase() !== sVal) { return; }
                     if (String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() !== sPlantSnapshot) { return; }
                     var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
-                    var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
+                    var oFound = aRows.find(function (r) { return String(r.code || "").replace(/^0+/, "").toUpperCase() === sNorm; });
                     if (oFound) {
                         that._applyEquipmentSelection(oFound);
                     } else {
@@ -501,13 +558,21 @@ sap.ui.define([
             };
 
             if (!this._oVhDialog) {
-                this._oVhDialog = new SelectDialog({
+                this._oVhDialog = new TableSelectDialog({
+                    contentWidth: "44rem",
                     busyIndicatorDelay: 0,
+                    columns: [
+                        new Column({ width: "13rem", header: new Text({ text: "Code / ID" }) }),
+                        new Column({ header: new Text({ text: "Description" }) })
+                    ],
                     items: {
                         path: "pmCreateNotifView>/vhItems",
-                        template: new StandardListItem({
-                            title: "{pmCreateNotifView>displayKey}",
-                            description: "{pmCreateNotifView>displayDesc}"
+                        template: new ColumnListItem({
+                            type: "Active",
+                            cells: [
+                                new ObjectIdentifier({ title: "{pmCreateNotifView>displayKey}" }),
+                                new Text({ text: "{pmCreateNotifView>displayDesc}" })
+                            ]
                         })
                     }
                 });
@@ -557,25 +622,61 @@ sap.ui.define([
                 path: "/odata/v4/notification/searchPlants",
                 clearStateProp: "/validation/plantState",
                 pickValue: function (r) { return r.code || ""; },
-                onConfirmRow: function (r) { that._applyPlantChange(r.code || ""); }
+                onConfirmRow: function (r) { that._applyPlantChange(r.code || "", r.name || ""); }
             });
         },
 
+        _loadEquipmentVh: function (sQuery, oDialog) {
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            var sPlant = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
+            var sUrl = "/odata/v4/notification/searchEquipment(query='" + encodeURIComponent(String(sQuery || "").trim()) + "',plant='" + encodeURIComponent(sPlant) + "')";
+            if (oDialog) { oDialog.setBusy(true); }
+            ODataClient.get(sUrl)
+                .then(function (res) {
+                    var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                    oModel.setProperty("/vhItems", aRows);
+                })
+                .catch(function (err) {
+                    oModel.setProperty("/vhItems", []);
+                    MessageToast.show((err && err.message) || "Failed to load equipment from SAP.");
+                })
+                .finally(function () {
+                    if (oDialog) { oDialog.setBusy(false); }
+                });
+        },
+
         onValueHelpEquipment: function () {
-            var that = this;
-            var sPlant = this.getView().getModel("pmCreateNotifView").getProperty("/form/plant");
-            this._openValueHelp({
-                title: sPlant ? ("Select Equipment (Plant " + sPlant + ")") : "Select Equipment",
-                noDataText: sPlant ? ("No equipment found for Plant " + sPlant + ".") : "No equipment found.",
-                path: "/odata/v4/notification/searchEquipment",
-                plantParam: true,
-                clearStateProp: "/validation/techObjState",
-                pickValue: function (r) { return r.code || ""; },
-                formatDesc: function (r) {
-                    return r.functionalLocation ? (r.name + " · FL: " + r.functionalLocation) : (r.name || "");
-                },
-                onConfirmRow: function (r) { that._applyEquipmentSelection(r); }
-            });
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            oModel.setProperty("/vhItems", []);
+            if (!this._oEquipVhDialog) {
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-notification.fragment.EquipmentValueHelpDialog",
+                    controller: this
+                }).then(function (oDlg) {
+                    this._oEquipVhDialog = oDlg;
+                    this.getView().addDependent(oDlg);
+                    oDlg.open("");
+                    this._loadEquipmentVh("", oDlg);
+                }.bind(this));
+            } else {
+                this._oEquipVhDialog.open("");
+                this._loadEquipmentVh("", this._oEquipVhDialog);
+            }
+        },
+
+        onEquipmentVhSearch: function (oEvent) {
+            this._loadEquipmentVh(oEvent.getParameter("value") || "", oEvent.getSource());
+        },
+
+        onEquipmentVhConfirm: function (oEvent) {
+            var oSelected = oEvent.getParameter("selectedItem");
+            var oCtx = oSelected && oSelected.getBindingContext("pmCreateNotifView");
+            var oRow = oCtx && oCtx.getObject();
+            if (oRow) {
+                this._applyEquipmentSelection(oRow);
+                this.getView().getModel("pmCreateNotifView").setProperty("/validation/techObjState", "None");
+            }
         },
 
         onValueHelpFuncLoc: function () {

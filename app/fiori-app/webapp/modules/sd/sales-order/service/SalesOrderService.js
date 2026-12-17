@@ -169,10 +169,13 @@ sap.ui.define([
          * @param {Array<Object>} oPayload.items
          * @returns {Promise<string>} Resolves to created Sales Order ID
          */
-        createSalesOrder: function (oPayload) {
+        createSalesOrder: function (oPayload, sIdempotencyKey) {
             var sUrl = SERVICE_BASE + "/createSalesOrder";
             var oCleanPayload = this._sanitizePayload(oPayload);
-            return ODataClient.post(sUrl, oCleanPayload).then(function (result) {
+            var pPost = sIdempotencyKey
+                ? ODataClient.post(sUrl, oCleanPayload, { "Idempotency-Key": String(sIdempotencyKey) })
+                : ODataClient.post(sUrl, oCleanPayload);
+            return pPost.then(function (result) {
                 if (!result) return "";
                 return result.value || result.SalesOrder || result;
             });

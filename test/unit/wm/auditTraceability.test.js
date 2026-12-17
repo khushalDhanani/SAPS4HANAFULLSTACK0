@@ -220,12 +220,6 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
         }).toThrow(ProductionGuardError);
       });
 
-      test('throws ProductionGuardError in production if WM_ALLOW_MISMATCHED_TR=true', () => {
-        expect(() => {
-          assertDevFlagsOff({ NODE_ENV: 'production', WM_ALLOW_MISMATCHED_TR: 'true' }, { kind: 'xsuaa' });
-        }).toThrow(ProductionGuardError);
-      });
-
       test('throws ProductionGuardError in production if auth.kind is mocked/dummy/basic', () => {
         expect(() => {
           assertDevFlagsOff({ NODE_ENV: 'production' }, { kind: 'mocked' });

@@ -23,6 +23,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         maintPriority              : String(1);
         systemStatusText           : String(40);
         userStatusText             : String(40);
+        statusLabel                : String(80);
+        statusState                : String(20);
+        statusTooltip              : String(500);
         maintOrdBasicStartDate     : String(10); // formatted YYYY-MM-DD
         maintOrdBasicEndDate       : String(10);
         maintOrderCreationDate     : String(10); // formatted YYYY-MM-DD (UTC fallback)
@@ -33,6 +36,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     type MaintenanceOrderListResult {
         totalCount : Integer;
         items      : array of MaintenanceOrderItem;
+        // Rows of this SAP page removed by the user's plant scope (capEnforcer); the next page starts after them.
+        scopeFilteredCount : Integer;
     };
 
     type MaintenanceOrderMetrics {
@@ -47,6 +52,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         mainWorkCenter : String(8),
         orderType      : String(4),
         priority       : String(1),
+        status         : String(4),
         searchQuery    : String(100),
         top            : Integer,
         skip           : Integer
@@ -55,4 +61,267 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     // Read-only: total count of maintenance orders (for KPI tile).
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getMetrics() returns MaintenanceOrderMetrics;
+
+    type MaintenanceOrderOperationItem {
+        operation           : String(4);
+        subOperation        : String(4);
+        controlKey          : String(4);
+        workCenter          : String(8);
+        plant               : String(4);
+        description         : String(40);
+        duration            : String(24);
+        actualWork          : String(16);
+        status              : String(40);
+        purchaseRequisition : String(10);
+    };
+
+    type MaintenanceOrderComponentItem {
+        operation         : String(4);
+        component         : String(4);
+        product           : String(18);
+        description       : String(40);
+        requiredQuantity  : String(24);
+        withdrawnQuantity : String(24);
+        plant             : String(4);
+        storageLocation   : String(4);
+        itemCategory      : String(1);
+        reservation       : String(10);
+        price             : String(24);
+    };
+
+    type MaintenanceOrderPartnerItem {
+        partnerFunction : String(8);
+        partner         : String(12);
+        name            : String(80);
+    };
+
+    type MaintenanceOrderDetail {
+        maintenanceOrder           : String(12);
+        maintenanceOrderType       : String(4);
+        maintenanceOrderTypeName   : String(60);
+        maintenanceOrderDesc       : String(40);
+        maintenancePlan            : String(12);
+        maintenanceNotification    : String(12);
+        maintenancePlanningPlant   : String(4);
+        maintenancePlant           : String(4);
+        plantName                  : String(40);
+        planningPlantDiff          : String(4);
+        mainWorkCenter             : String(8);
+        equipment                  : String(18);
+        equipmentName              : String(40);
+        functionalLocation         : String(30);
+        functionalLocationLabel    : String(40);
+        functionalLocationName     : String(60);
+        maintPriority              : String(1);
+        systemStatusText           : String(40);
+        userStatusText             : String(40);
+        statusLabel                : String(80);
+        statusState                : String(20);
+        statusTooltip              : String(500);
+        maintOrdBasicStartDate     : String(10);
+        maintOrdBasicEndDate       : String(10);
+        maintOrderCreationDate     : String(10);
+        maintOrderCreationDateTime : String(30);
+        createdByUser              : String(12);
+        costCenter                 : String(10);
+        controllingArea            : String(4);
+        operations                 : array of MaintenanceOrderOperationItem;
+        components                 : array of MaintenanceOrderComponentItem;
+        partners                   : array of MaintenanceOrderPartnerItem;
+    };
+
+    // Read-only: full detail of a single maintenance order (header + operations + partners).
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getDetail(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
+    type CreateMaintenanceOrderInput {
+        maintenanceOrderType     : String(4);
+        maintenanceOrderDesc     : String(40);
+        maintenancePlanningPlant : String(4);
+        maintenancePlant         : String(4);
+        mainWorkCenter           : String(8);
+        equipment                : String(18);
+        functionalLocation       : String(30);
+        maintPriority            : String(1);
+        maintenanceNotification  : String(12);
+    };
+
+    // Create a maintenance order in SAP S/4HANA via BAPI_ALM_ORDER_MAINTAIN.
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action createOrder(input : CreateMaintenanceOrderInput) returns MaintenanceOrderItem;
+
+    type AddOperationInput {
+        maintenanceOrder : String(12);
+        operation        : String(4);
+        controlKey       : String(4);
+        workCenter       : String(8);
+        plant            : String(4);
+        description      : String(40);
+    };
+
+    type AddComponentInput {
+        maintenanceOrder : String(12);
+        operation        : String(4);
+        product          : String(18);
+        requiredQuantity : Decimal(13, 3);
+        unit             : String(3);
+        plant            : String(4);
+        storageLocation  : String(4);
+        itemCategory     : String(1);
+    };
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action addOperation(input : AddOperationInput) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action addComponent(input : AddComponentInput) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action releaseOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action scheduleOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action tecoOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action maintainAccountAssignment(maintenanceOrder : String(12), costCenter : String(10)) returns MaintenanceOrderDetail;
+
+    type ValueHelpOption {
+        code               : String(40);
+        name               : String(100);
+        plant              : String(4);
+        functionalLocation : String(40);
+        unit               : String(10);
+    };
+
+    type MaintenanceOrderValueHelps {
+        orderTypes    : array of ValueHelpOption;
+        priorities    : array of ValueHelpOption;
+        statusOptions : array of ValueHelpOption;
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getValueHelps(plant : String(4)) returns MaintenanceOrderValueHelps;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchPlants(query : String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchWorkCenters(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchEquipment(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    type NotificationOption {
+        code               : String(12);
+        notificationType   : String(4);
+        name               : String(100);
+        plant              : String(4);
+        equipment          : String(40);
+        functionalLocation : String(40);
+        priority           : String(1);
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchFunctionalLocations(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchNotifications(query : String(40)) returns array of NotificationOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchMaterials(query : String(40)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchStorageLocations(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function searchCostCenters(query : String(40), controllingArea : String(4)) returns array of ValueHelpOption;
+
+    // ─── Supplier Drawing Upload & Tag Number Management ─────────────────────
+
+    type SupplierDrawingSummary {
+        ID               : UUID;
+        maintenanceOrder : String(12);
+        equipment        : String(18);
+        tagNumber        : String(40);
+        documentNumber   : String(40);
+        revision         : String(10);
+        description      : String(255);
+        supplier         : String(80);
+        fileName         : String(255);
+        mimeType         : String(120);
+        fileExtension    : String(16);
+        fileSize         : Integer;
+        status           : String(20);
+        reviewComment    : String(255);
+        reviewedBy       : String(120);
+        reviewedAt       : Timestamp;
+        uploadedBy         : String(120);
+        uploadedAt         : Timestamp;
+        dmsDocumentType    : String(3);
+        dmsDocumentPart    : String(3);
+        dmsDocumentVersion : String(2);
+        dmsSynced          : Boolean;
+        orderAttached      : Boolean; // uploadDrawing only: false = the file is in DMS, but not on the order
+    };
+
+    type SupplierDrawingContent {
+        ID            : UUID;
+        fileName      : String(255);
+        mimeType      : String(120);
+        fileExtension : String(16);
+        contentBase64 : LargeString;
+    };
+
+    type SupplierDrawingAuditItem {
+        ID               : UUID;
+        drawingId        : UUID;
+        maintenanceOrder : String(12);
+        tagNumber        : String(40);
+        documentNumber   : String(40);
+        revision         : String(10);
+        action           : String(30);
+        actor            : String(120);
+        comment          : String(255);
+        createdAt        : Timestamp;
+    };
+
+    type UploadDrawingInput {
+        maintenanceOrder : String(12);
+        equipment        : String(18);
+        tagNumber        : String(40);
+        documentNumber   : String(40);
+        revision         : String(10);
+        description      : String(255);
+        supplier         : String(80);
+        fileName         : String(255);
+        mimeType         : String(120);
+        contentBase64    : LargeString;
+    };
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function listDrawings(
+        maintenanceOrder : String(12),
+        tagNumber        : String(40),
+        status           : String(20),
+        searchQuery      : String(100)
+    ) returns array of SupplierDrawingSummary;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getDrawingContent(drawingId : UUID, mode : String(16)) returns SupplierDrawingContent;
+
+    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
+    function getDrawingAuditLog(
+        maintenanceOrder : String(12),
+        tagNumber        : String(40),
+        documentNumber   : String(40)
+    ) returns array of SupplierDrawingAuditItem;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action uploadDrawing(input : UploadDrawingInput) returns SupplierDrawingSummary;
+
+    @(requires: ['Admin', 'MaintenanceUser'])
+    action reviewDrawing(drawingId : UUID, decision : String(20), comment : String(255)) returns SupplierDrawingSummary;
 }

@@ -9,10 +9,9 @@ node_modules
 coverage
 test-results
 test
-*.sqlite
-*.sqlite3
+*.sqlite*
 *.db
-# the mounted database directory (docker-compose.yml): never part of the build context
+# the database directory of the former SQLite setup: never part of the build context
 data
 .env
 .env.*

@@ -121,8 +121,11 @@ describe('Unit: SalesOrderService Handler', () => {
                 error: jest.fn()
             };
 
-            await handlers.createSalesOrder(req);
-            expect(req.error).toHaveBeenCalledWith(502, expect.stringContaining('no Sales Order document number was returned by SAP'));
+            // Thrown, not req.error: CAP would hide the "NOT confirmed" text of a 5xx in production.
+            await expect(handlers.createSalesOrder(req)).rejects.toMatchObject({
+                status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false,
+                message: expect.stringMatching(/no Sales Order document number was returned by SAP.*NOT confirmed/)
+            });
         });
 
         test('rejects invalid payload missing SoldToParty with HTTP 400', async () => {

@@ -3,10 +3,10 @@
 
 /**
  * Quarantine Labels screen (wm/quarantine-labels), write guard on. The generateLabels action is MOCKED per case —
- * this proves the UI flow, never SAP rendering (the SAP wrapper Z_MM_QUAR_LABEL_PDF is not yet activated):
+ * this proves the UI flow, never SAP rendering (the SAP render by Z_MM_QUAR_LABEL_PDF is not proven and off by default):
  * route opens without requests to SAP; invalid input is refused locally; a PDF answer shows the preview with
  * print/download; a 503 shows the "not available" warning; changing an input removes the preview. No case lets the
- * real action through: once the wrapper is active that would render in SAP (side effects not yet proven).
+ * real action through: switched on, it would render in SAP (side effects not yet proven).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -88,28 +88,10 @@ const CASES = [
         }
     },
     {
-        name: 'A PDF that is not the configured 4x6 size shows a warning but stays printable (mocked)',
-        respond: (route) => route.fulfill(json(200, {
-            MaterialDocument: '9900000001', MaterialDocumentYear: '2026', LabelCount: 1, FileName: 'QuarantineLabels_DEMO.pdf',
-            LabelSize: '4x6', PageWidthPt: 595.28, PageHeightPt: 841.89, PageSizeOk: false, PdfBase64: PDF_B64
-        })),
-        run: async (s) => {
-            await fill(s.page, '9900000001', '2026');
-            await s.page.click('[id$="--qlPreview"]');
-            await s.settle();
-            const st = await state(s.page);
-            const errs = [];
-            if (st.messageType !== 'Warning') errs.push(`message type ${st.messageType}`);
-            if (!/595\.28 x 841\.89 pt/.test(st.message) || !/4x6/.test(st.message)) errs.push(`message "${st.message}"`);
-            if (!st.pdfShown || !st.actionsShown) errs.push('preview/print not shown with the size warning');
-            return errs;
-        }
-    },
-    {
         name: 'App-drawn 4x6 labels: SAP rows (mocked, DEMO) become a 288 x 432 pt PDF; Print sends an exact 4x6 page',
         respond: (route) => route.fulfill(/labelRows$/.test(route.request().url())
             ? json(200, {
-                MaterialDocument: '9900000001', MaterialDocumentYear: '2026', LabelSize: null,
+                MaterialDocument: '9900000001', MaterialDocumentYear: '2026',
                 Rows: [1, 2].map((n) => ({
                     Material: 'DEMO-MAT-1', MaterialDescription: 'DEMO MATERIAL', MaterialDocument: '9900000001', PostingDate: '2026-10-27', Batch: 'DEMO-BATCH-01',
                     SupplierBatch: 'DEMO-SB-01', SupplierName: 'DEMO SUPPLIER', BatchCharacteristics: 'DEMO-CHAR', ManufacturingDate: '2026-10-01',
@@ -161,6 +143,26 @@ const CASES = [
         }
     },
     {
+        name: 'SAP data that could not be read (mocked): the labels are shown with a warning naming the document',
+        respond: (route) => route.fulfill(json(200, {
+            MaterialDocument: '9900000001', MaterialDocumentYear: '2026', Warnings: ['HEADER_NOT_READ', 'INSPECTION_LOT_NOT_READ'],
+            Rows: [{ Material: 'DEMO-MAT-1', MaterialDocument: '9900000001', Container: '1 OF 1', StorageUnit: '00000000009900000001' }]
+        })),
+        run: async (s) => {
+            await fill(s.page, '9900000001', '2026');
+            await s.page.click('[id$="--ql4x6"]');
+            await s.page.waitForFunction(() => {
+                const E = window.sap.ui.require('sap/ui/core/Element');
+                return /^blob:/.test(E.registry.filter((c) => c.getId().endsWith('--qlPdfViewer'))[0].getSource());
+            }, null, { timeout: 15000 });
+            const st = await state(s.page);
+            const errs = [];
+            if (st.messageType !== 'Warning') errs.push(`message type ${st.messageType}`);
+            if (!/document 9900000001: SAP header could not be read/.test(st.message) || !/inspection lot could not be read/.test(st.message)) errs.push(`message "${st.message}"`);
+            return errs;
+        }
+    },
+    {
         name: 'Goods-receipt list (mocked, DEMO): Go lists documents, ticked rows download as one 4x6 PDF, a row prints at 4x6',
         respond: (route) => {
             const url = route.request().url();
@@ -172,7 +174,7 @@ const CASES = [
             }
             if (/labelRows$/.test(url)) {
                 const doc = route.request().postDataJSON().MaterialDocument;
-                return route.fulfill(json(200, { MaterialDocument: doc, MaterialDocumentYear: '2026', LabelSize: null, Rows: [1, 2].map((n) => ({
+                return route.fulfill(json(200, { MaterialDocument: doc, MaterialDocumentYear: '2026', Rows: [1, 2].map((n) => ({
                     Material: 'DEMO-MAT-1', MaterialDescription: 'DEMO MATERIAL', MaterialDocument: doc, PostingDate: '2026-10-27', Batch: 'DEMOB1', SupplierBatch: 'DEMO-SB',
                     SupplierName: 'DEMO SUPPLIER', BatchCharacteristics: 'DEMO', ManufacturingDate: '2026-10-01', DateKind: 'EXPIRY', DateValue: '2027-04-01',
                     // 10 significant digits like a real SAP storage unit: the longest barcode the default vertical label fits

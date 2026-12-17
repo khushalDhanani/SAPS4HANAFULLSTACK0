@@ -68,11 +68,16 @@ async function checkSapSync({ db = cds.db, env = process.env, now = Date.now } =
     if (!isSyncScheduled(env)) return 'DISABLED';
     const { SYNC_STATE_ID } = require('../authorization/userRoleSync');
     const state = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState')
-      .columns('lastSuccessAt').where({ id: SYNC_STATE_ID }));
+      .columns('lastSuccessAt', 'lastLockVerifiedAt', 'lastTransport').where({ id: SYNC_STATE_ID }));
     const lastSuccessMs = state && state.lastSuccessAt ? Date.parse(state.lastSuccessAt) : NaN;
     if (!Number.isFinite(lastSuccessMs)) return 'NEVER_SUCCEEDED';
     const maxAgeMs = syncIntervalSec(env) * 1000 * SAP_SYNC_STALE_INTERVALS;
-    return now() - lastSuccessMs <= maxAgeMs ? 'FRESH' : 'STALE';
+    if (now() - lastSuccessMs > maxAgeMs) return 'STALE';
+    if (state.lastTransport === 'http_userservice') {
+      const lastLockMs = state.lastLockVerifiedAt ? Date.parse(state.lastLockVerifiedAt) : NaN;
+      if (!Number.isFinite(lastLockMs) || now() - lastLockMs > maxAgeMs) return 'LOCKS_UNVERIFIED';
+    }
+    return 'FRESH';
   } catch {
     return 'UNKNOWN';
   }

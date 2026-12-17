@@ -55,8 +55,7 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
         });
 
         it('should return 500 if destination URL cannot be resolved', async () => {
-            delete process.env.S4_DESTINATION_URL;
-            jest.spyOn(authAdapter, 'resolveBaseUrl').mockResolvedValueOnce(null);
+            jest.spyOn(authAdapter, '_getDestination').mockResolvedValueOnce(null);
 
             const res = await authAdapter.validateCredentials('CB9980000001', 'secret');
             expect(res.authenticated).toBe(false);
@@ -239,6 +238,25 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
             expect(calledDest.authentication).toBe('BasicAuthentication');
             expect(calledConfig.method).toBe('get');
             expect(calledConfig.url).toContain('sap-client=100');
+        });
+
+        it('resolves the SAP destination only once during credential validation', async () => {
+            const destination = { url: 'https://s4hana.example.corp:44300/' };
+            const resolveDestination = jest.fn().mockResolvedValue(destination);
+            const execute = jest.fn().mockResolvedValue({ status: 200, data: {} });
+            const adapter = new authAdapter.AuthAdapter({
+                client: {
+                    destinationName: 'S4HANA_TEST',
+                    resolveDestination,
+                    _execute: execute
+                }
+            });
+
+            const result = await adapter.validateCredentials('KUSER', 'own-password', { client: '100' });
+
+            expect(result.authenticated).toBe(true);
+            expect(resolveDestination).toHaveBeenCalledTimes(1);
+            expect(execute.mock.calls[0][0].url).toBe('https://s4hana.example.corp:44300');
         });
 
         it('should build system label dynamically from S4_SYSTEM_NAME and S4_CLIENT environment variables', async () => {

@@ -2,6 +2,7 @@
 
 const LOG = require('../common/logger')('user-management-service');
 const { protectionReason } = require('./protectedUsers');
+const { getProtectionContext } = require('./AdminUserLockHandler');
 const { rejectWithSapError } = require('../common/sapRequestError');
 
 /**
@@ -25,7 +26,7 @@ async function handleListUsers(service, req) {
   try {
     const [users, context, expiryData] = await Promise.all([
       service._getAdapter().listUsers({ search, maxRows }),
-      service._protectionContext(req),
+      getProtectionContext(service, req),
       service._getAdapter().readPasswordExpiryData().catch((err) => {
         LOG.warn('readPasswordExpiryData failed, continuing without expiry fields:', err.message);
         return [];
@@ -64,7 +65,7 @@ async function handleGetUserDetail(service, req) {
   try {
     const [detail, context, [expiryItem]] = await Promise.all([
       service._getAdapter().getUserDetail(username),
-      service._protectionContext(req),
+      getProtectionContext(service, req),
       service._getAdapter().readPasswordExpiryData({ username }).catch((err) => {
         LOG.warn('readPasswordExpiryData for user detail failed:', err.message);
         return [];

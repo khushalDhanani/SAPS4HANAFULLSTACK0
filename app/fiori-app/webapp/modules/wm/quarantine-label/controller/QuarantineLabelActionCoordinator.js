@@ -69,18 +69,27 @@
                 oVm.setProperty("/message", "");
                 return this._buildLabels(aDocs, sText).then(function (oJob) {
                     if (sMode === "print") {
-                        return ZquarLabelPdf.print(oJob.labels, oJob.texts, oJob.opts).then(function () { return { job: oJob, warnings: [] }; });
+                        // Ask first: the print dialog opens at once, so a warning afterwards would come too late
+                        return that._confirmPrint(oJob.dataWarnings).then(function (bPrint) {
+                            return bPrint ? ZquarLabelPdf.print(oJob.labels, oJob.texts, oJob.opts).then(function () { return { job: oJob, warnings: [] }; }) : null;
+                        });
                     }
                     return ZquarLabelPdf.toBlob(oJob.labels, oJob.texts, oJob.opts).then(function (oPdf) {
                         var d = aDocs[0];
                         that._saveBlob(oPdf.blob, aDocs.length === 1
                             ? "QuarantineLabels4x6_" + d.MaterialDocument + "_" + d.MaterialDocumentYear + ".pdf"
                             : "QuarantineLabels4x6_" + d.Plant + "_" + aDocs.length + "docs.pdf");
-                        return { job: oJob, warnings: oPdf.warnings };
+                        return {
+                            job: oJob,
+                            warnings: oJob.dataWarnings.concat(oPdf.warnings.map(function (w) { return that.getText("qlLabelWarn_" + w.code, [w.label]); }))
+                        };
                     });
                 }).then(function (oDone) {
+                    if (!oDone) {
+                        return; // print cancelled
+                    }
                     var sReady = that.getText("qlListLabelsReady", [oDone.job.labels.length, aDocs.length]);
-                    var aWarn = oDone.warnings.map(function (w) { return that.getText("qlLabelWarn_" + w.code, [w.label]); });
+                    var aWarn = oDone.warnings;
                     oVm.setProperty("/message", aWarn.length ? sReady + " " + that.getText("ql4x6Warnings", [aWarn.join("; ")]) : sReady);
                     oVm.setProperty("/messageType", aWarn.length ? "Warning" : "Success");
                 }).catch(function (oError) {
@@ -97,13 +106,13 @@
             _buildLabels: function (aDocs, sText) {
                 var that = this;
                 var aRows = [];
-                var aSizes = [];
+                var aDataWarnings = [];
                 return aDocs.reduce(function (p, d) {
                     return p.then(function () {
                         return QuarantineLabelService.labelRows({ materialDocument: d.MaterialDocument, year: d.MaterialDocumentYear, text: sText })
                             .then(function (oResult) {
                                 aRows = aRows.concat((oResult && oResult.Rows) || []);
-                                aSizes.push((oResult && oResult.LabelSize) || ZquarLabelLayout.DEFAULT_SIZE);
+                                aDataWarnings = aDataWarnings.concat(that._dataWarnings(oResult, d.MaterialDocument));
                             }, function (oError) {
                                 throw new Error(that.getText("qlDocFailed", [d.MaterialDocument, d.MaterialDocumentYear, (oError && oError.message) || ""]));
                             });
@@ -112,12 +121,9 @@
                     if (!aRows.length) {
                         throw new Error(that.getText("qlNoLabelRows"));
                     }
-                    if (aSizes.some(function (s) { return s !== aSizes[0]; })) {
-                        throw new Error(that.getText("qlMixedSizes"));
-                    }
                     var mTexts = that._labelTexts();
                     var sVariant = that.getModel("qlView").getProperty("/variant") || "vertical";
-                    return { labels: ZquarLabelRows.toLabels(aRows, mTexts, AuthService.getCurrentUserName(that.getOwnerComponent())), texts: mTexts, opts: { size: aSizes[0], variant: sVariant } };
+                    return { labels: ZquarLabelRows.toLabels(aRows, mTexts, AuthService.getCurrentUserName(that.getOwnerComponent())), texts: mTexts, opts: { size: ZquarLabelLayout.DEFAULT_SIZE, variant: sVariant }, dataWarnings: aDataWarnings };
                 });
             },
 

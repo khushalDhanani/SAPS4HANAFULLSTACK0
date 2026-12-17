@@ -99,6 +99,21 @@ function requestTimeoutMs() {
   return Number.isFinite(n) && n > 0 ? n : 30000;
 }
 
+/**
+ * Clones transport options and strips caller headers that S4HttpClient / destination must own.
+ *
+ * @param {Object} [options]
+ * @param {string[]} [stripHeaderNames=['authorization']]
+ * @returns {Object}
+ */
+function sanitizeTransportOptions(options = {}, stripHeaderNames = ['authorization']) {
+  const clean = { ...options };
+  if (clean.headers) {
+    clean.headers = withoutHeaders(clean.headers, stripHeaderNames);
+  }
+  return clean;
+}
+
 module.exports = {
   LOCAL_CREDENTIAL_SOURCES,
   stripTrailingSlashes,
@@ -106,6 +121,7 @@ module.exports = {
   serviceRootOf,
   joinQuery,
   withoutHeaders,
+  sanitizeTransportOptions,
   sapClientHeader,
   extractUserJwt,
   requestTimeoutMs,

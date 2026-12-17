@@ -13,7 +13,7 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
-COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node package.json package-lock.json .npmrc ./
 ARG INSTALL_DEV_DEPENDENCIES=false
 ARG INSTALL_RFC_PREBUILD=false
 # node-gyp-build supports NODE_RFC to defer this package's load test until

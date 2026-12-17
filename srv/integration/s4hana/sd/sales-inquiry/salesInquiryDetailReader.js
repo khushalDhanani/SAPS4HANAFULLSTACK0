@@ -1,6 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-inquiry-detail-reader');
 const { preserveSapError, sapAuthFailureStatus } = require('../../S4HttpErrors');
 
@@ -24,7 +25,7 @@ async function getInquiry(adapter, sId) {
     (async () => {
       if (!adapter.s4hanaWL) return null;
       try {
-        return await adapter.s4hanaWL.run(
+        return await runRemoteService(adapter.s4hanaWL,
           cds.ql.SELECT.one.from('SD_F2370_INQY_WL_SRV.C_InquiryWL_F2370', inq => {
             inq('*');
             inq.to_SalesOffice('*');
@@ -34,7 +35,7 @@ async function getInquiry(adapter, sId) {
       } catch (_e) {
         // Fallback to simple select if navigation expansion fails
         try {
-          return await adapter.s4hanaWL.run(
+          return await runRemoteService(adapter.s4hanaWL,
             cds.ql.SELECT.one.from('SD_F2370_INQY_WL_SRV.C_InquiryWL_F2370').where({ SalesInquiry: sKey })
           );
         } catch (innerErr) {
@@ -48,7 +49,7 @@ async function getInquiry(adapter, sId) {
     (async () => {
       if (!adapter.s4hanaFS) return null;
       try {
-        return await adapter.s4hanaFS.run(
+        return await runRemoteService(adapter.s4hanaFS,
           cds.ql.SELECT.one.from('SD_F2369_INQY_FS_SRV.C_Inquiryfs', doc => {
             doc('*');
             doc.to_SDDocumentPartnerCard('*');
@@ -64,7 +65,7 @@ async function getInquiry(adapter, sId) {
     (async () => {
       if (!adapter.s4hanaFS) return [];
       try {
-        return await adapter.s4hanaFS.run(
+        return await runRemoteService(adapter.s4hanaFS,
           cds.ql.SELECT.from('SD_F2369_INQY_FS_SRV.C_Inquiryitemfs').where({ SalesInquiry: sKey })
         );
       } catch (ie) {
@@ -167,14 +168,14 @@ async function getInquiry(adapter, sId) {
       if (needsOfficeName || needsGroupName) {
         const [nameRes, groupNameRes] = await Promise.allSettled([
           needsOfficeName ? adapter.salesOfficeVhCache.getOrSet(`office:${sOff}`, async () => {
-            const oVH = await adapter.s4hanaWL.run(
+            const oVH = await runRemoteService(adapter.s4hanaWL,
               cds.ql.SELECT.one.from('SD_F2370_INQY_WL_SRV.C_SalesOfficeValueHelp').where({ SalesOffice: sOff })
             );
             return oVH?.SalesOfficeName || '';
           }) : Promise.resolve(header.SalesOfficeName || ''),
 
           needsGroupName ? adapter.salesGroupVhCache.getOrSet(`group_name:${sGrp}`, async () => {
-            const gVH = await adapter.s4hanaWL.run(
+            const gVH = await runRemoteService(adapter.s4hanaWL,
               cds.ql.SELECT.one.from('SD_F2370_INQY_WL_SRV.C_SalesGroupValueHelp').where({ SalesGroup: sGrp })
             );
             return gVH?.SalesGroupName || '';

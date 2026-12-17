@@ -1,5 +1,6 @@
 const LOG = require('../../../../common/logger')('customer-invoice-adapter');
 const { S4HttpClient } = require('../../S4HttpClient');
+const { sanitizeTransportOptions } = require('../../S4HttpUtils');
 const { odataString } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 
@@ -13,20 +14,7 @@ const DEFAULT_SD_CATEGORY = 'M'; // Standard Billing Document
  * @param {string|Date} dateVal
  * @returns {string|null}
  */
-function _parseODataV2Date(dateVal) {
-  if (!dateVal) return null;
-  if (typeof dateVal === 'string') {
-    const match = dateVal.match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
-    if (match) {
-      const d = new Date(parseInt(match[1], 10));
-      return d.toISOString().slice(0, 10);
-    }
-  }
-  if (dateVal instanceof Date) {
-    return dateVal.toISOString().slice(0, 10);
-  }
-  return String(dateVal);
-}
+const { parseODataV2Date: _parseODataV2Date } = require('../../odataDateUtils');
 
 /**
  * Normalizes a raw SAP C_BillingDocument_F0797 row to a clean domain object.
@@ -84,17 +72,7 @@ function _cleanOptions(options = {}) {
     }
     return res;
   }
-  const clean = { ...options };
-  if (clean.headers) {
-    const headers = { ...clean.headers };
-    delete headers.authorization;
-    delete headers.Authorization;
-    delete headers['x-csrf-token'];
-    delete headers['X-CSRF-Token'];
-    delete headers.cookie;
-    delete headers.Cookie;
-    clean.headers = headers;
-  }
+  const clean = sanitizeTransportOptions(options, ['authorization', 'x-csrf-token', 'cookie']);
   const ifMatch = clean.ifMatch || clean.etag || clean.headers?.['if-match'] || clean.headers?.['If-Match'];
   if (ifMatch) {
     clean.ifMatch = ifMatch;

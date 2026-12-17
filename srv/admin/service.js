@@ -6,10 +6,6 @@ const lockNotifier = require('./lockNotifier');
 const passwordExpiryNotifier = require('./passwordExpiryNotifier');
 
 const {
-  getProtectionContext,
-  recordAudit,
-  validateLockInput,
-  executeLockChange,
   handleLockUser,
   handleUnlockUser,
   handleBulkLockEmailStatus,
@@ -49,8 +45,8 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     this.on('getPasswordExpiryMonitor', this._handleGetPasswordExpiryMonitor.bind(this));
     this.on('runIntegrationDiagnostics', this._handleRunIntegrationDiagnostics.bind(this));
 
-    lockNotifier.startJob(() => this._getAdapter());
-    passwordExpiryNotifier.startJob(() => this._getAdapter());
+    lockNotifier.startJob(() => this._getJobAdapter());
+    passwordExpiryNotifier.startJob(() => this._getJobAdapter());
 
     await super.init();
   }
@@ -78,28 +74,18 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     return this._adapter;
   }
 
+  /** The monitors run from timers with no user request, so they read SAP as the connection user; never use it for a request. */
+  _getJobAdapter() {
+    if (!this._jobAdapter) this._jobAdapter = new UserManagementAdapter({ systemCredentials: true });
+    return this._jobAdapter;
+  }
+
   async _handleListUsers(req) {
     return handleListUsers(this, req);
   }
 
   async _handleGetUserDetail(req) {
     return handleGetUserDetail(this, req);
-  }
-
-  async _protectionContext(req) {
-    return getProtectionContext(this, req);
-  }
-
-  _audit(req, action, username, result, reason) {
-    recordAudit(req, action, username, result, reason);
-  }
-
-  _lockInput(req) {
-    return validateLockInput(req);
-  }
-
-  async _changeLock(req, action, run, payload) {
-    return executeLockChange(this, req, action, run, payload);
   }
 
   async _handleLockUser(req) {

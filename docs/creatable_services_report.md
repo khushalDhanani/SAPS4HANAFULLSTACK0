@@ -3,7 +3,7 @@
 > **Snapshot:** live `$metadata` scan performed 2026-09-23 12:05 IST against DS4 client 220. The catalog, classifications, blocker counts, owners, pending actions and environment notes below are historical observations from that scan and its contemporaneous follow-up; they are not current-state claims. Later dated evidence and corrections are recorded at the end of this document. No current full catalog rescan is recorded here.
 > **Source**: Live `$metadata` scan of **1,237 services** on DS4 client 220 — 23 Sep 2026 12:05 IST
 > **Errors**: 0 (previous scan had 1 timeout on `MD_CUSTOMER_MASTER_SRV_01` — now resolved)
-> **Tooling**: `python3 tools/find-creatable.py` → `catalog-creatable.csv` → `python3 tools/build-creatable-xlsx.py` → [`creatable-services.xlsx`](file:///Users/khushaldhanani/Desktop/SAPS4HANA/SAPS4HANAFULLSTACK/creatable-services.xlsx)
+> **Tooling**: `python3 tools/find-creatable.py` → `catalog-creatable.csv` → `python3 tools/build-creatable-xlsx.py` → [`creatable-services.xlsx`](sap-metadata-reference/creatable-services.xlsx)
 
 ---
 
@@ -195,7 +195,7 @@ These are the SAP OData services listed as referenced in `srv/integration/s4hana
 ---
 
 > [!NOTE]
-> **Files regenerated**: [`catalog-creatable.csv`](file:///Users/khushaldhanani/Desktop/SAPS4HANA/SAPS4HANAFULLSTACK/catalog-creatable.csv) (23 Sep 12:05 IST) and [`creatable-services.xlsx`](file:///Users/khushaldhanani/Desktop/SAPS4HANA/SAPS4HANAFULLSTACK/creatable-services.xlsx) (23 Sep 12:06 IST) — both from live SAP `$metadata`, 0 errors.
+> **Files regenerated**: `catalog-creatable.csv` (23 Sep 12:05 IST) and [`creatable-services.xlsx`](sap-metadata-reference/creatable-services.xlsx) (23 Sep 12:06 IST) — both from live SAP `$metadata`, 0 errors.
 
 ## Subsequent SAP Readiness Probe — 2026-10-24 16:45 IST
 

@@ -1,6 +1,6 @@
 # Creatable Services Classification
 
-> **Classification snapshot:** 2026-11-03. **Workbook source:** `creatable-services.xlsx`, generated 2026-10-06 from a live `$metadata` scan of DS4 client 220.
+> **Classification snapshot:** 2026-11-03. **Workbook source:** `docs/sap-metadata-reference/creatable-services.xlsx`, generated 2026-10-06 from a live `$metadata` scan of DS4 client 220.
 > **Method:** repo evidence only. No SAP call was made for this document, and the workbook was not changed. This is a historical classification of that workbook, not a current service catalog or current SAP capability check.
 
 This document classifies how many of the snapshot workbook's 497 services appeared to be proper creatable services. "Proper" follows `docs/sd-creatable-services.md`: the service really creates or posts a business document.

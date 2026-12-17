@@ -9,15 +9,18 @@ describe('MaintenanceOrderService (CAP OData V4 integration without TCP port)', 
     let app;
     let mockList;
     let mockGetMetrics;
+    let mockCreate;
 
     beforeAll(async () => {
         mockList = jest.fn();
         mockGetMetrics = jest.fn();
+        mockCreate = jest.fn();
 
         jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter', () => {
             return class MockAdapter {
                 list(params) { return mockList(params); }
                 getMetrics() { return mockGetMetrics(); }
+                create(input) { return mockCreate(input); }
             };
         });
 

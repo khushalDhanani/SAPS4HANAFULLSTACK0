@@ -22,7 +22,6 @@ sap.ui.define([
         }
 
         var dotPt = V_LAYOUT.ptPerInch / V_LAYOUT.dpi;
-        var snap = function (n) { return Math.round(n / dotPt) * dotPt; };
 
         try {
             var oBars = Barcode.bars(String(sBarcodeText), "B");

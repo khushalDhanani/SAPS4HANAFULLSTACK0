@@ -419,3 +419,28 @@ describe('unansweredWrite', () => {
     expect(unansweredWrite(err)).toBeNull();
   });
 });
+
+// G-04/G-05: adapters that call the raw executor (PO draft, sales order create, readers) must not hang on SAP.
+describe('Unit: S4HttpClient._execute timeout', () => {
+  it('adds the client timeout to a request config that has none', async () => {
+    const { client, executeHttpRequest } = makeClient();
+    executeHttpRequest.mockResolvedValue({ status: 201 });
+
+    await client._execute(DEST, { method: 'post', url: '/x', data: {} }, { fetchCsrfToken: true });
+
+    expect(executeHttpRequest).toHaveBeenCalledWith(
+      DEST,
+      { method: 'post', url: '/x', data: {}, timeout: S4HttpClient.requestTimeoutMs() },
+      { fetchCsrfToken: true }
+    );
+  });
+
+  it('keeps a timeout the caller set', async () => {
+    const { client, executeHttpRequest } = makeClient();
+    executeHttpRequest.mockResolvedValue({ status: 200 });
+
+    await client._execute(DEST, { method: 'get', url: '/x', timeout: 5 });
+
+    expect(executeHttpRequest.mock.calls[0][1].timeout).toBe(5);
+  });
+});

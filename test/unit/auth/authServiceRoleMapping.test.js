@@ -29,10 +29,11 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         expect(validate).not.toHaveBeenCalled();
     });
 
-    it('grants only APP_DEFAULT_ROLES to an unlisted SAP user when APP_ALLOW_ANY_SAP_USER=true', async () => {
+    it('grants no SAP-derived role when SAP role lookup is unavailable', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
+        process.env.APP_USER_ROLE_SOURCE = 'mapped';
         process.env.APP_DEFAULT_ROLES = 'Viewer';
 
         jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValueOnce({
@@ -46,7 +47,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         });
 
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer']);
+        expect(res.scopes).toEqual([]);
         expect(res.scopes).not.toContain('$XSAPPNAME.Admin');
     });
 
@@ -143,10 +144,11 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         expect(res.scopes).toEqual([]);
     });
 
-    it('falls back to APP_DEFAULT_ROLES when BAPI fails or throws', async () => {
+    it('withholds APP_DEFAULT_ROLES when BAPI fails or throws', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
+        process.env.APP_USER_ROLE_SOURCE = 'mapped';
         process.env.APP_DEFAULT_ROLES = 'Viewer';
 
         jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValueOnce({
@@ -162,7 +164,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Role Mapping & Proxy 
         });
 
         expect(res.authenticated).toBe(true);
-        expect(res.scopes).toEqual(['$XSAPPNAME.Viewer']);
+        expect(res.scopes).toEqual([]);
     });
 
     it('explicit entries in APP_USER_ROLES override SAP role mapping', async () => {

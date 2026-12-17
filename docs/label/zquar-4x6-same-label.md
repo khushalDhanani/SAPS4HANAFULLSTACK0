@@ -75,7 +75,7 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 ## Phase B — data source and screen action
 
 **Data source** (user's words): "Phase B: use option 2 (CAP read-only table reads, already committed). Map the new label fields to it, add the print/download action, printer dpi stays 203."
-- Rows come from `QuarantineLabelService.labelRows`: read-only RFC_READ_TABLE, one row per container (`docs/label/zquar-4x6-design.md`, "How CAP rebuilds the rows").
+- Rows come from `QuarantineLabelService.labelRows`: read-only RFC_READ_TABLE, one row per container (see "How CAP rebuilds the rows" below).
 - `ZquarLabelRows.toLabels` maps them to label fields: `app/fiori-app/webapp/modules/wm/quarantine-label/util/ZquarLabelRows.js`.
 
 **Mapping.** The format shapes were measured in the user's sample without reading values; digits are shown as 9 and letters as A.
@@ -85,7 +85,8 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 | Material Name | MaterialDescription ← MAKT-MAKTX | as is | INFERRED, confirmed: "Yes, use them" |
 | GRN No. | MaterialDocument ← MSEG-MBLNR | 9999999999 | shape matches MBLNR CHAR 10; confirmed |
 | GRN Date | PostingDate ← MSEG-BUDAT_MKPF | DD/MM/YYYY | shape 99/99/9999; day first MEASURED (a first part > 12) |
-| INW. No | Text ← the screen's "Label Text" input (report P_TEXT) | as typed | user: "The Label Text input" |
+| INW. No | Text ← the screen's "Label Text" input (report P_TEXT); if empty, MKPF `XBLNR`, `LE_VBELN`, `FRBNR`, `BKTXT`, then `MSEG-VBELN_IM` | as typed, or the SAP value | user: "The Label Text input"; SAP fallback kept by user decision 2026-12-15 |
+| Prepared by | PreparedBy ← `MKPF-USNAM`, otherwise the signed-in user | as is | user decision 2026-12-15; replaces the blank area of the sample |
 | Qty. Received | PostedQuantity ← MSEG-MENGE (2 decimals) + " " + MEINS | 999.99 UoM | shape `999.99 AA` matches the report's QTY_R |
 | Container No | Container ← "n OF total" | 9 OF 99 | MEASURED |
 | Manufacturer | BatchCharacteristics ← AUSP 818 + 828 | as is | user: "Batch characteristics" (meaning of 818/828 not verified) |
@@ -97,7 +98,7 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 | Barcode + number | StorageUnit ← LTAP-NLENR, leading zeros removed (numeric only) | 10 digits in the sample | elimination (printed nowhere else); confirmed |
 
 **Screen:**
-- The existing **"4x6 Labels"** button, beside the unchanged **"Preview Labels"** (SAP PDF), now draws this label.
+- The existing **"4x6 Labels"** button, beside **"Preview Labels"** (SAP PDF; switched off by default since 2026-12-11 until its render is proven, `QUAR_LABEL_SAP_PDF_ENABLED`), now draws this label.
 - Print and Download act on the shown PDF.
 - Printer dpi is the layout's 203 default.
 - A storage unit too long for the barcode stops the whole PDF with "Label n: the storage unit is too long…" (i18n). Nothing is squeezed.
@@ -105,3 +106,29 @@ Positions in pt, top-left origin, "top" = text-box top. The "new" column is read
 **Removed (superseded):** the fully customised renderer (`QuarLabelLayout.js`, `QuarLabelPdf.js`), its test, sample tool, sample PDF and 21 i18n keys.
 
 **Browser check:** the bundled browser jsPDF (2.5.2) generated a 2-page PDF from mocked DEMO rows. Every MediaBox is 288 x 432, and the stretch (`150 Tz`) applies only to the strip texts. Render: `docs/label/samples/zquar-4x6-same-DEMO-browser.png`.
+
+## How CAP rebuilds the rows (report ZMM_R_062_F01, read-only)
+
+1. **MSEG** for the document number **and year** → items (lowest ZEILE first).
+2. **LTAP** in storage types 920/902 (F01:78, :95). When the first MSEG item has an inbound delivery, each item is matched on its own `VBELN_IM` (FOR ALL ENTRIES, F01:83–97); otherwise each material/batch pair is matched by document number (`WENUM`). One label per TO item.
+3. **MCH1** by material and batch (supplier batch, classification object), **MAKT** in language E, **BUT000** (supplier name from MSEG-LIFNR).
+4. **AUSP** for the batch object (`CUOBJ_BM` padded to 18):
+   - characteristics 818 + 828 → "Batch characteristics";
+   - 820 → retest date, otherwise 9999999400 → expiry date (F01:295–313).
+5. Counter "n OF total" per material/batch; posted quantity rounded half up to two decimals ("120.00 KG", F01:177, :251–252).
+
+Fixed values (storage types, characteristic numbers) are named constants in the adapter that cite the report line. The captions come from i18n.
+
+**Differences from the report** (none changes which labels exist for a correct document):
+- MSEG is restricted to the year. The report reads by number only, as `Z_MM_QUAR_LABEL_DATA` already did (accepted earlier as a documented deviation).
+- "First row" reads use the lowest MSEG item and the first row SAP returns; the report's order is the database's.
+- Labels sort by material, batch, TO number, TO item. The report's second `SORT` is not stable.
+- Data the report reads but never prints is not read: LFA1, VEPO, VEKP.
+- When an MSEG match is missing, the report keeps the previous row's supplier. CAP leaves the field empty instead.
+- **INFERRED, not run for this flow:** reading MSEG through RFC_READ_TABLE works. Other adapters already do it (`ReservationProcessAdapter.js:1151`).
+- **Checked 2026-12-15 (READ-ONLY, the SAP system of the local backend):** `AUSP-DATE_FROM` holds the date itself.
+  - SAP names 820 `ZBATCH_RETEST_DATE` ("Retest Date") and 9999999400 `LOBM_VFDAT` (linked to `MCH1-VFDAT`).
+  - `DATE_FROM` equals `ATFLV` in all 353 retest and 11,177 expiry rows; expiry equals `MCH1-VFDAT` for 11,165 batches and differs for 1; 11 rows had no batch in the read.
+- **Not verified:** what characteristics 818/828 mean.
+- **Failed reads:** if MKPF or QALS cannot be read, the label is still drawn and the screen names the document and the affected fields. Printing from the list asks first.
+- **Warehouse and plant filter (`LTAP`):** `QuarantineLabelDataReader` drops `LTAP` rows whose `LGNUM` does not match `MSEG.LGNUM` (when present) or whose `WERKS` is outside the caller's authorized plants. When any row is dropped, `Warnings` includes `LTAP_ROWS_FILTERED` so the screen warns the user before printing that `"n OF total"` excludes out-of-scope rows.

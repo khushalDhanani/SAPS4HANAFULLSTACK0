@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const cds = require('@sap/cds');
-const sqliteService = require('@cap-js/sqlite');
-const { ensureAuthorizationSqliteSchema } = require('../../../../srv/authorization/sqliteSchemaBootstrap');
+const { connectEmptyDatabase } = require('../../../support/database');
+const { ensureAuthorizationCatalogueSeeded } = require('../../../../srv/authorization/catalogueSeed');
 const { getSharedAuthorizationCache, resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
 const { SapSessionStore } = require('../../../../srv/auth/sapSessionStore');
 const { runSyncCycle } = require('../../../../srv/authorization/sapSyncScheduler');
@@ -15,7 +15,8 @@ const {
   syncSapScopesToUserScopes,
   syncAllSapUsersAndRoles,
   readSapUserDirectoryEntry,
-  readEffectiveUserRoles
+  readEffectiveUserRoles,
+  isSapUserLifecycleBlocked
 } = require('../../../../srv/authorization/userRoleSync');
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -26,18 +27,13 @@ describe('srv/authorization/userRoleSync', () => {
 
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'user-role-sync-'));
-    const dbFile = path.join(tmpDir, 'sync.sqlite');
     const model = cds.linked(await cds.load([
       path.join(ROOT, 'db/auth/authorization-schema.cds'),
+      path.join(ROOT, 'db/tx/transaction-attempt.cds'),
       path.join(ROOT, 'srv/authorization-service.cds')
     ]));
-    db = await cds.connect.to({
-      kind: 'sqlite',
-      impl: sqliteService,
-      model,
-      credentials: { url: dbFile }
-    });
-    await ensureAuthorizationSqliteSchema({ db, rootDir: ROOT, logger: { info: jest.fn() } });
+    db = await connectEmptyDatabase(model);
+    await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
   });
 
   afterEach(async () => {
@@ -63,6 +59,22 @@ describe('srv/authorization/userRoleSync', () => {
     const second = await seedConfiguredLocalUserRoles({ db, env, audit: jest.fn() });
     expect(second.seededUsers).toEqual([]);
     expect(await readEffectiveUserRoles(db, 'NARESH')).toEqual([]);
+  });
+
+  test('can suppress SAP_SYNC roles after a failed SAP lookup without changing assignments or manual grants', async () => {
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedAt, grantedBy) VALUES " +
+      "('manual-failure-policy', 'FAILCLOSED', 'Viewer', 'MANUAL', 'MANUAL', '', '', 'ACTIVE', '2026-12-01T00:00:00Z', 'SECADMIN'), " +
+      "('sap-failure-policy', 'FAILCLOSED', 'SalesManager', 'Z_SALES', 'SAP_SYNC', 'S4D', '220', 'ACTIVE', '2026-12-01T00:00:00Z', 'SAP_SYNC')"
+    );
+
+    expect(await readEffectiveUserRoles(db, 'FAILCLOSED')).toEqual(['SalesManager', 'Viewer']);
+    expect(await readEffectiveUserRoles(db, 'FAILCLOSED', null, new Date(), { excludeSources: ['SAP_SYNC'] })).toEqual(['Viewer']);
+    const rows = await db.run("SELECT source, status FROM saps4hana_authorization_UserRole WHERE principalId = 'FAILCLOSED' ORDER BY source");
+    expect(rows).toEqual([
+      { source: 'MANUAL', status: 'ACTIVE' },
+      { source: 'SAP_SYNC', status: 'ACTIVE' }
+    ]);
   });
 
   describe('configured users who already have UserRole rows are topped up (audit S-2)', () => {
@@ -133,6 +145,7 @@ describe('srv/authorization/userRoleSync', () => {
   test('fails closed instead of collapsing duplicate active assignments for the same source and SAP context', async () => {
     const { INSERT } = cds.ql;
     await db.run(INSERT.into('saps4hana.authorization.Role').entries({ code: 'DuplicateCheckRole', description: 'test' }));
+    await db.run('DROP INDEX ux_userrole_active'); // the database refuses duplicates itself; this is the second line of defence
     await db.run(INSERT.into('saps4hana.authorization.UserRole').entries([
       {
         id: 'duplicate-check-1', principalId: 'SYNTHETIC_DUPLICATE_USER', role_code: 'DuplicateCheckRole',
@@ -176,7 +189,7 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'USERA')).toEqual(['Admin']);
     expect(await readEffectiveUserRoles(db, 'USERB')).toEqual(['SecurityAuditor']);
     expect(audit.mock.calls.filter(([e]) => e.reason === 'LOCAL_CONFIG_SEED_REVOKED')).toHaveLength(2);
-    const history = await db.run("SELECT status, revokedBy FROM saps4hana_authorization_UserRole WHERE principalId = 'USERB' AND role_code = 'Admin'");
+    const history = await db.run("SELECT status, revokedBy AS \"revokedBy\" FROM saps4hana_authorization_UserRole WHERE principalId = 'USERB' AND role_code = 'Admin'");
     expect(history).toEqual([{ status: 'REVOKED', revokedBy: 'LOCAL_CONFIG_SEED' }]);
   });
 
@@ -359,6 +372,26 @@ describe('srv/authorization/userRoleSync', () => {
     expect((await readSapUserDirectoryEntry(db, 'EXPIRED_1')).directoryStatus).toBe('EXPIRED');
     expect((await readSapUserDirectoryEntry(db, 'BATCH_SYS')).directoryStatus).toBe('NON_DIALOG');
 
+    // Retention fixtures for audit rows and SAP write attempts (1 year, ADR-0002): only a full sync purges
+    const insertAudit = (id, occurredAt) => db.run(
+      `INSERT INTO saps4hana_authorization_AuthorizationAuditLog (id, occurredAt, channel, eventType, principalId) VALUES ('${id}', '${occurredAt}', 'admin', 'role_change', 'X')`
+    );
+    await insertAudit('aud-old', '2025-12-07T10:00:00.000Z'); // 366 days before the deletion sync
+    await insertAudit('aud-keep', '2025-12-09T10:00:00.000Z'); // 364 days before
+    const insertAttempt = (id, updatedAt, status = 'CONFIRMED') => db.run(
+      `INSERT INTO saps4hana_tx_TransactionAttempt (idempotencyKey, status, createdAt, updatedAt) VALUES ('${id}', '${status}', '2025-12-01T10:00:00.000Z', '${updatedAt}')`
+    );
+    await insertAttempt('att-old', '2025-12-07T10:00:00.000Z', 'CONFIRMED');
+    await insertAttempt('att-keep', '2025-12-09T10:00:00.000Z', 'CONFIRMED');
+    await insertAttempt('att-uncertain', '2025-12-07T10:00:00.000Z', 'UNCERTAIN');
+    await db.run("INSERT INTO saps4hana_pm_NotificationAudit (requestKey, status, updatedAt) VALUES ('na-old-created', 'CREATED', '2025-12-07T10:00:00.000Z'), ('na-old-uncertain', 'UNCERTAIN_TIMEOUT', '2025-12-07T10:00:00.000Z'), ('na-keep', 'CREATED', '2025-12-09T10:00:00.000Z')");
+    await db.run("INSERT INTO saps4hana_admin_UserLockNotification (username, lockedAt, detectedAt) VALUES ('UL1', '20251207100000', '2025-12-07T10:00:00.000Z'), ('UL2', '20251209100000', '2025-12-09T10:00:00.000Z')");
+    await db.run("INSERT INTO saps4hana_admin_UserPasswordNotification (username, milestone, cycleDate, detectedAt) VALUES ('UP1', '7_days', '20251207', '2025-12-07T10:00:00.000Z'), ('UP2', '7_days', '20251209', '2025-12-09T10:00:00.000Z')");
+    const retainedIds = async () => [
+      ...(await db.run("SELECT id FROM saps4hana_authorization_AuthorizationAuditLog WHERE id IN ('aud-old', 'aud-keep') ORDER BY id")),
+      ...(await db.run('SELECT idempotencyKey AS id FROM saps4hana_tx_TransactionAttempt ORDER BY idempotencyKey'))
+    ].map((r) => r.id);
+
     // Incremental delta run with no USH02 changes within fullReconcileIntervalMs fast-skips full scan
     sapState.deltaRows = [];
     const deltaSkip = await syncAllSapUsersAndRoles({ db, reader, env, cache, sessionStore, mode: 'auto', now: new Date('2026-12-08T10:01:00Z') });
@@ -394,6 +427,7 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
     // Other users untouched (not deleted by partial delta run)
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).existsInSap).toBeTruthy();
+    expect(await retainedIds()).toEqual(['aud-keep', 'aud-old', 'att-keep', 'att-old', 'att-uncertain']); // delta runs purge nothing
 
     // Delete DISPATCH1 from SAP & remove role on full sync -> marked DELETED + SAP_SYNC roles/scopes revoked
     sapState.users = sapState.users.filter((u) => u.username !== 'DISPATCH1');
@@ -401,6 +435,18 @@ describe('srv/authorization/userRoleSync', () => {
     expect(delSync.ok).toBe(true);
     expect((await readSapUserDirectoryEntry(db, 'DISPATCH1')).directoryStatus).toBe('DELETED');
     expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
+    // Retention: personal data cleared, row kept so the user stays blocked
+    const deletedRow = await readSapUserDirectoryEntry(db, 'DISPATCH1');
+    expect(deletedRow).toMatchObject({ fullName: '', email: '', validFrom: '', validTo: '', sapProfiles: '', capabilitiesSummary: '' });
+    expect(isSapUserLifecycleBlocked(deletedRow)).toBe(true);
+    expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).fullName).toBe('Kishan Shiyal');
+    expect(await retainedIds()).toEqual(['aud-keep', 'att-keep', 'att-uncertain']);
+    expect((await db.run('SELECT requestKey AS "requestKey" FROM saps4hana_pm_NotificationAudit ORDER BY requestKey')).map((r) => r.requestKey))
+      .toEqual(['na-keep', 'na-old-uncertain']);
+    expect((await db.run('SELECT username FROM saps4hana_admin_UserLockNotification ORDER BY username')).map((r) => r.username))
+      .toEqual(['UL2']);
+    expect((await db.run('SELECT username FROM saps4hana_admin_UserPasswordNotification ORDER BY username')).map((r) => r.username))
+      .toEqual(['UP2']);
 
     await sessionStore.clearAll();
   });
@@ -454,14 +500,14 @@ describe('srv/authorization/userRoleSync', () => {
     expect(await readEffectiveUserRoles(db, 'ROLE_GONE')).toEqual([]);
 
     const [noSrvRole] = await db.run(
-      "SELECT status, revokeReason FROM saps4hana_authorization_UserRole WHERE principalId = 'NO_SRV' AND role_code = 'WarehouseClerk'"
+      "SELECT status, revokeReason AS \"revokeReason\" FROM saps4hana_authorization_UserRole WHERE principalId = 'NO_SRV' AND role_code = 'WarehouseClerk'"
     );
     expect(noSrvRole.status).toBe('REVOKED');
     expect(noSrvRole.revokeReason).toMatch(/^Missing SAP Gateway service authorization \(S_SERVICE\): /);
     expect(noSrvRole.revokeReason).toContain('ZAPI_HANDLING_UNIT_0001');
     expect(noSrvRole.revokeReason.length).toBeLessThanOrEqual(255);
     const noSrvScopes = await db.run(
-      "SELECT status, revokeReason FROM saps4hana_authorization_UserScope WHERE principalId = 'NO_SRV'"
+      "SELECT status, revokeReason AS \"revokeReason\" FROM saps4hana_authorization_UserScope WHERE principalId = 'NO_SRV'"
     );
     expect(noSrvScopes.length).toBeGreaterThan(0);
     for (const scope of noSrvScopes) {
@@ -470,7 +516,7 @@ describe('srv/authorization/userRoleSync', () => {
     }
 
     const [goneRole] = await db.run(
-      "SELECT status, revokeReason FROM saps4hana_authorization_UserRole WHERE principalId = 'ROLE_GONE' AND role_code = 'WarehouseClerk'"
+      "SELECT status, revokeReason AS \"revokeReason\" FROM saps4hana_authorization_UserRole WHERE principalId = 'ROLE_GONE' AND role_code = 'WarehouseClerk'"
     );
     expect(goneRole).toEqual({ status: 'REVOKED', revokeReason: 'Role no longer assigned via SAP PFCG' });
   });
@@ -488,7 +534,7 @@ describe('srv/authorization/userRoleSync', () => {
       syncAllSapUsersAndRoles({ db, reader: failingReader, env: { S4_CLIENT: '220' }, mode: 'full' })
     ).rejects.toThrow('Gateway 503');
 
-    const failedState = await db.run("SELECT lastStatus, consecutiveFailures, nextRetryAt FROM saps4hana_authorization_SapSyncState WHERE id = 'sap-user-sync'");
+    const failedState = await db.run("SELECT lastStatus AS \"lastStatus\", consecutiveFailures AS \"consecutiveFailures\", nextRetryAt AS \"nextRetryAt\" FROM saps4hana_authorization_SapSyncState WHERE id = 'sap-user-sync'");
     expect(failedState[0].lastStatus).toBe('failed');
     expect(failedState[0].consecutiveFailures).toBe(1);
     expect(failedState[0].nextRetryAt).toBeTruthy();
@@ -520,6 +566,10 @@ describe('srv/authorization/userRoleSync', () => {
     // Default HTTP fallback is directory-only: no AGR_1251 evidence, so no role is granted by SAP role name.
     expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual([]);
     expect((await readSapUserDirectoryEntry(db, 'HTTP_USER')).directoryStatus).toBe('HTTP_PARTIAL');
+    const syncStateAfterHttp = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState'));
+    expect(syncStateAfterHttp.lastLockVerifiedAt).toBeNull();
+    const latestRun = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncRun').orderBy('startedAt desc'));
+    expect(latestRun.warnings).toContain('LIFECYCLE_UNVERIFIED');
 
     // Name-based HTTP grants only with an explicit non-production opt-in, and then only the explicit Viewer overrides of
     // config/role-map.json: a business role is never granted by SAP role name (role audit step 1, 2026-12-09).
@@ -560,5 +610,49 @@ describe('srv/authorization/userRoleSync', () => {
       scopeLookupSucceeded: true
     });
     expect(revoked.revoked).toEqual(['PLANT:1120', 'WAREHOUSE:W01']);
+  });
+
+  test('aborts full sync without marking users DELETED when SAP user count drops sharply (M5)', async () => {
+    resetSharedAuthorizationCache();
+    const cache = getSharedAuthorizationCache();
+    const tenUsers = Array.from({ length: 10 }, (_, i) => ({
+      username: `USER${i + 1}`,
+      fullName: `User ${i + 1}`,
+      email: `user${i + 1}@example.com`,
+      userType: 'A',
+      uflag: 0,
+      isLocked: false,
+      validFrom: '',
+      validTo: ''
+    }));
+    const rolesMap = new Map(tenUsers.map((u) => [u.username, [{ name: 'Z_DISP', description: 'Display' }]]));
+    const reader = {
+      isRfcAvailable: () => true,
+      readUserMasterDeltaViaRfc: async () => [],
+      readAllUsersViaRfc: async () => tenUsers,
+      readUserRolesViaRfc: async () => rolesMap,
+      readRoleCapabilitiesViaRfc: async () => new Map([['Z_DISP', { tcodes: ['ME23N'], services: [] }]]),
+      readRoleOrgScopesViaRfc: async () => new Map([['Z_DISP', { plants: ['1120'], warehouses: [], salesOrgs: [] }]])
+    };
+    const env = { APP_USER_ROLE_SOURCE: 'database', SAP_SYSTEM_ID: 'DS4', SAP_CLIENT: '220' };
+
+    const first = await syncAllSapUsersAndRoles({ db, reader, env, cache, mode: 'full', now: new Date('2026-12-17T10:00:00Z') });
+    expect(first.ok).toBe(true);
+
+    // Partial snapshot returns only 4 of 10 users (60% drop > 50% limit) -> must abort
+    const partialReader = {
+      ...reader,
+      readAllUsersViaRfc: async () => tenUsers.slice(0, 4),
+      readUserRolesViaRfc: async () => new Map(tenUsers.slice(0, 4).map((u) => [u.username, [{ name: 'Z_DISP', description: 'Display' }]]))
+    };
+    await expect(
+      syncAllSapUsersAndRoles({ db, reader: partialReader, env, cache, mode: 'full', now: new Date('2026-12-17T10:10:00Z') })
+    ).rejects.toMatchObject({ code: 'SHARP_USER_DROP_ABORTED' });
+
+    const dirRows = await db.run(cds.ql.SELECT.from('saps4hana.authorization.SapUserDirectory'));
+    expect(dirRows.filter((r) => r.existsInSap !== false)).toHaveLength(10);
+    expect(dirRows.filter((r) => r.directoryStatus === 'DELETED')).toHaveLength(0);
+    const state = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState'));
+    expect(state.lastStatus).toBe('aborted_sharp_drop');
   });
 });

@@ -76,6 +76,8 @@ services:
       ENABLE_DEV_TOKEN_ISSUER: "true"
       LOCAL_AUTH_REQUIRED: "true"
       NODE_EXTRA_CA_CERTS: /run/certs/ca-bundle.pem
+      CDS_REQUIRES_DB_CREDENTIALS_HOST: postgres-dev
+      CDS_REQUIRES_DB_CREDENTIALS_PORT: "5432"
     env_file:
       - path: ${LOCAL_AUTH_ENV_FILE:-./.env.docker.local}
         required: false
@@ -103,9 +105,32 @@ services:
       timeout: 5s
       retries: 3
       start_period: 45s
+    depends_on:
+      postgres-dev:
+        condition: service_healthy
     networks:
       - application
       - sap-egress
+
+  # Data lives in memory and is gone after a restart. No password: only containers on the internal network reach it.
+  postgres-dev:
+    profiles: [dev]
+    image: postgres:18
+    environment:
+      POSTGRES_USER: saps4hana
+      POSTGRES_DB: saps4hana
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U saps4hana -d saps4hana"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - application
 
   approuter:
     profiles: [qa, prod]

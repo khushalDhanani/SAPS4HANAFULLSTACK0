@@ -19,6 +19,24 @@ describe('srv/integration/s4hana/admin/SapAuthorizationReader', () => {
     lines.forEach((line) => expect(line.length).toBeLessThanOrEqual(72));
   });
 
+  test('full names survive SAP refusing sorted or skipped reads of the view USER_ADDR, also past one page', async () => {
+    const users = ['U1', 'U2', 'U3'];
+    const page = (rows, count, skips) => (count > 0 ? rows.slice(skips, skips + count) : rows);
+    const rfcClient = {
+      isAvailable: () => true,
+      readTable: jest.fn(async (table, _fields, _where, rowCount = 0, rowSkips = 0, getSorted = false) => {
+        if (table === 'USR02') return page(users.map((BNAME) => ({ BNAME, USTYP: 'A', UFLAG: '0' })), rowCount, rowSkips);
+        if (table !== 'USER_ADDR') return [];
+        if (getSorted) throw new Error('ORDER BY PRIMARY KEY');
+        if (rowSkips > 0) throw new Error('ROWSKIPS requires GET_SORTED');
+        return page(users.map((BNAME) => ({ BNAME, NAME_TEXTC: `Name ${BNAME}` })), rowCount, rowSkips);
+      })
+    };
+    const reader = new SapAuthorizationReader({ rfcClient, pageSize: 2, retryDelays: [0] });
+    const result = await reader.readAllUsersViaRfc();
+    expect(result.map((u) => u.fullName)).toEqual(['Name U1', 'Name U2', 'Name U3']);
+  });
+
   test('reads USR02 (non-hash columns), USER_ADDR, AGR_USERS (filtering EXCLUDE=X), AGR_AGRS composite roles, and AGR_1252 scopes via RFC', async () => {
     const readCalls = [];
     const rfcClient = {

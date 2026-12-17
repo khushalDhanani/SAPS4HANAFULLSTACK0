@@ -1,7 +1,6 @@
 const cds = require('@sap/cds');
 const QuarantineLabelAdapter = require('../../integration/s4hana/wm/QuarantineLabelAdapter');
 const { plantScope, plantContext } = require('../../auth/scope');
-const { addPageCheck } = require('./labelOutput');
 const { rejectWithSapError } = require('../../common/sapRequestError');
 
 /** Thin CAP binding; validation, plant authorization and the SAP calls live in QuarantineLabelAdapter. */
@@ -11,11 +10,10 @@ module.exports = class QuarantineLabelService extends cds.ApplicationService {
     this.on('generateLabels', async (req) => {
       try {
         // Plant authorization is server-side from the authenticated user (null = Admin, unrestricted)
-        const result = await adapter.generate({
+        return await adapter.generate({
           ...(req.data || {}),
           allowedPlants: plantScope(req.user)
         });
-        return addPageCheck(result);
       } catch (err) {
         return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Quarantine labels could not be generated' });
       }
