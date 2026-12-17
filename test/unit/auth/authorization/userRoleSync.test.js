@@ -604,4 +604,48 @@ describe('srv/authorization/userRoleSync', () => {
     });
     expect(revoked.revoked).toEqual(['PLANT:1120', 'WAREHOUSE:W01']);
   });
+
+  test('aborts full sync without marking users DELETED when SAP user count drops sharply (M5)', async () => {
+    resetSharedAuthorizationCache();
+    const cache = getSharedAuthorizationCache();
+    const tenUsers = Array.from({ length: 10 }, (_, i) => ({
+      username: `USER${i + 1}`,
+      fullName: `User ${i + 1}`,
+      email: `user${i + 1}@example.com`,
+      userType: 'A',
+      uflag: 0,
+      isLocked: false,
+      validFrom: '',
+      validTo: ''
+    }));
+    const rolesMap = new Map(tenUsers.map((u) => [u.username, [{ name: 'Z_DISP', description: 'Display' }]]));
+    const reader = {
+      isRfcAvailable: () => true,
+      readUserMasterDeltaViaRfc: async () => [],
+      readAllUsersViaRfc: async () => tenUsers,
+      readUserRolesViaRfc: async () => rolesMap,
+      readRoleCapabilitiesViaRfc: async () => new Map([['Z_DISP', { tcodes: ['ME23N'], services: [] }]]),
+      readRoleOrgScopesViaRfc: async () => new Map([['Z_DISP', { plants: ['1120'], warehouses: [], salesOrgs: [] }]])
+    };
+    const env = { APP_USER_ROLE_SOURCE: 'database', SAP_SYSTEM_ID: 'DS4', SAP_CLIENT: '220' };
+
+    const first = await syncAllSapUsersAndRoles({ db, reader, env, cache, mode: 'full', now: new Date('2026-12-17T10:00:00Z') });
+    expect(first.ok).toBe(true);
+
+    // Partial snapshot returns only 4 of 10 users (60% drop > 50% limit) -> must abort
+    const partialReader = {
+      ...reader,
+      readAllUsersViaRfc: async () => tenUsers.slice(0, 4),
+      readUserRolesViaRfc: async () => new Map(tenUsers.slice(0, 4).map((u) => [u.username, [{ name: 'Z_DISP', description: 'Display' }]]))
+    };
+    await expect(
+      syncAllSapUsersAndRoles({ db, reader: partialReader, env, cache, mode: 'full', now: new Date('2026-12-17T10:10:00Z') })
+    ).rejects.toMatchObject({ code: 'SHARP_USER_DROP_ABORTED' });
+
+    const dirRows = await db.run(cds.ql.SELECT.from('saps4hana.authorization.SapUserDirectory'));
+    expect(dirRows.filter((r) => r.existsInSap !== false)).toHaveLength(10);
+    expect(dirRows.filter((r) => r.directoryStatus === 'DELETED')).toHaveLength(0);
+    const state = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState'));
+    expect(state.lastStatus).toBe('aborted_sharp_drop');
+  });
 });

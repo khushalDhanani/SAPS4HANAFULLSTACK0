@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM M5 SAP user sync sharp-drop guard (`2026-12-17 10:28 IST`) — PASS:** Added `SHARP_USER_DROP_ABORTED` guard in `srv/authorization/userRoleSync.js` (aborts full sync before mutating `SapUserDirectory`/`UserRole` when user count drops by >50% from ≥10 existing SAP users, configurable via `SAP_SYNC_MAX_USER_DROP_RATIO` / `SAP_SYNC_MIN_DROP_BASELINE` / `SAP_SYNC_ALLOW_SHARP_DROP`), documented in `docs/decisions/ADR-0002-application-data-classes.md`, added test in `test/unit/auth/authorization/userRoleSync.test.js` (`15/15`), and marked `M5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 7 open / 5 closed`).
 - **EGM M12 `LTAP` filter warning (`2026-12-17 10:25 IST`) — PASS (unit/lint/secret-scan PASS; browser E2E not run):** `QuarantineLabelDataReader.js` now emits `LTAP_ROWS_FILTERED` in `Warnings` whenever `LTAP` rows are excluded for another warehouse (`LGNUM`) or unauthorized plant (`WERKS`); added `qlDataWarn_LTAP_ROWS_FILTERED` in both i18n bundles, documented the filter and warning in `docs/label/zquar-4x6-same-label.md`, updated `test/unit/wm/quarantineLabelAdapter.test.js`, and marked `M12` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 8 open / 4 closed`).
 - **EGM M6 `TransactionAttempt` retention (`2026-12-17 10:22 IST`) — PASS:** Restricted `purgeOlderThan` in `srv/common/transactionAttempt.js` to `status IN ('CONFIRMED', 'REJECTED')` so `PENDING` and `UNCERTAIN` rows are never purged automatically; replaced the non-existent reconciler comment and updated `docs/decisions/ADR-0002-application-data-classes.md` to name the repository owner's periodic SAP review; marked `M6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 9 open / 3 closed`). Validation: `transactionAttempt.test.js` (13/13) + `userRoleSync.test.js` (14/14), `npm run lint`, `npm run scan:secrets`, `git diff --check` PASS.
 - **EGM N4 / H5 (`2026-12-17 10:18 IST`) — `N4` closed, `H5` PARTIAL (`age` encrypted backups live on `sapserver`; off-server copy/RPO/RTO/alert/restore drill pending):** Updated [egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md](egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md) to close `N4` (reflecting today's `sapserver` update to `62121d15`, `.env` cleanup, healthy `backend`/`proxy`, and `age` backup setup) and record `H5` partial progress (`db-2026-12-17-1000.sqlite.age`, `config-2026-12-17-1000.tgz.age`, private key moved off-server). Mac-side `scp` restore drill hit `Permission denied` because `sudo backup.sh` created the `.age` files as `root:root` (`600`).
@@ -347,6 +348,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:28 IST — EGM M5: SAP user sync sharp-drop guard — PASS
+
+- **REQUEST / SCOPE:** Fix EGM Step 3 finding `M5` (stop full SAP user sync when user count drops sharply instead of only on 0 users). No SAP calls.
+- **CHANGED:**
+  - `srv/authorization/userRoleSync.js`: added `SHARP_USER_DROP_ABORTED` check in `syncAllSapUsersAndRoles` before mutating directory/role rows (`>50%` drop when `>=10` existing SAP users; `aborted_sharp_drop` status + audit reason).
+  - `docs/decisions/ADR-0002-application-data-classes.md`: documented the sharp-drop abort rule.
+  - `test/unit/auth/authorization/userRoleSync.test.js`: added `aborts full sync without marking users DELETED when SAP user count drops sharply (M5)` test.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `M5` as `fixed` (`Medium: 7 open / 5 closed`).
+- **TEST DECISION:** TEST ADDED — `test/unit/auth/authorization/userRoleSync.test.js`.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/auth/authorization/userRoleSync.test.js` (1/1 suite, 15/15 tests PASS), `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), `git diff --check` (clean).
 
 ### 2026-12-17 10:25 IST — EGM M12: `LTAP` cross-warehouse/plant filter warning & docs — PASS
 

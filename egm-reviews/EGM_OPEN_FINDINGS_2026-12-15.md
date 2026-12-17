@@ -15,7 +15,7 @@
 |---|---|---|---|
 | Critical | 0 | 0 | 0 |
 | High | 8 | 3 | 5 |
-| Medium | 12 | 8 | 4 |
+| Medium | 12 | 7 | 5 |
 | Low | 6 | 6 | 0 |
 | CI tests (T1) | 1 | 0 | 1 |
 | Unproven points (N1-N6) | 6 | 4 | 2 |
@@ -41,7 +41,7 @@
 | M2 | `ARCHITECTURE.md` §3, §4 | Supplier drawings stored in the database are not mentioned. **Reviewer (4)** | Backup size and privacy misjudged | Add them and link the ADR-0002 exception | open | |
 | M3 | ADR-0002, drawings | No total limit, in the same database that controls access. **Reviewer (2)** | A full disk stops writes to the access tables | Disk alert and a size at which the decision is reviewed | open | |
 | M4 | ADR-0002, class 3 | Old role and plant rows can keep access alive, not only block it. The HTTP fallback sync cannot see SAP locks (`lifecycleVerified: false`) but counts as successful. **Checked** in part | Removed access may continue | Widen the accepted risk; show the last lock-verified sync; alert on it | open | |
-| M5 | ADR-0002, user cleanup | Only an empty SAP user list stops the sync; a partial list is accepted. **Checked** | Many users could be locked out and their data cleared | Stop when the number of users drops sharply | open | |
+| M5 | ADR-0002, user cleanup | Only an empty SAP user list stops the sync; a partial list is accepted. **Checked** | Many users could be locked out and their data cleared | Stop when the number of users drops sharply (`SHARP_USER_DROP_ABORTED` aborts full sync when >50% drop with ≥10 existing SAP users, documented in `ADR-0002`, tested in `userRoleSync.test.js`) | fixed | current |
 | M6 | ADR-0002, write attempts | The reconciler named in `transactionAttempt.js` does not exist, and the one-year purge ignores the status. **Checked** | Unclear SAP documents are never followed up | Name an owner and a check; do not purge `PENDING` or `UNCERTAIN` (`purgeOlderThan` now filters `status IN ('CONFIRMED','REJECTED')`, `ADR-0002` names repository owner review, and `transactionAttempt.test.js` + `userRoleSync.test.js` verify `PENDING`/`UNCERTAIN` preservation) | fixed | current |
 | M7 | `ARCHITECTURE.md` §6.1 | "No fallback to a technical user" has exceptions: PM status texts, order types, notification-type check, admin diagnostics. **Reviewer (3)** | Misleads an auditor | List the exceptions | open | |
 | M8 | ADR-0005, safeguards | `APP_USER_ROLE_SOURCE=mapped` and `CAP_SCOPE_ROW_MODE=shadow` are not refused in production. **Checked** | One leftover setting weakens access control | Refuse them at startup in the self-hosted profile | fixed | `fd2483a0` |

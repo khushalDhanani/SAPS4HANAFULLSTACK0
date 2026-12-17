@@ -41,6 +41,9 @@ The app database is a permanent, required part of the application (user decision
     The row itself stays, with its principal id, user name and `DELETED` status, because it is what blocks the user:
     without a row, `isSapUserLifecycleBlocked` returns false and a user whose roles come from the IdP token would get
     access again (repository owner, 2026-12-11; this replaces the earlier rule of removing the row).
+    A full sync aborts without clearing or marking users `DELETED` when SAP returns 0 users (`EMPTY_SAP_SNAPSHOT_ABORTED`)
+    or when the user count drops sharply below the existing directory (`SHARP_USER_DROP_ABORTED`: >50% drop when ≥10
+    existing SAP users, configurable via `SAP_SYNC_MAX_USER_DROP_RATIO` / `SAP_SYNC_MIN_DROP_BASELINE`).
   - Authorization audit log (principal ids): rows older than 1 year are deleted at each successful full sync.
   - SAP write attempts (`TransactionAttempt`, user ids): finalized rows (`CONFIRMED` or `REJECTED`) not updated for 1 year are
     deleted after each successful full sync (repository owner, 2026-12-15; status filter added 2026-12-17). `PENDING` and

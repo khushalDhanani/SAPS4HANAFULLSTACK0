@@ -1322,6 +1322,24 @@ async function syncAllSapUsersAndRoles({
         runner.run(SELECT.from(`${NS}.UserRole`)),
         runner.run(SELECT.from(`${NS}.UserScope`))
       ]);
+
+      if (isFullSnapshot) {
+        const previousExistingCount = (allDirRows || []).filter((r) => r.existsInSap !== false).length;
+        const minBaseline = Math.max(1, Number(env.SAP_SYNC_MIN_DROP_BASELINE || 10));
+        const rawDropRatio = env.SAP_SYNC_MAX_USER_DROP_RATIO !== undefined ? Number(env.SAP_SYNC_MAX_USER_DROP_RATIO) : 0.5;
+        const maxDropRatio = Number.isFinite(rawDropRatio) ? Math.min(1, Math.max(0, rawDropRatio)) : 0.5;
+        if (
+          String(env.SAP_SYNC_ALLOW_SHARP_DROP || '').toLowerCase() !== 'true'
+          && previousExistingCount >= minBaseline
+          && users.length < previousExistingCount * (1 - maxDropRatio)
+        ) {
+          const dropErr = new Error(
+            `SAP full user snapshot dropped sharply (${users.length} vs ${previousExistingCount} existing); aborting sync to preserve existing authorizations (SHARP_USER_DROP_ABORTED)`
+          );
+          dropErr.code = 'SHARP_USER_DROP_ABORTED';
+          throw dropErr;
+        }
+      }
       const dirByPrincipal = new Map();
       for (const d of allDirRows || []) {
         const pid = normalizePrincipalId(d && d.principalId);
@@ -1651,7 +1669,9 @@ async function syncAllSapUsersAndRoles({
     const delayMs = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * Math.pow(2, Math.max(0, consecutiveFailures - 1)));
     const nextRetryAt = new Date(nowDate.getTime() + delayMs).toISOString();
     const safeError = String((err && err.message) || 'SAP synchronization failed').slice(0, 500);
-    const runStatus = err && err.code === 'EMPTY_SAP_SNAPSHOT_ABORTED' ? 'aborted_empty_snapshot' : 'failed';
+    const runStatus = err && err.code === 'EMPTY_SAP_SNAPSHOT_ABORTED'
+      ? 'aborted_empty_snapshot'
+      : (err && err.code === 'SHARP_USER_DROP_ABORTED' ? 'aborted_sharp_drop' : 'failed');
     const durationMs = Date.now() - startMs;
     await _runPrivileged(db, async (runner) => {
       await _writeSyncState(runner, db, {
@@ -1691,7 +1711,9 @@ async function syncAllSapUsersAndRoles({
         decision: 'DENY',
         legacyDecision: 'DENY',
         matched: false,
-        reason: runStatus === 'aborted_empty_snapshot' ? 'EMPTY_SAP_SNAPSHOT_ABORTED' : 'SAP_SYNC_FAILED',
+        reason: runStatus === 'aborted_empty_snapshot'
+          ? 'EMPTY_SAP_SNAPSHOT_ABORTED'
+          : (runStatus === 'aborted_sharp_drop' ? 'SHARP_USER_DROP_ABORTED' : 'SAP_SYNC_FAILED'),
         details: { consecutiveFailures, nextRetryAt, error: safeError }
       }, runner);
     });
