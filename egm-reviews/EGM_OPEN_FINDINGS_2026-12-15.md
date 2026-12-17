@@ -15,7 +15,7 @@
 |---|---|---|---|
 | Critical | 0 | 0 | 0 |
 | High | 8 | 3 | 5 |
-| Medium | 12 | 9 | 3 |
+| Medium | 12 | 8 | 4 |
 | Low | 6 | 6 | 0 |
 | CI tests (T1) | 1 | 0 | 1 |
 | Unproven points (N1-N6) | 6 | 4 | 2 |
@@ -48,7 +48,7 @@
 | M9 | `goods-receipt-database-cleanup-plan.md`, step 1 | The "read-only" `sqlite3` command can create an empty file and answer "no such table". **Checked** | A false all-clear | Use the `mode=ro` command from `docs/deployment/sapserver-update-checklist.md` after checking that the file exists | fixed | `fd2483a0` |
 | M10 | `goldfish_review_report.md` | Wrong finding IDs (docs 5-7), wrong counts (Doc 2, Doc 3), missing owners, open items missing from the closing list, stale line references. **Reviewer (3)** | Open work gets lost | Rebuild it around one open-items table | open | |
 | M11 | ADR-0002, ADR-0005, `AGENTS.md` | ADR-0002 relies on ADR-0008, which is still "Proposed"; `AGENTS.md` still requires BTP bindings for deployed systems. **Reviewer (4)** | People follow the wrong rule | Accept what is built; amend `AGENTS.md` | open | |
-| M12 | `zquar-4x6-same-label.md`, row selection | Transfer order rows of another warehouse or plant are dropped without a warning (`QuarantineLabelDataReader.js`). **Checked** | "n of total" can look complete when it is not | Show a warning; document the filter | open | |
+| M12 | `zquar-4x6-same-label.md`, row selection | Transfer order rows of another warehouse or plant are dropped without a warning (`QuarantineLabelDataReader.js`). **Checked** | "n of total" can look complete when it is not | Show a warning; document the filter (`LTAP_ROWS_FILTERED` emitted in `Warnings`, localized via `qlDataWarn_LTAP_ROWS_FILTERED`, documented in `zquar-4x6-same-label.md`, tested in `quarantineLabelAdapter.test.js`) | fixed | current |
 
 ## Low
 

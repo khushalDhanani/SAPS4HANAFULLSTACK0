@@ -253,6 +253,7 @@ describe('QuarantineLabelAdapter', () => {
             };
             const res = await run(tableFake(db));
             expect(res.Rows.map((r) => r.StorageUnit)).toEqual(['DEMO-SU-0001', 'DEMO-SU-0002', 'DEMO-SU-0003']);
+            expect(res.Warnings).toEqual(['LTAP_ROWS_FILTERED']);
         });
         it('falls back to empty PreparedBy when MKPF row is missing or USNAM is blank', async () => {
             const resNoMkpf = await run(tableFake({ ...DB, MKPF: [] }));

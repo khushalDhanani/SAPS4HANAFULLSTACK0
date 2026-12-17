@@ -89,6 +89,7 @@ async function readLabelRows(rfc, mblnr, mjahr, text, warnings = [], authorizedP
     ? new Set(authorizedPlants.map((p) => String(p || '').trim().toUpperCase()).filter(Boolean))
     : null;
   const ltap = new Map();
+  let ltapFiltered = false;
   for (const p of ltapKeys) {
     const items = await read('LTAP', ['LGNUM', 'WERKS', 'TANUM', 'TAPOS', 'MATNR', 'CHARG', 'VSOLM', 'MEINS', 'NLENR'], [
       `MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`,
@@ -96,11 +97,18 @@ async function readLabelRows(rfc, mblnr, mjahr, text, warnings = [], authorizedP
     items.forEach((i) => {
       const rowLgnum = String(i.LGNUM || '').trim().toUpperCase();
       const rowWerks = String(i.WERKS || '').trim().toUpperCase();
-      if (msegWarehouses.size > 0 && rowLgnum && !msegWarehouses.has(rowLgnum)) return;
-      if (allowedPlantSet && rowWerks && !allowedPlantSet.has(rowWerks)) return;
+      if (msegWarehouses.size > 0 && rowLgnum && !msegWarehouses.has(rowLgnum)) {
+        ltapFiltered = true;
+        return;
+      }
+      if (allowedPlantSet && rowWerks && !allowedPlantSet.has(rowWerks)) {
+        ltapFiltered = true;
+        return;
+      }
       ltap.set(key(i.LGNUM, i.TANUM, i.TAPOS), i);
     });
   }
+  if (ltapFiltered) warnings.push('LTAP_ROWS_FILTERED');
   const mch1 = [];
   for (const p of pairs) {
     mch1.push(...await read('MCH1', ['MATNR', 'CHARG', 'CUOBJ_BM', 'LICHA'], [`MATNR = ${quote(p.MATNR)}`, `AND CHARG = ${quote(p.CHARG)}`]));

@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM M12 `LTAP` filter warning (`2026-12-17 10:25 IST`) — PASS (unit/lint/secret-scan PASS; browser E2E not run):** `QuarantineLabelDataReader.js` now emits `LTAP_ROWS_FILTERED` in `Warnings` whenever `LTAP` rows are excluded for another warehouse (`LGNUM`) or unauthorized plant (`WERKS`); added `qlDataWarn_LTAP_ROWS_FILTERED` in both i18n bundles, documented the filter and warning in `docs/label/zquar-4x6-same-label.md`, updated `test/unit/wm/quarantineLabelAdapter.test.js`, and marked `M12` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 8 open / 4 closed`).
 - **EGM M6 `TransactionAttempt` retention (`2026-12-17 10:22 IST`) — PASS:** Restricted `purgeOlderThan` in `srv/common/transactionAttempt.js` to `status IN ('CONFIRMED', 'REJECTED')` so `PENDING` and `UNCERTAIN` rows are never purged automatically; replaced the non-existent reconciler comment and updated `docs/decisions/ADR-0002-application-data-classes.md` to name the repository owner's periodic SAP review; marked `M6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 9 open / 3 closed`). Validation: `transactionAttempt.test.js` (13/13) + `userRoleSync.test.js` (14/14), `npm run lint`, `npm run scan:secrets`, `git diff --check` PASS.
 - **EGM N4 / H5 (`2026-12-17 10:18 IST`) — `N4` closed, `H5` PARTIAL (`age` encrypted backups live on `sapserver`; off-server copy/RPO/RTO/alert/restore drill pending):** Updated [egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md](egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md) to close `N4` (reflecting today's `sapserver` update to `62121d15`, `.env` cleanup, healthy `backend`/`proxy`, and `age` backup setup) and record `H5` partial progress (`db-2026-12-17-1000.sqlite.age`, `config-2026-12-17-1000.tgz.age`, private key moved off-server). Mac-side `scp` restore drill hit `Permission denied` because `sudo backup.sh` created the `.age` files as `root:root` (`600`).
 - **EGM H4 / N1 Connection user `SAP_ALL` (`2026-12-17 10:15 IST`) — PARTIAL (`N1` verified; `ARCHITECTURE.md` risk + owner added; SAP Basis removal pending):** READ-ONLY `BAPI_USER_GET_DETAIL` on `sapserver` confirmed `S4_USERNAME` still holds `SAP_ALL` (`hasSapAll: true`, `hasSapNew: false`, 103 profiles, 1,007 roles, `ustyp: "A"`). Audited all `{ allowSystemCredentials: true }` paths in `srv/` (including `SapAuthorizationReader.js`, `MaintenanceOrderAdapter.js` `TJ02T`/`TJ30T`/`T399X`, and `health.js`), added the risk + owner (`SAP Basis + Repository Owner`) to `docs/architecture/ARCHITECTURE.md` §7, updated `docs/audits/f24-connection-user-minimum-role-2026-12-08.md`, closed `N1` and updated `H4` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`open` pending SAP Basis removal). Validation: `npm run lint`, `npm run scan:secrets`, `dockerConfig.test.js` (28/28), `git diff --check` PASS.
@@ -346,6 +347,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:25 IST — EGM M12: `LTAP` cross-warehouse/plant filter warning & docs — PASS
+
+- **REQUEST / SCOPE:** Fix EGM Step 3 finding `M12` (warn when `LTAP` rows are dropped for another warehouse or plant, and document the filter). No SAP calls.
+- **CHANGED:**
+  - `srv/integration/s4hana/wm/QuarantineLabelDataReader.js`: emit `LTAP_ROWS_FILTERED` in `warnings` when `LTAP` rows are excluded by `msegWarehouses` (`LGNUM`) or `allowedPlantSet` (`WERKS`).
+  - `app/fiori-app/webapp/i18n/i18n.properties` & `i18n_en.properties`: added `qlDataWarn_LTAP_ROWS_FILTERED`.
+  - `docs/label/zquar-4x6-same-label.md`: documented the `LTAP` warehouse/plant filter and `LTAP_ROWS_FILTERED` warning.
+  - `test/unit/wm/quarantineLabelAdapter.test.js`: asserted `Warnings` equals `['LTAP_ROWS_FILTERED']` when foreign-warehouse/plant `LTAP` rows are excluded.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `M12` as `fixed` (`Medium: 8 open / 4 closed`).
+- **TEST DECISION:** TEST UPDATED — `test/unit/wm/quarantineLabelAdapter.test.js`.
+- **EXECUTED:** `TZ=UTC npx jest test/unit/wm/quarantineLabelAdapter.test.js test/unit/wm/quarantineLabelsController.test.js` (2/2 suites PASS), `npm run lint` (0 errors), `npm --prefix app/fiori-app run lint` (0 findings), `npm run scan:secrets` (0 secrets), `git diff --check` (clean).
 
 ### 2026-12-17 10:22 IST — EGM M6: `TransactionAttempt` retention status filter & owner check — PASS
 

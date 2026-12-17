@@ -131,3 +131,4 @@ Fixed values (storage types, characteristic numbers) are named constants in the 
   - `DATE_FROM` equals `ATFLV` in all 353 retest and 11,177 expiry rows; expiry equals `MCH1-VFDAT` for 11,165 batches and differs for 1; 11 rows had no batch in the read.
 - **Not verified:** what characteristics 818/828 mean.
 - **Failed reads:** if MKPF or QALS cannot be read, the label is still drawn and the screen names the document and the affected fields. Printing from the list asks first.
+- **Warehouse and plant filter (`LTAP`):** `QuarantineLabelDataReader` drops `LTAP` rows whose `LGNUM` does not match `MSEG.LGNUM` (when present) or whose `WERKS` is outside the caller's authorized plants. When any row is dropped, `Warnings` includes `LTAP_ROWS_FILTERED` so the screen warns the user before printing that `"n OF total"` excludes out-of-scope rows.
