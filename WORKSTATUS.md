@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Faster CI pipeline (`2026-12-17 17:56 IST`) — PARTIAL (passes locally; not yet run on GitHub), uncommitted:** Jest with coverage runs on 4 workers, the browser E2E and Docker image gates start together with `ci`, the duplicate a11y and monitoring steps are gone, and the wrong filename case that failed CI run `50049851842` is fixed. Deploy still waits for all three gates. Expected about 6.5 min instead of 15.5 (estimate).
+- **Faster CI pipeline (`2026-12-17 18:03 IST`) — PASS on GitHub (branch and PR runs; `main` with deploy not yet run), committed as `03b53e84`:** PR run 13m 27s → 4m 06s, push run 11m 30s → 5m 08s, all three gates green. Jest runs on 4 workers, the gates start together, the duplicate a11y and monitoring steps are gone, and the filename case fix passes on Linux. Deploy still waits for all three gates.
 - **One database query at a time per connection (`2026-12-17 17:38 IST`) — PASS locally, uncommitted:** `srv/common/PostgresService.js` queues parallel queries itself, which ends the `pg` `client.query()` deprecation traced earlier today. Unit `312/312`, integration `38/38`, PostgreSQL `4/4`, SAP-free E2E `8/8` suites; no `pg` warning in their logs. `pg@9` itself is not tested.
 - **PostgreSQL suite (`2026-12-17 17:27 IST`) — PASS:** `npx jest test/postgres --runInBand` → `3/3` suites, `24/24` tests, on a throwaway PostgreSQL 18 container. No real database was used.
 - **SAP-free browser E2E (`2026-12-17 17:26 IST`) — PASS:** `npm run test:e2e:sap-free` → `8/8` suites, no skipped steps. The MM/SD/LE/WM/PM screen suites and the other SAP-connected suites were not run.
@@ -391,6 +391,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 18:03 IST — Faster CI pipeline: GitHub result — PASS (`main` run pending)
+
+- **REQUEST / REASON:** owner: "CI is green, compare the time and update WORKSTATUS.md". Closes the GitHub check left open in the 17:56 entry below. `WORKSTATUS.md` only; no code changed.
+- **RESULT (`03b53e84`, against `6c2c8538`, the last green commit on this branch before it):**
+
+  | Run | Before | After |
+  | --- | --- | --- |
+  | Pull request | 13m 27s (`50043964760`) | 4m 06s (`50052698194`) |
+  | Push | 11m 30s (`50043957044`) | 5m 08s (`50052690089`) |
+  | Jest step, push run | 374 s | 195 s (153 s in the PR run) |
+
+- **VERIFIED:** both runs green; `356/356` Jest suites, `4,591` passed, `14` skipped in each; coverage limits met; `lockMonitorModules.test.js` passes on Linux. No SAP call made.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only.
+- **NOT VERIFIED:** a `main` run with deploy (was 15m 26s; about 6 min expected, estimate); stability beyond these two runs.
+- **NEXT STEP:** update `v1-RoleRightFix` from `development` (PR 30 is behind), then merge and time the next `main` run.
 
 ### 2026-12-17 17:56 IST — Faster CI pipeline — PARTIAL (GitHub run pending)
 
