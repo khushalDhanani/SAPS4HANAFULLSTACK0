@@ -78,7 +78,14 @@ if [ -n "$SERVER_NAME_VAL" ]; then
   if ! docker compose -f docker-compose.yml --profile tls up -d --force-recreate --no-deps proxy; then
     rollback
   fi
-  HTTPS_STATUS="$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$SERVER_NAME_VAL:443:127.0.0.1" "https://$SERVER_NAME_VAL/health" || echo '000')"
+  HTTPS_STATUS="000"
+  for _ in $(seq 1 15); do
+    HTTPS_STATUS="$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$SERVER_NAME_VAL:443:127.0.0.1" "https://$SERVER_NAME_VAL/health" || true)"
+    if [ "$HTTPS_STATUS" = "404" ]; then
+      break
+    fi
+    sleep 1
+  done
   if [ "$HTTPS_STATUS" != "404" ]; then
     echo "ERROR: expected HTTPS /health status 404, got $HTTPS_STATUS" >&2
     rollback
