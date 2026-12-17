@@ -141,3 +141,84 @@ describe('Admin lock monitor helpers (LockNotifierStatus & LockAppContext)', () 
         await expect(ctxMod.notifyAppLock({ username: 'U1', actor: 'ADM' })).resolves.toBe('queued');
     });
 });
+
+describe('LockNotificationSender', () => {
+    let mockStore;
+    let mockMailer;
+    let mockAudit;
+    let senderMod;
+
+    beforeEach(() => {
+        jest.resetModules();
+        mockStore = {
+            generateWorkerId: jest.fn(() => 'worker-1'),
+            claimPendingEvents: jest.fn(async () => []),
+            completeEvents: jest.fn(async () => {}),
+            saveMonitor: jest.fn(async () => {}),
+            releaseOrFailEvents: jest.fn(async () => {})
+        };
+        mockMailer = { sendMail: jest.fn(async () => ({ messageId: 'm-1' })) };
+        mockAudit = jest.fn();
+
+        jest.doMock('../../../srv/admin/lockEventStore', () => mockStore);
+        jest.doMock('../../../srv/common/mailer', () => mockMailer);
+        jest.doMock('../../../srv/admin/audit', () => ({ audit: mockAudit }));
+        jest.doMock('../../../srv/admin/LockNotifierConfig', () => ({
+            DEFAULT_LEASE_MS: 60000,
+            DEFAULT_MAX_ATTEMPTS: 5,
+            defaultRetryDelays: () => [0],
+            recipients: () => ['sec@example.com'],
+            maxPerEmail: () => 20
+        }));
+
+        senderMod = require('../../../srv/admin/LockNotificationSender');
+    });
+
+    afterEach(() => {
+        jest.dontMock('../../../srv/admin/lockEventStore');
+        jest.dontMock('../../../srv/common/mailer');
+        jest.dontMock('../../../srv/admin/audit');
+        jest.dontMock('../../../srv/admin/LockNotifierConfig');
+    });
+
+    test('errorCode extracts responseCode/code/message and falls back safely', () => {
+        expect(senderMod.errorCode({ responseCode: 550 })).toBe('550');
+        expect(senderMod.errorCode({ code: 'ECONNREFUSED' })).toBe('ECONNREFUSED');
+        expect(senderMod.errorCode(new Error('timeout'))).toBe('timeout');
+        expect(senderMod.errorCode(null)).toBe('send-failed');
+    });
+
+    test('sendPending handles none, sent, sent-unrecorded, and retry-exhausted queued paths', async () => {
+        await expect(senderMod.sendPending()).resolves.toBe('none');
+
+        const events = [
+            { username: 'U1', source: 'app', lockedBy: 'ADM', reason: 'test', attempts: 0, failureAudited: false },
+            { username: 'U2', source: 'sap', lockedBy: 'SYS', attempts: 1, failureAudited: true }
+        ];
+
+        // 1. Sent cleanly
+        mockStore.claimPendingEvents.mockResolvedValueOnce(events);
+        await expect(senderMod.sendPending({ workerId: 'w1', retryDelays: [] })).resolves.toBe('sent');
+        expect(mockAudit).toHaveBeenCalledTimes(2);
+        expect(mockStore.completeEvents).toHaveBeenCalledTimes(1);
+        expect(mockStore.saveMonitor).toHaveBeenCalledTimes(1);
+
+        // 2. Sent but DB record fails -> sent-unrecorded (no resend)
+        mockStore.claimPendingEvents.mockResolvedValueOnce(events);
+        mockStore.completeEvents.mockRejectedValueOnce(new Error('DB write lost'));
+        await expect(senderMod.sendPending({ retryDelays: [] })).resolves.toBe('sent-unrecorded');
+        expect(mockMailer.sendMail).toHaveBeenCalledTimes(2);
+
+        // 3. All attempts fail (with 1ms retry delay) -> audits un-audited failure once & releases
+        mockAudit.mockClear();
+        mockStore.claimPendingEvents.mockResolvedValueOnce(events);
+        mockMailer.sendMail.mockRejectedValue(Object.assign(new Error('SMTP down'), { code: 'ETIMEDOUT' }));
+        await expect(senderMod.sendPending({ retryDelays: [1] })).resolves.toBe('queued');
+        expect(mockAudit).toHaveBeenCalledTimes(1);
+        expect(mockAudit).toHaveBeenCalledWith(expect.objectContaining({ target: 'U1', result: 'notification failed' }));
+        expect(mockStore.releaseOrFailEvents).toHaveBeenCalledWith(events, expect.objectContaining({
+            failureAudited: true,
+            lastError: 'ETIMEDOUT'
+        }));
+    });
+});
