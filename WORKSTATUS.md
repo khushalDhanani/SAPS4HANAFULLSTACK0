@@ -17,6 +17,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **One database query at a time per connection (`2026-12-17 17:38 IST`) — PASS locally, uncommitted:** `srv/common/PostgresService.js` queues parallel queries itself, which ends the `pg` `client.query()` deprecation traced earlier today. Unit `312/312`, integration `38/38`, PostgreSQL `4/4`, SAP-free E2E `8/8` suites; no `pg` warning in their logs. `pg@9` itself is not tested.
+- **PostgreSQL suite (`2026-12-17 17:27 IST`) — PASS:** `npx jest test/postgres --runInBand` → `3/3` suites, `24/24` tests, on a throwaway PostgreSQL 18 container. No real database was used.
+- **SAP-free browser E2E (`2026-12-17 17:26 IST`) — PASS:** `npm run test:e2e:sap-free` → `8/8` suites, no skipped steps. The MM/SD/LE/WM/PM screen suites and the other SAP-connected suites were not run.
+- **Full integration suite (`2026-12-17 17:23 IST`) — PASS:** `npm run test:integration` → `38/38` suites, `455/455` tests, `0` skipped. SAP is mocked; `test/postgres`, E2E and live SAP were not run.
+- **Full unit suite with the `repoHygiene` guard (`2026-12-17 17:21 IST`) — PASS:** `npm run test:unit` → `312/312` suites, `4,099` passed, `13` skipped, `0` failed. Unit tests only; integration, PostgreSQL, E2E and live SAP were not run.
 - **Whole-boundary & zero-miss standard (`AGENTS.md` §5 + `repoHygiene.test.js`, `2026-12-17 17:40 IST`) — PASS:** Analyzed root causes of piecemeal one-by-one fixes and missed checks; added Section 5 (`Whole-boundary & zero-miss standard`: sibling sweep, per-module test/coverage parity, same-diff doc/i18n/dead-code cleanup, full local pre-report gate) to `AGENTS.md` and enforced mechanical guards in `test/unit/tools/repoHygiene.test.js` (reserved root-file allowlist, `<=500`-line unit test cap, and `srv/**/service.js` test parity). `repoHygiene.test.js` (`3/3`), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
 - **`srv/common/health.js` unit test coverage (`2026-12-17 17:35 IST`) — PASS:** Added `test/unit/common/healthHelpers.test.js` covering `hasAdminRole`, `extractUser`, and `handleDiagnostics` (`401`/`403`/`200`/`502`/`500`, `includeServices`, `scope=user` vs default `allowSystemCredentials`). Raised `srv/common/health.js` unit coverage from `49.53%` stmts / `39.31%` branch / `47.87%` lines to `65.42%` stmts / `59.82%` branch / `67.02%` lines (`healthHelpers.test.js` + `healthSapSync.test.js` `2/2` suites, `11/11` tests; `npm run lint` and `git diff --check` PASS).
 - **Admin `LockNotificationSender` unit test coverage (`2026-12-17 17:30 IST`) — PASS:** Extended `test/unit/admin/lockMonitorModules.test.js` with `LockNotificationSender` tests (`errorCode`, `sendPending` for `none`, `sent`, `sent-unrecorded`, and retry-exhausted `queued` with `auditLocks` + `releaseOrFailEvents`). Raised `srv/admin/LockNotificationSender.js` from `20.83%` stmts / `24.39%` lines to `95.83%` stmts / `95.12%` lines (`5/5` tests, `npm run lint`, and `git diff --check` PASS).
@@ -385,6 +390,61 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 17:38 IST — One database query at a time per connection — PASS (local)
+
+- **REQUEST / REASON:** owner's "Go ahead" on the plan to resolve the `pg` `client.query()` deprecation. Supersedes the "no change needed now" conclusion and next step of the trace entry below.
+- **CHANGE:** `srv/common/PostgresService.js`: new `oneQueryAtATime(dbc)`, applied to each connection the pool creates. The next query is sent on `pg`'s `drain`; when the connection ends, waiting queries are passed to `pg`, which rejects them. Covers CAP's parallel queries and ours; no caller changed, no dependency added.
+- **TEST DECISION:** TEST ADDED — `test/postgres/queryQueue.test.js` (3 tests): no overlap and correct results; a failing query does not block the next; waiting queries fail when the connection is lost and the app recovers.
+- **EXECUTED:** with the queue removed 2 of the 3 new tests fail, with the connection-loss handling removed the third fails (file restored after each). `npx jest test/unit` → `312/312` suites, `4,099` passed, `13` skipped; `test/integration` → `38/38`, `455` passed; `test/postgres` → `4/4`, `27` passed; `npm run test:e2e:sap-free` → `8/8`; `npm run lint`, `npm run scan:secrets`, `git diff --check` PASS. The `pg` warning is absent from all four logs. No SAP call made.
+- **NOT VERIFIED:** `pg@9`; behavior under production load; SAP-connected E2E; CI result.
+- **NEXT STEP:** review and commit, then confirm CI.
+
+### 2026-12-17 17:30 IST — Trace of the `pg` `client.query()` deprecation — PASS (investigation only)
+
+- **CHANGE:** None to code, tests or dependencies.
+- **CAUSE (CONFIRMED):** `pg` warns when another query is already waiting on the same connection (`node_modules/pg/lib/client.js`, `_queryQueue.length > 0`). `pg` 8 queues such queries and runs them one after another.
+- **SOURCES IN CAP (CONFIRMED by stack):** `@cap-js/postgres` `PostgresService.set()` / `_checkCollation()` (overlap on first use of a connection) and the schema deploy's parallel statements (`SQLService.onPlainSQL`).
+- **SOURCES IN THIS REPO (INFERRED: matched by SQL and test, the stack stops inside CAP):** `srv/authorization/userRoleSync.js:1315` (4 parallel reads). Same pattern by reading, with 3 or more reads: `srv/authorization/role-rights/rightsManagement.js:250`, `roleManagement.js:261`.
+- **EXECUTED:** `test/postgres` files with `NODE_OPTIONS=--trace-deprecation`; unit, integration and PostgreSQL suites together with a temporary recording hook kept outside the repo → `353/353` suites, `4,578` passed, `13` skipped. `npm ls pg`. No SAP call made.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — no behavior changed.
+- **NEXT STEP:** none now. When `@cap-js/postgres` moves to `pg@9`, make the parallel reads above sequential and rerun the three suites.
+
+### 2026-12-17 17:27 IST — PostgreSQL suite run — PASS
+
+- **CHANGE:** None to code or tests; this entry records a validation run on `3411c258`.
+- **EXECUTED:** `npx jest test/postgres --runInBand` → `3/3` suites, `24/24` tests (exit `0`, 21 s): concurrency, connection loss, database deployment. Throwaway `postgres:18` container; no SAP call made.
+- **LOG OUTPUT:** `PostgreSQL connection lost` warnings (`57P01`, `Connection terminated unexpectedly`) from `srv/common/PostgresService.js:20` during the run; no test failed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the PostgreSQL suite.
+- **NOT VERIFIED:** migration or restore with a production backup; SAP-connected E2E; CI result.
+- **NEXT STEP:** trace the `pg` `client.query()` deprecation seen in the unit and integration runs.
+
+### 2026-12-17 17:26 IST — SAP-free browser E2E run — PASS
+
+- **CHANGE:** None to code or tests; this entry records a validation run on `3411c258`.
+- **EXECUTED:** `npm run test:e2e:sap-free` → `8/8` suites, no skipped steps (exit `0`): Negative UI paths, Administration menu, Roles & Rights admin UI, Purchase Orders Ask AI panel, Write authorization, Role matrix, Quarantine labels (mocked), MIB labels (mocked). The runner used its own isolated server and checked that SAP was unreachable from it.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the SAP-free E2E suites.
+- **NOT VERIFIED:** suites outside the SAP-free set (Shell/MM/SD/LE/WM/PM screens, plant isolation, submit/action failures, accessibility, performance), SAP round trips, `test/postgres`, CI result.
+- **NEXT STEP:** run `npx jest test/postgres --runInBand`.
+
+### 2026-12-17 17:23 IST — Full integration suite run — PASS
+
+- **CHANGE:** None to code or tests; this entry records a validation run on `3411c258`.
+- **EXECUTED:** `npm run test:integration -- --verbose=false` → `38/38` suites, `455/455` tests, `0` skipped (exit `0`, 108 s), on a throwaway PostgreSQL server. SAP credentials are stripped and `node-rfc` is mocked by the test setup; no SAP call made.
+- **WARNING (not fixed, outside this request):** the same `pg` `client.query()` deprecation as in the unit run.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the full integration suite.
+- **NOT VERIFIED:** `test/postgres`, E2E and live SAP suites; CI result.
+- **NEXT STEP:** run `npm run test:e2e:sap-free`.
+
+### 2026-12-17 17:21 IST — Full unit suite run with the `repoHygiene` guard — PASS
+
+- **CHANGE:** None to code or tests; this entry records a validation run on `3411c258`.
+- **EXECUTED:** `npm run test:unit -- --verbose=false` → `312/312` suites, `4,099` passed, `13` skipped, `0` failed (exit `0`). `npx jest test/unit/tools/repoHygiene.test.js` → `3/3` PASS. No SAP call made.
+- **WARNINGS (not fixed, outside this request):** `pg` deprecation: `client.query()` called while the client is already executing a query (removed in `pg@9.0`); `MaxListenersExceededWarning`: 11 `shutdown` listeners on `cds`; Node `localStorage` experimental warning.
+- **TIMESTAMP NOTE:** this entry uses the system clock; some earlier Current Status items dated today carry later times (up to `17:40 IST`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the full unit suite.
+- **NOT VERIFIED:** integration, PostgreSQL, E2E and live SAP suites; CI result.
+- **NEXT STEP:** run `npm run test:integration`.
 
 ### 2026-12-17 14:43 IST — Automated CI/CD deployment pipeline (`development` → `main` → `sapserver`) — PARTIAL
 
