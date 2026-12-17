@@ -43,7 +43,7 @@ D-R2 is the only finding that affects live behaviour. Its root cause is in the w
 
 **Verified:**
 - **The only gate is TFDIR.** `QuarantineLabelAdapter.js:29-47` allows the call once `FMODE === 'R'` and caches the result. `generate()` (`:103-114`) then calls `Z_MM_QUAR_LABEL_PDF` with no other switch.
-- **The wrapper is active, but the render is not proven.** Archive `:150` records it active in 220 with the render NOT PROVEN, and says a proof run needs a separate written go. Archive `:5240` says the call was not exercised from the app for that reason, yet no code gate was added.
+- **The wrapper is active, but the render is not proven.** Archive `:150` records it active in `<SAP_CLIENT>` with the render NOT PROVEN, and says a proof run needs a separate written go. Archive `:5240` says the call was not exercised from the app for that reason, yet no code gate was added.
 - **No later entry records a proof render, a TSP01/SP01 check or a go for Preview.** The live confirmations on 2026-10-27 (archive `:134,136`) all used the browser `labelRows` path.
 - **Preview is reachable two ways:** the `qlPreview` button, and **Enter in any of the three inputs** (`view.xml:20,24,28` → `PreviewManager.js:94`). Hiding the button alone is not enough.
 - **Who has access:** `wmLabels` is held by WarehouseClerk and WarehouseManager (`srv/auth/permissions.json:33`).

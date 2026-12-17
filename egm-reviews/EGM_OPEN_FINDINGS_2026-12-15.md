@@ -15,8 +15,8 @@
 |---|---|---|---|
 | Critical | 0 | 0 | 0 |
 | High | 8 | 3 | 5 |
-| Medium | 12 | 4 | 8 |
-| Low | 6 | 4 | 2 |
+| Medium | 12 | 3 | 9 |
+| Low | 6 | 2 | 4 |
 | CI tests (T1) | 1 | 0 | 1 |
 | Unproven points (N1-N6) | 6 | 4 | 2 |
 
@@ -46,7 +46,7 @@
 | M7 | `ARCHITECTURE.md` §6.1 | "No fallback to a technical user" has exceptions: PM status texts, order types, notification-type check, admin diagnostics. **Reviewer (3)** | Misleads an auditor | List the exceptions (listed in `ARCHITECTURE.md` §6.1: `TJ02T`/`TJ30T`, `T399X`, `TQ80`/`AUTHORITY_CHECK`, and `srv/common/health.js` diagnostics) | fixed | current |
 | M8 | ADR-0005, safeguards | `APP_USER_ROLE_SOURCE=mapped` and `CAP_SCOPE_ROW_MODE=shadow` are not refused in production. **Checked** | One leftover setting weakens access control | Refuse them at startup in the self-hosted profile | fixed | `fd2483a0` |
 | M9 | `goods-receipt-database-cleanup-plan.md`, step 1 | The "read-only" `sqlite3` command can create an empty file and answer "no such table". **Checked** | A false all-clear | Use the `mode=ro` command from `docs/deployment/sapserver-update-checklist.md` after checking that the file exists | fixed | `fd2483a0` |
-| M10 | `goldfish_review_report.md` | Wrong finding IDs (docs 5-7), wrong counts (Doc 2, Doc 3), missing owners, open items missing from the closing list, stale line references. **Reviewer (3)** | Open work gets lost | Rebuild it around one open-items table | open | |
+| M10 | `goldfish_review_report.md` | Wrong finding IDs (docs 5-7), wrong counts (Doc 2, Doc 3), missing owners, open items missing from the closing list, stale line references. **Reviewer (3)** | Open work gets lost | Rebuild it around one open-items table (counts, `Doc 3 #9`, stale line ref `:145`, and link to `EGM_OPEN_FINDINGS_2026-12-15.md` as the single open-items table updated) | fixed | current |
 | M11 | ADR-0002, ADR-0005, `AGENTS.md` | ADR-0002 relies on ADR-0008, which is still "Proposed"; `AGENTS.md` still requires BTP bindings for deployed systems. **Reviewer (4)** | People follow the wrong rule | Accept what is built; amend `AGENTS.md` | open | |
 | M12 | `zquar-4x6-same-label.md`, row selection | Transfer order rows of another warehouse or plant are dropped without a warning (`QuarantineLabelDataReader.js`). **Checked** | "n of total" can look complete when it is not | Show a warning; document the filter (`LTAP_ROWS_FILTERED` emitted in `Warnings`, localized via `qlDataWarn_LTAP_ROWS_FILTERED`, documented in `zquar-4x6-same-label.md`, tested in `quarantineLabelAdapter.test.js`) | fixed | current |
 
@@ -57,8 +57,8 @@
 | L1 | ADR-0005, line 27 | Says `LOCAL_AUTH_SECRET` is required; it is optional. **Checked** | Needless troubleshooting | "Optional; strength-checked when set" (updated in `ADR-0005-self-hosted-production-btp-frozen.md` line 27) | fixed | current |
 | L2 | `ARCHITECTURE.md` §4; ADR-0002 | Says sign-in works without the database, but sign-in reads it. **Checked**, not run | Wrong assumption in an outage | Test, then correct (corrected in `ARCHITECTURE.md` §4 and `ADR-0002`: `AuthService` is exempt from `capEnforcer` pre-check, though `srv/auth-service.js` reads `SapUserDirectory` and `UserRole`) | fixed | current |
 | L3 | `ARCHITECTURE.md` §7 | No decision on which SAP data may go to an AI provider. **Reviewer (1)** | A setting decides data protection | Owner decision | open | |
-| L4 | Stage reports in `egm-reviews/` | A client number and some document numbers remain after redaction. **Reviewer (1)** | Unsafe to share as "clean" | Redact them | open | |
-| L5 | `goldfish_review_report.md`, LTAP row | Shows the missing year filter as open; the owner decided to leave it, as in the SAP report. **Reviewer (3)** | Someone may "fix" it | Mark as accepted risk | open | |
+| L4 | Stage reports in `egm-reviews/` | A client number and some document numbers remain after redaction. **Reviewer (1)** | Unsafe to share as "clean" | Redact them (redacted `<SAP_CLIENT>` in `zquaran-fiori-implementation-plan/intermediate_zoom_out_report.md` and sample order/partner/material/ZIN numbers in `sap-inquiry-service-extension-spec/implementation_readiness_report.md`) | fixed | current |
+| L5 | `goldfish_review_report.md`, LTAP row | Shows the missing year filter as open; the owner decided to leave it, as in the SAP report. **Reviewer (3)** | Someone may "fix" it | Mark as accepted risk (marked `accepted risk (year parity)` in `goldfish_review_report.md` lines 31 & 58) | fixed | current |
 | L6 | Old plans and stage reports | Finished or superseded plans still look active. **Reviewer (1)** | Extra reading, confusion | Archive them; this file stays | open | |
 
 ## CI tests

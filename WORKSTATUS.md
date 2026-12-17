@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM Step 4 cleanup (`M10`, `L4`, `L5`, `2026-12-17 10:40 IST`) — PASS:** Redacted remaining SAP client (`<SAP_CLIENT>`) and sample doc/partner/material numbers in `egm-reviews/` (`L4`), marked `LTAP` year parity as `accepted risk` (`L5`), and updated `egm-reviews/goldfish_review_report.md` counts, `Doc 3 #9` (`b4d0c87d`), `:145` line ref, and consolidated tracker link (`M10`); marked `M10`, `L4`, `L5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 3 open / 9 closed`, `Low: 2 open / 4 closed`).
 - **EGM Step 4 docs (`M2`, `M7`, `L1`, `L2`, `2026-12-17 10:36 IST`) — PASS:** Documented `SupplierDrawing` (+ all 5 `TransactionAttempt`/`NotificationAudit` create flows) in `docs/architecture/ARCHITECTURE.md` §3–4 (`M2`), listed `allowSystemCredentials: true` exceptions (`TJ02T`/`TJ30T`, `T399X`, `TQ80`/`AUTHORITY_CHECK`, `health.js`) in §6.1 (`M7`), clarified `LOCAL_AUTH_SECRET` is optional in `ADR-0005` (`L1`), and corrected `ARCHITECTURE.md` §4 + `ADR-0002` to state `srv/auth-service.js` reads `SapUserDirectory` and `UserRole` (`L2`). Marked `M2`, `M7`, `L1`, `L2` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 4 open / 8 closed`, `Low: 4 open / 2 closed`).
 - **EGM M4 Class-3 stale access & lock-verified sync alert (`2026-12-17 10:32 IST`) — PASS:** Widened `docs/decisions/ADR-0002-application-data-classes.md` ("Class 3 can be out of date") to include stale `UserRole`/`UserScope` rows and HTTP fallback sync limits; added `lastLockVerifiedAt` to `SapSyncState` (`db/auth/authorization-schema.cds` + `sqliteSchemaBootstrap.js`), preserved it without advancing on HTTP fallback (`srv/authorization/userRoleSync.js`, logging warning + `LIFECYCLE_UNVERIFIED`), and updated `checkSapSync` in `srv/common/health.js` to return `LOCKS_UNVERIFIED` when HTTP fallback runs without a fresh lock-verified RFC sync; marked `M4` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 6 open / 6 closed`).
 - **EGM M5 SAP user sync sharp-drop guard (`2026-12-17 10:28 IST`) — PASS:** Added `SHARP_USER_DROP_ABORTED` guard in `srv/authorization/userRoleSync.js` (aborts full sync before mutating `SapUserDirectory`/`UserRole` when user count drops by >50% from ≥10 existing SAP users, configurable via `SAP_SYNC_MAX_USER_DROP_RATIO` / `SAP_SYNC_MIN_DROP_BASELINE` / `SAP_SYNC_ALLOW_SHARP_DROP`), documented in `docs/decisions/ADR-0002-application-data-classes.md`, added test in `test/unit/auth/authorization/userRoleSync.test.js` (`15/15`), and marked `M5` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 7 open / 5 closed`).
@@ -350,6 +351,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 10:40 IST — EGM Step 4 cleanup (`M10`, `L4`, `L5`) — PASS
+
+- **REQUEST / SCOPE:** Fix EGM Step 4 findings `M10`, `L4`, and `L5`. Docs-only, no SAP calls.
+- **CHANGED:**
+  - `egm-reviews/zquaran-fiori-implementation-plan/intermediate_zoom_out_report.md` & `egm-reviews/sap-inquiry-service-extension-spec/implementation_readiness_report.md`: redacted remaining SAP client and sample order/partner/material/ZIN numbers (`L4`).
+  - `egm-reviews/goldfish_review_report.md`: marked `LTAP` year parity `accepted risk` (`L5`), fixed counts, updated `Doc 3 #9` (`b4d0c87d`) and line ref `:145`, and linked `EGM_OPEN_FINDINGS_2026-12-15.md` as the consolidated open-items table (`M10`).
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: marked `M10`, `L4`, `L5` as `fixed` (`Medium: 3 open / 9 closed`, `Low: 2 open / 4 closed`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js` (docs-only change).
+- **EXECUTED:** `npm run lint` (0 errors), `npm run scan:secrets` (0 secrets), `git diff --check` (clean).
 
 ### 2026-12-17 10:36 IST — EGM Step 4 docs (`M2`, `M7`, `L1`, `L2`) — PASS
 

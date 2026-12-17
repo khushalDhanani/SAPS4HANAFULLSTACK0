@@ -1,4 +1,4 @@
-Status: closed with open items / accepted risks
+Status: closed with open items / accepted risks (consolidated open-items tracker: [EGM_OPEN_FINDINGS_2026-12-15.md](EGM_OPEN_FINDINGS_2026-12-15.md))
 
 # Goldfish Annotated Review Report
 
@@ -28,7 +28,7 @@ Code defects reported for docs 5–7, status on 2026-12-15 (the stage reports ke
 | `Z2` | `AUSP-DATE_FROM` may not be the real date | Major | declined (not a defect) | Repository owner | Checked in SAP 2026-12-15 (single batch check) |
 | `P4`, `D-Y2` | "INW. No" and "Prepared by" differ from the recorded decision | Major | fixed | Repository owner | Resolved 2026-12-15: user keeps SAP values, decision updated |
 | `D1` | Inquiry screen defaults to ZIN, which the app cannot create | Major | fixed | Repository owner | `25c903ee`, `b7d5d003` (2026-12-15): ZIN creation not needed; no default type, button hidden |
-| `D-B2`, `D-Y2` | `LTAP` fallback lacks `LGNUM`/plant filter and ignores the year | **High (Security)** | **fixed (scope); open (year parity)** | Repository owner | `QuarantineLabelDataReader.js` updated 2026-12-15 to filter `LTAP` by `MSEG.LGNUM` and `authorizedPlants` (`LTAP.WERKS`); year-filter parity with ABAP remains open |
+| `D-B2`, `D-Y2` | `LTAP` fallback lacks `LGNUM`/plant filter and ignores the year | **High (Security)** | **fixed (scope); accepted risk (year parity)** | Repository owner | `QuarantineLabelDataReader.js` filters `LTAP` by `MSEG.LGNUM` and `authorizedPlants` (`LTAP.WERKS`, + `LTAP_ROWS_FILTERED` warning); owner decided to leave `MSEG` restricted to the year (`zquar-4x6-same-label.md`) |
 
 **Docs 5–7 Stage 8 Dispositions (reconciliation):**
 - `P5` (`zquar-4x6-design` Stage 8: `MARA` read only feeds a 404) and `D-Y1`, `D-Y3`–`D-Y6` (`zquaran-fiori-implementation-plan` Stage 8: N+1 RFC calls, batch cap, route A 4x6, double render, 4x memory copies): **accepted risk / archived** with Docs 5 and 7 (`7b819812`); `D-Y1`–`D-Y6` remain applicable only if high-volume batch label generation is expanded.
@@ -52,10 +52,10 @@ where Stage 9 ran (doc 4).
 | | Accepted fixes | Contested | Escalated | Declined |
 | --- | --- | --- | --- | --- |
 | Doc 1 | 1 | 0 | 0 | 8 |
-| Doc 2 | 11 | 2 | 0 | 4 |
-| Doc 3 | 6 | 0 | 2 | 4 |
+| Doc 2 | 11 | 1 (+1 accepted risk) | 0 | 4 |
+| Doc 3 | 6 | 0 | 1 (+1 accepted risk, 2 open) | 2 |
 | Doc 4 | 15 | 0 | 0 | 3 |
-| Docs 5–7 (code defects above) | 7 fixed | 0 | 0 | 1 (not a defect) + 1 open (`LTAP`) |
+| Docs 5–7 (code defects above) | 8 fixed (incl. `D-B2` scope) | 0 | 0 | 1 (`Z2`) + 1 accepted risk (`LTAP` year parity) |
 
 ---
 
@@ -121,7 +121,7 @@ Stage 8: freeze ADR-0001, write a one-page [`ADR-0002`](../docs/decisions/ADR-00
 | 6 | Index drop on next deploy (Z6, design-1-6) | Nit | PROPOSE FIX | One line in ADR-0002 linking the GR plan. |
 | 7 | Out-of-date SAP user directory admits blocked users (Z5) | Major | **accepted risk** (resolved 2026-12-11; recorded in ADR-0002) | `isSapUserLifecycleBlocked` returns false without a row (accepted to avoid locking out users during transient sync outages). Operator visibility relies on `/health/dependencies` (`sapSync` STALE/NEVER_SUCCEEDED); any max-age cutoff remains an ADR-0002 open item. |
 | 8 | Why the alternatives were rejected (Z2 item 6, design-1-4) | Major | **ESCALATE → partly resolved 2026-12-11** (user: live PFCG + XSUAA cannot express row scope or four-eyes; Z-table reason not known, closed 2026-12-15) | The reasons are recorded nowhere. ADR-0002 lists the two alternatives and states "the reasons are not recorded". |
-| 9 | Circuit breaker, rule for uncertain writes (B3) | Major | **open** (reopened 2026-12-15) | `TransactionAttempt` implemented for PO create (`28f8b6df`); rollout of `TransactionAttempt` + `Idempotency-Key` to non-PO SAP create flows remains open (`ARCHITECTURE.md:129`). |
+| 9 | Circuit breaker, rule for uncertain writes (B3) | Major | **fixed** (2026-12-15 / `b4d0c87d`) | `TransactionAttempt` + `Idempotency-Key` rolled out to PO, Sales Order, Outbound Delivery, and PM Order creates (PM Notification uses `NotificationAudit`), with separate-transaction commits (`b4d0c87d`). | Repository owner |
 | 10 | Caching policy (B2) | Major | **open** (reopened 2026-12-15) | `TtlCache` TTLs and invalidation rules across adapters should be documented in `ADR-0002`. |
 | 11 | Problem / Goals / Architecture sections (structural-1-1…3) | Major | DECLINE | Feature-spec standard applied to an ADR (Stage 8). |
 | 12 | Edits inside ADR-0001 and style nits (A6–A8, design-1-8/9, structural-1-6/10…14, style-*) | Nit–Major | DECLINE | Made unnecessary by freezing it (Z1). |
@@ -162,7 +162,7 @@ Rewritten for the user's decision "keep the table": the drop step became a point
 | Self-hosted server RFC SDK mount & warehouse user roles | `zquaran-fiori-implementation-plan` Stage 8 | Repository owner | Verify during next self-hosted server deployment (`docs/deployment/sapserver-update-checklist.md`) |
 | `FP_JOB_CLOSE` (`GETPDF`) `TSP01`/`NAST` side effects | `zquaran-fiori-implementation-plan` Stage 8 | Repository owner | Check SAP spool/NAST only if `QUAR_LABEL_SAP_PDF_ENABLED=true` is ever enabled |
 | `S_TABU_NAM` authorizations for quarantine-label tables | `zquar-4x6-design` Stage 7 | Repository owner | Verify in SAP if RFC user scope is tightened |
-| `MATDOC` movement 101 field names for GR cleanup | Doc 4 #9 (`goldfish_review_report.md:136`) | Repository owner | Verify via DD03L (READ-ONLY) before any GR table export/cleanup execution |
+| `MATDOC` movement 101 field names for GR cleanup | Doc 4 #9 (`goldfish_review_report.md:145`) | Repository owner | Verify via DD03L (READ-ONLY) before any GR table export/cleanup execution |
 | HANA/BTP `GoodsReceiptPostingAttempt` existence | `gr-database-cleanup-plan` Stage 8 | Repository owner | Frozen per ADR-0005; check only if BTP HANA is ever unfrozen |
 
 ---

@@ -62,12 +62,12 @@ The findings below are facts to put in the archive banner, or into a one-page ch
   - Standard SD copies KVGR2 from KNVV, and partner procedure TA can determine ZP. Reference inquiry 1500124 has ZP 25641 at header level (archive `:2189`). This is standard behaviour, **Not verified** on <SAP_DEV_SYSTEM>.
   - **Fix:** write one rule per field, for example: "if not sent, keep SAP's own determination; a sent ZP replaces a determined one".
 - **R5. ZP handling (line 44) has three problems.**
-  - ZP already works live on the order route. Order 5000534 has `VBPA ZP = 0000025799` (archive `:2085-2087`), sent as a deep-inserted `HeaderPartnerSet` (`SalesOrderDocumentCreator.js:122-130`), even though that set is marked `sap:creatable="false"`. So a new `ContactPerson` header property is probably unnecessary.
+  - ZP already works live on the order route. Sample order `<SAMPLE_ORDER>` has `VBPA ZP = <PARTNER_ZP>` (archive `:2085-2087`), sent as a deep-inserted `HeaderPartnerSet` (`SalesOrderDocumentCreator.js:122-130`), even though that set is marked `sap:creatable="false"`. So a new `ContactPerson` header property is probably unnecessary.
   - "ALPHA-padded" is the wrong term. PARNR is NUMC 10, which is zero-padded without the ALPHA conversion exit. The BAPI route pads it (`salesDocBapi.js:22`); the order route sends the number unpadded.
   - **Not verified:** whether ZP is the internal PARVW key (the TPAR read failed, archive `:2188-2190`), and whether BAPIPARNR accepts a contact number.
   - **Fix:** replace the row with "confirm ZP accepted in `INQUIRY_PARTNERS`". Also add a check that the contact belongs to the sold-to party, and state which error is returned when it does not.
 - **R6. No test data and no regression check (lines 64–77).**
-  - Confirmed test data exists: sold-to 20004, sales area 1000/11/52, material 4000000033, plant 1120, ZP 25641, and ZIN source 1000556 (archive `:2106,:2153,:2189`).
+  - Confirmed test data exists: sold-to `<SOLD_TO>`, sales area `1000/11/52`, material `<MATERIAL>`, plant `1120`, ZP `<PARTNER_ZP>`, and ZIN source `<ZIN_DOC>` (archive `:2106,:2153,:2189`).
   - An append to VBAK/`BAPE_VBAK*` affects every sales document type. Re-run the sales-order create that already passed live after the transport.
   - **Fix:** add a test-data table, a negative case (a ZP that does not belong to the sold-to) and a sales-order regression run.
 - **R7. No transport or back-out plan.**
