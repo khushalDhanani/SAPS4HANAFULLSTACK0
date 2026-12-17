@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Second-pass dead-code cleanup (`2026-12-17 11:06 IST`) — PASS:** Deep second-pass audit confirmed 0 missing CDS handlers, 0 orphan `.on()` handlers, 0 broken `navTo()`/XML handlers, and 0 unreferenced UI5 files; deleted the two unreferenced production modules (`srv/common/batchUtils.js`, `srv/integration/s4hana/wm/warehouseResolver.js`) and their unit tests (`test/unit/common/batchUtils.test.js`, `test/unit/wm/warehouseResolver.test.js`).
 - **Dead-code cleanup & Stage 3 P1 verification (`2026-12-17 10:58 IST`) — PASS:** Removed approved dead code: `app/fiori-app/webapp/service/BarcodeScanService.js` + `test/unit/wm/barcodeScanService.test.js`, `releaseCreditDelivery` from `OutboundDeliveryAdapter.js` / `OutboundDeliveryBilling.js`, `@cap-js/cds-test` from `package.json`, and duplicate `srv/pm/maintenance-notification/maintenance-service.{cds,js}` (plus `srv/service.cds`, `permissions.json`, `capEnforcer.js`, seed CSVs, `permissionsMatchCds.test.js`, `roleDefinitions.test.js`, `sapServiceRegistryAndReadiness.test.js`). Verified `G-SD1` (`SalesOrderDocumentCreator.js:69`) and `G-SD3` (`customerInvoice.handler.js:143,183`) were already fixed in the codebase.
 - **EGM L6 archive superseded plans (`2026-12-17 10:48 IST`) — PASS:** Moved superseded `docs/audits/phase1-db-authority-migration-readiness.md` to `docs/archive/phase1-db-authority-migration-readiness.md` with a superseded banner pointing to `ADR-0005` / `sign-in-and-roles.md`, and marked `L6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Low: 0 open / 6 closed`, `Medium: 0 open / 12 closed`).
 - **EGM Step 4 policy & retention (`M1`, `M3`, `M11`, `L3`, `2026-12-17 10:45 IST`) — PASS:** Owner confirmed all 4 decisions: implemented 1-year purge at full sync for `UserLockNotification`, `UserPasswordNotification`, and finalized `NotificationAudit` in `srv/authorization/userRoleSync.js` + `ADR-0002` + `userRoleSync.test.js` (`M1`); documented 80% disk alert + 1 GB `db.sqlite` review threshold in `ADR-0002` (`M3`); documented AI PII masking policy (`AI_SAP_MASK_PII=true`, `redactExternalText`, summary fields only) in `ARCHITECTURE.md` §7 (`L3`); amended `AGENTS.md` to align with `ADR-0005` (self-hosted `.env` primary, BTP frozen) and marked `ADR-0008` Accepted (`M11`). Marked `M1`, `M3`, `M11`, `L3` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Medium: 0 open / 12 closed`, `Low: 1 open / 5 closed`).
@@ -354,6 +355,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 11:06 IST — Second-pass dead-code cleanup (`batchUtils.js`, `warehouseResolver.js`) — PASS
+
+- **REQUEST / SCOPE:** User-approved deletion of dead production modules found in second-pass audit (`0` callers in `srv/` or `server.js`). No SAP calls.
+- **DELETED:** `srv/common/batchUtils.js`, `test/unit/common/batchUtils.test.js`, `srv/integration/s4hana/wm/warehouseResolver.js`, `test/unit/wm/warehouseResolver.test.js`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — full Jest suite rerun after deletion.
+- **EXECUTED:** `npx cds compile srv/ --to sql`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`, and `TZ=UTC npx jest --runInBand --silent --testPathIgnorePatterns='claude'`.
 
 ### 2026-12-17 10:58 IST — Dead-code cleanup & Stage 3 P1 (`G-SD1`/`G-SD3`) verification — PASS
 
