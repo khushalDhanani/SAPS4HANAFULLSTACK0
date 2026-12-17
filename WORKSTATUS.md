@@ -17,8 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **PostgreSQL verification and fixes (`2026-12-17`) — PARTIAL (branch `pilot/postgresql`, uncommitted, not deployed):** the server survives a PostgreSQL restart; an older version starts after a text was made longer; the move refuses a file without data. Local checks pass; CI, `sapserver` and live SAP not run. See the top Changes Log entry.
-- **SQLite removed, PostgreSQL only (`2026-12-17 11:25 IST`) — PARTIAL (branch `pilot/postgresql`, uncommitted, not deployed):** production profile, development, tests and CI configuration use PostgreSQL 18; frozen BTP stays on HANA. All local checks pass, including the move of a local database, backup and restore. `sapserver` still runs SQLite and must follow [docs/deployment/postgresql.md](docs/deployment/postgresql.md) before it gets this version.
+- **`v1-RoleRightFix` merged into `pilot/postgresql` (`2026-12-17 12:57 IST`) — PARTIAL (merge commit `3f751973`, pushed, not deployed):** local tests pass on the merged code.
+- **PostgreSQL verification and fixes (`2026-12-17`) — PARTIAL (branch `pilot/postgresql`, committed in `dc1eac73`, pushed with `3f751973`, not deployed):** the server survives a PostgreSQL restart; an older version starts after a text was made longer; the move refuses a file without data. Local checks pass; CI, `sapserver` and live SAP not run. See the top Changes Log entry.
+- **SQLite removed, PostgreSQL only (`2026-12-17 11:25 IST`) — PARTIAL (branch `pilot/postgresql`, committed in `dc1eac73`, pushed with `3f751973`, not deployed):** production profile, development, tests and CI configuration use PostgreSQL 18; frozen BTP stays on HANA. All local checks pass, including the move of a local database, backup and restore. `sapserver` still runs SQLite and must follow [docs/deployment/postgresql.md](docs/deployment/postgresql.md) before it gets this version.
 - **Second-pass dead-code cleanup (`2026-12-17 11:06 IST`) — PASS:** Deep second-pass audit confirmed 0 missing CDS handlers, 0 orphan `.on()` handlers, 0 broken `navTo()`/XML handlers, and 0 unreferenced UI5 files; deleted the two unreferenced production modules (`srv/common/batchUtils.js`, `srv/integration/s4hana/wm/warehouseResolver.js`) and their unit tests (`test/unit/common/batchUtils.test.js`, `test/unit/wm/warehouseResolver.test.js`).
 - **Dead-code cleanup & Stage 3 P1 verification (`2026-12-17 10:58 IST`) — PASS:** Removed approved dead code: `app/fiori-app/webapp/service/BarcodeScanService.js` + `test/unit/wm/barcodeScanService.test.js`, `releaseCreditDelivery` from `OutboundDeliveryAdapter.js` / `OutboundDeliveryBilling.js`, `@cap-js/cds-test` from `package.json`, and duplicate `srv/pm/maintenance-notification/maintenance-service.{cds,js}` (plus `srv/service.cds`, `permissions.json`, `capEnforcer.js`, seed CSVs, `permissionsMatchCds.test.js`, `roleDefinitions.test.js`, `sapServiceRegistryAndReadiness.test.js`). Verified `G-SD1` (`SalesOrderDocumentCreator.js:69`) and `G-SD3` (`customerInvoice.handler.js:143,183`) were already fixed in the codebase.
 - **EGM L6 archive superseded plans (`2026-12-17 10:48 IST`) — PASS:** Moved superseded `docs/audits/phase1-db-authority-migration-readiness.md` to `docs/archive/phase1-db-authority-migration-readiness.md` with a superseded banner pointing to `ADR-0005` / `sign-in-and-roles.md`, and marked `L6` as `fixed` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`Low: 0 open / 6 closed`, `Medium: 0 open / 12 closed`).
@@ -242,7 +243,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) and allows the commit; merge the four newer commits of `v1-RoleRightFix` (keep `@cap-js/cds-test` in `package.json`: that branch removed it, `cds.test` requires it, and npm no longer installs peers here); run CI; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
+- **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) ; confirm CI is green; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
 - **EGM H4 (`2026-12-17 10:15 IST`):** Hand off updated [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis to trace (`STAUTHTRACE`/`SU53`) in a non-production client, switch `S4_USERNAME` to System user (`B`), assign the least-privilege role, and remove `SAP_ALL`; then re-run READ-ONLY `BAPI_USER_GET_DETAIL` to close `H4`.
 - **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9`, `N1` are closed/fixed. Remaining Step 2 items require external/owner input: `H4` (SAP Basis removes `SAP_ALL`), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill; `age` + `backup-recipients.txt` now set up on `sapserver`), `N4` (`sapserver` updated to `62121d15` on `2026-12-17`, tracker row still open). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
 - **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
@@ -358,6 +359,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-17 12:57 IST — Merge `v1-RoleRightFix` into `pilot/postgresql` — PARTIAL
+
+- **REQUEST / SCOPE:** owner: "Merge with v1-RoleRightFix". Merged `7d39bbd4` into the pilot (`dc1eac73`). `v1-RoleRightFix` itself is unchanged. The merge was committed and pushed as `3f751973` from outside this session while the tests ran on the same code. No deployment or SAP call.
+- **CONFLICTS:** `package.json`: kept `@cap-js/cds-test` and `@eslint/js` (needed by the tests and lint; npm no longer installs peers). `WORKSTATUS.md`: kept both sides.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — full suite.
+- **EXECUTED on the merged code:** `npm ci` exit 0; `npm run test:coverage -- --ci` exit 0, 347/347 suites, 4,576 passed, 13 skipped; `npm run test:e2e:sap-free` 8/8; `lint`, `scan:secrets`, `scan:dependencies`, `git diff --check` PASS.
+- **FINDING (not fixed, comes from `v1-RoleRightFix`):** `tools/sandbox-discovery.js:13` requires `warehouseResolver`, which that branch deleted, so the tool no longer starts.
+- **NOT VERIFIED:** CI on GitHub, live SAP, `sapserver`, an image built from the merged code.
 
 ### 2026-12-17 12:50 IST — PostgreSQL: independent verification and fixes — PARTIAL
 
