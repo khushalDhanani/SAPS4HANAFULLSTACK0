@@ -1605,6 +1605,7 @@ async function syncAllSapUsersAndRoles({
         lastRunAt: nowIso,
         lastSuccessAt: nowIso,
         lastFullSyncAt: isFullSnapshot ? nowIso : (prevState && prevState.lastFullSyncAt) || nowIso,
+        lastLockVerifiedAt: transport === 'http_userservice' ? ((prevState && prevState.lastLockVerifiedAt) || null) : nowIso,
         lastStatus: statusLabel,
         lastTransport: transport,
         claimOwner: '',
@@ -1620,6 +1621,13 @@ async function syncAllSapUsersAndRoles({
         durationMs
       });
 
+      const syncWarnings = transport === 'http_userservice'
+        ? [allowHttpRoleGrants ? 'HTTP_PARTIAL_CAPABILITY_UNVERIFIED' : 'RFC_REQUIRED_FOR_AUTO_GRANTS', 'LIFECYCLE_UNVERIFIED'].join(',')
+        : '';
+      if (transport === 'http_userservice') {
+        cds.log('sap-auth-sync').warn('SAP HTTP fallback sync completed without lock/expiry verification (lifecycleVerified=false); lastLockVerifiedAt not advanced.');
+      }
+
       await _recordSyncRun(runner, db, {
         startedAt: nowIso,
         finishedAt: new Date().toISOString(),
@@ -1632,7 +1640,7 @@ async function syncAllSapUsersAndRoles({
         scopesSynced: scopesGranted + scopesRevoked,
         capabilitiesDerived: capabilitiesDerivedCount,
         revokedUsers: usersRevoked,
-        warnings: transport === 'http_userservice' ? (allowHttpRoleGrants ? 'HTTP_PARTIAL_CAPABILITY_UNVERIFIED' : 'RFC_REQUIRED_FOR_AUTO_GRANTS') : '',
+        warnings: syncWarnings,
         errorMessage: '',
         durationMs
       });

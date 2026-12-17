@@ -64,4 +64,24 @@ describe('checkSapSync', () => {
     await checkSapSync({ db, env: PROD, now: () => NOW });
     expect(JSON.stringify(db.run.mock.calls[0][0])).toContain('sap-user-sync');
   });
+
+  test('LOCKS_UNVERIFIED when HTTP fallback sync succeeded without recent lock-verified RFC sync (M4)', async () => {
+    const fresh = new Date(NOW).toISOString();
+    const stale = new Date(NOW - maxAgeMs - 1000).toISOString();
+    expect(await checkSapSync({
+      db: dbReturning({ lastSuccessAt: fresh, lastTransport: 'http_userservice', lastLockVerifiedAt: null }),
+      env: PROD,
+      now: () => NOW
+    })).toBe('LOCKS_UNVERIFIED');
+    expect(await checkSapSync({
+      db: dbReturning({ lastSuccessAt: fresh, lastTransport: 'http_userservice', lastLockVerifiedAt: stale }),
+      env: PROD,
+      now: () => NOW
+    })).toBe('LOCKS_UNVERIFIED');
+    expect(await checkSapSync({
+      db: dbReturning({ lastSuccessAt: fresh, lastTransport: 'http_userservice', lastLockVerifiedAt: fresh }),
+      env: PROD,
+      now: () => NOW
+    })).toBe('FRESH');
+  });
 });

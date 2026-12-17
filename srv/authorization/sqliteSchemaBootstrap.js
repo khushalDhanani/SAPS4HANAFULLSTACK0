@@ -59,7 +59,8 @@ const ADDITIVE_COLUMN_UPGRADES = Object.freeze([
   { table: 'saps4hana_authorization_SapUserDirectory', view: 'AuthorizationService_SapUsers', column: 'syncWarnings', typeSql: "NVARCHAR(500) DEFAULT ''" },
   { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'claimOwner', typeSql: "NVARCHAR(120) DEFAULT ''" },
   { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'claimExpiresAt', typeSql: 'NVARCHAR(255)' },
-  { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'capabilitiesDerived', typeSql: 'INTEGER DEFAULT 0' }
+  { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'capabilitiesDerived', typeSql: 'INTEGER DEFAULT 0' },
+  { table: 'saps4hana_authorization_SapSyncState', view: 'AuthorizationService_SapSyncStates', column: 'lastLockVerifiedAt', typeSql: 'NVARCHAR(255)' }
 ]);
 
 function _toSafeAdditiveDdl(stmt) {

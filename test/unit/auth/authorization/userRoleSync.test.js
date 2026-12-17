@@ -563,6 +563,10 @@ describe('srv/authorization/userRoleSync', () => {
     // Default HTTP fallback is directory-only: no AGR_1251 evidence, so no role is granted by SAP role name.
     expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual([]);
     expect((await readSapUserDirectoryEntry(db, 'HTTP_USER')).directoryStatus).toBe('HTTP_PARTIAL');
+    const syncStateAfterHttp = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState'));
+    expect(syncStateAfterHttp.lastLockVerifiedAt).toBeNull();
+    const latestRun = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncRun').orderBy('startedAt desc'));
+    expect(latestRun.warnings).toContain('LIFECYCLE_UNVERIFIED');
 
     // Name-based HTTP grants only with an explicit non-production opt-in, and then only the explicit Viewer overrides of
     // config/role-map.json: a business role is never granted by SAP role name (role audit step 1, 2026-12-09).

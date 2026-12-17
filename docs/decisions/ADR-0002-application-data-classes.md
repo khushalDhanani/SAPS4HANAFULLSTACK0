@@ -31,10 +31,13 @@ The app database is a permanent, required part of the application (user decision
 - **The database is a second single point of failure, next to S/4HANA.** Authorization fails closed without it: no
   database or any lookup error gives 403 (`srv/auth/authorization/capEnforcer.js`, `authorizeCapRequest`); only
   `AuthService` (sign-in) is exempt, and `/health/ready` answers 503.
-- **Class 3 can be out of date.** The directory copy can only block a user, never admit one: a user who is locked in
-  SAP, or has no directory row yet, keeps app access until the next successful sync (`isSapUserLifecycleBlocked`
-  returns false without a row). **No maximum age is set (repository owner, 2026-12-11):** locking a user in SAP takes
-  effect in the app at the next successful sync; this risk is accepted.
+- **Class 3 can be out of date.** Stale `SapUserDirectory`, `UserRole`, and `UserScope` rows can keep removed SAP
+  access alive (not only block it): a user who is locked in SAP, has a role/org scope removed in SAP, or has no directory
+  row yet keeps app access until the next successful lock-verified sync (`isSapUserLifecycleBlocked` returns false without
+  a row). In addition, the HTTP `USERSERVICE` fallback sync (`lifecycleVerified: false`) cannot read SAP locks or expiry
+  dates; it does not advance `SapSyncState.lastLockVerifiedAt`, logs a warning, and causes `/health/dependencies` (`sapSync`)
+  to report `LOCKS_UNVERIFIED` once stale. **No maximum age is set (repository owner, 2026-12-11):** locking a user or
+  removing access in SAP takes effect in the app at the next successful lock-verified sync; this risk is accepted.
 - **Personal data, retention (repository owner, 2026-12-11):**
   - `SapUserDirectory` (names, e-mail addresses, lock and validity data): at each successful full sync, the personal data
     of users that no longer exist in SAP is cleared (name, e-mail, profiles, capabilities, validity dates, warnings).
