@@ -53,10 +53,6 @@ describe('Unit: CDS roles match xs-security.json', () => {
     expect(createPmRoles).toContain('MaintenanceUser');
     expect(createPmRoles).not.toContain('Viewer');
 
-    const aliasRoles = definitions['saps4hana.pm.MaintenanceService.createPMNotification']['@requires'];
-    expect(aliasRoles).toContain('MaintenanceUser');
-    expect(aliasRoles).not.toContain('Viewer');
-
     for (const fnName of ['getNotificationDetail', 'getValueHelps', 'searchPlants', 'searchEquipment', 'searchFunctionalLocations', 'searchUsers', 'list']) {
       expect(definitions[`saps4hana.pm.MaintenanceNotificationService.${fnName}`]['@requires']).toContain('MaintenanceUser');
     }

@@ -31,7 +31,7 @@
     "wmHandlingUnitWrite": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["HandlingUnitService.create", "HandlingUnitService.pack", "HandlingUnitService.unpack", "HandlingUnitService.remove"] },
     "wmPackingInstructionCreate": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["PackingInstructionService.create"] },
     "wmLabels": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["QuarantineLabelService.generateLabels", "MibLabelService.generateMibSticker"] },
-    "pmCreateNotification": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceNotificationService.createNotification", "MaintenanceNotificationService.createPMNotification", "MaintenanceService.createPMNotification", "MaintenanceNotificationService.setInProcess", "MaintenanceNotificationService.completeNotification"] },
+    "pmCreateNotification": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceNotificationService.createNotification", "MaintenanceNotificationService.createPMNotification", "MaintenanceNotificationService.setInProcess", "MaintenanceNotificationService.completeNotification"] },
     "pmCreateOrder": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceOrderService.createOrder", "MaintenanceOrderService.addOperation", "MaintenanceOrderService.addComponent", "MaintenanceOrderService.releaseOrder", "MaintenanceOrderService.scheduleOrder", "MaintenanceOrderService.tecoOrder", "MaintenanceOrderService.maintainAccountAssignment", "MaintenanceOrderService.uploadDrawing", "MaintenanceOrderService.reviewDrawing"] }
   },
   "services": {
@@ -47,7 +47,6 @@
     "MibLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
     "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
-    "MaintenanceService": { "module": "pm", "read": [] },
     "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "DashboardService": { "module": "dashboard", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
     "AuthorizationService": {

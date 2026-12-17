@@ -87,10 +87,6 @@ class OutboundDeliveryAdapter {
     return this.billing.getDeliveryStatus(deliveryDocument, options);
   }
 
-  async releaseCreditDelivery(deliveryDocument, options = {}) {
-    return this.billing.releaseCreditDelivery(deliveryDocument, options);
-  }
-
   async getBillingDocumentTypes(deliveryDocument, options = {}) {
     return this.billing.getBillingDocumentTypes(deliveryDocument, options);
   }
