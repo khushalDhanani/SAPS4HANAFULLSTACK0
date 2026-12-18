@@ -1,0 +1,125 @@
+# Development readiness assessment — 2026-12-18
+
+Read-only assessment of the SAP CAP + Fiori repository on branch `v1-RoleRightFix` (head `6493f19d`). No application code, configuration, database or SAP system was changed. No SAP call was made for this report.
+
+**Evidence sources:** repository files (cited by path and line), one read-only `gh api` query of the GitHub environment and ruleset settings, `coverage/coverage-summary.json` (run 2026-12-18 12:23 IST), `docs/e2e-coverage-matrix.md`, `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`, and `WORKSTATUS.md`. Findings that rest on register entries were not re-checked live; this is stated per finding.
+
+**Verdict:** the code-level controls are strong, but the application is not enterprise-ready until four gaps close:
+
+- the SAP connection user still holds `SAP_ALL`;
+- backups have no confirmed off-server copy;
+- a push to `main` deploys to production with no human approval;
+- SAP write outcomes are not reconciled, and duplicate protection is warn-only.
+
+## Baseline
+
+| Area | Value | Source |
+|---|---|---|
+| Backend | 198 JS files, 38,464 lines; 27 CDS files | `git ls-files` |
+| S/4 integration layer | 68 files, 13,187 lines | `srv/integration/s4hana/` |
+| UI5 app | 28 controllers, 28 views, 159 JS files, 34,324 lines | `app/fiori-app/webapp/` |
+| Tests | 303 unit, 14 integration, 3 PostgreSQL, 30 Playwright E2E, 1 performance, 1 accessibility | `test/` |
+| Coverage | statements 91.4, branches 78.5 (gate 78), functions 92.64, lines 93.26 | `coverage/coverage-summary.json`, `jest.config.js` |
+| Browser E2E | 28 of 28 routes green | `docs/e2e-coverage-matrix.md` |
+| SAP round trip | 5 green, 2 partial, 10 red, 11 N/A | `docs/e2e-coverage-matrix.md` |
+| Findings register | High: 8 total, 2 open (H4, H5); Medium 12 and Low 6 all closed; unproven points N1–N6: 2 open | `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md:14-21` |
+| Branch | 33 commits ahead of `main`, 3 behind | `git rev-list` |
+
+## Critical
+
+### C1. The SAP connection user holds `SAP_ALL` (register H4, escalated)
+
+- **Evidence:** a read-only `BAPI_USER_GET_DETAIL` on 2026-12-17 returned `hasSapAll: true`, 103 profiles and 1,007 roles (`EGM_OPEN_FINDINGS_2026-12-15.md`, N1). Not re-checked for this report.
+- **Business impact:** the app has documented technical-user fallbacks (register M7: PM status texts, order types, notification-type check, admin diagnostics). An application defect or a server compromise therefore reaches full SAP authorization. The register rates this High; the escalation to Critical is this assessment's judgment (**INFERRED**).
+- **Affected files:** `docs/audits/f24-connection-user-minimum-role-2026-12-08.md`.
+- **Recommended solution:** SAP Basis traces the connection user with `STAUTHTRACE`/`SU53` in a non-production client, builds the minimum role, and removes `SAP_ALL`.
+- **Validation:** repeat the read-only N1 check; then sign in and open one list page per module (read-only).
+
+## High
+
+### H-A. A push to `main` deploys to production without approval
+
+- **Evidence:** `.github/workflows/ci.yml:393` runs the `deploy-sapserver` job on push to `main`. `gh api` returned no protection rules and no reviewers for the `sapserver-production` environment. The `MainBranch` ruleset requires 0 approving reviews.
+- **Business impact:** every merge reaches production immediately. `AGENTS.md` requires approval before a deployment.
+- **Recommended solution:** add a required reviewer (and optionally a wait timer) to the `sapserver-production` environment. This is a GitHub setting, not a code change.
+- **Validation:** the next push to `main` shows the deploy job waiting for review.
+
+### H-B. No off-server backup (register H5, N5)
+
+- **Evidence:** `backup.sh` writes to the server's own disk and keeps 14 days. The PostgreSQL 18 restore drill passed, but no off-server copy, owner, recovery target or failure alert is confirmed (`WORKSTATUS.md` Next Steps, "EGM H5 / N5"). Not re-checked for this report.
+- **Business impact:** one disk failure loses the database and its backups together.
+- **Recommended solution:** IT confirms where `/opt/sap/backups/*.age` is copied, the owner, the recovery target and the alert.
+- **Validation:** restore from the off-server copy on a test machine.
+
+### H-C. SAP write outcomes are not reconciled, and duplicate protection is warn-only
+
+- **Evidence:**
+  - `server.js:237` starts `startReconcilerJob({ getDb: () => cds.db })` without `verifiers`.
+  - `srv/common/transactionReconciler.js:37-38` therefore returns `no_verifier` for every attempt, so `UNCERTAIN` and `PENDING` rows are never resolved.
+  - `srv/common/transactionAttempt.js:51-53` defaults `IDEMPOTENCY_KEY_MODE` to `warn`.
+- **Business impact:** after a lost SAP response, the document's status is never followed up. A client retry without an `Idempotency-Key` can create a duplicate SAP document.
+- **Recommended solution (roadmap M2):**
+  - Register a read-only verifier for each write flow.
+  - Add a leader lease so only one instance runs the job.
+  - After one warn-only release, set `IDEMPOTENCY_KEY_MODE=enforce`.
+- **Validation:** unit tests for each verifier and for a lost SAP answer. A live proof needs the owner's written "go" for each call.
+
+### H-D. Warehouse users lack SAP table access for labels (register N2)
+
+- **Evidence:** of 71 SAP roles holding `L_LGNUM`, 68 lack `S_TABU_DIS`/`S_TABU_NAM` for some or all of the 12 label tables (read-only `RFC_READ_TABLE` on `TDDAT` and `AGR_1251`, 2026-12-18). Not re-checked for this report.
+- **Business impact:** label screens fail for most warehouse users.
+- **Recommended solution:** SAP Basis grants `S_TABU_NAM` (`ACTVT=03`) on the tables listed in `WORKSTATUS.md` Next Steps ("EGM N2"), or the equivalent `S_TABU_DIS` classes.
+- **Validation:** one warehouse user opens a label (read-only).
+
+### H-E. Most SAP write round trips are unproven
+
+- **Evidence:**
+  - 10 routes are red for the SAP round trip in `docs/e2e-coverage-matrix.md`.
+  - Browser E2E signs in with CAP mocked users, which carry no SAP session, so every SAP read returns 401 (`WORKSTATUS.md` Next Steps, "E2E SAP sign-in", blocked by owner decision).
+  - `test/e2e/runAllE2E.js:87` hard-codes a user that is not a development mocked user.
+  - No sales inquiry type is proven to create from the app.
+- **Business impact:** the UI is tested; the SAP business results are not.
+- **Recommended solution:** provide a test SAP user with a real session for Tier A/B, then prove one write per flow with read-back.
+- **Validation:** the matrix rows turn green with SAP document numbers as evidence.
+
+## Medium
+
+| ID | Finding | Evidence | Recommended solution | Validation |
+|---|---|---|---|---|
+| M-A | Sessions are held in memory: a restart signs every user out, and the app runs as one instance only | `srv/auth/sapSessionStore.js:90` (`new Map()`) | ADR: accept a single instance, or move sessions to PostgreSQL | restart test |
+| M-B | The RFC pool is off on the server; the connection-leak fix is unproven | `srv/integration/s4hana/RfcClient.js:125`; `WORKSTATUS.md` "SAP RFC pool connection leak" | measure open RFC connections across several SAP syncs | connection count stays flat |
+| M-C | All 14 high-severity dependency exceptions expire on 2027-01-24; exploitability NOT VERIFIED | `tools/dependency-audit-allowlist.json:4-17` | upgrade the SAP SDK and UI5 packages, or re-review | `tools/scan-dependencies.js` passes |
+| M-D | A failed SAP GOS attachment of a supplier drawing is only logged; the user sees success | `srv/pm/maintenance-order/service.js:238` | return a warning message to the UI | error-path unit test |
+| M-E | Branch coverage has 0.5 points of headroom, and the weakest files are integration and authorization code | `MaintenanceNotificationAdapter.js` 48.3%, `srv/authorization-service.js` 51.2%, `SapAuthorizationReader.js` 64.2%, `DmsDocumentAdapter.js` 64.7% | add error-path tests; do not lower the gates | coverage report |
+| M-F | Three files exceed 1,000 lines | `srv/authorization/userRoleSync.js` 1,827; `srv/auth/authorization/capEnforcer.js` 1,283; `MaintenanceOrderAdapter.js` 1,143 | split behind the existing interfaces, with tests before and after | unchanged tests pass |
+| M-G | The RBAC rollout is incomplete: Phase 3/4 evidence and per-role scope (F4, required before a BTP go-live) are pending | `WORKSTATUS.md` Next Steps, Phases 1–4 and F4 | collect read-only XSUAA/PFCG assignment evidence | shadow counts, then enforcement |
+| M-H | The PostgreSQL migration rehearsal with a production backup is not done | `WORKSTATUS.md` Next Steps, "PostgreSQL (2026-12-17)" | rehearse `docs/deployment/postgresql.md` on a test machine | row counts and an app smoke test |
+
+## Low
+
+- `WORKSTATUS.md` "Current Status" is 188 KB and Next Steps holds about 100 items, many stale. Move closed items to `docs/archive/`.
+- `AGENTS.md` is 23,439 bytes, 499 bytes below the observed Antigravity cut-off.
+- PR #32 must be updated from `development`: the ruleset requires an up-to-date branch.
+
+## Controls verified as working
+
+- The production startup guard refuses `ENABLE_DEV_TOKEN_ISSUER=true` (`srv/common/productionGuard.js:66`). Self-hosted production starts only with `APP_USER_ROLE_SOURCE=database` (`srv/auth/authorization/capEnforcer.js:65`, register M8).
+- Row scope fails closed, and `/$count` excludes rows outside the user's scope (register H6, fixed).
+- The user sync stops on a partial SAP user list (register M5, fixed).
+- The schema deployment stops on a change that would lose data (`srv/common/databaseDeploy.js`, `test/postgres/databaseDeploy.test.js`).
+- CI requires "Build, Test & Validate" and "Browser E2E, SAP-free suites (PR gate)" with the strict status-check policy. Secret scan, the dependency gate and per-directory coverage gates also run.
+- Caveman and RTK are used as intended. Since the RTK hook was removed, 35 `rtk` commands ran and none touched SAP, deployment, a database or secrets. Failure details are recoverable with `rtk recall` or `rtk err`. No agent has an auto-approve RTK hook.
+
+## Remediation roadmap
+
+1. **Phase 0, before the next production deployment (owner, SAP Basis, IT):** add a required reviewer to `sapserver-production` (H-A); remove `SAP_ALL` (C1); set up the off-server backup copy (H-B); update PR #32 from `development`.
+2. **Phase 1, SAP write reliability:** add verifiers per flow and the leader lease, then switch idempotency to `enforce` (H-C). Show the drawing-attachment failure to the user (M-D). Prove one write per flow with read-back, each with the owner's written "go" (H-E).
+3. **Phase 2, access:** grant warehouse table access (H-D). Collect the RBAC Phase 3 evidence, then implement per-role scope F4 (M-G).
+4. **Phase 3, operations and scale:** decide on the session store (M-A); prove the RFC pool (M-B); renew dependencies before 2027-01-24 (M-C); rehearse the PostgreSQL migration (M-H); take a baseline load test with `test/performance/`.
+5. **Phase 4, maintainability:** raise branch coverage on the weak files (M-E); split the large files (M-F); archive old `WORKSTATUS.md` history.
+
+## Limitations
+
+- Not run for this report: `npm audit`, the performance test, the E2E suites and the UI5 lint. No live SAP call was made.
+- The adapters were read selectively, not line by line; business-logic defects below that level are not covered.
+- C1, H-B and H-D rest on register entries from 2026-12-17 and 2026-12-18, not on fresh checks.
