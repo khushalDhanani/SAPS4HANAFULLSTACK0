@@ -35,7 +35,7 @@ describe('CustomerInvoiceAdapter edge cases', () => {
     const r2 = await adapter.getBillingDocuments({});
     expect(r2.count).toBe(1);
 
-    await expect(adapter.getBillingDocuments({})).rejects.toThrow();
+    await expect(adapter.getBillingDocuments({})).rejects.toMatchObject({ status: expect.any(Number) });
   });
 
   test('getBillingDocument maps client errors and handles null d', async () => {
@@ -48,7 +48,7 @@ describe('CustomerInvoiceAdapter edge cases', () => {
 
     const res = await adapter.getBillingDocument('9001');
     expect(res.BillingDocument).toBe('');
-    await expect(adapter.getBillingDocument('9001')).rejects.toThrow();
+    await expect(adapter.getBillingDocument('9001')).rejects.toMatchObject({ status: expect.any(Number) });
   });
 
   test('postBillingDocumentToAccounting covers non-ASSERTION error, Status C without doc, B, A, and unknown status', async () => {
@@ -70,7 +70,7 @@ describe('CustomerInvoiceAdapter edge cases', () => {
     };
     const adapter = new CustomerInvoiceAdapter({ client });
 
-    await expect(adapter.postBillingDocumentToAccounting({ billingDocument: '9001' })).rejects.toThrow();
+    await expect(adapter.postBillingDocumentToAccounting({ billingDocument: '9001' })).rejects.toMatchObject({ status: expect.any(Number) });
 
     const okC = await adapter.postBillingDocumentToAccounting({ billingDocument: '9001' }, { data: { ETag: '"e1"' }, reject: jest.fn() });
     expect(okC.Success).toBe(true);
@@ -94,7 +94,7 @@ describe('CustomerInvoiceAdapter edge cases', () => {
     };
     const adapter = new CustomerInvoiceAdapter({ client });
 
-    await expect(adapter.cancelBillingDocument({ billingDocument: '9001' })).rejects.toThrow();
+    await expect(adapter.cancelBillingDocument({ billingDocument: '9001' })).rejects.toMatchObject({ status: expect.any(Number) });
     await expect(adapter.cancelBillingDocument({ billingDocument: '9001' })).rejects.toThrow('Already cancelled');
 
     const ok = await adapter.cancelBillingDocument({ billingDocument: '9001' });
