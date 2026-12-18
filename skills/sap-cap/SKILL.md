@@ -21,6 +21,11 @@ or CAP service handlers, you MUST query the CAP MCP server and apply its guidanc
 Use `mcp__cds-mcp__*` tools — `mcp__cds-mcp__search_docs` and `mcp__cds-mcp__search_model`.
 The server is registered in `.mcp.json`.
 
+## When cds-mcp is unavailable (moved from AGENTS.md)
+
+- When available, search CDS definitions (entities, fields, services, and HTTP endpoints) with cds-mcp first. If the server/tool is unavailable or the search fails, state that limitation and inspect project `*.cds` files as the fallback; do not imply the MCP search succeeded.
+- Before creating/modifying CDS models or relying on CAP APIs/CLI behavior, check CAP guidance with cds-mcp when available. If unavailable, use version-matched local documentation or official CAP documentation where accessible; if material behavior remains unverified, stop that dependent change and report what is missing.
+
 ## Workflow
 
 1. **Query before coding** — call `mcp__cds-mcp__search_model` for existing definitions and

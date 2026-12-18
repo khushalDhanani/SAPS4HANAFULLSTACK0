@@ -412,6 +412,34 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 13:20 IST — `AGENTS.md` restructured under 23 KiB so every agent loads it whole (Option A) — PASS (uncommitted)
+
+- **REQUEST / REASON:** Owner approved Option A after the 13:13 IST finding that Antigravity drops everything after byte 23,938 of `AGENTS.md`. Resolves that open issue.
+- **CHANGES:**
+  - `AGENTS.md`: 32,863 → 23,439 bytes. Detail moved word for word into existing skills; each section keeps its heading, a mandatory summary and the path of the skill that holds the detail. Security, approval gates, the write-gate, database safety, the workflow, architecture and file-placement rules are unchanged. New rule under "Agent skills and MCP servers": when `AGENTS.md` names a `skills/<name>/SKILL.md`, read it before that work.
+  - `skills/sap-s4hana-api-discovery/SKILL.md`: full SAP API Discovery protocol (items 1–9, Definition of Done) and the creatable-services workbook steps. Items 10–11 (placeholder rule, write-gate) point to "Evidence, uncertainty, and approval" in `AGENTS.md`, which already states them, instead of a second copy.
+  - `skills/sap-test-validation/SKILL.md`: per-area required validation table, full Business E2E coverage rules, dead-code review checklist.
+  - `skills/sap-s4hana-integration/SKILL.md`: five-point pre-change verification checklist.
+  - `skills/sap-cap/SKILL.md`: the two cds-mcp fallback rules.
+  - `skills/README.md`: the MCP config-file list, catalog rows naming the moved content, and the 23 KiB budget convention.
+  - `test/unit/tools/codexInstructionBudget.test.js` (`TEST UPDATED`): `AGENTS.md` ≤ 23 KiB (shared budget), ≤ Codex `project_doc_max_bytes` and the 32 KiB Codex default; every `skills/…/SKILL.md` and `› "section"` pointer in `AGENTS.md` exists.
+- **DEVIATION:** the agreed target was about 22 KB; the result is 23,439 bytes and the test budget is 23 KiB (23,552). Reaching 22 KiB would need cutting always-on core rules (evidence, workflow, architecture, file placement, security), which Option A kept. Headroom below the observed Antigravity limit: 499 bytes.
+- **VALIDATION (local):** every non-empty line of the old `AGENTS.md` was found word for word in the new `AGENTS.md`, `skills/README.md` or a skill, except 4 that were checked by hand (heading capitalisation; items 10–11 present in "Evidence, uncertainty, and approval"; the MCP list present in `skills/README.md`). Budget test `4/4`; negative check (bogus pointer appended) `1 failed, 3 passed`, then restored. `npx jest test/unit/tools` `33/33` suites, `328/328` tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS; all `.claude/`, `.agents/`, `.opencode/` skill links resolve.
+- **AGENT CHECKS:** Antigravity (`agy -p --mode plan`): `AGENTS.md` not truncated, all 13 `##` sections listed, final sentence quoted, 7 `sap-*` skills listed. Codex (`codex debug prompt-input`): full `AGENTS.md` (final sentence present), no budget warning, 7 `sap-*` skills by name (descriptions omitted by this Codex install's `omit_skill_descriptions`). Claude Code (`claude -p`): final sentence quoted, nothing truncated, names `skills/sap-s4hana-api-discovery/SKILL.md` for the protocol.
+- **NOT VERIFIED:** Copilot in VS Code (needs the GUI).
+- **NEXT:** owner review and commit; keep `AGENTS.md` under 23 KiB (the test fails above it).
+
+### 2026-12-18 13:13 IST — Cross-agent Caveman + RTK alignment; Antigravity truncates `AGENTS.md` — PARTIAL (repo fix awaits owner approval)
+
+- **REQUEST / REASON:** Owner asked for one Caveman + RTK setup across every installed coding agent, without duplicated project configuration.
+- **CHANGE (repository):** this entry only. No application code, configuration or test changed.
+- **CHANGES (user-level, outside Git, each backed up as `*.pre-unify-20261218-1310.bak`):** one shared RTK rule file `~/.agents/RTK.md`, linked from `~/.claude/RTK.md`, `~/.codex/AGENTS.md` and the new `~/.gemini/AGENTS.md` (Antigravity global rules); duplicate RTK rules removed; Caveman/Ponytail precedence line in `~/.claude/CLAUDE.md`; RTK `history_days` 90 → 14, `retention_days` 30 → 7.
+- **AGENT CHECKS (executed):** Claude Code 2.1.352 (`claude -p`): shared RTK rule, precedence line, full `AGENTS.md` and 21 Caveman skills loaded; the Caveman hook stays manual in headless `-p` by design (`caveman-activate.js:256-263`). Codex 0.177.3 (`codex debug prompt-input`): shared RTK rule, full `AGENTS.md`, 22 Caveman and 7 `sap-*` skills. Antigravity `agy` 1.5.14 (`agy -p --mode plan`): shared RTK rule once as `RULE[user_global]`, the Caveman plugin rule, 7 Caveman and 7 `sap-*` skills. VS Code's built-in GitHub Copilot runtime is running; not configured (Caveman offers only a manual VS Code plugin install, or repo-wide instructions that would put personal tooling in the repo).
+- **SECURITY (executed):** RTK agent hooks were fed sample requests. `rtk hook antigravity` answered `{"decision":"allow"}` for every command, including `docker compose down -v` and `cf push`. `rtk hook codex` answered `"permissionDecision":"allow"` for `git push --force origin main` and `psql -c 'DROP TABLE x'`. `rtk hook claude` and `rtk hook copilot` only rewrite. No RTK hook is installed in any agent.
+- **OPEN ISSUE (needs owner approval):** Antigravity loads only the first 23,938 bytes of `AGENTS.md` (32,863 bytes): it reported "truncated 8900 bytes after `## Change and test rules`", and that heading starts at byte 23,938. Antigravity therefore misses the test rules, E2E coverage, dead-code review, required validation, final report format and the creatable-services workbook steps. This predates `b136a31f` (31,785 bytes before it). No size setting for Antigravity was found. Fixing it means restructuring `AGENTS.md`.
+- **TEST DECISION:** TEST NOT POSSIBLE for the user-level changes (outside the repository); verified by the agent checks above. Repository unchanged except this entry.
+- **NEXT:** owner decides how to bring `AGENTS.md` under Antigravity's limit; after the Codex usage limit resets (2027-01-11 11:52), confirm one Codex reply in Caveman style.
+
 ### 2026-12-18 13:03 IST — Codex loads the whole `AGENTS.md` (`project_doc_max_bytes`) — PASS
 
 - **REQUEST / REASON:** Owner asked to set up and verify Caveman and RTK for Codex. `codex exec` (Codex CLI 0.177.3) reported: "Loaded only 32768 of 32863 bytes from `AGENTS.md` … under the 32768-byte project instruction budget". Root cause: the "Database and production-data safety" section (`b136a31f`) took `AGENTS.md` from 31785 to 32863 bytes, past Codex's 32 KiB default, so Codex silently dropped the end of the file (the creatable-services workbook steps).
