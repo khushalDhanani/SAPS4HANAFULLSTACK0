@@ -268,7 +268,8 @@ class SapSessionStore {
     this._sessions.delete(sessionId);
     const key = _sessionKeys.get(record);
     if (key) {
-      _zeroBuffer(key);
+      // EPHEMERAL_KEY is shared by every session: zeroing it would break all other live sessions.
+      if (key !== EPHEMERAL_KEY) _zeroBuffer(key);
       _sessionKeys.delete(record);
     }
     if (record.enc) {

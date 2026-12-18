@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fixes 1 + 2 (`sapSessionStore.js` shared key, `sessionCookie.js` malformed cookie, `2026-12-18 17:34 IST`) — PARTIAL:** logout no longer breaks other sessions when `LOCAL_AUTH_SECRET` is unset; a malformed cookie no longer causes HTTP 500. Auth unit tests 794/794 PASS, lint PASS. Not yet run on the self-hosted instance. Audit findings 3–10 open (see Changes Log entry).
+
 - **Coverage Batch 32 (`AuthAdapter.js`, `SystemLogSanitizer.js`, `sapServiceRegistry.js`, `2026-12-18 21:20 IST`) — PARTIAL (overall lines `98.13%`, `407/407` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/common/batch31EdgeCases.test.js` (`AuthAdapter` 401 locked/expired, `SystemLogSanitizer` `knownUsers`/`Q04`/`AU7`, `sapServiceRegistry` wildcard glob + no-`requiredOData` role); all three files dropped out of the top 12. Overall `npm run test:coverage` (`407/407` suites, `5,004` passed, `13` skipped): Lines `98.13%` (`14,833/15,115`), Statements `96.51%` (`16,666/17,268`), Functions `96.94%` (`2,477/2,555`), Branches `84.32%` (`15,819/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `282` uncovered lines and `2,940` uncovered branches across `srv/`.
 
 - **Coverage Batch 31 (`cqnFilterEvaluator.js`, `sapRoleMapper.js`, `authorizationEngine.js`, `scopeResolver.js`, `2026-12-18 21:05 IST`) — PARTIAL (overall lines `98.05%`, `407/407` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/batch31EdgeCases.test.js` (`authorizationEngine.js` and `cqnFilterEvaluator.js` dropped out of the top 15). Overall `npm run test:coverage` (`407/407` suites, `5,001` passed, `13` skipped): Lines `98.05%` (`14,821/15,115`), Statements `96.43%` (`16,652/17,268`), Functions `96.94%` (`2,477/2,555`), Branches `84.24%` (`15,803/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `294` uncovered lines and `2,956` uncovered branches across `srv/`.
@@ -453,6 +455,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 17:34 IST — Audit fixes 1 + 2: shared session key wipe, malformed cookie crash — PARTIAL (unit-verified; not run on a self-hosted instance)
+
+- **CHANGE 1:** `srv/auth/sapSessionStore.js` `destroySession` no longer zeroes `EPHEMERAL_KEY`. Without `LOCAL_AUTH_SECRET` (forced empty in `docker-compose.yml:42`) every session shares that key, so the first logout or idle sweep zeroed it: all other live sessions then failed `getCredentials` (`Unsupported state or unable to authenticate data`), and later sessions were encrypted with an all-zero key. Per-call derived keys are still zeroed.
+- **CHANGE 2:** `srv/auth/sessionCookie.js` `parseCookies` skips a cookie whose value `decodeURIComponent` rejects (e.g. `x=100%`) instead of throwing `URIError`, which turned every request with such a cookie into HTTP 500.
+- **FILES:** `srv/auth/sapSessionStore.js`, `srv/auth/sessionCookie.js`, `test/unit/auth/sapSessionStoreEdgeCases.test.js`, `test/unit/auth/sessionCookieHeaders.test.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 1 and 2") after the ponytail repo audit, which reproduced both bugs with `node -e`.
+- **TEST DECISION:** TEST ADDED — `sapSessionStoreEdgeCases.test.js` (destroy one session with `env: {}`, the other still decrypts; a new session still works) and `sessionCookieHeaders.test.js` (malformed value skipped, session id still extracted). Both fail without the fix (stash check: 2 failed, 17 passed) and pass with it.
+- **VALIDATION:** `npx jest test/unit/auth test/unit/tools/repoHygiene.test.js` → 75/75 suites, 794 passed; `npm run lint` → PASS (no findings); `git diff --check` → PASS. Full suite, coverage and E2E not run. No SAP call made.
+- **NOT VERIFIED:** no run on the self-hosted Docker instance. `npm run scan:secrets` not run (no config/env/docs touched besides this file).
+- **OPEN (audit findings, not fixed):** 3 login throttle check-then-SAP race; 4 SD `eq` filters use substring `includes`; 5 SD list reads fetch all SAP documents; 6 returns total sums currencies (INFERRED); 7 15 MB JSON parse before auth on `uploadDrawing`; 8 reconciler has no verifiers; 9 retention purge tied to SAP sync success; 10 raw-URL `decodeURIComponent` in SD filters.
+- **NEXT:** deploy to the self-hosted instance and confirm a second user keeps working after another user signs out.
 
 ### 2026-12-18 17:29 IST — Strict rule: unit coverage gate (`AGENTS.md` pointer + `skills/sap-test-validation/SKILL.md` › "Unit coverage gate") — PASS (docs/rules only)
 
