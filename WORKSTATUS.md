@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Coverage Batch 24 (`appUsers.js`, `SapAuthorizationReader.js`, `2026-12-18 19:20 IST`) — PARTIAL (overall lines `97.61%`, `404/404` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/auth/batch24EdgeCases.test.js` (`appUsers.js` dropped out of top 12). Overall `npm run test:coverage` (`404/404` suites, `4,983` passed, `13` skipped): Lines `97.61%` (`14,763/15,123`), Statements `95.95%` (`16,580/17,279`), Functions `96.28%` (`2,462/2,557`), Branches `83.82%` (`15,738/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `360` uncovered lines and `3,037` uncovered branches across `srv/`.
 - **Coverage Batch 23 (`capEnforcer.js`, `2026-12-18 19:05 IST`) — PARTIAL (overall lines `97.59%`, `403/403` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/auth/authorization/capEnforcerEdgeCases.test.js`. Overall `npm run test:coverage` (`403/403` suites, `4,981` passed, `13` skipped): Lines `97.59%` (`14,760/15,123`), Statements `95.93%` (`16,576/17,279`), Functions `96.28%` (`2,462/2,557`), Branches `83.79%` (`15,733/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `363` uncovered lines and `3,042` uncovered branches across `srv/` (next: `SapAuthorizationReader.js`, `policyValidator.js`, `appUsers.js`).
 - **Coverage Batch 22 (`AdminPasswordExpiryHandler.js`, `PurchaseOrderAdapter.js`, `2026-12-18 18:50 IST`) — PARTIAL (overall lines `97.51%`, `402/402` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/admin/batch22EdgeCases.test.js` (`AdminPasswordExpiryHandler.js` `100%` lines, `PurchaseOrderAdapter.js` `96.27%` lines). Overall `npm run test:coverage` (`402/402` suites, `4,977` passed, `13` skipped): Lines `97.51%` (`14,747/15,123`), Statements `95.83%` (`16,559/17,279`), Functions `96.12%` (`2,458/2,557`), Branches `83.71%` (`15,718/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `376` uncovered lines and `3,057` uncovered branches across `srv/` (next: `capEnforcer.js`, `appUsers.js`, `SapAuthorizationReader.js`).
 - **Coverage Batch 21 (`OutboundDeliveryOrdersDue.js`, `2026-12-18 18:35 IST`) — PARTIAL (overall lines `97.46%`, `401/401` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/le/shippingPointsAndSalesValidationEdgeCases.test.js` (`OutboundDeliveryOrdersDue.js` `100%` lines). Overall `npm run test:coverage` (`401/401` suites, `4,975` passed, `13` skipped): Lines `97.46%` (`14,740/15,123`), Statements `95.79%` (`16,552/17,279`), Functions `96.12%` (`2,458/2,557`), Branches `83.68%` (`15,712/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `383` uncovered lines and `3,063` uncovered branches across `srv/` (next: `AdminPasswordExpiryHandler.js`, `PurchaseOrderAdapter.js`, `SapAuthorizationReader.js`).
@@ -436,6 +437,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 19:20 IST — Coverage Batch 24 (`appUsers.js`, `SapAuthorizationReader.js`) — PARTIAL (`97.61%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/auth/batch24EdgeCases.test.js` (2 tests covering `appUsers` invalid JSON username, invalid CSV error, object/string roles in `cds.requires.auth`; and `SapAuthorizationReader.readAllUsersAndRolesViaHttp` pagination + `/roles` fetch).
+- **Commands & Results:**
+  - `npx jest test/unit/auth/batch24EdgeCases.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/auth/appUsers.js' --collectCoverageFrom='srv/integration/s4hana/admin/SapAuthorizationReader.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`2/2` suites, `5/5` tests).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`404/404` suites, `4,983` passed, `13` skipped; Lines `97.61%` `14,763/15,123`, Statements `95.95%` `16,580/17,279`, Functions `96.28%` `2,462/2,557`, Branches `83.82%` `15,738/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`97.61%` lines vs `>99%` target). Next: Batch 25 (`pm/maintenance-notification/service.js` & `CustomerReturnWriter.js`).
 
 ### 2026-12-18 19:05 IST — Coverage Batch 23 (`capEnforcer.js`) — PARTIAL (`97.59%` lines)
 - **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.

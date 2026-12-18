@@ -90,4 +90,59 @@ describe('capEnforcer.js edge cases (Batch 23)', () => {
     // When DB throws, effectiveRoles falls back to []
     expect(req.user.is('MaintenanceUser')).toBe(false);
   });
+
+  test('applyDatabaseUserRolesMiddleware enforces lifecycle-blocked users and PM_NOTIF_TYPE DB scopes', async () => {
+    const path = require('node:path');
+    const { connectEmptyDatabase } = require('../../../support/database');
+    const { prepareAuthorizationDatabase } = require('../../../../srv/auth/authorization/capEnforcer');
+    const { resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
+
+    resetSharedAuthorizationCache();
+    process.env.APP_USER_ROLE_SOURCE = 'database';
+    const root = path.resolve(__dirname, '../../../..');
+    const model = cds.linked(await cds.load([
+      path.join(root, 'db/auth/authorization-schema.cds'),
+      path.join(root, 'srv/authorization-service.cds')
+    ]));
+    const db = await connectEmptyDatabase(model);
+    try {
+      await prepareAuthorizationDatabase(db);
+      await db.run(
+        "INSERT INTO saps4hana_authorization_SapUserDirectory (principalId, username, sapSystemId, sapClient, directoryStatus, isLocked, lifecycleVerified) VALUES ('BLOCKED_U', 'BLOCKED_U', 'S4D', '220', 'LOCKED', true, true)"
+      );
+      await db.run(
+        "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedAt, grantedBy) VALUES " +
+        "('ur-pm1', 'PM_U', 'MaintenanceUser', 'MANUAL', 'MANUAL', '', '', 'ACTIVE', '2026-12-01T00:00:00Z', 'SECADMIN')"
+      );
+      await db.run(
+        "INSERT INTO saps4hana_authorization_RoleScope (id, role_code, dimension, code, source, status) VALUES " +
+        "('rs-pm1', 'MaintenanceUser', 'PM_NOTIF_TYPE', 'M1', 'MANUAL', 'ACTIVE')"
+      );
+
+      const mw = applyDatabaseUserRolesMiddleware({ db });
+
+      const blockedReq = { user: new cds.User({ id: 'BLOCKED_U', roles: { MaintenanceUser: 1 }, attr: { local_principal_id: 'BLOCKED_U' } }) };
+      await mw(blockedReq, {}, jest.fn());
+      expect(blockedReq.user.is('MaintenanceUser')).toBe(false);
+      expect(blockedReq.user.attr.Plant).toEqual([]);
+      expect(blockedReq.user.attr.PmNotificationTypesCheck).toBe('OK');
+
+      const failedReq = { user: new cds.User({ id: 'PM_U', roles: {}, attr: { local_principal_id: 'PM_U', PmNotificationTypes: ['M1'], PmNotificationTypesCheck: 'FAILED' } }) };
+      await mw(failedReq, {}, jest.fn());
+      expect(failedReq.user.attr.PmNotificationTypes).toEqual([]);
+      expect(failedReq.user.attr.Plant).toEqual([]);
+      expect(failedReq.user.attr.WarehouseNumber).toEqual([]);
+
+      const okReq = { user: new cds.User({ id: 'PM_U', roles: {}, attr: { local_principal_id: 'PM_U', PmNotificationTypes: ['M1', 'M2'], PmNotificationTypesCheck: 'OK' } }) };
+      await mw(okReq, {}, jest.fn());
+      expect(okReq.user.attr.PmNotificationTypes).toEqual(['M1']);
+
+      const freshReq = { user: new cds.User({ id: 'PM_U', roles: {}, attr: { local_principal_id: 'PM_U' } }) };
+      await mw(freshReq, {}, jest.fn());
+      expect(freshReq.user.attr.PmNotificationTypes).toEqual(['M1']);
+      expect(freshReq.user.attr.PmNotificationTypesCheck).toBe('OK');
+    } finally {
+      if (typeof db.disconnect === 'function') await db.disconnect();
+    }
+  });
 });

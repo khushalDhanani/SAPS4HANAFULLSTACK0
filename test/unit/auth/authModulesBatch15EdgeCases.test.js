@@ -40,6 +40,20 @@ describe('Batch 15 auth modules edge cases', () => {
     sessionCookie.applySessionCookie(req2, res2, next2);
     expect(existingUser.sapSessionId).toBe(sess.sessionId);
     expect(next2).toHaveBeenCalled();
+
+    // Expired rolesValidUntil -> destroys session and clears cookie
+    const expiredSess = sapSessionStore.createSession({
+      username: 'EXPIRED_U',
+      password: 'pw',
+      sapClient: '220',
+      roles: ['Viewer'],
+      rolesValidUntil: '2020-01-01'
+    });
+    const res3 = { setHeader: jest.fn(), getHeader: jest.fn() };
+    const next3 = jest.fn();
+    sessionCookie.applySessionCookie({ headers: { cookie: `saps4_sid=${expiredSess.sessionId}` } }, res3, next3);
+    expect(res3.setHeader).toHaveBeenCalledWith('Set-Cookie', expect.stringContaining('Max-Age=0'));
+    expect(next3).toHaveBeenCalled();
   });
 
   test('roleMapping covers prototype chain walk, missing authenticated-user claim, and array roles', () => {
