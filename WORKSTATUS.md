@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Top 5 lowest-covered files raised to 100% line coverage (`2026-12-18 14:56 IST`) — PASS:** Added `test/unit/pm/resolveFunctionalLocation.test.js`, `test/unit/common/mailerAndLoginPerf.test.js`, and `test/unit/sd/salesInquiryConnectionAndVh.test.js`, raising `resolveFunctionalLocation.js` (`21.42%` → `100%`), `mailer.js` (`44.44%` → `100%`), `valueHelp.config.js` (`45.45%` → `100%`), `salesInquiryConnection.js` (`61.22%` → `100%`), and `loginPerfDiagnostics.js` (`77.41%` → `100%` lines, `93.82%` stmts). Full `npm run test:coverage` PASS (`375/375` suites, `4,885` passed, `13` skipped; overall `94.84%` lines, `93.03%` stmts, `93.74%` funcs, `81.28%` branches); `npm run lint` and `git diff --check` PASS.
 - **`DmsDocumentAdapter.setDocumentStatus` commit-return & unconfirmed guard (`2026-12-18 14:48 IST`) — PASS locally:** Extracted shared `_commitOrUnconfirmed` helper in `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js` so `setDocumentStatus` (alongside `checkInOriginalFile`) checks `BAPI_TRANSACTION_COMMIT` `RETURN` and throws `504` `SAP_WRITE_NOT_CONFIRMED` when commit fails or loses its answer; added unit tests in `test/unit/pm/dmsDocumentAdapterErrors.test.js`. Validation: `dmsDocumentAdapter.test.js` + `dmsDocumentAdapterErrors.test.js` + `repoHygiene.test.js` (`3/3` suites, `41/41` tests), `npm run lint`, and `git diff --check` PASS. Live SAP DMS not run.
 - **Jest sharding in CI (`2026-12-18 12:44 IST`) — PARTIAL (local PASS; GitHub run pending push, uncommitted):** `ci` replaced by a 3-shard `jest-shard` matrix plus a merge job that keeps the ruleset-required name `Build, Test & Validate`, runs unless cancelled, fails itself if any shard did not pass, merges coverage and checks `jest.config.js` thresholds with the new `tools/ci/check-coverage.js`. Locally the merged 3-shard coverage equals the single run exactly (201 files, 0 per-file differences). GitHub timings not measured yet.
 - **Jest `coverageProvider: 'v8'` measurement (`2026-12-18 12:38 IST`) — REJECTED (measured, no code change):** v8 is about 3× slower than the current Babel provider on this repo (local wall clock 198.9 s vs 66.6 s and 65.0 s), with every coverage figure 0–6.4 points higher. Phase 4 dropped; `jest.config.js` unchanged.
@@ -412,6 +413,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 14:56 IST — Unit tests for top 5 lowest-covered files (`100%` line coverage) — PASS
+
+- **REQUEST / REASON:** Owner requested raising remaining low test coverage (`/goal Take a Until Fix`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/pm/resolveFunctionalLocation.test.js`: covers `resolveFunctionalLocation.js` (`21.42%` → `100%` lines/stmts/funcs, `81.25%` branch).
+  - `test/unit/common/mailerAndLoginPerf.test.js`: covers `srv/common/mailer.js` (`44.44%` → `100%` lines/stmts/funcs, `91.66%` branch) and `srv/common/loginPerfDiagnostics.js` (`77.41%` → `100%` lines/funcs, `93.82%` stmts, `85.32%` branch).
+  - `test/unit/sd/salesInquiryConnectionAndVh.test.js`: covers `srv/sd/sales-order/handlers/valueHelp.config.js` (`45.45%` → `100%`) and `srv/integration/s4hana/sd/sales-inquiry/salesInquiryConnection.js` (`61.22%` → `100%`).
+- **VALIDATION:** `npm run test:coverage` PASS (`375/375` suites, `4,885` passed, `13` skipped; overall `94.84%` lines, `93.03%` stmts, `93.74%` funcs, `81.28%` branches), `npm run lint` PASS, `git diff --check` PASS.
 
 ### 2026-12-18 14:48 IST — `DmsDocumentAdapter.setDocumentStatus` commit-return & `SAP_WRITE_NOT_CONFIRMED` guard — PASS (mocked RFC)
 
