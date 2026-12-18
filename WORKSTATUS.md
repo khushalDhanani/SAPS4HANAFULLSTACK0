@@ -412,6 +412,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 17:05 IST — Customer defaults: customer value escaped in the `FAR_CUSTOMER_LIST_V2` `$filter` — PARTIAL (unit-tested; not run against SAP; not deployed)
+
+- **WHY:** finding in the 16:45 entry. `getCustomerDefaults` (`srv/integration/s4hana/sd/sales-inquiry/salesInquiryCustomerDefaults.js:101`) put `Customer` from `req.data` (`srv/sd/sales-inquiry/handlers/salesInquiry.handler.js:92`, `srv/sd/sales-order/handlers/salesOrder.handler.js:102`) into the read-only `$filter` unescaped; a quote changed the filter.
+- **CHANGED:** `salesInquiryCustomerDefaults.js`: the filter is now `encodeURIComponent(\`Customer eq ${odataString(sCust)}\`)` (existing `srv/common/filterUtils.js` `odataString`, quotes doubled; same encoding the other value helps get from `URLSearchParams`). Not changed to `sapKey(..., 'kunnr')` validation: its pattern is digits only, and whether this system has alphanumeric customer numbers is **Not verified**, so validation could block valid customers. Sibling sweep: the other `eq '${…}'` filters in `srv/` (`srv/integration/s4hana/wm/HandlingUnit*Reader.js`, `handlingUnitUtils.js`) take values already checked against patterns (`clean(…, RE.*)`) or from server-side plant lists; not changed.
+- **TEST DECISION:** TEST ADDED: `test/unit/sales-inquiry/salesInquiryCustomerDefaultsEdges.test.js` (`the sales-area lookup sends the customer as one escaped, encoded OData string`): fails against the old source (1 failed), passes with the fix.
+- **VALIDATION:** `npx jest test/unit/sales-inquiry test/unit/sales-order` 33/33 suites, 383 tests; full `npx jest --coverage` with thresholds exit 0, 373/373 suites, 4,871 passed, 13 skipped; `npm run lint` exit 0; `npm run scan:secrets` 0 findings; `git diff --check` PASS.
+- **NOT VERIFIED:** a live read of `FAR_CUSTOMER_LIST_V2` with the encoded filter (READ-ONLY; not run). SAP Gateway decodes `%20` in the query; the unchanged valid-customer filter text is asserted in the test.
+- **NEXT:** owner reviews/commits; optional read-only check of the customer defaults screen against SAP after deploy.
+
 ### 2026-12-18 16:45 IST — Readiness M-E, third pass: SD value helps and sales inquiry readers — PASS (tests only; no application code changed)
 
 - **CHANGED (tests only, all new files):**

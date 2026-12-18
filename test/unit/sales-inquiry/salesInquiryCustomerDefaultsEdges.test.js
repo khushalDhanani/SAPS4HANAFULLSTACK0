@@ -115,6 +115,19 @@ describe('getCustomerDefaults edges', () => {
     await expect(getCustomerDefaults(a, '17100001', '1710', '10', '00')).resolves.toMatchObject({ validForSalesArea: true, salesAreaError: '' });
   });
 
+  test('the sales-area lookup sends the customer as one escaped, encoded OData string', async () => {
+    const a = adapter();
+    await getCustomerDefaults(a, "17' or Customer ne '");
+    const url = a.client.get.mock.calls[0][0];
+    expect(url.startsWith('/sap/opu/odata/sap/FAR_CUSTOMER_LIST_V2/C_CustomerList?$filter=')).toBe(true);
+    expect(decodeURIComponent(url.split('$filter=')[1])).toBe("Customer eq '17'' or Customer ne '''");
+    expect(url).not.toMatch(/\s/);
+    a.client.get.mockClear();
+    a.customerSalesAreaCache = cache();
+    await getCustomerDefaults(a, '17100001');
+    expect(decodeURIComponent(a.client.get.mock.calls[0][0].split('$filter=')[1])).toBe("Customer eq '17100001'");
+  });
+
   test('without an HTTP client the sales-area lookup is skipped', async () => {
     const a = adapter({ withClient: false });
     await expect(getCustomerDefaults(a, '17100001', '1710')).resolves.toMatchObject({ validForSalesArea: true });
