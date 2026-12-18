@@ -71,6 +71,7 @@ jobs:
           cd app/fiori-app
           npm run lint
 
+      # Includes test/a11y and test/unit/monitoring; test/performance runs alone below, so parallel load cannot distort it.
       - name: Run automated test suite with coverage thresholds
         run: |
           mkdir -p test-results
@@ -78,12 +79,6 @@ jobs:
 
       - name: Run performance & scalability benchmarks
         run: npm run test:performance
-
-      - name: Run Fiori accessibility (a11y) tests
-        run: npm run test:a11y
-
-      - name: Run monitoring & alerting assurance tests
-        run: npm run test:monitoring
 
       - name: Run post-deployment smoke tests against server
         # Test profile: this job has no SAP; any other profile fails closed in srv/common/productionGuard.js (S4 config missing).
@@ -165,7 +160,6 @@ jobs:
     # PR gate: builds the self-hosted production image (ADR-0005) and smoke-tests it. No secrets, no SAP: the image is
     # started with a reserved .invalid S/4 host (tools/docker/smoke-selfhosted.sh).
     name: Self-hosted image build and smoke test (PR gate)
-    needs: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -181,7 +175,6 @@ jobs:
   browser-e2e-sap-free:
     # PR gate: runs on every push/PR. No environment, no secrets, no SAP; the runner starts its own test-profile server.
     name: Browser E2E, SAP-free suites (PR gate)
-    needs: ci
     # Pin the image supported by installed Playwright; review deliberately before upgrading.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
