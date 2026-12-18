@@ -24,15 +24,27 @@ const { getSharedAuthorizationCache } = require('../auth/authorization/authoriza
 const { userRoleAssignmentsEnforced, prepareAuthorizationDatabase } = require('../auth/authorization/capEnforcer');
 const sapSessionStore = require('../auth/sapSessionStore');
 const { isTestProfile } = require('../admin/LockNotifierConfig');
-const { SYNC_STATE_ID, seedConfiguredLocalUserRoles, syncAllSapUsersAndRoles } = require('./userRoleSync');
+const { SYNC_STATE_ID, seedConfiguredLocalUserRoles, syncAllSapUsersAndRoles, purgeExpiredRecords } = require('./userRoleSync');
 
 const DEFAULT_SYNC_INTERVAL_SEC = 120;
 // Renewed every 20 s while a sync runs, so this is only how long a crashed instance keeps the others from syncing.
 const LEASE_DURATION_MS = 60 * 1000;
 const INSTANCE_OWNER = `${os.hostname()}:${process.pid}:${crypto.randomBytes(3).toString('hex')}`;
 
+// Retention deletes run at most once an hour, on the sync timer, whatever the sync result.
+const RETENTION_EVERY_MS = 60 * 60 * 1000;
+
 let inFlight = null;
 let sharedTimer = null;
+let lastRetentionAt = 0;
+
+/** Runs the retention deletes when the last run is an hour old or more (the first tick after start runs them). */
+async function runRetentionIfDue(db, nowMs = Date.now()) {
+  if (!db || typeof db.run !== 'function' || nowMs - lastRetentionAt < RETENTION_EVERY_MS) return false;
+  lastRetentionAt = nowMs;
+  await purgeExpiredRecords({ db, now: new Date(nowMs) });
+  return true;
+}
 
 function syncIntervalSec(env = process.env) {
   const raw = env.SAP_SYNC_INTERVAL_SEC;
@@ -236,7 +248,9 @@ function startJob({ getDb = () => cds.db, getReader = null, env = process.env } 
       respectBackoff: true
     }).catch((err) => {
       LOG.warn('Scheduled SAP authorization sync cycle failed:', err.message);
-    });
+    }).finally(() => runRetentionIfDue(getDb()).catch((err) => {
+      LOG.warn('Scheduled retention deletes failed:', err.message);
+    }));
   }, everySec * 1000);
   if (typeof timer.unref === 'function') timer.unref();
   sharedTimer = timer;
@@ -255,6 +269,7 @@ module.exports = {
   syncIntervalSec,
   isSyncScheduled,
   runSyncCycle,
+  runRetentionIfDue,
   startJob,
   stopJob
 };

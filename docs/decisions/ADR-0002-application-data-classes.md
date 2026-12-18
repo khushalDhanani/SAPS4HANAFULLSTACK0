@@ -60,8 +60,10 @@ The app database is a permanent, required part of the application (user decision
   - Supplier drawing files and their audit rows (user ids): kept with no time limit (repository owner, 2026-12-15), because
     preview and download read the app's copy. The database grows with every upload. **Operational bound (repository owner,
     2026-12-17):** monitor host disk usage (alert at 80% used) and review this storage decision if the database reaches 1 GB.
-  - Operational retention purges run at the end of `syncAllSapUsersAndRoles` (`srv/authorization/userRoleSync.js`). A delta
-    sync or a failed sync changes none of them.
+  - Operational retention purges run in `purgeExpiredRecords` (`srv/authorization/userRoleSync.js`), called by the SAP
+    sync timer (`srv/authorization/sapSyncScheduler.js` `runRetentionIfDue`) at most once an hour, whatever the sync
+    result: an SAP outage, backoff or delta sync no longer stops them. With the automatic sync off
+    (`SAP_SYNC_ENABLED=false`, or not production and role source `mapped`) they do not run.
 - **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
   [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
 - **Where the database lives:** the self-hosted Docker stack, the production target since

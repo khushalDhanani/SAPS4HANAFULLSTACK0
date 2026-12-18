@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 9 (retention purge tied to successful full SAP sync, `2026-12-18 18:16 IST`) — PARTIAL:** one-year retention deletes now run in `purgeExpiredRecords`, called hourly by the sync timer whatever the sync result. Full Jest 422/422 PASS, lint + secret scan PASS. Not deployed. Audit finding 10 open.
+
 - **Audit fix 8 (reconciler job with no verifiers, `2026-12-18 18:09 IST`) — PASS locally:** background `TransactionAttempt` reconciler removed (it could never settle a row: no verifiers, and the owner chose manual reconciliation on 2026-12-18). Unresolved attempts stay with `tools/reconcile-tx-attempts.js` (runbook §6.7). Full Jest 421/421 PASS, lint + secret scan PASS. The 2026-12-18 11:34 blocker "register per-flow verifiers before enabling `TX_RECONCILER_ENABLED`" is closed by this removal. Audit findings 9–10 open.
 
 - **Audit fix 7 (large JSON parsed before sign-in, `2026-12-18 18:07 IST`) — PARTIAL:** `/ai/chat/stream` (4 MB) and `uploadDrawing` (15 MB) now check sign-in before parsing the body; anonymous callers get 401 without a parse. Full Jest 422/422 PASS, SAP-free E2E 10/10 PASS, lint + secret scan PASS. Not deployed. Audit findings 8–10 open.
@@ -467,6 +469,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 18:16 IST — Audit fix 9: retention purge ran only after a successful full SAP sync — PARTIAL (unit + PostgreSQL tests verified; not deployed)
+
+- **CHANGE:**
+  - `srv/authorization/userRoleSync.js`: new exported `purgeExpiredRecords({ db, now })` holds the five one-year deletes (finalized `TransactionAttempt` via `purgeOlderThan`, `NotificationAudit` CREATED/FAILED/ROLLED_BACK, `UserLockNotification`, `UserPasswordNotification`, `AuthorizationAuditLog`), each separate and never fatal. Removed from `syncAllSapUsersAndRoles`: the four deletes after a full sync and the `AuthorizationAuditLog` delete inside the sync transaction (`retentionCutoff` removed). Clearing a deleted user's personal data stays in the sync.
+  - `srv/authorization/sapSyncScheduler.js`: new exported `runRetentionIfDue(db, nowMs)` (at most once an hour, first tick after start runs it); the `startJob` timer calls it in `.finally` after every `runSyncCycle`, so a failed sync, backoff, skipped lease or delta sync no longer stops retention.
+- **CASE:** with SAP down, the sync failed or waited in backoff, so the deletes never ran and the five tables grew past the one-year retention (ADR-0002); delta syncs never purged either.
+- **BEHAVIOR NOTES:** a manual `triggerSapSync` no longer purges (the timer does). With the automatic sync off (`SAP_SYNC_ENABLED=false`, interval ≤ 0, or outside production with role source `mapped`) retention does not run — same as before.
+- **FILES:** the 2 `srv/` files; `test/unit/auth/authorization/retentionPurge.test.js` (new), `test/unit/auth/authorization/userRoleSyncFullCycle.test.js`; `docs/decisions/ADR-0002-application-data-classes.md`, `docs/architecture/transformation/ARCHITECTURE_CURRENT_STATE.md`; `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 9 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED + UPDATED — new: PostgreSQL rows in all five tables (old deleted, recent and unresolved kept), one failing delete does not stop the rest, hourly gate, and a timer tick whose sync fails still runs the deletes (this test fails without the `.finally` wiring: checked). Updated: the full-cycle test now asserts the full sync purges nothing and `purgeExpiredRecords` purges the same rows as before.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 422/422 suites, 5,138 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `npm run scan:secrets` → 0 findings; `repoHygiene` → 3/3 PASS. No SAP call made; no schema change.
+- **NOT VERIFIED:** on the server (needs a deploy; the deletes then run within an hour of start).
+- **NEXT:** deploy; then audit finding 10 (raw-URL `decodeURIComponent` in SD filters / `filterUtils`).
 
 ### 2026-12-18 18:09 IST — Audit fix 8: background transaction reconciler started with no verifiers — removed — PASS locally (no runtime behavior to verify on a server)
 
