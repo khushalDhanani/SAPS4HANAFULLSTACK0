@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **CI pipeline parallelization (`2026-12-18 12:12 IST`) — PASS locally (GitHub run pending push):** Split `ui5-and-mta` (UI5 `npm ci`/`lint`/`build` + `validate:mta`/`build:mta`) out of `ci` into a parallel gate job, added branch/PR `concurrency` cancellation (preserving `main`), and updated `deploy-sapserver.needs` and `test/unit/tools/e2eRunner.test.js`. Validation: `e2eRunner.test.js` + `dockerConfig.test.js` + `repoHygiene.test.js` (`3/3` suites, `44/44` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
 - **SAP-free browser E2E (`2026-12-18 12:03 IST`) — PASS (`8/8` suites):** `npm run test:e2e:sap-free` → `Total: 8 | Passed: 8 | Failed: 0` (`Negative UI paths`, `Administration menu`, `Roles & Rights admin UI`, `Purchase Orders Ask AI panel`, `Write authorization`, `Role matrix per module role, API and UI`, `Quarantine labels (mocked)`, `MIB labels (mocked)`).
 - **M2 & M4 operator CLIs (`2026-12-18 12:02 IST`) — PASS:** Added `tools/compare-rbac-roles.js` (`--include-matches`, `--fail-on-diff`, backed by `srv/authorization/roleComparison.js`) and `tools/reconcile-tx-attempts.js` (read-only list of `UNCERTAIN`/`PENDING` `TransactionAttempt` rows by default, plus `--resolve` / `--status` / `--doc` manual resolution), with unit tests in `test/unit/tools/operatorClis.test.js`. Validation: `operatorClis.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, `npm run scan:secrets` (`1391` files, `0` secrets), and `git diff --check` PASS.
 - **EGM H8 / N6 closed (`2026-12-18 11:53 IST`) — PASS:** Owner confirmed physical 100% print of the ZQUAR 4×6 PDF on `203 dpi` label stock scans cleanly with a real barcode scanner (completing `H8` and `N6` alongside the `143,174`-row `LTAP-NLENR` `10`-char check). Marked `H8` `fixed` (`High`: `2` open / `6` closed) and `N6` `closed` (`Unproven`: `2` open / `4` closed) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` and updated `docs/label/zquar-4x6-same-label.md`.
@@ -406,6 +407,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 12:12 IST — Optimize CI pipeline by parallelizing `ui5-and-mta` & adding concurrency cancellation — PASS locally
+
+- **REQUEST / REASON:** Owner reported `Build, Test & Validate` taking `5m 56s` on push and requested optimization (`/goal`).
+- **CHANGES:**
+  - `.github/workflows/ci.yml`: extracted UI5 (`npm ci`, `ui5lint`, `ui5 build`, `fiori-app-dist`) and MTA (`validate:mta`, `build:mta`) into a parallel `ui5-and-mta` job (`deploy-sapserver` still requires `[ci, ui5-and-mta, docker-image, browser-e2e-sap-free]`), and added workflow `concurrency` cancellation for non-`main` branches/PRs.
+  - `test/unit/tools/e2eRunner.test.js`: updated `gates` list to include `ui5-and-mta` (`TEST UPDATED`).
+- **VALIDATION:** `e2eRunner.test.js` + `dockerConfig.test.js` + `repoHygiene.test.js` (`3/3` suites, `44/44` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Push to GitHub to observe updated `ci` and total workflow wall-clock time.
 
 ### 2026-12-18 12:03 IST — SAP-free Playwright E2E verification — PASS (`8/8`)
 

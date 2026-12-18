@@ -1,5 +1,9 @@
 name: CI Pipeline
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 on:
   push:
     branches:
@@ -52,11 +56,6 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Install UI5 application dependencies
-        run: |
-          cd app/fiori-app
-          npm ci
-
       - name: Secret Scan (Credential & Key Leak Prevention)
         run: npm run scan:secrets
 
@@ -65,11 +64,6 @@ jobs:
 
       - name: Run root ESLint
         run: npm run lint
-
-      - name: Run UI5 linter
-        run: |
-          cd app/fiori-app
-          npm run lint
 
       # Includes test/a11y and test/unit/monitoring; test/performance runs alone below, so parallel load cannot distort it.
       - name: Run automated test suite with coverage thresholds
@@ -97,6 +91,36 @@ jobs:
             test-results/
             coverage/
           if-no-files-found: ignore
+
+  ui5-and-mta:
+    name: UI5 Lint/Build & MTA Archive
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            app/fiori-app/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install UI5 application dependencies
+        run: |
+          cd app/fiori-app
+          npm ci
+
+      - name: Run UI5 linter
+        run: |
+          cd app/fiori-app
+          npm run lint
 
       - name: Build UI5 application
         run: |
@@ -291,7 +315,7 @@ jobs:
 
   deploy-sapserver:
     name: Auto-Deploy to sapserver (/opt/sap)
-    needs: [ci, docker-image, browser-e2e-sap-free]
+    needs: [ci, ui5-and-mta, docker-image, browser-e2e-sap-free]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: [self-hosted, linux, x64, sapserver]
     environment: sapserver-production

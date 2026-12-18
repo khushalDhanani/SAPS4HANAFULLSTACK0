@@ -66,7 +66,7 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        const gates = ['ci', 'docker-image', 'browser-e2e-sap-free'];
+        const gates = ['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free'];
         for (const gate of gates) expect(ci.jobs[gate].needs).toBeUndefined();
         expect(ci.jobs['deploy-sapserver'].needs).toEqual(gates);
         // test:coverage leaves the performance suite out, so its own step must stay
