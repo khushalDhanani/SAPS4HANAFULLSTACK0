@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM N2 SAP warehouse role table-access check (`2026-12-18 11:25 IST`) — CHECKED (GAP CONFIRMED; SAP Basis action needed):** READ-ONLY `RFC_READ_TABLE` on `TDDAT` + `AGR_1251` confirmed `68` of `71` SAP roles holding `L_LGNUM` lack `S_TABU_DIS`/`S_TABU_NAM` for some or all `12` label tables (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`). Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the exact `S_TABU_NAM` (`ACTVT=03`) grant needed from SAP Basis.
 - **EGM N3 SAP characteristic numbers (`ATINN`) check (`2026-12-18 11:22 IST`) — PASS (closed on connected SAP system; re-verify if separate prod client):** READ-ONLY `RFC_READ_TABLE` on `CABN`/`CABNT` via `saps4hana-backend` confirmed all 4 constants in `QuarantineLabelUtils.js:24`: `0000000818` (`ZBATCH_MANUFACTURER`), `0000000828` (`ZBATCH_MANUFACTURER2`), `0000000820` (`ZBATCH_RETEST_DATE`), and `9999999400` (`LOBM_VFDAT`). Updated `N3` (`closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`3 open / 3 closed`).
 - **EGM H8 / N6 SAP `LTAP-NLENR` length check (`2026-12-18 11:20 IST`) — PARTIAL (length check PASS; physical print & scan pending):** READ-ONLY `RFC_READ_TABLE` on `LTAP` (`NLENR <> ''`, `143,174` rows) confirmed `100%` of storage units (`143,174/143,174`) are `10` characters after `withoutLeadingZeros` (`maxLen: 10`, `over10: 0`). No `ZquarLabelLayout.js` width change is needed; updated `docs/label/zquar-4x6-same-label.md` and `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Physical 100% print (`203 dpi`) + barcode scanner test remains open.
 - **EGM H5 backup policy, `healthcheck.sh` alert & PostgreSQL restore drill (`2026-12-18 11:15 IST`) — PARTIAL (`N5` IT off-server copy confirmation pending):** Recorded owner (`Repository Owner + IT / Server Admin`), recovery targets (**RPO 24h / RTO 2h**), daily IT off-server copy of `/opt/sap/backups/*.age`, and cron `MAILTO` alerting in `docs/decisions/ADR-0002-application-data-classes.md` and `docs/deployment/docker.md`; added 26h backup-age check (`db-*.dump.age`, `-mmin -1560`) to `healthcheck.sh` and unit test in `test/unit/tools/dockerConfig.test.js`; verified **PostgreSQL 18 restore drill PASS** on Mac from `sapserver:/opt/sap/backups/db-2026-12-18-0200.dump.age` (`pg_restore --exit-on-error` → `369` `saps4hana_authorization_userrole` rows) and `config-2026-12-18-0200.tgz.age` (`.env`, `certs/`, `docker-compose.yml`, `docker/proxy/Caddyfile`); updated `H5` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`open` pending IT `N5`). Validation: `bash -n healthcheck.sh`, `npm run lint`, `npm run scan:secrets`, `git diff --check`, and `dockerConfig.test.js` + `repoHygiene.test.js` + `scanSecrets.test.js` (`3/3` suites, `57/57` tests) PASS.
@@ -277,6 +278,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **EGM N2 (`2026-12-18 11:25 IST`):** Hand off to SAP Basis to grant `S_TABU_NAM` (`ACTVT=03`) on `MSEG`, `MKPF`, `MATDOC`, `LTAP`, `LTAK`, `MAKT`, `LFA1`, `MCH1`, `QALS`, `INOB`, `AUSP`, `AFPO` (or `S_TABU_DIS` classes `MA`, `LA`, `FA`, `QA`, `CA`, `&NC&`) to the warehouse label roles (`ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, etc.), then re-verify `N2`.
 - **EGM H5 / N5 (`2026-12-18 11:15 IST`):** Policy, `healthcheck.sh` >26h alert, and the PostgreSQL 18 restore drill (`369` `userrole` rows + config archive) are all verified. Remaining to close `H5` + `N5`: confirm with IT that `/opt/sap/backups/*.age` is copied off-server daily, ensure `healthcheck.sh` runs in `cis`'s crontab with `MAILTO`, and delete the old unencrypted `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
 - **EGM H8 / N6 (`2026-12-18 11:20 IST`):** READ-ONLY SAP `LTAP-NLENR` check confirmed `143,174/143,174` storage units are `10` chars after `withoutLeadingZeros` (`over10: 0`), so `vertical` layout needs no width change. Only a physical 100% print (`203 dpi`) + barcode scanner test remains to close `H8` and `N6`.
 - **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) ; confirm CI is green; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
@@ -395,6 +397,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:25 IST — EGM N2 READ-ONLY SAP warehouse role table-access check — CHECKED (Basis grant needed)
+
+- **REQUEST / REASON:** Follow-up on `N2` ("Can warehouse users read every table the labels need?") from `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable` on `TDDAT` (`FA`=`LFA1`, `MA`=`MAKT/MCH1/MKPF/MSEG`, `CA`=`AFPO/AUSP/INOB`, `QA`=`QALS`, `LA`=`LTAK/LTAP`, `MATDOC`=`&NC&`) and `AGR_1251` (`L_LGNUM` + `S_TABU_DIS`/`S_TABU_NAM`) via `saps4hana-backend` (`systemCredentials: true`). Result: `68/71` `L_LGNUM` roles are missing label-table read authorizations (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` `S_TABU_DIS`/`S_TABU_NAM` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`).
+- **CHANGES:** Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the verified gap and exact `S_TABU_NAM` grant needed. No code change required.
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** SAP Basis must add `S_TABU_NAM` (`ACTVT=03`) for the `12` label tables to warehouse label roles before `N2` can close.
 
 ### 2026-12-18 11:22 IST — EGM N3 READ-ONLY SAP `CABN`/`CABNT` characteristic check — PASS (closed on connected SAP)
 
