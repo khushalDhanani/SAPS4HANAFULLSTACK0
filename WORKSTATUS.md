@@ -412,6 +412,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 16:45 IST — Readiness M-E, third pass: SD value helps and sales inquiry readers — PASS (tests only; no application code changed)
+
+- **CHANGED (tests only, all new files):**
+  - `test/unit/sd/customerReturnValueHelpEdges.test.js` (34 tests): all six customer-return value helps map a SAP 403 (403 with the SAP text) and an unreachable host (503), return `[]` for an answer without results, and never forward the caller's `Authorization` header; text fallbacks, default `$top=50`, quote escaping in search, blank plant codes dropped, date parsing.
+  - `test/unit/sales-inquiry/salesInquiryCatalogReaderEdges.test.js` (28 tests): `getMaterials` 503 without service, material-type scope from config with ZFRT/FERT fallback, `MaterialName`→`Material_Text` filter mapping, paging/count, error status kept (403) or 502; `getInquiryTypes` 503, mapping and active/inactive status, standard-list cache, paged query not cached, factsheet→worklist fallback, 502 naming both services, 403 kept; `resolveMaterial` empty/number/cached/no match/error; `getUnitsOfMeasure` 503, mapping, cache per scope, service choice, 502 default.
+  - `test/unit/sales-inquiry/salesInquiryCustomerDefaultsEdges.test.js` (13 tests): every SAP read failing still returns defaults, customer-master and sales-area name fallbacks, first non-empty value from previous inquiries, office/group name resolution and failure, sales-area match (alternative field names) and mismatch message with de-duplicated area list, KNVV WHERE with padded keys and retry without the area, invalid customer key never reaches the RFC WHERE.
+  - `docs/audits/development-readiness-2026-12-18.md`: M-E row updated (closed for the named files).
+- **TEST DECISION:** TEST ADDED (75 tests in 3 files; fakes, no SAP).
+- **VALIDATION:** each new file passes; full `npx jest --coverage` with the repo thresholds: exit 0, 373/373 suites, 4,870 passed, 13 skipped; global statements 92.66, branches 81.01 (was 79.97), functions 93.26, lines 94.48. Branch coverage: `CustomerReturnValueHelp.js` 51.31→100, `salesInquiryCatalogReader.js` 52.38→88.31, `salesInquiryCustomerDefaults.js` 57.07→94.94. `npm run lint` exit 0; `git diff --check` PASS; new files 114–204 lines (`repoHygiene` limit 500, included in the full run). `npm run scan:secrets` 0 findings.
+- **FINDING, NOT CHANGED:** `salesInquiryCustomerDefaults.js:100` puts `Customer` from `req.data` (`srv/sd/sales-inquiry/handlers/salesInquiry.handler.js:92`, `srv/sd/sales-order/handlers/salesOrder.handler.js:102`) into the `FAR_CUSTOMER_LIST_V2` `$filter` without validation or quote escaping; a quote in the value changes the read-only filter. The KNVV RFC read in the same function validates the key with `sapKey` first. Suggested fix (needs a go): validate with `sapKey(sCust, 'kunnr')` once at the top or escape with `odataString`.
+- **NEXT:** owner reviews/commits; decide on the `$filter` finding.
+
 ### 2026-12-18 16:20 IST — Readiness M-E, second pass: lock queue, SAP sync scheduler, OData diagnostics — PASS (tests only; no application code changed)
 
 - **CHANGED (tests only):**
