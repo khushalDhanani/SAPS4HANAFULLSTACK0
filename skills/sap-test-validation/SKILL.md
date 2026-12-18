@@ -87,3 +87,34 @@ Dependency cleanup is part of this review:
 - If code is removed, check whether its dependencies (packages, config keys, scripts, fixtures, mocks) are now unused and can also be removed under the same reachability rules; report any that remain and why.
 
 Lint warnings or a text search alone do not prove code is safe to remove. Use existing project tooling; do not add a dead-code package unless the user asks. Remove code only when evidence shows it is unreachable, removal is within the requested scope, and focused tests plus relevant lint/build validation pass. If dynamic or external use cannot be ruled out, leave the candidate in place and report the evidence and uncertainty.
+
+## Unit coverage gate (mandatory, set 2026-12-18)
+
+Every change, and every coverage task, must keep these rules. Missing one makes the change **PARTIAL** at best.
+
+1. **Gate.** Unit-only line coverage stays **above 98%**. Measure it with
+   `npx jest test/unit --coverage --coverageThreshold='{}'` (unit tests alone; the full suite also counts
+   integration, performance and a11y tests and reads higher). Baseline: 98.02% lines on 2026-12-18.
+   A change that drops it to 98% or below is **FAIL** until tests bring it back.
+2. **Full suite too.** `npx jest --coverage` with the repo thresholds in `jest.config.js` must exit 0.
+3. **Report every metric.** State lines, statements, branches and functions with their numbers, and name
+   each one below 98%. Never present line coverage as overall coverage.
+4. **Tests only.** Raise coverage by adding tests under `test/`. Never edit `srv/`, `server.js` or config to
+   raise it; never lower a threshold, add `istanbul ignore` comments, or shrink `collectCoverageFrom`.
+5. **Assert behavior.** Each test checks an outcome (status, message, call arguments, returned data), not
+   only that lines ran.
+6. **No SAP, no network.** Fake adapters, `executeHttpRequest`, `getDestination` and node-rfc loaders. Use
+   placeholder values only (`*.example.invalid`, `placeholder-not-a-secret`). Database tests use only the
+   throwaway PostgreSQL database from `test/support/database.js`.
+7. **Keep the original mock.** When code under test wraps a mocked function (for example a service that
+   replaces `dbc.query`), keep a reference to the mock before the wrap and assert on that reference.
+8. **Parallel writers.** Check `git status` and `git log` before writing; others may commit in this folder at
+   the same time. Add new files with distinct names under `test/unit/<module>/`, at most 500 lines each.
+   Never edit or stage another writer's in-progress file. Do not commit or push without the user's approval.
+9. **Unreachable code.** A line no input can reach is a dead-code candidate. Record it in `WORKSTATUS.md`
+   with file:line and do not remove it; follow "Dead-code and unused-code review" above.
+10. **True timestamps.** Take each `WORKSTATUS.md` entry time from `date` when writing it. Never invent or
+    future-date a time. If other entries are dated ahead of the clock, record the mismatch; do not rewrite them.
+11. **Pre-report gate.** Run `git diff --check`, `npm run lint`, `test/unit/tools/repoHygiene.test.js`, and
+    `npm run scan:secrets` when docs or config change (never through RTK). Record the coverage numbers in
+    `WORKSTATUS.md`.

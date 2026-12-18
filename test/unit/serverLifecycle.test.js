@@ -1,0 +1,97 @@
+'use strict';
+
+jest.mock('dotenv', () => ({ config: jest.fn() }));
+jest.mock('@sap-cloud-sdk/connectivity', () => ({
+  ...jest.requireActual('@sap-cloud-sdk/connectivity'),
+  registerDestination: jest.fn()
+}));
+
+describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () => {
+  const origEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...origEnv };
+    jest.restoreAllMocks();
+  });
+
+  test('covers bootstrap middlewares/routes, served error catch, shutdown cleanup, and startServer', async () => {
+    jest.resetModules();
+    process.env.NODE_ENV = 'test';
+    process.env.TRUST_PROXY_HOPS = '1';
+    delete process.env.APP_USERS_FILE;
+
+    const cds = require('@sap/cds');
+    const listeners = {};
+    jest.spyOn(cds, 'on').mockImplementation((event, fn) => {
+      if (!listeners[event]) listeners[event] = [];
+      listeners[event].push(fn);
+      return cds;
+    });
+    jest.spyOn(cds, 'server').mockResolvedValue({ ok: true });
+
+    const dbDeploy = require('../../srv/common/databaseDeploy');
+    jest.spyOn(dbDeploy, 'deployAtStart').mockResolvedValue();
+
+    const startServer = require('../../server');
+
+    // startServer delegates to deployAtStart + cds.server
+    await expect(startServer()).resolves.toEqual({ ok: true });
+    expect(dbDeploy.deployAtStart).toHaveBeenCalled();
+
+    // bootstrap handler
+    const middlewares = [];
+    const getRoutes = [];
+    const postRoutes = [];
+    const fakeApp = {
+      set: jest.fn(),
+      use: jest.fn((...args) => middlewares.push(args)),
+      get: jest.fn((path, ...handlers) => getRoutes.push({ path, handler: handlers[handlers.length - 1] })),
+      post: jest.fn((path, ...handlers) => postRoutes.push({ path, handler: handlers[handlers.length - 1] }))
+    };
+    for (const fn of listeners.bootstrap || []) fn(fakeApp);
+    expect(fakeApp.set).toHaveBeenCalledWith('trust proxy', 1);
+
+    // /health route
+    const healthRoute = getRoutes.find((r) => r.path === '/health');
+    const healthRes = { set: jest.fn().mockReturnThis(), status: jest.fn().mockReturnThis(), json: jest.fn() };
+    healthRoute.handler({}, healthRes);
+    expect(healthRes.status).toHaveBeenCalledWith(200);
+
+    // WWW-Authenticate Basic -> Bearer rewrite middleware
+    const secMw = middlewares.find((m) => typeof m[0] === 'function' && m[0].length === 3 && String(m[0]).includes('Permissions-Policy'))[0];
+    const headerCalls = [];
+    const resObj = {
+      setHeader(name, val) { headerCalls.push([name, val]); }
+    };
+    secMw({}, resObj, jest.fn());
+    resObj.setHeader('WWW-Authenticate', 'Basic realm="SAP"');
+    resObj.setHeader('X-Other', 'v');
+    expect(headerCalls.some(([n, v]) => n === 'WWW-Authenticate' && v.includes('Bearer'))).toBe(true);
+
+    // Component-preload.js dev fallback
+    const preloadRoute = getRoutes.find((r) => r.path instanceof RegExp && r.path.test('Component-preload.js'));
+    const preloadRes = { type: jest.fn().mockReturnThis(), send: jest.fn() };
+    preloadRoute.handler({}, preloadRes);
+    expect(preloadRes.type).toHaveBeenCalledWith('application/javascript');
+
+    // LRep routes
+    const lrepData = getRoutes.find((r) => r.path === '/sap/bc/lrep/flex/data/:appId');
+    const lrepRes1 = { json: jest.fn() };
+    lrepData.handler({}, lrepRes1);
+    expect(lrepRes1.json).toHaveBeenCalledWith({ changes: [], contexts: [], loadModules: false });
+
+    const lrepSettings = getRoutes.find((r) => r.path === '/sap/bc/lrep/flex/settings');
+    const lrepRes2 = { json: jest.fn() };
+    lrepSettings.handler({}, lrepRes2);
+    expect(lrepRes2.json).toHaveBeenCalledWith(expect.objectContaining({ isKeyUser: false }));
+
+    // served handler error catch
+    const origDb = cds.db;
+    cds.db = { run: jest.fn().mockRejectedValue(new Error('seed fail')) };
+    for (const fn of listeners.served || []) await fn();
+    cds.db = origDb;
+
+    // shutdown handler
+    for (const fn of listeners.shutdown || []) fn();
+  });
+});

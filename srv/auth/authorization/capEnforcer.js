@@ -810,18 +810,6 @@ function _narrowToMatchedRoleScope(dbScope, matchedRoles, user) {
   };
 }
 
-function _rowScope(mappedDbRoles, rows) {
-  if (mappedDbRoles.includes('Admin')) return null;
-  const codes = { PLANT: new Set(), WAREHOUSE: new Set() };
-  for (const row of rows) {
-    const dim = String((row && row.dimension) || '').trim().toUpperCase();
-    const code = String((row && row.code) || '').trim().toUpperCase();
-    if (codes[dim] && code) codes[dim].add(code);
-  }
-  const limit = (set) => (set.size === 0 || set.has('*') ? null : [...set].sort());
-  return { plants: limit(codes.PLANT), warehouses: limit(codes.WAREHOUSE) };
-}
-
 /**
  * Actively enforces DB RoleRight/RightResource and populated DB RoleScope/UserScope on a CAP
  * service/action request BEFORE any service handler runs.

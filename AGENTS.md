@@ -196,6 +196,7 @@ Inspect SAP → Verify Metadata → Verify Operation → Test Live SAP → Imple
   Without a stated decision the change is **PARTIAL** at best; `TEST NOT POSSIBLE` must give the concrete missing prerequisite and the change cannot be reported as **PASS**.
 - Add or update tests before or with behavior changes. For every meaningful change, run applicable static validation, unit, integration, regression, negative/error-path and E2E tests, plus real SAP verification for SAP functionality. Protect existing READ/list/detail flows when adding CREATE/UPDATE behavior; report each untested required layer without claiming PASS.
 - Unit tests cover isolated domain, handler, formatter, adapter, and validation behavior.
+- Unit-only line coverage stays >98%: `skills/sap-test-validation/SKILL.md` › "Unit coverage gate".
 - Integration tests cover CAP-to-S/4 boundaries with controlled fixtures/mocks; never depend on mutable production data.
 - E2E tests verify the applicable complete round trip and actual business result. A working UI, passing build/unit test, HTTP 200, or successful mock is insufficient. Mocks/demo data are allowed only in explicitly appropriate test/demo environments and must never masquerade as real SAP functionality or persistence.
 - Read errors, warnings, and stack traces completely. Investigate the failing boundary and root cause before changing implementation.
