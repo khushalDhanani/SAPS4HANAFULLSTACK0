@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Coverage Batch 28 (`hybridLifecycle.js`, `UserHistoryReader.js`, `2026-12-18 20:20 IST`) — PARTIAL (overall lines `97.86%`, `406/406` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/admin/userHistoryReader.test.js` (`lookbackDays` + cursor `previousUflag` backfill) and `test/unit/common/batch26EdgeCases.test.js` (`hybridLifecycle.js` `SAP_SYNC` insert/update, non-ACTIVE rejection, empty revoke); both files dropped out of top 12. Overall `npm run test:coverage` (`406/406` suites, `4,994` passed, `13` skipped): Lines `97.86%` (`14,800/15,123`), Statements `96.22%` (`16,626/17,279`), Functions `96.59%` (`2,470/2,557`), Branches `84.02%` (`15,775/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `323` uncovered lines and `3,000` uncovered branches across `srv/`.
+
 - **Coverage Batch 27 (`server.js`, `SapAuthorizationReader.js`, `MaintenanceOrderAdapter.js`, `2026-12-18 20:05 IST`) — PARTIAL (overall lines `97.81%`, `406/406` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/serverLifecycle.test.js` (`server.js` `90.57%` lines) and extended `test/unit/auth/batch24EdgeCases.test.js` (`SapAuthorizationReader.js` `97.89%` lines) and `test/unit/pm/maintenanceOrderAdapterEdgeCases.test.js`. Overall `npm run test:coverage` (`406/406` suites, `4,992` passed, `13` skipped): Lines `97.81%` (`14,792/15,123`), Statements `96.17%` (`16,618/17,279`), Functions `96.59%` (`2,470/2,557`), Branches `84.00%` (`15,771/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `331` uncovered lines and `3,004` uncovered branches across `srv/`.
 
 - **Coverage Batch 26 (`health.js`, `sapSyncScheduler.js`, `policyValidator.js`, `PurchaseOrderAdapter.js`, `RfcClient.js`, `2026-12-18 19:50 IST`) — PARTIAL (overall lines `97.74%`, `405/405` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/batch26EdgeCases.test.js` (`health.js` and `sapSyncScheduler.js` dropped out of top 12). Overall `npm run test:coverage` (`405/405` suites, `4,989` passed, `13` skipped): Lines `97.74%` (`14,782/15,123`), Statements `96.09%` (`16,604/17,279`), Functions `96.48%` (`2,467/2,557`), Branches `83.94%` (`15,760/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `341` uncovered lines and `3,015` uncovered branches across `srv/`.
@@ -443,6 +445,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 20:20 IST — Coverage Batch 28 (`hybridLifecycle.js`, `UserHistoryReader.js`) — PARTIAL (`97.86%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Extended `test/unit/admin/userHistoryReader.test.js` and `test/unit/common/batch26EdgeCases.test.js`.
+- **Commands & Results:**
+  - `npx jest test/unit/admin/userHistoryReader.test.js test/unit/common/batch26EdgeCases.test.js test/unit/tools/repoHygiene.test.js --silent`: PASS (`3/3` suites, `13/13` tests).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`406/406` suites, `4,994` passed, `13` skipped; Lines `97.86%` `14,800/15,123`, Statements `96.22%` `16,626/17,279`, Functions `96.59%` `2,470/2,557`, Branches `84.02%` `15,775/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`97.86%` lines vs `>99%` target). Next: Batch 29 (`UserManagementAdapter.js`, `catalogueSeed.js`, `userRoleSync.js`).
 
 ### 2026-12-18 20:05 IST — Coverage Batch 27 (`server.js`, `SapAuthorizationReader.js`, `MaintenanceOrderAdapter.js`) — PARTIAL (`97.81%` lines)
 - **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
@@ -3435,6 +3446,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - NOTE: the archive includes the uncommitted F11/F18 entry (2026-12-08 14:20 IST) that was in the working copy. The system clock read 11:31 IST, earlier than that entry's recorded time; this entry uses the system clock.
 - TEST DECISION: EXISTING TEST SUFFICIENT — `test/unit/guard/noGiQueueGuard.test.js` (scans `WORKSTATUS.md` and `docs/`). Documentation-only rotation; no code or behavior changed. No SAP call made.
 - VALIDATION: archive line count checked (5,707 moved lines + 4 header lines = 5,711; the old file had 5,723 lines, 16 of them kept above `## Current Status
+
+- **Coverage Batch 28 (`hybridLifecycle.js`, `UserHistoryReader.js`, `2026-12-18 20:20 IST`) — PARTIAL (overall lines `97.86%`, `406/406` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/admin/userHistoryReader.test.js` (`lookbackDays` + cursor `previousUflag` backfill) and `test/unit/common/batch26EdgeCases.test.js` (`hybridLifecycle.js` `SAP_SYNC` insert/update, non-ACTIVE rejection, empty revoke); both files dropped out of top 12. Overall `npm run test:coverage` (`406/406` suites, `4,994` passed, `13` skipped): Lines `97.86%` (`14,800/15,123`), Statements `96.22%` (`16,626/17,279`), Functions `96.59%` (`2,470/2,557`), Branches `84.02%` (`15,775/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `323` uncovered lines and `3,000` uncovered branches across `srv/`.
 
 - **Coverage Batch 27 (`server.js`, `SapAuthorizationReader.js`, `MaintenanceOrderAdapter.js`, `2026-12-18 20:05 IST`) — PARTIAL (overall lines `97.81%`, `406/406` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/serverLifecycle.test.js` (`server.js` `90.57%` lines) and extended `test/unit/auth/batch24EdgeCases.test.js` (`SapAuthorizationReader.js` `97.89%` lines) and `test/unit/pm/maintenanceOrderAdapterEdgeCases.test.js`. Overall `npm run test:coverage` (`406/406` suites, `4,992` passed, `13` skipped): Lines `97.81%` (`14,792/15,123`), Statements `96.17%` (`16,618/17,279`), Functions `96.59%` (`2,470/2,557`), Branches `84.00%` (`15,771/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `331` uncovered lines and `3,004` uncovered branches across `srv/`.
 

@@ -174,4 +174,62 @@ describe('Batch 26 edge cases', () => {
     });
     expect(revEmpty).toMatchObject({ deleted: false, revokedCount: 0 });
   });
+
+  test('UserManagementAdapter covers readLockFlags, readFullNames, readLastLockChange, and getUserDetail sapAuthFailureStatus', async () => {
+    const { UserManagementAdapter } = require('../../../srv/integration/s4hana/admin/UserManagementAdapter');
+    const mockRfc = {
+      readTable: jest.fn().mockResolvedValue([]),
+      session: jest.fn().mockRejectedValue(Object.assign(new Error('SAP auth refused'), { statusCode: 403 }))
+    };
+    const adapter = new UserManagementAdapter({ rfcClient: mockRfc });
+
+    await expect(adapter.readLockFlags('ALICE')).resolves.toEqual([]);
+    await expect(adapter.readFullNames()).resolves.toBeInstanceOf(Map);
+    await expect(adapter.readLastLockChange('ALICE')).resolves.toBeNull();
+    await expect(adapter.getUserDetail('ALICE')).rejects.toMatchObject({ status: 403 });
+  });
+
+  test('catalogueSeed handles concurrent seeding race (SEEDED_CONCURRENTLY) and unexpected insert error', async () => {
+    const { ensureAuthorizationCatalogueSeeded, CATALOGUE_SEEDS } = require('../../../srv/authorization/catalogueSeed');
+    const path = require('node:path');
+    const model = cds.linked(await cds.load([
+      path.join(__dirname, '../../../db/auth/authorization-schema.cds'),
+      path.join(__dirname, '../../../srv/authorization-service.cds')
+    ]));
+
+    // 1. Concurrent insert failure -> after counts all > 0 -> SEEDED_CONCURRENTLY
+    let phase = 0;
+    const mockDbConcurrent = {
+      model,
+      tx: jest.fn(async (_opts, fn) => {
+        if (typeof _opts === 'function') return _opts({ run: jest.fn() });
+        phase += 1;
+        if (phase === 1) {
+          return fn({ run: jest.fn().mockResolvedValue({ count: 0 }) });
+        }
+        if (phase === 2) {
+          return fn({ run: jest.fn().mockRejectedValue(new Error('UNIQUE constraint')) });
+        }
+        return fn({ run: jest.fn().mockResolvedValue({ count: 1 }) });
+      })
+    };
+    const resConc = await ensureAuthorizationCatalogueSeeded({ db: mockDbConcurrent });
+    expect(resConc.reason).toBe('SEEDED_CONCURRENTLY');
+    expect(Object.keys(resConc.counts)).toHaveLength(CATALOGUE_SEEDS.length);
+
+    // 2. Insert failure + after counts still 0 -> rethrows
+    let phase2 = 0;
+    const mockDbFail = {
+      model,
+      tx: jest.fn(async (_opts, fn) => {
+        if (typeof _opts === 'function') return _opts({ run: jest.fn() });
+        phase2 += 1;
+        if (phase2 === 2) {
+          return fn({ run: jest.fn().mockRejectedValue(new Error('DB write error')) });
+        }
+        return fn({ run: jest.fn().mockResolvedValue({ count: 0 }) });
+      })
+    };
+    await expect(ensureAuthorizationCatalogueSeeded({ db: mockDbFail })).rejects.toThrow('DB write error');
+  });
 });
