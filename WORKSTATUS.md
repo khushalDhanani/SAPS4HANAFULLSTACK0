@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 7 (large JSON parsed before sign-in, `2026-12-18 18:07 IST`) — PARTIAL:** `/ai/chat/stream` (4 MB) and `uploadDrawing` (15 MB) now check sign-in before parsing the body; anonymous callers get 401 without a parse. Full Jest 422/422 PASS, SAP-free E2E 10/10 PASS, lint + secret scan PASS. Not deployed. Audit findings 8–10 open.
+
 - **Audit fix 6 (returns net value per currency, `2026-12-18 18:02 IST`) — PARTIAL:** `getReturnMetrics` returns `netValueByCurrency` (one total per currency) instead of one `totalNetValue` that added different currencies; the Customer Returns page shows one tile per currency (user's choice). Full Jest 422/422 PASS, UI5 lint + ESLint PASS, SAP-free E2E 10/10 PASS. Tiles not seen rendered with SAP data. Audit findings 7–10 open.
 
 - **Audit fix 5 (SD list reads pushed to SAP, `2026-12-18 17:56 IST`) — PARTIAL:** invoice and return lists send their filters and page to SAP instead of downloading every document; invoice metrics are 4 SAP counts; return metrics fetch 2 fields only. Full Jest 422/422 suites PASS, SAP-free E2E 10/10 PASS, lint PASS; READ-ONLY live SAP check gives the same figures as before. Not deployed. Audit findings 6–10 open.
@@ -463,6 +465,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 18:07 IST — Audit fix 7: 4 MB / 15 MB JSON bodies parsed before the sign-in check — PARTIAL (verified over HTTP in tests; not deployed)
+
+- **CHANGE:** `server.js`: new inline `signedInOnly` middleware (401 unless `req.user` is signed in). `POST /ai/chat/stream` is now `...cds.middlewares.before, signedInOnly, express.json({ limit: '4mb' }), streamHandler` (the parser used to run first); `POST /odata/v4/maintenance-order/uploadDrawing` is now `...cds.middlewares.before, signedInOnly, express.json({ limit: '15mb' })` (it had no auth step before the parser). The CAP OData adapter still runs its own chain and `@requires` on `uploadDrawing` afterwards.
+- **CASE:** an anonymous caller could send repeated 15 MB JSON bodies; each was parsed on the single Node process before CAP refused it.
+- **SIBLING SWEEP:** the only other `express.json` in `server.js` is `/csp-report` (8 KB, must stay unauthenticated: browsers send CSP reports without credentials). `srv/ai/service.cds` `@cds.server.body_parser.limit: '4mb'` is CAP's own OData parser, not changed.
+- **FILES:** `server.js`, `test/integration/aiStreamAuth.test.js`, `docs/architecture/authentication-middleware-ordering.md`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 7 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED — `test/integration/aiStreamAuth.test.js` (real HTTP via `cds.test`): an anonymous malformed-JSON POST to each route answers 401 (it answered 400, i.e. the body was parsed, before the fix: 2 failed without the change); a signed-in 200 KB `uploadDrawing` body is neither 401 nor 413.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 422/422 suites, 5,138 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `npm run scan:secrets` → 0 findings. No SAP call made.
+- **NOTE:** on a development server with HTTP Basic, `cds.middlewares.before` now runs twice for these two routes (here and in the CAP adapter); `basicAuthThrottle` may then count one failed Basic sign-in twice on them. Not applicable in self-hosted production (no Basic).
+- **NOT VERIFIED:** behaviour behind the production TLS proxy on the self-hosted instance.
+- **NEXT:** deploy; then audit finding 8 (transaction reconciler started with no verifiers).
 
 ### 2026-12-18 18:02 IST — Audit fix 6: returns "Total Net Value" added amounts in different currencies — PARTIAL (unit + lint verified; tiles not seen rendered with SAP data)
 
