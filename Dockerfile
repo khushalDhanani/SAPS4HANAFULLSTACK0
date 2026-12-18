@@ -67,6 +67,8 @@ COPY --chown=node:node xs-security.json ./
 COPY --chown=node:node srv ./srv
 COPY --chown=node:node db ./db
 COPY --chown=node:node config ./config
+# Operator CLI for unresolved SAP write attempts (runbook rollback-and-reconciliation.md §6.7); no other tools/ files.
+COPY --chown=node:node tools/reconcile-tx-attempts.js ./tools/
 
 # Copy UI5 source webapp and optimized dist bundle from Stage 1
 COPY --chown=node:node app/fiori-app/package*.json ./app/fiori-app/

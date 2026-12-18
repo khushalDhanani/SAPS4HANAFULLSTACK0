@@ -9,7 +9,7 @@ Read-only assessment of the SAP CAP + Fiori repository on branch `v1-RoleRightFi
 - the SAP connection user still holds `SAP_ALL`;
 - backups have no confirmed off-server copy;
 - a push to `main` deploys to production with no human approval;
-- SAP write outcomes are not reconciled, and duplicate protection is warn-only.
+- lost SAP write answers are only resolvable by hand (now documented, option a), and duplicate protection is warn-only.
 
 ## Baseline
 
@@ -51,18 +51,21 @@ Read-only assessment of the SAP CAP + Fiori repository on branch `v1-RoleRightFi
 - **Recommended solution:** IT confirms where `/opt/sap/backups/*.age` is copied, the owner, the recovery target and the alert.
 - **Validation:** restore from the off-server copy on a test machine.
 
-### H-C. SAP write outcomes are not reconciled, and duplicate protection is warn-only
+### H-C. Lost SAP answers cannot be resolved automatically, and duplicate protection is warn-only
+
+*Corrected 2026-12-18 after code inspection; the first version recommended per-flow verifiers, which would not resolve these rows.*
 
 - **Evidence:**
-  - `server.js:237` starts `startReconcilerJob({ getDb: () => cds.db })` without `verifiers`.
-  - `srv/common/transactionReconciler.js:37-38` therefore returns `no_verifier` for every attempt, so `UNCERTAIN` and `PENDING` rows are never resolved.
-  - `srv/common/transactionAttempt.js:51-53` defaults `IDEMPOTENCY_KEY_MODE` to `warn`.
-- **Business impact:** after a lost SAP response, the document's status is never followed up. A client retry without an `Idempotency-Key` can create a duplicate SAP document.
-- **Recommended solution (roadmap M2):**
-  - Register a read-only verifier for each write flow.
-  - Add a leader lease so only one instance runs the job.
-  - After one warn-only release, set `IDEMPOTENCY_KEY_MODE=enforce`.
-- **Validation:** unit tests for each verifier and for a lost SAP answer. A live proof needs the owner's written "go" for each call.
+  - A lost or unconfirmed SAP answer is stored as `UNCERTAIN`, usually with `documentNumber: ''` (`srv/common/transactionAttempt.js:194`, `:203-206`).
+  - `srv/common/transactionReconciler.js:34-35` skips every row without a document number, so per-flow verifiers keyed by document number would resolve only the rare row where SAP returned a number but the read-back failed.
+  - `server.js:237` starts the reconciler without verifiers, and it is off by default (`TX_RECONCILER_ENABLED=false`, `.env.example:124`); the server's setting is UNKNOWN (its `.env` was not read).
+  - `srv/common/transactionAttempt.js:51-53` defaults `IDEMPOTENCY_KEY_MODE` to `warn`; without a key, a write runs with no attempt row and no duplicate protection (`:186`). The four UI create flows send a key (`PurchaseOrderService.js:162` and equivalents).
+  - The operator CLI `tools/reconcile-tx-attempts.js` existed but was not in the production image (`Dockerfile`) and was undocumented; only its happy path was tested (`test/unit/tools/operatorClis.test.js:51`).
+- **Business impact:** after a lost SAP response, the key stays blocked and nobody is prompted to check SAP; a client write without a key has no duplicate protection.
+- **Decision (owner, 2026-12-18): option (a), manual reconciliation.** Operators list unresolved rows, check SAP by hand, and resolve each row with written approval. Automatic discovery of the document in SAP needs a verified reference field per flow (an SAP contract change) and is **deferred**.
+- **Implemented for option (a):** the CLI is in the backend image, validates its arguments (unknown flags, missing `--status`, missing `--doc` for `RECONCILED_FOUND`/`CONFIRMED`), exits 1 when a resolve changes nothing, and is covered by `test/unit/tools/reconcileTxAttempts.test.js` and the image smoke test. Procedure: `docs/runbooks/rollback-and-reconciliation.md` §6.7.
+- **Still open:** switching `IDEMPOTENCY_KEY_MODE` to `enforce` after confirming every client always sends a key; the misleading "still being processed" message for keys resolved as `RECONCILED_*` (`claim()`, `srv/common/transactionAttempt.js:115`).
+- **Validation:** unit tests and image smoke test (done); one supervised read-only listing on the server after deployment.
 
 ### H-D. Warehouse users lack SAP table access for labels (register N2)
 
@@ -113,7 +116,7 @@ Read-only assessment of the SAP CAP + Fiori repository on branch `v1-RoleRightFi
 ## Remediation roadmap
 
 1. **Phase 0, before the next production deployment (owner, SAP Basis, IT):** add a required reviewer to `sapserver-production` (H-A); remove `SAP_ALL` (C1); set up the off-server backup copy (H-B); update PR #32 from `development`.
-2. **Phase 1, SAP write reliability:** add verifiers per flow and the leader lease, then switch idempotency to `enforce` (H-C). Show the drawing-attachment failure to the user (M-D). Prove one write per flow with read-back, each with the owner's written "go" (H-E).
+2. **Phase 1, SAP write reliability:** manual reconciliation of unresolved writes (H-C, option a, done in code; server listing pending), then switch idempotency to `enforce` once every client sends a key (H-C). Show the drawing-attachment failure to the user (M-D). Prove one write per flow with read-back, each with the owner's written "go" (H-E).
 3. **Phase 2, access:** grant warehouse table access (H-D). Collect the RBAC Phase 3 evidence, then implement per-role scope F4 (M-G).
 4. **Phase 3, operations and scale:** decide on the session store (M-A); prove the RFC pool (M-B); renew dependencies before 2027-01-24 (M-C); rehearse the PostgreSQL migration (M-H); take a baseline load test with `test/performance/`.
 5. **Phase 4, maintainability:** raise branch coverage on the weak files (M-E); split the large files (M-F); archive old `WORKSTATUS.md` history.

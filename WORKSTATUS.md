@@ -412,6 +412,23 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 14:20 IST — H-C option (a): manual reconciliation of unresolved SAP writes — PARTIAL (code and image verified locally; not deployed; no server listing yet)
+
+- **DECISION (owner, 2026-12-18):** option (a) — `UNCERTAIN`/`PENDING` `TransactionAttempt` rows are resolved by hand only; automatic search for the document in SAP (needs a verified reference field per flow) is deferred.
+- **CHANGED:**
+  - `tools/reconcile-tx-attempts.js`: rejects unknown flags, flags without a value and a `--limit` that is not a whole number ≥ 1; requires `--doc` with `RECONCILED_FOUND`/`CONFIRMED`; validates before connecting to the database; exits 1 when a resolve changes nothing; loads `.env` only when run as a command (`quiet: true`), not when imported by tests.
+  - `Dockerfile`: copies only `tools/reconcile-tx-attempts.js` (owner `node:node`) into the backend image.
+  - `tools/docker/smoke-selfhosted.sh`: new check "operator CLI lists read-only" (runs the tool inside the container against the throwaway smoke database).
+  - `docs/runbooks/rollback-and-reconciliation.md`: new §6.7 (list READ-ONLY, check SAP by hand, evidence in the incident ticket, resolve as an approved manual DB write, effect per status, audit, no undo); banner exception for §6.7.
+  - `docs/audits/development-readiness-2026-12-18.md`: H-C corrected (verifiers by document number would not resolve lost answers), decision recorded, roadmap line updated.
+  - `test/unit/tools/reconcileTxAttempts.test.js` (new, 22 tests: error paths and row isolation; the happy path was already in `test/unit/tools/operatorClis.test.js:51`, which still passes).
+- **TEST DECISION:** TEST ADDED (`test/unit/tools/reconcileTxAttempts.test.js`; in-memory database, no SAP; covers parsing, invalid arguments, read-only listing with before/after row comparison, flow/status/limit filters, resolve of only the named row, NOT_FOUND error code, unchanged rows for a final row or unknown key, missing `--status`/`--doc`, invalid status, database failure, validation before any database call).
+- **VALIDATION:** new test 22/22; `npx jest test/unit/tools test/unit/common/transactionAttempt.test.js test/unit/common/transactionReconciler.test.js` 36/36 suites, 368/368 tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS; `repoHygiene` pass; `docker build` exit 0 (twice); `tools/docker/smoke-selfhosted.sh` all 12 checks PASS including the new CLI check; inside the image: `tools/` holds only `reconcile-tx-attempts.js` (`node:node`, `-rw-r--r--`); `--bogus x` exit 1, `--resolve k --status CONFIRMED` exit 1 ("--doc is required"). Local test image removed. The final one-line `quiet: true` change was checked with lint, the unit test and a local invalid-argument run, not with a third image build.
+- **NOT RUN (by instruction):** the tool on the production server; any `--resolve` against a real database; any SAP call; any `.env`, database or SAP change.
+- **FINDINGS, NOT CHANGED (transaction semantics preserved):** a key resolved as `RECONCILED_FOUND`/`RECONCILED_NOT_FOUND` is still refused with "This request is still being processed" (`srv/common/transactionAttempt.js:115`); purchase-order display transaction **Not verified**; runbook §6.1 describes an older BTP state model.
+- **ROLLBACK:** revert the six files; the image without the tool behaves as before.
+- **NEXT:** owner reviews/commits; after the next approved deployment, run one READ-ONLY listing on the server (`docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --limit 20`) and record the count.
+
 ### 2026-12-18 13:55 IST — Readiness H-A: production deploy approval gate — PARTIAL (applied; first gated deploy not yet observed)
 
 - **CHANGE (GitHub setting, user's go "2"):** `PUT repos/khushalDhanani/SAPS4HANAFULLSTACK0/environments/sapserver-production` with required reviewer `khushalDhanani` (repo's only collaborator), `prevent_self_review: false`, `can_admins_bypass: true` (unchanged). No repository file other than this entry changed; no SAP, database or server change.
