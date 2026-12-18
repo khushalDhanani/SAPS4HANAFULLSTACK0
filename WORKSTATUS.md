@@ -412,6 +412,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 15:00 IST — Readiness report: M-D closed (stale), M-C downgraded — PASS (documentation only)
+
+- **CHANGED:** `docs/audits/development-readiness-2026-12-18.md` only.
+  - **M-D closed:** the "drawing attachment failure only logged" finding came from an old Next Steps line without re-checking. Already fixed in `bf2bbe62`: `uploadDrawing` returns `orderAttached` (`srv/pm/maintenance-order/service.js:271`), the UI warns (`MaintenanceOrderDetail.controller.js:667`), tests `test/unit/pm/maintenanceOrderDetailController.test.js:68`, `test/integration/maintenanceOrderService.test.js:134`. The old Next Steps line "Finding, not changed: … `uploadDrawing` only logs a warning" is resolved by `bf2bbe62`.
+  - **M-C downgraded to Low:** `npm run scan:dependencies` passes with 0 high allowlisted (root and Fiori app); `npm audit --omit=dev` (root) shows 0 high, 2 moderate (`node-forge`, `semver`, fixes available). The 14 allowlist entries expiring 2027-01-24 are unused.
+  - Roadmap lines for M-D and M-C removed.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only.
+- **VALIDATION:** `npm run scan:dependencies` (output above, read-only `npm audit`); `git diff --check` PASS.
+- **NEXT:** optional cleanup (needs go): remove the 14 unused allowlist entries and apply the two moderate lockfile fixes.
+
 ### 2026-12-18 14:45 IST — Sales order screen delivery create now sends an `Idempotency-Key` — PARTIAL (unit-tested; browser E2E left to the PR CI run; not deployed)
 
 - **WHY:** prerequisite for `IDEMPOTENCY_KEY_MODE=enforce` (readiness H-C). Of the five UI create paths (PO, SO, PM order, delivery from Orders Due, delivery from the sales order screen), only the last sent no key (`SalesOrderDeliveryActions.js:107-111`): no duplicate protection today, and `400 IDEMPOTENCY_KEY_REQUIRED` under `enforce`.
