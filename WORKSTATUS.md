@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM N3 SAP characteristic numbers (`ATINN`) check (`2026-12-18 11:22 IST`) — PASS (closed on connected SAP system; re-verify if separate prod client):** READ-ONLY `RFC_READ_TABLE` on `CABN`/`CABNT` via `saps4hana-backend` confirmed all 4 constants in `QuarantineLabelUtils.js:24`: `0000000818` (`ZBATCH_MANUFACTURER`), `0000000828` (`ZBATCH_MANUFACTURER2`), `0000000820` (`ZBATCH_RETEST_DATE`), and `9999999400` (`LOBM_VFDAT`). Updated `N3` (`closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`3 open / 3 closed`).
 - **EGM H8 / N6 SAP `LTAP-NLENR` length check (`2026-12-18 11:20 IST`) — PARTIAL (length check PASS; physical print & scan pending):** READ-ONLY `RFC_READ_TABLE` on `LTAP` (`NLENR <> ''`, `143,174` rows) confirmed `100%` of storage units (`143,174/143,174`) are `10` characters after `withoutLeadingZeros` (`maxLen: 10`, `over10: 0`). No `ZquarLabelLayout.js` width change is needed; updated `docs/label/zquar-4x6-same-label.md` and `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Physical 100% print (`203 dpi`) + barcode scanner test remains open.
 - **EGM H5 backup policy, `healthcheck.sh` alert & PostgreSQL restore drill (`2026-12-18 11:15 IST`) — PARTIAL (`N5` IT off-server copy confirmation pending):** Recorded owner (`Repository Owner + IT / Server Admin`), recovery targets (**RPO 24h / RTO 2h**), daily IT off-server copy of `/opt/sap/backups/*.age`, and cron `MAILTO` alerting in `docs/decisions/ADR-0002-application-data-classes.md` and `docs/deployment/docker.md`; added 26h backup-age check (`db-*.dump.age`, `-mmin -1560`) to `healthcheck.sh` and unit test in `test/unit/tools/dockerConfig.test.js`; verified **PostgreSQL 18 restore drill PASS** on Mac from `sapserver:/opt/sap/backups/db-2026-12-18-0200.dump.age` (`pg_restore --exit-on-error` → `369` `saps4hana_authorization_userrole` rows) and `config-2026-12-18-0200.tgz.age` (`.env`, `certs/`, `docker-compose.yml`, `docker/proxy/Caddyfile`); updated `H5` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`open` pending IT `N5`). Validation: `bash -n healthcheck.sh`, `npm run lint`, `npm run scan:secrets`, `git diff --check`, and `dockerConfig.test.js` + `repoHygiene.test.js` + `scanSecrets.test.js` (`3/3` suites, `57/57` tests) PASS.
 - **Faster CI pipeline (`2026-12-17 18:03 IST`) — PASS on GitHub (branch and PR runs; `main` with deploy not yet run), committed as `03b53e84`:** PR run 13m 27s → 4m 06s, push run 11m 30s → 5m 08s, all three gates green. Jest runs on 4 workers, the gates start together, the duplicate a11y and monitoring steps are gone, and the filename case fix passes on Linux. Deploy still waits for all three gates.
@@ -394,6 +395,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:22 IST — EGM N3 READ-ONLY SAP `CABN`/`CABNT` characteristic check — PASS (closed on connected SAP)
+
+- **REQUEST / REASON:** Follow-up on remaining open `Not proven` items (`N3`) from `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable` on `CABN` and `CABNT` via `saps4hana-backend` (`systemCredentials: true`) for `0000000818`, `0000000828`, `0000000820`, `9999999400`. All 4 match `QuarantineLabelUtils.js:24` (`ZBATCH_MANUFACTURER`, `ZBATCH_MANUFACTURER2`, `ZBATCH_RETEST_DATE`, `LOBM_VFDAT`).
+- **CHANGES:** Closed `N3` and updated status counts (`3 open / 3 closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (with note to re-verify if a separate production SAP client is used). No code change required.
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Remaining `Not proven` items: `N2` (warehouse users' SAP `S_TABU_NAM`/`S_TABU_DIS` roles for label tables), `N5` (IT off-server backup copy confirmation), and `N6` (physical 203 dpi label print & barcode scan).
 
 ### 2026-12-18 11:20 IST — EGM H8 / N6 READ-ONLY SAP `LTAP-NLENR` length check — PARTIAL (physical print & scan pending)
 

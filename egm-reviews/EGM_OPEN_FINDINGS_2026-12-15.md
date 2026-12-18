@@ -18,7 +18,7 @@
 | Medium | 12 | 0 | 12 |
 | Low | 6 | 0 | 6 |
 | CI tests (T1) | 1 | 0 | 1 |
-| Unproven points (N1-N6) | 6 | 4 | 2 |
+| Unproven points (N1-N6) | 6 | 3 | 3 |
 
 ## High
 
@@ -73,7 +73,7 @@
 |---|---|---|---|
 | N1 | Does the connection user still hold `SAP_ALL`? | **Checked 2026-12-17 (READ-ONLY `BAPI_USER_GET_DETAIL` on `sapserver`):** YES — `hasSapAll: true`, `hasSapNew: false`, 103 profiles, 1,007 roles, `USTYP = A`. Handed off to SAP Basis in `f24-connection-user-minimum-role-2026-12-08.md` (tracked under `H4`) | closed |
 | N2 | Can warehouse users read every table the labels need? | Check the SAP roles | open |
-| N3 | Do the fixed SAP characteristic numbers match the production system? | READ-ONLY SAP check there | open |
+| N3 | Do the fixed SAP characteristic numbers match the production system? | **Checked 2026-12-18 (READ-ONLY `RFC_READ_TABLE` on `CABN`/`CABNT` via `saps4hana-backend`):** All 4 `ATINN` constants in `QuarantineLabelUtils.js:24` match (`0000000818`=`ZBATCH_MANUFACTURER`, `0000000828`=`ZBATCH_MANUFACTURER2`, `0000000820`=`ZBATCH_RETEST_DATE`, `9999999400`=`LOBM_VFDAT`). Re-verify if a separate production SAP client is used | closed |
 | N4 | What does SAPSERVER run now? | **Checked & updated 2026-12-17:** updated `/opt/sap` from `44d76f83` to `62121d15` (`origin/v1-RoleRightFix`), removed `ENABLE_DEV_TOKEN_ISSUER=true` from `.env`, rebuilt `saps4hana-backend` (healthy, `/health/ready` `UP`, 3 new SQLite tables present), recreated `saps4hana-proxy` (`404` on `/health`), and configured `age` encrypted backups | closed |
 | N5 | Does IT already copy the backups elsewhere? | Ask IT | open |
 | N6 | Are storage units ever longer than 10 characters, and do printed labels scan? | **Part checked 2026-12-18 (READ-ONLY `RFC_READ_TABLE` on `LTAP`):** `143,174/143,174` non-empty `NLENR` rows are `10` chars after `withoutLeadingZeros` (`maxLen: 10`, `over10: 0`). **Remaining:** physical 100% print at `203 dpi` and barcode scanner test | open |
