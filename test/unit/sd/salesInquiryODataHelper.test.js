@@ -34,4 +34,17 @@ describe('srv/integration/s4hana/sd/sales-inquiry/salesInquiryODataHelper', () =
       'or', { func: 'endswith', args: [{ ref: ['Code'] }, { val: 'Z' }] }
     ])).toBe("(Customer eq 'C1' and Amount ne 0) or substringof('pump', Name) or startswith(Code, 'A') or endswith(Code, 'Z')");
   });
+
+  test('_cqnWhereToODataFilter handles single-node objects, nested arrays, unknown funcs, and primitives', () => {
+    expect(helper._cqnWhereToODataFilter({ func: 'substringof', args: ['pump', { ref: ['Name'] }] })).toBe("substringof('pump', Name)");
+    expect(helper._cqnWhereToODataFilter([
+      null,
+      [{ ref: ['A'] }, '=', 5],
+      'or',
+      { func: 'tolower', args: [{ ref: ['B'] }, 10] },
+      '=',
+      true,
+      'customOp'
+    ])).toBe('(A eq 5) or tolower(B, 10) eq true customOp');
+  });
 });
