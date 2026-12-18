@@ -67,6 +67,11 @@ The app database is a permanent, required part of the application (user decision
 - **Where the database lives:** the self-hosted Docker stack, the production target since
   [ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md), uses PostgreSQL 18 (volume `postgres-data`; cutover from SQLite on `sapserver` completed `2026-12-17`). It holds the authorization store, so losing it locks every user out: it must be backed up
   ([`docker.md`](../deployment/docker.md)). Local development and tests also use PostgreSQL 18. The HANA HDI container belongs to the frozen BTP setup.
+- **Backup & recovery policy (H5, repository owner, 2026-12-18):**
+  - **Owner:** Repository Owner + IT / Server Admin (shared).
+  - **Recovery targets:** **RPO = 24 hours** (daily encrypted `backup.sh` run), **RTO = 2 hours**.
+  - **Off-server copy (`N5`):** IT copies `/opt/sap/backups/*.age` off-server daily (safe to copy, encrypted with `age`; private key kept off-server).
+  - **Failure alerting:** `healthcheck.sh` checks that `db-*.dump.age` is fresher than `26` hours (`-mmin -1560`), and root cron `MAILTO` alerts on any `backup.sh` or `healthcheck.sh` failure output.
 
 ## Alternatives
 - **Authorization from live SAP PFCG data and XSUAA only, with no local store:** not chosen because it cannot express

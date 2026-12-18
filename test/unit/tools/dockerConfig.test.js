@@ -130,6 +130,14 @@ describe('Docker Configuration Integrity', () => {
     expect(backup.indexOf('pg_restore --list')).toBeLessThan(backup.indexOf('age -R "$recipients" -o "backups/db-')); // checked before it is kept
   });
 
+  test('healthcheck.sh alerts when backups are missing or older than 26 hours', () => {
+    const hc = fs.readFileSync(path.join(rootDir, 'healthcheck.sh'), 'utf8');
+    expect(hc).toContain('db-*.dump.age');
+    expect(hc).toContain('-mmin -1560');
+    expect(hc).toContain('BACKUP DIR UNREADABLE');
+    expect(hc).toContain('BACKUP STALE OR MISSING');
+  });
+
   test('docker-compose.yml publishes the plain-HTTP services on loopback only and the TLS proxy alone on the network', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
     const published = compose.split('\n').filter((line) => /^\s*- "[^"]*:\d+"\s*$/.test(line)).map((line) => line.trim());

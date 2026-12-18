@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **EGM H5 backup policy & `healthcheck.sh` backup-age alert (`2026-12-18 11:08 IST`) — PARTIAL (`ADR-0002`, `docker.md`, `healthcheck.sh` updated; IT off-server copy `N5` & PostgreSQL restore drill pending):** Recorded owner (`Repository Owner + IT / Server Admin`), recovery targets (**RPO 24h / RTO 2h**), daily IT off-server copy of `/opt/sap/backups/*.age`, and cron `MAILTO` alerting in `docs/decisions/ADR-0002-application-data-classes.md` and `docs/deployment/docker.md`; added 26h backup-age check (`db-*.dump.age`, `-mmin -1560`) to `healthcheck.sh` and unit test in `test/unit/tools/dockerConfig.test.js`; updated `H5` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`open` pending IT `N5` + restore drill). Validation: `bash -n healthcheck.sh`, `npm run lint`, `npm run scan:secrets`, `git diff --check`, and `dockerConfig.test.js` + `repoHygiene.test.js` + `scanSecrets.test.js` (`3/3` suites, `57/57` tests) PASS.
 - **Faster CI pipeline (`2026-12-17 18:03 IST`) — PASS on GitHub (branch and PR runs; `main` with deploy not yet run), committed as `03b53e84`:** PR run 13m 27s → 4m 06s, push run 11m 30s → 5m 08s, all three gates green. Jest runs on 4 workers, the gates start together, the duplicate a11y and monitoring steps are gone, and the filename case fix passes on Linux. Deploy still waits for all three gates.
 - **One database query at a time per connection (`2026-12-17 17:38 IST`) — PASS locally, uncommitted:** `srv/common/PostgresService.js` queues parallel queries itself, which ends the `pg` `client.query()` deprecation traced earlier today. Unit `312/312`, integration `38/38`, PostgreSQL `4/4`, SAP-free E2E `8/8` suites; no `pg` warning in their logs. `pg@9` itself is not tested.
 - **PostgreSQL suite (`2026-12-17 17:27 IST`) — PASS:** `npx jest test/postgres --runInBand` → `3/3` suites, `24/24` tests, on a throwaway PostgreSQL 18 container. No real database was used.
@@ -274,6 +275,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **EGM H5 / N5 (`2026-12-18 11:08 IST`):** Policy (`Repository Owner + IT / Server Admin`, RPO 24h / RTO 2h, daily IT off-server copy, `healthcheck.sh` >26h alert + cron `MAILTO`) is now documented and tested. Remaining to close `H5` + `N5`: confirm with IT that `/opt/sap/backups/*.age` is copied off-server daily, ensure `healthcheck.sh` runs in root's crontab with `MAILTO`, and complete a PostgreSQL 18 restore drill using the off-server `age` private key.
 - **EGM H8 / N6 (`2026-12-17 16:35 IST`):** `docs/label/zquar-4x6-same-label.md` now matches `ZquarLabelLayout.js`. Remaining to close `H8` + `N6`: run a READ-ONLY SAP check for `LTAP-NLENR` storage-unit lengths (>10 chars?), decide whether `vertical` barcode width needs widening, and perform a physical 100% print + barcode scanner test.
 - **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) ; confirm CI is green; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
 - **EGM H4 (`2026-12-17 10:15 IST`):** Hand off updated [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis to trace (`STAUTHTRACE`/`SU53`) in a non-production client, switch `S4_USERNAME` to System user (`B`), assign the least-privilege role, and remove `SAP_ALL`; then re-run READ-ONLY `BAPI_USER_GET_DETAIL` to close `H4`.
@@ -391,6 +393,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:08 IST — EGM H5 backup policy & `healthcheck.sh` backup-age alert — PARTIAL (`N5` & restore drill pending)
+
+- **REQUEST / REASON:** Owner selected option 1 to resolve `H5` policy in the repository (`Repository Owner + IT / Server Admin`, RPO 24h / RTO 2h, IT daily off-server copy of `/opt/sap/backups/*.age`, and `healthcheck.sh` >26h backup-age check + cron `MAILTO` alerting).
+- **CHANGES:**
+  - `healthcheck.sh`: added backup-directory readability check (`BACKUP DIR UNREADABLE`) and 26-hour freshness check (`find ... -name 'db-*.dump.age' -mmin -1560`, emitting `BACKUP STALE OR MISSING`).
+  - `docs/decisions/ADR-0002-application-data-classes.md`: added `Backup & recovery policy (H5)` bullet under `Consequences`.
+  - `docs/deployment/docker.md`: added `Backup policy, targets & alerting (H5)` under `### Backups and restore drill`.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: updated `H5` row with completed repo-side policy/alerting and remaining external items (`N5` IT confirmation + PostgreSQL restore drill).
+  - `test/unit/tools/dockerConfig.test.js`: added unit test asserting `healthcheck.sh` backup-age and directory-readability checks (`TEST ADDED`).
+- **VALIDATION:** `bash -n healthcheck.sh` PASS; `git diff --check` PASS; `npm run lint` PASS; `npm run scan:secrets` PASS (`1383` tracked files, `0` secrets); `npx jest test/unit/tools/dockerConfig.test.js test/unit/tools/repoHygiene.test.js test/unit/tools/scanSecrets.test.js` PASS (`3/3` suites, `57/57` tests).
+- **BLOCKERS / NEXT:** `H5` remains `open` until IT confirms daily off-server copy (`N5`) and a PostgreSQL 18 restore drill is completed on `sapserver`.
 
 ### 2026-12-17 18:03 IST — Faster CI pipeline: GitHub result — PASS (`main` run pending)
 
