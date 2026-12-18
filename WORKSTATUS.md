@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **M2 `TransactionAttempt` reconciler scheduler & env config (`2026-12-18 11:34 IST`) — PASS locally (unit, PostgreSQL, lint, secret scan, repoHygiene PASS; flow verifiers off by default):** Wired `startReconcilerJob` / `stopReconcilerJob` (`TX_RECONCILER_ENABLED=false` default, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard) into `server.js` startup and `cds.on('shutdown')`, documented `IDEMPOTENCY_KEY_MODE` and `TX_RECONCILER_*` in `.env.example` and `.env.docker.example`, and added scheduler unit tests in `test/unit/common/transactionReconciler.test.js`. Validation: `5/5` suites (`75/75` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
 - **M2 `IDEMPOTENCY_KEY_MODE` + `TransactionAttempt` reconciler (`2026-12-18 11:30 IST`) — PASS locally (unit, PostgreSQL, lint, repoHygiene PASS; scheduler wiring & live SAP verifiers pending):** Added `getIdempotencyKeyMode` / `resolveIdempotencyKey` (`IDEMPOTENCY_KEY_MODE` = `warn` default | `optional` | `enforce`), `listUnresolved`, and `resolveAttempt` (`RECONCILED_FOUND` / `RECONCILED_NOT_FOUND` / `CONFIRMED` / `REJECTED`) in `srv/common/transactionAttempt.js`, updated `purchaseOrder.handler.js` to share `resolveIdempotencyKey`, and created `srv/common/transactionReconciler.js` (`reconcileAttempt`, `reconcilePendingAndUncertain`). Validation: `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
 - **EGM N2 SAP warehouse role table-access check (`2026-12-18 11:25 IST`) — CHECKED (GAP CONFIRMED; SAP Basis action needed):** READ-ONLY `RFC_READ_TABLE` on `TDDAT` + `AGR_1251` confirmed `68` of `71` SAP roles holding `L_LGNUM` lack `S_TABU_DIS`/`S_TABU_NAM` for some or all `12` label tables (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`). Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the exact `S_TABU_NAM` (`ACTVT=03`) grant needed from SAP Basis.
 - **EGM N3 SAP characteristic numbers (`ATINN`) check (`2026-12-18 11:22 IST`) — PASS (closed on connected SAP system; re-verify if separate prod client):** READ-ONLY `RFC_READ_TABLE` on `CABN`/`CABNT` via `saps4hana-backend` confirmed all 4 constants in `QuarantineLabelUtils.js:24`: `0000000818` (`ZBATCH_MANUFACTURER`), `0000000828` (`ZBATCH_MANUFACTURER2`), `0000000820` (`ZBATCH_RETEST_DATE`), and `9999999400` (`LOBM_VFDAT`). Updated `N3` (`closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`3 open / 3 closed`).
@@ -399,6 +400,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:34 IST — M2 `TransactionAttempt` reconciler scheduler & env config — PARTIAL (flow verifiers off by default)
+
+- **REQUEST / REASON:** Wire `transactionReconciler.js` into `server.js` lifecycle and document M2 env flags.
+- **CHANGES:**
+  - `srv/common/transactionReconciler.js`: added `isReconcilerScheduled`, `startReconcilerJob`, `stopReconcilerJob` (`TX_RECONCILER_ENABLED=true`, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard, `inFlight` lock, `.unref()`).
+  - `server.js`: started reconciler on `cds.on('served')` and stopped it on `cds.on('shutdown')`.
+  - `.env.example` & `.env.docker.example`: documented `IDEMPOTENCY_KEY_MODE=warn`, `TX_RECONCILER_ENABLED=false`, `TX_RECONCILER_INTERVAL_SEC=300`.
+  - `test/unit/common/transactionReconciler.test.js`: added unit tests for `isReconcilerScheduled`, `startReconcilerJob`, and `stopReconcilerJob` (`TEST UPDATED`).
+- **VALIDATION:** `transactionAttempt.test.js` + `transactionReconciler.test.js` + `dockerConfig.test.js` + `scanSecrets.test.js` + `repoHygiene.test.js` (`5/5` suites, `75/75` tests), `npm run lint`, `npm run scan:secrets` (`1385` tracked files, `0` secrets), and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Register per-flow READ-ONLY SAP verifiers (once SAP Basis / `ARCHITECTURE.md` §6.1 exceptions are approved) before enabling `TX_RECONCILER_ENABLED=true`, and switch `IDEMPOTENCY_KEY_MODE=enforce` after a warn-only release.
 
 ### 2026-12-18 11:30 IST — M2 `IDEMPOTENCY_KEY_MODE` & `TransactionAttempt` reconciler — PARTIAL (unit/PostgreSQL PASS; scheduler & live SAP verifiers pending)
 

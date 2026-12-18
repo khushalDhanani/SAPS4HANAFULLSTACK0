@@ -4,7 +4,7 @@ const path = require('node:path');
 const cds = require('@sap/cds');
 const { connectEmptyDatabase } = require('../../support/database');
 const attempts = require('../../../srv/common/transactionAttempt');
-const { reconcilePendingAndUncertain, reconcileAttempt } = require('../../../srv/common/transactionReconciler');
+const { reconcilePendingAndUncertain, reconcileAttempt, isReconcilerScheduled, startReconcilerJob, stopReconcilerJob } = require('../../../srv/common/transactionReconciler');
 
 const ROOT = path.resolve(__dirname, '../../..');
 
@@ -76,5 +76,16 @@ describe('srv/common/transactionReconciler (M2 UNCERTAIN/PENDING reconciliation)
     expect(log.warn).toHaveBeenCalledTimes(1);
     const after = await db.run(cds.ql.SELECT.one.from(attempts.ENTITY).where({ idempotencyKey: 'k-err-1' }));
     expect(after.status).toBe('UNCERTAIN');
+  });
+
+  test('isReconcilerScheduled and startReconcilerJob/stopReconcilerJob respect env and test profile guards', () => {
+    expect(isReconcilerScheduled({ NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'false' })).toBe(false);
+    expect(isReconcilerScheduled({ NODE_ENV: 'test', TX_RECONCILER_ENABLED: 'true' })).toBe(false);
+    expect(isReconcilerScheduled({ NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'true', TX_RECONCILER_INTERVAL_SEC: '0' })).toBe(false);
+    expect(isReconcilerScheduled({ NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'true', TX_RECONCILER_INTERVAL_SEC: '60' })).toBe(true);
+
+    expect(startReconcilerJob({ env: { NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'false' } })).toBe(false);
+    expect(startReconcilerJob({ env: { NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'true', TX_RECONCILER_INTERVAL_SEC: '60' } })).toBe(true);
+    stopReconcilerJob();
   });
 });

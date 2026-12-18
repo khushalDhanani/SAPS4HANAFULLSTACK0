@@ -10,8 +10,13 @@
 
 const cds = require('@sap/cds');
 const attempts = require('./transactionAttempt');
+const { isTestProfile } = require('../admin/LockNotifierConfig');
 
 const DEFAULT_PENDING_GRACE_MS = 5 * 60 * 1000;
+const DEFAULT_RECONCILE_INTERVAL_SEC = 300;
+
+let sharedTimer = null;
+let inFlight = null;
 
 /**
  * Reconciles a single unresolved `TransactionAttempt` row using a registered read-only verifier.
@@ -92,8 +97,45 @@ async function reconcilePendingAndUncertain({
   return summary;
 }
 
+function isReconcilerScheduled(env = process.env) {
+  if (isTestProfile(env)) return false;
+  if (String(env?.TX_RECONCILER_ENABLED || '').trim().toLowerCase() !== 'true') return false;
+  const raw = env?.TX_RECONCILER_INTERVAL_SEC;
+  const sec = raw === undefined || raw === null || String(raw).trim() === '' ? DEFAULT_RECONCILE_INTERVAL_SEC : Number(raw);
+  return Number.isFinite(sec) && sec > 0;
+}
+
+function startReconcilerJob({ getDb = () => cds.db, verifiers = {}, env = process.env, log = cds.log('tx-reconciler') } = {}) {
+  if (sharedTimer || !isReconcilerScheduled(env)) return false;
+  const raw = env?.TX_RECONCILER_INTERVAL_SEC;
+  const intervalSec = raw === undefined || raw === null || String(raw).trim() === '' ? DEFAULT_RECONCILE_INTERVAL_SEC : Number(raw);
+  const runTick = () => {
+    if (inFlight) return inFlight;
+    const db = typeof getDb === 'function' ? getDb() : null;
+    if (!db) return Promise.resolve(null);
+    inFlight = reconcilePendingAndUncertain({ verifiers, db, log })
+      .catch((err) => log.warn('Transaction reconciler cycle failed:', err?.message || err))
+      .finally(() => { inFlight = null; });
+    return inFlight;
+  };
+  sharedTimer = setInterval(runTick, intervalSec * 1000);
+  if (typeof sharedTimer.unref === 'function') sharedTimer.unref();
+  return true;
+}
+
+function stopReconcilerJob() {
+  if (sharedTimer) {
+    clearInterval(sharedTimer);
+    sharedTimer = null;
+  }
+}
+
 module.exports = {
   reconcileAttempt,
   reconcilePendingAndUncertain,
-  DEFAULT_PENDING_GRACE_MS
+  isReconcilerScheduled,
+  startReconcilerJob,
+  stopReconcilerJob,
+  DEFAULT_PENDING_GRACE_MS,
+  DEFAULT_RECONCILE_INTERVAL_SEC
 };
