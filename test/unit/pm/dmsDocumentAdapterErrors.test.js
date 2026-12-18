@@ -85,6 +85,24 @@ describe('DmsDocumentAdapter — error paths', () => {
             expect(f.names()).toEqual(['CVAPI_DOC_CHECKIN', 'BAPI_TRANSACTION_ROLLBACK']);
         });
 
+        test.each([
+            ['an error in the commit RETURN', { BAPI_TRANSACTION_COMMIT: { RETURN: [{ TYPE: 'E', MESSAGE: 'Update terminated' }] } }, 'Update terminated'],
+            ['a lost commit answer', { BAPI_TRANSACTION_COMMIT: () => { throw Object.assign(new Error('no answer'), { code: 'RFC_TIMEOUT' }); } }, 'no answer']
+        ])('SAP accepted the file but %s: 504 not confirmed, no rollback, no second check-in', async (_case, answers, cause) => {
+            const f = fakeRfc(answers);
+            const err = await new DmsDocumentAdapter({ rfc: f.rfc }).checkInOriginalFile({ documentType: 'zpm', documentNumber: '7', fileName: 'a.pdf', contentBase64: CONTENT }).catch((e) => e);
+            expect(err).toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: '7' });
+            expect(err.message).toBe("SAP accepted the file for document ZPM 7, but the commit is NOT confirmed. Check the document's originals in SAP (CV03N) before uploading the drawing again.");
+            expect(err.cause.message).toBe(cause);
+            expect(f.names()).toEqual(['CVAPI_DOC_CHECKIN', 'BAPI_TRANSACTION_COMMIT']);
+        });
+
+        test('a success or warning in the commit RETURN is a confirmed check-in', async () => {
+            const f = fakeRfc({ BAPI_TRANSACTION_COMMIT: { RETURN: [{ TYPE: 'S', MESSAGE: 'ok' }, { TYPE: 'W', MESSAGE: 'note' }] } });
+            await expect(new DmsDocumentAdapter({ rfc: f.rfc }).checkInOriginalFile({ documentNumber: '7', fileName: 'a.pdf', contentBase64: CONTENT }))
+                .resolves.toMatchObject({ ok: true, dappl: 'PDF' });
+        });
+
         test('strips a data-URL prefix, takes the extension from the file name and maps unknown types to DAT', async () => {
             const f = fakeRfc();
             const adapter = new DmsDocumentAdapter({ rfc: f.rfc });
@@ -147,6 +165,15 @@ describe('DmsDocumentAdapter — error paths', () => {
                 .rejects.toMatchObject({ status: 422, message: 'Status RE not allowed' });
             expect(f.names()).toEqual(['BAPI_DOCUMENT_SETSTATUS', 'BAPI_TRANSACTION_ROLLBACK']);
             expect(f.calls[0].params.STATUSEXTERN).toBe('RE');
+        });
+
+        test('setDocumentStatus reports SAP_WRITE_NOT_CONFIRMED when BAPI_TRANSACTION_COMMIT throws or returns an error', async () => {
+            for (const commit of [() => Promise.reject(new Error('no answer')), sapError('Update terminated')]) {
+                const f = fakeRfc({ BAPI_DOCUMENT_SETSTATUS: {}, BAPI_TRANSACTION_COMMIT: commit });
+                await expect(new DmsDocumentAdapter({ rfc: f.rfc }).setDocumentStatus({ documentNumber: 'DWG-1', statusExtern: 'RE' }))
+                    .rejects.toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', documentNumber: 'DWG-1' });
+                expect(f.names()).toEqual(['BAPI_DOCUMENT_SETSTATUS', 'BAPI_TRANSACTION_COMMIT']);
+            }
         });
     });
 });

@@ -149,6 +149,12 @@ describe('Integration: MaintenanceOrderService', () => {
             expect(await send('listDrawings')).toEqual([]);
         });
 
+        test('a check-in whose commit is not confirmed reaches the caller as 504 with the SAP document, nothing stored locally', async () => {
+            mockDms.checkInOriginalFile.mockRejectedValue(Object.assign(new Error('SAP accepted the file for document ZPM DOC-9, but the commit is NOT confirmed.'), { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false }));
+            await expect(send('uploadDrawing', { input })).rejects.toMatchObject({ status: 504, message: expect.stringContaining('DOC-9, but the commit is NOT confirmed') });
+            expect(await send('listDrawings')).toEqual([]);
+        });
+
         test('the list filters by order, tag, status and text', async () => {
             await send('uploadDrawing', { input });
             const count = async (data) => (await send('listDrawings', data)).length;

@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **`DmsDocumentAdapter.setDocumentStatus` commit-return & unconfirmed guard (`2026-12-18 14:48 IST`) — PASS locally:** Extracted shared `_commitOrUnconfirmed` helper in `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js` so `setDocumentStatus` (alongside `checkInOriginalFile`) checks `BAPI_TRANSACTION_COMMIT` `RETURN` and throws `504` `SAP_WRITE_NOT_CONFIRMED` when commit fails or loses its answer; added unit tests in `test/unit/pm/dmsDocumentAdapterErrors.test.js`. Validation: `dmsDocumentAdapter.test.js` + `dmsDocumentAdapterErrors.test.js` + `repoHygiene.test.js` (`3/3` suites, `41/41` tests), `npm run lint`, and `git diff --check` PASS. Live SAP DMS not run.
 - **Jest sharding in CI (`2026-12-18 12:44 IST`) — PARTIAL (local PASS; GitHub run pending push, uncommitted):** `ci` replaced by a 3-shard `jest-shard` matrix plus a merge job that keeps the ruleset-required name `Build, Test & Validate`, runs unless cancelled, fails itself if any shard did not pass, merges coverage and checks `jest.config.js` thresholds with the new `tools/ci/check-coverage.js`. Locally the merged 3-shard coverage equals the single run exactly (201 files, 0 per-file differences). GitHub timings not measured yet.
 - **Jest `coverageProvider: 'v8'` measurement (`2026-12-18 12:38 IST`) — REJECTED (measured, no code change):** v8 is about 3× slower than the current Babel provider on this repo (local wall clock 198.9 s vs 66.6 s and 65.0 s), with every coverage figure 0–6.4 points higher. Phase 4 dropped; `jest.config.js` unchanged.
 - **CI red-fix and speed-up (`2026-12-18 12:23 IST`, committed `9521e278`, PR #32) — PASS on GitHub (pull_request run `50243790046`: all gates green, 3m 37s wall clock; `main` deploy path not run):** Restored the Fiori `npm ci` in the `ci` job (its removal in `fbcaba38` made 7 label-PDF suites fail with `Cannot find module .../app/fiori-app/node_modules/jspdf` on GitHub runs `50241988828`/`50241996405`), limited `push` runs to `main`/`development` (each feature-branch commit was tested twice, by push and pull_request), split `verifyRoleMatrix` (170 s alone on CI) into 3 parallel shards, quieted Jest (`--verbose=false`) and gave every job a `timeout-minutes`. Docs-only skip deliberately not done (see Changes Log). Local: SAP-free E2E `10/10` in 60 s (role-matrix shards 42/43/40 s, all 29 cases), Jest coverage `359/359` suites, thresholds PASS.
@@ -411,6 +412,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 14:48 IST — `DmsDocumentAdapter.setDocumentStatus` commit-return & `SAP_WRITE_NOT_CONFIRMED` guard — PASS (mocked RFC)
+
+- **REQUEST / REASON:** Owner requested fix for `setDocumentStatus` missing `BAPI_TRANSACTION_COMMIT` `RETURN` check and `SAP_WRITE_NOT_CONFIRMED` handling.
+- **CHANGES:**
+  - `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`: extracted `_commitOrUnconfirmed` helper and wired it into `checkInOriginalFile` and `setDocumentStatus`.
+  - `test/unit/pm/dmsDocumentAdapterErrors.test.js`: added unit test covering `BAPI_TRANSACTION_COMMIT` throw and error `RETURN` in `setDocumentStatus` (`TEST ADDED`).
+- **VALIDATION:** `dmsDocumentAdapter.test.js` + `dmsDocumentAdapterErrors.test.js` + `repoHygiene.test.js` (`3/3` suites, `41/41` tests), `npm run lint`, and `git diff --check` PASS. Live SAP DMS (`CV03N` / `BAPI_DOCUMENT_SETSTATUS`) not run.
 
 ### 2026-12-18 17:05 IST — Customer defaults: customer value escaped in the `FAR_CUSTOMER_LIST_V2` `$filter` — PARTIAL (unit-tested; not run against SAP; not deployed)
 
