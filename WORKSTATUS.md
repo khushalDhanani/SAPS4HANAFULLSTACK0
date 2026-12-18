@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit finding 10 (raw-URL `decodeURIComponent` in SD filters, `2026-12-18 18:18 IST`) — NOT REPRODUCED, no code change:** over real HTTP a bare `%` is refused by CAP (400) before the handler, and encoded `%` / `&` search terms reach SAP whole. Regression test `test/integration/sdRawFilter.test.js` added (8/8 PASS). Audit findings 1–10 now handled; 11–12 (nice to have) open.
+
 - **Audit fix 9 (retention purge tied to successful full SAP sync, `2026-12-18 18:16 IST`) — PARTIAL:** one-year retention deletes now run in `purgeExpiredRecords`, called hourly by the sync timer whatever the sync result. Full Jest 422/422 PASS, lint + secret scan PASS. Not deployed. Audit finding 10 open.
 
 - **Audit fix 8 (reconciler job with no verifiers, `2026-12-18 18:09 IST`) — PASS locally:** background `TransactionAttempt` reconciler removed (it could never settle a row: no verifiers, and the owner chose manual reconciliation on 2026-12-18). Unresolved attempts stay with `tools/reconcile-tx-attempts.js` (runbook §6.7). Full Jest 421/421 PASS, lint + secret scan PASS. The 2026-12-18 11:34 blocker "register per-flow verifiers before enabling `TX_RECONCILER_ENABLED`" is closed by this removal. Audit findings 9–10 open.
@@ -469,6 +471,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 18:18 IST — Audit finding 10: raw-URL `decodeURIComponent` in SD filters — NOT REPRODUCED; no production code change (test added)
+
+- **CLAIM (audit):** `decodeURIComponent(req.req.url)` (`srv/common/filterUtils.js:70`, `srv/sd/customer-invoice/handlers/customerInvoice.handler.js:20`, `srv/sd/customer-return/handlers/customerReturn.handler.js:18`) turns a `%` in the URL into a 500, and a decoded `%26` cuts a value like `A&B`.
+- **EVIDENCE (real HTTP via `cds.test`, SAP adapters mocked):**
+  - CAP 10 never sets `req._queryOptions` (only `req.req.query` is read in `node_modules/@sap/cds/libx`), so over HTTP the raw-URL decode is the path the SD search and the `ne 'C'` tab use — it must stay.
+  - A bare `%` (`'50%'`, `'%zz'`) is refused by CAP's URL parser with 400 ("Parsing URL failed …") before the handler runs: the `decodeURIComponent` throw is unreachable.
+  - Encoded search terms `50%`, `A&B` reach SAP whole (`criteria.anyText`); invoice and returns lists answer 200; the open tab is still detected.
+  - The `&` cut in `extractFilterParam`'s regex is reached only for `eq` fields not already read from `SELECT.where` (step 3 above it); not shown to be reachable for the SD fields.
+- **CHANGE:** none in `srv/`. Added `test/integration/sdRawFilter.test.js` to keep this behavior.
+- **REASON:** user request ("Fix 10 next"); AGENTS.md requires reproducing before fixing.
+- **TEST DECISION:** TEST ADDED — `test/integration/sdRawFilter.test.js` (8 cases).
+- **VALIDATION:** `npx jest test/integration/sdRawFilter.test.js` → 8/8 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. Full suite not rerun (no production code changed). No SAP call made.
+- **FINDING (reported, not fixed):** the `req._queryOptions?.$filter` / `$search` reads in the SD handlers and `filterUtils` are never set by CAP 10; only unit-test mocks set them.
+- **NEXT:** audit findings 11–12 (nice to have), or commit/deploy fixes 5–9.
 
 ### 2026-12-18 18:16 IST — Audit fix 9: retention purge ran only after a successful full SAP sync — PARTIAL (unit + PostgreSQL tests verified; not deployed)
 
