@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 3 (login throttle race, `2026-12-18 17:37 IST`) — PARTIAL:** parallel sign-ins for one user now reach SAP at most `LOGIN_MAX_FAILURES_PER_USER` times (was: all of them). Auth unit + integration tests 825/825 PASS, lint PASS. Not run on the self-hosted instance. Audit findings 4–10 open.
+
 - **Audit fixes 1 + 2 (`sapSessionStore.js` shared key, `sessionCookie.js` malformed cookie, `2026-12-18 17:34 IST`) — PARTIAL:** logout no longer breaks other sessions when `LOCAL_AUTH_SECRET` is unset; a malformed cookie no longer causes HTTP 500. Auth unit tests 794/794 PASS, lint PASS. Not yet run on the self-hosted instance. Audit findings 3–10 open (see Changes Log entry).
 
 - **Coverage Batch 32 (`AuthAdapter.js`, `SystemLogSanitizer.js`, `sapServiceRegistry.js`, `2026-12-18 21:20 IST`) — PARTIAL (overall lines `98.13%`, `407/407` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/common/batch31EdgeCases.test.js` (`AuthAdapter` 401 locked/expired, `SystemLogSanitizer` `knownUsers`/`Q04`/`AU7`, `sapServiceRegistry` wildcard glob + no-`requiredOData` role); all three files dropped out of the top 12. Overall `npm run test:coverage` (`407/407` suites, `5,004` passed, `13` skipped): Lines `98.13%` (`14,833/15,115`), Statements `96.51%` (`16,666/17,268`), Functions `96.94%` (`2,477/2,555`), Branches `84.32%` (`15,819/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `282` uncovered lines and `2,940` uncovered branches across `srv/`.
@@ -455,6 +457,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 17:37 IST — Audit fix 3: failed sign-in limit raced with the SAP password check — PARTIAL (unit-verified; not run on a self-hosted instance)
+
+- **CHANGE:** `srv/auth/loginThrottle.js` gains `begin(username)`: a sign-in that passed `check()` holds one place in the user's limits (per-user and TOTAL, not the address limit) until it ends; `check()` adds held places to the user's failure count; `reset()` clears them. `srv/auth-service.js`: `_handleLogin` now wraps the former body (renamed `_signIn(req, attempt)`) in `try/finally` that gives the place back however the sign-in ends; `_signIn` takes the place right after `check()` with no `await` between.
+- **ROOT CAUSE:** `check()` ran before the SAP call and `recordFailure()` after it. N parallel attempts all saw count 0, so SAP received N wrong passwords and could lock the user (SAP `login/fails_to_user_lock`, Not verified for this system) although the app limit is 3.
+- **FILES:** `srv/auth/loginThrottle.js`, `srv/auth-service.js`, `test/unit/auth/loginThrottle.test.js`, `test/unit/auth/authServiceConnection.test.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 3 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED — `authServiceConnection.test.js`: 10 parallel wrong-password sign-ins reach SAP 3 times, 7 get "Too many failed sign-in attempts", no held place is left; a sign-in whose SAP call throws gives its place back. `loginThrottle.test.js`: held places count against the user limit only, release runs once, `reset()` clears them. Without the fix the parallel test fails (`Received number of calls: 10`).
+- **VALIDATION:** `npx jest test/unit/auth test/integration/authorization test/integration/aiStreamAuth.test.js test/unit/tools/repoHygiene.test.js` → 81/81 suites, 825 passed; `npm run lint` → PASS; `git diff --check` → PASS. Full suite, coverage and E2E not run. No SAP call made.
+- **BEHAVIOUR NOTE:** a user with 3 sign-ins already waiting for SAP gets the "Too many failed sign-in attempts. Try again in 1 minute(s)." message for a 4th parallel attempt, even before any failure is recorded. Held places live in memory only (single-container deployment, as the existing counters).
+- **NOT VERIFIED:** no run on the self-hosted Docker instance. `npm run scan:secrets` not run (no config/env touched).
+- **NEXT:** deploy; then audit findings 4 (SD `eq` filters use substring match) and 5 (SD list reads fetch all SAP documents).
 
 ### 2026-12-18 17:34 IST — Audit fixes 1 + 2: shared session key wipe, malformed cookie crash — PARTIAL (unit-verified; not run on a self-hosted instance)
 
