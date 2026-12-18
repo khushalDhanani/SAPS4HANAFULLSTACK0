@@ -206,8 +206,13 @@ upgrades the schema at start. (The `sapserver` cutover from `data/db.sqlite` to 
   `docker-compose.yml` and the Caddyfile.
 
 The server holds only the public key, so it can write backups but cannot read them: a break-in on the server does
-not expose old backups. Files older than 14 days are deleted. Backups stay on the server's disk; copying them to
-another machine is up to IT (they are safe to copy, being encrypted).
+not expose old backups. Files older than 14 days are deleted.
+
+**Backup policy, targets & alerting (H5):**
+- **Owner:** Repository Owner + IT / Server Admin (shared).
+- **Recovery targets:** **RPO 24 hours** (daily backup), **RTO 2 hours**.
+- **Off-server copy:** IT copies `/opt/sap/backups/*.age` off-server daily (they are safe to copy, being encrypted with `age`).
+- **Failure alerting:** Run `backup.sh` and `healthcheck.sh` from root's crontab with `MAILTO` configured so any non-zero exit or alert line (`APP DOWN`, `DISK OVER 80%`, `BACKUP DIR UNREADABLE`, or `BACKUP STALE OR MISSING` when no `db-*.dump.age` is newer than 26 hours) sends an email.
 
 One-time setup, with the private key created **off the server** (an admin workstation) and kept there, plus a
 second copy in a safe place. Without it no backup can be restored:

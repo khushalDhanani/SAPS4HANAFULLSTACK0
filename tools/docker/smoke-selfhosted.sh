@@ -31,6 +31,7 @@ check "API refuses forged Basic" "$(curl -s -o /dev/null -w '%{http_code}' -u ad
 check "runs as node" "$(docker exec "$name" id -un)" node
 check "self-hosted profile" "$(docker exec "$name" sh -c 'echo $NODE_ENV/$CDS_ENV')" production/selfhosted
 check "SAP-session auth" "$(docker logs "$name" 2>&1 | grep -c "impl: 'srv/auth/selfHostedAuth.js'")" 1
+check "operator CLI lists read-only" "$(docker exec "$name" node tools/reconcile-tx-attempts.js --status UNCERTAIN --limit 1 | grep -c '"count": 0')" 1
 docker stop -t 40 "$name" >/dev/null
 check "graceful stop exit code" "$(docker inspect -f '{{.State.ExitCode}}' "$name")" 0
 

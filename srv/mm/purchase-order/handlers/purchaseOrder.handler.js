@@ -78,15 +78,14 @@ function registerPurchaseOrderHandlers(srv) {
         }
 
         // Step D: claim the request key, so a repeated submit can never create a second PO (M2, G-04).
-        const key = req.headers?.['idempotency-key'];
-        if (key !== undefined && !attempts.isValidKey(key)) {
-            req.error(400, 'Invalid Idempotency-Key header.');
+        let key = null;
+        try {
+            key = attempts.resolveIdempotencyKey(req, { flow: 'MM_PO_CREATE', log: LOG });
+        } catch (keyErr) {
+            req.error(400, keyErr.message);
             return;
         }
-        if (key === undefined) {
-            // shortcut: warn-only release (roadmap M2); make the key mandatory (400) once every client sends it.
-            LOG.warn('createPurchaseOrder without Idempotency-Key: no duplicate protection for this request.');
-        } else {
+        if (key !== null) {
             try {
                 const claimed = await attempts.claim({ key, flow: FLOW, userId: authenticatedUser, payload: req.data });
                 if (claimed.replay) return claimed.documentNumber;

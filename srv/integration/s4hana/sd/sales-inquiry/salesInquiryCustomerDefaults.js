@@ -4,6 +4,7 @@ const cds = require('@sap/cds');
 const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-inquiry-customer-defaults');
 const { sapKey } = require('../../sapKey');
+const { odataString } = require('../../../../common/filterUtils');
 
 /**
  * Derives default organizational and commercial values for a customer.
@@ -97,7 +98,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
           if (process.env.NODE_ENV === 'test' && !adapter.client.get._isMockFunction) return null;
           return await adapter.customerSalesAreaCache.getOrSet(sCust, async () => {
             try {
-              const res = await adapter.client.get(`/sap/opu/odata/sap/FAR_CUSTOMER_LIST_V2/C_CustomerList?$filter=Customer eq '${sCust}'`);
+              const res = await adapter.client.get(`/sap/opu/odata/sap/FAR_CUSTOMER_LIST_V2/C_CustomerList?$filter=${encodeURIComponent(`Customer eq ${odataString(sCust)}`)}`);
               const items = Array.isArray(res.data?.d?.results) ? res.data.d.results : (Array.isArray(res.data?.value) ? res.data.value : []);
               return items;
             } catch (e) {

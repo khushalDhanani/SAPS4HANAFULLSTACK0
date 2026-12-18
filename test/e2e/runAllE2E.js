@@ -19,7 +19,7 @@ const { verifyRoleRightsScreens } = require('./admin/verifyRoleRightsScreens.e2e
 const { verifyPurchaseOrderAskAI } = require('./negative/verifyPurchaseOrderAskAI.e2e');
 const { verifyPlantIsolation } = require('./negative/verifyPlantIsolation.e2e');
 const { verifyWriteAuthorization } = require('./negative/verifyWriteAuthorization.e2e');
-const { verifyRoleMatrix } = require('./negative/verifyRoleMatrix.e2e');
+const { verifyRoleMatrix, SHARDS: ROLE_MATRIX_SHARDS } = require('./negative/verifyRoleMatrix.e2e');
 const { verifySubmitFailures, SHARDS: SUBMIT_SHARDS } = require('./negative/verifySubmitFailures.e2e');
 const { verifyQuarantineLabels } = require('./wm/verifyQuarantineLabels.e2e');
 const { verifyMibLabels } = require('./wm/verifyMibLabels.e2e');
@@ -143,7 +143,7 @@ async function runSuitesAndSummarize(options) {
     // Authorization: plant isolation as a plant-scoped Viewer (READ-ONLY) and write denial on an isolated server without SAP
     { name: 'Plant isolation', file: 'negative/verifyPlantIsolation.e2e.js', fn: verifyPlantIsolation },
     { name: 'Write authorization (isolated server)', file: 'negative/verifyWriteAuthorization.e2e.js', fn: verifyWriteAuthorization, sapFree: true },
-    { name: 'Role matrix per module role, API and UI (isolated server)', file: 'negative/verifyRoleMatrix.e2e.js', fn: verifyRoleMatrix, sapFree: true },
+    ...ROLE_MATRIX_SHARDS.map((s) => ({ name: s.name, file: 'negative/verifyRoleMatrix.e2e.js', fn: (o) => verifyRoleMatrix({ ...o, api: s.api, uiUsers: s.uiUsers }), sapFree: true })),
     // Submit-time failures on PO create with the write action mocked per case (UI handling, not SAP)
     ...SUBMIT_SHARDS.map((s) => ({ name: s.name, file: 'negative/verifySubmitFailures.e2e.js', fn: (o) => verifySubmitFailures({ ...o, only: s.only }) })),
     // Quarantine labels screen; the label action is mocked in every case (SAP render not proven, off by default)

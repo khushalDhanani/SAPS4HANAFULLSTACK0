@@ -50,6 +50,8 @@ sap.ui.define([], function () {
                     // The sales order worklist has no ShippingPoint; the user enters it in the dialog
                     oDialogModel.setProperty("/shippingPoint", "");
                     oDialogModel.setProperty("/deliveryDate", this._getTodayDateString());
+                    // One key per dialog opening, as in OrdersDueDeliveryCreator.js: a resend of the same create cannot make a second delivery.
+                    oDialogModel.setProperty("/idempotencyKey", "sd-dlv-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
                 }
 
                 this._openCreateDeliveryDialog();
@@ -107,7 +109,8 @@ sap.ui.define([], function () {
                 OutboundDeliveryService.createOutboundDelivery({
                     salesOrder: sSalesOrder,
                     shippingPoint: sShippingPoint,
-                    deliveryDate: sDeliveryDate
+                    deliveryDate: sDeliveryDate,
+                    idempotencyKey: oDialogModel.getProperty("/idempotencyKey")
                 })
                     .then(function (sDeliveryNo) {
                         that.onCancelCreateDelivery();

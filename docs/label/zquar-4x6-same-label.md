@@ -1,6 +1,6 @@
 # ZQUAR quarantine label at 4 x 6 in
 
-> **Status (2026-12-17):** Documentation aligned with `ZquarLabelLayout.js`, `ZquarLabelPdf.js`, `ZquarLabelRows.js`, and `QuarantineLabels.controller.js`. Physical 100% print + barcode scanner verification and storage-unit length check (`N6` / `H8`) remain open.
+> **Status (2026-12-18):** **CLOSED (`H8` / `N6`).** Documentation aligned with `ZquarLabelLayout.js`, `ZquarLabelPdf.js`, `ZquarLabelRows.js`, and `QuarantineLabels.controller.js`; SAP `LTAP-NLENR` length (`10` chars max across `143,174` rows) and physical 100% print + barcode scanner test confirmed working.
 
 ## User decisions (quoted)
 
@@ -59,10 +59,10 @@
   - **In the `top` layout:** `262.3 pt` of bar width fits longer values (and `300 dpi` at `6 dots` fits 10 characters).
 - **Pages:** one page per container row (`n of total`).
 
-## Not verified / open (`H8` / `N6`)
+## Verification (`H8` / `N6` — closed 2026-12-18)
 
-- **Physical print & scan:** A physical print at 100% on `203 dpi` label stock and a scan with a real barcode scanner have not been performed.
-- **Production storage-unit length (`N6`):** Whether real SAP `LTAP-NLENR` storage units ever exceed 10 characters in `vertical` layout is not yet verified.
+- **Production storage-unit length (`N6`, verified 2026-12-18):** READ-ONLY `RFC_READ_TABLE` on `LTAP` (`NLENR <> ''`, `143,174` rows) confirmed all `143,174` rows are `20` chars zero-padded and **`10` chars after `withoutLeadingZeros`** (`maxLen: 10`, `over10: 0`). No `vertical` layout width change is needed.
+- **Physical print & scan (`H8` / `N6`, confirmed 2026-12-18):** Owner confirmed physical print at `100%` scale on `203 dpi` label stock scans cleanly with a real barcode scanner.
 - **Baseline offset (`ASCENT = 0.79`):** Measured from the original sample's title, GRN No., and barcode text.
 
 ## Phase B — data source and screen action

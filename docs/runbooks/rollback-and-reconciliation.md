@@ -5,6 +5,7 @@
 > [`sapserver-update-checklist.md`](../deployment/sapserver-update-checklist.md). To restore a backup, use
 > "Backups and restore drill" in [`docker.md`](../deployment/docker.md).
 > **Never run `cds deploy` from section 5.2 on the server's database:** it drops and recreates the tables.
+> **Exception:** section 6.7 (unresolved SAP write attempts) applies to the self-hosted server.
 
 > **Decommission note (2026-11-21):** the Goods Receipt feature (movement 101) was removed from this application on branch `feature01`. Passages below that describe Goods Receipt screens, the `/odata/v4/goods-receipt` service, `GoodsReceipt*` code or the posting-attempt store are historical: that code no longer exists. See `WORKSTATUS.md` (entry "Goods Receipt feature removal").
 
@@ -269,6 +270,69 @@ Because the application interacts with SAP S/4HANA via a multi-step orchestratio
 
 - **Application Status**: Movement 261 Goods Issue has been completely decommissioned from the application codebase, including all dedicated frontend, backend, CAP, CDS, SAP integration, and routing.
 - **SAP Reference Only**: For manual SAP GUI investigations, component reservations (`RESB`), process orders (`COR3`), production orders (`CO03`), or material documents (`MB03`/`MIGO`) may be referenced directly in SAP S/4HANA.
+
+---
+
+### 6.7 Unresolved SAP write attempts (`UNCERTAIN` / `PENDING`) — self-hosted server
+
+**Applies to the self-hosted production server** (ADR-0005), unlike the rest of this runbook. Decision 2026-12-18 (option a, `docs/audits/development-readiness-2026-12-18.md` H-C): these rows are resolved **by hand only**. Nothing in the app resolves or resubmits them automatically, and an automatic search in SAP is deferred.
+
+**What the rows are.** Every create of a purchase order (`MM_PO_CREATE`), sales order (`SD_SO_CREATE`), outbound delivery (`LE_DLV_CREATE`) or maintenance order (`PM_ORD_CREATE`) that carries an `Idempotency-Key` gets one `TransactionAttempt` row (`db/tx/transaction-attempt.cds`).
+- `UNCERTAIN`: the request reached SAP, but the app does not know whether SAP saved the document (lost answer, timeout, or failed read-back). Usually `documentNumber` is empty.
+- `PENDING`: the app died during the write. The row blocks its key.
+- Both stay until a person resolves them. Retention never deletes them.
+
+**Who may run it.** Only someone with shell access to the server, and only with the owner's written approval for each `--resolve` (a database write). Listing is read-only and needs no approval.
+
+#### Step 1 — List (READ-ONLY)
+
+```bash
+# All unresolved rows, oldest first (default limit 100)
+docker exec saps4hana-backend node tools/reconcile-tx-attempts.js
+# Only UNCERTAIN purchase orders, at most 20
+docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --flow MM_PO_CREATE --status UNCERTAIN --limit 20
+```
+
+Filters: `--flow` (one of the four flows above), `--status` (`UNCERTAIN` or `PENDING` only), `--limit` (whole number of 1 or more). An unknown or incomplete argument stops the tool with exit code 1 and changes nothing. Each row shows `idempotencyKey`, `flow`, `userId`, `status`, `documentNumber`, `errorCode`, `createdAt` and `updatedAt`.
+
+#### Step 2 — Check the document in SAP (by hand)
+
+For each row, decide from SAP itself whether the document exists:
+- `documentNumber` set: display that document in SAP.
+- `documentNumber` empty: search SAP for a document of that type created by `userId` around `createdAt`, and compare it with what the user entered.
+
+Display transactions: maintenance order `IW33` (`srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`), sales order `VA03` (`docs/incoterms-create-post-alias-runbook.md`), outbound delivery `VL03N` (historical docs only), purchase order **Not verified**. Ask the SAP team when unsure.
+
+Record the evidence in the incident ticket before Step 3: row key, flow, what was searched, the result, the SAP document number if found, who checked, and when.
+
+#### Step 3 — Resolve (MANUAL PRODUCTION DATABASE WRITE)
+
+Run only after Step 2 and the owner's written approval for this key.
+
+```bash
+# Found in SAP: --doc is required
+docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --resolve <KEY> --status RECONCILED_FOUND --doc <SAP_DOC_NO>
+# Not in SAP: records errorCode NOT_FOUND_IN_SAP
+docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --resolve <KEY> --status RECONCILED_NOT_FOUND
+```
+
+- `CONFIRMED` (needs `--doc`) and `REJECTED` are also accepted.
+- The tool changes only the row with that key, and only while it is `UNCERTAIN` or `PENDING`. A final row or an unknown key prints `"updated": false`, exits with code 1 and changes nothing.
+- The tool never calls SAP, never creates or repeats a document, and never deletes a row.
+
+**What the write does.** It sets `status`, `errorCode`, `updatedAt` and, when given, `documentNumber`. Effect on a later request with the same key (`claim()` in `srv/common/transactionAttempt.js`):
+
+| Status set | Same key sent again |
+|---|---|
+| `RECONCILED_FOUND`, `RECONCILED_NOT_FOUND` | Still refused, with "This request is still being processed" (`REQUEST_IN_PROGRESS`). The user reopens the create form or dialog, which makes a new key (`_newIdempotencyKey` in the PM and SD controllers; `CreatePurchaseOrder.controller.js:68`; `OrdersDueDeliveryCreator.js:50`). |
+| `CONFIRMED` | Same body: the stored document number is returned and SAP is not called. |
+| `REJECTED` | The user may send the form again; SAP is called again. Use only when SAP holds **no** document. |
+
+Prefer the two `RECONCILED_*` statuses: they show the row was settled by an operator.
+
+**Audit.** The row keeps no record of who resolved it. The incident ticket from Step 2 is the audit record: add the command, its output and the approval to it.
+
+**Undo.** There is no undo command. If a row was resolved wrongly, take a backup first ("Backups and restore drill" in `docs/deployment/docker.md`), then ask the owner; never edit the database by hand.
 
 ---
 

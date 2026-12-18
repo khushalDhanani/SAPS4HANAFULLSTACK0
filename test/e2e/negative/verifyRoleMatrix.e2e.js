@@ -105,55 +105,57 @@ async function verifyRoleMatrix(options = {}) {
         const sap = await assertSapUnreachable(server);
         console.log(`  SAP unreachable (SAP-backed read answered HTTP ${sap.status})`);
 
-        const actions = (await writeActions()).filter((a) => a.roles.length && !a.roles.includes('Viewer') && !a.roles.includes('authenticated-user'));
-        for (const user of ROLE_USERS) {
-            const errs = [];
-            let allowed = 0;
-            let refused = 0;
-            for (const a of actions) {
-                const expectAllowed = rolesOf(user).some((r) => a.roles.includes(r));
-                const r = await call(server, user, 'POST', a.path, {});
-                if (expectAllowed) {
-                    allowed++;
-                    if (r.status === 401 || isRoleRefusal(r)) errs.push(`${a.id}: HTTP ${r.status} ${r.message} (role ${a.roles.join('/')} should pass the role check)`);
-                } else {
-                    refused++;
-                    if (!isRoleRefusal(r)) errs.push(`${a.id}: HTTP ${r.status} ${r.message} (expected the role check's 403)`);
+        if (options.api !== false) {
+            const actions = (await writeActions()).filter((a) => a.roles.length && !a.roles.includes('Viewer') && !a.roles.includes('authenticated-user'));
+            for (const user of ROLE_USERS) {
+                const errs = [];
+                let allowed = 0;
+                let refused = 0;
+                for (const a of actions) {
+                    const expectAllowed = rolesOf(user).some((r) => a.roles.includes(r));
+                    const r = await call(server, user, 'POST', a.path, {});
+                    if (expectAllowed) {
+                        allowed++;
+                        if (r.status === 401 || isRoleRefusal(r)) errs.push(`${a.id}: HTTP ${r.status} ${r.message} (role ${a.roles.join('/')} should pass the role check)`);
+                    } else {
+                        refused++;
+                        if (!isRoleRefusal(r)) errs.push(`${a.id}: HTTP ${r.status} ${r.message} (expected the role check's 403)`);
+                    }
+                }
+                record(`API ${user} [${rolesOf(user).join(', ')}]: ${allowed} write actions pass the role check, ${refused} refused with 403`, errs, { user, allowed, refused });
+            }
+
+            const readErrs = [];
+            for (const user of ['test-viewer-1120', 'test-maint']) {
+                for (const url of VIEWER_READS) {
+                    const r = await call(server, user, 'GET', url);
+                    if (r.status === 401 || isRoleRefusal(r)) readErrs.push(`${user} GET ${url}: HTTP ${r.status} ${r.message}`);
                 }
             }
-            record(`API ${user} [${rolesOf(user).join(', ')}]: ${allowed} write actions pass the role check, ${refused} refused with 403`, errs, { user, allowed, refused });
-        }
+            record(`API reads: Viewer passes the role check on ${VIEWER_READS.length} module reads`, readErrs);
 
-        const readErrs = [];
-        for (const user of ['test-viewer-1120', 'test-maint']) {
-            for (const url of VIEWER_READS) {
-                const r = await call(server, user, 'GET', url);
-                if (r.status === 401 || isRoleRefusal(r)) readErrs.push(`${user} GET ${url}: HTTP ${r.status} ${r.message}`);
+            // MaintenanceViewer (PM display only, PM access fix 1): PM and dashboard reads pass, other modules are refused.
+            const pmViewerErrs = [];
+            for (const url of ['/odata/v4/maintenance-order/getMetrics()', '/odata/v4/notification/getValueHelps()', '/odata/v4/dashboard/getDashboardMetrics()']) {
+                const r = await call(server, 'test-maint-viewer', 'GET', url);
+                if (r.status === 401 || isRoleRefusal(r)) pmViewerErrs.push(`GET ${url}: HTTP ${r.status} ${r.message} (should pass the role check)`);
             }
-        }
-        record(`API reads: Viewer passes the role check on ${VIEWER_READS.length} module reads`, readErrs);
+            for (const url of ['/odata/v4/sales-order/getSalesOrderMetrics()', '/odata/v4/customer-return/getReturnReasons()', '/odata/v4/handling-unit/valueHelp(kind=\'plant\')']) {
+                const r = await call(server, 'test-maint-viewer', 'GET', url);
+                if (!isRoleRefusal(r)) pmViewerErrs.push(`GET ${url}: HTTP ${r.status} ${r.message} (expected the role check's 403)`);
+            }
+            record('API MaintenanceViewer reads PM and the dashboard, and no other module', pmViewerErrs);
 
-        // MaintenanceViewer (PM display only, PM access fix 1): PM and dashboard reads pass, other modules are refused.
-        const pmViewerErrs = [];
-        for (const url of ['/odata/v4/maintenance-order/getMetrics()', '/odata/v4/notification/getValueHelps()', '/odata/v4/dashboard/getDashboardMetrics()']) {
-            const r = await call(server, 'test-maint-viewer', 'GET', url);
-            if (r.status === 401 || isRoleRefusal(r)) pmViewerErrs.push(`GET ${url}: HTTP ${r.status} ${r.message} (should pass the role check)`);
+            const logsOnly = await call(server, 'test-logs-reader', 'POST', '/odata/v4/purchase-order/createPurchaseOrder', {});
+            const logsMetrics = await call(server, 'test-logs-reader', 'GET', '/odata/v4/dashboard/getDashboardMetrics()');
+            const logsSalesMetrics = await call(server, 'test-logs-reader', 'GET', '/odata/v4/sales-order/getSalesOrderMetrics()');
+            record('API SapLogsReader-only user cannot read or write business modules',
+                isRoleRefusal(logsOnly) && isRoleRefusal(logsMetrics) && isRoleRefusal(logsSalesMetrics)
+                    ? [] : [`purchase-order write HTTP ${logsOnly.status}; dashboard metrics HTTP ${logsMetrics.status}; sales metrics HTTP ${logsSalesMetrics.status}`]);
         }
-        for (const url of ['/odata/v4/sales-order/getSalesOrderMetrics()', '/odata/v4/customer-return/getReturnReasons()', '/odata/v4/handling-unit/valueHelp(kind=\'plant\')']) {
-            const r = await call(server, 'test-maint-viewer', 'GET', url);
-            if (!isRoleRefusal(r)) pmViewerErrs.push(`GET ${url}: HTTP ${r.status} ${r.message} (expected the role check's 403)`);
-        }
-        record('API MaintenanceViewer reads PM and the dashboard, and no other module', pmViewerErrs);
-
-        const logsOnly = await call(server, 'test-logs-reader', 'POST', '/odata/v4/purchase-order/createPurchaseOrder', {});
-        const logsMetrics = await call(server, 'test-logs-reader', 'GET', '/odata/v4/dashboard/getDashboardMetrics()');
-        const logsSalesMetrics = await call(server, 'test-logs-reader', 'GET', '/odata/v4/sales-order/getSalesOrderMetrics()');
-        record('API SapLogsReader-only user cannot read or write business modules',
-            isRoleRefusal(logsOnly) && isRoleRefusal(logsMetrics) && isRoleRefusal(logsSalesMetrics)
-                ? [] : [`purchase-order write HTTP ${logsOnly.status}; dashboard metrics HTTP ${logsMetrics.status}; sales metrics HTTP ${logsSalesMetrics.status}`]);
 
         if (!options.apiOnly) {
-            for (const user of UI_USERS) {
+            for (const user of options.uiUsers || UI_USERS) {
                 const session = await openSession({ baseUrl: server.baseUrl, user });
                 const errs = [];
                 const requests = [];
@@ -257,4 +259,13 @@ if (require.main === module) {
     });
 }
 
-module.exports = { verifyRoleMatrix };
+// CI shards: the UI half walks every user through every screen and took 170 s alone, so it runs in parallel slices.
+// The first shard also runs the API checks; together the shards cover exactly the full matrix.
+const SLICE = 4;
+const SHARDS = Array.from({ length: Math.ceil(UI_USERS.length / SLICE) }, (_, i) => ({
+    name: `Role matrix per module role, ${i === 0 ? 'API and ' : ''}UI part ${i + 1} (isolated server)`,
+    api: i === 0,
+    uiUsers: UI_USERS.slice(i * SLICE, (i + 1) * SLICE)
+}));
+
+module.exports = { verifyRoleMatrix, UI_USERS, SHARDS };

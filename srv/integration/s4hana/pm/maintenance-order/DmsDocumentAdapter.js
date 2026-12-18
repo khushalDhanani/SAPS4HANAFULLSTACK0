@@ -55,6 +55,25 @@ class DmsDocumentAdapter {
         return require('../bapiRollback').safeRollback(call, LOG);
     }
 
+    async _commitOrUnconfirmed(call, { docType, sapDocNum, actionLabel, checkLabel, followUp }) {
+        const displayNum = _normalizeDocNumberDisplay(sapDocNum);
+        const unconfirmed = (cause) => {
+            LOG.error(`${actionLabel} for document ${docType} ${sapDocNum} not confirmed: ${cause?.message || cause}`);
+            return Object.assign(
+                new Error(`SAP accepted ${checkLabel} for document ${docType} ${displayNum}, but the commit is NOT confirmed. ${followUp}`),
+                { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: displayNum, cause }
+            );
+        };
+        let commitRes;
+        try {
+            commitRes = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+        } catch (commitErr) {
+            throw unconfirmed(commitErr);
+        }
+        const commitReturn = classifyBapiReturn(commitRes?.RETURN);
+        if (commitReturn.hasFailure) throw unconfirmed(new Error(commitReturn.errors[0].message || 'BAPI_TRANSACTION_COMMIT failed'));
+    }
+
     _generateCollisionFreeDocNumber() {
         const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
         const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
@@ -219,7 +238,15 @@ class DmsDocumentAdapter {
                     { status: 422, $sanitize: false }
                 );
             }
-            await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            // SAP accepted the file. COMMIT_FLAG 'X' may already have saved it, so a failed or lost commit is reported
+            // as not confirmed, never as success and never as a plain failure that invites a second upload.
+            await this._commitOrUnconfirmed(call, {
+                docType,
+                sapDocNum,
+                actionLabel: 'Commit of the original file',
+                checkLabel: 'the file',
+                followUp: "Check the document's originals in SAP (CV03N) before uploading the drawing again."
+            });
             return { ok: true, dappl, fileSize: buf.length };
         });
     }
@@ -336,9 +363,11 @@ class DmsDocumentAdapter {
     }) {
         const rfc = this._getRfc();
         return rfc.session(async (call) => {
+            const docType = String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase();
+            const sapDocNum = _toSapDocNumber(documentNumber);
             const res = await call('BAPI_DOCUMENT_SETSTATUS', {
-                DOCUMENTTYPE: String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase(),
-                DOCUMENTNUMBER: _toSapDocNumber(documentNumber),
+                DOCUMENTTYPE: docType,
+                DOCUMENTNUMBER: sapDocNum,
                 DOCUMENTPART: String(documentPart || DEFAULT_DOC_PART).trim(),
                 DOCUMENTVERSION: String(documentVersion || '00').trim().toUpperCase(),
                 STATUSEXTERN: String(statusExtern || '').trim().toUpperCase()
@@ -351,7 +380,13 @@ class DmsDocumentAdapter {
                     { status: 422, $sanitize: false }
                 );
             }
-            await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+            await this._commitOrUnconfirmed(call, {
+                docType,
+                sapDocNum,
+                actionLabel: 'Commit of status change',
+                checkLabel: 'the status change',
+                followUp: 'Check the document status in SAP (CV03N) before trying again.'
+            });
             return { ok: true };
         });
     }

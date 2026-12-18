@@ -17,6 +17,38 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Coverage Batch 14 (`OutboundDeliveryShippingPoints.js`, `salesInquiry.validation.js`, `2026-12-18 16:45 IST`) — PARTIAL (overall lines `96.95%`, `394/394` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/le/shippingPointsAndSalesValidationEdgeCases.test.js`. Overall `npm run test:coverage` (`394/394` suites, `4,953` passed, `13` skipped): Lines `96.95%` (`14,662/15,123`), Statements `95.19%` (`16,449/17,279`), Functions `96.01%` (`2,455/2,557`), Branches `82.98%` (`15,581/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `461` uncovered lines and `3,194` uncovered branches across `srv/` (next: `capEnforcer.js`, `userRoleSync.js`, `MaintenanceOrderAdapter.js`, `sapCapabilityMatrix.js`, `S4ErrorMapper.js`).
+- **Coverage Batch 13 (`RfcClient.js`, `purchaseOrder.validation.js`, `2026-12-18 16:36 IST`) — PARTIAL (overall lines `96.83%`, `393/393` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/rfcClientEdgeCases.test.js` (`RfcClient.js` `96.75%` lines) and extended `test/unit/purchase-order/poHandlerEdgeCases.test.js` (`purchaseOrder.validation.js` `97.35%` lines). Overall `npm run test:coverage` (`393/393` suites, `4,951` passed, `13` skipped): Lines `96.83%` (`14,644/15,123`), Statements `95.08%` (`16,430/17,279`), Functions `96.01%` (`2,455/2,557`), Branches `82.90%` (`15,565/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `479` uncovered lines and `3,210` uncovered branches across `srv/` (next: `OutboundDeliveryShippingPoints.js`, `salesInquiry.validation.js`, `capEnforcer.js`, `userRoleSync.js`).
+- **Coverage Batch 12 (`transactionReconciler.js`, `CustomerReturnWriter.js`, `2026-12-18 16:28 IST`) — PARTIAL (overall lines `96.74%`, `392/392` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/common/transactionReconciler.test.js` (`transactionReconciler.js` `98.38%` lines) and added `test/unit/sd/customerReturnWriterEdgeCases.test.js`. Overall `npm run test:coverage` (`392/392` suites, `4,947` passed, `13` skipped): Lines `96.74%` (`14,630/15,123`), Statements `94.99%` (`16,414/17,279`), Functions `95.93%` (`2,453/2,557`), Branches `82.80%` (`15,546/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `493` uncovered lines and `3,229` uncovered branches across `srv/` (next: `RfcClient.js`, `purchaseOrder.validation.js`, `OutboundDeliveryShippingPoints.js`, `capEnforcer.js`, `userRoleSync.js`).
+- **Coverage Batch 11 (`purchaseOrder.handler.js`, `salesInquiryODataHelper.js`, `2026-12-18 16:18 IST`) — PARTIAL (overall lines `96.68%`, `391/391` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/purchase-order/poHandlerEdgeCases.test.js` and extended `test/unit/sd/salesInquiryODataHelper.test.js`. Overall `npm run test:coverage` (`391/391` suites, `4,944` passed, `13` skipped): Lines `96.68%` (`14,621/15,123`), Statements `94.93%` (`16,403/17,279`), Functions `95.81%` (`2,450/2,557`), Branches `82.72%` (`15,531/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `502` uncovered lines and `3,244` uncovered branches across `srv/` (next: `capEnforcer.js`, `userRoleSync.js`, `RfcClient.js`, `CustomerReturnWriter.js`).
+- **Coverage Batch 10 (`pm/maintenance-notification/service.js`, `validator.js`, `2026-12-18 16:08 IST`) — PARTIAL (overall lines `96.52%`, `390/390` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/pm/maintenance-notification/notificationServiceAndValidatorEdgeCases.test.js` (`validator.js` `96.15%` lines, `service.js` `95.1%` lines). Overall `npm run test:coverage` (`390/390` suites, `4,940` passed, `13` skipped): Lines `96.52%` (`14,598/15,123`), Statements `94.78%` (`16,378/17,279`), Functions `95.77%` (`2,449/2,557`), Branches `82.61%` (`15,511/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `525` uncovered lines and `3,264` uncovered branches across `srv/` (next: `purchaseOrder.handler.js`, `salesInquiryODataHelper.js`, `capEnforcer.js`, `userRoleSync.js`).
+- **Coverage Batch 9 (`srv/auth-service.js`, `2026-12-18 16:00 IST`) — PARTIAL (overall lines `96.43%`, `389/389` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/auth/authServiceEdgeCases.test.js` (`srv/auth-service.js` `100%` lines in full suite). Overall `npm run test:coverage` (`389/389` suites, `4,936` passed, `13` skipped): Lines `96.43%` (`14,584/15,123`), Statements `94.69%` (`16,363/17,279`), Functions `95.77%` (`2,449/2,557`), Branches `82.56%` (`15,501/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `539` uncovered lines and `3,274` uncovered branches across `srv/` (next: `pm/maintenance-notification/service.js`, `pm/maintenance-notification/validator.js`, `capEnforcer.js`, `userRoleSync.js`).
+- **Coverage Batch 8 (`lockNotifier.js`, `passwordExpiryNotifier.js`, `2026-12-18 15:52 IST`) — PARTIAL (overall lines `96.21%`, `388/388` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/admin/notifiersEdgeCases.test.js` (`lockNotifier.js` `100%` lines, `passwordExpiryNotifier.js` `97.88%` lines). Overall `npm run test:coverage` (`388/388` suites, `4,933` passed, `13` skipped): Lines `96.21%` (`14,551/15,123`), Statements `94.46%` (`16,322/17,279`), Functions `95.03%` (`2,430/2,557`), Branches `82.22%` (`15,438/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `572` uncovered lines and `3,337` uncovered branches across `srv/` (next: `auth-service.js`, `capEnforcer.js`, `userRoleSync.js`).
+- **Coverage Batch 7 (`CustomerInvoiceAdapter.js`, `salesOrderReader.js`, `2026-12-18 15:45 IST`) — PARTIAL (overall lines `96.06%`, `387/387` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/sd/customerInvoiceAndReaderEdgeCases.test.js` (`CustomerInvoiceAdapter.js` `100%` lines/funcs, `salesOrderReader.js` `99.18%` lines, `100%` funcs). Overall `npm run test:coverage` (`387/387` suites, `4,928` passed, `13` skipped): Lines `96.06%` (`14,528/15,123`), Statements `94.32%` (`16,298/17,279`), Functions `94.91%` (`2,427/2,557`), Branches `82.16%` (`15,427/18,775`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `595` uncovered lines and `3,348` uncovered branches across `srv/` (next: `lockNotifier.js`, `passwordExpiryNotifier.js`, `auth-service.js`, `capEnforcer.js`, `userRoleSync.js`).
+- **Coverage Batch 6 (`customerReturn.handler.js`, `2026-12-18 15:30 IST`) — PARTIAL (overall lines `95.83%`, `386/386` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/sd/customerReturnHandlerEdgeCases.test.js` (`customerReturn.handler.js` `81.67%` → `99.23%` lines, `99.28%` stmts, `100%` funcs). `npm run test:coverage` PASS (`386/386` suites, `4,919` passed, `13` skipped): lines `95.83%` (`14,493/15,123`), statements `94.10%` (`16,260/17,279`), functions `94.87%` (`2,426/2,557`), branches `81.93%` (`15,383/18,775`).
+- **Coverage Batch 5 (`customerInvoice.handler.js`, `salesInquiry.handler.js`, `2026-12-18 15:25 IST`) — PARTIAL (overall lines `95.68%`, `385/385` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/sd/sdHandlersBatch5.test.js` (`customerInvoice.handler.js` `87.12%` → `96.03%` lines; `salesInquiry.handler.js` `85.00%` → `95.00%` lines, `100%` funcs). `npm run test:coverage` PASS (`385/385` suites, `4,915` passed, `13` skipped): lines `95.68%` (`14,470/15,123`), statements `93.94%` (`16,232/17,279`), functions `94.60%` (`2,419/2,557`), branches `81.88%` (`15,373/18,775`).
+- **Coverage Batch 4 (`OutboundDeliveryBilling.js`, `OutboundDeliveryShippingPoints.js`, `2026-12-18 15:20 IST`) — PARTIAL (overall lines `95.56%`, `384/384` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/le/outboundDeliveryBillingAndShippingEdgeCases.test.js` (`OutboundDeliveryBilling.js` `81.96%` → `100%` lines/stmts/funcs; `OutboundDeliveryShippingPoints.js` `86.81%` → `90.10%` lines). `npm run test:coverage` PASS (`384/384` suites, `4,911` passed, `13` skipped): lines `95.56%` (`14,453/15,123`), statements `93.83%` (`16,213/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.84%` (`15,367/18,775`).
+- **Coverage Batch 3 (`S4ErrorMapper.js`, `SalesInquiryMapper.js`, `2026-12-18 15:16 IST`) — PARTIAL (overall lines `95.47%`, `383/383` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/s4ErrorMapperEdgeCases.test.js` (`S4ErrorMapper.js` `89.06%` → `92.18%` lines, `91.66%` branch) and `test/unit/sd/salesInquiryMapperEdgeCases.test.js` (`SalesInquiryMapper.js` `84.26%` → `98.87%` lines/stmts). `npm run test:coverage` PASS (`383/383` suites, `4,906` passed, `13` skipped): lines `95.47%` (`14,439/15,123`), statements `93.73%` (`16,197/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.75%` (`15,349/18,775`).
+- **Coverage Batch 2 (`sapSessionStore.js`, `DeliveryNoRefAdapter.js`, `2026-12-18 15:10 IST`) — PARTIAL (overall lines `95.36%`, `381/381` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/auth/sapSessionStoreEdgeCases.test.js` (`sapSessionStore.js` `84.73%` → `99.23%` lines) and `test/unit/le/deliveryNoRefAdapterEdgeCases.test.js` (`DeliveryNoRefAdapter.js` `87.17%` → `100%` lines/stmts/funcs). `npm run test:coverage` PASS (`381/381` suites, `4,902` passed, `13` skipped): lines `95.36%` (`14,422/15,123`), statements `93.63%` (`16,180/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.64%` (`15,329/18,775`).
+- **Coverage Batch 1 (`cqnFilterEvaluator`, `salesInquiryODataHelper`, `salesOrder.handler`, `ai/service`, `2026-12-18 15:05 IST`) — PARTIAL (overall lines `95.13%`, `379/379` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/cqnFilterEvaluatorExtra.test.js`, `test/unit/sd/salesInquiryODataHelper.test.js`, `test/unit/sd/salesOrderHandlerEdgeCases.test.js`, and `test/unit/ai/aiServiceEdgeCases.test.js`. `npm run test:coverage` PASS (`379/379` suites, `4,896` passed, `13` skipped): lines `95.13%` (`14,388/15,123`), statements `93.40%` (`16,139/17,279`), functions `94.29%` (`2,411/2,557`), branches `81.54%` (`15,311/18,775`).
+- **Top 5 lowest-covered files raised to 100% line coverage (`2026-12-18 14:56 IST`) — PASS:** Added `test/unit/pm/resolveFunctionalLocation.test.js`, `test/unit/common/mailerAndLoginPerf.test.js`, and `test/unit/sd/salesInquiryConnectionAndVh.test.js`, raising `resolveFunctionalLocation.js` (`21.42%` → `100%`), `mailer.js` (`44.44%` → `100%`), `valueHelp.config.js` (`45.45%` → `100%`), `salesInquiryConnection.js` (`61.22%` → `100%`), and `loginPerfDiagnostics.js` (`77.41%` → `100%` lines, `93.82%` stmts). Full `npm run test:coverage` PASS (`375/375` suites, `4,885` passed, `13` skipped; overall `94.84%` lines, `93.03%` stmts, `93.74%` funcs, `81.28%` branches); `npm run lint` and `git diff --check` PASS.
+- **`DmsDocumentAdapter.setDocumentStatus` commit-return & unconfirmed guard (`2026-12-18 14:48 IST`) — PASS locally:** Extracted shared `_commitOrUnconfirmed` helper in `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js` so `setDocumentStatus` (alongside `checkInOriginalFile`) checks `BAPI_TRANSACTION_COMMIT` `RETURN` and throws `504` `SAP_WRITE_NOT_CONFIRMED` when commit fails or loses its answer; added unit tests in `test/unit/pm/dmsDocumentAdapterErrors.test.js`. Validation: `dmsDocumentAdapter.test.js` + `dmsDocumentAdapterErrors.test.js` + `repoHygiene.test.js` (`3/3` suites, `41/41` tests), `npm run lint`, and `git diff --check` PASS. Live SAP DMS not run.
+- **Jest sharding in CI (`2026-12-18 12:44 IST`) — PARTIAL (local PASS; GitHub run pending push, uncommitted):** `ci` replaced by a 3-shard `jest-shard` matrix plus a merge job that keeps the ruleset-required name `Build, Test & Validate`, runs unless cancelled, fails itself if any shard did not pass, merges coverage and checks `jest.config.js` thresholds with the new `tools/ci/check-coverage.js`. Locally the merged 3-shard coverage equals the single run exactly (201 files, 0 per-file differences). GitHub timings not measured yet.
+- **Jest `coverageProvider: 'v8'` measurement (`2026-12-18 12:38 IST`) — REJECTED (measured, no code change):** v8 is about 3× slower than the current Babel provider on this repo (local wall clock 198.9 s vs 66.6 s and 65.0 s), with every coverage figure 0–6.4 points higher. Phase 4 dropped; `jest.config.js` unchanged.
+- **CI red-fix and speed-up (`2026-12-18 12:23 IST`, committed `9521e278`, PR #32) — PASS on GitHub (pull_request run `50243790046`: all gates green, 3m 37s wall clock; `main` deploy path not run):** Restored the Fiori `npm ci` in the `ci` job (its removal in `fbcaba38` made 7 label-PDF suites fail with `Cannot find module .../app/fiori-app/node_modules/jspdf` on GitHub runs `50241988828`/`50241996405`), limited `push` runs to `main`/`development` (each feature-branch commit was tested twice, by push and pull_request), split `verifyRoleMatrix` (170 s alone on CI) into 3 parallel shards, quieted Jest (`--verbose=false`) and gave every job a `timeout-minutes`. Docs-only skip deliberately not done (see Changes Log). Local: SAP-free E2E `10/10` in 60 s (role-matrix shards 42/43/40 s, all 29 cases), Jest coverage `359/359` suites, thresholds PASS.
+- **CI pipeline parallelization (`2026-12-18 12:12 IST`) — PASS locally (GitHub run pending push):** Split `ui5-and-mta` (UI5 `npm ci`/`lint`/`build` + `validate:mta`/`build:mta`) out of `ci` into a parallel gate job, added branch/PR `concurrency` cancellation (preserving `main`), and updated `deploy-sapserver.needs` and `test/unit/tools/e2eRunner.test.js`. Validation: `e2eRunner.test.js` + `dockerConfig.test.js` + `repoHygiene.test.js` (`3/3` suites, `44/44` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
+- **SAP-free browser E2E (`2026-12-18 12:03 IST`) — PASS (`8/8` suites):** `npm run test:e2e:sap-free` → `Total: 8 | Passed: 8 | Failed: 0` (`Negative UI paths`, `Administration menu`, `Roles & Rights admin UI`, `Purchase Orders Ask AI panel`, `Write authorization`, `Role matrix per module role, API and UI`, `Quarantine labels (mocked)`, `MIB labels (mocked)`).
+- **M2 & M4 operator CLIs (`2026-12-18 12:02 IST`) — PASS:** Added `tools/compare-rbac-roles.js` (`--include-matches`, `--fail-on-diff`, backed by `srv/authorization/roleComparison.js`) and `tools/reconcile-tx-attempts.js` (read-only list of `UNCERTAIN`/`PENDING` `TransactionAttempt` rows by default, plus `--resolve` / `--status` / `--doc` manual resolution), with unit tests in `test/unit/tools/operatorClis.test.js`. Validation: `operatorClis.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, `npm run scan:secrets` (`1391` files, `0` secrets), and `git diff --check` PASS.
+- **EGM H8 / N6 closed (`2026-12-18 11:53 IST`) — PASS:** Owner confirmed physical 100% print of the ZQUAR 4×6 PDF on `203 dpi` label stock scans cleanly with a real barcode scanner (completing `H8` and `N6` alongside the `143,174`-row `LTAP-NLENR` `10`-char check). Marked `H8` `fixed` (`High`: `2` open / `6` closed) and `N6` `closed` (`Unproven`: `2` open / `4` closed) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` and updated `docs/label/zquar-4x6-same-label.md`.
+- **`dockerConfig.test.js` worker-order flakiness fix (`2026-12-18 11:45 IST`) — PASS:** Fixed `test/unit/tools/dockerConfig.test.js` (`docker stop lets running requests finish`) failing with `NaN` when Jest scheduled `test/unit/admin/sapLogsHttpLive.test.js` (`process.env.CDS_CONFIG`) in the same worker; deleted `CDS_CONFIG` from the spawned child env and asserted `run.status === 0`. Validation: `npx jest --runInBand test/unit/admin/sapLogsHttpLive.test.js test/unit/tools/dockerConfig.test.js` (`2/2` suites, `31` passed, `6` skipped), `npm run lint`, and `git diff --check` PASS.
+- **M4 RBAC directory vs database comparison report (`2026-12-18 11:42 IST`) — PASS locally:** Added read-only `srv/authorization/roleComparison.js` (`compareDirectoryVsDatabaseRoles`, `parseCapabilitiesSummary`) comparing `SapUserDirectory.capabilitiesSummary` against active `UserRole` assignments per principal (highlighting missing grants, `MANUAL` additions, and `LOCKED`/`DELETED` principals without exposing PII), with unit tests in `test/unit/auth/authorization/roleComparison.test.js`. Validation: `2/2` suites (`5/5` tests), `npm run lint`, and `git diff --check` PASS.
+- **M7 launcher extraction & UI5 role-fallback cleanup (`2026-12-18 11:38 IST`) — PASS:** Extracted the inline `node -e` `start` launcher from `package.json` into `tools/start.js` (`"start": "node tools/start.js"`, preserving macOS SIP `DYLD_LIBRARY_PATH` / CA cert handling), updated `test/unit/tools/startScript.test.js`, and removed the hard-coded `["Admin", "MaintenanceUser"]` fallback in `CreateMaintenanceOrder.controller.js` (`_canCreateOrder` now relies solely on `AuthService.can("pmCreateOrder")`). Validation: `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`, and `17/17` Jest suites (`183/183` tests) PASS.
+- **M2 `TransactionAttempt` reconciler scheduler & env config (`2026-12-18 11:34 IST`) — PASS locally (unit, PostgreSQL, lint, secret scan, repoHygiene PASS; flow verifiers off by default):** Wired `startReconcilerJob` / `stopReconcilerJob` (`TX_RECONCILER_ENABLED=false` default, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard) into `server.js` startup and `cds.on('shutdown')`, documented `IDEMPOTENCY_KEY_MODE` and `TX_RECONCILER_*` in `.env.example` and `.env.docker.example`, and added scheduler unit tests in `test/unit/common/transactionReconciler.test.js`. Validation: `5/5` suites (`75/75` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
+- **M2 `IDEMPOTENCY_KEY_MODE` + `TransactionAttempt` reconciler (`2026-12-18 11:30 IST`) — PASS locally (unit, PostgreSQL, lint, repoHygiene PASS; scheduler wiring & live SAP verifiers pending):** Added `getIdempotencyKeyMode` / `resolveIdempotencyKey` (`IDEMPOTENCY_KEY_MODE` = `warn` default | `optional` | `enforce`), `listUnresolved`, and `resolveAttempt` (`RECONCILED_FOUND` / `RECONCILED_NOT_FOUND` / `CONFIRMED` / `REJECTED`) in `srv/common/transactionAttempt.js`, updated `purchaseOrder.handler.js` to share `resolveIdempotencyKey`, and created `srv/common/transactionReconciler.js` (`reconcileAttempt`, `reconcilePendingAndUncertain`). Validation: `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
+- **EGM N2 SAP warehouse role table-access check (`2026-12-18 11:25 IST`) — CHECKED (GAP CONFIRMED; SAP Basis action needed):** READ-ONLY `RFC_READ_TABLE` on `TDDAT` + `AGR_1251` confirmed `68` of `71` SAP roles holding `L_LGNUM` lack `S_TABU_DIS`/`S_TABU_NAM` for some or all `12` label tables (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`). Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the exact `S_TABU_NAM` (`ACTVT=03`) grant needed from SAP Basis.
+- **EGM N3 SAP characteristic numbers (`ATINN`) check (`2026-12-18 11:22 IST`) — PASS (closed on connected SAP system; re-verify if separate prod client):** READ-ONLY `RFC_READ_TABLE` on `CABN`/`CABNT` via `saps4hana-backend` confirmed all 4 constants in `QuarantineLabelUtils.js:24`: `0000000818` (`ZBATCH_MANUFACTURER`), `0000000828` (`ZBATCH_MANUFACTURER2`), `0000000820` (`ZBATCH_RETEST_DATE`), and `9999999400` (`LOBM_VFDAT`). Updated `N3` (`closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`3 open / 3 closed`).
+- **EGM H8 / N6 SAP `LTAP-NLENR` length check (`2026-12-18 11:20 IST`) — PARTIAL (length check PASS; physical print & scan pending):** READ-ONLY `RFC_READ_TABLE` on `LTAP` (`NLENR <> ''`, `143,174` rows) confirmed `100%` of storage units (`143,174/143,174`) are `10` characters after `withoutLeadingZeros` (`maxLen: 10`, `over10: 0`). No `ZquarLabelLayout.js` width change is needed; updated `docs/label/zquar-4x6-same-label.md` and `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Physical 100% print (`203 dpi`) + barcode scanner test remains open.
+- **EGM H5 backup policy, `healthcheck.sh` alert & PostgreSQL restore drill (`2026-12-18 11:15 IST`) — PARTIAL (`N5` IT off-server copy confirmation pending):** Recorded owner (`Repository Owner + IT / Server Admin`), recovery targets (**RPO 24h / RTO 2h**), daily IT off-server copy of `/opt/sap/backups/*.age`, and cron `MAILTO` alerting in `docs/decisions/ADR-0002-application-data-classes.md` and `docs/deployment/docker.md`; added 26h backup-age check (`db-*.dump.age`, `-mmin -1560`) to `healthcheck.sh` and unit test in `test/unit/tools/dockerConfig.test.js`; verified **PostgreSQL 18 restore drill PASS** on Mac from `sapserver:/opt/sap/backups/db-2026-12-18-0200.dump.age` (`pg_restore --exit-on-error` → `369` `saps4hana_authorization_userrole` rows) and `config-2026-12-18-0200.tgz.age` (`.env`, `certs/`, `docker-compose.yml`, `docker/proxy/Caddyfile`); updated `H5` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`open` pending IT `N5`). Validation: `bash -n healthcheck.sh`, `npm run lint`, `npm run scan:secrets`, `git diff --check`, and `dockerConfig.test.js` + `repoHygiene.test.js` + `scanSecrets.test.js` (`3/3` suites, `57/57` tests) PASS.
 - **Faster CI pipeline (`2026-12-17 18:03 IST`) — PASS on GitHub (branch and PR runs; `main` with deploy not yet run), committed as `03b53e84`:** PR run 13m 27s → 4m 06s, push run 11m 30s → 5m 08s, all three gates green. Jest runs on 4 workers, the gates start together, the duplicate a11y and monitoring steps are gone, and the filename case fix passes on Linux. Deploy still waits for all three gates.
 - **One database query at a time per connection (`2026-12-17 17:38 IST`) — PASS locally, uncommitted:** `srv/common/PostgresService.js` queues parallel queries itself, which ends the `pg` `client.query()` deprecation traced earlier today. Unit `312/312`, integration `38/38`, PostgreSQL `4/4`, SAP-free E2E `8/8` suites; no `pg` warning in their logs. `pg@9` itself is not tested.
 - **PostgreSQL suite (`2026-12-17 17:27 IST`) — PASS:** `npx jest test/postgres --runInBand` → `3/3` suites, `24/24` tests, on a throwaway PostgreSQL 18 container. No real database was used.
@@ -274,7 +306,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **EGM H8 / N6 (`2026-12-17 16:35 IST`):** `docs/label/zquar-4x6-same-label.md` now matches `ZquarLabelLayout.js`. Remaining to close `H8` + `N6`: run a READ-ONLY SAP check for `LTAP-NLENR` storage-unit lengths (>10 chars?), decide whether `vertical` barcode width needs widening, and perform a physical 100% print + barcode scanner test.
+- **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
+- **M2 next (`2026-12-18 11:30 IST`):** Wire flow-specific READ-ONLY SAP verifiers and leader-leased scheduling into `srv/common/transactionReconciler.js`, and switch `IDEMPOTENCY_KEY_MODE=enforce` (`400`) after one warn-only release confirms no client sends requests without `Idempotency-Key`.
+- **EGM N2 (`2026-12-18 11:25 IST`):** Hand off to SAP Basis to grant `S_TABU_NAM` (`ACTVT=03`) on `MSEG`, `MKPF`, `MATDOC`, `LTAP`, `LTAK`, `MAKT`, `LFA1`, `MCH1`, `QALS`, `INOB`, `AUSP`, `AFPO` (or `S_TABU_DIS` classes `MA`, `LA`, `FA`, `QA`, `CA`, `&NC&`) to the warehouse label roles (`ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, etc.), then re-verify `N2`.
+- **EGM H5 / N5 (`2026-12-18 11:15 IST`):** Policy, `healthcheck.sh` >26h alert, and the PostgreSQL 18 restore drill (`369` `userrole` rows + config archive) are all verified. Remaining to close `H5` + `N5`: confirm with IT that `/opt/sap/backups/*.age` is copied off-server daily, ensure `healthcheck.sh` runs in `cis`'s crontab with `MAILTO`, and delete the old unencrypted `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
+- **EGM H8 / N6 (`2026-12-18 11:53 IST`):** **CLOSED** — `LTAP-NLENR` (`10` chars max across `143,174` rows) and physical 100% print + barcode scanner test both confirmed.
 - **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) ; confirm CI is green; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
 - **EGM H4 (`2026-12-17 10:15 IST`):** Hand off updated [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis to trace (`STAUTHTRACE`/`SU53`) in a non-production client, switch `S4_USERNAME` to System user (`B`), assign the least-privilege role, and remove `SAP_ALL`; then re-run READ-ONLY `BAPI_USER_GET_DETAIL` to close `H4`.
 - **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9`, `N1` are closed/fixed. Remaining Step 2 items require external/owner input: `H4` (SAP Basis removes `SAP_ALL`), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill; `age` + `backup-recipients.txt` now set up on `sapserver`), `N4` (`sapserver` updated to `62121d15` on `2026-12-17`, tracker row still open). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
@@ -391,6 +427,493 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 16:45 IST — Coverage Batch 14 (`OutboundDeliveryShippingPoints.js`, `salesInquiry.validation.js`) — PARTIAL (`96.95%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/le/shippingPointsAndSalesValidationEdgeCases.test.js` (2 tests covering `OutboundDeliveryShippingPoints` `readDeliveryPlants`, `clearTvstzCache`, `getTvstzCacheEntry`, `getShippingPoints` plant filter + error; and `validateCreateSalesInquiryPayload` null/missing-header/all header & item length/date/price bounds).
+- **Commands & Results:**
+  - `npx jest test/unit/le/shippingPointsAndSalesValidationEdgeCases.test.js test/unit/le/outboundDeliveryBillingAndShippingEdgeCases.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryShippingPoints.js' --collectCoverageFrom='srv/sd/sales-inquiry/validation/salesInquiry.validation.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`3/3` suites, `10/10` tests).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`394/394` suites, `4,953` passed, `13` skipped; Lines `96.95%` `14,662/15,123`, Statements `95.19%` `16,449/17,279`, Functions `96.01%` `2,455/2,557`, Branches `82.98%` `15,581/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.95%` lines vs `>99%` target). Next: Batch 15 (`capEnforcer.js`, `userRoleSync.js`, `MaintenanceOrderAdapter.js`, `sapCapabilityMatrix.js`, `S4ErrorMapper.js`).
+
+### 2026-12-18 16:36 IST — Coverage Batch 13 (`RfcClient.js`, `purchaseOrder.validation.js`) — PARTIAL (`96.83%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/common/rfcClientEdgeCases.test.js` (3 tests covering `isAvailable`, `MODULE_NOT_FOUND` vs generic loader failure, `sapSessionStore.registerRfcCleanup` for pooled/direct connections with `sessionId`, and `pool.release` failure after timeout) and extended `test/unit/purchase-order/poHandlerEdgeCases.test.js` (1 test covering `validateCreatePurchaseOrderPayload` `ZSER` text, max qty, optional field lengths, and account assignment rules).
+- **Commands & Results:**
+  - `npx jest test/unit/common/rfcClientEdgeCases.test.js test/unit/rfcClientDestination.test.js test/unit/rfcClientTimeout.test.js test/unit/rfcClientTableReadRefusal.test.js test/unit/purchase-order/poHandlerEdgeCases.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/integration/s4hana/RfcClient.js' --collectCoverageFrom='srv/mm/purchase-order/validation/purchaseOrder.validation.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`6/6` suites, `61/61` tests).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`393/393` suites, `4,951` passed, `13` skipped; Lines `96.83%` `14,644/15,123`, Statements `95.08%` `16,430/17,279`, Functions `96.01%` `2,455/2,557`, Branches `82.90%` `15,565/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.83%` lines vs `>99%` target). Next: Batch 14 (`OutboundDeliveryShippingPoints.js` & `salesInquiry.validation.js`).
+
+### 2026-12-18 16:28 IST — Coverage Batch 12 (`transactionReconciler.js`, `CustomerReturnWriter.js`) — PARTIAL (`96.74%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Extended `test/unit/common/transactionReconciler.test.js` (inconclusive verifier result + `startReconcilerJob` null-DB/failing-DB/duplicate-start ticks) and added `test/unit/sd/customerReturnWriterEdgeCases.test.js` (2 tests covering `createCustomerReturn` `mapS4Error` fallback and `createCustomerReturnViaRfc` validation/T001W/persistence/OData-totals tolerance).
+- **Commands & Results:**
+  - `npx jest test/unit/common/transactionReconciler.test.js test/unit/sd/customerReturnWriterEdgeCases.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/common/transactionReconciler.js' --collectCoverageFrom='srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`3/3` suites, `9/9` tests; `transactionReconciler.js` `98.38%` lines).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`392/392` suites, `4,947` passed, `13` skipped; Lines `96.74%` `14,630/15,123`, Statements `94.99%` `16,414/17,279`, Functions `95.93%` `2,453/2,557`, Branches `82.80%` `15,546/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.74%` lines vs `>99%` target). Next: Batch 13 (`srv/integration/s4hana/RfcClient.js` & `srv/mm/purchase-order/validation/purchaseOrder.validation.js`).
+
+### 2026-12-18 16:18 IST — Coverage Batch 11 (`purchaseOrder.handler.js`, `salesInquiryODataHelper.js`) — PARTIAL (`96.68%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/purchase-order/poHandlerEdgeCases.test.js` (3 tests covering `READ PurchaseOrders`/`PurchaseOrderItems` error propagation, `createPurchaseOrder` 401/400/503/502 & `attempts.finish` error resilience, and `getSupplierDefaults` `getValidPaymentTerms` fallback) and extended `test/unit/sd/salesInquiryODataHelper.test.js` (1 test covering `_cqnWhereToODataFilter` single-node, nested array, unknown func, and primitive tokens).
+- **Commands & Results:**
+  - `npx jest test/unit/purchase-order/poHandlerEdgeCases.test.js test/unit/purchase-order/createPurchaseOrderIdempotency.test.js test/unit/sd/salesInquiryODataHelper.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/mm/purchase-order/handlers/purchaseOrder.handler.js' --collectCoverageFrom='srv/integration/s4hana/sd/sales-inquiry/salesInquiryODataHelper.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`4/4` suites, `17/17` tests).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`391/391` suites, `4,944` passed, `13` skipped; Lines `96.68%` `14,621/15,123`, Statements `94.93%` `16,403/17,279`, Functions `95.81%` `2,450/2,557`, Branches `82.72%` `15,531/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.68%` lines vs `>99%` target). Next: Batch 12 (`srv/auth/authorization/capEnforcer.js`).
+
+### 2026-12-18 16:08 IST — Coverage Batch 10 (`pm/maintenance-notification/service.js`, `validator.js`) — PARTIAL (`96.52%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/pm/maintenance-notification/notificationServiceAndValidatorEdgeCases.test.js` (4 tests covering `validateCreateNotification` DDIC length/required/array guards, `listInstalledEquipment`/`setInProcess`/`searchUsers`/`list` error paths, `getValueHelps` `CHECK_REQUIRED` `OK`/`NONE_ALLOWED`/`CHECK_FAILED`, and `_reconcileUncertain`).
+- **Commands & Results:**
+  - `npx jest test/unit/pm/maintenance-notification/ test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/pm/maintenance-notification/service.js' --collectCoverageFrom='srv/integration/s4hana/pm/maintenance-notification/validator.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`7/7` suites, `63/63` tests; `validator.js` `96.15%` lines, `service.js` `95.1%` lines).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`390/390` suites, `4,940` passed, `13` skipped; Lines `96.52%` `14,598/15,123`, Statements `94.78%` `16,378/17,279`, Functions `95.77%` `2,449/2,557`, Branches `82.61%` `15,511/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.52%` lines vs `>99%` target). Next: Batch 11 (`purchaseOrder.handler.js` & `salesInquiryODataHelper.js`).
+
+### 2026-12-18 16:00 IST — Coverage Batch 9 (`srv/auth-service.js`) — PARTIAL (`96.43%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/auth/authServiceEdgeCases.test.js` (3 tests covering `AuthServiceHandler.init()` `login` handler with `LOGIN_PERF_DIAGNOSTICS=true`, explicit `APP_USER_ROLES` + `userRoleAssignmentsEnforced()` DB role sync + `setSessionCookie`, lifecycle-blocked `SapUserDirectory` rejection, and `APP_ADMIN_USERS` + RFC lookup failure `{ excludeSources: ['SAP_SYNC'] }` fallback).
+- **Commands & Results:**
+  - `npx jest test/unit/auth/authServiceEdgeCases.test.js test/unit/auth/authService.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/auth-service.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`3/3` suites, `43/43` tests).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`389/389` suites, `4,936` passed, `13` skipped; Lines `96.43%` `14,584/15,123`, Statements `94.69%` `16,363/17,279`, Functions `95.77%` `2,449/2,557`, Branches `82.56%` `15,501/18,775`; `srv/auth-service.js` `100%` lines).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.43%` lines vs `>99%` target). Next: Batch 10 (`srv/pm/maintenance-notification/service.js` & `validator.js`).
+
+### 2026-12-18 15:52 IST — Coverage Batch 8 (`lockNotifier.js`, `passwordExpiryNotifier.js`) — PARTIAL (`96.21%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/admin/notifiersEdgeCases.test.js` (5 tests covering `lockNotifier` `readFullNames`/`getConnectionUser`/`readLastLockChange`/`readLastLockIp` error tolerance, cursor stall & history read errors, `runCycle` overlap/error guard, `startJob`/`stopJob`; and `passwordExpiryNotifier` invalid timezone fallback, `pollOnce` overlap guard, `startJob` `interval=0`/`CF_INSTANCE_INDEX != 0`/scheduled timeout callback with NY DST transition).
+- **Commands & Results:**
+  - `npx jest test/unit/admin/notifiersEdgeCases.test.js test/unit/admin/passwordExpiryNotifier.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/admin/lockNotifier.js' --collectCoverageFrom='srv/admin/passwordExpiryNotifier.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`3/3` suites, `27/27` tests; `lockNotifier.js` `100%` lines, `passwordExpiryNotifier.js` `97.88%` lines).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`388/388` suites, `4,933` passed, `13` skipped; Lines `96.21%` `14,551/15,123`, Statements `94.46%` `16,322/17,279`, Functions `95.03%` `2,430/2,557`, Branches `82.22%` `15,438/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.21%` lines vs `>99%` target). Next: Batch 9 (`srv/auth-service.js`).
+
+### 2026-12-18 15:45 IST — Coverage Batch 7 (`CustomerInvoiceAdapter.js`, `salesOrderReader.js`) — PARTIAL (`96.06%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Added `test/unit/sd/customerInvoiceAndReaderEdgeCases.test.js` (9 tests covering `CustomerInvoiceAdapter` `_cleanOptions`, `getBillingDocuments`/`getBillingDocument` error mapping & fallbacks, `postBillingDocumentToAccounting` Status `C`/`B`/`A`/unknown & readback retry errors, `cancelBillingDocument` error & no-`cancelDoc` paths; and `salesOrderReader` `s4hanaSO` path, HTTP fallback, date normalization, untranslatable filter 500, `getSalesOrder` 404/502, `getSalesOrderDefaults`, and `checkATP`).
+- **Commands & Results:**
+  - `npx jest test/unit/sd/customerInvoiceAndReaderEdgeCases.test.js test/unit/sd/customerInvoiceAdapter.test.js test/unit/tools/repoHygiene.test.js --coverage --collectCoverageFrom='srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter.js' --collectCoverageFrom='srv/integration/s4hana/sd/sales-inquiry/salesOrderReader.js' --coverageThreshold='{}' --coverageReporters=text --silent`: PASS (`3/3` suites, `39/39` tests; `CustomerInvoiceAdapter.js` `100%` lines / `100%` funcs; `salesOrderReader.js` `99.18%` lines / `100%` funcs).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`387/387` suites, `4,928` passed, `13` skipped; Lines `96.06%` `14,528/15,123`, Statements `94.32%` `16,298/17,279`, Functions `94.91%` `2,427/2,557`, Branches `82.16%` `15,427/18,775`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`96.06%` lines vs `>99%` target). Next: Batch 8 (`srv/admin/lockNotifier.js` and `srv/admin/passwordExpiryNotifier.js`).
+
+### 2026-12-18 15:30 IST — Coverage Batch 6 (`customerReturn.handler.js`) — PARTIAL (`95.83%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/sd/customerReturnHandlerEdgeCases.test.js`: raised `customerReturn.handler.js` from `81.67%` to `99.23%` lines (`99.28%` stmts, `100%` funcs).
+- **VALIDATION:** `npm run test:coverage` PASS (`386/386` suites, `4,919` passed, `13` skipped; lines `95.83%`, statements `94.10%`, functions `94.87%`, branches `81.93%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `630` uncovered lines and `3,392` uncovered branches remain across `101+` files.
+
+### 2026-12-18 15:25 IST — Coverage Batch 5 (`customerInvoice.handler.js`, `salesInquiry.handler.js`) — PARTIAL (`95.68%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/sd/sdHandlersBatch5.test.js`: raised `customerInvoice.handler.js` to `96.03%` lines and `salesInquiry.handler.js` to `95.00%` lines (`100%` funcs).
+- **VALIDATION:** `npm run test:coverage` PASS (`385/385` suites, `4,915` passed, `13` skipped; lines `95.68%`, statements `93.94%`, functions `94.60%`, branches `81.88%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `653` uncovered lines and `3,402` uncovered branches remain across `102+` files.
+
+### 2026-12-18 15:20 IST — Coverage Batch 4 (`OutboundDeliveryBilling.js`, `OutboundDeliveryShippingPoints.js`) — PARTIAL (`95.56%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/le/outboundDeliveryBillingAndShippingEdgeCases.test.js`: raised `OutboundDeliveryBilling.js` to `100%` lines/stmts/funcs and `OutboundDeliveryShippingPoints.js` to `90.10%` lines (`100%` funcs).
+- **VALIDATION:** `npm run test:coverage` PASS (`384/384` suites, `4,911` passed, `13` skipped; lines `95.56%`, statements `93.83%`, functions `94.40%`, branches `81.84%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `670` uncovered lines and `3,408` uncovered branches remain across `104+` files.
+
+### 2026-12-18 15:16 IST — Coverage Batch 3 (`S4ErrorMapper.js`, `SalesInquiryMapper.js`) — PARTIAL (`95.47%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/common/s4ErrorMapperEdgeCases.test.js`: raised `srv/integration/s4hana/S4ErrorMapper.js` to `92.18%` lines (`91.66%` branch, `100%` funcs).
+  - `test/unit/sd/salesInquiryMapperEdgeCases.test.js`: raised `srv/integration/s4hana/sd/sales-inquiry/SalesInquiryMapper.js` from `84.26%` to `98.87%` lines/stmts (`100%` funcs).
+- **VALIDATION:** `npm run test:coverage` PASS (`383/383` suites, `4,906` passed, `13` skipped; lines `95.47%`, statements `93.73%`, functions `94.40%`, branches `81.75%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `684` uncovered lines and `3,426` uncovered branches remain across `105+` files.
+
+### 2026-12-18 15:10 IST — Coverage Batch 2 (`sapSessionStore.js`, `DeliveryNoRefAdapter.js`) — PARTIAL (`95.36%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/auth/sapSessionStoreEdgeCases.test.js`: raised `srv/auth/sapSessionStore.js` from `84.73%` to `99.23%` lines (`97.35%` stmts).
+  - `test/unit/le/deliveryNoRefAdapterEdgeCases.test.js`: raised `srv/integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter.js` from `87.17%` to `100%` lines/stmts/funcs (`87.2%` branch).
+- **VALIDATION:** `npm run test:coverage` PASS (`381/381` suites, `4,902` passed, `13` skipped; lines `95.36%`, statements `93.63%`, functions `94.40%`, branches `81.64%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `701` uncovered lines and `3,446` uncovered branches remain across `107+` files; `>99%` whole-repo coverage (especially branches) requires many more targeted suites or narrowing the target to `srv/` line coverage.
+
+### 2026-12-18 15:05 IST — Coverage Batch 1 (`cqnFilterEvaluator`, `salesInquiryODataHelper`, `salesOrder.handler`, `ai/service`) — PARTIAL (`95.13%` lines)
+
+- **REQUEST / REASON:** Progress toward `>99%` whole-repo coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/common/cqnFilterEvaluatorExtra.test.js`
+  - `test/unit/sd/salesInquiryODataHelper.test.js`
+  - `test/unit/sd/salesOrderHandlerEdgeCases.test.js`
+  - `test/unit/ai/aiServiceEdgeCases.test.js`
+- **VALIDATION:** `npm run test:coverage` PASS (`379/379` suites, `4,896` passed, `13` skipped; lines `95.13%`, statements `93.40%`, functions `94.29%`, branches `81.54%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `735` uncovered lines and `3,464` uncovered branches remain across `109+` files (including defensive catch blocks and live-SAP-only branches).
+
+### 2026-12-18 14:56 IST — Unit tests for top 5 lowest-covered files (`100%` line coverage) — PASS
+
+- **REQUEST / REASON:** Owner requested raising remaining low test coverage (`/goal Take a Until Fix`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/pm/resolveFunctionalLocation.test.js`: covers `resolveFunctionalLocation.js` (`21.42%` → `100%` lines/stmts/funcs, `81.25%` branch).
+  - `test/unit/common/mailerAndLoginPerf.test.js`: covers `srv/common/mailer.js` (`44.44%` → `100%` lines/stmts/funcs, `91.66%` branch) and `srv/common/loginPerfDiagnostics.js` (`77.41%` → `100%` lines/funcs, `93.82%` stmts, `85.32%` branch).
+  - `test/unit/sd/salesInquiryConnectionAndVh.test.js`: covers `srv/sd/sales-order/handlers/valueHelp.config.js` (`45.45%` → `100%`) and `srv/integration/s4hana/sd/sales-inquiry/salesInquiryConnection.js` (`61.22%` → `100%`).
+- **VALIDATION:** `npm run test:coverage` PASS (`375/375` suites, `4,885` passed, `13` skipped; overall `94.84%` lines, `93.03%` stmts, `93.74%` funcs, `81.28%` branches), `npm run lint` PASS, `git diff --check` PASS.
+
+### 2026-12-18 14:48 IST — `DmsDocumentAdapter.setDocumentStatus` commit-return & `SAP_WRITE_NOT_CONFIRMED` guard — PASS (mocked RFC)
+
+- **REQUEST / REASON:** Owner requested fix for `setDocumentStatus` missing `BAPI_TRANSACTION_COMMIT` `RETURN` check and `SAP_WRITE_NOT_CONFIRMED` handling.
+- **CHANGES:**
+  - `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`: extracted `_commitOrUnconfirmed` helper and wired it into `checkInOriginalFile` and `setDocumentStatus`.
+  - `test/unit/pm/dmsDocumentAdapterErrors.test.js`: added unit test covering `BAPI_TRANSACTION_COMMIT` throw and error `RETURN` in `setDocumentStatus` (`TEST ADDED`).
+- **VALIDATION:** `dmsDocumentAdapter.test.js` + `dmsDocumentAdapterErrors.test.js` + `repoHygiene.test.js` (`3/3` suites, `41/41` tests), `npm run lint`, and `git diff --check` PASS. Live SAP DMS (`CV03N` / `BAPI_DOCUMENT_SETSTATUS`) not run.
+
+### 2026-12-18 17:05 IST — Customer defaults: customer value escaped in the `FAR_CUSTOMER_LIST_V2` `$filter` — PARTIAL (unit-tested; not run against SAP; not deployed)
+
+- **WHY:** finding in the 16:45 entry. `getCustomerDefaults` (`srv/integration/s4hana/sd/sales-inquiry/salesInquiryCustomerDefaults.js:101`) put `Customer` from `req.data` (`srv/sd/sales-inquiry/handlers/salesInquiry.handler.js:92`, `srv/sd/sales-order/handlers/salesOrder.handler.js:102`) into the read-only `$filter` unescaped; a quote changed the filter.
+- **CHANGED:** `salesInquiryCustomerDefaults.js`: the filter is now `encodeURIComponent(\`Customer eq ${odataString(sCust)}\`)` (existing `srv/common/filterUtils.js` `odataString`, quotes doubled; same encoding the other value helps get from `URLSearchParams`). Not changed to `sapKey(..., 'kunnr')` validation: its pattern is digits only, and whether this system has alphanumeric customer numbers is **Not verified**, so validation could block valid customers. Sibling sweep: the other `eq '${…}'` filters in `srv/` (`srv/integration/s4hana/wm/HandlingUnit*Reader.js`, `handlingUnitUtils.js`) take values already checked against patterns (`clean(…, RE.*)`) or from server-side plant lists; not changed.
+- **TEST DECISION:** TEST ADDED: `test/unit/sales-inquiry/salesInquiryCustomerDefaultsEdges.test.js` (`the sales-area lookup sends the customer as one escaped, encoded OData string`): fails against the old source (1 failed), passes with the fix.
+- **VALIDATION:** `npx jest test/unit/sales-inquiry test/unit/sales-order` 33/33 suites, 383 tests; full `npx jest --coverage` with thresholds exit 0, 373/373 suites, 4,871 passed, 13 skipped; `npm run lint` exit 0; `npm run scan:secrets` 0 findings; `git diff --check` PASS.
+- **NOT VERIFIED:** a live read of `FAR_CUSTOMER_LIST_V2` with the encoded filter (READ-ONLY; not run). SAP Gateway decodes `%20` in the query; the unchanged valid-customer filter text is asserted in the test.
+- **NEXT:** owner reviews/commits; optional read-only check of the customer defaults screen against SAP after deploy.
+
+### 2026-12-18 16:45 IST — Readiness M-E, third pass: SD value helps and sales inquiry readers — PASS (tests only; no application code changed)
+
+- **CHANGED (tests only, all new files):**
+  - `test/unit/sd/customerReturnValueHelpEdges.test.js` (34 tests): all six customer-return value helps map a SAP 403 (403 with the SAP text) and an unreachable host (503), return `[]` for an answer without results, and never forward the caller's `Authorization` header; text fallbacks, default `$top=50`, quote escaping in search, blank plant codes dropped, date parsing.
+  - `test/unit/sales-inquiry/salesInquiryCatalogReaderEdges.test.js` (28 tests): `getMaterials` 503 without service, material-type scope from config with ZFRT/FERT fallback, `MaterialName`→`Material_Text` filter mapping, paging/count, error status kept (403) or 502; `getInquiryTypes` 503, mapping and active/inactive status, standard-list cache, paged query not cached, factsheet→worklist fallback, 502 naming both services, 403 kept; `resolveMaterial` empty/number/cached/no match/error; `getUnitsOfMeasure` 503, mapping, cache per scope, service choice, 502 default.
+  - `test/unit/sales-inquiry/salesInquiryCustomerDefaultsEdges.test.js` (13 tests): every SAP read failing still returns defaults, customer-master and sales-area name fallbacks, first non-empty value from previous inquiries, office/group name resolution and failure, sales-area match (alternative field names) and mismatch message with de-duplicated area list, KNVV WHERE with padded keys and retry without the area, invalid customer key never reaches the RFC WHERE.
+  - `docs/audits/development-readiness-2026-12-18.md`: M-E row updated (closed for the named files).
+- **TEST DECISION:** TEST ADDED (75 tests in 3 files; fakes, no SAP).
+- **VALIDATION:** each new file passes; full `npx jest --coverage` with the repo thresholds: exit 0, 373/373 suites, 4,870 passed, 13 skipped; global statements 92.66, branches 81.01 (was 79.97), functions 93.26, lines 94.48. Branch coverage: `CustomerReturnValueHelp.js` 51.31→100, `salesInquiryCatalogReader.js` 52.38→88.31, `salesInquiryCustomerDefaults.js` 57.07→94.94. `npm run lint` exit 0; `git diff --check` PASS; new files 114–204 lines (`repoHygiene` limit 500, included in the full run). `npm run scan:secrets` 0 findings.
+- **FINDING, NOT CHANGED:** `salesInquiryCustomerDefaults.js:100` puts `Customer` from `req.data` (`srv/sd/sales-inquiry/handlers/salesInquiry.handler.js:92`, `srv/sd/sales-order/handlers/salesOrder.handler.js:102`) into the `FAR_CUSTOMER_LIST_V2` `$filter` without validation or quote escaping; a quote in the value changes the read-only filter. The KNVV RFC read in the same function validates the key with `sapKey` first. Suggested fix (needs a go): validate with `sapKey(sCust, 'kunnr')` once at the top or escape with `odataString`.
+- **NEXT:** owner reviews/commits; decide on the `$filter` finding.
+
+### 2026-12-18 16:20 IST — Readiness M-E, second pass: lock queue, SAP sync scheduler, OData diagnostics — PASS (tests only; no application code changed)
+
+- **CHANGED (tests only):**
+  - `test/unit/admin/lockEventStoreQueue.test.js` (new, 13 tests): `recordAppLockEvent` one row per (user, lockedAt) and snapshot; `commitCycle` duplicate suppression (exact key, queued app lock gets the SAP history key, own key kept, sent app lock within 5 min enriched, older one not), snapshots/removals/`recorded` status/used and expired contexts/history cursor insert then update; `claimPendingEvents` (due pending, due retry, expired processing claimed; future retry, live claim, sent not; second worker gets nothing; limit); `completeEvents`, `releaseOrFailEvents` (back-off, `failed` at the limit), `updateEvents` lease clearing; monitor helpers; `generateWorkerId`.
+  - `test/unit/auth/authorization/sapSyncSchedulerGuards.test.js` (new, 23 tests): `syncIntervalSec`, `isSyncScheduled` (production, `SAP_SYNC_ENABLED=false`, interval 0/negative, test profile, `LOCK_MONITOR_IN_TEST`), `startJob` only on instance 0 and once, no database, lease taken/refused (also for a manual sync)/expired lease taken over, back-off for automatic but not manual cycles, one cycle at a time (automatic skipped, manual waits), failure passed on without blocking the next cycle. `userRoleSync` mocked.
+  - `test/unit/common/odataDiagnosticsStages.test.js` (new, 20 tests): each of the six stages stops the chain (no destination, never-sent code/cause code/timeout, 401 answer or logon-failure error, 403, invalid `$metadata`, non-200 read), URL shown without credentials; per-service probe NOT_CONFIGURED, AUTHORIZED/FORBIDDEN/UNAUTHORIZED/ERROR classification, DEGRADED/FAILED/HEALTHY, caller options passed through. Fake HTTP client, no SAP.
+  - Comment correction in `test/unit/tools/reconcileTxAttempts.test.js` and `test/unit/auth/authorization/authorizationServiceIdentity.test.js`: "in-memory database" → throwaway PostgreSQL test database (`test/support/database.js` creates one per suite). The 14:20 and 15:50 entries above say "in-memory"; this is the correct description.
+  - `docs/audits/development-readiness-2026-12-18.md`: M-E row updated.
+- **TEST DECISION:** TEST ADDED (56 tests in 3 files).
+- **VALIDATION:** each new file passes (scheduler file 5 repeated runs, 23/23 each); full `npx jest --coverage` with the repo thresholds: exit 0, 370/370 suites, 4,795 passed, 13 skipped; global statements 92.27, branches 79.97 (was 79.58), functions 93.26, lines 94.12. Branch coverage: `srv/admin/lockEventStore.js` 59.59→83.83, `srv/authorization/sapSyncScheduler.js` 63.63→77.77, `srv/common/ODataDiagnostics.js` 63.02→90.75. `npx eslint` on the 5 test files exit 0; `git diff --check` PASS; new files 136–182 lines (`repoHygiene` limit 500, included in the full run). `npm run scan:secrets` 0 findings (1,403 files); `npm run lint` exit 0.
+- **NOT DONE:** `CustomerReturnValueHelp.js` (51.3), `salesInquiryCatalogReader.js` (52.4), `salesInquiryCustomerDefaults.js` (57.1).
+- **NEXT:** owner reviews/commits; the three SD files above.
+
+### 2026-12-18 15:50 IST — Readiness M-E: error-path tests for four weak files — PASS (tests only; no application code changed)
+
+- **CHANGED (tests only, all new files):**
+  - `test/unit/auth/authorization/authorizationServiceIdentity.test.js` (15 tests): `triggerSapSync` (actor, mode, back-off off, 409 when skipped, SoD refusal), `reconcilePrincipalIdentity` (400 on missing fields, normalized insert, update instead of duplicate, 409 on ambiguous mapping with nothing changed, audit rows, cache invalidation, SoD refusal), `revokePrincipalIdentity` (400, not found, REVOKED with reason and audit, SoD refusal). SoD guard and SAP sync mocked; in-memory database.
+  - `test/unit/pm/dmsDocumentAdapterErrors.test.js` (22 tests): no second create after a timeout/503/504/ECONNRESET, no generated number for a given number, retry error not reported as "not confirmed", rollback failure does not hide the SAP error, check-in/GOS/status input checks and rollbacks, 404 on detail errors.
+  - `test/unit/pm/maintenance-notification/adapterErrorPaths.test.js` (19 tests): missing or temporary notification number (rollback, no COMMIT), SAP error mapping (403 authorization, 502 abort, `ID/NUMBER` code), `getNotificationDetail` 400/404, notification-type check fails closed, status-change URL escaping, `listInstalledEquipment`, value-help cache, date/time parsing.
+  - `test/unit/integration/sapAuthorizationReaderEdges.test.js` (43 tests): org-value expansion, transient-error classification and retries, date parsing, paging stall guard, composite-role expansion with a cycle, AGR_AGRS failure passed on (fail closed), S_SERVICE hash resolution with `ok: false` on a failed batch, batched user reads with lock flags.
+  - `docs/audits/development-readiness-2026-12-18.md`: M-E row updated.
+- **TEST DECISION:** TEST ADDED (99 tests in 4 files; RFC/OData fakes, no SAP).
+- **VALIDATION:** each new file passes; full `npx jest --coverage` with the repo thresholds: exit 0, 367/367 suites, 4,739 passed, 13 skipped; global statements 92.05, branches 79.58 (was 78.5), functions 93.11, lines 93.88. Branch coverage: `srv/authorization-service.js` 51.16→79.06, `MaintenanceNotificationAdapter.js` 48.33→75.83, `SapAuthorizationReader.js` 64.22→76.5, `DmsDocumentAdapter.js` 64.73→84.05. `npm run lint` exit 0; `npm run scan:secrets` 0; `git diff --check` PASS; new files 152–207 lines (`repoHygiene` limit 500, included in the full run).
+- **FINDINGS, NOT CHANGED:** `DmsDocumentAdapter.checkInOriginalFile` (`:222`) and `setDocumentStatus` (`:354`) do not check the `BAPI_TRANSACTION_COMMIT` RETURN, unlike `createDocumentInfoRecord` (`:118-119`); a refused commit there reports success. The tests do not assert that behavior.
+- **NEXT:** owner reviews/commits; remaining low-branch files listed in the report's M-E row.
+
+### 2026-12-18 15:15 IST — Readiness report: remaining Medium findings re-checked — PASS (documentation only)
+
+- **CHANGED:** `docs/audits/development-readiness-2026-12-18.md` only.
+  - **M-A** (in-memory sessions, `srv/auth/sapSessionStore.js:90`): still valid, unchanged.
+  - **M-B narrowed:** leak fix `80361ddd` is an ancestor of `62121d15`, the commit the server runs since 2026-12-17; whether the server sets `S4_RFC_POOL_ENABLED=true` is UNKNOWN (server `.env` not read).
+  - **M-E, M-F:** measured today (coverage run 12:23, `wc -l`); unchanged.
+  - **M-G narrowed:** per-role scope F4 is implemented and tested (`test/unit/auth/authorization/perRoleScope.test.js`, 2026-12-09); only BTP-path assignment evidence remains (BTP frozen).
+  - **M-H closed (stale):** `sapserver` PostgreSQL 18 cutover completed 2026-12-17 (entry 13:25, 22 tables verified); restore drill passed.
+  - Roadmap Phase 2/3 lines updated.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only.
+- **VALIDATION:** `git merge-base --is-ancestor 80361ddd 62121d15` true; `git diff --check` PASS.
+- **NEXT:** owner checks `S4_RFC_POOL_ENABLED` on the server (M-B); remaining code work: M-E (branch coverage of weak files), M-F (split large files), optional allowlist cleanup (M-C).
+
+### 2026-12-18 15:00 IST — Readiness report: M-D closed (stale), M-C downgraded — PASS (documentation only)
+
+- **CHANGED:** `docs/audits/development-readiness-2026-12-18.md` only.
+  - **M-D closed:** the "drawing attachment failure only logged" finding came from an old Next Steps line without re-checking. Already fixed in `bf2bbe62`: `uploadDrawing` returns `orderAttached` (`srv/pm/maintenance-order/service.js:271`), the UI warns (`MaintenanceOrderDetail.controller.js:667`), tests `test/unit/pm/maintenanceOrderDetailController.test.js:68`, `test/integration/maintenanceOrderService.test.js:134`. The old Next Steps line "Finding, not changed: … `uploadDrawing` only logs a warning" is resolved by `bf2bbe62`.
+  - **M-C downgraded to Low:** `npm run scan:dependencies` passes with 0 high allowlisted (root and Fiori app); `npm audit --omit=dev` (root) shows 0 high, 2 moderate (`node-forge`, `semver`, fixes available). The 14 allowlist entries expiring 2027-01-24 are unused.
+  - Roadmap lines for M-D and M-C removed.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only.
+- **VALIDATION:** `npm run scan:dependencies` (output above, read-only `npm audit`); `git diff --check` PASS.
+- **NEXT:** optional cleanup (needs go): remove the 14 unused allowlist entries and apply the two moderate lockfile fixes.
+
+### 2026-12-18 14:45 IST — Sales order screen delivery create now sends an `Idempotency-Key` — PARTIAL (unit-tested; browser E2E left to the PR CI run; not deployed)
+
+- **WHY:** prerequisite for `IDEMPOTENCY_KEY_MODE=enforce` (readiness H-C). Of the five UI create paths (PO, SO, PM order, delivery from Orders Due, delivery from the sales order screen), only the last sent no key (`SalesOrderDeliveryActions.js:107-111`): no duplicate protection today, and `400 IDEMPOTENCY_KEY_REQUIRED` under `enforce`.
+- **CHANGED:**
+  - `app/fiori-app/webapp/modules/sd/sales-order/controller/SalesOrderDeliveryActions.js`: a new `sd-dlv-…` key on each dialog opening (same pattern as `OrdersDueDeliveryCreator.js:50`), sent with `createOutboundDelivery`. Server and service unchanged (`OutboundDeliveryService.js:165` already sends the header when a key is given).
+  - `test/unit/sales-order/salesOrdersDeliveryDialog.test.js`: new test (key valid for the server's `KEY_PATTERN` and new per opening); create test now expects the key.
+  - `docs/audits/development-readiness-2026-12-18.md`: H-C "Still open" updated.
+- **TEST DECISION:** TEST UPDATED (`test/unit/sales-order/salesOrdersDeliveryDialog.test.js`).
+- **VALIDATION:** test file 10/10; against the previous source the two new assertions fail (2 failed, 8 passed), source restored; `npx jest test/unit/sales-order test/unit/le test/unit/sd test/unit/tools test/unit/common` 91/91 suites, 1,126/1,126 tests; `npm run lint` exit 0; `npm --prefix app/fiori-app run lint` exit 0 ("No findings"); `npm run scan:secrets` 0 secrets; `git diff --check` PASS.
+- **NOT RUN:** Playwright locally (the SAP-free browser suite runs on the PR); no SAP call; no deployment. Route unchanged, so `docs/e2e-coverage-matrix.md` is unchanged.
+- **FINDING, NOT CHANGED:** unlike `OrdersDueDeliveryCreator.js:167`, this dialog does not call `blockSubmitIfNotConfirmed` after an unconfirmed outcome; the server still refuses the resend with `409 SAP_WRITE_NOT_CONFIRMED`, shown in the existing error box.
+- **NEXT:** owner reviews/commits (together with the 14:20 entry's files if wanted); after deployment, read the server log for `called without Idempotency-Key` (READ-ONLY, needs a go) before any `enforce` change.
+
+### 2026-12-18 14:20 IST — H-C option (a): manual reconciliation of unresolved SAP writes — PARTIAL (code and image verified locally; not deployed; no server listing yet)
+
+- **DECISION (owner, 2026-12-18):** option (a) — `UNCERTAIN`/`PENDING` `TransactionAttempt` rows are resolved by hand only; automatic search for the document in SAP (needs a verified reference field per flow) is deferred.
+- **CHANGED:**
+  - `tools/reconcile-tx-attempts.js`: rejects unknown flags, flags without a value and a `--limit` that is not a whole number ≥ 1; requires `--doc` with `RECONCILED_FOUND`/`CONFIRMED`; validates before connecting to the database; exits 1 when a resolve changes nothing; loads `.env` only when run as a command (`quiet: true`), not when imported by tests.
+  - `Dockerfile`: copies only `tools/reconcile-tx-attempts.js` (owner `node:node`) into the backend image.
+  - `tools/docker/smoke-selfhosted.sh`: new check "operator CLI lists read-only" (runs the tool inside the container against the throwaway smoke database).
+  - `docs/runbooks/rollback-and-reconciliation.md`: new §6.7 (list READ-ONLY, check SAP by hand, evidence in the incident ticket, resolve as an approved manual DB write, effect per status, audit, no undo); banner exception for §6.7.
+  - `docs/audits/development-readiness-2026-12-18.md`: H-C corrected (verifiers by document number would not resolve lost answers), decision recorded, roadmap line updated.
+  - `test/unit/tools/reconcileTxAttempts.test.js` (new, 22 tests: error paths and row isolation; the happy path was already in `test/unit/tools/operatorClis.test.js:51`, which still passes).
+- **TEST DECISION:** TEST ADDED (`test/unit/tools/reconcileTxAttempts.test.js`; in-memory database, no SAP; covers parsing, invalid arguments, read-only listing with before/after row comparison, flow/status/limit filters, resolve of only the named row, NOT_FOUND error code, unchanged rows for a final row or unknown key, missing `--status`/`--doc`, invalid status, database failure, validation before any database call).
+- **VALIDATION:** new test 22/22; `npx jest test/unit/tools test/unit/common/transactionAttempt.test.js test/unit/common/transactionReconciler.test.js` 36/36 suites, 368/368 tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS; `repoHygiene` pass; `docker build` exit 0 (twice); `tools/docker/smoke-selfhosted.sh` all 12 checks PASS including the new CLI check; inside the image: `tools/` holds only `reconcile-tx-attempts.js` (`node:node`, `-rw-r--r--`); `--bogus x` exit 1, `--resolve k --status CONFIRMED` exit 1 ("--doc is required"). Local test image removed. The final one-line `quiet: true` change was checked with lint, the unit test and a local invalid-argument run, not with a third image build.
+- **NOT RUN (by instruction):** the tool on the production server; any `--resolve` against a real database; any SAP call; any `.env`, database or SAP change.
+- **FINDINGS, NOT CHANGED (transaction semantics preserved):** a key resolved as `RECONCILED_FOUND`/`RECONCILED_NOT_FOUND` is still refused with "This request is still being processed" (`srv/common/transactionAttempt.js:115`); purchase-order display transaction **Not verified**; runbook §6.1 describes an older BTP state model.
+- **ROLLBACK:** revert the six files; the image without the tool behaves as before.
+- **NEXT:** owner reviews/commits; after the next approved deployment, run one READ-ONLY listing on the server (`docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --limit 20`) and record the count.
+
+### 2026-12-18 13:55 IST — Readiness H-A: production deploy approval gate — PARTIAL (applied; first gated deploy not yet observed)
+
+- **CHANGE (GitHub setting, user's go "2"):** `PUT repos/khushalDhanani/SAPS4HANAFULLSTACK0/environments/sapserver-production` with required reviewer `khushalDhanani` (repo's only collaborator), `prevent_self_review: false`, `can_admins_bypass: true` (unchanged). No repository file other than this entry changed; no SAP, database or server change.
+- **WHY:** `docs/audits/development-readiness-2026-12-18.md` H-A — `.github/workflows/ci.yml:393` deploys on push to `main`, and the environment had no protection rules.
+- **VALIDATION:** the `PUT` response returned `protection_rules: [{type: required_reviewers, reviewers: [khushalDhanani], prevent_self_review: false}]`.
+- **NOT VERIFIED:** a run of `deploy-sapserver` waiting for review (needs the next push to `main`).
+- **ROLLBACK:** `gh api -X PUT repos/khushalDhanani/SAPS4HANAFULLSTACK0/environments/sapserver-production -F can_admins_bypass=true` (no reviewers).
+- **NOTE:** PR #32 is already merged; `v1-RoleRightFix` is 4 commits ahead of and 2 behind `development` (merge is conflict-free). A new PR is needed for the unpushed commits.
+- **NEXT:** on the next push to `main`, confirm the deploy job shows "Waiting for review"; SAP Basis (C1) and IT (H-B) items remain with their owners.
+
+### 2026-12-18 13:45 IST — Development readiness assessment saved — PASS (documentation only)
+
+- **CHANGE:** added `docs/audits/development-readiness-2026-12-18.md` (read-only assessment: 1 Critical, 5 High, 8 Medium, 3 Low, phased roadmap). No application code, configuration, database or SAP system changed; no SAP call made.
+- **KEY FINDINGS:** C1 connection user holds `SAP_ALL` (register H4); H-A `sapserver-production` environment has no reviewers, so a push to `main` deploys without approval (`gh api`, read-only); H-B no off-server backup; H-C `server.js:237` starts the reconciler without verifiers and `IDEMPOTENCY_KEY_MODE` defaults to `warn`; H-D warehouse roles lack label-table access (N2); H-E 10 SAP round-trip routes red.
+- **TEST DECISION:** TEST NOT POSSIBLE for behavior — documentation only; validation below covers repository gates.
+- **NEXT:** owner decides Phase 0 (environment reviewer, Basis `SAP_ALL` removal, IT off-server backup, update PR #32 from `development`).
+
+### 2026-12-18 13:30 IST — Cross-agent Caveman + RTK final verification — PASS (Copilot in VS Code NOT VERIFIED)
+
+- **CHANGE:** none; validation of `6493f19d` and the user-level setup. Only this entry was added.
+- **CLAUDE CODE:** Caveman hooks run in interactive sessions (the `UserPromptSubmit` context is injected on every prompt of this session); no RTK hook in `~/.claude/settings.json`. A `claude -p` session listed only `sap-fiori-guidelines`, then gained `sap-cap`, `sap-s4hana-api-discovery` and `sap-s4hana-integration` after reading `srv/integration/s4hana/RfcClient.js`, and quoted the shared RTK rule. RTK history since the hook was removed: 35 `rtk` commands (git 9, lint 9, err 7, test 4, ls 2, docker 2, summary 1, grep 1), 0 hook decisions, 0 SAP, deploy, database or secret commands. `~/.claude/RTK.md` is a link to `~/.agents/RTK.md` (each rule once).
+- **FAILURE RECOVERY (scratch files):** Jest raw exit 1 with 5 detail lines; `rtk test` exit 1 with 0; `rtk recall` 5; `rtk err` exit 1 with 3. ESLint raw exit 1 with the message; `rtk lint eslint` exit 1, counts only; `rtk recall` returns the full ESLint JSON (rule, message, line 1, column 7); `rtk err` exit 1 with the message.
+- **CODEX:** `codex debug prompt-input`: full `AGENTS.md`, the write-gate and the shared RTK rule once, no budget warning, 7 `sap-*` skills; `~/.codex/hooks.json` holds only the Caveman `SessionStart` entry.
+- **ANTIGRAVITY:** `agy -p --mode plan`: `AGENTS.md` complete (final sentence quoted), write-gate, shared RTK rule (once, `RULE[user_global]`), Caveman rule, `sap-s4hana-api-discovery` and `sap-test-validation` present; no RTK hook in `~/.gemini/config/plugins`.
+- **CONFIG CONSISTENCY:** the six MCP files (`.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.gemini/settings.json`, `.agents/mcp_config.json`, `opencode.json`) all pin `@cap-js/mcp-server@0.0.8` and `@ui5/mcp-server@0.3.2`; `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/project.mdc` point to `AGENTS.md`; 21 skill links resolve to `skills/`.
+- **RTK STORES:** 116 recall entries, none older than 7 days; 3 secret-like matches, all false positives (a `process.env` reference in `server.js`, a `PASS` count in `WORKSTATUS.md`, an env-flag name in a test).
+- **VALIDATION:** budget test `4/4`; `npx jest test/unit/tools` `33/33` suites, `328/328` tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS.
+- **NOT VERIFIED:** Copilot in VS Code (GUI only); a Codex model reply in Caveman style (usage limit until 2027-01-11 11:52).
+- **NEXT:** none required; after 2027-01-11, send one Codex prompt and confirm the reply style.
+
+### 2026-12-18 13:20 IST — `AGENTS.md` restructured under 23 KiB so every agent loads it whole (Option A) — PASS (uncommitted)
+
+- **REQUEST / REASON:** Owner approved Option A after the 13:13 IST finding that Antigravity drops everything after byte 23,938 of `AGENTS.md`. Resolves that open issue.
+- **CHANGES:**
+  - `AGENTS.md`: 32,863 → 23,439 bytes. Detail moved word for word into existing skills; each section keeps its heading, a mandatory summary and the path of the skill that holds the detail. Security, approval gates, the write-gate, database safety, the workflow, architecture and file-placement rules are unchanged. New rule under "Agent skills and MCP servers": when `AGENTS.md` names a `skills/<name>/SKILL.md`, read it before that work.
+  - `skills/sap-s4hana-api-discovery/SKILL.md`: full SAP API Discovery protocol (items 1–9, Definition of Done) and the creatable-services workbook steps. Items 10–11 (placeholder rule, write-gate) point to "Evidence, uncertainty, and approval" in `AGENTS.md`, which already states them, instead of a second copy.
+  - `skills/sap-test-validation/SKILL.md`: per-area required validation table, full Business E2E coverage rules, dead-code review checklist.
+  - `skills/sap-s4hana-integration/SKILL.md`: five-point pre-change verification checklist.
+  - `skills/sap-cap/SKILL.md`: the two cds-mcp fallback rules.
+  - `skills/README.md`: the MCP config-file list, catalog rows naming the moved content, and the 23 KiB budget convention.
+  - `test/unit/tools/codexInstructionBudget.test.js` (`TEST UPDATED`): `AGENTS.md` ≤ 23 KiB (shared budget), ≤ Codex `project_doc_max_bytes` and the 32 KiB Codex default; every `skills/…/SKILL.md` and `› "section"` pointer in `AGENTS.md` exists.
+- **DEVIATION:** the agreed target was about 22 KB; the result is 23,439 bytes and the test budget is 23 KiB (23,552). Reaching 22 KiB would need cutting always-on core rules (evidence, workflow, architecture, file placement, security), which Option A kept. Headroom below the observed Antigravity limit: 499 bytes.
+- **VALIDATION (local):** every non-empty line of the old `AGENTS.md` was found word for word in the new `AGENTS.md`, `skills/README.md` or a skill, except 4 that were checked by hand (heading capitalisation; items 10–11 present in "Evidence, uncertainty, and approval"; the MCP list present in `skills/README.md`). Budget test `4/4`; negative check (bogus pointer appended) `1 failed, 3 passed`, then restored. `npx jest test/unit/tools` `33/33` suites, `328/328` tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS; all `.claude/`, `.agents/`, `.opencode/` skill links resolve.
+- **AGENT CHECKS:** Antigravity (`agy -p --mode plan`): `AGENTS.md` not truncated, all 13 `##` sections listed, final sentence quoted, 7 `sap-*` skills listed. Codex (`codex debug prompt-input`): full `AGENTS.md` (final sentence present), no budget warning, 7 `sap-*` skills by name (descriptions omitted by this Codex install's `omit_skill_descriptions`). Claude Code (`claude -p`): final sentence quoted, nothing truncated, names `skills/sap-s4hana-api-discovery/SKILL.md` for the protocol.
+- **NOT VERIFIED:** Copilot in VS Code (needs the GUI).
+- **NEXT:** owner review and commit; keep `AGENTS.md` under 23 KiB (the test fails above it).
+
+### 2026-12-18 13:13 IST — Cross-agent Caveman + RTK alignment; Antigravity truncates `AGENTS.md` — PARTIAL (repo fix awaits owner approval)
+
+- **REQUEST / REASON:** Owner asked for one Caveman + RTK setup across every installed coding agent, without duplicated project configuration.
+- **CHANGE (repository):** this entry only. No application code, configuration or test changed.
+- **CHANGES (user-level, outside Git, each backed up as `*.pre-unify-20261218-1310.bak`):** one shared RTK rule file `~/.agents/RTK.md`, linked from `~/.claude/RTK.md`, `~/.codex/AGENTS.md` and the new `~/.gemini/AGENTS.md` (Antigravity global rules); duplicate RTK rules removed; Caveman/Ponytail precedence line in `~/.claude/CLAUDE.md`; RTK `history_days` 90 → 14, `retention_days` 30 → 7.
+- **AGENT CHECKS (executed):** Claude Code 2.1.352 (`claude -p`): shared RTK rule, precedence line, full `AGENTS.md` and 21 Caveman skills loaded; the Caveman hook stays manual in headless `-p` by design (`caveman-activate.js:256-263`). Codex 0.177.3 (`codex debug prompt-input`): shared RTK rule, full `AGENTS.md`, 22 Caveman and 7 `sap-*` skills. Antigravity `agy` 1.5.14 (`agy -p --mode plan`): shared RTK rule once as `RULE[user_global]`, the Caveman plugin rule, 7 Caveman and 7 `sap-*` skills. VS Code's built-in GitHub Copilot runtime is running; not configured (Caveman offers only a manual VS Code plugin install, or repo-wide instructions that would put personal tooling in the repo).
+- **SECURITY (executed):** RTK agent hooks were fed sample requests. `rtk hook antigravity` answered `{"decision":"allow"}` for every command, including `docker compose down -v` and `cf push`. `rtk hook codex` answered `"permissionDecision":"allow"` for `git push --force origin main` and `psql -c 'DROP TABLE x'`. `rtk hook claude` and `rtk hook copilot` only rewrite. No RTK hook is installed in any agent.
+- **OPEN ISSUE (needs owner approval):** Antigravity loads only the first 23,938 bytes of `AGENTS.md` (32,863 bytes): it reported "truncated 8900 bytes after `## Change and test rules`", and that heading starts at byte 23,938. Antigravity therefore misses the test rules, E2E coverage, dead-code review, required validation, final report format and the creatable-services workbook steps. This predates `b136a31f` (31,785 bytes before it). No size setting for Antigravity was found. Fixing it means restructuring `AGENTS.md`.
+- **TEST DECISION:** TEST NOT POSSIBLE for the user-level changes (outside the repository); verified by the agent checks above. Repository unchanged except this entry.
+- **NEXT:** owner decides how to bring `AGENTS.md` under Antigravity's limit; after the Codex usage limit resets (2027-01-11 11:52), confirm one Codex reply in Caveman style.
+
+### 2026-12-18 13:03 IST — Codex loads the whole `AGENTS.md` (`project_doc_max_bytes`) — PASS
+
+- **REQUEST / REASON:** Owner asked to set up and verify Caveman and RTK for Codex. `codex exec` (Codex CLI 0.177.3) reported: "Loaded only 32768 of 32863 bytes from `AGENTS.md` … under the 32768-byte project instruction budget". Root cause: the "Database and production-data safety" section (`b136a31f`) took `AGENTS.md` from 31785 to 32863 bytes, past Codex's 32 KiB default, so Codex silently dropped the end of the file (the creatable-services workbook steps).
+- **CHANGES:**
+  - `.codex/config.toml`: `project_doc_max_bytes = 65536` at the top level, with a one-line reason. MCP server entries unchanged.
+  - `test/unit/tools/codexInstructionBudget.test.js` (`TEST ADDED`): the key exists before the first TOML table, and `AGENTS.md` fits inside it.
+- **OUT OF REPO (user-level, recorded for traceability; not committed):** `~/.codex/AGENTS.md` (was empty; backup `~/.codex/AGENTS.md.pre-rtk.bak`) now holds RTK prefix rules for Codex: no hook, never prefix SAP/deploy/database/secret commands, use `rtk recall` or the raw command after a failure. RTK's Codex hook (`rtk init -g --codex`) was not installed: fed sample payloads, `rtk hook codex` returned `"permissionDecision":"allow"` for `git push --force origin main` and `psql -c 'DROP TABLE x'`, which would approve them without a prompt. The Caveman Codex integration (v5.1.0, `~/.codex/hooks.json` SessionStart entry trusted at 12:30:10, 22 skills in `~/.agents/skills`) was already installed and was left unchanged.
+- **VALIDATION (local):** `codex debug prompt-input` (no model call): before, the `AGENTS.md` end was missing; after, the full file, the `~/.codex/AGENTS.md` RTK rules, 22 Caveman and 7 `sap-*` skills are in the prompt, with no budget warning. New test `2/2` PASS; against the old `.codex/config.toml` it fails `2/2` (negative check). `npx jest test/unit/tools` `33/33` suites, `326/326` tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS.
+- **HOOK EXECUTION (Codex, no model call needed):** `codex exec` with a scratch `NODE_OPTIONS --require` tracer (no Caveman or Codex file changed) recorded Codex starting `node ~/.codex/caveman/hooks/codex-sessionstart.js` with `hook_event_name: SessionStart`, `source: startup`, and the run's own thread id as `session_id`. A saved session (`~/.codex/sessions/2026/12/18/rollout-2026-12-18T13-04-59-01a28813-59ef-79a1-85c2-43fdd3adefbe.jsonl`) holds the hook output `CAVEMAN MODE ACTIVE — mode: caveman` as a developer message, plus the full `AGENTS.md` and the RTK rules, with no budget warning.
+- **NOT VERIFIED:** a model reply in Caveman style: the Codex account is at its usage limit until 2027-01-11 11:52 ("You’ve hit your usage limit"), so every turn stops before the model answers.
+- **NEXT:** commit when the owner asks; after the Codex limit resets, send one prompt in this repo and confirm the reply style.
+
+### 2026-12-18 13:12 IST — Jest sharding (phase 5) verified on GitHub — PASS
+
+- **CHANGE:** none; validation of `0ddd47f4` (entry 12:44 IST) on PR #32.
+- **VALIDATION (GitHub run `50246649582`, pull_request, `success`):** wall clock 199 s (previous green run `50243790046`: 217 s). `Jest shard 1/3` 135 s, `2/3` 125 s, `3/3` 120 s, all success. `Build, Test & Validate` is the merge job: it started 07:18:04Z after the last shard ended (07:18:01Z) and passed in 32 s, so the required check reports from it. `download-artifact@v8` ran on the runner without error. `UI5 Lint/Build & MTA Archive` 56 s, image build and smoke test 52 s, `Browser E2E, SAP-free suites` 193 s. Separately controlled jobs and the deploy job were skipped (not `main`).
+- **RESOLVES:** the NOT VERIFIED items of the 12:44 IST entry (GitHub job times, required check from the merge job, `download-artifact@v8` on the runner).
+- **LATEST HEAD:** run `50247594785` on `b136a31f` (PR head after the two documentation commits): `success`, wall clock 199 s; shards 127 s / 159 s / 119 s, `Build, Test & Validate` 18 s, `Browser E2E, SAP-free suites` 157 s, `UI5 Lint/Build & MTA Archive` 66 s, image build and smoke test 40 s. Run `50247208169` on `ed59a1d1` was cancelled by the workflow's concurrency group when `b136a31f` was pushed (expected).
+- **NEXT:** the slowest jobs are now `Jest shard 2/3` and `Browser E2E, SAP-free suites` (157–193 s across the two runs).
+
+### 2026-12-18 13:05 IST — `AGENTS.md`: database and production-data safety section — PASS
+
+- **REQUEST / REASON:** Owner supplied a rule set and approved adding only its gaps to `AGENTS.md`: controlled schema changes, no data drop/delete/recreate without approval, backup and rollback before risky changes, and evidence from unfiltered output. The other rules were already covered and were not duplicated.
+- **CHANGE:** `AGENTS.md`: new section "Database and production-data safety" before "SAP S/4HANA integration discipline". It names the repository's real mechanism instead of assumed migration files: the CDS model plus `db/postgres/indexes.sql`, applied at start by `srv/common/databaseDeploy.js` (CAP applies only the difference and stops on data loss), and the existing runbook warning that `cds deploy` drops and recreates the tables (`docs/runbooks/rollback-and-reconciliation.md:7`). Documentation only.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js`, `test/unit/tools/e2eCoverageMatrix.test.js` (both read `AGENTS.md`).
+- **VALIDATION (local):** `git diff --check` PASS; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `repoHygiene.test.js` `3/3` PASS; `e2eCoverageMatrix.test.js` `8/8` PASS. `app/` not touched, so the UI5 lint was not run.
+- **NOT VERIFIED:** none for this documentation change.
+- **NEXT:** commit when the owner asks.
+### 2026-12-18 12:48 IST — `skills/README.md`: personal agent tools stay out of the repository — PASS
+
+- **REQUEST / REASON:** Owner asked to record that personal agent tools (output-compression proxy, response-style plugins, status line) belong in user-level settings, so their rules are not copied into repository instruction files next to `AGENTS.md`.
+- **CHANGE:** `skills/README.md` (section "Shared instructions and IDE support"): one bullet added. Documentation only; no code, configuration, or skill changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js`.
+- **VALIDATION (local):** `git diff --check` PASS; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets (1393 tracked files); `npx jest test/unit/tools/repoHygiene.test.js` `1/1` suites, `3/3` tests PASS. `app/` not touched, so the UI5 lint was not run.
+- **NOT VERIFIED:** none for this documentation change.
+- **NEXT:** commit when the owner asks.
+
+### 2026-12-18 12:44 IST — Jest sharding with merged coverage check (phase 5) — PARTIAL (local PASS, GitHub run pending)
+
+- **REQUEST / REASON:** Owner approved building phase 5 after v8 was rejected. GitHub run `50243790046`: `Build, Test & Validate` (213 s) was the slowest job; per-file timings simulated with Jest 30.5.2's hash split gave 41/34/54 s of test time for 3 shards.
+- **CHANGES:**
+  - `.github/workflows/ci.yml`: new `jest-shard` matrix (`shard: [1, 2, 3]`, `fail-fast: false`, 30 min) running `test:coverage --shard=N/3 --coverageReporters=json "--coverageThreshold={}"`; secret scan, dependency audit and ESLint on shard 1; performance and smoke tests on shard 2; each shard uploads `jest-shard-N` (`coverage/coverage-final.json`, `test-results/`). `ci` job (name `Build, Test & Validate`, `needs: jest-shard`, `if: !cancelled()`, 15 min) first fails if `needs.jest-shard.result != 'success'` (a skipped required check would count as passed), downloads with `actions/download-artifact@v8` (checked: `using: node24`; v8 fails on digest mismatch by default), requires exactly 3 coverage files, runs `tools/ci/check-coverage.js`, publishes `test-results` as before. `deploy-sapserver.needs` unchanged.
+  - `tools/ci/check-coverage.js` (new): merges shard `coverage-final.json` with `istanbul-lib-coverage` 3.2.2 (already installed via `jest` → `@jest/reporters`; no new dependency), applies Jest 30's `_checkThreshold` path rules (path keys take files under the prefix, trailing-slash rule, those files leave `global`, a key matching no file fails, negative = uncovered-count limit), refuses glob keys, writes text-summary/json-summary/lcov.
+  - `test/unit/tools/checkCoverage.test.js` (`TEST ADDED`): merge across shards, empty input, path groups leaving global, `./srv/auth/` vs `./srv/authorization` prefixes, missing key, glob refusal, uncovered-count limit.
+  - `test/unit/tools/e2eRunner.test.js` (`TEST UPDATED`): `jest-shard` is a parallel gate holding the performance step and the Fiori install; shard list matches `--shard=…/N`; merge job keeps the required name, `needs`, `!cancelled()`, the fail-unless-success first step and the file-count check; `download-artifact@v8` allowed.
+- **VALIDATION (local):** 3 shards one after another: `120` + `120` + `120` suites (360 unique = 359 + new test), all PASS, 23.5 s / 20.1 s / 31.0 s. `node tools/ci/check-coverage.js` on the 3 shards → thresholds PASS; merged `coverage-summary.json` vs the single Babel run: 201 = 201 files, 0 per-file total/covered differences, totals 91.4 / 78.5 / 92.64 / 93.26 identical. Negative: 2 of 3 shards → 15 threshold errors, exit 1. `npx jest test/unit/tools` `32/32` suites, `324/324` tests; `npm run lint`, `npm run scan:secrets` (0 secrets), `git diff --check` PASS.
+- **NOT VERIFIED:** GitHub job times; that the required check `Build, Test & Validate` reports from the merge job; `download-artifact@v8` behaviour on the runner.
+- **BLOCKERS / NEXT:** commit, push, read the PR #32 run.
+- **CORRECTION:** the entry headed `2026-12-18 12:35 IST` (GitHub verification of `9521e278`) was written at 12:29 IST (commit `cf76392d`); its text is unchanged.
+
+### 2026-12-18 12:38 IST — Jest `coverageProvider: 'v8'` measured against Babel — REJECTED
+
+- **REQUEST / REASON:** Owner asked to measure phase 4 of the CI plan (v8 coverage) before any change.
+- **CHANGE:** none; measurement only. `jest.config.js` unchanged.
+- **VALIDATION (local, same code, same flags `npm run test:coverage -- --ci --verbose=false`, runs one at a time):** Babel: `359/359` suites, 66.6 s wall clock (re-run 65.0 s). `--coverageProvider=v8`: `359/359` suites, `4604` passed, `13` skipped, thresholds PASS, **198.9 s** wall clock. Coverage per threshold key, Babel → v8: `global` statements 90.85 → 95.13, branches 81.57 → 84.67, functions 86.54 → 90.02, lines 92.15 → 95.13; `srv/integration/s4hana/` +1.26 to +3.76; `srv/auth/` +1.35 to +6.43; `srv/authorization` +1.19 to +4.75; `productionGuard.js` 0 to +1.89. v8 counts more code as covered, so the floors would not be comparable either.
+- **DECISION / NEXT:** Do not adopt v8. Not measured on a GitHub runner (local Mac only). Remaining option for the `ci` job: phase 5 (Jest sharding).
+
+### 2026-12-18 12:35 IST — CI red-fix and speed-up verified on GitHub — PASS
+
+- **CHANGE:** none; validation of `9521e278` (entry 12:23 IST) on PR #32.
+- **VALIDATION (GitHub run `50243790046`, pull_request, `success`):** only one run started for the commit (no push duplicate). Wall clock 217 s (previous green PR run `50241429224`: 255 s; previous push run `50240596280`: 359 s). `Build, Test & Validate` 213 s, green again (Jest `359/359` suites, `4603` passed, `14` skipped, coverage thresholds PASS, Jest step 158 s; performance 8 s; smoke 11 s). `Browser E2E, SAP-free suites` 153 s (was 199–235 s; E2E step 112 s, `Total: 10 | Passed: 10 | Failed: 0`). `UI5 Lint/Build & MTA Archive` 100 s, docker image 38 s. Deploy job skipped (not `main`).
+- **BLOCKERS / NEXT:** `ci` is now the critical path. PR #32 is behind `development`. Deploy-on-`main` not exercised by this change.
+
+### 2026-12-18 12:23 IST — CI red-fix and speed-up (phases 0–3, 6) — PARTIAL (local PASS, GitHub run pending)
+
+- **REQUEST / REASON:** Owner asked to optimize slow CI/CD; approved phases 0–3 and 6 of the root-cause plan. Evidence from GitHub runs `50240596280`, `50241988828`, `50241996405`: the wall clock is set by `ci` (Jest step 141–231 s) and `browser-e2e-sap-free` (165–198 s, bounded by `verifyRoleMatrix` at 170 s); every feature-branch commit ran twice (push + pull_request); the last two runs were red.
+- **CHANGES:**
+  - `.github/workflows/ci.yml`: re-added `cd app/fiori-app && npm ci` to `ci` (root cause of the red runs: `test/unit/wm/zquarLabelHelper.js:25` and 3 other test files require `app/fiori-app/node_modules/jspdf`); `push` only on `main`/`development` (pull_request still covers every PR; ruleset `MainBranch` requires `Build, Test & Validate` and `Browser E2E, SAP-free suites (PR gate)` on PRs to `main`/`development`); `--verbose=false` on the coverage step; `timeout-minutes` on `ci` (30), `ui5-and-mta` (20), `sap-nonprod-validation` (20).
+  - `test/e2e/negative/verifyRoleMatrix.e2e.js`: new options `api` (default on) and `uiUsers`; exports `SHARDS` (3 slices of 4 UI users; API checks only in shard 1) and `UI_USERS`. No assertion changed.
+  - `test/e2e/runAllE2E.js`: registers the 3 role-matrix shards in place of the single suite (same file, `sapFree: true`).
+  - `test/unit/tools/e2eRunner.test.js` (`TEST UPDATED`): push branches are exactly `main`/`development`; `ci` installs the Fiori dependencies; every job has a timeout; the shards cover every UI user once and the API checks once.
+  - `docs/e2e-coverage-matrix.md`: PR-gate paragraph corrected (triggers, `ubuntu-24.04`, full sap-free suite list incl. role-matrix shards).
+- **NOT DONE (phase 6 docs-only skip):** `paths-ignore` would leave the two ruleset-required checks unreported on docs-only PRs (merge blocked), and docs are test inputs (`e2eCoverageMatrix.test.js`, `repoHygiene.test.js`, `skillLinks.test.js`), so skipping Jest on docs-only commits would drop real checks. Not implemented.
+- **VALIDATION:** `npx jest test/unit/tools/e2eRunner.test.js test/unit/tools/repoHygiene.test.js test/unit/tools/e2eCoverageMatrix.test.js` → `3/3` suites, `24/24` tests PASS. `npm run test:e2e:sap-free` → `Total: 10 | Passed: 10 | Failed: 0`, 60 s wall clock locally (role-matrix shards 42 s / 43 s / 40 s; 14 API-user + 3 other API + 12 UI-user cases = same 29 cases as before). `npm run test:coverage -- --ci --verbose=false --json` → `359/359` suites, `4604` passed, `13` skipped, coverage thresholds PASS, 66 s locally. `npm run lint`, `npm run scan:secrets` (0 secrets), `git diff --check`, workflow YAML parse PASS. `app/` not touched (Fiori lint not needed).
+- **BLOCKERS / NEXT:** Not committed or pushed; GitHub timings and the green `ci` job are NOT VERIFIED until the next pull_request run.
+
+### 2026-12-18 12:12 IST — Optimize CI pipeline by parallelizing `ui5-and-mta` & adding concurrency cancellation — PASS locally
+
+- **REQUEST / REASON:** Owner reported `Build, Test & Validate` taking `5m 56s` on push and requested optimization (`/goal`).
+- **CHANGES:**
+  - `.github/workflows/ci.yml`: extracted UI5 (`npm ci`, `ui5lint`, `ui5 build`, `fiori-app-dist`) and MTA (`validate:mta`, `build:mta`) into a parallel `ui5-and-mta` job (`deploy-sapserver` still requires `[ci, ui5-and-mta, docker-image, browser-e2e-sap-free]`), and added workflow `concurrency` cancellation for non-`main` branches/PRs.
+  - `test/unit/tools/e2eRunner.test.js`: updated `gates` list to include `ui5-and-mta` (`TEST UPDATED`).
+- **VALIDATION:** `e2eRunner.test.js` + `dockerConfig.test.js` + `repoHygiene.test.js` (`3/3` suites, `44/44` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Push to GitHub to observe updated `ci` and total workflow wall-clock time.
+
+### 2026-12-18 12:03 IST — SAP-free Playwright E2E verification — PASS (`8/8`)
+
+- **REQUEST / REASON:** Full browser E2E verification after M2, M4, M7, and `dockerConfig.test.js` updates.
+- **VALIDATION:** `npm run test:e2e:sap-free` → `Total: 8 | Passed: 8 | Failed: 0` (slowest: `Role matrix` 110s, `Negative UI paths` 23s, `Roles & Rights admin UI` 16s, `Quarantine labels` 15s, `MIB labels` 15s). SAP-connected module screen suites and live SAP round-trips were not run.
+
+### 2026-12-18 12:02 IST — M2 & M4 operator CLIs (`tools/compare-rbac-roles.js`, `tools/reconcile-tx-attempts.js`) — PASS
+
+- **REQUEST / REASON:** Add operator CLIs for M4 RBAC directory-vs-database diffing and M2 `TransactionAttempt` inspection/manual resolution.
+- **CHANGES:**
+  - `tools/compare-rbac-roles.js`: read-only CLI wrapping `compareDirectoryVsDatabaseRoles` with `--include-matches` and `--fail-on-diff`.
+  - `tools/reconcile-tx-attempts.js`: read-only list of unresolved `TransactionAttempt` rows by default, plus `--resolve <KEY> --status <STATUS> [--doc <DOC>]`.
+  - `test/unit/tools/operatorClis.test.js`: unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `operatorClis.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, `npm run scan:secrets` (`1391` files, `0` secrets), and `git diff --check` PASS.
+
+### 2026-12-18 11:53 IST — Close EGM H8 / N6 after physical 203 dpi print & barcode scan confirmation — PASS
+
+- **REQUEST / REASON:** Owner confirmed physical 100% print on `203 dpi` label stock scanned cleanly with a real barcode scanner.
+- **CHANGES:** Marked `H8` `fixed` (`High`: `2` open / `6` closed) and `N6` `closed` (`Unproven`: `2` open / `4` closed) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`, and updated `docs/label/zquar-4x6-same-label.md` (`## Verification (H8 / N6 — closed 2026-12-18)`).
+- **VALIDATION:** `git diff --check` PASS.
+
+### 2026-12-18 11:45 IST — Fix `dockerConfig.test.js` `CDS_CONFIG` worker-order flakiness — PASS
+
+- **REQUEST / REASON:** User reported intermittent `dockerConfig.test.js:86` failure (`Expected: >= 30000, Received: NaN`) during `npm run test:unit`.
+- **ROOT CAUSE:** `test/unit/admin/sapLogsHttpLive.test.js:12` sets `process.env.CDS_CONFIG`, which leaked into the `spawnSync` child env in `dockerConfig.test.js:84` when both ran in the same Jest worker.
+- **CHANGES:** `test/unit/tools/dockerConfig.test.js`: delete `CDS_CONFIG` from `childEnv` before spawning the `cds.env.server.force_exit_timeout` probe and assert `run.status === 0` (`TEST UPDATED`).
+- **VALIDATION:** `npx jest --runInBand test/unit/admin/sapLogsHttpLive.test.js test/unit/tools/dockerConfig.test.js` (`2/2` suites, `31` passed, `6` skipped), `npm run lint`, and `git diff --check` PASS.
+
+### 2026-12-18 11:42 IST — M4 RBAC directory vs database comparison report — PASS
+
+- **REQUEST / REASON:** Implement M4 RBAC `hybrid` shadow comparison report (`SapUserDirectory` SAP-derived roles vs active `UserRole` database assignments).
+- **CHANGES:**
+  - `srv/authorization/roleComparison.js`: created `compareDirectoryVsDatabaseRoles` and `parseCapabilitiesSummary` (read-only diff across `SapUserDirectory` and `UserRole`, respecting `status = 'ACTIVE'` and `[validFrom, validTo]` windows, without exposing PII).
+  - `test/unit/auth/authorization/roleComparison.test.js`: added unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `roleComparison.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, and `git diff --check` PASS.
+
+### 2026-12-18 11:38 IST — M7 `tools/start.js` launcher extraction & UI5 role-fallback cleanup — PASS
+
+- **REQUEST / REASON:** Execute M7 cleanup items (`package.json` inline `start` script extraction + hard-coded UI role fallback removal).
+- **CHANGES:**
+  - `tools/start.js` & `package.json`: extracted inline `node -e` `start` launcher into `tools/start.js` (`"start": "node tools/start.js"`, preserving `NODE_EXTRA_CA_CERTS`, `DYLD_LIBRARY_PATH`/`LD_LIBRARY_PATH`, and `--watch`).
+  - `test/unit/tools/startScript.test.js`: updated assertions to verify `package.json` delegates to `tools/start.js` (`TEST UPDATED`).
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/controller/CreateMaintenanceOrder.controller.js`: removed hard-coded `AuthService.hasAnyRole(["Admin", "MaintenanceUser"])` fallback in `_canCreateOrder` so it relies solely on `AuthService.can("pmCreateOrder")` (`EXISTING TEST SUFFICIENT` — `test/unit/pm/`).
+- **VALIDATION:** `npm run lint`, `npm --prefix app/fiori-app run lint` (`ui5lint`), `npm run scan:secrets` (`1386` tracked files, `0` secrets), `git diff --check`, and `npx jest test/unit/tools/startScript.test.js test/unit/tools/repoHygiene.test.js test/unit/pm/` (`17/17` suites, `183/183` tests) PASS.
+
+### 2026-12-18 11:34 IST — M2 `TransactionAttempt` reconciler scheduler & env config — PARTIAL (flow verifiers off by default)
+
+- **REQUEST / REASON:** Wire `transactionReconciler.js` into `server.js` lifecycle and document M2 env flags.
+- **CHANGES:**
+  - `srv/common/transactionReconciler.js`: added `isReconcilerScheduled`, `startReconcilerJob`, `stopReconcilerJob` (`TX_RECONCILER_ENABLED=true`, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard, `inFlight` lock, `.unref()`).
+  - `server.js`: started reconciler on `cds.on('served')` and stopped it on `cds.on('shutdown')`.
+  - `.env.example` & `.env.docker.example`: documented `IDEMPOTENCY_KEY_MODE=warn`, `TX_RECONCILER_ENABLED=false`, `TX_RECONCILER_INTERVAL_SEC=300`.
+  - `test/unit/common/transactionReconciler.test.js`: added unit tests for `isReconcilerScheduled`, `startReconcilerJob`, and `stopReconcilerJob` (`TEST UPDATED`).
+- **VALIDATION:** `transactionAttempt.test.js` + `transactionReconciler.test.js` + `dockerConfig.test.js` + `scanSecrets.test.js` + `repoHygiene.test.js` (`5/5` suites, `75/75` tests), `npm run lint`, `npm run scan:secrets` (`1385` tracked files, `0` secrets), and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Register per-flow READ-ONLY SAP verifiers (once SAP Basis / `ARCHITECTURE.md` §6.1 exceptions are approved) before enabling `TX_RECONCILER_ENABLED=true`, and switch `IDEMPOTENCY_KEY_MODE=enforce` after a warn-only release.
+
+### 2026-12-18 11:30 IST — M2 `IDEMPOTENCY_KEY_MODE` & `TransactionAttempt` reconciler — PARTIAL (unit/PostgreSQL PASS; scheduler & live SAP verifiers pending)
+
+- **REQUEST / REASON:** Start roadmap M2 (`IDEMPOTENCY_KEY_MODE=warn` default + `PENDING`/`UNCERTAIN` reconciler).
+- **CHANGES:**
+  - `srv/common/transactionAttempt.js`: added `getIdempotencyKeyMode`, `resolveIdempotencyKey` (`warn` default | `optional` | `enforce`), `listUnresolved`, `resolveAttempt` (`RECONCILED_FOUND`, `RECONCILED_NOT_FOUND`, `CONFIRMED`, `REJECTED`), and included `RECONCILED_*` in `FINALIZED_STATUSES` for `purgeOlderThan`.
+  - `srv/mm/purchase-order/handlers/purchaseOrder.handler.js`: replaced inline `idempotency-key` validation/warn with `attempts.resolveIdempotencyKey`.
+  - `srv/common/transactionReconciler.js`: created `reconcileAttempt` and `reconcilePendingAndUncertain` (READ-ONLY flow verifier dispatch; skips rows without `documentNumber` or verifier; never auto-reposts).
+  - `test/unit/common/transactionAttempt.test.js` & `test/unit/common/transactionReconciler.test.js`: added unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Register per-flow READ-ONLY SAP verifiers and schedule `reconcilePendingAndUncertain` under the leader lease; switch `IDEMPOTENCY_KEY_MODE=enforce` after a warn-only release.
+
+### 2026-12-18 11:25 IST — EGM N2 READ-ONLY SAP warehouse role table-access check — CHECKED (Basis grant needed)
+
+- **REQUEST / REASON:** Follow-up on `N2` ("Can warehouse users read every table the labels need?") from `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable` on `TDDAT` (`FA`=`LFA1`, `MA`=`MAKT/MCH1/MKPF/MSEG`, `CA`=`AFPO/AUSP/INOB`, `QA`=`QALS`, `LA`=`LTAK/LTAP`, `MATDOC`=`&NC&`) and `AGR_1251` (`L_LGNUM` + `S_TABU_DIS`/`S_TABU_NAM`) via `saps4hana-backend` (`systemCredentials: true`). Result: `68/71` `L_LGNUM` roles are missing label-table read authorizations (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` `S_TABU_DIS`/`S_TABU_NAM` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`).
+- **CHANGES:** Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the verified gap and exact `S_TABU_NAM` grant needed. No code change required.
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** SAP Basis must add `S_TABU_NAM` (`ACTVT=03`) for the `12` label tables to warehouse label roles before `N2` can close.
+
+### 2026-12-18 11:22 IST — EGM N3 READ-ONLY SAP `CABN`/`CABNT` characteristic check — PASS (closed on connected SAP)
+
+- **REQUEST / REASON:** Follow-up on remaining open `Not proven` items (`N3`) from `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable` on `CABN` and `CABNT` via `saps4hana-backend` (`systemCredentials: true`) for `0000000818`, `0000000828`, `0000000820`, `9999999400`. All 4 match `QuarantineLabelUtils.js:24` (`ZBATCH_MANUFACTURER`, `ZBATCH_MANUFACTURER2`, `ZBATCH_RETEST_DATE`, `LOBM_VFDAT`).
+- **CHANGES:** Closed `N3` and updated status counts (`3 open / 3 closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (with note to re-verify if a separate production SAP client is used). No code change required.
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Remaining `Not proven` items: `N2` (warehouse users' SAP `S_TABU_NAM`/`S_TABU_DIS` roles for label tables), `N5` (IT off-server backup copy confirmation), and `N6` (physical 203 dpi label print & barcode scan).
+
+### 2026-12-18 11:20 IST — EGM H8 / N6 READ-ONLY SAP `LTAP-NLENR` length check — PARTIAL (physical print & scan pending)
+
+- **REQUEST / REASON:** Owner chose to check SAP `LTAP-NLENR` lengths (READ-ONLY) before changing `ZquarLabelLayout.js` for `H8` / `N6`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable("LTAP", ["NLENR"], ["NLENR <> ''"])` against SAP via `saps4hana-backend` (`systemCredentials: true`). Result: `rowsRead: 143174`, `nonEmptyUnpadded: 143174`, `maxLen: 10`, `over10: 0`, `lengthDist: {"10": 143174}` after `withoutLeadingZeros` (`ZquarLabelRows.js:93`).
+- **CHANGES:** Updated `docs/label/zquar-4x6-same-label.md` (`## Not verified / open (H8 / N6)`) and `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`H8`, `N6`) to record that all `143,174` SAP storage units fit the `10`-char `vertical` barcode limit. No code change required (`EXISTING TEST SUFFICIENT` — `zquarLabel.test.js`, `zquarLabelVertical.test.js`, `zquarLabelBarcode.test.js`, `zquarLabelDataMapping.test.js`).
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `H8` and `N6` remain `open` until a physical 100% print (`203 dpi`) + real barcode scanner test is completed.
+
+### 2026-12-18 11:08 IST — EGM H5 backup policy & `healthcheck.sh` backup-age alert — PARTIAL (`N5` & restore drill pending)
+
+- **REQUEST / REASON:** Owner selected option 1 to resolve `H5` policy in the repository (`Repository Owner + IT / Server Admin`, RPO 24h / RTO 2h, IT daily off-server copy of `/opt/sap/backups/*.age`, and `healthcheck.sh` >26h backup-age check + cron `MAILTO` alerting).
+- **CHANGES:**
+  - `healthcheck.sh`: added backup-directory readability check (`BACKUP DIR UNREADABLE`) and 26-hour freshness check (`find ... -name 'db-*.dump.age' -mmin -1560`, emitting `BACKUP STALE OR MISSING`).
+  - `docs/decisions/ADR-0002-application-data-classes.md`: added `Backup & recovery policy (H5)` bullet under `Consequences`.
+  - `docs/deployment/docker.md`: added `Backup policy, targets & alerting (H5)` under `### Backups and restore drill`.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: updated `H5` row with completed repo-side policy/alerting and remaining external items (`N5` IT confirmation + PostgreSQL restore drill).
+  - `test/unit/tools/dockerConfig.test.js`: added unit test asserting `healthcheck.sh` backup-age and directory-readability checks (`TEST ADDED`).
+- **VALIDATION:** `bash -n healthcheck.sh` PASS; `git diff --check` PASS; `npm run lint` PASS; `npm run scan:secrets` PASS (`1383` tracked files, `0` secrets); `npx jest test/unit/tools/dockerConfig.test.js test/unit/tools/repoHygiene.test.js test/unit/tools/scanSecrets.test.js` PASS (`3/3` suites, `57/57` tests); PostgreSQL 18 restore drill on Mac (`db-2026-12-18-0200.dump.age` → `pg_restore --exit-on-error` + `369` `saps4hana_authorization_userrole` rows; `config-2026-12-18-0200.tgz.age` tar listing) PASS.
+- **BLOCKERS / NEXT:** `H5` remains `open` until IT confirms daily off-server copy (`N5`); delete unencrypted legacy `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
 
 ### 2026-12-17 18:03 IST — Faster CI pipeline: GitHub result — PASS (`main` run pending)
 
