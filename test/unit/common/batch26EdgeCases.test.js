@@ -118,4 +118,60 @@ describe('Batch 26 edge cases', () => {
     expect(desc.table).toBe('MARA');
     expect(desc.fields[0].name).toBe('MATNR');
   });
+
+  test('hybridLifecycle covers SAP_SYNC insert/update, non-ACTIVE rejection, and empty revoke', async () => {
+    const { upsertHybridRecord, revokeHybridRecords } = require('../../../srv/authorization/role-rights/hybridLifecycle');
+    const req = { reject: jest.fn((code, msg) => { throw Object.assign(new Error(msg), { status: code }); }) };
+
+    await expect(upsertHybridRecord({
+      req,
+      db: { run: jest.fn() },
+      entityName: 'saps4hana.authorization.UserRole',
+      identityWhere: { principalId: 'U1', role_code: 'Viewer' },
+      data: { status: 'REVOKED' },
+      actor: 'ADMIN'
+    })).rejects.toThrow(/only accept status ACTIVE/);
+
+    const dbInsert = {
+      run: jest.fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce({ id: 'id-1', source: 'SAP_SYNC' })
+    };
+    const ins = await upsertHybridRecord({
+      req,
+      db: dbInsert,
+      entityName: 'saps4hana.authorization.UserRole',
+      identityWhere: { principalId: 'U1', role_code: 'Viewer' },
+      data: { source: 'SAP_SYNC', sapSystemId: 'S4D', sapClient: '220', reason: 'sync' },
+      actor: 'SAP_SYNC'
+    });
+    expect(ins.existed).toBe(false);
+
+    const dbUpdate = {
+      run: jest.fn()
+        .mockResolvedValueOnce([{ id: 'id-1', validFrom: null, validTo: null }])
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce({ id: 'id-1', source: 'SAP_SYNC' })
+    };
+    const upd = await upsertHybridRecord({
+      req,
+      db: dbUpdate,
+      entityName: 'saps4hana.authorization.UserRole',
+      identityWhere: { principalId: 'U1', role_code: 'Viewer' },
+      data: { source: 'SAP_SYNC', sapSystemId: 'S4D', sapClient: '220', reason: 'resync' },
+      actor: 'SAP_SYNC'
+    });
+    expect(upd.existed).toBe(true);
+
+    const revEmpty = await revokeHybridRecords({
+      req,
+      db: { run: jest.fn().mockResolvedValue([]) },
+      entityName: 'saps4hana.authorization.UserRole',
+      identityWhere: { principalId: 'U1', role_code: 'Viewer' },
+      data: { source: 'SAP_SYNC', sapSystemId: 'S4D', sapClient: '220' },
+      actor: 'ADMIN'
+    });
+    expect(revEmpty).toMatchObject({ deleted: false, revokedCount: 0 });
+  });
 });
