@@ -412,6 +412,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 13:30 IST — Cross-agent Caveman + RTK final verification — PASS (Copilot in VS Code NOT VERIFIED)
+
+- **CHANGE:** none; validation of `6493f19d` and the user-level setup. Only this entry was added.
+- **CLAUDE CODE:** Caveman hooks run in interactive sessions (the `UserPromptSubmit` context is injected on every prompt of this session); no RTK hook in `~/.claude/settings.json`. A `claude -p` session listed only `sap-fiori-guidelines`, then gained `sap-cap`, `sap-s4hana-api-discovery` and `sap-s4hana-integration` after reading `srv/integration/s4hana/RfcClient.js`, and quoted the shared RTK rule. RTK history since the hook was removed: 35 `rtk` commands (git 9, lint 9, err 7, test 4, ls 2, docker 2, summary 1, grep 1), 0 hook decisions, 0 SAP, deploy, database or secret commands. `~/.claude/RTK.md` is a link to `~/.agents/RTK.md` (each rule once).
+- **FAILURE RECOVERY (scratch files):** Jest raw exit 1 with 5 detail lines; `rtk test` exit 1 with 0; `rtk recall` 5; `rtk err` exit 1 with 3. ESLint raw exit 1 with the message; `rtk lint eslint` exit 1, counts only; `rtk recall` returns the full ESLint JSON (rule, message, line 1, column 7); `rtk err` exit 1 with the message.
+- **CODEX:** `codex debug prompt-input`: full `AGENTS.md`, the write-gate and the shared RTK rule once, no budget warning, 7 `sap-*` skills; `~/.codex/hooks.json` holds only the Caveman `SessionStart` entry.
+- **ANTIGRAVITY:** `agy -p --mode plan`: `AGENTS.md` complete (final sentence quoted), write-gate, shared RTK rule (once, `RULE[user_global]`), Caveman rule, `sap-s4hana-api-discovery` and `sap-test-validation` present; no RTK hook in `~/.gemini/config/plugins`.
+- **CONFIG CONSISTENCY:** the six MCP files (`.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.gemini/settings.json`, `.agents/mcp_config.json`, `opencode.json`) all pin `@cap-js/mcp-server@0.0.8` and `@ui5/mcp-server@0.3.2`; `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/project.mdc` point to `AGENTS.md`; 21 skill links resolve to `skills/`.
+- **RTK STORES:** 116 recall entries, none older than 7 days; 3 secret-like matches, all false positives (a `process.env` reference in `server.js`, a `PASS` count in `WORKSTATUS.md`, an env-flag name in a test).
+- **VALIDATION:** budget test `4/4`; `npx jest test/unit/tools` `33/33` suites, `328/328` tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS.
+- **NOT VERIFIED:** Copilot in VS Code (GUI only); a Codex model reply in Caveman style (usage limit until 2027-01-11 11:52).
+- **NEXT:** none required; after 2027-01-11, send one Codex prompt and confirm the reply style.
+
 ### 2026-12-18 13:20 IST — `AGENTS.md` restructured under 23 KiB so every agent loads it whole (Option A) — PASS (uncommitted)
 
 - **REQUEST / REASON:** Owner approved Option A after the 13:13 IST finding that Antigravity drops everything after byte 23,938 of `AGENTS.md`. Resolves that open issue.
