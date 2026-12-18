@@ -67,18 +67,21 @@ function registerCustomerReturnHandlers(srv) {
   // 3. getReturnMetrics
   srv.on('getReturnMetrics', async (req) => {
     try {
-      // Only the two fields the figures need: SAP sends all returns, but small rows.
-      const { results, count } = await customerReturnAdapter.getCustomerReturns({ select: 'TotalNetAmount,ReturnsOrderReason' });
+      // Only the fields the figures need: SAP sends all returns, but small rows.
+      const { results, count } = await customerReturnAdapter.getCustomerReturns({ select: 'TotalNetAmount,ReturnsOrderReason,TransactionCurrency' });
 
-      let totalNetValue = 0;
+      // Amounts are only added up within one currency: the returns are held in several (READ-ONLY check 2026-12-18).
+      const byCurrency = new Map();
       let poorQualityCount = 0;
       let damagedTransitCount = 0;
       let otherReasonsCount = 0;
 
       for (const r of results) {
-        if (r.TotalNetAmount) {
-          totalNetValue += Number(r.TotalNetAmount);
-        }
+        const currency = String(r.TransactionCurrency || '').trim();
+        const entry = byCurrency.get(currency) || { currency, amount: 0, returns: 0 };
+        entry.returns++;
+        if (r.TotalNetAmount) entry.amount += Number(r.TotalNetAmount);
+        byCurrency.set(currency, entry);
         const reason = String(r.ReturnsOrderReason || '').trim();
         if (reason === '101') {
           poorQualityCount++;
@@ -91,7 +94,10 @@ function registerCustomerReturnHandlers(srv) {
 
       return {
         totalReturns: count || results.length,
-        totalNetValue: Math.round(totalNetValue * 100) / 100,
+        // Most returns first, so the main currency comes first.
+        netValueByCurrency: [...byCurrency.values()]
+          .map((e) => ({ ...e, amount: Math.round(e.amount * 100) / 100 }))
+          .sort((a, b) => b.returns - a.returns || a.currency.localeCompare(b.currency)),
         poorQualityCount,
         damagedTransitCount,
         otherReasonsCount

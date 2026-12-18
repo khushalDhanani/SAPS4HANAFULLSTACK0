@@ -117,22 +117,29 @@ describe('Unit: CustomerReturnService Handlers', () => {
   describe('getReturnMetrics', () => {
     test('calculates correct metrics counts', async () => {
       const mockReturns = [
-        { CustomerReturn: '4500001', ReturnsOrderReason: '101', TotalNetAmount: 1000 },
-        { CustomerReturn: '4500002', ReturnsOrderReason: '101', TotalNetAmount: 2000 },
-        { CustomerReturn: '4500003', ReturnsOrderReason: '102', TotalNetAmount: 1500 },
-        { CustomerReturn: '4500004', ReturnsOrderReason: '004', TotalNetAmount: 500 }
+        { CustomerReturn: '4500001', ReturnsOrderReason: '101', TotalNetAmount: 1000.105, TransactionCurrency: 'USD' },
+        { CustomerReturn: '4500002', ReturnsOrderReason: '101', TotalNetAmount: 2000, TransactionCurrency: 'INR' },
+        { CustomerReturn: '4500003', ReturnsOrderReason: '102', TotalNetAmount: 1500, TransactionCurrency: 'INR' },
+        { CustomerReturn: '4500004', ReturnsOrderReason: '004', TotalNetAmount: null, TransactionCurrency: 'INR' },
+        { CustomerReturn: '4500005', ReturnsOrderReason: '004', TotalNetAmount: 7, TransactionCurrency: '' }
       ];
-      customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: mockReturns, count: 4 });
+      customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: mockReturns, count: 5 });
 
       const req = { error: jest.fn() };
       const res = await handlers['getReturnMetrics'](req);
 
-      expect(customerReturnAdapter.getCustomerReturns).toHaveBeenCalledWith({ select: 'TotalNetAmount,ReturnsOrderReason' });
-      expect(res.totalReturns).toBe(4);
-      expect(res.totalNetValue).toBe(5000);
+      expect(customerReturnAdapter.getCustomerReturns).toHaveBeenCalledWith({ select: 'TotalNetAmount,ReturnsOrderReason,TransactionCurrency' });
+      expect(res.totalReturns).toBe(5);
+      // One total per currency, never added across currencies; most returns first.
+      expect(res.netValueByCurrency).toEqual([
+        { currency: 'INR', amount: 3500, returns: 3 },
+        { currency: '', amount: 7, returns: 1 },
+        { currency: 'USD', amount: 1000.11, returns: 1 }
+      ]);
+      expect(res).not.toHaveProperty('totalNetValue');
       expect(res.poorQualityCount).toBe(2);
       expect(res.damagedTransitCount).toBe(1);
-      expect(res.otherReasonsCount).toBe(1);
+      expect(res.otherReasonsCount).toBe(2);
     });
   });
 

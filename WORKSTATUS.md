@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 6 (returns net value per currency, `2026-12-18 18:02 IST`) — PARTIAL:** `getReturnMetrics` returns `netValueByCurrency` (one total per currency) instead of one `totalNetValue` that added different currencies; the Customer Returns page shows one tile per currency (user's choice). Full Jest 422/422 PASS, UI5 lint + ESLint PASS, SAP-free E2E 10/10 PASS. Tiles not seen rendered with SAP data. Audit findings 7–10 open.
+
 - **Audit fix 5 (SD list reads pushed to SAP, `2026-12-18 17:56 IST`) — PARTIAL:** invoice and return lists send their filters and page to SAP instead of downloading every document; invoice metrics are 4 SAP counts; return metrics fetch 2 fields only. Full Jest 422/422 suites PASS, SAP-free E2E 10/10 PASS, lint PASS; READ-ONLY live SAP check gives the same figures as before. Not deployed. Audit findings 6–10 open.
 
 - **Audit fix 4 (SD `eq` filters exact, `2026-12-18 17:40 IST`) — PARTIAL:** `CustomerInvoices` `BillingDocument` and `CustomerReturns` `CustomerReturn` / `SoldToParty` / `ReferenceSDDocument` `eq` filters now match exactly (leading zeros ignored) instead of by substring. SD/common/integration tests 1055/1055 PASS, lint PASS. E2E not run. Audit findings 5–10 open.
@@ -461,6 +463,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 18:02 IST — Audit fix 6: returns "Total Net Value" added amounts in different currencies — PARTIAL (unit + lint verified; tiles not seen rendered with SAP data)
+
+- **CHANGE:**
+  - `srv/sd/customer-return/service.cds`: `getReturnMetrics` returns `netValueByCurrency : many { currency : String(5); amount : Decimal(15, 2); returns : Integer }` in place of `totalNetValue : Decimal(15, 2)` (EDMX: `Collection(...getReturnMetrics_netValueByCurrency)`, checked with `npx cds compile --to edmx`).
+  - `srv/sd/customer-return/handlers/customerReturn.handler.js`: sums `TotalNetAmount` per `TransactionCurrency` (now in the `$select`), rounds each to 2 decimals, sorts by number of returns (then currency code).
+  - UI (`app/fiori-app/webapp/modules/sd/customer-return/`): `CustomerReturnTableManager._loadMetrics` builds `/netValueByCurrency` (`header` = i18n `kpiNetValueCurrency` with the code, `valueFormatted`, `currency`); `CustomerReturns.view.xml` replaces the single `kpiTotalNetValue` tile with `HBox kpiNetValueTiles` holding one `GenericTile` per currency (`TileContent unit` = currency); `CustomerReturns.controller.js` default `netValueByCurrency: []`.
+  - i18n (`i18n.properties`, `i18n_en.properties`): `kpiTotalNetValue` / `kpiTotalNetValueSub` removed (no other use), `kpiNetValueCurrency=Net Value {0}`, `kpiNetValueCurrencySub=Return amount in this currency` added.
+- **REASON / CASE:** user request ("Fix 6 next"); display chosen by the user: one tile per currency. READ-ONLY evidence (fix 5 entry): the 186 returns in SAP use 2 currencies, so the old total was meaningless and showed no currency.
+- **FILES:** the 2 `srv/` files, 3 UI files, 2 i18n bundles above; `test/unit/sd/customerReturnHandler.test.js`, `test/unit/sd/customerReturnsController.test.js`; `WORKSTATUS.md`.
+- **TEST DECISION:** TEST UPDATED + ADDED — handler test: 3 currencies (incl. empty code and a null amount), per-currency totals, rounding, order, no `totalNetValue`. Controller tests: one formatted entry per currency (string amount from OData Decimal included); no list → no tile; bad amount / missing currency.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 422/422 suites, 5,135 passed, 13 skipped; `npm --prefix app/fiori-app run lint` (UI5 linter) → no findings; `npm run lint` → PASS; `git diff --check` → PASS; `npm run test:e2e:sap-free` → 10/10 PASS (no suite renders the returns KPI tiles with data). No SAP call made in this change. No route change, so `docs/e2e-coverage-matrix.md` unchanged; no doc described the old tile.
+- **NOT VERIFIED:** the tiles rendered in a browser with SAP data (signing in needs a real SAP password, which an agent may not enter).
+- **NEXT:** sign in on a test/dev server, open Customer Returns, check one "Net Value <currency>" tile per currency; then audit finding 7 (15 MB JSON parsed before auth on `uploadDrawing`).
 
 ### 2026-12-18 17:56 IST — Audit fix 5: SD invoice/return lists and metrics downloaded every SAP document — PARTIAL (verified READ-ONLY against SAP; not deployed, browser E2E against SAP not run)
 

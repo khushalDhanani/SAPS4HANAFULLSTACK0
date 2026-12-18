@@ -81,7 +81,7 @@ const MockCustomerReturnService = {
     ]),
     getMetrics: jest.fn().mockResolvedValue({
         totalReturns: 179,
-        totalNetValue: 54200.50,
+        netValueByCurrency: [{ currency: "INR", amount: "54200.5", returns: 150 }, { currency: "USD", amount: 1200, returns: 29 }],
         poorQualityCount: 68,
         damagedTransitCount: 31,
         otherReasonsCount: 80
@@ -286,16 +286,31 @@ describe("CustomerReturns Controller", () => {
             expect(mockRoute.attachPatternMatched).toHaveBeenCalledWith(controller._onRouteMatched, controller);
         });
 
-        test("onInit shows the server metrics in the KPI model, with the net value formatted", async () => {
+        test("onInit shows the server metrics in the KPI model, one formatted net value per currency", async () => {
             controller.onInit();
             await new Promise((resolve) => setImmediate(resolve));
 
             const viewModel = models["customerReturnsView"];
             expect(viewModel.getProperty("/totalReturns")).toBe(179);
-            expect(viewModel.getProperty("/totalNetValueFormatted")).toBe("54,200.50");
+            expect(viewModel.getProperty("/netValueByCurrency")).toEqual([
+                { header: "kpiNetValueCurrency INR", valueFormatted: "54,200.50", currency: "INR" },
+                { header: "kpiNetValueCurrency USD", valueFormatted: "1,200.00", currency: "USD" }
+            ]);
             expect(viewModel.getProperty("/poorQualityCount")).toBe(68);
             expect(viewModel.getProperty("/damagedTransitCount")).toBe(31);
             expect(viewModel.getProperty("/otherReasonsCount")).toBe(80);
+        });
+
+        test("no currency list gives no net value tile; a bad amount or missing currency still shows", async () => {
+            MockCustomerReturnService.getMetrics.mockResolvedValueOnce({ totalReturns: 0 });
+            controller.onInit();
+            await new Promise((resolve) => setImmediate(resolve));
+            expect(models["customerReturnsView"].getProperty("/netValueByCurrency")).toEqual([]);
+
+            MockCustomerReturnService.getMetrics.mockResolvedValueOnce({ netValueByCurrency: [{ amount: "x" }] });
+            await controller._loadMetrics();
+            expect(models["customerReturnsView"].getProperty("/netValueByCurrency"))
+                .toEqual([{ header: "kpiNetValueCurrency ", valueFormatted: "0.00", currency: "" }]);
         });
 
         test("onInit replaces the default return reasons with those from the service", async () => {
