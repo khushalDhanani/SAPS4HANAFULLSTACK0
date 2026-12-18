@@ -412,6 +412,32 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 15:50 IST — Readiness M-E: error-path tests for four weak files — PASS (tests only; no application code changed)
+
+- **CHANGED (tests only, all new files):**
+  - `test/unit/auth/authorization/authorizationServiceIdentity.test.js` (15 tests): `triggerSapSync` (actor, mode, back-off off, 409 when skipped, SoD refusal), `reconcilePrincipalIdentity` (400 on missing fields, normalized insert, update instead of duplicate, 409 on ambiguous mapping with nothing changed, audit rows, cache invalidation, SoD refusal), `revokePrincipalIdentity` (400, not found, REVOKED with reason and audit, SoD refusal). SoD guard and SAP sync mocked; in-memory database.
+  - `test/unit/pm/dmsDocumentAdapterErrors.test.js` (22 tests): no second create after a timeout/503/504/ECONNRESET, no generated number for a given number, retry error not reported as "not confirmed", rollback failure does not hide the SAP error, check-in/GOS/status input checks and rollbacks, 404 on detail errors.
+  - `test/unit/pm/maintenance-notification/adapterErrorPaths.test.js` (19 tests): missing or temporary notification number (rollback, no COMMIT), SAP error mapping (403 authorization, 502 abort, `ID/NUMBER` code), `getNotificationDetail` 400/404, notification-type check fails closed, status-change URL escaping, `listInstalledEquipment`, value-help cache, date/time parsing.
+  - `test/unit/integration/sapAuthorizationReaderEdges.test.js` (43 tests): org-value expansion, transient-error classification and retries, date parsing, paging stall guard, composite-role expansion with a cycle, AGR_AGRS failure passed on (fail closed), S_SERVICE hash resolution with `ok: false` on a failed batch, batched user reads with lock flags.
+  - `docs/audits/development-readiness-2026-12-18.md`: M-E row updated.
+- **TEST DECISION:** TEST ADDED (99 tests in 4 files; RFC/OData fakes, no SAP).
+- **VALIDATION:** each new file passes; full `npx jest --coverage` with the repo thresholds: exit 0, 367/367 suites, 4,739 passed, 13 skipped; global statements 92.05, branches 79.58 (was 78.5), functions 93.11, lines 93.88. Branch coverage: `srv/authorization-service.js` 51.16→79.06, `MaintenanceNotificationAdapter.js` 48.33→75.83, `SapAuthorizationReader.js` 64.22→76.5, `DmsDocumentAdapter.js` 64.73→84.05. `npm run lint` exit 0; `npm run scan:secrets` 0; `git diff --check` PASS; new files 152–207 lines (`repoHygiene` limit 500, included in the full run).
+- **FINDINGS, NOT CHANGED:** `DmsDocumentAdapter.checkInOriginalFile` (`:222`) and `setDocumentStatus` (`:354`) do not check the `BAPI_TRANSACTION_COMMIT` RETURN, unlike `createDocumentInfoRecord` (`:118-119`); a refused commit there reports success. The tests do not assert that behavior.
+- **NEXT:** owner reviews/commits; remaining low-branch files listed in the report's M-E row.
+
+### 2026-12-18 15:15 IST — Readiness report: remaining Medium findings re-checked — PASS (documentation only)
+
+- **CHANGED:** `docs/audits/development-readiness-2026-12-18.md` only.
+  - **M-A** (in-memory sessions, `srv/auth/sapSessionStore.js:90`): still valid, unchanged.
+  - **M-B narrowed:** leak fix `80361ddd` is an ancestor of `62121d15`, the commit the server runs since 2026-12-17; whether the server sets `S4_RFC_POOL_ENABLED=true` is UNKNOWN (server `.env` not read).
+  - **M-E, M-F:** measured today (coverage run 12:23, `wc -l`); unchanged.
+  - **M-G narrowed:** per-role scope F4 is implemented and tested (`test/unit/auth/authorization/perRoleScope.test.js`, 2026-12-09); only BTP-path assignment evidence remains (BTP frozen).
+  - **M-H closed (stale):** `sapserver` PostgreSQL 18 cutover completed 2026-12-17 (entry 13:25, 22 tables verified); restore drill passed.
+  - Roadmap Phase 2/3 lines updated.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation only.
+- **VALIDATION:** `git merge-base --is-ancestor 80361ddd 62121d15` true; `git diff --check` PASS.
+- **NEXT:** owner checks `S4_RFC_POOL_ENABLED` on the server (M-B); remaining code work: M-E (branch coverage of weak files), M-F (split large files), optional allowlist cleanup (M-C).
+
 ### 2026-12-18 15:00 IST — Readiness report: M-D closed (stale), M-C downgraded — PASS (documentation only)
 
 - **CHANGED:** `docs/audits/development-readiness-2026-12-18.md` only.
