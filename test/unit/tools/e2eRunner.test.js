@@ -44,7 +44,7 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('uses Node 24 actions while retaining Node 22 application tests and a pinned runner', () => {
-        const allowedActions = ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6'];
+        const allowedActions = ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6', 'actions/download-artifact@v8'];
         for (const configured of Object.values(ci.jobs)) {
             expect(configured['runs-on']).not.toContain('ubuntu-latest');
             for (const step of configured.steps) {
@@ -57,8 +57,10 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(ci.on.workflow_dispatch.inputs.e2e_runner.default).toBe('ubuntu-24.04');
     });
 
-    it('runs on every push and PR, without SAP environment or secrets', () => {
+    it('runs on every PR and on pushes to main and development, without SAP environment or secrets', () => {
         expect(Object.keys(ci.on)).toEqual(expect.arrayContaining(['push', 'pull_request']));
+        // A push to a feature branch would test the same commit as its pull_request run a second time.
+        expect(ci.on.push.branches).toEqual(['main', 'development']);
         expect(job.if).toBeUndefined();
         expect(job.environment).toBeUndefined();
         expect(JSON.stringify(job)).not.toMatch(/secrets\.|S4_|ALLOW_LIVE_SAP/);
@@ -66,11 +68,42 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        const gates = ['ci', 'docker-image', 'browser-e2e-sap-free'];
-        for (const gate of gates) expect(ci.jobs[gate].needs).toBeUndefined();
-        expect(ci.jobs['deploy-sapserver'].needs).toEqual(gates);
+        for (const gate of ['jest-shard', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']) expect(ci.jobs[gate].needs).toBeUndefined();
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']);
+        const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
-        expect(ci.jobs.ci.steps.map((s) => s.run)).toContain('npm run test:performance');
+        expect(shard.steps.map((s) => s.run)).toContain('npm run test:performance');
+        // Label PDF tests require jspdf from app/fiori-app/node_modules; dropping this install turned CI red (fbcaba38).
+        expect(shard.steps.map((s) => s.run)).toContain('cd app/fiori-app\nnpm ci\n');
+    });
+
+    it('shards Jest and checks the thresholds on the merged coverage under the required check name', () => {
+        const shard = ci.jobs['jest-shard'];
+        const shards = shard.strategy.matrix.shard;
+        expect(shard.strategy['fail-fast']).toBe(false);
+        const run = shard.steps.map((s) => s.run || '').find((r) => r.includes('test:coverage'));
+        expect(run).toContain('--shard=${{ matrix.shard }}/' + shards.length);
+        expect(shards).toEqual(Array.from({ length: shards.length }, (_, i) => i + 1));
+        const merge = ci.jobs.ci;
+        // The branch ruleset requires this name; a skipped job would count as passed, so it must run and fail itself.
+        expect(merge.name).toBe('Build, Test & Validate');
+        expect(merge.needs).toBe('jest-shard');
+        expect(merge.if).toBe('${{ !cancelled() }}');
+        expect(merge.steps[0]).toMatchObject({ if: "needs.jest-shard.result != 'success'" });
+        expect(merge.steps[0].run).toContain('exit 1');
+        const check = merge.steps.map((s) => s.run || '').find((r) => r.includes('tools/ci/check-coverage.js'));
+        expect(check).toContain(`[ "$#" -eq ${shards.length} ]`);
+    });
+
+    it('bounds every job with a timeout', () => {
+        for (const [name, configured] of Object.entries(ci.jobs)) expect([name, configured['timeout-minutes'] > 0]).toEqual([name, true]);
+    });
+
+    it('splits the role matrix into shards that together cover every UI user once, with the API checks once', () => {
+        const { SHARDS, UI_USERS } = require('../../e2e/negative/verifyRoleMatrix.e2e');
+        expect(SHARDS.flatMap((s) => s.uiUsers)).toEqual(UI_USERS);
+        expect(SHARDS.filter((s) => s.api)).toHaveLength(1);
+        expect(new Set(SHARDS.map((s) => s.name)).size).toBe(SHARDS.length);
     });
 });
 

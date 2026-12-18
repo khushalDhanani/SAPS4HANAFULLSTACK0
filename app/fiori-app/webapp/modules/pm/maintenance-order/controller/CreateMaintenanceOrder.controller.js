@@ -108,9 +108,6 @@ sap.ui.define([
             if (typeof AuthService.can === "function") {
                 return Boolean(AuthService.can("pmCreateOrder"));
             }
-            if (typeof AuthService.hasAnyRole === "function") {
-                return Boolean(AuthService.hasAnyRole(["Admin", "MaintenanceUser"]));
-            }
             return false;
         },
 

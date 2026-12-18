@@ -8,6 +8,7 @@ blog post (community.sap.com, June 2026).
 
 - `AGENTS.md` is the canonical project policy. `WORKSTATUS.md` remains the source of truth for change history and validation.
 - IDE-specific instruction files are thin entry points that point back to `AGENTS.md` and this catalog. Do not duplicate project policy in them.
+- Personal agent tools (for example output-compression proxies, response-style plugins, status lines) are configured in each developer's own user-level agent settings, not in this repository. Do not add their rules, hooks, or instruction files here; `AGENTS.md` stays the only project policy.
 - Each skill is authored once at `skills/<name>/SKILL.md`. Agent skill discovery uses symlinks to these canonical directories; never copy skills into IDE configuration folders.
 - Current repository entry points:
 

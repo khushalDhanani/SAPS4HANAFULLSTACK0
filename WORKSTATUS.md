@@ -17,6 +17,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Jest sharding in CI (`2026-12-18 12:44 IST`) — PARTIAL (local PASS; GitHub run pending push, uncommitted):** `ci` replaced by a 3-shard `jest-shard` matrix plus a merge job that keeps the ruleset-required name `Build, Test & Validate`, runs unless cancelled, fails itself if any shard did not pass, merges coverage and checks `jest.config.js` thresholds with the new `tools/ci/check-coverage.js`. Locally the merged 3-shard coverage equals the single run exactly (201 files, 0 per-file differences). GitHub timings not measured yet.
+- **Jest `coverageProvider: 'v8'` measurement (`2026-12-18 12:38 IST`) — REJECTED (measured, no code change):** v8 is about 3× slower than the current Babel provider on this repo (local wall clock 198.9 s vs 66.6 s and 65.0 s), with every coverage figure 0–6.4 points higher. Phase 4 dropped; `jest.config.js` unchanged.
+- **CI red-fix and speed-up (`2026-12-18 12:23 IST`, committed `9521e278`, PR #32) — PASS on GitHub (pull_request run `50243790046`: all gates green, 3m 37s wall clock; `main` deploy path not run):** Restored the Fiori `npm ci` in the `ci` job (its removal in `fbcaba38` made 7 label-PDF suites fail with `Cannot find module .../app/fiori-app/node_modules/jspdf` on GitHub runs `50241988828`/`50241996405`), limited `push` runs to `main`/`development` (each feature-branch commit was tested twice, by push and pull_request), split `verifyRoleMatrix` (170 s alone on CI) into 3 parallel shards, quieted Jest (`--verbose=false`) and gave every job a `timeout-minutes`. Docs-only skip deliberately not done (see Changes Log). Local: SAP-free E2E `10/10` in 60 s (role-matrix shards 42/43/40 s, all 29 cases), Jest coverage `359/359` suites, thresholds PASS.
+- **CI pipeline parallelization (`2026-12-18 12:12 IST`) — PASS locally (GitHub run pending push):** Split `ui5-and-mta` (UI5 `npm ci`/`lint`/`build` + `validate:mta`/`build:mta`) out of `ci` into a parallel gate job, added branch/PR `concurrency` cancellation (preserving `main`), and updated `deploy-sapserver.needs` and `test/unit/tools/e2eRunner.test.js`. Validation: `e2eRunner.test.js` + `dockerConfig.test.js` + `repoHygiene.test.js` (`3/3` suites, `44/44` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
+- **SAP-free browser E2E (`2026-12-18 12:03 IST`) — PASS (`8/8` suites):** `npm run test:e2e:sap-free` → `Total: 8 | Passed: 8 | Failed: 0` (`Negative UI paths`, `Administration menu`, `Roles & Rights admin UI`, `Purchase Orders Ask AI panel`, `Write authorization`, `Role matrix per module role, API and UI`, `Quarantine labels (mocked)`, `MIB labels (mocked)`).
+- **M2 & M4 operator CLIs (`2026-12-18 12:02 IST`) — PASS:** Added `tools/compare-rbac-roles.js` (`--include-matches`, `--fail-on-diff`, backed by `srv/authorization/roleComparison.js`) and `tools/reconcile-tx-attempts.js` (read-only list of `UNCERTAIN`/`PENDING` `TransactionAttempt` rows by default, plus `--resolve` / `--status` / `--doc` manual resolution), with unit tests in `test/unit/tools/operatorClis.test.js`. Validation: `operatorClis.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, `npm run scan:secrets` (`1391` files, `0` secrets), and `git diff --check` PASS.
+- **EGM H8 / N6 closed (`2026-12-18 11:53 IST`) — PASS:** Owner confirmed physical 100% print of the ZQUAR 4×6 PDF on `203 dpi` label stock scans cleanly with a real barcode scanner (completing `H8` and `N6` alongside the `143,174`-row `LTAP-NLENR` `10`-char check). Marked `H8` `fixed` (`High`: `2` open / `6` closed) and `N6` `closed` (`Unproven`: `2` open / `4` closed) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` and updated `docs/label/zquar-4x6-same-label.md`.
+- **`dockerConfig.test.js` worker-order flakiness fix (`2026-12-18 11:45 IST`) — PASS:** Fixed `test/unit/tools/dockerConfig.test.js` (`docker stop lets running requests finish`) failing with `NaN` when Jest scheduled `test/unit/admin/sapLogsHttpLive.test.js` (`process.env.CDS_CONFIG`) in the same worker; deleted `CDS_CONFIG` from the spawned child env and asserted `run.status === 0`. Validation: `npx jest --runInBand test/unit/admin/sapLogsHttpLive.test.js test/unit/tools/dockerConfig.test.js` (`2/2` suites, `31` passed, `6` skipped), `npm run lint`, and `git diff --check` PASS.
+- **M4 RBAC directory vs database comparison report (`2026-12-18 11:42 IST`) — PASS locally:** Added read-only `srv/authorization/roleComparison.js` (`compareDirectoryVsDatabaseRoles`, `parseCapabilitiesSummary`) comparing `SapUserDirectory.capabilitiesSummary` against active `UserRole` assignments per principal (highlighting missing grants, `MANUAL` additions, and `LOCKED`/`DELETED` principals without exposing PII), with unit tests in `test/unit/auth/authorization/roleComparison.test.js`. Validation: `2/2` suites (`5/5` tests), `npm run lint`, and `git diff --check` PASS.
+- **M7 launcher extraction & UI5 role-fallback cleanup (`2026-12-18 11:38 IST`) — PASS:** Extracted the inline `node -e` `start` launcher from `package.json` into `tools/start.js` (`"start": "node tools/start.js"`, preserving macOS SIP `DYLD_LIBRARY_PATH` / CA cert handling), updated `test/unit/tools/startScript.test.js`, and removed the hard-coded `["Admin", "MaintenanceUser"]` fallback in `CreateMaintenanceOrder.controller.js` (`_canCreateOrder` now relies solely on `AuthService.can("pmCreateOrder")`). Validation: `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`, and `17/17` Jest suites (`183/183` tests) PASS.
+- **M2 `TransactionAttempt` reconciler scheduler & env config (`2026-12-18 11:34 IST`) — PASS locally (unit, PostgreSQL, lint, secret scan, repoHygiene PASS; flow verifiers off by default):** Wired `startReconcilerJob` / `stopReconcilerJob` (`TX_RECONCILER_ENABLED=false` default, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard) into `server.js` startup and `cds.on('shutdown')`, documented `IDEMPOTENCY_KEY_MODE` and `TX_RECONCILER_*` in `.env.example` and `.env.docker.example`, and added scheduler unit tests in `test/unit/common/transactionReconciler.test.js`. Validation: `5/5` suites (`75/75` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
+- **M2 `IDEMPOTENCY_KEY_MODE` + `TransactionAttempt` reconciler (`2026-12-18 11:30 IST`) — PASS locally (unit, PostgreSQL, lint, repoHygiene PASS; scheduler wiring & live SAP verifiers pending):** Added `getIdempotencyKeyMode` / `resolveIdempotencyKey` (`IDEMPOTENCY_KEY_MODE` = `warn` default | `optional` | `enforce`), `listUnresolved`, and `resolveAttempt` (`RECONCILED_FOUND` / `RECONCILED_NOT_FOUND` / `CONFIRMED` / `REJECTED`) in `srv/common/transactionAttempt.js`, updated `purchaseOrder.handler.js` to share `resolveIdempotencyKey`, and created `srv/common/transactionReconciler.js` (`reconcileAttempt`, `reconcilePendingAndUncertain`). Validation: `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
+- **EGM N2 SAP warehouse role table-access check (`2026-12-18 11:25 IST`) — CHECKED (GAP CONFIRMED; SAP Basis action needed):** READ-ONLY `RFC_READ_TABLE` on `TDDAT` + `AGR_1251` confirmed `68` of `71` SAP roles holding `L_LGNUM` lack `S_TABU_DIS`/`S_TABU_NAM` for some or all `12` label tables (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`). Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the exact `S_TABU_NAM` (`ACTVT=03`) grant needed from SAP Basis.
+- **EGM N3 SAP characteristic numbers (`ATINN`) check (`2026-12-18 11:22 IST`) — PASS (closed on connected SAP system; re-verify if separate prod client):** READ-ONLY `RFC_READ_TABLE` on `CABN`/`CABNT` via `saps4hana-backend` confirmed all 4 constants in `QuarantineLabelUtils.js:24`: `0000000818` (`ZBATCH_MANUFACTURER`), `0000000828` (`ZBATCH_MANUFACTURER2`), `0000000820` (`ZBATCH_RETEST_DATE`), and `9999999400` (`LOBM_VFDAT`). Updated `N3` (`closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`3 open / 3 closed`).
+- **EGM H8 / N6 SAP `LTAP-NLENR` length check (`2026-12-18 11:20 IST`) — PARTIAL (length check PASS; physical print & scan pending):** READ-ONLY `RFC_READ_TABLE` on `LTAP` (`NLENR <> ''`, `143,174` rows) confirmed `100%` of storage units (`143,174/143,174`) are `10` characters after `withoutLeadingZeros` (`maxLen: 10`, `over10: 0`). No `ZquarLabelLayout.js` width change is needed; updated `docs/label/zquar-4x6-same-label.md` and `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Physical 100% print (`203 dpi`) + barcode scanner test remains open.
+- **EGM H5 backup policy, `healthcheck.sh` alert & PostgreSQL restore drill (`2026-12-18 11:15 IST`) — PARTIAL (`N5` IT off-server copy confirmation pending):** Recorded owner (`Repository Owner + IT / Server Admin`), recovery targets (**RPO 24h / RTO 2h**), daily IT off-server copy of `/opt/sap/backups/*.age`, and cron `MAILTO` alerting in `docs/decisions/ADR-0002-application-data-classes.md` and `docs/deployment/docker.md`; added 26h backup-age check (`db-*.dump.age`, `-mmin -1560`) to `healthcheck.sh` and unit test in `test/unit/tools/dockerConfig.test.js`; verified **PostgreSQL 18 restore drill PASS** on Mac from `sapserver:/opt/sap/backups/db-2026-12-18-0200.dump.age` (`pg_restore --exit-on-error` → `369` `saps4hana_authorization_userrole` rows) and `config-2026-12-18-0200.tgz.age` (`.env`, `certs/`, `docker-compose.yml`, `docker/proxy/Caddyfile`); updated `H5` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`open` pending IT `N5`). Validation: `bash -n healthcheck.sh`, `npm run lint`, `npm run scan:secrets`, `git diff --check`, and `dockerConfig.test.js` + `repoHygiene.test.js` + `scanSecrets.test.js` (`3/3` suites, `57/57` tests) PASS.
 - **Faster CI pipeline (`2026-12-17 18:03 IST`) — PASS on GitHub (branch and PR runs; `main` with deploy not yet run), committed as `03b53e84`:** PR run 13m 27s → 4m 06s, push run 11m 30s → 5m 08s, all three gates green. Jest runs on 4 workers, the gates start together, the duplicate a11y and monitoring steps are gone, and the filename case fix passes on Linux. Deploy still waits for all three gates.
 - **One database query at a time per connection (`2026-12-17 17:38 IST`) — PASS locally, uncommitted:** `srv/common/PostgresService.js` queues parallel queries itself, which ends the `pg` `client.query()` deprecation traced earlier today. Unit `312/312`, integration `38/38`, PostgreSQL `4/4`, SAP-free E2E `8/8` suites; no `pg` warning in their logs. `pg@9` itself is not tested.
 - **PostgreSQL suite (`2026-12-17 17:27 IST`) — PASS:** `npx jest test/postgres --runInBand` → `3/3` suites, `24/24` tests, on a throwaway PostgreSQL 18 container. No real database was used.
@@ -274,7 +290,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **EGM H8 / N6 (`2026-12-17 16:35 IST`):** `docs/label/zquar-4x6-same-label.md` now matches `ZquarLabelLayout.js`. Remaining to close `H8` + `N6`: run a READ-ONLY SAP check for `LTAP-NLENR` storage-unit lengths (>10 chars?), decide whether `vertical` barcode width needs widening, and perform a physical 100% print + barcode scanner test.
+- **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
+- **M2 next (`2026-12-18 11:30 IST`):** Wire flow-specific READ-ONLY SAP verifiers and leader-leased scheduling into `srv/common/transactionReconciler.js`, and switch `IDEMPOTENCY_KEY_MODE=enforce` (`400`) after one warn-only release confirms no client sends requests without `Idempotency-Key`.
+- **EGM N2 (`2026-12-18 11:25 IST`):** Hand off to SAP Basis to grant `S_TABU_NAM` (`ACTVT=03`) on `MSEG`, `MKPF`, `MATDOC`, `LTAP`, `LTAK`, `MAKT`, `LFA1`, `MCH1`, `QALS`, `INOB`, `AUSP`, `AFPO` (or `S_TABU_DIS` classes `MA`, `LA`, `FA`, `QA`, `CA`, `&NC&`) to the warehouse label roles (`ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, etc.), then re-verify `N2`.
+- **EGM H5 / N5 (`2026-12-18 11:15 IST`):** Policy, `healthcheck.sh` >26h alert, and the PostgreSQL 18 restore drill (`369` `userrole` rows + config archive) are all verified. Remaining to close `H5` + `N5`: confirm with IT that `/opt/sap/backups/*.age` is copied off-server daily, ensure `healthcheck.sh` runs in `cis`'s crontab with `MAILTO`, and delete the old unencrypted `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
+- **EGM H8 / N6 (`2026-12-18 11:53 IST`):** **CLOSED** — `LTAP-NLENR` (`10` chars max across `143,174` rows) and physical 100% print + barcode scanner test both confirmed.
 - **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) ; confirm CI is green; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
 - **EGM H4 (`2026-12-17 10:15 IST`):** Hand off updated [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis to trace (`STAUTHTRACE`/`SU53`) in a non-production client, switch `S4_USERNAME` to System user (`B`), assign the least-privilege role, and remove `SAP_ALL`; then re-run READ-ONLY `BAPI_USER_GET_DETAIL` to close `H4`.
 - **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9`, `N1` are closed/fixed. Remaining Step 2 items require external/owner input: `H4` (SAP Basis removes `SAP_ALL`), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill; `age` + `backup-recipients.txt` now set up on `sapserver`), `N4` (`sapserver` updated to `62121d15` on `2026-12-17`, tracker row still open). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
@@ -391,6 +411,181 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 13:12 IST — Jest sharding (phase 5) verified on GitHub — PASS
+
+- **CHANGE:** none; validation of `0ddd47f4` (entry 12:44 IST) on PR #32.
+- **VALIDATION (GitHub run `50246649582`, pull_request, `success`):** wall clock 199 s (previous green run `50243790046`: 217 s). `Jest shard 1/3` 135 s, `2/3` 125 s, `3/3` 120 s, all success. `Build, Test & Validate` is the merge job: it started 07:18:04Z after the last shard ended (07:18:01Z) and passed in 32 s, so the required check reports from it. `download-artifact@v8` ran on the runner without error. `UI5 Lint/Build & MTA Archive` 56 s, image build and smoke test 52 s, `Browser E2E, SAP-free suites` 193 s. Separately controlled jobs and the deploy job were skipped (not `main`).
+- **RESOLVES:** the NOT VERIFIED items of the 12:44 IST entry (GitHub job times, required check from the merge job, `download-artifact@v8` on the runner).
+- **LATEST HEAD:** run `50247594785` on `b136a31f` (PR head after the two documentation commits): `success`, wall clock 199 s; shards 127 s / 159 s / 119 s, `Build, Test & Validate` 18 s, `Browser E2E, SAP-free suites` 157 s, `UI5 Lint/Build & MTA Archive` 66 s, image build and smoke test 40 s. Run `50247208169` on `ed59a1d1` was cancelled by the workflow's concurrency group when `b136a31f` was pushed (expected).
+- **NEXT:** the slowest jobs are now `Jest shard 2/3` and `Browser E2E, SAP-free suites` (157–193 s across the two runs).
+
+### 2026-12-18 13:05 IST — `AGENTS.md`: database and production-data safety section — PASS
+
+- **REQUEST / REASON:** Owner supplied a rule set and approved adding only its gaps to `AGENTS.md`: controlled schema changes, no data drop/delete/recreate without approval, backup and rollback before risky changes, and evidence from unfiltered output. The other rules were already covered and were not duplicated.
+- **CHANGE:** `AGENTS.md`: new section "Database and production-data safety" before "SAP S/4HANA integration discipline". It names the repository's real mechanism instead of assumed migration files: the CDS model plus `db/postgres/indexes.sql`, applied at start by `srv/common/databaseDeploy.js` (CAP applies only the difference and stops on data loss), and the existing runbook warning that `cds deploy` drops and recreates the tables (`docs/runbooks/rollback-and-reconciliation.md:7`). Documentation only.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js`, `test/unit/tools/e2eCoverageMatrix.test.js` (both read `AGENTS.md`).
+- **VALIDATION (local):** `git diff --check` PASS; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `repoHygiene.test.js` `3/3` PASS; `e2eCoverageMatrix.test.js` `8/8` PASS. `app/` not touched, so the UI5 lint was not run.
+- **NOT VERIFIED:** none for this documentation change.
+- **NEXT:** commit when the owner asks.
+### 2026-12-18 12:48 IST — `skills/README.md`: personal agent tools stay out of the repository — PASS
+
+- **REQUEST / REASON:** Owner asked to record that personal agent tools (output-compression proxy, response-style plugins, status line) belong in user-level settings, so their rules are not copied into repository instruction files next to `AGENTS.md`.
+- **CHANGE:** `skills/README.md` (section "Shared instructions and IDE support"): one bullet added. Documentation only; no code, configuration, or skill changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js`.
+- **VALIDATION (local):** `git diff --check` PASS; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets (1393 tracked files); `npx jest test/unit/tools/repoHygiene.test.js` `1/1` suites, `3/3` tests PASS. `app/` not touched, so the UI5 lint was not run.
+- **NOT VERIFIED:** none for this documentation change.
+- **NEXT:** commit when the owner asks.
+
+### 2026-12-18 12:44 IST — Jest sharding with merged coverage check (phase 5) — PARTIAL (local PASS, GitHub run pending)
+
+- **REQUEST / REASON:** Owner approved building phase 5 after v8 was rejected. GitHub run `50243790046`: `Build, Test & Validate` (213 s) was the slowest job; per-file timings simulated with Jest 30.5.2's hash split gave 41/34/54 s of test time for 3 shards.
+- **CHANGES:**
+  - `.github/workflows/ci.yml`: new `jest-shard` matrix (`shard: [1, 2, 3]`, `fail-fast: false`, 30 min) running `test:coverage --shard=N/3 --coverageReporters=json "--coverageThreshold={}"`; secret scan, dependency audit and ESLint on shard 1; performance and smoke tests on shard 2; each shard uploads `jest-shard-N` (`coverage/coverage-final.json`, `test-results/`). `ci` job (name `Build, Test & Validate`, `needs: jest-shard`, `if: !cancelled()`, 15 min) first fails if `needs.jest-shard.result != 'success'` (a skipped required check would count as passed), downloads with `actions/download-artifact@v8` (checked: `using: node24`; v8 fails on digest mismatch by default), requires exactly 3 coverage files, runs `tools/ci/check-coverage.js`, publishes `test-results` as before. `deploy-sapserver.needs` unchanged.
+  - `tools/ci/check-coverage.js` (new): merges shard `coverage-final.json` with `istanbul-lib-coverage` 3.2.2 (already installed via `jest` → `@jest/reporters`; no new dependency), applies Jest 30's `_checkThreshold` path rules (path keys take files under the prefix, trailing-slash rule, those files leave `global`, a key matching no file fails, negative = uncovered-count limit), refuses glob keys, writes text-summary/json-summary/lcov.
+  - `test/unit/tools/checkCoverage.test.js` (`TEST ADDED`): merge across shards, empty input, path groups leaving global, `./srv/auth/` vs `./srv/authorization` prefixes, missing key, glob refusal, uncovered-count limit.
+  - `test/unit/tools/e2eRunner.test.js` (`TEST UPDATED`): `jest-shard` is a parallel gate holding the performance step and the Fiori install; shard list matches `--shard=…/N`; merge job keeps the required name, `needs`, `!cancelled()`, the fail-unless-success first step and the file-count check; `download-artifact@v8` allowed.
+- **VALIDATION (local):** 3 shards one after another: `120` + `120` + `120` suites (360 unique = 359 + new test), all PASS, 23.5 s / 20.1 s / 31.0 s. `node tools/ci/check-coverage.js` on the 3 shards → thresholds PASS; merged `coverage-summary.json` vs the single Babel run: 201 = 201 files, 0 per-file total/covered differences, totals 91.4 / 78.5 / 92.64 / 93.26 identical. Negative: 2 of 3 shards → 15 threshold errors, exit 1. `npx jest test/unit/tools` `32/32` suites, `324/324` tests; `npm run lint`, `npm run scan:secrets` (0 secrets), `git diff --check` PASS.
+- **NOT VERIFIED:** GitHub job times; that the required check `Build, Test & Validate` reports from the merge job; `download-artifact@v8` behaviour on the runner.
+- **BLOCKERS / NEXT:** commit, push, read the PR #32 run.
+- **CORRECTION:** the entry headed `2026-12-18 12:35 IST` (GitHub verification of `9521e278`) was written at 12:29 IST (commit `cf76392d`); its text is unchanged.
+
+### 2026-12-18 12:38 IST — Jest `coverageProvider: 'v8'` measured against Babel — REJECTED
+
+- **REQUEST / REASON:** Owner asked to measure phase 4 of the CI plan (v8 coverage) before any change.
+- **CHANGE:** none; measurement only. `jest.config.js` unchanged.
+- **VALIDATION (local, same code, same flags `npm run test:coverage -- --ci --verbose=false`, runs one at a time):** Babel: `359/359` suites, 66.6 s wall clock (re-run 65.0 s). `--coverageProvider=v8`: `359/359` suites, `4604` passed, `13` skipped, thresholds PASS, **198.9 s** wall clock. Coverage per threshold key, Babel → v8: `global` statements 90.85 → 95.13, branches 81.57 → 84.67, functions 86.54 → 90.02, lines 92.15 → 95.13; `srv/integration/s4hana/` +1.26 to +3.76; `srv/auth/` +1.35 to +6.43; `srv/authorization` +1.19 to +4.75; `productionGuard.js` 0 to +1.89. v8 counts more code as covered, so the floors would not be comparable either.
+- **DECISION / NEXT:** Do not adopt v8. Not measured on a GitHub runner (local Mac only). Remaining option for the `ci` job: phase 5 (Jest sharding).
+
+### 2026-12-18 12:35 IST — CI red-fix and speed-up verified on GitHub — PASS
+
+- **CHANGE:** none; validation of `9521e278` (entry 12:23 IST) on PR #32.
+- **VALIDATION (GitHub run `50243790046`, pull_request, `success`):** only one run started for the commit (no push duplicate). Wall clock 217 s (previous green PR run `50241429224`: 255 s; previous push run `50240596280`: 359 s). `Build, Test & Validate` 213 s, green again (Jest `359/359` suites, `4603` passed, `14` skipped, coverage thresholds PASS, Jest step 158 s; performance 8 s; smoke 11 s). `Browser E2E, SAP-free suites` 153 s (was 199–235 s; E2E step 112 s, `Total: 10 | Passed: 10 | Failed: 0`). `UI5 Lint/Build & MTA Archive` 100 s, docker image 38 s. Deploy job skipped (not `main`).
+- **BLOCKERS / NEXT:** `ci` is now the critical path. PR #32 is behind `development`. Deploy-on-`main` not exercised by this change.
+
+### 2026-12-18 12:23 IST — CI red-fix and speed-up (phases 0–3, 6) — PARTIAL (local PASS, GitHub run pending)
+
+- **REQUEST / REASON:** Owner asked to optimize slow CI/CD; approved phases 0–3 and 6 of the root-cause plan. Evidence from GitHub runs `50240596280`, `50241988828`, `50241996405`: the wall clock is set by `ci` (Jest step 141–231 s) and `browser-e2e-sap-free` (165–198 s, bounded by `verifyRoleMatrix` at 170 s); every feature-branch commit ran twice (push + pull_request); the last two runs were red.
+- **CHANGES:**
+  - `.github/workflows/ci.yml`: re-added `cd app/fiori-app && npm ci` to `ci` (root cause of the red runs: `test/unit/wm/zquarLabelHelper.js:25` and 3 other test files require `app/fiori-app/node_modules/jspdf`); `push` only on `main`/`development` (pull_request still covers every PR; ruleset `MainBranch` requires `Build, Test & Validate` and `Browser E2E, SAP-free suites (PR gate)` on PRs to `main`/`development`); `--verbose=false` on the coverage step; `timeout-minutes` on `ci` (30), `ui5-and-mta` (20), `sap-nonprod-validation` (20).
+  - `test/e2e/negative/verifyRoleMatrix.e2e.js`: new options `api` (default on) and `uiUsers`; exports `SHARDS` (3 slices of 4 UI users; API checks only in shard 1) and `UI_USERS`. No assertion changed.
+  - `test/e2e/runAllE2E.js`: registers the 3 role-matrix shards in place of the single suite (same file, `sapFree: true`).
+  - `test/unit/tools/e2eRunner.test.js` (`TEST UPDATED`): push branches are exactly `main`/`development`; `ci` installs the Fiori dependencies; every job has a timeout; the shards cover every UI user once and the API checks once.
+  - `docs/e2e-coverage-matrix.md`: PR-gate paragraph corrected (triggers, `ubuntu-24.04`, full sap-free suite list incl. role-matrix shards).
+- **NOT DONE (phase 6 docs-only skip):** `paths-ignore` would leave the two ruleset-required checks unreported on docs-only PRs (merge blocked), and docs are test inputs (`e2eCoverageMatrix.test.js`, `repoHygiene.test.js`, `skillLinks.test.js`), so skipping Jest on docs-only commits would drop real checks. Not implemented.
+- **VALIDATION:** `npx jest test/unit/tools/e2eRunner.test.js test/unit/tools/repoHygiene.test.js test/unit/tools/e2eCoverageMatrix.test.js` → `3/3` suites, `24/24` tests PASS. `npm run test:e2e:sap-free` → `Total: 10 | Passed: 10 | Failed: 0`, 60 s wall clock locally (role-matrix shards 42 s / 43 s / 40 s; 14 API-user + 3 other API + 12 UI-user cases = same 29 cases as before). `npm run test:coverage -- --ci --verbose=false --json` → `359/359` suites, `4604` passed, `13` skipped, coverage thresholds PASS, 66 s locally. `npm run lint`, `npm run scan:secrets` (0 secrets), `git diff --check`, workflow YAML parse PASS. `app/` not touched (Fiori lint not needed).
+- **BLOCKERS / NEXT:** Not committed or pushed; GitHub timings and the green `ci` job are NOT VERIFIED until the next pull_request run.
+
+### 2026-12-18 12:12 IST — Optimize CI pipeline by parallelizing `ui5-and-mta` & adding concurrency cancellation — PASS locally
+
+- **REQUEST / REASON:** Owner reported `Build, Test & Validate` taking `5m 56s` on push and requested optimization (`/goal`).
+- **CHANGES:**
+  - `.github/workflows/ci.yml`: extracted UI5 (`npm ci`, `ui5lint`, `ui5 build`, `fiori-app-dist`) and MTA (`validate:mta`, `build:mta`) into a parallel `ui5-and-mta` job (`deploy-sapserver` still requires `[ci, ui5-and-mta, docker-image, browser-e2e-sap-free]`), and added workflow `concurrency` cancellation for non-`main` branches/PRs.
+  - `test/unit/tools/e2eRunner.test.js`: updated `gates` list to include `ui5-and-mta` (`TEST UPDATED`).
+- **VALIDATION:** `e2eRunner.test.js` + `dockerConfig.test.js` + `repoHygiene.test.js` (`3/3` suites, `44/44` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Push to GitHub to observe updated `ci` and total workflow wall-clock time.
+
+### 2026-12-18 12:03 IST — SAP-free Playwright E2E verification — PASS (`8/8`)
+
+- **REQUEST / REASON:** Full browser E2E verification after M2, M4, M7, and `dockerConfig.test.js` updates.
+- **VALIDATION:** `npm run test:e2e:sap-free` → `Total: 8 | Passed: 8 | Failed: 0` (slowest: `Role matrix` 110s, `Negative UI paths` 23s, `Roles & Rights admin UI` 16s, `Quarantine labels` 15s, `MIB labels` 15s). SAP-connected module screen suites and live SAP round-trips were not run.
+
+### 2026-12-18 12:02 IST — M2 & M4 operator CLIs (`tools/compare-rbac-roles.js`, `tools/reconcile-tx-attempts.js`) — PASS
+
+- **REQUEST / REASON:** Add operator CLIs for M4 RBAC directory-vs-database diffing and M2 `TransactionAttempt` inspection/manual resolution.
+- **CHANGES:**
+  - `tools/compare-rbac-roles.js`: read-only CLI wrapping `compareDirectoryVsDatabaseRoles` with `--include-matches` and `--fail-on-diff`.
+  - `tools/reconcile-tx-attempts.js`: read-only list of unresolved `TransactionAttempt` rows by default, plus `--resolve <KEY> --status <STATUS> [--doc <DOC>]`.
+  - `test/unit/tools/operatorClis.test.js`: unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `operatorClis.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, `npm run scan:secrets` (`1391` files, `0` secrets), and `git diff --check` PASS.
+
+### 2026-12-18 11:53 IST — Close EGM H8 / N6 after physical 203 dpi print & barcode scan confirmation — PASS
+
+- **REQUEST / REASON:** Owner confirmed physical 100% print on `203 dpi` label stock scanned cleanly with a real barcode scanner.
+- **CHANGES:** Marked `H8` `fixed` (`High`: `2` open / `6` closed) and `N6` `closed` (`Unproven`: `2` open / `4` closed) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`, and updated `docs/label/zquar-4x6-same-label.md` (`## Verification (H8 / N6 — closed 2026-12-18)`).
+- **VALIDATION:** `git diff --check` PASS.
+
+### 2026-12-18 11:45 IST — Fix `dockerConfig.test.js` `CDS_CONFIG` worker-order flakiness — PASS
+
+- **REQUEST / REASON:** User reported intermittent `dockerConfig.test.js:86` failure (`Expected: >= 30000, Received: NaN`) during `npm run test:unit`.
+- **ROOT CAUSE:** `test/unit/admin/sapLogsHttpLive.test.js:12` sets `process.env.CDS_CONFIG`, which leaked into the `spawnSync` child env in `dockerConfig.test.js:84` when both ran in the same Jest worker.
+- **CHANGES:** `test/unit/tools/dockerConfig.test.js`: delete `CDS_CONFIG` from `childEnv` before spawning the `cds.env.server.force_exit_timeout` probe and assert `run.status === 0` (`TEST UPDATED`).
+- **VALIDATION:** `npx jest --runInBand test/unit/admin/sapLogsHttpLive.test.js test/unit/tools/dockerConfig.test.js` (`2/2` suites, `31` passed, `6` skipped), `npm run lint`, and `git diff --check` PASS.
+
+### 2026-12-18 11:42 IST — M4 RBAC directory vs database comparison report — PASS
+
+- **REQUEST / REASON:** Implement M4 RBAC `hybrid` shadow comparison report (`SapUserDirectory` SAP-derived roles vs active `UserRole` database assignments).
+- **CHANGES:**
+  - `srv/authorization/roleComparison.js`: created `compareDirectoryVsDatabaseRoles` and `parseCapabilitiesSummary` (read-only diff across `SapUserDirectory` and `UserRole`, respecting `status = 'ACTIVE'` and `[validFrom, validTo]` windows, without exposing PII).
+  - `test/unit/auth/authorization/roleComparison.test.js`: added unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `roleComparison.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, and `git diff --check` PASS.
+
+### 2026-12-18 11:38 IST — M7 `tools/start.js` launcher extraction & UI5 role-fallback cleanup — PASS
+
+- **REQUEST / REASON:** Execute M7 cleanup items (`package.json` inline `start` script extraction + hard-coded UI role fallback removal).
+- **CHANGES:**
+  - `tools/start.js` & `package.json`: extracted inline `node -e` `start` launcher into `tools/start.js` (`"start": "node tools/start.js"`, preserving `NODE_EXTRA_CA_CERTS`, `DYLD_LIBRARY_PATH`/`LD_LIBRARY_PATH`, and `--watch`).
+  - `test/unit/tools/startScript.test.js`: updated assertions to verify `package.json` delegates to `tools/start.js` (`TEST UPDATED`).
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/controller/CreateMaintenanceOrder.controller.js`: removed hard-coded `AuthService.hasAnyRole(["Admin", "MaintenanceUser"])` fallback in `_canCreateOrder` so it relies solely on `AuthService.can("pmCreateOrder")` (`EXISTING TEST SUFFICIENT` — `test/unit/pm/`).
+- **VALIDATION:** `npm run lint`, `npm --prefix app/fiori-app run lint` (`ui5lint`), `npm run scan:secrets` (`1386` tracked files, `0` secrets), `git diff --check`, and `npx jest test/unit/tools/startScript.test.js test/unit/tools/repoHygiene.test.js test/unit/pm/` (`17/17` suites, `183/183` tests) PASS.
+
+### 2026-12-18 11:34 IST — M2 `TransactionAttempt` reconciler scheduler & env config — PARTIAL (flow verifiers off by default)
+
+- **REQUEST / REASON:** Wire `transactionReconciler.js` into `server.js` lifecycle and document M2 env flags.
+- **CHANGES:**
+  - `srv/common/transactionReconciler.js`: added `isReconcilerScheduled`, `startReconcilerJob`, `stopReconcilerJob` (`TX_RECONCILER_ENABLED=true`, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard, `inFlight` lock, `.unref()`).
+  - `server.js`: started reconciler on `cds.on('served')` and stopped it on `cds.on('shutdown')`.
+  - `.env.example` & `.env.docker.example`: documented `IDEMPOTENCY_KEY_MODE=warn`, `TX_RECONCILER_ENABLED=false`, `TX_RECONCILER_INTERVAL_SEC=300`.
+  - `test/unit/common/transactionReconciler.test.js`: added unit tests for `isReconcilerScheduled`, `startReconcilerJob`, and `stopReconcilerJob` (`TEST UPDATED`).
+- **VALIDATION:** `transactionAttempt.test.js` + `transactionReconciler.test.js` + `dockerConfig.test.js` + `scanSecrets.test.js` + `repoHygiene.test.js` (`5/5` suites, `75/75` tests), `npm run lint`, `npm run scan:secrets` (`1385` tracked files, `0` secrets), and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Register per-flow READ-ONLY SAP verifiers (once SAP Basis / `ARCHITECTURE.md` §6.1 exceptions are approved) before enabling `TX_RECONCILER_ENABLED=true`, and switch `IDEMPOTENCY_KEY_MODE=enforce` after a warn-only release.
+
+### 2026-12-18 11:30 IST — M2 `IDEMPOTENCY_KEY_MODE` & `TransactionAttempt` reconciler — PARTIAL (unit/PostgreSQL PASS; scheduler & live SAP verifiers pending)
+
+- **REQUEST / REASON:** Start roadmap M2 (`IDEMPOTENCY_KEY_MODE=warn` default + `PENDING`/`UNCERTAIN` reconciler).
+- **CHANGES:**
+  - `srv/common/transactionAttempt.js`: added `getIdempotencyKeyMode`, `resolveIdempotencyKey` (`warn` default | `optional` | `enforce`), `listUnresolved`, `resolveAttempt` (`RECONCILED_FOUND`, `RECONCILED_NOT_FOUND`, `CONFIRMED`, `REJECTED`), and included `RECONCILED_*` in `FINALIZED_STATUSES` for `purgeOlderThan`.
+  - `srv/mm/purchase-order/handlers/purchaseOrder.handler.js`: replaced inline `idempotency-key` validation/warn with `attempts.resolveIdempotencyKey`.
+  - `srv/common/transactionReconciler.js`: created `reconcileAttempt` and `reconcilePendingAndUncertain` (READ-ONLY flow verifier dispatch; skips rows without `documentNumber` or verifier; never auto-reposts).
+  - `test/unit/common/transactionAttempt.test.js` & `test/unit/common/transactionReconciler.test.js`: added unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Register per-flow READ-ONLY SAP verifiers and schedule `reconcilePendingAndUncertain` under the leader lease; switch `IDEMPOTENCY_KEY_MODE=enforce` after a warn-only release.
+
+### 2026-12-18 11:25 IST — EGM N2 READ-ONLY SAP warehouse role table-access check — CHECKED (Basis grant needed)
+
+- **REQUEST / REASON:** Follow-up on `N2` ("Can warehouse users read every table the labels need?") from `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable` on `TDDAT` (`FA`=`LFA1`, `MA`=`MAKT/MCH1/MKPF/MSEG`, `CA`=`AFPO/AUSP/INOB`, `QA`=`QALS`, `LA`=`LTAK/LTAP`, `MATDOC`=`&NC&`) and `AGR_1251` (`L_LGNUM` + `S_TABU_DIS`/`S_TABU_NAM`) via `saps4hana-backend` (`systemCredentials: true`). Result: `68/71` `L_LGNUM` roles are missing label-table read authorizations (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` `S_TABU_DIS`/`S_TABU_NAM` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`).
+- **CHANGES:** Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the verified gap and exact `S_TABU_NAM` grant needed. No code change required.
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** SAP Basis must add `S_TABU_NAM` (`ACTVT=03`) for the `12` label tables to warehouse label roles before `N2` can close.
+
+### 2026-12-18 11:22 IST — EGM N3 READ-ONLY SAP `CABN`/`CABNT` characteristic check — PASS (closed on connected SAP)
+
+- **REQUEST / REASON:** Follow-up on remaining open `Not proven` items (`N3`) from `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable` on `CABN` and `CABNT` via `saps4hana-backend` (`systemCredentials: true`) for `0000000818`, `0000000828`, `0000000820`, `9999999400`. All 4 match `QuarantineLabelUtils.js:24` (`ZBATCH_MANUFACTURER`, `ZBATCH_MANUFACTURER2`, `ZBATCH_RETEST_DATE`, `LOBM_VFDAT`).
+- **CHANGES:** Closed `N3` and updated status counts (`3 open / 3 closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (with note to re-verify if a separate production SAP client is used). No code change required.
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Remaining `Not proven` items: `N2` (warehouse users' SAP `S_TABU_NAM`/`S_TABU_DIS` roles for label tables), `N5` (IT off-server backup copy confirmation), and `N6` (physical 203 dpi label print & barcode scan).
+
+### 2026-12-18 11:20 IST — EGM H8 / N6 READ-ONLY SAP `LTAP-NLENR` length check — PARTIAL (physical print & scan pending)
+
+- **REQUEST / REASON:** Owner chose to check SAP `LTAP-NLENR` lengths (READ-ONLY) before changing `ZquarLabelLayout.js` for `H8` / `N6`.
+- **SAP CHECK (READ-ONLY):** Executed `RfcClient.readTable("LTAP", ["NLENR"], ["NLENR <> ''"])` against SAP via `saps4hana-backend` (`systemCredentials: true`). Result: `rowsRead: 143174`, `nonEmptyUnpadded: 143174`, `maxLen: 10`, `over10: 0`, `lengthDist: {"10": 143174}` after `withoutLeadingZeros` (`ZquarLabelRows.js:93`).
+- **CHANGES:** Updated `docs/label/zquar-4x6-same-label.md` (`## Not verified / open (H8 / N6)`) and `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`H8`, `N6`) to record that all `143,174` SAP storage units fit the `10`-char `vertical` barcode limit. No code change required (`EXISTING TEST SUFFICIENT` — `zquarLabel.test.js`, `zquarLabelVertical.test.js`, `zquarLabelBarcode.test.js`, `zquarLabelDataMapping.test.js`).
+- **VALIDATION:** `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `H8` and `N6` remain `open` until a physical 100% print (`203 dpi`) + real barcode scanner test is completed.
+
+### 2026-12-18 11:08 IST — EGM H5 backup policy & `healthcheck.sh` backup-age alert — PARTIAL (`N5` & restore drill pending)
+
+- **REQUEST / REASON:** Owner selected option 1 to resolve `H5` policy in the repository (`Repository Owner + IT / Server Admin`, RPO 24h / RTO 2h, IT daily off-server copy of `/opt/sap/backups/*.age`, and `healthcheck.sh` >26h backup-age check + cron `MAILTO` alerting).
+- **CHANGES:**
+  - `healthcheck.sh`: added backup-directory readability check (`BACKUP DIR UNREADABLE`) and 26-hour freshness check (`find ... -name 'db-*.dump.age' -mmin -1560`, emitting `BACKUP STALE OR MISSING`).
+  - `docs/decisions/ADR-0002-application-data-classes.md`: added `Backup & recovery policy (H5)` bullet under `Consequences`.
+  - `docs/deployment/docker.md`: added `Backup policy, targets & alerting (H5)` under `### Backups and restore drill`.
+  - `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`: updated `H5` row with completed repo-side policy/alerting and remaining external items (`N5` IT confirmation + PostgreSQL restore drill).
+  - `test/unit/tools/dockerConfig.test.js`: added unit test asserting `healthcheck.sh` backup-age and directory-readability checks (`TEST ADDED`).
+- **VALIDATION:** `bash -n healthcheck.sh` PASS; `git diff --check` PASS; `npm run lint` PASS; `npm run scan:secrets` PASS (`1383` tracked files, `0` secrets); `npx jest test/unit/tools/dockerConfig.test.js test/unit/tools/repoHygiene.test.js test/unit/tools/scanSecrets.test.js` PASS (`3/3` suites, `57/57` tests); PostgreSQL 18 restore drill on Mac (`db-2026-12-18-0200.dump.age` → `pg_restore --exit-on-error` + `369` `saps4hana_authorization_userrole` rows; `config-2026-12-18-0200.tgz.age` tar listing) PASS.
+- **BLOCKERS / NEXT:** `H5` remains `open` until IT confirms daily off-server copy (`N5`); delete unencrypted legacy `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
 
 ### 2026-12-17 18:03 IST — Faster CI pipeline: GitHub result — PASS (`main` run pending)
 

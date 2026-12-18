@@ -81,7 +81,9 @@ describe('Docker Configuration Integrity', () => {
     const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}proxy:/m)[0];
     const grace = Number((backend.match(/^\s*stop_grace_period:\s*(\d+)s\s*$/m) || [])[1]);
     const probe = "console.log(require('@sap/cds').env.server.force_exit_timeout)";
-    const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production', CDS_ENV: 'selfhosted' } });
+    const childEnv = { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'production', CDS_ENV: 'selfhosted' };
+    const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env: childEnv });
+    expect(run.status).toBe(0);
     const forceExitMs = Number(run.stdout.trim().split('\n').pop());
     expect(forceExitMs).toBeGreaterThanOrEqual(30000); // the SAP HTTP and RFC timeouts
     expect(grace * 1000).toBeGreaterThan(forceExitMs);
@@ -128,6 +130,14 @@ describe('Docker Configuration Integrity', () => {
     expect(backup).not.toMatch(/-o "?backups\/[^"]*\.dump"/); // no plain database copy in backups/
     expect(backup).toMatch(/^umask 077$/m);
     expect(backup.indexOf('pg_restore --list')).toBeLessThan(backup.indexOf('age -R "$recipients" -o "backups/db-')); // checked before it is kept
+  });
+
+  test('healthcheck.sh alerts when backups are missing or older than 26 hours', () => {
+    const hc = fs.readFileSync(path.join(rootDir, 'healthcheck.sh'), 'utf8');
+    expect(hc).toContain('db-*.dump.age');
+    expect(hc).toContain('-mmin -1560');
+    expect(hc).toContain('BACKUP DIR UNREADABLE');
+    expect(hc).toContain('BACKUP STALE OR MISSING');
   });
 
   test('docker-compose.yml publishes the plain-HTTP services on loopback only and the TLS proxy alone on the network', () => {
