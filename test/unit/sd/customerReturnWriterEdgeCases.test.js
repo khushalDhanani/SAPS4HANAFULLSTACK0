@@ -13,7 +13,7 @@ describe('CustomerReturnWriter edge cases', () => {
         .mockResolvedValueOnce([{ VKORG: '1000', VTWEG: '10', SPART: '00' }])
     };
     const writer = new CustomerReturnWriter({
-      http,
+      client: http,
       rfc,
       getCustomerReturn: jest.fn()
     });
@@ -21,8 +21,10 @@ describe('CustomerReturnWriter edge cases', () => {
     await expect(writer.createCustomerReturn({
       SoldToParty: '100001',
       ReturnsOrderReason: '001',
+      CustomerReturnDate: '2026-12-18',
       Items: [{ Material: 'MAT1', OrderQuantity: 1, OrderQuantityUnit: 'EA', ProductionPlant: '1120' }]
     })).rejects.toMatchObject({ status: expect.any(Number) });
+    expect(http.post).toHaveBeenCalled();
   });
 
   test('createCustomerReturnViaRfc validates inputs, checks T001W/persistence, and tolerates OData totals read failure', async () => {
@@ -69,5 +71,8 @@ describe('CustomerReturnWriter edge cases', () => {
       Items: [{ Material: 'MAT1', ProductionPlant: '1120', StorageLocation: 'ST01', ReferenceSDDocument: '123' }]
     }, { creator: okCreator });
     expect(res).toMatchObject({ CustomerReturn: '4500185', Success: true, TotalNetAmount: null });
+
+    await expect(new CustomerReturnWriter({}).getCustomerReturn('123'))
+      .rejects.toThrow('getCustomerReturn is not available on adapter');
   });
 });

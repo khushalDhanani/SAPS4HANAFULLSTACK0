@@ -99,6 +99,14 @@ describe('MaintenanceNotificationService edge cases', () => {
     mockAdapter.listNotifications.mockRejectedValueOnce(Object.assign(new Error('list down'), { status: 502 }));
     const errRes4 = await handlers.list(makeReq({}));
     expect(errRes4.code).toBe(502);
+
+    mockAdapter.searchEquipment.mockRejectedValueOnce(Object.assign(new Error('eq down'), { status: 502 }));
+    const errRes5 = await handlers.searchEquipment(makeReq({ query: 'EQ' }));
+    expect(errRes5.code).toBe(502);
+
+    mockAdapter.searchFunctionalLocations.mockRejectedValueOnce(Object.assign(new Error('floc down'), { status: 502 }));
+    const errRes6 = await handlers.searchFunctionalLocations(makeReq({ query: 'FL' }));
+    expect(errRes6.code).toBe(502);
   });
 
   test('getValueHelps resolves XSUAA CHECK_REQUIRED scope (OK, NONE_ALLOWED, CHECK_FAILED) and handles adapter errors', async () => {

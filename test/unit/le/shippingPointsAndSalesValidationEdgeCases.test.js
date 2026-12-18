@@ -1,6 +1,7 @@
 'use strict';
 
 const OutboundDeliveryShippingPoints = require('../../../srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryShippingPoints');
+const OutboundDeliveryOrdersDue = require('../../../srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryOrdersDue');
 const { validateCreateSalesInquiryPayload } = require('../../../srv/sd/sales-inquiry/validation/salesInquiry.validation');
 
 describe('OutboundDeliveryShippingPoints extra coverage', () => {
@@ -42,6 +43,35 @@ describe('OutboundDeliveryShippingPoints extra coverage', () => {
 
     // getShippingPoints error
     await expect(sp.getShippingPoints()).rejects.toMatchObject({ status: 500 });
+  });
+});
+
+describe('OutboundDeliveryOrdersDue extra coverage', () => {
+  test('handles string query, top/skip paging, and throwOnAuthError on approval map failure', async () => {
+    const adapter = {
+      servicePath: '/sap/opu/odata/sap/API_OUTBOUND_DELIVERY_SRV',
+      client: {
+        get: jest.fn()
+          .mockResolvedValueOnce({ data: { d: { results: [{ SalesOrder: '5001' }] } } })
+          .mockResolvedValueOnce({ data: { d: { results: [{ SalesOrder: '5002' }] } } })
+          .mockResolvedValueOnce({ data: { d: { results: [] } } })
+          .mockRejectedValueOnce(Object.assign(new Error('403 Forbidden'), { response: { status: 403 } }))
+      },
+      cacheTtlMs: 60000,
+      _approvalCache: { timestamp: 0, map: new Map() },
+      getShippingPointsForPlant: jest.fn().mockResolvedValue(['SP01'])
+    };
+    const ordersDue = new OutboundDeliveryOrdersDue(adapter);
+
+    const adminUser = { is: (r) => r === 'Admin' };
+    const rStr = await ordersDue.getOrdersDueForDelivery('$top=5', { user: adminUser, plant: '1120' });
+    expect(rStr[0].SalesOrder).toBe('5001');
+
+    const rPaged = await ordersDue.getOrdersDueForDelivery({ plant: '1120', top: 10, skip: 5 }, { user: adminUser });
+    expect(rPaged[0].SalesOrder).toBe('5002');
+    expect(adapter.client.get.mock.calls[1][0]).toContain('$top=10&$skip=5');
+
+    await expect(ordersDue._fetchApprovalStatusMap('5001', { throwOnAuthError: true })).rejects.toThrow('403 Forbidden');
   });
 });
 
