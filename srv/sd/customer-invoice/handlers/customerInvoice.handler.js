@@ -1,7 +1,7 @@
 const LOG = require('../../../common/logger')('customer-invoice');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const customerInvoiceAdapter = require('../../../integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
-const { applyPaging, extractFilterParam, sameSapKey } = require('../../../common/filterUtils');
+const { extractFilterParam, pagingOf, withCount } = require('../../../common/filterUtils');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { rowInWriteScope } = require('../../../auth/authorization/capEnforcer');
 
@@ -13,107 +13,52 @@ const OUT_OF_SCOPE = 'Access denied by authorization scope';
  * @param {import('@sap/cds').Service} srv
  */
 function registerCustomerInvoiceHandlers(srv) {
-  // 1. READ CustomerInvoices
+  // 1. READ CustomerInvoices: the filter and the page go to SAP, which returns only the rows asked for.
   srv.on('READ', 'CustomerInvoices', async (req) => {
     try {
       const where = req.query?.SELECT?.where;
       const rawFilter = req._queryOptions?.$filter || (req.req && req.req.url ? decodeURIComponent(req.req.url) : '');
+      const criteria = {};
 
-      // Fetch from S/4HANA via adapter
-      const { results } = await customerInvoiceAdapter.getBillingDocuments({});
-
-      let filtered = results;
-
-      // Extract filter params
-      const acctStatusParam = extractFilterParam(req, 'AccountingTransferStatus');
-      const isCancelledParam = extractFilterParam(req, 'BillingDocumentIsCancelled');
       const billingDocParam = extractFilterParam(req, 'BillingDocument');
-
-      if (billingDocParam) {
-        filtered = filtered.filter(i => sameSapKey(i.BillingDocument, billingDocParam));
-      }
+      if (billingDocParam) criteria.billingDocument = billingDocParam;
 
       // AccountingTransferStatus: check for NE 'C' (Pending) or explicit EQ
       const hasAcctStatusNE = rawFilter.includes("AccountingTransferStatus ne 'C'") || rawFilter.includes('AccountingTransferStatus ne "C"') ||
         (Array.isArray(where) && where.some((t, idx) => (t === 'AccountingTransferStatus' || (t?.ref && t.ref[0] === 'AccountingTransferStatus')) && (where[idx + 1] === '!=' || where[idx + 1] === '<>') && (where[idx + 2]?.val === 'C' || where[idx + 2] === 'C')));
-
-      if (hasAcctStatusNE) {
-        filtered = filtered.filter(i => {
-          const s = String(i.AccountingTransferStatus || '').toUpperCase();
-          const cat = String(i.SDDocumentCategory || '').toUpperCase();
-          const isCanc = Boolean(i.BillingDocumentIsCancelled) || s === 'E' || cat === 'N';
-          return !isCanc && s !== 'C' && s !== 'H' && s !== 'D';
-        });
-      } else if (acctStatusParam !== null && acctStatusParam !== undefined) {
-        filtered = filtered.filter(i => String(i.AccountingTransferStatus || '').toUpperCase() === String(acctStatusParam).toUpperCase());
-      }
+      const acctStatusParam = extractFilterParam(req, 'AccountingTransferStatus');
+      if (hasAcctStatusNE) criteria.status = 'open';
+      else if (acctStatusParam !== null && acctStatusParam !== undefined) criteria.accountingTransferStatus = acctStatusParam;
 
       // BillingDocumentIsCancelled
-      if (isCancelledParam !== null && isCancelledParam !== undefined) {
-        const targetBool = String(isCancelledParam).toLowerCase() === 'true';
-        filtered = filtered.filter(i => {
-          const isCanc = Boolean(i.BillingDocumentIsCancelled) || String(i.AccountingTransferStatus).toUpperCase() === 'E' || String(i.SDDocumentCategory).toUpperCase() === 'N';
-          return isCanc === targetBool;
-        });
-      } else if (rawFilter.includes('BillingDocumentIsCancelled eq true')) {
-        filtered = filtered.filter(i => Boolean(i.BillingDocumentIsCancelled) || String(i.AccountingTransferStatus).toUpperCase() === 'E' || String(i.SDDocumentCategory).toUpperCase() === 'N');
-      } else if (rawFilter.includes('BillingDocumentIsCancelled eq false')) {
-        filtered = filtered.filter(i => !i.BillingDocumentIsCancelled && String(i.AccountingTransferStatus).toUpperCase() !== 'E' && String(i.SDDocumentCategory).toUpperCase() !== 'N');
-      }
+      const isCancelledParam = extractFilterParam(req, 'BillingDocumentIsCancelled');
+      if (isCancelledParam !== null && isCancelledParam !== undefined) criteria.cancelled = String(isCancelledParam).toLowerCase() === 'true';
+      else if (rawFilter.includes('BillingDocumentIsCancelled eq true')) criteria.cancelled = true;
+      else if (rawFilter.includes('BillingDocumentIsCancelled eq false')) criteria.cancelled = false;
 
-      // Check search parameter: contains(...) in $filter or $search
+      // Search: contains(...) in $filter (any term) and $search (every term)
       const containsMatches = [...rawFilter.matchAll(/contains\((?:tolower\()?([^,)]+)\)?,\s*['"]([^'"]+)['"]\)/gi)];
-      if (containsMatches.length > 0) {
-        const terms = [...new Set(containsMatches.map(m => m[2].trim().toLowerCase()).filter(Boolean))];
-        if (terms.length > 0) {
-          filtered = filtered.filter(i => {
-            const text = `${i.BillingDocument} ${i.SoldToParty} ${i.SoldToPartyFullName} ${i.BillingDocumentType}`.toLowerCase();
-            return terms.some(t => text.includes(t));
-          });
-        }
-      }
+      criteria.anyText = [...new Set(containsMatches.map(m => m[2].trim()).filter(Boolean))];
+      criteria.allText = (req.query?.SELECT?.search || []).map(s => String(s.val || '').trim()).filter(Boolean);
 
-      if (req.query?.SELECT?.search) {
-        const terms = req.query.SELECT.search.map(s => String(s.val || '').toLowerCase()).filter(Boolean);
-        if (terms.length > 0) {
-          filtered = filtered.filter(i => {
-            const text = `${i.BillingDocument} ${i.SoldToParty} ${i.SoldToPartyFullName} ${i.BillingDocumentType}`.toLowerCase();
-            return terms.every(t => text.includes(t));
-          });
-        }
-      }
-
-      return applyPaging(filtered, req);
+      const { top, skip } = pagingOf(req);
+      const { results, count } = await customerInvoiceAdapter.getBillingDocuments({ criteria, top, skip });
+      return withCount(results, count, req);
     } catch (err) {
       LOG.error(`Failed to read customer invoices: ${err.message}`);
       return rejectWithSapError(req, err, { fallbackStatus: 500 });
     }
   });
 
-  // 2. Function getInvoiceMetrics
+  // 2. Function getInvoiceMetrics: four SAP counts, no rows transferred.
   srv.on('getInvoiceMetrics', async (req) => {
     try {
-      const { results } = await customerInvoiceAdapter.getBillingDocuments({});
-      const totalInvoices = results.length;
-      const cancelledCount = results.filter(i =>
-        Boolean(i.BillingDocumentIsCancelled) ||
-        String(i.AccountingTransferStatus).toUpperCase() === 'E' ||
-        String(i.SDDocumentCategory).toUpperCase() === 'N'
-      ).length;
-      const transferredCount = results.filter(i =>
-        !i.BillingDocumentIsCancelled &&
-        String(i.AccountingTransferStatus).toUpperCase() !== 'E' &&
-        String(i.SDDocumentCategory).toUpperCase() !== 'N' &&
-        (String(i.AccountingTransferStatus).toUpperCase() === 'C' || String(i.AccountingTransferStatus).toUpperCase() === 'H')
-      ).length;
-      const pendingAccountingCount = results.filter(i =>
-        !i.BillingDocumentIsCancelled &&
-        String(i.AccountingTransferStatus).toUpperCase() !== 'E' &&
-        String(i.SDDocumentCategory).toUpperCase() !== 'N' &&
-        String(i.AccountingTransferStatus).toUpperCase() !== 'C' &&
-        String(i.AccountingTransferStatus).toUpperCase() !== 'H' &&
-        String(i.AccountingTransferStatus).toUpperCase() !== 'D'
-      ).length;
+      const [totalInvoices, pendingAccountingCount, transferredCount, cancelledCount] = await Promise.all([
+        customerInvoiceAdapter.countBillingDocuments({}),
+        customerInvoiceAdapter.countBillingDocuments({ status: 'open' }),
+        customerInvoiceAdapter.countBillingDocuments({ status: 'transferred' }),
+        customerInvoiceAdapter.countBillingDocuments({ cancelled: true })
+      ]);
 
       return {
         totalInvoices,

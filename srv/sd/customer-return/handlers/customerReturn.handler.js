@@ -3,7 +3,7 @@ const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
-const { applyPaging, extractFilterParam, sameSapKey } = require('../../../common/filterUtils');
+const { applyPaging, extractFilterParam, pagingOf, withCount } = require('../../../common/filterUtils');
 
 /**
  * Registers Customer Return business handlers on the CAP service.
@@ -11,38 +11,18 @@ const { applyPaging, extractFilterParam, sameSapKey } = require('../../../common
  * @param {import('@sap/cds').Service} srv
  */
 function registerCustomerReturnHandlers(srv) {
-  // 1. READ CustomerReturns
+  // 1. READ CustomerReturns: the exact-match filters go to SAP. The page goes to SAP too, unless a text search
+  // is active: SAP refuses to filter SoldToPartyName (sap:filterable="false"), so the search runs here.
   srv.on('READ', 'CustomerReturns', async (req) => {
     try {
       const rawFilter = req._queryOptions?.$filter || (req.req && req.req.url ? decodeURIComponent(req.req.url) : '');
-
-      // Fetch from S/4HANA via adapter
-      const { results } = await customerReturnAdapter.getCustomerReturns({});
-
-      let filtered = results;
-
-      // Extract filter params
-      const returnNumberParam = extractFilterParam(req, 'CustomerReturn');
-      const returnTypeParam = extractFilterParam(req, 'CustomerReturnType');
-      const soldToParam = extractFilterParam(req, 'SoldToParty');
-      const reasonParam = extractFilterParam(req, 'ReturnsOrderReason');
-      const refDocParam = extractFilterParam(req, 'ReferenceSDDocument');
-
-      if (returnNumberParam) {
-        filtered = filtered.filter(r => sameSapKey(r.CustomerReturn, returnNumberParam));
-      }
-      if (returnTypeParam) {
-        filtered = filtered.filter(r => String(r.CustomerReturnType).toUpperCase() === String(returnTypeParam).toUpperCase());
-      }
-      if (soldToParam) {
-        filtered = filtered.filter(r => sameSapKey(r.SoldToParty, soldToParam));
-      }
-      if (reasonParam) {
-        filtered = filtered.filter(r => String(r.ReturnsOrderReason) === String(reasonParam));
-      }
-      if (refDocParam) {
-        filtered = filtered.filter(r => sameSapKey(r.ReferenceSDDocument, refDocParam));
-      }
+      const criteria = {
+        customerReturn: extractFilterParam(req, 'CustomerReturn'),
+        customerReturnType: extractFilterParam(req, 'CustomerReturnType'),
+        soldToParty: extractFilterParam(req, 'SoldToParty'),
+        returnsOrderReason: extractFilterParam(req, 'ReturnsOrderReason'),
+        referenceSDDocument: extractFilterParam(req, 'ReferenceSDDocument')
+      };
 
       // Check search parameter: contains(...) in $filter or $search
       const containsMatches = [...rawFilter.matchAll(/contains\((?:tolower\()?([^,)]+)\)?,\s*['"]([^'"]+)['"]\)/gi)];
@@ -50,13 +30,17 @@ function registerCustomerReturnHandlers(srv) {
       const urlSearch = req._queryOptions?.$search;
       if (urlSearch) searchTerms.push(urlSearch.trim());
 
-      if (searchTerms.length > 0) {
-        filtered = filtered.filter(r => {
-          const haystack = `${r.CustomerReturn || ''} ${r.SoldToParty || ''} ${r.SoldToPartyName || ''} ${r.ReferenceSDDocument || ''} ${r.ReturnsOrderReason || ''} ${r.SDDocumentReasonText || ''}`.toLowerCase();
-          return searchTerms.some(term => haystack.includes(term.toLowerCase()));
-        });
+      if (searchTerms.length === 0) {
+        const { top, skip } = pagingOf(req);
+        const { results, count } = await customerReturnAdapter.getCustomerReturns({ criteria, top, skip });
+        return withCount(results, count, req);
       }
 
+      const { results } = await customerReturnAdapter.getCustomerReturns({ criteria });
+      const filtered = results.filter(r => {
+        const haystack = `${r.CustomerReturn || ''} ${r.SoldToParty || ''} ${r.SoldToPartyName || ''} ${r.ReferenceSDDocument || ''} ${r.ReturnsOrderReason || ''} ${r.SDDocumentReasonText || ''}`.toLowerCase();
+        return searchTerms.some(term => haystack.includes(term.toLowerCase()));
+      });
       return applyPaging(filtered, req);
     } catch (err) {
       LOG.error('Failed to handle READ CustomerReturns', err);
@@ -83,7 +67,8 @@ function registerCustomerReturnHandlers(srv) {
   // 3. getReturnMetrics
   srv.on('getReturnMetrics', async (req) => {
     try {
-      const { results, count } = await customerReturnAdapter.getCustomerReturns({});
+      // Only the two fields the figures need: SAP sends all returns, but small rows.
+      const { results, count } = await customerReturnAdapter.getCustomerReturns({ select: 'TotalNetAmount,ReturnsOrderReason' });
 
       let totalNetValue = 0;
       let poorQualityCount = 0;
