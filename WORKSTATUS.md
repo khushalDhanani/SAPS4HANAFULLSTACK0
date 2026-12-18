@@ -412,6 +412,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 13:03 IST — Codex loads the whole `AGENTS.md` (`project_doc_max_bytes`) — PASS
+
+- **REQUEST / REASON:** Owner asked to set up and verify Caveman and RTK for Codex. `codex exec` (Codex CLI 0.177.3) reported: "Loaded only 32768 of 32863 bytes from `AGENTS.md` … under the 32768-byte project instruction budget". Root cause: the "Database and production-data safety" section (`b136a31f`) took `AGENTS.md` from 31785 to 32863 bytes, past Codex's 32 KiB default, so Codex silently dropped the end of the file (the creatable-services workbook steps).
+- **CHANGES:**
+  - `.codex/config.toml`: `project_doc_max_bytes = 65536` at the top level, with a one-line reason. MCP server entries unchanged.
+  - `test/unit/tools/codexInstructionBudget.test.js` (`TEST ADDED`): the key exists before the first TOML table, and `AGENTS.md` fits inside it.
+- **OUT OF REPO (user-level, recorded for traceability; not committed):** `~/.codex/AGENTS.md` (was empty; backup `~/.codex/AGENTS.md.pre-rtk.bak`) now holds RTK prefix rules for Codex: no hook, never prefix SAP/deploy/database/secret commands, use `rtk recall` or the raw command after a failure. RTK's Codex hook (`rtk init -g --codex`) was not installed: fed sample payloads, `rtk hook codex` returned `"permissionDecision":"allow"` for `git push --force origin main` and `psql -c 'DROP TABLE x'`, which would approve them without a prompt. The Caveman Codex integration (v5.1.0, `~/.codex/hooks.json` SessionStart entry trusted at 12:30:10, 22 skills in `~/.agents/skills`) was already installed and was left unchanged.
+- **VALIDATION (local):** `codex debug prompt-input` (no model call): before, the `AGENTS.md` end was missing; after, the full file, the `~/.codex/AGENTS.md` RTK rules, 22 Caveman and 7 `sap-*` skills are in the prompt, with no budget warning. New test `2/2` PASS; against the old `.codex/config.toml` it fails `2/2` (negative check). `npx jest test/unit/tools` `33/33` suites, `326/326` tests; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` PASS.
+- **HOOK EXECUTION (Codex, no model call needed):** `codex exec` with a scratch `NODE_OPTIONS --require` tracer (no Caveman or Codex file changed) recorded Codex starting `node ~/.codex/caveman/hooks/codex-sessionstart.js` with `hook_event_name: SessionStart`, `source: startup`, and the run's own thread id as `session_id`. A saved session (`~/.codex/sessions/2026/12/18/rollout-2026-12-18T13-04-59-01a28813-59ef-79a1-85c2-43fdd3adefbe.jsonl`) holds the hook output `CAVEMAN MODE ACTIVE — mode: caveman` as a developer message, plus the full `AGENTS.md` and the RTK rules, with no budget warning.
+- **NOT VERIFIED:** a model reply in Caveman style: the Codex account is at its usage limit until 2027-01-11 11:52 ("You’ve hit your usage limit"), so every turn stops before the model answers.
+- **NEXT:** commit when the owner asks; after the Codex limit resets, send one prompt in this repo and confirm the reply style.
+
 ### 2026-12-18 13:12 IST — Jest sharding (phase 5) verified on GitHub — PASS
 
 - **CHANGE:** none; validation of `0ddd47f4` (entry 12:44 IST) on PR #32.
