@@ -8,6 +8,7 @@ const purchaseOrderAdapter = require('../../../srv/integration/s4hana/mm/purchas
 const poMapper = require('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderMapper');
 const attempts = require('../../../srv/common/transactionAttempt');
 const registerPurchaseOrderHandlers = require('../../../srv/mm/purchase-order/handlers/purchaseOrder.handler');
+const { validateCreatePurchaseOrderPayload } = require('../../../srv/mm/purchase-order/validation/purchaseOrder.validation');
 
 describe('purchaseOrder.handler.js edge cases', () => {
   let handlers;
@@ -105,5 +106,34 @@ describe('purchaseOrder.handler.js edge cases', () => {
     const res = await handlers.getSupplierDefaults(makeReq({ Supplier: 'SUP1' }));
     expect(res.PaymentTerms).toBe('NT30');
     expect(res.derived).toBe(true);
+  });
+
+  test('validateCreatePurchaseOrderPayload covers service PO text, max qty, optional field lengths, and account assignment rules', () => {
+    const res1 = validateCreatePurchaseOrderPayload({
+      header: { ...validData.header, PurchaseOrderType: 'ZSER' },
+      items: [{
+        Plant: '1120',
+        OrderQuantity: 9999999999,
+        UnitOfMeasure: 'EA',
+        TaxCode: 'TOOLONG',
+        MaterialGroup: 'M'.repeat(15),
+        PurchaseOrderItemCategory: '99',
+        AccountAssignmentCategory: 'ZZ'
+      }]
+    });
+    expect(res1.isValid).toBe(false);
+    expect(res1.message).toContain('PurchaseOrderItemText is required');
+    expect(res1.message).toContain('OrderQuantity exceeds');
+    expect(res1.message).toContain('TaxCode exceeds');
+    expect(res1.message).toContain('MaterialGroup exceeds');
+    expect(res1.message).toContain('PurchaseOrderItemCategory exceeds');
+    expect(res1.message).toContain('AccountAssignmentCategory exceeds');
+
+    const res2 = validateCreatePurchaseOrderPayload({
+      header: validData.header,
+      items: [{ ...validData.items[0], AccountAssignmentCategory: 'Z' }]
+    });
+    expect(res2.isValid).toBe(false);
+    expect(res2.message).toContain('Account Assignment');
   });
 });
