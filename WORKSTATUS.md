@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Coverage Batch 6 (`customerReturn.handler.js`, `2026-12-18 15:30 IST`) — PARTIAL (overall lines `95.83%`, `386/386` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/sd/customerReturnHandlerEdgeCases.test.js` (`customerReturn.handler.js` `81.67%` → `99.23%` lines, `99.28%` stmts, `100%` funcs). `npm run test:coverage` PASS (`386/386` suites, `4,919` passed, `13` skipped): lines `95.83%` (`14,493/15,123`), statements `94.10%` (`16,260/17,279`), functions `94.87%` (`2,426/2,557`), branches `81.93%` (`15,383/18,775`).
 - **Coverage Batch 5 (`customerInvoice.handler.js`, `salesInquiry.handler.js`, `2026-12-18 15:25 IST`) — PARTIAL (overall lines `95.68%`, `385/385` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/sd/sdHandlersBatch5.test.js` (`customerInvoice.handler.js` `87.12%` → `96.03%` lines; `salesInquiry.handler.js` `85.00%` → `95.00%` lines, `100%` funcs). `npm run test:coverage` PASS (`385/385` suites, `4,915` passed, `13` skipped): lines `95.68%` (`14,470/15,123`), statements `93.94%` (`16,232/17,279`), functions `94.60%` (`2,419/2,557`), branches `81.88%` (`15,373/18,775`).
 - **Coverage Batch 4 (`OutboundDeliveryBilling.js`, `OutboundDeliveryShippingPoints.js`, `2026-12-18 15:20 IST`) — PARTIAL (overall lines `95.56%`, `384/384` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/le/outboundDeliveryBillingAndShippingEdgeCases.test.js` (`OutboundDeliveryBilling.js` `81.96%` → `100%` lines/stmts/funcs; `OutboundDeliveryShippingPoints.js` `86.81%` → `90.10%` lines). `npm run test:coverage` PASS (`384/384` suites, `4,911` passed, `13` skipped): lines `95.56%` (`14,453/15,123`), statements `93.83%` (`16,213/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.84%` (`15,367/18,775`).
 - **Coverage Batch 3 (`S4ErrorMapper.js`, `SalesInquiryMapper.js`, `2026-12-18 15:16 IST`) — PARTIAL (overall lines `95.47%`, `383/383` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/s4ErrorMapperEdgeCases.test.js` (`S4ErrorMapper.js` `89.06%` → `92.18%` lines, `91.66%` branch) and `test/unit/sd/salesInquiryMapperEdgeCases.test.js` (`SalesInquiryMapper.js` `84.26%` → `98.87%` lines/stmts). `npm run test:coverage` PASS (`383/383` suites, `4,906` passed, `13` skipped): lines `95.47%` (`14,439/15,123`), statements `93.73%` (`16,197/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.75%` (`15,349/18,775`).
@@ -418,6 +419,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 15:30 IST — Coverage Batch 6 (`customerReturn.handler.js`) — PARTIAL (`95.83%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/sd/customerReturnHandlerEdgeCases.test.js`: raised `customerReturn.handler.js` from `81.67%` to `99.23%` lines (`99.28%` stmts, `100%` funcs).
+- **VALIDATION:** `npm run test:coverage` PASS (`386/386` suites, `4,919` passed, `13` skipped; lines `95.83%`, statements `94.10%`, functions `94.87%`, branches `81.93%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `630` uncovered lines and `3,392` uncovered branches remain across `101+` files.
 
 ### 2026-12-18 15:25 IST — Coverage Batch 5 (`customerInvoice.handler.js`, `salesInquiry.handler.js`) — PARTIAL (`95.68%` lines)
 
