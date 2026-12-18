@@ -33,12 +33,51 @@ class AttemptConflict extends Error {
 const runInOwnTx = (query, db = cds.db) => db.tx({ user: cds.User.privileged }, (tx) => tx.run(query));
 
 const NOT_CONFIRMED_CODES = new Set(['SAP_WRITE_NOT_CONFIRMED', 'SAP_READBACK_UNCONFIRMED', 'SALES_ORDER_CREATED_VERIFICATION_FAILED', 'NO_DOCUMENT_NUMBER']);
+const FINALIZED_STATUSES = Object.freeze(['CONFIRMED', 'REJECTED', 'RECONCILED_FOUND', 'RECONCILED_NOT_FOUND']);
+const UNRESOLVED_STATUSES = Object.freeze(['UNCERTAIN', 'PENDING']);
+const IDEMPOTENCY_MODES = new Set(['optional', 'warn', 'enforce']);
 const documentOf = (err) => String(err?.SalesOrder || err?.SalesDocument || err?.maintenanceOrder || err?.documentNumber || '').trim();
 /** True when SAP may hold the document. `$sanitize: false` is no sign of it: plain input errors carry it too, to keep their text. */
 const isNotConfirmed = (err) => NOT_CONFIRMED_CODES.has(err?.code) || err?.status === 504 || documentOf(err) !== '';
 
 const hashPayload = (payload) => crypto.createHash('sha256').update(JSON.stringify(payload ?? null)).digest('hex');
 const isValidKey = (key) => KEY_PATTERN.test(String(key || ''));
+
+/**
+ * Returns the configured missing-key behavior (`optional` | `warn` | `enforce`).
+ * Defaults to `warn` per roadmap M2 so missing Idempotency-Key headers are logged before enforcing 400.
+ */
+function getIdempotencyKeyMode(env = process.env) {
+  const raw = String(env?.IDEMPOTENCY_KEY_MODE || '').trim().toLowerCase();
+  return IDEMPOTENCY_MODES.has(raw) ? raw : 'warn';
+}
+
+/**
+ * Validates `Idempotency-Key` if present, or applies `IDEMPOTENCY_KEY_MODE` (`optional` | `warn` | `enforce`)
+ * when absent. Returns the normalized key string, or `null` when allowed to proceed without idempotency.
+ */
+function resolveIdempotencyKey(req, { flow = 'SAP_WRITE', env = process.env, log = cds.log('tx-attempt') } = {}) {
+  const key = req?.headers?.['idempotency-key'];
+  if (key !== undefined) {
+    if (!isValidKey(key)) {
+      throw Object.assign(new Error('Invalid Idempotency-Key header.'), { status: 400, statusCode: 400, $sanitize: false });
+    }
+    return String(key);
+  }
+  const mode = getIdempotencyKeyMode(env);
+  if (mode === 'enforce') {
+    throw Object.assign(new Error('Idempotency-Key header is required.'), {
+      status: 400,
+      statusCode: 400,
+      code: 'IDEMPOTENCY_KEY_REQUIRED',
+      $sanitize: false
+    });
+  }
+  if (mode === 'warn') {
+    log.warn(`${flow} called without Idempotency-Key: no duplicate protection for this request.`);
+  }
+  return null;
+}
 
 /**
  * @returns {Promise<{replay: false} | {replay: true, documentNumber: string}>} replay = SAP already confirmed
@@ -83,14 +122,54 @@ async function finish({ key, status, documentNumber = '', errorCode = '', db = c
   }).where({ idempotencyKey: key }), db);
 }
 
-/** Retention (ADR-0002): deletes finalized attempts (`CONFIRMED` / `REJECTED`) not updated since `before` (ISO timestamp). Never purges `PENDING` or `UNCERTAIN` rows. */
+/** Retention (ADR-0002): deletes finalized attempts not updated since `before` (ISO timestamp). Never purges `PENDING` or `UNCERTAIN` rows. */
 const purgeOlderThan = (before, db = cds.db) => db.run(
-  cds.ql.DELETE.from(ENTITY).where({ updatedAt: { '<': before }, status: { in: ['CONFIRMED', 'REJECTED'] } })
+  cds.ql.DELETE.from(ENTITY).where({ updatedAt: { '<': before }, status: { in: FINALIZED_STATUSES } })
 );
 
+/** Lists unresolved (`UNCERTAIN` / `PENDING`) attempts oldest-first for reconciliation or operator review. */
+async function listUnresolved({ flow, status, olderThanIso, limit = 100, db = cds.db } = {}) {
+  const where = {};
+  if (status) {
+    if (!UNRESOLVED_STATUSES.includes(status)) {
+      throw new Error(`Invalid unresolved status filter: ${status}`);
+    }
+    where.status = status;
+  } else {
+    where.status = { in: UNRESOLVED_STATUSES };
+  }
+  if (flow) where.flow = flow;
+  if (olderThanIso) where.updatedAt = { '<': olderThanIso };
+  return runInOwnTx(cds.ql.SELECT.from(ENTITY).where(where).orderBy('updatedAt asc').limit(limit), db);
+}
+
 /**
- * Optional idempotency wrapper for SAP write handlers: if `Idempotency-Key` is absent, runs directly;
- * if present, validates, claims in TransactionAttempt, replays confirmed documents, and records outcomes.
+ * Atomically transitions an `UNCERTAIN` or `PENDING` attempt to a finalized outcome
+ * (`RECONCILED_FOUND`, `RECONCILED_NOT_FOUND`, `CONFIRMED`, or `REJECTED`).
+ * @returns {Promise<boolean>} true if the row was unresolved and updated.
+ */
+async function resolveAttempt({ key, status, documentNumber, errorCode = '', db = cds.db }) {
+  if (!FINALIZED_STATUSES.includes(status)) {
+    throw new Error(`Invalid resolution status: ${status}`);
+  }
+  const setFields = {
+    status,
+    errorCode: String(errorCode || '').slice(0, 60),
+    updatedAt: new Date().toISOString()
+  };
+  if (documentNumber !== undefined) {
+    setFields.documentNumber = String(documentNumber || '');
+  }
+  const updated = await runInOwnTx(
+    cds.ql.UPDATE(ENTITY).set(setFields).where({ idempotencyKey: key, status: { in: UNRESOLVED_STATUSES } }),
+    db
+  );
+  return updated === 1;
+}
+
+/**
+ * Idempotency wrapper for SAP write handlers: validates `Idempotency-Key` (or applies `IDEMPOTENCY_KEY_MODE`),
+ * claims in `TransactionAttempt`, replays confirmed documents, and records outcomes.
  */
 async function withOptionalIdempotency(req, {
   flow,
@@ -100,13 +179,11 @@ async function withOptionalIdempotency(req, {
   extractDocumentNumber = (res) => res,
   formatReplay = (doc) => doc,
   db = cds.db,
+  env = process.env,
   log = cds.log('tx-attempt')
 }) {
-  const key = req?.headers?.['idempotency-key'];
-  if (key === undefined) return run();
-  if (!isValidKey(key)) {
-    throw Object.assign(new Error('Invalid Idempotency-Key header.'), { status: 400, statusCode: 400, $sanitize: false });
-  }
+  const key = resolveIdempotencyKey(req, { flow, env, log });
+  if (key === null) return run();
   const claimed = await claim({ key, flow, userId: String(userId || req?.user?.id || 'anonymous'), payload, db });
   if (claimed.replay) return formatReplay(claimed.documentNumber);
 
@@ -133,4 +210,21 @@ async function withOptionalIdempotency(req, {
   }
 }
 
-module.exports = { claim, finish, purgeOlderThan, withOptionalIdempotency, runInOwnTx, isNotConfirmed, isValidKey, hashPayload, AttemptConflict, ENTITY };
+module.exports = {
+  claim,
+  finish,
+  purgeOlderThan,
+  listUnresolved,
+  resolveAttempt,
+  withOptionalIdempotency,
+  resolveIdempotencyKey,
+  getIdempotencyKeyMode,
+  runInOwnTx,
+  isNotConfirmed,
+  isValidKey,
+  hashPayload,
+  AttemptConflict,
+  ENTITY,
+  FINALIZED_STATUSES,
+  UNRESOLVED_STATUSES
+};

@@ -138,4 +138,42 @@ describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real
     expect(await row('old-uncertain')).toMatchObject({ status: 'UNCERTAIN' });
     expect(await row('new-confirmed')).toMatchObject({ status: 'CONFIRMED' });
   });
+
+  it('resolveIdempotencyKey applies warn (default), optional, and enforce modes', () => {
+    const warnLog = { warn: jest.fn() };
+    expect(attempts.resolveIdempotencyKey({ headers: {} }, { flow: 'SD_SO_CREATE', env: {}, log: warnLog })).toBeNull();
+    expect(warnLog.warn).toHaveBeenCalledTimes(1);
+
+    const optLog = { warn: jest.fn() };
+    expect(attempts.resolveIdempotencyKey({ headers: {} }, { flow: 'SD_SO_CREATE', env: { IDEMPOTENCY_KEY_MODE: 'optional' }, log: optLog })).toBeNull();
+    expect(optLog.warn).not.toHaveBeenCalled();
+
+    expect(() => attempts.resolveIdempotencyKey({ headers: {} }, { flow: 'SD_SO_CREATE', env: { IDEMPOTENCY_KEY_MODE: 'enforce' } }))
+      .toThrow(expect.objectContaining({ status: 400, code: 'IDEMPOTENCY_KEY_REQUIRED' }));
+
+    expect(() => attempts.resolveIdempotencyKey({ headers: { 'idempotency-key': 'bad' } }, { flow: 'SD_SO_CREATE', env: {} }))
+      .toThrow(expect.objectContaining({ status: 400 }));
+  });
+
+  it('listUnresolved and resolveAttempt transition UNCERTAIN/PENDING rows atomically', async () => {
+    const ts = '2026-12-18T10:00:00.000Z';
+    await db.run(cds.ql.INSERT.into(attempts.ENTITY).entries([
+      { idempotencyKey: 'key-u-1', flow: 'MM_PO_CREATE', userId: 'U1', payloadHash: 'h1', status: 'UNCERTAIN', documentNumber: '4500000010', errorCode: 'SAP_READBACK_UNCONFIRMED', createdAt: ts, updatedAt: ts },
+      { idempotencyKey: 'key-p-1', flow: 'SD_SO_CREATE', userId: 'U1', payloadHash: 'h2', status: 'PENDING', documentNumber: '', errorCode: '', createdAt: ts, updatedAt: ts },
+      { idempotencyKey: 'key-c-1', flow: 'MM_PO_CREATE', userId: 'U1', payloadHash: 'h3', status: 'CONFIRMED', documentNumber: '4500000011', errorCode: '', createdAt: ts, updatedAt: ts }
+    ]));
+
+    const unresolved = await attempts.listUnresolved({ db });
+    const keys = unresolved.map((r) => r.idempotencyKey);
+    expect(keys).toEqual(expect.arrayContaining(['key-u-1', 'key-p-1']));
+    expect(keys).not.toContain('key-c-1');
+
+    const updated = await attempts.resolveAttempt({ key: 'key-u-1', status: 'RECONCILED_FOUND', documentNumber: '4500000010', db });
+    expect(updated).toBe(true);
+    expect(await row('key-u-1')).toMatchObject({ status: 'RECONCILED_FOUND', documentNumber: '4500000010' });
+
+    const secondTry = await attempts.resolveAttempt({ key: 'key-u-1', status: 'RECONCILED_NOT_FOUND', db });
+    expect(secondTry).toBe(false);
+    expect(await attempts.resolveAttempt({ key: 'key-c-1', status: 'REJECTED', db })).toBe(false);
+  });
 });

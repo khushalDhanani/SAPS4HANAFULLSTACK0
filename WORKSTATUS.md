@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **M2 `IDEMPOTENCY_KEY_MODE` + `TransactionAttempt` reconciler (`2026-12-18 11:30 IST`) — PASS locally (unit, PostgreSQL, lint, repoHygiene PASS; scheduler wiring & live SAP verifiers pending):** Added `getIdempotencyKeyMode` / `resolveIdempotencyKey` (`IDEMPOTENCY_KEY_MODE` = `warn` default | `optional` | `enforce`), `listUnresolved`, and `resolveAttempt` (`RECONCILED_FOUND` / `RECONCILED_NOT_FOUND` / `CONFIRMED` / `REJECTED`) in `srv/common/transactionAttempt.js`, updated `purchaseOrder.handler.js` to share `resolveIdempotencyKey`, and created `srv/common/transactionReconciler.js` (`reconcileAttempt`, `reconcilePendingAndUncertain`). Validation: `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
 - **EGM N2 SAP warehouse role table-access check (`2026-12-18 11:25 IST`) — CHECKED (GAP CONFIRMED; SAP Basis action needed):** READ-ONLY `RFC_READ_TABLE` on `TDDAT` + `AGR_1251` confirmed `68` of `71` SAP roles holding `L_LGNUM` lack `S_TABU_DIS`/`S_TABU_NAM` for some or all `12` label tables (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`). Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the exact `S_TABU_NAM` (`ACTVT=03`) grant needed from SAP Basis.
 - **EGM N3 SAP characteristic numbers (`ATINN`) check (`2026-12-18 11:22 IST`) — PASS (closed on connected SAP system; re-verify if separate prod client):** READ-ONLY `RFC_READ_TABLE` on `CABN`/`CABNT` via `saps4hana-backend` confirmed all 4 constants in `QuarantineLabelUtils.js:24`: `0000000818` (`ZBATCH_MANUFACTURER`), `0000000828` (`ZBATCH_MANUFACTURER2`), `0000000820` (`ZBATCH_RETEST_DATE`), and `9999999400` (`LOBM_VFDAT`). Updated `N3` (`closed`) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` (`3 open / 3 closed`).
 - **EGM H8 / N6 SAP `LTAP-NLENR` length check (`2026-12-18 11:20 IST`) — PARTIAL (length check PASS; physical print & scan pending):** READ-ONLY `RFC_READ_TABLE` on `LTAP` (`NLENR <> ''`, `143,174` rows) confirmed `100%` of storage units (`143,174/143,174`) are `10` characters after `withoutLeadingZeros` (`maxLen: 10`, `over10: 0`). No `ZquarLabelLayout.js` width change is needed; updated `docs/label/zquar-4x6-same-label.md` and `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Physical 100% print (`203 dpi`) + barcode scanner test remains open.
@@ -278,6 +279,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **M2 next (`2026-12-18 11:30 IST`):** Wire flow-specific READ-ONLY SAP verifiers and leader-leased scheduling into `srv/common/transactionReconciler.js`, and switch `IDEMPOTENCY_KEY_MODE=enforce` (`400`) after one warn-only release confirms no client sends requests without `Idempotency-Key`.
 - **EGM N2 (`2026-12-18 11:25 IST`):** Hand off to SAP Basis to grant `S_TABU_NAM` (`ACTVT=03`) on `MSEG`, `MKPF`, `MATDOC`, `LTAP`, `LTAK`, `MAKT`, `LFA1`, `MCH1`, `QALS`, `INOB`, `AUSP`, `AFPO` (or `S_TABU_DIS` classes `MA`, `LA`, `FA`, `QA`, `CA`, `&NC&`) to the warehouse label roles (`ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, etc.), then re-verify `N2`.
 - **EGM H5 / N5 (`2026-12-18 11:15 IST`):** Policy, `healthcheck.sh` >26h alert, and the PostgreSQL 18 restore drill (`369` `userrole` rows + config archive) are all verified. Remaining to close `H5` + `N5`: confirm with IT that `/opt/sap/backups/*.age` is copied off-server daily, ensure `healthcheck.sh` runs in `cis`'s crontab with `MAILTO`, and delete the old unencrypted `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
 - **EGM H8 / N6 (`2026-12-18 11:20 IST`):** READ-ONLY SAP `LTAP-NLENR` check confirmed `143,174/143,174` storage units are `10` chars after `withoutLeadingZeros` (`over10: 0`), so `vertical` layout needs no width change. Only a physical 100% print (`203 dpi`) + barcode scanner test remains to close `H8` and `N6`.
@@ -397,6 +399,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:30 IST — M2 `IDEMPOTENCY_KEY_MODE` & `TransactionAttempt` reconciler — PARTIAL (unit/PostgreSQL PASS; scheduler & live SAP verifiers pending)
+
+- **REQUEST / REASON:** Start roadmap M2 (`IDEMPOTENCY_KEY_MODE=warn` default + `PENDING`/`UNCERTAIN` reconciler).
+- **CHANGES:**
+  - `srv/common/transactionAttempt.js`: added `getIdempotencyKeyMode`, `resolveIdempotencyKey` (`warn` default | `optional` | `enforce`), `listUnresolved`, `resolveAttempt` (`RECONCILED_FOUND`, `RECONCILED_NOT_FOUND`, `CONFIRMED`, `REJECTED`), and included `RECONCILED_*` in `FINALIZED_STATUSES` for `purgeOlderThan`.
+  - `srv/mm/purchase-order/handlers/purchaseOrder.handler.js`: replaced inline `idempotency-key` validation/warn with `attempts.resolveIdempotencyKey`.
+  - `srv/common/transactionReconciler.js`: created `reconcileAttempt` and `reconcilePendingAndUncertain` (READ-ONLY flow verifier dispatch; skips rows without `documentNumber` or verifier; never auto-reposts).
+  - `test/unit/common/transactionAttempt.test.js` & `test/unit/common/transactionReconciler.test.js`: added unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
+- **BLOCKERS / NEXT:** Register per-flow READ-ONLY SAP verifiers and schedule `reconcilePendingAndUncertain` under the leader lease; switch `IDEMPOTENCY_KEY_MODE=enforce` after a warn-only release.
 
 ### 2026-12-18 11:25 IST — EGM N2 READ-ONLY SAP warehouse role table-access check — CHECKED (Basis grant needed)
 
