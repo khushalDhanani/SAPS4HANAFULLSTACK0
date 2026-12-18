@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Coverage Batch 32 (`AuthAdapter.js`, `SystemLogSanitizer.js`, `sapServiceRegistry.js`, `2026-12-18 21:20 IST`) — PARTIAL (overall lines `98.13%`, `407/407` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/common/batch31EdgeCases.test.js` (`AuthAdapter` 401 locked/expired, `SystemLogSanitizer` `knownUsers`/`Q04`/`AU7`, `sapServiceRegistry` wildcard glob + no-`requiredOData` role); all three files dropped out of the top 12. Overall `npm run test:coverage` (`407/407` suites, `5,004` passed, `13` skipped): Lines `98.13%` (`14,833/15,115`), Statements `96.51%` (`16,666/17,268`), Functions `96.94%` (`2,477/2,555`), Branches `84.32%` (`15,819/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `282` uncovered lines and `2,940` uncovered branches across `srv/`.
+
 - **Coverage Batch 31 (`cqnFilterEvaluator.js`, `sapRoleMapper.js`, `authorizationEngine.js`, `scopeResolver.js`, `2026-12-18 21:05 IST`) — PARTIAL (overall lines `98.05%`, `407/407` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/batch31EdgeCases.test.js` (`authorizationEngine.js` and `cqnFilterEvaluator.js` dropped out of the top 15). Overall `npm run test:coverage` (`407/407` suites, `5,001` passed, `13` skipped): Lines `98.05%` (`14,821/15,115`), Statements `96.43%` (`16,652/17,268`), Functions `96.94%` (`2,477/2,555`), Branches `84.24%` (`15,803/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `294` uncovered lines and `2,956` uncovered branches across `srv/`.
 
 - **Coverage Batch 30 (`capEnforcer.js`, `SapAuthorizationReader.js`, `MaintenanceOrderAdapter.js`, `CustomerReturnWriter.js`, `2026-12-18 20:50 IST`) — PARTIAL (overall lines `98.00%`, `406/406` suites PASS; `>99%` whole-repo target not yet reached):** Removed dead `_rowScope` helper from `srv/auth/authorization/capEnforcer.js` (`94.70%` lines) and extended `test/unit/auth/batch24EdgeCases.test.js` (`SapAuthorizationReader.readUserMasterDeltaViaRfc`), `test/unit/pm/maintenanceOrderAdapterEdgeCases.test.js` (`_parseODataV2Date`/`_parseODataV2DateTime`), and `test/unit/sd/customerReturnWriterEdgeCases.test.js` (`getCustomerReturn` missing adapter). Overall `npm run test:coverage` (`406/406` suites, `4,997` passed, `13` skipped): Lines `98.00%` (`14,814/15,115`), Statements `96.37%` (`16,642/17,268`), Functions `96.86%` (`2,475/2,555`), Branches `84.17%` (`15,791/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `301` uncovered lines and `2,968` uncovered branches across `srv/`.
@@ -451,6 +453,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 21:20 IST — Coverage Batch 32 (`AuthAdapter.js`, `SystemLogSanitizer.js`, `sapServiceRegistry.js`) — PARTIAL (`98.13%` lines)
+- **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
+- **Changes:** Extended `test/unit/common/batch31EdgeCases.test.js` for `AuthAdapter.validateCredentials` (401 locked/expired), `SystemLogSanitizer` (`knownUsers`, `Q04`, `AU7`), and `sapServiceRegistry` (glob `hasGatewayServiceAuth`, `evaluateUserSapReadiness` role without `requiredOData`).
+- **Commands & Results:**
+  - `npx jest test/unit/common/batch31EdgeCases.test.js --silent`: PASS (`1/1` suite, `7/7` tests).
+  - `npm run test:coverage -- --coverageReporters=json-summary --silent`: PASS (`407/407` suites, `5,004` passed, `13` skipped; Lines `98.13%` `14,833/15,115`, Statements `96.51%` `16,666/17,268`, Functions `96.94%` `2,477/2,555`, Branches `84.32%` `15,819/18,759`).
+  - `npm run lint && git diff --check`: PASS.
+- **Status / Next:** PARTIAL (`98.13%` lines vs `>99%` target). Next: Batch 33 (`userRoleSync.js`, `capEnforcer.js`, `RfcClient.js`, `server.js`).
 
 ### 2026-12-18 21:05 IST — Coverage Batch 31 (`cqnFilterEvaluator.js`, `sapRoleMapper.js`, `authorizationEngine.js`, `scopeResolver.js`) — PARTIAL (`98.05%` lines)
 - **Reason:** Continue `/goal Make whole test:coverage % is above 99%`.
@@ -3479,6 +3490,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - NOTE: the archive includes the uncommitted F11/F18 entry (2026-12-08 14:20 IST) that was in the working copy. The system clock read 11:31 IST, earlier than that entry's recorded time; this entry uses the system clock.
 - TEST DECISION: EXISTING TEST SUFFICIENT — `test/unit/guard/noGiQueueGuard.test.js` (scans `WORKSTATUS.md` and `docs/`). Documentation-only rotation; no code or behavior changed. No SAP call made.
 - VALIDATION: archive line count checked (5,707 moved lines + 4 header lines = 5,711; the old file had 5,723 lines, 16 of them kept above `## Current Status
+
+- **Coverage Batch 32 (`AuthAdapter.js`, `SystemLogSanitizer.js`, `sapServiceRegistry.js`, `2026-12-18 21:20 IST`) — PARTIAL (overall lines `98.13%`, `407/407` suites PASS; `>99%` whole-repo target not yet reached):** Extended `test/unit/common/batch31EdgeCases.test.js` (`AuthAdapter` 401 locked/expired, `SystemLogSanitizer` `knownUsers`/`Q04`/`AU7`, `sapServiceRegistry` wildcard glob + no-`requiredOData` role); all three files dropped out of the top 12. Overall `npm run test:coverage` (`407/407` suites, `5,004` passed, `13` skipped): Lines `98.13%` (`14,833/15,115`), Statements `96.51%` (`16,666/17,268`), Functions `96.94%` (`2,477/2,555`), Branches `84.32%` (`15,819/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `282` uncovered lines and `2,940` uncovered branches across `srv/`.
 
 - **Coverage Batch 31 (`cqnFilterEvaluator.js`, `sapRoleMapper.js`, `authorizationEngine.js`, `scopeResolver.js`, `2026-12-18 21:05 IST`) — PARTIAL (overall lines `98.05%`, `407/407` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/batch31EdgeCases.test.js` (`authorizationEngine.js` and `cqnFilterEvaluator.js` dropped out of the top 15). Overall `npm run test:coverage` (`407/407` suites, `5,001` passed, `13` skipped): Lines `98.05%` (`14,821/15,115`), Statements `96.43%` (`16,652/17,268`), Functions `96.94%` (`2,477/2,555`), Branches `84.24%` (`15,803/18,759`). `npm run lint` and `git diff --check` PASS. Remaining `>99%` gap: `294` uncovered lines and `2,956` uncovered branches across `srv/`.
 

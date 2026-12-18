@@ -94,4 +94,43 @@ describe('Batch 31 edge cases', () => {
       { dimension: 'COMPANY_CODE', value: '1000' }
     )).toEqual({ allowed: true, reason: 'UNRESTRICTED_COMPANY_CODE' });
   });
+
+  test('AuthAdapter.validateCredentials covers 401 locked and password-expired messages', async () => {
+    const authAdapter = require('../../../srv/integration/s4hana/AuthAdapter');
+    const resLocked = await authAdapter.validateCredentials('ALICE', 'pw', {
+      baseUrl: 'https://sap.example.com',
+      executeHttpRequest: jest.fn().mockRejectedValue({
+        response: { status: 401, data: 'User is locked (sperr)' }
+      })
+    });
+    expect(resLocked).toMatchObject({ authenticated: false, statusCode: 401 });
+    expect(resLocked.message).toMatch(/locked/i);
+
+    const resExpired = await authAdapter.validateCredentials('ALICE', 'pw', {
+      baseUrl: 'https://sap.example.com',
+      executeHttpRequest: jest.fn().mockRejectedValue({
+        response: { status: 401, data: 'Password expired (kennwort)' }
+      })
+    });
+    expect(resExpired).toMatchObject({ authenticated: false, statusCode: 401 });
+    expect(resExpired.message).toMatch(/expired/i);
+  });
+
+  test('SystemLogSanitizer covers knownUsers redaction, Q04 fallback, and AU7-AUB redaction', () => {
+    const { sanitizeMessage, sanitizeSyslogData } = require('../../../srv/integration/s4hana/admin/SystemLogSanitizer');
+    expect(sanitizeMessage('User ALICE logged off', { redactUserTokens: true, knownUsers: ['ALICE'] }))
+      .toBe('User [user] logged off');
+    expect(sanitizeSyslogData('Q04', 'USER_ONLY', { includeUser: false })).toBe('[user]');
+    expect(sanitizeSyslogData('AU7', 'ALICE', { includeUser: false })).toBe('[user]');
+  });
+
+  test('sapServiceRegistry covers wildcard glob matching and role without requiredOData', () => {
+    const { hasGatewayServiceAuth, evaluateUserSapReadiness } = require('../../../srv/integration/s4hana/sapServiceRegistry');
+    expect(hasGatewayServiceAuth(new Set(['*MM_PUR*']), 'MM_PUR_PO_MAINT_V2_SRV')).toBe(true);
+    const readiness = evaluateUserSapReadiness({
+      derivedRoles: ['NonExistentRole'],
+      heldGatewayServices: []
+    });
+    expect(readiness.allowedRoles).toEqual(['NonExistentRole']);
+  });
 });
