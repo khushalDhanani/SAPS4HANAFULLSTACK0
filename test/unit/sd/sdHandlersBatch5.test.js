@@ -139,7 +139,7 @@ describe('srv/sd/sales-inquiry/handlers/salesInquiry.handler (edge & error paths
     expect(reqBad.error).toHaveBeenCalledWith(400, expect.any(String));
 
     const validInq = {
-      header: { SalesInquiryType: 'IN', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '00', TransactionCurrency: 'USD' },
+      header: { SalesInquiryType: 'IN', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '00', SoldToParty: '100001', TransactionCurrency: 'USD' },
       items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'EA', Plant: '1120' }]
     };
 
