@@ -156,6 +156,14 @@ To prevent piecemeal one-by-one patches, silent coverage gaps, and doc-to-code d
 - Place BTP-specific deployment configuration (frozen) under `mta/extensions/dev/`, `mta/extensions/test/`, or `mta/extensions/prod/`; production secrets must remain outside Git.
 - Do not bypass certificate validation, authorization checks, CSRF protection, or destination/connectivity mechanisms merely to make a request work.
 
+## Database and production-data safety
+
+- Inspect the current CDS model under `db/`, `db/postgres/indexes.sql`, and the startup schema deployment in `srv/common/databaseDeploy.js` before any persistence change.
+- Change the PostgreSQL schema only through the CDS model and `db/postgres/indexes.sql`, applied by that startup deployment, which applies only the difference and stops on a change that would lose data. Never edit a server database by hand, and never run `cds deploy` against it: it drops and recreates the tables (`docs/runbooks/rollback-and-reconciliation.md`).
+- Never drop, truncate, delete, or recreate existing data or tables without the user's explicit written approval for that operation and environment.
+- Before a risky change (schema change, data fix, deployment, configuration switch), state the backup taken or required ("Backups and restore drill" in `docs/deployment/docker.md`) and the rollback steps, and record both in `WORKSTATUS.md`.
+- Base evidence for SAP, deployment, security, and failing-test results on complete, unfiltered command output.
+
 ## SAP S/4HANA integration discipline
 
 Before changing S/4 integration code or its configuration, verify and document:

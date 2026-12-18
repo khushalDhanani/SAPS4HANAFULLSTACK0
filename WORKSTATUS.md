@@ -412,6 +412,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 13:05 IST — `AGENTS.md`: database and production-data safety section — PASS
+
+- **REQUEST / REASON:** Owner supplied a rule set and approved adding only its gaps to `AGENTS.md`: controlled schema changes, no data drop/delete/recreate without approval, backup and rollback before risky changes, and evidence from unfiltered output. The other rules were already covered and were not duplicated.
+- **CHANGE:** `AGENTS.md`: new section "Database and production-data safety" before "SAP S/4HANA integration discipline". It names the repository's real mechanism instead of assumed migration files: the CDS model plus `db/postgres/indexes.sql`, applied at start by `srv/common/databaseDeploy.js` (CAP applies only the difference and stops on data loss), and the existing runbook warning that `cds deploy` drops and recreates the tables (`docs/runbooks/rollback-and-reconciliation.md:7`). Documentation only.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js`, `test/unit/tools/e2eCoverageMatrix.test.js` (both read `AGENTS.md`).
+- **VALIDATION (local):** `git diff --check` PASS; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; `repoHygiene.test.js` `3/3` PASS; `e2eCoverageMatrix.test.js` `8/8` PASS. `app/` not touched, so the UI5 lint was not run.
+- **NOT VERIFIED:** none for this documentation change.
+- **NEXT:** commit when the owner asks.
 ### 2026-12-18 12:48 IST — `skills/README.md`: personal agent tools stay out of the repository — PASS
 
 - **REQUEST / REASON:** Owner asked to record that personal agent tools (output-compression proxy, response-style plugins, status line) belong in user-level settings, so their rules are not copied into repository instruction files next to `AGENTS.md`.
