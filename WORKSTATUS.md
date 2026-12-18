@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **M2 & M4 operator CLIs (`2026-12-18 12:02 IST`) — PASS:** Added `tools/compare-rbac-roles.js` (`--include-matches`, `--fail-on-diff`, backed by `srv/authorization/roleComparison.js`) and `tools/reconcile-tx-attempts.js` (read-only list of `UNCERTAIN`/`PENDING` `TransactionAttempt` rows by default, plus `--resolve` / `--status` / `--doc` manual resolution), with unit tests in `test/unit/tools/operatorClis.test.js`. Validation: `operatorClis.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, `npm run scan:secrets` (`1391` files, `0` secrets), and `git diff --check` PASS.
 - **EGM H8 / N6 closed (`2026-12-18 11:53 IST`) — PASS:** Owner confirmed physical 100% print of the ZQUAR 4×6 PDF on `203 dpi` label stock scans cleanly with a real barcode scanner (completing `H8` and `N6` alongside the `143,174`-row `LTAP-NLENR` `10`-char check). Marked `H8` `fixed` (`High`: `2` open / `6` closed) and `N6` `closed` (`Unproven`: `2` open / `4` closed) in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` and updated `docs/label/zquar-4x6-same-label.md`.
 - **`dockerConfig.test.js` worker-order flakiness fix (`2026-12-18 11:45 IST`) — PASS:** Fixed `test/unit/tools/dockerConfig.test.js` (`docker stop lets running requests finish`) failing with `NaN` when Jest scheduled `test/unit/admin/sapLogsHttpLive.test.js` (`process.env.CDS_CONFIG`) in the same worker; deleted `CDS_CONFIG` from the spawned child env and asserted `run.status === 0`. Validation: `npx jest --runInBand test/unit/admin/sapLogsHttpLive.test.js test/unit/tools/dockerConfig.test.js` (`2/2` suites, `31` passed, `6` skipped), `npm run lint`, and `git diff --check` PASS.
 - **M4 RBAC directory vs database comparison report (`2026-12-18 11:42 IST`) — PASS locally:** Added read-only `srv/authorization/roleComparison.js` (`compareDirectoryVsDatabaseRoles`, `parseCapabilitiesSummary`) comparing `SapUserDirectory.capabilitiesSummary` against active `UserRole` assignments per principal (highlighting missing grants, `MANUAL` additions, and `LOCKED`/`DELETED` principals without exposing PII), with unit tests in `test/unit/auth/authorization/roleComparison.test.js`. Validation: `2/2` suites (`5/5` tests), `npm run lint`, and `git diff --check` PASS.
@@ -404,6 +405,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 12:02 IST — M2 & M4 operator CLIs (`tools/compare-rbac-roles.js`, `tools/reconcile-tx-attempts.js`) — PASS
+
+- **REQUEST / REASON:** Add operator CLIs for M4 RBAC directory-vs-database diffing and M2 `TransactionAttempt` inspection/manual resolution.
+- **CHANGES:**
+  - `tools/compare-rbac-roles.js`: read-only CLI wrapping `compareDirectoryVsDatabaseRoles` with `--include-matches` and `--fail-on-diff`.
+  - `tools/reconcile-tx-attempts.js`: read-only list of unresolved `TransactionAttempt` rows by default, plus `--resolve <KEY> --status <STATUS> [--doc <DOC>]`.
+  - `test/unit/tools/operatorClis.test.js`: unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `operatorClis.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, `npm run scan:secrets` (`1391` files, `0` secrets), and `git diff --check` PASS.
 
 ### 2026-12-18 11:53 IST — Close EGM H8 / N6 after physical 203 dpi print & barcode scan confirmation — PASS
 
