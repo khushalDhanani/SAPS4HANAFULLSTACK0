@@ -10,6 +10,29 @@ const {
   _formatReturnItemRow
 } = require('./customerReturnUtils');
 
+/**
+ * Builds the C_CustomerReturnOPg $filter for a list query; '' when nothing narrows it. All exact matches: SAP converts
+ * leading zeros, and stores return types in upper case (verified READ-ONLY 2026-12-18).
+ *
+ * @param {Object} [criteria]
+ * @param {string} [criteria.customerReturn]
+ * @param {string} [criteria.customerReturnType]
+ * @param {string} [criteria.soldToParty]
+ * @param {string} [criteria.returnsOrderReason]
+ * @param {string} [criteria.referenceSDDocument]
+ * @returns {string}
+ */
+function returnFilter(criteria = {}) {
+  const fields = [
+    ['CustomerReturn', criteria.customerReturn],
+    ['CustomerReturnType', criteria.customerReturnType && String(criteria.customerReturnType).toUpperCase()],
+    ['SoldToParty', criteria.soldToParty],
+    ['ReturnsOrderReason', criteria.returnsOrderReason],
+    ['ReferenceSDDocument', criteria.referenceSDDocument]
+  ];
+  return fields.filter(([, v]) => v).map(([f, v]) => `${f} eq ${odataString(v)}`).join(' and ');
+}
+
 class CustomerReturnReader {
   constructor(adapter) {
     this.adapter = adapter;
@@ -34,7 +57,9 @@ class CustomerReturnReader {
     if (cleanOpts.orderBy) queryParams.set('$orderby', cleanOpts.orderBy);
     else queryParams.set('$orderby', 'CustomerReturn desc');
 
-    if (cleanOpts.filter) queryParams.set('$filter', cleanOpts.filter);
+    const filter = cleanOpts.filter || returnFilter(cleanOpts.criteria);
+    if (filter) queryParams.set('$filter', filter);
+    if (cleanOpts.select) queryParams.set('$select', cleanOpts.select);
     queryParams.set('$inlinecount', 'allpages');
 
     const qs = queryParams.toString();
@@ -114,3 +139,4 @@ class CustomerReturnReader {
 }
 
 module.exports = CustomerReturnReader;
+module.exports.returnFilter = returnFilter;

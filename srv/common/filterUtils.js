@@ -137,17 +137,12 @@ function extractIfMatch(req) {
 }
 
 /**
- * Applies pagination ($top, $skip) and @odata.count to an array of results based on req.query.
+ * The page a CAP request asks for: `top` (rows, or null for all) and `skip`, from SELECT.limit or $top / $skip.
  *
- * @param {Array} items
  * @param {import('@sap/cds').Request} req
- * @returns {Array}
+ * @returns {{ top: number|null, skip: number }}
  */
-function applyPaging(items, req) {
-  if (!Array.isArray(items)) return items;
-
-  const totalCount = items.$count !== undefined ? items.$count : items.length;
-
+function pagingOf(req) {
   const limitObj = req?.query?.SELECT?.limit;
   let rows = null;
   let offset = 0;
@@ -172,6 +167,36 @@ function applyPaging(items, req) {
   if (!offset && req?._queryOptions?.$skip) {
     offset = parseInt(req._queryOptions.$skip, 10) || 0;
   }
+  return { top: rows !== null && !isNaN(rows) && rows >= 0 ? rows : null, skip: Math.max(0, offset || 0) };
+}
+
+const countRequested = (req) => Boolean(req?.query?.SELECT?.count || req?._queryOptions?.$count === 'true');
+
+/**
+ * A page that SAP already cut: sets the OData $count to SAP's total when the request asked for it.
+ *
+ * @param {Array} rows
+ * @param {number} count - total rows matching the filter in SAP
+ * @param {import('@sap/cds').Request} req
+ * @returns {Array}
+ */
+function withCount(rows, count, req) {
+  if (countRequested(req)) rows.$count = count;
+  return rows;
+}
+
+/**
+ * Applies pagination ($top, $skip) and @odata.count to an array of results based on req.query.
+ *
+ * @param {Array} items
+ * @param {import('@sap/cds').Request} req
+ * @returns {Array}
+ */
+function applyPaging(items, req) {
+  if (!Array.isArray(items)) return items;
+
+  const totalCount = items.$count !== undefined ? items.$count : items.length;
+  const { top: rows, skip: offset } = pagingOf(req);
 
   let result = items;
   if (rows !== null && !isNaN(rows) && rows >= 0) {
@@ -182,7 +207,7 @@ function applyPaging(items, req) {
   }
 
   // Preserve or set $count if count was requested or already present
-  if (req?.query?.SELECT?.count || req?._queryOptions?.$count === 'true' || items.$count !== undefined) {
+  if (countRequested(req) || items.$count !== undefined) {
     result.$count = totalCount;
   }
 
@@ -203,18 +228,9 @@ function odataString(val) {
 
 const { applyWhere, compileWhere } = require('./cqnFilterEvaluator');
 
-/**
- * Whether two SAP keys are the same, ignoring SAP's leading zeros (ALPHA: '0090000001' and '90000001' match).
- * For `eq` filters: an exact match, never a substring.
- *
- * @param {any} a
- * @param {any} b
- * @returns {boolean}
- */
-const sameSapKey = (a, b) => String(a ?? '').trim().replace(/^0+/, '') === String(b ?? '').trim().replace(/^0+/, '');
-
 module.exports = {
-  sameSapKey,
+  pagingOf,
+  withCount,
   extractFilterParam,
   extractFilterParams,
   extractIfMatch,

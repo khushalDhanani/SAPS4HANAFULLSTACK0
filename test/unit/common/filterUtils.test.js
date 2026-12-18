@@ -1,16 +1,6 @@
 const { extractFilterParam, extractFilterParams, odataString, applyWhere } = require('../../../srv/common/filterUtils');
 
 describe('Unit: filterUtils', () => {
-    it('sameSapKey matches SAP keys exactly, ignoring leading zeros and blanks', () => {
-        const { sameSapKey } = require('../../../srv/common/filterUtils');
-        expect(sameSapKey('0090000001', '90000001')).toBe(true);
-        expect(sameSapKey(' 90000001 ', 90000001)).toBe(true);
-        expect(sameSapKey('900000010', '90000001')).toBe(false);
-        expect(sameSapKey('9000000', '90000001')).toBe(false);
-        expect(sameSapKey(null, undefined)).toBe(true);
-        expect(sameSapKey('', '0')).toBe(true);
-    });
-
   describe('extractFilterParam', () => {
     it('should return null for null or missing req or fieldName', () => {
       expect(extractFilterParam(null, 'Plant')).toBeNull();

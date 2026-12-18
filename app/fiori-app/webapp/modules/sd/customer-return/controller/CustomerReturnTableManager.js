@@ -89,14 +89,23 @@ sap.ui.define([], function () {
                     return Promise.resolve();
                 }
 
+                var that = this;
                 return CustomerReturnService.getMetrics(this.getView().getModel("customerReturn"))
                     .then(function (oMetrics) {
                         if (!oMetrics) return;
                         var iTotal = oMetrics.totalReturns != null ? oMetrics.totalReturns : 0;
-                        var fVal = parseFloat(oMetrics.totalNetValue || 0);
-                        var sValFormatted = isNaN(fVal) ? "0.00" : fVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        // One tile per currency: amounts in different currencies are never added together.
+                        var aNetValues = (oMetrics.netValueByCurrency || []).map(function (oEntry) {
+                            var fVal = parseFloat(oEntry.amount || 0);
+                            var sCurrency = oEntry.currency || "";
+                            return {
+                                header: that.getText("kpiNetValueCurrency", [sCurrency], "Net Value " + sCurrency),
+                                valueFormatted: isNaN(fVal) ? "0.00" : fVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                                currency: sCurrency
+                            };
+                        });
                         oViewModel.setProperty("/totalReturns", iTotal);
-                        oViewModel.setProperty("/totalNetValueFormatted", sValFormatted);
+                        oViewModel.setProperty("/netValueByCurrency", aNetValues);
                         oViewModel.setProperty("/poorQualityCount", oMetrics.poorQualityCount != null ? oMetrics.poorQualityCount : 0);
                         oViewModel.setProperty("/damagedTransitCount", oMetrics.damagedTransitCount != null ? oMetrics.damagedTransitCount : 0);
                         oViewModel.setProperty("/otherReasonsCount", oMetrics.otherReasonsCount != null ? oMetrics.otherReasonsCount : 0);

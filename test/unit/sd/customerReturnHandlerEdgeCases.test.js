@@ -34,22 +34,22 @@ describe('srv/sd/customer-return/handlers/customerReturn.handler (edge & error p
       { CustomerReturn: '6001', CustomerReturnType: 'ZRET', SoldToParty: '101', SoldToPartyName: 'Alpha', ReturnsOrderReason: '101', ReferenceSDDocument: '9001', TotalNetAmount: 10 },
       { CustomerReturn: '6002', CustomerReturnType: 'RE', SoldToParty: '102', SoldToPartyName: 'Beta', ReturnsOrderReason: '102', ReferenceSDDocument: '9002', TotalNetAmount: 20 }
     ];
-    jest.spyOn(customerReturnAdapter, 'getCustomerReturns').mockResolvedValue({ results: sample });
+    const get = jest.spyOn(customerReturnAdapter, 'getCustomerReturns').mockResolvedValue({ results: sample, count: 2 });
 
+    // Text search: the exact filters go to SAP, the search runs here over the rows SAP returned.
     const req = makeReq(
       { CustomerReturn: '6001', CustomerReturnType: 'zret', SoldToParty: '101', ReturnsOrderReason: '101', ReferenceSDDocument: '9001' },
       { _queryOptions: { $filter: "contains(SoldToPartyName,'alpha')", $search: 'Alpha' } }
     );
     expect(await handlers['READ:CustomerReturns'](req)).toHaveLength(1);
+    expect(get.mock.calls[0][0]).toEqual({
+      criteria: { customerReturn: '6001', customerReturnType: 'zret', soldToParty: '101', returnsOrderReason: '101', referenceSDDocument: '9001' }
+    });
 
-    // eq on CustomerReturn / SoldToParty / ReferenceSDDocument is exact (leading zeros ignored), never a substring.
-    const ids = async (data) => (await handlers['READ:CustomerReturns'](makeReq(data))).map((r) => r.CustomerReturn);
-    expect(await ids({ CustomerReturn: '600' })).toEqual([]);
-    expect(await ids({ CustomerReturn: '0000006002' })).toEqual(['6002']);
-    expect(await ids({ SoldToParty: '10' })).toEqual([]);
-    expect(await ids({ SoldToParty: '0000000101' })).toEqual(['6001']);
-    expect(await ids({ ReferenceSDDocument: '900' })).toEqual([]);
-    expect(await ids({ ReferenceSDDocument: '9002' })).toEqual(['6002']);
+    // No search: SAP returns the page as is.
+    get.mockClear();
+    expect(await handlers['READ:CustomerReturns'](makeReq({ SoldToParty: '0000000101' }))).toBe(sample);
+    expect(get.mock.calls[0][0]).toMatchObject({ criteria: { soldToParty: '0000000101' }, top: null, skip: 0 });
 
     jest.spyOn(customerReturnAdapter, 'getCustomerReturns').mockRejectedValueOnce(new Error('S4 down'));
     const reqErr = makeReq();

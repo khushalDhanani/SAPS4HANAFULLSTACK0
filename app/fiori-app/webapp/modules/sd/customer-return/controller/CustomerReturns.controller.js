@@ -69,7 +69,7 @@ sap.ui.define([
 
             var oViewModel = new JSONModel({
                 totalReturns: "-",
-                totalNetValueFormatted: "-",
+                netValueByCurrency: [],
                 poorQualityCount: "-",
                 damagedTransitCount: "-",
                 otherReasonsCount: "-",

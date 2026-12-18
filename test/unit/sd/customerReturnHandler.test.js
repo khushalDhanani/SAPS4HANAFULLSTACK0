@@ -24,7 +24,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
   });
 
   describe('READ CustomerReturns', () => {
-    test('fetches returns and applies paging', async () => {
+    test('asks SAP for one page and returns its rows with SAP\'s total', async () => {
       const mockReturns = [
         { CustomerReturn: '4500001', SoldToParty: '10001', TotalNetAmount: 1000 },
         { CustomerReturn: '4500002', SoldToParty: '10002', TotalNetAmount: 2000 }
@@ -32,18 +32,22 @@ describe('Unit: CustomerReturnService Handlers', () => {
       customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: mockReturns, count: 2 });
 
       const req = {
-        query: { SELECT: { limit: { rows: { val: 1 } } } },
-        _queryOptions: { $top: '1', $skip: '0' },
+        query: { SELECT: { limit: { rows: { val: 2 }, offset: { val: 10 } }, count: true } },
+        _queryOptions: { $top: '2', $skip: '10' },
         error: jest.fn()
       };
 
       const res = await handlers['READ:CustomerReturns'](req);
-      expect(customerReturnAdapter.getCustomerReturns).toHaveBeenCalled();
-      expect(res.length).toBe(1);
-      expect(res[0].CustomerReturn).toBe('4500001');
+      expect(customerReturnAdapter.getCustomerReturns).toHaveBeenCalledWith({
+        criteria: { customerReturn: null, customerReturnType: null, soldToParty: null, returnsOrderReason: null, referenceSDDocument: null },
+        top: 2,
+        skip: 10
+      });
+      expect(res).toBe(mockReturns);
+      expect(res.$count).toBe(2);
     });
 
-    test('filters by ReturnsOrderReason', async () => {
+    test('sends ReturnsOrderReason eq to SAP', async () => {
       const mockReturns = [
         { CustomerReturn: '4500001', ReturnsOrderReason: '101' },
         { CustomerReturn: '4500002', ReturnsOrderReason: '102' }
@@ -56,12 +60,11 @@ describe('Unit: CustomerReturnService Handlers', () => {
         error: jest.fn()
       };
 
-      const res = await handlers['READ:CustomerReturns'](req);
-      expect(res.length).toBe(1);
-      expect(res[0].CustomerReturn).toBe('4500001');
+      await handlers['READ:CustomerReturns'](req);
+      expect(customerReturnAdapter.getCustomerReturns.mock.calls[0][0].criteria).toMatchObject({ returnsOrderReason: '101' });
     });
 
-    test('filters by search parameter', async () => {
+    test('a text search fetches the filtered rows without a page and searches them here (SoldToPartyName is not filterable in SAP)', async () => {
       const mockReturns = [
         { CustomerReturn: '4500001', SoldToParty: '10082', SoldToPartyName: 'Bajaj Healthcare' },
         { CustomerReturn: '4500002', SoldToParty: '10358', SoldToPartyName: 'R L Fine Chem' }
@@ -75,6 +78,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
       };
 
       const res = await handlers['READ:CustomerReturns'](req);
+      expect(customerReturnAdapter.getCustomerReturns.mock.calls[0][0]).not.toHaveProperty('top');
       expect(res.length).toBe(1);
       expect(res[0].SoldToPartyName).toContain('Bajaj');
     });
@@ -113,21 +117,29 @@ describe('Unit: CustomerReturnService Handlers', () => {
   describe('getReturnMetrics', () => {
     test('calculates correct metrics counts', async () => {
       const mockReturns = [
-        { CustomerReturn: '4500001', ReturnsOrderReason: '101', TotalNetAmount: 1000 },
-        { CustomerReturn: '4500002', ReturnsOrderReason: '101', TotalNetAmount: 2000 },
-        { CustomerReturn: '4500003', ReturnsOrderReason: '102', TotalNetAmount: 1500 },
-        { CustomerReturn: '4500004', ReturnsOrderReason: '004', TotalNetAmount: 500 }
+        { CustomerReturn: '4500001', ReturnsOrderReason: '101', TotalNetAmount: 1000.105, TransactionCurrency: 'USD' },
+        { CustomerReturn: '4500002', ReturnsOrderReason: '101', TotalNetAmount: 2000, TransactionCurrency: 'INR' },
+        { CustomerReturn: '4500003', ReturnsOrderReason: '102', TotalNetAmount: 1500, TransactionCurrency: 'INR' },
+        { CustomerReturn: '4500004', ReturnsOrderReason: '004', TotalNetAmount: null, TransactionCurrency: 'INR' },
+        { CustomerReturn: '4500005', ReturnsOrderReason: '004', TotalNetAmount: 7, TransactionCurrency: '' }
       ];
-      customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: mockReturns, count: 4 });
+      customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: mockReturns, count: 5 });
 
       const req = { error: jest.fn() };
       const res = await handlers['getReturnMetrics'](req);
 
-      expect(res.totalReturns).toBe(4);
-      expect(res.totalNetValue).toBe(5000);
+      expect(customerReturnAdapter.getCustomerReturns).toHaveBeenCalledWith({ select: 'TotalNetAmount,ReturnsOrderReason,TransactionCurrency' });
+      expect(res.totalReturns).toBe(5);
+      // One total per currency, never added across currencies; most returns first.
+      expect(res.netValueByCurrency).toEqual([
+        { currency: 'INR', amount: 3500, returns: 3 },
+        { currency: '', amount: 7, returns: 1 },
+        { currency: 'USD', amount: 1000.11, returns: 1 }
+      ]);
+      expect(res).not.toHaveProperty('totalNetValue');
       expect(res.poorQualityCount).toBe(2);
       expect(res.damagedTransitCount).toBe(1);
-      expect(res.otherReasonsCount).toBe(1);
+      expect(res.otherReasonsCount).toBe(2);
     });
   });
 

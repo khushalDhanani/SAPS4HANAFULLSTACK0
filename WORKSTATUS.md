@@ -17,6 +17,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 6 (returns net value per currency, `2026-12-18 18:02 IST`) — PARTIAL:** `getReturnMetrics` returns `netValueByCurrency` (one total per currency) instead of one `totalNetValue` that added different currencies; the Customer Returns page shows one tile per currency (user's choice). Full Jest 422/422 PASS, UI5 lint + ESLint PASS, SAP-free E2E 10/10 PASS. Tiles not seen rendered with SAP data. Audit findings 7–10 open.
+
+- **Audit fix 5 (SD list reads pushed to SAP, `2026-12-18 17:56 IST`) — PARTIAL:** invoice and return lists send their filters and page to SAP instead of downloading every document; invoice metrics are 4 SAP counts; return metrics fetch 2 fields only. Full Jest 422/422 suites PASS, SAP-free E2E 10/10 PASS, lint PASS; READ-ONLY live SAP check gives the same figures as before. Not deployed. Audit findings 6–10 open.
+
 - **Audit fix 4 (SD `eq` filters exact, `2026-12-18 17:40 IST`) — PARTIAL:** `CustomerInvoices` `BillingDocument` and `CustomerReturns` `CustomerReturn` / `SoldToParty` / `ReferenceSDDocument` `eq` filters now match exactly (leading zeros ignored) instead of by substring. SD/common/integration tests 1055/1055 PASS, lint PASS. E2E not run. Audit findings 5–10 open.
 
 - **Audit fix 3 (login throttle race, `2026-12-18 17:37 IST`) — PARTIAL:** parallel sign-ins for one user now reach SAP at most `LOGIN_MAX_FAILURES_PER_USER` times (was: all of them). Auth unit + integration tests 825/825 PASS, lint PASS. Not run on the self-hosted instance. Audit findings 4–10 open.
@@ -459,6 +463,43 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 18:02 IST — Audit fix 6: returns "Total Net Value" added amounts in different currencies — PARTIAL (unit + lint verified; tiles not seen rendered with SAP data)
+
+- **CHANGE:**
+  - `srv/sd/customer-return/service.cds`: `getReturnMetrics` returns `netValueByCurrency : many { currency : String(5); amount : Decimal(15, 2); returns : Integer }` in place of `totalNetValue : Decimal(15, 2)` (EDMX: `Collection(...getReturnMetrics_netValueByCurrency)`, checked with `npx cds compile --to edmx`).
+  - `srv/sd/customer-return/handlers/customerReturn.handler.js`: sums `TotalNetAmount` per `TransactionCurrency` (now in the `$select`), rounds each to 2 decimals, sorts by number of returns (then currency code).
+  - UI (`app/fiori-app/webapp/modules/sd/customer-return/`): `CustomerReturnTableManager._loadMetrics` builds `/netValueByCurrency` (`header` = i18n `kpiNetValueCurrency` with the code, `valueFormatted`, `currency`); `CustomerReturns.view.xml` replaces the single `kpiTotalNetValue` tile with `HBox kpiNetValueTiles` holding one `GenericTile` per currency (`TileContent unit` = currency); `CustomerReturns.controller.js` default `netValueByCurrency: []`.
+  - i18n (`i18n.properties`, `i18n_en.properties`): `kpiTotalNetValue` / `kpiTotalNetValueSub` removed (no other use), `kpiNetValueCurrency=Net Value {0}`, `kpiNetValueCurrencySub=Return amount in this currency` added.
+- **REASON / CASE:** user request ("Fix 6 next"); display chosen by the user: one tile per currency. READ-ONLY evidence (fix 5 entry): the 186 returns in SAP use 2 currencies, so the old total was meaningless and showed no currency.
+- **FILES:** the 2 `srv/` files, 3 UI files, 2 i18n bundles above; `test/unit/sd/customerReturnHandler.test.js`, `test/unit/sd/customerReturnsController.test.js`; `WORKSTATUS.md`.
+- **TEST DECISION:** TEST UPDATED + ADDED — handler test: 3 currencies (incl. empty code and a null amount), per-currency totals, rounding, order, no `totalNetValue`. Controller tests: one formatted entry per currency (string amount from OData Decimal included); no list → no tile; bad amount / missing currency.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 422/422 suites, 5,135 passed, 13 skipped; `npm --prefix app/fiori-app run lint` (UI5 linter) → no findings; `npm run lint` → PASS; `git diff --check` → PASS; `npm run test:e2e:sap-free` → 10/10 PASS (no suite renders the returns KPI tiles with data). No SAP call made in this change. No route change, so `docs/e2e-coverage-matrix.md` unchanged; no doc described the old tile.
+- **NOT VERIFIED:** the tiles rendered in a browser with SAP data (signing in needs a real SAP password, which an agent may not enter).
+- **NEXT:** sign in on a test/dev server, open Customer Returns, check one "Net Value <currency>" tile per currency; then audit finding 7 (15 MB JSON parsed before auth on `uploadDrawing`).
+
+### 2026-12-18 17:56 IST — Audit fix 5: SD invoice/return lists and metrics downloaded every SAP document — PARTIAL (verified READ-ONLY against SAP; not deployed, browser E2E against SAP not run)
+
+- **CHANGE:**
+  - `srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter.js`: new `invoiceFilter(criteria)` (status rules as SAP `$filter`, text search as `substringof` over `BillingDocument`, `SoldToParty`, `SoldToPartyFullName`, `BillingDocumentType`); `getBillingDocuments` takes `criteria`; new `countBillingDocuments(criteria)` (`$top=0` + `$inlinecount`).
+  - `srv/integration/s4hana/sd/customer-return/CustomerReturnReader.js`: new `returnFilter(criteria)` (exact `eq` on `CustomerReturn`, `CustomerReturnType` upper-cased, `SoldToParty`, `ReturnsOrderReason`, `ReferenceSDDocument`); `getCustomerReturns` takes `criteria` and `select`.
+  - `srv/sd/customer-invoice/handlers/customerInvoice.handler.js`: READ builds criteria and passes `$top`/`$skip`; `$count` is SAP's total. `getInvoiceMetrics` = 4 parallel SAP counts.
+  - `srv/sd/customer-return/handlers/customerReturn.handler.js`: READ pushes the exact filters always, and the page when no text search is active. With a search the filtered rows are fetched without a page and searched in Node, because SAP marks `SoldToPartyName` `sap:filterable="false"`. `getReturnMetrics` fetches `$select=TotalNetAmount,ReturnsOrderReason` only.
+  - `srv/common/filterUtils.js`: `pagingOf(req)` split out of `applyPaging` (same parsing), new `withCount(rows, count, req)`. `sameSapKey` (added by fix 4, `b492689d`) removed with its test: SAP now does the exact match and converts leading zeros itself.
+- **SAP EVIDENCE (all READ-ONLY GET, user-approved 2026-12-18; connection user, project CA bundle `certs/ca-bundle.pem`, no credentials printed):**
+  - `SD_CUSTOMER_INVOICES_MANAGE/$metadata`: `C_BillingDocument_F0797` `sap:searchable="true"`; `BillingDocument`, `BillingDocumentType`, `SoldToParty`, `SoldToPartyFullName`, `AccountingTransferStatus`, `BillingDocumentIsCancelled` (`Edm.Boolean`), `SDDocumentCategory` filterable/sortable (no `sap:filterable="false"`).
+  - `SD_F2651_CRT_CREATE_SRV/$metadata`: `C_CustomerReturnOPg`; `CustomerReturn`, `CustomerReturnType`, `SoldToParty`, `ReturnsOrderReason`, `SDDocumentReasonText`, `ReferenceSDDocument` filterable; `SoldToPartyName` `sap:filterable="false" sap:sortable="false"`.
+  - `eq` with the value as stored, without and with leading zeros (10 chars): same count for `BillingDocument`, invoice `SoldToParty`, `CustomerReturn`, return `SoldToParty`, `ReferenceSDDocument`. `substringof` ignores case; `tolower()` → HTTP 400. `CustomerReturnType eq` lower case → 0 rows (hence upper-casing).
+  - Invoice status filters vs the former in-memory rules on a full fetch: total 525, cancelled 112 (+ not cancelled 413 = 525, 0 null booleans), open 56, transferred 287: identical. Returns: 186 total, reason `101` 68, `102` 31.
+  - After the change, the adapters themselves against SAP: metrics 525/56/287/112; open page 5 rows, count 56; exact `BillingDocument` 1 row; lower-case text search finds rows; returns reason `101` page 3 rows, count 68; metrics fetch 186 rows.
+- **FILES:** the 5 `srv/` files above; tests `test/unit/common/filterUtils.test.js`, `test/unit/sd/customerInvoiceAdapter.test.js`, `customerInvoiceHandler.test.js`, `customerInvoiceHandlerFilters.test.js`, `customerReturnAdapter.test.js`, `customerReturnHandler.test.js`, `customerReturnHandlerEdgeCases.test.js`, `sdHandlersBatch5.test.js`; `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 5 next", options chosen: READ-ONLY SAP reads yes, full push-down).
+- **TEST DECISION:** TEST UPDATED + ADDED — handler tests that asserted in-memory filtering of mocked rows now assert the criteria, page and `$count` sent/returned; new adapter tests pin the exact `$filter` strings (the live-verified expressions), quote escaping, `$select`, and `countBillingDocuments` (`$top=0`).
+- **VALIDATION:** `npx jest --maxWorkers=4` → 422/422 suites, 5,134 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS (SAP mocked; no suite drives the invoice/return lists against SAP); `npm run lint` → PASS; `git diff --check` → PASS. Coverage run not repeated.
+- **BEHAVIOUR NOTES:** (1) rows outside a user's plant/sales-area scope are still dropped after SAP answers (`capEnforcer.filterCapResultByScope`), so such users can get short pages; totals are reduced by the dropped rows of the page only (existing rule). (2) The returns "Other reasons" tab sends `ReturnsOrderReason ne '101' and ne '102'`; neither the old nor the new code applies `ne`, so that tab lists all returns — unchanged, reported only. (3) `LOG.info` in the invoice adapter now logs the `$filter`, which can contain a typed customer-name search term.
+- **EVIDENCE FOR FINDING 6:** the 186 returns use 2 different `TransactionCurrency` values, so `getReturnMetrics.totalNetValue` adds amounts in different currencies (finding 6 now CONFIRMED, not fixed).
+- **NOT VERIFIED:** browser run of the invoice/return screens against SAP; behaviour for a scope-restricted user against SAP.
+- **NEXT:** deploy and open both lists (first page, next page, each tab, search). Then audit finding 6 (currency mix in the returns total).
 
 ### 2026-12-18 17:40 IST — Audit fix 4: SD `eq` filters matched by substring — PARTIAL (unit-verified; E2E not run)
 

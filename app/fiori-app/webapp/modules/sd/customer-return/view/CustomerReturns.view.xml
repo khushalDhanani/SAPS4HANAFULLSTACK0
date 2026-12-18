@@ -50,19 +50,20 @@
                         </TileContent>
                     </GenericTile>
 
-                    <GenericTile
-                        id="kpiTotalNetValue"
-                        class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
-                        header="{i18n>kpiTotalNetValue}"
-                        subheader="{i18n>kpiTotalNetValueSub}">
-                        <TileContent>
-                            <NumericContent
-                                id="kpiTotalNetValueVal"
-                                value="{customerReturnsView>/totalNetValueFormatted}"
-                                icon="sap-icon://lead"
-                                valueColor="Good" />
-                        </TileContent>
-                    </GenericTile>
+                    <!-- One net value tile per currency: amounts in different currencies are never added together -->
+                    <HBox id="kpiNetValueTiles" wrap="Wrap" items="{customerReturnsView>/netValueByCurrency}">
+                        <GenericTile
+                            class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+                            header="{customerReturnsView>header}"
+                            subheader="{i18n>kpiNetValueCurrencySub}">
+                            <TileContent unit="{customerReturnsView>currency}">
+                                <NumericContent
+                                    value="{customerReturnsView>valueFormatted}"
+                                    icon="sap-icon://lead"
+                                    valueColor="Good" />
+                            </TileContent>
+                        </GenericTile>
+                    </HBox>
 
                     <GenericTile
                         id="kpiReasonQuality"
