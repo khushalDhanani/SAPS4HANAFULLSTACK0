@@ -81,8 +81,7 @@ describe('Docker Configuration Integrity', () => {
     const backend = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8').split(/^ {2}proxy:/m)[0];
     const grace = Number((backend.match(/^\s*stop_grace_period:\s*(\d+)s\s*$/m) || [])[1]);
     const probe = "console.log(require('@sap/cds').env.server.force_exit_timeout)";
-    const childEnv = { ...process.env, NODE_ENV: 'production', CDS_ENV: 'selfhosted' };
-    delete childEnv.CDS_CONFIG;
+    const childEnv = { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'production', CDS_ENV: 'selfhosted' };
     const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env: childEnv });
     expect(run.status).toBe(0);
     const forceExitMs = Number(run.stdout.trim().split('\n').pop());
