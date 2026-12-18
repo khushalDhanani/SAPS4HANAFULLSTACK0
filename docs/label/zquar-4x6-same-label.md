@@ -61,8 +61,8 @@
 
 ## Not verified / open (`H8` / `N6`)
 
-- **Physical print & scan:** A physical print at 100% on `203 dpi` label stock and a scan with a real barcode scanner have not been performed.
-- **Production storage-unit length (`N6`):** Whether real SAP `LTAP-NLENR` storage units ever exceed 10 characters in `vertical` layout is not yet verified.
+- **Production storage-unit length (`N6`, verified 2026-12-18):** READ-ONLY `RFC_READ_TABLE` on `LTAP` (`NLENR <> ''`, `143,174` rows) confirmed all `143,174` rows are `20` chars zero-padded and **`10` chars after `withoutLeadingZeros`** (`maxLen: 10`, `over10: 0`). No `vertical` layout width change is needed.
+- **Physical print & scan (`H8` / `N6` remaining):** A physical print at 100% on `203 dpi` label stock and a scan with a real barcode scanner have not been performed.
 - **Baseline offset (`ASCENT = 0.79`):** Measured from the original sample's title, GRN No., and barcode text.
 
 ## Phase B — data source and screen action
