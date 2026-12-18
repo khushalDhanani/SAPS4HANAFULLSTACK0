@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 4 (SD `eq` filters exact, `2026-12-18 17:40 IST`) — PARTIAL:** `CustomerInvoices` `BillingDocument` and `CustomerReturns` `CustomerReturn` / `SoldToParty` / `ReferenceSDDocument` `eq` filters now match exactly (leading zeros ignored) instead of by substring. SD/common/integration tests 1055/1055 PASS, lint PASS. E2E not run. Audit findings 5–10 open.
+
 - **Audit fix 3 (login throttle race, `2026-12-18 17:37 IST`) — PARTIAL:** parallel sign-ins for one user now reach SAP at most `LOGIN_MAX_FAILURES_PER_USER` times (was: all of them). Auth unit + integration tests 825/825 PASS, lint PASS. Not run on the self-hosted instance. Audit findings 4–10 open.
 
 - **Audit fixes 1 + 2 (`sapSessionStore.js` shared key, `sessionCookie.js` malformed cookie, `2026-12-18 17:34 IST`) — PARTIAL:** logout no longer breaks other sessions when `LOCAL_AUTH_SECRET` is unset; a malformed cookie no longer causes HTTP 500. Auth unit tests 794/794 PASS, lint PASS. Not yet run on the self-hosted instance. Audit findings 3–10 open (see Changes Log entry).
@@ -457,6 +459,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 17:40 IST — Audit fix 4: SD `eq` filters matched by substring — PARTIAL (unit-verified; E2E not run)
+
+- **CHANGE:** new `sameSapKey(a, b)` in `srv/common/filterUtils.js` (exact compare after trim, SAP leading zeros ignored). `srv/sd/customer-invoice/handlers/customerInvoice.handler.js` uses it for `BillingDocument`; `srv/sd/customer-return/handlers/customerReturn.handler.js` for `CustomerReturn`, `SoldToParty`, `ReferenceSDDocument` (previously `String(x).includes(param)`).
+- **ROOT CAUSE / CASE:** `BillingDocument eq '90000001'` also returned `900000010`; `SoldToParty eq '10'` returned every customer whose number contains `10`. Partial search is unchanged: the UI sends `contains(...)` (`CustomerInvoiceFilterManager.js:129-132`, `CustomerReturnTableManager.js:67-71`), handled by the separate `contains`/`$search` block. The only UI `eq` on these fields is the exact lookup `CustomerReturnService.js:43`.
+- **FILES:** `srv/common/filterUtils.js`, `srv/sd/customer-invoice/handlers/customerInvoice.handler.js`, `srv/sd/customer-return/handlers/customerReturn.handler.js`, `test/unit/common/filterUtils.test.js`, `test/unit/sd/customerInvoiceHandlerFilters.test.js`, `test/unit/sd/customerReturnHandlerEdgeCases.test.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 4 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST UPDATED + ADDED — `customerInvoiceHandlerFilters.test.js` asserted the substring behaviour ("narrows to documents containing the value"); it now asserts an exact match, a zero-padded match and no match for a prefix. `customerReturnHandlerEdgeCases.test.js`: exact / zero-padded / prefix cases for the three return fields. `filterUtils.test.js`: `sameSapKey` cases. Without the handler change both handler tests fail (2 failed, 8 passed).
+- **VALIDATION:** `npx jest test/unit/sd test/unit/common test/integration test/unit/tools/repoHygiene.test.js` → 95/95 suites, 1055 passed; `npm run lint` → PASS; `git diff --check` → PASS. Full suite and Playwright E2E not run. No SAP call made.
+- **NOT VERIFIED:** browser E2E of the invoice and return lists; no run against live SAP data.
+- **OUT OF SCOPE, reported only:** the same zero-insensitive compare exists as `_sameNumber` (`srv/integration/s4hana/sd/customer-return/customerReturnUtils.js:124`) and `sameKey` (`CustomerReturnWriter.js:237`); not merged in this change.
+- **NEXT:** audit finding 5 (SD list reads fetch all SAP documents).
 
 ### 2026-12-18 17:37 IST — Audit fix 3: failed sign-in limit raced with the SAP password check — PARTIAL (unit-verified; not run on a self-hosted instance)
 
