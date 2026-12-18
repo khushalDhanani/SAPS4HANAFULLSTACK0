@@ -412,6 +412,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 13:12 IST — Jest sharding (phase 5) verified on GitHub — PASS
+
+- **CHANGE:** none; validation of `0ddd47f4` (entry 12:44 IST) on PR #32.
+- **VALIDATION (GitHub run `50246649582`, pull_request, `success`):** wall clock 199 s (previous green run `50243790046`: 217 s). `Jest shard 1/3` 135 s, `2/3` 125 s, `3/3` 120 s, all success. `Build, Test & Validate` is the merge job: it started 07:18:04Z after the last shard ended (07:18:01Z) and passed in 32 s, so the required check reports from it. `download-artifact@v8` ran on the runner without error. `UI5 Lint/Build & MTA Archive` 56 s, image build and smoke test 52 s, `Browser E2E, SAP-free suites` 193 s. Separately controlled jobs and the deploy job were skipped (not `main`).
+- **RESOLVES:** the NOT VERIFIED items of the 12:44 IST entry (GitHub job times, required check from the merge job, `download-artifact@v8` on the runner).
+- **LATEST HEAD:** run `50247594785` on `b136a31f` (PR head after the two documentation commits): `success`, wall clock 199 s; shards 127 s / 159 s / 119 s, `Build, Test & Validate` 18 s, `Browser E2E, SAP-free suites` 157 s, `UI5 Lint/Build & MTA Archive` 66 s, image build and smoke test 40 s. Run `50247208169` on `ed59a1d1` was cancelled by the workflow's concurrency group when `b136a31f` was pushed (expected).
+- **NEXT:** the slowest jobs are now `Jest shard 2/3` and `Browser E2E, SAP-free suites` (157–193 s across the two runs).
+
 ### 2026-12-18 13:05 IST — `AGENTS.md`: database and production-data safety section — PASS
 
 - **REQUEST / REASON:** Owner supplied a rule set and approved adding only its gaps to `AGENTS.md`: controlled schema changes, no data drop/delete/recreate without approval, backup and rollback before risky changes, and evidence from unfiltered output. The other rules were already covered and were not duplicated.
