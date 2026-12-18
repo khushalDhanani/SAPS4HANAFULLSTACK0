@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **`dockerConfig.test.js` worker-order flakiness fix (`2026-12-18 11:45 IST`) — PASS:** Fixed `test/unit/tools/dockerConfig.test.js` (`docker stop lets running requests finish`) failing with `NaN` when Jest scheduled `test/unit/admin/sapLogsHttpLive.test.js` (`process.env.CDS_CONFIG`) in the same worker; deleted `CDS_CONFIG` from the spawned child env and asserted `run.status === 0`. Validation: `npx jest --runInBand test/unit/admin/sapLogsHttpLive.test.js test/unit/tools/dockerConfig.test.js` (`2/2` suites, `31` passed, `6` skipped), `npm run lint`, and `git diff --check` PASS.
 - **M4 RBAC directory vs database comparison report (`2026-12-18 11:42 IST`) — PASS locally:** Added read-only `srv/authorization/roleComparison.js` (`compareDirectoryVsDatabaseRoles`, `parseCapabilitiesSummary`) comparing `SapUserDirectory.capabilitiesSummary` against active `UserRole` assignments per principal (highlighting missing grants, `MANUAL` additions, and `LOCKED`/`DELETED` principals without exposing PII), with unit tests in `test/unit/auth/authorization/roleComparison.test.js`. Validation: `2/2` suites (`5/5` tests), `npm run lint`, and `git diff --check` PASS.
 - **M7 launcher extraction & UI5 role-fallback cleanup (`2026-12-18 11:38 IST`) — PASS:** Extracted the inline `node -e` `start` launcher from `package.json` into `tools/start.js` (`"start": "node tools/start.js"`, preserving macOS SIP `DYLD_LIBRARY_PATH` / CA cert handling), updated `test/unit/tools/startScript.test.js`, and removed the hard-coded `["Admin", "MaintenanceUser"]` fallback in `CreateMaintenanceOrder.controller.js` (`_canCreateOrder` now relies solely on `AuthService.can("pmCreateOrder")`). Validation: `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`, and `17/17` Jest suites (`183/183` tests) PASS.
 - **M2 `TransactionAttempt` reconciler scheduler & env config (`2026-12-18 11:34 IST`) — PASS locally (unit, PostgreSQL, lint, secret scan, repoHygiene PASS; flow verifiers off by default):** Wired `startReconcilerJob` / `stopReconcilerJob` (`TX_RECONCILER_ENABLED=false` default, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard) into `server.js` startup and `cds.on('shutdown')`, documented `IDEMPOTENCY_KEY_MODE` and `TX_RECONCILER_*` in `.env.example` and `.env.docker.example`, and added scheduler unit tests in `test/unit/common/transactionReconciler.test.js`. Validation: `5/5` suites (`75/75` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
@@ -402,6 +403,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:45 IST — Fix `dockerConfig.test.js` `CDS_CONFIG` worker-order flakiness — PASS
+
+- **REQUEST / REASON:** User reported intermittent `dockerConfig.test.js:86` failure (`Expected: >= 30000, Received: NaN`) during `npm run test:unit`.
+- **ROOT CAUSE:** `test/unit/admin/sapLogsHttpLive.test.js:12` sets `process.env.CDS_CONFIG`, which leaked into the `spawnSync` child env in `dockerConfig.test.js:84` when both ran in the same Jest worker.
+- **CHANGES:** `test/unit/tools/dockerConfig.test.js`: delete `CDS_CONFIG` from `childEnv` before spawning the `cds.env.server.force_exit_timeout` probe and assert `run.status === 0` (`TEST UPDATED`).
+- **VALIDATION:** `npx jest --runInBand test/unit/admin/sapLogsHttpLive.test.js test/unit/tools/dockerConfig.test.js` (`2/2` suites, `31` passed, `6` skipped), `npm run lint`, and `git diff --check` PASS.
 
 ### 2026-12-18 11:42 IST — M4 RBAC directory vs database comparison report — PASS
 
