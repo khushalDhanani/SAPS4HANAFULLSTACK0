@@ -42,4 +42,43 @@ describe('MaintenanceOrderAdapter edge cases', () => {
       mainWorkCenter: 'MECH01'
     })).rejects.toMatchObject({ status: 502, code: 'SAP_READBACK_UNCONFIRMED' });
   });
+
+  test('create handles missing order number (SAP_MISSING_ORDER_NO) and BAPI_TRANSACTION_COMMIT failure/throw', async () => {
+    const baseInput = {
+      maintenanceOrderType: 'PM01',
+      maintenancePlanningPlant: '1120',
+      equipment: 'EQ100',
+      maintenanceOrderDesc: 'Pump check',
+      mainWorkCenter: 'MECH01'
+    };
+
+    const rfcNoNum = {
+      session: jest.fn(async (fn) => fn(async (fm) => {
+        if (fm === 'BAPI_ALM_ORDER_MAINTAIN') return { RETURN: [{ TYPE: 'S' }], ET_NUMBERS: [{ AUFNR_NEW: '%00000000001' }] };
+        return { RETURN: [] };
+      }))
+    };
+    await expect(new MaintenanceOrderAdapter({ client: {}, rfc: rfcNoNum }).create(baseInput))
+      .rejects.toMatchObject({ status: 502, code: 'SAP_MISSING_ORDER_NO' });
+
+    const rfcCommitFail = {
+      session: jest.fn(async (fn) => fn(async (fm) => {
+        if (fm === 'BAPI_ALM_ORDER_MAINTAIN') return { RETURN: [{ TYPE: 'S' }], ET_NUMBERS: [{ AUFNR_NEW: '000004000123' }] };
+        if (fm === 'BAPI_TRANSACTION_COMMIT') return { RETURN: [{ TYPE: 'E', MESSAGE: 'Commit failed' }] };
+        return {};
+      }))
+    };
+    await expect(new MaintenanceOrderAdapter({ client: {}, rfc: rfcCommitFail }).create(baseInput))
+      .rejects.toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED' });
+
+    const rfcCommitThrow = {
+      session: jest.fn(async (fn) => fn(async (fm) => {
+        if (fm === 'BAPI_ALM_ORDER_MAINTAIN') return { RETURN: [{ TYPE: 'S' }], ET_NUMBERS: [{ AUFNR_NEW: '000004000123' }] };
+        if (fm === 'BAPI_TRANSACTION_COMMIT') throw new Error('RFC lost during commit');
+        return {};
+      }))
+    };
+    await expect(new MaintenanceOrderAdapter({ client: {}, rfc: rfcCommitThrow }).create(baseInput))
+      .rejects.toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED' });
+  });
 });
