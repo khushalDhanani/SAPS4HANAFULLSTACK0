@@ -17,6 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Coverage Batch 4 (`OutboundDeliveryBilling.js`, `OutboundDeliveryShippingPoints.js`, `2026-12-18 15:20 IST`) — PARTIAL (overall lines `95.56%`, `384/384` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/le/outboundDeliveryBillingAndShippingEdgeCases.test.js` (`OutboundDeliveryBilling.js` `81.96%` → `100%` lines/stmts/funcs; `OutboundDeliveryShippingPoints.js` `86.81%` → `90.10%` lines). `npm run test:coverage` PASS (`384/384` suites, `4,911` passed, `13` skipped): lines `95.56%` (`14,453/15,123`), statements `93.83%` (`16,213/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.84%` (`15,367/18,775`).
+- **Coverage Batch 3 (`S4ErrorMapper.js`, `SalesInquiryMapper.js`, `2026-12-18 15:16 IST`) — PARTIAL (overall lines `95.47%`, `383/383` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/s4ErrorMapperEdgeCases.test.js` (`S4ErrorMapper.js` `89.06%` → `92.18%` lines, `91.66%` branch) and `test/unit/sd/salesInquiryMapperEdgeCases.test.js` (`SalesInquiryMapper.js` `84.26%` → `98.87%` lines/stmts). `npm run test:coverage` PASS (`383/383` suites, `4,906` passed, `13` skipped): lines `95.47%` (`14,439/15,123`), statements `93.73%` (`16,197/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.75%` (`15,349/18,775`).
+- **Coverage Batch 2 (`sapSessionStore.js`, `DeliveryNoRefAdapter.js`, `2026-12-18 15:10 IST`) — PARTIAL (overall lines `95.36%`, `381/381` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/auth/sapSessionStoreEdgeCases.test.js` (`sapSessionStore.js` `84.73%` → `99.23%` lines) and `test/unit/le/deliveryNoRefAdapterEdgeCases.test.js` (`DeliveryNoRefAdapter.js` `87.17%` → `100%` lines/stmts/funcs). `npm run test:coverage` PASS (`381/381` suites, `4,902` passed, `13` skipped): lines `95.36%` (`14,422/15,123`), statements `93.63%` (`16,180/17,279`), functions `94.40%` (`2,414/2,557`), branches `81.64%` (`15,329/18,775`).
 - **Coverage Batch 1 (`cqnFilterEvaluator`, `salesInquiryODataHelper`, `salesOrder.handler`, `ai/service`, `2026-12-18 15:05 IST`) — PARTIAL (overall lines `95.13%`, `379/379` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/cqnFilterEvaluatorExtra.test.js`, `test/unit/sd/salesInquiryODataHelper.test.js`, `test/unit/sd/salesOrderHandlerEdgeCases.test.js`, and `test/unit/ai/aiServiceEdgeCases.test.js`. `npm run test:coverage` PASS (`379/379` suites, `4,896` passed, `13` skipped): lines `95.13%` (`14,388/15,123`), statements `93.40%` (`16,139/17,279`), functions `94.29%` (`2,411/2,557`), branches `81.54%` (`15,311/18,775`).
 - **Top 5 lowest-covered files raised to 100% line coverage (`2026-12-18 14:56 IST`) — PASS:** Added `test/unit/pm/resolveFunctionalLocation.test.js`, `test/unit/common/mailerAndLoginPerf.test.js`, and `test/unit/sd/salesInquiryConnectionAndVh.test.js`, raising `resolveFunctionalLocation.js` (`21.42%` → `100%`), `mailer.js` (`44.44%` → `100%`), `valueHelp.config.js` (`45.45%` → `100%`), `salesInquiryConnection.js` (`61.22%` → `100%`), and `loginPerfDiagnostics.js` (`77.41%` → `100%` lines, `93.82%` stmts). Full `npm run test:coverage` PASS (`375/375` suites, `4,885` passed, `13` skipped; overall `94.84%` lines, `93.03%` stmts, `93.74%` funcs, `81.28%` branches); `npm run lint` and `git diff --check` PASS.
 - **`DmsDocumentAdapter.setDocumentStatus` commit-return & unconfirmed guard (`2026-12-18 14:48 IST`) — PASS locally:** Extracted shared `_commitOrUnconfirmed` helper in `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js` so `setDocumentStatus` (alongside `checkInOriginalFile`) checks `BAPI_TRANSACTION_COMMIT` `RETURN` and throws `504` `SAP_WRITE_NOT_CONFIRMED` when commit fails or loses its answer; added unit tests in `test/unit/pm/dmsDocumentAdapterErrors.test.js`. Validation: `dmsDocumentAdapter.test.js` + `dmsDocumentAdapterErrors.test.js` + `repoHygiene.test.js` (`3/3` suites, `41/41` tests), `npm run lint`, and `git diff --check` PASS. Live SAP DMS not run.
@@ -414,6 +417,32 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 15:20 IST — Coverage Batch 4 (`OutboundDeliveryBilling.js`, `OutboundDeliveryShippingPoints.js`) — PARTIAL (`95.56%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/le/outboundDeliveryBillingAndShippingEdgeCases.test.js`: raised `OutboundDeliveryBilling.js` to `100%` lines/stmts/funcs and `OutboundDeliveryShippingPoints.js` to `90.10%` lines (`100%` funcs).
+- **VALIDATION:** `npm run test:coverage` PASS (`384/384` suites, `4,911` passed, `13` skipped; lines `95.56%`, statements `93.83%`, functions `94.40%`, branches `81.84%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `670` uncovered lines and `3,408` uncovered branches remain across `104+` files.
+
+### 2026-12-18 15:16 IST — Coverage Batch 3 (`S4ErrorMapper.js`, `SalesInquiryMapper.js`) — PARTIAL (`95.47%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/common/s4ErrorMapperEdgeCases.test.js`: raised `srv/integration/s4hana/S4ErrorMapper.js` to `92.18%` lines (`91.66%` branch, `100%` funcs).
+  - `test/unit/sd/salesInquiryMapperEdgeCases.test.js`: raised `srv/integration/s4hana/sd/sales-inquiry/SalesInquiryMapper.js` from `84.26%` to `98.87%` lines/stmts (`100%` funcs).
+- **VALIDATION:** `npm run test:coverage` PASS (`383/383` suites, `4,906` passed, `13` skipped; lines `95.47%`, statements `93.73%`, functions `94.40%`, branches `81.75%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `684` uncovered lines and `3,426` uncovered branches remain across `105+` files.
+
+### 2026-12-18 15:10 IST — Coverage Batch 2 (`sapSessionStore.js`, `DeliveryNoRefAdapter.js`) — PARTIAL (`95.36%` lines)
+
+- **REQUEST / REASON:** Continue progress toward `>99%` coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/auth/sapSessionStoreEdgeCases.test.js`: raised `srv/auth/sapSessionStore.js` from `84.73%` to `99.23%` lines (`97.35%` stmts).
+  - `test/unit/le/deliveryNoRefAdapterEdgeCases.test.js`: raised `srv/integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter.js` from `87.17%` to `100%` lines/stmts/funcs (`87.2%` branch).
+- **VALIDATION:** `npm run test:coverage` PASS (`381/381` suites, `4,902` passed, `13` skipped; lines `95.36%`, statements `93.63%`, functions `94.40%`, branches `81.64%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `701` uncovered lines and `3,446` uncovered branches remain across `107+` files; `>99%` whole-repo coverage (especially branches) requires many more targeted suites or narrowing the target to `srv/` line coverage.
 
 ### 2026-12-18 15:05 IST — Coverage Batch 1 (`cqnFilterEvaluator`, `salesInquiryODataHelper`, `salesOrder.handler`, `ai/service`) — PARTIAL (`95.13%` lines)
 
