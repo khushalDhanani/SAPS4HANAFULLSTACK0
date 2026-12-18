@@ -412,6 +412,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 13:55 IST — Readiness H-A: production deploy approval gate — PARTIAL (applied; first gated deploy not yet observed)
+
+- **CHANGE (GitHub setting, user's go "2"):** `PUT repos/khushalDhanani/SAPS4HANAFULLSTACK0/environments/sapserver-production` with required reviewer `khushalDhanani` (repo's only collaborator), `prevent_self_review: false`, `can_admins_bypass: true` (unchanged). No repository file other than this entry changed; no SAP, database or server change.
+- **WHY:** `docs/audits/development-readiness-2026-12-18.md` H-A — `.github/workflows/ci.yml:393` deploys on push to `main`, and the environment had no protection rules.
+- **VALIDATION:** the `PUT` response returned `protection_rules: [{type: required_reviewers, reviewers: [khushalDhanani], prevent_self_review: false}]`.
+- **NOT VERIFIED:** a run of `deploy-sapserver` waiting for review (needs the next push to `main`).
+- **ROLLBACK:** `gh api -X PUT repos/khushalDhanani/SAPS4HANAFULLSTACK0/environments/sapserver-production -F can_admins_bypass=true` (no reviewers).
+- **NOTE:** PR #32 is already merged; `v1-RoleRightFix` is 4 commits ahead of and 2 behind `development` (merge is conflict-free). A new PR is needed for the unpushed commits.
+- **NEXT:** on the next push to `main`, confirm the deploy job shows "Waiting for review"; SAP Basis (C1) and IT (H-B) items remain with their owners.
+
 ### 2026-12-18 13:45 IST — Development readiness assessment saved — PASS (documentation only)
 
 - **CHANGE:** added `docs/audits/development-readiness-2026-12-18.md` (read-only assessment: 1 Critical, 5 High, 8 Medium, 3 Low, phased roadmap). No application code, configuration, database or SAP system changed; no SAP call made.
