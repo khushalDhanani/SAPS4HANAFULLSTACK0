@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 8 (reconciler job with no verifiers, `2026-12-18 18:09 IST`) — PASS locally:** background `TransactionAttempt` reconciler removed (it could never settle a row: no verifiers, and the owner chose manual reconciliation on 2026-12-18). Unresolved attempts stay with `tools/reconcile-tx-attempts.js` (runbook §6.7). Full Jest 421/421 PASS, lint + secret scan PASS. The 2026-12-18 11:34 blocker "register per-flow verifiers before enabling `TX_RECONCILER_ENABLED`" is closed by this removal. Audit findings 9–10 open.
+
 - **Audit fix 7 (large JSON parsed before sign-in, `2026-12-18 18:07 IST`) — PARTIAL:** `/ai/chat/stream` (4 MB) and `uploadDrawing` (15 MB) now check sign-in before parsing the body; anonymous callers get 401 without a parse. Full Jest 422/422 PASS, SAP-free E2E 10/10 PASS, lint + secret scan PASS. Not deployed. Audit findings 8–10 open.
 
 - **Audit fix 6 (returns net value per currency, `2026-12-18 18:02 IST`) — PARTIAL:** `getReturnMetrics` returns `netValueByCurrency` (one total per currency) instead of one `totalNetValue` that added different currencies; the Customer Returns page shows one tile per currency (user's choice). Full Jest 422/422 PASS, UI5 lint + ESLint PASS, SAP-free E2E 10/10 PASS. Tiles not seen rendered with SAP data. Audit findings 7–10 open.
@@ -465,6 +467,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 18:09 IST — Audit fix 8: background transaction reconciler started with no verifiers — removed — PASS locally (no runtime behavior to verify on a server)
+
+- **CHANGE:** deleted `srv/common/transactionReconciler.js` and `test/unit/common/transactionReconciler.test.js`; removed `startReconcilerJob` / `stopReconcilerJob` from `server.js` (`served` and `shutdown` hooks); removed `TX_RECONCILER_ENABLED` / `TX_RECONCILER_INTERVAL_SEC` and their comment from `.env.example` and `.env.docker.example`; `ARCHITECTURE_MIGRATION_ROADMAP.md` (M2 step 3 marked deferred) and `SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md` (restart row no longer says the reconciler picks up UNCERTAIN attempts) updated.
+- **CASE:** `server.js` started the job with no verifiers, so with `TX_RECONCILER_ENABLED=true` it scanned `TransactionAttempt` every 5 minutes and skipped every row (`no_verifier`); it could never resolve one. Verifiers keyed by document number would not help either: lost SAP answers are stored with an empty `documentNumber` (`docs/audits/development-readiness-2026-12-18.md`, decision (a): manual reconciliation; automatic discovery deferred).
+- **REACHABILITY EVIDENCE:** `git grep` before removal — the module was used only by `server.js:242,250` and its own test; `tools/reconcile-tx-attempts.js` uses `srv/common/transactionAttempt.js`, not the reconciler.
+- **KEPT:** manual path unchanged (`tools/reconcile-tx-attempts.js`, `transactionAttempt.listUnresolved` / `resolveAttempt`, runbook §6.7). Audit and archive docs left as historical records.
+- **SERVER NOTE:** a server `.env` that still sets `TX_RECONCILER_*` is now ignored; nothing to change there (its value was not read: secrets).
+- **TEST DECISION:** TEST UPDATED (removed with the code it tested) — `EXISTING TEST SUFFICIENT` for the kept manual path: `test/unit/tools/reconcileTxAttempts.test.js`.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 421/421 suites, 5,134 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `npm run scan:secrets` → 0 findings; `repoHygiene` + `reconcileTxAttempts` → 25/25 PASS. No SAP call made.
+- **NEXT:** audit finding 9 (retention purge runs only after a successful SAP sync, `userRoleSync.js:1727-1740`).
 
 ### 2026-12-18 18:07 IST — Audit fix 7: 4 MB / 15 MB JSON bodies parsed before the sign-in check — PARTIAL (verified over HTTP in tests; not deployed)
 

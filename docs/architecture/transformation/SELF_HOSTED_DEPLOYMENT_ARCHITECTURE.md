@@ -68,7 +68,7 @@ flowchart LR
 | Container security | Keep the `compose.yaml` hardening. Pin base image by digest. Image scan in CI (Trivy or Grype; new tool, needs justification). SBOM. |
 | Logging | JSON logs (`cds.log` format `json`); Docker `json-file` rotation (kept) or shipping to the company log stack. Credentials masked (`srv/common/logger.js`, kept). |
 | Monitoring | `/metrics` (Prometheus format) on the internal network: request rate, latency, SAP call latency by channel, `TransactionAttempt` outcomes, UNCERTAIN count, sync lag. New dependency (`prom-client`) needs justification at implementation time. |
-| Restart and recovery | `restart: unless-stopped`. SIGTERM handler closes RFC pools and finishes in-flight requests (deadline 20 s). On start: schema deploy, then the reconciler picks up UNCERTAIN attempts. |
+| Restart and recovery | `restart: unless-stopped`. SIGTERM handler closes RFC pools and finishes in-flight requests (deadline 20 s). On start: schema deploy. UNCERTAIN attempts stay for an operator to reconcile by hand (`docs/runbooks/rollback-and-reconciliation.md` §6.7); the background reconciler is deferred. |
 | Upgrades (rolling) | Not required (single host). Procedure:<br/>1. Pull the new tag.<br/>2. Take a backup.<br/>3. `docker compose up -d`, which recreates CAP.<br/>4. Run a smoke test.<br/>Expected downtime: seconds to a minute. |
 | Rollback | Re-deploy the previous image tag. Restore the backup only if the schema changed in a non-additive way (§5 of the persistence doc keeps changes additive within a release). |
 

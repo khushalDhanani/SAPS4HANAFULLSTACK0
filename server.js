@@ -239,7 +239,6 @@ cds.on('served', async () => {
         await prepareAuthorizationDatabase(cds.db);
         const sapSyncScheduler = require('./srv/authorization/sapSyncScheduler');
         sapSyncScheduler.startJob({ getDb: () => cds.db });
-        require('./srv/common/transactionReconciler').startReconcilerJob({ getDb: () => cds.db });
     } catch (err) {
         require('./srv/common/logger')('auth').error(`Authorization catalogue preparation failed: ${err.message}`);
     }
@@ -247,7 +246,6 @@ cds.on('served', async () => {
 
 cds.on('shutdown', () => {
     try { require('./srv/authorization/sapSyncScheduler').stopJob(); } catch (_) {}
-    try { require('./srv/common/transactionReconciler').stopReconcilerJob(); } catch (_) {}
     try { require('./srv/admin/passwordExpiryNotifier').stopJob(); } catch (_) {}
     try { require('./srv/admin/lockNotifier').stopJob(); } catch (_) {}
     try {
