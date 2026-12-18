@@ -412,6 +412,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 12:48 IST — `skills/README.md`: personal agent tools stay out of the repository — PASS
+
+- **REQUEST / REASON:** Owner asked to record that personal agent tools (output-compression proxy, response-style plugins, status line) belong in user-level settings, so their rules are not copied into repository instruction files next to `AGENTS.md`.
+- **CHANGE:** `skills/README.md` (section "Shared instructions and IDE support"): one bullet added. Documentation only; no code, configuration, or skill changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js`.
+- **VALIDATION (local):** `git diff --check` PASS; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets (1393 tracked files); `npx jest test/unit/tools/repoHygiene.test.js` `1/1` suites, `3/3` tests PASS. `app/` not touched, so the UI5 lint was not run.
+- **NOT VERIFIED:** none for this documentation change.
+- **NEXT:** commit when the owner asks.
+
 ### 2026-12-18 12:44 IST — Jest sharding with merged coverage check (phase 5) — PARTIAL (local PASS, GitHub run pending)
 
 - **REQUEST / REASON:** Owner approved building phase 5 after v8 was rejected. GitHub run `50243790046`: `Build, Test & Validate` (213 s) was the slowest job; per-file timings simulated with Jest 30.5.2's hash split gave 41/34/54 s of test time for 3 shards.
