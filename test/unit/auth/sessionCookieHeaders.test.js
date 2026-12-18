@@ -20,6 +20,11 @@ describe('sessionCookie headers', () => {
     expect({ ...sc.parseCookies(undefined) }).toEqual({});
   });
 
+  test('parseCookies skips a malformed value instead of throwing, and keeps the session cookie', () => {
+    expect({ ...sc.parseCookies(`x=100%; saps4_sid=${SID}`) }).toEqual({ saps4_sid: SID });
+    expect(sc.extractSessionId({ headers: { cookie: `x=%E0%A4; saps4_sid=${SID}` } })).toBe(SID);
+  });
+
   test('extractSessionId: none without a request, an id already on the request, a valid cookie only', () => {
     expect(sc.extractSessionId(null)).toBeNull();
     expect(sc.extractSessionId({ sapSessionId: 'given' })).toBe('given');

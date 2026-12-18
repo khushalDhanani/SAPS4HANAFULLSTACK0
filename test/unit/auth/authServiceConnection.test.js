@@ -50,6 +50,38 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
         expect(res2.message).toContain('Invalid username or password');
     });
 
+    it('parallel sign-ins for one user reach SAP at most LOGIN_MAX_FAILURES_PER_USER times', async () => {
+        process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
+        process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
+        let answer;
+        const sapAnswered = new Promise((resolve) => { answer = resolve; });
+        const validate = jest.spyOn(authAdapter, 'validateCredentials').mockImplementation(async () => {
+            await sapAnswered;
+            return { authenticated: false, message: 'Invalid username or password.' };
+        });
+
+        const attempts = Array.from({ length: 10 }, () => service._handleLogin({ data: { username: 'khushal', password: 'wrongpassword' } }));
+        await new Promise((resolve) => setImmediate(resolve));
+        answer();
+        const results = await Promise.all(attempts);
+
+        expect(validate).toHaveBeenCalledTimes(3);
+        expect(results.every((r) => r.authenticated === false)).toBe(true);
+        expect(results.filter((r) => /Too many failed sign-in attempts/.test(r.message))).toHaveLength(7);
+        // The held places are given back: the 3 recorded failures alone now block the user.
+        expect(loginThrottle._pending.size).toBe(0);
+        expect(loginThrottle.check('khushal', '').allowed).toBe(false);
+    });
+
+    it('gives the held place back when SAP throws, so the attempt does not count', async () => {
+        process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
+        process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
+        jest.spyOn(authAdapter, 'validateCredentials').mockRejectedValue(new Error('connection reset'));
+        await expect(service._handleLogin({ data: { username: 'khushal', password: 'pw' } })).rejects.toThrow('connection reset');
+        expect(loginThrottle._pending.size).toBe(0);
+        expect(loginThrottle.check('khushal', '').allowed).toBe(true);
+    });
+
     it('never accepts the SAP connection password (S4_PASSWORD) as a login password', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';

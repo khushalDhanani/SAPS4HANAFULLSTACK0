@@ -181,6 +181,16 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
   }
 
   async _handleLogin(req) {
+    // The place _signIn holds in the failed sign-in limits is given back however the sign-in ends (throw included).
+    const attempt = { release: () => {} };
+    try {
+      return await this._signIn(req, attempt);
+    } finally {
+      attempt.release();
+    }
+  }
+
+  async _signIn(req, attempt) {
     // The SAP login is the sign-in of self-hosted production (srv/common/runtimeMode.js). It is disabled on BTP (XSUAA),
     // and elsewhere unless the dev token issuer or the cap-local stack is on.
     const mode = runtimeMode();
@@ -259,6 +269,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         message: `Too many failed sign-in attempts. Try again in ${wait}.`
       };
     }
+    // No await since check(): parallel attempts for one user cannot all pass it before SAP answers the first.
+    attempt.release = loginThrottle.begin(sUser);
 
     // The SAP connection user (S4_USERNAME / S4_PASSWORD) is the technical logon the app itself uses. It is never an
     // application user: its name and its password are refused here, ahead of every branch and before SAP is asked.
