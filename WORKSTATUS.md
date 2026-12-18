@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **M4 RBAC directory vs database comparison report (`2026-12-18 11:42 IST`) — PASS locally:** Added read-only `srv/authorization/roleComparison.js` (`compareDirectoryVsDatabaseRoles`, `parseCapabilitiesSummary`) comparing `SapUserDirectory.capabilitiesSummary` against active `UserRole` assignments per principal (highlighting missing grants, `MANUAL` additions, and `LOCKED`/`DELETED` principals without exposing PII), with unit tests in `test/unit/auth/authorization/roleComparison.test.js`. Validation: `2/2` suites (`5/5` tests), `npm run lint`, and `git diff --check` PASS.
 - **M7 launcher extraction & UI5 role-fallback cleanup (`2026-12-18 11:38 IST`) — PASS:** Extracted the inline `node -e` `start` launcher from `package.json` into `tools/start.js` (`"start": "node tools/start.js"`, preserving macOS SIP `DYLD_LIBRARY_PATH` / CA cert handling), updated `test/unit/tools/startScript.test.js`, and removed the hard-coded `["Admin", "MaintenanceUser"]` fallback in `CreateMaintenanceOrder.controller.js` (`_canCreateOrder` now relies solely on `AuthService.can("pmCreateOrder")`). Validation: `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`, and `17/17` Jest suites (`183/183` tests) PASS.
 - **M2 `TransactionAttempt` reconciler scheduler & env config (`2026-12-18 11:34 IST`) — PASS locally (unit, PostgreSQL, lint, secret scan, repoHygiene PASS; flow verifiers off by default):** Wired `startReconcilerJob` / `stopReconcilerJob` (`TX_RECONCILER_ENABLED=false` default, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard) into `server.js` startup and `cds.on('shutdown')`, documented `IDEMPOTENCY_KEY_MODE` and `TX_RECONCILER_*` in `.env.example` and `.env.docker.example`, and added scheduler unit tests in `test/unit/common/transactionReconciler.test.js`. Validation: `5/5` suites (`75/75` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
 - **M2 `IDEMPOTENCY_KEY_MODE` + `TransactionAttempt` reconciler (`2026-12-18 11:30 IST`) — PASS locally (unit, PostgreSQL, lint, repoHygiene PASS; scheduler wiring & live SAP verifiers pending):** Added `getIdempotencyKeyMode` / `resolveIdempotencyKey` (`IDEMPOTENCY_KEY_MODE` = `warn` default | `optional` | `enforce`), `listUnresolved`, and `resolveAttempt` (`RECONCILED_FOUND` / `RECONCILED_NOT_FOUND` / `CONFIRMED` / `REJECTED`) in `srv/common/transactionAttempt.js`, updated `purchaseOrder.handler.js` to share `resolveIdempotencyKey`, and created `srv/common/transactionReconciler.js` (`reconcileAttempt`, `reconcilePendingAndUncertain`). Validation: `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
@@ -401,6 +402,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:42 IST — M4 RBAC directory vs database comparison report — PASS
+
+- **REQUEST / REASON:** Implement M4 RBAC `hybrid` shadow comparison report (`SapUserDirectory` SAP-derived roles vs active `UserRole` database assignments).
+- **CHANGES:**
+  - `srv/authorization/roleComparison.js`: created `compareDirectoryVsDatabaseRoles` and `parseCapabilitiesSummary` (read-only diff across `SapUserDirectory` and `UserRole`, respecting `status = 'ACTIVE'` and `[validFrom, validTo]` windows, without exposing PII).
+  - `test/unit/auth/authorization/roleComparison.test.js`: added unit tests against real PostgreSQL (`TEST ADDED`).
+- **VALIDATION:** `roleComparison.test.js` + `repoHygiene.test.js` (`2/2` suites, `5/5` tests), `npm run lint`, and `git diff --check` PASS.
 
 ### 2026-12-18 11:38 IST — M7 `tools/start.js` launcher extraction & UI5 role-fallback cleanup — PASS
 
