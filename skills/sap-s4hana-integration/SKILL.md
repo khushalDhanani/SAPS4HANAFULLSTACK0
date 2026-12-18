@@ -3,7 +3,8 @@ name: sap-s4hana-integration
 description: >
   Implement or review verified SAP S/4HANA integration adapters, clients, and service
   mappings in srv/integration/s4hana/. Use after the actual SAP contract is established;
-  for discovering that contract, use sap-s4hana-api-discovery and AGENTS.md.
+  for discovering that contract, use sap-s4hana-api-discovery and AGENTS.md. Holds the
+  five-point pre-change verification checklist that AGENTS.md summarizes.
 paths:
   - "srv/integration/s4hana/**/*.js"
   - "srv/integration/s4hana/**/*.json"
@@ -16,6 +17,16 @@ paths:
 Keep SAP technical communication inside `srv/integration/s4hana/` and map between the
 CAP domain contract and the verified SAP contract. Follow architecture and security rules
 in `AGENTS.md`.
+
+## Verify and document before changing (moved from AGENTS.md)
+
+Before changing S/4 integration code or its configuration, verify and document:
+
+1. The actual required business OData service—not just `/sap/opu/odata` or the Gateway catalog.
+2. Its technical service name, active service URL, `$metadata` URL, SAP client, required entity sets, operations, and request/response contract.
+3. Authentication and authorization behavior using a safe read-only request where possible.
+4. Destination name and properties, Connectivity requirements, and XSUAA scopes/roles for the target environment.
+5. The relevant CAP service contract, adapter mapping, timeout/error behavior, and retry/idempotency requirements.
 
 ## Workflow
 

@@ -3,7 +3,9 @@ name: sap-test-validation
 description: >
   Select and report validation for changes in this SAP CAP, SAPUI5, S/4HANA, and BTP
   project. Use when planning tests, diagnosing CI failures, preparing a change review,
-  or updating WORKSTATUS.md with commands actually run.
+  or updating WORKSTATUS.md with commands actually run. Holds the per-area required
+  validation table, the full Business E2E coverage rules, and the dead-code review checklist
+  that AGENTS.md summarizes.
 paths:
   - "test/**"
   - ".github/workflows/**"
@@ -23,8 +25,8 @@ its result was inspected. Follow `AGENTS.md` and maintain `WORKSTATUS.md`.
 1. **Inspect the validation surface.** Read the relevant package scripts, test files, and
    `.github/workflows/ci.yml`. Do not invent commands. Preserve unrelated work.
 2. **Map changes to checks.** Pick targeted unit and integration tests first, then relevant
-   regression checks. Use the validation requirements in `AGENTS.md` for CAP, UI5,
-   integration, and deployment changes.
+   regression checks. Use the per-area table in "Required validation per change area" below
+   for CAP, UI5, integration, and deployment changes.
 3. **Run and inspect each command.** Capture its exit status and review failures, warnings,
    and stack traces. Fix or report the actual failure; do not hide it or claim success from
    partial output.
@@ -45,3 +47,43 @@ its result was inspected. Follow `AGENTS.md` and maintain `WORKSTATUS.md`.
 - Say **FAIL** with the relevant error when a command fails.
 - Say **NOT RUN** with the reason when a check was unavailable or inapplicable.
 - Keep live SAP, BTP, build, and test evidence distinct; one does not prove another.
+
+## Required validation per change area (moved from AGENTS.md)
+
+Run applicable commands after each meaningful layer and again before completion. Do not invent commands: inspect `package.json`, `ui5.yaml`, CI workflows, and installed tooling first.
+
+| Change area | Required validation when available |
+| --- | --- |
+| All changes | `git diff --check`, targeted tests, relevant regression tests, `git status` |
+| CAP model/service/handlers | `cds --version`, CDS compile/serve/test commands defined by the project, CAP unit and integration tests |
+| UI5/Fiori | `cd app/fiori-app && npm install`, configured UI5 lint/test/build commands, relevant UI5 unit/integration tests, the affected Playwright E2E flow (`npm run test:e2e`) and its row in `docs/e2e-coverage-matrix.md` |
+| S/4 integration | Safe connectivity/authentication/metadata checks, adapter and service integration tests with controlled inputs |
+| MTA or BTP resources | `mbt validate`, validate module/resource references and the relevant environment extension |
+| Dependencies | lockfile consistency, package compatibility, build and affected tests |
+| Deployment/CI | configured build, test, MTA validation, and dry-run-safe deployment checks |
+
+The current project may not yet define every command or provision every service. In that case, validate everything that exists, identify the missing command or prerequisite precisely, and do not mark the related layer validated.
+
+## Business E2E coverage (moved from AGENTS.md)
+
+- `docs/e2e-coverage-matrix.md` maps every UI5 route in `app/fiori-app/webapp/manifest.json` to its CAP service, browser E2E status, and SAP round-trip status. `test/unit/tools/e2eCoverageMatrix.test.js` enforces it; adding, renaming, or removing a route requires updating the matrix in the same change.
+- Playwright under `test/e2e/` (`*.e2e.js`, run by `npm run test:e2e`) is the only browser E2E framework. Jest stays for unit, integration, CAP/API, adapter, and domain tests and must not be placed under `test/e2e/`.
+- Every user-facing feature change identifies its E2E flow in the plan: existing suite sufficient → run it; otherwise add or update the suite, run it, and record the result in `WORKSTATUS.md`. Without an executed E2E run, a user-facing feature is at most **PARTIAL**, unless its matrix row is **N/A** with a stated reason.
+- A transactional SAP flow's E2E proves Browser → route → controller → CAP → S/4 → SAP result → UI, including reading the SAP result back. Displaying a previously posted document does not count as a round trip. Running it is a live SAP write and needs the user's written "go" per call.
+- When a write flow gets its E2E suite, cover the applicable negative paths: unauthorized user, invalid input, missing mandatory SAP data, SAP 4xx/5xx surfaced in the UI, duplicate submission, timeout/backend failure, stale data, reload/navigation during submit, and session expiry.
+- Update the matrix status whenever E2E evidence changes; never mark 🟢/🟡 without citing an existing suite.
+- CI enforces the matrix: no route may lose browser E2E (🔴), and every route with an SAP write cites a `roundTrip*.e2e.js` Tier C suite or a dated `Tier C pending (YYYY-MM-DD): reason`.
+- Browser suites run behind the write guard (`test/e2e/support/writeGuard.js`). Tier C suites run via `npm run test:e2e:sap`, in dry-run by default (write action stubbed — UI proof only, never SAP proof); live mode is refused unless `test/e2e/support/liveWriteGate.js` is satisfied, and still needs the user's written go per run.
+
+## Dead-code and unused-code review (moved from AGENTS.md)
+
+Check the affected scope for duplicate services, helpers, controllers, fragments, models, dependencies, mocks, debug code, and unreachable code. Do not leave a superseded implementation behind when replacing it: prove safe removal or report unresolved use as a blocker to replacement.
+
+Treat dead-code findings as **candidates** until reachability and runtime use are checked. Before removing code, trace static references and relevant dynamic entry points, including CAP service/handler registration, CDS definitions, UI5 routes and manifests, fragments, configuration/environment keys, scripts/jobs, dependency injection or reflection, generated files, extension points, and tests. Check whether the code is intentionally dormant behind a feature flag or used by an external SAP/platform integration.
+
+Dependency cleanup is part of this review:
+
+- If a dependency is added, prove why it is required: name the requirement no installed dependency or existing code satisfies, and record that evidence in the plan and `WORKSTATUS.md`.
+- If code is removed, check whether its dependencies (packages, config keys, scripts, fixtures, mocks) are now unused and can also be removed under the same reachability rules; report any that remain and why.
+
+Lint warnings or a text search alone do not prove code is safe to remove. Use existing project tooling; do not add a dead-code package unless the user asks. Remove code only when evidence shows it is unreachable, removal is within the requested scope, and focused tests plus relevant lint/build validation pass. If dynamic or external use cannot be ruled out, leave the candidate in place and report the evidence and uncertainty.

@@ -153,6 +153,22 @@ describe("SalesOrders Controller — Create Delivery Dialog", () => {
         expect(controller._openCreateDeliveryDialog).toHaveBeenCalled();
     });
 
+    test("onCreateDeliveryPress gives every dialog opening a new valid Idempotency-Key", () => {
+        controller.onInit();
+        controller._openCreateDeliveryDialog = jest.fn();
+        const dialogModel = mockView.getModel("deliveryDialog");
+
+        controller.onCreateDeliveryPress(makeOrderEvent({ SalesOrder: "5000104" }));
+        const sFirst = dialogModel.getProperty("/idempotencyKey");
+        controller.onCreateDeliveryPress(makeOrderEvent({ SalesOrder: "5000104" }));
+        const sSecond = dialogModel.getProperty("/idempotencyKey");
+
+        // Same pattern the server accepts (KEY_PATTERN in srv/common/transactionAttempt.js)
+        expect(sFirst).toMatch(/^sd-dlv-[A-Za-z0-9_-]{1,93}$/);
+        expect(sSecond).toMatch(/^sd-dlv-[A-Za-z0-9_-]{1,93}$/);
+        expect(sSecond).not.toBe(sFirst);
+    });
+
     test.each([
         ["unknown", { SalesOrder: "5000104", SalesDocApprovalStatus: "unknown" }, "could not be verified"],
         ["in approval (A)", { SalesOrder: "5000461", SalesDocApprovalStatus: "A" }, "in approval"],
@@ -183,6 +199,7 @@ describe("SalesOrders Controller — Create Delivery Dialog", () => {
         dialogModel.setProperty("/salesOrder", "5000104");
         dialogModel.setProperty("/shippingPoint", "1120");
         dialogModel.setProperty("/deliveryDate", "2026-09-20");
+        dialogModel.setProperty("/idempotencyKey", "sd-dlv-test0001");
 
         controller.onCancelCreateDelivery = jest.fn();
         controller.onRefresh = jest.fn();
@@ -193,7 +210,8 @@ describe("SalesOrders Controller — Create Delivery Dialog", () => {
         expect(MockOutboundDeliveryService.createOutboundDelivery).toHaveBeenCalledWith({
             salesOrder: "5000104",
             shippingPoint: "1120",
-            deliveryDate: "2026-09-20"
+            deliveryDate: "2026-09-20",
+            idempotencyKey: "sd-dlv-test0001"
         });
         expect(controller.onCancelCreateDelivery).toHaveBeenCalled();
         expect(MockMessageBox.success).toHaveBeenCalledWith(

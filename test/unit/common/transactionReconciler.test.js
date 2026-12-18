@@ -88,4 +88,40 @@ describe('srv/common/transactionReconciler (M2 UNCERTAIN/PENDING reconciliation)
     expect(startReconcilerJob({ env: { NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'true', TX_RECONCILER_INTERVAL_SEC: '60' } })).toBe(true);
     stopReconcilerJob();
   });
+
+  test('reconcileAttempt returns inconclusive when verifier returns null and startReconcilerJob ticks cleanly', async () => {
+    const res = await reconcileAttempt(
+      { idempotencyKey: 'k-inc-1', flow: 'MM_PO_CREATE', documentNumber: '4500000999' },
+      { verifiers: { MM_PO_CREATE: async () => null }, db }
+    );
+    expect(res).toMatchObject({ action: 'skipped', reason: 'inconclusive' });
+
+    jest.useFakeTimers();
+    const log = { warn: jest.fn() };
+    // Null DB tick
+    expect(startReconcilerJob({
+      getDb: () => null,
+      env: { NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'true', TX_RECONCILER_INTERVAL_SEC: '10' },
+      log
+    })).toBe(true);
+    await jest.advanceTimersByTimeAsync(10000);
+    stopReconcilerJob();
+
+    // Failing DB tick logs warning + duplicate startReconcilerJob returns false
+    const badDb = { tx: jest.fn().mockRejectedValue(new Error('db fail')) };
+    expect(startReconcilerJob({
+      getDb: () => badDb,
+      env: { NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'true', TX_RECONCILER_INTERVAL_SEC: '10' },
+      log
+    })).toBe(true);
+    expect(startReconcilerJob({
+      getDb: () => badDb,
+      env: { NODE_ENV: 'production', TX_RECONCILER_ENABLED: 'true', TX_RECONCILER_INTERVAL_SEC: '10' },
+      log
+    })).toBe(false);
+    await jest.advanceTimersByTimeAsync(10000);
+    stopReconcilerJob();
+    jest.useRealTimers();
+    expect(log.warn).toHaveBeenCalledWith('Transaction reconciler cycle failed:', 'db fail');
+  });
 });
