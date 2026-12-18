@@ -40,7 +40,7 @@ describe('tools/reconcile-tx-attempts.js (operator CLI for unresolved Transactio
     });
   });
 
-  describe('runCli against an in-memory database', () => {
+  describe('runCli against a throwaway PostgreSQL test database', () => {
     let db;
 
     beforeAll(async () => {

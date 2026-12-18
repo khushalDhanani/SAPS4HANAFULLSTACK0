@@ -3,7 +3,7 @@
 /**
  * srv/authorization-service.js — SecurityAdmin actions implemented in the handler itself:
  * triggerSapSync, reconcilePrincipalIdentity and revokePrincipalIdentity (readiness M-E).
- * The SoD guard and the SAP sync are mocked; identity rows and audit rows use an in-memory database.
+ * The SoD guard and the SAP sync are mocked; identity rows and audit rows use a throwaway PostgreSQL test database (test/support/database.js).
  */
 
 jest.mock('../../../../srv/authorization/role-rights/sodGuard', () => ({ requireAuthorizedCaller: jest.fn() }));

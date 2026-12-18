@@ -412,6 +412,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 16:20 IST — Readiness M-E, second pass: lock queue, SAP sync scheduler, OData diagnostics — PASS (tests only; no application code changed)
+
+- **CHANGED (tests only):**
+  - `test/unit/admin/lockEventStoreQueue.test.js` (new, 13 tests): `recordAppLockEvent` one row per (user, lockedAt) and snapshot; `commitCycle` duplicate suppression (exact key, queued app lock gets the SAP history key, own key kept, sent app lock within 5 min enriched, older one not), snapshots/removals/`recorded` status/used and expired contexts/history cursor insert then update; `claimPendingEvents` (due pending, due retry, expired processing claimed; future retry, live claim, sent not; second worker gets nothing; limit); `completeEvents`, `releaseOrFailEvents` (back-off, `failed` at the limit), `updateEvents` lease clearing; monitor helpers; `generateWorkerId`.
+  - `test/unit/auth/authorization/sapSyncSchedulerGuards.test.js` (new, 23 tests): `syncIntervalSec`, `isSyncScheduled` (production, `SAP_SYNC_ENABLED=false`, interval 0/negative, test profile, `LOCK_MONITOR_IN_TEST`), `startJob` only on instance 0 and once, no database, lease taken/refused (also for a manual sync)/expired lease taken over, back-off for automatic but not manual cycles, one cycle at a time (automatic skipped, manual waits), failure passed on without blocking the next cycle. `userRoleSync` mocked.
+  - `test/unit/common/odataDiagnosticsStages.test.js` (new, 20 tests): each of the six stages stops the chain (no destination, never-sent code/cause code/timeout, 401 answer or logon-failure error, 403, invalid `$metadata`, non-200 read), URL shown without credentials; per-service probe NOT_CONFIGURED, AUTHORIZED/FORBIDDEN/UNAUTHORIZED/ERROR classification, DEGRADED/FAILED/HEALTHY, caller options passed through. Fake HTTP client, no SAP.
+  - Comment correction in `test/unit/tools/reconcileTxAttempts.test.js` and `test/unit/auth/authorization/authorizationServiceIdentity.test.js`: "in-memory database" → throwaway PostgreSQL test database (`test/support/database.js` creates one per suite). The 14:20 and 15:50 entries above say "in-memory"; this is the correct description.
+  - `docs/audits/development-readiness-2026-12-18.md`: M-E row updated.
+- **TEST DECISION:** TEST ADDED (56 tests in 3 files).
+- **VALIDATION:** each new file passes (scheduler file 5 repeated runs, 23/23 each); full `npx jest --coverage` with the repo thresholds: exit 0, 370/370 suites, 4,795 passed, 13 skipped; global statements 92.27, branches 79.97 (was 79.58), functions 93.26, lines 94.12. Branch coverage: `srv/admin/lockEventStore.js` 59.59→83.83, `srv/authorization/sapSyncScheduler.js` 63.63→77.77, `srv/common/ODataDiagnostics.js` 63.02→90.75. `npx eslint` on the 5 test files exit 0; `git diff --check` PASS; new files 136–182 lines (`repoHygiene` limit 500, included in the full run). `npm run scan:secrets` 0 findings (1,403 files); `npm run lint` exit 0.
+- **NOT DONE:** `CustomerReturnValueHelp.js` (51.3), `salesInquiryCatalogReader.js` (52.4), `salesInquiryCustomerDefaults.js` (57.1).
+- **NEXT:** owner reviews/commits; the three SD files above.
+
 ### 2026-12-18 15:50 IST — Readiness M-E: error-path tests for four weak files — PASS (tests only; no application code changed)
 
 - **CHANGED (tests only, all new files):**
