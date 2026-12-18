@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Coverage Batch 1 (`cqnFilterEvaluator`, `salesInquiryODataHelper`, `salesOrder.handler`, `ai/service`, `2026-12-18 15:05 IST`) — PARTIAL (overall lines `95.13%`, `379/379` suites PASS; `>99%` whole-repo target not yet reached):** Added `test/unit/common/cqnFilterEvaluatorExtra.test.js`, `test/unit/sd/salesInquiryODataHelper.test.js`, `test/unit/sd/salesOrderHandlerEdgeCases.test.js`, and `test/unit/ai/aiServiceEdgeCases.test.js`. `npm run test:coverage` PASS (`379/379` suites, `4,896` passed, `13` skipped): lines `95.13%` (`14,388/15,123`), statements `93.40%` (`16,139/17,279`), functions `94.29%` (`2,411/2,557`), branches `81.54%` (`15,311/18,775`).
 - **Top 5 lowest-covered files raised to 100% line coverage (`2026-12-18 14:56 IST`) — PASS:** Added `test/unit/pm/resolveFunctionalLocation.test.js`, `test/unit/common/mailerAndLoginPerf.test.js`, and `test/unit/sd/salesInquiryConnectionAndVh.test.js`, raising `resolveFunctionalLocation.js` (`21.42%` → `100%`), `mailer.js` (`44.44%` → `100%`), `valueHelp.config.js` (`45.45%` → `100%`), `salesInquiryConnection.js` (`61.22%` → `100%`), and `loginPerfDiagnostics.js` (`77.41%` → `100%` lines, `93.82%` stmts). Full `npm run test:coverage` PASS (`375/375` suites, `4,885` passed, `13` skipped; overall `94.84%` lines, `93.03%` stmts, `93.74%` funcs, `81.28%` branches); `npm run lint` and `git diff --check` PASS.
 - **`DmsDocumentAdapter.setDocumentStatus` commit-return & unconfirmed guard (`2026-12-18 14:48 IST`) — PASS locally:** Extracted shared `_commitOrUnconfirmed` helper in `srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js` so `setDocumentStatus` (alongside `checkInOriginalFile`) checks `BAPI_TRANSACTION_COMMIT` `RETURN` and throws `504` `SAP_WRITE_NOT_CONFIRMED` when commit fails or loses its answer; added unit tests in `test/unit/pm/dmsDocumentAdapterErrors.test.js`. Validation: `dmsDocumentAdapter.test.js` + `dmsDocumentAdapterErrors.test.js` + `repoHygiene.test.js` (`3/3` suites, `41/41` tests), `npm run lint`, and `git diff --check` PASS. Live SAP DMS not run.
 - **Jest sharding in CI (`2026-12-18 12:44 IST`) — PARTIAL (local PASS; GitHub run pending push, uncommitted):** `ci` replaced by a 3-shard `jest-shard` matrix plus a merge job that keeps the ruleset-required name `Build, Test & Validate`, runs unless cancelled, fails itself if any shard did not pass, merges coverage and checks `jest.config.js` thresholds with the new `tools/ci/check-coverage.js`. Locally the merged 3-shard coverage equals the single run exactly (201 files, 0 per-file differences). GitHub timings not measured yet.
@@ -413,6 +414,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 15:05 IST — Coverage Batch 1 (`cqnFilterEvaluator`, `salesInquiryODataHelper`, `salesOrder.handler`, `ai/service`) — PARTIAL (`95.13%` lines)
+
+- **REQUEST / REASON:** Progress toward `>99%` whole-repo coverage (`/goal`).
+- **CHANGES (`TEST ADDED`):**
+  - `test/unit/common/cqnFilterEvaluatorExtra.test.js`
+  - `test/unit/sd/salesInquiryODataHelper.test.js`
+  - `test/unit/sd/salesOrderHandlerEdgeCases.test.js`
+  - `test/unit/ai/aiServiceEdgeCases.test.js`
+- **VALIDATION:** `npm run test:coverage` PASS (`379/379` suites, `4,896` passed, `13` skipped; lines `95.13%`, statements `93.40%`, functions `94.29%`, branches `81.54%`), `npm run lint` PASS, `git diff --check` PASS.
+- **BLOCKERS / NEXT:** `735` uncovered lines and `3,464` uncovered branches remain across `109+` files (including defensive catch blocks and live-SAP-only branches).
 
 ### 2026-12-18 14:56 IST — Unit tests for top 5 lowest-covered files (`100%` line coverage) — PASS
 
