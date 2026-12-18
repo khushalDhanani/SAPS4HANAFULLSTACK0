@@ -15,7 +15,9 @@ function parseCookies(cookieHeader) {
     if (idx <= 0) continue;
     const name = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (name) cookies[name] = decodeURIComponent(val);
+    if (!name) continue;
+    // A malformed value (e.g. another app's "x=100%") must not fail every request: skip that cookie.
+    try { cookies[name] = decodeURIComponent(val); } catch { /* skip malformed cookie */ }
   }
   return cookies;
 }

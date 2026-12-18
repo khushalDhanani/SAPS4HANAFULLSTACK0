@@ -42,6 +42,15 @@ describe('srv/sd/customer-return/handlers/customerReturn.handler (edge & error p
     );
     expect(await handlers['READ:CustomerReturns'](req)).toHaveLength(1);
 
+    // eq on CustomerReturn / SoldToParty / ReferenceSDDocument is exact (leading zeros ignored), never a substring.
+    const ids = async (data) => (await handlers['READ:CustomerReturns'](makeReq(data))).map((r) => r.CustomerReturn);
+    expect(await ids({ CustomerReturn: '600' })).toEqual([]);
+    expect(await ids({ CustomerReturn: '0000006002' })).toEqual(['6002']);
+    expect(await ids({ SoldToParty: '10' })).toEqual([]);
+    expect(await ids({ SoldToParty: '0000000101' })).toEqual(['6001']);
+    expect(await ids({ ReferenceSDDocument: '900' })).toEqual([]);
+    expect(await ids({ ReferenceSDDocument: '9002' })).toEqual(['6002']);
+
     jest.spyOn(customerReturnAdapter, 'getCustomerReturns').mockRejectedValueOnce(new Error('S4 down'));
     const reqErr = makeReq();
     await handlers['READ:CustomerReturns'](reqErr);

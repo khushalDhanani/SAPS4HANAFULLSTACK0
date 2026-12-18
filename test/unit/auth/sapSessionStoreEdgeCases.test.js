@@ -51,6 +51,22 @@ describe('srv/auth/sapSessionStore (edge cases & lifecycle)', () => {
     }
   });
 
+  test('without LOCAL_AUTH_SECRET, destroying one session keeps the shared key and other sessions working', async () => {
+    const s = new SapSessionStore();
+    try {
+      const a = s.createSession({ username: 'u_a', password: 'pa', env: {} });
+      const b = s.createSession({ username: 'u_b', password: 'pb', env: {} });
+      expect(await s.destroySession(a.sessionId)).toBe(true);
+      expect(s.getCredentials(b.sessionId).password).toBe('pb');
+      const c = s.createSession({ username: 'u_c', password: 'pc', env: {} });
+      expect(s._sessions.get(c.sessionId).enc).toBeTruthy();
+      expect(s.getCredentials(c.sessionId).password).toBe('pc');
+    } finally {
+      await s.clearAll();
+      clearInterval(s._sweepTimer);
+    }
+  });
+
   test('registerRfcCleanup, destroySessionsForUser, sweepExpired, and clearAll work cleanly', async () => {
     const s = new SapSessionStore();
     try {

@@ -203,7 +203,18 @@ function odataString(val) {
 
 const { applyWhere, compileWhere } = require('./cqnFilterEvaluator');
 
+/**
+ * Whether two SAP keys are the same, ignoring SAP's leading zeros (ALPHA: '0090000001' and '90000001' match).
+ * For `eq` filters: an exact match, never a substring.
+ *
+ * @param {any} a
+ * @param {any} b
+ * @returns {boolean}
+ */
+const sameSapKey = (a, b) => String(a ?? '').trim().replace(/^0+/, '') === String(b ?? '').trim().replace(/^0+/, '');
+
 module.exports = {
+  sameSapKey,
   extractFilterParam,
   extractFilterParams,
   extractIfMatch,

@@ -126,6 +126,26 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
         });
     });
 
+    it('counts sign-ins still waiting for SAP against the user limit, not the address limit', () => {
+        const t = make({ LOGIN_MAX_FAILURES_PER_IP: '1' });
+        t.recordFailure('a', '');
+        const r1 = t.begin('A');
+        const r2 = t.begin(' a ');
+        const blocked = t.check('a', '10.0.0.1');
+        expect(blocked).toEqual({ allowed: false, retryAfterSec: 900, reason: 'user' });
+        r1(); r1();
+        expect(t.check('a', '10.0.0.1').allowed).toBe(true);
+        r2();
+        expect(t._pending.size).toBe(0);
+        const r3 = t.begin('b'); t.begin('b'); t.begin('b');
+        expect(t.check('b', '')).toEqual({ allowed: false, retryAfterSec: 1, reason: 'user' });
+        r3();
+        expect(t.check('b', '').allowed).toBe(true);
+        expect(typeof t.begin('')).toBe('function');
+        t.reset();
+        expect(t._pending.size).toBe(0);
+    });
+
     it('does not grow without bound', () => {
         const t = make();
         for (let i = 0; i < 10050; i++) t.recordFailure(`u${i}`, '');

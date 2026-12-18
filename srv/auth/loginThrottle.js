@@ -24,6 +24,9 @@
  *
  * The per-user limit is not tied to the client address on purpose: a second address would otherwise get its own
  * three attempts, and five wrong passwords lock the user in SAP itself, which only an administrator undoes.
+ *
+ * Sign-ins still waiting for SAP count against the user's limits too (begin): otherwise many parallel attempts all
+ * pass check() before the first failure is recorded, and SAP receives every one of them.
  */
 
 const MAX_ENTRIES = 10000;
@@ -43,6 +46,7 @@ class LoginThrottle {
     this._env = env;
     this._now = now;
     this._failures = new Map();
+    this._pending = new Map();
   }
 
   _limits() {
@@ -88,15 +92,40 @@ class LoginThrottle {
     const limits = this._limits();
     let retryAfterMs = 0;
     let reason = '';
+    const pending = this._pending.get(this._userKey(username)) || 0;
     for (const [kind, key] of this._keys(username, ip, limits.total > 0)) {
       const windowMs = this._windowOf(kind, limits);
       const entry = this._entry(key, windowMs);
-      if (entry && entry.count >= limits[kind]) {
-        const waitMs = entry.first + windowMs - this._now();
+      const count = (entry ? entry.count : 0) + (kind === 'ip' ? 0 : pending);
+      if (count >= limits[kind]) {
+        // Blocked only by sign-ins still waiting for SAP: those end within seconds.
+        const waitMs = entry ? entry.first + windowMs - this._now() : 1000;
         if (waitMs > retryAfterMs) { retryAfterMs = waitMs; reason = kind; }
       }
     }
     return { allowed: retryAfterMs <= 0, retryAfterSec: Math.max(0, Math.ceil(retryAfterMs / 1000)), reason: retryAfterMs > 0 ? reason : '' };
+  }
+
+  _userKey(username) {
+    return String(username || '').trim().toLowerCase();
+  }
+
+  /**
+   * Holds one place in the user's limits while the password is with SAP. Call it right after check() allowed the
+   * attempt, with no await in between, and call the returned function when the attempt is over (it runs once).
+   */
+  begin(username) {
+    const user = this._userKey(username);
+    if (!user) return () => {};
+    this._pending.set(user, (this._pending.get(user) || 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (this._pending.get(user) || 0) - 1;
+      if (left > 0) this._pending.set(user, left);
+      else this._pending.delete(user);
+    };
   }
 
   /** Counts one failed attempt against the user name and the client address. */
@@ -152,6 +181,7 @@ class LoginThrottle {
 
   reset() {
     this._failures.clear();
+    this._pending.clear();
     this._proxyReported = false;
   }
 }

@@ -32,9 +32,13 @@ beforeEach(() => {
 });
 
 describe('READ CustomerInvoices filters', () => {
-  test('BillingDocument narrows to documents containing the value', async () => {
-    const res = await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '9000000' } }));
-    expect(res.map((i) => i.BillingDocument)).toEqual(['90000001', '90000002', '90000003']);
+  test('BillingDocument eq is an exact match (leading zeros ignored), never a substring', async () => {
+    adapter.getBillingDocuments.mockResolvedValue({ results: [...INVOICES, { BillingDocument: '900000010', AccountingTransferStatus: 'A', SDDocumentCategory: 'M' }] });
+    const exact = await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '90000001' } }));
+    expect(exact.map((i) => i.BillingDocument)).toEqual(['90000001']);
+    const padded = await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '0090000001' } }));
+    expect(padded.map((i) => i.BillingDocument)).toEqual(['90000001']);
+    expect(await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '9000000' } }))).toEqual([]);
   });
 
   test.each([

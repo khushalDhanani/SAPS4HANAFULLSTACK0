@@ -1,7 +1,7 @@
 const LOG = require('../../../common/logger')('customer-invoice');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const customerInvoiceAdapter = require('../../../integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
-const { applyPaging, extractFilterParam } = require('../../../common/filterUtils');
+const { applyPaging, extractFilterParam, sameSapKey } = require('../../../common/filterUtils');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { rowInWriteScope } = require('../../../auth/authorization/capEnforcer');
 
@@ -30,7 +30,7 @@ function registerCustomerInvoiceHandlers(srv) {
       const billingDocParam = extractFilterParam(req, 'BillingDocument');
 
       if (billingDocParam) {
-        filtered = filtered.filter(i => String(i.BillingDocument).includes(String(billingDocParam)));
+        filtered = filtered.filter(i => sameSapKey(i.BillingDocument, billingDocParam));
       }
 
       // AccountingTransferStatus: check for NE 'C' (Pending) or explicit EQ

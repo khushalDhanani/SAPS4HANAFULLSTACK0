@@ -3,7 +3,7 @@ const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
-const { applyPaging, extractFilterParam } = require('../../../common/filterUtils');
+const { applyPaging, extractFilterParam, sameSapKey } = require('../../../common/filterUtils');
 
 /**
  * Registers Customer Return business handlers on the CAP service.
@@ -29,19 +29,19 @@ function registerCustomerReturnHandlers(srv) {
       const refDocParam = extractFilterParam(req, 'ReferenceSDDocument');
 
       if (returnNumberParam) {
-        filtered = filtered.filter(r => String(r.CustomerReturn).includes(String(returnNumberParam)));
+        filtered = filtered.filter(r => sameSapKey(r.CustomerReturn, returnNumberParam));
       }
       if (returnTypeParam) {
         filtered = filtered.filter(r => String(r.CustomerReturnType).toUpperCase() === String(returnTypeParam).toUpperCase());
       }
       if (soldToParam) {
-        filtered = filtered.filter(r => String(r.SoldToParty).includes(String(soldToParam)));
+        filtered = filtered.filter(r => sameSapKey(r.SoldToParty, soldToParam));
       }
       if (reasonParam) {
         filtered = filtered.filter(r => String(r.ReturnsOrderReason) === String(reasonParam));
       }
       if (refDocParam) {
-        filtered = filtered.filter(r => String(r.ReferenceSDDocument).includes(String(refDocParam)));
+        filtered = filtered.filter(r => sameSapKey(r.ReferenceSDDocument, refDocParam));
       }
 
       // Check search parameter: contains(...) in $filter or $search
