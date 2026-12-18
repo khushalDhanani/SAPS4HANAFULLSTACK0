@@ -5,13 +5,11 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 on:
+  # Feature branches are checked by their pull_request run; a push run as well would test the same commit twice.
   push:
     branches:
       - main
       - development
-      - 'feature/**'
-      - feature01
-      - v1-RoleRightFix
   pull_request:
     branches:
       - main
@@ -39,6 +37,7 @@ jobs:
   ci:
     name: Build, Test & Validate
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -56,6 +55,12 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
+      # Label PDF tests load jspdf from app/fiori-app/node_modules (test/unit/wm/zquarLabelHelper.js).
+      - name: Install UI5 application dependencies
+        run: |
+          cd app/fiori-app
+          npm ci
+
       - name: Secret Scan (Credential & Key Leak Prevention)
         run: npm run scan:secrets
 
@@ -69,7 +74,7 @@ jobs:
       - name: Run automated test suite with coverage thresholds
         run: |
           mkdir -p test-results
-          npm run test:coverage -- --ci --json --outputFile=test-results/jest-results.json
+          npm run test:coverage -- --ci --verbose=false --json --outputFile=test-results/jest-results.json
 
       - name: Run performance & scalability benchmarks
         run: npm run test:performance
@@ -95,6 +100,7 @@ jobs:
   ui5-and-mta:
     name: UI5 Lint/Build & MTA Archive
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -155,6 +161,7 @@ jobs:
     if: ${{ github.event.inputs.run_sap_validation == 'true' }}
     runs-on: ubuntu-24.04
     environment: dev-sandbox
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
