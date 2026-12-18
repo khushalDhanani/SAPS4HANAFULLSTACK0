@@ -58,7 +58,7 @@ Full production release certification requires documented evidence across all **
 | **Fiori UI5 Conformance** | `npm --prefix app/fiori-app run lint` | 0 UI5 linter findings. |
 | **Secret Leak Prevention** | `npm run scan:secrets` | 0 credential or key leaks detected. |
 | **Dependency Audit** | `npm run scan:dependencies` | 0 high or critical vulnerability findings. |
-| **Automated Test Suite** | `npx jest --runInBand --ci --coverage` | All unit, adapter, domain, and CAP service tests pass; meets coverage thresholds. |
+| **Automated Test Suite** | `npm run test:coverage -- --ci` | All unit, adapter, domain, and CAP service tests pass; meets coverage thresholds. |
 | **Performance Benchmarks**| `npm run test:performance` | PO creation and list screens load within calibrated baselines. |
 | **Fiori Accessibility** | `npm run test:a11y` | axe-core WCAG 2.1 AA conformance with 0 critical violations. |
 | **Monitoring & Alerting** | `npm run test:monitoring` | Alerting thresholds, health probes, and log metrics verified. |

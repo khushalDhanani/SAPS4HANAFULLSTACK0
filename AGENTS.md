@@ -112,7 +112,7 @@ Never create new documents, reports, specs, spreadsheets, logs, or ad-hoc script
 
 | File / Artifact Type | Standard Directory | Notes |
 | --- | --- | --- |
-| Root entrypoints & config | `/` (repository root) | **Reserved only** for `package.json`, `server.js`, `Dockerfile*`, `docker-compose*.yml`, `compose*.yaml`, `.env*.example`, `backup.sh`, `healthcheck.sh`, `AGENTS.md`, `GEMINI.md`, `README.md`, `WORKSTATUS.md`, `mta.yaml`, `xs-security.json`, and root linter/test/git/MCP dotfiles |
+| Root entrypoints & config | `/` (repository root) | **Reserved only** for `package.json`, `package-lock.json`, `server.js`, `Dockerfile*`, `docker-compose*.yml`, `compose*.yaml`, `.env*.example`, `backup.sh`, `healthcheck.sh`, `AGENTS.md`, `GEMINI.md`, `README.md`, `WORKSTATUS.md`, `mta.yaml`, `xs-security.json`, `eslint.config.js`, `jest.config.js`, `opencode.json`, and root dotfiles |
 | Architecture standards & specs | `docs/architecture/` | Transformation docs under `docs/architecture/transformation/` |
 | ADRs & cleanup plans | `docs/decisions/` | Numbered `ADR-XXXX-*.md` or dated decision plans |
 | Audits & scan reports | `docs/audits/` | Security audits, RBAC audits, codebase scan reports |
@@ -126,6 +126,16 @@ Never create new documents, reports, specs, spreadsheets, logs, or ad-hoc script
 | Scratch files & runtime logs | Outside the repo (`/tmp` or agent scratch dir) | Never commit `*.log`, `*.sqlite*`, or temporary outputs |
 
 If a new root file or top-level directory is genuinely required, ask the user before creating it.
+
+### 5. Whole-boundary & zero-miss standard
+
+To prevent piecemeal one-by-one patches, silent coverage gaps, and doc-to-code drift, every change must complete the full boundary in one coherent pass:
+
+- **Sibling & cross-layer sweep:** Within the requested change's boundary, search for all sibling callers, modules, views, and fragments using the same pattern and update the entire boundary together (without expanding into unrelated work; record any out-of-scope siblings in `WORKSTATUS.md`).
+- **Per-module test & coverage parity:** Never rely on global Jest coverage thresholds to hide an untested file. Every new or modified `srv/` service, handler, or adapter must have direct unit tests covering its handlers, auth/scope guards, and error paths. Keep unit test files focused and `<= 500` lines (`test/unit/tools/repoHygiene.test.js` enforces this).
+- **Doc, i18n, and reference parity in the same diff:** Whenever code changes behavior, layout, routes, config keys, or file paths, update its matching `docs/` spec, both `i18n*.properties` bundles (when UI text changes), `docs/e2e-coverage-matrix.md` (when routes change), and `WORKSTATUS.md` in the same change.
+- **Same-diff orphan & dead-code cleanup:** When replacing or deleting a helper, component, i18n key, or config variable, trace references and remove the superseded code, keys, and obsolete tests in the same diff.
+- **Full local pre-report gate:** Targeted tests alone do not justify `PASS`. Before reporting completion, run `git diff --check`, `npm run lint`, `npm --prefix app/fiori-app run lint` (when `app/` is touched), `npm run scan:secrets` (when config/env/docs are touched), `test/unit/tools/repoHygiene.test.js`, and all affected Jest/Playwright suites.
 
 ## Agent skills and MCP servers
 

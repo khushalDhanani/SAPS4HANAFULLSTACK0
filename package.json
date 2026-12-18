@@ -15,7 +15,7 @@
     "test:e2e": "node test/e2e/runAllE2E.js",
     "test:e2e:sap-free": "node test/e2e/runAllE2E.js --sap-free",
     "test:e2e:sap": "node test/e2e/runSapRoundTrips.js",
-    "test:coverage": "node --max-old-space-size=6144 node_modules/jest/bin/jest.js --coverage --runInBand",
+    "test:coverage": "node --max-old-space-size=6144 node_modules/jest/bin/jest.js --coverage --testPathIgnorePatterns=/node_modules/ --testPathIgnorePatterns=/test/performance/ --maxWorkers=4",
     "test:performance": "jest test/performance --runInBand",
     "test:a11y": "jest test/a11y --runInBand",
     "test:smoke": "node tools/smoke-test-deployment.js",
