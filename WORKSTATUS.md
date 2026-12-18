@@ -17,6 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **M7 launcher extraction & UI5 role-fallback cleanup (`2026-12-18 11:38 IST`) — PASS:** Extracted the inline `node -e` `start` launcher from `package.json` into `tools/start.js` (`"start": "node tools/start.js"`, preserving macOS SIP `DYLD_LIBRARY_PATH` / CA cert handling), updated `test/unit/tools/startScript.test.js`, and removed the hard-coded `["Admin", "MaintenanceUser"]` fallback in `CreateMaintenanceOrder.controller.js` (`_canCreateOrder` now relies solely on `AuthService.can("pmCreateOrder")`). Validation: `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`, and `17/17` Jest suites (`183/183` tests) PASS.
 - **M2 `TransactionAttempt` reconciler scheduler & env config (`2026-12-18 11:34 IST`) — PASS locally (unit, PostgreSQL, lint, secret scan, repoHygiene PASS; flow verifiers off by default):** Wired `startReconcilerJob` / `stopReconcilerJob` (`TX_RECONCILER_ENABLED=false` default, `TX_RECONCILER_INTERVAL_SEC=300`, test-profile guard) into `server.js` startup and `cds.on('shutdown')`, documented `IDEMPOTENCY_KEY_MODE` and `TX_RECONCILER_*` in `.env.example` and `.env.docker.example`, and added scheduler unit tests in `test/unit/common/transactionReconciler.test.js`. Validation: `5/5` suites (`75/75` tests), `npm run lint`, `npm run scan:secrets`, and `git diff --check` PASS.
 - **M2 `IDEMPOTENCY_KEY_MODE` + `TransactionAttempt` reconciler (`2026-12-18 11:30 IST`) — PASS locally (unit, PostgreSQL, lint, repoHygiene PASS; scheduler wiring & live SAP verifiers pending):** Added `getIdempotencyKeyMode` / `resolveIdempotencyKey` (`IDEMPOTENCY_KEY_MODE` = `warn` default | `optional` | `enforce`), `listUnresolved`, and `resolveAttempt` (`RECONCILED_FOUND` / `RECONCILED_NOT_FOUND` / `CONFIRMED` / `REJECTED`) in `srv/common/transactionAttempt.js`, updated `purchaseOrder.handler.js` to share `resolveIdempotencyKey`, and created `srv/common/transactionReconciler.js` (`reconcileAttempt`, `reconcilePendingAndUncertain`). Validation: `transactionAttempt.test.js` + `transactionReconciler.test.js` + `repoHygiene.test.js` (`3/3` suites, `20/20` tests), `npm run lint`, and `git diff --check` PASS.
 - **EGM N2 SAP warehouse role table-access check (`2026-12-18 11:25 IST`) — CHECKED (GAP CONFIRMED; SAP Basis action needed):** READ-ONLY `RFC_READ_TABLE` on `TDDAT` + `AGR_1251` confirmed `68` of `71` SAP roles holding `L_LGNUM` lack `S_TABU_DIS`/`S_TABU_NAM` for some or all `12` label tables (`ZWM_WM_ALL` and `Z_WM_STOCK_ENGG` have `0` entries; only `ZSAP_ALL_DISPLAY`, `ZSAP_ALL`, `ZPP_OPERATOR_1110` cover all `12`). Updated `N2` in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` with the exact `S_TABU_NAM` (`ACTVT=03`) grant needed from SAP Basis.
@@ -400,6 +401,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 11:38 IST — M7 `tools/start.js` launcher extraction & UI5 role-fallback cleanup — PASS
+
+- **REQUEST / REASON:** Execute M7 cleanup items (`package.json` inline `start` script extraction + hard-coded UI role fallback removal).
+- **CHANGES:**
+  - `tools/start.js` & `package.json`: extracted inline `node -e` `start` launcher into `tools/start.js` (`"start": "node tools/start.js"`, preserving `NODE_EXTRA_CA_CERTS`, `DYLD_LIBRARY_PATH`/`LD_LIBRARY_PATH`, and `--watch`).
+  - `test/unit/tools/startScript.test.js`: updated assertions to verify `package.json` delegates to `tools/start.js` (`TEST UPDATED`).
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/controller/CreateMaintenanceOrder.controller.js`: removed hard-coded `AuthService.hasAnyRole(["Admin", "MaintenanceUser"])` fallback in `_canCreateOrder` so it relies solely on `AuthService.can("pmCreateOrder")` (`EXISTING TEST SUFFICIENT` — `test/unit/pm/`).
+- **VALIDATION:** `npm run lint`, `npm --prefix app/fiori-app run lint` (`ui5lint`), `npm run scan:secrets` (`1386` tracked files, `0` secrets), `git diff --check`, and `npx jest test/unit/tools/startScript.test.js test/unit/tools/repoHygiene.test.js test/unit/pm/` (`17/17` suites, `183/183` tests) PASS.
 
 ### 2026-12-18 11:34 IST — M2 `TransactionAttempt` reconciler scheduler & env config — PARTIAL (flow verifiers off by default)
 
