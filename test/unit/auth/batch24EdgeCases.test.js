@@ -100,5 +100,10 @@ describe('Batch 24: appUsers & SapAuthorizationReader edge cases', () => {
     };
     const mapStar = await new SapAuthorizationReader({ rfcClient: rfcStarOnly, retryDelays: [0] }).readRoleCapabilitiesViaRfc(['Z_STAR']);
     expect(mapStar.get('Z_STAR').gatewayServices).toEqual(['*']);
+
+    // readUserMasterDeltaViaRfc delegates to readUSH02 with retry wrapper
+    const rfcDelta = { readTable: jest.fn().mockResolvedValue([]) };
+    const delta = await new SapAuthorizationReader({ rfcClient: rfcDelta, retryDelays: [0] }).readUserMasterDeltaViaRfc(null, { lookbackDays: 1 });
+    expect(delta).toEqual([]);
   });
 });

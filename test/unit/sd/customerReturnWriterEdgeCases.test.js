@@ -71,5 +71,8 @@ describe('CustomerReturnWriter edge cases', () => {
       Items: [{ Material: 'MAT1', ProductionPlant: '1120', StorageLocation: 'ST01', ReferenceSDDocument: '123' }]
     }, { creator: okCreator });
     expect(res).toMatchObject({ CustomerReturn: '4500185', Success: true, TotalNetAmount: null });
+
+    await expect(new CustomerReturnWriter({}).getCustomerReturn('123'))
+      .rejects.toThrow('getCustomerReturn is not available on adapter');
   });
 });

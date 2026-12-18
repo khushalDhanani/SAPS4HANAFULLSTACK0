@@ -81,4 +81,10 @@ describe('MaintenanceOrderAdapter edge cases', () => {
     await expect(new MaintenanceOrderAdapter({ client: {}, rfc: rfcCommitThrow }).create(baseInput))
       .rejects.toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED' });
   });
+
+  test('date helpers handle non-string/Date/number edge cases', () => {
+    expect(MaintenanceOrderAdapter._parseODataV2Date(12345)).toBe('');
+    expect(MaintenanceOrderAdapter._parseODataV2DateTime(new Date('2026-12-18T12:00:00Z'))).toBe('2026-12-18T12:00:00.000Z');
+    expect(MaintenanceOrderAdapter._parseODataV2DateTime(12345)).toBe('');
+  });
 });
