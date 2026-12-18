@@ -44,7 +44,7 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('uses Node 24 actions while retaining Node 22 application tests and a pinned runner', () => {
-        const allowedActions = ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6'];
+        const allowedActions = ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6', 'actions/download-artifact@v8'];
         for (const configured of Object.values(ci.jobs)) {
             expect(configured['runs-on']).not.toContain('ubuntu-latest');
             for (const step of configured.steps) {
@@ -68,13 +68,31 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        const gates = ['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free'];
-        for (const gate of gates) expect(ci.jobs[gate].needs).toBeUndefined();
-        expect(ci.jobs['deploy-sapserver'].needs).toEqual(gates);
+        for (const gate of ['jest-shard', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']) expect(ci.jobs[gate].needs).toBeUndefined();
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']);
+        const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
-        expect(ci.jobs.ci.steps.map((s) => s.run)).toContain('npm run test:performance');
+        expect(shard.steps.map((s) => s.run)).toContain('npm run test:performance');
         // Label PDF tests require jspdf from app/fiori-app/node_modules; dropping this install turned CI red (fbcaba38).
-        expect(ci.jobs.ci.steps.map((s) => s.run)).toContain('cd app/fiori-app\nnpm ci\n');
+        expect(shard.steps.map((s) => s.run)).toContain('cd app/fiori-app\nnpm ci\n');
+    });
+
+    it('shards Jest and checks the thresholds on the merged coverage under the required check name', () => {
+        const shard = ci.jobs['jest-shard'];
+        const shards = shard.strategy.matrix.shard;
+        expect(shard.strategy['fail-fast']).toBe(false);
+        const run = shard.steps.map((s) => s.run || '').find((r) => r.includes('test:coverage'));
+        expect(run).toContain('--shard=${{ matrix.shard }}/' + shards.length);
+        expect(shards).toEqual(Array.from({ length: shards.length }, (_, i) => i + 1));
+        const merge = ci.jobs.ci;
+        // The branch ruleset requires this name; a skipped job would count as passed, so it must run and fail itself.
+        expect(merge.name).toBe('Build, Test & Validate');
+        expect(merge.needs).toBe('jest-shard');
+        expect(merge.if).toBe('${{ !cancelled() }}');
+        expect(merge.steps[0]).toMatchObject({ if: "needs.jest-shard.result != 'success'" });
+        expect(merge.steps[0].run).toContain('exit 1');
+        const check = merge.steps.map((s) => s.run || '').find((r) => r.includes('tools/ci/check-coverage.js'));
+        expect(check).toContain(`[ "$#" -eq ${shards.length} ]`);
     });
 
     it('bounds every job with a timeout', () => {
