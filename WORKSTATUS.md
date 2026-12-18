@@ -412,6 +412,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-18 14:45 IST — Sales order screen delivery create now sends an `Idempotency-Key` — PARTIAL (unit-tested; browser E2E left to the PR CI run; not deployed)
+
+- **WHY:** prerequisite for `IDEMPOTENCY_KEY_MODE=enforce` (readiness H-C). Of the five UI create paths (PO, SO, PM order, delivery from Orders Due, delivery from the sales order screen), only the last sent no key (`SalesOrderDeliveryActions.js:107-111`): no duplicate protection today, and `400 IDEMPOTENCY_KEY_REQUIRED` under `enforce`.
+- **CHANGED:**
+  - `app/fiori-app/webapp/modules/sd/sales-order/controller/SalesOrderDeliveryActions.js`: a new `sd-dlv-…` key on each dialog opening (same pattern as `OrdersDueDeliveryCreator.js:50`), sent with `createOutboundDelivery`. Server and service unchanged (`OutboundDeliveryService.js:165` already sends the header when a key is given).
+  - `test/unit/sales-order/salesOrdersDeliveryDialog.test.js`: new test (key valid for the server's `KEY_PATTERN` and new per opening); create test now expects the key.
+  - `docs/audits/development-readiness-2026-12-18.md`: H-C "Still open" updated.
+- **TEST DECISION:** TEST UPDATED (`test/unit/sales-order/salesOrdersDeliveryDialog.test.js`).
+- **VALIDATION:** test file 10/10; against the previous source the two new assertions fail (2 failed, 8 passed), source restored; `npx jest test/unit/sales-order test/unit/le test/unit/sd test/unit/tools test/unit/common` 91/91 suites, 1,126/1,126 tests; `npm run lint` exit 0; `npm --prefix app/fiori-app run lint` exit 0 ("No findings"); `npm run scan:secrets` 0 secrets; `git diff --check` PASS.
+- **NOT RUN:** Playwright locally (the SAP-free browser suite runs on the PR); no SAP call; no deployment. Route unchanged, so `docs/e2e-coverage-matrix.md` is unchanged.
+- **FINDING, NOT CHANGED:** unlike `OrdersDueDeliveryCreator.js:167`, this dialog does not call `blockSubmitIfNotConfirmed` after an unconfirmed outcome; the server still refuses the resend with `409 SAP_WRITE_NOT_CONFIRMED`, shown in the existing error box.
+- **NEXT:** owner reviews/commits (together with the 14:20 entry's files if wanted); after deployment, read the server log for `called without Idempotency-Key` (READ-ONLY, needs a go) before any `enforce` change.
+
 ### 2026-12-18 14:20 IST — H-C option (a): manual reconciliation of unresolved SAP writes — PARTIAL (code and image verified locally; not deployed; no server listing yet)
 
 - **DECISION (owner, 2026-12-18):** option (a) — `UNCERTAIN`/`PENDING` `TransactionAttempt` rows are resolved by hand only; automatic search for the document in SAP (needs a verified reference field per flow) is deferred.
