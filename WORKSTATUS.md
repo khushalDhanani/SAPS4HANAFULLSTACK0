@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 11 (scope row check built a regex per row, `2026-12-18 18:21 IST`) — PASS locally:** glob scope values (`11*`) are compiled once and cached in `capEnforcer`. Full Jest 423/423 PASS, lint PASS. Audit finding 12 (AI stream not stopped on browser disconnect) open.
+
 - **Audit finding 10 (raw-URL `decodeURIComponent` in SD filters, `2026-12-18 18:18 IST`) — NOT REPRODUCED, no code change:** over real HTTP a bare `%` is refused by CAP (400) before the handler, and encoded `%` / `&` search terms reach SAP whole. Regression test `test/integration/sdRawFilter.test.js` added (8/8 PASS). Audit findings 1–10 now handled; 11–12 (nice to have) open.
 
 - **Audit fix 9 (retention purge tied to successful full SAP sync, `2026-12-18 18:16 IST`) — PARTIAL:** one-year retention deletes now run in `purgeExpiredRecords`, called hourly by the sync timer whatever the sync result. Full Jest 422/422 PASS, lint + secret scan PASS. Not deployed. Audit finding 10 open.
@@ -471,6 +473,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-18 18:21 IST — Audit fix 11: row scope check built a new RegExp per row, value and pattern — PASS locally (performance only; behavior unchanged)
+
+- **CHANGE:** `srv/auth/authorization/capEnforcer.js`: new `_globRegex(pat)` compiles a glob scope value (`*` inside, e.g. `11*`) once and keeps it in a module `Map`; `_rowMatchesAllowed` uses it instead of `new RegExp` per check. Escaping is the same expression as before; the regex has no `g` flag, so reusing it carries no state between rows.
+- **CASE:** `filterCapResultByScope` calls `_rowMatchesAllowed` twice per row, so a 50-row list with one glob scope value built 100 regexes per request (measured: 200 for two requests).
+- **LIMIT (code comment `shortcut:`):** the cache is never emptied; its keys are the scope values administrators assign, so it stays small.
+- **FILES:** `srv/auth/authorization/capEnforcer.js`, `test/unit/auth/authorization/capEnforcerEdgeCases.test.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 11 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED — `capEnforcerEdgeCases.test.js`: 50 rows, two requests, pattern `1.2*` → 25 rows each (the dot stays literal), and `RegExp` is built once (200 times without the change: checked). The existing glob/range/wildcard test still passes.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,147 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NOT VERIFIED:** the speed gain on the server (no benchmark taken).
+- **NEXT:** audit finding 12 (AI stream keeps running after the browser disconnects).
 
 ### 2026-12-18 18:18 IST — Audit finding 10: raw-URL `decodeURIComponent` in SD filters — NOT REPRODUCED; no production code change (test added)
 

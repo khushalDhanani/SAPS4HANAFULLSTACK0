@@ -62,6 +62,19 @@ describe('capEnforcer.js edge cases (Batch 23)', () => {
     expect(rGlob.map((x) => x.MaintenancePlant)).toEqual(['1120']);
   });
 
+  test('filterCapResultByScope compiles a glob scope value once, not once per row; dots stay literal', () => {
+    const user = { is: () => false };
+    setDbScope(user, { plants: ['1.2*'] });
+    const req = { event: 'READ', target: { name: 'MaintenanceOrderService.MaintenanceOrders' }, user };
+    const rows = Array.from({ length: 50 }, (_, i) => ({ MaintenancePlant: i % 2 ? `1.2${i}` : `1x2${i}` }));
+    const built = jest.spyOn(global, 'RegExp');
+    const run = () => filterCapResultByScope({ srv: { name: 'MaintenanceOrderService' }, req, result: rows });
+
+    expect(run()).toHaveLength(25);
+    expect(run()).toHaveLength(25);
+    expect(built.mock.calls.filter(([source]) => source === '^1\\.2.*$')).toHaveLength(1);
+  });
+
   test('applyDatabaseUserRolesMiddleware covers diagnostics wrapper, PM_NOTIF_TYPE intersection, and DB failure fallback', async () => {
     process.env.LOGIN_PERF_DIAGNOSTICS = 'true';
     process.env.APP_USER_ROLE_SOURCE = 'database';
