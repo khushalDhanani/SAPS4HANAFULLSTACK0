@@ -8,6 +8,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { isRuntimePath, deployScope, changedFiles } = require('../../../tools/docker/deployScope');
@@ -40,12 +41,30 @@ describe('deployScope', () => {
     expect(changedFiles('a'.repeat(40), 'b'.repeat(40), () => { throw new Error('bad object'); })).toBeNull();
   });
 
-  test('changedFiles reads a real range of this repository', () => {
+  test('changedFiles reads a real range without requiring deep history', () => {
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-    const parent = execFileSync('git', ['rev-parse', 'HEAD~1'], { cwd: root, encoding: 'utf8' }).trim();
-    const files = changedFiles(parent, head);
-    expect(Array.isArray(files)).toBe(true);
-    expect(files.length).toBeGreaterThan(0);
+    expect(changedFiles(head, head)).toEqual([]);
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-scope-'));
+    try {
+      const git = (args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' }).trim();
+      git(['init']);
+      git(['config', 'user.email', 'ci@example.com']);
+      git(['config', 'user.name', 'CI']);
+      git(['config', 'commit.gpgsign', 'false']);
+      fs.writeFileSync(path.join(tmp, 'README.md'), 'init\n');
+      git(['add', 'README.md']);
+      git(['commit', '-m', 'init']);
+      const base = git(['rev-parse', 'HEAD']);
+      fs.mkdirSync(path.join(tmp, 'srv'));
+      fs.writeFileSync(path.join(tmp, 'srv/a.js'), '// a\n');
+      git(['add', 'srv/a.js']);
+      git(['commit', '-m', 'add srv/a.js']);
+      const next = git(['rev-parse', 'HEAD']);
+      expect(changedFiles(base, next, (cmd, args, opts) => execFileSync(cmd, args, { ...opts, cwd: tmp }))).toEqual(['srv/a.js']);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test('every Dockerfile COPY source and every compose mount of the repo is a runtime path', () => {

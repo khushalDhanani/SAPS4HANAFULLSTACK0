@@ -494,6 +494,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-19 15:26 IST — Fix `deployScope.test.js` shallow-clone failure in CI shard 2/3 — PASS locally (GitHub Actions re-run pending push)
+
+- **REQUEST / SCOPE:** PR #42 CI run `50472104904` failed in `Jest shard 2/3` (`Build, Test & Validate` → `Jest shards result: failure`).
+- **ROOT CAUSE:** `test/unit/tools/deployScope.test.js` ran `git rev-parse HEAD~1`, which fails with `fatal: ambiguous argument 'HEAD~1'` on `actions/checkout@v5`'s default `fetch-depth: 1` shallow clone in `jest-shard`.
+- **CHANGE:** Updated `test/unit/tools/deployScope.test.js` (`changedFiles reads a real range without requiring deep history`) to test `changedFiles(head, head)` against `HEAD` and test a multi-commit range against a temporary 2-commit git repository in `os.tmpdir()` instead of assuming `HEAD~1` exists in the checkout.
+- **TEST DECISION:** TEST UPDATED: `test/unit/tools/deployScope.test.js`.
+- **VALIDATION:** `npx jest test/unit/tools/deployScope.test.js test/unit/tools/repoHygiene.test.js` → 2/2 suites, 26/26 tests PASS. `npm run lint` → PASS. `git diff --check` → PASS.
+- **NOT VERIFIED:** GitHub Actions run after pushing this fix.
+- **NEXT:** commit, push `fix/session-loss-phase0` to update PR #42, and verify CI passes.
+
 ### 2026-12-19 15:11 IST — Session loss on deploy, SD-02: deploy only on runtime changes, production approval — PARTIAL (local tests PASS; not run in GitHub Actions; approval setting is the owner's)
 
 - **REQUEST / SCOPE:** owner chose "Runtime files + approval" for the `ci.yml` deploy policy. Branch `fix/session-loss-phase0`, uncommitted, not pushed. No SAP call, no deployment.
@@ -505,7 +515,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **VALIDATION:** `npx jest test/unit/tools` → 373/373 PASS. The first run of the new suite failed in the test's own probe for `package*.json` (fixed in the test). `BEFORE=HEAD~1 AFTER=HEAD node tools/docker/deployScope.js` → `runtime=true` (App.controller.js). `npm run lint` → PASS. `npx jest test/unit --coverage --coverageThreshold='{}' --maxWorkers=4` → 4,754 passed, 13 skipped, exit 0, lines 98.13%. `npm run scan:secrets` → 0 findings. `git diff --check` → PASS.
 - **NOT VERIFIED:** a real GitHub Actions run (workflow syntax only checked by the YAML parse in the tests); whether `sapserver-production` has required reviewers. That is a repository setting the owner must set: **BLOCKED** on the owner for the approval half.
 - **ROLLBACK:** revert this change. `deploy-sapserver` then runs on every push to main again.
-- **NEXT:** owner sets Required reviewers on `sapserver-production`; commit; push and PR when wanted.
+- **COMMIT / PR:** committed as `e3d70e77`; branch `fix/session-loss-phase0` pushed; PR #42 to `main` opened (owner: "Push and open PR"). CI result on the PR: pending at time of writing.
+- **NEXT:** owner sets Required reviewers on `sapserver-production`; check PR #42 CI; merge when green.
 
 ### 2026-12-19 14:54 IST — Session loss on deploy, SD-05 follow-up: OData V4 lists answered 401 — PARTIAL (local tests and mocked browser E2E PASS; not against a real restarted server)
 
