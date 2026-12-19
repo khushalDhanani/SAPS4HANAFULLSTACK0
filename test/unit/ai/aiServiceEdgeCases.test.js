@@ -8,6 +8,7 @@ jest.mock('../../../srv/auth/authorization/capEnforcer', () => {
   };
 });
 
+const { EventEmitter } = require('node:events');
 const aiClient = require('../../../srv/common/aiClient');
 const aiServiceModule = require('../../../srv/ai/service');
 
@@ -17,8 +18,9 @@ describe('srv/ai/service (edge, auth, and streaming paths)', () => {
   });
 
   function makeRes() {
-    const res = {
+    const res = Object.assign(new EventEmitter(), {
       statusCode: 200,
+      writableEnded: false,
       headers: {},
       chunks: [],
       ended: false,
@@ -27,8 +29,8 @@ describe('srv/ai/service (edge, auth, and streaming paths)', () => {
       setHeader: jest.fn((k, v) => { res.headers[k] = v; }),
       flushHeaders: jest.fn(),
       write: jest.fn((c) => { res.chunks.push(c); }),
-      end: jest.fn(() => { res.ended = true; })
-    };
+      end: jest.fn(() => { res.ended = true; res.writableEnded = true; res.emit('close'); })
+    });
     return res;
   }
 
@@ -79,6 +81,49 @@ describe('srv/ai/service (edge, auth, and streaming paths)', () => {
     const errRes = makeRes();
     await aiServiceModule.streamHandler({ user, body: { messages: [{ role: 'user', content: 'hi' }] } }, errRes);
     expect(errRes.chunks.join('')).toContain('"status":429');
+  });
+
+  test('streamHandler cancels the provider request and stops streaming when the browser disconnects', async () => {
+    const user = { id: 'U1', is: (r) => r === 'authenticated-user' || r === 'Admin' };
+    let signal;
+    let closed = false;
+    jest.spyOn(aiClient, 'chatStream').mockImplementationOnce(async function* (_messages, options) {
+      signal = options.signal;
+      try {
+        yield 'first ';
+        yield 'second';
+        // The provider honours the signal: its pending request fails once it is aborted.
+        await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+      } finally {
+        closed = true;
+      }
+    });
+    const res = makeRes();
+    res.write.mockImplementationOnce((c) => { res.chunks.push(c); res.emit('close'); }); // the tab closes after the first chunk
+
+    await aiServiceModule.streamHandler({ user, body: { messages: [{ role: 'user', content: 'hi' }] } }, res);
+
+    expect(signal.aborted).toBe(true);
+    expect(closed).toBe(true);
+    expect(res.chunks.join('')).toContain('"delta":"first "');
+    expect(res.chunks.join('')).not.toContain('second');
+    expect(res.chunks.join('')).not.toContain('"done"');
+    expect(res.chunks.join('')).not.toContain('"error"');
+    expect(res.ended).toBe(true);
+  });
+
+  test('streamHandler does not abort a stream that finished normally', async () => {
+    const user = { id: 'U1', is: (r) => r === 'authenticated-user' || r === 'Admin' };
+    let signal;
+    jest.spyOn(aiClient, 'chatStream').mockImplementationOnce(async function* (_messages, options) {
+      signal = options.signal;
+      yield 'ok';
+      return { model: 'm', finishReason: 'stop' };
+    });
+    const res = makeRes();
+    await aiServiceModule.streamHandler({ user, body: { messages: [{ role: 'user', content: 'hi' }] } }, res);
+    expect(res.chunks.join('')).toContain('"done":true');
+    expect(signal.aborted).toBe(false);
   });
 
   test('AIService._run rejects unauthenticated/unauthorized users and maps provider errors', async () => {

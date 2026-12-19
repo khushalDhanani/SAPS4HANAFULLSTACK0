@@ -62,7 +62,12 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
     @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getReturnMetrics() returns {
         totalReturns        : Integer;
-        totalNetValue       : Decimal(15, 2);
+        // One total per currency: amounts in different currencies are never added together.
+        netValueByCurrency  : many {
+            currency : String(5);
+            amount   : Decimal(15, 2);
+            returns  : Integer;
+        };
         poorQualityCount    : Integer;
         damagedTransitCount : Integer;
         otherReasonsCount   : Integer;

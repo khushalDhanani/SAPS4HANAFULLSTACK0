@@ -867,6 +867,19 @@ async function authorizeCapRequest({ srv, req, db = cds.db, cache = getSharedAut
   return evaluation;
 }
 
+// Compiled glob scope values ('11*'): a list check tests every row, so each pattern is compiled once, not per row.
+// shortcut: never emptied; the keys are the scope values administrators assign (a few dozen), so it stays small.
+const _globCache = new Map();
+function _globRegex(pat) {
+  let re = _globCache.get(pat);
+  if (!re) {
+    const esc = pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    re = new RegExp(`^${esc}$`);
+    _globCache.set(pat, re);
+  }
+  return re;
+}
+
 function _rowMatchesAllowed(row, allowedByDim, serviceName = '', { denyMissing = false } = {}) {
   if (!row || typeof row !== 'object') return !denyMissing;
   for (const [dim, allowedList] of Object.entries(allowedByDim)) {
@@ -886,10 +899,7 @@ function _rowMatchesAllowed(row, allowedByDim, serviceName = '', { denyMissing =
           const [low, high] = pat.split('..');
           return v >= low && v <= high;
         }
-        if (pat.includes('*')) {
-          const esc = pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-          return new RegExp(`^${esc}$`).test(v);
-        }
+        if (pat.includes('*')) return _globRegex(pat).test(v);
         return v === pat;
       });
       if (!ok) return false;

@@ -70,6 +70,7 @@ Removing either registration causes critical security or functionality regressio
   * `/admin/diagnostics/sap` (Separately controlled read-only integration diagnostic endpoint).
   * `/sap/bc/lrep/flex/...` (UI5 layered repository flexibility handlers).
 - **Consequence of Removal**: If Boundary 1 were removed, all custom Express endpoints would receive an unauthenticated request with `req.user = undefined`, breaking AI streaming and diagnostic authorization.
+- **Large request bodies**: the two routes with a raised JSON limit, `/ai/chat/stream` (4 MB) and `/odata/v4/maintenance-order/uploadDrawing` (15 MB), run `cds.middlewares.before` and then `signedInOnly` (HTTP 401 for an anonymous caller) **before** `express.json` in `server.js`. An anonymous caller therefore never makes the server parse a large body (`test/integration/aiStreamAuth.test.js`).
 
 ### Boundary 2: CAP Middleware Chain (`cds.middlewares.add(..., { before: 'auth' })`)
 - **Attachment Point**: Registered into CAP's internal protocol pipeline via `cds.middlewares.add` targeting `{ before: 'auth' }`.

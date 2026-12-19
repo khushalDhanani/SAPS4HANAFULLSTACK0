@@ -164,9 +164,14 @@ cds.on('bootstrap', (app) => {
 
     // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
     const express = require('express');
-    app.post('/ai/chat/stream', express.json({ limit: '4mb' }), ...cds.middlewares.before, require('./srv/ai/service').streamHandler);
+    // The large body parsers below run only for a signed-in caller: CAP auth first, then 401 for anyone anonymous,
+    // so nobody can make the server parse megabytes of JSON without signing in.
+    const signedInOnly = (req, res, next) => (req.user && !req.user._is_anonymous
+      ? next()
+      : res.status(401).json({ error: { code: '401', message: 'Unauthorized' } }));
+    app.post('/ai/chat/stream', ...cds.middlewares.before, signedInOnly, express.json({ limit: '4mb' }), require('./srv/ai/service').streamHandler);
     // Allow up to 15 MB JSON payloads (10 MB base64-encoded drawing) on uploadDrawing without raising the global 100 KB OData limit.
-    app.post('/odata/v4/maintenance-order/uploadDrawing', express.json({ limit: '15mb' }));
+    app.post('/odata/v4/maintenance-order/uploadDrawing', ...cds.middlewares.before, signedInOnly, express.json({ limit: '15mb' }));
 
     // Serve Component-preload.js from dist in production, or return empty JS comment with HTTP 200 in development
     // to eliminate 404 net::ERR_ABORTED and module system loading failure warnings
@@ -234,7 +239,6 @@ cds.on('served', async () => {
         await prepareAuthorizationDatabase(cds.db);
         const sapSyncScheduler = require('./srv/authorization/sapSyncScheduler');
         sapSyncScheduler.startJob({ getDb: () => cds.db });
-        require('./srv/common/transactionReconciler').startReconcilerJob({ getDb: () => cds.db });
     } catch (err) {
         require('./srv/common/logger')('auth').error(`Authorization catalogue preparation failed: ${err.message}`);
     }
@@ -242,7 +246,6 @@ cds.on('served', async () => {
 
 cds.on('shutdown', () => {
     try { require('./srv/authorization/sapSyncScheduler').stopJob(); } catch (_) {}
-    try { require('./srv/common/transactionReconciler').stopReconcilerJob(); } catch (_) {}
     try { require('./srv/admin/passwordExpiryNotifier').stopJob(); } catch (_) {}
     try { require('./srv/admin/lockNotifier').stopJob(); } catch (_) {}
     try {

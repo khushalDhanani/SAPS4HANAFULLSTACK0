@@ -45,16 +45,18 @@ describe('srv/sd/customer-invoice/handlers/customerInvoice.handler (edge & filte
       { BillingDocument: '9002', SoldToParty: '102', SoldToPartyFullName: 'Beta', BillingDocumentType: 'F2', AccountingTransferStatus: 'C', BillingDocumentIsCancelled: false, SDDocumentCategory: 'M' },
       { BillingDocument: '9003', SoldToParty: '103', SoldToPartyFullName: 'Gamma', BillingDocumentType: 'S1', AccountingTransferStatus: 'E', BillingDocumentIsCancelled: true, SDDocumentCategory: 'N' }
     ];
-    jest.spyOn(customerInvoiceAdapter, 'getBillingDocuments').mockResolvedValue({ results: sample });
+    const get = jest.spyOn(customerInvoiceAdapter, 'getBillingDocuments').mockResolvedValue({ results: sample, count: 3 });
+    const criteriaOf = async (extra) => {
+      get.mockClear();
+      expect(await handlers['READ:CustomerInvoices'](makeReq({}, extra))).toBe(sample);
+      return get.mock.calls[0][0].criteria;
+    };
 
-    const reqNeC = makeReq({}, { _queryOptions: { $filter: "AccountingTransferStatus ne 'C' and contains(SoldToPartyFullName,'alpha')" } });
-    expect(await handlers['READ:CustomerInvoices'](reqNeC)).toHaveLength(1);
-
-    const reqCancTrue = makeReq({}, { _queryOptions: { $filter: 'BillingDocumentIsCancelled eq true' } });
-    expect(await handlers['READ:CustomerInvoices'](reqCancTrue)).toHaveLength(1);
-
-    const reqCancFalse = makeReq({}, { _queryOptions: { $filter: 'BillingDocumentIsCancelled eq false' }, query: { SELECT: { search: [{ val: 'Beta' }] } } });
-    expect(await handlers['READ:CustomerInvoices'](reqCancFalse)).toHaveLength(1);
+    expect(await criteriaOf({ req: { url: `/X?$filter=${encodeURIComponent("AccountingTransferStatus ne 'C' and contains(SoldToPartyFullName,'alpha')")}` } }))
+      .toMatchObject({ status: 'open', anyText: ['alpha'] });
+    expect(await criteriaOf({ req: { url: `/X?$filter=${encodeURIComponent("BillingDocumentIsCancelled eq true")}` } })).toMatchObject({ cancelled: true });
+    expect(await criteriaOf({ req: { url: `/X?$filter=${encodeURIComponent("BillingDocumentIsCancelled eq false")}` }, query: { SELECT: { search: [{ val: 'Beta' }] } } }))
+      .toMatchObject({ cancelled: false, allText: ['Beta'] });
 
     jest.spyOn(customerInvoiceAdapter, 'getBillingDocuments').mockRejectedValueOnce(new Error('S4 down'));
     const reqErr = makeReq();

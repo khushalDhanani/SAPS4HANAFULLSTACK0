@@ -147,6 +147,31 @@ describe('Unit: CustomerReturnAdapter', () => {
       expect(params.get('$inlinecount')).toBe('allpages');
     });
 
+    test('criteria become exact $filter matches (return type in upper case); select becomes $select', async () => {
+      const { returnFilter } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnReader');
+      expect(returnFilter({})).toBe('');
+      expect(returnFilter({ customerReturn: null, soldToParty: '' })).toBe('');
+      mockHttpClient.get.mockResolvedValueOnce({ data: { d: { results: [] } } });
+
+      await adapter.getCustomerReturns({
+        criteria: { customerReturn: '60000012', customerReturnType: 'cbar', soldToParty: "O'Neil", returnsOrderReason: '101', referenceSDDocument: '9001' },
+        select: 'TotalNetAmount,ReturnsOrderReason'
+      });
+
+      const params = requestedParams();
+      expect(params.get('$filter')).toBe(
+        "CustomerReturn eq '60000012' and CustomerReturnType eq 'CBAR' and SoldToParty eq 'O''Neil' and ReturnsOrderReason eq '101' and ReferenceSDDocument eq '9001'"
+      );
+      expect(params.get('$select')).toBe('TotalNetAmount,ReturnsOrderReason');
+    });
+
+    test('returnFilter leaves out excluded reasons ("Other reasons" tab)', () => {
+      const { returnFilter } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnReader');
+      expect(returnFilter({ excludedReasons: ['101', '102'] })).toBe("ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102'");
+      expect(returnFilter({ soldToParty: '17', excludedReasons: ["1'0"] })).toBe("SoldToParty eq '17' and ReturnsOrderReason ne '1''0'");
+      expect(returnFilter({ excludedReasons: [] })).toBe('');
+    });
+
     test('reads the worklist entity and returns mapped rows with the count', async () => {
       mockHttpClient.get.mockResolvedValueOnce({
         data: {

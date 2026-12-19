@@ -148,7 +148,7 @@ The steps below run in this order. Each step lists **current component → targe
      - LE delivery/billing
      - SD invoice
      - DMS drawings
-  3. Reconciler job.
+  3. Reconciler job. **Deferred** (owner decision 2026-12-18, `docs/audits/development-readiness-2026-12-18.md`): unresolved attempts are reconciled by hand with `tools/reconcile-tx-attempts.js` (`docs/runbooks/rollback-and-reconciliation.md` §6.7). The unused background job was removed; finding the document in SAP automatically needs a verified reference field per flow first.
   4. **M2b:** drawing content to DMS, once DMS originals are confirmed (**BLOCKED**).
 - **Data migration:** `NotificationAudit` → `TransactionAttempt` with an idempotent script. Keep the old table for one release.
 - **API compatibility:**

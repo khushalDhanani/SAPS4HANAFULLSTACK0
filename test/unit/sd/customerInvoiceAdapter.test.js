@@ -1,4 +1,4 @@
-const { CustomerInvoiceAdapter, _formatInvoiceRow, _parseODataV2Date } = require('../../../srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
+const { CustomerInvoiceAdapter, _formatInvoiceRow, _parseODataV2Date, invoiceFilter } = require('../../../srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
 
 describe('Unit: CustomerInvoiceAdapter', () => {
   let adapter;
@@ -103,6 +103,36 @@ describe('Unit: CustomerInvoiceAdapter', () => {
 
       expect(res.count).toBe(2);
       expect(res.results.map((r) => [r.BillingDocument, r.TotalNetAmount])).toEqual([['31000111', 100], ['31000112', 200]]);
+    });
+  });
+
+  describe('invoiceFilter (expressions verified READ-ONLY against SAP 2026-12-18: same counts as the former in-memory rules)', () => {
+    const NOT_CANCELLED = "BillingDocumentIsCancelled eq false and AccountingTransferStatus ne 'E' and SDDocumentCategory ne 'N'";
+    const text = (t) => `(substringof('${t}',BillingDocument) or substringof('${t}',SoldToParty) or substringof('${t}',SoldToPartyFullName) or substringof('${t}',BillingDocumentType))`;
+
+    test.each([
+      [{}, ''],
+      [{ billingDocument: '90000001' }, "BillingDocument eq '90000001'"],
+      [{ accountingTransferStatus: 'c' }, "AccountingTransferStatus eq 'C'"],
+      [{ status: 'open' }, `${NOT_CANCELLED} and AccountingTransferStatus ne 'C' and AccountingTransferStatus ne 'H' and AccountingTransferStatus ne 'D'`],
+      [{ status: 'transferred' }, `${NOT_CANCELLED} and (AccountingTransferStatus eq 'C' or AccountingTransferStatus eq 'H')`],
+      [{ cancelled: true }, "(BillingDocumentIsCancelled eq true or AccountingTransferStatus eq 'E' or SDDocumentCategory eq 'N')"],
+      [{ cancelled: false }, NOT_CANCELLED],
+      [{ anyText: ['a', 'b'] }, `(${text('a')} or ${text('b')})`],
+      [{ allText: ['a', 'b'], anyText: [] }, `${text('a')} and ${text('b')}`],
+      [{ anyText: ["Divi's"] }, `(${text("Divi''s")})`]
+    ])('%j', (criteria, expected) => {
+      expect(invoiceFilter(criteria)).toBe(expected);
+    });
+
+    test('criteria go to SAP as $filter; countBillingDocuments asks for no rows', async () => {
+      mockHttpClient.get.mockResolvedValue({ data: { d: { __count: '56', results: [] } } });
+      await adapter.getBillingDocuments({ criteria: { billingDocument: '1' }, top: 20, skip: 40 });
+      expect(mockHttpClient.get.mock.calls[0][0]).toBe(
+        "/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$top=20&$skip=40&$filter=BillingDocument%20eq%20'1'&$inlinecount=allpages"
+      );
+      expect(await adapter.countBillingDocuments({ status: 'open' })).toBe(56);
+      expect(mockHttpClient.get.mock.calls[1][0]).toMatch(/\?\$top=0&\$filter=BillingDocumentIsCancelled%20eq%20false.*&\$inlinecount=allpages$/);
     });
   });
 

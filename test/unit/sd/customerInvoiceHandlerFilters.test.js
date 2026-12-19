@@ -32,21 +32,17 @@ beforeEach(() => {
 });
 
 describe('READ CustomerInvoices filters', () => {
-  test('BillingDocument eq is an exact match (leading zeros ignored), never a substring', async () => {
-    adapter.getBillingDocuments.mockResolvedValue({ results: [...INVOICES, { BillingDocument: '900000010', AccountingTransferStatus: 'A', SDDocumentCategory: 'M' }] });
-    const exact = await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '90000001' } }));
-    expect(exact.map((i) => i.BillingDocument)).toEqual(['90000001']);
-    const padded = await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '0090000001' } }));
-    expect(padded.map((i) => i.BillingDocument)).toEqual(['90000001']);
-    expect(await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '9000000' } }))).toEqual([]);
+  test('BillingDocument eq is sent to SAP as an exact match', async () => {
+    await handlers['READ:CustomerInvoices'](req({ data: { BillingDocument: '90000001' } }));
+    expect(adapter.getBillingDocuments.mock.calls[0][0].criteria).toMatchObject({ billingDocument: '90000001' });
   });
 
   test.each([
     ['ref with !=', [{ ref: ['AccountingTransferStatus'] }, '!=', { val: 'C' }]],
     ['plain name with <>', ['AccountingTransferStatus', '<>', 'C']]
-  ])('a CQN "not C" condition (%s) keeps open, non-cancelled documents only', async (_case, where) => {
-    const res = await handlers['READ:CustomerInvoices'](req({ query: { SELECT: { where } } }));
-    expect(res.map((i) => i.BillingDocument)).toEqual(['90000001', '90000003']);
+  ])('a CQN "not C" condition (%s) asks SAP for open, non-cancelled documents', async (_case, where) => {
+    await handlers['READ:CustomerInvoices'](req({ query: { SELECT: { where } } }));
+    expect(adapter.getBillingDocuments.mock.calls[0][0].criteria).toMatchObject({ status: 'open' });
   });
 });
 

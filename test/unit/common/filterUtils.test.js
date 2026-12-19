@@ -1,16 +1,6 @@
 const { extractFilterParam, extractFilterParams, odataString, applyWhere } = require('../../../srv/common/filterUtils');
 
 describe('Unit: filterUtils', () => {
-    it('sameSapKey matches SAP keys exactly, ignoring leading zeros and blanks', () => {
-        const { sameSapKey } = require('../../../srv/common/filterUtils');
-        expect(sameSapKey('0090000001', '90000001')).toBe(true);
-        expect(sameSapKey(' 90000001 ', 90000001)).toBe(true);
-        expect(sameSapKey('900000010', '90000001')).toBe(false);
-        expect(sameSapKey('9000000', '90000001')).toBe(false);
-        expect(sameSapKey(null, undefined)).toBe(true);
-        expect(sameSapKey('', '0')).toBe(true);
-    });
-
   describe('extractFilterParam', () => {
     it('should return null for null or missing req or fieldName', () => {
       expect(extractFilterParam(null, 'Plant')).toBeNull();
@@ -66,12 +56,8 @@ describe('Unit: filterUtils', () => {
       expect(extractFilterParam(req, 'Plant')).toBe('1120');
     });
 
-    it('should extract parameter from raw $filter query option', () => {
-      const req = {
-        _queryOptions: {
-          $filter: "Plant eq '1120' and Material eq '1000000514'"
-        }
-      };
+    it('should extract parameter from the raw $filter in the request URL', () => {
+      const req = { req: { url: `/Stock?$filter=${encodeURIComponent("Plant eq '1120' and Material eq '1000000514'")}` } };
       expect(extractFilterParam(req, 'Plant')).toBe('1120');
       expect(extractFilterParam(req, 'Material')).toBe('1000000514');
     });
@@ -198,12 +184,11 @@ describe('Unit: filterUtils', () => {
       expect(res.$count).toBe(100);
     });
 
-    it('should support raw query options $top and $skip', () => {
+    it('ignores req._queryOptions, which CAP 10 never sets: the page comes from SELECT.limit only', () => {
       const items = [1, 2, 3, 4, 5];
-      const req = { _queryOptions: { $top: '2', $skip: '1', $count: 'true' } };
-      const res = applyPaging(items, req);
-      expect([...res]).toEqual([2, 3]);
-      expect(res.$count).toBe(5);
+      const res = applyPaging(items, { _queryOptions: { $top: '2', $skip: '1', $count: 'true' } });
+      expect([...res]).toEqual(items);
+      expect(res.$count).toBeUndefined();
     });
   });
 

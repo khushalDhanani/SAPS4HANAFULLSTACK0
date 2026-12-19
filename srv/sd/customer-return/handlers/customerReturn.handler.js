@@ -3,7 +3,22 @@ const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
-const { applyPaging, extractFilterParam, sameSapKey } = require('../../../common/filterUtils');
+const { applyPaging, extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
+
+/** Reasons the request excludes (`ReturnsOrderReason ne '101'`), from CAP's parsed query or, over HTTP, the URL. */
+function excludedReasonsOf(req, rawFilter) {
+  const out = new Set([...rawFilter.matchAll(/ReturnsOrderReason\s+ne\s+'([^']*)'/gi)].map((m) => m[1].trim()));
+  const where = req.query?.SELECT?.where;
+  if (Array.isArray(where)) {
+    where.forEach((t, i) => {
+      const isField = t === 'ReturnsOrderReason' || t?.ref?.[0] === 'ReturnsOrderReason';
+      if (isField && (where[i + 1] === '!=' || where[i + 1] === '<>') && where[i + 2] !== undefined) {
+        out.add(String(where[i + 2]?.val ?? where[i + 2]).trim());
+      }
+    });
+  }
+  return [...out].filter(Boolean);
+}
 
 /**
  * Registers Customer Return business handlers on the CAP service.
@@ -11,52 +26,36 @@ const { applyPaging, extractFilterParam, sameSapKey } = require('../../../common
  * @param {import('@sap/cds').Service} srv
  */
 function registerCustomerReturnHandlers(srv) {
-  // 1. READ CustomerReturns
+  // 1. READ CustomerReturns: the exact-match filters go to SAP. The page goes to SAP too, unless a text search
+  // is active: SAP refuses to filter SoldToPartyName (sap:filterable="false"), so the search runs here.
   srv.on('READ', 'CustomerReturns', async (req) => {
     try {
-      const rawFilter = req._queryOptions?.$filter || (req.req && req.req.url ? decodeURIComponent(req.req.url) : '');
-
-      // Fetch from S/4HANA via adapter
-      const { results } = await customerReturnAdapter.getCustomerReturns({});
-
-      let filtered = results;
-
-      // Extract filter params
-      const returnNumberParam = extractFilterParam(req, 'CustomerReturn');
-      const returnTypeParam = extractFilterParam(req, 'CustomerReturnType');
-      const soldToParam = extractFilterParam(req, 'SoldToParty');
-      const reasonParam = extractFilterParam(req, 'ReturnsOrderReason');
-      const refDocParam = extractFilterParam(req, 'ReferenceSDDocument');
-
-      if (returnNumberParam) {
-        filtered = filtered.filter(r => sameSapKey(r.CustomerReturn, returnNumberParam));
-      }
-      if (returnTypeParam) {
-        filtered = filtered.filter(r => String(r.CustomerReturnType).toUpperCase() === String(returnTypeParam).toUpperCase());
-      }
-      if (soldToParam) {
-        filtered = filtered.filter(r => sameSapKey(r.SoldToParty, soldToParam));
-      }
-      if (reasonParam) {
-        filtered = filtered.filter(r => String(r.ReturnsOrderReason) === String(reasonParam));
-      }
-      if (refDocParam) {
-        filtered = filtered.filter(r => sameSapKey(r.ReferenceSDDocument, refDocParam));
-      }
+      const rawFilter = rawFilterOf(req);
+      const criteria = {
+        customerReturn: extractFilterParam(req, 'CustomerReturn'),
+        customerReturnType: extractFilterParam(req, 'CustomerReturnType'),
+        soldToParty: extractFilterParam(req, 'SoldToParty'),
+        returnsOrderReason: extractFilterParam(req, 'ReturnsOrderReason'),
+        referenceSDDocument: extractFilterParam(req, 'ReferenceSDDocument'),
+        excludedReasons: excludedReasonsOf(req, rawFilter)
+      };
 
       // Check search parameter: contains(...) in $filter or $search
       const containsMatches = [...rawFilter.matchAll(/contains\((?:tolower\()?([^,)]+)\)?,\s*['"]([^'"]+)['"]\)/gi)];
       const searchTerms = containsMatches.map(m => m[2].trim()).filter(Boolean);
-      const urlSearch = req._queryOptions?.$search;
-      if (urlSearch) searchTerms.push(urlSearch.trim());
+      for (const s of req.query?.SELECT?.search || []) if (String(s?.val || '').trim()) searchTerms.push(String(s.val).trim());
 
-      if (searchTerms.length > 0) {
-        filtered = filtered.filter(r => {
-          const haystack = `${r.CustomerReturn || ''} ${r.SoldToParty || ''} ${r.SoldToPartyName || ''} ${r.ReferenceSDDocument || ''} ${r.ReturnsOrderReason || ''} ${r.SDDocumentReasonText || ''}`.toLowerCase();
-          return searchTerms.some(term => haystack.includes(term.toLowerCase()));
-        });
+      if (searchTerms.length === 0) {
+        const { top, skip } = pagingOf(req);
+        const { results, count } = await customerReturnAdapter.getCustomerReturns({ criteria, top, skip });
+        return withCount(results, count, req);
       }
 
+      const { results } = await customerReturnAdapter.getCustomerReturns({ criteria });
+      const filtered = results.filter(r => {
+        const haystack = `${r.CustomerReturn || ''} ${r.SoldToParty || ''} ${r.SoldToPartyName || ''} ${r.ReferenceSDDocument || ''} ${r.ReturnsOrderReason || ''} ${r.SDDocumentReasonText || ''}`.toLowerCase();
+        return searchTerms.some(term => haystack.includes(term.toLowerCase()));
+      });
       return applyPaging(filtered, req);
     } catch (err) {
       LOG.error('Failed to handle READ CustomerReturns', err);
@@ -83,17 +82,21 @@ function registerCustomerReturnHandlers(srv) {
   // 3. getReturnMetrics
   srv.on('getReturnMetrics', async (req) => {
     try {
-      const { results, count } = await customerReturnAdapter.getCustomerReturns({});
+      // Only the fields the figures need: SAP sends all returns, but small rows.
+      const { results, count } = await customerReturnAdapter.getCustomerReturns({ select: 'TotalNetAmount,ReturnsOrderReason,TransactionCurrency' });
 
-      let totalNetValue = 0;
+      // Amounts are only added up within one currency: the returns are held in several (READ-ONLY check 2026-12-18).
+      const byCurrency = new Map();
       let poorQualityCount = 0;
       let damagedTransitCount = 0;
       let otherReasonsCount = 0;
 
       for (const r of results) {
-        if (r.TotalNetAmount) {
-          totalNetValue += Number(r.TotalNetAmount);
-        }
+        const currency = String(r.TransactionCurrency || '').trim();
+        const entry = byCurrency.get(currency) || { currency, amount: 0, returns: 0 };
+        entry.returns++;
+        if (r.TotalNetAmount) entry.amount += Number(r.TotalNetAmount);
+        byCurrency.set(currency, entry);
         const reason = String(r.ReturnsOrderReason || '').trim();
         if (reason === '101') {
           poorQualityCount++;
@@ -106,7 +109,10 @@ function registerCustomerReturnHandlers(srv) {
 
       return {
         totalReturns: count || results.length,
-        totalNetValue: Math.round(totalNetValue * 100) / 100,
+        // Most returns first, so the main currency comes first.
+        netValueByCurrency: [...byCurrency.values()]
+          .map((e) => ({ ...e, amount: Math.round(e.amount * 100) / 100 }))
+          .sort((a, b) => b.returns - a.returns || a.currency.localeCompare(b.currency)),
         poorQualityCount,
         damagedTransitCount,
         otherReasonsCount

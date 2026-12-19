@@ -1,5 +1,6 @@
 jest.mock('../../../srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter', () => ({
   getBillingDocuments: jest.fn(),
+  countBillingDocuments: jest.fn(),
   getBillingDocument: jest.fn(),
   postBillingDocumentToAccounting: jest.fn(),
   cancelBillingDocument: jest.fn()
@@ -32,102 +33,64 @@ describe('Unit: CustomerInvoiceService Handlers', () => {
     handlers = createMockService();
   });
 
-  describe('READ CustomerInvoices', () => {
-    test('fetches invoices and applies paging', async () => {
-      const mockInvoices = [
-        { BillingDocument: '31000111', AccountingTransferStatus: 'C', BillingDocumentIsCancelled: false },
-        { BillingDocument: '31000112', AccountingTransferStatus: '', BillingDocumentIsCancelled: false },
-        { BillingDocument: '31000113', AccountingTransferStatus: '', BillingDocumentIsCancelled: true }
-      ];
-      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: mockInvoices, count: 3 });
+  describe('READ CustomerInvoices (filter and page are sent to SAP)', () => {
+    const read = (req) => handlers['READ_CustomerInvoices']({ query: {}, error: jest.fn(), ...req });
+    const sent = () => customerInvoiceAdapter.getBillingDocuments.mock.calls[0][0];
 
-      const req = {
-        query: { SELECT: { limit: { rows: { val: 2 } } } },
-        error: jest.fn()
-      };
+    test('asks SAP for one page and returns its rows with SAP\'s total', async () => {
+      const rows = [{ BillingDocument: '31000111' }, { BillingDocument: '31000112' }];
+      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: rows, count: 525 });
 
-      const res = await handlers['READ_CustomerInvoices'](req);
-      expect(customerInvoiceAdapter.getBillingDocuments).toHaveBeenCalled();
-      expect(res).toHaveLength(2);
-      expect(res[0].BillingDocument).toBe('31000111');
-      expect(res[1].BillingDocument).toBe('31000112');
+      const res = await read({ query: { SELECT: { limit: { rows: { val: 2 }, offset: { val: 4 } }, count: true } } });
+      expect(sent()).toEqual({ criteria: { anyText: [], allText: [] }, top: 2, skip: 4 });
+      expect(res.map(i => i.BillingDocument)).toEqual(['31000111', '31000112']);
+      expect(res.$count).toBe(525);
     });
 
-    test('filters by AccountingTransferStatus', async () => {
-      const mockInvoices = [
-        { BillingDocument: '31000111', AccountingTransferStatus: 'C' },
-        { BillingDocument: '31000112', AccountingTransferStatus: 'A' }
-      ];
-      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: mockInvoices, count: 2 });
-
-      const req = {
-        data: { AccountingTransferStatus: 'C' },
-        query: {},
-        error: jest.fn()
-      };
-
-      const res = await handlers['READ_CustomerInvoices'](req);
-      expect(res).toHaveLength(1);
-      expect(res[0].BillingDocument).toBe('31000111');
+    test('no $count unless asked; no page means no $top', async () => {
+      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: [], count: 9 });
+      const res = await read({});
+      expect(sent()).toMatchObject({ top: null, skip: 0 });
+      expect(res.$count).toBeUndefined();
     });
 
-    test('filters by AccountingTransferStatus NE C (Pending)', async () => {
-      const mockInvoices = [
-        { BillingDocument: '31000111', AccountingTransferStatus: 'C', BillingDocumentIsCancelled: false },
-        { BillingDocument: '31000112', AccountingTransferStatus: '', BillingDocumentIsCancelled: false },
-        { BillingDocument: '31000113', AccountingTransferStatus: 'A', BillingDocumentIsCancelled: false }
-      ];
-      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: mockInvoices, count: 3 });
-
-      const req = {
-        _queryOptions: { $filter: "(AccountingTransferStatus ne 'C' and BillingDocumentIsCancelled eq false)", $count: 'true' },
-        query: {},
-        error: jest.fn()
-      };
-
-      const res = await handlers['READ_CustomerInvoices'](req);
-      expect(res).toHaveLength(2);
-      expect(res.$count).toBe(2);
-      expect(res.map(i => i.BillingDocument)).toEqual(['31000112', '31000113']);
+    test('AccountingTransferStatus eq is passed on', async () => {
+      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: [], count: 0 });
+      await read({ data: { AccountingTransferStatus: 'C' } });
+      expect(sent().criteria).toMatchObject({ accountingTransferStatus: 'C' });
     });
 
-    test('filters by contains in $filter', async () => {
-      const mockInvoices = [
-        { BillingDocument: '31000111', SoldToParty: '1000', SoldToPartyFullName: 'Alpha Corp', BillingDocumentType: 'F2' },
-        { BillingDocument: '32000222', SoldToParty: '2000', SoldToPartyFullName: 'Beta Corp', BillingDocumentType: 'F2' }
-      ];
-      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: mockInvoices, count: 2 });
+    test('NE C (Pending tab) asks for open, non-cancelled invoices', async () => {
+      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: [], count: 0 });
+      await read({ req: { url: `/X?$filter=${encodeURIComponent("(AccountingTransferStatus ne 'C' and BillingDocumentIsCancelled eq false)")}` } });
+      expect(sent().criteria).toMatchObject({ status: 'open', cancelled: false });
+    });
 
-      const req = {
-        _queryOptions: { $filter: "contains(SoldToPartyFullName, 'Beta')", $count: 'true' },
-        query: {},
-        error: jest.fn()
-      };
+    test('contains in $filter becomes any-term text search; $search becomes every-term', async () => {
+      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: [], count: 0 });
+      await read({
+        req: { url: `/X?$filter=${encodeURIComponent("contains(SoldToPartyFullName, 'Beta') or contains(BillingDocument, 'Beta')")}` },
+        query: { SELECT: { search: [{ val: 'beta' }, { val: ' corp ' }] } }
+      });
+      expect(sent().criteria).toMatchObject({ anyText: ['Beta'], allText: ['beta', 'corp'] });
+    });
 
-      const res = await handlers['READ_CustomerInvoices'](req);
-      expect(res).toHaveLength(1);
-      expect(res.$count).toBe(1);
-      expect(res[0].BillingDocument).toBe('32000222');
+    test('a SAP error is passed on', async () => {
+      customerInvoiceAdapter.getBillingDocuments.mockRejectedValue(Object.assign(new Error('down'), { status: 503 }));
+      const req = { query: {}, error: jest.fn(), reject: jest.fn() };
+      await handlers['READ_CustomerInvoices'](req);
+      expect(req.error.mock.calls.length + req.reject.mock.calls.length).toBeGreaterThan(0);
     });
   });
 
   describe('getInvoiceMetrics', () => {
-    test('calculates correct metrics counts', async () => {
-      const mockInvoices = [
-        { BillingDocument: '1', AccountingTransferStatus: 'C', BillingDocumentIsCancelled: false },
-        { BillingDocument: '2', AccountingTransferStatus: 'C', BillingDocumentIsCancelled: false },
-        { BillingDocument: '3', AccountingTransferStatus: '', BillingDocumentIsCancelled: false },
-        { BillingDocument: '4', AccountingTransferStatus: 'A', BillingDocumentIsCancelled: true }
-      ];
-      customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: mockInvoices });
+    test('returns four SAP counts', async () => {
+      const counts = { '{}': 525, '{"status":"open"}': 56, '{"status":"transferred"}': 287, '{"cancelled":true}': 112 };
+      customerInvoiceAdapter.countBillingDocuments.mockImplementation(async (c) => counts[JSON.stringify(c)]);
 
-      const req = { error: jest.fn() };
-      const metrics = await handlers['getInvoiceMetrics'](req);
-
-      expect(metrics.totalInvoices).toBe(4);
-      expect(metrics.transferredCount).toBe(2);
-      expect(metrics.pendingAccountingCount).toBe(1);
-      expect(metrics.cancelledCount).toBe(1);
+      const metrics = await handlers['getInvoiceMetrics']({ error: jest.fn() });
+      expect(metrics).toEqual({ totalInvoices: 525, pendingAccountingCount: 56, transferredCount: 287, cancelledCount: 112 });
+      expect(customerInvoiceAdapter.getBillingDocuments).not.toHaveBeenCalled();
     });
   });
 

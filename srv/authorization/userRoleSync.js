@@ -1186,7 +1186,6 @@ async function syncAllSapUsersAndRoles({
   let nextCursorAt = (prevState && prevState.lastCursorAt) || '';
   let nextCursorKey = (prevState && prevState.lastCursorKey) || '';
   let isFullSnapshot = false;
-  const retentionCutoff = new Date(nowDate.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
   let scopeLookupSucceeded = false;
   let hasCapabilityReader = false;
 
@@ -1581,15 +1580,12 @@ async function syncAllSapUsersAndRoles({
         }
 
         // Retention (ADR-0002): a deleted user's row stays as the block marker (no row = not blocked);
-        // only its personal data is cleared. Audit rows are kept for one year.
+        // only its personal data is cleared. Old audit rows are deleted by purgeExpiredRecords.
         await runner.run(
           cds.ql.UPDATE(`${NS}.SapUserDirectory`).set({
             fullName: '', email: '', sapProfiles: '', capabilitiesSummary: '',
             validFrom: '', validTo: '', lastSapModDate: '', syncWarnings: ''
           }).where({ existsInSap: false })
-        );
-        await runner.run(
-          cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ occurredAt: { '<': retentionCutoff } })
         );
       }
 
@@ -1724,22 +1720,6 @@ async function syncAllSapUsersAndRoles({
     throw err;
   }
 
-  if (isFullSnapshot) {
-    // After the sync is saved and never fatal: operational retention must not stop the user sync.
-    await _runPrivileged(db, (runner) => purgeOlderThan(retentionCutoff, runner)).catch((err) =>
-      cds.log('sap-auth-sync').warn('Old SAP write attempts were not deleted:', err.message));
-    await _runPrivileged(db, (runner) => runner.run(
-      cds.ql.DELETE.from('saps4hana.pm.NotificationAudit')
-        .where({ updatedAt: { '<': retentionCutoff }, status: { in: ['CREATED', 'FAILED', 'ROLLED_BACK'] } })
-    )).catch((err) => cds.log('sap-auth-sync').warn('Old notification audit rows were not deleted:', err.message));
-    await _runPrivileged(db, (runner) => runner.run(
-      cds.ql.DELETE.from('saps4hana.admin.UserLockNotification').where({ detectedAt: { '<': retentionCutoff } })
-    )).catch((err) => cds.log('sap-auth-sync').warn('Old lock notification rows were not deleted:', err.message));
-    await _runPrivileged(db, (runner) => runner.run(
-      cds.ql.DELETE.from('saps4hana.admin.UserPasswordNotification').where({ detectedAt: { '<': retentionCutoff } })
-    )).catch((err) => cds.log('sap-auth-sync').warn('Old password notification rows were not deleted:', err.message));
-  }
-
   return {
     ok: true,
     mode: isFullSnapshot ? 'full' : 'delta',
@@ -1805,6 +1785,32 @@ async function readEffectiveUserRoles(db, principalId, cache = null, now = new D
   return [...roles].sort();
 }
 
+const RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Retention (ADR-0002): deletes records older than one year. It does not depend on SAP, so the scheduler runs it
+ * whatever the sync result (an SAP outage or backoff used to stop it). Each delete is separate and never fatal.
+ */
+async function purgeExpiredRecords({ db = cds.db, now = new Date() } = {}) {
+  const cutoff = new Date(new Date(now).getTime() - RETENTION_MS).toISOString();
+  const log = cds.log('sap-auth-sync');
+  const purge = (what, fn) => _runPrivileged(db, fn).catch((err) => log.warn(`Old ${what} were not deleted:`, err.message));
+  await purge('SAP write attempts', (runner) => purgeOlderThan(cutoff, runner));
+  await purge('notification audit rows', (runner) => runner.run(
+    cds.ql.DELETE.from('saps4hana.pm.NotificationAudit')
+      .where({ updatedAt: { '<': cutoff }, status: { in: ['CREATED', 'FAILED', 'ROLLED_BACK'] } })
+  ));
+  await purge('lock notification rows', (runner) => runner.run(
+    cds.ql.DELETE.from('saps4hana.admin.UserLockNotification').where({ detectedAt: { '<': cutoff } })
+  ));
+  await purge('password notification rows', (runner) => runner.run(
+    cds.ql.DELETE.from('saps4hana.admin.UserPasswordNotification').where({ detectedAt: { '<': cutoff } })
+  ));
+  await purge('authorization audit rows', (runner) => runner.run(
+    cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ occurredAt: { '<': cutoff } })
+  ));
+}
+
 module.exports = {
   NON_PRIVILEGED_SYNC_ROLES,
   BLOCKED_DIRECTORY_STATUSES,
@@ -1820,6 +1826,7 @@ module.exports = {
   HTTP_UNVERIFIED_GRANT_REASON,
   syncSapScopesToUserScopes,
   syncAllSapUsersAndRoles,
+  purgeExpiredRecords,
   readSapUserDirectoryEntry,
   readEffectiveUserRoles,
   _deriveDesiredSapScopes,

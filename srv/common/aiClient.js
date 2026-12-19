@@ -200,7 +200,7 @@ async function chat(messages, options = {}) {
 /**
  * Streams the answer as text deltas from the configured provider.
  * @param {Array<{role:string, content:string}>} messages
- * @param {{model?:string}} [options]
+ * @param {{model?:string, signal?:AbortSignal}} [options] signal: aborting it cancels the provider request
  * @returns {AsyncGenerator<string|{thinking:true}>} yields text chunks (or a thinking heartbeat); returns {model, finishReason}
  */
 async function* chatStream(messages, options = {}) {
@@ -208,7 +208,7 @@ async function* chatStream(messages, options = {}) {
   if (provider === 'sap') {
     const model = options.model || getDefaultModel();
     const client = sapClient(model, options);
-    const res = await client.stream({ messages: [messages[messages.length - 1]], messagesHistory: messages.slice(0, -1) });
+    const res = await client.stream({ messages: [messages[messages.length - 1]], messagesHistory: messages.slice(0, -1) }, options.signal);
     for await (const chunk of res.stream.toContentStream()) yield chunk;
     return { model };
   }
@@ -218,7 +218,7 @@ async function* chatStream(messages, options = {}) {
     model, messages: safeMessages, stream: true,
     temperature: options.temperature ?? num('AI_TEMPERATURE', 0.2),
     max_tokens: options.maxTokens ?? num('AI_MAX_TOKENS', 4096)
-  });
+  }, { signal: options.signal });
   let usedModel = model, finish = null;
   for await (const part of stream) {
     usedModel = part.model || usedModel;

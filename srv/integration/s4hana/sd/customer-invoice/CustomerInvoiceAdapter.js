@@ -1,7 +1,7 @@
 const LOG = require('../../../../common/logger')('customer-invoice-adapter');
 const { S4HttpClient } = require('../../S4HttpClient');
 const { sanitizeTransportOptions } = require('../../S4HttpUtils');
-const { odataString } = require('../../../../common/filterUtils');
+const { odataString, withoutLiterals } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE';
@@ -82,6 +82,41 @@ function _cleanOptions(options = {}) {
   return clean;
 }
 
+// Invoice status rules, as SAP $filter (verified READ-ONLY 2026-12-18: same counts as the former in-memory rules).
+const NOT_CANCELLED = "BillingDocumentIsCancelled eq false and AccountingTransferStatus ne 'E' and SDDocumentCategory ne 'N'";
+const CANCELLED = "(BillingDocumentIsCancelled eq true or AccountingTransferStatus eq 'E' or SDDocumentCategory eq 'N')";
+const OPEN = `${NOT_CANCELLED} and AccountingTransferStatus ne 'C' and AccountingTransferStatus ne 'H' and AccountingTransferStatus ne 'D'`;
+const TRANSFERRED = `${NOT_CANCELLED} and (AccountingTransferStatus eq 'C' or AccountingTransferStatus eq 'H')`;
+// SAP substringof ignores case here; tolower() is refused (HTTP 400).
+const TEXT_FIELDS = ['BillingDocument', 'SoldToParty', 'SoldToPartyFullName', 'BillingDocumentType'];
+const textMatch = (term) => `(${TEXT_FIELDS.map((f) => `substringof(${odataString(term)},${f})`).join(' or ')})`;
+
+/**
+ * Builds the C_BillingDocument_F0797 $filter for a list query; '' when nothing narrows it.
+ *
+ * @param {Object} [criteria]
+ * @param {string} [criteria.billingDocument] - exact number (SAP converts leading zeros)
+ * @param {string} [criteria.accountingTransferStatus] - exact status
+ * @param {'open'|'transferred'} [criteria.status] - open: not cancelled and not posted; transferred: posted, not cancelled
+ * @param {boolean} [criteria.cancelled]
+ * @param {string[]} [criteria.anyText] - a row matches when one term is in one text field
+ * @param {string[]} [criteria.allText] - a row matches when every term is in some text field
+ * @returns {string}
+ */
+function invoiceFilter(criteria = {}) {
+  const parts = [];
+  if (criteria.billingDocument) parts.push(`BillingDocument eq ${odataString(criteria.billingDocument)}`);
+  if (criteria.status === 'open') parts.push(OPEN);
+  if (criteria.status === 'transferred') parts.push(TRANSFERRED);
+  if (criteria.accountingTransferStatus) parts.push(`AccountingTransferStatus eq ${odataString(String(criteria.accountingTransferStatus).toUpperCase())}`);
+  if (criteria.cancelled === true) parts.push(CANCELLED);
+  if (criteria.cancelled === false) parts.push(NOT_CANCELLED);
+  const any = (criteria.anyText || []).filter(Boolean);
+  if (any.length) parts.push(`(${any.map(textMatch).join(' or ')})`);
+  for (const term of (criteria.allText || []).filter(Boolean)) parts.push(textMatch(term));
+  return parts.join(' and ');
+}
+
 class CustomerInvoiceAdapter {
   constructor(options = {}) {
     this.client = options.client || new S4HttpClient();
@@ -91,7 +126,7 @@ class CustomerInvoiceAdapter {
   /**
    * Queries customer billing documents from C_BillingDocument_F0797.
    *
-   * @param {Object} [query] - Query options (top, skip, filter, orderby)
+   * @param {Object} [query] - Query options (top, skip, orderby, and filter: a raw $filter, or criteria: see invoiceFilter)
    * @param {Object} [options] - Transport options
    * @returns {Promise<{ results: Array<Object>, count: number }>}
    */
@@ -100,13 +135,14 @@ class CustomerInvoiceAdapter {
     const params = [];
     if (query.top !== undefined && query.top !== null) params.push(`$top=${Number(query.top)}`);
     if (query.skip !== undefined && query.skip !== null) params.push(`$skip=${Number(query.skip)}`);
-    if (query.filter) params.push(`$filter=${encodeURIComponent(query.filter)}`);
+    const filter = query.filter || invoiceFilter(query.criteria);
+    if (filter) params.push(`$filter=${encodeURIComponent(filter)}`);
     if (query.orderby) params.push(`$orderby=${encodeURIComponent(query.orderby)}`);
     params.push('$inlinecount=allpages');
 
     const qs = params.length > 0 ? `?${params.join('&')}` : '';
     const url = `${this.servicePath}/${ENTITY_SET}${qs}`;
-    LOG.info(`Fetching customer invoices: GET ${url}`);
+    LOG.info(`Fetching customer invoices: GET ${withoutLiterals(url)}`);
 
     let res;
     try {
@@ -124,6 +160,18 @@ class CustomerInvoiceAdapter {
       results: formatted,
       count: isNaN(count) ? formatted.length : count
     };
+  }
+
+  /**
+   * How many billing documents SAP holds for the criteria (no rows transferred).
+   *
+   * @param {Object} [criteria] - see invoiceFilter
+   * @param {Object} [options] - Transport options
+   * @returns {Promise<number>}
+   */
+  async countBillingDocuments(criteria = {}, options = {}) {
+    const { count } = await this.getBillingDocuments({ top: 0, criteria }, options);
+    return count;
   }
 
   /**
@@ -361,4 +409,5 @@ class CustomerInvoiceAdapter {
 module.exports = new CustomerInvoiceAdapter();
 module.exports.CustomerInvoiceAdapter = CustomerInvoiceAdapter;
 module.exports._formatInvoiceRow = _formatInvoiceRow;
+module.exports.invoiceFilter = invoiceFilter;
 module.exports._parseODataV2Date = _parseODataV2Date;

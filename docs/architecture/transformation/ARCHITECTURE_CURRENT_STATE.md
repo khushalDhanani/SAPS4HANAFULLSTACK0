@@ -169,7 +169,7 @@ The self-hosted connection user holds `SAP_ALL` (`docs/audits/f24-connection-use
   - **A lease acquisition that throws is treated as acquired** (`sapSyncScheduler.js:85-87`).
   - Aborts on an empty snapshot.
   - Revokes locked, expired or deleted users.
-  - Retention runs on full sync.
+  - Retention deletes run hourly on the sync timer, whatever the sync result.
 - **UI:** route rights come from `/odata/v4/auth/getPermissions()`. Role lists are also hard-coded in `AppShellNavigationManager.js:74-83`, `Dashboard.controller.js:140-141` and `App.view.xml:29`.
 
 ## 6. Persistence architecture
