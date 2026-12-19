@@ -1,7 +1,7 @@
 const LOG = require('../../../common/logger')('customer-invoice');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const customerInvoiceAdapter = require('../../../integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
-const { extractFilterParam, pagingOf, withCount } = require('../../../common/filterUtils');
+const { extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { rowInWriteScope } = require('../../../auth/authorization/capEnforcer');
 
@@ -17,7 +17,7 @@ function registerCustomerInvoiceHandlers(srv) {
   srv.on('READ', 'CustomerInvoices', async (req) => {
     try {
       const where = req.query?.SELECT?.where;
-      const rawFilter = req._queryOptions?.$filter || (req.req && req.req.url ? decodeURIComponent(req.req.url) : '');
+      const rawFilter = rawFilterOf(req);
       const criteria = {};
 
       const billingDocParam = extractFilterParam(req, 'BillingDocument');

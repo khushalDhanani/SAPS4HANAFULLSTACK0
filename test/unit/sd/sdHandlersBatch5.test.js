@@ -52,10 +52,10 @@ describe('srv/sd/customer-invoice/handlers/customerInvoice.handler (edge & filte
       return get.mock.calls[0][0].criteria;
     };
 
-    expect(await criteriaOf({ _queryOptions: { $filter: "AccountingTransferStatus ne 'C' and contains(SoldToPartyFullName,'alpha')" } }))
+    expect(await criteriaOf({ req: { url: `/X?$filter=${encodeURIComponent("AccountingTransferStatus ne 'C' and contains(SoldToPartyFullName,'alpha')")}` } }))
       .toMatchObject({ status: 'open', anyText: ['alpha'] });
-    expect(await criteriaOf({ _queryOptions: { $filter: 'BillingDocumentIsCancelled eq true' } })).toMatchObject({ cancelled: true });
-    expect(await criteriaOf({ _queryOptions: { $filter: 'BillingDocumentIsCancelled eq false' }, query: { SELECT: { search: [{ val: 'Beta' }] } } }))
+    expect(await criteriaOf({ req: { url: `/X?$filter=${encodeURIComponent("BillingDocumentIsCancelled eq true")}` } })).toMatchObject({ cancelled: true });
+    expect(await criteriaOf({ req: { url: `/X?$filter=${encodeURIComponent("BillingDocumentIsCancelled eq false")}` }, query: { SELECT: { search: [{ val: 'Beta' }] } } }))
       .toMatchObject({ cancelled: false, allText: ['Beta'] });
 
     jest.spyOn(customerInvoiceAdapter, 'getBillingDocuments').mockRejectedValueOnce(new Error('S4 down'));

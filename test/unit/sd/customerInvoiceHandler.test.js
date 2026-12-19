@@ -62,14 +62,14 @@ describe('Unit: CustomerInvoiceService Handlers', () => {
 
     test('NE C (Pending tab) asks for open, non-cancelled invoices', async () => {
       customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: [], count: 0 });
-      await read({ _queryOptions: { $filter: "(AccountingTransferStatus ne 'C' and BillingDocumentIsCancelled eq false)" } });
+      await read({ req: { url: `/X?$filter=${encodeURIComponent("(AccountingTransferStatus ne 'C' and BillingDocumentIsCancelled eq false)")}` } });
       expect(sent().criteria).toMatchObject({ status: 'open', cancelled: false });
     });
 
     test('contains in $filter becomes any-term text search; $search becomes every-term', async () => {
       customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: [], count: 0 });
       await read({
-        _queryOptions: { $filter: "contains(SoldToPartyFullName, 'Beta') or contains(BillingDocument, 'Beta')" },
+        req: { url: `/X?$filter=${encodeURIComponent("contains(SoldToPartyFullName, 'Beta') or contains(BillingDocument, 'Beta')")}` },
         query: { SELECT: { search: [{ val: 'beta' }, { val: ' corp ' }] } }
       });
       expect(sent().criteria).toMatchObject({ anyText: ['Beta'], allText: ['beta', 'corp'] });

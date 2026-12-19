@@ -33,7 +33,6 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
       const req = {
         query: { SELECT: { limit: { rows: { val: 2 }, offset: { val: 10 } }, count: true } },
-        _queryOptions: { $top: '2', $skip: '10' },
         error: jest.fn()
       };
 
@@ -65,7 +64,6 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
       const req = {
         query: { SELECT: { where: ['ReturnsOrderReason', '=', { val: '101' }] } },
-        _queryOptions: {},
         error: jest.fn()
       };
 
@@ -81,8 +79,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
       customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: mockReturns, count: 2 });
 
       const req = {
-        query: { SELECT: {} },
-        _queryOptions: { $search: 'Bajaj' },
+        query: { SELECT: { search: [{ val: 'Bajaj' }] } }, // $search, as CAP parses it
         error: jest.fn()
       };
 
@@ -102,7 +99,6 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
       const req = {
         query: { SELECT: { where: ['CustomerReturn', '=', { val: '4500001' }] } },
-        _queryOptions: {},
         error: jest.fn()
       };
 
@@ -114,7 +110,6 @@ describe('Unit: CustomerReturnService Handlers', () => {
     test('returns empty array when no CustomerReturn is passed', async () => {
       const req = {
         query: { SELECT: {} },
-        _queryOptions: {},
         error: jest.fn()
       };
 

@@ -3,7 +3,7 @@ const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
-const { applyPaging, extractFilterParam, pagingOf, withCount } = require('../../../common/filterUtils');
+const { applyPaging, extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
 
 /** Reasons the request excludes (`ReturnsOrderReason ne '101'`), from CAP's parsed query or, over HTTP, the URL. */
 function excludedReasonsOf(req, rawFilter) {
@@ -30,7 +30,7 @@ function registerCustomerReturnHandlers(srv) {
   // is active: SAP refuses to filter SoldToPartyName (sap:filterable="false"), so the search runs here.
   srv.on('READ', 'CustomerReturns', async (req) => {
     try {
-      const rawFilter = req._queryOptions?.$filter || (req.req && req.req.url ? decodeURIComponent(req.req.url) : '');
+      const rawFilter = rawFilterOf(req);
       const criteria = {
         customerReturn: extractFilterParam(req, 'CustomerReturn'),
         customerReturnType: extractFilterParam(req, 'CustomerReturnType'),
@@ -43,8 +43,7 @@ function registerCustomerReturnHandlers(srv) {
       // Check search parameter: contains(...) in $filter or $search
       const containsMatches = [...rawFilter.matchAll(/contains\((?:tolower\()?([^,)]+)\)?,\s*['"]([^'"]+)['"]\)/gi)];
       const searchTerms = containsMatches.map(m => m[2].trim()).filter(Boolean);
-      const urlSearch = req._queryOptions?.$search;
-      if (urlSearch) searchTerms.push(urlSearch.trim());
+      for (const s of req.query?.SELECT?.search || []) if (String(s?.val || '').trim()) searchTerms.push(String(s.val).trim());
 
       if (searchTerms.length === 0) {
         const { top, skip } = pagingOf(req);

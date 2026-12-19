@@ -44,6 +44,21 @@ describe('Integration: SD list $filter read from the request', () => {
         expect(invoices.mock.calls[0][0].criteria.status).toBe('open');
     });
 
+    test('$top, $skip and $count reach SAP from CAP\'s parsed query (no req._queryOptions)', async () => {
+        invoices.mockResolvedValueOnce({ results: [], count: 42 });
+        const res = await axios.get('/odata/v4/customer-invoice/CustomerInvoices?$top=20&$skip=40&$count=true', AUTH);
+        expect(res.status).toBe(200);
+        expect(invoices.mock.calls[0][0]).toMatchObject({ top: 20, skip: 40 });
+        expect(res.data['@odata.count']).toBe(42);
+    });
+
+    test('returns $search reaches the handler as CAP\'s parsed search', async () => {
+        returns.mockResolvedValueOnce({ results: [{ CustomerReturn: '1', SoldToPartyName: 'Bajaj Healthcare' }, { CustomerReturn: '2', SoldToPartyName: 'R L Fine Chem' }], count: 2 });
+        const res = await axios.get('/odata/v4/customer-return/CustomerReturns?$search=Bajaj', AUTH);
+        expect(res.status).toBe(200);
+        expect(res.data.value.map((r) => r.CustomerReturn)).toEqual(['1']);
+    });
+
     test('the returns "Other reasons" tab sends its exclusions to SAP', async () => {
         const filter = "(ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102')";
         const res = await axios.get(`/odata/v4/customer-return/CustomerReturns?$filter=${encodeURIComponent(filter)}`, AUTH);

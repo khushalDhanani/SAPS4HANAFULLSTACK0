@@ -39,7 +39,7 @@ describe('srv/sd/customer-return/handlers/customerReturn.handler (edge & error p
     // Text search: the exact filters go to SAP, the search runs here over the rows SAP returned.
     const req = makeReq(
       { CustomerReturn: '6001', CustomerReturnType: 'zret', SoldToParty: '101', ReturnsOrderReason: '101', ReferenceSDDocument: '9001' },
-      { _queryOptions: { $filter: "contains(SoldToPartyName,'alpha')", $search: 'Alpha' } }
+      { req: { url: `/X?$filter=${encodeURIComponent("contains(SoldToPartyName,'alpha')")}` }, query: { SELECT: { search: [{ val: 'Alpha' }] } } }
     );
     expect(await handlers['READ:CustomerReturns'](req)).toHaveLength(1);
     expect(get.mock.calls[0][0]).toEqual({

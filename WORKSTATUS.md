@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Side finding 4: dead `req._queryOptions` reads (`2026-12-19 10:00 IST`) — PASS locally:** removed from `filterUtils`, both SD list handlers and `salesOrderReader`; the raw `$filter` is read by one shared `rawFilterOf`. The returns list's `$search`, silently ignored over HTTP, now works (read from `SELECT.search`). Full Jest 424/424 PASS, SAP-free E2E 10/10 PASS, lint PASS. All audit and side findings handled.
+
 - **Side finding 3: search terms in SAP request logs (`2026-12-19 09:54 IST`) — PASS locally:** the invoice list and the customer-return value helps (customers, materials, reference documents) log their SAP URL with every quoted value blanked (`withoutLiterals`). Full Jest 424/424 PASS, lint PASS. Remaining side finding: dead `req._queryOptions` reads.
 
 - **Side finding 2: duplicate zero-insensitive compare in customer returns (`2026-12-19 09:51 IST`) — PASS locally:** `CustomerReturnWriter.js` uses the shared `_sameNumber` from `customerReturnUtils.js` instead of its own identical `sameKey`. Full Jest 423/423 PASS, lint PASS. Remaining side findings: `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
@@ -481,6 +483,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 10:00 IST — Side finding 4: dead `req._queryOptions` reads removed; returns `$search` fixed — PASS locally
+
+- **EVIDENCE:** `node_modules/@sap/cds/CHANGELOG.md` lists `req._queryOptions` among removed undocumented members ("belonging to the new OData adapter"); `git grep` finds no setter in `node_modules/@sap/cds` or `@cap-js` (only an unrelated local variable in `temporal.js`). Only unit tests set it.
+- **CHANGE:**
+  - `srv/common/filterUtils.js`: new exported `rawFilterOf(req)` (the decoded request URL) replaces the three copied `req._queryOptions?.$filter || decodeURIComponent(req.req.url)` lines (`extractFilterParam`, both SD list handlers); `pagingOf` no longer reads `_queryOptions.$top/$skip`, `countRequested` no longer reads `_queryOptions.$count` (CAP puts them in `SELECT.limit` / `SELECT.count`).
+  - `srv/sd/customer-invoice/handlers/customerInvoice.handler.js`, `srv/sd/customer-return/handlers/customerReturn.handler.js`: use `rawFilterOf`. The returns handler read `$search` only from `req._queryOptions.$search`, so `$search` over HTTP was ignored and returned every row (checked: new HTTP test fails on the old code); it now reads `req.query.SELECT.search`, as the invoice handler does.
+  - `srv/integration/s4hana/sd/sales-inquiry/salesOrderReader.js` (SD sibling with the same dead reads on the CQN `query`): removed; defaults (top 50, skip 0) and the where-to-filter translation unchanged.
+- **BEHAVIOR:** unchanged except returns `$search` now filters. The UI's returns search uses `contains` filters, not `$search`, so screens are unchanged.
+- **FILES:** the 4 `srv/` files above; tests `test/unit/common/filterUtils.test.js`, `test/unit/sd/customerInvoiceHandler.test.js`, `test/unit/sd/sdHandlersBatch5.test.js`, `test/unit/sd/customerReturnHandler.test.js`, `test/unit/sd/customerReturnHandlerEdgeCases.test.js`, `test/unit/sd/customerInvoiceAndReaderEdgeCases.test.js`, `test/integration/sdRawFilter.test.js`; `WORKSTATUS.md`.
+- **REASON:** user request ("Side finding 4").
+- **TEST DECISION:** TEST UPDATED + ADDED — unit tests now drive filters through `req.req.url` and `SELECT.search` / `SELECT.limit` as CAP delivers them; one asserts `_queryOptions` is ignored. HTTP tests added: `$top=20&$skip=40&$count=true` reach SAP and `@odata.count`; returns `$search=Bajaj` returns only the matching row.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 424/424 suites, 5,163 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NEXT:** commit; deploy fixes 5–12 and side findings 1–4; run the browser checks listed for fixes 5, 6 and side finding 1.
 
 ### 2026-12-19 09:54 IST — Side finding 3: SAP request URLs with user search text written to the log — PASS locally
 
