@@ -68,8 +68,9 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        for (const gate of ['jest-shard', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']) expect(ci.jobs[gate].needs).toBeUndefined();
-        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']);
+        for (const gate of ['jest-shard', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']) expect(ci.jobs[gate].needs).toBeUndefined();
+        // deploy-scope: deploys only when runtime files changed (test/unit/tools/deployScope.test.js).
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
         const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
         expect(shard.steps.map((s) => s.run)).toContain('npm run test:performance');

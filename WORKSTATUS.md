@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **SD-02 deploy policy — PARTIAL:** a push to main deploys only when runtime files change (`tools/docker/deployScope.js`, `deploy-scope` job). Production approval needs Required reviewers on the `sapserver-production` environment (owner, GitHub settings). Uncommitted on `fix/session-loss-phase0`.
+
 - **Session loss on deploy, V4 401 follow-up — PARTIAL:** an OData V4 list answered 401 now opens the SAP password dialog (or ends the session) and is read again; a 401 from SAP itself no longer signs the tab out. Full Jest 432/432, SAP-free E2E 11/11 including the mocked V4 case. Branch `fix/session-loss-phase0`, not pushed.
 
 - **Session loss on deploy, Phase 0 (`2026-12-19 14:39 IST`) — PARTIAL:** shutdown hook fixed (SD-07), an ended session signs the tab out and returns to the page after sign-in (SD-05, `ODataClient` requests only), proxy update page for 502/503/504 (SD-11), runbook "Before you deploy" (SD-10). Branch `fix/session-loss-phase0` on top of Phase 1, uncommitted. Full Jest 431/431, unit lines 98.13%, SAP-free E2E 11/11, Caddy validated and checked live without a backend. Not seen in a browser against a real server; OData V4 pages still only show the 401 text.
@@ -491,6 +493,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 15:11 IST — Session loss on deploy, SD-02: deploy only on runtime changes, production approval — PARTIAL (local tests PASS; not run in GitHub Actions; approval setting is the owner's)
+
+- **REQUEST / SCOPE:** owner chose "Runtime files + approval" for the `ci.yml` deploy policy. Branch `fix/session-loss-phase0`, uncommitted, not pushed. No SAP call, no deployment.
+- **CHANGE:**
+  - New `tools/docker/deployScope.js`: lists files changed between `github.event.before` and `github.sha`. It prints `runtime=true` when any is a runtime file: `srv/`, `db/`, `config/`, `docker/`, `app/fiori-app/webapp/`, `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `package*.json`, `.npmrc`, `server.js`, `xs-security.json`, `tools/reconcile-tx-attempts.js`, `app/fiori-app/package*.json`, `app/fiori-app/ui5.yaml`. A first push, a force push, or a git error also deploys.
+  - `.github/workflows/ci.yml`: new job `deploy-scope` (push to main only, `fetch-depth: 0`). `deploy-sapserver` now needs it and runs only when `needs.deploy-scope.outputs.runtime == 'true'`. A comment says production approval is "Required reviewers" on environment `sapserver-production`.
+  - `docs/deployment/docker.md` "Automated CI/CD deployment": scope rule and approval setting.
+- **TEST DECISION:** TEST ADDED: `test/unit/tools/deployScope.test.js` (runtime and non-runtime paths; docs-only, runtime and unknown cases; SHA validation and git error; a real range of this repo; every Dockerfile COPY source and compose mount must be a runtime path, so a new COPY cannot silently stop deploying; ci.yml wiring). TEST UPDATED: `test/unit/tools/e2eRunner.test.js` (pinned `deploy-sapserver.needs` now includes `deploy-scope`).
+- **VALIDATION:** `npx jest test/unit/tools` → 373/373 PASS. The first run of the new suite failed in the test's own probe for `package*.json` (fixed in the test). `BEFORE=HEAD~1 AFTER=HEAD node tools/docker/deployScope.js` → `runtime=true` (App.controller.js). `npm run lint` → PASS. `npx jest test/unit --coverage --coverageThreshold='{}' --maxWorkers=4` → 4,754 passed, 13 skipped, exit 0, lines 98.13%. `npm run scan:secrets` → 0 findings. `git diff --check` → PASS.
+- **NOT VERIFIED:** a real GitHub Actions run (workflow syntax only checked by the YAML parse in the tests); whether `sapserver-production` has required reviewers. That is a repository setting the owner must set: **BLOCKED** on the owner for the approval half.
+- **ROLLBACK:** revert this change. `deploy-sapserver` then runs on every push to main again.
+- **NEXT:** owner sets Required reviewers on `sapserver-production`; commit; push and PR when wanted.
 
 ### 2026-12-19 14:54 IST — Session loss on deploy, SD-05 follow-up: OData V4 lists answered 401 — PARTIAL (local tests and mocked browser E2E PASS; not against a real restarted server)
 
