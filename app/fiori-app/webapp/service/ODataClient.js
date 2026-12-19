@@ -64,6 +64,42 @@ sap.ui.define([
         _pUnauthorized: null,
 
         /**
+         * Extracts the HTTP status code from a UI5 OData V4 error (checking `error.cause` for `$batch` replies).
+         *
+         * @param {object} oError
+         * @returns {number}
+         */
+        extractErrorStatus: function (oError) {
+            if (!oError) { return 0; }
+            var oReply = oError.cause || oError;
+            return oReply.status || oReply.statusCode || oError.status || oError.statusCode || 0;
+        },
+
+        /**
+         * Attaches a 401 step-up/session-ended handler to an OData V4 list or context binding (`dataReceived`),
+         * refreshing the binding once if the SAP password is re-entered.
+         *
+         * @param {object} oBinding
+         */
+        attachBindingUnauthorized: function (oBinding) {
+            if (!oBinding || oBinding._bUnauthorized401Hooked || typeof oBinding.attachDataReceived !== "function") {
+                return;
+            }
+            oBinding._bUnauthorized401Hooked = true;
+            var that = this;
+            oBinding.attachDataReceived(function (oDataEvent) {
+                var oError = oDataEvent && typeof oDataEvent.getParameter === "function" ? oDataEvent.getParameter("error") : null;
+                if (that.extractErrorStatus(oError) === 401) {
+                    that.handleUnauthorized().then(function (bGiven) {
+                        if (bGiven && typeof oBinding.refresh === "function") {
+                            oBinding.refresh();
+                        }
+                    });
+                }
+            });
+        },
+
+        /**
          * A request of this tab was answered 401 (ODataClient or an OData V4 binding). Asks the server what it means:
          * signed in but SAP needs the password again -> the password prompt; not signed in any more -> the session
          * ended; still signed in -> nothing (SAP itself refused the call). Requests failing together share one check.

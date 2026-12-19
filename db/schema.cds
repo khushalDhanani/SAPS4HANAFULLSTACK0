@@ -29,3 +29,6 @@ using from './auth/authorization-schema';
 
 // Signed-in sessions without the SAP password, so a restart does not sign users out (self-hosted only)
 using from './auth/app-session';
+
+// Failed sign-in throttle counters, so a restart does not reset brute-force/SAP-lock limits (SD-08)
+using from './auth/app-login-throttle';

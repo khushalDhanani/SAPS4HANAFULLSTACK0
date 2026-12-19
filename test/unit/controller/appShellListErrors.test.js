@@ -67,3 +67,21 @@ test('in a $batch the 401 and its message come from the error cause', async () =
   expect(t.table.setNoDataText).toHaveBeenCalledWith('error: The server was updated');
   expect(handle).toHaveBeenCalledTimes(1);
 });
+
+test('element bindings (Object Pages) and Input suggestion bindings are also hooked', () => {
+  const attachBindingUnauthorized = jest.fn();
+  const Messaging = { getMessageModel: () => ({ getData: () => [], bindList: () => ({ attachChange: () => {} }) }) };
+  const nav = createAppShellNavigationManager({ Messaging, ODataClient: { attachBindingUnauthorized } });
+  const elBinding = { isA: (n) => n === 'sap.ui.model.odata.v4.ODataContextBinding' };
+  const suggBinding = { isA: (n) => n === 'sap.ui.model.odata.v4.ODataListBinding' };
+  const input = {
+    isA: (n) => n === 'sap.m.Input',
+    getBinding: (agg) => (agg === 'suggestionItems' ? suggBinding : null)
+  };
+  nav._attachListErrorStates({
+    getElementBinding: () => elBinding,
+    findAggregatedObjects: (_deep, pick) => [input].filter(pick)
+  });
+  expect(attachBindingUnauthorized).toHaveBeenCalledWith(elBinding);
+  expect(attachBindingUnauthorized).toHaveBeenCalledWith(suggBinding);
+});

@@ -17,6 +17,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Session loss on deploy, SD-08 (`loginThrottle` persistence, `2026-12-19 15:45 IST`) — PASS locally:** failed sign-in throttle counters persist in `saps4hana.auth.AppLoginThrottle` (PostgreSQL, self-hosted) and reload on startup (`srv/auth/loginThrottlePersistence.js`, `server.js`). Full Jest 434/434 PASS (including `test/postgres/loginThrottlePersistence.test.js`), lint + secret scan PASS. Not deployed.
+
+- **Session loss on deploy, V4 401 Object Pages / Value Helps / Suggestions (`2026-12-19 15:45 IST`) — PARTIAL:** `ODataClient.attachBindingUnauthorized` now hooks `ODataContextBinding` (`oView.getElementBinding()`, `PurchaseOrderDetail`), `sap.m.Input` suggestion bindings (`suggestionItems`/`suggestionRows`), and OData V4 value help dialogs (`ValueHelpService`, `MaterialValueHelpDialog`, `InquiryTypeValueHelpDialog`). Full Jest 434/434 PASS, SAP-free E2E 11/11 PASS, UI5 lint + ESLint PASS. Not seen against a real restarted server.
+
 - **SD-02 deploy policy — PARTIAL:** a push to main deploys only when runtime files change (`tools/docker/deployScope.js`, `deploy-scope` job). Production approval needs Required reviewers on the `sapserver-production` environment (owner, GitHub settings). Uncommitted on `fix/session-loss-phase0`.
 
 - **Session loss on deploy, V4 401 follow-up — PARTIAL:** an OData V4 list answered 401 now opens the SAP password dialog (or ends the session) and is read again; a 401 from SAP itself no longer signs the tab out. Full Jest 432/432, SAP-free E2E 11/11 including the mocked V4 case. Branch `fix/session-loss-phase0`, not pushed.
@@ -493,6 +497,30 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 15:45 IST — Session loss on deploy, SD-08: persist `loginThrottle` counters in PostgreSQL — PASS locally (not deployed)
+
+- **REQUEST / SCOPE:** Resolve `SD-08` from `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md` (failed-sign-in counters reset on backend restart). Uncommitted on `fix/session-loss-phase0`.
+- **CHANGE:**
+  - `db/auth/app-login-throttle.cds` + `db/schema.cds` + `db/postgres/indexes.sql`: added additive `saps4hana.auth.AppLoginThrottle` entity (`throttleKey`, `count`, `firstAt`, `expiresAt`) and `ix_apploginthrottle_expires`.
+  - `srv/auth/loginThrottlePersistence.js`: `createLoginThrottlePersistence(getDb)` (`loadAll`, `upsert`, `remove`) running each query in its own short privileged transaction.
+  - `srv/auth/loginThrottle.js`: added `usePersistence`, `loadFromPersistence`, and write-through in `recordFailure` / `recordSuccess` (in-memory `Map` remains synchronous for `check`/`begin`).
+  - `server.js`: wired `createLoginThrottlePersistence` and `await loginThrottle.loadFromPersistence()` on `served` in `selfhosted` mode alongside `sapSessionStore`.
+- **TEST DECISION:** TEST ADDED: `test/postgres/loginThrottlePersistence.test.js` (restart survival, `recordSuccess` clear, expiry sweep, disconnected DB) and unit persistence tests in `test/unit/auth/loginThrottle.test.js`.
+- **VALIDATION:** `npx cds compile srv/` → PASS; `npx jest test/unit/auth/loginThrottle.test.js test/postgres/loginThrottlePersistence.test.js test/postgres/databaseDeploy.test.js test/unit/tools/repoHygiene.test.js` → 4/4 suites, 22/22 tests PASS; `npx jest --maxWorkers=4` → 434/434 suites, 5,279 passed, 13 skipped, exit 0; `npm run lint`, `npm run scan:secrets`, `git diff --check` → PASS.
+- **NOT VERIFIED:** live `sapserver` restart with `AppLoginThrottle`.
+
+### 2026-12-19 15:45 IST — Session loss on deploy, SD-05 follow-up: OData V4 Object Pages, Value Helps, and Suggestions 401 — PARTIAL (local Jest + E2E PASS; not against a real restarted server)
+
+- **REQUEST / SCOPE:** Close remaining `SD-05` V4 401 gaps from `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md` (Object Pages, Value Helps, Input suggestions). Uncommitted on `fix/session-loss-phase0`.
+- **CHANGE:**
+  - `app/fiori-app/webapp/service/ODataClient.js`: added `extractErrorStatus` and `attachBindingUnauthorized(oBinding)` (checks `error.cause || error`, calls `handleUnauthorized()`, refreshes binding if password re-entered).
+  - `app/fiori-app/webapp/controller/AppShellNavigationManager.js`: `_attachListErrorStates` now also hooks `oView.getElementBinding()` (`ODataContextBinding`) and `sap.m.Input` `suggestionItems`/`suggestionRows` (`ODataListBinding`).
+  - `app/fiori-app/webapp/modules/mm/purchase-order/controller/PurchaseOrderDetail.controller.js`: `bindElement` `dataReceived` handles 401 via `ODataClient.handleUnauthorized()` + `refresh()` instead of popping `MessageBox.error`.
+  - `app/fiori-app/webapp/service/ValueHelpService.js`, `MaterialValueHelpDialog.js`, `InquiryTypeValueHelpDialog.js`: attach `ODataClient.attachBindingUnauthorized` to `getBinding("items")`.
+- **TEST DECISION:** TEST UPDATED: `test/unit/frontend/sessionEnded.test.js` (`attachBindingUnauthorized`, `extractErrorStatus`), `test/unit/controller/appShellListErrors.test.js` (`ODataContextBinding` + `Input` suggestions), `test/unit/purchase-order/materialSelection.test.js` (mock `sap.ui.define` dependency order for `ValueHelpService`).
+- **VALIDATION:** `npx jest --maxWorkers=4` → 434/434 suites, 5,279 passed, 13 skipped, exit 0; `npm run test:e2e:sap-free` → 11/11 PASS; `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check` → PASS.
+- **NOT VERIFIED:** real backend restart in browser for Object Page / Value Help / Suggestion 401.
 
 ### 2026-12-19 15:26 IST — Fix `deployScope.test.js` shallow-clone failure in CI shard 2/3 — PASS locally (GitHub Actions re-run pending push)
 

@@ -14,7 +14,25 @@ sap.ui.define([], function () {
                 if (!oView || typeof oView.findAggregatedObjects !== "function") {
                     return;
                 }
+                if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function" && typeof oView.getElementBinding === "function") {
+                    var oElBinding = oView.getElementBinding();
+                    if (oElBinding && typeof oElBinding.isA === "function" && oElBinding.isA("sap.ui.model.odata.v4.ODataContextBinding")) {
+                        ODataClient.attachBindingUnauthorized(oElBinding);
+                    }
+                }
                 var that = this;
+                if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function") {
+                    oView.findAggregatedObjects(true, function (oControl) {
+                        return oControl.isA && oControl.isA("sap.m.Input");
+                    }).forEach(function (oInput) {
+                        ["suggestionItems", "suggestionRows"].forEach(function (sAgg) {
+                            var oSuggBinding = typeof oInput.getBinding === "function" ? oInput.getBinding(sAgg) : null;
+                            if (oSuggBinding && typeof oSuggBinding.isA === "function" && oSuggBinding.isA("sap.ui.model.odata.v4.ODataListBinding")) {
+                                ODataClient.attachBindingUnauthorized(oSuggBinding);
+                            }
+                        });
+                    });
+                }
                 oView.findAggregatedObjects(true, function (oControl) {
                     return oControl.isA && oControl.isA("sap.m.Table");
                 }).forEach(function (oTable) {

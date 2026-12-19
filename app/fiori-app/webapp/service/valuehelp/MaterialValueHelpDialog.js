@@ -6,8 +6,9 @@ sap.ui.define([
     "sap/m/ColumnListItem",
     "sap/m/Text",
     "sap/m/ObjectIdentifier",
-    "sap/m/ObjectStatus"
-], function (Filter, FilterOperator, TableSelectDialog, Column, ColumnListItem, Text, ObjectIdentifier, ObjectStatus) {
+    "sap/m/ObjectStatus",
+    "saps4hana/fiori/service/ODataClient"
+], function (Filter, FilterOperator, TableSelectDialog, Column, ColumnListItem, Text, ObjectIdentifier, ObjectStatus, ODataClient) {
     "use strict";
 
     /**
@@ -117,6 +118,9 @@ sap.ui.define([
                 ]
             })
         });
+        if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function" && typeof oTableSelectDialog.getBinding === "function") {
+            ODataClient.attachBindingUnauthorized(oTableSelectDialog.getBinding("items"));
+        }
 
         if (oView && oView.addDependent) {
             oView.addDependent(oTableSelectDialog);

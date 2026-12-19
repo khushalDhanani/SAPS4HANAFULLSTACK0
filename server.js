@@ -239,6 +239,14 @@ cds.on('served', async () => {
     if (require('./srv/common/runtimeMode').runtimeMode() === 'selfhosted') {
         const { createSessionPersistence } = require('./srv/auth/sessionPersistence');
         require('./srv/auth/sapSessionStore').usePersistence(createSessionPersistence(() => cds.db));
+        const { createLoginThrottlePersistence } = require('./srv/auth/loginThrottlePersistence');
+        const loginThrottle = require('./srv/auth/loginThrottle');
+        loginThrottle.usePersistence(createLoginThrottlePersistence(() => cds.db));
+        try {
+            await loginThrottle.loadFromPersistence();
+        } catch (err) {
+            require('./srv/common/logger')('auth').warn(`Login throttle load failed: ${err.message}`);
+        }
     }
     try {
         await prepareAuthorizationDatabase(cds.db);

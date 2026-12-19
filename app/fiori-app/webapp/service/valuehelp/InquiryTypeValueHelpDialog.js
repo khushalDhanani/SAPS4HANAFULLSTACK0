@@ -15,8 +15,9 @@ sap.ui.define([
     "sap/m/ColumnListItem",
     "sap/m/Text",
     "sap/m/ObjectIdentifier",
-    "sap/m/ObjectStatus"
-], function (Filter, FilterOperator, Dialog, Table, Toolbar, ToolbarSpacer, SearchField, SegmentedButton, SegmentedButtonItem, Button, VBox, Label, Column, ColumnListItem, Text, ObjectIdentifier, ObjectStatus) {
+    "sap/m/ObjectStatus",
+    "saps4hana/fiori/service/ODataClient"
+], function (Filter, FilterOperator, Dialog, Table, Toolbar, ToolbarSpacer, SearchField, SegmentedButton, SegmentedButtonItem, Button, VBox, Label, Column, ColumnListItem, Text, ObjectIdentifier, ObjectStatus, ODataClient) {
     "use strict";
 
     /**
@@ -211,6 +212,9 @@ sap.ui.define([
                 ]
             })
         });
+        if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function" && typeof oTable.getBinding === "function") {
+            ODataClient.attachBindingUnauthorized(oTable.getBinding("items"));
+        }
 
         function confirmSelection(oSelectedItem) {
             var oBindingContext = oSelectedItem ? oSelectedItem.getBindingContext() : (oTable.getSelectedItem() && oTable.getSelectedItem().getBindingContext());

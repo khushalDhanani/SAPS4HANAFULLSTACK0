@@ -4,14 +4,16 @@ sap.ui.define([
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
     "sap/m/MessageBox",
-    "sap/m/MessageToast"
+    "sap/m/MessageToast",
+    "saps4hana/fiori/service/ODataClient"
 ], function (
     BaseController,
     JSONModel,
     Filter,
     FilterOperator,
     MessageBox,
-    MessageToast
+    MessageToast,
+    ODataClient
 ) {
     "use strict";
 
@@ -85,7 +87,17 @@ sap.ui.define([
                         that.getView().setBusy(false);
                         var oError = oDataEvent.getParameter("error");
                         if (oError) {
-                            var sMsg = oError.message || "Failed to load Purchase Order " + sPoId;
+                            if (ODataClient && typeof ODataClient.extractErrorStatus === "function" && ODataClient.extractErrorStatus(oError) === 401) {
+                                ODataClient.handleUnauthorized().then(function (bGiven) {
+                                    var oElBinding = bGiven && that.getView().getElementBinding();
+                                    if (oElBinding) {
+                                        oElBinding.refresh();
+                                    }
+                                });
+                                return;
+                            }
+                            var oReply = oError.cause || oError;
+                            var sMsg = oReply.message || oError.message || "Failed to load Purchase Order " + sPoId;
                             MessageBox.error(sMsg);
                         }
                     }

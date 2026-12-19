@@ -151,4 +151,29 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
         for (let i = 0; i < 10050; i++) t.recordFailure(`u${i}`, '');
         expect(t._failures.size).toBeLessThanOrEqual(10000);
     });
+
+    it('persists failures, clears on success, and restores active counters on loadFromPersistence', async () => {
+        const persistence = {
+            loadAll: jest.fn(async () => [
+                { throttleKey: 'u:alice', count: 3, firstAt: clock - 1000 },
+                { throttleKey: '', count: 1, firstAt: clock },
+                { throttleKey: 'u:bad', count: 0, firstAt: clock }
+            ]),
+            upsert: jest.fn(() => Promise.reject(new Error('db down'))),
+            remove: jest.fn(() => Promise.reject(new Error('db down')))
+        };
+        const t = make();
+        t.usePersistence(persistence);
+        expect(await t.loadFromPersistence()).toBe(1);
+        expect(t.check('alice', '').allowed).toBe(false);
+
+        t.recordFailure('bob', '10.0.0.5');
+        expect(persistence.upsert).toHaveBeenCalledWith('u:bob', 1, clock, clock + 900 * 1000);
+        expect(persistence.upsert).toHaveBeenCalledWith('ip:10.0.0.5', 1, clock, clock + 900 * 1000);
+
+        t.recordSuccess('bob');
+        expect(persistence.remove).toHaveBeenCalledWith(['u:bob', 't:bob']);
+        t.usePersistence(null);
+        expect(await t.loadFromPersistence()).toBe(0);
+    });
 });

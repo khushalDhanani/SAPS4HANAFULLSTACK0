@@ -118,6 +118,25 @@ describe('ODataClient: a 401 is checked with the server (handleUnauthorized)', (
     c.setSessionEndedHandler('not a function');
     expect(c._fnSessionEnded).toBeNull();
   });
+
+  test('attachBindingUnauthorized handles 401 once and refreshes when password is given', async () => {
+    const c = client({ authenticated: true, sapPasswordRequired: true });
+    c.setPasswordRequiredHandler(() => Promise.resolve(true));
+    let onData;
+    const binding = { attachDataReceived: (fn) => { onData = fn; }, refresh: jest.fn() };
+    c.attachBindingUnauthorized(binding);
+    c.attachBindingUnauthorized(binding); // idempotent
+    expect(c.extractErrorStatus({ cause: { statusCode: 401 } })).toBe(401);
+    expect(c.extractErrorStatus(null)).toBe(0);
+
+    onData({ getParameter: () => ({ cause: { status: 401 } }) });
+    await flush();
+    expect(binding.refresh).toHaveBeenCalledTimes(1);
+
+    onData({ getParameter: () => ({ status: 500 }) });
+    await flush();
+    expect(binding.refresh).toHaveBeenCalledTimes(1);
+  });
 });
 
 function memoryStorage() {
