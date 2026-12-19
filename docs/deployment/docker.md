@@ -179,7 +179,8 @@ Sign-in stays the SAP password login, with no single sign-on, until the corporat
 ### Sign-in passwords in memory
 
 This stack checks each user's own SAP password at sign-in and keeps it for the session
-(8 hours at most, 1 hour idle) in the server process's memory, encrypted with AES-256-GCM. The key is in the same
+(8 hours at most, 1 hour idle; `SESSION_MAX_HOURS` and `SESSION_IDLE_MINUTES` change these) in the server process's
+memory, encrypted with AES-256-GCM. The key is in the same
 process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
 session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). Nothing is written to
 disk and a restart signs everybody out. What limits the exposure: the container runs as the unprivileged `node`
@@ -188,6 +189,14 @@ user with all capabilities dropped and `no-new-privileges`, and `docker-compose.
 account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
 The sign-in action is refused only on BTP (`NODE_ENV=production` without the `selfhosted` profile, srv/auth-service.js).
 Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is ever written to disk or to a backup.
+
+A restart no longer signs users out (2026-12-19, `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md`
+Phase 1). Each session is also saved in PostgreSQL (table `saps4hana_auth_AppSession`) **without** the SAP password and
+without the session id (only its SHA-256). After a restart or deployment the user is still signed in. The first action
+that needs SAP opens a dialog asking for the SAP password again. Pages that load data through an OData V4 model show
+the message "enter your SAP password again ... reload the page" instead, and the dialog opens after a reload. The
+password check counts toward the failed sign-in limits like a sign-in. The release that brings this in signs everybody
+out one last time. Logout, the SAP lock and expiry sync, and the idle and absolute limits delete the saved session.
 
 ### Database
 

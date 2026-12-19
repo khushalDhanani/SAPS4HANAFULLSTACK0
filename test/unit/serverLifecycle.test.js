@@ -94,4 +94,32 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
     // shutdown handler
     for (const fn of listeners.shutdown || []) fn();
   });
+
+  test('served: sessions are saved in the database on the self-hosted stack only', async () => {
+    jest.resetModules();
+    process.env.NODE_ENV = 'test';
+    const cds = require('@sap/cds');
+    const listeners = {};
+    jest.spyOn(cds, 'on').mockImplementation((event, fn) => {
+      (listeners[event] = listeners[event] || []).push(fn);
+      return cds;
+    });
+    require('../../server');
+    const sapSessionStore = require('../../srv/auth/sapSessionStore');
+    const usePersistence = jest.spyOn(sapSessionStore, 'usePersistence');
+    const origDb = cds.db;
+    cds.db = { run: jest.fn().mockRejectedValue(new Error('seed fail')) };
+    try {
+      for (const fn of listeners.served || []) await fn();
+      expect(usePersistence).not.toHaveBeenCalled();
+
+      process.env.NODE_ENV = 'production';
+      process.env.CDS_ENV = 'selfhosted';
+      for (const fn of listeners.served || []) await fn();
+      expect(usePersistence).toHaveBeenCalledWith(expect.objectContaining({ save: expect.any(Function), load: expect.any(Function) }));
+    } finally {
+      cds.db = origDb;
+      sapSessionStore.usePersistence(null);
+    }
+  });
 });

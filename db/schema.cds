@@ -26,3 +26,6 @@ using from './pm/supplier-drawing';
 
 // Authorization store: read on every request; XSUAA scopes and this store together decide access.
 using from './auth/authorization-schema';
+
+// Signed-in sessions without the SAP password, so a restart does not sign users out (self-hosted only)
+using from './auth/app-session';

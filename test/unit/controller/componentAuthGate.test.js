@@ -18,11 +18,17 @@ function loadComponent(deps) {
   return def;
 }
 
-function setup({ authResult, hash }) {
+function setup({ authResult, hash, sapPasswordRequired = false }) {
   const initialize = jest.fn();
   const extended = {};
   const UIComponent = { prototype: { init: jest.fn() }, extend: (_n, obj) => Object.assign(extended, obj) };
-  const AuthService = { init: jest.fn(() => authResult), syncModelHeaders: jest.fn() };
+  const AuthService = {
+    init: jest.fn(() => authResult),
+    syncModelHeaders: jest.fn(),
+    getModel: () => ({ getProperty: (p) => (p === '/sapPasswordRequired' ? sapPasswordRequired : undefined) })
+  };
+  const ODataClient = { setPasswordRequiredHandler: jest.fn() };
+  const SapPasswordPrompt = { init: jest.fn(), ask: jest.fn(() => Promise.resolve(true)) };
   global.window = { location: { hash, replace: jest.fn() } };
   global.document = undefined;
   const Component = loadComponent({
@@ -30,11 +36,13 @@ function setup({ authResult, hash }) {
     'sap/m/MessageToast': { show: jest.fn() },
     'saps4hana/fiori/model/models': { createDeviceModel: () => ({}) },
     'saps4hana/fiori/service/AuthService': AuthService,
-    'saps4hana/fiori/service/ThemeService': { restoreTheme: jest.fn() }
+    'saps4hana/fiori/service/ThemeService': { restoreTheme: jest.fn() },
+    'saps4hana/fiori/service/ODataClient': ODataClient,
+    'saps4hana/fiori/service/SapPasswordPrompt': SapPasswordPrompt
   });
   const router = { initialize, attachRouteMatched: jest.fn(), getHashChanger: () => ({ attachEvent: jest.fn() }) };
   const self = Object.assign(Object.create(Component), { getModel: () => null, setModel: jest.fn(), getRouter: () => router });
-  return { Component, self, initialize, AuthService };
+  return { Component, self, initialize, AuthService, ODataClient, SapPasswordPrompt };
 }
 
 afterEach(() => { delete global.window; delete global.document; });
@@ -115,4 +123,24 @@ describe('page permission guard', () => {
     expect(parse).toHaveBeenCalledTimes(1);
     expect(router.navTo).not.toHaveBeenCalled();
   });
+});
+
+/** Server restarted since sign-in (Phase 1, session-loss plan): the SAP password is asked for at once on load. */
+test('a restored session that needs the SAP password opens the password prompt; others do not', async () => {
+  const needs = setup({ authResult: Promise.resolve(true), hash: '#/', sapPasswordRequired: true });
+  needs.Component.init.call(needs.self);
+  await Promise.resolve(); await Promise.resolve();
+  expect(needs.ODataClient.setPasswordRequiredHandler).toHaveBeenCalledWith(expect.any(Function));
+  expect(needs.SapPasswordPrompt.init).toHaveBeenCalledWith(needs.self);
+  expect(needs.SapPasswordPrompt.ask).toHaveBeenCalledTimes(1);
+
+  const fine = setup({ authResult: Promise.resolve(true), hash: '#/' });
+  fine.Component.init.call(fine.self);
+  await Promise.resolve(); await Promise.resolve();
+  expect(fine.SapPasswordPrompt.ask).not.toHaveBeenCalled();
+
+  const out = setup({ authResult: Promise.resolve(false), hash: '#/login', sapPasswordRequired: true });
+  out.Component.init.call(out.self);
+  await Promise.resolve(); await Promise.resolve();
+  expect(out.SapPasswordPrompt.ask).not.toHaveBeenCalled();
 });

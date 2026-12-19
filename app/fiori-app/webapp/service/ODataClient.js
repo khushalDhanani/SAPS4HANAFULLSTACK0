@@ -48,6 +48,19 @@ sap.ui.define([
      * - Uniform OData V4 response and error unwrapping
      */
     var ODataClient = {
+        _fnPasswordRequired: null,
+
+        /**
+         * Sets the function that asks the user for the SAP password again when the server answers 401 with
+         * "X-SAP-Password: Required" (the server restarted since sign-in). It returns a Promise of whether the
+         * password was given; a read is then sent once more, a write never is.
+         *
+         * @param {function(): Promise<boolean>} fnHandler
+         */
+        setPasswordRequiredHandler: function (fnHandler) {
+            this._fnPasswordRequired = typeof fnHandler === "function" ? fnHandler : null;
+        },
+
         /**
          * Read a CAP entity set using a V4 list binding or the shared HTTP client.
          * Callers resolve their own service base and stored model. Options preserve
@@ -334,6 +347,21 @@ sap.ui.define([
                                 setTimeout(resolve, options.retryDelayMs * Math.pow(2, iAttempt));
                             }).then(function () {
                                 return executeAttempt(iAttempt + 1);
+                            });
+                        }
+
+                        // Signed in, but the server restarted and needs the SAP password again: ask, keep the session.
+                        if (response.status === 401 && that._fnPasswordRequired &&
+                            String(response.headers.get("x-sap-password") || "").toLowerCase() === "required") {
+                            return that.parseError(response).then(function (err) {
+                                err.code = "SAP_PASSWORD_REQUIRED";
+                                return Promise.resolve(that._fnPasswordRequired()).then(function (bGiven) {
+                                    if (bGiven && !bRequiresCsrf && !options._passwordRetried) {
+                                        options._passwordRetried = true;
+                                        return executeAttempt(iAttempt + 1);
+                                    }
+                                    throw err;
+                                });
                             });
                         }
 

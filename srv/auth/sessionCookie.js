@@ -167,11 +167,26 @@ function applySessionCookie(req, res, next) {
   if (!sid) return next();
 
   const session = sapSessionStore.getSession(sid);
+  if (!session && sapSessionStore.hasPersistence()) {
+    // Not in memory: after a restart the session may be saved in the database (srv/auth/sessionPersistence.js).
+    return sapSessionStore.restore(sid).then((restored) => {
+      const loaded = restored ? sapSessionStore.getSession(sid) : null;
+      if (!loaded) clearSessionCookie(req, res);
+      return loaded ? _attachSession(req, res, next, sid, loaded) : next();
+    }, (err) => {
+      // Database unreachable: this request is not signed in, but the cookie is kept for when it is back.
+      require('../common/logger')('auth').warn(`A saved session could not be read: ${err.message}`);
+      return next();
+    });
+  }
   if (!session) {
     clearSessionCookie(req, res);
     return next();
   }
+  return _attachSession(req, res, next, sid, session);
+}
 
+function _attachSession(req, res, next, sid, session) {
   // The roles of the session are checked again on every request, as for a token (localTokenUtil.currentRoles):
   // a user taken off a sign-in list or out of APP_ADMIN_USERS loses access at once, not when the session ends,
   // and a session whose SAP-mapped roles have passed their SAP end date (TO_DAT) is ended.

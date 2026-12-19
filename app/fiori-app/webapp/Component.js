@@ -8,8 +8,10 @@ sap.ui.define([
     "saps4hana/fiori/modules/sd/sales-order/service/SalesOrderService",
     "saps4hana/fiori/modules/le/outbound-delivery/service/OutboundDeliveryService",
     "saps4hana/fiori/modules/sd/customer-invoice/service/CustomerInvoiceService",
-    "saps4hana/fiori/service/ThemeService"
-], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, OutboundDeliveryService, CustomerInvoiceService, ThemeService) {
+    "saps4hana/fiori/service/ThemeService",
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/SapPasswordPrompt"
+], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, OutboundDeliveryService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt) {
     "use strict";
 
     // Defensive normalization for UI5 MessageToast dock validation issue (SAP DINC0487249)
@@ -59,6 +61,15 @@ sap.ui.define([
             if (!pAuthKnown || typeof pAuthKnown.then !== "function") {
                 pAuthKnown = Promise.resolve(AuthService.isAuthenticated());
             }
+
+            // After a server restart the session stays, but the SAP password must be given again (SapPasswordPrompt).
+            SapPasswordPrompt.init(this);
+            ODataClient.setPasswordRequiredHandler(SapPasswordPrompt.ask.bind(SapPasswordPrompt));
+            pAuthKnown.then(function (bAuthenticated) {
+                if (bAuthenticated && AuthService.getModel().getProperty("/sapPasswordRequired") === true) {
+                    SapPasswordPrompt.ask();
+                }
+            });
 
             // set the device model
             this.setModel(models.createDeviceModel(), "device");

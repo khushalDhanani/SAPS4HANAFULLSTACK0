@@ -235,6 +235,11 @@ cds.on('serving', (srv) => {
 // .hdbtabledata, see srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
 cds.on('served', async () => {
     if (!cds.db) return;
+    // Self-hosted: sessions are saved without the SAP password, so a restart does not sign users out.
+    if (require('./srv/common/runtimeMode').runtimeMode() === 'selfhosted') {
+        const { createSessionPersistence } = require('./srv/auth/sessionPersistence');
+        require('./srv/auth/sapSessionStore').usePersistence(createSessionPersistence(() => cds.db));
+    }
     try {
         await prepareAuthorizationDatabase(cds.db);
         const sapSyncScheduler = require('./srv/authorization/sapSyncScheduler');

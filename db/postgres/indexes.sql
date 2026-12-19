@@ -13,3 +13,7 @@ CREATE INDEX IF NOT EXISTS ix_userrole_principal ON saps4hana_authorization_User
 CREATE INDEX IF NOT EXISTS ix_userscope_principal ON saps4hana_authorization_UserScope (principalId);
 -- Retention deletes by age.
 CREATE INDEX IF NOT EXISTS ix_auditlog_occurred ON saps4hana_authorization_AuthorizationAuditLog (occurredAt);
+
+-- Sessions: ended per user when SAP sync finds the user locked or expired; swept by age.
+CREATE INDEX IF NOT EXISTS ix_appsession_username ON saps4hana_auth_AppSession (username);
+CREATE INDEX IF NOT EXISTS ix_appsession_expires ON saps4hana_auth_AppSession (expiresAt);

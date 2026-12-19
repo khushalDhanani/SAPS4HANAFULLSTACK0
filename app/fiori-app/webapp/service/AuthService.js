@@ -126,6 +126,8 @@ sap.ui.define([
             this._sLastSyncedAuthHeader = null;
             this._oModel = new JSONModel({
                 isAuthenticated: false,
+                // Signed in, but the server restarted since: SAP calls need the SAP password again (reauthenticate).
+                sapPasswordRequired: false,
                 user: null,
                 rememberMe: true,
                 savedUsername: "",
@@ -251,6 +253,7 @@ sap.ui.define([
                         scopes: oResult.scopes || []
                     };
                     that._oModel.setProperty("/isAuthenticated", true);
+                    that._oModel.setProperty("/sapPasswordRequired", oResult.sapPasswordRequired === true);
                     that._setUser(oUserSession);
                     if (bSyncRestored) {
                         _storage.save(oUserSession, Boolean(that._oModel.getProperty("/rememberMe")));
@@ -334,6 +337,7 @@ sap.ui.define([
                         scopes: oServerUser.scopes || []
                     };
                     _storage.save(oUserSession, bRememberMe);
+                    that._oModel.setProperty("/sapPasswordRequired", false);
                     that._oModel.setProperty("/isAuthenticated", true);
                     that._setUser(oUserSession);
                     that._oModel.setProperty("/rememberMe", Boolean(bRememberMe));
@@ -348,12 +352,28 @@ sap.ui.define([
             });
         },
 
+        /**
+         * Gives the signed-in session its SAP password again after a server restart (CAP action reauthenticate).
+         *
+         * @param {string} sPassword
+         * @returns {Promise<{authenticated: boolean, message: string}>}
+         */
+        reauthenticate: function (sPassword) {
+            var that = this;
+            return ODataClient.post("/odata/v4/auth/reauthenticate", { password: sPassword }).then(function (oData) {
+                var oResult = (oData && (oData.value !== undefined ? oData.value : oData)) || {};
+                if (oResult.authenticated === true) that._oModel.setProperty("/sapPasswordRequired", false);
+                return { authenticated: oResult.authenticated === true, message: oResult.message || "" };
+            });
+        },
+
         logout: function () {
             if (ODataClient && typeof ODataClient.post === "function") {
                 Promise.resolve(ODataClient.post("/odata/v4/auth/logout", {})).catch(function () {});
             }
             var sSaved = _storage.clear();
             this._oModel.setProperty("/isAuthenticated", false);
+            this._oModel.setProperty("/sapPasswordRequired", false);
             this._setUser(null);
             this._oModel.setProperty("/savedUsername", sSaved);
             this._sLastSyncedAuthHeader = null;
