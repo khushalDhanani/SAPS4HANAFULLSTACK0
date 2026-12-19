@@ -91,8 +91,36 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
     for (const fn of listeners.served || []) await fn();
     cds.db = origDb;
 
-    // shutdown handler
-    for (const fn of listeners.shutdown || []) fn();
+    // shutdown handler: ends the in-memory sessions (SD-07: the store used to be destructured to undefined)
+    const store = require('../../srv/auth/sapSessionStore');
+    const s = store.createSession({ username: 'jsmith', password: 'made-up-pw' });
+    const clearAll = jest.spyOn(store, 'clearAll');
+    for (const fn of listeners.shutdown || []) await fn();
+    expect(clearAll).toHaveBeenCalledTimes(1);
+    expect(store._sweepTimer).toBeNull();
+    expect(store.getSession(s.sessionId)).toBeNull();
+  });
+
+  test('shutdown does not wait more than 10 s for sessions that do not end', async () => {
+    jest.resetModules();
+    process.env.NODE_ENV = 'test';
+    const cds = require('@sap/cds');
+    const listeners = {};
+    jest.spyOn(cds, 'on').mockImplementation((event, fn) => {
+      (listeners[event] = listeners[event] || []).push(fn);
+      return cds;
+    });
+    require('../../server');
+    const store = require('../../srv/auth/sapSessionStore');
+    jest.spyOn(store, 'clearAll').mockReturnValue(new Promise(() => {}));
+    jest.useFakeTimers();
+    try {
+      const done = Promise.all((listeners.shutdown || []).map((fn) => fn()));
+      await jest.advanceTimersByTimeAsync(10000);
+      await expect(done).resolves.toBeDefined();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('served: sessions are saved in the database on the self-hosted stack only', async () => {

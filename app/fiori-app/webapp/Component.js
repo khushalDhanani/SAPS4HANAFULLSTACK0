@@ -65,6 +65,8 @@ sap.ui.define([
             // After a server restart the session stays, but the SAP password must be given again (SapPasswordPrompt).
             SapPasswordPrompt.init(this);
             ODataClient.setPasswordRequiredHandler(SapPasswordPrompt.ask.bind(SapPasswordPrompt));
+            // The server forgot the session (expired, ended in SAP): sign out here too and go to login (SD-05).
+            ODataClient.setSessionEndedHandler(this._onSessionEnded.bind(this));
             pAuthKnown.then(function (bAuthenticated) {
                 if (bAuthenticated && AuthService.getModel().getProperty("/sapPasswordRequired") === true) {
                     SapPasswordPrompt.ask();
@@ -135,6 +137,27 @@ sap.ui.define([
                 that._redirectToLoginIfNeeded(bAuth, oRouter);
                 oRouter.initialize();
             });
+        },
+
+        /**
+         * A request was answered 401 while this tab was signed in: the session ended on the server. Signs out here,
+         * tells the user, and opens login; after signing in the user returns to the current page. Runs once per ended
+         * session (afterwards the tab is signed out).
+         */
+        _onSessionEnded: function () {
+            if (!AuthService.isAuthenticated()) return;
+            var sHash = (typeof window !== "undefined" && window.location) ? window.location.hash : "";
+            AuthService.rememberReturnHash(sHash);
+            AuthService.endSession();
+            var sMsg = "Your session ended. Please sign in again.";
+            var oI18n = this.getModel("i18n");
+            var oBundle = oI18n && oI18n.getResourceBundle();
+            if (oBundle && typeof oBundle.getText === "function") {
+                sMsg = oBundle.getText("sessionEndedMsg") || sMsg;
+            }
+            MessageToast.show(sMsg);
+            var oRouter = this.getRouter();
+            if (oRouter && typeof oRouter.navTo === "function") oRouter.navTo("login", {}, true);
         },
 
         /** The page a user who may not open a route is sent to; it is never refused, so there is no redirect loop. */

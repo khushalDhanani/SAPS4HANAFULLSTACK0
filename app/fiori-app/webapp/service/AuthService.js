@@ -11,6 +11,8 @@ sap.ui.define([
     "use strict";
 
     var STORAGE_KEY = "saps4hana_fiori_auth_session", REMEMBER_KEY = "saps4hana_fiori_remember_user";
+    // The page a user was on when the session ended; login returns there (sessionStorage, this tab only).
+    var RETURN_HASH_KEY = "saps4hana_fiori_return_hash";
 
     function _resolveStorage() {
         if (AuthStorage && typeof AuthStorage.loadSession === "function") return AuthStorage;
@@ -371,6 +373,13 @@ sap.ui.define([
             if (ODataClient && typeof ODataClient.post === "function") {
                 Promise.resolve(ODataClient.post("/odata/v4/auth/logout", {})).catch(function () {});
             }
+            this.endSession();
+        },
+
+        /**
+         * Signs out in this browser only: the server already ended the session (it answered 401).
+         */
+        endSession: function () {
             var sSaved = _storage.clear();
             this._oModel.setProperty("/isAuthenticated", false);
             this._oModel.setProperty("/sapPasswordRequired", false);
@@ -378,6 +387,34 @@ sap.ui.define([
             this._oModel.setProperty("/savedUsername", sSaved);
             this._sLastSyncedAuthHeader = null;
             this.syncModelHeaders();
+        },
+
+        /**
+         * Remembers the page to return to after the next sign-in. Only an app hash is kept (no login, no URL).
+         *
+         * @param {string} sHash e.g. "#/mm/purchase-orders" or "mm/purchase-orders"
+         */
+        rememberReturnHash: function (sHash) {
+            var sClean = String(sHash || "").replace(/^#?\/?/, "");
+            var oSession = _getStorage("sessionStorage");
+            if (!oSession) return;
+            try {
+                if (!sClean || sClean === "login" || /[:\s]/.test(sClean.split("?")[0])) oSession.removeItem(RETURN_HASH_KEY);
+                else oSession.setItem(RETURN_HASH_KEY, sClean);
+            } catch (e) { /* storage unavailable: the user lands on the dashboard */ }
+        },
+
+        /**
+         * @returns {string} the remembered page hash (without "#/"), or "" — and forgets it
+         */
+        takeReturnHash: function () {
+            var oSession = _getStorage("sessionStorage");
+            if (!oSession) return "";
+            try {
+                var sHash = oSession.getItem(RETURN_HASH_KEY) || "";
+                oSession.removeItem(RETURN_HASH_KEY);
+                return sHash;
+            } catch (e) { return ""; }
         },
 
         isAuthenticated: function () {

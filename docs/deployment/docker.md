@@ -182,8 +182,8 @@ This stack checks each user's own SAP password at sign-in and keeps it for the s
 (8 hours at most, 1 hour idle; `SESSION_MAX_HOURS` and `SESSION_IDLE_MINUTES` change these) in the server process's
 memory, encrypted with AES-256-GCM. The key is in the same
 process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
-session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). Nothing is written to
-disk and a restart signs everybody out. What limits the exposure: the container runs as the unprivileged `node`
+session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). The password is never
+written to disk; after a restart users stay signed in but enter it again (below). What limits the exposure: the container runs as the unprivileged `node`
 user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
 (`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
 account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
@@ -322,6 +322,17 @@ Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](pos
    ```
 
 The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For future updates, run `sudo /opt/sap/backup.sh` before rebuilding and keep backups until normal use is verified.
+
+### Before you deploy
+
+A deployment restarts the backend (and recreates the proxy). For about a minute the app answers with the
+"Updating, back in a minute" page; afterwards users are still signed in, but the first action that needs SAP asks
+for their SAP password again. Before every deployment to production, manual or by a merge to `main`:
+
+1. Announce it to the users: when, about how long, and that they will be asked for their SAP password once.
+2. Choose a quiet time, outside shift changes and month-end closing.
+3. Make sure no one is in the middle of a posting: an SAP write that is running when the backend stops may get no
+   answer in the app. Check it in SAP before repeating it.
 
 ### Automated CI/CD deployment (`deploy-sapserver`)
 

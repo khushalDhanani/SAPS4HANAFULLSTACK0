@@ -132,7 +132,7 @@ describe('Theme lists stay in sync', () => {
       'saps4hana/fiori/model/models': { createDeviceModel: () => ({}) },
       'saps4hana/fiori/service/AuthService': { init: () => Promise.resolve(true), syncModelHeaders: () => {}, getModel: () => ({ getProperty: () => false }) },
       'saps4hana/fiori/service/ThemeService': { restoreTheme: () => calls.push('restore theme') },
-      'saps4hana/fiori/service/ODataClient': { setPasswordRequiredHandler: () => {} },
+      'saps4hana/fiori/service/ODataClient': { setPasswordRequiredHandler: () => {}, setSessionEndedHandler: () => {} },
       'saps4hana/fiori/service/SapPasswordPrompt': { init: () => {}, ask: () => Promise.resolve(false) }
     };
     let Component;

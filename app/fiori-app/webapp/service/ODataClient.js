@@ -49,6 +49,17 @@ sap.ui.define([
      */
     var ODataClient = {
         _fnPasswordRequired: null,
+        _fnSessionEnded: null,
+
+        /**
+         * Sets the function called when the server answers 401 to a signed-in request: the session ended (for
+         * example, it expired or was ended in SAP). Not called for the login action itself.
+         *
+         * @param {function(): void} fnHandler
+         */
+        setSessionEndedHandler: function (fnHandler) {
+            this._fnSessionEnded = typeof fnHandler === "function" ? fnHandler : null;
+        },
 
         /**
          * Sets the function that asks the user for the SAP password again when the server answers 401 with
@@ -381,6 +392,10 @@ sap.ui.define([
                                     } catch (e) {
                                         // Storage unavailable (private mode): nothing to clear.
                                     }
+                                }
+                                // A wrong password at login also answers 401: that is not an ended session.
+                                if (that._fnSessionEnded && String(sUrl || "").split("?")[0].indexOf("/auth/login") < 0) {
+                                    try { that._fnSessionEnded(); } catch (e) { /* the request still fails with its error */ }
                                 }
                             }
                             return that.parseError(response).then(function (err) {
