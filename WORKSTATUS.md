@@ -17,11 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Session loss on deploy, SD-08 (`loginThrottle` persistence, `2026-12-19 15:45 IST`) — PASS locally:** failed sign-in throttle counters persist in `saps4hana.auth.AppLoginThrottle` (PostgreSQL, self-hosted) and reload on startup (`srv/auth/loginThrottlePersistence.js`, `server.js`). Full Jest 434/434 PASS (including `test/postgres/loginThrottlePersistence.test.js`), lint + secret scan PASS. Not deployed.
+- **Session loss on deploy (Phase 0 + Phase 1 + SD-02 + SD-08 + V4 401, `2026-12-19 16:10 IST`) — PARTIAL (deployed to `sapserver`; live SAP & DB checks PASS; end-user browser restart test pending):** PR #42 merged to `main` (`67e80021`), `sapserver-production` has `required_reviewers` set, and `Auto-Deploy to sapserver` (`50475456102`) succeeded. On `sapserver`, `/health/ready` is `UP`, `saps4hana_auth_appsession` and `saps4hana_auth_apploginthrottle` exist in PostgreSQL, and `/opt/sap/.env` has no `SESSION_*`/`LOGIN_*` overrides (defaults: 8h/1h, 3/20/15m). READ-ONLY SAP (`220`) confirmed `login/fails_to_user_lock = 5`, `login/failed_user_auto_unlock = 0`, `login/fails_to_session_end = 3`, and `AuthAdapter.validateCredentials` `200`. Remaining: end-user browser test across a real `sapserver` restart.
 
-- **Session loss on deploy, V4 401 Object Pages / Value Helps / Suggestions (`2026-12-19 15:45 IST`) — PARTIAL:** `ODataClient.attachBindingUnauthorized` now hooks `ODataContextBinding` (`oView.getElementBinding()`, `PurchaseOrderDetail`), `sap.m.Input` suggestion bindings (`suggestionItems`/`suggestionRows`), and OData V4 value help dialogs (`ValueHelpService`, `MaterialValueHelpDialog`, `InquiryTypeValueHelpDialog`). Full Jest 434/434 PASS, SAP-free E2E 11/11 PASS, UI5 lint + ESLint PASS. Not seen against a real restarted server.
+- **Session loss on deploy, SD-08 (`loginThrottle` persistence, `2026-12-19 15:45 IST`) — PASS (deployed to `sapserver`):** failed sign-in throttle counters persist in `saps4hana.auth.AppLoginThrottle` (PostgreSQL, self-hosted) and reload on startup (`srv/auth/loginThrottlePersistence.js`, `server.js`). Full Jest 434/434 PASS (including `test/postgres/loginThrottlePersistence.test.js`), lint + secret scan PASS.
 
-- **SD-02 deploy policy — PARTIAL:** a push to main deploys only when runtime files change (`tools/docker/deployScope.js`, `deploy-scope` job). Production approval needs Required reviewers on the `sapserver-production` environment (owner, GitHub settings). Uncommitted on `fix/session-loss-phase0`.
+- **Session loss on deploy, V4 401 Object Pages / Value Helps / Suggestions (`2026-12-19 15:45 IST`) — PARTIAL (deployed to `sapserver`; browser restart test pending):** `ODataClient.attachBindingUnauthorized` now hooks `ODataContextBinding` (`oView.getElementBinding()`, `PurchaseOrderDetail`), `sap.m.Input` suggestion bindings (`suggestionItems`/`suggestionRows`), and OData V4 value help dialogs (`ValueHelpService`, `MaterialValueHelpDialog`, `InquiryTypeValueHelpDialog`). Full Jest 434/434 PASS, SAP-free E2E 11/11 PASS, UI5 lint + ESLint PASS. Not seen against a real restarted server.
+
+- **SD-02 deploy policy — PASS:** a push to main deploys only when runtime files change (`tools/docker/deployScope.js`, `deploy-scope` job), and `sapserver-production` has `required_reviewers` (`khushalDhanani`) configured.
 
 - **Session loss on deploy, V4 401 follow-up — PARTIAL:** an OData V4 list answered 401 now opens the SAP password dialog (or ends the session) and is read again; a 401 from SAP itself no longer signs the tab out. Full Jest 432/432, SAP-free E2E 11/11 including the mocked V4 case. Branch `fix/session-loss-phase0`, not pushed.
 
@@ -497,6 +499,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 16:10 IST — Session loss on deploy: live `sapserver` & READ-ONLY SAP verification — PARTIAL (SAP + DB + health PASS; end-user browser restart test pending)
+
+- **REQUEST / SCOPE:** Verify deployed `sapserver` state and run READ-ONLY SAP checks (`login/fails_to_user_lock`, step-up credential check) with owner `"go"`.
+- **CHECKS (READ-ONLY, no code/DB/SAP writes):**
+  - `ALLOW_LIVE_SAP_TOOLS=1 node tools/rfc-preflight.js --allow-live-sap` → `PASS [ok]: Connected to client 220 (Pre-Test)`.
+  - `RFC_READ_TABLE` on `PAHI` (`PARNAME LIKE 'login/%'`, client `220`) → `login/fails_to_user_lock = 5`, `login/failed_user_auto_unlock = 0`, `login/fails_to_session_end = 3` (confirms app default `LOGIN_MAX_FAILURES_PER_USER=3` is below SAP's lock limit; if `LOGIN_MAX_FAILURES_PER_USER_TOTAL` is enabled, set `<= 4`).
+  - `AuthAdapter.validateCredentials` with `tools/start.js` CA env (client `220`) → `{ authenticated: true, statusCode: 200, message: 'Authentication successful.' }`.
+  - `sapserver` (SSH read-only): `saps4hana-backend` (healthy), `saps4hana-proxy`, `saps4hana-postgres` (healthy); `curl -fsS http://127.0.0.1:4004/health/ready` → `{"status":"UP"}`; `psql` `\dt saps4hana_auth_*` → `saps4hana_auth_appsession` and `saps4hana_auth_apploginthrottle` present; `/opt/sap/.env` has no `SESSION_*`/`LOGIN_*` overrides (defaults apply); `saps4hana-backend` logs clean.
+- **NOT VERIFIED:** end-user browser session across a real `sapserver` restart (`_handleReauthenticate` rejects `S4_PASSWORD` by design, so an end-user SAP account in a browser is required).
 
 ### 2026-12-19 15:45 IST — Session loss on deploy, SD-08: persist `loginThrottle` counters in PostgreSQL — PASS locally (not deployed)
 
