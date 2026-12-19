@@ -4,6 +4,21 @@ Repo: `khushalDhanani/SAPS4HANAFULLSTACK0`, branch `main`, commit `29d8b9a` (PR 
 
 Evidence labels as in the 2026-12-09 audit: **V** verified in source or by a run, **I** inferred, **L** needs the live server or GitHub settings.
 
+## Status update (2026-12-19 16:47 IST)
+
+The findings and draft below describe the state at commit `29d8b9a`. Since then, Phase 0 and Phase 1 were merged in PR #42 (`67e80021`) and deployed to `sapserver`. The current implementation and validation state is:
+
+- **SD-01, SD-04:** sessions and the per-session CSRF key persist in PostgreSQL; the two-process HTTP restart test passes with mock SAP. It stores no SAP password.
+- **SD-02:** deployment scope excludes docs-only changes, and the `sapserver-production` environment has a required reviewer.
+- **SD-03, SD-06:** passwords remain memory-only. After restart, Phase 1 asks the user to re-enter the SAP password instead of repeating full sign-in and role derivation. Phase 2 could remove this prompt, but is not approved.
+- **SD-05:** signed-out handling and OData V4 binding handlers are implemented. Real end-user browser behavior after restart remains unverified.
+- **SD-07, SD-08, SD-09, SD-10, SD-11:** shutdown cleanup, persisted login throttles, configurable session limits, pre-deploy notice, and proxy update page are implemented. Current server defaults are 8 h absolute and 1 h idle.
+- The approved `sapserver` backend-only restart on 2026-12-19 recovered to `/health/ready` = `UP`; PostgreSQL and proxy remained running. This verifies service recovery, not a user's browser session.
+- Follow-up regression testing found a local race where concurrent failed-login throttle writes could persist out of order. Writes are now serialized per key, awaited by sign-in/step-up, and flushed at shutdown. Focused and broad login/session tests pass; this follow-up fix is not deployed.
+- Source review found a separate degraded-database risk: startup catches and logs throttle-counter load failures, while write failures are swallowed. Active in-memory limits still apply until restart, but failed counters may not survive restart during a PostgreSQL outage. `/health/ready` checks a different table, so it can still report `UP` if only throttle persistence fails. Behavior change is pending an owner choice because fail-closed protects SAP accounts but can block all logins during a database outage.
+
+**Remaining:** choose fail-open or fail-closed handling for throttle persistence errors; verify a real authenticated browser session, SAP password step-up, and OData V4 list/Object Page/value-help/suggestion behavior after restart. The mobile client is not present in this checkout. SAP's `LOGIN_MAX_FAILURES_PER_USER_TOTAL` behavior is not verified. Phase 2 needs a separate owner decision and host security checks.
+
 ## 1. Verdict
 
 Sign-in sessions exist only in the memory of the backend process, and CI redeploys that process on every push to `main`. Each deploy therefore signs everybody out. Proven with two Node processes: process A creates a session; process B (a "restarted server") gets `null` from `getSession` and `getCredentials`, and a different CSRF token for the same session id.
@@ -40,7 +55,7 @@ Not a cause here: BTP approuter sessions (BTP is frozen, ADR-0005). Not checked:
 
 Rejected: handing sessions over through a shared volume at shutdown (relies on volume semantics not verified; lost on a crash).
 
-## 4. Recommended plan (draft)
+## 4. Original recommended plan (historical draft)
 
 **Phase 0: stop surprise sign-outs (no app security change; days).**
 1. `ci.yml`: deploy only when runtime files change (`srv/`, `app/`, `db/`, `config/`, `server.js`, `Dockerfile`, `docker-compose.yml`, `package*.json`, `docker/`), not for docs, tests or WORKSTATUS. Make production deploy a manual `workflow_dispatch` or require reviewers on `sapserver-production` (L: check Settings, Environments). Batch merges; deploy in an agreed window.
@@ -49,7 +64,7 @@ Rejected: handing sessions over through a shared volume at shutdown (relies on v
 4. Caddy `handle_errors` page for 502/503 ("updating, back in a minute"); validate with the existing `caddy validate` step.
 5. Frontend: one global handler for 401 that sets `isAuthenticated=false`, tells the user the session ended, and returns to the login page keeping the target hash (SD-05). The UI5 V4 model path needs its own design; do not assume a hook exists.
 
-**Phase 1: durable session without the password (O3; medium).** **Implemented 2026-12-19 on branch `fix/session-loss-phase1` (not deployed); see `WORKSTATUS.md`. Owner choices: keep the 2026-12-11 rule, accept one password prompt per deploy, keep 8 h / 1 h as defaults.**
+**Phase 1: durable session without the password (O3; medium).** **Implemented and deployed 2026-12-19 in PR #42; see the status update above and `WORKSTATUS.md`. Owner choices: keep the 2026-12-11 rule, accept one password prompt per deploy, keep 8 h / 1 h as defaults.**
 - Store behind the same narrow interface (`createSession`, `getSession`, `getCredentials`, `destroySession`, `destroySessionsForUser`, `registerRfcCleanup`, sweep). Non-test call sites: 2 for `getSession`, 1 for `getCredentials`, 1 for `createSession`, 2 for `destroySession`, 2 for `registerRfcCleanup`, 2 for `destroySessionsForUser` (via `userRoleSync.js:1516,1577`). `getSession` and `getCredentials` are synchronous today, so the call sites need a read through an async path or a per-request prefetch. Keep the in-memory store for test and development profiles.
 - New table `AppSession` (additive, deployed by `databaseDeploy.js` at start): `sidHash` (SHA-256 of the cookie value, primary key; the raw id is never stored), username, sapClient, roles, roleSource, rolesValidUntil, scope, pmNotificationTypes, sapRoleLookupUnavailable, createdAt, lastAccessAt (written at most once a minute), expiresAt, idleTimeoutMs, a random per-session `csrfKey`. **No password column.**
 - CSRF token = HMAC(`csrfKey`, session id): stable across restarts, still bound to the session (SD-04).
@@ -62,7 +77,9 @@ Rejected: handing sessions over through a shared volume at shutdown (relies on v
 
 **Phase 3: remove the stored password (O4).** Roadmap M5; Basis and IdP decisions.
 
-## 5. Tests and checks before any rollout
+## 5. Original rollout verification checklist
+
+This checklist was written before implementation. The HTTP + PostgreSQL restart test now passes locally, and the server has been restarted once with readiness restored. Real browser verification remains pending (see the status update above).
 
 - Store contract tests run against memory and PostgreSQL; restart simulation (a second store instance reads the first one's rows); expiry, idle, revoke, `destroySessionsForUser`.
 - Security: a database dump and a backup contain no raw session id and no password sentinel; token stable across instances; `reauthenticate` cannot change the user and is throttled; store down gives the step-up code, not a 500.
@@ -70,21 +87,28 @@ Rejected: handing sessions over through a shared volume at shutdown (relies on v
 - Live (needs the owner's written go, READ-ONLY): one real step-up; ask Basis how SAP counts failed logons (S-3, `LOGIN_MAX_FAILURES_PER_USER_TOTAL`).
 - Rollback: the new table is additive and an older image can start on a newer schema (`databaseDeploy.js`, `newerSchema`).
 
-## 6. Decisions needed from the owner
+## 6. Owner decisions and open choice
 
-1. **Password on disk (Decision C).** Keep the 2026-12-11 rule (O3, and O2 later), or reverse it (O1, not recommended)? Lean: keep it.
-2. **Prompt after each deploy.** Accept one password prompt per user per deploy for Phase 1, or fund Phase 2 now? Lean: Phase 1 first, then decide on evidence.
-3. **Deploy policy.** Automatic on every runtime change, scheduled window, or manual approval? Lean: manual or windowed, runtime files only.
-4. **Session limits.** Keep 8 h and 1 h idle, or lengthen for shifts?
-5. **Cookie name.** Optionally move to `__Host-saps4_sid`; it signs everybody out once and the mobile design names `saps4_sid`, so coordinate. Lean: not in this release.
+1. **Password on disk:** resolved. Keep the 2026-12-11 rule; Phase 1 persists no SAP password.
+2. **Prompt after restart:** resolved for Phase 1. Accept one SAP password prompt when a backend restart loses the in-memory password.
+3. **Deploy policy:** resolved. Deploy runtime changes only and require production environment approval; the deployment runbook calls for notice and a quiet window.
+4. **Session limits:** resolved. Keep 8 h absolute and 1 h idle defaults; both support environment overrides.
+5. **Cookie name:** no change in this release; keep `saps4_sid`.
 
-## 7. Not verified
+**Still open:** decide whether zero password prompts across backend deploys justify Phase 2 (O2). Phase 1 remains the active behavior until that choice is made.
 
-Any run on `sapserver`; whether each `main` push actually deployed; GitHub environment protection rules; the server's `.env` (SESSION or secret settings); browser behavior after a restart (SD-05, SD-06 inferred); the UI5 V4 model's 401 path; the mobile client's behavior; Caddy `handle_errors` syntax (no Caddy binary here); Docker secrets and swap behavior on the host; SAP's failed-logon counting.
+## 7. Remaining not verified
 
-## 8. First agent prompt (Phase 0, no open decision needed)
+- End-user browser session and SAP step-up after the approved backend restart; OData V4 list/Object Page/value-help/suggestion behavior against the restarted server.
+- Mobile client behavior; no mobile client exists in this checkout.
+- SAP Basis confirmation of `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, if enabled.
+- Docker secret, persistence, swap, and memory-limit behavior on the host, if Phase 2 is selected.
 
-Paste into a coding agent working in the repo. Phase 1 (durable session) and the `ci.yml` deploy policy wait for decisions 1 to 4 in section 6.
+## 8. Original Phase 0 agent prompt (historical)
+
+This prompt records the initial implementation request. Phase 0 and Phase 1 are already deployed; do not rerun it as an open task.
+
+This prompt is preserved for historical context only. Its scope and decision state were superseded by the implementation and owner decisions recorded above.
 
 ```text
 TASK: Phase 0 of "every deployment signs all users out" — four small, independent fixes. No session-store redesign.

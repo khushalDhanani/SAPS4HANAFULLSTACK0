@@ -93,10 +93,13 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
 
     // shutdown handler: ends the in-memory sessions (SD-07: the store used to be destructured to undefined)
     const store = require('../../srv/auth/sapSessionStore');
+    const loginThrottle = require('../../srv/auth/loginThrottle');
     const s = store.createSession({ username: 'jsmith', password: 'made-up-pw' });
     const clearAll = jest.spyOn(store, 'clearAll');
+    const flushPersistence = jest.spyOn(loginThrottle, 'flushPersistence');
     for (const fn of listeners.shutdown || []) await fn();
     expect(clearAll).toHaveBeenCalledTimes(1);
+    expect(flushPersistence).toHaveBeenCalledTimes(1);
     expect(store._sweepTimer).toBeNull();
     expect(store.getSession(s.sessionId)).toBeNull();
   });

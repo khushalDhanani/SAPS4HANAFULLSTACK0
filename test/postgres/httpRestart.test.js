@@ -105,6 +105,7 @@ test('two-process HTTP restart keeps session, CSRF, step-up, and loginThrottle i
   const baseEnv = {
     ...process.env,
     ...envFor(dbName),
+    ENABLE_DEV_TOKEN_ISSUER: 'false',
     PORT: '0',
     NODE_ENV: 'production',
     CDS_ENV: 'selfhosted',

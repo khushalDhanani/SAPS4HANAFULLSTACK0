@@ -29,15 +29,13 @@ test('failure counters survive a simulated restart and are cleared on success or
   t1.recordFailure('jsmith', '10.0.0.9');
   t1.recordFailure('jsmith', '10.0.0.9');
   t1.recordFailure('jsmith', '10.0.0.9');
-  // Wait for fire-and-forget writes to settle.
-  await new Promise((r) => setTimeout(r, 150));
+  await t1.flushPersistence();
 
   const t2 = new LoginThrottle({ now: () => clock, persistence });
   await t2.loadFromPersistence();
   expect(t2.check('jsmith', '').allowed).toBe(false);
 
-  t2.recordSuccess('jsmith');
-  await new Promise((r) => setTimeout(r, 150));
+  await t2.recordSuccess('jsmith');
 
   const t3 = new LoginThrottle({ now: () => clock, persistence });
   await t3.loadFromPersistence();
