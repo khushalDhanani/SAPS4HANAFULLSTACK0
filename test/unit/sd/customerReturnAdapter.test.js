@@ -165,6 +165,13 @@ describe('Unit: CustomerReturnAdapter', () => {
       expect(params.get('$select')).toBe('TotalNetAmount,ReturnsOrderReason');
     });
 
+    test('returnFilter leaves out excluded reasons ("Other reasons" tab)', () => {
+      const { returnFilter } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnReader');
+      expect(returnFilter({ excludedReasons: ['101', '102'] })).toBe("ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102'");
+      expect(returnFilter({ soldToParty: '17', excludedReasons: ["1'0"] })).toBe("SoldToParty eq '17' and ReturnsOrderReason ne '1''0'");
+      expect(returnFilter({ excludedReasons: [] })).toBe('');
+    });
+
     test('reads the worklist entity and returns mapped rows with the count', async () => {
       mockHttpClient.get.mockResolvedValueOnce({
         data: {

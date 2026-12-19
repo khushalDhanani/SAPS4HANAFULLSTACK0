@@ -133,15 +133,28 @@ async function streamHandler(req, res) {
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
   const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+  // The browser closed the tab or stopped the answer: cancel the provider request instead of generating into nothing.
+  const abort = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) abort.abort(); });
+  const gen = aiClient.chatStream(input.messages, { model: input.model, signal: abort.signal });
   try {
-    const gen = aiClient.chatStream(input.messages, { model: input.model });
     let r;
-    while (!(r = await gen.next()).done) send(typeof r.value === 'string' ? { delta: r.value } : r.value);
-    send({ done: true, model: r.value?.model || aiClient.getDefaultModel(), finishReason: r.value?.finishReason || null });
+    while (!(r = await gen.next()).done) {
+      if (abort.signal.aborted) break;
+      send(typeof r.value === 'string' ? { delta: r.value } : r.value);
+    }
+    if (!abort.signal.aborted) send({ done: true, model: r.value?.model || aiClient.getDefaultModel(), finishReason: r.value?.finishReason || null });
   } catch (err) {
-    const m = mapError(err);
-    logger.error(`chat/stream failed: ${err.status || ''} ${m.message}`);
-    send({ error: m.message, status: m.status });
+    if (!abort.signal.aborted) {
+      const m = mapError(err);
+      logger.error(`chat/stream failed: ${err.status || ''} ${m.message}`);
+      send({ error: m.message, status: m.status });
+    }
+  } finally {
+    if (abort.signal.aborted) {
+      logger.info('chat/stream stopped: the browser disconnected');
+      await gen.return?.().catch(() => {});
+    }
   }
   res.end();
 }

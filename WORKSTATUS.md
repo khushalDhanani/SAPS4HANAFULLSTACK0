@@ -17,6 +17,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Side finding 4: dead `req._queryOptions` reads (`2026-12-19 10:00 IST`) — PASS locally:** removed from `filterUtils`, both SD list handlers and `salesOrderReader`; the raw `$filter` is read by one shared `rawFilterOf`. The returns list's `$search`, silently ignored over HTTP, now works (read from `SELECT.search`). Full Jest 424/424 PASS, SAP-free E2E 10/10 PASS, lint PASS. All audit and side findings handled.
+
+- **Side finding 3: search terms in SAP request logs (`2026-12-19 09:54 IST`) — PASS locally:** the invoice list and the customer-return value helps (customers, materials, reference documents) log their SAP URL with every quoted value blanked (`withoutLiterals`). Full Jest 424/424 PASS, lint PASS. Remaining side finding: dead `req._queryOptions` reads.
+
+- **Side finding 2: duplicate zero-insensitive compare in customer returns (`2026-12-19 09:51 IST`) — PASS locally:** `CustomerReturnWriter.js` uses the shared `_sameNumber` from `customerReturnUtils.js` instead of its own identical `sameKey`. Full Jest 423/423 PASS, lint PASS. Remaining side findings: `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
+
+- **Side finding: returns "Other reasons" tab listed every return (`2026-12-19 09:48 IST`) — PARTIAL:** the tab's `ReturnsOrderReason ne '101' and ne '102'` now reaches SAP. READ-ONLY SAP count 87 = 186 − 68 − 31. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not seen in a browser. Remaining side findings: duplicate zero-insensitive helpers, `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
+
+- **Audit fix 12 (AI stream kept running after the browser disconnected, `2026-12-19 09:42 IST`) — PARTIAL:** `/ai/chat/stream` now aborts the provider request (NVIDIA via `openai`, SAP orchestration) when the browser closes the connection. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not verified against a live provider. All 12 audit findings handled (10 not reproduced).
+
+- **Audit fix 11 (scope row check built a regex per row, `2026-12-18 18:21 IST`) — PASS locally:** glob scope values (`11*`) are compiled once and cached in `capEnforcer`. Full Jest 423/423 PASS, lint PASS. Audit finding 12 (AI stream not stopped on browser disconnect) open.
+
+- **Audit finding 10 (raw-URL `decodeURIComponent` in SD filters, `2026-12-18 18:18 IST`) — NOT REPRODUCED, no code change:** over real HTTP a bare `%` is refused by CAP (400) before the handler, and encoded `%` / `&` search terms reach SAP whole. Regression test `test/integration/sdRawFilter.test.js` added (8/8 PASS). Audit findings 1–10 now handled; 11–12 (nice to have) open.
+
+- **Audit fix 9 (retention purge tied to successful full SAP sync, `2026-12-18 18:16 IST`) — PARTIAL:** one-year retention deletes now run in `purgeExpiredRecords`, called hourly by the sync timer whatever the sync result. Full Jest 422/422 PASS, lint + secret scan PASS. Not deployed. Audit finding 10 open.
+
+- **Audit fix 8 (reconciler job with no verifiers, `2026-12-18 18:09 IST`) — PASS locally:** background `TransactionAttempt` reconciler removed (it could never settle a row: no verifiers, and the owner chose manual reconciliation on 2026-12-18). Unresolved attempts stay with `tools/reconcile-tx-attempts.js` (runbook §6.7). Full Jest 421/421 PASS, lint + secret scan PASS. The 2026-12-18 11:34 blocker "register per-flow verifiers before enabling `TX_RECONCILER_ENABLED`" is closed by this removal. Audit findings 9–10 open.
+
+- **Audit fix 7 (large JSON parsed before sign-in, `2026-12-18 18:07 IST`) — PARTIAL:** `/ai/chat/stream` (4 MB) and `uploadDrawing` (15 MB) now check sign-in before parsing the body; anonymous callers get 401 without a parse. Full Jest 422/422 PASS, SAP-free E2E 10/10 PASS, lint + secret scan PASS. Not deployed. Audit findings 8–10 open.
+
 - **Audit fix 6 (returns net value per currency, `2026-12-18 18:02 IST`) — PARTIAL:** `getReturnMetrics` returns `netValueByCurrency` (one total per currency) instead of one `totalNetValue` that added different currencies; the Customer Returns page shows one tile per currency (user's choice). Full Jest 422/422 PASS, UI5 lint + ESLint PASS, SAP-free E2E 10/10 PASS. Tiles not seen rendered with SAP data. Audit findings 7–10 open.
 
 - **Audit fix 5 (SD list reads pushed to SAP, `2026-12-18 17:56 IST`) — PARTIAL:** invoice and return lists send their filters and page to SAP instead of downloading every document; invoice metrics are 4 SAP counts; return metrics fetch 2 fields only. Full Jest 422/422 suites PASS, SAP-free E2E 10/10 PASS, lint PASS; READ-ONLY live SAP check gives the same figures as before. Not deployed. Audit findings 6–10 open.
@@ -463,6 +483,137 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 10:00 IST — Side finding 4: dead `req._queryOptions` reads removed; returns `$search` fixed — PASS locally
+
+- **EVIDENCE:** `node_modules/@sap/cds/CHANGELOG.md` lists `req._queryOptions` among removed undocumented members ("belonging to the new OData adapter"); `git grep` finds no setter in `node_modules/@sap/cds` or `@cap-js` (only an unrelated local variable in `temporal.js`). Only unit tests set it.
+- **CHANGE:**
+  - `srv/common/filterUtils.js`: new exported `rawFilterOf(req)` (the decoded request URL) replaces the three copied `req._queryOptions?.$filter || decodeURIComponent(req.req.url)` lines (`extractFilterParam`, both SD list handlers); `pagingOf` no longer reads `_queryOptions.$top/$skip`, `countRequested` no longer reads `_queryOptions.$count` (CAP puts them in `SELECT.limit` / `SELECT.count`).
+  - `srv/sd/customer-invoice/handlers/customerInvoice.handler.js`, `srv/sd/customer-return/handlers/customerReturn.handler.js`: use `rawFilterOf`. The returns handler read `$search` only from `req._queryOptions.$search`, so `$search` over HTTP was ignored and returned every row (checked: new HTTP test fails on the old code); it now reads `req.query.SELECT.search`, as the invoice handler does.
+  - `srv/integration/s4hana/sd/sales-inquiry/salesOrderReader.js` (SD sibling with the same dead reads on the CQN `query`): removed; defaults (top 50, skip 0) and the where-to-filter translation unchanged.
+- **BEHAVIOR:** unchanged except returns `$search` now filters. The UI's returns search uses `contains` filters, not `$search`, so screens are unchanged.
+- **FILES:** the 4 `srv/` files above; tests `test/unit/common/filterUtils.test.js`, `test/unit/sd/customerInvoiceHandler.test.js`, `test/unit/sd/sdHandlersBatch5.test.js`, `test/unit/sd/customerReturnHandler.test.js`, `test/unit/sd/customerReturnHandlerEdgeCases.test.js`, `test/unit/sd/customerInvoiceAndReaderEdgeCases.test.js`, `test/integration/sdRawFilter.test.js`; `WORKSTATUS.md`.
+- **REASON:** user request ("Side finding 4").
+- **TEST DECISION:** TEST UPDATED + ADDED — unit tests now drive filters through `req.req.url` and `SELECT.search` / `SELECT.limit` as CAP delivers them; one asserts `_queryOptions` is ignored. HTTP tests added: `$top=20&$skip=40&$count=true` reach SAP and `@odata.count`; returns `$search=Bajaj` returns only the matching row.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 424/424 suites, 5,163 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NEXT:** commit; deploy fixes 5–12 and side findings 1–4; run the browser checks listed for fixes 5, 6 and side finding 1.
+
+### 2026-12-19 09:54 IST — Side finding 3: SAP request URLs with user search text written to the log — PASS locally
+
+- **CASE:** `LOG.info` wrote the full SAP URL. Its `$filter` holds what the user typed into a search (`substringof('<term>', SoldToPartyFullName)` on the invoice list since audit fix 5; customer name `OrganizationBPName1`, material text and reference search in the returns value helps), so customer names reached the container log at info level.
+- **CHANGE:**
+  - `srv/common/filterUtils.js`: new exported `withoutLiterals(url)` replaces every OData string literal with `'…'`, plain (`'O''Neil'`) or URL-encoded (`%27O%27%27Neil%27`, as `URLSearchParams` writes it); the rest of the URL stays.
+  - `srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter.js`: the list GET log line uses it.
+  - `srv/integration/s4hana/sd/customer-return/CustomerReturnValueHelp.js`: the `getCustomers`, `getMaterials`, `getReferenceDocuments` log lines use it.
+- **NOT CHANGED (sibling sweep):** log lines whose URL holds only a document key or fixed values (invoice detail / release / cancel, return reasons, plants, document types, returns reader — its filter holds only codes and the search runs in Node). Other modules that use `substringof` (PM notification/order, sales inquiry, WM packing instruction) do not log the URL with the search (`git grep` of `LOG.info(...${url|endpoint})` vs `substringof`); not touched.
+- **TRADE-OFF:** fixed codes in these logged filters (e.g. `AccountingTransferStatus ne 'C'`) are blanked too.
+- **FILES:** the 3 `srv/` files above; `test/unit/sd/sdSearchLogging.test.js` (new); `WORKSTATUS.md`.
+- **REASON:** user request ("Side finding 3").
+- **TEST DECISION:** TEST ADDED — `withoutLiterals` (plain with `''`, URL-encoded with `%27%27`, no literal, undefined); invoice list search and the 3 value helps: the term reaches the SAP request and no console output holds it. 4 tests fail without the adapter change (checked).
+- **VALIDATION:** `npx jest --maxWorkers=4` → 424/424 suites, 5,161 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NEXT:** side finding 4 — dead `req._queryOptions` reads in the SD handlers and `filterUtils`.
+
+### 2026-12-19 09:51 IST — Side finding 2: duplicate leading-zero compare helper in customer returns — PASS locally (no behavior change)
+
+- **CHANGE:** `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js`: removed the local `sameKey` in the read-back persistence check (old line 237); the reference-document check uses `_sameNumber`, already imported from `customerReturnUtils.js:124` and used at lines 162 and 171. The two functions were character-for-character the same expression.
+- **SCOPE:** only the duplicate in the same module folder named in the finding. Other inline `replace(/^0+/, '')` uses across PM, WM and SD sales inquiry normalize (not compare) or live in other modules; not touched.
+- **FILES:** `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Side finding 2").
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/sd/customerReturnRfcCreator.test.js` (read-back holds the reference `0005000446` for `5000446` → success; empty `VGBEL` → `PartialCustomerReturnError` "reference document 5000446").
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,153 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NEXT:** side finding 3 — the invoice adapter logs the `$filter`, which can hold a customer-name search term.
+
+### 2026-12-19 09:48 IST — Side finding: Customer Returns "Other reasons" tab showed all returns — PARTIAL (unit + HTTP + READ-ONLY SAP verified; tab not seen in a browser)
+
+- **CAUSE:** the UI tab sends `(ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102')` (`app/fiori-app/webapp/modules/sd/customer-return/controller/CustomerReturnTableManager.js:54-60`); the handler read only `eq` filters and `returnFilter` knew only `eq`, so the exclusion was dropped and SAP returned every return (before and after audit fix 5).
+- **CHANGE:**
+  - `srv/sd/customer-return/handlers/customerReturn.handler.js`: new `excludedReasonsOf(req, rawFilter)` reads `ReturnsOrderReason ne '…'` from the request URL (the HTTP path, CAP 10) and `!=` / `<>` from `SELECT.where`; passed as `criteria.excludedReasons`.
+  - `srv/integration/s4hana/sd/customer-return/CustomerReturnReader.js` `returnFilter`: adds `ReturnsOrderReason ne '<reason>'` per excluded reason (quotes escaped by `odataString`).
+- **SAP EVIDENCE (READ-ONLY, 4 GETs `$top=1` on `SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg` via the project adapter, counts only):** all 186, reason 101 = 68, reason 102 = 31, `ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102'` = 87 (= 186 − 68 − 31, the KPI `otherReasonsCount` rule); SAP accepts `ne` on this field.
+- **FILES:** the 2 `srv/` files; `test/unit/sd/customerReturnHandler.test.js`, `test/unit/sd/customerReturnHandlerEdgeCases.test.js`, `test/unit/sd/customerReturnAdapter.test.js`, `test/integration/sdRawFilter.test.js`; `WORKSTATUS.md`.
+- **REASON:** user chose "Fix side findings" after the 12 audit fixes.
+- **TEST DECISION:** TEST ADDED + UPDATED — `returnFilter` with exclusions (incl. quote escaping, empty list); handler reads exclusions from the URL and from the parsed query; HTTP test of the tab's real `$filter`; two criteria assertions gained `excludedReasons: []`.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,153 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS.
+- **NOT VERIFIED:** the tab in a browser against SAP (sign-in needs a real SAP password).
+- **NEXT:** side finding 2 — duplicate zero-insensitive compare helpers (`_sameNumber` in `srv/integration/s4hana/sd/customer-return/customerReturnUtils.js:124`, `sameKey` in `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js:237`).
+
+### 2026-12-19 09:42 IST — Audit fix 12: AI stream kept generating after the browser disconnected — PARTIAL (unit verified; not verified against a live AI provider)
+
+- **CHANGE:**
+  - `srv/ai/service.js` `streamHandler`: an `AbortController` is aborted on `res` `close` when the response has not ended; its `signal` goes to `aiClient.chatStream`. After an abort the loop stops writing, sends no `done` and no error event, logs `chat/stream stopped: the browser disconnected` at info, and calls `gen.return()` so the provider stream is closed.
+  - `srv/common/aiClient.js` `chatStream`: passes `options.signal` to the NVIDIA call (`chat.completions.create(body, { signal })`, `openai` request option `signal`, `node_modules/openai/internal/request-options.d.ts:56`) and to SAP orchestration (`client.stream(request, signal)`, `@sap-ai-sdk/orchestration` `orchestration-client.d.ts:75`).
+- **CASE:** a user closed the tab or navigated away mid-answer; the server kept reading the provider stream (up to `AI_MAX_TOKENS` 4096 tokens, paid) and writing to a closed socket.
+- **FILES:** `srv/ai/service.js`, `srv/common/aiClient.js`, `test/unit/ai/aiServiceEdgeCases.test.js`, `test/unit/ai/aiClient.test.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 12 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED + UPDATED — disconnect after the first chunk → signal aborted, provider generator closed, no later chunk, no `done`, no error event, response ended; a normal finish does not abort; both providers receive the signal. The mock response gained `on`/`writableEnded` like a real `http.ServerResponse`. 4 tests fail without the change (checked).
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,149 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP or AI provider call made.
+- **NOT VERIFIED:** that the provider stops billing / generating after the abort (needs a live provider call; the SDKs' documented `signal` option is relied on).
+- **NEXT:** commit and deploy fixes 5–12; then click through the deployment checks recorded for fixes 5, 6, 7 and 9.
+
+### 2026-12-18 18:21 IST — Audit fix 11: row scope check built a new RegExp per row, value and pattern — PASS locally (performance only; behavior unchanged)
+
+- **CHANGE:** `srv/auth/authorization/capEnforcer.js`: new `_globRegex(pat)` compiles a glob scope value (`*` inside, e.g. `11*`) once and keeps it in a module `Map`; `_rowMatchesAllowed` uses it instead of `new RegExp` per check. Escaping is the same expression as before; the regex has no `g` flag, so reusing it carries no state between rows.
+- **CASE:** `filterCapResultByScope` calls `_rowMatchesAllowed` twice per row, so a 50-row list with one glob scope value built 100 regexes per request (measured: 200 for two requests).
+- **LIMIT (code comment `shortcut:`):** the cache is never emptied; its keys are the scope values administrators assign, so it stays small.
+- **FILES:** `srv/auth/authorization/capEnforcer.js`, `test/unit/auth/authorization/capEnforcerEdgeCases.test.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 11 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED — `capEnforcerEdgeCases.test.js`: 50 rows, two requests, pattern `1.2*` → 25 rows each (the dot stays literal), and `RegExp` is built once (200 times without the change: checked). The existing glob/range/wildcard test still passes.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,147 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NOT VERIFIED:** the speed gain on the server (no benchmark taken).
+- **NEXT:** audit finding 12 (AI stream keeps running after the browser disconnects).
+
+### 2026-12-18 18:18 IST — Audit finding 10: raw-URL `decodeURIComponent` in SD filters — NOT REPRODUCED; no production code change (test added)
+
+- **CLAIM (audit):** `decodeURIComponent(req.req.url)` (`srv/common/filterUtils.js:70`, `srv/sd/customer-invoice/handlers/customerInvoice.handler.js:20`, `srv/sd/customer-return/handlers/customerReturn.handler.js:18`) turns a `%` in the URL into a 500, and a decoded `%26` cuts a value like `A&B`.
+- **EVIDENCE (real HTTP via `cds.test`, SAP adapters mocked):**
+  - CAP 10 never sets `req._queryOptions` (only `req.req.query` is read in `node_modules/@sap/cds/libx`), so over HTTP the raw-URL decode is the path the SD search and the `ne 'C'` tab use — it must stay.
+  - A bare `%` (`'50%'`, `'%zz'`) is refused by CAP's URL parser with 400 ("Parsing URL failed …") before the handler runs: the `decodeURIComponent` throw is unreachable.
+  - Encoded search terms `50%`, `A&B` reach SAP whole (`criteria.anyText`); invoice and returns lists answer 200; the open tab is still detected.
+  - The `&` cut in `extractFilterParam`'s regex is reached only for `eq` fields not already read from `SELECT.where` (step 3 above it); not shown to be reachable for the SD fields.
+- **CHANGE:** none in `srv/`. Added `test/integration/sdRawFilter.test.js` to keep this behavior.
+- **REASON:** user request ("Fix 10 next"); AGENTS.md requires reproducing before fixing.
+- **TEST DECISION:** TEST ADDED — `test/integration/sdRawFilter.test.js` (8 cases).
+- **VALIDATION:** `npx jest test/integration/sdRawFilter.test.js` → 8/8 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. Full suite not rerun (no production code changed). No SAP call made.
+- **FINDING (reported, not fixed):** the `req._queryOptions?.$filter` / `$search` reads in the SD handlers and `filterUtils` are never set by CAP 10; only unit-test mocks set them.
+- **NEXT:** audit findings 11–12 (nice to have), or commit/deploy fixes 5–9.
+
+### 2026-12-18 18:16 IST — Audit fix 9: retention purge ran only after a successful full SAP sync — PARTIAL (unit + PostgreSQL tests verified; not deployed)
+
+- **CHANGE:**
+  - `srv/authorization/userRoleSync.js`: new exported `purgeExpiredRecords({ db, now })` holds the five one-year deletes (finalized `TransactionAttempt` via `purgeOlderThan`, `NotificationAudit` CREATED/FAILED/ROLLED_BACK, `UserLockNotification`, `UserPasswordNotification`, `AuthorizationAuditLog`), each separate and never fatal. Removed from `syncAllSapUsersAndRoles`: the four deletes after a full sync and the `AuthorizationAuditLog` delete inside the sync transaction (`retentionCutoff` removed). Clearing a deleted user's personal data stays in the sync.
+  - `srv/authorization/sapSyncScheduler.js`: new exported `runRetentionIfDue(db, nowMs)` (at most once an hour, first tick after start runs it); the `startJob` timer calls it in `.finally` after every `runSyncCycle`, so a failed sync, backoff, skipped lease or delta sync no longer stops retention.
+- **CASE:** with SAP down, the sync failed or waited in backoff, so the deletes never ran and the five tables grew past the one-year retention (ADR-0002); delta syncs never purged either.
+- **BEHAVIOR NOTES:** a manual `triggerSapSync` no longer purges (the timer does). With the automatic sync off (`SAP_SYNC_ENABLED=false`, interval ≤ 0, or outside production with role source `mapped`) retention does not run — same as before.
+- **FILES:** the 2 `srv/` files; `test/unit/auth/authorization/retentionPurge.test.js` (new), `test/unit/auth/authorization/userRoleSyncFullCycle.test.js`; `docs/decisions/ADR-0002-application-data-classes.md`, `docs/architecture/transformation/ARCHITECTURE_CURRENT_STATE.md`; `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 9 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED + UPDATED — new: PostgreSQL rows in all five tables (old deleted, recent and unresolved kept), one failing delete does not stop the rest, hourly gate, and a timer tick whose sync fails still runs the deletes (this test fails without the `.finally` wiring: checked). Updated: the full-cycle test now asserts the full sync purges nothing and `purgeExpiredRecords` purges the same rows as before.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 422/422 suites, 5,138 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `npm run scan:secrets` → 0 findings; `repoHygiene` → 3/3 PASS. No SAP call made; no schema change.
+- **NOT VERIFIED:** on the server (needs a deploy; the deletes then run within an hour of start).
+- **NEXT:** deploy; then audit finding 10 (raw-URL `decodeURIComponent` in SD filters / `filterUtils`).
+
+### 2026-12-18 18:09 IST — Audit fix 8: background transaction reconciler started with no verifiers — removed — PASS locally (no runtime behavior to verify on a server)
+
+- **CHANGE:** deleted `srv/common/transactionReconciler.js` and `test/unit/common/transactionReconciler.test.js`; removed `startReconcilerJob` / `stopReconcilerJob` from `server.js` (`served` and `shutdown` hooks); removed `TX_RECONCILER_ENABLED` / `TX_RECONCILER_INTERVAL_SEC` and their comment from `.env.example` and `.env.docker.example`; `ARCHITECTURE_MIGRATION_ROADMAP.md` (M2 step 3 marked deferred) and `SELF_HOSTED_DEPLOYMENT_ARCHITECTURE.md` (restart row no longer says the reconciler picks up UNCERTAIN attempts) updated.
+- **CASE:** `server.js` started the job with no verifiers, so with `TX_RECONCILER_ENABLED=true` it scanned `TransactionAttempt` every 5 minutes and skipped every row (`no_verifier`); it could never resolve one. Verifiers keyed by document number would not help either: lost SAP answers are stored with an empty `documentNumber` (`docs/audits/development-readiness-2026-12-18.md`, decision (a): manual reconciliation; automatic discovery deferred).
+- **REACHABILITY EVIDENCE:** `git grep` before removal — the module was used only by `server.js:242,250` and its own test; `tools/reconcile-tx-attempts.js` uses `srv/common/transactionAttempt.js`, not the reconciler.
+- **KEPT:** manual path unchanged (`tools/reconcile-tx-attempts.js`, `transactionAttempt.listUnresolved` / `resolveAttempt`, runbook §6.7). Audit and archive docs left as historical records.
+- **SERVER NOTE:** a server `.env` that still sets `TX_RECONCILER_*` is now ignored; nothing to change there (its value was not read: secrets).
+- **TEST DECISION:** TEST UPDATED (removed with the code it tested) — `EXISTING TEST SUFFICIENT` for the kept manual path: `test/unit/tools/reconcileTxAttempts.test.js`.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 421/421 suites, 5,134 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `npm run scan:secrets` → 0 findings; `repoHygiene` + `reconcileTxAttempts` → 25/25 PASS. No SAP call made.
+- **NEXT:** audit finding 9 (retention purge runs only after a successful SAP sync, `userRoleSync.js:1727-1740`).
+
+### 2026-12-18 18:07 IST — Audit fix 7: 4 MB / 15 MB JSON bodies parsed before the sign-in check — PARTIAL (verified over HTTP in tests; not deployed)
+
+- **CHANGE:** `server.js`: new inline `signedInOnly` middleware (401 unless `req.user` is signed in). `POST /ai/chat/stream` is now `...cds.middlewares.before, signedInOnly, express.json({ limit: '4mb' }), streamHandler` (the parser used to run first); `POST /odata/v4/maintenance-order/uploadDrawing` is now `...cds.middlewares.before, signedInOnly, express.json({ limit: '15mb' })` (it had no auth step before the parser). The CAP OData adapter still runs its own chain and `@requires` on `uploadDrawing` afterwards.
+- **CASE:** an anonymous caller could send repeated 15 MB JSON bodies; each was parsed on the single Node process before CAP refused it.
+- **SIBLING SWEEP:** the only other `express.json` in `server.js` is `/csp-report` (8 KB, must stay unauthenticated: browsers send CSP reports without credentials). `srv/ai/service.cds` `@cds.server.body_parser.limit: '4mb'` is CAP's own OData parser, not changed.
+- **FILES:** `server.js`, `test/integration/aiStreamAuth.test.js`, `docs/architecture/authentication-middleware-ordering.md`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 7 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED — `test/integration/aiStreamAuth.test.js` (real HTTP via `cds.test`): an anonymous malformed-JSON POST to each route answers 401 (it answered 400, i.e. the body was parsed, before the fix: 2 failed without the change); a signed-in 200 KB `uploadDrawing` body is neither 401 nor 413.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 422/422 suites, 5,138 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `npm run scan:secrets` → 0 findings. No SAP call made.
+- **NOTE:** on a development server with HTTP Basic, `cds.middlewares.before` now runs twice for these two routes (here and in the CAP adapter); `basicAuthThrottle` may then count one failed Basic sign-in twice on them. Not applicable in self-hosted production (no Basic).
+- **NOT VERIFIED:** behaviour behind the production TLS proxy on the self-hosted instance.
+- **NEXT:** deploy; then audit finding 8 (transaction reconciler started with no verifiers).
 
 ### 2026-12-18 18:02 IST — Audit fix 6: returns "Total Net Value" added amounts in different currencies — PARTIAL (unit + lint verified; tiles not seen rendered with SAP data)
 

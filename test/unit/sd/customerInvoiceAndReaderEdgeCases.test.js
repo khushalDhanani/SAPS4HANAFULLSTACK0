@@ -166,7 +166,7 @@ describe('salesOrderReader', () => {
     await expect(getSalesOrders(adapterNoCds, { SELECT: { where: [{ xpr: [] }] } })).rejects.toMatchObject({ status: 500 });
 
     // HTTP failure maps via preserveSapError
-    await expect(getSalesOrders(adapterNoCds, { _queryOptions: { $top: '5', $skip: '0', $filter: "SalesOrder eq '5001'" } })).rejects.toThrow(/Sales orders cannot be read/);
+    await expect(getSalesOrders(adapterNoCds, { SELECT: { where: [{ ref: ['SalesOrder'] }, '=', { val: '5001' }] } })).rejects.toThrow(/Sales orders cannot be read/);
   });
 
   test('getSalesOrder handles CDS expand, flat fallback, HTTP fallback, 404, and 502', async () => {

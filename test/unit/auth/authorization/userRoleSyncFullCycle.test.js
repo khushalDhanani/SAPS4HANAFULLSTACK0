@@ -12,7 +12,8 @@ const {
   syncAllSapUsersAndRoles,
   readSapUserDirectoryEntry,
   readEffectiveUserRoles,
-  isSapUserLifecycleBlocked
+  isSapUserLifecycleBlocked,
+  purgeExpiredRecords
 } = require('../../../../srv/authorization/userRoleSync');
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -121,7 +122,7 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     expect((await readSapUserDirectoryEntry(db, 'EXPIRED_1')).directoryStatus).toBe('EXPIRED');
     expect((await readSapUserDirectoryEntry(db, 'BATCH_SYS')).directoryStatus).toBe('NON_DIALOG');
 
-    // Retention fixtures for audit rows and SAP write attempts (1 year, ADR-0002): only a full sync purges
+    // Retention fixtures for audit rows and SAP write attempts (1 year, ADR-0002): no sync purges; purgeExpiredRecords does
     const insertAudit = (id, occurredAt) => db.run(
       `INSERT INTO saps4hana_authorization_AuthorizationAuditLog (id, occurredAt, channel, eventType, principalId) VALUES ('${id}', '${occurredAt}', 'admin', 'role_change', 'X')`
     );
@@ -189,6 +190,8 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     expect(deletedRow).toMatchObject({ fullName: '', email: '', validFrom: '', validTo: '', sapProfiles: '', capabilitiesSummary: '' });
     expect(isSapUserLifecycleBlocked(deletedRow)).toBe(true);
     expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).fullName).toBe('Kishan Shiyal');
+    expect(await retainedIds()).toEqual(['aud-keep', 'aud-old', 'att-keep', 'att-old', 'att-uncertain']); // a full sync purges nothing either
+    await purgeExpiredRecords({ db, now: new Date('2026-12-08T10:10:00Z') });
     expect(await retainedIds()).toEqual(['aud-keep', 'att-keep', 'att-uncertain']);
     expect((await db.run('SELECT requestKey AS "requestKey" FROM saps4hana_pm_NotificationAudit ORDER BY requestKey')).map((r) => r.requestKey))
       .toEqual(['na-keep', 'na-old-uncertain']);

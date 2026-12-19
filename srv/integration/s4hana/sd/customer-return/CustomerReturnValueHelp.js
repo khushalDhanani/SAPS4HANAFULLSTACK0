@@ -1,5 +1,5 @@
 const LOG = require('../../../../common/logger')('customer-return-adapter');
-const { odataString } = require('../../../../common/filterUtils');
+const { odataString, withoutLiterals } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const {
   SERVICE_PATH,
@@ -67,7 +67,7 @@ class CustomerReturnValueHelp {
     const endpoint = `${SERVICE_PATH}/${SOLD_TO_VH_SET}?${queryParams.toString()}`;
 
     try {
-      LOG.info(`Fetching customers: GET ${endpoint}`);
+      LOG.info(`Fetching customers: GET ${withoutLiterals(endpoint)}`);
       const response = await this.client.get(endpoint, cleanOpts);
       const rawResults = response?.data?.d?.results || [];
       return rawResults.map(r => ({
@@ -103,7 +103,7 @@ class CustomerReturnValueHelp {
     const endpoint = `${SERVICE_PATH}/${MATERIAL_VH_SET}?${queryParams.toString()}`;
 
     try {
-      LOG.info(`Fetching materials: GET ${endpoint}`);
+      LOG.info(`Fetching materials: GET ${withoutLiterals(endpoint)}`);
       const response = await this.client.get(endpoint, cleanOpts);
       const rawResults = response?.data?.d?.results || [];
       return rawResults.map(r => ({
@@ -195,7 +195,7 @@ class CustomerReturnValueHelp {
     const endpoint = `${SERVICE_PATH}/${REF_DOC_VH_SET}?${queryParams.toString()}`;
 
     try {
-      LOG.info(`Fetching reference documents: GET ${endpoint}`);
+      LOG.info(`Fetching reference documents: GET ${withoutLiterals(endpoint)}`);
       const response = await this.client.get(endpoint, cleanOpts);
       const rawResults = response?.data?.d?.results || [];
       return rawResults.map(r => ({

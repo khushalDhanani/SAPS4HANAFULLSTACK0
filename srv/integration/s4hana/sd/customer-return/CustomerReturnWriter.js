@@ -234,12 +234,11 @@ class CustomerReturnWriter {
 
     // Persistence check: everything the user entered that the BAPI route is meant to carry must be in SAP
     const missing = [];
-    const sameKey = (a, b) => String(a || '').trim().replace(/^0+/, '') === String(b || '').trim().replace(/^0+/, '');
     if (String(stored.header.AUGRU || '').trim() !== String(payload.ReturnsOrderReason).trim()) missing.push(`order reason (stored "${String(stored.header.AUGRU || '').trim()}")`);
     const item = stored.items[0] || {};
     const wantItem = items[0];
     const wantRef = String(wantItem.ReferenceSDDocument || payload.ReferenceSDDocument || '').trim();
-    if (wantRef && !sameKey(item.VGBEL || stored.header.VGBEL, wantRef)) missing.push(`reference document ${wantRef}`);
+    if (wantRef && !_sameNumber(item.VGBEL || stored.header.VGBEL, wantRef)) missing.push(`reference document ${wantRef}`);
     const wantSloc = String(wantItem.StorageLocation || '').trim().toUpperCase();
     if (wantSloc && String(item.LGORT || '').trim().toUpperCase() !== wantSloc) missing.push(`storage location ${wantSloc}`);
     if (missing.length) throw partial(`SAP created customer return ${created.CustomerReturn}, but did not store: ${missing.join(', ')}`);

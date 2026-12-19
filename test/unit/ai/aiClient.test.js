@@ -69,11 +69,13 @@ describe('aiClient', () => {
     process.env.AI_SAP_MASK_PII = 'true';
     mockStream.mockResolvedValue({ stream: { toContentStream: async function* () { yield 'Hi'; } } });
 
-    const gen = aiClient.chatStream([{ role: 'user', content: 'x' }]);
+    const signal = new AbortController().signal;
+    const gen = aiClient.chatStream([{ role: 'user', content: 'x' }], { signal });
     const out = []; let r;
     while (!(r = await gen.next()).done) out.push(r.value);
 
     expect(out).toEqual(['Hi']);
+    expect(mockStream.mock.calls[0][1]).toBe(signal); // aborting it cancels the SAP request
     const [config, deployment] = mockOrchestrationClient.mock.calls[0];
     expect(config.masking.providers[0]).toMatchObject({ method: 'pseudonymization', entities: expect.arrayContaining(['profile-person']) });
     expect(deployment).toEqual({ resourceGroup: 'rg1' });
@@ -203,12 +205,14 @@ describe('aiClient', () => {
       yield { model: 'm', choices: [{ delta: { content: 'lo' }, finish_reason: 'length' }] };
     }
     mockCreate.mockResolvedValue(fake());
-    const gen = aiClient.chatStream([{ role: 'user', content: 'x' }]);
+    const signal = new AbortController().signal;
+    const gen = aiClient.chatStream([{ role: 'user', content: 'x' }], { signal });
     const out = []; let r;
     while (!(r = await gen.next()).done) out.push(r.value);
     expect(out).toEqual([{ thinking: true }, 'Hel', 'lo']);
     expect(r.value).toEqual({ model: 'm', finishReason: 'length' });
     expect(mockCreate.mock.calls[0][0]).toMatchObject({ stream: true });
+    expect(mockCreate.mock.calls[0][1]).toEqual({ signal }); // aborting it cancels the provider request
   });
 
   test('num() reads numeric env with fallback', () => {

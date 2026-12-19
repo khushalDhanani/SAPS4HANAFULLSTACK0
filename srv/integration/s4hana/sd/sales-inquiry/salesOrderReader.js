@@ -54,7 +54,7 @@ async function getSalesOrders(adapter, query, options = {}) {
   try {
     const dest = options.destination || await adapter._getDestination(options);
     const executeFn = options.executeHttpRequest || adapter.client._execute;
-    const bCount = !!(query?.SELECT?.count || query?._queryOptions?.$count === 'true');
+    const bCount = !!query?.SELECT?.count;
 
     // 1. Pagination: honour limit.rows and limit.offset if specified
     const limitObj = query?.SELECT?.limit;
@@ -66,10 +66,10 @@ async function getSalesOrders(adapter, query, options = {}) {
       if (limitObj.offset !== undefined) skip = limitObj.offset?.val !== undefined ? Number(limitObj.offset.val) : Number(limitObj.offset);
     }
     if (top === undefined || top === null || isNaN(top)) {
-      top = query?._queryOptions?.$top ? parseInt(query._queryOptions.$top, 10) : 50;
+      top = 50;
     }
     if (skip === undefined || skip === null || isNaN(skip)) {
-      skip = query?._queryOptions?.$skip ? parseInt(query._queryOptions.$skip, 10) : 0;
+      skip = 0;
     }
 
     // 2. Ordering: honour query.SELECT.orderBy if specified
@@ -77,8 +77,8 @@ async function getSalesOrders(adapter, query, options = {}) {
 
     // 3. Filtering: honour user's filter and refuse to drop it
     const rawWhere = query?.SELECT?.where || query?.where;
-    const hasFilterRequirement = !!(options.filter || rawWhere || query?._queryOptions?.$filter);
-    let filterStr = options.filter || (query?._queryOptions?.$filter ? query._queryOptions.$filter.trim() : '');
+    const hasFilterRequirement = !!(options.filter || rawWhere);
+    let filterStr = options.filter || '';
     if (!filterStr && rawWhere) {
       filterStr = _cqnWhereToODataFilter(rawWhere);
     }

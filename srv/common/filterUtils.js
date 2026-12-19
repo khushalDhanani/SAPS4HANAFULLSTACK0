@@ -26,7 +26,7 @@ function _normalizeValue(val) {
  *  1. req.data[fieldName]
  *  2. req.params (as object { fieldName: val } or first primitive parameter)
  *  3. req.query.SELECT.where array
- *  4. Raw $filter string in req._queryOptions.$filter or req.req.url
+ *  4. The raw $filter in the request URL (rawFilterOf)
  *
  * @param {import('@sap/cds').Request} req - The CAP request object
  * @param {string} fieldName - The parameter name to extract (e.g., 'Plant', 'Warehouse', 'OrderNo')
@@ -66,8 +66,8 @@ function extractFilterParam(req, fieldName) {
     }
   }
 
-  // 4. Raw OData query option ($filter) or request URL fallback
-  const rawFilter = req._queryOptions?.$filter || (req.req && req.req.url ? decodeURIComponent(req.req.url) : '');
+  // 4. The raw $filter in the request URL
+  const rawFilter = rawFilterOf(req);
   if (rawFilter) {
     const re = new RegExp(`${fieldName}\\s+eq\\s+['"]?([^'"&\\s)]+)['"]?`, 'i');
     const m = rawFilter.match(re);
@@ -137,7 +137,7 @@ function extractIfMatch(req) {
 }
 
 /**
- * The page a CAP request asks for: `top` (rows, or null for all) and `skip`, from SELECT.limit or $top / $skip.
+ * The page a CAP request asks for: `top` (rows, or null for all) and `skip`, from SELECT.limit (CAP's parsed $top / $skip).
  *
  * @param {import('@sap/cds').Request} req
  * @returns {{ top: number|null, skip: number }}
@@ -160,17 +160,10 @@ function pagingOf(req) {
     }
   }
 
-  // Also check raw query options if limit was not in SELECT.limit
-  if (rows === null && req?._queryOptions?.$top) {
-    rows = parseInt(req._queryOptions.$top, 10);
-  }
-  if (!offset && req?._queryOptions?.$skip) {
-    offset = parseInt(req._queryOptions.$skip, 10) || 0;
-  }
   return { top: rows !== null && !isNaN(rows) && rows >= 0 ? rows : null, skip: Math.max(0, offset || 0) };
 }
 
-const countRequested = (req) => Boolean(req?.query?.SELECT?.count || req?._queryOptions?.$count === 'true');
+const countRequested = (req) => Boolean(req?.query?.SELECT?.count);
 
 /**
  * A page that SAP already cut: sets the OData $count to SAP's total when the request asked for it.
@@ -226,6 +219,31 @@ function odataString(val) {
   return `'${String(val).replace(/'/g, "''")}'`;
 }
 
+/**
+ * The request URL, decoded, for reading `$filter` text that CAP's parsed query does not keep as written
+ * (a `contains(...)` term, an `ne` exclusion). CAP 10 sets no `req._queryOptions`; a bare '%' never gets here,
+ * because CAP answers 400 first (test/integration/sdRawFilter.test.js).
+ *
+ * @param {import('@sap/cds').Request} req
+ * @returns {string}
+ */
+function rawFilterOf(req) {
+  return req?.req?.url ? decodeURIComponent(req.req.url) : '';
+}
+
+/**
+ * A request URL for the log with every OData string value blanked ('…'), plain or URL-encoded (%27):
+ * a $filter can hold what the user typed into a search, such as a customer name. The structure stays readable.
+ *
+ * @param {string} url
+ * @returns {string}
+ */
+function withoutLiterals(url) {
+  return String(url ?? '')
+    .replace(/'(?:[^']|'')*'/g, "'…'")
+    .replace(/%27(?:(?!%27).|%27%27)*%27/gi, "'…'");
+}
+
 const { applyWhere, compileWhere } = require('./cqnFilterEvaluator');
 
 module.exports = {
@@ -237,5 +255,7 @@ module.exports = {
   applyPaging,
   applyWhere,
   compileWhere,
-  odataString
+  odataString,
+  rawFilterOf,
+  withoutLiterals
 };
