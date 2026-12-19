@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Side finding 3: search terms in SAP request logs (`2026-12-19 09:54 IST`) — PASS locally:** the invoice list and the customer-return value helps (customers, materials, reference documents) log their SAP URL with every quoted value blanked (`withoutLiterals`). Full Jest 424/424 PASS, lint PASS. Remaining side finding: dead `req._queryOptions` reads.
+
 - **Side finding 2: duplicate zero-insensitive compare in customer returns (`2026-12-19 09:51 IST`) — PASS locally:** `CustomerReturnWriter.js` uses the shared `_sameNumber` from `customerReturnUtils.js` instead of its own identical `sameKey`. Full Jest 423/423 PASS, lint PASS. Remaining side findings: `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
 
 - **Side finding: returns "Other reasons" tab listed every return (`2026-12-19 09:48 IST`) — PARTIAL:** the tab's `ReturnsOrderReason ne '101' and ne '102'` now reaches SAP. READ-ONLY SAP count 87 = 186 − 68 − 31. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not seen in a browser. Remaining side findings: duplicate zero-insensitive helpers, `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
@@ -479,6 +481,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 09:54 IST — Side finding 3: SAP request URLs with user search text written to the log — PASS locally
+
+- **CASE:** `LOG.info` wrote the full SAP URL. Its `$filter` holds what the user typed into a search (`substringof('<term>', SoldToPartyFullName)` on the invoice list since audit fix 5; customer name `OrganizationBPName1`, material text and reference search in the returns value helps), so customer names reached the container log at info level.
+- **CHANGE:**
+  - `srv/common/filterUtils.js`: new exported `withoutLiterals(url)` replaces every OData string literal with `'…'`, plain (`'O''Neil'`) or URL-encoded (`%27O%27%27Neil%27`, as `URLSearchParams` writes it); the rest of the URL stays.
+  - `srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter.js`: the list GET log line uses it.
+  - `srv/integration/s4hana/sd/customer-return/CustomerReturnValueHelp.js`: the `getCustomers`, `getMaterials`, `getReferenceDocuments` log lines use it.
+- **NOT CHANGED (sibling sweep):** log lines whose URL holds only a document key or fixed values (invoice detail / release / cancel, return reasons, plants, document types, returns reader — its filter holds only codes and the search runs in Node). Other modules that use `substringof` (PM notification/order, sales inquiry, WM packing instruction) do not log the URL with the search (`git grep` of `LOG.info(...${url|endpoint})` vs `substringof`); not touched.
+- **TRADE-OFF:** fixed codes in these logged filters (e.g. `AccountingTransferStatus ne 'C'`) are blanked too.
+- **FILES:** the 3 `srv/` files above; `test/unit/sd/sdSearchLogging.test.js` (new); `WORKSTATUS.md`.
+- **REASON:** user request ("Side finding 3").
+- **TEST DECISION:** TEST ADDED — `withoutLiterals` (plain with `''`, URL-encoded with `%27%27`, no literal, undefined); invoice list search and the 3 value helps: the term reaches the SAP request and no console output holds it. 4 tests fail without the adapter change (checked).
+- **VALIDATION:** `npx jest --maxWorkers=4` → 424/424 suites, 5,161 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NEXT:** side finding 4 — dead `req._queryOptions` reads in the SD handlers and `filterUtils`.
 
 ### 2026-12-19 09:51 IST — Side finding 2: duplicate leading-zero compare helper in customer returns — PASS locally (no behavior change)
 

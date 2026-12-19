@@ -1,7 +1,7 @@
 const LOG = require('../../../../common/logger')('customer-invoice-adapter');
 const { S4HttpClient } = require('../../S4HttpClient');
 const { sanitizeTransportOptions } = require('../../S4HttpUtils');
-const { odataString } = require('../../../../common/filterUtils');
+const { odataString, withoutLiterals } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE';
@@ -142,7 +142,7 @@ class CustomerInvoiceAdapter {
 
     const qs = params.length > 0 ? `?${params.join('&')}` : '';
     const url = `${this.servicePath}/${ENTITY_SET}${qs}`;
-    LOG.info(`Fetching customer invoices: GET ${url}`);
+    LOG.info(`Fetching customer invoices: GET ${withoutLiterals(url)}`);
 
     let res;
     try {

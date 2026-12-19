@@ -226,6 +226,19 @@ function odataString(val) {
   return `'${String(val).replace(/'/g, "''")}'`;
 }
 
+/**
+ * A request URL for the log with every OData string value blanked ('…'), plain or URL-encoded (%27):
+ * a $filter can hold what the user typed into a search, such as a customer name. The structure stays readable.
+ *
+ * @param {string} url
+ * @returns {string}
+ */
+function withoutLiterals(url) {
+  return String(url ?? '')
+    .replace(/'(?:[^']|'')*'/g, "'…'")
+    .replace(/%27(?:(?!%27).|%27%27)*%27/gi, "'…'");
+}
+
 const { applyWhere, compileWhere } = require('./cqnFilterEvaluator');
 
 module.exports = {
@@ -237,5 +250,6 @@ module.exports = {
   applyPaging,
   applyWhere,
   compileWhere,
-  odataString
+  odataString,
+  withoutLiterals
 };
