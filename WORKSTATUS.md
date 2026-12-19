@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Side finding 2: duplicate zero-insensitive compare in customer returns (`2026-12-19 09:51 IST`) — PASS locally:** `CustomerReturnWriter.js` uses the shared `_sameNumber` from `customerReturnUtils.js` instead of its own identical `sameKey`. Full Jest 423/423 PASS, lint PASS. Remaining side findings: `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
+
 - **Side finding: returns "Other reasons" tab listed every return (`2026-12-19 09:48 IST`) — PARTIAL:** the tab's `ReturnsOrderReason ne '101' and ne '102'` now reaches SAP. READ-ONLY SAP count 87 = 186 − 68 − 31. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not seen in a browser. Remaining side findings: duplicate zero-insensitive helpers, `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
 
 - **Audit fix 12 (AI stream kept running after the browser disconnected, `2026-12-19 09:42 IST`) — PARTIAL:** `/ai/chat/stream` now aborts the provider request (NVIDIA via `openai`, SAP orchestration) when the browser closes the connection. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not verified against a live provider. All 12 audit findings handled (10 not reproduced).
@@ -477,6 +479,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 09:51 IST — Side finding 2: duplicate leading-zero compare helper in customer returns — PASS locally (no behavior change)
+
+- **CHANGE:** `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js`: removed the local `sameKey` in the read-back persistence check (old line 237); the reference-document check uses `_sameNumber`, already imported from `customerReturnUtils.js:124` and used at lines 162 and 171. The two functions were character-for-character the same expression.
+- **SCOPE:** only the duplicate in the same module folder named in the finding. Other inline `replace(/^0+/, '')` uses across PM, WM and SD sales inquiry normalize (not compare) or live in other modules; not touched.
+- **FILES:** `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Side finding 2").
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/sd/customerReturnRfcCreator.test.js` (read-back holds the reference `0005000446` for `5000446` → success; empty `VGBEL` → `PartialCustomerReturnError` "reference document 5000446").
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,153 passed, 13 skipped; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP call made.
+- **NEXT:** side finding 3 — the invoice adapter logs the `$filter`, which can hold a customer-name search term.
 
 ### 2026-12-19 09:48 IST — Side finding: Customer Returns "Other reasons" tab showed all returns — PARTIAL (unit + HTTP + READ-ONLY SAP verified; tab not seen in a browser)
 
