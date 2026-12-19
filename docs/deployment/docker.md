@@ -193,9 +193,8 @@ Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is eve
 A restart no longer signs users out (2026-12-19, `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md`
 Phase 1). Each session is also saved in PostgreSQL (table `saps4hana_auth_AppSession`) **without** the SAP password and
 without the session id (only its SHA-256). After a restart or deployment the user is still signed in. The first action
-that needs SAP opens a dialog asking for the SAP password again. Pages that load data through an OData V4 model show
-the message "enter your SAP password again ... reload the page" instead, and the dialog opens after a reload. The
-password check counts toward the failed sign-in limits like a sign-in. The release that brings this in signs everybody
+that needs SAP opens a dialog asking for the SAP password again; a list that failed is read again once it is given.
+The password check counts toward the failed sign-in limits like a sign-in. The release that brings this in signs everybody
 out one last time. Logout, the SAP lock and expiry sync, and the idle and absolute limits delete the saved session.
 
 ### Database

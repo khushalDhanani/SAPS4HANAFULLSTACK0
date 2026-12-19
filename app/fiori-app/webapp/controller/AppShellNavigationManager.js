@@ -7,6 +7,7 @@ sap.ui.define([], function () {
         var Device = options.Device;
         var ThemeService = options.ThemeService;
         var AuthService = options.AuthService;
+        var ODataClient = options.ODataClient;
 
         return {
             _attachListErrorStates: function (oView) {
@@ -57,7 +58,17 @@ sap.ui.define([], function () {
                             fnShow(null);
                             return;
                         }
-                        fnShow(oError.message, oError.code || "", oError.status || oError.statusCode || 0);
+                        // In a $batch the error of each request only says the batch failed; the reply is its cause.
+                        var oReply = oError.cause || oError;
+                        var iStatus = oReply.status || oReply.statusCode || oError.status || oError.statusCode || 0;
+                        fnShow(oReply.message || oError.message, oReply.code || oError.code || "", iStatus);
+                        // 401: session ended or SAP password needed after a restart (ODataClient.handleUnauthorized);
+                        // the list is read again once the password is given.
+                        if (iStatus === 401 && ODataClient && typeof ODataClient.handleUnauthorized === "function") {
+                            ODataClient.handleUnauthorized().then(function (bGiven) {
+                                if (bGiven) oBinding.refresh();
+                            });
+                        }
                     });
                     var oMessages = Messaging.getMessageModel().bindList("/");
                     oMessages.attachChange(function () {

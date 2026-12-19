@@ -6,8 +6,8 @@ const vm = require('vm');
 
 /**
  * SD-05 (docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md): when the server answers 401 to a signed-in
- * request, ODataClient reports the ended session (not for the login action, not when SAP only needs the password
- * again), and AuthService signs out in the browser and remembers the page to return to.
+ * request, ODataClient asks getUserInfo() what it means (ended session, SAP password needed, or SAP refused the call;
+ * never for the login action), and AuthService signs out in the browser and remembers the page to return to.
  */
 
 const webapp = path.resolve(__dirname, '../../../app/fiori-app/webapp');
@@ -31,45 +31,92 @@ function loadClient(fetchMock) {
   return exported;
 }
 
-describe('ODataClient: 401 reports an ended session', () => {
+describe('ODataClient: a 401 is checked with the server (handleUnauthorized)', () => {
   const expired = () => response(401, {}, { error: { message: 'Authentication required.' } });
+  const info = (body) => response(200, {}, body);
+  const flush = () => new Promise((r) => setImmediate(r));
 
-  test('a signed-in request answered 401 calls the handler and still fails with the error', async () => {
-    const client = loadClient(jest.fn().mockResolvedValue(expired()));
+  /** fetch answering getUserInfo() with userInfo and every other GET with first. */
+  function client(userInfo, first = expired) {
+    const fetchMock = jest.fn((url, init) => {
+      if (init.method === 'HEAD') return Promise.resolve(response(200, { 'X-CSRF-Token': 't' }));
+      if (String(url).includes('getUserInfo')) return typeof userInfo === 'function' ? userInfo() : Promise.resolve(info(userInfo));
+      return Promise.resolve(first());
+    });
+    const c = loadClient(fetchMock);
+    c.fetchMock = fetchMock;
+    return c;
+  }
+
+  test('not signed in any more: the session ended (the request still fails with its error)', async () => {
+    const c = client({ authenticated: false });
     const onEnded = jest.fn();
-    client.setSessionEndedHandler(onEnded);
-    await expect(client.get('/odata/v4/sales-order/SalesOrders')).rejects.toMatchObject({ status: 401 });
+    c.setSessionEndedHandler(onEnded);
+    await expect(c.get('/odata/v4/sales-order/SalesOrders')).rejects.toMatchObject({ status: 401 });
+    await flush();
     expect(onEnded).toHaveBeenCalledTimes(1);
   });
 
-  test('the login action answered 401 is a wrong password, not an ended session', async () => {
-    const fetchMock = jest.fn((url, init) => Promise.resolve(init.method === 'HEAD' ? response(200, { 'X-CSRF-Token': 't' }) : expired()));
-    const client = loadClient(fetchMock);
+  test('still signed in (SAP itself refused the call): the tab stays signed in', async () => {
+    const c = client({ authenticated: true, sapPasswordRequired: false });
     const onEnded = jest.fn();
-    client.setSessionEndedHandler(onEnded);
-    await expect(client.post('/odata/v4/auth/login', { username: 'x' })).rejects.toMatchObject({ status: 401 });
+    c.setSessionEndedHandler(onEnded);
+    await expect(c.get('/x')).rejects.toMatchObject({ status: 401 });
+    await flush();
     expect(onEnded).not.toHaveBeenCalled();
   });
 
-  test('a 401 asking for the SAP password again is not an ended session', async () => {
-    const client = loadClient(jest.fn().mockResolvedValue(response(401, { 'X-SAP-Password': 'Required' })));
+  test('SAP password needed: handleUnauthorized opens the prompt and reports whether it was given', async () => {
+    const c = client({ authenticated: true, sapPasswordRequired: true });
+    const ask = jest.fn(() => Promise.resolve(true));
     const onEnded = jest.fn();
-    client.setSessionEndedHandler(onEnded);
-    client.setPasswordRequiredHandler(() => Promise.resolve(false));
-    await expect(client.get('/x')).rejects.toMatchObject({ code: 'SAP_PASSWORD_REQUIRED' });
+    c.setPasswordRequiredHandler(ask);
+    c.setSessionEndedHandler(onEnded);
+    await expect(c.handleUnauthorized()).resolves.toBe(true);
+    expect(ask).toHaveBeenCalledTimes(1);
     expect(onEnded).not.toHaveBeenCalled();
   });
 
-  test('a handler that throws does not change the error; other statuses do not call it', async () => {
-    const client = loadClient(jest.fn().mockResolvedValueOnce(expired()).mockResolvedValueOnce(response(403)));
-    client.setSessionEndedHandler(() => { throw new Error('boom'); });
-    await expect(client.get('/x')).rejects.toMatchObject({ status: 401 });
+  test('requests failing together share one check; a failed check does nothing', async () => {
+    const c = client(() => Promise.resolve(response(500)));
     const onEnded = jest.fn();
-    client.setSessionEndedHandler(onEnded);
-    await expect(client.get('/y')).rejects.toMatchObject({ status: 403 });
+    c.setSessionEndedHandler(onEnded);
+    const a = c.handleUnauthorized();
+    expect(c.handleUnauthorized()).toBe(a);
+    await expect(a).resolves.toBe(false);
     expect(onEnded).not.toHaveBeenCalled();
-    client.setSessionEndedHandler('not a function');
-    expect(client._fnSessionEnded).toBeNull();
+    expect(c.fetchMock.mock.calls.filter(([u]) => String(u).includes('getUserInfo'))).toHaveLength(1);
+    expect(c.handleUnauthorized()).not.toBe(a); // a later 401 checks again
+  });
+
+  test('the login action answered 401 is a wrong password: no check', async () => {
+    const c = client({ authenticated: false });
+    const onEnded = jest.fn();
+    c.setSessionEndedHandler(onEnded);
+    await expect(c.post('/odata/v4/auth/login', { username: 'x' })).rejects.toMatchObject({ status: 401 });
+    await flush();
+    expect(onEnded).not.toHaveBeenCalled();
+    expect(c.fetchMock.mock.calls.some(([u]) => String(u).includes('getUserInfo'))).toBe(false);
+  });
+
+  test('a 401 asking for the SAP password again is handled by the prompt, not as an ended session', async () => {
+    const c = loadClient(jest.fn().mockResolvedValue(response(401, { 'X-SAP-Password': 'Required' })));
+    const onEnded = jest.fn();
+    c.setSessionEndedHandler(onEnded);
+    c.setPasswordRequiredHandler(() => Promise.resolve(false));
+    await expect(c.get('/x')).rejects.toMatchObject({ code: 'SAP_PASSWORD_REQUIRED' });
+    expect(onEnded).not.toHaveBeenCalled();
+  });
+
+  test('other statuses do not check; a non-function handler is ignored', async () => {
+    const c = client({ authenticated: false }, () => response(403));
+    const onEnded = jest.fn();
+    c.setSessionEndedHandler(onEnded);
+    await expect(c.get('/y')).rejects.toMatchObject({ status: 403 });
+    await flush();
+    expect(onEnded).not.toHaveBeenCalled();
+    c.setSessionEndedHandler('not a function');
+    expect(c._fnSessionEnded).toBeNull();
   });
 });
 

@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Session loss on deploy, V4 401 follow-up — PARTIAL:** an OData V4 list answered 401 now opens the SAP password dialog (or ends the session) and is read again; a 401 from SAP itself no longer signs the tab out. Full Jest 432/432, SAP-free E2E 11/11 including the mocked V4 case. Branch `fix/session-loss-phase0`, not pushed.
+
 - **Session loss on deploy, Phase 0 (`2026-12-19 14:39 IST`) — PARTIAL:** shutdown hook fixed (SD-07), an ended session signs the tab out and returns to the page after sign-in (SD-05, `ODataClient` requests only), proxy update page for 502/503/504 (SD-11), runbook "Before you deploy" (SD-10). Branch `fix/session-loss-phase0` on top of Phase 1, uncommitted. Full Jest 431/431, unit lines 98.13%, SAP-free E2E 11/11, Caddy validated and checked live without a backend. Not seen in a browser against a real server; OData V4 pages still only show the 401 text.
 
 - **Session loss on deploy, Phase 1 (`2026-12-19 11:10 IST`) — PARTIAL:** sessions are saved in PostgreSQL without the SAP password; after a restart the user stays signed in and enters the SAP password once (`reauthenticate`). Commit `718e3bcf` on `fix/session-loss-phase1`, not pushed or deployed. Full Jest (4 workers) 430/430 exit 0; unit coverage 98.12% lines; SAP-free E2E 11/11; lint, UI5 lint and secret scan clean. `jest --runInBand` exits 1 with every test passing, on the base commit too (pre-existing, not investigated). Not verified: a real SAP step-up check, a real stack restart in a browser, deployment.
@@ -489,6 +491,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 14:54 IST — Session loss on deploy, SD-05 follow-up: OData V4 lists answered 401 — PARTIAL (local tests and mocked browser E2E PASS; not against a real restarted server)
+
+- **REQUEST / SCOPE:** owner: "Commit, then V4 fix". Phase 0 committed as `24659ed0` (that commit also carries the Phase 1 validation entry in this file). This change closes the V4 finding recorded in the Phase 0 entry. Branch `fix/session-loss-phase0`. No SAP call, no push.
+- **CHANGE:**
+  - `service/ODataClient.js`: new `handleUnauthorized()`. On a 401 it asks `getUserInfo()`: SAP password needed → the password prompt; not signed in any more → the session ended (sign out, login, return to the page); still signed in → nothing. Requests failing together share one check. ODataClient's own 401 branch now uses it instead of signing out at once, so a 401 from SAP itself (`SAP_UNAUTHORIZED`, the session still valid) no longer signs the tab out (Phase 0 behavior corrected). The login action is still excluded.
+  - `controller/AppShellNavigationManager.js`: a V4 list's `dataReceived` error with status 401 calls `handleUnauthorized()` and refreshes the list once the password is given. In a `$batch` the request's error only says "HTTP request was not processed because $batch failed"; status and message are read from `error.cause` (found in the browser: the first E2E run failed, the diagnostics showed status only on the cause). The table now shows the server's message instead of the $batch text.
+  - `controller/App.controller.js`: passes `ODataClient` to the manager.
+  - Docs: `docs/deployment/docker.md` (the sentence saying V4 pages only show a message is corrected), `docs/e2e-coverage-matrix.md` (login row names the V4 case).
+- **TEST DECISION:** TEST ADDED: `test/unit/controller/appShellListErrors.test.js` (4: 401 asks and refreshes; no refresh without password; other errors and success do not ask; `$batch` cause), and a V4 scenario in `test/e2e/shell/verifySapPasswordPrompt.e2e.js` (Customer Returns `sd/returns` list answered 401 in the browser → dialog → list read again). TEST UPDATED: `test/unit/frontend/sessionEnded.test.js` ODataClient cases (server check instead of immediate sign-out; still signed in → stays; shared check; failed check).
+- **VALIDATION:** `npx jest` UI suites (frontend, controller, dashboard, admin role lists) → 259/259 PASS; `node test/e2e/runAllE2E.js --sap-free --only=SapPasswordPrompt` → first run FAIL (dialog did not open: the $batch error had no status), after the fix PASS; `npm run lint` → PASS; `npm --prefix app/fiori-app run lint` → "No findings"; `git diff --check` → PASS. `npx jest --maxWorkers=4` → 432/432 suites, 5,251 passed, 13 skipped, exit 0; `npm run test:e2e:sap-free` → 11/11 PASS; `npm run scan:secrets` → 0 findings. **NOT VERIFIED:** a real backend restart with an open V4 page; the session-ended branch of the V4 path in a browser (unit-tested only); V4 object pages and value helps (only list tables of `sap.m.Table` are hooked).
+- **NEXT:** owner reviews; push and PR when wanted; `ci.yml` deploy policy decision; live READ-ONLY SAP step-up check needs a written go.
 
 ### 2026-12-19 14:39 IST — Session loss on deploy, Phase 0: shutdown hook, ended-session handling, proxy update page, runbook step — PARTIAL (local tests and proxy check PASS; not seen in a browser against a real server, not deployed)
 

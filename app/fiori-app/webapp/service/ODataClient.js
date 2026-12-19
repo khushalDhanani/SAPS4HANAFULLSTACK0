@@ -61,6 +61,34 @@ sap.ui.define([
             this._fnSessionEnded = typeof fnHandler === "function" ? fnHandler : null;
         },
 
+        _pUnauthorized: null,
+
+        /**
+         * A request of this tab was answered 401 (ODataClient or an OData V4 binding). Asks the server what it means:
+         * signed in but SAP needs the password again -> the password prompt; not signed in any more -> the session
+         * ended; still signed in -> nothing (SAP itself refused the call). Requests failing together share one check.
+         *
+         * @returns {Promise<boolean>} whether the SAP password was given again (a read may then be repeated)
+         */
+        handleUnauthorized: function () {
+            if (this._pUnauthorized) return this._pUnauthorized;
+            var that = this;
+            this._pUnauthorized = this.get("/odata/v4/auth/getUserInfo()").then(function (oData) {
+                var oInfo = oData && (oData.value !== undefined ? oData.value : oData);
+                if (oInfo && oInfo.authenticated && oInfo.sapPasswordRequired && that._fnPasswordRequired) {
+                    return that._fnPasswordRequired();
+                }
+                if (!(oInfo && oInfo.authenticated) && that._fnSessionEnded) that._fnSessionEnded();
+                return false;
+            }, function () {
+                return false;
+            }).then(function (bGiven) {
+                that._pUnauthorized = null;
+                return bGiven === true;
+            });
+            return this._pUnauthorized;
+        },
+
         /**
          * Sets the function that asks the user for the SAP password again when the server answers 401 with
          * "X-SAP-Password: Required" (the server restarted since sign-in). It returns a Promise of whether the
@@ -395,7 +423,7 @@ sap.ui.define([
                                 }
                                 // A wrong password at login also answers 401: that is not an ended session.
                                 if (that._fnSessionEnded && String(sUrl || "").split("?")[0].indexOf("/auth/login") < 0) {
-                                    try { that._fnSessionEnded(); } catch (e) { /* the request still fails with its error */ }
+                                    that.handleUnauthorized().catch(function () { /* the request still fails with its error */ });
                                 }
                             }
                             return that.parseError(response).then(function (err) {

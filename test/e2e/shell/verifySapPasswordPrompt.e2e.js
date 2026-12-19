@@ -60,10 +60,65 @@ async function verifySapPasswordPrompt(options = {}) {
         await session.close();
     }
 
+    errors.push(...(await verifyV4ListPrompt(baseUrl)));
+
     const status = errors.length ? 'FAIL' : 'PASS';
     console.log(`  [${status}] SAP password prompt after a server restart (mocked)`);
     errors.forEach((error) => console.log(`      - ${error}`));
     return { status, errors, details: [{ step: 'SAP password prompt open/refuse/accept', status, errors }] };
+}
+
+/**
+ * An OData V4 list (Customer Returns) answered 401: the shell asks getUserInfo, which now says the SAP password is
+ * needed; the dialog opens and, once the password is accepted, the list is read again. All mocked in the browser.
+ */
+async function verifyV4ListPrompt(baseUrl) {
+    const errors = [];
+    const session = await openSession({ baseUrl });
+    let listReads = 0;
+    let afterRestart = false;
+    try {
+        const page = session.page;
+        await page.route(/\/odata\/v4\/auth\/getUserInfo\(\)/, async (route) => {
+            const res = await route.fetch();
+            const body = await res.json();
+            await route.fulfill({ response: res, json: { ...body, sapPasswordRequired: afterRestart } });
+        });
+        await page.route(/\/odata\/v4\/customer-return\/(\$batch|CustomerReturns)/, async (route) => {
+            listReads += 1;
+            if (listReads === 1) {
+                afterRestart = true;
+                await route.fulfill({
+                    status: 401,
+                    contentType: 'application/json',
+                    headers: { 'X-SAP-Password': 'Required' },
+                    json: { error: { code: '401', message: 'The server was updated: enter your SAP password again to continue.' } }
+                });
+                return;
+            }
+            await route.continue();
+        });
+        await page.route(/\/odata\/v4\/auth\/reauthenticate$/, (route) => route.fulfill({
+            status: 200, contentType: 'application/json', json: { authenticated: true, message: 'SAP password accepted.' }
+        }));
+
+        await openHash(session, 'sd/returns').catch(() => {});
+        const dialog = page.locator('[id$="sapPasswordDialog"]');
+        await dialog.waitFor({ state: 'visible', timeout: 15000 });
+        const readsBefore = listReads;
+        await page.locator('[id$="sapPasswordInput-inner"]').fill('made-up-right');
+        await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden', timeout: 10000 });
+        await page.waitForTimeout(1500);
+        if (listReads <= readsBefore) errors.push('V4 list: the list was not read again after the password was accepted');
+        if (session.blocked.length) errors.push(`V4 list: write guard blocked request(s): ${session.blocked.map((r) => r.reason).join(', ')}`);
+        session.consoleErrors.filter((e) => e.startsWith('PAGEERROR')).forEach((e) => errors.push(`V4 list: uncaught page error: ${e}`));
+    } catch (err) {
+        errors.push(`V4 list: ${err.name}: ${err.message.split('\n')[0]} (list reads: ${listReads})`);
+    } finally {
+        await session.close();
+    }
+    return errors;
 }
 
 if (require.main === module) {
