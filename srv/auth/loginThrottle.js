@@ -42,11 +42,36 @@ class LoginThrottle {
    * @param {NodeJS.ProcessEnv} [options.env]
    * @param {() => number} [options.now] - clock in ms (tests)
    */
-  constructor({ env = process.env, now = Date.now } = {}) {
+  constructor({ env = process.env, now = Date.now, persistence = null } = {}) {
     this._env = env;
     this._now = now;
+    this._persistence = persistence;
     this._failures = new Map();
     this._pending = new Map();
+  }
+
+  /** Attaches a DB persistence adapter (used on self-hosted server startup). */
+  usePersistence(persistence) {
+    this._persistence = persistence || null;
+  }
+
+  /** Restores non-expired failure counters from persistence after a restart. */
+  async loadFromPersistence() {
+    if (!this._persistence || typeof this._persistence.loadAll !== 'function') return 0;
+    const rows = await this._persistence.loadAll(this._now());
+    let loaded = 0;
+    for (const row of rows) {
+      const key = String(row.throttleKey || '');
+      const count = Number(row.count);
+      const first = Number(row.firstAt);
+      if (!key || !Number.isFinite(count) || count <= 0 || !Number.isFinite(first)) continue;
+      const existing = this._failures.get(key);
+      if (!existing || existing.first < first) {
+        this._failures.set(key, { count, first });
+        loaded++;
+      }
+    }
+    return loaded;
   }
 
   _limits() {
@@ -132,12 +157,17 @@ class LoginThrottle {
   recordFailure(username, ip) {
     const limits = this._limits();
     for (const [kind, key] of this._keys(username, ip, limits.total > 0)) {
-      const entry = this._entry(key, this._windowOf(kind, limits));
+      const windowMs = this._windowOf(kind, limits);
+      let entry = this._entry(key, windowMs);
       if (entry) {
         entry.count++;
       } else {
         if (this._failures.size >= MAX_ENTRIES) this._prune(limits);
-        this._failures.set(key, { count: 1, first: this._now() });
+        entry = { count: 1, first: this._now() };
+        this._failures.set(key, entry);
+      }
+      if (this._persistence && typeof this._persistence.upsert === 'function') {
+        Promise.resolve(this._persistence.upsert(key, entry.count, entry.first, entry.first + windowMs)).catch(() => {});
       }
     }
   }
@@ -148,6 +178,9 @@ class LoginThrottle {
     if (user) {
       this._failures.delete(`u:${user}`);
       this._failures.delete(`t:${user}`);
+      if (this._persistence && typeof this._persistence.remove === 'function') {
+        Promise.resolve(this._persistence.remove([`u:${user}`, `t:${user}`])).catch(() => {});
+      }
     }
   }
 

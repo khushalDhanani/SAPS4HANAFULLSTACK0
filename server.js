@@ -235,6 +235,19 @@ cds.on('serving', (srv) => {
 // .hdbtabledata, see srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
 cds.on('served', async () => {
     if (!cds.db) return;
+    // Self-hosted: sessions are saved without the SAP password, so a restart does not sign users out.
+    if (require('./srv/common/runtimeMode').runtimeMode() === 'selfhosted') {
+        const { createSessionPersistence } = require('./srv/auth/sessionPersistence');
+        require('./srv/auth/sapSessionStore').usePersistence(createSessionPersistence(() => cds.db));
+        const { createLoginThrottlePersistence } = require('./srv/auth/loginThrottlePersistence');
+        const loginThrottle = require('./srv/auth/loginThrottle');
+        loginThrottle.usePersistence(createLoginThrottlePersistence(() => cds.db));
+        try {
+            await loginThrottle.loadFromPersistence();
+        } catch (err) {
+            require('./srv/common/logger')('auth').warn(`Login throttle load failed: ${err.message}`);
+        }
+    }
     try {
         await prepareAuthorizationDatabase(cds.db);
         const sapSyncScheduler = require('./srv/authorization/sapSyncScheduler');
@@ -244,16 +257,26 @@ cds.on('served', async () => {
     }
 });
 
-cds.on('shutdown', () => {
+// CAP awaits this listener (cds serve). Ending the in-memory sessions closes their RFC connections and zeroes the
+// encrypted passwords; sessions saved in the database (self-hosted) stay, so users are still signed in after the restart.
+const SESSION_SHUTDOWN_MS = 10000; // well inside the container's stop_grace_period (40 s, docker-compose.yml)
+cds.on('shutdown', async () => {
     try { require('./srv/authorization/sapSyncScheduler').stopJob(); } catch (_) {}
     try { require('./srv/admin/passwordExpiryNotifier').stopJob(); } catch (_) {}
     try { require('./srv/admin/lockNotifier').stopJob(); } catch (_) {}
     try {
-        const { sapSessionStore } = require('./srv/auth/sapSessionStore');
-        if (sapSessionStore && sapSessionStore._sweepTimer) {
+        // The module exports the store itself (it used to be destructured here, which gave undefined: SD-07).
+        const sapSessionStore = require('./srv/auth/sapSessionStore');
+        if (sapSessionStore._sweepTimer) {
             clearInterval(sapSessionStore._sweepTimer);
             sapSessionStore._sweepTimer = null;
         }
+        let timer;
+        await Promise.race([
+            sapSessionStore.clearAll(),
+            new Promise((resolve) => { timer = setTimeout(resolve, SESSION_SHUTDOWN_MS); })
+        ]);
+        clearTimeout(timer);
     } catch (_) {}
 });
 

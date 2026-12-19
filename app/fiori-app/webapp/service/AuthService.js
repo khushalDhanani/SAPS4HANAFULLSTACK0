@@ -11,6 +11,8 @@ sap.ui.define([
     "use strict";
 
     var STORAGE_KEY = "saps4hana_fiori_auth_session", REMEMBER_KEY = "saps4hana_fiori_remember_user";
+    // The page a user was on when the session ended; login returns there (sessionStorage, this tab only).
+    var RETURN_HASH_KEY = "saps4hana_fiori_return_hash";
 
     function _resolveStorage() {
         if (AuthStorage && typeof AuthStorage.loadSession === "function") return AuthStorage;
@@ -126,6 +128,8 @@ sap.ui.define([
             this._sLastSyncedAuthHeader = null;
             this._oModel = new JSONModel({
                 isAuthenticated: false,
+                // Signed in, but the server restarted since: SAP calls need the SAP password again (reauthenticate).
+                sapPasswordRequired: false,
                 user: null,
                 rememberMe: true,
                 savedUsername: "",
@@ -251,6 +255,7 @@ sap.ui.define([
                         scopes: oResult.scopes || []
                     };
                     that._oModel.setProperty("/isAuthenticated", true);
+                    that._oModel.setProperty("/sapPasswordRequired", oResult.sapPasswordRequired === true);
                     that._setUser(oUserSession);
                     if (bSyncRestored) {
                         _storage.save(oUserSession, Boolean(that._oModel.getProperty("/rememberMe")));
@@ -334,6 +339,7 @@ sap.ui.define([
                         scopes: oServerUser.scopes || []
                     };
                     _storage.save(oUserSession, bRememberMe);
+                    that._oModel.setProperty("/sapPasswordRequired", false);
                     that._oModel.setProperty("/isAuthenticated", true);
                     that._setUser(oUserSession);
                     that._oModel.setProperty("/rememberMe", Boolean(bRememberMe));
@@ -348,16 +354,67 @@ sap.ui.define([
             });
         },
 
+        /**
+         * Gives the signed-in session its SAP password again after a server restart (CAP action reauthenticate).
+         *
+         * @param {string} sPassword
+         * @returns {Promise<{authenticated: boolean, message: string}>}
+         */
+        reauthenticate: function (sPassword) {
+            var that = this;
+            return ODataClient.post("/odata/v4/auth/reauthenticate", { password: sPassword }).then(function (oData) {
+                var oResult = (oData && (oData.value !== undefined ? oData.value : oData)) || {};
+                if (oResult.authenticated === true) that._oModel.setProperty("/sapPasswordRequired", false);
+                return { authenticated: oResult.authenticated === true, message: oResult.message || "" };
+            });
+        },
+
         logout: function () {
             if (ODataClient && typeof ODataClient.post === "function") {
                 Promise.resolve(ODataClient.post("/odata/v4/auth/logout", {})).catch(function () {});
             }
+            this.endSession();
+        },
+
+        /**
+         * Signs out in this browser only: the server already ended the session (it answered 401).
+         */
+        endSession: function () {
             var sSaved = _storage.clear();
             this._oModel.setProperty("/isAuthenticated", false);
+            this._oModel.setProperty("/sapPasswordRequired", false);
             this._setUser(null);
             this._oModel.setProperty("/savedUsername", sSaved);
             this._sLastSyncedAuthHeader = null;
             this.syncModelHeaders();
+        },
+
+        /**
+         * Remembers the page to return to after the next sign-in. Only an app hash is kept (no login, no URL).
+         *
+         * @param {string} sHash e.g. "#/mm/purchase-orders" or "mm/purchase-orders"
+         */
+        rememberReturnHash: function (sHash) {
+            var sClean = String(sHash || "").replace(/^#?\/?/, "");
+            var oSession = _getStorage("sessionStorage");
+            if (!oSession) return;
+            try {
+                if (!sClean || sClean === "login" || /[:\s]/.test(sClean.split("?")[0])) oSession.removeItem(RETURN_HASH_KEY);
+                else oSession.setItem(RETURN_HASH_KEY, sClean);
+            } catch (e) { /* storage unavailable: the user lands on the dashboard */ }
+        },
+
+        /**
+         * @returns {string} the remembered page hash (without "#/"), or "" — and forgets it
+         */
+        takeReturnHash: function () {
+            var oSession = _getStorage("sessionStorage");
+            if (!oSession) return "";
+            try {
+                var sHash = oSession.getItem(RETURN_HASH_KEY) || "";
+                oSession.removeItem(RETURN_HASH_KEY);
+                return sHash;
+            } catch (e) { return ""; }
         },
 
         isAuthenticated: function () {

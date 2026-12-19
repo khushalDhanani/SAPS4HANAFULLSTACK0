@@ -164,8 +164,10 @@ sap.ui.define([
                     // unauthenticated (deep link before login) caches the 401 for its lifetime, so every list on
                     // that service stays empty after login even though the auth header is now set. A reload
                     // re-creates all models with the stored session.
+                    // Back to the page the user was on when the session ended (Component._onSessionEnded), if any.
+                    var sTarget = (typeof AuthService.takeReturnHash === "function" && AuthService.takeReturnHash()) || "dashboard";
                     if (typeof window !== "undefined" && window.location && typeof window.location.reload === "function") {
-                        window.location.hash = "dashboard";
+                        window.location.hash = sTarget;
                         LoginPerformanceDiagnostics.markReloadStart();
                         window.location.reload();
                         return;

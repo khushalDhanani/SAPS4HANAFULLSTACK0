@@ -258,6 +258,24 @@ describe("Login.controller Unit Tests", () => {
         }
     });
 
+    test("onLogin returns to the page the user was on when the session ended (SD-05)", async () => {
+        mockUserInput.getValue.mockReturnValue("khushal");
+        mockPassInput.getValue.mockReturnValue("khushal");
+        mockAuthService.login.mockResolvedValue({ username: "khushal" });
+        mockAuthService.takeReturnHash = jest.fn(() => "mm/purchase-orders");
+        global.window = { location: { hash: "login", reload: jest.fn() } };
+        try {
+            controller.onLogin();
+            await new Promise(process.nextTick);
+            expect(mockAuthService.takeReturnHash).toHaveBeenCalledTimes(1);
+            expect(global.window.location.hash).toBe("mm/purchase-orders");
+            expect(global.window.location.reload).toHaveBeenCalled();
+        } finally {
+            delete global.window;
+            delete mockAuthService.takeReturnHash;
+        }
+    });
+
     test("onLogin should handle authentication failure cleanly", async () => {
         mockUserInput.getValue.mockReturnValue("khushal");
         mockPassInput.getValue.mockReturnValue("wrongpass");

@@ -4,8 +4,9 @@ sap.ui.define([
     "sap/m/SelectDialog",
     "sap/m/StandardListItem",
     "saps4hana/fiori/service/valuehelp/InquiryTypeValueHelpDialog",
-    "saps4hana/fiori/service/valuehelp/MaterialValueHelpDialog"
-], function (Filter, FilterOperator, SelectDialog, StandardListItem, InquiryTypeValueHelpDialog, MaterialValueHelpDialog) {
+    "saps4hana/fiori/service/valuehelp/MaterialValueHelpDialog",
+    "saps4hana/fiori/service/ODataClient"
+], function (Filter, FilterOperator, SelectDialog, StandardListItem, InquiryTypeValueHelpDialog, MaterialValueHelpDialog, ODataClient) {
     "use strict";
 
     var oValueHelpConfig = {
@@ -237,6 +238,9 @@ sap.ui.define([
                 filters: aActiveContextFilters,
                 template: new StandardListItem(oTemplateConfig)
             });
+            if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function" && typeof oSelectDialog.getBinding === "function") {
+                ODataClient.attachBindingUnauthorized(oSelectDialog.getBinding("items"));
+            }
 
             if (oView && oView.addDependent) {
                 oView.addDependent(oSelectDialog);

@@ -179,15 +179,23 @@ Sign-in stays the SAP password login, with no single sign-on, until the corporat
 ### Sign-in passwords in memory
 
 This stack checks each user's own SAP password at sign-in and keeps it for the session
-(8 hours at most, 1 hour idle) in the server process's memory, encrypted with AES-256-GCM. The key is in the same
+(8 hours at most, 1 hour idle; `SESSION_MAX_HOURS` and `SESSION_IDLE_MINUTES` change these) in the server process's
+memory, encrypted with AES-256-GCM. The key is in the same
 process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
-session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). Nothing is written to
-disk and a restart signs everybody out. What limits the exposure: the container runs as the unprivileged `node`
+session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). The password is never
+written to disk; after a restart users stay signed in but enter it again (below). What limits the exposure: the container runs as the unprivileged `node`
 user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
 (`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
 account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
 The sign-in action is refused only on BTP (`NODE_ENV=production` without the `selfhosted` profile, srv/auth-service.js).
 Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is ever written to disk or to a backup.
+
+A restart no longer signs users out (2026-12-19, `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md`
+Phase 1). Each session is also saved in PostgreSQL (table `saps4hana_auth_AppSession`) **without** the SAP password and
+without the session id (only its SHA-256). After a restart or deployment the user is still signed in. The first action
+that needs SAP opens a dialog asking for the SAP password again; a list that failed is read again once it is given.
+The password check counts toward the failed sign-in limits like a sign-in. The release that brings this in signs everybody
+out one last time. Logout, the SAP lock and expiry sync, and the idle and absolute limits delete the saved session.
 
 ### Database
 
@@ -314,6 +322,17 @@ Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](pos
 
 The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For future updates, run `sudo /opt/sap/backup.sh` before rebuilding and keep backups until normal use is verified.
 
+### Before you deploy
+
+A deployment restarts the backend (and recreates the proxy). For about a minute the app answers with the
+"Updating, back in a minute" page; afterwards users are still signed in, but the first action that needs SAP asks
+for their SAP password again. Before every deployment to production, manual or by a merge to `main`:
+
+1. Announce it to the users: when, about how long, and that they will be asked for their SAP password once.
+2. Choose a quiet time, outside shift changes and month-end closing.
+3. Make sure no one is in the middle of a posting: an SAP write that is running when the backend stops may get no
+   answer in the app. Check it in SAP before repeating it.
+
 ### Automated CI/CD deployment (`deploy-sapserver`)
 
-Pushes to `development` and `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). When a push to `main` passes all three gates, the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).
+Pushes to `development` and `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). A deployment restarts the backend, so a push to `main` deploys only when it changes a runtime file: the `deploy-scope` job runs `tools/docker/deployScope.js` (what the Dockerfile copies, what `docker-compose.yml` mounts, and the build inputs). A merge of docs, tests or `WORKSTATUS.md` alone does not deploy; when the changed files cannot be listed, it deploys. Production waits for an approval: set **Required reviewers** on the `sapserver-production` environment in GitHub (Settings > Environments); the workflow file cannot set this. When a push to `main` passes all three gates and changes runtime files, the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).

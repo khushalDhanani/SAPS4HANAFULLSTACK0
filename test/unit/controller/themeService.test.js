@@ -130,8 +130,10 @@ describe('Theme lists stay in sync', () => {
       'sap/ui/core/UIComponent': { prototype: { init: () => calls.push('base init') }, extend: (_name, proto) => proto },
       'sap/m/MessageToast': { show: () => {} },
       'saps4hana/fiori/model/models': { createDeviceModel: () => ({}) },
-      'saps4hana/fiori/service/AuthService': { init: () => Promise.resolve(true), syncModelHeaders: () => {} },
-      'saps4hana/fiori/service/ThemeService': { restoreTheme: () => calls.push('restore theme') }
+      'saps4hana/fiori/service/AuthService': { init: () => Promise.resolve(true), syncModelHeaders: () => {}, getModel: () => ({ getProperty: () => false }) },
+      'saps4hana/fiori/service/ThemeService': { restoreTheme: () => calls.push('restore theme') },
+      'saps4hana/fiori/service/ODataClient': { setPasswordRequiredHandler: () => {}, setSessionEndedHandler: () => {} },
+      'saps4hana/fiori/service/SapPasswordPrompt': { init: () => {}, ask: () => Promise.resolve(false) }
     };
     let Component;
     new Function('sap', read('Component.js'))({

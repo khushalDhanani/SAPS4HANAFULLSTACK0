@@ -7,6 +7,36 @@ const DEFAULT_IDLE_TIMEOUT_MS = 60 * 60 * 1000; // 1 hour
 const SWEEP_INTERVAL_MS = 60 * 1000; // 1 minute
 const SAP_USERNAME_MAX_LEN = 12;
 const SAP_USERNAME_RE = /^[A-Za-z0-9_./-]+$/;
+const TOUCH_INTERVAL_MS = 60 * 1000; // a saved session's last access is written at most this often
+
+let _log = null;
+function _warn(message) {
+  _log = _log || require('../common/logger')('auth');
+  _log.warn(message);
+}
+
+function _positive(value) {
+  const n = Number(String(value === undefined || value === null ? '' : value).trim());
+  return value !== undefined && value !== null && String(value).trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * The absolute and idle session limits: SESSION_MAX_HOURS (default 8) and SESSION_IDLE_MINUTES (default 60).
+ * A value that is not a positive number is ignored with a warning.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {{ ttlMs: number, idleTimeoutMs: number }}
+ */
+function sessionLimits(env = process.env) {
+  const hours = _positive(env.SESSION_MAX_HOURS);
+  const minutes = _positive(env.SESSION_IDLE_MINUTES);
+  if (env.SESSION_MAX_HOURS && !hours) _warn('SESSION_MAX_HOURS is not a positive number; using 8 hours.');
+  if (env.SESSION_IDLE_MINUTES && !minutes) _warn('SESSION_IDLE_MINUTES is not a positive number; using 60 minutes.');
+  return {
+    ttlMs: hours ? Math.round(hours * 60 * 60 * 1000) : DEFAULT_MAX_TTL_MS,
+    idleTimeoutMs: minutes ? Math.round(minutes * 60 * 1000) : DEFAULT_IDLE_TIMEOUT_MS
+  };
+}
 
 // Per-process fallback key when LOCAL_AUTH_SECRET is not set (never persisted, never logged)
 const EPHEMERAL_KEY = crypto.randomBytes(32);
@@ -85,9 +115,41 @@ function normalizeSapUsername(username) {
 
 const _sessionKeys = new WeakMap();
 
+function _isLive(record, now) {
+  return now < record.expiresAt && (now - record.lastAccessAt) < record.idleTimeoutMs;
+}
+
+/** The fields of a session that are saved in the database (never the password). */
+function _savedFields(record) {
+  return {
+    username: record.username,
+    sapClient: record.sapClient,
+    roles: record.roles,
+    roleSource: record.roleSource,
+    rolesValidUntil: record.rolesValidUntil,
+    scope: record.scope,
+    pmNotificationTypes: record.pmNotificationTypes,
+    sapRoleLookupUnavailable: record.sapRoleLookupUnavailable,
+    csrfKey: record.csrfKey,
+    createdAt: record.createdAt,
+    lastAccessAt: record.lastAccessAt,
+    expiresAt: record.expiresAt,
+    idleTimeoutMs: record.idleTimeoutMs
+  };
+}
+
+/**
+ * In-memory SAP sessions, each holding the user's SAP password encrypted (AES-256-GCM).
+ *
+ * With a persistence (usePersistence, self-hosted stack only, srv/auth/sessionPersistence.js) every session is also
+ * saved in the database without its password. After a restart, restore() loads it back without a password: the user
+ * stays signed in, getCredentials() returns null and needsPassword() is true until setPassword() (the reauthenticate
+ * action) gives the password again. The password is never written to the database (decision 2026-12-11).
+ */
 class SapSessionStore {
   constructor() {
     this._sessions = new Map();
+    this._persistence = null;
     this._sweepTimer = setInterval(() => this.sweepExpired(), SWEEP_INTERVAL_MS);
     if (typeof this._sweepTimer.unref === 'function') {
       this._sweepTimer.unref();
@@ -118,10 +180,11 @@ class SapSessionStore {
     scope = null,
     pmNotificationTypes = null,
     sapRoleLookupUnavailable = false,
-    ttlMs = DEFAULT_MAX_TTL_MS,
-    idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
+    ttlMs,
+    idleTimeoutMs,
     env = process.env
   }) {
+    const limits = sessionLimits(env);
     const sUser = normalizeSapUsername(username);
     const sPass = String(password || '');
     if (!sPass) {
@@ -134,8 +197,8 @@ class SapSessionStore {
     const enc = _encryptPassword(sPass, key);
     const sessionId = crypto.randomBytes(32).toString('hex');
     const now = Date.now();
-    const maxTtl = Math.max(1000, Number(ttlMs) || DEFAULT_MAX_TTL_MS);
-    const idleTtl = Math.max(1000, Number(idleTimeoutMs) || DEFAULT_IDLE_TIMEOUT_MS);
+    const maxTtl = Math.max(1000, Number(ttlMs) || limits.ttlMs);
+    const idleTtl = Math.max(1000, Number(idleTimeoutMs) || limits.idleTimeoutMs);
 
     const record = {
       sessionId,
@@ -156,6 +219,9 @@ class SapSessionStore {
       lastAccessAt: now,
       expiresAt: now + maxTtl,
       idleTimeoutMs: idleTtl,
+      // Key of the session's CSRF token (srv/auth/csrf.js): saved with the session, so the token survives a restart.
+      csrfKey: crypto.randomBytes(32).toString('hex'),
+      savedAccessAt: now,
       rfcCleanups: new Set()
     };
 
@@ -192,6 +258,7 @@ class SapSessionStore {
     }
 
     record.lastAccessAt = now;
+    this._touchSaved(record, now);
     return {
       sessionId: record.sessionId,
       username: record.username,
@@ -226,6 +293,9 @@ class SapSessionStore {
     }
 
     record.lastAccessAt = now;
+    this._touchSaved(record, now);
+    // A session restored after a restart has no password until the user enters it again (needsPassword).
+    if (!record.enc) return null;
     const key = _sessionKeys.get(record);
     if (!key) return null;
     return {
@@ -263,7 +333,11 @@ class SapSessionStore {
   async destroySession(sessionId) {
     if (!sessionId || typeof sessionId !== 'string') return false;
     const record = this._sessions.get(sessionId);
-    if (!record) return false;
+    const saved = this._removeSaved(sessionId);
+    if (!record) {
+      await saved;
+      return false;
+    }
 
     this._sessions.delete(sessionId);
     const key = _sessionKeys.get(record);
@@ -284,6 +358,7 @@ class SapSessionStore {
     if (cleanups.length > 0) {
       await Promise.allSettled(cleanups.map((fn) => Promise.resolve().then(() => fn())));
     }
+    await saved;
     return true;
   }
 
@@ -307,6 +382,14 @@ class SapSessionStore {
     for (const sid of sids) {
       if (await this.destroySession(sid)) destroyed += 1;
     }
+    // Saved sessions not loaded since the last restart are in the database only.
+    if (this._persistence) {
+      try {
+        destroyed = Math.max(destroyed, await this._persistence.removeForUser(clean));
+      } catch (err) {
+        _warn(`Saved sessions of ${clean} could not be ended in the database: ${err.message}`);
+      }
+    }
     return destroyed;
   }
 
@@ -317,16 +400,145 @@ class SapSessionStore {
         this.destroySession(sid).catch(() => {});
       }
     }
+    if (this._persistence) {
+      Promise.resolve().then(() => this._persistence.sweep(now))
+        .catch((err) => _warn(`Ended sessions could not be deleted from the database: ${err.message}`));
+    }
   }
 
+  /**
+   * Saves every new session in the database without its password (srv/auth/sessionPersistence.js), so it survives a
+   * restart. null switches it off.
+   */
+  usePersistence(persistence) {
+    this._persistence = persistence || null;
+  }
+
+  hasPersistence() {
+    return Boolean(this._persistence);
+  }
+
+  /**
+   * Saves a session created by createSession. A failure is logged and the session still works until a restart.
+   *
+   * @param {string} sessionId
+   * @returns {Promise<void>}
+   */
+  async persist(sessionId) {
+    const record = this._sessions.get(sessionId);
+    if (!this._persistence || !record) return;
+    try {
+      await this._persistence.save(sessionId, _savedFields(record));
+    } catch (err) {
+      _warn(`The session of ${record.username} could not be saved; a restart will sign it out: ${err.message}`);
+    }
+  }
+
+  /**
+   * Loads a saved session into memory, without a password, when it is not there (after a restart).
+   *
+   * @param {string} sessionId
+   * @returns {Promise<boolean>} whether the session is in memory now
+   */
+  async restore(sessionId) {
+    if (!sessionId || typeof sessionId !== 'string') return false;
+    if (this._sessions.has(sessionId)) return true;
+    if (!this._persistence) return false;
+    const saved = await this._persistence.load(sessionId);
+    if (!saved) return false;
+    // Two requests restoring at once: keep the first.
+    if (this._sessions.has(sessionId)) return true;
+    const record = {
+      sessionId,
+      username: normalizeSapUsername(saved.username),
+      sapClient: saved.sapClient,
+      roles: [...saved.roles],
+      roleSource: saved.roleSource,
+      rolesValidUntil: saved.rolesValidUntil,
+      scope: _copyScope(saved.scope),
+      pmNotificationTypes: _copyTypeCheck(saved.pmNotificationTypes),
+      sapRoleLookupUnavailable: saved.sapRoleLookupUnavailable,
+      enc: null,
+      createdAt: saved.createdAt,
+      lastAccessAt: saved.lastAccessAt,
+      expiresAt: saved.expiresAt,
+      idleTimeoutMs: saved.idleTimeoutMs,
+      csrfKey: saved.csrfKey,
+      savedAccessAt: saved.lastAccessAt,
+      rfcCleanups: new Set()
+    };
+    this._sessions.set(sessionId, record);
+    return true;
+  }
+
+  /** Whether the session is active but holds no SAP password (restored after a restart). */
+  needsPassword(sessionId) {
+    const record = sessionId && this._sessions.get(sessionId);
+    return Boolean(record && !record.enc && _isLive(record, Date.now()));
+  }
+
+  /**
+   * Gives an active session its SAP password again (reauthenticate), after SAP has accepted it.
+   *
+   * @returns {boolean} whether the session exists
+   */
+  setPassword(sessionId, password, env = process.env) {
+    const record = sessionId && this._sessions.get(sessionId);
+    const sPass = String(password || '');
+    if (!record || !sPass || !_isLive(record, Date.now())) return false;
+    const key = _deriveKey(env);
+    const old = record.enc;
+    const oldKey = _sessionKeys.get(record);
+    record.enc = _encryptPassword(sPass, key);
+    _sessionKeys.set(record, key);
+    // EPHEMERAL_KEY is shared by every session: never zeroed (as in destroySession).
+    if (oldKey && oldKey !== key && oldKey !== EPHEMERAL_KEY) _zeroBuffer(oldKey);
+    if (old) {
+      _zeroBuffer(old.iv);
+      _zeroBuffer(old.tag);
+      _zeroBuffer(old.data);
+    }
+    return true;
+  }
+
+  /** The key of the session's CSRF token, or null when the session is not in memory. */
+  csrfKey(sessionId) {
+    const record = sessionId && this._sessions.get(sessionId);
+    return record ? record.csrfKey : null;
+  }
+
+  _touchSaved(record, now) {
+    if (!this._persistence || now - record.savedAccessAt < TOUCH_INTERVAL_MS) return;
+    record.savedAccessAt = now;
+    Promise.resolve().then(() => this._persistence.touch(record.sessionId, now))
+      .catch((err) => _warn(`The last access of a session could not be saved: ${err.message}`));
+  }
+
+  _removeSaved(sessionId) {
+    if (!this._persistence) return Promise.resolve();
+    return Promise.resolve().then(() => this._persistence.remove(sessionId))
+      .catch((err) => _warn(`A session could not be deleted from the database: ${err.message}`));
+  }
+
+  /**
+   * Ends every session in memory. Saved sessions stay in the database (this runs at shutdown, and a saved session
+   * must survive the restart that follows).
+   */
   async clearAll() {
-    const ids = Array.from(this._sessions.keys());
-    await Promise.allSettled(ids.map((sid) => this.destroySession(sid)));
+    const persistence = this._persistence;
+    this._persistence = null;
+    try {
+      const ids = Array.from(this._sessions.keys());
+      await Promise.allSettled(ids.map((sid) => this.destroySession(sid)));
+    } finally {
+      this._persistence = persistence;
+    }
   }
 }
 
 const defaultStore = new SapSessionStore();
 defaultStore.SapSessionStore = SapSessionStore;
 defaultStore.normalizeSapUsername = normalizeSapUsername;
+defaultStore.sessionLimits = sessionLimits;
 
 module.exports = defaultStore;

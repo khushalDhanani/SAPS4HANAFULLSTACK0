@@ -13,6 +13,19 @@ function _unauthorized(message = 'Authentication required. Please sign in with y
   return err;
 }
 
+/**
+ * The session is signed in but holds no SAP password: the server restarted since sign-in (srv/auth/sapSessionStore.js
+ * restore). The X-SAP-Password: Required header tells the UI to ask for the password (reauthenticate action) and is set
+ * here because handlers re-raise the error with its text only (srv/common/sapRequestError.js).
+ */
+function _passwordRequired() {
+  const res = cds.context && cds.context.http && cds.context.http.res;
+  if (res && !res.headersSent && typeof res.setHeader === 'function') res.setHeader('X-SAP-Password', 'Required');
+  const err = _unauthorized('The server was updated: enter your SAP password again to continue. If no password dialog opens, reload the page.');
+  err.code = 'SAP_PASSWORD_REQUIRED';
+  return err;
+}
+
 function getCurrentSessionId(options = {}) {
   if (options.sapSessionId) return options.sapSessionId;
   const ctx = cds.context;
@@ -93,6 +106,7 @@ function resolveSapAuth(options = {}) {
   if (sid) {
     const creds = sapSessionStore.getCredentials(sid);
     if (!creds) {
+      if (sapSessionStore.needsPassword(sid)) throw _passwordRequired();
       throw _unauthorized('Your SAP session has expired. Please sign in again.');
     }
     return {

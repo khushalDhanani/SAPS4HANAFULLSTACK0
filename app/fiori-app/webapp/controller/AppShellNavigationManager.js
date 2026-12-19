@@ -7,13 +7,32 @@ sap.ui.define([], function () {
         var Device = options.Device;
         var ThemeService = options.ThemeService;
         var AuthService = options.AuthService;
+        var ODataClient = options.ODataClient;
 
         return {
             _attachListErrorStates: function (oView) {
                 if (!oView || typeof oView.findAggregatedObjects !== "function") {
                     return;
                 }
+                if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function" && typeof oView.getElementBinding === "function") {
+                    var oElBinding = oView.getElementBinding();
+                    if (oElBinding && typeof oElBinding.isA === "function" && oElBinding.isA("sap.ui.model.odata.v4.ODataContextBinding")) {
+                        ODataClient.attachBindingUnauthorized(oElBinding);
+                    }
+                }
                 var that = this;
+                if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function") {
+                    oView.findAggregatedObjects(true, function (oControl) {
+                        return oControl.isA && oControl.isA("sap.m.Input");
+                    }).forEach(function (oInput) {
+                        ["suggestionItems", "suggestionRows"].forEach(function (sAgg) {
+                            var oSuggBinding = typeof oInput.getBinding === "function" ? oInput.getBinding(sAgg) : null;
+                            if (oSuggBinding && typeof oSuggBinding.isA === "function" && oSuggBinding.isA("sap.ui.model.odata.v4.ODataListBinding")) {
+                                ODataClient.attachBindingUnauthorized(oSuggBinding);
+                            }
+                        });
+                    });
+                }
                 oView.findAggregatedObjects(true, function (oControl) {
                     return oControl.isA && oControl.isA("sap.m.Table");
                 }).forEach(function (oTable) {
@@ -57,7 +76,17 @@ sap.ui.define([], function () {
                             fnShow(null);
                             return;
                         }
-                        fnShow(oError.message, oError.code || "", oError.status || oError.statusCode || 0);
+                        // In a $batch the error of each request only says the batch failed; the reply is its cause.
+                        var oReply = oError.cause || oError;
+                        var iStatus = oReply.status || oReply.statusCode || oError.status || oError.statusCode || 0;
+                        fnShow(oReply.message || oError.message, oReply.code || oError.code || "", iStatus);
+                        // 401: session ended or SAP password needed after a restart (ODataClient.handleUnauthorized);
+                        // the list is read again once the password is given.
+                        if (iStatus === 401 && ODataClient && typeof ODataClient.handleUnauthorized === "function") {
+                            ODataClient.handleUnauthorized().then(function (bGiven) {
+                                if (bGiven) oBinding.refresh();
+                            });
+                        }
                     });
                     var oMessages = Messaging.getMessageModel().bindList("/");
                     oMessages.attachChange(function () {
