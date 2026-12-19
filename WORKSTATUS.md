@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Audit fix 12 (AI stream kept running after the browser disconnected, `2026-12-19 09:42 IST`) — PARTIAL:** `/ai/chat/stream` now aborts the provider request (NVIDIA via `openai`, SAP orchestration) when the browser closes the connection. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not verified against a live provider. All 12 audit findings handled (10 not reproduced).
+
 - **Audit fix 11 (scope row check built a regex per row, `2026-12-18 18:21 IST`) — PASS locally:** glob scope values (`11*`) are compiled once and cached in `capEnforcer`. Full Jest 423/423 PASS, lint PASS. Audit finding 12 (AI stream not stopped on browser disconnect) open.
 
 - **Audit finding 10 (raw-URL `decodeURIComponent` in SD filters, `2026-12-18 18:18 IST`) — NOT REPRODUCED, no code change:** over real HTTP a bare `%` is refused by CAP (400) before the handler, and encoded `%` / `&` search terms reach SAP whole. Regression test `test/integration/sdRawFilter.test.js` added (8/8 PASS). Audit findings 1–10 now handled; 11–12 (nice to have) open.
@@ -473,6 +475,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 09:42 IST — Audit fix 12: AI stream kept generating after the browser disconnected — PARTIAL (unit verified; not verified against a live AI provider)
+
+- **CHANGE:**
+  - `srv/ai/service.js` `streamHandler`: an `AbortController` is aborted on `res` `close` when the response has not ended; its `signal` goes to `aiClient.chatStream`. After an abort the loop stops writing, sends no `done` and no error event, logs `chat/stream stopped: the browser disconnected` at info, and calls `gen.return()` so the provider stream is closed.
+  - `srv/common/aiClient.js` `chatStream`: passes `options.signal` to the NVIDIA call (`chat.completions.create(body, { signal })`, `openai` request option `signal`, `node_modules/openai/internal/request-options.d.ts:56`) and to SAP orchestration (`client.stream(request, signal)`, `@sap-ai-sdk/orchestration` `orchestration-client.d.ts:75`).
+- **CASE:** a user closed the tab or navigated away mid-answer; the server kept reading the provider stream (up to `AI_MAX_TOKENS` 4096 tokens, paid) and writing to a closed socket.
+- **FILES:** `srv/ai/service.js`, `srv/common/aiClient.js`, `test/unit/ai/aiServiceEdgeCases.test.js`, `test/unit/ai/aiClient.test.js`, `WORKSTATUS.md`.
+- **REASON:** user request ("Fix 12 next") after the ponytail repo audit.
+- **TEST DECISION:** TEST ADDED + UPDATED — disconnect after the first chunk → signal aborted, provider generator closed, no later chunk, no `done`, no error event, response ended; a normal finish does not abort; both providers receive the signal. The mock response gained `on`/`writableEnded` like a real `http.ServerResponse`. 4 tests fail without the change (checked).
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,149 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS. No SAP or AI provider call made.
+- **NOT VERIFIED:** that the provider stops billing / generating after the abort (needs a live provider call; the SDKs' documented `signal` option is relied on).
+- **NEXT:** commit and deploy fixes 5–12; then click through the deployment checks recorded for fixes 5, 6, 7 and 9.
 
 ### 2026-12-18 18:21 IST — Audit fix 11: row scope check built a new RegExp per row, value and pattern — PASS locally (performance only; behavior unchanged)
 
