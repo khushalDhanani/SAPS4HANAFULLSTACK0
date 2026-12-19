@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Session loss on deploy (Phase 0 + Phase 1 + SD-02 + SD-08 + V4 401, `2026-12-19 16:10 IST`) — PARTIAL (deployed to `sapserver`; live SAP & DB checks PASS; end-user browser restart test pending):** PR #42 merged to `main` (`67e80021`), `sapserver-production` has `required_reviewers` set, and `Auto-Deploy to sapserver` (`50475456102`) succeeded. On `sapserver`, `/health/ready` is `UP`, `saps4hana_auth_appsession` and `saps4hana_auth_apploginthrottle` exist in PostgreSQL, and `/opt/sap/.env` has no `SESSION_*`/`LOGIN_*` overrides (defaults: 8h/1h, 3/20/15m). READ-ONLY SAP (`220`) confirmed `login/fails_to_user_lock = 5`, `login/failed_user_auto_unlock = 0`, `login/fails_to_session_end = 3`, and `AuthAdapter.validateCredentials` `200`. Remaining: end-user browser test across a real `sapserver` restart.
+- **Session loss on deploy (Phase 0 + Phase 1 + SD-02 + SD-08 + V4 401, `2026-12-19 16:40 IST`) — PARTIAL (deployed to `sapserver`; local two-process HTTP + PostgreSQL restart test PASS; end-user browser restart test pending):** PR #42 merged to `main` (`67e80021`), `sapserver-production` has `required_reviewers` set, and `Auto-Deploy to sapserver` (`50475456102`) succeeded. On `sapserver`, `/health/ready` is `UP`, `saps4hana_auth_appsession` and `saps4hana_auth_apploginthrottle` exist in PostgreSQL, and `/opt/sap/.env` has no `SESSION_*`/`LOGIN_*` overrides (defaults: 8h/1h, 3/20/15m). READ-ONLY SAP (`220`) confirmed `login/fails_to_user_lock = 5`, `login/failed_user_auto_unlock = 0`, `login/fails_to_session_end = 3`, and `AuthAdapter.validateCredentials` `200`. Remaining: end-user browser test across a real `sapserver` restart.
 
 - **Session loss on deploy, SD-08 (`loginThrottle` persistence, `2026-12-19 15:45 IST`) — PASS (deployed to `sapserver`):** failed sign-in throttle counters persist in `saps4hana.auth.AppLoginThrottle` (PostgreSQL, self-hosted) and reload on startup (`srv/auth/loginThrottlePersistence.js`, `server.js`). Full Jest 434/434 PASS (including `test/postgres/loginThrottlePersistence.test.js`), lint + secret scan PASS.
 
@@ -376,7 +376,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Session loss Phase 1 (`2026-12-19 11:10 IST`):** (1) owner's written go for one READ-ONLY step-up: sign in on local Docker, `docker compose restart backend`, open an SAP page, enter the password in the dialog; (2) push `fix/session-loss-phase1` and open a PR; (3) before deploying, take a `pg_dump` and announce one last sign-out; (4) Phase 0 items SD-05 (generic 401), SD-07 (shutdown import), SD-10, SD-11 and the `ci.yml` deploy policy are still open; (5) find out why `jest --runInBand` exits 1 with every test passing (pre-existing).
+- **Session loss on deploy (`2026-12-19 16:40 IST`):** run an end-user browser check across an approved real `sapserver` restart; verify session remains authenticated, password step-up works, and OData V4 list/Object Page/value-help/suggestion failures behave correctly. Real restart needs explicit target-specific authorization and a planned user notice. Then decide whether to fund Phase 2 (in-memory password store); Phase 1 is deployed and requires one password prompt after backend restart.
 
 - **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
 - **M2 next (`2026-12-18 11:30 IST`):** Wire flow-specific READ-ONLY SAP verifiers and leader-leased scheduling into `srv/common/transactionReconciler.js`, and switch `IDEMPOTENCY_KEY_MODE=enforce` (`400`) after one warn-only release confirms no client sends requests without `Idempotency-Key`.
@@ -499,6 +499,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 16:40 IST — Fix CSRF setup in HTTP restart test — PASS locally
+
+- **CHANGE:** `test/postgres/httpRestart.test.js` now fetches the session-bound CSRF token after login, using the authenticated session cookie. This tests whether the token survives process restart instead of reusing the pre-login random token.
+- **TEST DECISION:** TEST UPDATED — `test/postgres/httpRestart.test.js`.
+- **VALIDATION:** `ENABLE_DEV_TOKEN_ISSUER=false npx jest test/postgres/httpRestart.test.js --runInBand` → 1/1 suite, 1/1 test PASS; test used throwaway PostgreSQL and mock SAP. `git diff --check` → PASS.
+- **NOT VERIFIED:** Real end-user browser behavior across a `sapserver` restart.
 
 ### 2026-12-19 16:10 IST — Session loss on deploy: live `sapserver` & READ-ONLY SAP verification — PARTIAL (SAP + DB + health PASS; end-user browser restart test pending)
 

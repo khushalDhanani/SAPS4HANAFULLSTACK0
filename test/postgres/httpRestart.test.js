@@ -138,8 +138,14 @@ test('two-process HTTP restart keeps session, CSRF, step-up, and loginThrottle i
     const loginBody = await loginRes.json();
     expect(loginBody.authenticated).toBe(true);
     const sidCookie = extractCookie(loginRes) || preCookie;
-    const sessionCsrf = loginRes.headers.get('x-csrf-token') || csrfToken;
     expect(sidCookie).toContain('saps4_sid=');
+
+    const sessionCsrfRes = await fetch(`${url1}/odata/v4/auth/`, {
+      headers: { 'x-csrf-token': 'fetch', cookie: sidCookie }
+    });
+    const sessionCsrf = sessionCsrfRes.headers.get('x-csrf-token');
+    expect(sessionCsrfRes.status).toBe(200);
+    expect(sessionCsrf).toBeTruthy();
 
     // Record 2 failed logins for LOCKEDUSER before restart.
     for (let i = 0; i < 2; i++) {
