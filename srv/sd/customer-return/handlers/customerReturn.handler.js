@@ -5,6 +5,21 @@ const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErro
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
 const { applyPaging, extractFilterParam, pagingOf, withCount } = require('../../../common/filterUtils');
 
+/** Reasons the request excludes (`ReturnsOrderReason ne '101'`), from CAP's parsed query or, over HTTP, the URL. */
+function excludedReasonsOf(req, rawFilter) {
+  const out = new Set([...rawFilter.matchAll(/ReturnsOrderReason\s+ne\s+'([^']*)'/gi)].map((m) => m[1].trim()));
+  const where = req.query?.SELECT?.where;
+  if (Array.isArray(where)) {
+    where.forEach((t, i) => {
+      const isField = t === 'ReturnsOrderReason' || t?.ref?.[0] === 'ReturnsOrderReason';
+      if (isField && (where[i + 1] === '!=' || where[i + 1] === '<>') && where[i + 2] !== undefined) {
+        out.add(String(where[i + 2]?.val ?? where[i + 2]).trim());
+      }
+    });
+  }
+  return [...out].filter(Boolean);
+}
+
 /**
  * Registers Customer Return business handlers on the CAP service.
  *
@@ -21,7 +36,8 @@ function registerCustomerReturnHandlers(srv) {
         customerReturnType: extractFilterParam(req, 'CustomerReturnType'),
         soldToParty: extractFilterParam(req, 'SoldToParty'),
         returnsOrderReason: extractFilterParam(req, 'ReturnsOrderReason'),
-        referenceSDDocument: extractFilterParam(req, 'ReferenceSDDocument')
+        referenceSDDocument: extractFilterParam(req, 'ReferenceSDDocument'),
+        excludedReasons: excludedReasonsOf(req, rawFilter)
       };
 
       // Check search parameter: contains(...) in $filter or $search

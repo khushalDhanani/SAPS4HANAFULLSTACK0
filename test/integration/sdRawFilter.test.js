@@ -44,6 +44,13 @@ describe('Integration: SD list $filter read from the request', () => {
         expect(invoices.mock.calls[0][0].criteria.status).toBe('open');
     });
 
+    test('the returns "Other reasons" tab sends its exclusions to SAP', async () => {
+        const filter = "(ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102')";
+        const res = await axios.get(`/odata/v4/customer-return/CustomerReturns?$filter=${encodeURIComponent(filter)}`, AUTH);
+        expect(res.status).toBe(200);
+        expect(returns.mock.calls[0][0].criteria.excludedReasons).toEqual(['101', '102']);
+    });
+
     test.each([['50%'], ['A&B']])('returns search %j does not fail the request', async (term) => {
         const filter = `contains(SoldToPartyName,'${term}')`;
         const res = await axios.get(`/odata/v4/customer-return/CustomerReturns?$filter=${encodeURIComponent(filter)}`, AUTH);

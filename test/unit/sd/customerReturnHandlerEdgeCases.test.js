@@ -43,7 +43,7 @@ describe('srv/sd/customer-return/handlers/customerReturn.handler (edge & error p
     );
     expect(await handlers['READ:CustomerReturns'](req)).toHaveLength(1);
     expect(get.mock.calls[0][0]).toEqual({
-      criteria: { customerReturn: '6001', customerReturnType: 'zret', soldToParty: '101', returnsOrderReason: '101', referenceSDDocument: '9001' }
+      criteria: { customerReturn: '6001', customerReturnType: 'zret', soldToParty: '101', returnsOrderReason: '101', referenceSDDocument: '9001', excludedReasons: [] }
     });
 
     // No search: SAP returns the page as is.

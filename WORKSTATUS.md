@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Side finding: returns "Other reasons" tab listed every return (`2026-12-19 09:48 IST`) — PARTIAL:** the tab's `ReturnsOrderReason ne '101' and ne '102'` now reaches SAP. READ-ONLY SAP count 87 = 186 − 68 − 31. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not seen in a browser. Remaining side findings: duplicate zero-insensitive helpers, `$filter` in the invoice adapter log, dead `req._queryOptions` reads.
+
 - **Audit fix 12 (AI stream kept running after the browser disconnected, `2026-12-19 09:42 IST`) — PARTIAL:** `/ai/chat/stream` now aborts the provider request (NVIDIA via `openai`, SAP orchestration) when the browser closes the connection. Full Jest 423/423 PASS, SAP-free E2E 10/10 PASS, lint PASS. Not verified against a live provider. All 12 audit findings handled (10 not reproduced).
 
 - **Audit fix 11 (scope row check built a regex per row, `2026-12-18 18:21 IST`) — PASS locally:** glob scope values (`11*`) are compiled once and cached in `capEnforcer`. Full Jest 423/423 PASS, lint PASS. Audit finding 12 (AI stream not stopped on browser disconnect) open.
@@ -475,6 +477,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-19 09:48 IST — Side finding: Customer Returns "Other reasons" tab showed all returns — PARTIAL (unit + HTTP + READ-ONLY SAP verified; tab not seen in a browser)
+
+- **CAUSE:** the UI tab sends `(ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102')` (`app/fiori-app/webapp/modules/sd/customer-return/controller/CustomerReturnTableManager.js:54-60`); the handler read only `eq` filters and `returnFilter` knew only `eq`, so the exclusion was dropped and SAP returned every return (before and after audit fix 5).
+- **CHANGE:**
+  - `srv/sd/customer-return/handlers/customerReturn.handler.js`: new `excludedReasonsOf(req, rawFilter)` reads `ReturnsOrderReason ne '…'` from the request URL (the HTTP path, CAP 10) and `!=` / `<>` from `SELECT.where`; passed as `criteria.excludedReasons`.
+  - `srv/integration/s4hana/sd/customer-return/CustomerReturnReader.js` `returnFilter`: adds `ReturnsOrderReason ne '<reason>'` per excluded reason (quotes escaped by `odataString`).
+- **SAP EVIDENCE (READ-ONLY, 4 GETs `$top=1` on `SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg` via the project adapter, counts only):** all 186, reason 101 = 68, reason 102 = 31, `ReturnsOrderReason ne '101' and ReturnsOrderReason ne '102'` = 87 (= 186 − 68 − 31, the KPI `otherReasonsCount` rule); SAP accepts `ne` on this field.
+- **FILES:** the 2 `srv/` files; `test/unit/sd/customerReturnHandler.test.js`, `test/unit/sd/customerReturnHandlerEdgeCases.test.js`, `test/unit/sd/customerReturnAdapter.test.js`, `test/integration/sdRawFilter.test.js`; `WORKSTATUS.md`.
+- **REASON:** user chose "Fix side findings" after the 12 audit fixes.
+- **TEST DECISION:** TEST ADDED + UPDATED — `returnFilter` with exclusions (incl. quote escaping, empty list); handler reads exclusions from the URL and from the parsed query; HTTP test of the tab's real `$filter`; two criteria assertions gained `excludedReasons: []`.
+- **VALIDATION:** `npx jest --maxWorkers=4` → 423/423 suites, 5,153 passed, 13 skipped; `npm run test:e2e:sap-free` → 10/10 PASS; `npm run lint` → PASS; `git diff --check` → PASS; `repoHygiene` → 3/3 PASS.
+- **NOT VERIFIED:** the tab in a browser against SAP (sign-in needs a real SAP password).
+- **NEXT:** side finding 2 — duplicate zero-insensitive compare helpers (`_sameNumber` in `srv/integration/s4hana/sd/customer-return/customerReturnUtils.js:124`, `sameKey` in `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js:237`).
 
 ### 2026-12-19 09:42 IST — Audit fix 12: AI stream kept generating after the browser disconnected — PARTIAL (unit verified; not verified against a live AI provider)
 

@@ -39,12 +39,21 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
       const res = await handlers['READ:CustomerReturns'](req);
       expect(customerReturnAdapter.getCustomerReturns).toHaveBeenCalledWith({
-        criteria: { customerReturn: null, customerReturnType: null, soldToParty: null, returnsOrderReason: null, referenceSDDocument: null },
+        criteria: { customerReturn: null, customerReturnType: null, soldToParty: null, returnsOrderReason: null, referenceSDDocument: null, excludedReasons: [] },
         top: 2,
         skip: 10
       });
       expect(res).toBe(mockReturns);
       expect(res.$count).toBe(2);
+    });
+
+    test.each([
+      ['the URL (HTTP)', { req: { url: "/CustomerReturns?$filter=(ReturnsOrderReason%20ne%20'101'%20and%20ReturnsOrderReason%20ne%20'102')" } }],
+      ['the parsed query', { query: { SELECT: { where: [{ xpr: [] }, 'and', { ref: ['ReturnsOrderReason'] }, '!=', { val: '101' }, 'and', 'ReturnsOrderReason', '<>', '102'] } } }]
+    ])('sends the "Other reasons" exclusions from %s to SAP', async (_label, extra) => {
+      customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: [], count: 0 });
+      await handlers['READ:CustomerReturns']({ error: jest.fn(), ...extra });
+      expect(customerReturnAdapter.getCustomerReturns.mock.calls.at(-1)[0].criteria.excludedReasons).toEqual(['101', '102']);
     });
 
     test('sends ReturnsOrderReason eq to SAP', async () => {

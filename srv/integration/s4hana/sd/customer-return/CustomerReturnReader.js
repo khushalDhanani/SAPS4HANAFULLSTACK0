@@ -20,6 +20,7 @@ const {
  * @param {string} [criteria.soldToParty]
  * @param {string} [criteria.returnsOrderReason]
  * @param {string} [criteria.referenceSDDocument]
+ * @param {string[]} [criteria.excludedReasons] - reasons to leave out ("Other reasons" tab)
  * @returns {string}
  */
 function returnFilter(criteria = {}) {
@@ -30,7 +31,10 @@ function returnFilter(criteria = {}) {
     ['ReturnsOrderReason', criteria.returnsOrderReason],
     ['ReferenceSDDocument', criteria.referenceSDDocument]
   ];
-  return fields.filter(([, v]) => v).map(([f, v]) => `${f} eq ${odataString(v)}`).join(' and ');
+  const parts = fields.filter(([, v]) => v).map(([f, v]) => `${f} eq ${odataString(v)}`);
+  // The "Other reasons" tab: every reason except the listed ones.
+  for (const reason of criteria.excludedReasons || []) parts.push(`ReturnsOrderReason ne ${odataString(reason)}`);
+  return parts.join(' and ');
 }
 
 class CustomerReturnReader {
