@@ -8,7 +8,8 @@
  * guess passwords or lock any SAP user. The per-user limit therefore defaults to 3, below SAP's default.
  *
  * Counters are held in memory by default. Self-hosted production attaches PostgreSQL persistence and restores active
- * counters during startup; persistence errors are currently logged or swallowed, so durability is not fail-closed.
+ * counters during startup. Sign-in fails closed: while the counters cannot be read or saved, ready() is false and no
+ * password is sent to SAP (owner's decision, 2026-12-21).
  *
  *   LOGIN_MAX_FAILURES_PER_USER  default 3
  *   LOGIN_MAX_FAILURES_PER_IP    default 20
@@ -33,6 +34,10 @@
 
 const MAX_ENTRIES = 10000;
 
+function _warn(message) {
+  require('../common/logger')('auth').warn(message);
+}
+
 function positiveInt(value, fallback) {
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -51,11 +56,41 @@ class LoginThrottle {
     this._failures = new Map();
     this._pending = new Map();
     this._persistenceWrites = new Map();
+    this._restored = false;
+    // Keys whose last database write failed: the counter in memory is right, the saved one is not.
+    this._unsaved = new Set();
   }
 
   /** Attaches a DB persistence adapter (used on self-hosted server startup). */
   usePersistence(persistence) {
     this._persistence = persistence || null;
+    this._restored = false;
+    this._unsaved.clear();
+  }
+
+  /**
+   * Whether failed attempts can be counted durably now. Call before check(): a sign-in must be refused when it is
+   * false. Restores the counters when that failed at startup, and saves again the ones whose last write failed.
+   * @returns {Promise<boolean>} always true without persistence
+   */
+  async ready() {
+    if (!this._persistence) return true;
+    try {
+      if (!this._restored) await this.loadFromPersistence();
+      else if (!this._unsaved.size) await this._persistence.ping();
+      await Promise.all(Array.from(this._unsaved, (key) => this._queuePersistence(key, () => this._saveCurrent(key))));
+    } catch (err) {
+      _warn(`The failed sign-in counters could not be read: ${err.message}`);
+      return false;
+    }
+    return this._unsaved.size === 0;
+  }
+
+  _saveCurrent(key) {
+    const entry = this._failures.get(key);
+    if (!entry) return this._persistence.remove([key]);
+    const windowMs = this._windowOf(key.startsWith('t:') ? 'total' : 'user', this._limits());
+    return this._persistence.upsert(key, entry.count, entry.first, entry.first + windowMs);
   }
 
   /** Restores non-expired failure counters from persistence after a restart. */
@@ -74,6 +109,7 @@ class LoginThrottle {
         loaded++;
       }
     }
+    this._restored = true;
     return loaded;
   }
 
@@ -92,7 +128,13 @@ class LoginThrottle {
     if (!this._persistence || typeof write !== 'function') return Promise.resolve();
     const uniqueKeys = Array.from(new Set(keys));
     const previous = Promise.all(uniqueKeys.map((key) => this._persistenceWrites.get(key) || Promise.resolve()));
-    const next = previous.then(write).catch(() => {});
+    const next = previous.then(write).then(
+      () => { for (const key of uniqueKeys) this._unsaved.delete(key); },
+      (err) => {
+        for (const key of uniqueKeys) this._unsaved.add(key);
+        _warn(`A failed sign-in counter could not be saved; sign-ins are refused until it is: ${err.message}`);
+      }
+    );
     for (const key of uniqueKeys) this._persistenceWrites.set(key, next);
     next.then(() => {
       for (const key of uniqueKeys) {

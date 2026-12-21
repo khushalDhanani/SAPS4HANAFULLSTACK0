@@ -47,7 +47,22 @@ test('failure counters survive a simulated restart and are cleared on success or
   await expect(persistence.remove([])).resolves.toBe(0);
 });
 
+test('sign-ins are refused while the counters cannot be read or saved, and the count is saved afterwards', async () => {
+  let connected = true;
+  const persistence = createLoginThrottlePersistence(() => (connected ? db : null));
+  const t = new LoginThrottle({ env: {}, persistence });
+  await expect(t.ready()).resolves.toBe(true);
+  await expect(t.ready()).resolves.toBe(true); // second call: ping
+  connected = false;
+  await t.recordFailure('jsmith', '');
+  await expect(t.ready()).resolves.toBe(false);
+  connected = true;
+  await expect(t.ready()).resolves.toBe(true);
+  await expect(persistence.loadAll()).resolves.toEqual([expect.objectContaining({ throttleKey: 'u:jsmith', count: 1 })]);
+});
+
 test('disconnected database rejects cleanly', async () => {
   const persistence = createLoginThrottlePersistence(() => null);
   await expect(persistence.loadAll()).rejects.toThrow('not connected');
+  await expect(persistence.ping()).rejects.toThrow('not connected');
 });

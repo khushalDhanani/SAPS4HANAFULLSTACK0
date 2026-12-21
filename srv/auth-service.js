@@ -28,6 +28,8 @@ const LOG = require("./common/logger")("auth");
 const { actionRoles, routeAccess, withImpliedRoles } = require("./auth/permissions");
 const loginPerfDiagnostics = require('./common/loginPerfDiagnostics');
 
+const SIGN_IN_UNAVAILABLE = "Sign-in is temporarily unavailable. Please try again in a few minutes.";
+
 /**
  * CAP Authentication Service Handler
  *
@@ -182,6 +184,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
 
     const oHttpReq = req.http?.req || req._?.req;
     const sClientIp = oHttpReq?.ip || "";
+    if (!(await loginThrottle.ready())) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
     const throttle = loginThrottle.check(sUser, sClientIp);
     if (!throttle.allowed) {
       LOG.warn(`reauthenticate refused for ${sUser.toLowerCase()}: too many failed attempts`);
@@ -214,11 +217,17 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     const oHttpReq = req.http?.req || req._?.req;
     const oHttpRes = req.http?.res || req._?.res;
     const sid = sessionCookie.extractSessionId(oHttpReq) || req.user?.sapSessionId || null;
-    if (sid) {
-      await sapSessionStore.destroySession(sid);
-    }
+    // The cookie goes in any case: this browser is signed out even when the saved session cannot be deleted.
     if (oHttpRes) {
       sessionCookie.clearSessionCookie(oHttpReq, oHttpRes);
+    }
+    if (sid) {
+      try {
+        await sapSessionStore.destroySession(sid, { mustDelete: true });
+      } catch (err) {
+        LOG.warn(`logout incomplete: ${err.message}`);
+        return req.error(503, "Sign-out could not be completed on the server.");
+      }
     }
     return {
       authenticated: false,
@@ -303,6 +312,9 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       await loginThrottle.recordFailure(sUser, sClientIp);
       return { authenticated: false, message };
     };
+
+    // A failed attempt that cannot be counted durably could lock the user in SAP: SAP is not asked then.
+    if (!(await loginThrottle.ready())) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
 
     // Before any credential check: a locked-out caller learns nothing and SAP sees no further logon attempt.
     const throttle = loginThrottle.check(sUser, sClientIp);
@@ -521,7 +533,13 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           pmNotificationTypes,
           sapRoleLookupUnavailable: sapRoleDerivationAttempted && !isCapLocal && !bIsLocalDevPass && !sapLookupSucceeded
         });
-        await sapSessionStore.persist(session.sessionId);
+        try {
+          await sapSessionStore.persist(session.sessionId);
+        } catch (err) {
+          LOG.warn(`login refused for ${sUserLower}: the session could not be saved: ${err.message}`);
+          await sapSessionStore.destroySession(session.sessionId);
+          return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
+        }
         if (oHttpRes) {
           const maxAgeSec = Math.floor((session.expiresAt - Date.now()) / 1000);
           sessionCookie.setSessionCookie(oHttpReq, oHttpRes, session.sessionId, maxAgeSec);

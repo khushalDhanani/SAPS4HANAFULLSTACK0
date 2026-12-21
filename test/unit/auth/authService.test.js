@@ -105,7 +105,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev L
             const user = await service._handleLogout({ user: { sapSessionId: 'session-from-user' }, http: { req: {}, res: response } });
 
             expect(user).toEqual({ authenticated: false, message: 'Signed out successfully.' });
-            expect(destroy).toHaveBeenCalledWith('session-from-user');
+            expect(destroy).toHaveBeenCalledWith('session-from-user', { mustDelete: true });
             expect(clear).toHaveBeenCalledWith({}, response);
 
             await service._handleLogout({ user: {}, http: { req: {}, res: null } });

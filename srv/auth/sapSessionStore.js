@@ -328,12 +328,18 @@ class SapSessionStore {
    * Destroys a session, zeroes encrypted password buffers, and closes that user's RFC connections.
    *
    * @param {string} sessionId
+   * @param {{mustDelete?: boolean}} [options] mustDelete: reject, after the cleanup, when the saved session could not
+   *   be deleted from the database (logout); otherwise that is only logged
    * @returns {Promise<boolean>}
    */
-  async destroySession(sessionId) {
+  async destroySession(sessionId, { mustDelete = false } = {}) {
     if (!sessionId || typeof sessionId !== 'string') return false;
     const record = this._sessions.get(sessionId);
-    const saved = this._removeSaved(sessionId);
+    const saved = this._removeSaved(sessionId).then((deleted) => {
+      if (mustDelete && !deleted) throw new Error('The saved session could not be deleted.');
+    });
+    // Awaited only after the cleanup below: a rejection until then is not an unhandled one.
+    saved.catch(() => {});
     if (!record) {
       await saved;
       return false;
@@ -419,7 +425,8 @@ class SapSessionStore {
   }
 
   /**
-   * Saves a session created by createSession. A failure is logged and the session still works until a restart.
+   * Saves a session created by createSession. Rejects when it cannot be saved: the caller must then end the session
+   * and refuse the sign-in, because a restart would sign the user out.
    *
    * @param {string} sessionId
    * @returns {Promise<void>}
@@ -427,11 +434,7 @@ class SapSessionStore {
   async persist(sessionId) {
     const record = this._sessions.get(sessionId);
     if (!this._persistence || !record) return;
-    try {
-      await this._persistence.save(sessionId, _savedFields(record));
-    } catch (err) {
-      _warn(`The session of ${record.username} could not be saved; a restart will sign it out: ${err.message}`);
-    }
+    await this._persistence.save(sessionId, _savedFields(record));
   }
 
   /**
@@ -514,10 +517,13 @@ class SapSessionStore {
       .catch((err) => _warn(`The last access of a session could not be saved: ${err.message}`));
   }
 
+  /** Resolves to whether the saved session is gone; a failure is logged. */
   _removeSaved(sessionId) {
-    if (!this._persistence) return Promise.resolve();
-    return Promise.resolve().then(() => this._persistence.remove(sessionId))
-      .catch((err) => _warn(`A session could not be deleted from the database: ${err.message}`));
+    if (!this._persistence) return Promise.resolve(true);
+    return Promise.resolve().then(() => this._persistence.remove(sessionId)).then(() => true, (err) => {
+      _warn(`A session could not be deleted from the database: ${err.message}`);
+      return false;
+    });
   }
 
   /**

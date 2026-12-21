@@ -28,6 +28,11 @@ function createLoginThrottlePersistence(getDb) {
       return Array.isArray(rows) ? rows : [];
     },
 
+    /** Rejects when the counter table cannot be read. */
+    ping() {
+      return run(SELECT.one.from(ENTITY).columns('throttleKey'));
+    },
+
     /** Saves or updates one counter entry. */
     upsert(throttleKey, count, firstAt, expiresAt) {
       return run(UPSERT.into(ENTITY).entries({

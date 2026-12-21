@@ -61,6 +61,7 @@ async function verifySapPasswordPrompt(options = {}) {
     }
 
     errors.push(...(await verifyV4ListPrompt(baseUrl)));
+    errors.push(...(await verifyFailedSignOut(baseUrl)));
 
     const status = errors.length ? 'FAIL' : 'PASS';
     console.log(`  [${status}] SAP password prompt after a server restart (mocked)`);
@@ -115,6 +116,32 @@ async function verifyV4ListPrompt(baseUrl) {
         session.consoleErrors.filter((e) => e.startsWith('PAGEERROR')).forEach((e) => errors.push(`V4 list: uncaught page error: ${e}`));
     } catch (err) {
         errors.push(`V4 list: ${err.name}: ${err.message.split('\n')[0]} (list reads: ${listReads})`);
+    } finally {
+        await session.close();
+    }
+    return errors;
+}
+
+/** The server cannot delete the saved session (logout answers 503): the login page opens and shows the error. */
+async function verifyFailedSignOut(baseUrl) {
+    const errors = [];
+    const session = await openSession({ baseUrl });
+    try {
+        const page = session.page;
+        await page.route(/\/odata\/v4\/auth\/logout$/, (route) => route.fulfill({
+            status: 503, contentType: 'application/json', json: { error: { code: '503', message: 'Service Unavailable' } }
+        }));
+        await openHash(session, '');
+        await page.locator('[id$="shellUserAvatar"]:visible').first().click();
+        await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Yes', exact: true }).click();
+        const error = page.getByText('the server could not end your session');
+        await error.waitFor({ state: 'visible', timeout: 10000 });
+        await page.waitForURL(/#\/?login/, { timeout: 10000 });
+        if (await page.getByText('You have been signed out successfully.').isVisible()) errors.push('sign-out: success was shown for a failed sign-out');
+        session.consoleErrors.filter((e) => e.startsWith('PAGEERROR')).forEach((e) => errors.push(`sign-out: uncaught page error: ${e}`));
+    } catch (err) {
+        errors.push(`sign-out: ${err.name}: ${err.message.split('\n')[0]}`);
     } finally {
         await session.close();
     }

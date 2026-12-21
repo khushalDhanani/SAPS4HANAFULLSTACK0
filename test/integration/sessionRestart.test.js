@@ -56,4 +56,19 @@ describe('A saved session survives a server restart (HTTP)', () => {
     expect(check.mock.calls[0][0]).toBe('KHUSHAL');
     expect(await userInfo()).toMatchObject({ authenticated: true, sapPasswordRequired: false });
   });
+
+  it('logout answers 503 and still clears the cookie when the saved session cannot be deleted, 200 otherwise', async () => {
+    const real = createSessionPersistence(() => cds.db);
+    const logout = () => axios.post('/odata/v4/auth/logout', {}, { headers: { Cookie: cookie, 'X-CSRF-Token': tokenBefore }, validateStatus: () => true });
+    sapSessionStore.usePersistence({ ...real, remove: async () => { throw new Error('db down'); } });
+    const failed = await logout();
+    expect(failed.status).toBe(503);
+    expect(String(failed.headers['set-cookie'])).toMatch(new RegExp(`${SESSION_COOKIE_NAME}=;`));
+    expect(sapSessionStore.getSession(sessionId)).toBeNull();
+    expect(JSON.stringify(failed.data)).not.toContain('db down');
+
+    sapSessionStore.usePersistence(real);
+    expect((await logout()).status).toBe(200);
+    expect(await userInfo()).toMatchObject({ authenticated: false });
+  });
 });

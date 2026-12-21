@@ -157,8 +157,10 @@ describe('Sessions survive a restart without the SAP password', () => {
     expect([...p.rows.keys()]).toEqual([other]);
   });
 
-  test('a failed save or delete is logged and does not fail the sign-in', async () => {
+  test('a failed save is passed on to the sign-in; a failed delete for a user is only logged', async () => {
     p.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(signIn()).rejects.toThrow('disk full');
+    await sapSessionStore.clearAll();
     const sid = await signIn();
     expect(sapSessionStore.getCredentials(sid)).toMatchObject({ password: PW });
     p.removeForUser.mockRejectedValueOnce(new Error('down'));
