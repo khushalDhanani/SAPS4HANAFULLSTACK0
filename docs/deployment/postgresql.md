@@ -63,6 +63,11 @@ The app keeps running and users stay signed in. Requests that need the database 
 one lost connection stop the server. If the app crashes during a SAP sync, the next sync can start after one minute; a
 manual sync answers HTTP 409 until then.
 
+A PostgreSQL that accepts connections but does not answer counts as lost, too (`srv/common/PostgresService.js`): a query
+without an answer after 30 s ends its connection, its transaction is rolled back and the request fails; connecting is
+given up after 10 s. Sign-in gives up after 5 s. Not limited: waiting for an advisory lock, streamed results, and the
+schema deployment at start.
+
 ## Rules for schema changes
 
 An older version must be able to start on the newer schema, or there is no way back:

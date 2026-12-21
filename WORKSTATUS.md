@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Three login defects fixed (`2026-12-21 10:55 IST`) — PARTIAL (on `fix/login-remaining-issues`, not committed):** double Enter sent two password checks to SAP; a signed-out session whose delete failed could be restored by its old cookie; a PostgreSQL that does not answer kept sign-in waiting. Full Jest 437/437 suites, SAP-free E2E 11/11; stop, restart and freeze of a real temporary PostgreSQL checked at persistence level.
+- **Three login defects fixed (`2026-12-21 10:55 IST`) — PARTIAL (committed as `c5c3496a` on `fix/login-remaining-issues`, not pushed or deployed):** double Enter sent two password checks to SAP; a signed-out session whose delete failed could be restored by its old cookie; a PostgreSQL that does not answer kept sign-in waiting. Full Jest 437/437 suites, SAP-free E2E 11/11; a real PostgreSQL stop and restart checked through the full self-hosted server with a mock SAP (2026-12-21 10:58 IST). A frozen PostgreSQL (accepts connections, does not answer) is now given up after 30 s per query, uncommitted; see the 11:03 IST entry.
 
 - **Sign-in fails closed and a failed sign-out is shown (`2026-12-21 10:43 IST`) — PARTIAL (merged to `development` in PR #44, `0fb70f54`; deployed: no):** owner chose "Refuse sign-in". Sign-in and `reauthenticate` are refused, without asking SAP, while the failed sign-in counters cannot be read or saved; sign-in is also refused when the new session cannot be saved. Owner chose "Show an error": sign-out answers 503 and the login page shows an error when the saved session cannot be deleted. Full Jest 437/437 suites, SAP-free E2E 11/11, lint, UI5 lint and secret scan PASS. `/health/ready` stays as it is (owner's decision, 2026-12-21).
 
@@ -380,7 +380,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Session loss on deploy (`2026-12-21 10:43 IST`):** commit `fix/login-remaining-issues` and merge it into `development` (PR #44 is already merged there), then `development` into `main` (that merge deploys to `sapserver` after environment approval). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
+- **Session loss on deploy (`2026-12-21 10:43 IST`):** push `fix/login-remaining-issues` (`c5c3496a`) and merge it into `development` (PR #44 is already merged there), then `development` into `main` (that merge deploys to `sapserver` after environment approval). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
 
 - **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
 - **M2 next (`2026-12-18 11:30 IST`):** Wire flow-specific READ-ONLY SAP verifiers and leader-leased scheduling into `srv/common/transactionReconciler.js`, and switch `IDEMPOTENCY_KEY_MODE=enforce` (`400`) after one warn-only release confirms no client sends requests without `Idempotency-Key`.
@@ -503,6 +503,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 11:03 IST — Time limit for all PostgreSQL queries — PARTIAL (not committed, not deployed)
+
+- **REQUEST / SCOPE:** Owner answered "Add time limit" to the frozen-database finding of the entry below. No SAP call, no schema change, no new dependency or setting.
+- **CHANGE:** `srv/common/PostgresService.js`, which every PostgreSQL connection of the app passes: a query without an answer after 30 s ends its connection, so the request fails, PostgreSQL rolls the transaction back and the pool replaces the connection. Connecting is given up after 10 s. Not limited: advisory lock waits (`srv/authorization/assignmentLock.js` waits for a running SAP sync), streamed results, and the schema deployment at start (`srv/common/databaseDeploy.js`). Documented in `docs/deployment/postgresql.md`.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/postgresServiceConnection.test.js` (limit, per-query reset, no timer left, exceptions, connect limit).
+- **VALIDATION:** full self-hosted server, temporary `postgres:18` container frozen, mock SAP: `getUserInfo` answered after 30 s and `logout` answered 503 after 35 s (before: no answer within 25 s, when the check stopped); login refused after 5 s with 0 SAP calls; after the thaw the signed-out cookie stayed signed out, the other session and a new login worked, the server process never stopped. `test/postgres` 38/38. `npx jest --coverage` → 437/437 suites, 5,304 passed, 13 skipped; lines 98.47%, statements 96.94%, branches 85.17%, functions 97.49%. Unit-only → 387/387 suites; lines 98.1%, statements 96.29%, branches 84.05%, functions 95.36% (gate: lines above 98%). `npm run test:e2e:sap-free` → 11/11. `npm run lint`, `npm run scan:secrets`, `git diff --check` → PASS. UI5 lint not run: `app/` not touched.
+- **ASSUMPTION (INFERRED):** no normal query of the app needs more than 30 s. Not measured on the production database.
+- **RISK / ROLLBACK:** a valid query slower than 30 s, or one waiting that long for a row lock, now fails. A request that makes several queries in a row can take longer than 30 s to fail. If the limit hits during COMMIT, whether the write was saved is unknown. Rollback is a code revert.
+- **NOT VERIFIED:** production database, real SAP sign-in in a browser.
+- **NEXT:** commit, push `fix/login-remaining-issues`, PR into `development`.
+
+### 2026-12-21 10:58 IST — Database outage through the full server; SAP 401 page read — PARTIAL (verification only, no code change)
+
+- **REQUEST / SCOPE:** Owner said "Next" after declining the push. Closed the open check that needed no push: a database outage through the running self-hosted server.
+- **METHOD:** `NODE_ENV=production CDS_ENV=selfhosted` server process, temporary `postgres:18` container (removed afterwards), mock HTTPS SAP. Temporary script, not in the repository.
+- **PASS, PostgreSQL stopped:** login with a right and a wrong password refused in 5 ms and 2 ms with 0 SAP calls; a signed-in user stays signed in; sign-out answers 503. After the restart: the signed-out cookie stays signed out, the other session still works, login works, the server process never stopped.
+- **FAIL, PostgreSQL frozen:** login is refused after 5.0 s with 0 SAP calls, but `getUserInfo` and `logout` with a session cookie got no answer within 25 s, and after the thaw that cookie was still signed in because the sign-out was never processed. INFERRED cause: the role reads that `srv/auth/authorization/capEnforcer.js` makes on every request have no time limit. The same would apply to every page, so a fix is an app-wide database time limit, not a login change. Not changed.
+- **SAP READ-ONLY:** one GET of the Gateway catalog on the configured system without credentials (it cannot count as a wrong password): HTTP 401, HTML page titled "Anmeldung fehlgeschlagen", no `sap-message` header, no match for the "locked" or "expired" patterns of `AuthAdapter.js`. So the German "expired" finding is not reproduced for a request without credentials; the page for a real wrong password stays **Not verified** (that test counts toward the SAP lock and needs the owner's go).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — no code change; `test/unit/auth/signInFailClosed.test.js` and `test/unit/auth/sessionRestart.test.js` cover the refused paths.
+- **NEXT:** owner decides on an app-wide database time limit (decided: add it, see the 11:03 IST entry); push `fix/login-remaining-issues` when approved (the three login fixes were committed as `c5c3496a` at 10:56 IST, not by the agent).
 
 ### 2026-12-21 10:55 IST — Fix three remaining login defects — PARTIAL (not committed, not deployed)
 

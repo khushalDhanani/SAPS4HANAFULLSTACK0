@@ -48,6 +48,7 @@ async function deploySchema(db, cds = require('@sap/cds')) {
 async function deployAtStart(cds = require('@sap/cds')) {
   if (cds.env.requires.db?.kind !== 'postgres') return;
   const db = await cds.connect.to('db');
+  db.queryTimeoutMs = 0; // building an index or changing a large table may take long
   try {
     await deploySchema(db, cds);
   } finally {
