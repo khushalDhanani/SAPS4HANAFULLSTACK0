@@ -7,6 +7,7 @@ const LOG = require('../../common/logger')('maintenance-notification-service');
 const MaintenanceNotificationAdapter = require('../../integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
 const { notificationTypeScope, allowsType } = require('./notificationTypeScope');
 const { rejectWithSapError } = require('../../common/sapRequestError');
+const { rowInWriteScope } = require('../../auth/authorization/capEnforcer');
 
 const AUDIT_ENTITY = 'saps4hana.pm.NotificationAudit';
 
@@ -266,8 +267,21 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
             }
         });
 
+        // A status change names only the number, so the notification's own plants and type, read from SAP, decide.
+        const assertInScope = async (req) => {
+            const row = await adapter.getNotificationDetail(req.data && req.data.notificationNumber);
+            if (!row) throw Object.assign(new Error('Notification not found in SAP S/4HANA'), { status: 404, $sanitize: false });
+            const { notificationType, planningPlant, maintenancePlant } = row;
+            // Without a technical object the maintenance plant is empty; the planning plant must always be there.
+            const scoped = { notificationType, planningPlant: planningPlant || '', ...(maintenancePlant && { maintenancePlant }) };
+            if (!rowInWriteScope({ srv: this, req, row: scoped })) {
+                throw Object.assign(new Error('This notification is outside your authorized plants or notification types.'), { status: 403, $sanitize: false });
+            }
+        };
+
         this.on('setInProcess', async (req) => {
             try {
+                await assertInScope(req);
                 return await adapter.setInProcess(req.data && req.data.notificationNumber);
             } catch (err) {
                 throwIfTextMustShow(err);
@@ -277,6 +291,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
 
         this.on('completeNotification', async (req) => {
             try {
+                await assertInScope(req);
                 return await adapter.completeNotification(req.data && req.data.notificationNumber);
             } catch (err) {
                 throwIfTextMustShow(err);

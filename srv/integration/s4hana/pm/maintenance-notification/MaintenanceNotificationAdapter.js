@@ -207,7 +207,7 @@ class MaintenanceNotificationAdapter {
             throw Object.assign(new Error('notificationNumber is required'), { status: 400 });
         }
 
-        const res = await this._rfc.call('BAPI_ALM_NOTIF_GET_DETAIL', { NUMBER: cleanNo });
+        const res = await this._rfc.call('BAPI_ALM_NOTIF_GET_DETAIL', { NUMBER: /^\d+$/.test(cleanNo) ? cleanNo.padStart(12, '0') : cleanNo });
         const ret = classifyBapiReturn(res?.RETURN);
         if (ret.hasFailure) {
             throw _buildSapError('read', ret, 404);

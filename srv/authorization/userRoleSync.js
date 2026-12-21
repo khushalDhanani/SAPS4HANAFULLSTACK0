@@ -84,8 +84,9 @@ function _sapDateToYmd(raw) {
 function _sapDateToIso(raw, { endOfDay = false } = {}) {
   const clean = String(raw == null ? '' : raw).trim().replace(/-/g, '');
   if (!clean || clean === '00000000' || !/^\d{8}$/.test(clean)) return null;
-  const iso = `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
-  return Number.isFinite(Date.parse(iso)) ? iso : null;
+  // A SAP day starts and ends at local midnight (no "Z"), the same day isRoleAssignmentValidToday uses.
+  const at = new Date(`${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}`);
+  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
 }
 
 function _localYmd(refDate = new Date()) {
@@ -1829,5 +1830,6 @@ module.exports = {
   readSapUserDirectoryEntry,
   readEffectiveUserRoles,
   _deriveDesiredSapScopes,
+  _extractMatchingAgrMetadata,
   _resolveDefaultSyncRoles
 };

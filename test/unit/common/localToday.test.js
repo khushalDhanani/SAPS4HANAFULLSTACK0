@@ -48,6 +48,13 @@ const ui = (p) => {
   const { isUserValidityActive } = srv('authorization/userRoleSync');
   out.expiredYesterday = isUserValidityActive('20260101', '20261231');
   out.startsToday = isUserValidityActive('20270101', '99991231');
+  const { _extractMatchingAgrMetadata } = srv('authorization/userRoleSync');
+  const role = _extractMatchingAgrMetadata([{ name: 'Z_A', validFrom: '20270101', validTo: '20270101' }], { Z_A: ['Viewer'] }, 'Viewer');
+  out.roleValidity = [role.validFrom, role.validTo];
+  const { calculatePasswordStatus } = srv('integration/s4hana/admin/UserPasswordExpiryUtil');
+  const pwd = { BNAME: 'U', USTYP: 'A', PWDCHGDATE: '20261231' };
+  const days = (referenceDate) => calculatePasswordStatus(pwd, { expirationDays: 90, warningDays: 14, referenceDate }).pwdDaysRemaining;
+  out.passwordDays = [days(), days(new Date()), days('20270101')];
   out.uiOrder = JSON.stringify(ui('sd/sales-order/model/SalesOrderModel.js').createInitialModel('U').getData()).match(/20\\d\\d-\\d\\d-\\d\\d/g);
   out.uiInquiry = JSON.stringify(ui('sd/sales-inquiry/model/SalesInquiryModel.js').createInitialModel('U').getData()).match(/20\\d\\d-\\d\\d-\\d\\d/g);
   process.stdout.write('RESULT' + JSON.stringify(out));
@@ -69,7 +76,9 @@ test('at 01:30 IST documents, screens and account validity use the new day', () 
     drawing: '20270101',
     goodsIssueTomorrow: '2027-01-02T00:00:00.000Z',
     expiredYesterday: false,
-    startsToday: true
+    startsToday: true,
+    roleValidity: ['2026-12-31T18:30:00.000Z', '2027-01-01T18:29:59.999Z'],
+    passwordDays: [89, 89, 89]
   });
   expect(new Set([...uiOrder, ...uiInquiry])).toEqual(new Set(['2027-01-01']));
 });

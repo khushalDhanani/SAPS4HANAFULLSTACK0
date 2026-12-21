@@ -88,6 +88,7 @@ describe('MaintenanceNotificationService edge cases', () => {
     const errRes1 = await handlers.listInstalledEquipment(makeReq());
     expect(errRes1.code).toBe(502);
 
+    mockAdapter.getNotificationDetail.mockResolvedValueOnce({ notificationType: 'M1', planningPlant: '1120' });
     mockAdapter.setInProcess.mockRejectedValueOnce(Object.assign(new Error('locked'), { status: 409 }));
     const errRes2 = await handlers.setInProcess(makeReq({ notificationNumber: '10001' }));
     expect(errRes2.code).toBe(409);
