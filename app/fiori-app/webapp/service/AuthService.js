@@ -130,6 +130,7 @@ sap.ui.define([
                 isAuthenticated: false,
                 // Signed in, but the server restarted since: SAP calls need the SAP password again (reauthenticate).
                 sapPasswordRequired: false,
+                signOutFailed: false,
                 user: null,
                 rememberMe: true,
                 savedUsername: "",
@@ -340,6 +341,7 @@ sap.ui.define([
                     };
                     _storage.save(oUserSession, bRememberMe);
                     that._oModel.setProperty("/sapPasswordRequired", false);
+                    that._oModel.setProperty("/signOutFailed", false);
                     that._oModel.setProperty("/isAuthenticated", true);
                     that._setUser(oUserSession);
                     that._oModel.setProperty("/rememberMe", Boolean(bRememberMe));
@@ -369,11 +371,23 @@ sap.ui.define([
             });
         },
 
+        /**
+         * Signs out in this browser at once and ends the session on the server. When the server does not confirm it,
+         * the login page says so (/signOutFailed): navigation to that page would close a dialog.
+         *
+         * @returns {Promise<boolean>} whether the server confirmed it; never rejects
+         */
         logout: function () {
-            if (ODataClient && typeof ODataClient.post === "function") {
-                Promise.resolve(ODataClient.post("/odata/v4/auth/logout", {})).catch(function () {});
-            }
+            var pServer = ODataClient && typeof ODataClient.post === "function"
+                ? Promise.resolve(ODataClient.post("/odata/v4/auth/logout", {})).then(function () { return true; }, function () { return false; })
+                : Promise.resolve(false);
             this.endSession();
+            var oModel = this._oModel;
+            oModel.setProperty("/signOutFailed", false);
+            return pServer.then(function (bConfirmed) {
+                oModel.setProperty("/signOutFailed", !bConfirmed);
+                return bConfirmed;
+            });
         },
 
         /**

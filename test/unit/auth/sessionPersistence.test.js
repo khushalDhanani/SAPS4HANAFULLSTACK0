@@ -6,6 +6,8 @@
  */
 
 const { createSessionPersistence, hashSessionId, ENTITY } = require('../../../srv/auth/sessionPersistence');
+const { createLoginThrottlePersistence } = require('../../../srv/auth/loginThrottlePersistence');
+const { TIMEOUT_MS } = require('../../../srv/auth/authDatabase');
 const sapSessionStore = require('../../../srv/auth/sapSessionStore');
 
 const SID = 'a'.repeat(64);
@@ -90,6 +92,20 @@ describe('sessionPersistence', () => {
 
   test('removeForUser reads a missing count as 0', async () => {
     expect(await createSessionPersistence(() => fakeDb(() => undefined)).removeForUser('x')).toBe(0);
+  });
+
+  test('a database that does not answer is given up after the time limit', async () => {
+    jest.useFakeTimers();
+    try {
+      const frozen = { tx: () => new Promise(() => {}) };
+      const load = expect(createSessionPersistence(() => frozen).load(SID)).rejects.toThrow('did not answer within 5 s');
+      const ping = expect(createLoginThrottlePersistence(() => frozen).ping()).rejects.toThrow('did not answer within 5 s');
+      await jest.advanceTimersByTimeAsync(TIMEOUT_MS);
+      await Promise.all([load, ping]);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('without a connected database every call is refused', async () => {

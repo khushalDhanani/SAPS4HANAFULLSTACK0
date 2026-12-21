@@ -26,6 +26,13 @@
                     </headerToolbar>
                     <content>
                         <MessageStrip
+                            id="signOutFailedStrip"
+                            text="{i18n>logoutFailedMsg}"
+                            type="Error"
+                            showIcon="true"
+                            visible="{= ${auth>/signOutFailed} === true }"
+                            class="sapUiSmallMarginBottom" />
+                        <MessageStrip
                             id="loginMessageStrip"
                             text="{loginView>/errorMessage}"
                             type="Error"

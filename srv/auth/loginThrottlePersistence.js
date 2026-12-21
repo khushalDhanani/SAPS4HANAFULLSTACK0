@@ -6,6 +6,7 @@
  */
 
 const cds = require('@sap/cds');
+const { runInOwnTransaction } = require('./authDatabase');
 
 const ENTITY = 'saps4hana.auth.AppLoginThrottle';
 
@@ -14,11 +15,7 @@ const ENTITY = 'saps4hana.auth.AppLoginThrottle';
  */
 function createLoginThrottlePersistence(getDb) {
   const { SELECT, UPSERT, DELETE } = cds.ql;
-  const run = (query) => {
-    const db = getDb();
-    if (!db || typeof db.tx !== 'function') return Promise.reject(new Error('The throttle database is not connected.'));
-    return db.tx({ user: cds.User.privileged }, (tx) => tx.run(query));
-  };
+  const run = (query) => runInOwnTransaction(getDb, query, 'throttle');
 
   return {
     /** Loads active counters and deletes expired rows. */
@@ -26,6 +23,11 @@ function createLoginThrottlePersistence(getDb) {
       await run(DELETE.from(ENTITY).where({ expiresAt: { '<=': now } }));
       const rows = await run(SELECT.from(ENTITY).where({ expiresAt: { '>': now } }));
       return Array.isArray(rows) ? rows : [];
+    },
+
+    /** Rejects when the counter table cannot be read. */
+    ping() {
+      return run(SELECT.one.from(ENTITY).columns('throttleKey'));
     },
 
     /** Saves or updates one counter entry. */

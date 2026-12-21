@@ -197,6 +197,16 @@ that needs SAP opens a dialog asking for the SAP password again; a list that fai
 The password check counts toward the failed sign-in limits like a sign-in. The release that brings this in signs everybody
 out one last time. Logout, the SAP lock and expiry sync, and the idle and absolute limits delete the saved session.
 
+Sign-in fails closed (2026-12-21). While PostgreSQL cannot read or save the failed sign-in counters, or cannot save the
+new session, sign-in and the SAP password dialog answer "Sign-in is temporarily unavailable. Please try again in a few
+minutes." When the counters are the problem, no password is sent to SAP. The reason is in the backend log (`auth`).
+Sign-in works again on the first attempt after the database is back; no restart is needed.
+
+Sign-out always clears the cookie and the session in memory. When the saved session cannot be deleted, the server answers
+503 and the login page shows an error. The old cookie does not sign in again, and the server retries the delete every
+minute; only if the server restarts first does the saved row stay until the idle or absolute limit ends it.
+A PostgreSQL that accepts connections but does not answer counts as down after 5 seconds.
+
 ### Database
 
 The stack keeps its data in PostgreSQL 18: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is

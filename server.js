@@ -245,7 +245,7 @@ cds.on('served', async () => {
         try {
             await loginThrottle.loadFromPersistence();
         } catch (err) {
-            require('./srv/common/logger')('auth').warn(`Login throttle load failed: ${err.message}`);
+            require('./srv/common/logger')('auth').warn(`Login throttle load failed; sign-ins are refused until it succeeds: ${err.message}`);
         }
     }
     try {

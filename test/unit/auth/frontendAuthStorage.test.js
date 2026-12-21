@@ -337,6 +337,18 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             expect(AuthService.getCurrentUser()).toBeNull();
             expect(AuthService.getModel().getProperty('/savedUsername')).toBe('LOGOUT_USER');
         });
+
+        test('resolves to whether the server confirmed the sign-out, and signs out here either way', async () => {
+            mockODataClient.post.mockResolvedValueOnce({ authenticated: false });
+            await expect(AuthService.logout()).resolves.toBe(true);
+            expect(AuthService.getModel().getProperty('/signOutFailed')).toBe(false);
+
+            AuthService.getModel().setProperty('/isAuthenticated', true);
+            mockODataClient.post.mockRejectedValueOnce(Object.assign(new Error('down'), { status: 503 }));
+            await expect(AuthService.logout()).resolves.toBe(false);
+            expect(AuthService.getModel().getProperty('/signOutFailed')).toBe(true);
+            expect(AuthService.isAuthenticated()).toBe(false);
+        });
     });
 
     describe('ODataClient.authHeaders Security', () => {

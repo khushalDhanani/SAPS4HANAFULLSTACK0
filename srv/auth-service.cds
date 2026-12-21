@@ -51,7 +51,8 @@ service AuthService {
         message       : String;
     };
 
-    // Destroys the server-side SAP session and clears the HttpOnly session cookie.
+    // Destroys the server-side SAP session and clears the HttpOnly session cookie. 503: the cookie is cleared, but the
+    // saved session could not be deleted from the database.
     action logout() returns {
         authenticated : Boolean;
         message       : String;
