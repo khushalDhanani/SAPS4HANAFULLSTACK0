@@ -343,6 +343,20 @@ describe('MaintenanceOrderAdapter', () => {
             expect(res.items[2].statusState).toBe('None');
         });
 
+        test('status texts are read again when one of the two SAP reads failed', async () => {
+            let down = true;
+            const rfc = { call: jest.fn(async (_fn, { QUERY_TABLE }) => {
+                if (QUERY_TABLE === 'TJ02T' && down) throw new Error('SAP down');
+                return { DATA: [{ WA: QUERY_TABLE === 'TJ02T' ? 'REL | Released' : 'APPR | Approved' }] };
+            }) };
+            const a = new MaintenanceOrderAdapter({ client: mockClient, rfc });
+            expect((await a._getStatusMaps()).sysMap.size).toBe(0);
+            down = false;
+            expect((await a._getStatusMaps()).sysMap.get('REL')).toBe('Released');
+            await a._getStatusMaps();
+            expect(rfc.call).toHaveBeenCalledTimes(4);
+        });
+
         test('filters list by status code when status param is provided and returns statusOptions in getValueHelps', async () => {
             const mockRfc = {
                 call: jest.fn(async (_fn, params) => {

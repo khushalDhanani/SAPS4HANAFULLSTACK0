@@ -303,7 +303,7 @@ class MaintenanceOrderAdapter {
                 if (code && text && !userMap.has(code)) userMap.set(code, text);
             });
             const result = { sysMap, userMap };
-            if (sysMap.size > 0 || userMap.size > 0) this.statusCache.set('statusMaps', result);
+            if (tj02 && tj30 && (sysMap.size > 0 || userMap.size > 0)) this.statusCache.set('statusMaps', result);
             return result;
         } catch (err) {
             LOG.warn(`_getStatusMaps skipped: ${err?.message || err}`);

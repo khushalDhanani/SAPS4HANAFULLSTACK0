@@ -151,6 +151,28 @@ describe('Unit: OutboundDeliveryAdapter - Orders Due & Date Helpers', () => {
       expect(orders[0].IsDeliverable).toBe(false);
     });
 
+    describe('more than 1,000 orders with an approval status', () => {
+      const statuses = Array.from({ length: 1001 }, (_, i) => ({ SalesOrder: String(5000000 + i), SalesDocApprovalStatus: i === 1000 ? 'A' : 'B' }));
+      const answer = (page) => mockClient.get.mockImplementation(async (url) => ({
+        status: 200,
+        data: { d: { results: url.includes('C_SalesOrderWl_F1873') ? page(url) : [{ SalesOrder: '5001000', ShippingPoint: '1120' }] } }
+      }));
+      const read = async () => (await adapter.getOrdersDueForDelivery({ shippingPoint: '1120', plant: '1120' }))[0];
+
+      test('an order in approval on the second page is not deliverable', async () => {
+        answer((url) => { const skip = Number(/\$skip=(\d+)/.exec(url)?.[1] || 0); return statuses.slice(skip, skip + 1000); });
+        expect(await read()).toMatchObject({ SalesDocApprovalStatus: 'A', IsDeliverable: false });
+      });
+
+      test.each([
+        ['the second page cannot be read', (url) => { if (url.includes('$skip')) throw new Error('SAP down'); return statuses.slice(0, 1000); }],
+        ['SAP repeats the first page', () => statuses.slice(0, 1000)]
+      ])('the status is unknown and not deliverable when %s', async (_name, page) => {
+        answer(page);
+        expect(await read()).toMatchObject({ SalesDocApprovalStatus: 'unknown', IsDeliverable: false });
+      });
+    });
+
     test('enriches released orders with SalesDocApprovalStatus B and marks IsDeliverable true', async () => {
       mockClient.get.mockResolvedValueOnce({
         status: 200,
