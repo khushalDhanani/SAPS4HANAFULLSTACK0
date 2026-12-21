@@ -17,7 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Maintenance orders use the user's maintenance and planning plants (`2026-12-21 14:25 IST`) — PARTIAL (not committed, not deployed):** owner said yes. Next: commit, then a PR of `fix/sync-failed-read-keeps-roles` into `development`. Details in the Changes Log.
+- **Orders in approval stay blocked for delivery beyond 1,000 orders (`2026-12-21 15:40 IST`) — PARTIAL (not deployed):** the approval status read was capped at 1,000 rows; SAP holds 993 now. Also closed: an order number with leading zeros passed the approval check before a delivery. Local branch `fix/cached-failed-reads`. Details in the Changes Log.
+
+- **Maintenance orders use the user's maintenance and planning plants (`2026-12-21 14:25 IST`) — PARTIAL (commit `4fb61f46`, PR #54 and #55 merged, deployed to `sapserver` 2026-12-21 about 14:38 IST):** owner said yes. PR #54 also carried `4087068f`, `3649c338` and `da2443b4`; entries below that say "not deployed" for these commits are superseded. Checked READ-ONLY 15:12 IST: `/health/ready` 200 `UP`, new code in the container, no error lines in the backend log. Next: a maintenance user without a general plant confirms an order change on the server. Details in the Changes Log.
 
 - **Notification status changes check the plant; SAP role and password dates use the local day (`2026-12-21 13:34 IST`) — PARTIAL (local commit `da2443b4`, not deployed):** "Set In Process" and "Complete" now read the notification from SAP and refuse one outside the user's plants or notification types. Same local branch `fix/sync-failed-read-keeps-roles`. The two entries below are in local commit `3649c338`. Details in the Changes Log.
 
@@ -388,7 +390,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Failed reads and local day (`2026-12-21 13:20 IST`):** commit, push and open a PR from `fix/sync-failed-read-keeps-roles` into `development`, then into `main`. Owner decides whether customer terms may come from another sales area when the chosen one has none.
+- **Maintenance order status filter (`2026-12-21 15:40 IST`):** it searches only the newest 200 orders matching the other filters. Next fix, on the owner's yes.
+- **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
 
 - **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
@@ -513,7 +516,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 14:25 IST — Maintenance orders use the user's maintenance and planning plants — PARTIAL (not committed, not deployed)
+### 2026-12-21 15:40 IST — Approval status of orders due for delivery: no row cap, leading zeros — PARTIAL (not deployed)
+
+- **PROBLEM 1:** `_fetchApprovalStatusMap` read at most 1,000 orders with an approval status, approved ones included and in no fixed order. An order left out has a blank status and is shown as ready to deliver. READ-ONLY SAP count 2026-12-21: 993 (A 439, B 533, C 9, D 12); 121 of the not approved orders were due for delivery. No order was left out yet. The check before a delivery is created reads one order and was not affected by the cap.
+- **PROBLEM 2:** that check compared the number as text. SAP finds `0005000461` but answers `5000461` (confirmed READ-ONLY), so an order in approval sent with leading zeros passed the app's check. The screens send numbers as SAP shows them; whether SAP itself refuses such a delivery is NOT VERIFIED.
+- **PROBLEM 3 (minor):** maintenance order status texts were cached for 30 minutes when only one of the two SAP reads had worked, so codes were shown instead of texts.
+- **CHANGE:** `OutboundDeliveryOrdersDue.js` reads every page of 1,000, sorted by order; a failed or repeated page gives "unknown" (not deliverable). `OutboundDeliveryCreator.js` compares without leading zeros. `MaintenanceOrderAdapter._getStatusMaps` caches only when both reads worked.
+- **TEST DECISION:** TEST ADDED — `outboundDeliveryAdapter.test.js` (3), `outboundDeliveryAdapterCreate.test.js` (1), `maintenanceOrderAdapter.test.js` (1); all 5 fail on the old code.
+- **VALIDATION:** full Jest in three parallel parts 441/441 suites, 5,355 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, secret scan, `git diff --check` PASS. READ-ONLY SAP: the new code returns 993 orders with the same split as the SAP counts (one page).
+- **NOT VERIFIED:** creating a delivery against real SAP (a live write); more than 1,000 real orders.
+- **FOUND, NOT FIXED:** the status filter of the maintenance order list searches only the newest 200 of 56,909 orders (`MAX_TOP`), so older orders with that status are missing and the count is too low.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 14:25 IST — Maintenance orders use the user's maintenance and planning plants — PARTIAL (commit `4fb61f46`, PR #54 and #55 merged, deployed to `sapserver` 2026-12-21 about 14:38 IST)
 
 - **PROBLEM:** order create, order changes and supplier drawings compared an order with the user's `PLANT` values only. A maintenance user holding only `MAINT_PLANT` / `WORK_PLANT` was refused every order (reproduced in a test on the code of `da2443b4`). On `sapserver` 31 of 72 maintenance users have no `PLANT` value in that role; 19 of them have none in any role.
 - **CHANGE (owner's yes, 2026-12-21):** new `srv/pm/maintenance-order/orderPlantScope.js`: planning plant against `WORK_PLANT`, maintenance plant against `MAINT_PLANT`, when the user holds both; a `PLANT` value of the same role still limits further; without both, `PLANT` alone decides as before. `srv/auth/dbScopeContext.js` records which dimensions hold a value, so `*` is not mistaken for "no value". `docs/architecture/sign-in-and-roles.md` updated.
@@ -522,7 +537,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** an order change against real SAP (a live write).
 - **RISK:** these users get write access to orders of their own plants. A user with `PLANT` values is now also held to their maintenance and planning plants.
 - **ROLLBACK:** revert the commit; no schema or data change.
-- **VALIDATION:** full Jest in three parallel parts 441/441 suites, 5,350 passed, 13 skipped; SAP-free E2E 11/11; ESLint, secret scan, `git diff --check` PASS. Line coverage 98.52%, measured on the first version only; not measured again after the edit to `scope.js` was undone.
+- **VALIDATION:** full Jest in three parallel parts 441/441 suites, 5,350 passed, 13 skipped; SAP-free E2E 11/11; ESLint, secret scan, `git diff --check` PASS. Unit-only on the final code: 392/392 suites, lines 98.14% (gate >98%, thresholds switched off for the parallel parts); `orderPlantScope.js` 100%.
 
 ### 2026-12-21 13:34 IST — Notification status changes check the plant; SAP role and password dates use the local day — PARTIAL (local commit `da2443b4`, not deployed)
 
