@@ -141,6 +141,18 @@ describe('buildPasswordExpiryEmail', () => {
     expect(email.text).toContain('... and 10 more users.');
   });
 
+  test('queued events: a user with one day or less left is expiring soon, never active', () => {
+    const email = buildPasswordExpiryEmail([
+      { username: 'TOMORROW', milestone: '1_day', daysRemaining: 1 },
+      { username: 'TODAY', milestone: '1_day', daysRemaining: 0 },
+      { username: 'WEEK', milestone: '7_days', daysRemaining: 6 }
+    ]);
+
+    expect(email.text).toContain('0 expired, 3 expiring soon');
+    expect(email.text.match(/Status: EXPIRING_SOON/g)).toHaveLength(3);
+    expect(email.html).not.toContain('ACTIVE');
+  });
+
   test('renders without CTA button when appUrl is not provided', () => {
     const email = buildPasswordExpiryEmail([sampleUser('ALICE')]);
     expect(email.html).not.toContain('Open Sub-User Master');

@@ -132,8 +132,10 @@ async function pollOnce(getAdapter, now = new Date()) {
 
       if (claimed.length > 0) {
         try {
-          const email = buildPasswordExpiryEmail(claimed, {
-            appUrl: process.env.APP_URL,
+          // The queued event does not hold the date of the last change; this check has just read it from SAP.
+          const lastChanged = new Map(dialogUsers.map((u) => [u.username, u.pwdLastChanged]));
+          const email = buildPasswordExpiryEmail(claimed.map((e) => ({ ...e, pwdLastChanged: lastChanged.get(e.username) })), {
+            appUrl: process.env.APP_URL || process.env.LOCK_NOTIFY_APP_URL,
             policyDays: expirationDays()
           });
 

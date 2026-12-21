@@ -84,6 +84,9 @@ describe('passwordExpiryNotifier pure helpers', () => {
 });
 
 describe('passwordExpiryNotifier pollOnce', () => {
+  beforeAll(() => { process.env.LOCK_NOTIFY_APP_URL = 'https://app.test/index.html'; });
+  afterAll(() => { delete process.env.LOCK_NOTIFY_APP_URL; });
+
   let mockAdapter;
   let savedPwdNotify;
   let savedLockNotify;
@@ -181,6 +184,8 @@ describe('passwordExpiryNotifier pollOnce', () => {
     expect(mailArgs.subject).toContain('[SAP Security Alert] 3 User Passwords Expired & Expiring Soon');
     expect(mailArgs.html).toContain('Alice Smith');
     expect(mailArgs.html).toContain('Bob Jones');
+    expect(mailArgs.text).toMatch(/User: ALICE .*Last Changed: 2026-08-22/);
+    expect(mailArgs.text).toContain('Review in Sub-User Master: https://app.test/index.html#');
 
     // Verify monitor health was recorded in database
     const monitor = await cds.db.run(cds.ql.SELECT.one.from(store.MONITOR).where({ id: 'main' }));

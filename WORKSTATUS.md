@@ -504,6 +504,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (not committed, not deployed)
+
+- **PROBLEM:** in the password expiry email, users with 1 day or less left were listed as `VALID` with a green `ACTIVE` badge and were missing from the "expiring soon" count: queued events carry the milestone `1_day`, and the code looked for `days`. "Last Changed" was always empty, and the app link was read from `APP_URL`, which no document or example file names.
+- **CHANGE:** `srv/admin/passwordExpiryEmail.js` recognizes all `*_day(s)` milestones; `passwordExpiryNotifier.js` adds the last change date that the same check read from SAP, and uses `LOCK_NOTIFY_APP_URL` when `APP_URL` is not set. `.env.example` says the setting covers both emails.
+- **TEST DECISION:** TEST ADDED (`passwordExpiryEmail.test.js`) and TEST UPDATED (`passwordExpiryNotifier.test.js`); both fail on the old code. The earlier tests passed a ready-made status, so they missed it.
+- **VALIDATION:** `npm run test:coverage` 438/438 suites, 5,310 passed, 13 skipped, lines 98.47%; ESLint, secret scan, `git diff --check` PASS. Unit-only coverage run not repeated.
+- **NOT VERIFIED:** a real email.
+- **OPEN (owner):** `LOCK_NOTIFY_APP_URL` is empty in the server's `.env`, so both emails have no link to the app.
+- **COMMITTED MEANWHILE, not by the agent:** `d0bf4240` (12:46 IST, local only) holds the message fix and the dependency update of the two entries below.
+- **ROLLBACK:** revert the commit; no schema or data change.
+- **NEXT:** deploy before the next password check, 2026-12-22 10:00 IST.
+
 ### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (not committed, not deployed)
 
 - **REASON:** `npm audit --omit=dev` reported 2 moderate findings (audit finding M-C). Both packages come in through `@sap-cloud-sdk/connectivity`; `srv/`, `server.js` and `tools/` do not load them directly. Exploitability in this app NOT VERIFIED.
