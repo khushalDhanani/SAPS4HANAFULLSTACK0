@@ -345,7 +345,7 @@ async function setUserScope(req, data = {}, deps = {}) {
           cds.ql.SELECT.from(`${NS}.UserScope`)
             .columns('role_code', 'code', 'status')
             .where({ principalId: principalId.toUpperCase(), dimension, source: 'SAP_SYNC', status: ASSIGNMENT_STATUSES.ACTIVE })
-        ).catch(() => []);
+        ); // a failed read must stop the grant: an unknown SAP ceiling is not "no ceiling"
         const sapRows = Array.isArray(rawSapRows) ? rawSapRows : [];
         const relevantSap = sapRows.filter((r) => !r.role_code || !roleCode || r.role_code === roleCode);
         if (relevantSap.length > 0 && !relevantSap.some((r) => r.code === '*' || r.code === code)) {

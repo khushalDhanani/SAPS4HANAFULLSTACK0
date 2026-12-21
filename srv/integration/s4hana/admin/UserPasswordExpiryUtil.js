@@ -1,5 +1,7 @@
 'use strict';
 
+const { todayYMD } = require('../../../common/dateUtils');
+
 const PWD_POLICY_DEFAULT_DAYS = 90;
 const PWD_WARNING_DEFAULT_DAYS = 14;
 
@@ -52,7 +54,7 @@ function diffCalendarDays(d1, d2) {
  * @param {object} [options]
  * @param {number} [options.expirationDays=90] - Days until password expires. If <= 0, passwords do not expire.
  * @param {number} [options.warningDays=14] - Warning threshold in days for expiring_soon status.
- * @param {string|Date} [options.referenceDate] - Current date for calculation (default: today in UTC).
+ * @param {string|Date} [options.referenceDate] - Current date for calculation (default: now; a Date counts as its local day).
  * @returns {object}
  */
 function calculatePasswordStatus(row, options = {}) {
@@ -63,10 +65,10 @@ function calculatePasswordStatus(row, options = {}) {
     ? options.warningDays
     : (parseInt(process.env.SAP_PASSWORD_WARNING_DAYS, 10) || PWD_WARNING_DEFAULT_DAYS);
 
-  const refDate = options.referenceDate
-    ? (options.referenceDate instanceof Date ? options.referenceDate : parseSapDate(options.referenceDate))
-    : new Date();
-  const today = refDate ? new Date(Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate())) : new Date();
+  const localDay = (date) => parseSapDate(todayYMD(date).replace(/-/g, ''));
+  const today = options.referenceDate instanceof Date
+    ? localDay(options.referenceDate)
+    : parseSapDate(options.referenceDate) || localDay(new Date());
   const todayStr = formatSapDate(today);
 
   const username = String(row.BNAME || '').trim();

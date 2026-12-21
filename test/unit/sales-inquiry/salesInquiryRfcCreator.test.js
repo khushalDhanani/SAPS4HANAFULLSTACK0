@@ -2,6 +2,7 @@
 
 jest.mock('../../../srv/common/logger', () => () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }));
 
+const { todayYMD } = require('../../../srv/common/dateUtils');
 const { SalesInquiryRfcCreator, buildInput, BAPI } = require('../../../srv/integration/s4hana/sd/sales-inquiry/SalesInquiryRfcCreator');
 
 const header = () => ({
@@ -53,7 +54,7 @@ describe('buildInput: domain -> BAPI structures', () => {
 
     it('dates the schedule line with today when the inquiry has no date', () => {
         const h = header(); delete h.SalesInquiryDate;
-        const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const today = todayYMD().replace(/-/g, '');
         expect(buildInput(h, items()).INQUIRY_SCHEDULES_IN[0].REQ_DATE).toBe(today);
     });
 

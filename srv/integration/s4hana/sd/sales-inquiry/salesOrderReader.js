@@ -4,6 +4,7 @@ const cds = require('@sap/cds');
 const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-order-reader');
 const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
+const { todayYMD } = require('../../../../common/dateUtils');
 const { preserveSapError } = require('../../S4HttpErrors');
 const {
   _cqnOrderByToOData,
@@ -188,7 +189,7 @@ async function getSalesOrder(adapter, sId, options = {}) {
  * @returns {Promise<Object>}
  */
 async function getSalesOrderDefaults(adapter, context = {}) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayYMD();
   const plant = (context && context.plant) || '1120';
   let cfg = {};
   try {

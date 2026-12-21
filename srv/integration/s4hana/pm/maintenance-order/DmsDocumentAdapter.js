@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const LOG = require('../../../../common/logger')('dms-document-adapter');
+const { todayYMD } = require('../../../../common/dateUtils');
 const { RfcClient } = require('../../RfcClient');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 
@@ -75,7 +76,7 @@ class DmsDocumentAdapter {
     }
 
     _generateCollisionFreeDocNumber() {
-        const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const d = todayYMD().replace(/-/g, '');
         const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
         return `DRW-${d}-${rand}`;
     }

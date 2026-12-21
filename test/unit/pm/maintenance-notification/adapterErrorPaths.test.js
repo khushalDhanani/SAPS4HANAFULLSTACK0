@@ -64,6 +64,12 @@ describe('MaintenanceNotificationAdapter — error and mapping paths', () => {
             expect(f.fms).toHaveLength(0);
         });
 
+        test('a number without leading zeros, as the list shows it, is sent in the SAP format', async () => {
+            const rfc = { call: jest.fn(async () => ({ NOTIFHEADER_EXPORT: { NOTIF_NO: '000010050901' } })) };
+            await new MaintenanceNotificationAdapter({ rfcClient: rfc }).getNotificationDetail('10050901');
+            expect(rfc.call).toHaveBeenCalledWith('BAPI_ALM_NOTIF_GET_DETAIL', { NUMBER: '000010050901' });
+        });
+
         test('a SAP error is answered 404 with the SAP message', async () => {
             const f = rfcFake({ BAPI_ALM_NOTIF_GET_DETAIL: { RETURN: [{ TYPE: 'E', MESSAGE: 'Notification 1 does not exist' }] } });
             await expect(new MaintenanceNotificationAdapter({ rfcClient: f.rfc }).getNotificationDetail('1'))

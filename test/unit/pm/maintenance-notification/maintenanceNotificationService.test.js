@@ -3,6 +3,7 @@
 const path = require('path');
 const cds = require('@sap/cds');
 const express = require('express');
+const { setDbScope } = require('../../../../srv/auth/dbScopeContext');
 
 describe('MaintenanceNotificationService handlers & NotificationAudit lifecycle', () => {
     let service;
@@ -252,5 +253,37 @@ describe('MaintenanceNotificationService handlers & NotificationAudit lifecycle'
         mockAdapter.completeNotification.mockRejectedValueOnce(new Error('Complete failed'));
         await expect(tx.send('completeNotification', { notificationNumber: '10050901' }))
             .rejects.toMatchObject({ code: 500 });
+    });
+
+    describe.each(['setInProcess', 'completeNotification'])('%s checks the plants and type SAP holds', (action) => {
+        // Many maintenance users hold maintenance and planning plants only, no general plant.
+        const send = (row, dimensions = { MAINT_PLANT: { codes: ['1120'] }, WORK_PLANT: { codes: ['1120'] }, PM_NOTIF_TYPE: { codes: ['M1'] } }) => {
+            const user = new cds.User({ id: 'pm-1120', roles: ['MaintenanceUser'] });
+            setDbScope(user, { plants: null, warehouses: null, dimensions });
+            if (row instanceof Error) mockAdapter.getNotificationDetail.mockRejectedValueOnce(row);
+            else mockAdapter.getNotificationDetail.mockResolvedValueOnce(row);
+            return service.tx({ user }).send(action, { notificationNumber: '10050901' });
+        };
+
+        test.each([
+            ['both plants in scope', { notificationType: 'M1', planningPlant: '1120', maintenancePlant: '1120' }],
+            ['no maintenance plant on the notification', { notificationType: 'M1', planningPlant: '1120', maintenancePlant: '' }]
+        ])('allowed: %s', async (_name, row) => {
+            await expect(send(row)).resolves.toMatchObject({ notificationNumber: '10050901' });
+            expect(mockAdapter[action]).toHaveBeenCalledTimes(1);
+        });
+
+        test.each([
+            ['other planning plant', { notificationType: 'M1', planningPlant: '1130', maintenancePlant: '1120' }, 403],
+            ['other maintenance plant', { notificationType: 'M1', planningPlant: '1120', maintenancePlant: '1130' }, 403],
+            ['other notification type', { notificationType: 'Z9', planningPlant: '1120', maintenancePlant: '1120' }, 403],
+            ['no planning plant in the SAP answer', { notificationType: 'M1', planningPlant: '', maintenancePlant: '1120' }, 403],
+            ['notification not found', null, 404],
+            ['SAP cannot be read', Object.assign(new Error('SAP down'), { status: 503 }), 503]
+        ])('refused without a change in SAP: %s', async (_name, row, code) => {
+            const err = await send(row).catch((e) => e);
+            expect(Number(err.code || err.status)).toBe(code);
+            expect(mockAdapter[action]).not.toHaveBeenCalled();
+        });
     });
 });

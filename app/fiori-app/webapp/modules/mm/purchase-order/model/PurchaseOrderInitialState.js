@@ -102,7 +102,8 @@
                     PurchasingOrganization: "",
                     PurchasingGroup: "",
                     Supplier: "",
-                    DocumentDate: new Date().toISOString().split("T")[0],
+                    // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
+                    DocumentDate: new Date().toLocaleDateString("sv-SE"),
                     Currency: "",
                     IncotermsClassification: "",
                     IncotermsLocation1: "",
