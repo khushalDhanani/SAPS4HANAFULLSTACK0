@@ -121,6 +121,21 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
         expect(MockOutboundDeliveryService.createDeliveryWithoutRef).not.toHaveBeenCalled();
     });
 
+    test.each([
+        ['an item without quantity', { material: 'M2', quantity: '', uom: 'KG' }],
+        ['an item with quantity 0', { material: 'M2', quantity: 0, uom: 'KG' }],
+        ['an item without material', { material: ' ', quantity: 1, uom: 'KG' }],
+        ['an item without unit', { material: 'M2', quantity: 1, uom: '' }]
+    ])('onConfirmCreateDeliveryNoRef sends nothing with %s next to a complete one', (_name, item) => {
+        controller.onInit();
+        mockView.getModel('deliveryNoRefDialog').setProperty('/items', [{ material: 'M1', quantity: 1, uom: 'KG' }, item]);
+
+        controller.onConfirmCreateDeliveryNoRef();
+
+        expect(MockMessageBox.error).toHaveBeenCalled();
+        expect(MockOutboundDeliveryService.createDeliveryWithoutRef).not.toHaveBeenCalled();
+    });
+
     test('onConfirmCreateDeliveryNoRef turns submit off after a not-confirmed answer', async () => {
         controller.onInit();
         MockMessageBox.error.mockClear();

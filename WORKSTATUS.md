@@ -17,7 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **The status filter of the maintenance order list finds all orders (`2026-12-21 16:20 IST`) — PARTIAL (not committed, not deployed):** it searched only the newest 200 of 56,909 orders, which are all "Created", so Released, Completed and Closed showed nothing. Local branch `fix/maintenance-order-status-filter`, on top of PR #56. Details in the Changes Log.
+- **Customer return and delivery without reference send only what the user entered (`2026-12-21 16:22 IST`) — PARTIAL (not committed, not deployed):** a blank quantity went to SAP as 1, a blank plant as 1110, and an item without material was left out silently. The return screen now offers all 30 plants instead of 8. Local branch `fix/maintenance-order-status-filter`. Details in the Changes Log.
+
+- **The status filter of the maintenance order list finds all orders (`2026-12-21 16:20 IST`) — PARTIAL (local commit `1b09a836`, not deployed):** it searched only the newest 200 of 56,909 orders, which are all "Created", so Released, Completed and Closed showed nothing. Local branch `fix/maintenance-order-status-filter`, on top of PR #56. Details in the Changes Log.
 
 - **Orders in approval stay blocked for delivery beyond 1,000 orders (`2026-12-21 15:40 IST`) — PARTIAL (not deployed):** the approval status read was capped at 1,000 rows; SAP holds 993 now. Also closed: an order number with leading zeros passed the approval check before a delivery. Local branch `fix/cached-failed-reads`. Details in the Changes Log.
 
@@ -392,7 +394,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **PR #56, then `fix/maintenance-order-status-filter`:** the second branch is built on the first. Merge #56 into `development` before opening the PR of the second.
+- **Branch `fix/maintenance-order-status-filter`:** PR #56 is merged into `development`; commit the return and delivery form fixes and open the PR of this branch into `development`.
+- **Sample values in the return and delivery forms (`2026-12-21 16:22 IST`):** owner decides whether they are removed (see the Changes Log).
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
 
@@ -518,13 +521,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 16:20 IST — Maintenance order status filter searches all orders — PARTIAL (not committed, not deployed)
+### 2026-12-21 16:22 IST — Forms no longer fill in missing values before a SAP write; all plants offered for returns — PARTIAL (not committed, not deployed)
+
+- **PROBLEM 1:** the customer return screen replaced a blank or 0 quantity with 1, unit with KG, plant with 1110, storage location with FG01 and sales area with 1000/10/52 before sending. The server checks these fields, but never saw them empty. Only the first item was checked.
+- **PROBLEM 2:** both return routes of the server (`createCustomerReturn`, `createCustomerReturnViaRfc`) left out items without a material and created the return without them.
+- **PROBLEM 3:** delivery without reference: a blank quantity became 1 and a blank unit KG, in the screen and on the server; one complete item was enough to submit.
+- **PROBLEM 4:** the plant list of the return screen read 50 rows of `I_AllwdPlantsPerSlsOrgVH`, which has one row per plant and sales area. READ-ONLY SAP 2026-12-21: 217 rows, 30 plants, only 8 plants in the first 50 rows.
+- **CHANGE:** `CreateCustomerReturnSubmitter.js`, `OrdersDueDeliveryNoRef.js`, `OutboundDeliveryService.js`, `CustomerReturnWriter.js`, `DeliveryNoRefAdapter.js`, `CustomerReturnValueHelp.js`, both i18n bundles: a missing value is an error message, a blank storage location of a return stays blank, no row limit on the plants.
+- **TEST DECISION:** TEST ADDED in `createCustomerReturnSubmit`, `customerReturnWriterEdgeCases`, `customerReturnValueHelpEdges`, `ordersDueDeliveryNoRef`, `deliveryNoRefAdapterEdgeCases`; TEST UPDATED — fixtures with a missing unit or plant (`createCustomerReturnSubmit`, `localToday`).
+- **VALIDATION:** full Jest in three parallel parts 442/442 suites, 5,380 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, `git diff --check` PASS. 15 of the tests fail on the old code. READ-ONLY SAP: the plant read without row limit returns all 217 rows (30 plants).
+- **NOT VERIFIED:** a real customer return or delivery in SAP (live write, needs the user's go); the screens with real SAP data.
+- **FOUND, NOT CHANGED:** both forms open with sample values. Delivery without reference: ship-to party 10135, material 4000000186, plant 1110. Customer return: built-in lists put a fixed material and plant into the items for 8 customers and 19 reference documents, and replace what the user typed when such a document is chosen. The owner decides.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:20 IST — Maintenance order status filter searches all orders — PARTIAL (local commit `1b09a836`, not deployed)
 
 - **PROBLEM 1:** SAP cannot filter on the status texts (`sap:filterable="false"`), so the app filtered the newest 200 orders itself. READ-ONLY SAP counts 2026-12-21: 56,909 orders, CRTD 56,715, REL 101, TECO 89, CLSD 4, LKD 1; the newest 200 are all CRTD. The filters Released, Technically completed and Closed therefore showed no order. The filterable field `MaintOrdProcessPhaseCode` is empty on every order, so it cannot replace the scan.
 - **PROBLEM 2:** the choices `LOCK` and `DLT` do not match the codes on orders. `TJ02T` (READ-ONLY): `LKD` = Locked (I0043), `DLFL` = Deletion Flag (I0076); one order holds `LKD`.
 - **CHANGE:** `MaintenanceOrderAdapter.js`: with a status, the numbers and statuses of all orders matching the other filters are read in pages of 5,000 (4 at a time); the matching page is then read in full. The matches are kept 5 minutes per user for the next pages; the first page always reads SAP again. An incomplete read is an error, not a shorter list. Choices and colours use `LKD` and `DLFL`, also in `MaintenanceOrders.controller.js`.
 - **TEST DECISION:** TEST ADDED — `maintenanceOrderStatusFilter.test.js` (5), `maintenanceOrdersController.test.js` (6 cases); TEST UPDATED — `maintenanceOrderAdapter.test.js`. 5 of the adapter tests fail on the old code.
-- **VALIDATION:** @@V@@
+- **VALIDATION:** full Jest in three parallel parts 442/442 suites, 5,360 passed, 13 skipped, lines 98.52%, run before the last screen edit; after it the PM, common, i18n and tools tests 89/89 suites, 959 passed, SAP-free E2E 11/11, ESLint, UI5 lint, secret scan, `git diff --check` PASS. READ-ONLY SAP with the new code: REL 101, TECO 89, LKD 1, every row holds the status, two pages without gaps.
 - **NOT VERIFIED:** the filter in a browser with real SAP data.
 - **RISK:** a status filter without a plant takes about 29 seconds and 12 SAP reads; the largest plants hold 24,047 and 21,163 orders, so about half of that with a plant. Later pages take about 1 second.
 - **ROLLBACK:** revert the commit; no schema or data change.

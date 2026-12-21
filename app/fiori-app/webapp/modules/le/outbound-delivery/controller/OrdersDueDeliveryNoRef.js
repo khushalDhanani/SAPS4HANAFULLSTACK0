@@ -107,8 +107,8 @@
                     return;
                 }
 
-                if (aItems.length === 0 || !aItems.some(function (it) { return it.material && Number(it.quantity) > 0; })) {
-                    MessageBox.error("At least one item with a valid Material and positive Quantity is required.");
+                if (aItems.length === 0 || !aItems.every(function (it) { return String(it.material || "").trim() && Number(it.quantity) > 0 && String(it.uom || "").trim(); })) {
+                    MessageBox.error(this._text("msgDeliveryNoRefItemsIncomplete", "Enter a Material, a Quantity above 0 and a Unit for every item, or remove the item."));
                     return;
                 }
 

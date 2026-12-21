@@ -124,7 +124,8 @@ class CustomerReturnValueHelp {
    */
   async getPlants(options = {}) {
     const cleanOpts = _cleanOptions(options);
-    const endpoint = `${SERVICE_PATH}/${PLANT_VH_SET}?$top=50&$orderby=Plant asc`;
+    // One row per plant and sales area, so a row limit would cut plants off the list.
+    const endpoint = `${SERVICE_PATH}/${PLANT_VH_SET}?$orderby=Plant asc`;
 
     try {
       LOG.info(`Fetching plants: GET ${endpoint}`);

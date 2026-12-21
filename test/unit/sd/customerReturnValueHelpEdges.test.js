@@ -93,6 +93,12 @@ describe('CustomerReturnValueHelp edges', () => {
     await expect(vh.getPlants()).resolves.toEqual([{ Plant: '1710', PlantName: '' }]);
   });
 
+  test('plants: no row limit, because SAP sends one row per plant and sales area', async () => {
+    client.get.mockResolvedValueOnce(rows([]));
+    await vh.getPlants();
+    expect(params().has('$top')).toBe(false);
+  });
+
   test('document types: code trimmed, missing text empty', async () => {
     client.get.mockResolvedValueOnce(rows([{ CustomerReturnType: ' CBAR ' }, {}]));
     await expect(vh.getDocumentTypes()).resolves.toEqual([
