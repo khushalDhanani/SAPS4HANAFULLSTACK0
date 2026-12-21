@@ -1050,11 +1050,11 @@ class MaintenanceOrderAdapter {
         const activity = operation.padStart(4, '0');
         const workCenter = String(input.workCenter || '').trim().toUpperCase();
         const plant = String(input.plant || '').trim().toUpperCase();
-        const controlKey = String(input.controlKey || 'PM01').trim().toUpperCase();
+        const controlKey = String(input.controlKey || '').trim().toUpperCase();
         const description = String(input.description || '').trim();
 
-        if (!orderNo || !operation || !workCenter || !plant || !description) {
-            throw Object.assign(new Error('Order, Operation, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
+        if (!orderNo || !operation || !controlKey || !workCenter || !plant || !description) {
+            throw Object.assign(new Error('Order, Operation, Control Key, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
         }
 
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
@@ -1081,16 +1081,17 @@ class MaintenanceOrderAdapter {
      */
     async addComponent(input = {}) {
         const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
-        const activity = String(input.operation || '0010').trim().padStart(4, '0');
+        const operation = String(input.operation || '').trim();
+        const activity = operation.padStart(4, '0');
         const material = String(input.product || '').trim().toUpperCase();
         const qty = Number(input.requiredQuantity);
-        const uom = String(input.unit || 'NOS').trim().toUpperCase();
+        const uom = String(input.unit || '').trim().toUpperCase();
         const plant = String(input.plant || '').trim().toUpperCase();
         const storageLocation = String(input.storageLocation || '').trim().toUpperCase();
-        const itemCategory = String(input.itemCategory || 'L').trim().toUpperCase();
+        const itemCategory = String(input.itemCategory || '').trim().toUpperCase();
 
-        if (!orderNo || !material || !Number.isFinite(qty) || qty <= 0 || !plant) {
-            throw Object.assign(new Error('Order, Material, positive Quantity, and Plant are required.'), { status: 400, $sanitize: false });
+        if (!orderNo || !operation || !material || !Number.isFinite(qty) || qty <= 0 || !uom || !plant || !itemCategory) {
+            throw Object.assign(new Error('Order, Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.'), { status: 400, $sanitize: false });
         }
 
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
@@ -1150,6 +1151,22 @@ class MaintenanceOrderAdapter {
             linked ? '&AssignedMaintNotifIsToBeClosed=true' : '');
     }
 
+    /** Company code of the order in SAP. Plants belong to different company codes, so it is never assumed. */
+    async _companyCodeOf(orderNo) {
+        const safeKey = encodeURIComponent(orderNo.replace(/'/g, "''"));
+        let res;
+        try {
+            res = await this.client.get(`${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$select=MaintenanceOrder,CompanyCode&$format=json`);
+        } catch (err) {
+            throw _toAdapterError(err, 'companyCodeOf');
+        }
+        const companyCode = String(res?.data?.d?.CompanyCode || '').trim().toUpperCase();
+        if (!companyCode) {
+            throw Object.assign(new Error(`SAP returned no company code for maintenance order ${orderNo}, so the cost center was not saved.`), { status: 502, $sanitize: false });
+        }
+        return companyCode;
+    }
+
     /**
      * Maintains Cost Center (Header Account Assignment) and 100% Cost Center Settlement Rule
      * on an existing Maintenance Order via BAPI_ALM_ORDER_MAINTAIN.
@@ -1162,7 +1179,7 @@ class MaintenanceOrderAdapter {
         }
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
         const ccKey = /^\d+$/.test(costCenter) ? costCenter.padStart(10, '0') : costCenter;
-        const compCode = String(input.companyCode || '1000').trim().toUpperCase();
+        const compCode = await this._companyCodeOf(orderNo);
         const bapiPayload = {
             IT_METHODS: [
                 { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: 'CHANGE', OBJECTKEY: orderKey },

@@ -121,6 +121,11 @@ describe('MibLabelPdf', () => {
             checkedBy: 'KEVINDESAI'
         };
 
+        it('prints no made-up number on the standard sticker when SAP gave none', () => {
+            const text = JSON.stringify(MibLabelPdf.generateDoc(jsPDF, [{ Material: 'A' }], { variant: 'standard' }).internal.pages);
+            expect(text).not.toContain('1000058465');
+        });
+
         it('generates a 100 x 100 mm portrait PDF matching the physical sticker', () => {
             const doc = MibLabelPdf.generateDoc(jsPDF, [mockItem], mockMeta);
             expect(doc).toBeDefined();

@@ -135,10 +135,10 @@ sap.ui.define([
         // Row 8: Bottom Left Barcode & SOP Footer
         var sRawBarcode = (oItem.StorageUnit && oItem.StorageUnit !== "N/A" && oItem.StorageUnit !== "-")
             ? oItem.StorageUnit
-            : (oItem.TransferOrder || oMeta.transferOrderNumber || "1000058465");
+            : (oItem.TransferOrder || oMeta.transferOrderNumber || "");
         var sBarcodeText = withoutLeadingZeros(sRawBarcode);
 
-        if (Barcode && typeof Barcode.bars === "function") {
+        if (sBarcodeText && Barcode && typeof Barcode.bars === "function") {
             try {
                 var oBars = Barcode.bars(sBarcodeText);
                 var nBarW = 38;

@@ -25,8 +25,8 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         jest.clearAllMocks();
         const data = {
             '/ccForm/costCenter': '101120',
-            '/opForm': { operation: '0020', workCenter: 'MECH', plant: '1120', description: 'x' },
-            '/compForm': { product: 'A', requiredQuantity: '1', plant: '1120' }
+            '/opForm': { operation: '0020', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'x' },
+            '/compForm': { operation: '0010', product: 'A', requiredQuantity: '1', unit: 'KG', plant: '1120', itemCategory: 'L' }
         };
         const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
         const c = new Controller();
@@ -53,6 +53,30 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(data['/submitBlocked']).toBeUndefined();
         expect(toast.show).toHaveBeenCalledWith('Work center does not exist');
         expect(c._loadDetail).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['onSubmitAddOperation', '/opForm', 'controlKey'],
+        ['onSubmitAddComponent', '/compForm', 'operation'],
+        ['onSubmitAddComponent', '/compForm', 'unit'],
+        ['onSubmitAddComponent', '/compForm', 'itemCategory']
+    ])('%s refuses an empty %s/%s instead of filling it in', (submit, form, field) => {
+        const { c, data } = open();
+        data[form][field] = '';
+        c[submit]();
+        expect(client.post).not.toHaveBeenCalled();
+        expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('required'));
+    });
+
+    test('the dialogs open without a guessed work center, operation or unit', () => {
+        const { c, data } = open();
+        data['/order'] = { maintenancePlant: '2100', operations: [] };
+        const dialog = Promise.resolve({ open: jest.fn() });
+        Object.assign(c, { _oAddOpDlg: dialog, _oAddCompDlg: dialog, _nextOperationNumber: () => '0010' });
+        c.onOpenAddOperation();
+        c.onOpenAddComponent();
+        expect(data['/opForm']).toMatchObject({ workCenter: '', plant: '2100' });
+        expect(data['/compForm']).toMatchObject({ operation: '', unit: '', plant: '2100' });
     });
 
     test.each([['10050929', true], ['', false]])('TECO names the linked notification "%s" before the user confirms: %s', (notification, named) => {

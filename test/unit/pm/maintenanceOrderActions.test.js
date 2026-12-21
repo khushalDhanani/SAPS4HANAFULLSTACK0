@@ -8,7 +8,7 @@ const ORDER_KEY = '000004000001';
 const results = (rows) => ({ data: { d: { results: rows } } });
 
 /** SAP answers: order detail from `detail`, value helps from `rows`; BAPI answers from `bapi` / `commit`. */
-function setup({ detail = { MaintenanceOrder: ORDER_KEY }, rows = [], bapi = { RETURN: [] }, commit = { RETURN: [] } } = {}) {
+function setup({ detail = { MaintenanceOrder: ORDER_KEY, CompanyCode: '1000' }, rows = [], bapi = { RETURN: [] }, commit = { RETURN: [] } } = {}) {
     const client = {
         get: jest.fn(async (url) => (/MaintenanceOrder\('/.test(url) ? { data: { d: detail } } : results(rows))),
         post: jest.fn().mockResolvedValue({})
@@ -73,8 +73,8 @@ describe('MaintenanceOrderAdapter.getDetail', () => {
 });
 
 describe('MaintenanceOrderAdapter changes through BAPI_ALM_ORDER_MAINTAIN', () => {
-    const OPERATION = { maintenanceOrder: ORDER, operation: '20', workCenter: 'mech', plant: '1120', description: 'x'.repeat(45) };
-    const COMPONENT = { maintenanceOrder: ORDER, operation: '10', product: '4711', requiredQuantity: 2, unit: 'ea', plant: '1120', storageLocation: 'st01' };
+    const OPERATION = { maintenanceOrder: ORDER, operation: '20', controlKey: 'pm01', workCenter: 'mech', plant: '1120', description: 'x'.repeat(45) };
+    const COMPONENT = { maintenanceOrder: ORDER, operation: '10', product: '4711', requiredQuantity: 2, unit: 'ea', plant: '1120', storageLocation: 'st01', itemCategory: 'l' };
 
     test('addOperation sends the padded keys, commits and returns the order read back from SAP', async () => {
         const { adapter, call, client } = setup();
@@ -105,21 +105,36 @@ describe('MaintenanceOrderAdapter changes through BAPI_ALM_ORDER_MAINTAIN', () =
         expect(without.call.mock.calls[0][1].IT_COMPONENT[0]).not.toHaveProperty('STGE_LOC');
     });
 
-    test('maintainAccountAssignment sets the cost center and one 100% settlement rule', async () => {
-        const { adapter, call } = setup();
+    test.each(['1000', '2000'])('maintainAccountAssignment sets the cost center and one 100%% settlement rule in the company code of the order (%s)', async (companyCode) => {
+        const { adapter, call } = setup({ detail: { MaintenanceOrder: ORDER_KEY, CompanyCode: companyCode } });
         await adapter.maintainAccountAssignment({ maintenanceOrder: ORDER, costCenter: '101120' });
         const payload = call.mock.calls[0][1];
-        expect(payload.IT_HEADER).toEqual([{ ORDERID: ORDER_KEY, LOC_COMP_CODE: '1000', COSTCENTER: '0000101120' }]);
-        expect(payload.IT_SRULE).toEqual([{ SETTL_TYPE: 'FUL', PERCENTAGE: 100, COSTCENTER: '0000101120', COMP_CODE: '1000' }]);
+        expect(payload.IT_HEADER).toEqual([{ ORDERID: ORDER_KEY, LOC_COMP_CODE: companyCode, COSTCENTER: '0000101120' }]);
+        expect(payload.IT_SRULE).toEqual([{ SETTL_TYPE: 'FUL', PERCENTAGE: 100, COSTCENTER: '0000101120', COMP_CODE: companyCode }]);
+    });
+
+    test('maintainAccountAssignment writes nothing when SAP gives no company code or the read fails', async () => {
+        const input = { maintenanceOrder: ORDER, costCenter: '101120' };
+        const none = setup({ detail: { MaintenanceOrder: ORDER_KEY } });
+        await expect(none.adapter.maintainAccountAssignment(input)).rejects.toMatchObject({ status: 502, message: expect.stringContaining('no company code') });
+        expect(none.rfc.session).not.toHaveBeenCalled();
+        const down = setup();
+        down.client.get.mockRejectedValue(Object.assign(new Error('no route'), { status: 503 }));
+        await expect(down.adapter.maintainAccountAssignment(input)).rejects.toMatchObject({ status: 503 });
+        expect(down.rfc.session).not.toHaveBeenCalled();
     });
 
     test.each([
         ['addOperation', { ...OPERATION, operation: ' ' }],
         ['addOperation', { ...OPERATION, workCenter: '' }],
+        ['addOperation', { ...OPERATION, controlKey: '' }],
         ['addOperation', { ...OPERATION, description: ' ' }],
         ['addComponent', { ...COMPONENT, requiredQuantity: 0 }],
         ['addComponent', { ...COMPONENT, requiredQuantity: 'abc' }],
         ['addComponent', { ...COMPONENT, product: '' }],
+        ['addComponent', { ...COMPONENT, operation: '' }],
+        ['addComponent', { ...COMPONENT, unit: '' }],
+        ['addComponent', { ...COMPONENT, itemCategory: '' }],
         ['maintainAccountAssignment', { maintenanceOrder: ORDER, costCenter: '' }],
         ['maintainAccountAssignment', {}]
     ])('%s refuses incomplete input %j before calling SAP', async (method, input) => {
@@ -167,6 +182,7 @@ describe('MaintenanceOrderAdapter changes through BAPI_ALM_ORDER_MAINTAIN', () =
         ['releaseOrder', ORDER]
     ])('%s says SAP saved the change when only the reload fails', async (method, input) => {
         const { adapter, client } = setup();
+        if (method === 'maintainAccountAssignment') client.get.mockResolvedValueOnce({ data: { d: { CompanyCode: '1000' } } });
         client.get.mockRejectedValue(Object.assign(new Error('gateway down'), { status: 503 }));
         await expect(adapter[method](input)).rejects.toMatchObject({
             status: 502, code: 'SAP_READBACK_UNCONFIRMED', $sanitize: false, message: expect.stringMatching(/SAP saved the change.*Check it in SAP before/)
