@@ -115,18 +115,20 @@ async function commitCycle({ users = [], cycleDate, nowIso = new Date().toISOStr
 }
 
 /**
- * Atomically claims pending or expired-lease notification events for processing.
+ * Atomically claims pending or expired-lease notification events for processing. With cycleDate only that day's events
+ * are claimed: every cycle queues each affected user again, so older unsent events only repeat outdated data.
  */
-async function claimPendingEvents(workerId, { limit = 100, leaseMs = 60000, nowIso = new Date().toISOString() } = {}) {
+async function claimPendingEvents(workerId, { cycleDate, limit = 100, leaseMs = 60000, nowIso = new Date().toISOString() } = {}) {
   const leaseExpiresAt = new Date(new Date(nowIso).getTime() + leaseMs).toISOString();
 
   return inTx(async (tx) => {
-    const candidates = await tx.run(
-      SELECT.from(EVENT)
-        .where`(status = 'pending' and (nextRetryAt is null or nextRetryAt <= ${nowIso})) or (status = 'processing' and claimExpiresAt is not null and claimExpiresAt <= ${nowIso})`
-        .orderBy('detectedAt', 'username')
-        .limit(limit)
-    );
+    const query = SELECT.from(EVENT)
+      .where`((status = 'pending' and (nextRetryAt is null or nextRetryAt <= ${nowIso})) or (status = 'processing' and claimExpiresAt is not null and claimExpiresAt <= ${nowIso}))`
+      .limit(limit);
+    // The email lists only the first users: those about to expire come before the long-expired ones.
+    if (cycleDate) query.where({ cycleDate }).orderBy('daysRemaining desc', 'username');
+    else query.orderBy('detectedAt', 'username');
+    const candidates = await tx.run(query);
 
     if (!candidates.length) return [];
 
@@ -236,11 +238,12 @@ async function recordMonitorHealth({
   counts = {},
   errorMessage = '',
   dispatchedAt = null,
+  cycleDate,
   nowIso = new Date().toISOString()
 }) {
   return inTx(async (tx) => {
     const pendingCount = (await tx.run(
-      SELECT.one.from(EVENT).columns('count(1) as cnt').where({ status: 'pending' })
+      SELECT.one.from(EVENT).columns('count(1) as cnt').where({ status: 'pending', ...(cycleDate && { cycleDate }) })
     ))?.cnt || 0;
 
     const failedCount = (await tx.run(

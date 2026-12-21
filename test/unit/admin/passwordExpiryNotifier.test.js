@@ -286,6 +286,19 @@ describe('passwordExpiryNotifier pollOnce', () => {
     }
   });
 
+  test('one email reports every affected user of the cycle, not the first 100', async () => {
+    process.env.PWD_NOTIFY_TO = 'admin@example.com';
+    mockAdapter.readPasswordExpiryData.mockResolvedValue(Array.from({ length: 214 }, (_, i) => (
+      { username: `USER${i}`, userType: 'A', pwdStatus: 'expired', pwdDaysRemaining: -i - 1 }
+    )));
+
+    const result = await notifier.pollOnce(() => mockAdapter);
+
+    expect(result.dispatchedCount).toBe(214);
+    const pending = await cds.db.run(cds.ql.SELECT.from(store.EVENT).where({ status: 'pending' }));
+    expect(pending).toHaveLength(0);
+  });
+
   test('filters commitCycle to Dialog users only (userType A)', async () => {
     mockAdapter.readPasswordExpiryData.mockResolvedValue([
       { username: 'DIALOG_USER', userType: 'A', pwdStatus: 'expiring_soon', pwdDaysRemaining: 3 },
