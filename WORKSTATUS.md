@@ -504,7 +504,25 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 11:49 IST — Password email reports today's users again; backup cleanup runs again — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 12:12 IST — Email when a backup or health check fails — PARTIAL (pull request into `development`, not set up on the server)
+
+- **REASON:** cron wrote failures only to log files. The owner chose the lock-alert recipients (`LOCK_NOTIFY_TO`). The server's postfix has no relay host, so cron `MAILTO` is not used.
+- **CHANGE:** new `tools/docker/run-with-alert.sh` runs a cron job and emails with `curl` and the SMTP settings in `.env` when the job exits non-zero or prints anything: at the start or change of a problem, once a day while it lasts, and when it ends. `healthcheck.sh` retries for about 40 s, so a deployment restart is not reported. `docs/deployment/docker.md` has the crontab lines.
+- **TEST DECISION:** TEST ADDED — `test/unit/tools/runWithAlert.test.js` (5 tests).
+- **VALIDATION:** `test/unit/tools`, 37/37 suites, 379 passed; ESLint, secret scan, `git diff --check` PASS. On the server: SMTP sign-in with these settings over verified TLS succeeded; no email was sent.
+- **NOT VERIFIED:** a real alert email; the crontab on the server (unchanged so far).
+- **LIMIT:** it cannot report that the whole server, its network or cron is down.
+- **NEXT:** merge into `main`. These files do not count as runtime files, so no deployment runs: fast-forward `/opt/sap` by hand (no restart), then change the two crontab lines.
+
+### 2026-12-21 12:09 IST — Password email and backup fixes deployed to `sapserver` — PARTIAL (first new email open)
+
+- **WHAT HAPPENED:** PR #47 merged into `development` (`61de3e40`), PR #48 into `main` (`43f83b7b`, 12:04 IST). Run `50744004880`: CI and `Auto-Deploy to sapserver` success.
+- **SERVER CHECK (SSH):** commit `43f83b7b`, backend healthy, `/health/ready` UP, both fixes present, no error in the backend log. `backup.sh` run once by the agent at 12:09 IST: exit 0 (before: 1), new encrypted database and configuration files written.
+- **CHANGE HERE:** this file only. TEST DECISION: TEST NOT POSSIBLE — a status note has no behavior.
+- **NOT VERIFIED:** the password email with the new content (next check 2026-12-22 10:00 IST); deletion of a backup older than 14 days on the server (none is that old yet); restore.
+- **NEXT:** after 10:00 IST on 2026-12-22, check that no alert of that day is still pending and that the email names users about to expire first.
+
+### 2026-12-21 11:49 IST — Password email reports today's users again; backup cleanup runs again — PARTIAL (deployed 2026-12-21; first new email open)
 
 - **SERVER CHECK (SSH, read-only except the backup below):** `20f90c04` running, backend healthy, `/health/ready` UP, database UP, role sync and lock check `ok`, no deadlock, no backend error since the deployment, 7% disk used, certificate valid to 2027-11-23.
 - **BACKUP:** ran `/opt/sap/backup.sh` at 11:44 IST; encrypted database and configuration files written. Exit code 1 from the defect below. Restore NOT TESTED.
