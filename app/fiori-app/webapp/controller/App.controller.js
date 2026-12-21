@@ -6,7 +6,8 @@ sap.ui.define([
     "saps4hana/fiori/service/ThemeService",
     "saps4hana/fiori/service/AuthService",
     "saps4hana/fiori/controller/AppShellRouteTitleManager",
-    "saps4hana/fiori/controller/AppShellNavigationManager"
+    "saps4hana/fiori/controller/AppShellNavigationManager",
+    "saps4hana/fiori/service/ODataClient"
 ], function (
     BaseController,
     JSONModel,
@@ -15,7 +16,8 @@ sap.ui.define([
     ThemeService,
     AuthService,
     AppShellRouteTitleManager,
-    AppShellNavigationManager
+    AppShellNavigationManager,
+    ODataClient
 ) {
     "use strict";
 
@@ -39,7 +41,8 @@ sap.ui.define([
         Messaging: Messaging,
         Device: Device,
         ThemeService: ThemeService,
-        AuthService: AuthService
+        AuthService: AuthService,
+        ODataClient: ODataClient
     }) : {};
 
     var oMembers = {

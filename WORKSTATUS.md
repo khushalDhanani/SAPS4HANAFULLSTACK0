@@ -17,6 +17,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Sign-in fails closed and a failed sign-out is shown (`2026-12-21 10:43 IST`) — PARTIAL (going to `development` by PR; deployed: no):** owner chose "Refuse sign-in". Sign-in and `reauthenticate` are refused, without asking SAP, while the failed sign-in counters cannot be read or saved; sign-in is also refused when the new session cannot be saved. Owner chose "Show an error": sign-out answers 503 and the login page shows an error when the saved session cannot be deleted. Full Jest 437/437 suites, SAP-free E2E 11/11, lint, UI5 lint and secret scan PASS. `/health/ready` stays as it is (owner's decision, 2026-12-21).
+
+- **Session loss on deploy (Phase 0 + Phase 1 + SD-02 + SD-08 + V4 401, `2026-12-21 10:29 IST`) — PARTIAL (prior release deployed to `sapserver`; throttle race fix `68f53bfd` merged to `main` in PR #43 (`101a2857`), deployed to `sapserver` by run `50731455361` at 2026-12-21 10:29 IST, whose script requires `/health/ready` = `UP`; end-user browser check pending):** PR #42 merged to `main` (`67e80021`), `sapserver-production` has `required_reviewers` set, and `Auto-Deploy to sapserver` (`50475456102`) succeeded. On `sapserver`, `/health/ready` returned `UP` before and after restarting only `backend`; PostgreSQL and proxy remained running. Existing READ-ONLY SAP (`220`) checks confirmed `login/fails_to_user_lock = 5`, `login/failed_user_auto_unlock = 0`, `login/fails_to_session_end = 3`, and `AuthAdapter.validateCredentials` `200`. Regression tests exposed unordered persisted throttle writes; local fix serializes writes per key and waits for persistence on sign-in and shutdown. Source review found throttle load/write errors fail open, and `sapSessionStore` also logs and swallows failed session saves/deletes. `/health/ready` can still return `UP` because it probes a different DB table. Read-only preflight found encrypted DB/config backup files timestamped 02:00 IST today; their contents and restoreability remain unchecked. The deploy runbook requires `/opt/sap/backup.sh` immediately before rebuilding. Owner policy is needed because fail-closed protects SAP accounts and durable logout but can block login during database outages. Remaining: verify real browser, SAP step-up, and OData V4 behavior after deployment; decide separately whether to fund Phase 2.
+
+- **Session loss on deploy, SD-08 (`loginThrottle` persistence, `2026-12-19 15:45 IST`) — PASS (deployed to `sapserver`):** failed sign-in throttle counters persist in `saps4hana.auth.AppLoginThrottle` (PostgreSQL, self-hosted) and reload on startup (`srv/auth/loginThrottlePersistence.js`, `server.js`). Full Jest 434/434 PASS (including `test/postgres/loginThrottlePersistence.test.js`), lint + secret scan PASS.
+
+- **Session loss on deploy, V4 401 Object Pages / Value Helps / Suggestions (`2026-12-19 15:45 IST`) — PARTIAL (deployed to `sapserver`; browser restart test pending):** `ODataClient.attachBindingUnauthorized` now hooks `ODataContextBinding` (`oView.getElementBinding()`, `PurchaseOrderDetail`), `sap.m.Input` suggestion bindings (`suggestionItems`/`suggestionRows`), and OData V4 value help dialogs (`ValueHelpService`, `MaterialValueHelpDialog`, `InquiryTypeValueHelpDialog`). Full Jest 434/434 PASS, SAP-free E2E 11/11 PASS, UI5 lint + ESLint PASS. Not seen against a real restarted server.
+
+- **SD-02 deploy policy — PASS:** a push to main deploys only when runtime files change (`tools/docker/deployScope.js`, `deploy-scope` job), and `sapserver-production` has `required_reviewers` (`khushalDhanani`) configured.
+
+- **Session loss on deploy, V4 401 follow-up — PARTIAL:** an OData V4 list answered 401 now opens the SAP password dialog (or ends the session) and is read again; a 401 from SAP itself no longer signs the tab out. Full Jest 432/432, SAP-free E2E 11/11 including the mocked V4 case. Branch `fix/session-loss-phase0`, not pushed.
+
+- **Session loss on deploy, Phase 0 (`2026-12-19 14:39 IST`) — PARTIAL:** shutdown hook fixed (SD-07), an ended session signs the tab out and returns to the page after sign-in (SD-05, `ODataClient` requests only), proxy update page for 502/503/504 (SD-11), runbook "Before you deploy" (SD-10). Branch `fix/session-loss-phase0` on top of Phase 1, uncommitted. Full Jest 431/431, unit lines 98.13%, SAP-free E2E 11/11, Caddy validated and checked live without a backend. Not seen in a browser against a real server; OData V4 pages still only show the 401 text.
+
+- **Session loss on deploy, Phase 1 (`2026-12-19 11:10 IST`) — PARTIAL:** sessions are saved in PostgreSQL without the SAP password; after a restart the user stays signed in and enters the SAP password once (`reauthenticate`). Commit `718e3bcf` on `fix/session-loss-phase1`, not pushed or deployed. Full Jest (4 workers) 430/430 exit 0; unit coverage 98.12% lines; SAP-free E2E 11/11; lint, UI5 lint and secret scan clean. `jest --runInBand` exits 1 with every test passing, on the base commit too (pre-existing, not investigated). Not verified: a real SAP step-up check, a real stack restart in a browser, deployment.
+
 - **Side finding 4: dead `req._queryOptions` reads (`2026-12-19 10:00 IST`) — PASS locally:** removed from `filterUtils`, both SD list handlers and `salesOrderReader`; the raw `$filter` is read by one shared `rawFilterOf`. The returns list's `$search`, silently ignored over HTTP, now works (read from `SELECT.search`). Full Jest 424/424 PASS, SAP-free E2E 10/10 PASS, lint PASS. All audit and side findings handled.
 
 - **Side finding 3: search terms in SAP request logs (`2026-12-19 09:54 IST`) — PASS locally:** the invoice list and the customer-return value helps (customers, materials, reference documents) log their SAP URL with every quoted value blanked (`withoutLiterals`). Full Jest 424/424 PASS, lint PASS. Remaining side finding: dead `req._queryOptions` reads.
@@ -362,6 +378,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Session loss on deploy (`2026-12-21 10:43 IST`):** merge the fail-closed sign-in and sign-out error changes from `fix/login-throttle-persistence-race` into `development`, then `development` into `main` (that merge deploys to `sapserver` after environment approval). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
+
 - **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
 - **M2 next (`2026-12-18 11:30 IST`):** Wire flow-specific READ-ONLY SAP verifiers and leader-leased scheduling into `srv/common/transactionReconciler.js`, and switch `IDEMPOTENCY_KEY_MODE=enforce` (`400`) after one warn-only release confirms no client sends requests without `Idempotency-Key`.
 - **EGM N2 (`2026-12-18 11:25 IST`):** Hand off to SAP Basis to grant `S_TABU_NAM` (`ACTVT=03`) on `MSEG`, `MKPF`, `MATDOC`, `LTAP`, `LTAK`, `MAKT`, `LFA1`, `MCH1`, `QALS`, `INOB`, `AUSP`, `AFPO` (or `S_TABU_DIS` classes `MA`, `LA`, `FA`, `QA`, `CA`, `&NC&`) to the warehouse label roles (`ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, etc.), then re-verify `N2`.
@@ -483,6 +501,248 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 10:45 IST — Commit and push the sign-in and sign-out changes for `development` — In Progress
+
+- **REQUEST / SCOPE:** Owner asked to push this branch to `development`, merge there, and then be able to merge to `main`. No code change in this entry and no SAP call.
+- **CHANGE:** Committed the entries of 2026-12-21 below on `fix/login-throttle-persistence-race`. Path: PR into `development`, merge commit after the required checks, then a PR from `development` into `main` that the owner merges. Before this, `origin/development` was 21 commits behind `origin/main` and 0 ahead; a trial merge had no conflicts.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the suites recorded in the 10:43 entry; CI runs them again on both PRs.
+- **VALIDATION:** pre-commit `git diff --check`, `npm run lint`, `npm run scan:secrets` and `repoHygiene.test.js` run before the commit. CI results are on the PRs, not recorded here.
+- **NOT VERIFIED:** deployment; real browser and SAP sign-in; real PostgreSQL outage.
+- **NEXT:** run `/opt/sap/backup.sh`, then the owner merges `development` into `main` and approves the deployment.
+
+### 2026-12-21 10:44 IST — Decision: `/health/ready` stays as it is — PASS (documentation only)
+
+- **DECISION:** Owner answered "Leave as is" to: "Should the health check also cover the sign-in tables?". `/health/ready` keeps checking `saps4hana.admin.UserLockMonitor` only, so it can report `UP` when only the sign-in tables fail; sign-in then refuses by itself. No code change.
+- **CHANGE:** Current Status and Next Steps here, and the session-loss audit.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js`.
+- **VALIDATION:** `repoHygiene.test.js` → 3/3 tests PASS; `npm run scan:secrets` → 0 findings; `git diff --check` → PASS.
+- **NEXT:** review, commit and open a PR for the sign-in and sign-out changes.
+
+### 2026-12-21 10:43 IST — Show an error when sign-out cannot delete the saved session — PARTIAL (not committed, not deployed)
+
+- **REQUEST / SCOPE:** Owner answered "Show an error" to: "Should sign-out show an error when the saved session cannot be deleted?". No SAP call, no schema change.
+- **CHANGE:** `srv/auth/sapSessionStore.js`: `destroySession(sid, { mustDelete: true })` rejects after the cleanup when the saved row could not be deleted; every other caller still only logs. `srv/auth-service.js` / `.cds`: `logout` clears the cookie first, then answers 503 on that failure. UI: `AuthService.logout()` resolves to whether the server confirmed; `BaseController.onLogout` shows the success toast only then; `Login.view.xml` shows an error strip otherwise (`logoutFailedMsg` in both i18n bundles). The error also appears when the sign-out request fails for any other reason, such as a lost connection. Docs: `docs/deployment/docker.md`, session-loss audit, `docs/e2e-coverage-matrix.md`.
+- **ERROR / RESOLUTION:** The first version used a `MessageBox`; the browser test failed because the message was not visible after the move to the login page (INFERRED: UI5 routing closes open dialogs on navigation). Replaced by the strip on the login page; the same test then passed.
+- **TEST DECISION:** TEST ADDED — `test/unit/frontend/signOutFailed.test.js`, cases in `test/unit/auth/frontendAuthStorage.test.js`, `test/integration/sessionRestart.test.js` (503 over HTTP, cookie cleared, then 200) and `test/e2e/shell/verifySapPasswordPrompt.e2e.js`. TEST UPDATED — `test/unit/auth/authService.test.js`.
+- **VALIDATION:** `npx jest --coverage` → 437/437 suites, 5,294 passed, 13 skipped; lines 98.47%, statements 96.94%, branches 85.16%, functions 97.48%. Unit-only → 387/387 suites; lines 98.08%, statements 96.26%, branches 84.03%, functions 95.23% (gate: lines above 98%). `npm run test:e2e:sap-free` → 11/11. `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check` → PASS.
+- **NOT VERIFIED:** a real PostgreSQL outage on a running self-hosted stack; a real browser and SAP sign-in. The browser test mocks the 503.
+- **RISK / ROLLBACK:** after a failed delete the saved row stays until the idle limit (1 h default) or absolute limit (8 h default) ends it. Rollback is a code revert.
+- **ASSUMPTIONS:** none.
+- **NEXT:** review, commit and open a PR.
+
+### 2026-12-21 10:37 IST — Refuse sign-in when the counters or the session cannot be saved — PARTIAL (not committed, not deployed)
+
+- **REQUEST / SCOPE:** Owner answered "Refuse sign-in" to: "If the database is down, should sign-in be refused or still allowed?". Scope is sign-in and the SAP password dialog only. No SAP call, no schema change.
+- **CHANGE:** `srv/auth/loginThrottle.js`: new `ready()` restores the counters if that failed at startup, pings the table, and saves again every counter whose last write failed; failed writes are now logged instead of swallowed. `srv/auth/loginThrottlePersistence.js`: `ping()`. `srv/auth/sapSessionStore.js`: `persist()` rejects on failure. `srv/auth-service.js`: login and `reauthenticate` stop before SAP when `ready()` is false; login ends the new session and sets no cookie when it cannot be saved. The user sees "Sign-in is temporarily unavailable. Please try again in a few minutes." `server.js`: startup log text. Docs: `docs/deployment/docker.md`, session-loss audit.
+- **TEST DECISION:** TEST ADDED — `test/unit/auth/signInFailClosed.test.js` and one case in `test/postgres/loginThrottlePersistence.test.js`. TEST UPDATED — `test/unit/auth/sessionRestart.test.js`: the case asserting that a failed save does not fail the sign-in failed after the change, as expected, and now asserts the new rule.
+- **VALIDATION:** Full Jest with coverage thresholds, without `test/performance` → 435/435 suites, 5,287 passed, 13 skipped; lines 98.47%, statements 96.94%, branches 85.16%, functions 97.48%. `test/performance` → 3/3 tests; `test/unit/tools` after this documentation edit → 373/373 tests. Unit-only coverage → 386/386 suites; lines 98.09%, statements 96.28%, branches 84.03%, functions 95.26% (gate: lines above 98%). `npm run test:e2e:sap-free` → 11/11. `npm run lint`, `npm run scan:secrets` (0 findings), `git diff --check` → PASS.
+- **NOT VERIFIED:** a real PostgreSQL outage on a running self-hosted stack; a real browser and SAP sign-in; UI5 lint not run (`app/` untouched).
+- **RISK / ROLLBACK:** nobody can sign in while PostgreSQL is down; users already signed in are not affected by this change. Rollback is a code revert; no data or schema is involved.
+- **ASSUMPTION:** `reauthenticate` follows the same rule because its password check also counts toward the SAP lock.
+- **NEXT:** review, commit and open a PR; decide the logout and `/health/ready` questions in Next Steps.
+
+### 2026-12-21 10:29 IST — Push throttle fix through PR #43 — PARTIAL (merged; deployment result not verified)
+
+- **REQUEST / SCOPE:** Owner asked to check and push `main`, then to open a pull request, then to turn on Auto-fix. No code change and no SAP call in this entry.
+- **CHANGE:** Pushed four local commits (`088de853`, `15bb502a`, `68f53bfd`, `0dafe819`) to the new branch `fix/login-throttle-persistence-race` and opened PR #43 into `main`. `khushalDhanani` merged it at 2026-12-21 10:25 IST as `101a2857`. Updated Current Status and Next Steps here.
+- **ERROR / RESOLUTION:** The first `git push origin main` was rejected with `GH013`: changes to `main` must be made through a pull request, and 2 required status checks are expected. The rule was not bypassed; the branch and PR replaced the direct push.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/repoHygiene.test.js` for this documentation change; the merged commits carry their own tests.
+- **VALIDATION:** Before the push: `npm run lint` PASS; `npm run scan:secrets` → 1,476 tracked files, 0 findings; `npx jest test/unit/auth test/unit/serverLifecycle.test.js test/unit/tools/repoHygiene.test.js --coverage=false` → 80/80 suites, 850/850 tests PASS, with a non-fatal `MaxListenersExceededWarning`. On PR #43 the three Jest shards, `Build, Test & Validate`, UI5 lint/build and MTA, image smoke test, and SAP-free browser E2E succeeded; the same jobs succeeded on `main` in run `50731455361`. For this documentation edit: `repoHygiene.test.js` → 1/1 suite, 3/3 tests PASS; `npm run scan:secrets` → 0 findings; `git diff --check` → PASS.
+- **NOT VERIFIED:** The result of the `Auto-Deploy to sapserver` job in run `50731455361` (in progress when read), `/health/ready` after it, and whether `/opt/sap/backup.sh` was run before it. Also still open: real browser session across a restart, SAP step-up, and OData V4 behavior.
+- **NEXT:** Confirm the deploy result and backup, then choose the throttle and session persistence failure behavior.
+
+### 2026-12-19 17:47 IST — Record session persistence failure paths — In Progress
+
+- **CHANGE:** Added session save/delete failure behavior to the session-loss audit and status: `sapSessionStore.persist()` logs and returns after save failure; `_removeSaved()` logs and swallows delete errors. `auth-service.js` still sets the session cookie and returns authenticated after `persist()` resolves, including its caught-error path.
+- **REASON:** A save failure can create a successful but non-durable login. A delete failure may leave a saved row that a later request or restart can restore. No behavior decision or tests cover these errors.
+- **TEST DECISION:** TEST NOT POSSIBLE — documentation-only source audit; no runtime behavior changed.
+- **VALIDATION:** `rtk read srv/auth/sessionPersistence.js` and targeted source reads confirmed DB operations reject on transaction errors; source review of `sapSessionStore.js` and `auth-service.js` confirmed the best-effort catch paths. `rtk bypass rg` found no session persistence failure tests in the matching suites. `npx jest test/unit/tools/repoHygiene.test.js --runInBand` → 1/1 suite, 3/3 tests PASS; `npm run scan:secrets` → 1,476 tracked files, 0 findings; `rtk git diff --check` → PASS. Two exploratory searches failed: `rtk grep` received directory paths, and one `rg` command included a nonexistent test filename. No code changed.
+- **BLOCKER:** Choose whether session-save failure must reject sign-in and whether logout/delete failure must be surfaced. A failed database delete cannot guarantee durable revocation while the DB is unavailable.
+- **NEXT:** Wait for owner policy before changing the authentication/revocation contract; add failure-path tests with the selected behavior.
+
+### 2026-12-19 17:36 IST — Confirm throttle fix commit in local history — In Progress
+
+- **CHANGE:** Updated deployment status to record that the tested throttle race fix is committed locally as `68f53bfd2ad524f1b313702fd43ccda8dc38a311`; `main` is ahead of `origin/main` by three commits. No push or deployment was performed.
+- **REASON:** Current repository state changed since the prior review; the implementation is no longer an uncommitted patch.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the focused and broader login/session suites and SAP-free E2E were run against this commit's source before it appeared in local history; this turn made no runtime code change.
+- **VALIDATION:** `rtk git status -sb` → `main...origin/main [ahead 3]`; `rtk git show --stat --oneline HEAD` → commit `68f53bfd` includes throttle serialization, awaited persistence, tests, and work status updates. `rtk diff srv/auth/loginThrottle.js` was an invalid wrapper invocation (exit 2); review used `rtk git diff` successfully.
+- **NEXT:** Await explicit authorization to push `68f53bfd` and the throttle persistence failure policy. Deployment remains pending.
+
+### 2026-12-19 17:34 IST — Record read-only deployment backup preflight — In Progress
+
+- **CHANGE:** Added verified encrypted backup filenames and timestamps to the session-loss audit and current work status.
+- **REASON:** Deployment preflight needs evidence that a recent backup exists. The read-only check found today's database and config backup files, but did not validate file contents or restoreability.
+- **TEST DECISION:** TEST NOT POSSIBLE — repository tests cannot validate remote backup contents or restoreability; no backup data was read.
+- **VALIDATION:** Raw command (not RTK): `ssh sapserver 'find /opt/sap/backups -maxdepth 1 -type f \( -name "db-*.dump.age" -o -name "config-*.tgz.age" \) -printf "%T@ %f\n" 2>/dev/null | sort -nr | head -2'` → `config-2026-12-19-0200.tgz.age` and `db-2026-12-19-0200.dump.age`; mtime values map to 2026-12-19 02:00 IST. `rtk read backup.sh` confirms the script creates a consistent dump, validates its table list, then encrypts DB and config backups. Deployment runbook says to run it before rebuilding. Read-only; no remote state changed. The existing backup contents and restoreability were not verified.
+- **NEXT:** Await the owner's throttle error policy and explicit authorization to push commit `68f53bfd`. If approved, run `/opt/sap/backup.sh`, verify success, confirm user notice, quiet window, no active posting, and GitHub production approval before deployment.
+
+### 2026-12-19 17:22 IST — Clarify throttle persistence and record outage risk — In Progress
+
+- **CHANGE:** Corrected `loginThrottle.js` comments: production self-hosted uses PostgreSQL persistence; active counters restore after restart when loading succeeds. Added audit note that load/write failures do not currently fail closed.
+- **REASON:** Code comments incorrectly said all counters clear on restart. Source review confirmed startup catches throttle-load failures and persistence queues swallow write errors. `/health/ready` probes `saps4hana.admin.UserLockMonitor`, not throttle storage, so a throttle-table-specific failure does not necessarily mark the app unready.
+- **TEST DECISION:** TEST NOT POSSIBLE — comment and audit-fact changes have no behavior assertion. No behavior changed.
+- **VALIDATION:** `npx jest test/unit/tools/repoHygiene.test.js --runInBand` → 1/1 suite, 3/3 tests PASS; `npm run scan:secrets` → 1,476 tracked files, 0 findings; `rtk git diff --check` → PASS. Read-only SSH found `config-2026-12-19-0200.tgz.age` and `db-2026-12-19-0200.dump.age` in `/opt/sap/backups`; both mtime values map to 2026-12-19 02:00 IST. No contents read and no restore test run. Manual source review confirmed startup logs and continues after throttle counter load errors, queued persistence operations swallow write errors, and readiness probes another DB table. No runtime behavior changed. Three exploratory `rtk grep` commands passed directory paths and exited 2; targeted file searches and `rtk bypass rg` were used instead.
+- **BLOCKER:** Fail-open preserves login availability but may let SAP password failures accumulate past an app restart; fail-closed can block all logins during PostgreSQL outages. No repository or owner decision specifies the desired policy.
+- **NEXT:** Get owner choice before changing login behavior. Then verify persistence failure recovery, add regression coverage, and rerun login suites.
+
+### 2026-12-19 17:10 IST — Serialize persisted login throttle writes — In Progress
+
+- **CHANGE:** `srv/auth/loginThrottle.js` queues persistence operations per throttle key and exposes `flushPersistence()`. Sign-in and reauthentication now await throttle writes; graceful shutdown flushes pending writes. Unit, PostgreSQL, and shutdown lifecycle tests now cover ordered writes, restart reads, and shutdown flushing.
+- **REASON:** Regression run failed `test/postgres/loginThrottlePersistence.test.js`: three rapid failures could persist out of order and restore an allowed counter after restart. Per-key queue addresses this single-backend write race.
+- **TEST DECISION:** TEST UPDATED — `test/unit/auth/loginThrottle.test.js`, `test/postgres/loginThrottlePersistence.test.js`, and `test/unit/serverLifecycle.test.js`.
+- **PRIOR VALIDATION:** First targeted login/session run: 91/92 suites and 985/986 tests passed; sole failure was the persisted-throttle counter assertion after simulated restart. After the first fix, focused run reached 3/4 suites and 21/22 tests; the remaining unit failure expected `recordSuccess` to call `remove` once with both keys. Queueing now preserves that adapter contract while ordering the removal behind preceding writes.
+- **VALIDATION:** `npx jest test/unit/auth/loginThrottle.test.js test/unit/serverLifecycle.test.js test/postgres/loginThrottlePersistence.test.js test/postgres/httpRestart.test.js --runInBand` → 4/4 suites, 22/22 tests PASS. Broader `npx jest test/unit/auth test/unit/frontend test/unit/controller/componentAuthGate.test.js test/unit/controller/appShellListErrors.test.js test/unit/tools/deployScope.test.js test/integration/sessionRestart.test.js test/integration/csrfSession.test.js test/postgres/sessionPersistence.test.js test/postgres/loginThrottlePersistence.test.js test/postgres/httpRestart.test.js --runInBand` → 92/92 suites, 987/987 tests PASS. `npm run test:e2e:sap-free` → 11/11 suites PASS, including mocked SAP password prompt after restart. `rtk lint npm run lint` → no issues; `npx jest test/unit/tools/repoHygiene.test.js --runInBand` → 1/1 suite, 3/3 tests PASS; `npm run scan:secrets` → 1,476 tracked files, 0 findings; `rtk git diff --check` → PASS. Broader Jest emitted non-fatal `MaxListenersExceededWarning` and existing CAP action/function conflict warnings. `rtk read WORKSTATUS.md` was blocked due file size; `rtk bulk-read` failed because `GEMINI_API_KEY` is unset; `rtk diff` was called with unsupported arguments. Read and diff review completed with `rtk bypass sed` and `rtk git diff`.
+- **NEXT:** Keep release status PARTIAL until the real browser session, SAP step-up, and OData V4 checks are observed. The local throttle fix needs explicit deployment authorization before production behavior can be confirmed.
+
+### 2026-12-19 17:05 IST — Isolate HTTP restart test from local dev flags — In Progress
+
+- **CHANGE:** `test/postgres/httpRestart.test.js` now sets `ENABLE_DEV_TOKEN_ISSUER=false` in the spawned production-mode server environment.
+- **REASON:** `test/setupEnv.js` sets the parent Jest process flag to `true`; the child inherited it and correctly failed the production guard. This made the new restart test depend on the caller's environment.
+- **TEST DECISION:** TEST UPDATED — `test/postgres/httpRestart.test.js`.
+- **PRIOR VALIDATION:** Targeted login/session run failed only `test/postgres/httpRestart.test.js` (91/92 suites, 985/986 tests passed) due the inherited flag. It also emitted non-fatal `MaxListenersExceededWarning` and existing CAP action/function conflict warnings; not investigated here.
+- **VALIDATION:** Focused rerun: `npx jest test/unit/auth/loginThrottle.test.js test/unit/serverLifecycle.test.js test/postgres/loginThrottlePersistence.test.js test/postgres/httpRestart.test.js --runInBand` → 4/4 suites, 22/22 tests PASS. Broader login/session run → 92/92 suites, 987/987 tests PASS with the child flag explicitly false.
+- **NEXT:** Keep real browser check pending after any future deployment.
+
+### 2026-12-19 16:57 IST — Reconcile session-loss audit with deployed state — PARTIAL
+
+- **CHANGE:** Updated `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md` with the deployed Phase 0/1 status, verified finding groups, resolved owner decisions, and remaining browser/Basis/Phase 2 checks. Kept original investigation and implementation prompt as historical record.
+- **REASON:** The audit still said Phase 1 was not deployed and listed resolved decisions as open.
+- **TEST DECISION:** TEST NOT POSSIBLE — no automated test validates the truth of audit status statements. Manually reconcile against this file, implementation references, and the observed `sapserver` restart result.
+- **VALIDATION:** `npx jest test/unit/tools/repoHygiene.test.js --runInBand` → 1/1 suite, 3/3 tests PASS; `npm run scan:secrets` → 1,476 tracked files, 0 findings; `git diff --check` → PASS. Manual comparison against current `WORKSTATUS.md`, source references, and the post-restart health result found the old deployment/decision statements were stale.
+- **NEXT:** Complete remaining end-user browser verification; then make the Phase 2 decision.
+
+### 2026-12-19 16:47 IST — Approved `sapserver` backend restart — PARTIAL
+
+- **REQUEST / SCOPE:** Owner approved restarting only the `sapserver` backend to verify durable sessions. No image, configuration, database, or proxy change.
+- **PRECHECK:** SSH read-only check showed `backend`, `postgres`, and `proxy` running; `/health/ready` returned `{"status":"UP"}`.
+- **ACTION:** `ssh sapserver 'cd /opt/sap && docker compose -f docker-compose.yml --profile tls restart backend && for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4004/health/ready; then exit 0; fi; sleep 2; done; exit 1'` → backend restarted; readiness returned `{"status":"UP"}` within the 60-second poll. Four connection-reset responses occurred while the backend was restarting.
+- **BACKUP / ROLLBACK:** No backup required; restart changed no persistent data or configuration. If readiness fails, restart the same backend service and use the deployment runbook if it remains unhealthy.
+- **TEST DECISION:** TEST NOT POSSIBLE for the end-user browser check here: no connected browser or authenticated end-user session is available. The local two-process HTTP + PostgreSQL restart test passed earlier.
+- **NOT VERIFIED:** Existing user cookie in a real browser, SAP password step-up, and OData V4 list/Object Page/value-help/suggestion behavior after this live restart. No SAP call made.
+
+### 2026-12-19 16:40 IST — Fix CSRF setup in HTTP restart test — PASS locally
+
+- **CHANGE:** `test/postgres/httpRestart.test.js` now fetches the session-bound CSRF token after login, using the authenticated session cookie. This tests whether the token survives process restart instead of reusing the pre-login random token.
+- **TEST DECISION:** TEST UPDATED — `test/postgres/httpRestart.test.js`.
+- **VALIDATION:** `ENABLE_DEV_TOKEN_ISSUER=false npx jest test/postgres/httpRestart.test.js --runInBand` → 1/1 suite, 1/1 test PASS; test used throwaway PostgreSQL and mock SAP. `git diff --check` → PASS.
+- **NOT VERIFIED:** Real end-user browser behavior across a `sapserver` restart.
+
+### 2026-12-19 16:10 IST — Session loss on deploy: live `sapserver` & READ-ONLY SAP verification — PARTIAL (SAP + DB + health PASS; end-user browser restart test pending)
+
+- **REQUEST / SCOPE:** Verify deployed `sapserver` state and run READ-ONLY SAP checks (`login/fails_to_user_lock`, step-up credential check) with owner `"go"`.
+- **CHECKS (READ-ONLY, no code/DB/SAP writes):**
+  - `ALLOW_LIVE_SAP_TOOLS=1 node tools/rfc-preflight.js --allow-live-sap` → `PASS [ok]: Connected to client 220 (Pre-Test)`.
+  - `RFC_READ_TABLE` on `PAHI` (`PARNAME LIKE 'login/%'`, client `220`) → `login/fails_to_user_lock = 5`, `login/failed_user_auto_unlock = 0`, `login/fails_to_session_end = 3` (confirms app default `LOGIN_MAX_FAILURES_PER_USER=3` is below SAP's lock limit; if `LOGIN_MAX_FAILURES_PER_USER_TOTAL` is enabled, set `<= 4`).
+  - `AuthAdapter.validateCredentials` with `tools/start.js` CA env (client `220`) → `{ authenticated: true, statusCode: 200, message: 'Authentication successful.' }`.
+  - `sapserver` (SSH read-only): `saps4hana-backend` (healthy), `saps4hana-proxy`, `saps4hana-postgres` (healthy); `curl -fsS http://127.0.0.1:4004/health/ready` → `{"status":"UP"}`; `psql` `\dt saps4hana_auth_*` → `saps4hana_auth_appsession` and `saps4hana_auth_apploginthrottle` present; `/opt/sap/.env` has no `SESSION_*`/`LOGIN_*` overrides (defaults apply); `saps4hana-backend` logs clean.
+- **NOT VERIFIED:** end-user browser session across a real `sapserver` restart (`_handleReauthenticate` rejects `S4_PASSWORD` by design, so an end-user SAP account in a browser is required).
+
+### 2026-12-19 15:45 IST — Session loss on deploy, SD-08: persist `loginThrottle` counters in PostgreSQL — PASS locally (not deployed)
+
+- **REQUEST / SCOPE:** Resolve `SD-08` from `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md` (failed-sign-in counters reset on backend restart). Uncommitted on `fix/session-loss-phase0`.
+- **CHANGE:**
+  - `db/auth/app-login-throttle.cds` + `db/schema.cds` + `db/postgres/indexes.sql`: added additive `saps4hana.auth.AppLoginThrottle` entity (`throttleKey`, `count`, `firstAt`, `expiresAt`) and `ix_apploginthrottle_expires`.
+  - `srv/auth/loginThrottlePersistence.js`: `createLoginThrottlePersistence(getDb)` (`loadAll`, `upsert`, `remove`) running each query in its own short privileged transaction.
+  - `srv/auth/loginThrottle.js`: added `usePersistence`, `loadFromPersistence`, and write-through in `recordFailure` / `recordSuccess` (in-memory `Map` remains synchronous for `check`/`begin`).
+  - `server.js`: wired `createLoginThrottlePersistence` and `await loginThrottle.loadFromPersistence()` on `served` in `selfhosted` mode alongside `sapSessionStore`.
+- **TEST DECISION:** TEST ADDED: `test/postgres/loginThrottlePersistence.test.js` (restart survival, `recordSuccess` clear, expiry sweep, disconnected DB) and unit persistence tests in `test/unit/auth/loginThrottle.test.js`.
+- **VALIDATION:** `npx cds compile srv/` → PASS; `npx jest test/unit/auth/loginThrottle.test.js test/postgres/loginThrottlePersistence.test.js test/postgres/databaseDeploy.test.js test/unit/tools/repoHygiene.test.js` → 4/4 suites, 22/22 tests PASS; `npx jest --maxWorkers=4` → 434/434 suites, 5,279 passed, 13 skipped, exit 0; `npm run lint`, `npm run scan:secrets`, `git diff --check` → PASS.
+- **NOT VERIFIED:** live `sapserver` restart with `AppLoginThrottle`.
+
+### 2026-12-19 15:45 IST — Session loss on deploy, SD-05 follow-up: OData V4 Object Pages, Value Helps, and Suggestions 401 — PARTIAL (local Jest + E2E PASS; not against a real restarted server)
+
+- **REQUEST / SCOPE:** Close remaining `SD-05` V4 401 gaps from `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md` (Object Pages, Value Helps, Input suggestions). Uncommitted on `fix/session-loss-phase0`.
+- **CHANGE:**
+  - `app/fiori-app/webapp/service/ODataClient.js`: added `extractErrorStatus` and `attachBindingUnauthorized(oBinding)` (checks `error.cause || error`, calls `handleUnauthorized()`, refreshes binding if password re-entered).
+  - `app/fiori-app/webapp/controller/AppShellNavigationManager.js`: `_attachListErrorStates` now also hooks `oView.getElementBinding()` (`ODataContextBinding`) and `sap.m.Input` `suggestionItems`/`suggestionRows` (`ODataListBinding`).
+  - `app/fiori-app/webapp/modules/mm/purchase-order/controller/PurchaseOrderDetail.controller.js`: `bindElement` `dataReceived` handles 401 via `ODataClient.handleUnauthorized()` + `refresh()` instead of popping `MessageBox.error`.
+  - `app/fiori-app/webapp/service/ValueHelpService.js`, `MaterialValueHelpDialog.js`, `InquiryTypeValueHelpDialog.js`: attach `ODataClient.attachBindingUnauthorized` to `getBinding("items")`.
+- **TEST DECISION:** TEST UPDATED: `test/unit/frontend/sessionEnded.test.js` (`attachBindingUnauthorized`, `extractErrorStatus`), `test/unit/controller/appShellListErrors.test.js` (`ODataContextBinding` + `Input` suggestions), `test/unit/purchase-order/materialSelection.test.js` (mock `sap.ui.define` dependency order for `ValueHelpService`).
+- **VALIDATION:** `npx jest --maxWorkers=4` → 434/434 suites, 5,279 passed, 13 skipped, exit 0; `npm run test:e2e:sap-free` → 11/11 PASS; `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check` → PASS.
+- **NOT VERIFIED:** real backend restart in browser for Object Page / Value Help / Suggestion 401.
+
+### 2026-12-19 15:26 IST — Fix `deployScope.test.js` shallow-clone failure in CI shard 2/3 — PASS locally (GitHub Actions re-run pending push)
+
+- **REQUEST / SCOPE:** PR #42 CI run `50472104904` failed in `Jest shard 2/3` (`Build, Test & Validate` → `Jest shards result: failure`).
+- **ROOT CAUSE:** `test/unit/tools/deployScope.test.js` ran `git rev-parse HEAD~1`, which fails with `fatal: ambiguous argument 'HEAD~1'` on `actions/checkout@v5`'s default `fetch-depth: 1` shallow clone in `jest-shard`.
+- **CHANGE:** Updated `test/unit/tools/deployScope.test.js` (`changedFiles reads a real range without requiring deep history`) to test `changedFiles(head, head)` against `HEAD` and test a multi-commit range against a temporary 2-commit git repository in `os.tmpdir()` instead of assuming `HEAD~1` exists in the checkout.
+- **TEST DECISION:** TEST UPDATED: `test/unit/tools/deployScope.test.js`.
+- **VALIDATION:** `npx jest test/unit/tools/deployScope.test.js test/unit/tools/repoHygiene.test.js` → 2/2 suites, 26/26 tests PASS. `npm run lint` → PASS. `git diff --check` → PASS.
+- **NOT VERIFIED:** GitHub Actions run after pushing this fix.
+- **NEXT:** commit, push `fix/session-loss-phase0` to update PR #42, and verify CI passes.
+
+### 2026-12-19 15:11 IST — Session loss on deploy, SD-02: deploy only on runtime changes, production approval — PARTIAL (local tests PASS; not run in GitHub Actions; approval setting is the owner's)
+
+- **REQUEST / SCOPE:** owner chose "Runtime files + approval" for the `ci.yml` deploy policy. Branch `fix/session-loss-phase0`, uncommitted, not pushed. No SAP call, no deployment.
+- **CHANGE:**
+  - New `tools/docker/deployScope.js`: lists files changed between `github.event.before` and `github.sha`. It prints `runtime=true` when any is a runtime file: `srv/`, `db/`, `config/`, `docker/`, `app/fiori-app/webapp/`, `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `package*.json`, `.npmrc`, `server.js`, `xs-security.json`, `tools/reconcile-tx-attempts.js`, `app/fiori-app/package*.json`, `app/fiori-app/ui5.yaml`. A first push, a force push, or a git error also deploys.
+  - `.github/workflows/ci.yml`: new job `deploy-scope` (push to main only, `fetch-depth: 0`). `deploy-sapserver` now needs it and runs only when `needs.deploy-scope.outputs.runtime == 'true'`. A comment says production approval is "Required reviewers" on environment `sapserver-production`.
+  - `docs/deployment/docker.md` "Automated CI/CD deployment": scope rule and approval setting.
+- **TEST DECISION:** TEST ADDED: `test/unit/tools/deployScope.test.js` (runtime and non-runtime paths; docs-only, runtime and unknown cases; SHA validation and git error; a real range of this repo; every Dockerfile COPY source and compose mount must be a runtime path, so a new COPY cannot silently stop deploying; ci.yml wiring). TEST UPDATED: `test/unit/tools/e2eRunner.test.js` (pinned `deploy-sapserver.needs` now includes `deploy-scope`).
+- **VALIDATION:** `npx jest test/unit/tools` → 373/373 PASS. The first run of the new suite failed in the test's own probe for `package*.json` (fixed in the test). `BEFORE=HEAD~1 AFTER=HEAD node tools/docker/deployScope.js` → `runtime=true` (App.controller.js). `npm run lint` → PASS. `npx jest test/unit --coverage --coverageThreshold='{}' --maxWorkers=4` → 4,754 passed, 13 skipped, exit 0, lines 98.13%. `npm run scan:secrets` → 0 findings. `git diff --check` → PASS.
+- **NOT VERIFIED:** a real GitHub Actions run (workflow syntax only checked by the YAML parse in the tests); whether `sapserver-production` has required reviewers. That is a repository setting the owner must set: **BLOCKED** on the owner for the approval half.
+- **ROLLBACK:** revert this change. `deploy-sapserver` then runs on every push to main again.
+- **COMMIT / PR:** committed as `e3d70e77`; branch `fix/session-loss-phase0` pushed; PR #42 to `main` opened (owner: "Push and open PR"). CI result on the PR: pending at time of writing.
+- **NEXT:** owner sets Required reviewers on `sapserver-production`; check PR #42 CI; merge when green.
+
+### 2026-12-19 14:54 IST — Session loss on deploy, SD-05 follow-up: OData V4 lists answered 401 — PARTIAL (local tests and mocked browser E2E PASS; not against a real restarted server)
+
+- **REQUEST / SCOPE:** owner: "Commit, then V4 fix". Phase 0 committed as `24659ed0` (that commit also carries the Phase 1 validation entry in this file). This change closes the V4 finding recorded in the Phase 0 entry. Branch `fix/session-loss-phase0`. No SAP call, no push.
+- **CHANGE:**
+  - `service/ODataClient.js`: new `handleUnauthorized()`. On a 401 it asks `getUserInfo()`: SAP password needed → the password prompt; not signed in any more → the session ended (sign out, login, return to the page); still signed in → nothing. Requests failing together share one check. ODataClient's own 401 branch now uses it instead of signing out at once, so a 401 from SAP itself (`SAP_UNAUTHORIZED`, the session still valid) no longer signs the tab out (Phase 0 behavior corrected). The login action is still excluded.
+  - `controller/AppShellNavigationManager.js`: a V4 list's `dataReceived` error with status 401 calls `handleUnauthorized()` and refreshes the list once the password is given. In a `$batch` the request's error only says "HTTP request was not processed because $batch failed"; status and message are read from `error.cause` (found in the browser: the first E2E run failed, the diagnostics showed status only on the cause). The table now shows the server's message instead of the $batch text.
+  - `controller/App.controller.js`: passes `ODataClient` to the manager.
+  - Docs: `docs/deployment/docker.md` (the sentence saying V4 pages only show a message is corrected), `docs/e2e-coverage-matrix.md` (login row names the V4 case).
+- **TEST DECISION:** TEST ADDED: `test/unit/controller/appShellListErrors.test.js` (4: 401 asks and refreshes; no refresh without password; other errors and success do not ask; `$batch` cause), and a V4 scenario in `test/e2e/shell/verifySapPasswordPrompt.e2e.js` (Customer Returns `sd/returns` list answered 401 in the browser → dialog → list read again). TEST UPDATED: `test/unit/frontend/sessionEnded.test.js` ODataClient cases (server check instead of immediate sign-out; still signed in → stays; shared check; failed check).
+- **VALIDATION:** `npx jest` UI suites (frontend, controller, dashboard, admin role lists) → 259/259 PASS; `node test/e2e/runAllE2E.js --sap-free --only=SapPasswordPrompt` → first run FAIL (dialog did not open: the $batch error had no status), after the fix PASS; `npm run lint` → PASS; `npm --prefix app/fiori-app run lint` → "No findings"; `git diff --check` → PASS. `npx jest --maxWorkers=4` → 432/432 suites, 5,251 passed, 13 skipped, exit 0; `npm run test:e2e:sap-free` → 11/11 PASS; `npm run scan:secrets` → 0 findings. **NOT VERIFIED:** a real backend restart with an open V4 page; the session-ended branch of the V4 path in a browser (unit-tested only); V4 object pages and value helps (only list tables of `sap.m.Table` are hooked).
+- **NEXT:** owner reviews; push and PR when wanted; `ci.yml` deploy policy decision; live READ-ONLY SAP step-up check needs a written go.
+
+### 2026-12-19 14:39 IST — Session loss on deploy, Phase 0: shutdown hook, ended-session handling, proxy update page, runbook step — PARTIAL (local tests and proxy check PASS; not seen in a browser against a real server, not deployed)
+
+- **REQUEST / SCOPE:** owner chose "Phase 0 fixes" from `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md` § 4 / § 8: SD-07, SD-05, SD-11, SD-10. Not in scope (waits for the owner's deploy-policy decision): `.github/workflows/ci.yml`, `tools/docker/deploy-sapserver.sh`. Branch `fix/session-loss-phase0`, stacked on `fix/session-loss-phase1` (`718e3bcf`) because both change `ODataClient.js`, `AuthService.js` and `docker.md`. No SAP call, no server access, no push.
+- **CHANGE:**
+  - **SD-07** `server.js`: the shutdown hook loaded the store as `{ sapSessionStore }` from a module that exports the store itself, so it did nothing. It now clears the sweep timer and awaits `clearAll()` (closes per-session RFC connections, zeroes password buffers; saved sessions stay in the database), capped at 10 s, inside the 40 s `stop_grace_period`. CAP awaits shutdown listeners (`node_modules/@sap/cds/bin/serve.js:244`).
+  - **SD-05** UI: `ODataClient.setSessionEndedHandler` is called on a 401 without `X-SAP-Password` (not for the login action). `Component._onSessionEnded` (only while signed in) remembers the current hash (`AuthService.rememberReturnHash`, sessionStorage, app hashes only), signs out in the browser (`AuthService.endSession`, now also used by `logout`), shows `sessionEndedMsg` (both i18n bundles) and opens login. `Login.controller.js` returns to the remembered page instead of the dashboard.
+  - **SD-05 V4 finding (no change):** OData V4 list bindings do not use `ODataClient`. A 401 reaches `dataReceived` / `Messaging`, and `controller/AppShellNavigationManager.js:54` only writes the message into the table's no-data text: no sign-out, no password dialog. Candidate fix: from that `dataReceived` error with status 401, call the same session-ended / password-required handlers. Needs its own change and a browser check.
+  - **SD-11** `docker/proxy/Caddyfile`: `handle_errors 502 503 504` answers a static "Updating, back in a minute" page (503, `Retry-After: 30`, `Cache-Control: no-store`, reload after 30 s, no external assets). The security headers moved to a snippet `(security_headers)`, imported by the site and by the error handler (the error handler does not inherit the site's headers).
+  - **SD-10** `docs/deployment/docker.md`: new "Before you deploy" section (announce, quiet time, no posting in progress). The Phase 1 contradiction "a restart signs everybody out" is corrected.
+- **TEST DECISION:** TEST ADDED — `test/unit/frontend/sessionEnded.test.js` (ODataClient handler: called, not for login, not for the password case, throwing handler; AuthService `endSession`, return hash kept once, rejected values, no storage); Component case in `test/unit/controller/componentAuthGate.test.js`; Login return case in `test/unit/controller/loginController.test.js`; two shutdown cases in `test/unit/serverLifecycle.test.js` (the first fails on the old `server.js`: checked with `git stash`, 1 failed). TEST UPDATED — Component stubs in `componentAuthGate.test.js` and `themeService.test.js`. SD-11: no Jest test (Caddyfile); verified with the real image instead (below). SD-10: docs only.
+- **ROLLBACK:** revert the commit. The proxy change applies only after `docker compose --profile tls up -d --force-recreate --no-deps proxy`; the previous `Caddyfile` restores it.
+- **VALIDATION (2026-12-19 14:20–15:05 IST, local, no SAP call):**
+  - `npx jest --maxWorkers=4` → 431/431 suites, 5,244 passed, 13 skipped, exit 0.
+  - Unit coverage gate `npx jest test/unit --coverage --coverageThreshold='{}'` → **lines 98.13%** (PASS), statements 96.33%, branches 84.05%, functions 95.41% (these three below 98%; the gate is lines). `server.js` 93.05% lines.
+  - `npm run test:e2e:sap-free` → 11/11 PASS. No browser E2E covers SD-05 itself: it needs a real 401 on a signed-in page.
+  - SD-11 with the real image `caddy:2-alpine` (Caddy v2.11.9) and a throwaway self-signed certificate (no `.env` read): `caddy validate` → "Valid configuration". The proxy ran without a backend on `127.0.0.1:18443`: a request answered `503` with the page, `Retry-After: 30`, `Cache-Control: no-store`, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`. `/` → 302 to the app; `/health/ready` → 404 (unchanged). The test container was removed.
+  - `npm run lint` → PASS; `npm --prefix app/fiori-app run lint` → "No findings"; `npm run scan:secrets` → 0 findings; `git diff --check` → PASS; `test/unit/tools` (repo hygiene, matrix, runner, docker config) → 350/350 PASS.
+  - **NOT VERIFIED:** an ended session in a real browser (toast, login, return to the page); the update page during a real `deploy-sapserver` run; the shutdown hook in a real `docker compose stop` (RFC connections closed within 10 s).
+- **NEXT:** owner reviews and commits; the V4 401 finding needs its own change; `ci.yml` deploy policy waits for the owner's decision.
+
+### 2026-12-19 11:10 IST — Session loss on deploy, Phase 1: sessions survive a restart without the SAP password — PARTIAL (local tests PASS; live SAP step-up and deployment not done)
+
+- **REQUEST / SCOPE:** owner: "go Phase 1" of `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md` (option O3). Decisions taken from that request and the plan's leanings: the 2026-12-11 rule stays (no SAP password on disk or in a backup); one SAP password prompt per user after each deploy is accepted; session limits stay 8 h / 60 min by default but become configurable. Phase 0 (shutdown hook SD-07, Caddy error page SD-11, runbook step SD-10, generic 401 handling SD-05) and the `ci.yml` deploy policy are **not** part of this change. Branch `fix/session-loss-phase1` from `v1-RoleRightFix` `073d4188` (code identical to `origin/main` `29d8b9ab`; only the plan doc differs). No SAP call, no deployment, no push.
+- **CHANGE:**
+  - `db/auth/app-session.cds` (new, `using` added in `db/schema.cds`): entity `saps4hana.auth.AppSession` — `sidHash` (SHA-256 of the cookie, key), user, SAP client, roles/scope/PM types as JSON, `csrfKey`, created/last access/expiry (epoch ms), idle limit. **No password column, no raw session id.** Additive; applied by `srv/common/databaseDeploy.js` at start. `db/postgres/indexes.sql`: indexes on `username` and `expiresAt`.
+  - `srv/auth/sessionPersistence.js` (new): save / load (rejects ended or unreadable rows) / touch / remove / removeForUser / sweep, each in its own privileged short transaction.
+  - `srv/auth/sapSessionStore.js`: optional persistence (`usePersistence`, `persist`, `restore`); a restored session has no password (`getCredentials` → null, `needsPassword` → true) until `setPassword`; per-session `csrfKey`; last access saved at most once a minute; logout / `destroySessionsForUser` / sweep also delete saved rows (including sessions not loaded since the restart); `clearAll` (shutdown) leaves saved rows; `SESSION_MAX_HOURS` / `SESSION_IDLE_MINUTES` (SD-09).
+  - `srv/auth/sessionCookie.js`: a cookie not found in memory is restored from the database before the request continues; database unreachable → request not signed in, cookie kept.
+  - `srv/auth/csrf.js`: token = HMAC(session `csrfKey`, session id), so it is the same after a restart (SD-04).
+  - `srv/integration/s4hana/SapRequestContext.js`: a session without password answers 401 `SAP_PASSWORD_REQUIRED` and sets response header `X-SAP-Password: Required` (handlers re-raise errors with text only, so the header is the reliable signal).
+  - `srv/auth-service.cds` / `.js`: new action `reauthenticate(password)` — session's own user only, failed sign-in limits as login, connection password refused, SAP credential check with the session's SAP client, no role lookup; `getUserInfo` returns `sapPasswordRequired`; sign-in saves the session.
+  - `server.js`: persistence switched on at `served` when `runtimeMode() === 'selfhosted'` only (development/test keep memory only).
+  - UI: `service/ODataClient.js` (`setPasswordRequiredHandler`; on 401 + header: ask, keep the session, re-send a read once, never a write), `service/AuthService.js` (`reauthenticate`, `/sapPasswordRequired`), new `service/SapPasswordPrompt.js` + `fragment/SapPasswordDialog.fragment.xml` (one dialog for all waiting requests), `Component.js` (registers the prompt; opens it on load when `getUserInfo` says so), 5 i18n keys in both bundles.
+  - Docs: `docs/deployment/docker.md` (what survives a restart, new settings), `.env.example` / `.env.docker.example` (commented `SESSION_*`), plan doc marked Phase 1 implemented, `docs/e2e-coverage-matrix.md` (login row cites the new suite).
+- **TEST DECISION:** TEST ADDED — `test/unit/auth/sessionRestart.test.js` (17), `test/unit/auth/reauthenticate.test.js` (10), `test/postgres/sessionPersistence.test.js` (7, real PostgreSQL: restart, no sid/password in the table, expiry/idle, touch, delete paths, broken row), `test/integration/sessionRestart.test.js` (3, HTTP through the real server: old cookie signs in after a restart, same CSRF token, `reauthenticate`), `test/unit/frontend/sapPasswordRequired.test.js` (12), `test/e2e/shell/verifySapPasswordPrompt.e2e.js` (Playwright, SAP-free, mocked `getUserInfo` / `reauthenticate`), server wiring case in `test/unit/serverLifecycle.test.js`. TEST UPDATED — `test/unit/controller/componentAuthGate.test.js`, `test/unit/controller/themeService.test.js` (stubs for the new Component dependencies + prompt-on-load case), `test/unit/tools/e2eRunner.test.js` (SAP-free suite list).
+- **TOOLING NOTES:** `cds-mcp search_model` → "Failed to compile CDS model" (known); project `*.cds` read instead, `cds compile` of the new entity checked. `ui5-mcp get_api_reference` → CDN 404 for UI5 1.136.5; the dialog uses `attachAfterClose`, already used in `HuQrLayoutDialog.js:93`, instead of an unverified `escapeHandler`.
+- **ROLLOUT / ROLLBACK (not done):** before deploying, take a `pg_dump` ("Backups and restore drill", `docs/deployment/docker.md`). Rollback = previous image; the new table is additive and an older image starts on the newer schema (`databaseDeploy.js` `newerSchema`). The release that introduces this signs everybody out once: announce it.
+- **VALIDATION (2026-12-19 11:10–11:55 IST, local, no SAP call):**
+  - Changes committed by the owner as `718e3bcf` on `fix/session-loss-phase1` (11:12, outside this session; includes the later fix that zeroes the replaced password key in `setPassword`). Not pushed.
+  - `npx jest --maxWorkers=4` → 430/430 suites, 5,230 passed, 13 skipped, **exit 0**.
+  - `npx jest --runInBand` → 430/430 suites passed, but **exit 1** with no failing test or error printed. **Pre-existing, not caused by this change:** the base commit `073d4188` (worktree, `repoHygiene` skipped because of the worktree's `node_modules` link) shows the same: 423/423 passed, exit 1. Cause NOT investigated. The changed areas alone in-band (`test/unit/auth`, `test/unit/frontend`, `test/unit/controller`, `test/postgres`, both session integration tests, `serverLifecycle`) → 98/98 suites, 1,049 tests, exit 0.
+  - Unit coverage gate `npx jest test/unit --coverage --coverageThreshold='{}'`: first run **97.95% lines (FAIL, below 98%)**, because `sessionPersistence.js` was covered only by the PostgreSQL test. Added `test/unit/auth/sessionPersistence.test.js` (16). Rerun: **lines 98.12%**, statements 96.32%, branches 84.04%, functions 95.41% (statements, branches, functions below 98%; the gate is lines). `sessionPersistence.js` 100% lines, `sapSessionStore.js` 100% lines.
+  - `npm run test:e2e:sap-free` (`--only` was ignored, so all ran) → 11/11 PASS, new `SAP password prompt after a restart (mocked)` PASS in 2.6 s.
+  - `npm run lint` → PASS; `npm --prefix app/fiori-app run lint` → "No findings"; `npm run scan:secrets` → 0 findings; `git diff --check` → PASS; `repoHygiene` + `e2eCoverageMatrix` + `e2eRunner` → 25/25 PASS. `npx cds compile srv/` → PASS; the new table compiles to PostgreSQL with no password column.
+  - **NOT VERIFIED:** a real `reauthenticate` against SAP (a READ-ONLY credential check, which still needs the owner's written go); a real restart of the Docker stack with a browser open (the E2E mocks `getUserInfo` / `reauthenticate`); how OData V4 model pages behave on the 401 (they show the error message only; the dialog opens after a reload); deployment to `sapserver`.
 
 ### 2026-12-19 10:00 IST — Side finding 4: dead `req._queryOptions` reads removed; returns `$search` fixed — PASS locally
 

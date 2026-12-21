@@ -11,6 +11,8 @@ service AuthService {
         loginTimestamp: String;
         token         : String;
         scopes        : array of String;
+        // Signed in, but the server restarted since: SAP calls need the SAP password again (reauthenticate).
+        sapPasswordRequired : Boolean;
     };
 
     // The write actions of every module and the app roles that may perform them (Admin always may), from
@@ -42,7 +44,15 @@ service AuthService {
         scopes        : array of String;
     };
 
-    // Destroys the server-side SAP session and clears the HttpOnly session cookie.
+    // Gives the signed-in session its SAP password again after a server restart (the password is never saved).
+    // Only for the session's own user; checked by SAP and counted by the failed sign-in limit like login.
+    action reauthenticate(password : String) returns {
+        authenticated : Boolean;
+        message       : String;
+    };
+
+    // Destroys the server-side SAP session and clears the HttpOnly session cookie. 503: the cookie is cleared, but the
+    // saved session could not be deleted from the database.
     action logout() returns {
         authenticated : Boolean;
         message       : String;

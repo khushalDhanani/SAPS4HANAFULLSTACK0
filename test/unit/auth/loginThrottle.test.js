@@ -151,4 +151,53 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
         for (let i = 0; i < 10050; i++) t.recordFailure(`u${i}`, '');
         expect(t._failures.size).toBeLessThanOrEqual(10000);
     });
+
+    it('persists failures, clears on success, and restores active counters on loadFromPersistence', async () => {
+        const persistence = {
+            loadAll: jest.fn(async () => [
+                { throttleKey: 'u:alice', count: 3, firstAt: clock - 1000 },
+                { throttleKey: '', count: 1, firstAt: clock },
+                { throttleKey: 'u:bad', count: 0, firstAt: clock }
+            ]),
+            upsert: jest.fn(() => Promise.reject(new Error('db down'))),
+            remove: jest.fn(() => Promise.reject(new Error('db down')))
+        };
+        const t = make();
+        t.usePersistence(persistence);
+        expect(await t.loadFromPersistence()).toBe(1);
+        expect(t.check('alice', '').allowed).toBe(false);
+
+        await t.recordFailure('bob', '10.0.0.5');
+        expect(persistence.upsert).toHaveBeenCalledWith('u:bob', 1, clock, clock + 900 * 1000);
+        expect(persistence.upsert).toHaveBeenCalledWith('ip:10.0.0.5', 1, clock, clock + 900 * 1000);
+
+        await t.recordSuccess('bob');
+        expect(persistence.remove).toHaveBeenCalledWith(['u:bob', 't:bob']);
+        t.usePersistence(null);
+        expect(await t.loadFromPersistence()).toBe(0);
+    });
+
+    it('serializes writes per throttle key and flushes them before restart', async () => {
+        let active = 0;
+        let maxActive = 0;
+        const persistedCounts = [];
+        const persistence = {
+            upsert: async (_key, count) => {
+                active++;
+                maxActive = Math.max(maxActive, active);
+                await new Promise((resolve) => setTimeout(resolve, 5));
+                persistedCounts.push(count);
+                active--;
+            }
+        };
+        const t = new LoginThrottle({ env: {}, now: () => clock, persistence });
+
+        t.recordFailure('alice', '');
+        t.recordFailure('alice', '');
+        t.recordFailure('alice', '');
+        await t.flushPersistence();
+
+        expect(maxActive).toBe(1);
+        expect(persistedCounts).toEqual([1, 2, 3]);
+    });
 });

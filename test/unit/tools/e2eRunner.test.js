@@ -40,7 +40,7 @@ describe('SAP-free browser E2E PR gate', () => {
 
     it('marks exactly the suites that pass without SAP', () => {
         const sapFree = RUNNERS[0].split('\n').filter((l) => l.includes('sapFree: true')).map((l) => l.match(/file: '([^']+)'/)[1]);
-        expect(sapFree).toEqual(['negative/verifyNegativeUi.e2e.js', 'negative/verifyAdministrationMenu.e2e.js', 'admin/verifyRoleRightsScreens.e2e.js', 'negative/verifyPurchaseOrderAskAI.e2e.js', 'negative/verifyWriteAuthorization.e2e.js', 'negative/verifyRoleMatrix.e2e.js', 'wm/verifyQuarantineLabels.e2e.js', 'wm/verifyMibLabels.e2e.js']);
+        expect(sapFree).toEqual(['negative/verifyNegativeUi.e2e.js', 'negative/verifyAdministrationMenu.e2e.js', 'admin/verifyRoleRightsScreens.e2e.js', 'negative/verifyPurchaseOrderAskAI.e2e.js', 'shell/verifySapPasswordPrompt.e2e.js', 'negative/verifyWriteAuthorization.e2e.js', 'negative/verifyRoleMatrix.e2e.js', 'wm/verifyQuarantineLabels.e2e.js', 'wm/verifyMibLabels.e2e.js']);
     });
 
     it('uses Node 24 actions while retaining Node 22 application tests and a pinned runner', () => {
@@ -68,8 +68,9 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        for (const gate of ['jest-shard', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']) expect(ci.jobs[gate].needs).toBeUndefined();
-        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']);
+        for (const gate of ['jest-shard', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']) expect(ci.jobs[gate].needs).toBeUndefined();
+        // deploy-scope: deploys only when runtime files changed (test/unit/tools/deployScope.test.js).
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
         const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
         expect(shard.steps.map((s) => s.run)).toContain('npm run test:performance');

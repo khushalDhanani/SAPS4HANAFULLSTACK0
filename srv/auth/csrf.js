@@ -4,9 +4,10 @@
  * CSRF protection for cookie-authenticated writes (RBAC audit F5, 2026-12-08).
  *
  * The browser sends the HttpOnly saps4_sid session cookie on its own, so a write that authenticates with it must also
- * carry an X-CSRF-Token header that only a page of this app can read. The token is an HMAC of the session id with a
- * per-process secret: it is bound to the session and needs no storage. The secret lives in memory like the SAP
- * sessions themselves (srv/auth/sapSessionStore.js), so a restart ends both together.
+ * carry an X-CSRF-Token header that only a page of this app can read. The token is an HMAC of the session id with the
+ * session's own random key (srv/auth/sapSessionStore.js csrfKey). The key is saved with the session where sessions
+ * survive a restart (srv/auth/sessionPersistence.js), so the token does too; it is bound to the session either way.
+ * A session id with no session in memory gets an HMAC with a per-process secret (worth nothing after a restart).
  *
  * Checked: POST, PUT, PATCH and DELETE that carry a valid session cookie (req.sapSessionId, set by
  * sessionCookie.applySessionCookie) and no verified bearer token.
@@ -19,6 +20,7 @@
  */
 
 const crypto = require('node:crypto');
+const sapSessionStore = require('./sapSessionStore');
 
 const SECRET = crypto.randomBytes(32);
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -28,7 +30,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * @returns {string} the CSRF token of the session (hex)
  */
 function tokenForSession(sessionId) {
-  return crypto.createHmac('sha256', SECRET).update(String(sessionId)).digest('hex');
+  const key = sapSessionStore.csrfKey(sessionId);
+  return crypto.createHmac('sha256', key ? Buffer.from(key, 'hex') : SECRET).update(String(sessionId)).digest('hex');
 }
 
 function _sameToken(presented, expected) {

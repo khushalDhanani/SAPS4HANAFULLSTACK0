@@ -220,8 +220,11 @@ sap.ui.define([
                 emphasizedAction: MessageBox.Action.NO,
                 onClose: function (sAction) {
                     if (sAction === MessageBox.Action.YES) {
-                        AuthService.logout();
-                        MessageToast.show(oBundle.getText("logoutSuccessMsg"));
+                        AuthService.logout().then(function (bConfirmed) {
+                            if (bConfirmed) {
+                                MessageToast.show(oBundle.getText("logoutSuccessMsg"));
+                            }
+                        });
                         window.location.hash = "login";
                     }
                 }

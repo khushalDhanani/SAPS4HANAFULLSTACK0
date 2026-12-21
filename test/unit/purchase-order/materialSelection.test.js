@@ -82,10 +82,10 @@ beforeAll(() => {
             define: function (deps, factory) {
                 if (deps.includes("sap/ui/model/json/JSONModel")) {
                     PurchaseOrderModel = factory(MockJSONModel);
+                } else if (deps.includes("sap/m/SelectDialog")) {
+                    ValueHelpService = factory(MockFilter, MockFilterOperator, MockSelectDialog, MockStandardListItem, undefined, undefined, mockODataClient);
                 } else if (deps.includes("saps4hana/fiori/service/ODataClient")) {
                     PurchaseOrderService = factory(mockODataClient);
-                } else if (deps.includes("sap/m/SelectDialog")) {
-                    ValueHelpService = factory(MockFilter, MockFilterOperator, MockSelectDialog, MockStandardListItem);
                 }
             }
         }

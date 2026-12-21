@@ -7,10 +7,8 @@
 	default_sni {$SERVER_NAME}
 }
 
-# Any host name or address on 443: the server is reached both by name and by IP address.
-:443 {
-	tls /run/certs/server.crt /run/certs/server.key
-
+# Response headers of every answer, including the error page below (handle_errors does not inherit the site's).
+(security_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
@@ -18,6 +16,13 @@
 		Referrer-Policy "no-referrer"
 		-Server
 	}
+}
+
+# Any host name or address on 443: the server is reached both by name and by IP address.
+:443 {
+	tls /run/certs/server.crt /run/certs/server.key
+
+	import security_headers
 
 	# The health endpoints serve Docker and local monitoring on 127.0.0.1:4004. The network does not need them, and
 	# /health/dependencies reports configuration and SDK state without a sign-in (audit S-6).
@@ -35,5 +40,22 @@
 		reverse_proxy backend:4004 {
 			flush_interval -1
 		}
+	}
+	# The backend is restarting (a deployment) or down: a short page instead of an empty 502 (SD-11). No external
+	# assets. The app's own requests retry reads on 502/503/504 (ODataClient); writes are never re-sent.
+	handle_errors 502 503 504 {
+		import security_headers
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		header Retry-After "30"
+		respond <<HTML
+			<!DOCTYPE html>
+			<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+			<meta http-equiv="refresh" content="30"><title>Updating</title></head>
+			<body style="font-family: sans-serif; text-align: center; padding-top: 15vh; color: #32363a">
+			<h1>Updating, back in a minute</h1>
+			<p>The application is being updated. This page reloads by itself; you stay signed in.</p>
+			</body></html>
+			HTML 503
 	}
 }

@@ -18,23 +18,36 @@ function loadComponent(deps) {
   return def;
 }
 
-function setup({ authResult, hash }) {
+function setup({ authResult, hash, sapPasswordRequired = false }) {
   const initialize = jest.fn();
   const extended = {};
   const UIComponent = { prototype: { init: jest.fn() }, extend: (_n, obj) => Object.assign(extended, obj) };
-  const AuthService = { init: jest.fn(() => authResult), syncModelHeaders: jest.fn() };
+  const AuthService = {
+    init: jest.fn(() => authResult),
+    syncModelHeaders: jest.fn(),
+    isAuthenticated: jest.fn(() => true),
+    rememberReturnHash: jest.fn(),
+    endSession: jest.fn(),
+    getModel: () => ({ getProperty: (p) => (p === '/sapPasswordRequired' ? sapPasswordRequired : undefined) })
+  };
+  const ODataClient = { setPasswordRequiredHandler: jest.fn(), setSessionEndedHandler: jest.fn() };
+  const SapPasswordPrompt = { init: jest.fn(), ask: jest.fn(() => Promise.resolve(true)) };
   global.window = { location: { hash, replace: jest.fn() } };
   global.document = undefined;
+  const toast = jest.fn();
+  const MessageToast = { show: toast };
   const Component = loadComponent({
     'sap/ui/core/UIComponent': UIComponent,
-    'sap/m/MessageToast': { show: jest.fn() },
+    'sap/m/MessageToast': MessageToast,
     'saps4hana/fiori/model/models': { createDeviceModel: () => ({}) },
     'saps4hana/fiori/service/AuthService': AuthService,
-    'saps4hana/fiori/service/ThemeService': { restoreTheme: jest.fn() }
+    'saps4hana/fiori/service/ThemeService': { restoreTheme: jest.fn() },
+    'saps4hana/fiori/service/ODataClient': ODataClient,
+    'saps4hana/fiori/service/SapPasswordPrompt': SapPasswordPrompt
   });
   const router = { initialize, attachRouteMatched: jest.fn(), getHashChanger: () => ({ attachEvent: jest.fn() }) };
   const self = Object.assign(Object.create(Component), { getModel: () => null, setModel: jest.fn(), getRouter: () => router });
-  return { Component, self, initialize, AuthService };
+  return { Component, self, initialize, AuthService, ODataClient, SapPasswordPrompt, toast, router };
 }
 
 afterEach(() => { delete global.window; delete global.document; });
@@ -115,4 +128,45 @@ describe('page permission guard', () => {
     expect(parse).toHaveBeenCalledTimes(1);
     expect(router.navTo).not.toHaveBeenCalled();
   });
+});
+
+/** Server restarted since sign-in (Phase 1, session-loss plan): the SAP password is asked for at once on load. */
+test('a restored session that needs the SAP password opens the password prompt; others do not', async () => {
+  const needs = setup({ authResult: Promise.resolve(true), hash: '#/', sapPasswordRequired: true });
+  needs.Component.init.call(needs.self);
+  await Promise.resolve(); await Promise.resolve();
+  expect(needs.ODataClient.setPasswordRequiredHandler).toHaveBeenCalledWith(expect.any(Function));
+  expect(needs.SapPasswordPrompt.init).toHaveBeenCalledWith(needs.self);
+  expect(needs.SapPasswordPrompt.ask).toHaveBeenCalledTimes(1);
+
+  const fine = setup({ authResult: Promise.resolve(true), hash: '#/' });
+  fine.Component.init.call(fine.self);
+  await Promise.resolve(); await Promise.resolve();
+  expect(fine.SapPasswordPrompt.ask).not.toHaveBeenCalled();
+
+  const out = setup({ authResult: Promise.resolve(false), hash: '#/login', sapPasswordRequired: true });
+  out.Component.init.call(out.self);
+  await Promise.resolve(); await Promise.resolve();
+  expect(out.SapPasswordPrompt.ask).not.toHaveBeenCalled();
+});
+
+/** SD-05: a 401 on a signed-in request signs this tab out, tells the user and opens login, keeping the page. */
+test('an ended session signs out here, keeps the page for after sign-in, and opens login', () => {
+  const t = setup({ authResult: Promise.resolve(true), hash: '#/mm/purchase-orders' });
+  t.Component.init.call(t.self);
+  expect(t.ODataClient.setSessionEndedHandler).toHaveBeenCalledWith(expect.any(Function));
+  t.router.navTo = jest.fn();
+  const onEnded = t.ODataClient.setSessionEndedHandler.mock.calls[0][0];
+
+  onEnded();
+  expect(t.AuthService.rememberReturnHash).toHaveBeenCalledWith('#/mm/purchase-orders');
+  expect(t.AuthService.endSession).toHaveBeenCalledTimes(1);
+  // Component.init wraps MessageToast.show (normalizeMessageToastDock); the wrapper calls the original.
+  expect(t.toast).toHaveBeenCalledWith('Your session ended. Please sign in again.');
+  expect(t.router.navTo).toHaveBeenCalledWith('login', {}, true);
+
+  // Already signed out (a second 401 of the same page): nothing more happens.
+  t.AuthService.isAuthenticated.mockReturnValue(false);
+  onEnded();
+  expect(t.AuthService.endSession).toHaveBeenCalledTimes(1);
 });

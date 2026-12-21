@@ -386,11 +386,35 @@ jobs:
             test-results/cap-server.log
           if-no-files-found: warn
 
+  deploy-scope:
+    # A deployment restarts the backend: only a push that changes what runs on sapserver deploys (SD-02).
+    # Runtime files are listed in tools/docker/deployScope.js; docs, tests and WORKSTATUS.md alone do not deploy.
+    name: Deploy scope (runtime files changed?)
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runtime: ${{ steps.scope.outputs.runtime }}
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Compare with the previous main
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: node tools/docker/deployScope.js >> "$GITHUB_OUTPUT"
+
   deploy-sapserver:
     name: Auto-Deploy to sapserver (/opt/sap)
-    needs: [ci, ui5-and-mta, docker-image, browser-e2e-sap-free]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [ci, ui5-and-mta, docker-image, browser-e2e-sap-free, deploy-scope]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.deploy-scope.outputs.runtime == 'true' }}
     runs-on: [self-hosted, linux, x64, sapserver]
+    # Production approval: set "Required reviewers" on this environment (GitHub Settings > Environments); the job
+    # then waits for an approval before it runs (docs/deployment/docker.md, "Before you deploy").
     environment: sapserver-production
     concurrency:
       group: deploy-sapserver

@@ -48,6 +48,94 @@ sap.ui.define([
      * - Uniform OData V4 response and error unwrapping
      */
     var ODataClient = {
+        _fnPasswordRequired: null,
+        _fnSessionEnded: null,
+
+        /**
+         * Sets the function called when the server answers 401 to a signed-in request: the session ended (for
+         * example, it expired or was ended in SAP). Not called for the login action itself.
+         *
+         * @param {function(): void} fnHandler
+         */
+        setSessionEndedHandler: function (fnHandler) {
+            this._fnSessionEnded = typeof fnHandler === "function" ? fnHandler : null;
+        },
+
+        _pUnauthorized: null,
+
+        /**
+         * Extracts the HTTP status code from a UI5 OData V4 error (checking `error.cause` for `$batch` replies).
+         *
+         * @param {object} oError
+         * @returns {number}
+         */
+        extractErrorStatus: function (oError) {
+            if (!oError) { return 0; }
+            var oReply = oError.cause || oError;
+            return oReply.status || oReply.statusCode || oError.status || oError.statusCode || 0;
+        },
+
+        /**
+         * Attaches a 401 step-up/session-ended handler to an OData V4 list or context binding (`dataReceived`),
+         * refreshing the binding once if the SAP password is re-entered.
+         *
+         * @param {object} oBinding
+         */
+        attachBindingUnauthorized: function (oBinding) {
+            if (!oBinding || oBinding._bUnauthorized401Hooked || typeof oBinding.attachDataReceived !== "function") {
+                return;
+            }
+            oBinding._bUnauthorized401Hooked = true;
+            var that = this;
+            oBinding.attachDataReceived(function (oDataEvent) {
+                var oError = oDataEvent && typeof oDataEvent.getParameter === "function" ? oDataEvent.getParameter("error") : null;
+                if (that.extractErrorStatus(oError) === 401) {
+                    that.handleUnauthorized().then(function (bGiven) {
+                        if (bGiven && typeof oBinding.refresh === "function") {
+                            oBinding.refresh();
+                        }
+                    });
+                }
+            });
+        },
+
+        /**
+         * A request of this tab was answered 401 (ODataClient or an OData V4 binding). Asks the server what it means:
+         * signed in but SAP needs the password again -> the password prompt; not signed in any more -> the session
+         * ended; still signed in -> nothing (SAP itself refused the call). Requests failing together share one check.
+         *
+         * @returns {Promise<boolean>} whether the SAP password was given again (a read may then be repeated)
+         */
+        handleUnauthorized: function () {
+            if (this._pUnauthorized) return this._pUnauthorized;
+            var that = this;
+            this._pUnauthorized = this.get("/odata/v4/auth/getUserInfo()").then(function (oData) {
+                var oInfo = oData && (oData.value !== undefined ? oData.value : oData);
+                if (oInfo && oInfo.authenticated && oInfo.sapPasswordRequired && that._fnPasswordRequired) {
+                    return that._fnPasswordRequired();
+                }
+                if (!(oInfo && oInfo.authenticated) && that._fnSessionEnded) that._fnSessionEnded();
+                return false;
+            }, function () {
+                return false;
+            }).then(function (bGiven) {
+                that._pUnauthorized = null;
+                return bGiven === true;
+            });
+            return this._pUnauthorized;
+        },
+
+        /**
+         * Sets the function that asks the user for the SAP password again when the server answers 401 with
+         * "X-SAP-Password: Required" (the server restarted since sign-in). It returns a Promise of whether the
+         * password was given; a read is then sent once more, a write never is.
+         *
+         * @param {function(): Promise<boolean>} fnHandler
+         */
+        setPasswordRequiredHandler: function (fnHandler) {
+            this._fnPasswordRequired = typeof fnHandler === "function" ? fnHandler : null;
+        },
+
         /**
          * Read a CAP entity set using a V4 list binding or the shared HTTP client.
          * Callers resolve their own service base and stored model. Options preserve
@@ -337,6 +425,21 @@ sap.ui.define([
                             });
                         }
 
+                        // Signed in, but the server restarted and needs the SAP password again: ask, keep the session.
+                        if (response.status === 401 && that._fnPasswordRequired &&
+                            String(response.headers.get("x-sap-password") || "").toLowerCase() === "required") {
+                            return that.parseError(response).then(function (err) {
+                                err.code = "SAP_PASSWORD_REQUIRED";
+                                return Promise.resolve(that._fnPasswordRequired()).then(function (bGiven) {
+                                    if (bGiven && !bRequiresCsrf && !options._passwordRetried) {
+                                        options._passwordRetried = true;
+                                        return executeAttempt(iAttempt + 1);
+                                    }
+                                    throw err;
+                                });
+                            });
+                        }
+
                         if (!response.ok) {
                             if (response.status === 401) {
                                 var oStorage = _resolveStorage();
@@ -353,6 +456,10 @@ sap.ui.define([
                                     } catch (e) {
                                         // Storage unavailable (private mode): nothing to clear.
                                     }
+                                }
+                                // A wrong password at login also answers 401: that is not an ended session.
+                                if (that._fnSessionEnded && String(sUrl || "").split("?")[0].indexOf("/auth/login") < 0) {
+                                    that.handleUnauthorized().catch(function () { /* the request still fails with its error */ });
                                 }
                             }
                             return that.parseError(response).then(function (err) {

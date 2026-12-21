@@ -28,6 +28,8 @@ const LOG = require("./common/logger")("auth");
 const { actionRoles, routeAccess, withImpliedRoles } = require("./auth/permissions");
 const loginPerfDiagnostics = require('./common/loginPerfDiagnostics');
 
+const SIGN_IN_UNAVAILABLE = "Sign-in is temporarily unavailable. Please try again in a few minutes.";
+
 /**
  * CAP Authentication Service Handler
  *
@@ -110,6 +112,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       ));
     });
     this.on("logout", this._handleLogout.bind(this));
+    this.on("reauthenticate", this._handleReauthenticate.bind(this));
     await super.init();
   }
 
@@ -151,6 +154,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     }
 
     const sSystem = isBtp() ? "S/4HANA (XSUAA SSO)" : s4Config.getSystemLabel();
+    const sid = user.sapSessionId || null;
 
     return {
       authenticated: true,
@@ -160,19 +164,70 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       system: sSystem,
       loginTimestamp: sTimestamp,
       token: user.token || null,
-      scopes: aRoles.map(r => r.startsWith("$XSAPPNAME.") ? r : `$XSAPPNAME.${r}`)
+      scopes: aRoles.map(r => r.startsWith("$XSAPPNAME.") ? r : `$XSAPPNAME.${r}`),
+      sapPasswordRequired: Boolean(sid && sapSessionStore.needsPassword(sid))
     };
+  }
+
+  /**
+   * After a server restart a saved session has no SAP password (srv/auth/sapSessionStore.js restore). SAP checks the
+   * password of the session's own user, under the same failed sign-in limits as login; no role lookup is repeated.
+   */
+  async _handleReauthenticate(req) {
+    const sid = req.user?.sapSessionId || null;
+    const session = sid ? sapSessionStore.getSession(sid) : null;
+    if (!session) return req.error(401, "Your session has ended. Please sign in again.");
+
+    const sUser = session.username;
+    const sPass = String(req.data?.password || "");
+    if (!sPass.trim()) return { authenticated: false, message: "Password is required." };
+
+    const oHttpReq = req.http?.req || req._?.req;
+    const sClientIp = oHttpReq?.ip || "";
+    if (!(await loginThrottle.ready())) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
+    const throttle = loginThrottle.check(sUser, sClientIp);
+    if (!throttle.allowed) {
+      LOG.warn(`reauthenticate refused for ${sUser.toLowerCase()}: too many failed attempts`);
+      const minutes = Math.max(1, Math.ceil(throttle.retryAfterSec / 60));
+      return { authenticated: false, message: `Too many failed sign-in attempts. Try again in ${minutes} minute(s).` };
+    }
+    const release = loginThrottle.begin(sUser);
+    try {
+      // As in login: the password of the SAP connection user is never a user's password, and is not sent to SAP.
+      const sConnPass = (process.env.S4_PASSWORD || "").trim();
+      if (sConnPass && localTokenUtil.timingSafeEqual(sPass.trim(), sConnPass)) {
+        await loginThrottle.recordFailure(sUser, sClientIp);
+        return { authenticated: false, message: "Invalid password." };
+      }
+      const result = await authAdapter.validateCredentials(sUser, sPass, session.sapClient ? { client: session.sapClient } : {});
+      if (!result || !result.authenticated) {
+        const status = result && result.statusCode;
+        if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
+        return { authenticated: false, message: (result && result.message) || "Invalid password." };
+      }
+      await loginThrottle.recordSuccess(sUser);
+      if (!sapSessionStore.setPassword(sid, sPass)) return req.error(401, "Your session has ended. Please sign in again.");
+      return { authenticated: true, message: "SAP password accepted." };
+    } finally {
+      release();
+    }
   }
 
   async _handleLogout(req) {
     const oHttpReq = req.http?.req || req._?.req;
     const oHttpRes = req.http?.res || req._?.res;
     const sid = sessionCookie.extractSessionId(oHttpReq) || req.user?.sapSessionId || null;
-    if (sid) {
-      await sapSessionStore.destroySession(sid);
-    }
+    // The cookie goes in any case: this browser is signed out even when the saved session cannot be deleted.
     if (oHttpRes) {
       sessionCookie.clearSessionCookie(oHttpReq, oHttpRes);
+    }
+    if (sid) {
+      try {
+        await sapSessionStore.destroySession(sid, { mustDelete: true });
+      } catch (err) {
+        LOG.warn(`logout incomplete: ${err.message}`);
+        return req.error(503, "Sign-out could not be completed on the server.");
+      }
     }
     return {
       authenticated: false,
@@ -253,10 +308,13 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         "Set TRUST_PROXY_HOPS to the number of proxies in front of the app."
       );
     }
-    const failed = (message) => {
-      loginThrottle.recordFailure(sUser, sClientIp);
+    const failed = async (message) => {
+      await loginThrottle.recordFailure(sUser, sClientIp);
       return { authenticated: false, message };
     };
+
+    // A failed attempt that cannot be counted durably could lock the user in SAP: SAP is not asked then.
+    if (!(await loginThrottle.ready())) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
 
     // Before any credential check: a locked-out caller learns nothing and SAP sees no further logon attempt.
     const throttle = loginThrottle.check(sUser, sClientIp);
@@ -335,7 +393,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         });
         if (!authResult.authenticated) {
           const status = authResult.statusCode;
-          if (!status || status === 401 || status === 403) loginThrottle.recordFailure(sUser, sClientIp);
+          if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
           return { authenticated: false, message: authResult.message || "Invalid username or password." };
         }
         // SAP accepted the user; derive roles from the SAP authorization data of their SAP roles, or fall back to default
@@ -395,13 +453,13 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     if (!authResult.authenticated) {
       // Only a refused logon counts; SAP being unreachable or misconfigured is not a failed attempt.
       const status = authResult.statusCode;
-      if (!status || status === 401 || status === 403) loginThrottle.recordFailure(sUser, sClientIp);
+      if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
       return {
         authenticated: false,
         message: authResult.message || "Invalid username or password."
       };
     }
-    loginThrottle.recordSuccess(sUser);
+    await loginThrottle.recordSuccess(sUser);
 
     const sCapitalized = sUser.charAt(0).toUpperCase() + sUser.slice(1).toLowerCase();
     const sInitials = sCapitalized.substring(0, 2).toUpperCase();
@@ -475,6 +533,13 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
           pmNotificationTypes,
           sapRoleLookupUnavailable: sapRoleDerivationAttempted && !isCapLocal && !bIsLocalDevPass && !sapLookupSucceeded
         });
+        try {
+          await sapSessionStore.persist(session.sessionId);
+        } catch (err) {
+          LOG.warn(`login refused for ${sUserLower}: the session could not be saved: ${err.message}`);
+          await sapSessionStore.destroySession(session.sessionId);
+          return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
+        }
         if (oHttpRes) {
           const maxAgeSec = Math.floor((session.expiresAt - Date.now()) / 1000);
           sessionCookie.setSessionCookie(oHttpReq, oHttpRes, session.sessionId, maxAgeSec);
