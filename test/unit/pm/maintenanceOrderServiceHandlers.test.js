@@ -3,6 +3,7 @@
 const path = require('path');
 const cds = require('@sap/cds');
 const express = require('express');
+const { setDbScope } = require('../../../srv/auth/dbScopeContext');
 
 describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
     let service;
@@ -104,6 +105,18 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             .resolves.toMatchObject({ updated: true });
 
         await expect(tx.send('releaseOrder', { maintenanceOrder: '4000099999' })).rejects.toMatchObject({ status: 403 });
+    });
+
+    test('a user with maintenance and planning plants only may change orders of those plants', async () => {
+        const user = new cds.User({ id: 'pm-no-plant', roles: ['MaintenanceUser'] });
+        setDbScope(user, { plants: null, warehouses: null, dimensions: { MAINT_PLANT: { codes: ['1120'] }, WORK_PLANT: { codes: ['*'], unrestricted: true } } });
+        const tx = service.tx({ user });
+        await expect(tx.send('releaseOrder', { maintenanceOrder: '4000056006' })).resolves.toMatchObject({ status: 'REL' });
+        mockAdapter.releaseOrder.mockClear();
+        await expect(tx.send('releaseOrder', { maintenanceOrder: '4000099999' })).rejects.toMatchObject({ status: 403 });
+        mockAdapter.getDetail.mockRejectedValueOnce(new Error('SAP down'));
+        await expect(tx.send('releaseOrder', { maintenanceOrder: '4000056006' })).rejects.toMatchObject({ status: 503 });
+        expect(mockAdapter.releaseOrder).not.toHaveBeenCalled();
     });
 
     test('value helps and search endpoints delegate to adapter', async () => {

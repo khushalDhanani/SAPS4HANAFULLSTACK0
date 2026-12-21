@@ -2,6 +2,7 @@
 
 const LOG = require('../../../../common/logger')('outbound-delivery-adapter');
 const { odataString } = require('../../../../common/filterUtils');
+const { todayYMD } = require('../../../../common/dateUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { _parseODataV2Date } = require('./outboundDeliveryDateUtils');
 
@@ -92,7 +93,7 @@ class OutboundDeliveryBilling {
 
     const ymd = billingDocumentDate
       ? String(billingDocumentDate).slice(0, 10).replace(/-/g, '')
-      : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      : todayYMD().replace(/-/g, '');
 
     const params = [
       `RefSDDocWithInvalidPartner=''`,

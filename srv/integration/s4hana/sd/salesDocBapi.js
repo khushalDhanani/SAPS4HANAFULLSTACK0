@@ -6,6 +6,8 @@
  * (call, check RETURN, then COMMIT with WAIT or ROLLBACK).
  */
 
+const { todayYMD } = require('../../../common/dateUtils');
+
 const failure = (message, status, extra = {}) => Object.assign(new Error(message), { status }, extra);
 const clean = (v) => (v === undefined || v === null ? '' : String(v).trim());
 
@@ -27,7 +29,7 @@ const materialNumber = (v) => (/^\d+$/.test(clean(v)) ? clean(v).padStart(18, '0
  * reference document "5000446" as having no document category). */
 const documentNumber = (v) => (/^\d+$/.test(clean(v)) ? clean(v).padStart(10, '0') : clean(v));
 
-const todaySap = () => new Date().toISOString().slice(0, 10).replace(/-/g, '');
+const todaySap = () => todayYMD().replace(/-/g, '');
 
 /** RETURN rows -> messages with SAP's variables / parameter / row / field, needed to locate a warning or error. */
 const messages = (ret) => (Array.isArray(ret) ? ret : [])

@@ -206,9 +206,10 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
       if (sOrgKey) knvvWhere.push(`AND VKORG = '${sOrgKey}'`);
       if (sChannelKey) knvvWhere.push(`AND VTWEG = '${sChannelKey}'`);
       if (sDivisionKey) knvvWhere.push(`AND SPART = '${sDivisionKey}'`);
-      let knvvRows = await adapter.rfc.readTable('KNVV', ['INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP'], knvvWhere).catch(() => []);
+      // Only a successful, empty read may widen the search: after a failed one the values would come from another sales area.
+      let knvvRows = await adapter.rfc.readTable('KNVV', ['INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP'], knvvWhere);
       if ((!knvvRows || knvvRows.length === 0) && (sOrg || sChannel || sDivision)) {
-        knvvRows = await adapter.rfc.readTable('KNVV', ['INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP'], [`KUNNR = '${sCustPadded}'`]).catch(() => []);
+        knvvRows = await adapter.rfc.readTable('KNVV', ['INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP'], [`KUNNR = '${sCustPadded}'`]);
       }
       if (knvvRows && knvvRows.length > 0) {
         const kRow = knvvRows[0];

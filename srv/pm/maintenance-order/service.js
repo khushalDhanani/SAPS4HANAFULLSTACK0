@@ -5,19 +5,19 @@ const { throwIfTextMustShow } = require('../../common/visibleError');
 const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
 const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
 const { rejectWithSapError } = require('../../common/sapRequestError');
-const { plantScope, isPlantAllowed, assertPlantsInScope } = require('../../auth/scope');
+const { isUnrestricted, findPlantOutside, assertOrderInScope } = require('./orderPlantScope');
 const { validateDrawingUpload } = require('./drawingValidator');
 const { withOptionalIdempotency } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-order-service');
 
 /** A create may only name plants in the user's plant scope (both the planning and the maintenance plant). */
 function assertCreatePlants(input, user) {
-    const allowed = plantScope(user);
     const planning = String(input.maintenancePlanningPlant || '').trim().toUpperCase();
-    for (const plant of [planning, String(input.maintenancePlant || planning).trim().toUpperCase()]) {
-        if (plant && !isPlantAllowed(plant, allowed)) {
-            throw Object.assign(new Error(`Plant ${plant} is outside the authenticated user's plant scope`), { status: 403, statusCode: 403, $sanitize: false });
-        }
+    const maintenance = String(input.maintenancePlant || planning).trim().toUpperCase();
+    if (!planning && !maintenance) return; // the adapter answers a missing plant
+    const plant = findPlantOutside(user, planning || maintenance, maintenance);
+    if (plant) {
+        throw Object.assign(new Error(`Plant ${plant} is outside the authenticated user's plant scope`), { status: 403, statusCode: 403, $sanitize: false });
     }
 }
 
@@ -35,10 +35,8 @@ class MaintenanceOrderService extends cds.ApplicationService {
             }
         };
         // A plant named by the request proves nothing about the order: its own plants are read from SAP before a change.
-        const assertOrderPlants = (user, maintenanceOrder) => assertPlantsInScope(user, async () => {
-            const order = await adapter.getDetail(maintenanceOrder);
-            return [order.maintenancePlanningPlant, order.maintenancePlant].filter(Boolean);
-        }, `maintenance order ${maintenanceOrder}`);
+        const assertOrderPlants = (user, maintenanceOrder) =>
+            assertOrderInScope(user, () => adapter.getDetail(maintenanceOrder), maintenanceOrder);
         const inOrderPlant = (change) => run(async (data, req) => {
             await assertOrderPlants(req.user, data.maintenanceOrder);
             return change(data);
@@ -104,7 +102,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         };
 
         const filterRowsByOrderPlantScope = async (user, rows) => {
-            if (plantScope(user) === null) return rows;
+            if (isUnrestricted(user)) return rows;
             const decisionByOrder = new Map();
             const out = [];
             for (const row of rows) {

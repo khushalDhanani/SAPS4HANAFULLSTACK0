@@ -54,6 +54,19 @@ function formatDateToYMD(dateVal, options = {}) {
   return d.toISOString().split('T')[0];
 }
 
+/**
+ * Today as YYYY-MM-DD in the server's time zone (TZ, Asia/Kolkata on the self-hosted server).
+ * toISOString() gives the UTC day, which is still yesterday until 05:30 IST.
+ *
+ * @param {Date} [now]
+ * @returns {string}
+ */
+function todayYMD(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 module.exports = {
-  formatDateToYMD
+  formatDateToYMD,
+  todayYMD
 };

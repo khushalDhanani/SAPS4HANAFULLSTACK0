@@ -17,6 +17,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Maintenance orders use the user's maintenance and planning plants (`2026-12-21 14:25 IST`) — PARTIAL (not committed, not deployed):** owner said yes. Next: commit, then a PR of `fix/sync-failed-read-keeps-roles` into `development`. Details in the Changes Log.
+
+- **Notification status changes check the plant; SAP role and password dates use the local day (`2026-12-21 13:34 IST`) — PARTIAL (local commit `da2443b4`, not deployed):** "Set In Process" and "Complete" now read the notification from SAP and refuse one outside the user's plants or notification types. Same local branch `fix/sync-failed-read-keeps-roles`. The two entries below are in local commit `3649c338`. Details in the Changes Log.
+
+- **"Today" is the local day (`2026-12-21 13:24 IST`) — PARTIAL (local commit `3649c338`, not deployed):** document dates, create screens and account validity no longer use the UTC day between 00:00 and 05:30 IST. Same local branch `fix/sync-failed-read-keeps-roles`. Details in the Changes Log.
+
+- **Failed reads no longer taken as "nothing found" (`2026-12-21 13:20 IST`) — PARTIAL (not deployed):** SAP user sync (`4087068f`, local commit), manual scope limit, customer terms and handling unit plant checks (`3649c338`, local commit), all on local branch `fix/sync-failed-read-keeps-roles`. Full Jest 439/439 suites PASS. Details in the Changes Log.
+
 - **Three login defects fixed (`2026-12-21 10:55 IST`) — PASS (PR #45 and #46 merged, deployed to `sapserver` 2026-12-21 11:39 IST; owner confirmed sign-in and pages on the server):** double Enter sent two password checks to SAP; a signed-out session whose delete failed could be restored by its old cookie; a PostgreSQL that does not answer kept sign-in waiting. Full Jest 437/437 suites, SAP-free E2E 11/11; a real PostgreSQL stop and restart checked through the full self-hosted server with a mock SAP (2026-12-21 10:58 IST). A frozen PostgreSQL (accepts connections, does not answer) is now given up after 30 s per query, committed as `74cf3e6d` at 11:03 IST (not by the agent), deployed 11:39 IST; see the 11:03 IST entry. The branch now runs in the owner's local Docker stack; real SAP sign-in, restart, SAP password prompt and purchase order pages passed there.
 
 - **Sign-in fails closed and a failed sign-out is shown (`2026-12-21 10:43 IST`) — PASS (PR #44, deployed to `sapserver` 2026-12-21 11:39 IST; owner confirmed sign-in and pages on the server):** owner chose "Refuse sign-in". Sign-in and `reauthenticate` are refused, without asking SAP, while the failed sign-in counters cannot be read or saved; sign-in is also refused when the new session cannot be saved. Owner chose "Show an error": sign-out answers 503 and the login page shows an error when the saved session cannot be deleted. Full Jest 437/437 suites, SAP-free E2E 11/11, lint, UI5 lint and secret scan PASS. `/health/ready` stays as it is (owner's decision, 2026-12-21).
@@ -380,6 +388,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Failed reads and local day (`2026-12-21 13:20 IST`):** commit, push and open a PR from `fix/sync-failed-read-keeps-roles` into `development`, then into `main`. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
 
 - **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
@@ -504,7 +513,90 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 12:51 IST — A failed daily password check or email is tried again — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 14:25 IST — Maintenance orders use the user's maintenance and planning plants — PARTIAL (not committed, not deployed)
+
+- **PROBLEM:** order create, order changes and supplier drawings compared an order with the user's `PLANT` values only. A maintenance user holding only `MAINT_PLANT` / `WORK_PLANT` was refused every order (reproduced in a test on the code of `da2443b4`). On `sapserver` 31 of 72 maintenance users have no `PLANT` value in that role; 19 of them have none in any role.
+- **CHANGE (owner's yes, 2026-12-21):** new `srv/pm/maintenance-order/orderPlantScope.js`: planning plant against `WORK_PLANT`, maintenance plant against `MAINT_PLANT`, when the user holds both; a `PLANT` value of the same role still limits further; without both, `PLANT` alone decides as before. `srv/auth/dbScopeContext.js` records which dimensions hold a value, so `*` is not mistaken for "no value". `docs/architecture/sign-in-and-roles.md` updated.
+- **FAILED ON THE WAY:** the first version changed `srv/auth/scope.js`, which `permissionsMatchCds.test.js` keeps frozen (1 test failed). That edit was undone; the baseline is unchanged.
+- **TEST DECISION:** TEST ADDED — `orderPlantScope.test.js`, one service test in `maintenanceOrderServiceHandlers.test.js` (fails on the old code).
+- **NOT VERIFIED:** an order change against real SAP (a live write).
+- **RISK:** these users get write access to orders of their own plants. A user with `PLANT` values is now also held to their maintenance and planning plants.
+- **ROLLBACK:** revert the commit; no schema or data change.
+- **VALIDATION:** full Jest in three parallel parts 441/441 suites, 5,350 passed, 13 skipped; SAP-free E2E 11/11; ESLint, secret scan, `git diff --check` PASS. Line coverage 98.52%, measured on the first version only; not measured again after the edit to `scope.js` was undone.
+
+### 2026-12-21 13:34 IST — Notification status changes check the plant; SAP role and password dates use the local day — PARTIAL (local commit `da2443b4`, not deployed)
+
+- **PROBLEM 1 (authorization):** `setInProcess` and `completeNotification` receive only a notification number, so the central scope check had no plant to compare. A maintenance user of plant 1120 could complete a notification of plant 1130 by its number, unless SAP itself refused it.
+- **PROBLEM 2:** `_sapDateToIso` stored a SAP role day as a UTC day. A role starting today was active only from 05:30 IST, and one ending today stayed active until 05:29 IST the next day unless a sync removed it first.
+- **PROBLEM 3:** `calculatePasswordStatus` took "today" from UTC, so the days left on a password were one too many between 00:00 and 05:30 IST. The 10:00 email was not affected.
+- **CHANGE:**
+  - `srv/pm/maintenance-notification/service.js`: both actions first read the notification (READ-ONLY `BAPI_ALM_NOTIF_GET_DETAIL`) and check planning plant, maintenance plant and type with the existing `rowInWriteScope`, as billing documents do. Outside: 403. Not found: 404. Not readable: refused. Nothing is changed in SAP in these cases.
+  - `MaintenanceNotificationAdapter.getNotificationDetail` pads a numeric number to 12 digits, because the list shows it without leading zeros.
+  - `srv/authorization/userRoleSync.js` and `UserPasswordExpiryUtil.js` use the local day.
+- **TEST DECISION:** TEST ADDED (`maintenanceNotificationService.test.js`, `adapterErrorPaths.test.js`) and TEST UPDATED (`localToday.test.js`, `notificationServiceAndValidatorEdgeCases.test.js`). 15 of these tests fail on the code of `3649c338`.
+- **VALIDATION:** `npm run test:coverage` 440/440 suites, 5,336 passed, 13 skipped, lines 98.52%, exit 0; unit-only 391/391 suites (two halves, thresholds switched off), 4,814 passed, lines 98.14%; SAP-free E2E 11/11; ESLint, secret scan, `git diff --check` PASS. `app/` not touched.
+- **NOT VERIFIED:** both actions against real SAP (a live write); whether SAP refused a foreign plant itself before this change.
+- **RISK:** each status change makes one more SAP read, and is refused when that read fails. The next full sync rewrites the stored start date of about 330 role rows once.
+- **ASSUMPTIONS:** a notification without a maintenance plant is judged by its planning plant alone.
+- **ROLLBACK:** revert the commit; no schema change. The next sync writes the old dates back.
+
+### 2026-12-21 13:28 IST — Pack and unpack check the plant of the item's stock — PARTIAL (committed locally as `3649c338`, not deployed)
+
+- **PROBLEM (security):** `HandlingUnitBapiWriter.pack` and `unpack` checked only the plant of the handling unit, not the plant of the item. A clerk limited to plant 1130 could pack stock of plant 1120 into a handling unit of plant 1130, unless SAP itself refused it.
+- **HOW FOUND:** SAP-free E2E `verifyWriteAuthorization` failed (10/11) after the handling unit change of today ("A failed read is no longer taken as ..."). It had passed before only because a failed SAP read was answered with 403. The E2E had not been run for that earlier entry.
+- **CHANGE:** `pack` and `unpack` refuse an item plant outside the user's plants with 403, before any SAP call. The E2E test is unchanged.
+- **TEST DECISION:** TEST UPDATED — `handlingUnitAdapterPlantAuth.test.js`; fails without the check.
+- **VALIDATION:** SAP-free E2E 11/11; `npm run test:coverage` 440/440 suites, 5,319 passed, 13 skipped, lines 98.51%; unit-only 391/391, 4,797 passed, lines 98.14%, exits 1 for `srv/authorization` functions 88.91% (known). ESLint, `git diff --check` PASS.
+- **NOT VERIFIED:** pack and unpack against real SAP (a live write).
+- **RISK:** a user who packs stock of a plant outside their own scope is now refused; they need that plant in their scope.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 13:24 IST — "Today" is the local day, not the UTC day — PARTIAL (not committed, not deployed)
+
+- **PROBLEM:** the code took today's date from `toISOString()`, which is the UTC day. From 00:00 to 05:30 IST that is still yesterday, and on the 1st it is the previous month. Affected as default when no date was entered: billing document date, customer return, inquiry, sales order and purchase order dates, drawing numbers, planned goods issue date ("tomorrow" became today), and the prefilled dates of the purchase order, sales order, inquiry and customer return screens.
+- **ALSO:** the account validity check in `srv/authorization/userRoleSync.js` used the UTC day, so in that window an account that expired yesterday was still valid in the app and one starting today was not. Role validity already used the local day.
+- **CHANGE:** new `todayYMD()` in `srv/common/dateUtils.js` (server time zone, `TZ`), used in all backend places; the screens use the browser's local day.
+- **EVIDENCE:** READ-ONLY check on `sapserver`: host and container run in `Asia/Kolkata`. Earlier the same day the server had no `TransactionAttempt` rows, so no SAP document created through the app with a wrong date is known.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/localToday.test.js` (child process at 01:30 IST on 1 January; also refuses new uses of the UTC day). Both tests fail on the old code. TEST UPDATED — `customerReturnRfcCreator.test.js`, `salesInquiryRfcCreator.test.js` expected the UTC day.
+- **VALIDATION:** `npm run test:coverage` 440/440 suites, 5,319 passed, 13 skipped, lines 98.51%. Unit-only 391/391 suites, 4,797 passed, lines 98.14% (gate >98); exits 1 for `srv/authorization` functions 88.91% (<90, known before this change). ESLint, UI5 lint, secret scan, `git diff --check` PASS. SAP-free E2E 11/11 after the fix in the entry above (the first run was 10/11).
+- **NOT VERIFIED:** a real SAP document created between 00:00 and 05:30 IST. SAP was not called.
+- **RISK:** a server without `TZ` (the frozen BTP setup) runs in UTC and keeps the old day; set `TZ` there before using it.
+- **FINDING, not changed:** role assignments store their start and end as UTC times (`_sapDateToIso`), so a role can start up to 5.5 hours late. The password days in the user list also use the UTC day during that window.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 13:20 IST — A failed read is no longer taken as "nothing found" (scope limit, customer terms, handling units) — PARTIAL (not committed, not deployed)
+
+- **PROBLEM 1 (security):** `setUserScope` refuses a manual user scope above the SAP limit. When the read of that limit failed, it was taken as "no limit" and the grant went on (`srv/authorization/role-rights/scopeManagement.js`).
+- **PROBLEM 2:** `getCustomerDefaults` (sales order and inquiry) widens the `KNVV` search to all sales areas when the chosen one has no row. A failed read also triggered this, so payment terms, Incoterms, sales office and group could come from another sales area.
+- **PROBLEM 3:** when the plant check of a handling unit failed, plant-limited users saw "no serial numbers" or "Not authorized" instead of the SAP failure. No data was exposed and nothing was posted.
+- **CHANGE:** a failed limit read stops the grant; a failed `KNVV` read leaves the fields empty and is logged; serial numbers, packing tree, pack, unpack and delete report the SAP failure (502, or SAP's own 401/403) before any BAPI.
+- **TEST DECISION:** TEST UPDATED — `universalSapRbacSync.test.js`, `salesInquiryCustomerDefaultsEdges.test.js`, `handlingUnitAdapterPlantAuth.test.js`; each fails on the old code of each of the five files.
+- **VALIDATION:** `npm run test:coverage` 439/439 suites, 5,316 passed, 13 skipped, lines 98.51%. Unit-only 390/390 suites, 4,794 passed, lines 98.14% (gate >98); exits 1 for `srv/authorization` functions 88.91% (<90, known before this change). ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** a failing read against real SAP, and the screens in a browser. SAP was not called.
+- **FINDING, not changed:** when the chosen sales area really has no `KNVV` row, the values still come from the customer's first other sales area without a hint to the user. An existing test expects this; owner decision.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 13:16 IST — A failed SAP read no longer takes roles away; audit log without empty entries — PARTIAL (committed locally by the owner as `4087068f`; not pushed, not deployed)
+
+- **PROBLEM 1:** `SapAuthorizationReader` turned a failed `AGR_TCODES` read into "no transactions". Roles proven only by a transaction in the role menu were then revoked, and the run reported `ok`. The neighbouring reads (`AGR_1251`, `AGR_AGRS`, `AGR_1252`) already abort the sync.
+- **PROBLEM 2:** every full sync wrote a `policy_change` audit entry even when it changed nothing (about 240 a day on the server, 1,717 of 1,725 entries in 7 days), which hides real changes.
+- **PROBLEM 3:** a failed `UST04` read was not logged, so `SAP_ALL` holders silently lost their warning.
+- **CHANGE:** `AGR_TCODES` failure aborts the sync and keeps the last verified roles (scheduler retries with backoff); at sign-in with SAP-derived roles it is handled like an `AGR_1251` failure. `UST04` failure is logged and the sync goes on. The run's audit entry is written only when roles, scopes or users changed, or the run failed. Every run is still in `SapSyncRun`. `docs/architecture/sap-user-role-sync.md` updated.
+- **TEST DECISION:** TEST ADDED — `test/unit/auth/authorization/syncFailedReads.test.js` (real reader and database, scripted RFC); fails on the old code of each file.
+- **VALIDATION:** `npm run test:coverage` 439/439 suites, 5,314 passed, 13 skipped, lines 98.49%. Unit-only 390/390 suites, lines 98.11% (gate >98); exits 1 for `srv/authorization` functions 88.67% (known before this change). ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** a failing read against real SAP. SAP was not called.
+- **RISK:** the connection user must keep read access to `AGR_TCODES` when `SAP_ALL` is removed; it is in the role proposed to SAP Basis (`docs/audits/f24-connection-user-minimum-role-2026-12-08.md`). Without it the sync stops instead of revoking roles.
+- **ROLLBACK:** revert the commit; no schema or data change. Existing audit entries are not touched.
+
+### 2026-12-21 13:06 IST — Password email, SAP message and package fixes deployed to `sapserver` — PARTIAL (first new email open)
+
+- **WHAT HAPPENED:** PR #52 merged into `development` (`517e446b`) and PR #53 into `main` (`3da5f5b2`). Run `50751621387`: CI and `Auto-Deploy to sapserver` success, 13:05 IST.
+- **SERVER CHECK (SSH, read-only):** commit `3da5f5b2`, backend healthy, `/health/ready` UP, no error in the backend log, no open failure alert. Inside the running container: `node-forge` 1.4.5, `semver` 7.8.6, the settled-request message and the retry are present, and a sample user with one day left is rendered as `EXPIRING_SOON`. The owner reports that sign-in works after this deployment.
+- **CHANGE HERE:** this file only. TEST DECISION: TEST NOT POSSIBLE — a status note has no behavior.
+- **NOT VERIFIED:** a real password email with the new content (2026-12-22 10:00 IST); the nightly backup through the alert script (02:00 IST); the new SAP messages in a browser.
+- **NEXT:** after 10:00 IST on 2026-12-22, check both runs. Owner: fill `LOCK_NOTIFY_APP_URL` in the server's `.env` if the emails should have a link.
+
+### 2026-12-21 12:51 IST — A failed daily password check or email is tried again — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **PROBLEM:** when the SAP read or the email failed at 10:00, nothing ran again until the next day: failed alerts were marked for a retry after 60 s, but no run ever followed. Since `03e71e71` (this morning, live) each day covers only its own check, so that day's email was lost instead of being sent a day late.
 - **CHANGE:** `srv/admin/passwordExpiryNotifier.js` runs the check again after 15 minutes, at most 4 times, then waits for the next day. Alerts are not queued twice. If the mail server accepted an email but its answer was lost, one repeat is possible.
@@ -514,7 +606,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **COMMITTED MEANWHILE, not by the agent:** `51e5cbfc` (12:48 IST, local only) holds the email status fix of the entry below.
 - **ROLLBACK:** revert the commit; no schema or data change.
 
-### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **PROBLEM:** in the password expiry email, users with 1 day or less left were listed as `VALID` with a green `ACTIVE` badge and were missing from the "expiring soon" count: queued events carry the milestone `1_day`, and the code looked for `days`. "Last Changed" was always empty, and the app link was read from `APP_URL`, which no document or example file names.
 - **CHANGE:** `srv/admin/passwordExpiryEmail.js` recognizes all `*_day(s)` milestones; `passwordExpiryNotifier.js` adds the last change date that the same check read from SAP, and uses `LOCK_NOTIFY_APP_URL` when `APP_URL` is not set. `.env.example` says the setting covers both emails.
@@ -526,7 +618,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **ROLLBACK:** revert the commit; no schema or data change.
 - **NEXT:** deploy before the next password check, 2026-12-22 10:00 IST.
 
-### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **REASON:** `npm audit --omit=dev` reported 2 moderate findings (audit finding M-C). Both packages come in through `@sap-cloud-sdk/connectivity`; `srv/`, `server.js` and `tools/` do not load them directly. Exploitability in this app NOT VERIFIED.
 - **CHANGE:** `package-lock.json` only: `node-forge` 1.4.2 → 1.4.5, `semver` 7.8.5 → 7.8.6 and two development copies 6.3.1 → 6.3.2. The 14 unused exceptions in `tools/dependency-audit-allowlist.json` are removed, so a new high finding in those packages blocks CI again. Audit report updated.
@@ -536,7 +628,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** the Docker image build with the new lockfile (CI does it); the unit-only coverage run was not repeated, because no `srv/` code changed after it.
 - **ROLLBACK:** revert the commit.
 
-### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **REASON:** open item of audit finding H-C. After an operator settled a request with `tools/reconcile-tx-attempts.js`, sending it again answered "This request is still being processed".
 - **CHANGE:** `claim()` in `srv/common/transactionAttempt.js`, shared by all create flows: `RECONCILED_FOUND` names the SAP document and says not to send it again; `RECONCILED_NOT_FOUND` says it was not saved and to reopen the form. New code `REQUEST_SETTLED`, still status 409. The request stays refused and SAP is not called, as before. Updated: `docs/runbooks/rollback-and-reconciliation.md` and the audit report.
@@ -597,7 +689,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **SERVER CHECK (2026-12-21 11:41 IST):** the owner reports that sign-in and the pages work on the server. Not observed by the agent.
 - **NEXT:** confirm that a current backup exists; watch the backend log for `PostgreSQL connection lost` during the first day.
 
-### 2026-12-21 11:22 IST — Fix the SAP audit log user filter; close the remaining login findings — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 11:22 IST — Fix the SAP audit log user filter; close the remaining login findings — PARTIAL (deployed 2026-12-21 11:39 IST; filter not tried on the screen with real SAP)
 
 - **REQUEST / SCOPE:** Owner: fix all issues first, then run CI. Covers the open findings of today's login work. No push, no CI run.
 - **CHANGE:** `srv/integration/s4hana/admin/SecurityAuditLogAdapter.js` sent `IT_USER`, which `RSAU_API_GET_LOG_DATA` does not have, so every audit log read with a user filter failed with `field 'IT_USER' not found`. It now sends only `IT_R_USER`. The transaction and event filters had no caller and used names SAP does not list (`IT_TCODE`, `IT_EVENT`); they are removed. `docs/abap/SAP_SYSLOG_DISCOVERY.md` corrected.

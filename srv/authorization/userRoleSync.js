@@ -45,6 +45,7 @@ const {
 const { recordAuditEvent } = require('./audit/authorizationAudit');
 const { purgeOlderThan } = require('../common/transactionAttempt');
 const { lockAssignments } = require('./assignmentLock');
+const { todayYMD } = require('../common/dateUtils');
 
 const NS = 'saps4hana.authorization';
 const SYNC_STATE_ID = 'sap-user-sync';
@@ -83,20 +84,18 @@ function _sapDateToYmd(raw) {
 function _sapDateToIso(raw, { endOfDay = false } = {}) {
   const clean = String(raw == null ? '' : raw).trim().replace(/-/g, '');
   if (!clean || clean === '00000000' || !/^\d{8}$/.test(clean)) return null;
-  const iso = `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
-  return Number.isFinite(Date.parse(iso)) ? iso : null;
+  // A SAP day starts and ends at local midnight (no "Z"), the same day isRoleAssignmentValidToday uses.
+  const at = new Date(`${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}`);
+  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
 }
 
-function _utcYmd(refDate = new Date()) {
+function _localYmd(refDate = new Date()) {
   const d = refDate instanceof Date ? refDate : new Date(refDate);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
+  return todayYMD(d).replace(/-/g, '');
 }
 
 function isUserValidityActive(validFrom, validTo, now = new Date()) {
-  const today = _utcYmd(now);
+  const today = _localYmd(now);
   const from = _sapDateToYmd(validFrom);
   const to = _sapDateToYmd(validTo);
   if (from === 'INVALID' || to === 'INVALID') return false;
@@ -1637,7 +1636,8 @@ async function syncAllSapUsersAndRoles({
         durationMs
       });
 
-      if (isFullSnapshot || rolesGranted > 0 || rolesRevoked > 0 || scopesGranted > 0 || scopesRevoked > 0 || usersRevoked > 0) {
+      // A run that changed nothing is no policy change; SapSyncRun records every run.
+      if (rolesGranted > 0 || rolesRevoked > 0 || scopesGranted > 0 || scopesRevoked > 0 || usersRevoked > 0) {
         await _safeAudit(audit, {
           channel: 'admin',
           eventType: 'policy_change',
@@ -1830,5 +1830,6 @@ module.exports = {
   readSapUserDirectoryEntry,
   readEffectiveUserRoles,
   _deriveDesiredSapScopes,
+  _extractMatchingAgrMetadata,
   _resolveDefaultSyncRoles
 };

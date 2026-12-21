@@ -22,14 +22,14 @@ class HandlingUnitSerialReader {
    */
   async serials(input = {}) {
     const venum = clean(input.handlingUnitInternalNumber, 'Handling unit internal number', RE.venum, true).padStart(10, '0');
-    if (Array.isArray(input.allowedPlants)) {
-      const [vekp] = await this.rfc.readTable('VEKP', ['WERKS'], [`VENUM = '${venum}'`]).catch(() => []);
-      if (!inPlantScope(input.allowedPlants, vekp && vekp.WERKS)) { return { Items: [] }; }
-    }
     const read = (table, fields, where) => this.rfc.readTable(table, fields, where).catch((e) => {
       LOG.error(`Read ${table} serials for HU ${venum}: ${e.message}`);
       throw preserveSapError(e, `Read ${table} serials for HU ${venum}: ${e.message}`, { fallbackStatus: 502 });
     });
+    if (Array.isArray(input.allowedPlants)) {
+      const [vekp] = await read('VEKP', ['WERKS'], [`VENUM = '${venum}'`]);
+      if (!inPlantScope(input.allowedPlants, vekp && vekp.WERKS)) { return { Items: [] }; }
+    }
 
     const ser06 = await read('SER06', ['OBKNR', 'VENUM'], [`VENUM = '${venum}'`]);
     const obknrs = [...new Set(ser06.map((r) => r.OBKNR).filter(Boolean))];

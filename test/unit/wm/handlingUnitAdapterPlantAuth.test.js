@@ -66,6 +66,26 @@ describe('HandlingUnitAdapter plant authorization (all read paths)', () => {
     await expect(new HandlingUnitAdapter({ client }).hierarchy({ handlingUnitIDChar32: 'A'.repeat(32), handlingUnitOrigin: 'ERP', allowedPlants: ['1120'] }))
       .rejects.toMatchObject({ status: 403 });
   });
+  it('a failed plant read is reported as an SAP failure, not as "no serials" or "not authorized"', async () => {
+    const rfc = { readTable: jest.fn(async () => { throw new Error('connection lost'); }), session: jest.fn() };
+    const a = new HandlingUnitAdapter({ client: { get: async () => { throw new Error('connection lost'); } }, rfc });
+    const allowedPlants = ['1120'];
+    const packed = { handlingUnitExternalID: '1', material: 'M1', quantity: 1, unit: 'EA', plant: '1120', storageLocation: 'HU01', allowedPlants };
+    await expect(a.serials({ handlingUnitInternalNumber: '21192', allowedPlants })).rejects.toMatchObject({ status: 502 });
+    await expect(a.hierarchy({ handlingUnitIDChar32: 'A'.repeat(32), handlingUnitOrigin: 'ERP', allowedPlants })).rejects.toMatchObject({ status: 502 });
+    await expect(a.pack(packed)).rejects.toMatchObject({ status: 502, message: expect.stringContaining('Nothing was changed in SAP') });
+    await expect(a.unpack({ ...packed, item: '1' })).rejects.toMatchObject({ status: 502 });
+    await expect(a.remove({ handlingUnitExternalID: '1', allowedPlants })).rejects.toMatchObject({ status: 502 });
+    expect(rfc.session).not.toHaveBeenCalled(); // no BAPI without a proven plant
+  });
+  it('pack / unpack: 403 for stock of another plant even when the handling unit is in scope', async () => {
+    const rfc = { readTable: jest.fn(async () => [{ WERKS: '1130' }]), session: jest.fn() };
+    const a = new HandlingUnitAdapter({ client: {}, rfc });
+    const input = { handlingUnitExternalID: '1', item: '1', material: 'M1', quantity: 1, unit: 'EA', plant: '1120', storageLocation: 'HU01', allowedPlants: ['1130'] };
+    await expect(a.pack(input)).rejects.toMatchObject({ status: 403 });
+    await expect(a.unpack(input)).rejects.toMatchObject({ status: 403 });
+    expect(rfc.session).not.toHaveBeenCalled();
+  });
   it('create: 403 when the target plant is outside the user scope (before any BAPI)', async () => {
     const rfc = { session: jest.fn() };
     await expect(new HandlingUnitAdapter({ client: {}, rfc }).create({ packagingMaterial: '2000000043', plant: '9999', storageLocation: 'HU01', allowedPlants: ['1120'] }))

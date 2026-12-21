@@ -3,6 +3,8 @@
  * Handles CAP domain-level normalization and business mapping for Purchase Orders.
  */
 
+const { todayYMD } = require('../../../common/dateUtils');
+
 /**
  * Normalizes and sanitizes incoming Purchase Order creation data at the CAP domain level.
  * Derives the default requisitioner from the authenticated user context rather than a static string.
@@ -35,7 +37,7 @@ function normalizePurchaseOrderData(data, context = {}) {
         Supplier: String(data.header.Supplier || '').trim(),
         InvoicingParty: data.header.InvoicingParty ? String(data.header.InvoicingParty).trim() : undefined,
         Currency: String(data.header.Currency || '').trim().toUpperCase(),
-        DocumentDate: data.header.DocumentDate ? String(data.header.DocumentDate).trim() : new Date().toISOString().split('T')[0],
+        DocumentDate: data.header.DocumentDate ? String(data.header.DocumentDate).trim() : todayYMD(),
         IncotermsClassification: data.header.IncotermsClassification ? String(data.header.IncotermsClassification).trim() : undefined,
         IncotermsLocation1: data.header.IncotermsLocation1 ? String(data.header.IncotermsLocation1).trim() : undefined,
         PaymentTerms: data.header.PaymentTerms ? String(data.header.PaymentTerms).trim() : undefined

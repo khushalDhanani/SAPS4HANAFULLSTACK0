@@ -246,6 +246,20 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
       status: 'ACTIVE'
     }, { db, cache })).rejects.toMatchObject({ code: 403 });
 
+    // The same grant is stopped, not waved through, when the SAP ceiling cannot be read
+    const realRun = db.run.bind(db);
+    const runSpy = jest.spyOn(db, 'run').mockImplementation((q, ...rest) => (
+      JSON.stringify(q?.SELECT?.where || '').includes('SAP_SYNC') ? Promise.reject(new Error('ceiling read failed')) : realRun(q, ...rest)
+    ));
+    try {
+      await expect(setUserScope(secAdminReq, {
+        principalId: 'NEW_BUYER', dimension: 'PLANT', code: '1130', source: 'MANUAL', status: 'ACTIVE'
+      }, { db, cache })).rejects.toThrow('ceiling read failed');
+    } finally {
+      runSpy.mockRestore();
+    }
+    expect(await db.run(cds.ql.SELECT.from('saps4hana.authorization.UserScope').where({ principalId: 'NEW_BUYER', code: '1130' }))).toEqual([]);
+
     // Cross-client & XSUAA reconciliation -> xsuaa UUID resolves SAP principal NEW_BUYER in prod database mode
     process.env.NODE_ENV = 'production';
     process.env.APP_USER_ROLE_SOURCE = 'database';

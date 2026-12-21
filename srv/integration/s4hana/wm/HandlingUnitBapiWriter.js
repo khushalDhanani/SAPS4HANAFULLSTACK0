@@ -71,7 +71,10 @@ class HandlingUnitBapiWriter {
 
   async _assertHuInScope(key, allowed) {
     if (!Array.isArray(allowed)) return;
-    const [vekp] = await this.rfc.readTable('VEKP', ['WERKS'], [`EXIDV = '${key}'`]).catch(() => []);
+    const [vekp] = await this.rfc.readTable('VEKP', ['WERKS'], [`EXIDV = '${key}'`]).catch((e) => {
+      LOG.error(`Read plant of handling unit ${strip(key)}: ${e.message}`);
+      throw preserveSapError(e, `Read plant of handling unit ${strip(key)}: ${e.message}. Nothing was changed in SAP.`, { fallbackStatus: 502 });
+    });
     if (!inPlantScope(allowed, vekp && vekp.WERKS)) {
       throw httpError(403, `Not authorized to change handling unit ${strip(key)}`);
     }
@@ -114,6 +117,7 @@ class HandlingUnitBapiWriter {
   async pack(input = {}, bapiFn) {
     const fnBapi = bapiFn || this._bapi.bind(this);
     const key = huKey(clean(input.handlingUnitExternalID, 'Handling unit', RE.hu, true));
+    this._assertPlantAllowed(clean(input.plant, 'Plant', RE.plant, true), input.allowedPlants); // the item's stock, not only the HU
     await this._assertHuInScope(key, input.allowedPlants);
     const item = { HU_ITEM_TYPE: '1', ...this._itemFields(input) };
     const res = await fnBapi('Pack handling unit item', (call) => call('BAPI_HU_PACK', { HUKEY: key, ITEMPROPOSAL: item }), key);
@@ -124,6 +128,7 @@ class HandlingUnitBapiWriter {
   async unpack(input = {}, bapiFn) {
     const fnBapi = bapiFn || this._bapi.bind(this);
     const key = huKey(clean(input.handlingUnitExternalID, 'Handling unit', RE.hu, true));
+    this._assertPlantAllowed(clean(input.plant, 'Plant', RE.plant, true), input.allowedPlants); // the item's stock, not only the HU
     await this._assertHuInScope(key, input.allowedPlants);
     const item = { HU_ITEM_TYPE: '1', HU_ITEM_NUMBER: clean(input.item, 'Item', RE.item, true).padStart(6, '0'), ...this._itemFields(input) };
     const res = await fnBapi('Unpack handling unit item', (call) => call('BAPI_HU_UNPACK', { HUKEY: key, ITEMUNPACK: item }), key);

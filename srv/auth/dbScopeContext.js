@@ -15,6 +15,7 @@
 
 const contexts = new WeakMap();
 const dimContexts = new WeakMap();
+const populatedDims = new WeakMap();
 
 const _isObject = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
 
@@ -30,8 +31,7 @@ function _cleanList(list) {
 function setDbScope(user, scope) {
   if (!_isObject(user)) return;
   if (!scope) {
-    contexts.delete(user);
-    dimContexts.delete(user);
+    clearDbScope(user);
     return;
   }
   const plants = _cleanList(scope.plants);
@@ -42,8 +42,11 @@ function setDbScope(user, scope) {
     contexts.set(user, Object.freeze({ plants, warehouses }));
   }
 
+  populatedDims.delete(user);
   if (scope.dimensions && typeof scope.dimensions === 'object') {
     const cleanDims = {};
+    populatedDims.set(user, new Set(Object.entries(scope.dimensions).filter(([, val]) => val)
+      .map(([dim]) => String(dim).trim().toUpperCase())));
     for (const [dim, val] of Object.entries(scope.dimensions)) {
       const cleanDim = String(dim || '').trim().toUpperCase();
       if (!cleanDim || !val || val.unrestricted) continue;
@@ -77,11 +80,17 @@ function getDbDimensionScope(user, dimension) {
   return Object.prototype.hasOwnProperty.call(dims, key) ? dims[key] : null;
 }
 
+/** True when the database holds any value for the dimension, "*" included. getDbDimensionScope answers null for both "*" and no value. */
+function hasDbDimension(user, dimension) {
+  return Boolean(_isObject(user) && populatedDims.get(user)?.has(String(dimension || '').trim().toUpperCase()));
+}
+
 function clearDbScope(user) {
   if (_isObject(user)) {
     contexts.delete(user);
     dimContexts.delete(user);
+    populatedDims.delete(user);
   }
 }
 
-module.exports = { setDbScope, getDbScope, getDbDimensionScope, clearDbScope };
+module.exports = { setDbScope, getDbScope, getDbDimensionScope, hasDbDimension, clearDbScope };

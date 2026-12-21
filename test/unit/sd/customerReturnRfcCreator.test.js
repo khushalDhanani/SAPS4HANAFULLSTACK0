@@ -5,6 +5,7 @@ jest.mock('../../../srv/integration/s4hana/sd/customerSalesArea', () => ({
     resolveCustomerSalesArea: jest.fn().mockResolvedValue({ salesOrganization: '1000', distributionChannel: '10', division: '52' })
 }));
 
+const { todayYMD } = require('../../../srv/common/dateUtils');
 const { CustomerReturnRfcCreator, buildInput, BAPI } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnRfcCreator');
 const { CustomerReturnAdapter } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnAdapter');
 
@@ -59,7 +60,7 @@ describe('buildInput: domain -> BAPI_CUSTOMERRETURN_CREATE', () => {
 
     it('dates the schedule line with today when the return has no date', () => {
         const p = payload(); delete p.CustomerReturnDate;
-        expect(buildInput(p, salesArea).RETURN_SCHEDULES_IN[0].REQ_DATE).toBe(new Date().toISOString().slice(0, 10).replace(/-/g, ''));
+        expect(buildInput(p, salesArea).RETURN_SCHEDULES_IN[0].REQ_DATE).toBe(todayYMD().replace(/-/g, ''));
     });
 
     it.each([
