@@ -17,13 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Cost centers are saved in the order's own company code; no made-up values in maintenance orders and MIB labels (`2026-12-21 16:34 IST`) — PARTIAL (not committed, not deployed):** the "Maintain cost center" step always sent company code `1000`, also for orders of company `2000`. Details in the Changes Log.
+- **Cost centers are saved in the order's own company code; no made-up values in maintenance orders and MIB labels (`2026-12-21 16:34 IST`) — PARTIAL (PR #59, not deployed):** the "Maintain cost center" step always sent company code `1000`, also for orders of company `2000`. Details in the Changes Log.
 
-- **The return and delivery forms open without sample values (`2026-12-21 16:28 IST`) — PARTIAL (commit `4894b8aa`, PR #58, not deployed):** built-in customers, materials, plants, sales area and return reason are removed. Details in the Changes Log.
+- **The return and delivery forms open without sample values (`2026-12-21 16:28 IST`) — PARTIAL (commit `4894b8aa`, PR #58 merged into `development`, not in `main`):** built-in customers, materials, plants, sales area and return reason are removed. Details in the Changes Log.
 
-- **Customer return and delivery without reference send only what the user entered (`2026-12-21 16:22 IST`) — PARTIAL (commit `6eb87452`, PR #58, not deployed):** a blank quantity went to SAP as 1, a blank plant as 1110, and an item without material was left out silently. The return screen now offers all 30 plants instead of 8. Local branch `fix/maintenance-order-status-filter`. Details in the Changes Log.
+- **Customer return and delivery without reference send only what the user entered (`2026-12-21 16:22 IST`) — PARTIAL (commit `6eb87452`, PR #58 merged into `development`, not in `main`):** a blank quantity went to SAP as 1, a blank plant as 1110, and an item without material was left out silently. The return screen now offers all 30 plants instead of 8. Local branch `fix/maintenance-order-status-filter`. Details in the Changes Log.
 
-- **The status filter of the maintenance order list finds all orders (`2026-12-21 16:20 IST`) — PARTIAL (local commit `1b09a836`, not deployed):** it searched only the newest 200 of 56,909 orders, which are all "Created", so Released, Completed and Closed showed nothing. Local branch `fix/maintenance-order-status-filter`, on top of PR #56. Details in the Changes Log.
+- **The status filter of the maintenance order list finds all orders (`2026-12-21 16:20 IST`) — PARTIAL (commit `1b09a836`, PR #58 merged into `development`, not in `main`):** it searched only the newest 200 of 56,909 orders, which are all "Created", so Released, Completed and Closed showed nothing. Local branch `fix/maintenance-order-status-filter`, on top of PR #56. Details in the Changes Log.
 
 - **Orders in approval stay blocked for delivery beyond 1,000 orders (`2026-12-21 15:40 IST`) — PARTIAL (not deployed):** the approval status read was capped at 1,000 rows; SAP holds 993 now. Also closed: an order number with leading zeros passed the approval check before a delivery. Local branch `fix/cached-failed-reads`. Details in the Changes Log.
 
@@ -399,7 +399,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
-- **PR #58 (`fix/maintenance-order-status-filter` into `development`):** wait for CI, then merge; after that `development` into `main`.
+- **PR #59 (`fix/maintenance-order-company-code` into `development`):** wait for CI, then merge; after that `development` into `main` (PR #58 is merged into `development`, not in `main`).
 - **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
@@ -526,7 +526,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 16:34 IST — Company code from the order; no made-up values in maintenance orders and MIB labels — PARTIAL (not committed, not deployed)
+### 2026-12-21 16:34 IST — Company code from the order; no made-up values in maintenance orders and MIB labels — PARTIAL (PR #59, not deployed)
 
 - **REASON:** same defect as the 16:22 IST entry, searched in the other forms.
 - **EVIDENCE (READ-ONLY SAP):** 19 plants belong to company code `1000`, 9 to `2000`; 7 maintenance orders exist in `2000`. For all 7, `API_MAINTENANCEORDER` `CompanyCode`, `ILOA-BUKRS` and the settlement rule `COBRB-BUKRS` are `2000`. All 8 checked orders of company `1000` show `1000` in the API and `ILOA`.
@@ -539,7 +539,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** a real cost center save, operation or component in SAP (live write); whether SAP rejected or accepted the wrong company code before.
 - **FOUND, NOT CHANGED:** fallback values in sales master data (`salesInquiryMasterData.js`, `salesOrderReader.js`), purchase order defaults (`PurchaseOrderConfigDefaults.js`) and the invoice transfer status (`CustomerInvoiceAdapter.js:288`, `:400`); reachability not checked.
 
-### 2026-12-21 16:28 IST — Sample values removed from the customer return and delivery forms — PARTIAL (commit `4894b8aa`, PR #58, not deployed)
+### 2026-12-21 16:28 IST — Sample values removed from the customer return and delivery forms — PARTIAL (commit `4894b8aa`, PR #58 merged into `development`, not in `main`)
 
 - **REASON:** owner decision (2026-12-21) on the finding of 16:22 IST: pressing Create on the untouched delivery form would have posted a delivery with sample data, and the return form replaced the material and plant the user had typed.
 - **CHANGE, customer return:** the lists for 8 customers and 19 reference documents, the preferred customer order and the rule for material 4000000123 are deleted. Reason, sales area, quantity, unit, plant and storage location start empty; the built-in plants and reasons shown before SAP answered are gone, and a failed read shows a message. The three lists have `forceSelection="false"`, otherwise UI5 picks the first entry. The sales area may be left empty: the server then uses the customer's only sales area in SAP or lists them.
@@ -550,7 +550,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** the changed round-trip browser tests (`npm run test:e2e:sap`, dry-run) were not run, they need a server with SAP; a real return or delivery.
 - **ROLLBACK:** revert the commit; no schema or data change.
 
-### 2026-12-21 16:22 IST — Forms no longer fill in missing values before a SAP write; all plants offered for returns — PARTIAL (commit `6eb87452`, PR #58, not deployed)
+### 2026-12-21 16:22 IST — Forms no longer fill in missing values before a SAP write; all plants offered for returns — PARTIAL (commit `6eb87452`, PR #58 merged into `development`, not in `main`)
 
 - **PROBLEM 1:** the customer return screen replaced a blank or 0 quantity with 1, unit with KG, plant with 1110, storage location with FG01 and sales area with 1000/10/52 before sending. The server checks these fields, but never saw them empty. Only the first item was checked.
 - **PROBLEM 2:** both return routes of the server (`createCustomerReturn`, `createCustomerReturnViaRfc`) left out items without a material and created the return without them.
@@ -563,7 +563,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **FOUND, NOT CHANGED:** both forms open with sample values. Delivery without reference: ship-to party 10135, material 4000000186, plant 1110. Customer return: built-in lists put a fixed material and plant into the items for 8 customers and 19 reference documents, and replace what the user typed when such a document is chosen. The owner decides.
 - **ROLLBACK:** revert the commit; no schema or data change.
 
-### 2026-12-21 16:20 IST — Maintenance order status filter searches all orders — PARTIAL (local commit `1b09a836`, not deployed)
+### 2026-12-21 16:20 IST — Maintenance order status filter searches all orders — PARTIAL (commit `1b09a836`, PR #58 merged into `development`, not in `main`)
 
 - **PROBLEM 1:** SAP cannot filter on the status texts (`sap:filterable="false"`), so the app filtered the newest 200 orders itself. READ-ONLY SAP counts 2026-12-21: 56,909 orders, CRTD 56,715, REL 101, TECO 89, CLSD 4, LKD 1; the newest 200 are all CRTD. The filters Released, Technically completed and Closed therefore showed no order. The filterable field `MaintOrdProcessPhaseCode` is empty on every order, so it cannot replace the scan.
 - **PROBLEM 2:** the choices `LOCK` and `DLT` do not match the codes on orders. `TJ02T` (READ-ONLY): `LKD` = Locked (I0043), `DLFL` = Deletion Flag (I0076); one order holds `LKD`.
