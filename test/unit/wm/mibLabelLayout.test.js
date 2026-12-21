@@ -50,6 +50,13 @@ describe('MibLabelLayout', () => {
         expect(MibLabelLayout.V_LAYOUT.dpi).toBe(203);
     });
 
+    it('prints no barcode when there is neither a storage unit nor a transfer order', () => {
+        const kinds = (item) => MibLabelLayout.getVerticalItems(item, {}).filter((i) => i.kind === 'bar').length;
+        expect(kinds({ TransferOrder: '1874' })).toBeGreaterThan(0);
+        expect(kinds({})).toBe(0);
+        expect(JSON.stringify(MibLabelLayout.getVerticalItems({}, {}))).not.toContain('1000058465');
+    });
+
     it('measures text width in points', () => {
         const width = MibLabelLayout.measureTextPt('TEST', 10, false);
         expect(width).toBeGreaterThan(0);

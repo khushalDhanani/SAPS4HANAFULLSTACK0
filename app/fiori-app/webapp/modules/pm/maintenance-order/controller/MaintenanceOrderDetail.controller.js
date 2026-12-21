@@ -252,7 +252,7 @@ sap.ui.define([
             oModel.setProperty("/opForm", {
                 operation: this._nextOperationNumber(),
                 controlKey: "PM01",
-                workCenter: oOrder.mainWorkCenter || "MECH",
+                workCenter: oOrder.mainWorkCenter || "",
                 plant: oOrder.maintenancePlant || oOrder.maintenancePlanningPlant || "",
                 description: ""
             });
@@ -276,8 +276,8 @@ sap.ui.define([
         onSubmitAddOperation: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oForm = oModel.getProperty("/opForm") || {};
-            if (!oForm.operation || !oForm.workCenter || !oForm.plant || !oForm.description) {
-                MessageToast.show("Operation, Work Center, Plant, and Description are required.");
+            if (!oForm.operation || !oForm.controlKey || !oForm.workCenter || !oForm.plant || !oForm.description) {
+                MessageToast.show("Operation, Control Key, Work Center, Plant, and Description are required.");
                 return;
             }
             oModel.setProperty("/opBusy", true);
@@ -285,7 +285,7 @@ sap.ui.define([
                 input: {
                     maintenanceOrder: this._orderId,
                     operation: String(oForm.operation).trim(),
-                    controlKey: String(oForm.controlKey || "PM01").trim(),
+                    controlKey: String(oForm.controlKey).trim(),
                     workCenter: String(oForm.workCenter).trim(),
                     plant: String(oForm.plant).trim(),
                     description: String(oForm.description).trim()
@@ -310,10 +310,10 @@ sap.ui.define([
             oModel.setProperty("/compError", "");
             oModel.setProperty("/selectedMaterialName", "");
             oModel.setProperty("/compForm", {
-                operation: (aOps[0] && aOps[0].operation) || "0010",
+                operation: (aOps[0] && aOps[0].operation) || "",
                 product: "",
                 requiredQuantity: "1",
-                unit: "NOS",
+                unit: "",
                 plant: oOrder.maintenancePlant || oOrder.maintenancePlanningPlant || "",
                 storageLocation: "",
                 itemCategory: "L"
@@ -339,8 +339,8 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var oForm = oModel.getProperty("/compForm") || {};
             var fQty = Number(oForm.requiredQuantity);
-            if (!oForm.product || !Number.isFinite(fQty) || fQty <= 0 || !oForm.plant) {
-                MessageToast.show("Material, positive Quantity, and Plant are required.");
+            if (!oForm.operation || !oForm.product || !Number.isFinite(fQty) || fQty <= 0 || !oForm.unit || !oForm.plant || !oForm.itemCategory) {
+                MessageToast.show("Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.");
                 return;
             }
             oModel.setProperty("/compBusy", true);
@@ -348,13 +348,13 @@ sap.ui.define([
             ODataClient.post(BASE_PATH + "/addComponent", {
                 input: {
                     maintenanceOrder: this._orderId,
-                    operation: String(oForm.operation || "0010").trim(),
+                    operation: String(oForm.operation).trim(),
                     product: String(oForm.product).trim(),
                     requiredQuantity: fQty,
-                    unit: String(oForm.unit || "NOS").trim(),
+                    unit: String(oForm.unit).trim(),
                     plant: String(oForm.plant).trim(),
                     storageLocation: String(oForm.storageLocation || "").trim(),
-                    itemCategory: String(oForm.itemCategory || "L").trim()
+                    itemCategory: String(oForm.itemCategory).trim()
                 }
             }).then(function (oUpdated) {
                 oModel.setProperty("/compBusy", false);

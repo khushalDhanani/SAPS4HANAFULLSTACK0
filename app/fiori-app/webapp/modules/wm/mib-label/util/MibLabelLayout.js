@@ -208,14 +208,14 @@ sap.ui.define([
         var contentX1 = V_LAYOUT.page.w - V_LAYOUT.edge; // ~275.16 pt
         var sRawBarcode = (oItem.StorageUnit && oItem.StorageUnit !== "N/A" && oItem.StorageUnit !== "-")
             ? oItem.StorageUnit
-            : (oItem.TransferOrder || oMeta.transferOrderNumber || "1000058465");
+            : (oItem.TransferOrder || oMeta.transferOrderNumber || "");
         var sBarcodeText = withoutLeadingZeros(sRawBarcode);
 
         var barRight = snap(pX + snap(166)); // ~206.42 pt
         var availW = barRight - pX;
         var fallbackCenterX = (contentX0 + contentX1) / 2;
 
-        if (MibBarcodeLayout && typeof MibBarcodeLayout.buildBarcodeItems === "function") {
+        if (sBarcodeText && MibBarcodeLayout && typeof MibBarcodeLayout.buildBarcodeItems === "function") {
             var aBarcodeItems = MibBarcodeLayout.buildBarcodeItems(sBarcodeText, V_LAYOUT, pX, availW, fallbackCenterX);
             items.push.apply(items, aBarcodeItems);
         }
