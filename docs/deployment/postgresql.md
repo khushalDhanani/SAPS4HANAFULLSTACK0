@@ -37,8 +37,8 @@ Needs a quiet time: the app is down from step 1 to step 6. `data/db.sqlite` is o
 4. Build the image: `docker compose -f docker-compose.yml build backend`
 5. Copy the data **before the app starts for the first time**, because the app fills an empty role catalogue (using `tools/postgres/copy-from-sqlite.js` from commit `32aa21d2`).
 6. Start and check as in [`docker.md`](docker.md), "Updating the stack on the server", steps 5 and 6.
-7. Run `backup.sh` and the restore drill. Backups are now `db-<date>.dump.age`. `backup.sh` deletes files older than 14 days
-   in `backups/`, so move `db-last.sqlite` elsewhere if it should be kept longer.
+7. Run `backup.sh` and the restore drill. Backups are now `db-<date>.dump.age`. `backup.sh` deletes `*.age` files older than 14 days
+   in `backups/`; other files there, such as `db-last.sqlite`, stay until someone deletes them.
 
 **Going back:** stop the stack, check out the old commit, restore `.env`, tag `saps4hana-fullstack:sqlite` as `latest` and
 start. `data/db.sqlite` is unchanged; everything written since the move is lost (role changes, notifications, drawings).

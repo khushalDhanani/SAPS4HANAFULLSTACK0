@@ -258,6 +258,23 @@ describe('passwordExpiryStore database operations', () => {
       expect(reclaimed[0].claimOwner).toBe('worker-2');
     });
 
+    test('with cycleDate claims only that cycle, users about to expire first, and counts only its pending events', async () => {
+      const users = [
+        { username: 'A_EXPIRED', pwdDaysRemaining: -40, pwdStatus: 'expired' },
+        { username: 'B_SOON', pwdDaysRemaining: 1, pwdStatus: 'expiring_soon' }
+      ];
+      await store.commitCycle({ users, cycleDate: '20261107', nowIso: '2026-11-07T10:00:00.000Z' });
+
+      const cycle = { cycleDate: '20261107', nowIso: '2026-11-07T10:00:00.000Z' };
+      await store.recordMonitorHealth({ status: 'ok', ...cycle });
+      expect((await cds.db.run(SELECT.one.from(store.MONITOR))).pendingNotificationCount).toBe(2);
+
+      const claimed = await store.claimPendingEvents('worker-1', cycle);
+      expect(claimed.map((e) => [e.username, e.cycleDate])).toEqual([['B_SOON', '20261107'], ['A_EXPIRED', '20261107']]);
+      const older = await cds.db.run(SELECT.from(store.EVENT).where({ cycleDate: '20261106' }));
+      expect(older.map((e) => e.status)).toEqual(['pending', 'pending']);
+    });
+
     test('completeEvents marks events as sent and clears lease', async () => {
       const claimed = await store.claimPendingEvents('worker-1', {
         nowIso: '2026-11-06T10:00:00.000Z'

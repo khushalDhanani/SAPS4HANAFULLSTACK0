@@ -24,5 +24,6 @@ grep -q 'TABLE DATA public cds_model' "$tmp/contents" || { echo "the database du
 age -R "$recipients" -o "backups/db-$d.dump.age" "$tmp/db.dump"
 tar czf - .env certs docker-compose.yml docker/proxy/Caddyfile | age -R "$recipients" -o "backups/config-$d.tgz.age"
 
-chmod 600 backups/*
-find backups -maxdepth 1 -type f -mtime +14 -delete
+# Only this run's files: a chmod on a file of another user fails and would stop the script before the cleanup.
+chmod 600 "backups/db-$d.dump.age" "backups/config-$d.tgz.age"
+find backups -maxdepth 1 -type f -name '*.age' -mtime +14 -delete

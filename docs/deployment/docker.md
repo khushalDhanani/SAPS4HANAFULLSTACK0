@@ -224,7 +224,7 @@ upgrades the schema at start. (The `sapserver` cutover from `data/db.sqlite` to 
   `docker-compose.yml` and the Caddyfile.
 
 The server holds only the public key, so it can write backups but cannot read them: a break-in on the server does
-not expose old backups. Files older than 14 days are deleted.
+not expose old backups. Backup files (`*.age`) older than 14 days are deleted; other files in `backups/` are kept.
 
 **Backup policy, targets & alerting (H5):**
 - **Owner:** Repository Owner + IT / Server Admin (shared).

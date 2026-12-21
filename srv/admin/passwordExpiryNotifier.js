@@ -125,7 +125,8 @@ async function pollOnce(getAdapter, now = new Date()) {
     // Dispatch pending notifications if email alerting is enabled
     if (isEnabled()) {
       const claimed = await store.claimPendingEvents(workerId, {
-        limit: 100,
+        cycleDate,
+        limit: 5000, // one digest email covers the whole cycle; it lists the first 50 and counts the rest
         nowIso
       });
 
@@ -170,6 +171,7 @@ async function pollOnce(getAdapter, now = new Date()) {
       totalMonitored: users.length,
       counts,
       dispatchedAt,
+      cycleDate,
       nowIso
     });
 
@@ -192,6 +194,7 @@ async function pollOnce(getAdapter, now = new Date()) {
         status: 'failed',
         durationMs,
         errorMessage: err.message,
+        cycleDate,
         nowIso
       });
     } catch (storeErr) {
