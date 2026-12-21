@@ -1,5 +1,4 @@
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
-const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
 const { todayYMD } = require('../../../../common/dateUtils');
 const { sapKey } = require('../../sapKey');
 const { preserveSapError } = require('../../S4HttpErrors');
@@ -10,36 +9,20 @@ const { preserveSapError } = require('../../S4HttpErrors');
  */
 module.exports = {
   /**
-   * Retrieves standard default parameters for Sales Inquiry VA11 creation.
+   * Sales inquiry creation defaults: only today's dates. The user picks the type (SAP refuses ZIN from this app); sales
+   * area and currency come from the customer, as in VA11 (owner decision 2026-12-21).
    */
-  async getSalesInquiryDefaults(context = {}) {
+  async getSalesInquiryDefaults() {
     const today = todayYMD();
-    const plant = (context && context.plant) || '1120';
-    let cfg = {};
-    try {
-      cfg = await (this.resolver || businessConfigResolver).resolve({
-        plant,
-        flow: 'sd',
-        fields: ['salesOrganization', 'distributionChannel', 'division', 'currency', 'inquiryType'],
-        isTrusted: true
-      });
-    } catch (_) {
-      cfg = {
-        salesOrganization: '1000',
-        distributionChannel: '10',
-        division: '52',
-        currency: 'INR'
-      };
-    }
     return {
-      SalesInquiryType: cfg.inquiryType || '', // no default unless configured: SAP refuses ZIN from this app
-      SalesOrganization: cfg.salesOrganization || '1000',
-      DistributionChannel: cfg.distributionChannel || '10',
-      OrganizationDivision: cfg.division || '52',
+      SalesInquiryType: '',
+      SalesOrganization: '',
+      DistributionChannel: '',
+      OrganizationDivision: '',
       SalesInquiryDate: today,
       BindingPeriodValidityStartDate: today,
       BindingPeriodValidityEndDate: today,
-      TransactionCurrency: cfg.currency || 'INR',
+      TransactionCurrency: '',
       derived: true
     };
   },

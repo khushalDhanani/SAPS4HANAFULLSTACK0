@@ -87,61 +87,13 @@ describe("SalesInquiryModel - Initial State and User Resolution", () => {
     });
 });
 
-describe("SalesInquiryModel - Configuration Defaults & Cascading Derivations", () => {
-    const mockConfig = {
-        inquiryTypes: [
-            { SalesDocumentType: "IN", Description: "Standard Inquiry" },
-            { SalesDocumentType: "ZIN", Description: "Custom Inquiry" }
-        ],
-        salesOrgs: [
-            { SalesOrganization: "1000", Description: "BestRun Corp" },
-            { SalesOrganization: "2000", Description: "Secondary Org" }
-        ],
-        distChannels: [
-            { SalesOrganization: "1000", DistributionChannel: "10", Description: "Direct" },
-            { SalesOrganization: "1000", DistributionChannel: "20", Description: "Wholesale" },
-            { SalesOrganization: "2000", DistributionChannel: "30", Description: "Retail" }
-        ],
-        divisions: [
-            { SalesOrganization: "1000", DistributionChannel: "10", Division: "52", Description: "Div 52" },
-            { SalesOrganization: "1000", DistributionChannel: "10", Division: "01", Description: "Div 01" }
-        ]
-    };
-
-    test("applyConfigurationDefaults leaves the inquiry type empty for the user to pick", () => {
-        const oModel = SalesInquiryModel.createInitialModel("khushal");
-        oModel.setProperty("/header/SalesInquiryType", "");
-        SalesInquiryModel.applyConfigurationDefaults(oModel, mockConfig);
-        expect(oModel.getProperty("/header/SalesInquiryType")).toBe("");
-        expect(oModel.getProperty("/header/SalesOrganization")).toBe("1000");
-    });
-
+describe("SalesInquiryModel - Capabilities", () => {
     test("applyCapabilities says what the app cannot send and never promises to finish it in SAP afterwards", () => {
         const oModel = SalesInquiryModel.createInitialModel("khushal");
         SalesInquiryModel.applyCapabilities(oModel, { CustomerGroup2: true, Plant: true });
         const sNotice = oModel.getProperty("/readinessNotice");
         expect(sNotice).toContain("This app cannot send: Port of Loading, Port of Discharge, Contact Person.");
         expect(sNotice).not.toContain("after creation");
-    });
-
-    test("applyConfigurationDefaults respects user modification flag", () => {
-        const oModel = SalesInquiryModel.createInitialModel("khushal");
-        oModel.setProperty("/header/SalesInquiryType", "IN");
-        SalesInquiryModel.markUserModified(oModel, "SalesInquiryType", true);
-
-        SalesInquiryModel.applyConfigurationDefaults(oModel, mockConfig);
-        expect(oModel.getProperty("/header/SalesInquiryType")).toBe("IN");
-    });
-
-    test("applyConfigurationDefaults filters channels by sales org and division by org + channel", () => {
-        const oModel = SalesInquiryModel.createInitialModel("khushal");
-        oModel.setProperty("/header/SalesOrganization", "1000");
-        oModel.setProperty("/header/DistributionChannel", "");
-        oModel.setProperty("/header/OrganizationDivision", "");
-
-        SalesInquiryModel.applyConfigurationDefaults(oModel, mockConfig);
-        expect(oModel.getProperty("/header/DistributionChannel")).toBe("10");
-        expect(oModel.getProperty("/header/OrganizationDivision")).toBe("52");
     });
 });
 

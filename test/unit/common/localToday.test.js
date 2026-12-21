@@ -31,8 +31,8 @@ const ui = (p) => {
   await new Billing({ client }).createBillingDocument({ deliveryDocument: '80000001', billingDocumentType: 'F2' });
   out.billing = /[?&]BillingDocumentDate='(\\d+)'/.exec(decodeURIComponent(urls[0]))[1];
   const resolver = { resolve: async () => ({}) };
-  out.inquiry = (await srv('integration/s4hana/sd/sales-inquiry/salesInquiryMasterData').getSalesInquiryDefaults.call({ resolver })).SalesInquiryDate;
-  out.order = (await srv('integration/s4hana/sd/sales-inquiry/salesOrderReader').getSalesOrderDefaults({ resolver })).SalesOrderDate;
+  out.inquiry = (await srv('integration/s4hana/sd/sales-inquiry/salesInquiryMasterData').getSalesInquiryDefaults()).SalesInquiryDate;
+  out.order = (await srv('integration/s4hana/sd/sales-inquiry/salesOrderReader').getSalesOrderDefaults()).SalesOrderDate;
   const po = srv('mm/purchase-order/mapping/purchaseOrder.mapper').normalizePurchaseOrderData({
     header: { PurchaseOrderType: 'ZDOM' }, items: [{ OrderQuantity: 1, UnitOfMeasure: 'KG', Material: 'M', Plant: '1120' }]
   }, { user: 'U' });

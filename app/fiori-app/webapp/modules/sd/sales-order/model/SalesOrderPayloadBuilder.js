@@ -111,34 +111,6 @@
             }
         },
 
-        /** Takes the sales area of a previous customer out again; what the user entered stays. Call before the new one is read. */
-        clearCustomerSalesArea: function (oModel, sCustomer) {
-            var oFilled = oModel.getProperty("/salesAreaFilled");
-            if (!oFilled || oFilled.customer === sCustomer) return;
-            Object.keys(oFilled.values).forEach(function (sField) {
-                if (oModel.getProperty("/header/" + sField) === oFilled.values[sField]) {
-                    oModel.setProperty("/header/" + sField, "");
-                }
-            });
-            oModel.setProperty("/salesAreaFilled", null);
-        },
-
-        /** Fills empty sales area fields when the customer has exactly one sales area that fits (as VA01 does). */
-        fillCustomerSalesArea: function (oModel, sCustomer, oCustomerData) {
-            var that = this;
-            var oValues = {};
-            ["SalesOrganization", "DistributionChannel", "OrganizationDivision"].forEach(function (sField) {
-                if (oCustomerData[sField] && !oModel.getProperty("/header/" + sField)) {
-                    oValues[sField] = oCustomerData[sField];
-                    oModel.setProperty("/header/" + sField, oCustomerData[sField]);
-                    that.validateSingleField(oModel, sField);
-                }
-            });
-            if (Object.keys(oValues).length > 0) {
-                oModel.setProperty("/salesAreaFilled", { customer: sCustomer, values: oValues });
-            }
-        },
-
         applyServerDefaults: function (oModel, oDefaults) {
             if (!oModel || !oDefaults) return;
 

@@ -13,7 +13,7 @@ const { inspectScreen } = require('../support/screenCheck');
 
 const SVC = 'sales-inquiry';
 
-/** Header from the screen's own defaults function; sold-to must be maintained for that sales area (UI blocks it otherwise). */
+/** Sold-to party with exactly one sales area in SAP; sales area and currency are the customer's. */
 async function deriveData(read) {
     const caps = await read(`${SVC}/getInquiryCreationCapabilities()`);
     const extra = ['PortOfLoading', 'PortOfDischarge', 'ContactPerson'].filter((f) => caps[f]);
@@ -21,14 +21,13 @@ async function deriveData(read) {
     const d = await read(`${SVC}/getSalesInquiryDefaults()`);
     const inquiryType = d.SalesInquiryType || ((await read(`${SVC}/SalesInquiryTypeVH`, { $top: 1 }))[0] || {}).SalesDocumentType;
     if (!inquiryType) throw new Error('SAP offers no sales inquiry type');
-    const area = { SalesOrganization: d.SalesOrganization, DistributionChannel: d.DistributionChannel, Division: d.OrganizationDivision };
 
     let soldTo = null;
     for (const { Customer } of await read(`${SVC}/SoldToPartyVH`, { $top: 25 })) {
-        const c = await read(`${SVC}/getCustomerDefaults(Customer='${Customer}',SalesOrganization='${area.SalesOrganization}',DistributionChannel='${area.DistributionChannel}',Division='${area.Division}')`);
-        if (c && c.validForSalesArea !== false) { soldTo = Customer; break; }
+        const c = await read(`${SVC}/getCustomerDefaults(Customer='${Customer}')`);
+        if (c && c.OrganizationDivision && c.Currency) { soldTo = c; break; }
     }
-    if (!soldTo) throw new Error(`none of the first 25 sold-to parties is maintained for sales area ${Object.values(area).join('/')}`);
+    if (!soldTo) throw new Error('none of the first 25 sold-to parties has exactly one sales area');
 
     // Plant: one the material is extended to (material-plant value help), offered by the screen's PlantVH
     for (const m of await read(`${SVC}/MaterialVH`, { $top: 10 })) {
@@ -38,8 +37,8 @@ async function deriveData(read) {
             if ((await read(`${SVC}/PlantVH`, { $filter: `Plant eq '${Plant}'`, $top: 1 })).length) {
                 return {
                     header: {
-                        SalesInquiryType: inquiryType, SalesOrganization: d.SalesOrganization, DistributionChannel: d.DistributionChannel,
-                        OrganizationDivision: d.OrganizationDivision, SoldToParty: soldTo, TransactionCurrency: d.TransactionCurrency,
+                        SalesInquiryType: inquiryType, SalesOrganization: soldTo.SalesOrganization, DistributionChannel: soldTo.DistributionChannel,
+                        OrganizationDivision: soldTo.OrganizationDivision, SoldToParty: soldTo.Customer, TransactionCurrency: soldTo.Currency,
                         // 'By Sea' in docs/archive/sap-inquiry-service-extension-spec.md; confirm it in TVV2 before a live run.
                         CustomerGroup2: 'SEA'
                     },
