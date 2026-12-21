@@ -103,6 +103,8 @@ sap.ui.define([
 
         onLogin: function () {
             var oViewModel = this.getView().getModel("loginView");
+            // Enter pressed again while SAP checks the password: a second attempt would count toward the SAP lock.
+            if (oViewModel.getProperty("/isBusy")) return;
             var oUserInput = this.byId("inputUsername");
             var oPassInput = this.byId("inputPassword");
 

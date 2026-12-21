@@ -189,6 +189,23 @@ describe("Login.controller Unit Tests", () => {
         expect(mockViewModel.setProperty).toHaveBeenCalledWith("/hasError", false);
     });
 
+    test("onLogin sends one sign-in while the first is still with SAP, and another after it was refused", async () => {
+        mockUserInput.getValue.mockReturnValue("khushal");
+        mockPassInput.getValue.mockReturnValue("made-up-pw");
+        let refuse;
+        mockAuthService.login.mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
+
+        controller.onLogin();
+        controller.onLogin();
+        expect(mockAuthService.login).toHaveBeenCalledTimes(1);
+
+        refuse(new Error("Invalid username or password."));
+        await new Promise((r) => setImmediate(r));
+        controller.onLogin();
+        expect(mockAuthService.login).toHaveBeenCalledTimes(2);
+        refuse(new Error("done"));
+    });
+
     test("onLogin should reject if username is empty", () => {
         mockUserInput.getValue.mockReturnValue("");
         mockPassInput.getValue.mockReturnValue("pass");

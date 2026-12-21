@@ -22,7 +22,7 @@
  *
  * User field & Privacy:
  *   - User field SLGUSER is ONLY returned when includeUser=true (or SAPLOGS_INCLUDE_USER=true).
- *   - User filter is supported via IT_USER range table.
+ *   - User filter is supported via IT_R_USER range table.
  *
  * Field allow-list:
  *   Excluded: USERALIAS, SMTP_ADDR, SLGLTRM2, TERM_IPV6, X_STRING, PARAM1-3, PARAMX, EPP, SRC,
@@ -222,9 +222,7 @@ class SecurityAuditLogAdapter {
    * @param {Date|string} params.fromUtc          - Window start (UTC). Required.
    * @param {Date|string} params.toUtc            - Window end (UTC). Required.
    * @param {number}      [params.maxRows=500]    - Row cap (applied post-fetch).
-   * @param {string}      [params.userFilter]     - Optional SAP username filter (IT_USER range).
-   * @param {string}      [params.tcodeFilter]    - Optional transaction code filter.
-   * @param {string}      [params.eventFilter]    - Optional event ID filter.
+   * @param {string}      [params.userFilter]     - Optional SAP username filter (IT_R_USER range).
    * @param {boolean}     [params.rejectOnFallback] - Overrides constructor setting.
    * @param {number}      [params.tzOffsetMinutes]  - Overrides timezone offset.
    * @param {boolean}     [params.includeUser]      - Overrides includeUser setting.
@@ -235,8 +233,6 @@ class SecurityAuditLogAdapter {
     toUtc,
     maxRows = 500,
     userFilter,
-    tcodeFilter,
-    eventFilter,
     rejectOnFallback,
     tzOffsetMinutes,
     includeUser,
@@ -279,13 +275,9 @@ class SecurityAuditLogAdapter {
           { status: 400 }
         );
       }
-      // Apply only EQ ranges, never take sign/option from caller; pass IT_R_USER (SUSR_T_RANGE_4_XUBNAME) and IT_USER
-      const range = [{ SIGN: 'I', OPTION: 'EQ', LOW: u.toUpperCase(), HIGH: '' }];
-      rfcParams.IT_R_USER = range;
-      rfcParams.IT_USER   = range;
+      // Apply only EQ ranges, never take sign/option from caller (type SUSR_T_RANGE_4_XUBNAME)
+      rfcParams.IT_R_USER = [{ SIGN: 'I', OPTION: 'EQ', LOW: u.toUpperCase(), HIGH: '' }];
     }
-    if (tcodeFilter) rfcParams.IT_TCODE  = [{ SIGN: 'I', OPTION: 'EQ', LOW: String(tcodeFilter).trim().toUpperCase(), HIGH: '' }];
-    if (eventFilter) rfcParams.IT_EVENT  = [{ SIGN: 'I', OPTION: 'EQ', LOW: String(eventFilter).trim().toUpperCase(), HIGH: '' }];
 
     LOG.debug('RSAU_API_GET_LOG_DATA', { from: isInterval.DAT_FROM + isInterval.TIM_FROM, to: isInterval.DAT_TO + isInterval.TIM_TO });
 

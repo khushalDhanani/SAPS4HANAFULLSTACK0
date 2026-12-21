@@ -12,6 +12,7 @@
 
 const crypto = require('crypto');
 const cds = require('@sap/cds');
+const { runInOwnTransaction } = require('./authDatabase');
 
 const ENTITY = 'saps4hana.auth.AppSession';
 
@@ -60,11 +61,7 @@ function _toSession(row, now) {
  */
 function createSessionPersistence(getDb) {
   const { SELECT, INSERT, UPDATE, DELETE } = cds.ql;
-  const run = (query) => {
-    const db = getDb();
-    if (!db || typeof db.tx !== 'function') return Promise.reject(new Error('The session database is not connected.'));
-    return db.tx({ user: cds.User.privileged }, (tx) => tx.run(query));
-  };
+  const run = (query) => runInOwnTransaction(getDb, query, 'session');
 
   return {
     /** Saves a new session (no password). */

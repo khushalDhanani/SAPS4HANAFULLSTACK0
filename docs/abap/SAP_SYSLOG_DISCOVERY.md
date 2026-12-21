@@ -268,7 +268,7 @@ In SAP system log table `T_SYSLOG_ENTRIES`, `SLGDATA` does **not** contain full 
 - **Privacy Tradeoff:**
   - *Default (`false`):* Adheres to data minimization principles (GDPR / employee privacy). User IDs (`SLGUSER`) are omitted from output, and user tokens inside message text are redacted (`user=[user]`).
   - *Enabled (`true`):* Populates the `user` property for both SM21 and SM20 entries. Essential for security incident response and attribution, but requires strict administrative role restriction.
-- **SM20 User Filtering:** `getSecurityAuditLog` accepts an optional `user` parameter mapped to RFC range `IT_USER` for targeted forensic queries.
+- **SM20 User Filtering:** `getSecurityAuditLog` accepts an optional `user` parameter mapped to RFC range `IT_R_USER` for targeted forensic queries.
 
 ### 9.6 Message Sanitization (`sanitizeMessage`)
 
