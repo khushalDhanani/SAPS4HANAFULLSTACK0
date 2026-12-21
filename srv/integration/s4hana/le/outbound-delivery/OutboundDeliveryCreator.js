@@ -54,7 +54,9 @@ class OutboundDeliveryCreator {
         err.statusCode = 502;
         throw err;
       }
-      const approvalStatus = approvalMap.get(cleanOrder);
+      // SAP finds the order with or without leading zeros but answers without them.
+      const withoutZeros = (number) => String(number).replace(/^0+/, '');
+      const approvalStatus = [...approvalMap].find(([order]) => withoutZeros(order) === withoutZeros(cleanOrder))?.[1];
       if (approvalStatus && approvalStatus !== 'B') {
         const statusDescriptions = {
           'A': 'in approval',

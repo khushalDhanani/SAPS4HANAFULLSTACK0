@@ -9,6 +9,8 @@ const { currentCacheScope } = require('../../SapRequestContext');
 
 const { plantScope, ownPlants } = require('../../../../auth/scope');
 
+const APPROVAL_PAGE_SIZE = 1000;
+
 class OutboundDeliveryOrdersDue {
   constructor(adapter) {
     this.adapter = adapter;
@@ -202,14 +204,20 @@ class OutboundDeliveryOrdersDue {
       if (so) {
         filter = `SalesOrder eq ${odataString(so)} and ${filter}`;
       }
-      const url = `/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$select=SalesOrder,SalesDocApprovalStatus&$filter=${filter}&$top=1000`;
-      const res = await this.client.get(url, options);
-      const items = res.data?.d?.results || res.data?.results || res.data?.value || [];
-      items.forEach(item => {
-        if (item.SalesOrder && item.SalesDocApprovalStatus) {
-          map.set(item.SalesOrder, item.SalesDocApprovalStatus);
-        }
-      });
+      // Every page is read: an order left out would look free of approval, and so ready to deliver.
+      for (let skip = 0, full = true; full; skip += APPROVAL_PAGE_SIZE) {
+        const url = `/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$select=SalesOrder,SalesDocApprovalStatus&$filter=${filter}&$orderby=SalesOrder&$top=${APPROVAL_PAGE_SIZE}${skip ? `&$skip=${skip}` : ''}`;
+        const res = await this.client.get(url, options);
+        const items = res.data?.d?.results || res.data?.results || res.data?.value || [];
+        const before = map.size;
+        items.forEach(item => {
+          if (item.SalesOrder && item.SalesDocApprovalStatus) {
+            map.set(item.SalesOrder, item.SalesDocApprovalStatus);
+          }
+        });
+        full = items.length >= APPROVAL_PAGE_SIZE;
+        if (full && map.size === before) throw new Error('SAP returned the same page of approval statuses again');
+      }
       if (!so) {
         this._approvalCache = {
           timestamp: now,

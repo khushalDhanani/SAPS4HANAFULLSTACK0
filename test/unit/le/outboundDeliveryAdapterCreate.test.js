@@ -168,6 +168,16 @@ describe('Unit: OutboundDeliveryAdapter - Delivery Creation & Statuses', () => {
       expect(mockClient.post).not.toHaveBeenCalled();
     });
 
+    test('an order number sent with leading zeros does not pass the approval check', async () => {
+      mockClient.get.mockResolvedValueOnce({
+        status: 200,
+        data: { d: { results: [{ SalesOrder: '5000461', SalesDocApprovalStatus: 'A' }] } }
+      });
+      await expect(adapter.createDeliveryFromOrder({ salesOrder: '0005000461', shippingPoint: '1120' }))
+        .rejects.toMatchObject({ status: 400 });
+      expect(mockClient.post).not.toHaveBeenCalled();
+    });
+
     test('bypasses approval check when skipApprovalCheck is true', async () => {
       mockClient.post.mockResolvedValue({
         status: 201,
