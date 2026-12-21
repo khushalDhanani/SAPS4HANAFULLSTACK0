@@ -192,6 +192,10 @@
                 return _supplierDefaults.deriveSupplierDefaults(oModel, sSupplier, oDefaults, oValidator, fnUpdateStatus);
             }
             return null;
+        },
+
+        clearSupplierDefaults: function (oModel, oValidator) {
+            if (_supplierDefaults) _supplierDefaults.clearSupplierDefaults(oModel, oValidator);
         }
     };
 

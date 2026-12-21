@@ -170,4 +170,18 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
             expect(navBackSpy).toHaveBeenCalledWith("salesInquiries");
         });
     });
+
+    it("changing the customer leaves nothing of the previous one, also when the new one has no earlier documents", async () => {
+        const settle = () => new Promise((resolve) => setImmediate(resolve));
+        const choose = async (customer, answer) => {
+            ctx.mockModel.setProperty("/header/SoldToParty", customer);
+            mockSalesInquiryService.getCustomerDefaults.mockResolvedValueOnce(answer);
+            controller.onSoldToPartyChange();
+            await settle();
+        };
+        await choose("10135", { derived: true, CustomerName: "A", ShipToParty: "10136", Currency: "USD", SalesOffice: "1010", SalesOfficeName: "Office", SalesGroup: "100" });
+        expect(ctx.mockModel.getProperty("/header")).toMatchObject({ ShipToParty: "10136", TransactionCurrency: "USD", SalesOffice: "1010" });
+        await choose("10629", { derived: false, CustomerName: "B" });
+        expect(ctx.mockModel.getProperty("/header")).toMatchObject({ CustomerName: "B", ShipToParty: "10629", TransactionCurrency: "", SalesOffice: "", SalesOfficeName: "", SalesGroup: "" });
+    });
 });

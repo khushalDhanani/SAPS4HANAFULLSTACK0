@@ -17,7 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Cost centers are saved in the order's own company code; no made-up values in maintenance orders and MIB labels (`2026-12-21 16:34 IST`) — PARTIAL (PR #59, not deployed):** the "Maintain cost center" step always sent company code `1000`, also for orders of company `2000`. Details in the Changes Log.
+- **Values of a previous customer or supplier no longer stay in a new document (`2026-12-21 16:45 IST`) — PARTIAL (local branch `fix/previous-customer-values`, not committed, not deployed):** after changing the customer of a sales order, or the supplier of a purchase order, the first one's payment terms and Incoterms stayed and were sent to SAP when the new one had none. Details in the Changes Log.
+
+- **Cost centers are saved in the order's own company code; no made-up values in maintenance orders and MIB labels (`2026-12-21 16:34 IST`) — PARTIAL (PR #59 merged into `development`, not in `main`):** the "Maintain cost center" step always sent company code `1000`, also for orders of company `2000`. Details in the Changes Log.
 
 - **The return and delivery forms open without sample values (`2026-12-21 16:28 IST`) — PARTIAL (commit `4894b8aa`, PR #58 merged into `development`, not in `main`):** built-in customers, materials, plants, sales area and return reason are removed. Details in the Changes Log.
 
@@ -398,8 +400,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Sales order form prefill (owner decision):** the form opens with type `ZDOM`, sales area `1000/10/52`, plant `1120` and `INR`, built into the server. Keep or open empty? See the 16:45 IST entry.
+- **Previous customer or supplier values:** commit and open a PR into `development` when the owner says so.
 - **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
-- **PR #59 (`fix/maintenance-order-company-code` into `development`):** wait for CI, then merge; after that `development` into `main` (PR #58 is merged into `development`, not in `main`).
+- **PR #58 and #59 are merged into `development`:** next is `development` into `main`.
 - **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
@@ -526,7 +530,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 16:34 IST — Company code from the order; no made-up values in maintenance orders and MIB labels — PARTIAL (PR #59, not deployed)
+### 2026-12-21 16:45 IST — Values of a previous customer or supplier do not stay in the form — PARTIAL (not committed, not deployed)
+
+- **PROBLEM, sales order:** the values of a customer only filled blank fields. After changing the customer or the sales area, the first customer's payment terms, Incoterms, sales office, ship-to party and contact person stayed and were sent to SAP. A slow answer for the first customer could also overwrite the second.
+- **PROBLEM, sales inquiry:** the same for currency, sales office, sales group and customer name when the new customer has no earlier documents.
+- **PROBLEM, purchase order:** the same for currency, payment terms and Incoterms when the new supplier has no earlier purchase order or its history could not be read; the note "derived from last PO" stayed as well.
+- **PROBLEM, customer return:** the old customer name stayed next to the new number (display only).
+- **CHANGE:** the forms remember which values SAP filled in and take them out when the customer, sales area or supplier changes. What the user typed stays, except ship-to party and contact person, which belong to one customer. A purchase order field gets back what it held before (for example the currency of the configuration). Late answers for an earlier choice are ignored. The inquiry shows the customer name also without earlier documents.
+- **FILES:** new `modules/sd/common/CustomerValues.js`; `SalesOrderModel.js`, `CreateSalesOrderPartnerManager.js`, `SalesInquiryModel.js`, `SalesInquiryPayloadBuilder.js`, `CreateSalesInquiryCustomerManager.js`, `PurchaseOrderSupplierDefaults.js`, `PurchaseOrderDefaults.js`, `PurchaseOrderModel.js`, `CreatePurchaseOrderHeaderSync.js`, `CreateCustomerReturnItemManager.js`.
+- **TEST DECISION:** TEST ADDED (`createSalesOrderCustomerChange.test.js`, and in the inquiry, purchase order and return controller tests); one return test fixture corrected. All 9 new tests fail on the old code.
+- **VALIDATION:** full Jest in 3 shards 444/444 suites, 5,409 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. Browser on the isolated server with stubbed SAP answers: order, inquiry and purchase order forms filled for the first customer or supplier, empty again after choosing the second (checked before the last two-line change that shows the inquiry customer name).
+- **FOUND, NOT CHANGED (owner decision):** the sales order form opens with type `ZDOM`, sales area `1000/10/52`, plant `1120` and `INR`. These are built into the server (`salesOrderReader.js` `getSalesOrderDefaults`), not read from SAP or configuration. READ-ONLY SAP: 527 of 993 orders (53%) have this type and area, 307 orders are in USD, and 284 of 562 items of 2026 are in plant `1120`. Because `INR` is prefilled, the customer's own currency is not applied. They are visible and can be changed.
+- **NOT VERIFIED:** a real order, inquiry or purchase order in SAP (live write); whether earlier documents were created with wrong terms.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:34 IST — Company code from the order; no made-up values in maintenance orders and MIB labels — PARTIAL (PR #59 merged into `development`, not in `main`)
 
 - **REASON:** same defect as the 16:22 IST entry, searched in the other forms.
 - **EVIDENCE (READ-ONLY SAP):** 19 plants belong to company code `1000`, 9 to `2000`; 7 maintenance orders exist in `2000`. For all 7, `API_MAINTENANCEORDER` `CompanyCode`, `ILOA-BUKRS` and the settlement rule `COBRB-BUKRS` are `2000`. All 8 checked orders of company `1000` show `1000` in the API and `ILOA`.

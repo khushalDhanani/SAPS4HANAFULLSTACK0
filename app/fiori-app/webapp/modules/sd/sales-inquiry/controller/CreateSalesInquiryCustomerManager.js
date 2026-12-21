@@ -64,6 +64,7 @@ sap.ui.define([], function () {
             _deriveCustomerData: function (sCustomer) {
                 var that = this;
                 var oModel = this.getView().getModel("newInquiry");
+                SalesInquiryModel.clearCustomerValues(oModel, sCustomer);
                 if (!sCustomer || String(sCustomer).trim() === "") {
                     SalesInquiryModel.deriveCustomerDefaults(oModel, "", null);
                     return;
@@ -76,7 +77,9 @@ sap.ui.define([], function () {
                 SalesInquiryService.getCustomerDefaults(sCustomer, sOrg, sChannel, sDivision).then(function (oDefaults) {
                     var oCurrentModel = that.getView().getModel("newInquiry");
                     if (oCurrentModel && oCurrentModel.getProperty("/header/SoldToParty") === sCustomer) {
-                        SalesInquiryModel.deriveCustomerDefaults(oCurrentModel, sCustomer, oDefaults);
+                        SalesInquiryModel.fillCustomerValues(oCurrentModel, sCustomer, function () {
+                            SalesInquiryModel.deriveCustomerDefaults(oCurrentModel, sCustomer, oDefaults);
+                        });
                         if (oDefaults && oDefaults.validForSalesArea === false) {
                             var sErrText = oDefaults.salesAreaError || ("Customer " + sCustomer + " is not maintained for sales area " + sOrg + " " + sChannel + " " + sDivision);
                             oCurrentModel.setProperty("/errors/SoldToParty", {

@@ -3,6 +3,26 @@
 
     var PurchaseOrderSupplierDefaults = {
         /**
+         * Takes the values filled in for the previous supplier out again: each such field gets back what it held before.
+         * Values the user entered or changed stay. Call before the values of another supplier are read.
+         */
+        clearSupplierDefaults: function (oModel, oValidator) {
+            var oFilled = oModel.getProperty("/supplierFilled") || {};
+            var oUserModified = oModel.getProperty("/userModified") || {};
+            Object.keys(oFilled).forEach(function (sField) {
+                if (!oUserModified[sField] && oModel.getProperty("/header/" + sField) === oFilled[sField].value) {
+                    oModel.setProperty("/header/" + sField, oFilled[sField].before);
+                    if (oValidator) oValidator.setFieldValidation(oModel, sField, "None", "");
+                }
+            });
+            oModel.setProperty("/supplierFilled", {});
+            oModel.setProperty("/supplierDefaultsDerived", false);
+            oModel.setProperty("/supplierDefaultsSource", "");
+            oModel.setProperty("/supplierDefaultsLastPo", "");
+            oModel.setProperty("/supplierDefaultsMessage", "");
+        },
+
+        /**
          * Derives configured commercial terms (Currency, Payment Terms, Incoterms, Incoterms Location)
          * from supplier master data when available.
          *
@@ -25,6 +45,7 @@
             if (!oData || !oData.header) return null;
 
             var oHeader = oData.header;
+            var oBefore = Object.assign({}, oHeader);
             var oUserModified = oData.userModified || {};
             var oConfigDerived = oData.configDerived || {};
             var oDefs = oDefaults || {};
@@ -130,6 +151,11 @@
                 oModel.setProperty("/header", oHeader);
                 oModel.setProperty("/userModified", oUserModified);
                 oModel.setProperty("/configDerived", oConfigDerived);
+                var oFilled = {};
+                Object.keys(oReport.applied).forEach(function (sField) {
+                    oFilled[sField] = { value: oHeader[sField], before: oBefore[sField] || "" };
+                });
+                oModel.setProperty("/supplierFilled", oFilled);
                 oModel.setProperty("/supplierDefaultsDerived", bDerivedFlag);
                 oModel.setProperty("/supplierDefaultsSource", sSourceText);
                 oModel.setProperty("/supplierDefaultsLastPo", sLastPo);

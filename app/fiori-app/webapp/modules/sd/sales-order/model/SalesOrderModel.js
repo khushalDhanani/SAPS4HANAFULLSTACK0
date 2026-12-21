@@ -1,8 +1,9 @@
 sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "saps4hana/fiori/modules/sd/sales-order/model/SalesOrderValidator",
-    "saps4hana/fiori/modules/sd/sales-order/model/SalesOrderPayloadBuilder"
-], function (JSONModel, SalesOrderValidator, SalesOrderPayloadBuilder) {
+    "saps4hana/fiori/modules/sd/sales-order/model/SalesOrderPayloadBuilder",
+    "saps4hana/fiori/modules/sd/common/CustomerValues"
+], function (JSONModel, SalesOrderValidator, SalesOrderPayloadBuilder, CustomerValues) {
     "use strict";
 
     var isNode = typeof module !== "undefined" && module.exports;
@@ -16,6 +17,7 @@ sap.ui.define([
 
     var modValidator = req(SalesOrderValidator, "./SalesOrderValidator");
     var modPayload = req(SalesOrderPayloadBuilder, "./SalesOrderPayloadBuilder");
+    var modCustomerValues = req(CustomerValues, "../../common/CustomerValues");
 
     var oModelBase = {
         getCurrentUserName: function (oComponent) {
@@ -129,7 +131,7 @@ sap.ui.define([
         }
     };
 
-    Object.assign(oModelBase, modValidator, modPayload);
+    Object.assign(oModelBase, modValidator, modPayload, modCustomerValues);
 
     if (isNode) {
         module.exports = oModelBase;

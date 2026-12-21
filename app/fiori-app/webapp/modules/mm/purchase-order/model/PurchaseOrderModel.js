@@ -222,6 +222,10 @@ sap.ui.define([
 
         deriveSupplierDefaults: function (oModel, sSupplier, oDefaults) {
             return _defaults ? _defaults.deriveSupplierDefaults(oModel, sSupplier, oDefaults, _validator, this.updateStatus.bind(this)) : {};
+        },
+
+        clearSupplierDefaults: function (oModel) {
+            if (_defaults) _defaults.clearSupplierDefaults(oModel, _validator);
         }
     };
 

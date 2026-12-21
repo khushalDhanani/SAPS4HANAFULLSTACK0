@@ -104,6 +104,9 @@
                     this.setFieldValidation(oModel, "SoldToParty", "None", "");
                 }
             } else {
+                if (oDefaults && oDefaults.CustomerName) {
+                    oModel.setProperty("/header/CustomerName", oDefaults.CustomerName);
+                }
                 if (!oUserMod.ShipToParty && !oModel.getProperty("/header/ShipToParty")) {
                     oModel.setProperty("/header/ShipToParty", sCustomer);
                 }
