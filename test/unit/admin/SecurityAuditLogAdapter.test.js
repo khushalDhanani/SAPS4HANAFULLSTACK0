@@ -123,7 +123,7 @@ describe('SecurityAuditLogAdapter.readAuditLog — input validation', () => {
     );
   });
 
-  test('passes userFilter uppercased to IT_USER and IT_R_USER range tables with EQ only', async () => {
+  test('passes userFilter uppercased as IT_R_USER with EQ only, and no parameter SAP does not know', async () => {
     const mockRfc = makeMockRfc();
     const adapter = new SecurityAuditLogAdapter({ rfcClient: mockRfc });
     await adapter.readAuditLog({
@@ -132,13 +132,10 @@ describe('SecurityAuditLogAdapter.readAuditLog — input validation', () => {
       userFilter: 'test_admin',
     });
 
-    expect(mockRfc.call).toHaveBeenCalledWith(
-      'RSAU_API_GET_LOG_DATA',
-      expect.objectContaining({
-        IT_USER:   [{ SIGN: 'I', OPTION: 'EQ', LOW: 'TEST_ADMIN', HIGH: '' }],
-        IT_R_USER: [{ SIGN: 'I', OPTION: 'EQ', LOW: 'TEST_ADMIN', HIGH: '' }],
-      })
-    );
+    // SAP refuses the whole call for an unknown name ("field 'IT_USER' not found").
+    const params = mockRfc.call.mock.calls[0][1];
+    expect(Object.keys(params).sort()).toEqual(['ID_FILE_SEL_SIMPLE', 'IS_INTERVAL', 'IT_R_USER']);
+    expect(params.IT_R_USER).toEqual([{ SIGN: 'I', OPTION: 'EQ', LOW: 'TEST_ADMIN', HIGH: '' }]);
   });
 
   test('rejects userFilter containing wildcards with status 400', async () => {
