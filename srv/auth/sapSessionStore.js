@@ -150,6 +150,8 @@ class SapSessionStore {
   constructor() {
     this._sessions = new Map();
     this._persistence = null;
+    // Ended sessions whose saved row is not deleted yet: never restored, and the sweep deletes them again.
+    this._undeleted = new Set();
     this._sweepTimer = setInterval(() => this.sweepExpired(), SWEEP_INTERVAL_MS);
     if (typeof this._sweepTimer.unref === 'function') {
       this._sweepTimer.unref();
@@ -407,6 +409,7 @@ class SapSessionStore {
       }
     }
     if (this._persistence) {
+      for (const sid of this._undeleted) this._removeSaved(sid);
       Promise.resolve().then(() => this._persistence.sweep(now))
         .catch((err) => _warn(`Ended sessions could not be deleted from the database: ${err.message}`));
     }
@@ -418,6 +421,7 @@ class SapSessionStore {
    */
   usePersistence(persistence) {
     this._persistence = persistence || null;
+    this._undeleted.clear();
   }
 
   hasPersistence() {
@@ -448,7 +452,7 @@ class SapSessionStore {
     if (this._sessions.has(sessionId)) return true;
     if (!this._persistence) return false;
     const saved = await this._persistence.load(sessionId);
-    if (!saved) return false;
+    if (!saved || this._undeleted.has(sessionId)) return false;
     // Two requests restoring at once: keep the first.
     if (this._sessions.has(sessionId)) return true;
     const record = {
@@ -520,7 +524,11 @@ class SapSessionStore {
   /** Resolves to whether the saved session is gone; a failure is logged. */
   _removeSaved(sessionId) {
     if (!this._persistence) return Promise.resolve(true);
-    return Promise.resolve().then(() => this._persistence.remove(sessionId)).then(() => true, (err) => {
+    this._undeleted.add(sessionId);
+    return Promise.resolve().then(() => this._persistence.remove(sessionId)).then(() => {
+      this._undeleted.delete(sessionId);
+      return true;
+    }, (err) => {
       _warn(`A session could not be deleted from the database: ${err.message}`);
       return false;
     });
