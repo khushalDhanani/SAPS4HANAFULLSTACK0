@@ -63,9 +63,8 @@ describe('Release Automation: Dependency Scanner Unit Tests', () => {
     expect(res.error).toContain('without package details');
   });
 
-  it('ships a well-formed allowlist: unique high-only entries, each with a reason and a valid expiry', () => {
+  it('ships a well-formed allowlist, which may be empty: unique high-only entries, each with a reason and a valid expiry', () => {
     const entries = loadAllowlist();
-    expect(entries.length).toBeGreaterThan(0);
     entries.forEach((e) => {
       expect(e.severity).toBe('high');
       expect(e.reason).toEqual(expect.any(String));

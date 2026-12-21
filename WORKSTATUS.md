@@ -403,7 +403,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **Set aside by the user (2026-12-15), do not ask again:** the deletion flag on duplicate order `4000056427` (unflagged when last read, 11:36 IST) and a TECO of `4000056428` as live proof. TECO with the linked notification therefore stays unproven in SAP until a real order is completed in the app.
 - **Maintenance orders (`2026-12-15 11:17 IST`):** sign in on port 5100 and check the order, inquiry and label screens; then push `bf2bbe62`.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
-- **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
+- ~~**Finding:** a failed attachment of a supplier drawing to the SAP order was shown as a successful upload.~~ Fixed in `bf2bbe62`; re-checked in code and tests 2026-12-21: the user sees a warning (`orderAttached: false`).
 - **CI red (`2026-12-15 10:48 IST`):** (1) done, 189 PM texts moved to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`.
 - **Architecture documents (`2026-12-15 10:43 IST`):** open: ADR-0002 and `ARCHITECTURE.md` do not mention `SupplierDrawing` (`db/pm/supplier-drawing.cds`), which stores drawing files in the app database; `TransactionAttempt` rows hold user names and no code deletes them, so a retention rule is the owner's decision; the owner's `AGENTS.md` amendment from ADR-0005 is pending; the read-only SQLite check on `/opt/sap` (cleanup plan step 1) is open.
 - **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** sign in on port 5100 and confirm the three controls are gone. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
@@ -503,6 +503,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (not committed, not deployed)
+
+- **REASON:** `npm audit --omit=dev` reported 2 moderate findings (audit finding M-C). Both packages come in through `@sap-cloud-sdk/connectivity`; `srv/`, `server.js` and `tools/` do not load them directly. Exploitability in this app NOT VERIFIED.
+- **CHANGE:** `package-lock.json` only: `node-forge` 1.4.2 → 1.4.5, `semver` 7.8.5 → 7.8.6 and two development copies 6.3.1 → 6.3.2. The 14 unused exceptions in `tools/dependency-audit-allowlist.json` are removed, so a new high finding in those packages blocks CI again. Audit report updated.
+- **TEST DECISION:** TEST UPDATED — `scanDependencies.test.js` accepts an empty exceptions list.
+- **PROBLEMS ON THE WAY:** (1) `npm install` said "up to date" with the old files still on disk, so the first full run did not test the update; repaired and every installed version compared with the lockfile (1,113 packages, 0 mismatches). (2) npm 12 added two unrelated `"optional": true` flags to the lockfile; not kept.
+- **VALIDATION:** with the new versions installed: `npm run test:coverage` 438/438 suites, 5,309 passed, 13 skipped, lines 98.47%; `npm run scan:dependencies` 0 findings; `npm ci --dry-run` accepts the lockfile; ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** the Docker image build with the new lockfile (CI does it); the unit-only coverage run was not repeated, because no `srv/` code changed after it.
+- **ROLLBACK:** revert the commit.
+
+### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (not committed, not deployed)
+
+- **REASON:** open item of audit finding H-C. After an operator settled a request with `tools/reconcile-tx-attempts.js`, sending it again answered "This request is still being processed".
+- **CHANGE:** `claim()` in `srv/common/transactionAttempt.js`, shared by all create flows: `RECONCILED_FOUND` names the SAP document and says not to send it again; `RECONCILED_NOT_FOUND` says it was not saved and to reopen the form. New code `REQUEST_SETTLED`, still status 409. The request stays refused and SAP is not called, as before. Updated: `docs/runbooks/rollback-and-reconciliation.md` and the audit report.
+- **TEST DECISION:** TEST UPDATED — `test/unit/common/transactionAttempt.test.js`; it fails on the old code.
+- **VALIDATION:** `npm run test:coverage` 438/438 suites, 5,309 passed, 13 skipped, lines 98.47%. Unit-only 389/389 suites, lines 98.1% (gate >98); exits 1 for `srv/authorization` functions 88.67% in a unit-only run (known, code not touched). ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** the message in a browser. SAP was not called. The server has no `TransactionAttempt` row (read-only count, 2026-12-21), so no user is affected now.
+- **ALSO:** the supplier drawing item in Next Steps was already fixed and is closed. `IDEMPOTENCY_KEY_MODE=enforce` stays off: with no create on the server there is no evidence yet that every client sends a key.
+- **ROLLBACK:** revert the commit; no schema or data change.
 
 ### 2026-12-21 12:31 IST — Failure alerts active on `sapserver` — PASS (first nightly backup through the wrapper open)
 
