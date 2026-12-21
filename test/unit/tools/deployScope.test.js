@@ -88,4 +88,18 @@ describe('deployScope', () => {
     expect(jobs['deploy-sapserver'].if).toContain("needs.deploy-scope.outputs.runtime == 'true'");
     expect(jobs['deploy-sapserver'].environment).toBe('sapserver-production');
   });
+
+  test('ci.yml: the required check fails a pull request into main from any branch but development', () => {
+    const job = require('yaml').parse(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8')).jobs.ci;
+    expect(job.name).toBe('Build, Test & Validate'); // the name GitHub requires before a merge into main
+    const step = job.steps.find((s) => /pull request into main/.test(s.name));
+    expect(step.run).toContain('exit 1');
+    const blocked = (event_name, base_ref, head_ref) =>
+      new Function('github', `return ${step.if}`)({ event_name, base_ref, head_ref });
+    expect(blocked('pull_request', 'main', 'fix/x')).toBe(true);
+    expect(blocked('pull_request', 'main', 'dependabot/npm_and_yarn/terser-5.51.4')).toBe(true);
+    expect(blocked('pull_request', 'main', 'development')).toBe(false);
+    expect(blocked('pull_request', 'development', 'fix/x')).toBe(false);
+    expect(blocked('push', '', '')).toBe(false);
+  });
 });

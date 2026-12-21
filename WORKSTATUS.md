@@ -17,13 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 merged into `development`, not in `main`, not deployed):** owner decision. Details in the Changes Log.
+- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 and PR 70 merged, in `main`, not deployed):** owner decision. Details in the Changes Log.
 
-- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
+- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 and PR 70 merged, in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
 
-- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
+- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 and PR 70 merged, in `main`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
 
-- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
+- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 and PR 70 merged, in `main`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
 
 - **Values of a previous customer or supplier no longer stay in a new document (`2026-12-21 16:45 IST`) — PARTIAL (commit `6a3b92d5`, local branch `fix/previous-customer-values`, not deployed):** after changing the customer of a sales order, or the supplier of a purchase order, the first one's payment terms and Incoterms stayed and were sent to SAP when the new one had none. Details in the Changes Log.
 
@@ -538,14 +538,25 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 17:33 IST — Branch cleanup, `main` merged back into `development` — IN PROGRESS
+### 2026-12-21 17:44 IST — Branch flow written down and enforced — PARTIAL (committed in `stable`, not pushed; CI step not yet run on GitHub)
+
+- **OWNER DECISION:** all changes are made in the permanent branch `stable`, created from `development`; `stable` goes into `development`, and only `development` goes into `main`.
+- **FOUND:** Dependabot opens security updates against the default branch `main`; PRs 63, 64 and 67 went straight in and left `development` behind.
+- **CHANGE:** the required CI check `Build, Test & Validate` fails a pull request into `main` that does not come from `development` (`.github/workflows/ci.yml`). Rule in `AGENTS.md`, details in `docs/deployment/docker.md` ("Branch flow"). To stay inside the size limit of `AGENTS.md`, its workflow line, there twice, now stands once.
+- **CHANGE on GitHub:** the open Dependabot PRs 60, 61, 62, 65 and 66 now go into `development` instead of `main`.
+- **TEST DECISION:** TEST UPDATED `test/unit/tools/deployScope.test.js` (one new test).
+- **VALIDATION:** tooling unit tests 380/380, ESLint, secret scan, `git diff --check` PASS; the new test fails on the old workflow file. The first runs failed on the `AGENTS.md` size limit and on the position of the CI step; both corrected, no limit or existing test changed.
+- **LIMIT:** Dependabot still opens new security PRs against `main`; their base branch must be changed by hand. They cannot be merged into `main` any more once this is there.
+
+### 2026-12-21 17:33 IST — Branch cleanup, `main` merged back into `development` — PASS (deployment pending)
 
 - **REQUEST (owner):** keep only `main` and `development`; merge what is required; delete merged branches; no force-push; keep unmerged work.
 - **FOUND:** no feature or fix branch has unmerged commits. `development` lacked three dependency updates merged straight into `main` (PRs 63, 64, 67), so PR 70 (`development` into `main`) was blocked as out of date.
 - **CHANGE:** `main` merged into `development` without conflicts (branch `chore/sync-main-into-development`); only package files change.
 - **KEPT:** the branches of the open Dependabot PRs 60, 61, 62, 65 and 66: not merged. PRs 60 and 61 raise `@sap/approuter` from 22 to 23, a major version.
 - **TEST DECISION:** EXISTING TEST SUFFICIENT — the full CI run of the pull request; no source code changes.
-- **NEXT:** CI, merge into `development`, then PR 70 into `main`. That merge starts the production deployment, which waits for the owner's approval; confirm first that purchasing users can read SAP table `LFM1`.
+- **RESULT (17:41 IST):** PR 71 merged into `development`, PR 70 into `main`, both after all CI checks passed; `main` and `development` have the same content. Deleted 19 local and 17 GitHub branches, each checked as contained in `main` or `development` first. Left: `main`, `development` and the five Dependabot branches.
+- **NEXT:** the deployment of PR 57 still waits for approval on GitHub and holds up the run of PR 70. Before approving the deployment of PR 70, confirm that purchasing users can read SAP table `LFM1` (**Not verified**).
 
 ### 2026-12-21 17:22 IST — Sales inquiry form opens without a sales area — PARTIAL (not committed, not deployed)
 

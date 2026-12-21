@@ -124,6 +124,13 @@ jobs:
           echo "Jest shards result: ${{ needs.jest-shard.result }}"
           exit 1
 
+      # Branch flow (AGENTS.md): other branches -> development -> main. Dependabot security updates open into main.
+      - name: Fail when a pull request into main does not come from development
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref != 'development'
+        run: |
+          echo "::error::Only development may be merged into main. Change the base branch of this pull request to development, then close and reopen it to run the checks again."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v5
 
