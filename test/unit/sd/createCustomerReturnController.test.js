@@ -2,6 +2,7 @@
 
 const {
     MockJSONModel,
+    MockMessageToast,
     MockCustomerReturnService,
     createControllerContext
 } = require('./createCustomerReturnHelper');
@@ -27,8 +28,14 @@ describe('CreateCustomerReturn Controller — lifecycle & form', () => {
 
             const createModel = models["createReturnModel"];
             expect(createModel.getProperty("/CustomerReturnType")).toBe("ZRET");
-            expect(createModel.getProperty("/ReturnsOrderReason")).toBe("101");
             expect(createModel.getProperty("/Items").length).toBe(1);
+            // Nothing is guessed: the user enters every business value.
+            for (const path of ["ReturnsOrderReason", "SalesOrganization", "DistributionChannel", "OrganizationDivision",
+                "Items/0/Material", "Items/0/OrderQuantity", "Items/0/OrderQuantityUnit", "Items/0/ProductionPlant", "Items/0/StorageLocation"]) {
+                expect(createModel.getProperty("/" + path)).toBe("");
+            }
+            expect(models["plants"].getData()).toEqual([]);
+            expect(models["returnReasons"].getData()).toEqual([]);
         });
 
         test("_onRouteMatched resets model and calls _loadConfigData", async () => {
@@ -46,6 +53,22 @@ describe('CreateCustomerReturn Controller — lifecycle & form', () => {
             await Promise.resolve();
             await Promise.resolve();
         });
+    });
+
+    test("drop-down lists that start empty do not pick their first entry", () => {
+        const view = require("fs").readFileSync(require.resolve("../../../app/fiori-app/webapp/modules/sd/customer-return/view/CreateCustomerReturn.view.xml"), "utf8");
+        for (const path of ["/ReturnsOrderReason", "ProductionPlant", "ReturnReason"]) {
+            expect(view).toContain(`selectedKey="{createReturnModel>${path}}" forceSelection="false"`);
+        }
+    });
+
+    test("tells the user when reasons or plants cannot be read", async () => {
+        controller.onInit();
+        MockMessageToast.show.mockClear();
+        MockCustomerReturnService.getPlants.mockRejectedValueOnce(new Error("SAP down"));
+        controller._loadConfigData();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(MockMessageToast.show).toHaveBeenCalledWith("msgReturnListLoadFailed");
     });
 
     describe("Navigation", () => {

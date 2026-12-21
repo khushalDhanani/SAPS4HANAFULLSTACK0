@@ -8,26 +8,30 @@
         var OutboundDeliveryService = deps.OutboundDeliveryService;
 
         return {
+            _newDeliveryNoRefData: function () {
+                return {
+                    shippingPoint: "",
+                    deliveryType: "LO2",
+                    plant: "",
+                    storageLocation: "",
+                    salesOrg: "",
+                    distChannel: "",
+                    division: "",
+                    shipToParty: "",
+                    plannedGoodsIssueDate: this._getTodayDateString(),
+                    busy: false,
+                    submitBlocked: false,
+                    items: [{ itemNo: "000010", material: "", quantity: "", uom: "" }]
+                };
+            },
+
             onOpenCreateDeliveryNoRefDialog: function () {
                 var oView = this.getView();
                 var that = this;
 
                 var oModel = oView.getModel("deliveryNoRefDialog");
                 if (oModel) {
-                    oModel.setProperty("/submitBlocked", false);
-                    oModel.setProperty("/shippingPoint", "1104");
-                    oModel.setProperty("/deliveryType", "LO2");
-                    oModel.setProperty("/plant", "1110");
-                    oModel.setProperty("/storageLocation", "FG01");
-                    oModel.setProperty("/salesOrg", "");
-                    oModel.setProperty("/distChannel", "");
-                    oModel.setProperty("/division", "");
-                    oModel.setProperty("/shipToParty", "10135");
-                    oModel.setProperty("/plannedGoodsIssueDate", this._getTodayDateString());
-                    oModel.setProperty("/busy", false);
-                    oModel.setProperty("/items", [
-                        { itemNo: "000010", material: "4000000186", quantity: 1, uom: "KG" }
-                    ]);
+                    oModel.setData(this._newDeliveryNoRefData());
                 }
 
                 if (!this._pCreateDeliveryNoRefDialog) {
@@ -64,9 +68,9 @@
                 var nextItemNo = String((aItems.length + 1) * 10).padStart(6, "0");
                 aItems.push({
                     itemNo: nextItemNo,
-                    material: "4000000187",
-                    quantity: 1,
-                    uom: "KG"
+                    material: "",
+                    quantity: "",
+                    uom: ""
                 });
                 oModel.setProperty("/items", aItems);
             },

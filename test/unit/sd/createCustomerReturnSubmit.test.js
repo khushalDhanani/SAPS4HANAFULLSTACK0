@@ -43,6 +43,9 @@ describe('CreateCustomerReturn Controller — submission', () => {
             createModel.setProperty("/ReturnsOrderReason", "101");
             createModel.setProperty("/ReferenceSDDocument", "31000007");
             createModel.setProperty("/CustomerReturnDate", "2026-10-29");
+            createModel.setProperty("/SalesOrganization", "1000");
+            createModel.setProperty("/DistributionChannel", "10");
+            createModel.setProperty("/OrganizationDivision", "52");
             createModel.setProperty("/Items", [
                 {
                     Material: "4000000001",
@@ -98,6 +101,17 @@ describe('CreateCustomerReturn Controller — submission', () => {
 
             expect(MockMessageBox.error).toHaveBeenCalledWith("msgCreateReturnValidationFailed");
             expect(MockCustomerReturnService.createCustomerReturn).not.toHaveBeenCalled();
+        });
+
+        test("an empty sales area is sent empty, so the server reads it from SAP", () => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            ["SalesOrganization", "DistributionChannel", "OrganizationDivision"].forEach((f) => models["createReturnModel"].setProperty("/" + f, ""));
+            MockCustomerReturnService.createCustomerReturn.mockClear();
+
+            controller.onConfirmCreateReturn();
+
+            expect(MockCustomerReturnService.createCustomerReturn.mock.calls[0][0]).toMatchObject({ SalesOrganization: "", DistributionChannel: "", OrganizationDivision: "" });
         });
 
         test("a blank storage location stays blank", () => {

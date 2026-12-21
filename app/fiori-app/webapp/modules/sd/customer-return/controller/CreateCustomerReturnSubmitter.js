@@ -23,7 +23,10 @@
                     MessageBox.error(this.getText("msgCreateReturnValidationFailed"));
                     return;
                 }
-                var bSalesArea = oCreateData.SalesOrganization && oCreateData.DistributionChannel && oCreateData.OrganizationDivision;
+                // All three or none: with none the server uses the customer's only sales area in SAP, or lists them.
+                var aSalesArea = [oCreateData.SalesOrganization, oCreateData.DistributionChannel, oCreateData.OrganizationDivision]
+                    .map(function (v) { return String(v || "").trim(); });
+                var bSalesArea = aSalesArea.every(Boolean) || !aSalesArea.some(Boolean);
                 var bItemsComplete = (oCreateData.Items || []).length > 0 && oCreateData.Items.every(function (it) {
                     return String(it.Material || "").trim() && Number(it.OrderQuantity) > 0 &&
                         String(it.OrderQuantityUnit || "").trim() && it.ProductionPlant;
@@ -41,9 +44,9 @@
                     ReturnsOrderReason: oCreateData.ReturnsOrderReason,
                     ReferenceSDDocument: oCreateData.ReferenceSDDocument ? oCreateData.ReferenceSDDocument.trim() : "",
                     ReferenceSDDocumentCategory: oCreateData.ReferenceSDDocumentCategory || "",
-                    SalesOrganization: oCreateData.SalesOrganization,
-                    DistributionChannel: oCreateData.DistributionChannel,
-                    OrganizationDivision: oCreateData.OrganizationDivision,
+                    SalesOrganization: aSalesArea[0],
+                    DistributionChannel: aSalesArea[1],
+                    OrganizationDivision: aSalesArea[2],
                     // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
                     CustomerReturnDate: oCreateData.CustomerReturnDate || new Date().toLocaleDateString("sv-SE"),
                     PurchaseOrderByCustomer: oCreateData.PurchaseOrderByCustomer ? oCreateData.PurchaseOrderByCustomer.trim() : "",

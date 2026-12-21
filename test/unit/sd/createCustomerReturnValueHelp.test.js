@@ -97,6 +97,18 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
         });
     });
 
+    test("customer and reference document leave the user's material and plant alone", () => {
+        controller.onInit();
+        const createModel = models["createReturnModel"];
+        controller._onSelectReferenceDoc("31000007", []);
+        controller.onCustomerChange({ getParameter: () => "10135" });
+        expect(createModel.getProperty("/Items/0/Material")).toBe("");
+
+        createModel.setProperty("/Items", [{ Material: "M1", ProductionPlant: "2000" }]);
+        controller._onSelectReferenceDoc("31000007", []);
+        expect(createModel.getProperty("/Items/0")).toEqual({ Material: "M1", ProductionPlant: "2000", ReferenceSDDocument: "31000007" });
+    });
+
     describe("Item Management", () => {
         test("onAddReturnItem and onDeleteReturnItem manipulate items list", () => {
             controller.onInit();
@@ -105,7 +117,7 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
 
             controller.onAddReturnItem();
             expect(createModel.getProperty("/Items").length).toBe(2);
-            expect(createModel.getProperty("/Items")[1].ItemIndex).toBe(2);
+            expect(createModel.getProperty("/Items")[1]).toMatchObject({ ItemIndex: 2, OrderQuantity: "", OrderQuantityUnit: "", ProductionPlant: "", StorageLocation: "" });
 
             controller.onDeleteReturnItem();
             expect(createModel.getProperty("/Items").length).toBe(1);
