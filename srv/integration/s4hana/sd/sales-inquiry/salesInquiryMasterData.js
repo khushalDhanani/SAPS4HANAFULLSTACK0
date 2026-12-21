@@ -1,5 +1,6 @@
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
+const { todayYMD } = require('../../../../common/dateUtils');
 const { sapKey } = require('../../sapKey');
 const { preserveSapError } = require('../../S4HttpErrors');
 
@@ -12,7 +13,7 @@ module.exports = {
    * Retrieves standard default parameters for Sales Inquiry VA11 creation.
    */
   async getSalesInquiryDefaults(context = {}) {
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayYMD();
     const plant = (context && context.plant) || '1120';
     let cfg = {};
     try {

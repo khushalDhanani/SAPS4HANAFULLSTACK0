@@ -39,7 +39,8 @@
                     SalesOrganization: oCreateData.SalesOrganization || "1000",
                     DistributionChannel: oCreateData.DistributionChannel || "10",
                     OrganizationDivision: oCreateData.OrganizationDivision || "52",
-                    CustomerReturnDate: oCreateData.CustomerReturnDate || new Date().toISOString().slice(0, 10),
+                    // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
+                    CustomerReturnDate: oCreateData.CustomerReturnDate || new Date().toLocaleDateString("sv-SE"),
                     PurchaseOrderByCustomer: oCreateData.PurchaseOrderByCustomer ? oCreateData.PurchaseOrderByCustomer.trim() : "",
                     Items: (oCreateData.Items || []).map(function (it, idx) {
                         return {

@@ -3,6 +3,7 @@ const { S4HttpClient } = require('../../S4HttpClient');
 const { RfcClient } = require('../../RfcClient');
 const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
 const { odataString } = require('../../../../common/filterUtils');
+const { todayYMD } = require('../../../../common/dateUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/LE_SHP_QC_DLVNOREF_SRV';
@@ -86,7 +87,7 @@ class DeliveryNoRefAdapter {
     }
 
     const formattedPgiDate = _formatODataV2Date(payload.plannedGoodsIssueDate) ||
-      _formatODataV2Date(new Date(Date.now() + 86400000));
+      _formatODataV2Date(new Date(Date.parse(todayYMD()) + 86400000));
 
     const s4Items = items.map((it, idx) => {
       const itemNum = it.itemNo || it.DeliveryDocumentItem || String((idx + 1) * 10).padStart(6, '0');

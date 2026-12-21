@@ -33,7 +33,7 @@ class HandlingUnitHierarchyKpiReader {
     if (Array.isArray(input.allowedPlants)) {
       const m = await this.results(MONITOR, {
         $filter: `HandlingUnitIDChar32 eq '${char32}'`, $select: 'Plant', $top: 1, $format: 'json'
-      }, 'Resolve plant for packing tree').catch(() => ({}));
+      }, 'Resolve plant for packing tree');
       const row = (m.results || [])[0];
       if (!inPlantScope(input.allowedPlants, row && row.Plant)) {
         throw httpError(403, 'Not authorized to view this handling unit');

@@ -45,7 +45,8 @@ sap.ui.define([
         },
 
         createInitialModel: function (sUser) {
-            var today = new Date().toISOString().split("T")[0];
+            // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
+            var today = new Date().toLocaleDateString("sv-SE");
 
             return new JSONModel({
                 header: {

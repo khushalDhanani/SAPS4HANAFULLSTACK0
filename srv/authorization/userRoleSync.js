@@ -45,6 +45,7 @@ const {
 const { recordAuditEvent } = require('./audit/authorizationAudit');
 const { purgeOlderThan } = require('../common/transactionAttempt');
 const { lockAssignments } = require('./assignmentLock');
+const { todayYMD } = require('../common/dateUtils');
 
 const NS = 'saps4hana.authorization';
 const SYNC_STATE_ID = 'sap-user-sync';
@@ -87,16 +88,13 @@ function _sapDateToIso(raw, { endOfDay = false } = {}) {
   return Number.isFinite(Date.parse(iso)) ? iso : null;
 }
 
-function _utcYmd(refDate = new Date()) {
+function _localYmd(refDate = new Date()) {
   const d = refDate instanceof Date ? refDate : new Date(refDate);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
+  return todayYMD(d).replace(/-/g, '');
 }
 
 function isUserValidityActive(validFrom, validTo, now = new Date()) {
-  const today = _utcYmd(now);
+  const today = _localYmd(now);
   const from = _sapDateToYmd(validFrom);
   const to = _sapDateToYmd(validTo);
   if (from === 'INVALID' || to === 'INVALID') return false;

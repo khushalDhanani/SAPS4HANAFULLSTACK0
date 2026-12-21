@@ -145,6 +145,16 @@ describe('getCustomerDefaults edges', () => {
     expect(res).toMatchObject({ Incoterms: 'FOB', PaymentTerms: 'NT30', SalesOffice: '1010' });
   });
 
+  test('KNVV: a failed read of the sales area leaves the terms empty instead of taking another sales area\'s', async () => {
+    const rfcRows = jest.fn(async (_t, _f, where) => {
+      if (where.length > 1) throw new Error('RFC timeout');
+      return [{ INCO1: 'FOB', ZTERM: 'NT30', VKBUR: '9999', VKGRP: '999' }]; // the customer's other sales area
+    });
+    const res = await getCustomerDefaults(adapter({ rfcRows }), '17100001', '1710', '10', '00');
+    expect(rfcRows).toHaveBeenCalledTimes(1);
+    expect(res).toMatchObject({ Incoterms: '', PaymentTerms: '', SalesOffice: '', SalesGroup: '' });
+  });
+
   test('KNVV is not read with an invalid customer key (no unvalidated value in the RFC WHERE)', async () => {
     const a = adapter();
     a.s4hanaWL = null;

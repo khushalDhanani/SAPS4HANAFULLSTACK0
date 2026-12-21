@@ -134,7 +134,8 @@ sap.ui.define([
         },
 
         _createInitialData: function () {
-            var sToday = new Date().toISOString().slice(0, 10);
+            // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
+            var sToday = new Date().toLocaleDateString("sv-SE");
             return {
                 CustomerReturnType: "ZRET",
                 SoldToParty: "",
