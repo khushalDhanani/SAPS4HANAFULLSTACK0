@@ -77,7 +77,14 @@ sap.ui.define([
 
         _onRouteMatched: function (oEvent) {
             var oArgs = oEvent.getParameter("arguments") || {};
-            this._orderId = String(oArgs.orderId || "").trim();
+            var sOrderId = String(oArgs.orderId || "").trim();
+            if (sOrderId !== this._orderId) {
+                // Never show the previous order while, or because, this one cannot be read: the buttons act on this one.
+                var oModel = this.getView().getModel("pmOrderDetail");
+                oModel.setProperty("/order", { operations: [], components: [], partners: [] });
+                oModel.setProperty("/drawings", []);
+            }
+            this._orderId = sOrderId;
             this._loadDetail();
         },
 
@@ -86,19 +93,29 @@ sap.ui.define([
                 return;
             }
             var oModel = this.getView().getModel("pmOrderDetail");
+            var sOrderId = this._orderId;
             oModel.setProperty("/busy", true);
             oModel.setProperty("/errorText", "");
 
             ODataClient.get(BASE_PATH + "/getDetail(maintenanceOrder=" + encodeODataString(this._orderId) + ")")
                 .then(function (oData) {
+                    if (sOrderId !== this._orderId) { return; } // another order was opened meanwhile
                     oModel.setProperty("/busy", false);
                     oModel.setProperty("/order", oData || { operations: [], components: [], partners: [] });
                     this._loadDrawings();
                 }.bind(this))
                 .catch(function (oErr) {
+                    if (sOrderId !== this._orderId) { return; }
                     oModel.setProperty("/busy", false);
                     oModel.setProperty("/errorText", (oErr && oErr.message) ? oErr.message : "Failed to load Maintenance Order details.");
-                });
+                }.bind(this));
+        },
+
+        /** Shows the order a change returned, unless another order was opened meanwhile. */
+        _showUpdatedOrder: function (sOrderId, oUpdated) {
+            if (oUpdated && sOrderId === this._orderId) {
+                this.getView().getModel("pmOrderDetail").setProperty("/order", oUpdated);
+            }
         },
 
         onRefresh: function () {
@@ -113,6 +130,7 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var sOrderId = this._orderId;
             if (!sOrderId) { return; }
+            var that = this;
             MessageBox.confirm(sConfirmText, {
                 onClose: function (sChoice) {
                     if (sChoice !== MessageBox.Action.OK) { return; }
@@ -121,7 +139,7 @@ sap.ui.define([
                     ODataClient.post(BASE_PATH + "/" + sAction, { maintenanceOrder: sOrderId })
                         .then(function (oUpdated) {
                             oModel.setProperty("/busy", false);
-                            if (oUpdated) { oModel.setProperty("/order", oUpdated); }
+                            that._showUpdatedOrder(sOrderId, oUpdated);
                             MessageToast.show(sSuccessText);
                         })
                         .catch(function (oErr) {
@@ -196,6 +214,7 @@ sap.ui.define([
                 MessageToast.show("Cost Center is required.");
                 return;
             }
+            var sOrderId = this._orderId;
             oModel.setProperty("/ccBusy", true);
             ODataClient.post(BASE_PATH + "/maintainAccountAssignment", {
                 maintenanceOrder: this._orderId,
@@ -203,7 +222,7 @@ sap.ui.define([
             }).then(function (oUpdated) {
                 oModel.setProperty("/ccBusy", false);
                 this.onCancelCostCenter();
-                if (oUpdated) { oModel.setProperty("/order", oUpdated); }
+                this._showUpdatedOrder(sOrderId, oUpdated);
                 MessageToast.show("Cost Center & Settlement Rule saved.");
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/ccBusy", false);
@@ -280,6 +299,7 @@ sap.ui.define([
                 MessageToast.show("Operation, Control Key, Work Center, Plant, and Description are required.");
                 return;
             }
+            var sOrderId = this._orderId;
             oModel.setProperty("/opBusy", true);
             ODataClient.post(BASE_PATH + "/addOperation", {
                 input: {
@@ -293,7 +313,7 @@ sap.ui.define([
             }).then(function (oUpdated) {
                 oModel.setProperty("/opBusy", false);
                 this.onCancelAddOperation();
-                if (oUpdated) { oModel.setProperty("/order", oUpdated); }
+                this._showUpdatedOrder(sOrderId, oUpdated);
                 MessageToast.show("Operation added.");
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/opBusy", false);
@@ -343,6 +363,7 @@ sap.ui.define([
                 MessageToast.show("Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.");
                 return;
             }
+            var sOrderId = this._orderId;
             oModel.setProperty("/compBusy", true);
             oModel.setProperty("/compError", "");
             ODataClient.post(BASE_PATH + "/addComponent", {
@@ -359,7 +380,7 @@ sap.ui.define([
             }).then(function (oUpdated) {
                 oModel.setProperty("/compBusy", false);
                 this.onCancelAddComponent();
-                if (oUpdated) { oModel.setProperty("/order", oUpdated); }
+                this._showUpdatedOrder(sOrderId, oUpdated);
                 MessageToast.show("Component added.");
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/compBusy", false);
@@ -589,12 +610,14 @@ sap.ui.define([
             var sUrl = BASE_PATH + "/listDrawings(maintenanceOrder=" + encodeODataString(this._orderId) +
                 ",tagNumber=" + encodeODataString(oFilters.tagNumber || "") +
                 ",status='',searchQuery=" + encodeODataString(oFilters.searchQuery || "") + ")";
+            var iRequest = this._iDrawingsRequest = (this._iDrawingsRequest || 0) + 1;
             ODataClient.get(sUrl).then(function (aRes) {
+                if (iRequest !== this._iDrawingsRequest) { return; } // answer for another order or filter
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 oModel.setProperty("/drawings", aList);
-            }).catch(function () {
-                oModel.setProperty("/drawings", []);
-            });
+            }.bind(this)).catch(function () {
+                if (iRequest === this._iDrawingsRequest) { oModel.setProperty("/drawings", []); }
+            }.bind(this));
         },
 
         onFilterDrawings: function () {

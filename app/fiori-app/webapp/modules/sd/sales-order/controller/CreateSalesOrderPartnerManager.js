@@ -16,6 +16,8 @@ sap.ui.define([], function () {
 
                 SalesOrderModel.validateSingleField(oModel, "SoldToParty");
                 SalesOrderModel.clearCustomerValues(oModel, sCustomer);
+                SalesOrderModel.clearCustomerSalesArea(oModel, sCustomer);
+                SalesOrderModel.applyCurrency(oModel, "");
                 var iRequest = this._iCustomerRequest = (this._iCustomerRequest || 0) + 1;
                 // An answer for an earlier customer or sales area must not fill the form.
                 var fnOutdated = function () {
@@ -42,6 +44,8 @@ sap.ui.define([], function () {
                         SalesOrderModel.fillCustomerValues(oModel, sCustomer, function () {
                             SalesOrderModel.applyCustomerDefaults(oModel, oDefaults);
                         });
+                        SalesOrderModel.fillCustomerSalesArea(oModel, sCustomer, oDefaults);
+                        that._updateOrganizationalFilters();
                         if (oDefaults.validForSalesArea === false) {
                             var sErrText = oDefaults.salesAreaError || ("Customer " + sCustomer + " is not maintained for sales area " + sOrg + " " + sDist + " " + sDiv);
                             oModel.setProperty("/errors/SoldToParty", {
@@ -59,7 +63,7 @@ sap.ui.define([], function () {
                             oModel.setProperty("/errors/SoldToParty", { state: "None", text: "" });
                         }
                         if (oDefaults.derived) {
-                            MessageToast.show((typeof that.getText === "function" && that.getText("msgCustomerDefaultsFromHistory")) || "Currency, sales office and sales group were taken from this customer's previous sales documents. Verify before submitting.");
+                            MessageToast.show((typeof that.getText === "function" && that.getText("msgCustomerDefaultsFromHistory")) || "Sales office and sales group were taken from this customer's previous sales documents. Verify before submitting.");
                         }
                     }
                     SalesOrderModel.updateStatus(oModel);

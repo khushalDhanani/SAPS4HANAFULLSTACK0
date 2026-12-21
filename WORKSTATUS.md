@@ -17,7 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Values of a previous customer or supplier no longer stay in a new document (`2026-12-21 16:45 IST`) — PARTIAL (local branch `fix/previous-customer-values`, not committed, not deployed):** after changing the customer of a sales order, or the supplier of a purchase order, the first one's payment terms and Incoterms stayed and were sent to SAP when the new one had none. Details in the Changes Log.
+- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, committed, PR into `development`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
+
+- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, committed, PR into `development`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
+
+- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, committed, PR into `development`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
+
+- **Values of a previous customer or supplier no longer stay in a new document (`2026-12-21 16:45 IST`) — PARTIAL (commit `6a3b92d5`, local branch `fix/previous-customer-values`, not deployed):** after changing the customer of a sales order, or the supplier of a purchase order, the first one's payment terms and Incoterms stayed and were sent to SAP when the new one had none. Details in the Changes Log.
 
 - **Cost centers are saved in the order's own company code; no made-up values in maintenance orders and MIB labels (`2026-12-21 16:34 IST`) — PARTIAL (PR #59 merged into `development`, not in `main`):** the "Maintain cost center" step always sent company code `1000`, also for orders of company `2000`. Details in the Changes Log.
 
@@ -400,8 +406,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Sales order form prefill (owner decision):** the form opens with type `ZDOM`, sales area `1000/10/52`, plant `1120` and `INR`, built into the server. Keep or open empty? See the 16:45 IST entry.
-- **Previous customer or supplier values:** commit and open a PR into `development` when the owner says so.
+- **Sales order form prefill:** decided and done 2026-12-21 (sales area and plant open empty). Open: the sales INQUIRY form still prefills `1000/10/52`; same change there? Recommended: yes.
+- **Previous customer or supplier values, late SAP answers:** commit the 16:55 IST change and open a PR into `development` when the owner says so.
 - **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
 - **PR #58 and #59 are merged into `development`:** next is `development` into `main`.
 - **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
@@ -530,7 +536,47 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 16:45 IST — Values of a previous customer or supplier do not stay in the form — PARTIAL (not committed, not deployed)
+### 2026-12-21 17:15 IST — Currency from customer or vendor master, empty sales area and plant — PARTIAL (not committed, not deployed)
+
+- **OWNER DECISION (2026-12-21):** the currency is based on the customer or vendor; the sales order form opens without sales area and plant, per SAP standard.
+- **EVIDENCE (READ-ONLY SAP, `RFC_READ_TABLE`):** 988 of 993 sales orders have the currency of the customer's sales area (`KNVV-WAERS`, never empty in 1,200 rows); 3,117 of 3,158 purchase orders have the vendor's (`LFM1-WAERS`, 1 of 4,508 empty). 977 of 1,066 customers have exactly one sales area; 10 have sales areas in different currencies. Plant: the material's delivering plant (`MVKE-DWERK`) is empty for 969 of 1,035 order items, so it cannot be derived.
+- **ROOT CAUSE:** the app took the customer's currency from any earlier inquiry and the vendor's from the last purchase order, not from master data.
+- **CHANGE, customer defaults (order and inquiry):** currency from `KNVV-WAERS`; with several possible sales areas only when all have the same one. Terms are no longer taken from the first of several sales areas; sales areas marked for deletion do not count.
+- **CHANGE, sales order form:** sales area and plant open empty. A customer's only sales area is filled in and removed again when the customer changes. The currency is read-only once the customer's is known (SAP takes no other). A customer in another currency than INR with `ZDOM` gets a visible error; this replaces the 17:02 behaviour, which showed INR although SAP would have saved the customer's currency. If SAP saves any order in another currency than shown, the user gets the order number and that message.
+- **CHANGE, purchase order:** currency from `LFM1-WAERS`, else from the last order; still editable, and still limited by the document type (`ZDOM`: INR). New `srv/integration/s4hana/mm/purchase-order/supplierCurrency.js`; `LFM1` and `RFC_READ_TABLE` added to the service registry.
+- **AUTHORIZATION:** purchasing users need read access to table `LFM1` in SAP. Without it the form uses the last order's currency, as before.
+- **TEST DECISION:** TEST ADDED `supplierCurrency.test.js` (6) and cases in `orderTypeCurrency`, `salesInquiryCustomerDefaultsEdges`, `getSupplierDefaultsHandler`; TEST UPDATED where the old defaults or the old source were pinned, and the live sales order round trip (`roundTripSalesOrder.e2e.js`). 19 tests fail on the committed code.
+- **VALIDATION:** full Jest in 3 shards 448/448 suites, 5,454 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. The new lookups were run against SAP (READ-ONLY): one sales area, several with one currency, several currencies, a USD vendor, all as expected. Browser on the isolated server with stubbed customers: form opens empty, only sales area filled, currency read-only, `ZDOM` with a USD customer shows the error, `ZEXP` does not.
+- **NOT VERIFIED:** a real order (live write); the SAP dry-run of `roundTripSalesOrder.e2e.js`; whether purchasing users may read `LFM1`.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 17:02 IST — Domestic orders (`ZDOM`) in INR only — PARTIAL (not committed, not deployed)
+
+- **OWNER DECISION (2026-12-21):** `ZDOM` means domestic, so only INR.
+- **EVIDENCE (READ-ONLY SAP):** `TVAKT` calls sales type `ZDOM` "Domestic Sales Order"; 550 of 552 such orders are in INR, 2 in USD, and all 552 belong to customers with INR in `KNVV`. Purchase orders of type `ZDOM`: 2,223 in INR, 9 USD, 1 EUR, 9 without currency.
+- **CHANGE, sales order:** choosing `ZDOM` sets INR for every customer; another currency is refused by the form and by the server. Another type no longer keeps the prefilled INR: it takes the customer's own currency.
+- **CHANGE, sales order after saving:** `DocumentCurrency` of `LORD_ODATA_ORDER_SRV` is read-only (`sap:creatable="false"`), SAP takes the customer's currency. If SAP saved a `ZDOM` order in another currency, the user now gets the order number with that message.
+- **CHANGE, purchase order:** the INR-only rule for `ZDOM` already existed on screen and server (`purchaseOrderRules.json`). A supplier's last purchase order in USD no longer replaces INR; this holds for every type with allowed currencies.
+- **FILES:** new `srv/common/fixedOrderCurrency.js`; `salesInquiry.validation.js`, `SalesOrderDocumentCreator.js`, `SalesOrderValidator.js`, `SalesOrderPayloadBuilder.js`, `CreateSalesOrderHeaderSync.js`, `CreateSalesOrderPartnerManager.js`, `PurchaseOrderDefaults.js`.
+- **TEST DECISION:** TEST ADDED `test/unit/sales-order/orderTypeCurrency.test.js` (12) and one in `headerValueHelpLifecycle.test.js`; TEST UPDATED: two tests used a `ZDOM` order in EUR, now `ZEXP`. 7 of the new tests fail on the old code, the others guard what must not change.
+- **VALIDATION:** full Jest in 3 shards 447/447 suites, 5,439 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. Browser on the isolated server with a stubbed USD customer: `ZDOM` INR, `ZEXP` USD, back to `ZDOM` INR, typed USD marked as error.
+- **FOUND, NOT CHANGED:** for the other order types a currency typed by the user is not sent either (read-only in SAP); SAP uses the customer's currency without a message.
+- **NOT VERIFIED:** a real `ZDOM` order (live write).
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:55 IST — Late SAP answers do not change the wrong item row or detail page — PARTIAL (not committed, not deployed)
+
+- **PROBLEM, item rows (sales order, inquiry, purchase order):** the answer of a material lookup was written to the row position without a check. After changing material `A` to `B`, a slow answer for `A` put `A` back; after deleting a row it filled the row that had moved up. The purchase order looks up on every key press, so it was the most exposed.
+- **PROBLEM, same rows:** text, unit and (purchase order) material group of the previous material stayed when the new material was not found or could not be read, and could be sent to SAP.
+- **PROBLEM, maintenance order page:** when the next order could not be read, the previous order stayed on screen while Release, Schedule, TECO and the dialogs acted on the new number. Late answers could do the same.
+- **PROBLEM, handling unit, packing instruction and inquiry pages:** a late answer for the previous object replaced the shown one. For a handling unit, pack and unpack act on the number in the URL with the item data on screen.
+- **CHANGE:** new `webapp/model/MaterialRow.js`, used by all nine places that fill a material in the three forms: an answer only reaches the row and material it was asked for; values SAP filled in for the previous material are taken out, values the user changed stay. The four pages start empty for another object and ignore answers for an earlier one. The purchase order page binds to the object itself and was not affected.
+- **TEST DECISION:** TEST ADDED: `test/unit/frontend/materialRow.test.js` (12), `test/unit/frontend/detailPageLateAnswer.test.js` (5). All 17 fail on the old code.
+- **VALIDATION:** full Jest in 3 shards 446/446 suites, 5,426 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. Browser on the isolated server with stubbed answers: a maintenance order that cannot be read shows its error and no other order; the material rule works in the three loaded form models.
+- **NOT VERIFIED:** against real slow SAP answers; whether earlier documents or changes were affected.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:45 IST — Values of a previous customer or supplier do not stay in the form — PARTIAL (commit `6a3b92d5`, not deployed)
 
 - **PROBLEM, sales order:** the values of a customer only filled blank fields. After changing the customer or the sales area, the first customer's payment terms, Incoterms, sales office, ship-to party and contact person stayed and were sent to SAP. A slow answer for the first customer could also overwrite the second.
 - **PROBLEM, sales inquiry:** the same for currency, sales office, sales group and customer name when the new customer has no earlier documents.

@@ -143,8 +143,9 @@
             var sSourceText = "";
             var sMessageText = "";
             if (bDerivedFlag) {
-                sSourceText = sLastPo ? ("from last PO " + sLastPo) : (oDefs.source || "from last PO");
-                sMessageText = "Commercial terms derived from last PO" + (sLastPo ? " (" + sLastPo + ")" : "") + ". Verify before submitting.";
+                var sSource = oDefs.source || "from last PO";
+                sSourceText = sSource + (sLastPo ? " " + sLastPo : "");
+                sMessageText = "Commercial terms derived " + sSource + (sLastPo ? " (" + sLastPo + ")" : "") + ". Verify before submitting.";
             }
 
             if (typeof oModel.setProperty === "function") {

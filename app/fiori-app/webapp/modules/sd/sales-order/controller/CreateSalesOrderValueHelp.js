@@ -105,22 +105,7 @@ sap.ui.define([], function () {
                                 oMatData.Material_Text = (aCellsVh[1] && aCellsVh[1].getText && aCellsVh[1].getText()) || "";
                                 oMatData.MaterialName = oMatData.Material_Text;
                             }
-                            SalesOrderModel.applyMaterialDefaults(oModel, sRowPath, oMatData, true);
-                            if (!oData || !oData.MaterialBaseUnit || !(oData.MaterialName || oData.Material_Text)) {
-                                var oSalesOrderModel = (that.getModel && that.getModel("salesOrder")) || null;
-                                var oVhPromise = oSalesOrderModel ?
-                                    SalesOrderService.getMaterialDetails(oSalesOrderModel, sKey) :
-                                    SalesOrderService.getMaterialDetails(sKey);
-                                if (oVhPromise && typeof oVhPromise.then === "function") {
-                                    oVhPromise.then(function (oMat) {
-                                        if (oMat) {
-                                            SalesOrderModel.applyMaterialDefaults(oModel, sRowPath, oMat, true);
-                                            SalesOrderModel.updateStatus(oModel);
-                                        }
-                                    });
-                                }
-                            }
-                            SalesOrderModel.updateStatus(oModel);
+                            that._setItemMaterial(sRowPath, sKey, oMatData);
                         } else if (sValPath === "OrderQuantityUnit") {
                             oModel.setProperty(sRowPath + "/OrderQuantityUnit", sKey);
                             oModel.setProperty(sRowPath + "/errors/OrderQuantityUnit", { state: "None", text: "" });

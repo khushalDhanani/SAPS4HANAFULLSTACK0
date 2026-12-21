@@ -71,6 +71,11 @@
                 return;
             }
 
+            // From the customer master, so also without earlier documents.
+            if (!oUserMod.TransactionCurrency && oDefaults && oDefaults.Currency) {
+                oModel.setProperty("/header/TransactionCurrency", oDefaults.Currency);
+            }
+
             if (oDefaults && oDefaults.derived) {
                 if (oDefaults.CustomerName) {
                     oModel.setProperty("/header/CustomerName", oDefaults.CustomerName);
@@ -85,10 +90,6 @@
                 if (!oUserMod.ShipToParty) {
                     oModel.setProperty("/header/ShipToParty", oDefaults.ShipToParty || sCustomer);
                     oModel.setProperty("/header/ShipToPartyName", oDefaults.ShipToPartyName || oDefaults.CustomerName || oModel.getProperty("/header/CustomerName") || "");
-                }
-
-                if (!oUserMod.TransactionCurrency && oDefaults.Currency) {
-                    oModel.setProperty("/header/TransactionCurrency", oDefaults.Currency);
                 }
 
                 if (!oUserMod.SalesOffice && oDefaults.SalesOffice) {

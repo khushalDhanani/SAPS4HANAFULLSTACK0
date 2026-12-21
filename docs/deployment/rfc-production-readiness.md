@@ -173,6 +173,7 @@ Which role the technical user actually has was not read. Nothing was changed in 
   - System/Tenant: `T000`
   - Warehouse/Logistics: `LTAK`, `LTAP`, `MAKT`, `AFPO`, `VEKP`, `VEPO`
   - Sales/Customer: `KNVV`, `T001W`
+  - Purchasing/Vendor: `LFM1`
   - User/Security: `USH02`, `USR02`
 
 ### 3. `S_ADMI_FCD` (System Administrative Functions)

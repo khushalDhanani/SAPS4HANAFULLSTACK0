@@ -123,6 +123,15 @@ describe('Unit: CreatePurchaseOrder Controller Localization & Model Lifecycle', 
                 expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'INR', PaymentTerms: 'PT77', IncotermsClassification: '' });
             });
 
+            it('a domestic order (ZDOM) stays in INR when the supplier\'s last order was in USD', async () => {
+                oModel.setProperty('/header/PurchaseOrderType', 'ZDOM');
+                await choose('10300001', Promise.resolve(SUPPLIER_A));
+                expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'INR', PaymentTerms: 'PT01' });
+                oModel.setProperty('/header/PurchaseOrderType', 'ZIMP');
+                await choose('10300001', Promise.resolve(SUPPLIER_A));
+                expect(oModel.getProperty('/header/Currency')).toBe('USD');
+            });
+
             it('a late answer for the previous supplier is ignored', async () => {
                 let answerA;
                 await choose('10300001', new Promise((resolve) => { answerA = resolve; }));

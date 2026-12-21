@@ -153,14 +153,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
         });
 
         test('getSalesOrderDefaults returns valid order defaults', async () => {
-            const defaults = await adapter.getSalesOrderDefaults();
-            expect(defaults.SalesOrderType).toBe('ZDOM');
-            expect(defaults.SalesOrganization).toBe('1000');
-            expect(defaults.DistributionChannel).toBe('10');
-            expect(defaults.OrganizationDivision).toBe('52');
-            expect(defaults.Plant).toBe('1120');
-            expect(defaults.TransactionCurrency).toBe('INR');
-            expect(defaults.RequestedDeliveryDate).toBe('');
+            await expect(adapter.getSalesOrderDefaults()).resolves.toMatchObject({ SalesOrderType: 'ZDOM', TransactionCurrency: 'INR', SalesOrganization: '', Plant: '' });
         });
 
         test('getCustomerDefaults validates sales area and returns validForSalesArea: false for mismatched sales area', async () => {

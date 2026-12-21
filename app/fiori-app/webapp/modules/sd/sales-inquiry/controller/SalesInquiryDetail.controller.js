@@ -16,13 +16,16 @@ sap.ui.define([
         _onRouteMatched: function (oEvent) {
             var sInquiryId = oEvent.getParameter("arguments").SalesInquiry;
             if (sInquiryId) {
-                this._sInquiryId = sInquiryId;
+                if (sInquiryId !== this._sInquiryId) {
+                    this.getView().setModel(new JSONModel({ header: {}, items: [] }), "detail"); // not the previous inquiry
+                }
                 this._loadInquiry(sInquiryId);
             }
         },
 
         _loadInquiry: function (sId) {
             var that = this;
+            this._sInquiryId = sId;
             BusyIndicator.show(0);
 
             var oSalesInquiryModel = (this.getModel && this.getModel("salesInquiry")) || null;
@@ -30,6 +33,7 @@ sap.ui.define([
                 SalesInquiryService.getSalesInquiry(oSalesInquiryModel, sId) :
                 SalesInquiryService.getSalesInquiry(sId);
             oPromise.then(function (result) {
+                if (sId !== that._sInquiryId) return; // another inquiry was opened meanwhile
                 BusyIndicator.hide();
                 var oData = result || {};
                 var oHeader = oData.header || oData;
@@ -43,6 +47,7 @@ sap.ui.define([
                 });
                 that.getView().setModel(oModel, "detail");
             }).catch(function (err) {
+                if (sId !== that._sInquiryId) return;
                 BusyIndicator.hide();
                 console.warn("[SalesInquiryDetail] Error loading inquiry:", err);
                 var sMsg = (err && err.message) || String(err || "");

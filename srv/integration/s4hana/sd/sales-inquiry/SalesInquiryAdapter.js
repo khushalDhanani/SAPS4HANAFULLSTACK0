@@ -117,8 +117,8 @@ class SalesInquiryAdapter {
   /**
    * Provides standard Sales Order creation defaults (delegated to salesOrderReader).
    */
-  async getSalesOrderDefaults(context = {}) {
-    return salesOrderReader.getSalesOrderDefaults(this, context);
+  async getSalesOrderDefaults() {
+    return salesOrderReader.getSalesOrderDefaults();
   }
 
   /**

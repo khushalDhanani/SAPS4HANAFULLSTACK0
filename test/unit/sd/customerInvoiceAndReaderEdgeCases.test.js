@@ -5,7 +5,6 @@ const { CustomerInvoiceAdapter } = require('../../../srv/integration/s4hana/sd/c
 const {
   getSalesOrders,
   getSalesOrder,
-  getSalesOrderDefaults,
   checkATP
 } = require('../../../srv/integration/s4hana/sd/sales-inquiry/salesOrderReader');
 
@@ -196,20 +195,6 @@ describe('salesOrderReader', () => {
 
     runRemoteService.mockRejectedValueOnce(new Error('e1')).mockRejectedValueOnce(new Error('e2'));
     await expect(getSalesOrder(adapter, '5001')).rejects.toThrow(/Sales order 5001 cannot be read/);
-  });
-
-  test('getSalesOrderDefaults resolves config and falls back on error', async () => {
-    const okAdapter = {
-      resolver: { resolve: jest.fn().mockResolvedValue({ orderType: 'OR', salesOrganization: '2000', distributionChannel: '20', division: '00', currency: 'USD' }) }
-    };
-    const d1 = await getSalesOrderDefaults(okAdapter, { plant: '2000' });
-    expect(d1.SalesOrderType).toBe('OR');
-    expect(d1.Plant).toBe('2000');
-
-    const errAdapter = { resolver: { resolve: jest.fn().mockRejectedValue(new Error('no db')) } };
-    const d2 = await getSalesOrderDefaults(errAdapter);
-    expect(d2.SalesOrderType).toBe('ZDOM');
-    expect(d2.TransactionCurrency).toBe('INR');
   });
 
   test('checkATP covers destination failure, success parsing, and SAP error', async () => {

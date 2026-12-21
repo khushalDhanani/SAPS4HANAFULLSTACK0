@@ -203,8 +203,8 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'mm',
     readOData: Object.freeze(['C_PURCHASEORDER_FS_SRV', 'MM_PUR_PO_MAINT_V2_SRV']),
     writeOData: Object.freeze(['MM_PUR_PO_MAINT_V2_SRV']),
-    rfcFunctions: Object.freeze([]),
-    tables: Object.freeze([])
+    rfcFunctions: Object.freeze(['RFC_READ_TABLE']),
+    tables: Object.freeze(['LFM1'])
   }),
   SalesInquiryService: Object.freeze({
     module: 'sd',

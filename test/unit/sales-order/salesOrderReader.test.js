@@ -3,26 +3,11 @@
 const salesOrderReader = require('../../../srv/integration/s4hana/sd/sales-inquiry/salesOrderReader');
 
 describe('Unit: salesOrderReader', () => {
-    test('getSalesOrderDefaults provides standard Sales Order creation defaults', async () => {
-        const mockAdapter = {
-            resolver: {
-                resolve: jest.fn().mockResolvedValue({
-                    orderType: 'ZDOM',
-                    salesOrganization: '1000',
-                    distributionChannel: '10',
-                    division: '52',
-                    currency: 'INR'
-                })
-            }
-        };
-
-        const defaults = await salesOrderReader.getSalesOrderDefaults(mockAdapter, { plant: '1120' });
-        expect(defaults.SalesOrderType).toBe('ZDOM');
-        expect(defaults.SalesOrganization).toBe('1000');
-        expect(defaults.DistributionChannel).toBe('10');
-        expect(defaults.OrganizationDivision).toBe('52');
-        expect(defaults.TransactionCurrency).toBe('INR');
-        expect(defaults.derived).toBe(true);
+    test('getSalesOrderDefaults: domestic order in INR, sales area and plant left to the customer and the user', async () => {
+        await expect(salesOrderReader.getSalesOrderDefaults()).resolves.toMatchObject({
+            SalesOrderType: 'ZDOM', TransactionCurrency: 'INR', SalesOrganization: '', DistributionChannel: '',
+            OrganizationDivision: '', Plant: '', RequestedDeliveryDate: '', derived: true
+        });
     });
 
     test('getSalesOrders runs CDS query when s4hanaSO is connected', async () => {

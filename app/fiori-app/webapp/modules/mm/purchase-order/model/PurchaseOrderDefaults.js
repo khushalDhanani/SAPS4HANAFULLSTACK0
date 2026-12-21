@@ -189,6 +189,13 @@
          */
         deriveSupplierDefaults: function (oModel, sSupplier, oDefaults, oValidator, fnUpdateStatus) {
             if (_supplierDefaults && typeof _supplierDefaults.deriveSupplierDefaults === "function") {
+                // The supplier's last order may be in a currency this document type does not allow (ZDOM: INR only).
+                var sType = String(oModel.getProperty("/header/PurchaseOrderType") || "").trim().toUpperCase();
+                var oRule = (_rules && _rules.PO_TYPES && _rules.PO_TYPES[sType]) || {};
+                var sCurrency = String((oDefaults && oDefaults.Currency) || "").trim().toUpperCase();
+                if (sCurrency && oRule.allowedCurrencies && oRule.allowedCurrencies.indexOf(sCurrency) === -1) {
+                    oDefaults = Object.assign({}, oDefaults, { Currency: "" });
+                }
                 return _supplierDefaults.deriveSupplierDefaults(oModel, sSupplier, oDefaults, oValidator, fnUpdateStatus);
             }
             return null;

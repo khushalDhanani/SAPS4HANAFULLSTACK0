@@ -95,7 +95,7 @@ sap.ui.define([], function () {
                             );
                         }
                         if (oDefaults && oDefaults.derived) {
-                            MessageToast.show((typeof that.getText === "function" && that.getText("msgCustomerDefaultsFromHistory")) || "Currency, sales office and sales group were taken from this customer's previous sales documents. Verify before submitting.");
+                            MessageToast.show((typeof that.getText === "function" && that.getText("msgCustomerDefaultsFromHistory")) || "Sales office and sales group were taken from this customer's previous sales documents. Verify before submitting.");
                         }
                     }
                 }).catch(function (err) {

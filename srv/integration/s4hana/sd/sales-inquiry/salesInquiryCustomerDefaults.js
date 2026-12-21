@@ -26,6 +26,9 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
       City: '',
       Country: '',
       Currency: '',
+      SalesOrganization: '',
+      DistributionChannel: '',
+      OrganizationDivision: '',
       ShipToParty: '',
       ShipToPartyName: '',
       SalesOffice: '',
@@ -52,6 +55,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
   let sCity = '';
   let sCountry = '';
   let sCurrency = '';
+  let oArea = {}; // the customer's sales area, when exactly one fits what was given
   let bDerived = false; // true when a value was taken from the customer's previous documents
   let sOffice = '';
   let sOfficeName = '';
@@ -87,7 +91,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
         (async () => {
           return await runRemoteService(adapter.s4hanaWL,
             cds.ql.SELECT.from('SD_F2370_INQY_WL_SRV.C_InquiryWL_F2370')
-              .columns('TransactionCurrency', 'SalesOrganization', 'DistributionChannel', 'OrganizationDivision', 'SalesOffice', 'SalesGroup')
+              .columns('SalesOrganization', 'DistributionChannel', 'OrganizationDivision', 'SalesOffice', 'SalesGroup')
               .where({ SoldToParty: sCust })
               .limit(5)
           );
@@ -120,7 +124,6 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
       const rawInqs = inqResult.status === 'fulfilled' ? inqResult.value : [];
       const aInqs = Array.isArray(rawInqs) ? rawInqs : (rawInqs?.value || []);
       for (const inq of aInqs) {
-        if (inq?.TransactionCurrency && !sCurrency) { sCurrency = inq.TransactionCurrency; bDerived = true; }
         if (inq?.SalesOffice && !sOffice) { sOffice = inq.SalesOffice; bDerived = true; }
         if (inq?.SalesGroup && !sGroup) { sGroup = inq.SalesGroup; bDerived = true; }
       }
@@ -136,13 +139,17 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
         }
 
         if (sOrg || sChannel || sDivision) {
-          const matchingArea = aRecords.find(r =>
+          const matchingAreas = aRecords.filter(r =>
             (!sOrg || r.SalesOrganization === sOrg) &&
             (!sChannel || r.DistributionChannel === sChannel) &&
             (!sDivision || r.Division === sDivision)
           );
 
-          if (matchingArea) {
+          // Several sales areas fit (only part of it was given): no values, they could belong to another area.
+          const bOneArea = new Set(matchingAreas.map(r => [r.SalesOrganization, r.DistributionChannel, r.Division].join('/'))).size === 1;
+          const matchingArea = bOneArea ? matchingAreas[0] : {};
+
+          if (matchingAreas.length > 0) {
             bValidForSalesArea = true;
             if (matchingArea.SalesOffice && !sOffice) sOffice = matchingArea.SalesOffice;
             if (matchingArea.SalesGroup && !sGroup) sGroup = matchingArea.SalesGroup;
@@ -195,7 +202,7 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
     }
   }
 
-  // Direct RFC read on KNVV (Customer Master Sales Data) for INCO1, INCO2, ZTERM, VKBUR, VKGRP
+  // Direct RFC read on KNVV (Customer Master Sales Data) for WAERS, INCO1, INCO2, ZTERM, VKBUR, VKGRP
   if (adapter.rfc && typeof adapter.rfc.readTable === 'function') {
     try {
       const sCustPadded = sapKey(sCust, 'kunnr').padStart(10, '0');
@@ -207,11 +214,27 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
       if (sChannelKey) knvvWhere.push(`AND VTWEG = '${sChannelKey}'`);
       if (sDivisionKey) knvvWhere.push(`AND SPART = '${sDivisionKey}'`);
       // Only a successful, empty read may widen the search: after a failed one the values would come from another sales area.
-      let knvvRows = await adapter.rfc.readTable('KNVV', ['INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP'], knvvWhere);
-      if ((!knvvRows || knvvRows.length === 0) && (sOrg || sChannel || sDivision)) {
-        knvvRows = await adapter.rfc.readTable('KNVV', ['INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP'], [`KUNNR = '${sCustPadded}'`]);
+      const knvvFields = ['VKORG', 'VTWEG', 'SPART', 'WAERS', 'INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP', 'LOEVM'];
+      const readKnvv = async (where) => (await adapter.rfc.readTable('KNVV', knvvFields, where) || [])
+        .filter(r => String(r.LOEVM || '').trim() !== 'X');
+      let knvvRows = await readKnvv(knvvWhere);
+      // The currency is the customer's (KNVV-WAERS), as in VA01; with several sales areas only when they all have the same one.
+      const currencies = [...new Set(knvvRows.map(r => String(r.WAERS || '').trim()))];
+      if (currencies.length === 1) sCurrency = currencies[0];
+      if (knvvRows.length === 1) {
+        const area = knvvRows[0];
+        oArea = {
+          SalesOrganization: String(area.VKORG || '').trim(),
+          DistributionChannel: String(area.VTWEG || '').trim(),
+          OrganizationDivision: String(area.SPART || '').trim()
+        };
       }
-      if (knvvRows && knvvRows.length > 0) {
+      if (knvvRows.length === 0 && (sOrg || sChannel || sDivision)) {
+        knvvRows = await readKnvv([`KUNNR = '${sCustPadded}'`]);
+      } else if (knvvRows.length > 1) {
+        knvvRows = []; // which sales area is meant is not known yet, so none of their terms
+      }
+      if (knvvRows.length > 0) {
         const kRow = knvvRows[0];
         if (kRow.INCO1 && !sInco1) sInco1 = kRow.INCO1.trim();
         if (kRow.INCO2 && !sInco2) sInco2 = kRow.INCO2.trim();
@@ -230,6 +253,9 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
     City: sCity,
     Country: sCountry,
     Currency: sCurrency,
+    SalesOrganization: oArea.SalesOrganization || '',
+    DistributionChannel: oArea.DistributionChannel || '',
+    OrganizationDivision: oArea.OrganizationDivision || '',
     ShipToParty: '',
     ShipToPartyName: '',
     SalesOffice: sOffice,

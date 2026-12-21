@@ -24,6 +24,21 @@ sap.ui.define([], function () {
                 SalesInquiryModel.deleteItem(oModel, sPath);
             },
 
+            /** Puts a material into an item row and looks up what oData does not give. */
+            _setItemMaterial: function (sPath, sMaterial, oData) {
+                var oModel = this.getView().getModel("newInquiry");
+                var oServiceModel = (this.getModel && this.getModel("salesInquiry")) || null;
+                var bComplete = oData && (oData.MaterialBaseUnit || oData.BaseUnit) && (oData.MaterialName || oData.Material_Text);
+                SalesInquiryModel.setRowMaterial(oModel, sPath, sMaterial, oData, bComplete ? null : function () {
+                    return oServiceModel ?
+                        SalesInquiryService.getMaterialDetails(oServiceModel, sMaterial) :
+                        SalesInquiryService.getMaterialDetails(sMaterial);
+                }).then(function () {
+                    SalesInquiryModel.updateStatus(oModel);
+                });
+                SalesInquiryModel.updateStatus(oModel);
+            },
+
             onItemMaterialChange: function (oEvent) {
                 var oSource = oEvent.getSource();
                 var oContext = oSource.getBindingContext("newInquiry");
@@ -33,24 +48,13 @@ sap.ui.define([], function () {
                 var oModel = this.getView().getModel("newInquiry");
                 var sPath = oContext.getPath();
 
-                oModel.setProperty(sPath + "/Material", sVal);
-
                 if (!sVal || sVal.trim() === "") {
+                    SalesInquiryModel.setRowMaterial(oModel, sPath, "");
                     oModel.setProperty(sPath + "/errors/Material", { state: "Error", text: "Material is required" });
                 } else {
                     oModel.setProperty(sPath + "/errors/Material", { state: "None", text: "" });
-                    var oSalesInquiryModel = (this.getModel && this.getModel("salesInquiry")) || null;
-                    var oChangePromise = oSalesInquiryModel ?
-                        SalesInquiryService.getMaterialDetails(oSalesInquiryModel, sVal) :
-                        SalesInquiryService.getMaterialDetails(sVal);
-                    if (oChangePromise && typeof oChangePromise.then === "function") {
-                        oChangePromise.then(function (oMaterial) {
-                            if (oMaterial) {
-                                SalesInquiryModel.applyMaterialDefaults(oModel, sPath, oMaterial, true);
-                                SalesInquiryModel.updateStatus(oModel);
-                            }
-                        });
-                    }
+                    this._setItemMaterial(sPath, sVal);
+                    return;
                 }
                 SalesInquiryModel.updateStatus(oModel);
             },
@@ -86,7 +90,6 @@ sap.ui.define([], function () {
                     sKey = aCells[0] && aCells[0].getTitle ? aCells[0].getTitle() : (aCells[0] && aCells[0].getText ? aCells[0].getText() : (oRow.getKey ? oRow.getKey() : (oRow.getText ? oRow.getText() : "")));
                 }
 
-                var oModel = this.getView().getModel("newInquiry");
                 var sPath = oContext.getPath();
 
                 var oMaterialData = null;
@@ -109,39 +112,15 @@ sap.ui.define([], function () {
                     }
                 }
 
-                if (oMaterialData && oMaterialData.Material) {
-                    SalesInquiryModel.applyMaterialDefaults(oModel, sPath, oMaterialData, true);
-                } else {
-                    oModel.setProperty(sPath + "/Material", sKey);
-                    var sDesc = (oRow.getAdditionalText && oRow.getAdditionalText()) || "";
-                    if (!sDesc && oRow.getCells) {
-                        var aCellsDesc = oRow.getCells();
-                        sDesc = (aCellsDesc[1] && aCellsDesc[1].getText && aCellsDesc[1].getText()) || "";
-                    }
-                    if (sDesc) {
-                        oModel.setProperty(sPath + "/SalesInquiryItemText", sDesc);
-                    }
-                    oModel.setProperty(sPath + "/errors/Material", { state: "None", text: "" });
+                if (!oMaterialData || !oMaterialData.Material) {
+                    var aCellsDesc = oRow.getCells ? oRow.getCells() : [];
+                    oMaterialData = {
+                        Material: sKey,
+                        MaterialName: (oRow.getAdditionalText && oRow.getAdditionalText()) ||
+                            (aCellsDesc[1] && aCellsDesc[1].getText && aCellsDesc[1].getText()) || ""
+                    };
                 }
-
-                var sMatUnit = oMaterialData && (oMaterialData.MaterialBaseUnit || oMaterialData.BaseUnit);
-                var sMatDesc = oMaterialData && (oMaterialData.MaterialName || oMaterialData.Material_Text);
-                if (!sMatUnit || !sMatDesc) {
-                    var oSalesInquiryModel = (this.getModel && this.getModel("salesInquiry")) || null;
-                    var oDetailsPromise = oSalesInquiryModel ?
-                        SalesInquiryService.getMaterialDetails(oSalesInquiryModel, sKey) :
-                        SalesInquiryService.getMaterialDetails(sKey);
-                    if (oDetailsPromise && typeof oDetailsPromise.then === "function") {
-                        oDetailsPromise.then(function (oMat) {
-                            if (oMat) {
-                                SalesInquiryModel.applyMaterialDefaults(oModel, sPath, oMat, true);
-                                SalesInquiryModel.updateStatus(oModel);
-                            }
-                        });
-                    }
-                }
-
-                SalesInquiryModel.updateStatus(oModel);
+                this._setItemMaterial(sPath, sKey, oMaterialData);
             },
 
             onItemCalculationChange: function (oEvent) {
