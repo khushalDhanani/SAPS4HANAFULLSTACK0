@@ -62,6 +62,13 @@ const ODATA_SERVICES = Object.freeze({
     module: 'sd',
     probePath: '/sap/opu/odata/sap/FAR_CUSTOMER_LIST_V2/C_CustomerList?$top=1'
   }),
+  API_BUSINESS_PARTNER: Object.freeze({
+    serviceName: 'API_BUSINESS_PARTNER',
+    gatewayServiceId: 'ZAPI_BUSINESS_PARTNER_0001',
+    basePath: '/sap/opu/odata/sap/API_BUSINESS_PARTNER',
+    module: 'sd',
+    probePath: '/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_CustomerSalesArea?$top=1'
+  }),
   SD_CUSTOMER_INVOICES_MANAGE: Object.freeze({
     serviceName: 'SD_CUSTOMER_INVOICES_MANAGE',
     gatewayServiceId: 'ZSD_CUSTOMER_INVOICES_MANAGE_0001',
@@ -203,24 +210,25 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'mm',
     readOData: Object.freeze(['C_PURCHASEORDER_FS_SRV', 'MM_PUR_PO_MAINT_V2_SRV']),
     writeOData: Object.freeze(['MM_PUR_PO_MAINT_V2_SRV']),
-    rfcFunctions: Object.freeze(['RFC_READ_TABLE']),
-    tables: Object.freeze(['LFM1'])
+    optionalOData: Object.freeze(['API_BUSINESS_PARTNER']),
+    rfcFunctions: Object.freeze([]),
+    tables: Object.freeze([])
   }),
   SalesInquiryService: Object.freeze({
     module: 'sd',
     readOData: Object.freeze(['SD_F2370_INQY_WL_SRV', 'SD_F2369_INQY_FS_SRV', 'FAR_CUSTOMER_LIST_V2']),
     writeOData: Object.freeze(['LORD_ODATA_ORDER_SRV']),
-    optionalOData: Object.freeze(['MM_PUR_PO_MAINT_V2_SRV']),
+    optionalOData: Object.freeze(['MM_PUR_PO_MAINT_V2_SRV', 'API_BUSINESS_PARTNER']),
     rfcFunctions: Object.freeze(['BAPI_INQUIRY_CREATEFROMDATA2', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE']),
-    tables: Object.freeze(['VBAK', 'T052U', 'KNVK', 'KNVV'])
+    tables: Object.freeze(['VBAK', 'T052U', 'KNVK'])
   }),
   SalesOrderService: Object.freeze({
     module: 'sd',
     readOData: Object.freeze(['SD_F1873_SO_WL_SRV', 'SD_F2370_INQY_WL_SRV', 'SD_F2369_INQY_FS_SRV', 'LORD_ODATA_ORDER_SRV', 'FAR_CUSTOMER_LIST_V2']),
     writeOData: Object.freeze(['LORD_ODATA_ORDER_SRV']),
-    optionalOData: Object.freeze(['MM_PUR_PO_MAINT_V2_SRV']),
+    optionalOData: Object.freeze(['MM_PUR_PO_MAINT_V2_SRV', 'API_BUSINESS_PARTNER']),
     rfcFunctions: Object.freeze(['RFC_READ_TABLE']),
-    tables: Object.freeze(['T052U', 'KNVK', 'KNVV'])
+    tables: Object.freeze(['T052U', 'KNVK'])
   }),
   CustomerInvoiceService: Object.freeze({
     module: 'sd',

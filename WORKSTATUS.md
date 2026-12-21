@@ -17,13 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 merged into `development`, not in `main`, not deployed):** owner decision. Details in the Changes Log.
+- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 and PR 70 merged, in `main`, not deployed):** owner decision. Details in the Changes Log.
 
-- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
+- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 and PR 70 merged, in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
 
-- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
+- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 and PR 70 merged, in `main`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
 
-- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
+- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 and PR 70 merged, in `main`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
 
 - **Values of a previous customer or supplier no longer stay in a new document (`2026-12-21 16:45 IST`) — PARTIAL (commit `6a3b92d5`, local branch `fix/previous-customer-values`, not deployed):** after changing the customer of a sales order, or the supplier of a purchase order, the first one's payment terms and Incoterms stayed and were sent to SAP when the new one had none. Details in the Changes Log.
 
@@ -409,9 +409,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
-- **Previous customer or supplier values, late SAP answers:** commit the 16:55 IST change and open a PR into `development` when the owner says so.
+- **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it.
+- **Customer returns:** `customerSalesArea.js` still reads table `KNVV`, which most sales users may not read; same change there?
 - **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
-- **PR #58 and #59 are merged into `development`:** next is `development` into `main`.
 - **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
@@ -538,14 +538,48 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 17:33 IST — Branch cleanup, `main` merged back into `development` — IN PROGRESS
+### 2026-12-21 18:03 IST — Vendor and customer currency for users without table rights — PARTIAL (committed in `stable`, not pushed, not deployed)
+
+- **FOUND (READ-ONLY SAP, role data, no names recorded):** of 85 active users with `ME21N`, 6 may read table `LFM1` (group `FA`); of 70 with `VA01`, 22 may read `KNVV` (group `VA`); of 47 with `VA11`, 23. For everyone else the lookups of PR 68 and 69 fail with only a log line: no vendor currency, and sales forms that open empty and stay empty.
+- **SOURCE (READ-ONLY SAP):** `API_BUSINESS_PARTNER` (`A_SupplierPurchasingOrg`, `A_CustomerSalesArea`). By role data 81 of 85 and 67 of 70 of these users may call it. Compared with the tables: 1,200 of 1,200 customer sales areas identical in seven fields; 4,437 of 4,509 vendor rows, all with the same currency; 72 vendor rows are not in the service, there the last order's currency is used.
+- **CHANGE:** `supplierCurrency.js` and `salesInquiryCustomerDefaults.js` read the service with the signed-in user's SAP login instead of the tables. No system credentials. One read per customer instead of up to two. Registered in `sapServiceRegistry.js`; `LFM1` and `KNVV` removed from the three services that no longer use them.
+- **TEST DECISION:** TEST UPDATED `supplierCurrency.test.js`, `salesInquiryCustomerDefaults.test.js`, `salesInquiryCustomerDefaultsEdges.test.js`. The case "failed read must not take another sales area's terms" is gone with the second read; a failed read is covered.
+- **VALIDATION:** full Jest in 3 shards 449/449 suites, 5,457 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, `git diff --check` PASS. Both functions run read-only against SAP: about 150 to 200 ms, expected values.
+- **NOT VERIFIED:** a sign-in as a normal purchasing or sales user; role data shows the start authorization, SAP may still hide single rows. The role check used the transactions in the role menus.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 17:53 IST — Package updates and code scanning findings — PARTIAL (committed in `stable`, not pushed, not deployed)
+
+- **REQUEST (owner):** do all fixes in `stable`.
+- **CHANGE, packages:** compatible updates in the root and the UI5 app (`terser` 5.51.4, `fast-xml-parser` 5.12.1, `eslint` 10.17.0 and others); `ws` 8.23.4 in both approuters; `@sap/approuter` 23.5.0 in the frozen BTP router, as in the local one. This covers the open Dependabot PRs 62, 65 and 66; PRs 60 and 61 bring nothing new.
+- **CHANGE, server:** a long run of blanks in the `Authorization` header was read in quadratic time (`health.js`, `localTokenUtil.js`): 1,231 ms for 50,000 blanks before, 1 ms now. Node's own header size limit made this small in practice.
+- **CHANGE, CI and tools:** the workflow token is read-only (`permissions: contents: read`); two incomplete replacements in tests; an archived script no longer prints the SAP user name.
+- **STILL OPEN:** `npm audit` reports 49 findings in the root and 32 in the UI5 app, all in build and test tools (`@ui5/cli`, `@sap/cds-dk`, `jest`), none in production packages (0). npm offers only downgrades or no fix; forcing major versions into those tools was not done.
+- **STILL OPEN, code scanning:** missing rate limit on the two diagnostics routes (`health.js`), which require an Admin sign-in; and `runWithAlert.test.js`, a test that uses its own path.
+- **TEST DECISION:** TEST ADDED `test/unit/common/healthHelpers.test.js` (blank run in the header).
+- **VALIDATION:** full Jest in 3 shards 449/449 suites, 5,458 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; UI5 build; ESLint, UI5 lint, secret scan, `git diff --check` PASS; `npm ci --dry-run` with npm 10 accepts all three lockfiles; both approuters start with 23.5.0 and forward `/health` (fake services).
+- **NOT VERIFIED:** CI; the BTP router against real BTP services.
+- **ROLLBACK:** revert the commit and run `npm ci`; no schema or data change.
+
+### 2026-12-21 17:44 IST — Branch flow written down and enforced — PARTIAL (committed in `stable`, not pushed; CI step not yet run on GitHub)
+
+- **OWNER DECISION:** all changes are made in the permanent branch `stable`, created from `development`; `stable` goes into `development`, and only `development` goes into `main`.
+- **FOUND:** Dependabot opens security updates against the default branch `main`; PRs 63, 64 and 67 went straight in and left `development` behind.
+- **CHANGE:** the required CI check `Build, Test & Validate` fails a pull request into `main` that does not come from `development` (`.github/workflows/ci.yml`). Rule in `AGENTS.md`, details in `docs/deployment/docker.md` ("Branch flow"). To stay inside the size limit of `AGENTS.md`, its workflow line, there twice, now stands once.
+- **CHANGE on GitHub:** the open Dependabot PRs 60, 61, 62, 65 and 66 now go into `development` instead of `main`.
+- **TEST DECISION:** TEST UPDATED `test/unit/tools/deployScope.test.js` (one new test).
+- **VALIDATION:** tooling unit tests 380/380, ESLint, secret scan, `git diff --check` PASS; the new test fails on the old workflow file. The first runs failed on the `AGENTS.md` size limit and on the position of the CI step; both corrected, no limit or existing test changed.
+- **LIMIT:** Dependabot still opens new security PRs against `main`; their base branch must be changed by hand. They cannot be merged into `main` any more once this is there.
+
+### 2026-12-21 17:33 IST — Branch cleanup, `main` merged back into `development` — PASS (deployment pending)
 
 - **REQUEST (owner):** keep only `main` and `development`; merge what is required; delete merged branches; no force-push; keep unmerged work.
 - **FOUND:** no feature or fix branch has unmerged commits. `development` lacked three dependency updates merged straight into `main` (PRs 63, 64, 67), so PR 70 (`development` into `main`) was blocked as out of date.
 - **CHANGE:** `main` merged into `development` without conflicts (branch `chore/sync-main-into-development`); only package files change.
-- **KEPT:** the branches of the open Dependabot PRs 60, 61, 62, 65 and 66: not merged. PRs 60 and 61 raise `@sap/approuter` from 22 to 23, a major version.
+- **KEPT:** the branches of the open Dependabot PRs 60, 61, 62, 65 and 66: not merged. (Corrected in the next entry: PRs 60 and 61 bring nothing new, PR 63 had already raised `@sap/approuter` to 23.5.0.)
 - **TEST DECISION:** EXISTING TEST SUFFICIENT — the full CI run of the pull request; no source code changes.
-- **NEXT:** CI, merge into `development`, then PR 70 into `main`. That merge starts the production deployment, which waits for the owner's approval; confirm first that purchasing users can read SAP table `LFM1`.
+- **RESULT (17:41 IST):** PR 71 merged into `development`, PR 70 into `main`, both after all CI checks passed; `main` and `development` have the same content. Deleted 19 local and 17 GitHub branches, each checked as contained in `main` or `development` first. Left: `main`, `development` and the five Dependabot branches.
+- **NEXT:** the deployment of PR 57 still waits for approval on GitHub and holds up the run of PR 70. Before approving the deployment of PR 70, confirm that purchasing users can read SAP table `LFM1` (**Not verified**).
 
 ### 2026-12-21 17:22 IST — Sales inquiry form opens without a sales area — PARTIAL (not committed, not deployed)
 

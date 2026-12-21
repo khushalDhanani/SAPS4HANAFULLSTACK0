@@ -2,8 +2,8 @@
 
 /**
  * srv/integration/s4hana/sd/sales-inquiry/salesInquiryCustomerDefaults.js edge paths (readiness M-E): partial SAP
- * failures never fail the defaults, sales-area match/mismatch, KNVV fallback and its WHERE, and value fallbacks.
- * Remote services, caches, HTTP and RFC clients are fakes; nothing reaches SAP.
+ * failures never fail the defaults, sales-area match/mismatch, the customer's sales data (KNVV) and value fallbacks.
+ * Remote services, caches and the HTTP client are fakes; nothing reaches SAP.
  */
 
 const { getCustomerDefaults } = require('../../../srv/integration/s4hana/sd/sales-inquiry/salesInquiryCustomerDefaults');
@@ -21,7 +21,9 @@ function wl(answers = {}) {
   };
 }
 
-function adapter({ answers, salesAreas, rfcRows, withRfc = true, withClient = true } = {}) {
+/** master: the customer's sales data (A_CustomerSalesArea); salesAreas: the FAR_CUSTOMER_LIST_V2 list. */
+function adapter({ answers, salesAreas, master, withClient = true } = {}) {
+  const results = (value) => (typeof value === 'function' ? value() : { data: { d: { results: value || [] } } });
   return {
     init: jest.fn(async () => {}),
     s4hanaWL: wl(answers),
@@ -29,27 +31,27 @@ function adapter({ answers, salesAreas, rfcRows, withRfc = true, withClient = tr
     customerSalesAreaCache: cache(),
     salesOfficeVhCache: cache(),
     salesGroupVhCache: cache(),
-    client: withClient ? { get: jest.fn(async () => (typeof salesAreas === 'function' ? salesAreas() : { data: { d: { results: salesAreas || [] } } })) } : undefined,
-    rfc: withRfc ? { readTable: jest.fn(async (...args) => (typeof rfcRows === 'function' ? rfcRows(...args) : (rfcRows || []))) } : undefined
+    client: withClient ? { get: jest.fn(async (url) => results(url.includes('/A_CustomerSalesArea?') ? master : salesAreas)) } : undefined
   };
 }
+const masterCalls = (a) => a.client.get.mock.calls.filter(([url]) => url.includes('/A_CustomerSalesArea?'));
 const boom = (message = 'SAP down') => () => { throw new Error(message); };
 
 describe('getCustomerDefaults edges', () => {
   test('every SAP read failing still returns the trimmed customer with empty defaults', async () => {
-    const a = adapter({ answers: { I_Customer_VH: boom(), C_InquiryWL_F2370: boom() }, salesAreas: boom(), rfcRows: () => Promise.reject(new Error('RFC down')) });
+    const a = adapter({ answers: { I_Customer_VH: boom(), C_InquiryWL_F2370: boom() }, salesAreas: boom(), master: boom() });
     await expect(getCustomerDefaults(a, ' 17100001 ')).resolves.toMatchObject({
       Customer: '17100001', CustomerName: '', Currency: '', SalesOffice: '', PaymentTerms: '', validForSalesArea: true, derived: false
     });
   });
 
-  test('without the WL service only KNVV is read; without RFC nothing fails', async () => {
-    const a = adapter({ rfcRows: [{ INCO1: 'FOB ', INCO2: ' Hamburg ', ZTERM: 'NT30', VKBUR: '1010', VKGRP: '100' }] });
+  test('without the WL service only the sales data is read; without an HTTP client nothing fails', async () => {
+    const a = adapter({ master: [{ IncotermsClassification: 'FOB ', IncotermsTransferLocation: ' Hamburg ', CustomerPaymentTerms: 'NT30', SalesOffice: '1010', SalesGroup: '100' }] });
     a.s4hanaWL = null;
     await expect(getCustomerDefaults(a, '17100001')).resolves.toMatchObject({
       Incoterms: 'FOB', INCO2: 'Hamburg', PaymentTerms: 'NT30', SalesOffice: '1010', SalesGroup: '100', SalesOfficeName: '', derived: false
     });
-    const b = adapter({ withRfc: false });
+    const b = adapter({ withClient: false });
     b.s4hanaWL = null;
     await expect(getCustomerDefaults(b, '17100001')).resolves.toMatchObject({ Customer: '17100001', PaymentTerms: '' });
   });
@@ -134,43 +136,33 @@ describe('getCustomerDefaults edges', () => {
     expect(a.customerSalesAreaCache.getOrSet).not.toHaveBeenCalled();
   });
 
-  test('KNVV: padded customer and sales area in the WHERE; retried without the area when empty; earlier values kept', async () => {
-    const rfcRows = jest.fn(async (_t, _f, where) => (where.length > 1 ? [] : [{ INCO1: 'FOB', ZTERM: 'NT30', VKBUR: '9999' }]));
-    const a = adapter({ answers: { C_InquiryWL_F2370: [{ SalesOffice: '1010' }] }, rfcRows });
-    const res = await getCustomerDefaults(a, '17100001', '1710', '10', '00');
-    expect(rfcRows.mock.calls.map((c) => c[2])).toEqual([
-      ["KUNNR = '0017100001'", "AND VKORG = '1710'", "AND VTWEG = '10'", "AND SPART = '00'"],
-      ["KUNNR = '0017100001'"]
-    ]);
+  const area = (SalesOrganization, more = {}) => ({ SalesOrganization, DistributionChannel: '10', Division: '52', DeletionIndicator: false, ...more });
+
+  test('sales data: one read of the customer with the signed-in user; terms of the only other area when none fits; earlier values kept', async () => {
+    const a = adapter({ answers: { C_InquiryWL_F2370: [{ SalesOffice: '1010' }] }, master: [area('2000', { IncotermsClassification: 'FOB', CustomerPaymentTerms: 'NT30', SalesOffice: '9999' })] });
+    const res = await getCustomerDefaults(a, '0017100001', '1710', '10', '00');
+    expect(masterCalls(a)).toHaveLength(1);
+    expect(masterCalls(a)[0]).toHaveLength(1); // no options, so no system credentials
+    expect(decodeURIComponent(masterCalls(a)[0][0].split('$filter=')[1])).toBe("Customer eq '17100001'");
     expect(res).toMatchObject({ Incoterms: 'FOB', PaymentTerms: 'NT30', SalesOffice: '1010' });
   });
 
-  test('KNVV: a failed read of the sales area leaves the terms empty instead of taking another sales area\'s', async () => {
-    const rfcRows = jest.fn(async (_t, _f, where) => {
-      if (where.length > 1) throw new Error('RFC timeout');
-      return [{ INCO1: 'FOB', ZTERM: 'NT30', VKBUR: '9999', VKGRP: '999' }]; // the customer's other sales area
-    });
-    const res = await getCustomerDefaults(adapter({ rfcRows }), '17100001', '1710', '10', '00');
-    expect(rfcRows).toHaveBeenCalledTimes(1);
-    expect(res).toMatchObject({ Incoterms: '', PaymentTerms: '', SalesOffice: '', SalesGroup: '' });
-  });
-
   test.each([
-    ['one sales area: its currency, terms and the area itself', [{ VKORG: '1000', VTWEG: '10', SPART: '52', WAERS: 'USD', ZTERM: 'NT30' }],
+    ['one sales area: its currency, terms and the area itself', [area('1000', { Currency: 'USD', CustomerPaymentTerms: 'NT30' })],
       { Currency: 'USD', PaymentTerms: 'NT30', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '52' }],
-    ['several with one currency: only the currency', [{ VKORG: '1000', WAERS: 'INR', ZTERM: 'NT30' }, { VKORG: '2000', WAERS: 'INR', ZTERM: 'NT60' }],
+    ['several with one currency: only the currency', [area('1000', { Currency: 'INR', CustomerPaymentTerms: 'NT30' }), area('2000', { Currency: 'INR', CustomerPaymentTerms: 'NT60' })],
       { Currency: 'INR', PaymentTerms: '', SalesOrganization: '' }],
-    ['several with different currencies: nothing', [{ VKORG: '1000', WAERS: 'INR' }, { VKORG: '2000', WAERS: 'USD' }],
+    ['several with different currencies: nothing', [area('1000', { Currency: 'INR' }), area('2000', { Currency: 'USD' })],
       { Currency: '', SalesOrganization: '' }],
-    ['a sales area marked for deletion does not count', [{ VKORG: '1000', WAERS: 'INR' }, { VKORG: '2000', WAERS: 'USD', LOEVM: 'X' }],
+    ['a sales area marked for deletion does not count', [area('1000', { Currency: 'INR' }), area('2000', { Currency: 'USD', DeletionIndicator: true })],
       { Currency: 'INR', SalesOrganization: '1000' }]
-  ])('customer master, %s', async (_name, rfcRows, expected) => {
-    await expect(getCustomerDefaults(adapter({ rfcRows }), '10135')).resolves.toMatchObject(expected);
+  ])('customer master, %s', async (_name, master, expected) => {
+    await expect(getCustomerDefaults(adapter({ master }), '10135')).resolves.toMatchObject(expected);
   });
 
   test('the currency of another sales area is never taken', async () => {
-    const rfcRows = async (_t, _f, where) => (where.length > 1 ? [] : [{ VKORG: '2000', WAERS: 'USD' }]);
-    await expect(getCustomerDefaults(adapter({ rfcRows }), '10135', '1000', '10', '52')).resolves.toMatchObject({ Currency: '', SalesOrganization: '' });
+    const master = [area('2000', { Currency: 'USD' })];
+    await expect(getCustomerDefaults(adapter({ master }), '10135', '1000', '10', '52')).resolves.toMatchObject({ Currency: '', SalesOrganization: '' });
   });
 
   test('part of a sales area that fits several: no terms of either', async () => {
@@ -181,10 +173,10 @@ describe('getCustomerDefaults edges', () => {
     await expect(getCustomerDefaults(a, '10135', '1000')).resolves.toMatchObject({ validForSalesArea: true, PaymentTerms: '' });
   });
 
-  test('KNVV is not read with an invalid customer key (no unvalidated value in the RFC WHERE)', async () => {
+  test('the sales data is not read with an invalid customer key', async () => {
     const a = adapter();
     a.s4hanaWL = null;
     await expect(getCustomerDefaults(a, "17' OR '1'='1")).resolves.toMatchObject({ PaymentTerms: '' });
-    expect(a.rfc.readTable).not.toHaveBeenCalled();
+    expect(a.client.get).not.toHaveBeenCalled();
   });
 });

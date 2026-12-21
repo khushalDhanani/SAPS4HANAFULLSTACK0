@@ -202,48 +202,41 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
     }
   }
 
-  // Direct RFC read on KNVV (Customer Master Sales Data) for WAERS, INCO1, INCO2, ZTERM, VKBUR, VKGRP
-  if (adapter.rfc && typeof adapter.rfc.readTable === 'function') {
+  // Customer master, sales data (KNVV), through API_BUSINESS_PARTNER: most sales users may not read the table itself.
+  if (adapter.client && typeof adapter.client.get === 'function') {
     try {
-      const sCustPadded = sapKey(sCust, 'kunnr').padStart(10, '0');
-      const sOrgKey = sOrg ? sapKey(sOrg, 'vkorg') : '';
-      const sChannelKey = sChannel ? sapKey(sChannel, 'vtweg') : '';
-      const sDivisionKey = sDivision ? sapKey(sDivision, 'spart') : '';
-      const knvvWhere = [`KUNNR = '${sCustPadded}'`];
-      if (sOrgKey) knvvWhere.push(`AND VKORG = '${sOrgKey}'`);
-      if (sChannelKey) knvvWhere.push(`AND VTWEG = '${sChannelKey}'`);
-      if (sDivisionKey) knvvWhere.push(`AND SPART = '${sDivisionKey}'`);
-      // Only a successful, empty read may widen the search: after a failed one the values would come from another sales area.
-      const knvvFields = ['VKORG', 'VTWEG', 'SPART', 'WAERS', 'INCO1', 'INCO2', 'ZTERM', 'VKBUR', 'VKGRP', 'LOEVM'];
-      const readKnvv = async (where) => (await adapter.rfc.readTable('KNVV', knvvFields, where) || [])
-        .filter(r => String(r.LOEVM || '').trim() !== 'X');
-      let knvvRows = await readKnvv(knvvWhere);
+      const sKunnr = sapKey(sCust, 'kunnr').replace(/^0+(?=\d+$)/, '');
+      const res = await adapter.client.get('/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_CustomerSalesArea'
+        + '?$select=SalesOrganization,DistributionChannel,Division,Currency,CustomerPaymentTerms,IncotermsClassification,'
+        + 'IncotermsTransferLocation,SalesOffice,SalesGroup,DeletionIndicator'
+        + `&$filter=${encodeURIComponent(`Customer eq ${odataString(sKunnr)}`)}`);
+      const allAreas = (res?.data?.d?.results || []).filter(r => !r.DeletionIndicator);
+      const fitting = allAreas.filter(r =>
+        (!sOrg || r.SalesOrganization === sOrg) &&
+        (!sChannel || r.DistributionChannel === sChannel) &&
+        (!sDivision || r.Division === sDivision)
+      );
       // The currency is the customer's (KNVV-WAERS), as in VA01; with several sales areas only when they all have the same one.
-      const currencies = [...new Set(knvvRows.map(r => String(r.WAERS || '').trim()))];
+      const currencies = [...new Set(fitting.map(r => String(r.Currency || '').trim()))];
       if (currencies.length === 1) sCurrency = currencies[0];
-      if (knvvRows.length === 1) {
-        const area = knvvRows[0];
+      if (fitting.length === 1) {
         oArea = {
-          SalesOrganization: String(area.VKORG || '').trim(),
-          DistributionChannel: String(area.VTWEG || '').trim(),
-          OrganizationDivision: String(area.SPART || '').trim()
+          SalesOrganization: fitting[0].SalesOrganization,
+          DistributionChannel: fitting[0].DistributionChannel,
+          OrganizationDivision: fitting[0].Division
         };
       }
-      if (knvvRows.length === 0 && (sOrg || sChannel || sDivision)) {
-        knvvRows = await readKnvv([`KUNNR = '${sCustPadded}'`]);
-      } else if (knvvRows.length > 1) {
-        knvvRows = []; // which sales area is meant is not known yet, so none of their terms
+      // Several fit: which sales area is meant is not known yet, so none of their terms.
+      const terms = fitting.length > 1 ? null : (fitting[0] || allAreas[0]);
+      if (terms) {
+        if (!sInco1) sInco1 = String(terms.IncotermsClassification || '').trim();
+        if (!sInco2) sInco2 = String(terms.IncotermsTransferLocation || '').trim();
+        if (!sPaymentTerms) sPaymentTerms = String(terms.CustomerPaymentTerms || '').trim();
+        if (!sOffice) sOffice = String(terms.SalesOffice || '').trim();
+        if (!sGroup) sGroup = String(terms.SalesGroup || '').trim();
       }
-      if (knvvRows.length > 0) {
-        const kRow = knvvRows[0];
-        if (kRow.INCO1 && !sInco1) sInco1 = kRow.INCO1.trim();
-        if (kRow.INCO2 && !sInco2) sInco2 = kRow.INCO2.trim();
-        if (kRow.ZTERM && !sPaymentTerms) sPaymentTerms = kRow.ZTERM.trim();
-        if (kRow.VKBUR && !sOffice) sOffice = kRow.VKBUR.trim();
-        if (kRow.VKGRP && !sGroup) sGroup = kRow.VKGRP.trim();
-      }
-    } catch (knvvErr) {
-      LOG.warn('KNVV customer lookup warning:', knvvErr.message);
+    } catch (err) {
+      LOG.warn('Customer sales data could not be read from SAP:', err.message);
     }
   }
 

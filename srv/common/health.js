@@ -87,7 +87,7 @@ function extractUser(req) {
   if (req.user && !req.user._is_anonymous) return req.user;
   const authHeader = req.headers && req.headers.authorization;
   if (authHeader) {
-    const [, token] = /^bearer\s+(.+)$/i.exec(authHeader) || [];
+    const [, token] = /^bearer\s+(\S.*)$/i.exec(authHeader) || [];
     if (token) {
       try {
         const { verifyToken } = require('../auth/localTokenUtil');
