@@ -64,7 +64,9 @@ class CustomerReturnWriter {
 
     // Every org/business value must come from the caller (resolved upstream); nothing is assumed here.
     const missing = (what) => { const e = new Error(`${what} is required to create a Customer Return; no default is assumed`); e.code = 400; e.status = 400; throw e; };
-    const deepItems = rawItems.filter(it => it && it.Material).map(it => {
+    const withMaterial = rawItems.filter(it => it && String(it.Material || '').trim());
+    if (withMaterial.length && withMaterial.length < rawItems.length) missing('Material for every item');
+    const deepItems = withMaterial.map(it => {
       const material = String(it.Material).trim();
       const plant = String(it.ProductionPlant || it.Plant || '').trim();
       if (!plant) missing(`Plant for item ${material}`);
@@ -206,10 +208,11 @@ class CustomerReturnWriter {
     if (!payload.ReturnsOrderReason) throw bad('ReturnsOrderReason is mandatory for Customer Return creation');
 
     const returnType = payload.CustomerReturnType || DEFAULT_RETURN_TYPE;
-    const items = (Array.isArray(payload.Items) && payload.Items.length > 0
+    const rawItems = Array.isArray(payload.Items) && payload.Items.length > 0
       ? payload.Items
-      : [{ Material: payload.Material, OrderQuantity: payload.OrderQuantity, OrderQuantityUnit: payload.OrderQuantityUnit, ProductionPlant: payload.ProductionPlant }]
-    ).filter((it) => it && it.Material);
+      : [{ Material: payload.Material, OrderQuantity: payload.OrderQuantity, OrderQuantityUnit: payload.OrderQuantityUnit, ProductionPlant: payload.ProductionPlant }];
+    const items = rawItems.filter((it) => it && String(it.Material || '').trim());
+    if (items.length && items.length < rawItems.length) throw bad('Material for every item is required to create a Customer Return');
     if (items.length === 0) throw bad('At least one line item with a Material is required to create a Customer Return');
 
     // Plants must exist in SAP (T001W); the sales area must be one maintained for the customer (KNVV). Read-only.

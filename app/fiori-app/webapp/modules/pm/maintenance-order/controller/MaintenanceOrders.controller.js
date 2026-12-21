@@ -414,7 +414,7 @@ sap.ui.define([
 
             formatOrderStatusState: function (sStatus) {
                 var s = String(sStatus || "").toUpperCase();
-                if (s.indexOf("DLT") !== -1 || s.indexOf("LOCK") !== -1) { return "Error"; }
+                if (/DLT|DLFL|LKD/.test(s)) { return "Error"; }
                 if (s.indexOf("TECO") !== -1 || s.indexOf("CLSD") !== -1) { return "Success"; }
                 if (s.indexOf("REL") !== -1) { return "Information"; }
                 if (s.indexOf("CRTD") !== -1) { return "Warning"; }

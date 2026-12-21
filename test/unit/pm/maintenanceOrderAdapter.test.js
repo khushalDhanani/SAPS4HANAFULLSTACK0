@@ -389,6 +389,8 @@ describe('MaintenanceOrderAdapter', () => {
             expect(filtered.items[0].maintenanceOrder).toBe('400001');
 
             const vh = await a.getValueHelps('');
+            // The codes SAP uses for orders: LKD and DLFL, not LOCK and DLT.
+            expect(vh.statusOptions.map((o) => o.code)).toEqual(['CRTD', 'REL', 'TECO', 'CLSD', 'LKD', 'DLFL']);
             const tecoOpt = vh.statusOptions.find((o) => o.code === 'TECO');
             expect(tecoOpt).toEqual({ code: 'TECO', name: 'Technically completed' });
         });

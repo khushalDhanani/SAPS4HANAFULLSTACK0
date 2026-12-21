@@ -23,7 +23,15 @@
                     MessageBox.error(this.getText("msgCreateReturnValidationFailed"));
                     return;
                 }
-                if (!oCreateData.Items || oCreateData.Items.length === 0 || !oCreateData.Items[0].Material) {
+                // All three or none: with none the server uses the customer's only sales area in SAP, or lists them.
+                var aSalesArea = [oCreateData.SalesOrganization, oCreateData.DistributionChannel, oCreateData.OrganizationDivision]
+                    .map(function (v) { return String(v || "").trim(); });
+                var bSalesArea = aSalesArea.every(Boolean) || !aSalesArea.some(Boolean);
+                var bItemsComplete = (oCreateData.Items || []).length > 0 && oCreateData.Items.every(function (it) {
+                    return String(it.Material || "").trim() && Number(it.OrderQuantity) > 0 &&
+                        String(it.OrderQuantityUnit || "").trim() && it.ProductionPlant;
+                });
+                if (!bSalesArea || !bItemsComplete) {
                     MessageBox.error(this.getText("msgCreateReturnValidationFailed"));
                     return;
                 }
@@ -36,20 +44,20 @@
                     ReturnsOrderReason: oCreateData.ReturnsOrderReason,
                     ReferenceSDDocument: oCreateData.ReferenceSDDocument ? oCreateData.ReferenceSDDocument.trim() : "",
                     ReferenceSDDocumentCategory: oCreateData.ReferenceSDDocumentCategory || "",
-                    SalesOrganization: oCreateData.SalesOrganization || "1000",
-                    DistributionChannel: oCreateData.DistributionChannel || "10",
-                    OrganizationDivision: oCreateData.OrganizationDivision || "52",
+                    SalesOrganization: aSalesArea[0],
+                    DistributionChannel: aSalesArea[1],
+                    OrganizationDivision: aSalesArea[2],
                     // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
                     CustomerReturnDate: oCreateData.CustomerReturnDate || new Date().toLocaleDateString("sv-SE"),
                     PurchaseOrderByCustomer: oCreateData.PurchaseOrderByCustomer ? oCreateData.PurchaseOrderByCustomer.trim() : "",
                     Items: (oCreateData.Items || []).map(function (it, idx) {
                         return {
-                            Material: it.Material ? it.Material.trim() : "",
-                            OrderQuantity: parseFloat(it.OrderQuantity) || 1,
-                            OrderQuantityUnit: it.OrderQuantityUnit || "KG",
-                            ProductionPlant: it.ProductionPlant || "1110",
-                            StorageLocation: it.StorageLocation || "FG01",
-                            ReturnReason: it.ReturnReason || oCreateData.ReturnsOrderReason || "101",
+                            Material: it.Material.trim(),
+                            OrderQuantity: Number(it.OrderQuantity),
+                            OrderQuantityUnit: it.OrderQuantityUnit.trim(),
+                            ProductionPlant: it.ProductionPlant,
+                            StorageLocation: it.StorageLocation || "",
+                            ReturnReason: it.ReturnReason || oCreateData.ReturnsOrderReason,
                             ReferenceSDDocument: it.ReferenceSDDocument || oCreateData.ReferenceSDDocument || "",
                             ReferenceSDDocumentItem: it.ReferenceSDDocumentItem || ("0000" + ((idx + 1) * 10)).slice(-6)
                         };

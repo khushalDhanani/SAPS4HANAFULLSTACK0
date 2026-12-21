@@ -51,7 +51,7 @@ const SCREENS = [
         deriveData: (baseUrl) => deriveReturn(rt.capGet(baseUrl)),
         async prepare(session, values) {
             await rt.openHash(session, 'sd/returns/create');
-            await fillReturn(session, values, false);
+            await fillReturn(session, values);
         }
     }
 ];

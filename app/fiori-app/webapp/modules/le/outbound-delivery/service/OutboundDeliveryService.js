@@ -222,8 +222,8 @@ sap.ui.define([
             var aItems = (mParams.items || []).map(function (item) {
                 return {
                     Material: String(item.material || item.Material || "").trim(),
-                    ActualDeliveryQuantity: String(item.quantity || item.ActualDeliveryQuantity || "1"),
-                    DeliveryQuantityUnit: String(item.uom || item.DeliveryQuantityUnit || "KG").trim()
+                    ActualDeliveryQuantity: String(item.quantity || item.ActualDeliveryQuantity || ""),
+                    DeliveryQuantityUnit: String(item.uom || item.DeliveryQuantityUnit || "").trim()
                 };
             });
 

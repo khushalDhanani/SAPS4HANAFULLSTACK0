@@ -91,18 +91,23 @@ class DeliveryNoRefAdapter {
 
     const s4Items = items.map((it, idx) => {
       const itemNum = it.itemNo || it.DeliveryDocumentItem || String((idx + 1) * 10).padStart(6, '0');
-      const qtyNum = parseFloat(it.quantity || it.ActualDeliveryQuantity || 1);
+      const qtyNum = Number(it.quantity || it.ActualDeliveryQuantity);
       return {
         DeliveryDocumentItem: String(itemNum).padStart(6, '0'),
         Material: String(it.material || it.Material || '').trim(),
         ActualDeliveryQuantity: qtyNum.toFixed(3),
-        DeliveryQuantityUnit: String(it.uom || it.DeliveryQuantityUnit || 'KG').toUpperCase()
+        DeliveryQuantityUnit: String(it.uom || it.DeliveryQuantityUnit || '').trim().toUpperCase()
       };
     });
 
     for (const it of s4Items) {
       if (!it.Material) {
         const err = new Error('Material is required for each delivery item.');
+        err.status = 400;
+        throw err;
+      }
+      if (!(Number(it.ActualDeliveryQuantity) > 0) || !it.DeliveryQuantityUnit) {
+        const err = new Error(`A quantity above 0 and a unit are required for item ${it.Material}; no default is assumed.`);
         err.status = 400;
         throw err;
       }

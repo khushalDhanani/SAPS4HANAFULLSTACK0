@@ -66,7 +66,6 @@
                         oModel.setProperty("/SoldToPartyName", aCusts[0].OrganizationBPName1 || aCusts[0].Customer);
                     }
                 }).catch(function () {});
-                this._applyCustomerDefaults(sVal.trim());
             },
 
             onAddReturnItem: function () {
@@ -76,15 +75,15 @@
                 var aItems = (oModel.getProperty("/Items") || []).slice();
                 var iNextIndex = aItems.length + 1;
                 var sRefDoc = oModel.getProperty("/ReferenceSDDocument") || "";
-                var sReason = oModel.getProperty("/ReturnsOrderReason") || "101";
+                var sReason = oModel.getProperty("/ReturnsOrderReason") || "";
 
                 aItems.push({
                     ItemIndex: iNextIndex,
                     Material: "",
-                    OrderQuantity: "1.000",
-                    OrderQuantityUnit: "KG",
-                    ProductionPlant: "1110",
-                    StorageLocation: "FG01",
+                    OrderQuantity: "",
+                    OrderQuantityUnit: "",
+                    ProductionPlant: "",
+                    StorageLocation: "",
                     ReturnReason: sReason,
                     ReferenceSDDocument: sRefDoc,
                     ReferenceSDDocumentItem: ("0000" + (iNextIndex * 10)).slice(-6)

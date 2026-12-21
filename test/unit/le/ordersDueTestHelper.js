@@ -9,6 +9,7 @@ class MockJSONModel {
     constructor(data) {
         this.data = JSON.parse(JSON.stringify(data || {}));
     }
+    setData(data) { this.data = data; }
     setProperty(path, value) {
         const parts = path.replace(/^\//, '').split('/');
         let curr = this.data;

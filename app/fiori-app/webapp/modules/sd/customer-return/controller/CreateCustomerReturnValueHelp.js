@@ -1,17 +1,6 @@
 (function () {
     "use strict";
 
-    var CUST_MATERIAL_DEFAULTS = {
-        "10123": { Material: "4000000033", Plant: "1120" },
-        "10135": { Material: "4000000123", Plant: "1120" },
-        "10082": { Material: "4000000001", Plant: "1110" },
-        "10000": { Material: "4000000002", Plant: "1120" },
-        "10178": { Material: "4000000022", Plant: "1120" },
-        "10144": { Material: "4000000022", Plant: "1120" },
-        "10292": { Material: "4000000085", Plant: "1120" },
-        "10058": { Material: "4000000068", Plant: "1130" }
-    };
-
     function createCreateCustomerReturnValueHelp(deps) {
         deps = deps || {};
         var SelectDialog = deps.SelectDialog;
@@ -20,24 +9,6 @@
         var CustomerReturnService = deps.CustomerReturnService;
 
         return {
-            _applyCustomerDefaults: function (sCust) {
-                var oModel = this.getView().getModel("createReturnModel");
-                if (!oModel || !sCust) return;
-                var aItems = oModel.getProperty("/Items") || [];
-                if (aItems.length === 0) return;
-
-                var oDef = CUST_MATERIAL_DEFAULTS[sCust.trim()];
-                if (oDef) {
-                    aItems.forEach(function (it) {
-                        if (!it.Material || it.Material === "4000000123" || it.Material === "4000000033") {
-                            it.Material = oDef.Material;
-                            it.ProductionPlant = oDef.Plant;
-                        }
-                    });
-                    oModel.setProperty("/Items", aItems);
-                }
-            },
-
             onCustomerValueHelp: function () {
                 var that = this;
                 if (!this._oCustomerSelectDialog) {
@@ -58,7 +29,6 @@
                                     oModel.setProperty("/SoldToParty", sCust);
                                     oModel.setProperty("/SoldToPartyName", sName);
                                 }
-                                that._applyCustomerDefaults(sCust);
                             }
                         }
                     });
@@ -92,15 +62,7 @@
                     }
                     var oModel = that._oCustomerSelectDialog.getModel("customers");
                     if (oModel) {
-                        var aList = Array.isArray(aCusts) ? aCusts.slice() : [];
-                        var aPreferred = ["10135", "10123", "10082", "10000", "10025", "10058", "10098", "10144", "10178", "10221", "10292"];
-                        aList.sort(function (a, b) {
-                            var aPref = aPreferred.indexOf(a.Customer) !== -1 ? 0 : 1;
-                            var bPref = aPreferred.indexOf(b.Customer) !== -1 ? 0 : 1;
-                            if (aPref !== bPref) return aPref - bPref;
-                            return (a.Customer || "").localeCompare(b.Customer || "");
-                        });
-                        oModel.setData(aList);
+                        oModel.setData(Array.isArray(aCusts) ? aCusts : []);
                     }
                 }).catch(function () {
                     if (that._oCustomerSelectDialog.setBusy) {
@@ -132,9 +94,6 @@
                                 var oModel = that.getView().getModel("createReturnModel");
                                 if (oModel && sPath) {
                                     oModel.setProperty(sPath + "/Material", sMaterial);
-                                    if (sMaterial === "4000000123") {
-                                        oModel.setProperty(sPath + "/ProductionPlant", "1120");
-                                    }
                                 }
                             }
                         }
@@ -184,7 +143,6 @@
     }
 
     var oExports = {
-        CUST_MATERIAL_DEFAULTS: CUST_MATERIAL_DEFAULTS,
         createCreateCustomerReturnValueHelp: createCreateCustomerReturnValueHelp
     };
 

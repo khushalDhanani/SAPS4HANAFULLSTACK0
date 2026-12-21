@@ -89,13 +89,8 @@ sap.ui.define([
             var oCreateReturnModel = new JSONModel(this._createInitialData());
             this.getView().setModel(oCreateReturnModel, "createReturnModel");
 
-            // 2. Return Reasons Model with fallback data
-            var oReturnReasonsModel = new JSONModel([
-                { ReasonCode: "101", ReasonText: "Poor quality" },
-                { ReasonCode: "102", ReasonText: "Damaged in transit" },
-                { ReasonCode: "004", ReasonText: "Customer recommendation" },
-                { ReasonCode: "103", ReasonText: "Defective item" }
-            ]);
+            // 2. Return Reasons Model, filled from SAP
+            var oReturnReasonsModel = new JSONModel([]);
             this.getView().setModel(oReturnReasonsModel, "returnReasons");
 
             // 3. Document Types Model with fallback data
@@ -104,11 +99,8 @@ sap.ui.define([
             ]);
             this.getView().setModel(oDocTypesModel, "documentTypes");
 
-            // 4. Plants Model with fallback data
-            var oPlantsModel = new JSONModel([
-                { Plant: "1110", PlantName: "Ascend Plant" },
-                { Plant: "1130", PlantName: "Ascend Plant 2" }
-            ]);
+            // 4. Plants Model, filled from SAP
+            var oPlantsModel = new JSONModel([]);
             this.getView().setModel(oPlantsModel, "plants");
 
             // Router hook
@@ -140,23 +132,23 @@ sap.ui.define([
                 CustomerReturnType: "ZRET",
                 SoldToParty: "",
                 SoldToPartyName: "",
-                ReturnsOrderReason: "101",
+                ReturnsOrderReason: "",
                 ReferenceSDDocument: "",
                 ReferenceSDDocumentCategory: "M",
-                SalesOrganization: "1000",
-                DistributionChannel: "10",
-                OrganizationDivision: "52",
+                SalesOrganization: "",
+                DistributionChannel: "",
+                OrganizationDivision: "",
                 CustomerReturnDate: sToday,
                 PurchaseOrderByCustomer: "",
                 Items: [
                     {
                         ItemIndex: 1,
                         Material: "",
-                        OrderQuantity: "1.000",
-                        OrderQuantityUnit: "KG",
-                        ProductionPlant: "1120",
-                        StorageLocation: "FG01",
-                        ReturnReason: "101",
+                        OrderQuantity: "",
+                        OrderQuantityUnit: "",
+                        ProductionPlant: "",
+                        StorageLocation: "",
+                        ReturnReason: "",
                         ReferenceSDDocument: "",
                         ReferenceSDDocumentItem: "000010"
                     }
@@ -176,6 +168,7 @@ sap.ui.define([
                 }
             }).catch(function (err) {
                 console.warn("[CreateCustomerReturn] Error loading reasons:", err);
+                MessageToast.show(that.getText("msgReturnListLoadFailed"));
             });
 
             // 2. Document Types
@@ -196,6 +189,7 @@ sap.ui.define([
                 }
             }).catch(function (err) {
                 console.warn("[CreateCustomerReturn] Error loading plants:", err);
+                MessageToast.show(that.getText("msgReturnListLoadFailed"));
             });
         },
 

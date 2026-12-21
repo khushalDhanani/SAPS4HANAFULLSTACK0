@@ -43,6 +43,9 @@ describe('CreateCustomerReturn Controller — submission', () => {
             createModel.setProperty("/ReturnsOrderReason", "101");
             createModel.setProperty("/ReferenceSDDocument", "31000007");
             createModel.setProperty("/CustomerReturnDate", "2026-10-29");
+            createModel.setProperty("/SalesOrganization", "1000");
+            createModel.setProperty("/DistributionChannel", "10");
+            createModel.setProperty("/OrganizationDivision", "52");
             createModel.setProperty("/Items", [
                 {
                     Material: "4000000001",
@@ -85,6 +88,43 @@ describe('CreateCustomerReturn Controller — submission', () => {
             }, undefined);
         });
 
+        test.each([
+            ["/Items/0/OrderQuantity", ""], ["/Items/0/OrderQuantity", "0"], ["/Items/0/OrderQuantityUnit", " "],
+            ["/Items/0/ProductionPlant", ""], ["/Items/1", { Material: "" }], ["/SalesOrganization", ""]
+        ])("sends nothing instead of filling in a value when %s is %j", (path, value) => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            models["createReturnModel"].setProperty(path, value);
+            MockCustomerReturnService.createCustomerReturn.mockClear();
+
+            controller.onConfirmCreateReturn();
+
+            expect(MockMessageBox.error).toHaveBeenCalledWith("msgCreateReturnValidationFailed");
+            expect(MockCustomerReturnService.createCustomerReturn).not.toHaveBeenCalled();
+        });
+
+        test("an empty sales area is sent empty, so the server reads it from SAP", () => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            ["SalesOrganization", "DistributionChannel", "OrganizationDivision"].forEach((f) => models["createReturnModel"].setProperty("/" + f, ""));
+            MockCustomerReturnService.createCustomerReturn.mockClear();
+
+            controller.onConfirmCreateReturn();
+
+            expect(MockCustomerReturnService.createCustomerReturn.mock.calls[0][0]).toMatchObject({ SalesOrganization: "", DistributionChannel: "", OrganizationDivision: "" });
+        });
+
+        test("a blank storage location stays blank", () => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            models["createReturnModel"].setProperty("/Items/0/StorageLocation", "");
+            MockCustomerReturnService.createCustomerReturn.mockClear();
+
+            controller.onConfirmCreateReturn();
+
+            expect(MockCustomerReturnService.createCustomerReturn.mock.calls[0][0].Items[0].StorageLocation).toBe("");
+        });
+
         test("onConfirmCreateReturn shows the SAP return number on success and navigates back when closed", async () => {
             controller.onInit();
             fillValidReturn(models["createReturnModel"]);
@@ -105,7 +145,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
             const createModel = models["createReturnModel"];
             createModel.setProperty("/SoldToParty", "10082");
             createModel.setProperty("/ReturnsOrderReason", "101");
-            createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10" }]);
+            createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10", OrderQuantityUnit: "KG", ProductionPlant: "1110" }]);
             MockCustomerReturnService.createCustomerReturn.mockClear();
             MockCustomerReturnService.createCustomerReturn.mockRejectedValueOnce(new Error("SAP did not answer this request, so the result is NOT confirmed: it may have been saved. Check it in SAP before trying again."));
 
@@ -127,7 +167,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
             const createModel = models["createReturnModel"];
             createModel.setProperty("/SoldToParty", "10082");
             createModel.setProperty("/ReturnsOrderReason", "101");
-            createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10" }]);
+            createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10", OrderQuantityUnit: "KG", ProductionPlant: "1110" }]);
 
             MockCustomerReturnService.createCustomerReturn.mockRejectedValueOnce(new Error("SAP Backend 500 error"));
 
