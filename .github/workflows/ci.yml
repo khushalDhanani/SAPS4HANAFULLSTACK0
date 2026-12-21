@@ -1,5 +1,9 @@
 name: CI Pipeline
 
+# The jobs only read the repository; artifacts use their own token.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

@@ -73,7 +73,7 @@ describe('deployScope', () => {
       .flatMap((l) => l.replace(/^\s*COPY\s+/, '').split(/\s+/).filter((t) => !t.startsWith('--')).slice(0, -1));
     expect(sources.length).toBeGreaterThan(5);
     for (const src of sources) {
-      const probe = src.includes('*') ? src.replace('*', '') : (fs.statSync(path.join(root, src)).isDirectory() ? `${src}/x` : src);
+      const probe = src.includes('*') ? src.replaceAll('*', '') : (fs.statSync(path.join(root, src)).isDirectory() ? `${src}/x` : src);
       expect([src, isRuntimePath(probe)]).toEqual([src, true]);
     }
     const mounts = [...fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8').matchAll(/^\s+- \.\/([^:]+):/gm)].map((m) => m[1]);

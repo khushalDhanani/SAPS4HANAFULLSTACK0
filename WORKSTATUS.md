@@ -409,9 +409,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
-- **Previous customer or supplier values, late SAP answers:** commit the 16:55 IST change and open a PR into `development` when the owner says so.
+- **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** before the owner approves the deployment, confirm that purchasing users can read SAP table `LFM1` and run `/opt/sap/backup.sh`. The deployment of PR 57 waits in front of it.
 - **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
-- **PR #58 and #59 are merged into `development`:** next is `development` into `main`.
 - **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
@@ -538,6 +537,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-21 17:53 IST — Package updates and code scanning findings — PARTIAL (committed in `stable`, not pushed, not deployed)
+
+- **REQUEST (owner):** do all fixes in `stable`.
+- **CHANGE, packages:** compatible updates in the root and the UI5 app (`terser` 5.51.4, `fast-xml-parser` 5.12.1, `eslint` 10.17.0 and others); `ws` 8.23.4 in both approuters; `@sap/approuter` 23.5.0 in the frozen BTP router, as in the local one. This covers the open Dependabot PRs 62, 65 and 66; PRs 60 and 61 bring nothing new.
+- **CHANGE, server:** a long run of blanks in the `Authorization` header was read in quadratic time (`health.js`, `localTokenUtil.js`): 1,231 ms for 50,000 blanks before, 1 ms now. Node's own header size limit made this small in practice.
+- **CHANGE, CI and tools:** the workflow token is read-only (`permissions: contents: read`); two incomplete replacements in tests; an archived script no longer prints the SAP user name.
+- **STILL OPEN:** `npm audit` reports 49 findings in the root and 32 in the UI5 app, all in build and test tools (`@ui5/cli`, `@sap/cds-dk`, `jest`), none in production packages (0). npm offers only downgrades or no fix; forcing major versions into those tools was not done.
+- **STILL OPEN, code scanning:** missing rate limit on the two diagnostics routes (`health.js`), which require an Admin sign-in; and `runWithAlert.test.js`, a test that uses its own path.
+- **TEST DECISION:** TEST ADDED `test/unit/common/healthHelpers.test.js` (blank run in the header).
+- **VALIDATION:** full Jest in 3 shards 449/449 suites, 5,458 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; UI5 build; ESLint, UI5 lint, secret scan, `git diff --check` PASS; `npm ci --dry-run` with npm 10 accepts all three lockfiles; both approuters start with 23.5.0 and forward `/health` (fake services).
+- **NOT VERIFIED:** CI; the BTP router against real BTP services.
+- **ROLLBACK:** revert the commit and run `npm ci`; no schema or data change.
+
 ### 2026-12-21 17:44 IST — Branch flow written down and enforced — PARTIAL (committed in `stable`, not pushed; CI step not yet run on GitHub)
 
 - **OWNER DECISION:** all changes are made in the permanent branch `stable`, created from `development`; `stable` goes into `development`, and only `development` goes into `main`.
@@ -553,7 +565,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **REQUEST (owner):** keep only `main` and `development`; merge what is required; delete merged branches; no force-push; keep unmerged work.
 - **FOUND:** no feature or fix branch has unmerged commits. `development` lacked three dependency updates merged straight into `main` (PRs 63, 64, 67), so PR 70 (`development` into `main`) was blocked as out of date.
 - **CHANGE:** `main` merged into `development` without conflicts (branch `chore/sync-main-into-development`); only package files change.
-- **KEPT:** the branches of the open Dependabot PRs 60, 61, 62, 65 and 66: not merged. PRs 60 and 61 raise `@sap/approuter` from 22 to 23, a major version.
+- **KEPT:** the branches of the open Dependabot PRs 60, 61, 62, 65 and 66: not merged. (Corrected in the next entry: PRs 60 and 61 bring nothing new, PR 63 had already raised `@sap/approuter` to 23.5.0.)
 - **TEST DECISION:** EXISTING TEST SUFFICIENT — the full CI run of the pull request; no source code changes.
 - **RESULT (17:41 IST):** PR 71 merged into `development`, PR 70 into `main`, both after all CI checks passed; `main` and `development` have the same content. Deleted 19 local and 17 GitHub branches, each checked as contained in `main` or `development` first. Left: `main`, `development` and the five Dependabot branches.
 - **NEXT:** the deployment of PR 57 still waits for approval on GitHub and holds up the run of PR 70. Before approving the deployment of PR 70, confirm that purchasing users can read SAP table `LFM1` (**Not verified**).

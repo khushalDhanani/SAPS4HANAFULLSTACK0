@@ -30,7 +30,7 @@ const odataError = (status, code, message) => ({
 /** Create form driven through the page-object helpers of a roundTrip SPEC (action posted directly). */
 const specScreen = (label, SPEC, actionPath) => ({
     label, route: SPEC.route, submit: `[id$="--${SPEC.submit}"]`, actionPath, via: 'direct',
-    actionRe: new RegExp(`${actionPath.replace(/[/$]/g, '\\$&')}$`),
+    actionRe: new RegExp(`${actionPath.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`),
     okBody: { '@odata.context': '$metadata#Edm.String', value: 'DRYRUN-NEG1' },
     deriveData: (baseUrl) => SPEC.deriveData(capReader(baseUrl, 'khushal')),
     async prepare(session, values) {
