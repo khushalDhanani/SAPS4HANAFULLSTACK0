@@ -156,4 +156,9 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(controller.formatTimestampDate('')).toBe('');
         expect(controller.formatTimestampDate('2026-11-26T22:07:55.000Z')).toBe('26-11-2026');
     });
+
+    test.each([['REL LKD', 'Error'], ['TECO DLFL', 'Error'], ['TECO', 'Success'], ['REL', 'Information'], ['CRTD', 'Warning'], ['', 'None']])(
+        'status %s is shown as %s', (status, state) => {
+            expect(createController().controller.formatOrderStatusState(status)).toBe(state);
+        });
 });

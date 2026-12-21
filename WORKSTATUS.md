@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **The status filter of the maintenance order list finds all orders (`2026-12-21 16:20 IST`) — PARTIAL (not committed, not deployed):** it searched only the newest 200 of 56,909 orders, which are all "Created", so Released, Completed and Closed showed nothing. Local branch `fix/maintenance-order-status-filter`, on top of PR #56. Details in the Changes Log.
+
 - **Orders in approval stay blocked for delivery beyond 1,000 orders (`2026-12-21 15:40 IST`) — PARTIAL (not deployed):** the approval status read was capped at 1,000 rows; SAP holds 993 now. Also closed: an order number with leading zeros passed the approval check before a delivery. Local branch `fix/cached-failed-reads`. Details in the Changes Log.
 
 - **Maintenance orders use the user's maintenance and planning plants (`2026-12-21 14:25 IST`) — PARTIAL (commit `4fb61f46`, PR #54 and #55 merged, deployed to `sapserver` 2026-12-21 about 14:38 IST):** owner said yes. PR #54 also carried `4087068f`, `3649c338` and `da2443b4`; entries below that say "not deployed" for these commits are superseded. Checked READ-ONLY 15:12 IST: `/health/ready` 200 `UP`, new code in the container, no error lines in the backend log. Next: a maintenance user without a general plant confirms an order change on the server. Details in the Changes Log.
@@ -390,7 +392,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Maintenance order status filter (`2026-12-21 15:40 IST`):** it searches only the newest 200 orders matching the other filters. Next fix, on the owner's yes.
+- **PR #56, then `fix/maintenance-order-status-filter`:** the second branch is built on the first. Merge #56 into `development` before opening the PR of the second.
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
 
@@ -515,6 +517,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 16:20 IST — Maintenance order status filter searches all orders — PARTIAL (not committed, not deployed)
+
+- **PROBLEM 1:** SAP cannot filter on the status texts (`sap:filterable="false"`), so the app filtered the newest 200 orders itself. READ-ONLY SAP counts 2026-12-21: 56,909 orders, CRTD 56,715, REL 101, TECO 89, CLSD 4, LKD 1; the newest 200 are all CRTD. The filters Released, Technically completed and Closed therefore showed no order. The filterable field `MaintOrdProcessPhaseCode` is empty on every order, so it cannot replace the scan.
+- **PROBLEM 2:** the choices `LOCK` and `DLT` do not match the codes on orders. `TJ02T` (READ-ONLY): `LKD` = Locked (I0043), `DLFL` = Deletion Flag (I0076); one order holds `LKD`.
+- **CHANGE:** `MaintenanceOrderAdapter.js`: with a status, the numbers and statuses of all orders matching the other filters are read in pages of 5,000 (4 at a time); the matching page is then read in full. The matches are kept 5 minutes per user for the next pages; the first page always reads SAP again. An incomplete read is an error, not a shorter list. Choices and colours use `LKD` and `DLFL`, also in `MaintenanceOrders.controller.js`.
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderStatusFilter.test.js` (5), `maintenanceOrdersController.test.js` (6 cases); TEST UPDATED — `maintenanceOrderAdapter.test.js`. 5 of the adapter tests fail on the old code.
+- **VALIDATION:** @@V@@
+- **NOT VERIFIED:** the filter in a browser with real SAP data.
+- **RISK:** a status filter without a plant takes about 29 seconds and 12 SAP reads; the largest plants hold 24,047 and 21,163 orders, so about half of that with a plant. Later pages take about 1 second.
+- **ROLLBACK:** revert the commit; no schema or data change.
 
 ### 2026-12-21 15:40 IST — Approval status of orders due for delivery: no row cap, leading zeros — PARTIAL (not deployed)
 
