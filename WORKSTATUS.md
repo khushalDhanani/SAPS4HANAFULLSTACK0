@@ -403,7 +403,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **Set aside by the user (2026-12-15), do not ask again:** the deletion flag on duplicate order `4000056427` (unflagged when last read, 11:36 IST) and a TECO of `4000056428` as live proof. TECO with the linked notification therefore stays unproven in SAP until a real order is completed in the app.
 - **Maintenance orders (`2026-12-15 11:17 IST`):** sign in on port 5100 and check the order, inquiry and label screens; then push `bf2bbe62`.
 - **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
-- **Finding, not changed:** when the attachment of a supplier drawing to the SAP order fails, `uploadDrawing` only logs a warning and the user sees a successful upload.
+- ~~**Finding:** a failed attachment of a supplier drawing to the SAP order was shown as a successful upload.~~ Fixed in `bf2bbe62`; re-checked in code and tests 2026-12-21: the user sees a warning (`orderAttached: false`).
 - **CI red (`2026-12-15 10:48 IST`):** (1) done, 189 PM texts moved to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`.
 - **Architecture documents (`2026-12-15 10:43 IST`):** open: ADR-0002 and `ARCHITECTURE.md` do not mention `SupplierDrawing` (`db/pm/supplier-drawing.cds`), which stores drawing files in the app database; `TransactionAttempt` rows hold user names and no code deletes them, so a retention rule is the owner's decision; the owner's `AGENTS.md` amendment from ADR-0005 is pending; the read-only SQLite check on `/opt/sap` (cleanup plan step 1) is open.
 - **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** sign in on port 5100 and confirm the three controls are gone. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
@@ -504,7 +504,59 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 12:12 IST — Email when a backup or health check fails — PARTIAL (pull request into `development`, not set up on the server)
+### 2026-12-21 12:51 IST — A failed daily password check or email is tried again — PARTIAL (pull request into `development`, not deployed)
+
+- **PROBLEM:** when the SAP read or the email failed at 10:00, nothing ran again until the next day: failed alerts were marked for a retry after 60 s, but no run ever followed. Since `03e71e71` (this morning, live) each day covers only its own check, so that day's email was lost instead of being sent a day late.
+- **CHANGE:** `srv/admin/passwordExpiryNotifier.js` runs the check again after 15 minutes, at most 4 times, then waits for the next day. Alerts are not queued twice. If the mail server accepted an email but its answer was lost, one repeat is possible.
+- **TEST DECISION:** TEST ADDED — one test each in `notifiersEdgeCases.test.js` and `passwordExpiryNotifier.test.js`; both fail on the old code.
+- **VALIDATION:** `npm run test:coverage` 438/438 suites, 5,312 passed, 13 skipped, lines 98.47%. Unit-only 389/389 suites, lines 98.1% (gate >98); exits 1 for `srv/authorization` functions 88.67% (known, code not touched). ESLint, secret scan, `git diff --check` PASS.
+- **NOT CHANGED:** a run missed because the app is down or restarting at 10:00 is skipped until the next day; not running at startup is deliberate in the code.
+- **COMMITTED MEANWHILE, not by the agent:** `51e5cbfc` (12:48 IST, local only) holds the email status fix of the entry below.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (pull request into `development`, not deployed)
+
+- **PROBLEM:** in the password expiry email, users with 1 day or less left were listed as `VALID` with a green `ACTIVE` badge and were missing from the "expiring soon" count: queued events carry the milestone `1_day`, and the code looked for `days`. "Last Changed" was always empty, and the app link was read from `APP_URL`, which no document or example file names.
+- **CHANGE:** `srv/admin/passwordExpiryEmail.js` recognizes all `*_day(s)` milestones; `passwordExpiryNotifier.js` adds the last change date that the same check read from SAP, and uses `LOCK_NOTIFY_APP_URL` when `APP_URL` is not set. `.env.example` says the setting covers both emails.
+- **TEST DECISION:** TEST ADDED (`passwordExpiryEmail.test.js`) and TEST UPDATED (`passwordExpiryNotifier.test.js`); both fail on the old code. The earlier tests passed a ready-made status, so they missed it.
+- **VALIDATION:** `npm run test:coverage` 438/438 suites, 5,310 passed, 13 skipped, lines 98.47%; ESLint, secret scan, `git diff --check` PASS. Unit-only coverage run not repeated.
+- **NOT VERIFIED:** a real email.
+- **OPEN (owner):** `LOCK_NOTIFY_APP_URL` is empty in the server's `.env`, so both emails have no link to the app.
+- **COMMITTED MEANWHILE, not by the agent:** `d0bf4240` (12:46 IST, local only) holds the message fix and the dependency update of the two entries below.
+- **ROLLBACK:** revert the commit; no schema or data change.
+- **NEXT:** deploy before the next password check, 2026-12-22 10:00 IST.
+
+### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (pull request into `development`, not deployed)
+
+- **REASON:** `npm audit --omit=dev` reported 2 moderate findings (audit finding M-C). Both packages come in through `@sap-cloud-sdk/connectivity`; `srv/`, `server.js` and `tools/` do not load them directly. Exploitability in this app NOT VERIFIED.
+- **CHANGE:** `package-lock.json` only: `node-forge` 1.4.2 → 1.4.5, `semver` 7.8.5 → 7.8.6 and two development copies 6.3.1 → 6.3.2. The 14 unused exceptions in `tools/dependency-audit-allowlist.json` are removed, so a new high finding in those packages blocks CI again. Audit report updated.
+- **TEST DECISION:** TEST UPDATED — `scanDependencies.test.js` accepts an empty exceptions list.
+- **PROBLEMS ON THE WAY:** (1) `npm install` said "up to date" with the old files still on disk, so the first full run did not test the update; repaired and every installed version compared with the lockfile (1,113 packages, 0 mismatches). (2) npm 12 added two unrelated `"optional": true` flags to the lockfile; not kept.
+- **VALIDATION:** with the new versions installed: `npm run test:coverage` 438/438 suites, 5,309 passed, 13 skipped, lines 98.47%; `npm run scan:dependencies` 0 findings; `npm ci --dry-run` accepts the lockfile; ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** the Docker image build with the new lockfile (CI does it); the unit-only coverage run was not repeated, because no `srv/` code changed after it.
+- **ROLLBACK:** revert the commit.
+
+### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (pull request into `development`, not deployed)
+
+- **REASON:** open item of audit finding H-C. After an operator settled a request with `tools/reconcile-tx-attempts.js`, sending it again answered "This request is still being processed".
+- **CHANGE:** `claim()` in `srv/common/transactionAttempt.js`, shared by all create flows: `RECONCILED_FOUND` names the SAP document and says not to send it again; `RECONCILED_NOT_FOUND` says it was not saved and to reopen the form. New code `REQUEST_SETTLED`, still status 409. The request stays refused and SAP is not called, as before. Updated: `docs/runbooks/rollback-and-reconciliation.md` and the audit report.
+- **TEST DECISION:** TEST UPDATED — `test/unit/common/transactionAttempt.test.js`; it fails on the old code.
+- **VALIDATION:** `npm run test:coverage` 438/438 suites, 5,309 passed, 13 skipped, lines 98.47%. Unit-only 389/389 suites, lines 98.1% (gate >98); exits 1 for `srv/authorization` functions 88.67% in a unit-only run (known, code not touched). ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** the message in a browser. SAP was not called. The server has no `TransactionAttempt` row (read-only count, 2026-12-21), so no user is affected now.
+- **ALSO:** the supplier drawing item in Next Steps was already fixed and is closed. `IDEMPOTENCY_KEY_MODE=enforce` stays off: with no create on the server there is no evidence yet that every client sends a key.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 12:31 IST — Failure alerts active on `sapserver` — PASS (first nightly backup through the wrapper open)
+
+- **WHAT HAPPENED:** PR #49 merged into `development` (`32ccf357`) and PR #50 into `main` (`b0ca3c27`); CI passed, no deployment (no runtime file changed). At the owner's request `/opt/sap` was fast-forwarded to `b0ca3c27` without a restart, and the two crontab lines of user `cis` now run `backup.sh` and `healthcheck.sh` through `tools/docker/run-with-alert.sh`.
+- **CHANGE HERE:** this file only. TEST DECISION: TEST NOT POSSIBLE — a status note has no behavior.
+- **CHECKED:** the health check run by hand in an environment like cron's (exit 0), then started by cron itself at 12:35 IST: no alert, nothing new in `health.log`. Test alert and all-clear sent at 12:36 IST with the owner's go: both accepted by the mail server, and the owner reports that both arrived.
+- **NOT VERIFIED:** the nightly backup through the wrapper (first run 2026-12-22 02:00 IST).
+- **ALSO CHECKED:** `TRUST_PROXY_HOPS` is in the server `.env` twice with the same value (1), and the app uses 1: harmless, nothing changed.
+- **ROLLBACK:** `crontab /opt/sap/backups/crontab-before-alerts.txt` on the server.
+- **NEXT:** read `backup.log` after 02:00 IST.
+
+### 2026-12-21 12:12 IST — Email when a backup or health check fails — PASS (active on the server 2026-12-21; test alert received)
 
 - **REASON:** cron wrote failures only to log files. The owner chose the lock-alert recipients (`LOCK_NOTIFY_TO`). The server's postfix has no relay host, so cron `MAILTO` is not used.
 - **CHANGE:** new `tools/docker/run-with-alert.sh` runs a cron job and emails with `curl` and the SMTP settings in `.env` when the job exits non-zero or prints anything: at the start or change of a problem, once a day while it lasts, and when it ends. `healthcheck.sh` retries for about 40 s, so a deployment restart is not reported. `docs/deployment/docker.md` has the crontab lines.

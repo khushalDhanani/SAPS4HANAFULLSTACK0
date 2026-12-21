@@ -112,6 +112,13 @@ async function claim({ key, flow, userId, payload, db = cds.db }) {
         `The earlier send of this request is NOT confirmed${existing.documentNumber ? ` (document ${existing.documentNumber})` : ''}: it may have been saved. Check it in SAP before trying again.`,
         'SAP_WRITE_NOT_CONFIRMED');
     }
+    // An operator settled it (tools/reconcile-tx-attempts.js). Still refused: only a reopened form gets a new key.
+    if (existing.status === 'RECONCILED_FOUND') {
+      throw new AttemptConflict(`This request was already saved in SAP as document ${existing.documentNumber}. Do not send it again.`, 'REQUEST_SETTLED');
+    }
+    if (existing.status === 'RECONCILED_NOT_FOUND') {
+      throw new AttemptConflict('This request was checked and was not saved in SAP. Close this form, open it again and send the request from there.', 'REQUEST_SETTLED');
+    }
     throw new AttemptConflict('This request is still being processed. Check it in SAP before trying again.', 'REQUEST_IN_PROGRESS');
   }
 }

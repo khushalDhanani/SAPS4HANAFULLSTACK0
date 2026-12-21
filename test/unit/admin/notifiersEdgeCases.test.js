@@ -179,4 +179,37 @@ describe('passwordExpiryNotifier edge cases', () => {
     expect(adapter.readPasswordExpiryData).toHaveBeenCalled();
     pwdNotifier.stopJob();
   });
+
+  test('a failed daily run is tried again every 15 minutes, at most 4 times; a good run waits for the next day', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.PWD_POLL_INTERVAL_SEC = '60';
+    process.env.CF_INSTANCE_INDEX = '0';
+    process.env.PWD_NOTIFY_HOUR = '10';
+    process.env.PWD_NOTIFY_TZ = 'Asia/Kolkata';
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-21T04:29:00Z')); // 09:59 IST
+    const minutes = (n) => jest.advanceTimersByTimeAsync(n * 60 * 1000);
+    const read = jest.fn().mockRejectedValue(new Error('SAP is not reachable'));
+    pwdStore.commitCycle.mockResolvedValue({ insertedCount: 0 });
+    pwdStore.recordMonitorHealth.mockResolvedValue();
+
+    pwdNotifier.startJob(() => ({ readPasswordExpiryData: read }));
+    await minutes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    await minutes(14);
+    expect(read).toHaveBeenCalledTimes(1);
+    await minutes(1);
+    expect(read).toHaveBeenCalledTimes(2);
+    await minutes(10 * 60); // never more than the first try and 4 retries
+    expect(read).toHaveBeenCalledTimes(5);
+
+    read.mockReset().mockRejectedValueOnce(new Error('SAP is not reachable')).mockResolvedValue([]);
+    await minutes(24 * 60 - 10 * 60 - 10); // past 10:00 the next day: one failure, then a good run
+    expect(read).toHaveBeenCalledTimes(1);
+    await minutes(15);
+    expect(read).toHaveBeenCalledTimes(2);
+    await minutes(10 * 60);
+    expect(read).toHaveBeenCalledTimes(2);
+    pwdNotifier.stopJob();
+  });
 });

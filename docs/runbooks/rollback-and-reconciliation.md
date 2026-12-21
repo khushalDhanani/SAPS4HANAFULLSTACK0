@@ -324,7 +324,8 @@ docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --resolve <KEY
 
 | Status set | Same key sent again |
 |---|---|
-| `RECONCILED_FOUND`, `RECONCILED_NOT_FOUND` | Still refused, with "This request is still being processed" (`REQUEST_IN_PROGRESS`). The user reopens the create form or dialog, which makes a new key (`_newIdempotencyKey` in the PM and SD controllers; `CreatePurchaseOrder.controller.js:68`; `OrdersDueDeliveryCreator.js:50`). |
+| `RECONCILED_FOUND` | Refused (`REQUEST_SETTLED`): the message names the SAP document and says not to send it again. |
+| `RECONCILED_NOT_FOUND` | Refused (`REQUEST_SETTLED`): the message says it was not saved in SAP. The user reopens the create form or dialog, which makes a new key (`_newIdempotencyKey` in the PM and SD controllers; `CreatePurchaseOrder.controller.js:68`; `OrdersDueDeliveryCreator.js:50`). |
 | `CONFIRMED` | Same body: the stored document number is returned and SAP is not called. |
 | `REJECTED` | The user may send the form again; SAP is called again. Use only when SAP holds **no** document. |
 

@@ -63,7 +63,7 @@ function resolveUserStatus(u) {
   if (u.pwdStatus) return u.pwdStatus;
   if (u.milestone === 'expired') return 'expired';
   if (u.milestone === 'initial') return 'initial';
-  if (u.milestone && String(u.milestone).includes('days')) return 'expiring_soon';
+  if (/_days?$/.test(u.milestone || '')) return 'expiring_soon'; // 14_days, 7_days, 3_days, 1_day
   return 'valid';
 }
 
