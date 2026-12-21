@@ -17,7 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Notification status changes check the plant; SAP role and password dates use the local day (`2026-12-21 13:34 IST`) — PARTIAL (not committed, not deployed):** "Set In Process" and "Complete" now read the notification from SAP and refuse one outside the user's plants or notification types. Same local branch `fix/sync-failed-read-keeps-roles`. The two entries below are in local commit `3649c338`. Details in the Changes Log.
+- **Maintenance orders use the user's maintenance and planning plants (`2026-12-21 14:25 IST`) — PARTIAL (not committed, not deployed):** owner said yes. Next: commit, then a PR of `fix/sync-failed-read-keeps-roles` into `development`. Details in the Changes Log.
+
+- **Notification status changes check the plant; SAP role and password dates use the local day (`2026-12-21 13:34 IST`) — PARTIAL (local commit `da2443b4`, not deployed):** "Set In Process" and "Complete" now read the notification from SAP and refuse one outside the user's plants or notification types. Same local branch `fix/sync-failed-read-keeps-roles`. The two entries below are in local commit `3649c338`. Details in the Changes Log.
 
 - **"Today" is the local day (`2026-12-21 13:24 IST`) — PARTIAL (local commit `3649c338`, not deployed):** document dates, create screens and account validity no longer use the UTC day between 00:00 and 05:30 IST. Same local branch `fix/sync-failed-read-keeps-roles`. Details in the Changes Log.
 
@@ -386,7 +388,6 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Maintenance order plant check (`2026-12-21 13:34 IST`), owner decides:** `srv/pm/maintenance-order/service.js` compares an order with the user's `PLANT` values only, not with `MAINT_PLANT` / `WORK_PLANT`. On `sapserver` 31 of 72 active maintenance users hold no `PLANT` value in that role, and 19 of them hold none in any role: by the code they are refused every order create and change (INFERRED, no such refusal in the current backend log). The other 12 are checked against the plants of another role. Recommended: use the maintenance and planning plants, as the notification actions now do. It gives these users write access they do not have today, so it waits for the owner's yes.
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** commit, push and open a PR from `fix/sync-failed-read-keeps-roles` into `development`, then into `main`. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
 
@@ -512,7 +513,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 13:34 IST — Notification status changes check the plant; SAP role and password dates use the local day — PARTIAL (not committed, not deployed)
+### 2026-12-21 14:25 IST — Maintenance orders use the user's maintenance and planning plants — PARTIAL (not committed, not deployed)
+
+- **PROBLEM:** order create, order changes and supplier drawings compared an order with the user's `PLANT` values only. A maintenance user holding only `MAINT_PLANT` / `WORK_PLANT` was refused every order (reproduced in a test on the code of `da2443b4`). On `sapserver` 31 of 72 maintenance users have no `PLANT` value in that role; 19 of them have none in any role.
+- **CHANGE (owner's yes, 2026-12-21):** new `srv/pm/maintenance-order/orderPlantScope.js`: planning plant against `WORK_PLANT`, maintenance plant against `MAINT_PLANT`, when the user holds both; a `PLANT` value of the same role still limits further; without both, `PLANT` alone decides as before. `srv/auth/dbScopeContext.js` records which dimensions hold a value, so `*` is not mistaken for "no value". `docs/architecture/sign-in-and-roles.md` updated.
+- **FAILED ON THE WAY:** the first version changed `srv/auth/scope.js`, which `permissionsMatchCds.test.js` keeps frozen (1 test failed). That edit was undone; the baseline is unchanged.
+- **TEST DECISION:** TEST ADDED — `orderPlantScope.test.js`, one service test in `maintenanceOrderServiceHandlers.test.js` (fails on the old code).
+- **NOT VERIFIED:** an order change against real SAP (a live write).
+- **RISK:** these users get write access to orders of their own plants. A user with `PLANT` values is now also held to their maintenance and planning plants.
+- **ROLLBACK:** revert the commit; no schema or data change.
+- **VALIDATION:** full Jest in three parallel parts 441/441 suites, 5,350 passed, 13 skipped; SAP-free E2E 11/11; ESLint, secret scan, `git diff --check` PASS. Line coverage 98.52%, measured on the first version only; not measured again after the edit to `scope.js` was undone.
+
+### 2026-12-21 13:34 IST — Notification status changes check the plant; SAP role and password dates use the local day — PARTIAL (local commit `da2443b4`, not deployed)
 
 - **PROBLEM 1 (authorization):** `setInProcess` and `completeNotification` receive only a notification number, so the central scope check had no plant to compare. A maintenance user of plant 1120 could complete a notification of plant 1130 by its number, unless SAP itself refused it.
 - **PROBLEM 2:** `_sapDateToIso` stored a SAP role day as a UTC day. A role starting today was active only from 05:30 IST, and one ending today stayed active until 05:29 IST the next day unless a sync removed it first.

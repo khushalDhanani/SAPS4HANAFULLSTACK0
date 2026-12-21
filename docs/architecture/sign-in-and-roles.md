@@ -223,6 +223,7 @@ by that module is populated (`RoleScope` or `UserScope`):
 - **MM** (`PurchaseOrderService`), **SD** (`SalesInquiryService`, `SalesOrderService`, `CustomerInvoiceService`, `CustomerReturnService`), **LE** (`OutboundDeliveryService`), and **WM** (`QuarantineLabelService`): require `PLANT`.
 - **WM** (`HandlingUnitService`, `PackingInstructionService`): require `PLANT` or `WAREHOUSE`; `MibLabelService` requires `WAREHOUSE` or `PLANT` (since `scope.js` derives warehouses from plants).
 - **PM** (`MaintenanceOrderService`, `MaintenanceNotificationService`, `MaintenanceService`): require `PLANT`, `MAINT_PLANT`, or `WORK_PLANT` (`PM_NOTIF_TYPE` alone is not a location scope).
+  A maintenance order is checked with `WORK_PLANT` for its planning plant and `MAINT_PLANT` for its maintenance plant when the user holds both; a `PLANT` value of the same role limits further. Without both, `PLANT` alone decides (`srv/pm/maintenance-order/orderPlantScope.js`). Notification status changes read the notification's plants and type from SAP and check them the same way.
 - **Unscoped / governance services** (`AuthService`, `AuthorizationService`, `DashboardService`, `AIService`, `AdminService`, `SapLogsService`): no location dimension required.
 - **Count queries (`/$count`)**: `filterCapResultByScope` rejects scalar `/$count` responses with `403` for non-`Admin` callers on any entity whose declared fields include a restricted org dimension, so out-of-scope rows are never counted.
 `config/role-scope.json` is no longer read at sign-in; it now scopes only the
