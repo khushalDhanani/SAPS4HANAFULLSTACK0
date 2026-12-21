@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (branch `fix/sales-inquiry-sales-area`, PR into `development`, not deployed):** owner decision. Details in the Changes Log.
+- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 merged into `development`, not in `main`, not deployed):** owner decision. Details in the Changes Log.
 
 - **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
 
@@ -537,6 +537,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 17:33 IST — Branch cleanup, `main` merged back into `development` — IN PROGRESS
+
+- **REQUEST (owner):** keep only `main` and `development`; merge what is required; delete merged branches; no force-push; keep unmerged work.
+- **FOUND:** no feature or fix branch has unmerged commits. `development` lacked three dependency updates merged straight into `main` (PRs 63, 64, 67), so PR 70 (`development` into `main`) was blocked as out of date.
+- **CHANGE:** `main` merged into `development` without conflicts (branch `chore/sync-main-into-development`); only package files change.
+- **KEPT:** the branches of the open Dependabot PRs 60, 61, 62, 65 and 66: not merged. PRs 60 and 61 raise `@sap/approuter` from 22 to 23, a major version.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the full CI run of the pull request; no source code changes.
+- **NEXT:** CI, merge into `development`, then PR 70 into `main`. That merge starts the production deployment, which waits for the owner's approval; confirm first that purchasing users can read SAP table `LFM1`.
 
 ### 2026-12-21 17:22 IST — Sales inquiry form opens without a sales area — PARTIAL (not committed, not deployed)
 
