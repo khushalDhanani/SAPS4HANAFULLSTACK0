@@ -504,7 +504,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 12:12 IST — Email when a backup or health check fails — PARTIAL (pull request into `development`, not set up on the server)
+### 2026-12-21 12:31 IST — Failure alerts active on `sapserver` — PASS (first nightly backup through the wrapper open)
+
+- **WHAT HAPPENED:** PR #49 merged into `development` (`32ccf357`) and PR #50 into `main` (`b0ca3c27`); CI passed, no deployment (no runtime file changed). At the owner's request `/opt/sap` was fast-forwarded to `b0ca3c27` without a restart, and the two crontab lines of user `cis` now run `backup.sh` and `healthcheck.sh` through `tools/docker/run-with-alert.sh`.
+- **CHANGE HERE:** this file only. TEST DECISION: TEST NOT POSSIBLE — a status note has no behavior.
+- **CHECKED:** the health check run by hand in an environment like cron's (exit 0), then started by cron itself at 12:35 IST: no alert, nothing new in `health.log`. Test alert and all-clear sent at 12:36 IST with the owner's go: both accepted by the mail server, and the owner reports that both arrived.
+- **NOT VERIFIED:** the nightly backup through the wrapper (first run 2026-12-22 02:00 IST).
+- **ALSO CHECKED:** `TRUST_PROXY_HOPS` is in the server `.env` twice with the same value (1), and the app uses 1: harmless, nothing changed.
+- **ROLLBACK:** `crontab /opt/sap/backups/crontab-before-alerts.txt` on the server.
+- **NEXT:** read `backup.log` after 02:00 IST.
+
+### 2026-12-21 12:12 IST — Email when a backup or health check fails — PASS (active on the server 2026-12-21; test alert received)
 
 - **REASON:** cron wrote failures only to log files. The owner chose the lock-alert recipients (`LOCK_NOTIFY_TO`). The server's postfix has no relay host, so cron `MAILTO` is not used.
 - **CHANGE:** new `tools/docker/run-with-alert.sh` runs a cron job and emails with `curl` and the SMTP settings in `.env` when the job exits non-zero or prints anything: at the start or change of a problem, once a day while it lasts, and when it ends. `healthcheck.sh` retries for about 40 s, so a deployment restart is not reported. `docs/deployment/docker.md` has the crontab lines.
