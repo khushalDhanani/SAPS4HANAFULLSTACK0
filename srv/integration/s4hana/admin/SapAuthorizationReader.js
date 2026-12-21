@@ -260,7 +260,10 @@ class SapAuthorizationReader {
           pageSize: this._pageSize,
           getSorted: true,
           retryDelays: this._retryDelays
-        }).catch(() => [])
+        }).catch((err) => {
+          LOG.warn('UST04 read failed; continuing without profiles, so SAP_ALL holders are not flagged:', err.message);
+          return [];
+        })
       ]);
       usrRows.push(...(uRows || []));
       addrRows.push(...(aRows || []));
@@ -470,7 +473,7 @@ class SapAuthorizationReader {
   }
 
   /**
-   * Reads `AGR_1251` authorization objects/fields/values, optional `AGR_TCODES` menus,
+   * Reads `AGR_1251` authorization objects/fields/values and `AGR_TCODES` menus,
    * and resolves `S_SERVICE` (`USOBHASH`) + `S_RFC` entitlements per SAP single role.
    */
   async readRoleCapabilitiesViaRfc(roleNames = []) {
@@ -498,6 +501,7 @@ class SapAuthorizationReader {
       const batch = cleanRoles.slice(i, i + 20);
       const roleWhere = buildOrWhere('AGR_NAME', batch);
       const combinedWhere = roleWhere.concat(['AND'], authObjWhere);
+      // Both reads must succeed: roles derived without their transactions would look unjustified and be revoked.
       const [authRows, tcodeRows] = await Promise.all([
         readPagedTable(this._rfc, {
           table: 'AGR_1251',
@@ -514,7 +518,7 @@ class SapAuthorizationReader {
           pageSize: this._pageSize,
           getSorted: true,
           retryDelays: this._retryDelays
-        }).catch(() => [])
+        })
       ]);
 
       for (const r of authRows || []) {

@@ -1637,7 +1637,8 @@ async function syncAllSapUsersAndRoles({
         durationMs
       });
 
-      if (isFullSnapshot || rolesGranted > 0 || rolesRevoked > 0 || scopesGranted > 0 || scopesRevoked > 0 || usersRevoked > 0) {
+      // A run that changed nothing is no policy change; SapSyncRun records every run.
+      if (rolesGranted > 0 || rolesRevoked > 0 || scopesGranted > 0 || scopesRevoked > 0 || usersRevoked > 0) {
         await _safeAudit(audit, {
           channel: 'admin',
           eventType: 'policy_change',

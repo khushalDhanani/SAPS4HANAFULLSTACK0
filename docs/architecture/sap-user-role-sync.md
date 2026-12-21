@@ -68,7 +68,8 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 
 ### XSUAA Identity Reconciliation, Distributed Lease & Rollback Strategy
 - `PrincipalIdentityMap` links external XSUAA/email subjects (`(origin, externalSubject)`) to `(sapSystemId, sapClient, sapUsername)`.
-- `SapSyncState` coordinates scheduled/manual runs via `claimOwner` / `claimExpiresAt` DB leases; every run logs immutable telemetry and counts in `SapSyncRun`.
+- `SapSyncState` coordinates scheduled/manual runs via `claimOwner` / `claimExpiresAt` DB leases; every run logs immutable telemetry and counts in `SapSyncRun`. The audit log gets a `policy_change` entry for the run only when it changed roles, scopes or users, or failed.
+- A failed `AGR_1251`, `AGR_TCODES`, `AGR_AGRS` or `AGR_1252` read aborts the run and keeps the last verified roles. A failed `UST04` or `USER_ADDR` read is only logged: profiles and full names decide no role.
 - **Rollback Strategy (`APP_USER_ROLE_SOURCE`):** BTP only: setting `APP_USER_ROLE_SOURCE=mapped` (the BTP default when unset) immediately reverts runtime role evaluation to verified XSUAA role collections without rolling back DB schema migrations. `hybrid` or `database` enables DB-authoritative `UserRole` and `PrincipalIdentityMap` evaluation once SAP NW RFC SDK and identity mappings are verified.
 
 ## 3. Root-cause fixes (`v3`, 2026-12-08)

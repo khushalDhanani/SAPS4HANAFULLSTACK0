@@ -504,7 +504,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 12:51 IST — A failed daily password check or email is tried again — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 13:16 IST — A failed SAP read no longer takes roles away; audit log without empty entries — PARTIAL (not committed, not deployed)
+
+- **PROBLEM 1:** `SapAuthorizationReader` turned a failed `AGR_TCODES` read into "no transactions". Roles proven only by a transaction in the role menu were then revoked, and the run reported `ok`. The neighbouring reads (`AGR_1251`, `AGR_AGRS`, `AGR_1252`) already abort the sync.
+- **PROBLEM 2:** every full sync wrote a `policy_change` audit entry even when it changed nothing (about 240 a day on the server, 1,717 of 1,725 entries in 7 days), which hides real changes.
+- **PROBLEM 3:** a failed `UST04` read was not logged, so `SAP_ALL` holders silently lost their warning.
+- **CHANGE:** `AGR_TCODES` failure aborts the sync and keeps the last verified roles (scheduler retries with backoff); at sign-in with SAP-derived roles it is handled like an `AGR_1251` failure. `UST04` failure is logged and the sync goes on. The run's audit entry is written only when roles, scopes or users changed, or the run failed. Every run is still in `SapSyncRun`. `docs/architecture/sap-user-role-sync.md` updated.
+- **TEST DECISION:** TEST ADDED — `test/unit/auth/authorization/syncFailedReads.test.js` (real reader and database, scripted RFC); fails on the old code of each file.
+- **VALIDATION:** `npm run test:coverage` 439/439 suites, 5,314 passed, 13 skipped, lines 98.49%. Unit-only 390/390 suites, lines 98.11% (gate >98); exits 1 for `srv/authorization` functions 88.67% (known before this change). ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** a failing read against real SAP. SAP was not called.
+- **RISK:** the connection user must keep read access to `AGR_TCODES` when `SAP_ALL` is removed; it is in the role proposed to SAP Basis (`docs/audits/f24-connection-user-minimum-role-2026-12-08.md`). Without it the sync stops instead of revoking roles.
+- **ROLLBACK:** revert the commit; no schema or data change. Existing audit entries are not touched.
+
+### 2026-12-21 13:06 IST — Password email, SAP message and package fixes deployed to `sapserver` — PARTIAL (first new email open)
+
+- **WHAT HAPPENED:** PR #52 merged into `development` (`517e446b`) and PR #53 into `main` (`3da5f5b2`). Run `50751621387`: CI and `Auto-Deploy to sapserver` success, 13:05 IST.
+- **SERVER CHECK (SSH, read-only):** commit `3da5f5b2`, backend healthy, `/health/ready` UP, no error in the backend log, no open failure alert. Inside the running container: `node-forge` 1.4.5, `semver` 7.8.6, the settled-request message and the retry are present, and a sample user with one day left is rendered as `EXPIRING_SOON`. The owner reports that sign-in works after this deployment.
+- **CHANGE HERE:** this file only. TEST DECISION: TEST NOT POSSIBLE — a status note has no behavior.
+- **NOT VERIFIED:** a real password email with the new content (2026-12-22 10:00 IST); the nightly backup through the alert script (02:00 IST); the new SAP messages in a browser.
+- **NEXT:** after 10:00 IST on 2026-12-22, check both runs. Owner: fill `LOCK_NOTIFY_APP_URL` in the server's `.env` if the emails should have a link.
+
+### 2026-12-21 12:51 IST — A failed daily password check or email is tried again — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **PROBLEM:** when the SAP read or the email failed at 10:00, nothing ran again until the next day: failed alerts were marked for a retry after 60 s, but no run ever followed. Since `03e71e71` (this morning, live) each day covers only its own check, so that day's email was lost instead of being sent a day late.
 - **CHANGE:** `srv/admin/passwordExpiryNotifier.js` runs the check again after 15 minutes, at most 4 times, then waits for the next day. Alerts are not queued twice. If the mail server accepted an email but its answer was lost, one repeat is possible.
@@ -514,7 +534,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **COMMITTED MEANWHILE, not by the agent:** `51e5cbfc` (12:48 IST, local only) holds the email status fix of the entry below.
 - **ROLLBACK:** revert the commit; no schema or data change.
 
-### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **PROBLEM:** in the password expiry email, users with 1 day or less left were listed as `VALID` with a green `ACTIVE` badge and were missing from the "expiring soon" count: queued events carry the milestone `1_day`, and the code looked for `days`. "Last Changed" was always empty, and the app link was read from `APP_URL`, which no document or example file names.
 - **CHANGE:** `srv/admin/passwordExpiryEmail.js` recognizes all `*_day(s)` milestones; `passwordExpiryNotifier.js` adds the last change date that the same check read from SAP, and uses `LOCK_NOTIFY_APP_URL` when `APP_URL` is not set. `.env.example` says the setting covers both emails.
@@ -526,7 +546,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **ROLLBACK:** revert the commit; no schema or data change.
 - **NEXT:** deploy before the next password check, 2026-12-22 10:00 IST.
 
-### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **REASON:** `npm audit --omit=dev` reported 2 moderate findings (audit finding M-C). Both packages come in through `@sap-cloud-sdk/connectivity`; `srv/`, `server.js` and `tools/` do not load them directly. Exploitability in this app NOT VERIFIED.
 - **CHANGE:** `package-lock.json` only: `node-forge` 1.4.2 → 1.4.5, `semver` 7.8.5 → 7.8.6 and two development copies 6.3.1 → 6.3.2. The 14 unused exceptions in `tools/dependency-audit-allowlist.json` are removed, so a new high finding in those packages blocks CI again. Audit report updated.
@@ -536,7 +556,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** the Docker image build with the new lockfile (CI does it); the unit-only coverage run was not repeated, because no `srv/` code changed after it.
 - **ROLLBACK:** revert the commit.
 
-### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (deployed 2026-12-21 13:05 IST)
 
 - **REASON:** open item of audit finding H-C. After an operator settled a request with `tools/reconcile-tx-attempts.js`, sending it again answered "This request is still being processed".
 - **CHANGE:** `claim()` in `srv/common/transactionAttempt.js`, shared by all create flows: `RECONCILED_FOUND` names the SAP document and says not to send it again; `RECONCILED_NOT_FOUND` says it was not saved and to reopen the form. New code `REQUEST_SETTLED`, still status 409. The request stays refused and SAP is not called, as before. Updated: `docs/runbooks/rollback-and-reconciliation.md` and the audit report.
@@ -597,7 +617,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **SERVER CHECK (2026-12-21 11:41 IST):** the owner reports that sign-in and the pages work on the server. Not observed by the agent.
 - **NEXT:** confirm that a current backup exists; watch the backend log for `PostgreSQL connection lost` during the first day.
 
-### 2026-12-21 11:22 IST — Fix the SAP audit log user filter; close the remaining login findings — PARTIAL (pull request into `development`, not deployed)
+### 2026-12-21 11:22 IST — Fix the SAP audit log user filter; close the remaining login findings — PARTIAL (deployed 2026-12-21 11:39 IST; filter not tried on the screen with real SAP)
 
 - **REQUEST / SCOPE:** Owner: fix all issues first, then run CI. Covers the open findings of today's login work. No push, no CI run.
 - **CHANGE:** `srv/integration/s4hana/admin/SecurityAuditLogAdapter.js` sent `IT_USER`, which `RSAU_API_GET_LOG_DATA` does not have, so every audit log read with a user filter failed with `field 'IT_USER' not found`. It now sends only `IT_R_USER`. The transaction and event filters had no caller and used names SAP does not list (`IT_TCODE`, `IT_EVENT`); they are removed. `docs/abap/SAP_SYSLOG_DISCOVERY.md` corrected.
