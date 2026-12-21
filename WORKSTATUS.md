@@ -504,7 +504,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (not committed, not deployed)
+### 2026-12-21 12:51 IST — A failed daily password check or email is tried again — PARTIAL (pull request into `development`, not deployed)
+
+- **PROBLEM:** when the SAP read or the email failed at 10:00, nothing ran again until the next day: failed alerts were marked for a retry after 60 s, but no run ever followed. Since `03e71e71` (this morning, live) each day covers only its own check, so that day's email was lost instead of being sent a day late.
+- **CHANGE:** `srv/admin/passwordExpiryNotifier.js` runs the check again after 15 minutes, at most 4 times, then waits for the next day. Alerts are not queued twice. If the mail server accepted an email but its answer was lost, one repeat is possible.
+- **TEST DECISION:** TEST ADDED — one test each in `notifiersEdgeCases.test.js` and `passwordExpiryNotifier.test.js`; both fail on the old code.
+- **VALIDATION:** `npm run test:coverage` 438/438 suites, 5,312 passed, 13 skipped, lines 98.47%. Unit-only 389/389 suites, lines 98.1% (gate >98); exits 1 for `srv/authorization` functions 88.67% (known, code not touched). ESLint, secret scan, `git diff --check` PASS.
+- **NOT CHANGED:** a run missed because the app is down or restarting at 10:00 is skipped until the next day; not running at startup is deliberate in the code.
+- **COMMITTED MEANWHILE, not by the agent:** `51e5cbfc` (12:48 IST, local only) holds the email status fix of the entry below.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 12:48 IST — Password email shows the most urgent users correctly — PARTIAL (pull request into `development`, not deployed)
 
 - **PROBLEM:** in the password expiry email, users with 1 day or less left were listed as `VALID` with a green `ACTIVE` badge and were missing from the "expiring soon" count: queued events carry the milestone `1_day`, and the code looked for `days`. "Last Changed" was always empty, and the app link was read from `APP_URL`, which no document or example file names.
 - **CHANGE:** `srv/admin/passwordExpiryEmail.js` recognizes all `*_day(s)` milestones; `passwordExpiryNotifier.js` adds the last change date that the same check read from SAP, and uses `LOCK_NOTIFY_APP_URL` when `APP_URL` is not set. `.env.example` says the setting covers both emails.
@@ -516,7 +526,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **ROLLBACK:** revert the commit; no schema or data change.
 - **NEXT:** deploy before the next password check, 2026-12-22 10:00 IST.
 
-### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (not committed, not deployed)
+### 2026-12-21 12:45 IST — Known advisories in `node-forge` and `semver` removed — PARTIAL (pull request into `development`, not deployed)
 
 - **REASON:** `npm audit --omit=dev` reported 2 moderate findings (audit finding M-C). Both packages come in through `@sap-cloud-sdk/connectivity`; `srv/`, `server.js` and `tools/` do not load them directly. Exploitability in this app NOT VERIFIED.
 - **CHANGE:** `package-lock.json` only: `node-forge` 1.4.2 → 1.4.5, `semver` 7.8.5 → 7.8.6 and two development copies 6.3.1 → 6.3.2. The 14 unused exceptions in `tools/dependency-audit-allowlist.json` are removed, so a new high finding in those packages blocks CI again. Audit report updated.
@@ -526,7 +536,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** the Docker image build with the new lockfile (CI does it); the unit-only coverage run was not repeated, because no `srv/` code changed after it.
 - **ROLLBACK:** revert the commit.
 
-### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (not committed, not deployed)
+### 2026-12-21 12:40 IST — Correct message when a lost SAP write was settled by an operator — PARTIAL (pull request into `development`, not deployed)
 
 - **REASON:** open item of audit finding H-C. After an operator settled a request with `tools/reconcile-tx-attempts.js`, sending it again answered "This request is still being processed".
 - **CHANGE:** `claim()` in `srv/common/transactionAttempt.js`, shared by all create flows: `RECONCILED_FOUND` names the SAP document and says not to send it again; `RECONCILED_NOT_FOUND` says it was not saved and to reopen the form. New code `REQUEST_SETTLED`, still status 409. The request stays refused and SAP is not called, as before. Updated: `docs/runbooks/rollback-and-reconciliation.md` and the audit report.

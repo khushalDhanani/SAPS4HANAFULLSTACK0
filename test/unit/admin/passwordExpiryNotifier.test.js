@@ -259,6 +259,21 @@ describe('passwordExpiryNotifier pollOnce', () => {
     expect(monitor.errorMessage).toBe('RFC_COMMUNICATION_FAILURE');
   });
 
+  test('an email that fails asks for a retry, and the retry sends the same alerts', async () => {
+    process.env.PWD_NOTIFY_TO = 'admin@example.com';
+    const now = new Date();
+    mailer.sendMail.mockRejectedValueOnce(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' }));
+
+    expect(await notifier.pollOnce(() => mockAdapter, now)).toMatchObject({ retry: true, dispatchedCount: 0 });
+    const second = await notifier.pollOnce(() => mockAdapter, new Date(now.getTime() + 15 * 60 * 1000));
+
+    expect(second.retry).toBe(false);
+    expect(second.dispatchedCount).toBeGreaterThan(0);
+    const events = await cds.db.run(cds.ql.SELECT.from(store.EVENT));
+    expect(events).toHaveLength(second.dispatchedCount); // not queued twice
+    expect(events.every((e) => e.status === 'sent')).toBe(true);
+  });
+
   test('daemon startJob and stopJob lifecycle', () => {
     notifier._resetStatusForTest();
     expect(notifier.monitorStatus()).toBeNull();
