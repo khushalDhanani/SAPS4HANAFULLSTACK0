@@ -9,6 +9,8 @@ const DEFAULT_INTERVAL_SEC = 86400; // 24 hours
 const DEFAULT_EXPIRATION_DAYS = 90;
 const DEFAULT_WARNING_DAYS = 14;
 const DEFAULT_NOTIFY_HOUR = 10;
+const RETRY_MS = 15 * 60 * 1000;
+const MAX_RETRIES = 4;
 const DEFAULT_NOTIFY_TZ = 'Asia/Kolkata';
 
 const recipients = (env = process.env) =>
@@ -121,6 +123,7 @@ async function pollOnce(getAdapter, now = new Date()) {
 
     let dispatchedAt = null;
     let dispatchedCount = 0;
+    let retry = false;
 
     // Dispatch pending notifications if email alerting is enabled
     if (isEnabled()) {
@@ -132,8 +135,10 @@ async function pollOnce(getAdapter, now = new Date()) {
 
       if (claimed.length > 0) {
         try {
-          const email = buildPasswordExpiryEmail(claimed, {
-            appUrl: process.env.APP_URL,
+          // The queued event does not hold the date of the last change; this check has just read it from SAP.
+          const lastChanged = new Map(dialogUsers.map((u) => [u.username, u.pwdLastChanged]));
+          const email = buildPasswordExpiryEmail(claimed.map((e) => ({ ...e, pwdLastChanged: lastChanged.get(e.username) })), {
+            appUrl: process.env.APP_URL || process.env.LOCK_NOTIFY_APP_URL,
             policyDays: expirationDays()
           });
 
@@ -155,6 +160,7 @@ async function pollOnce(getAdapter, now = new Date()) {
           }
         } catch (mailErr) {
           LOG.error('Failed to send password expiry notification email:', mailErr.message);
+          retry = true;
           const nextRetry = new Date(Date.now() + 60 * 1000).toISOString();
           await store.releaseOrFailEvents(claimed, {
             lastError: mailErr.code || mailErr.message,
@@ -181,6 +187,7 @@ async function pollOnce(getAdapter, now = new Date()) {
       totalMonitored: users.length,
       counts,
       dispatchedCount,
+      retry,
       timestamp: nowIso
     };
 
@@ -205,6 +212,7 @@ async function pollOnce(getAdapter, now = new Date()) {
       status: 'failed',
       durationMs,
       error: err.message,
+      retry: true,
       timestamp: nowIso
     };
 
@@ -303,7 +311,8 @@ function getZonedParts(date, timeZone) {
 
     /**
      * Starts the daily 10:00 AM password expiry monitor daemon.
-     * Does NOT fire on server startup/restart.
+     * Does NOT fire on server startup/restart. A failed SAP read or email is tried again every RETRY_MS, at most
+     * MAX_RETRIES times: the next daily cycle covers only its own day, so an email that is never retried is lost.
      */
     function startJob(getAdapter) {
       if (timer) return;
@@ -326,6 +335,20 @@ function getZonedParts(date, timeZone) {
 
       const targetHour = notifyHour();
       const timeZone = notifyTimeZone();
+      const run = (retriesLeft) => {
+        timer = null;
+        pollOnce(getAdapter)
+          .catch((err) => LOG.error('Unhandled error in password expiry poll:', err.message))
+          .then((result) => {
+            if (!result?.retry || retriesLeft <= 0) return scheduleNext();
+            LOG.warn(`Password expiry check or email failed; next try in ${RETRY_MS / 60000} minutes, ${retriesLeft} left`);
+            return runLater(RETRY_MS, retriesLeft - 1);
+          });
+      };
+      const runLater = (delayMs, retriesLeft) => {
+        timer = setTimeout(() => run(retriesLeft), delayMs);
+        if (timer.unref) timer.unref();
+      };
       const scheduleNext = () => {
         const delayMs = msUntilNextRun(targetHour, new Date(), timeZone);
         LOG.info(
@@ -333,13 +356,7 @@ function getZonedParts(date, timeZone) {
           Math.round(delayMs / 1000),
           'seconds'
         );
-        timer = setTimeout(() => {
-          timer = null;
-          pollOnce(getAdapter)
-            .catch((err) => LOG.error('Unhandled error in password expiry poll:', err.message))
-            .finally(() => scheduleNext());
-        }, delayMs);
-        if (timer.unref) timer.unref();
+        runLater(delayMs, MAX_RETRIES);
       };
 
       scheduleNext();

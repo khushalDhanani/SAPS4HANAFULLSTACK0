@@ -172,6 +172,13 @@ describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real
     expect(updated).toBe(true);
     expect(await row('key-u-1')).toMatchObject({ status: 'RECONCILED_FOUND', documentNumber: '4500000010' });
 
+    // The same request sent again stays refused, and the message says what the operator found.
+    await attempts.resolveAttempt({ key: 'key-p-1', status: 'RECONCILED_NOT_FOUND', db });
+    await expect(claim('key-u-1', { flow: 'MM_PO_CREATE', userId: 'U1' })).rejects
+      .toMatchObject({ status: 409, code: 'REQUEST_SETTLED', message: expect.stringMatching(/saved in SAP as document 4500000010/) });
+    await expect(claim('key-p-1', { flow: 'SD_SO_CREATE', userId: 'U1' })).rejects
+      .toMatchObject({ status: 409, code: 'REQUEST_SETTLED', message: expect.stringMatching(/not saved in SAP/) });
+
     const secondTry = await attempts.resolveAttempt({ key: 'key-u-1', status: 'RECONCILED_NOT_FOUND', db });
     expect(secondTry).toBe(false);
     expect(await attempts.resolveAttempt({ key: 'key-c-1', status: 'REJECTED', db })).toBe(false);

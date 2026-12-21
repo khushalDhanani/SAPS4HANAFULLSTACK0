@@ -84,6 +84,9 @@ describe('passwordExpiryNotifier pure helpers', () => {
 });
 
 describe('passwordExpiryNotifier pollOnce', () => {
+  beforeAll(() => { process.env.LOCK_NOTIFY_APP_URL = 'https://app.test/index.html'; });
+  afterAll(() => { delete process.env.LOCK_NOTIFY_APP_URL; });
+
   let mockAdapter;
   let savedPwdNotify;
   let savedLockNotify;
@@ -181,6 +184,8 @@ describe('passwordExpiryNotifier pollOnce', () => {
     expect(mailArgs.subject).toContain('[SAP Security Alert] 3 User Passwords Expired & Expiring Soon');
     expect(mailArgs.html).toContain('Alice Smith');
     expect(mailArgs.html).toContain('Bob Jones');
+    expect(mailArgs.text).toMatch(/User: ALICE .*Last Changed: 2026-08-22/);
+    expect(mailArgs.text).toContain('Review in Sub-User Master: https://app.test/index.html#');
 
     // Verify monitor health was recorded in database
     const monitor = await cds.db.run(cds.ql.SELECT.one.from(store.MONITOR).where({ id: 'main' }));
@@ -252,6 +257,21 @@ describe('passwordExpiryNotifier pollOnce', () => {
     expect(monitor).toBeDefined();
     expect(monitor.lastStatus).toBe('failed');
     expect(monitor.errorMessage).toBe('RFC_COMMUNICATION_FAILURE');
+  });
+
+  test('an email that fails asks for a retry, and the retry sends the same alerts', async () => {
+    process.env.PWD_NOTIFY_TO = 'admin@example.com';
+    const now = new Date();
+    mailer.sendMail.mockRejectedValueOnce(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' }));
+
+    expect(await notifier.pollOnce(() => mockAdapter, now)).toMatchObject({ retry: true, dispatchedCount: 0 });
+    const second = await notifier.pollOnce(() => mockAdapter, new Date(now.getTime() + 15 * 60 * 1000));
+
+    expect(second.retry).toBe(false);
+    expect(second.dispatchedCount).toBeGreaterThan(0);
+    const events = await cds.db.run(cds.ql.SELECT.from(store.EVENT));
+    expect(events).toHaveLength(second.dispatchedCount); // not queued twice
+    expect(events.every((e) => e.status === 'sent')).toBe(true);
   });
 
   test('daemon startJob and stopJob lifecycle', () => {
