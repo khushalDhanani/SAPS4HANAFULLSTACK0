@@ -9,53 +9,6 @@
     ];
 
     var oPayloadBuilder = {
-        applyConfigurationDefaults: function (oModel, oConfigData) {
-            if (!oModel || !oConfigData) return;
-
-            var oUserMod = oModel.getProperty("/userModified") || {};
-
-            // 1. Inquiry Type: no default. The user picks it; no type is proven to be creatable from here (ZIN is refused by SAP).
-
-            // 2. Sales Organization: Default to 1000 only if valid in Sales Organizations
-            if (!oUserMod.SalesOrganization) {
-                var aOrgs = oConfigData.salesOrgs || [];
-                var bHas1000 = aOrgs.some(function (o) { return o.SalesOrganization === "1000"; });
-                if (bHas1000) {
-                    oModel.setProperty("/header/SalesOrganization", "1000");
-                } else if (aOrgs.length > 0) {
-                    oModel.setProperty("/header/SalesOrganization", aOrgs[0].SalesOrganization);
-                }
-            }
-
-            // 3. Distribution Channel: Default to 10 if valid for selected Sales Org
-            var sCurrentOrg = oModel.getProperty("/header/SalesOrganization");
-            if (!oUserMod.DistributionChannel && sCurrentOrg) {
-                var aChannels = oConfigData.distChannels || [];
-                var aValidChannels = aChannels.filter(function (c) { return c.SalesOrganization === sCurrentOrg; });
-                var bHas10 = aValidChannels.some(function (c) { return c.DistributionChannel === "10"; });
-                if (bHas10) {
-                    oModel.setProperty("/header/DistributionChannel", "10");
-                } else if (aValidChannels.length > 0) {
-                    oModel.setProperty("/header/DistributionChannel", aValidChannels[0].DistributionChannel);
-                }
-            }
-
-            // 4. Division: Default to 52 if valid for selected Org and Channel
-            var sCurrentChannel = oModel.getProperty("/header/DistributionChannel");
-            if (!oUserMod.OrganizationDivision && sCurrentOrg && sCurrentChannel) {
-                var aDivisions = oConfigData.divisions || [];
-                var aValidDivs = aDivisions.filter(function (d) {
-                    return d.SalesOrganization === sCurrentOrg && d.DistributionChannel === sCurrentChannel;
-                });
-                var bHas52 = aValidDivs.some(function (d) { return d.Division === "52"; });
-                if (bHas52) {
-                    oModel.setProperty("/header/OrganizationDivision", "52");
-                } else if (aValidDivs.length > 0) {
-                    oModel.setProperty("/header/OrganizationDivision", aValidDivs[0].Division);
-                }
-            }
-        },
-
         deriveCustomerDefaults: function (oModel, sCustomer, oDefaults) {
             if (!oModel) return;
             var oUserMod = oModel.getProperty("/userModified") || {};

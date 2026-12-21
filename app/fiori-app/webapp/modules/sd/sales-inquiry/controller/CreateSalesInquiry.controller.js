@@ -129,10 +129,8 @@ sap.ui.define([
 
         _loadConfigurationAndDefaults: function (bForce) {
             var that = this;
-            var oModel = this.getView().getModel("newInquiry");
 
             if (this._oConfigData && !bForce) {
-                SalesInquiryModel.applyConfigurationDefaults(oModel, this._oConfigData);
                 if (typeof this._updateOrganizationalFilters === "function") {
                     this._updateOrganizationalFilters();
                 }
@@ -146,7 +144,6 @@ sap.ui.define([
                 that._oConfigData = oConfigData;
                 var oCurrentModel = that.getView().getModel("newInquiry");
                 if (oCurrentModel) {
-                    SalesInquiryModel.applyConfigurationDefaults(oCurrentModel, oConfigData);
                     if (typeof that._updateOrganizationalFilters === "function") {
                         that._updateOrganizationalFilters();
                     }

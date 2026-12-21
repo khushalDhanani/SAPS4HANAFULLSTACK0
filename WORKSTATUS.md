@@ -17,11 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, committed, PR into `development`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
+- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (branch `fix/sales-inquiry-sales-area`, PR into `development`, not deployed):** owner decision. Details in the Changes Log.
 
-- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, committed, PR into `development`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
+- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
 
-- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, committed, PR into `development`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
+- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
+
+- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
 
 - **Values of a previous customer or supplier no longer stay in a new document (`2026-12-21 16:45 IST`) — PARTIAL (commit `6a3b92d5`, local branch `fix/previous-customer-values`, not deployed):** after changing the customer of a sales order, or the supplier of a purchase order, the first one's payment terms and Incoterms stayed and were sent to SAP when the new one had none. Details in the Changes Log.
 
@@ -406,7 +408,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Sales order form prefill:** decided and done 2026-12-21 (sales area and plant open empty). Open: the sales INQUIRY form still prefills `1000/10/52`; same change there? Recommended: yes.
+- **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
 - **Previous customer or supplier values, late SAP answers:** commit the 16:55 IST change and open a PR into `development` when the owner says so.
 - **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
 - **PR #58 and #59 are merged into `development`:** next is `development` into `main`.
@@ -535,6 +537,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 17:22 IST — Sales inquiry form opens without a sales area — PARTIAL (not committed, not deployed)
+
+- **OWNER DECISION (2026-12-21):** same change as in the sales order form.
+- **CHANGE:** the inquiry form no longer fills in `1000/10/52` (or the first sales area of the list). A customer's only sales area is filled in and removed again when the customer changes. Choosing the sales area after the customer now reads the customer again, so currency and terms fit it; before, they stayed those of the old sales area. A late answer for the earlier sales area is ignored.
+- **CHANGE, server:** `getSalesInquiryDefaults` returns only today's dates.
+- **FILES:** `CustomerValues.js` (sales area helpers, now shared by both forms), `SalesInquiryPayloadBuilder.js`, `CreateSalesInquiry.controller.js`, `CreateSalesInquiryCustomerManager.js`, `CreateSalesInquiryHeaderSync.js`, `SalesOrderPayloadBuilder.js`, `salesInquiryMasterData.js`. Superseded `applyConfigurationDefaults` of the inquiry removed.
+- **TEST DECISION:** TEST ADDED `test/unit/sales-inquiry/createSalesInquirySalesArea.test.js` (5); TEST UPDATED where the prefill was pinned, and `roundTripSalesInquiry.e2e.js`.
+- **VALIDATION:** full Jest in 3 shards 449/449 suites, 5,456 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. The 5 new tests fail on the committed code. Browser on the isolated server with stubbed customers: both forms open empty, a customer with one sales area fills it, a customer with several leaves it empty.
+- **NOT VERIFIED:** the SAP dry-run of `roundTripSalesInquiry.e2e.js`; a real inquiry (live write).
+- **ROLLBACK:** revert the commit; no schema or data change.
 
 ### 2026-12-21 17:15 IST — Currency from customer or vendor master, empty sales area and plant — PARTIAL (not committed, not deployed)
 
