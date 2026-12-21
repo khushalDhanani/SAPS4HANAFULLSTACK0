@@ -1,27 +1,33 @@
 const { getSupplierCurrency } = require('../../../srv/integration/s4hana/mm/purchase-order/supplierCurrency');
 
-const rfc = (rows) => ({ readTable: jest.fn(async () => rows) });
+const sap = (rows) => ({ get: jest.fn(async () => ({ data: { d: { results: rows } } })) });
+const row = (PurchaseOrderCurrency) => ({ PurchasingOrganization: 'AE01', PurchaseOrderCurrency });
+const filterOf = (client) => decodeURIComponent(client.get.mock.calls[0][0].split('$filter=')[1]);
 
-describe('getSupplierCurrency (LFM1, read-only)', () => {
-    it('reads the vendor in its purchasing organization', async () => {
-        const r = rfc([{ EKORG: 'AE01', WAERS: 'USD ' }]);
-        await expect(getSupplierCurrency('10300001', 'AE01', r)).resolves.toBe('USD');
-        expect(r.readTable).toHaveBeenCalledWith('LFM1', ['EKORG', 'WAERS'], ["LIFNR = '0010300001'", "AND EKORG = 'AE01'"]);
+describe('getSupplierCurrency (API_BUSINESS_PARTNER, read-only)', () => {
+    it('reads the vendor in its purchasing organization, with the signed-in user', async () => {
+        const client = sap([row('USD ')]);
+        await expect(getSupplierCurrency('0010300001', 'AE01', client)).resolves.toBe('USD');
+        expect(client.get.mock.calls[0]).toHaveLength(1); // no options, so no system credentials
+        expect(client.get.mock.calls[0][0]).toMatch(/^\/sap\/opu\/odata\/sap\/API_BUSINESS_PARTNER\/A_SupplierPurchasingOrg\?/);
+        expect(filterOf(client)).toBe("Supplier eq '10300001' and PurchasingOrganization eq 'AE01'");
     });
 
     it.each([
-        ['same currency everywhere', [{ WAERS: 'INR' }, { WAERS: 'INR' }, { WAERS: '' }], 'INR'],
-        ['different currencies', [{ WAERS: 'INR' }, { WAERS: 'USD' }], ''],
+        ['same currency everywhere', [row('INR'), row('INR'), row('')], 'INR'],
+        ['different currencies', [row('INR'), row('USD')], ''],
         ['no row', [], ''],
         ['no answer', undefined, '']
     ])('without a purchasing organization: %s', async (_name, rows, expected) => {
-        await expect(getSupplierCurrency('V1', '', rfc(rows))).resolves.toBe(expected);
+        const client = sap(rows);
+        await expect(getSupplierCurrency('V1', '', client)).resolves.toBe(expected);
+        expect(filterOf(client)).toBe("Supplier eq 'V1'");
     });
 
     it('a failed read or an invalid number gives no currency and never fails the form', async () => {
-        await expect(getSupplierCurrency('1', '', { readTable: async () => { throw new Error('not authorized'); } })).resolves.toBe('');
-        const r = rfc([]);
-        await expect(getSupplierCurrency("1' OR '1", '', r)).resolves.toBe('');
-        expect(r.readTable).not.toHaveBeenCalled();
+        await expect(getSupplierCurrency('1', '', { get: async () => { throw new Error('not authorized'); } })).resolves.toBe('');
+        const client = sap([]);
+        await expect(getSupplierCurrency("1' OR '1", '', client)).resolves.toBe('');
+        expect(client.get).not.toHaveBeenCalled();
     });
 });

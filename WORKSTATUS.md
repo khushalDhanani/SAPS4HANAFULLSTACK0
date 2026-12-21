@@ -409,7 +409,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
-- **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** before the owner approves the deployment, confirm that purchasing users can read SAP table `LFM1` and run `/opt/sap/backup.sh`. The deployment of PR 57 waits in front of it.
+- **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it.
+- **Customer returns:** `customerSalesArea.js` still reads table `KNVV`, which most sales users may not read; same change there?
 - **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
 - **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
@@ -536,6 +537,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 18:03 IST — Vendor and customer currency for users without table rights — PARTIAL (committed in `stable`, not pushed, not deployed)
+
+- **FOUND (READ-ONLY SAP, role data, no names recorded):** of 85 active users with `ME21N`, 6 may read table `LFM1` (group `FA`); of 70 with `VA01`, 22 may read `KNVV` (group `VA`); of 47 with `VA11`, 23. For everyone else the lookups of PR 68 and 69 fail with only a log line: no vendor currency, and sales forms that open empty and stay empty.
+- **SOURCE (READ-ONLY SAP):** `API_BUSINESS_PARTNER` (`A_SupplierPurchasingOrg`, `A_CustomerSalesArea`). By role data 81 of 85 and 67 of 70 of these users may call it. Compared with the tables: 1,200 of 1,200 customer sales areas identical in seven fields; 4,437 of 4,509 vendor rows, all with the same currency; 72 vendor rows are not in the service, there the last order's currency is used.
+- **CHANGE:** `supplierCurrency.js` and `salesInquiryCustomerDefaults.js` read the service with the signed-in user's SAP login instead of the tables. No system credentials. One read per customer instead of up to two. Registered in `sapServiceRegistry.js`; `LFM1` and `KNVV` removed from the three services that no longer use them.
+- **TEST DECISION:** TEST UPDATED `supplierCurrency.test.js`, `salesInquiryCustomerDefaults.test.js`, `salesInquiryCustomerDefaultsEdges.test.js`. The case "failed read must not take another sales area's terms" is gone with the second read; a failed read is covered.
+- **VALIDATION:** full Jest in 3 shards 449/449 suites, 5,457 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, `git diff --check` PASS. Both functions run read-only against SAP: about 150 to 200 ms, expected values.
+- **NOT VERIFIED:** a sign-in as a normal purchasing or sales user; role data shows the start authorization, SAP may still hide single rows. The role check used the transactions in the role menus.
+- **ROLLBACK:** revert the commit; no schema or data change.
 
 ### 2026-12-21 17:53 IST — Package updates and code scanning findings — PARTIAL (committed in `stable`, not pushed, not deployed)
 
