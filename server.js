@@ -267,13 +267,14 @@ cds.on('shutdown', async () => {
     try {
         // The module exports the store itself (it used to be destructured here, which gave undefined: SD-07).
         const sapSessionStore = require('./srv/auth/sapSessionStore');
+        const loginThrottle = require('./srv/auth/loginThrottle');
         if (sapSessionStore._sweepTimer) {
             clearInterval(sapSessionStore._sweepTimer);
             sapSessionStore._sweepTimer = null;
         }
         let timer;
         await Promise.race([
-            sapSessionStore.clearAll(),
+            Promise.all([sapSessionStore.clearAll(), loginThrottle.flushPersistence()]),
             new Promise((resolve) => { timer = setTimeout(resolve, SESSION_SHUTDOWN_MS); })
         ]);
         clearTimeout(timer);

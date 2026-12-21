@@ -7,7 +7,8 @@
  * (login/fails_to_user_lock, default 5). Without a limit here, anyone who reaches the login action could
  * guess passwords or lock any SAP user. The per-user limit therefore defaults to 3, below SAP's default.
  *
- * Counters are held in memory: they suit the single-container standalone deployment and are cleared on restart.
+ * Counters are held in memory by default. Self-hosted production attaches PostgreSQL persistence and restores active
+ * counters during startup; persistence errors are currently logged or swallowed, so durability is not fail-closed.
  *
  *   LOGIN_MAX_FAILURES_PER_USER  default 3
  *   LOGIN_MAX_FAILURES_PER_IP    default 20
@@ -19,8 +20,9 @@
  * successful logon, whereas the short window above forgets them after 15 minutes: three tries per window, repeated,
  * reach SAP's lock all the same. With the TOTAL limit on (set it below SAP's login/fails_to_user_lock), the failures
  * of a user add up over the long window however they are spread, and further attempts are refused here without
- * asking SAP. A success clears it; a restart clears it too. Off by default: choose the value with Basis, who know
- * how and when SAP resets its own counter.
+ * asking SAP. A success clears it; the short and long windows expire it. With self-hosted persistence, a restart
+ * restores active counters. Off by default: choose the value with Basis, who know how and when SAP resets its own
+ * counter.
  *
  * The per-user limit is not tied to the client address on purpose: a second address would otherwise get its own
  * three attempts, and five wrong passwords lock the user in SAP itself, which only an administrator undoes.
@@ -48,6 +50,7 @@ class LoginThrottle {
     this._persistence = persistence;
     this._failures = new Map();
     this._pending = new Map();
+    this._persistenceWrites = new Map();
   }
 
   /** Attaches a DB persistence adapter (used on self-hosted server startup). */
@@ -72,6 +75,31 @@ class LoginThrottle {
       }
     }
     return loaded;
+  }
+
+  /** Waits for queued persistence writes; used by graceful shutdown and restart tests. */
+  async flushPersistence() {
+    while (this._persistenceWrites.size) {
+      await Promise.all(Array.from(this._persistenceWrites.values()));
+    }
+  }
+
+  _queuePersistence(key, write) {
+    return this._queuePersistenceForKeys([key], write);
+  }
+
+  _queuePersistenceForKeys(keys, write) {
+    if (!this._persistence || typeof write !== 'function') return Promise.resolve();
+    const uniqueKeys = Array.from(new Set(keys));
+    const previous = Promise.all(uniqueKeys.map((key) => this._persistenceWrites.get(key) || Promise.resolve()));
+    const next = previous.then(write).catch(() => {});
+    for (const key of uniqueKeys) this._persistenceWrites.set(key, next);
+    next.then(() => {
+      for (const key of uniqueKeys) {
+        if (this._persistenceWrites.get(key) === next) this._persistenceWrites.delete(key);
+      }
+    });
+    return next;
   }
 
   _limits() {
@@ -156,6 +184,7 @@ class LoginThrottle {
   /** Counts one failed attempt against the user name and the client address. */
   recordFailure(username, ip) {
     const limits = this._limits();
+    const writes = [];
     for (const [kind, key] of this._keys(username, ip, limits.total > 0)) {
       const windowMs = this._windowOf(kind, limits);
       let entry = this._entry(key, windowMs);
@@ -167,21 +196,28 @@ class LoginThrottle {
         this._failures.set(key, entry);
       }
       if (this._persistence && typeof this._persistence.upsert === 'function') {
-        Promise.resolve(this._persistence.upsert(key, entry.count, entry.first, entry.first + windowMs)).catch(() => {});
+        const { count, first } = entry;
+        const expiresAt = first + windowMs;
+        writes.push(this._queuePersistence(key, () => this._persistence.upsert(key, count, first, expiresAt)));
       }
     }
+    return Promise.all(writes);
   }
 
   /** A successful sign-in clears the user's counter; the address counter runs out on its own. */
   recordSuccess(username) {
     const user = String(username || '').trim().toLowerCase();
+    if (!user) return Promise.resolve();
+    const keys = [`u:${user}`, `t:${user}`];
+    const writes = [];
     if (user) {
-      this._failures.delete(`u:${user}`);
-      this._failures.delete(`t:${user}`);
+      this._failures.delete(keys[0]);
+      this._failures.delete(keys[1]);
       if (this._persistence && typeof this._persistence.remove === 'function') {
-        Promise.resolve(this._persistence.remove([`u:${user}`, `t:${user}`])).catch(() => {});
+        writes.push(this._queuePersistenceForKeys(keys, () => this._persistence.remove(keys)));
       }
     }
+    return Promise.all(writes);
   }
 
   _prune(limits) {

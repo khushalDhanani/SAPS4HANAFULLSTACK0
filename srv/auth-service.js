@@ -193,16 +193,16 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       // As in login: the password of the SAP connection user is never a user's password, and is not sent to SAP.
       const sConnPass = (process.env.S4_PASSWORD || "").trim();
       if (sConnPass && localTokenUtil.timingSafeEqual(sPass.trim(), sConnPass)) {
-        loginThrottle.recordFailure(sUser, sClientIp);
+        await loginThrottle.recordFailure(sUser, sClientIp);
         return { authenticated: false, message: "Invalid password." };
       }
       const result = await authAdapter.validateCredentials(sUser, sPass, session.sapClient ? { client: session.sapClient } : {});
       if (!result || !result.authenticated) {
         const status = result && result.statusCode;
-        if (!status || status === 401 || status === 403) loginThrottle.recordFailure(sUser, sClientIp);
+        if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
         return { authenticated: false, message: (result && result.message) || "Invalid password." };
       }
-      loginThrottle.recordSuccess(sUser);
+      await loginThrottle.recordSuccess(sUser);
       if (!sapSessionStore.setPassword(sid, sPass)) return req.error(401, "Your session has ended. Please sign in again.");
       return { authenticated: true, message: "SAP password accepted." };
     } finally {
@@ -299,8 +299,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         "Set TRUST_PROXY_HOPS to the number of proxies in front of the app."
       );
     }
-    const failed = (message) => {
-      loginThrottle.recordFailure(sUser, sClientIp);
+    const failed = async (message) => {
+      await loginThrottle.recordFailure(sUser, sClientIp);
       return { authenticated: false, message };
     };
 
@@ -381,7 +381,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         });
         if (!authResult.authenticated) {
           const status = authResult.statusCode;
-          if (!status || status === 401 || status === 403) loginThrottle.recordFailure(sUser, sClientIp);
+          if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
           return { authenticated: false, message: authResult.message || "Invalid username or password." };
         }
         // SAP accepted the user; derive roles from the SAP authorization data of their SAP roles, or fall back to default
@@ -441,13 +441,13 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     if (!authResult.authenticated) {
       // Only a refused logon counts; SAP being unreachable or misconfigured is not a failed attempt.
       const status = authResult.statusCode;
-      if (!status || status === 401 || status === 403) loginThrottle.recordFailure(sUser, sClientIp);
+      if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
       return {
         authenticated: false,
         message: authResult.message || "Invalid username or password."
       };
     }
-    loginThrottle.recordSuccess(sUser);
+    await loginThrottle.recordSuccess(sUser);
 
     const sCapitalized = sUser.charAt(0).toUpperCase() + sUser.slice(1).toLowerCase();
     const sInitials = sCapitalized.substring(0, 2).toUpperCase();
