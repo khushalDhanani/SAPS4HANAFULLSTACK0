@@ -149,16 +149,6 @@ sap.ui.define([
                     if (typeof that._updateOrganizationalFilters === "function") {
                         that._updateOrganizationalFilters();
                     }
-                    if (oConfigData && oConfigData.defaults && oConfigData.defaults.Plant) {
-                        var sDefPlant = oConfigData.defaults.Plant;
-                        var aItems = oCurrentModel.getProperty("/items") || [];
-                        aItems.forEach(function (itm) {
-                            if (!itm.Plant) {
-                                itm.Plant = sDefPlant;
-                            }
-                        });
-                        oCurrentModel.setProperty("/items", aItems);
-                    }
                 }
                 return oConfigData;
             }).catch(function (err) {

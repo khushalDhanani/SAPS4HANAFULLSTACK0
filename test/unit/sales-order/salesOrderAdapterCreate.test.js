@@ -81,7 +81,7 @@ describe('Unit: Sales Order Adapter - Creation & Validation', () => {
             });
 
             const header = {
-                SalesOrderType: 'ZDOM', SalesOrganization: '1000', DistributionChannel: '10',
+                SalesOrderType: 'ZEXP', SalesOrganization: '1000', DistributionChannel: '10',
                 OrganizationDivision: '52', SoldToParty: '10135', TransactionCurrency: 'EUR'
             };
 

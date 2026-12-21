@@ -28,7 +28,8 @@ describe('srv/integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter (edge &
       { shippingPoint: '1104', shipToParty: '10135' },
       { shippingPoint: '1104', shipToParty: '10135', plant: '1110' },
       { shippingPoint: '1104', shipToParty: '10135', plant: '1110', storageLocation: 'FG01', items: [] },
-      { shippingPoint: '1104', shipToParty: '10135', plant: '1110', storageLocation: 'FG01', items: [{ quantity: 1 }] }
+      { shippingPoint: '1104', shipToParty: '10135', plant: '1110', storageLocation: 'FG01', items: [{ quantity: 1 }] },
+      ...[{ uom: 'KG' }, { quantity: '0', uom: 'KG' }, { quantity: 'x', uom: 'KG' }, { quantity: 1 }].map((it) => ({ ...basePayload, items: [{ material: 'M1', ...it }] }))
     ]) {
       await expect(adapter.createDeliveryWithoutRef(bad)).rejects.toMatchObject({ status: 400 });
     }

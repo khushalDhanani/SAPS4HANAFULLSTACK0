@@ -3,6 +3,17 @@
 const CustomerReturnWriter = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnWriter');
 
 describe('CustomerReturnWriter edge cases', () => {
+  test.each(['createCustomerReturn', 'createCustomerReturnViaRfc'])('%s refuses an item without material instead of leaving it out', async (method) => {
+    const client = { post: jest.fn() };
+    const rfc = { readTable: jest.fn(), call: jest.fn() };
+    const item = { Material: 'MAT1', OrderQuantity: 1, OrderQuantityUnit: 'EA', ProductionPlant: '1120' };
+    await expect(new CustomerReturnWriter({ client, rfc })[method]({
+      SoldToParty: '100001', ReturnsOrderReason: '001', Items: [item, { ...item, Material: ' ' }]
+    })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Material for every item') });
+    expect(client.post).not.toHaveBeenCalled();
+    expect(rfc.call).not.toHaveBeenCalled();
+  });
+
   test('createCustomerReturn maps unexpected OData error via mapS4Error', async () => {
     const http = {
       post: jest.fn().mockRejectedValue(Object.assign(new Error('SAP gateway error'), { status: 502 }))

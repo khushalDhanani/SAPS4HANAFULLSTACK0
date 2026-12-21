@@ -2,6 +2,7 @@ const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const LOG = require('../../../common/logger')('purchase-order');
 const purchaseOrderAdapter = require('../../../integration/s4hana/mm/purchase-order/PurchaseOrderAdapter');
+const { getSupplierCurrency } = require('../../../integration/s4hana/mm/purchase-order/supplierCurrency');
 const { validateCreatePurchaseOrderPayload } = require('../validation/purchaseOrder.validation');
 const { normalizePurchaseOrderData } = require('../mapping/purchaseOrder.mapper');
 const { mapToS4Payload } = require('../../../integration/s4hana/mm/purchase-order/PurchaseOrderMapper');
@@ -161,6 +162,7 @@ function registerPurchaseOrderHandlers(srv) {
         const sPurchOrg = PurchasingOrganization ? String(PurchasingOrganization).trim() : '';
         const sCompCode = CompanyCode ? String(CompanyCode).trim() : '';
         let sLookupFailed = false;
+        const pVendorCurrency = getSupplierCurrency(sSupplier, sPurchOrg); // never rejects
 
         try {
             const findPoWithDefaults = async (filterObj) => {
@@ -223,16 +225,18 @@ function registerPurchaseOrderHandlers(srv) {
                 }
             }
 
-            if (po && (po.DocumentCurrency || sValidPaymentTerms || po.IncotermsClassification)) {
+            // The currency is the vendor's; the last order only helps when the vendor master has none.
+            const sVendorCurrency = await pVendorCurrency;
+            if (sVendorCurrency || (po && (po.DocumentCurrency || sValidPaymentTerms || po.IncotermsClassification))) {
                 return {
                     Supplier: sSupplier,
-                    Currency: po.DocumentCurrency || '',
+                    Currency: sVendorCurrency || po.DocumentCurrency || '',
                     PaymentTerms: sValidPaymentTerms,
-                    IncotermsClassification: po.IncotermsClassification || '',
-                    IncotermsLocation1: po.IncotermsTransferLocation || '',
+                    IncotermsClassification: po?.IncotermsClassification || '',
+                    IncotermsLocation1: po?.IncotermsTransferLocation || '',
                     derived: true,
-                    source: 'from last PO',
-                    lastPurchaseOrder: po.PurchaseOrder || ''
+                    source: !sVendorCurrency ? 'from last PO' : (po ? 'from vendor master (currency) and last PO' : 'from vendor master'),
+                    lastPurchaseOrder: po?.PurchaseOrder || ''
                 };
             }
         } catch (error) {

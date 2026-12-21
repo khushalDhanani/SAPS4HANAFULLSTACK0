@@ -3,20 +3,23 @@ sap.ui.define([
     "./PurchaseOrderValidator",
     "./PurchaseOrderDefaults",
     "./PurchaseOrderInitialState",
-    "./PurchaseOrderOperations"
-], function (JSONModel, InjectedValidator, InjectedDefaults, InjectedInitialState, InjectedOperations) {
+    "./PurchaseOrderOperations",
+    "saps4hana/fiori/model/MaterialRow"
+], function (JSONModel, InjectedValidator, InjectedDefaults, InjectedInitialState, InjectedOperations, InjectedMaterialRow) {
     "use strict";
 
     var _validator = InjectedValidator;
     var _defaults = InjectedDefaults;
     var _initialState = InjectedInitialState;
     var _operations = InjectedOperations;
+    var _materialRow = InjectedMaterialRow;
 
     if (typeof require === "function") {
         if (!_validator) { try { _validator = require("./PurchaseOrderValidator"); } catch (e) {} }
         if (!_defaults) { try { _defaults = require("./PurchaseOrderDefaults"); } catch (e) {} }
         if (!_initialState) { try { _initialState = require("./PurchaseOrderInitialState"); } catch (e) {} }
         if (!_operations) { try { _operations = require("./PurchaseOrderOperations"); } catch (e) {} }
+        if (!_materialRow) { try { _materialRow = require("../../../../model/MaterialRow"); } catch (e) {} }
     }
 
     var DEFAULT_DOC_TYPE = {
@@ -216,12 +219,27 @@ sap.ui.define([
             return _defaults ? _defaults.applyMaterialDefaults(oModel, vItem, oMaterialData, bForce) : {};
         },
 
+        /** Sets the material of an item row; oData: values already known, fnRead: looks up what is missing (see MaterialRow). */
+        setRowMaterial: function (oModel, sPath, sMaterial, oData, fnRead) {
+            return _materialRow.setRowMaterial(oModel, sPath, {
+                material: sMaterial,
+                data: oData,
+                fields: ["PurchaseOrderItemText", "UnitOfMeasure", "MaterialGroup"],
+                read: fnRead,
+                apply: function (sRowPath, oMaterial) { PurchaseOrderModel.applyMaterialDefaults(oModel, sRowPath, oMaterial, true); }
+            });
+        },
+
         applyConfigurationDefaults: function (oModel, oConfigData) {
             return _defaults ? _defaults.applyConfigurationDefaults(oModel, oConfigData, this.DEFAULT_DOC_TYPE, _validator, this.updateStatus.bind(this)) : {};
         },
 
         deriveSupplierDefaults: function (oModel, sSupplier, oDefaults) {
             return _defaults ? _defaults.deriveSupplierDefaults(oModel, sSupplier, oDefaults, _validator, this.updateStatus.bind(this)) : {};
+        },
+
+        clearSupplierDefaults: function (oModel) {
+            if (_defaults) _defaults.clearSupplierDefaults(oModel, _validator);
         }
     };
 

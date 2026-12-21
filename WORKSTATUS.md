@@ -17,6 +17,24 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 merged into `development`, not in `main`, not deployed):** owner decision. Details in the Changes Log.
+
+- **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
+
+- **Domestic orders (`ZDOM`) are in INR only (`2026-12-21 17:02 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** owner decision. The sales order form sets INR for `ZDOM` and refuses another currency, the server too; other types take the customer's currency. Details in the Changes Log.
+
+- **Late SAP answers no longer change the wrong item row or detail page (`2026-12-21 16:55 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 merged into `development`, not in `main`, not deployed):** in the create forms a slow material lookup could put the earlier material back or fill another row; four detail pages could show another object than the one their buttons act on. Details in the Changes Log.
+
+- **Values of a previous customer or supplier no longer stay in a new document (`2026-12-21 16:45 IST`) — PARTIAL (commit `6a3b92d5`, local branch `fix/previous-customer-values`, not deployed):** after changing the customer of a sales order, or the supplier of a purchase order, the first one's payment terms and Incoterms stayed and were sent to SAP when the new one had none. Details in the Changes Log.
+
+- **Cost centers are saved in the order's own company code; no made-up values in maintenance orders and MIB labels (`2026-12-21 16:34 IST`) — PARTIAL (PR #59 merged into `development`, not in `main`):** the "Maintain cost center" step always sent company code `1000`, also for orders of company `2000`. Details in the Changes Log.
+
+- **The return and delivery forms open without sample values (`2026-12-21 16:28 IST`) — PARTIAL (commit `4894b8aa`, PR #58 merged into `development`, not in `main`):** built-in customers, materials, plants, sales area and return reason are removed. Details in the Changes Log.
+
+- **Customer return and delivery without reference send only what the user entered (`2026-12-21 16:22 IST`) — PARTIAL (commit `6eb87452`, PR #58 merged into `development`, not in `main`):** a blank quantity went to SAP as 1, a blank plant as 1110, and an item without material was left out silently. The return screen now offers all 30 plants instead of 8. Local branch `fix/maintenance-order-status-filter`. Details in the Changes Log.
+
+- **The status filter of the maintenance order list finds all orders (`2026-12-21 16:20 IST`) — PARTIAL (commit `1b09a836`, PR #58 merged into `development`, not in `main`):** it searched only the newest 200 of 56,909 orders, which are all "Created", so Released, Completed and Closed showed nothing. Local branch `fix/maintenance-order-status-filter`, on top of PR #56. Details in the Changes Log.
+
 - **Orders in approval stay blocked for delivery beyond 1,000 orders (`2026-12-21 15:40 IST`) — PARTIAL (not deployed):** the approval status read was capped at 1,000 rows; SAP holds 993 now. Also closed: an order number with leading zeros passed the approval check before a delivery. Local branch `fix/cached-failed-reads`. Details in the Changes Log.
 
 - **Maintenance orders use the user's maintenance and planning plants (`2026-12-21 14:25 IST`) — PARTIAL (commit `4fb61f46`, PR #54 and #55 merged, deployed to `sapserver` 2026-12-21 about 14:38 IST):** owner said yes. PR #54 also carried `4087068f`, `3649c338` and `da2443b4`; entries below that say "not deployed" for these commits are superseded. Checked READ-ONLY 15:12 IST: `/health/ready` 200 `UP`, new code in the container, no error lines in the backend log. Next: a maintenance user without a general plant confirms an order change on the server. Details in the Changes Log.
@@ -390,7 +408,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Maintenance order status filter (`2026-12-21 15:40 IST`):** it searches only the newest 200 orders matching the other filters. Next fix, on the owner's yes.
+- **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
+- **Previous customer or supplier values, late SAP answers:** commit the 16:55 IST change and open a PR into `development` when the owner says so.
+- **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
+- **PR #58 and #59 are merged into `development`:** next is `development` into `main`.
+- **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
 - **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
 - **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
 
@@ -515,6 +537,128 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-21 17:33 IST — Branch cleanup, `main` merged back into `development` — IN PROGRESS
+
+- **REQUEST (owner):** keep only `main` and `development`; merge what is required; delete merged branches; no force-push; keep unmerged work.
+- **FOUND:** no feature or fix branch has unmerged commits. `development` lacked three dependency updates merged straight into `main` (PRs 63, 64, 67), so PR 70 (`development` into `main`) was blocked as out of date.
+- **CHANGE:** `main` merged into `development` without conflicts (branch `chore/sync-main-into-development`); only package files change.
+- **KEPT:** the branches of the open Dependabot PRs 60, 61, 62, 65 and 66: not merged. PRs 60 and 61 raise `@sap/approuter` from 22 to 23, a major version.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the full CI run of the pull request; no source code changes.
+- **NEXT:** CI, merge into `development`, then PR 70 into `main`. That merge starts the production deployment, which waits for the owner's approval; confirm first that purchasing users can read SAP table `LFM1`.
+
+### 2026-12-21 17:22 IST — Sales inquiry form opens without a sales area — PARTIAL (not committed, not deployed)
+
+- **OWNER DECISION (2026-12-21):** same change as in the sales order form.
+- **CHANGE:** the inquiry form no longer fills in `1000/10/52` (or the first sales area of the list). A customer's only sales area is filled in and removed again when the customer changes. Choosing the sales area after the customer now reads the customer again, so currency and terms fit it; before, they stayed those of the old sales area. A late answer for the earlier sales area is ignored.
+- **CHANGE, server:** `getSalesInquiryDefaults` returns only today's dates.
+- **FILES:** `CustomerValues.js` (sales area helpers, now shared by both forms), `SalesInquiryPayloadBuilder.js`, `CreateSalesInquiry.controller.js`, `CreateSalesInquiryCustomerManager.js`, `CreateSalesInquiryHeaderSync.js`, `SalesOrderPayloadBuilder.js`, `salesInquiryMasterData.js`. Superseded `applyConfigurationDefaults` of the inquiry removed.
+- **TEST DECISION:** TEST ADDED `test/unit/sales-inquiry/createSalesInquirySalesArea.test.js` (5); TEST UPDATED where the prefill was pinned, and `roundTripSalesInquiry.e2e.js`.
+- **VALIDATION:** full Jest in 3 shards 449/449 suites, 5,456 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. The 5 new tests fail on the committed code. Browser on the isolated server with stubbed customers: both forms open empty, a customer with one sales area fills it, a customer with several leaves it empty.
+- **NOT VERIFIED:** the SAP dry-run of `roundTripSalesInquiry.e2e.js`; a real inquiry (live write).
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 17:15 IST — Currency from customer or vendor master, empty sales area and plant — PARTIAL (not committed, not deployed)
+
+- **OWNER DECISION (2026-12-21):** the currency is based on the customer or vendor; the sales order form opens without sales area and plant, per SAP standard.
+- **EVIDENCE (READ-ONLY SAP, `RFC_READ_TABLE`):** 988 of 993 sales orders have the currency of the customer's sales area (`KNVV-WAERS`, never empty in 1,200 rows); 3,117 of 3,158 purchase orders have the vendor's (`LFM1-WAERS`, 1 of 4,508 empty). 977 of 1,066 customers have exactly one sales area; 10 have sales areas in different currencies. Plant: the material's delivering plant (`MVKE-DWERK`) is empty for 969 of 1,035 order items, so it cannot be derived.
+- **ROOT CAUSE:** the app took the customer's currency from any earlier inquiry and the vendor's from the last purchase order, not from master data.
+- **CHANGE, customer defaults (order and inquiry):** currency from `KNVV-WAERS`; with several possible sales areas only when all have the same one. Terms are no longer taken from the first of several sales areas; sales areas marked for deletion do not count.
+- **CHANGE, sales order form:** sales area and plant open empty. A customer's only sales area is filled in and removed again when the customer changes. The currency is read-only once the customer's is known (SAP takes no other). A customer in another currency than INR with `ZDOM` gets a visible error; this replaces the 17:02 behaviour, which showed INR although SAP would have saved the customer's currency. If SAP saves any order in another currency than shown, the user gets the order number and that message.
+- **CHANGE, purchase order:** currency from `LFM1-WAERS`, else from the last order; still editable, and still limited by the document type (`ZDOM`: INR). New `srv/integration/s4hana/mm/purchase-order/supplierCurrency.js`; `LFM1` and `RFC_READ_TABLE` added to the service registry.
+- **AUTHORIZATION:** purchasing users need read access to table `LFM1` in SAP. Without it the form uses the last order's currency, as before.
+- **TEST DECISION:** TEST ADDED `supplierCurrency.test.js` (6) and cases in `orderTypeCurrency`, `salesInquiryCustomerDefaultsEdges`, `getSupplierDefaultsHandler`; TEST UPDATED where the old defaults or the old source were pinned, and the live sales order round trip (`roundTripSalesOrder.e2e.js`). 19 tests fail on the committed code.
+- **VALIDATION:** full Jest in 3 shards 448/448 suites, 5,454 passed, 13 skipped, lines 98.53%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. The new lookups were run against SAP (READ-ONLY): one sales area, several with one currency, several currencies, a USD vendor, all as expected. Browser on the isolated server with stubbed customers: form opens empty, only sales area filled, currency read-only, `ZDOM` with a USD customer shows the error, `ZEXP` does not.
+- **NOT VERIFIED:** a real order (live write); the SAP dry-run of `roundTripSalesOrder.e2e.js`; whether purchasing users may read `LFM1`.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 17:02 IST — Domestic orders (`ZDOM`) in INR only — PARTIAL (not committed, not deployed)
+
+- **OWNER DECISION (2026-12-21):** `ZDOM` means domestic, so only INR.
+- **EVIDENCE (READ-ONLY SAP):** `TVAKT` calls sales type `ZDOM` "Domestic Sales Order"; 550 of 552 such orders are in INR, 2 in USD, and all 552 belong to customers with INR in `KNVV`. Purchase orders of type `ZDOM`: 2,223 in INR, 9 USD, 1 EUR, 9 without currency.
+- **CHANGE, sales order:** choosing `ZDOM` sets INR for every customer; another currency is refused by the form and by the server. Another type no longer keeps the prefilled INR: it takes the customer's own currency.
+- **CHANGE, sales order after saving:** `DocumentCurrency` of `LORD_ODATA_ORDER_SRV` is read-only (`sap:creatable="false"`), SAP takes the customer's currency. If SAP saved a `ZDOM` order in another currency, the user now gets the order number with that message.
+- **CHANGE, purchase order:** the INR-only rule for `ZDOM` already existed on screen and server (`purchaseOrderRules.json`). A supplier's last purchase order in USD no longer replaces INR; this holds for every type with allowed currencies.
+- **FILES:** new `srv/common/fixedOrderCurrency.js`; `salesInquiry.validation.js`, `SalesOrderDocumentCreator.js`, `SalesOrderValidator.js`, `SalesOrderPayloadBuilder.js`, `CreateSalesOrderHeaderSync.js`, `CreateSalesOrderPartnerManager.js`, `PurchaseOrderDefaults.js`.
+- **TEST DECISION:** TEST ADDED `test/unit/sales-order/orderTypeCurrency.test.js` (12) and one in `headerValueHelpLifecycle.test.js`; TEST UPDATED: two tests used a `ZDOM` order in EUR, now `ZEXP`. 7 of the new tests fail on the old code, the others guard what must not change.
+- **VALIDATION:** full Jest in 3 shards 447/447 suites, 5,439 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. Browser on the isolated server with a stubbed USD customer: `ZDOM` INR, `ZEXP` USD, back to `ZDOM` INR, typed USD marked as error.
+- **FOUND, NOT CHANGED:** for the other order types a currency typed by the user is not sent either (read-only in SAP); SAP uses the customer's currency without a message.
+- **NOT VERIFIED:** a real `ZDOM` order (live write).
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:55 IST — Late SAP answers do not change the wrong item row or detail page — PARTIAL (not committed, not deployed)
+
+- **PROBLEM, item rows (sales order, inquiry, purchase order):** the answer of a material lookup was written to the row position without a check. After changing material `A` to `B`, a slow answer for `A` put `A` back; after deleting a row it filled the row that had moved up. The purchase order looks up on every key press, so it was the most exposed.
+- **PROBLEM, same rows:** text, unit and (purchase order) material group of the previous material stayed when the new material was not found or could not be read, and could be sent to SAP.
+- **PROBLEM, maintenance order page:** when the next order could not be read, the previous order stayed on screen while Release, Schedule, TECO and the dialogs acted on the new number. Late answers could do the same.
+- **PROBLEM, handling unit, packing instruction and inquiry pages:** a late answer for the previous object replaced the shown one. For a handling unit, pack and unpack act on the number in the URL with the item data on screen.
+- **CHANGE:** new `webapp/model/MaterialRow.js`, used by all nine places that fill a material in the three forms: an answer only reaches the row and material it was asked for; values SAP filled in for the previous material are taken out, values the user changed stay. The four pages start empty for another object and ignore answers for an earlier one. The purchase order page binds to the object itself and was not affected.
+- **TEST DECISION:** TEST ADDED: `test/unit/frontend/materialRow.test.js` (12), `test/unit/frontend/detailPageLateAnswer.test.js` (5). All 17 fail on the old code.
+- **VALIDATION:** full Jest in 3 shards 446/446 suites, 5,426 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. Browser on the isolated server with stubbed answers: a maintenance order that cannot be read shows its error and no other order; the material rule works in the three loaded form models.
+- **NOT VERIFIED:** against real slow SAP answers; whether earlier documents or changes were affected.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:45 IST — Values of a previous customer or supplier do not stay in the form — PARTIAL (commit `6a3b92d5`, not deployed)
+
+- **PROBLEM, sales order:** the values of a customer only filled blank fields. After changing the customer or the sales area, the first customer's payment terms, Incoterms, sales office, ship-to party and contact person stayed and were sent to SAP. A slow answer for the first customer could also overwrite the second.
+- **PROBLEM, sales inquiry:** the same for currency, sales office, sales group and customer name when the new customer has no earlier documents.
+- **PROBLEM, purchase order:** the same for currency, payment terms and Incoterms when the new supplier has no earlier purchase order or its history could not be read; the note "derived from last PO" stayed as well.
+- **PROBLEM, customer return:** the old customer name stayed next to the new number (display only).
+- **CHANGE:** the forms remember which values SAP filled in and take them out when the customer, sales area or supplier changes. What the user typed stays, except ship-to party and contact person, which belong to one customer. A purchase order field gets back what it held before (for example the currency of the configuration). Late answers for an earlier choice are ignored. The inquiry shows the customer name also without earlier documents.
+- **FILES:** new `modules/sd/common/CustomerValues.js`; `SalesOrderModel.js`, `CreateSalesOrderPartnerManager.js`, `SalesInquiryModel.js`, `SalesInquiryPayloadBuilder.js`, `CreateSalesInquiryCustomerManager.js`, `PurchaseOrderSupplierDefaults.js`, `PurchaseOrderDefaults.js`, `PurchaseOrderModel.js`, `CreatePurchaseOrderHeaderSync.js`, `CreateCustomerReturnItemManager.js`.
+- **TEST DECISION:** TEST ADDED (`createSalesOrderCustomerChange.test.js`, and in the inquiry, purchase order and return controller tests); one return test fixture corrected. All 9 new tests fail on the old code.
+- **VALIDATION:** full Jest in 3 shards 444/444 suites, 5,409 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. Browser on the isolated server with stubbed SAP answers: order, inquiry and purchase order forms filled for the first customer or supplier, empty again after choosing the second (checked before the last two-line change that shows the inquiry customer name).
+- **FOUND, NOT CHANGED (owner decision):** the sales order form opens with type `ZDOM`, sales area `1000/10/52`, plant `1120` and `INR`. These are built into the server (`salesOrderReader.js` `getSalesOrderDefaults`), not read from SAP or configuration. READ-ONLY SAP: 527 of 993 orders (53%) have this type and area, 307 orders are in USD, and 284 of 562 items of 2026 are in plant `1120`. Because `INR` is prefilled, the customer's own currency is not applied. They are visible and can be changed.
+- **NOT VERIFIED:** a real order, inquiry or purchase order in SAP (live write); whether earlier documents were created with wrong terms.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:34 IST — Company code from the order; no made-up values in maintenance orders and MIB labels — PARTIAL (PR #59 merged into `development`, not in `main`)
+
+- **REASON:** same defect as the 16:22 IST entry, searched in the other forms.
+- **EVIDENCE (READ-ONLY SAP):** 19 plants belong to company code `1000`, 9 to `2000`; 7 maintenance orders exist in `2000`. For all 7, `API_MAINTENANCEORDER` `CompanyCode`, `ILOA-BUKRS` and the settlement rule `COBRB-BUKRS` are `2000`. All 8 checked orders of company `1000` show `1000` in the API and `ILOA`.
+- **CHANGE, cost center:** `maintainAccountAssignment` always sent `1000` as company code (`LOC_COMP_CODE`, `COMP_CODE`). It now reads `CompanyCode` of the order from SAP first. No company code or a failed read: nothing is written and the user gets the error.
+- **CHANGE, add operation / add component:** a blank control key went to SAP as `PM01`, operation as `0010`, unit as `NOS`, item category as `L`; the dialog also guessed work center `MECH` and unit `NOS`. Screen and server now refuse the missing value; work center, operation and unit are not guessed. The unit still comes from the chosen material. Control key `PM01`, item category `L` and quantity `1` stay visible, editable suggestions in the dialog.
+- **CHANGE, MIB label:** without storage unit and transfer order both stickers printed the invented number `1000058465` as barcode. They now print no barcode.
+- **FILES:** `MaintenanceOrderAdapter.js`, `MaintenanceOrderDetail.controller.js`, `MibLabelLayout.js`, `MibStandardSticker.js` and their unit tests.
+- **TEST DECISION:** TEST ADDED and TEST UPDATED. 13 of the new or changed tests fail on the old code.
+- **VALIDATION:** full Jest in 3 shards 443/443 suites, 5,400 passed, 13 skipped, lines 98.52%; one run before that had 1 failure (test fixture without the new company code read, corrected). SAP-free E2E 11/11. ESLint, UI5 lint, secret scan, repoHygiene, `git diff --check` PASS. Browser on the isolated server with stubbed reads: Add Component opens with an empty unit, submit without unit sends nothing, submit with `KG` sends `KG`.
+- **NOT VERIFIED:** a real cost center save, operation or component in SAP (live write); whether SAP rejected or accepted the wrong company code before.
+- **FOUND, NOT CHANGED:** fallback values in sales master data (`salesInquiryMasterData.js`, `salesOrderReader.js`), purchase order defaults (`PurchaseOrderConfigDefaults.js`) and the invoice transfer status (`CustomerInvoiceAdapter.js:288`, `:400`); reachability not checked.
+
+### 2026-12-21 16:28 IST — Sample values removed from the customer return and delivery forms — PARTIAL (commit `4894b8aa`, PR #58 merged into `development`, not in `main`)
+
+- **REASON:** owner decision (2026-12-21) on the finding of 16:22 IST: pressing Create on the untouched delivery form would have posted a delivery with sample data, and the return form replaced the material and plant the user had typed.
+- **CHANGE, customer return:** the lists for 8 customers and 19 reference documents, the preferred customer order and the rule for material 4000000123 are deleted. Reason, sales area, quantity, unit, plant and storage location start empty; the built-in plants and reasons shown before SAP answered are gone, and a failed read shows a message. The three lists have `forceSelection="false"`, otherwise UI5 picks the first entry. The sales area may be left empty: the server then uses the customer's only sales area in SAP or lists them.
+- **CHANGE, delivery without reference:** shipping point, plant, storage location, ship-to party and items start empty (`_newDeliveryNoRefData`, one place instead of two).
+- **KEPT:** return type `ZRET` (the SAP list of return types returned 0 rows, READ-ONLY 2026-12-21), delivery type `LO2`, today's date, example texts in empty fields.
+- **TEST DECISION:** TEST ADDED/UPDATED in `createCustomerReturnController`, `createCustomerReturnValueHelp`, `createCustomerReturnSubmit`, `ordersDueDeliveryNoRef`; the round-trip browser tests of both forms and `verifySubmitFailures` now fill in every field.
+- **VALIDATION:** full Jest in three parallel parts 442/442 suites, 5,384 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, `git diff --check` PASS. Browser check on a private server that cannot reach SAP, plants and reasons stubbed: both forms empty, lists stay blank, submitting the empty form is refused in both.
+- **NOT VERIFIED:** the changed round-trip browser tests (`npm run test:e2e:sap`, dry-run) were not run, they need a server with SAP; a real return or delivery.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:22 IST — Forms no longer fill in missing values before a SAP write; all plants offered for returns — PARTIAL (commit `6eb87452`, PR #58 merged into `development`, not in `main`)
+
+- **PROBLEM 1:** the customer return screen replaced a blank or 0 quantity with 1, unit with KG, plant with 1110, storage location with FG01 and sales area with 1000/10/52 before sending. The server checks these fields, but never saw them empty. Only the first item was checked.
+- **PROBLEM 2:** both return routes of the server (`createCustomerReturn`, `createCustomerReturnViaRfc`) left out items without a material and created the return without them.
+- **PROBLEM 3:** delivery without reference: a blank quantity became 1 and a blank unit KG, in the screen and on the server; one complete item was enough to submit.
+- **PROBLEM 4:** the plant list of the return screen read 50 rows of `I_AllwdPlantsPerSlsOrgVH`, which has one row per plant and sales area. READ-ONLY SAP 2026-12-21: 217 rows, 30 plants, only 8 plants in the first 50 rows.
+- **CHANGE:** `CreateCustomerReturnSubmitter.js`, `OrdersDueDeliveryNoRef.js`, `OutboundDeliveryService.js`, `CustomerReturnWriter.js`, `DeliveryNoRefAdapter.js`, `CustomerReturnValueHelp.js`, both i18n bundles: a missing value is an error message, a blank storage location of a return stays blank, no row limit on the plants.
+- **TEST DECISION:** TEST ADDED in `createCustomerReturnSubmit`, `customerReturnWriterEdgeCases`, `customerReturnValueHelpEdges`, `ordersDueDeliveryNoRef`, `deliveryNoRefAdapterEdgeCases`; TEST UPDATED — fixtures with a missing unit or plant (`createCustomerReturnSubmit`, `localToday`).
+- **VALIDATION:** full Jest in three parallel parts 442/442 suites, 5,380 passed, 13 skipped, lines 98.52%; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, `git diff --check` PASS. 15 of the tests fail on the old code. READ-ONLY SAP: the plant read without row limit returns all 217 rows (30 plants).
+- **NOT VERIFIED:** a real customer return or delivery in SAP (live write, needs the user's go); the screens with real SAP data.
+- **FOUND, NOT CHANGED:** both forms open with sample values. Delivery without reference: ship-to party 10135, material 4000000186, plant 1110. Customer return: built-in lists put a fixed material and plant into the items for 8 customers and 19 reference documents, and replace what the user typed when such a document is chosen. The owner decides.
+- **ROLLBACK:** revert the commit; no schema or data change.
+
+### 2026-12-21 16:20 IST — Maintenance order status filter searches all orders — PARTIAL (commit `1b09a836`, PR #58 merged into `development`, not in `main`)
+
+- **PROBLEM 1:** SAP cannot filter on the status texts (`sap:filterable="false"`), so the app filtered the newest 200 orders itself. READ-ONLY SAP counts 2026-12-21: 56,909 orders, CRTD 56,715, REL 101, TECO 89, CLSD 4, LKD 1; the newest 200 are all CRTD. The filters Released, Technically completed and Closed therefore showed no order. The filterable field `MaintOrdProcessPhaseCode` is empty on every order, so it cannot replace the scan.
+- **PROBLEM 2:** the choices `LOCK` and `DLT` do not match the codes on orders. `TJ02T` (READ-ONLY): `LKD` = Locked (I0043), `DLFL` = Deletion Flag (I0076); one order holds `LKD`.
+- **CHANGE:** `MaintenanceOrderAdapter.js`: with a status, the numbers and statuses of all orders matching the other filters are read in pages of 5,000 (4 at a time); the matching page is then read in full. The matches are kept 5 minutes per user for the next pages; the first page always reads SAP again. An incomplete read is an error, not a shorter list. Choices and colours use `LKD` and `DLFL`, also in `MaintenanceOrders.controller.js`.
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderStatusFilter.test.js` (5), `maintenanceOrdersController.test.js` (6 cases); TEST UPDATED — `maintenanceOrderAdapter.test.js`. 5 of the adapter tests fail on the old code.
+- **VALIDATION:** full Jest in three parallel parts 442/442 suites, 5,360 passed, 13 skipped, lines 98.52%, run before the last screen edit; after it the PM, common, i18n and tools tests 89/89 suites, 959 passed, SAP-free E2E 11/11, ESLint, UI5 lint, secret scan, `git diff --check` PASS. READ-ONLY SAP with the new code: REL 101, TECO 89, LKD 1, every row holds the status, two pages without gaps.
+- **NOT VERIFIED:** the filter in a browser with real SAP data.
+- **RISK:** a status filter without a plant takes about 29 seconds and 12 SAP reads; the largest plants hold 24,047 and 21,163 orders, so about half of that with a plant. Later pages take about 1 second.
+- **ROLLBACK:** revert the commit; no schema or data change.
 
 ### 2026-12-21 15:40 IST — Approval status of orders due for delivery: no row cap, leading zeros — PARTIAL (not deployed)
 

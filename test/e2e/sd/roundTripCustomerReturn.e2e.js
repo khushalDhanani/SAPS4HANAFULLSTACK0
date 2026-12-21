@@ -42,6 +42,10 @@ function respond(body) {
 /** READ-ONLY: newest reference documents the screen offers, with a material from that order's items. */
 async function deriveData(get) {
     const docs = await get("customer-return/getReferenceDocuments(search='',top=20)");
+    // The form starts empty: a reason and plant SAP offers, and plain values for the stubbed write.
+    const reason = (await get('customer-return/getReturnReasons()'))[0];
+    const plant = (await get('customer-return/getPlants()'))[0];
+    if (!reason || !plant) throw new Error('getReturnReasons or getPlants returned nothing');
     for (const d of docs) {
         if (!d.SoldToParty) continue;
         const items = await get(`sales-order/SalesOrderItems?$filter=${encodeURIComponent(`SalesDocument eq '${d.ReferenceSDDocument}'`)}&$top=1`);
@@ -50,7 +54,8 @@ async function deriveData(get) {
                 ReferenceSDDocument: d.ReferenceSDDocument, ReferenceSDDocumentCategory: d.SDDocumentCategory,
                 SoldToParty: d.SoldToParty, SalesOrganization: d.SalesOrganization,
                 DistributionChannel: d.DistributionChannel, OrganizationDivision: d.Division, Material: items[0].Material,
-                ReferenceSDDocumentItem: items[0].SalesDocumentItem
+                ReferenceSDDocumentItem: items[0].SalesDocumentItem, ReturnsOrderReason: reason.ReasonCode,
+                ProductionPlant: plant.Plant, OrderQuantity: 1, OrderQuantityUnit: 'KG', StorageLocation: 'FG01'
             };
         }
     }
@@ -83,19 +88,18 @@ async function pickReferenceDocument(session, doc) {
 }
 
 /** Returns the UI defects met while filling (the flow continues by typing, as a user would). */
-async function fill(session, v, live) {
+async function fill(session, v) {
     const defects = [];
     const vhError = await pickReferenceDocument(session, v.ReferenceSDDocument);
     if (vhError) {
         defects.push(vhError);
         await rt.typeInto(session, 'inputRefSDDoc', v.ReferenceSDDocument);
     }
-    // The customer's change handler may propose a material (_applyCustomerDefaults), so the material is set after it
     await rt.typeInto(session, 'inputSoldToCustomer', v.SoldToParty);
     await rt.typeInto(session, 'inputSalesOrg', v.SalesOrganization);
     await rt.typeInto(session, 'inputDistChannel', v.DistributionChannel);
     await rt.typeInto(session, 'inputDivision', v.OrganizationDivision);
-    if (live) await rt.selectKey(session, 'selReturnReason', v.ReturnsOrderReason);
+    await rt.selectKey(session, 'selReturnReason', v.ReturnsOrderReason);
     const cells = await session.page.evaluate(() => {
         const Element = window.sap.ui.require('sap/ui/core/Element');
         const table = Element.registry.filter((c) => c.getId().endsWith('--tblCreateReturnItems'))[0];
@@ -119,12 +123,10 @@ async function fill(session, v, live) {
         }
     };
     await set('Material', v.Material);
-    if (live) {
-        await set('OrderQuantity', v.OrderQuantity);
-        await set('OrderQuantityUnit', v.OrderQuantityUnit);
-        await set('ProductionPlant', v.ProductionPlant);
-        await set('StorageLocation', v.StorageLocation);
-    }
+    await set('OrderQuantity', v.OrderQuantity);
+    await set('OrderQuantityUnit', v.OrderQuantityUnit);
+    await set('ProductionPlant', v.ProductionPlant);
+    await set('StorageLocation', v.StorageLocation);
     return { defects, viaValueHelp: !vhError };
 }
 
@@ -157,7 +159,7 @@ async function roundTripCustomerReturn(options = {}) {
     try {
         const calls = await rt.interceptAction(session.page, { flow: FLOW, service: SERVICE, action: ACTION, live, respond });
         await rt.openHash(session, 'sd/returns/create');
-        const filled = await fill(session, v, live);
+        const filled = await fill(session, v);
         out.errors.push(...filled.defects);
         out.details.form = await rt.modelData(session.page, 'createReturnModel');
         await session.page.locator('[id$="--btnFooterCreateInSAP"]').click(); // exactly one submit, never retried

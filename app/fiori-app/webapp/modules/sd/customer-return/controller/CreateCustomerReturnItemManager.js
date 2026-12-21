@@ -56,17 +56,16 @@
                 var oModel = this.getView().getModel("createReturnModel");
                 if (!oModel) return;
 
-                if (!sVal.trim()) {
-                    oModel.setProperty("/SoldToPartyName", "");
-                    return;
-                }
+                // Never show the previous customer's name next to a new number.
+                oModel.setProperty("/SoldToPartyName", "");
+                if (!sVal.trim()) return;
 
                 CustomerReturnService.getCustomers(sVal.trim(), 1).then(function (aCusts) {
-                    if (Array.isArray(aCusts) && aCusts.length > 0 && aCusts[0].Customer === sVal.trim()) {
+                    if (Array.isArray(aCusts) && aCusts.length > 0 && aCusts[0].Customer === sVal.trim() &&
+                        String(oModel.getProperty("/SoldToParty") || "").trim() === sVal.trim()) {
                         oModel.setProperty("/SoldToPartyName", aCusts[0].OrganizationBPName1 || aCusts[0].Customer);
                     }
                 }).catch(function () {});
-                this._applyCustomerDefaults(sVal.trim());
             },
 
             onAddReturnItem: function () {
@@ -76,15 +75,15 @@
                 var aItems = (oModel.getProperty("/Items") || []).slice();
                 var iNextIndex = aItems.length + 1;
                 var sRefDoc = oModel.getProperty("/ReferenceSDDocument") || "";
-                var sReason = oModel.getProperty("/ReturnsOrderReason") || "101";
+                var sReason = oModel.getProperty("/ReturnsOrderReason") || "";
 
                 aItems.push({
                     ItemIndex: iNextIndex,
                     Material: "",
-                    OrderQuantity: "1.000",
-                    OrderQuantityUnit: "KG",
-                    ProductionPlant: "1110",
-                    StorageLocation: "FG01",
+                    OrderQuantity: "",
+                    OrderQuantityUnit: "",
+                    ProductionPlant: "",
+                    StorageLocation: "",
                     ReturnReason: sReason,
                     ReferenceSDDocument: sRefDoc,
                     ReferenceSDDocumentItem: ("0000" + (iNextIndex * 10)).slice(-6)

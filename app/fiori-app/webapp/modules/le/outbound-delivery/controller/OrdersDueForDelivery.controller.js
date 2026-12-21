@@ -104,21 +104,7 @@ sap.ui.define([
             });
             this.getView().setModel(oDialogModel, "deliveryDialog");
 
-            var oNoRefDialogModel = new JSONModel({
-                shippingPoint: "1104",
-                deliveryType: "LO2",
-                plant: "1110",
-                storageLocation: "FG01",
-                salesOrg: "",
-                distChannel: "",
-                division: "",
-                shipToParty: "10135",
-                plannedGoodsIssueDate: this._getTodayDateString(),
-                busy: false,
-                items: [
-                    { itemNo: "000010", material: "4000000186", quantity: 1, uom: "KG" }
-                ]
-            });
+            var oNoRefDialogModel = new JSONModel(this._newDeliveryNoRefData());
             this.getView().setModel(oNoRefDialogModel, "deliveryNoRefDialog");
 
             // Follow-up on an existing delivery: billing. Types come from SAP per delivery.

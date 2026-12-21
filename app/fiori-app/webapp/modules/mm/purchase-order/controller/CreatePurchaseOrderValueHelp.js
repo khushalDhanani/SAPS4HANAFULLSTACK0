@@ -26,23 +26,11 @@ sap.ui.define([], function () {
                     var sRowPath = oRowContext.getPath();
                     switch (sField) {
                         case "Material":
-                            var sPlant = oModel.getProperty(sRowPath + "/Plant") || "";
                             var oMatData = oData || {
                                 Material: sKey,
                                 MaterialName: (oSelectedItem && oSelectedItem.getDescription && oSelectedItem.getDescription()) || ""
                             };
-                            PurchaseOrderModel.applyMaterialDefaults(oModel, sRowPath, oMatData, true);
-                            var that = this;
-                            if (!oData || !oData.MaterialBaseUnit || !oData.MaterialGroup) {
-                                var oPoModel = this.getModel();
-                                PurchaseOrderService.getMaterialDetails(oPoModel, sKey, sPlant).then(function (oMat) {
-                                    if (oMat) {
-                                        PurchaseOrderModel.applyMaterialDefaults(oModel, sRowPath, oMat, true);
-                                        that.onItemFieldChange();
-                                    }
-                                });
-                            }
-                            this.onItemFieldChange();
+                            this._setItemMaterial(sRowPath, sKey, oMatData);
                             break;
                         case "UnitOfMeasure":
                         case "Plant":

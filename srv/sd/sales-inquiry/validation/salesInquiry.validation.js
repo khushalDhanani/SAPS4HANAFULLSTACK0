@@ -3,6 +3,8 @@
  * Validates incoming Sales Inquiry & Order creation payloads against SAP S/4HANA SD rules.
  */
 
+const { fixedOrderCurrency } = require('../../../common/fixedOrderCurrency');
+
 const CURRENCY_REGEX = /^[A-Z]{3}$/;
 
 /**
@@ -72,6 +74,11 @@ function validateCreateSalesDocumentPayload(payload) {
         errors.push({ field: 'TransactionCurrency', message: 'Transaction Currency is required' });
     } else if (!CURRENCY_REGEX.test(String(header.TransactionCurrency).trim().toUpperCase())) {
         errors.push({ field: 'TransactionCurrency', message: 'Currency must be a valid 3-character ISO currency code (e.g. INR, USD)' });
+    } else {
+        const fixed = isOrder ? fixedOrderCurrency(header.SalesOrderType) : '';
+        if (fixed && String(header.TransactionCurrency).trim().toUpperCase() !== fixed) {
+            errors.push({ field: 'TransactionCurrency', message: `Order type ${String(header.SalesOrderType).trim().toUpperCase()} allows only ${fixed}` });
+        }
     }
 
     // Purchase order reference validation

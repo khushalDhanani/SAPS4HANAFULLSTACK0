@@ -91,7 +91,7 @@
                             <Label id="lblReturnReason" text="{i18n>lblReturnReason}" required="true" />
                             <Select
                                 id="selReturnReason"
-                                selectedKey="{createReturnModel>/ReturnsOrderReason}"
+                                selectedKey="{createReturnModel>/ReturnsOrderReason}" forceSelection="false"
                                 items="{path: 'returnReasons>/', templateShareable: false}"
                                 change=".onHeaderReasonChange"
                                 width="100%">
@@ -227,17 +227,17 @@
                                         placeholder="e.g. 4000000181"
                                         showValueHelp="true"
                                         valueHelpRequest=".onMaterialValueHelp" />
-                                    <Input value="{createReturnModel>OrderQuantity}" type="Number" placeholder="1.0" />
-                                    <Input value="{createReturnModel>OrderQuantityUnit}" placeholder="KG" />
+                                    <Input value="{createReturnModel>OrderQuantity}" type="Number" />
+                                    <Input value="{createReturnModel>OrderQuantityUnit}" />
                                     <Select
-                                        selectedKey="{createReturnModel>ProductionPlant}"
+                                        selectedKey="{createReturnModel>ProductionPlant}" forceSelection="false"
                                         items="{path: 'plants>/', templateShareable: false}"
                                         width="100%">
                                         <core:Item key="{plants>Plant}" text="{plants>Plant} - {plants>PlantName}" />
                                     </Select>
-                                    <Input value="{createReturnModel>StorageLocation}" placeholder="FG01" />
+                                    <Input value="{createReturnModel>StorageLocation}" />
                                     <Select
-                                        selectedKey="{createReturnModel>ReturnReason}"
+                                        selectedKey="{createReturnModel>ReturnReason}" forceSelection="false"
                                         items="{path: 'returnReasons>/', templateShareable: false}"
                                         width="100%">
                                         <core:Item key="{returnReasons>ReasonCode}" text="{returnReasons>ReasonCode} - {returnReasons>ReasonText}" />

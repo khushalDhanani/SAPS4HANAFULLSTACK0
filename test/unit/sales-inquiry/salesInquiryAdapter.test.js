@@ -4,10 +4,10 @@ describe('Unit: Sales Inquiry Adapter', () => {
     test('should provide standard Sales Inquiry creation defaults', async () => {
         const defaults = await salesInquiryAdapter.getSalesInquiryDefaults();
         expect(defaults.SalesInquiryType).toBe('');
-        expect(defaults.SalesOrganization).toBe('1000');
-        expect(defaults.DistributionChannel).toBe('10');
-        expect(defaults.OrganizationDivision).toBe('52');
-        expect(defaults.TransactionCurrency).toBe('INR');
+        expect(defaults.SalesOrganization).toBe('');
+        expect(defaults.DistributionChannel).toBe('');
+        expect(defaults.OrganizationDivision).toBe('');
+        expect(defaults.TransactionCurrency).toBe('');
         expect(defaults.SalesInquiryDate).toBeDefined();
         expect(defaults.BindingPeriodValidityStartDate).toBeDefined();
         expect(defaults.BindingPeriodValidityEndDate).toBeDefined();

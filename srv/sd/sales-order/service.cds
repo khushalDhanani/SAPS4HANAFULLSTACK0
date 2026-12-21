@@ -135,6 +135,9 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
         City: String;
         Country: String;
         Currency: String;
+        SalesOrganization: String;
+        DistributionChannel: String;
+        OrganizationDivision: String;
         ShipToParty: String;
         ShipToPartyName: String;
         SalesOffice: String;

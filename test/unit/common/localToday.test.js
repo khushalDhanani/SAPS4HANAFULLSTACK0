@@ -31,8 +31,8 @@ const ui = (p) => {
   await new Billing({ client }).createBillingDocument({ deliveryDocument: '80000001', billingDocumentType: 'F2' });
   out.billing = /[?&]BillingDocumentDate='(\\d+)'/.exec(decodeURIComponent(urls[0]))[1];
   const resolver = { resolve: async () => ({}) };
-  out.inquiry = (await srv('integration/s4hana/sd/sales-inquiry/salesInquiryMasterData').getSalesInquiryDefaults.call({ resolver })).SalesInquiryDate;
-  out.order = (await srv('integration/s4hana/sd/sales-inquiry/salesOrderReader').getSalesOrderDefaults({ resolver })).SalesOrderDate;
+  out.inquiry = (await srv('integration/s4hana/sd/sales-inquiry/salesInquiryMasterData').getSalesInquiryDefaults()).SalesInquiryDate;
+  out.order = (await srv('integration/s4hana/sd/sales-inquiry/salesOrderReader').getSalesOrderDefaults()).SalesOrderDate;
   const po = srv('mm/purchase-order/mapping/purchaseOrder.mapper').normalizePurchaseOrderData({
     header: { PurchaseOrderType: 'ZDOM' }, items: [{ OrderQuantity: 1, UnitOfMeasure: 'KG', Material: 'M', Plant: '1120' }]
   }, { user: 'U' });
@@ -43,7 +43,7 @@ const ui = (p) => {
   let delivery;
   const noRef = new DeliveryNoRefAdapter({ rfc: {}, client: { post: async (_url, o) => { delivery = o.data; return { data: { d: { OutboundDelivery: '1' } } }; } } });
   noRef.resolver = resolver;
-  await noRef.createDeliveryWithoutRef({ shippingPoint: '1', shipToParty: '1', plant: '1120', storageLocation: 'FG01', items: [{ material: 'M', quantity: 1 }] });
+  await noRef.createDeliveryWithoutRef({ shippingPoint: '1', shipToParty: '1', plant: '1120', storageLocation: 'FG01', items: [{ material: 'M', quantity: 1, uom: 'KG' }] });
   out.goodsIssueTomorrow = new RealDate(Number(/\\d+/.exec(delivery.PlannedGoodsIssueDate)[0])).toISOString();
   const { isUserValidityActive } = srv('authorization/userRoleSync');
   out.expiredYesterday = isUserValidityActive('20260101', '20261231');

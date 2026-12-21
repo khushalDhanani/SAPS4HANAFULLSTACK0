@@ -7,6 +7,7 @@ sap.ui.define([], function () {
             onOrderTypeChange: function () {
                 var oModel = this.getView().getModel("newOrder");
                 SalesOrderModel.validateSingleField(oModel, "SalesOrderType");
+                SalesOrderModel.applyCurrency(oModel);
                 SalesOrderModel.updateStatus(oModel);
             },
 

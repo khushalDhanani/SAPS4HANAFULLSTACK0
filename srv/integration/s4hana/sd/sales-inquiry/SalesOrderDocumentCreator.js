@@ -1,6 +1,7 @@
 const LOG = require('../../../../common/logger')('sales-inquiry-adapter');
 const { unansweredWrite } = require('../../S4HttpClient');
 const { preserveSapError } = require('../../S4HttpErrors');
+const { fixedOrderCurrency } = require('../../../../common/fixedOrderCurrency');
 const { INQUIRY_EXTENSION_FIELDS, _formatODataV2Date } = require('./salesInquiryODataHelper');
 
 function validateItems(items) {
@@ -223,6 +224,13 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
       if (actualPayTerms && actualPayTerms !== expPayTerms) {
         mismatches.push(`Payment Terms expected '${expPayTerms}' but found '${actualPayTerms}'`);
       }
+    }
+
+    // DocumentCurrency is read-only in the service: SAP takes the customer's currency, so it can only be checked afterwards.
+    const expCurrency = String(header.TransactionCurrency || fixedOrderCurrency(effectiveDocType)).trim().toUpperCase();
+    const actualCurrency = String(readHeader.DocumentCurrency || '').trim();
+    if (expCurrency && actualCurrency && actualCurrency !== expCurrency) {
+      mismatches.push(`Currency expected '${expCurrency}' but found '${actualCurrency}'`);
     }
 
     const expContact = String(header.ContactPerson || '').trim();

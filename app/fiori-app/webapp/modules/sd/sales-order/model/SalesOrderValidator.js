@@ -4,6 +4,9 @@
     var CURRENCY_REGEX = /^[A-Z]{3}$/;
     var CONTACT_PERSON_REGEX = /^\d{1,10}$/;
 
+    // ZDOM = domestic order: INR only. The server has the same rule (srv/common/fixedOrderCurrency.js).
+    var FIXED_CURRENCY = { ZDOM: "INR" };
+
     var INCOMPLETION_HEADER_FIELDS = [
         { field: "PaymentTerms", label: "Payment Terms" },
         { field: "ContactPerson", label: "Contact Person" }
@@ -13,6 +16,11 @@
         CURRENCY_REGEX: CURRENCY_REGEX,
         CONTACT_PERSON_REGEX: CONTACT_PERSON_REGEX,
         INCOMPLETION_HEADER_FIELDS: INCOMPLETION_HEADER_FIELDS,
+
+        /** The only currency an order type allows, or "" when the type has no such rule. */
+        fixedCurrencyOf: function (sOrderType) {
+            return FIXED_CURRENCY[String(sOrderType || "").trim().toUpperCase()] || "";
+        },
 
         validateSingleField: function (oModel, sField) {
             if (!oModel) return true;
@@ -66,6 +74,11 @@
                         sError = "Currency is required";
                     } else if (!CURRENCY_REGEX.test(String(vVal).trim().toUpperCase())) {
                         sError = "Currency must be a valid 3-character ISO code (e.g. INR, USD)";
+                    } else {
+                        var sFixed = this.fixedCurrencyOf(oHeader.SalesOrderType);
+                        if (sFixed && String(vVal).trim().toUpperCase() !== sFixed) {
+                            sError = "Order type " + String(oHeader.SalesOrderType).trim().toUpperCase() + " allows only " + sFixed;
+                        }
                     }
                     break;
                 case "PurchaseOrderNumber":

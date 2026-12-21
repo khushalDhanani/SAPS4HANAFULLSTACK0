@@ -24,6 +24,14 @@ sap.ui.define([], function () {
                 }
             },
 
+            /** Currency and terms of a customer depend on the sales area. */
+            _reloadCustomerData: function (oModel) {
+                var sCustomer = oModel.getProperty("/header/SoldToParty");
+                if (sCustomer && typeof this._deriveCustomerData === "function") {
+                    this._deriveCustomerData(sCustomer);
+                }
+            },
+
             onSalesOrgChange: function () {
                 var oModel = this.getView().getModel("newInquiry");
                 SalesInquiryModel.markUserModified(oModel, "SalesOrganization", true);
@@ -32,6 +40,7 @@ sap.ui.define([], function () {
                 }
                 SalesInquiryModel.validateSingleField(oModel, "SalesOrganization");
                 SalesInquiryModel.updateStatus(oModel);
+                this._reloadCustomerData(oModel);
             },
 
             onSalesOrgSelect: function (oEvent) {
@@ -53,6 +62,7 @@ sap.ui.define([], function () {
                 }
                 SalesInquiryModel.validateSingleField(oModel, "DistributionChannel");
                 SalesInquiryModel.updateStatus(oModel);
+                this._reloadCustomerData(oModel);
             },
 
             onDistChannelSelect: function (oEvent) {
@@ -71,6 +81,7 @@ sap.ui.define([], function () {
                 SalesInquiryModel.markUserModified(oModel, "OrganizationDivision", true);
                 SalesInquiryModel.validateSingleField(oModel, "OrganizationDivision");
                 SalesInquiryModel.updateStatus(oModel);
+                this._reloadCustomerData(oModel);
             },
 
             onDivisionSelect: function (oEvent) {

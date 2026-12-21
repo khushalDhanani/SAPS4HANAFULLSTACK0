@@ -12,6 +12,14 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
     let MockMessageBox;
     let MockOutboundDeliveryService;
 
+    const fillDialog = () => {
+        const model = mockView.getModel('deliveryNoRefDialog');
+        Object.entries({
+            '/shippingPoint': '1104', '/plant': '1110', '/storageLocation': 'FG01', '/shipToParty': '10135',
+            '/items': [{ itemNo: '000010', material: 'M1', quantity: 1, uom: 'KG' }]
+        }).forEach(([path, value]) => model.setProperty(path, value));
+    };
+
     const flushLocal = () => new Promise((resolve) => setTimeout(resolve, 0));
 
     beforeAll(() => {
@@ -63,7 +71,8 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
         expect(dialogModel.getProperty('/distChannel')).toBe('');
         expect(dialogModel.getProperty('/division')).toBe('');
         expect(dialogModel.getProperty('/busy')).toBe(false);
-        expect(dialogModel.getProperty('/items')).toHaveLength(1);
+        for (const path of ['/shippingPoint', '/plant', '/storageLocation', '/shipToParty']) expect(dialogModel.getProperty(path)).toBe('');
+        expect(dialogModel.getProperty('/items')).toEqual([{ itemNo: '000010', material: '', quantity: '', uom: '' }]);
     });
 
     test('onAddDeliveryNoRefItem adds a new line item with incremented item number', () => {
@@ -75,7 +84,7 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
 
         const items = dialogModel.getProperty('/items');
         expect(items).toHaveLength(2);
-        expect(items[1].itemNo).toBe('000020');
+        expect(items[1]).toEqual({ itemNo: '000020', material: '', quantity: '', uom: '' });
     });
 
     test('onDeleteDeliveryNoRefItem deletes the line item of the pressed row', () => {
@@ -113,6 +122,7 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
 
     test('onConfirmCreateDeliveryNoRef validates required fields', () => {
         controller.onInit();
+        fillDialog();
         const dialogModel = mockView.getModel('deliveryNoRefDialog');
         dialogModel.setProperty('/shippingPoint', '');
 
@@ -121,8 +131,25 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
         expect(MockOutboundDeliveryService.createDeliveryWithoutRef).not.toHaveBeenCalled();
     });
 
+    test.each([
+        ['an item without quantity', { material: 'M2', quantity: '', uom: 'KG' }],
+        ['an item with quantity 0', { material: 'M2', quantity: 0, uom: 'KG' }],
+        ['an item without material', { material: ' ', quantity: 1, uom: 'KG' }],
+        ['an item without unit', { material: 'M2', quantity: 1, uom: '' }]
+    ])('onConfirmCreateDeliveryNoRef sends nothing with %s next to a complete one', (_name, item) => {
+        controller.onInit();
+        fillDialog();
+        mockView.getModel('deliveryNoRefDialog').setProperty('/items', [{ material: 'M1', quantity: 1, uom: 'KG' }, item]);
+
+        controller.onConfirmCreateDeliveryNoRef();
+
+        expect(MockMessageBox.error).toHaveBeenCalled();
+        expect(MockOutboundDeliveryService.createDeliveryWithoutRef).not.toHaveBeenCalled();
+    });
+
     test('onConfirmCreateDeliveryNoRef turns submit off after a not-confirmed answer', async () => {
         controller.onInit();
+        fillDialog();
         MockMessageBox.error.mockClear();
         MockOutboundDeliveryService.createDeliveryWithoutRef.mockClear();
         MockOutboundDeliveryService.createDeliveryWithoutRef.mockRejectedValueOnce(
@@ -142,6 +169,7 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
 
     test('onConfirmCreateDeliveryNoRef creates delivery and updates follow-up panel', async () => {
         controller.onInit();
+        fillDialog();
         controller.onCancelCreateDeliveryNoRef = jest.fn();
         controller.onRefresh = jest.fn();
         controller.onLoadDeliveryStatus = jest.fn();

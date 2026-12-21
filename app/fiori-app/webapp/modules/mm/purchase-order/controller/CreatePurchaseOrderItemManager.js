@@ -5,6 +5,21 @@ sap.ui.define([], function () {
         var PurchaseOrderService = deps.PurchaseOrderService;
 
         return {
+            /** Puts a material into an item row and looks up what oData does not give. */
+            _setItemMaterial: function (sPath, sMaterial, oData) {
+                var that = this;
+                var oModel = this.getView().getModel("newPO");
+                var oPoModel = this.getModel();
+                var sPlant = oModel.getProperty(sPath + "/Plant") || "";
+                var bComplete = oData && oData.MaterialBaseUnit && oData.MaterialGroup;
+                PurchaseOrderModel.setRowMaterial(oModel, sPath, sMaterial, oData, bComplete ? null : function () {
+                    return PurchaseOrderService.getMaterialDetails(oPoModel, sMaterial, sPlant);
+                }).then(function (bFilled) {
+                    if (bFilled) that.onItemFieldChange();
+                });
+                this.onItemFieldChange();
+            },
+
             onItemMaterialChange: function (oEvent) {
                 var oSource = oEvent.getSource();
                 var oContext = oSource.getBindingContext("newPO");
@@ -13,23 +28,17 @@ sap.ui.define([], function () {
                 var sVal = oSource.getValue();
                 var oModel = this.getView().getModel("newPO");
                 var sPath = oContext.getPath();
-                var sPlant = oModel.getProperty(sPath + "/Plant") || "";
 
                 if (!sVal || sVal.trim() === "") {
+                    PurchaseOrderModel.setRowMaterial(oModel, sPath, "");
                     oModel.setProperty(sPath + "/errors/Material", {
                         state: "Error",
                         text: this.getText("poValMaterialRequired", null, "Material is required")
                     });
                 } else {
                     oModel.setProperty(sPath + "/errors/Material", { state: "None", text: "" });
-                    var that = this;
-                    var oPoModel = this.getModel();
-                    PurchaseOrderService.getMaterialDetails(oPoModel, sVal, sPlant).then(function (oMaterial) {
-                        if (oMaterial) {
-                            PurchaseOrderModel.applyMaterialDefaults(oModel, sPath, oMaterial, true);
-                            that.onItemFieldChange();
-                        }
-                    });
+                    this._setItemMaterial(sPath, sVal);
+                    return;
                 }
                 this.onItemFieldChange();
             },
@@ -43,7 +52,6 @@ sap.ui.define([], function () {
                 var sKey = oItem.getKey() || oItem.getText();
                 var oModel = this.getView().getModel("newPO");
                 var sPath = oContext.getPath();
-                var sPlant = oModel.getProperty(sPath + "/Plant") || "";
 
                 var oBindingCtx = oItem.getBindingContext();
                 var oMaterialData = null;
@@ -64,25 +72,8 @@ sap.ui.define([], function () {
                     }
                 }
 
-                if (oMaterialData && oMaterialData.Material) {
-                    PurchaseOrderModel.applyMaterialDefaults(oModel, sPath, oMaterialData, true);
-                } else {
-                    oModel.setProperty(sPath + "/Material", sKey);
-                    oModel.setProperty(sPath + "/errors/Material", { state: "None", text: "" });
-                }
-
-                var that = this;
-                if (!oMaterialData || !oMaterialData.MaterialBaseUnit || !oMaterialData.MaterialGroup) {
-                    var oPoModel = this.getModel();
-                    PurchaseOrderService.getMaterialDetails(oPoModel, sKey, sPlant).then(function (oMat) {
-                        if (oMat) {
-                            PurchaseOrderModel.applyMaterialDefaults(oModel, sPath, oMat, true);
-                            that.onItemFieldChange();
-                        }
-                    });
-                }
-
-                this.onItemFieldChange();
+                oModel.setProperty(sPath + "/errors/Material", { state: "None", text: "" });
+                this._setItemMaterial(sPath, sKey, oMaterialData && oMaterialData.Material ? oMaterialData : null);
             },
 
             onItemFieldChange: function () {

@@ -3,7 +3,7 @@
 const cds = require('@sap/cds');
 const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-order-reader');
-const businessConfigResolver = require('../../../../common/BusinessConfigResolver');
+const { fixedOrderCurrency } = require('../../../../common/fixedOrderCurrency');
 const { todayYMD } = require('../../../../common/dateUtils');
 const { preserveSapError } = require('../../S4HttpErrors');
 const {
@@ -182,42 +182,24 @@ async function getSalesOrder(adapter, sId, options = {}) {
 }
 
 /**
- * Provides standard Sales Order creation defaults.
+ * Sales order creation defaults: domestic order type and today's date. The sales area comes from the customer and the
+ * plant from the user, as in VA01; both stay empty here (owner decision 2026-12-21).
  *
- * @param {Object} adapter - SalesInquiryAdapter instance
- * @param {Object} [context]
  * @returns {Promise<Object>}
  */
-async function getSalesOrderDefaults(adapter, context = {}) {
+async function getSalesOrderDefaults() {
   const today = todayYMD();
-  const plant = (context && context.plant) || '1120';
-  let cfg = {};
-  try {
-    cfg = await (adapter.resolver || businessConfigResolver).resolve({
-      plant,
-      flow: 'sd',
-      fields: ['salesOrganization', 'distributionChannel', 'division', 'currency', 'orderType'],
-      isTrusted: true
-    });
-  } catch (_) {
-    cfg = {
-      orderType: 'ZDOM',
-      salesOrganization: '1000',
-      distributionChannel: '10',
-      division: '52',
-      currency: 'INR'
-    };
-  }
+  const orderType = 'ZDOM';
   return {
-    SalesOrderType: cfg.orderType || 'ZDOM',
-    SalesOrganization: cfg.salesOrganization || '1000',
-    DistributionChannel: cfg.distributionChannel || '10',
-    OrganizationDivision: cfg.division || '52',
-    Plant: plant,
+    SalesOrderType: orderType,
+    SalesOrganization: '',
+    DistributionChannel: '',
+    OrganizationDivision: '',
+    Plant: '',
     RequestedDeliveryDate: '',
     SalesOrderDate: today,
     CreationDate: today,
-    TransactionCurrency: cfg.currency || 'INR',
+    TransactionCurrency: fixedOrderCurrency(orderType),
     derived: true
   };
 }

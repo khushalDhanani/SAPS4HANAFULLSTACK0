@@ -117,15 +117,22 @@ sap.ui.define([], function () {
             },
 
             _deriveSupplierData: function (sSupplier) {
-                if (!sSupplier || String(sSupplier).trim() === "") return;
-
                 var that = this;
                 var oModel = this.getView().getModel("newPO");
+                PurchaseOrderModel.clearSupplierDefaults(oModel);
+                var iRequest = this._iSupplierRequest = (this._iSupplierRequest || 0) + 1;
+                if (!sSupplier || String(sSupplier).trim() === "") {
+                    PurchaseOrderModel.updateStatus(oModel);
+                    return;
+                }
+
                 var sCoCode = oModel.getProperty("/header/CompanyCode") || "";
                 var sPurchOrg = oModel.getProperty("/header/PurchasingOrganization") || "";
 
                 PurchaseOrderService.getSupplierDefaults(sSupplier, sCoCode, sPurchOrg)
                     .then(function (oDefaults) {
+                        // An answer for an earlier supplier must not fill the form.
+                        if (iRequest !== that._iSupplierRequest || that.getView().getModel("newPO") !== oModel) return;
                         if (!oDefaults) return;
                         if (oDefaults.source === "lookup failed") {
                             MessageToast.show(that.getText("poMsgSupplierHistoryFailed", null, "Supplier history could not be read from SAP. Enter currency, payment terms and Incoterms manually."));

@@ -1,28 +1,6 @@
 (function () {
     "use strict";
 
-    var KNOWN_REF_MATERIALS = {
-        "31000004": { Material: "4000000033", Plant: "1120" },
-        "31000043": { Material: "4000000033", Plant: "1120" },
-        "31000016": { Material: "4000000033", Plant: "1120" },
-        "31000015": { Material: "4000000033", Plant: "1120" },
-        "31000007": { Material: "4000000001", Plant: "1110" },
-        "31000006": { Material: "4000000002", Plant: "1130" },
-        "31000005": { Material: "4000000002", Plant: "1120" },
-        "31000000": { Material: "4000000002", Plant: "1130" },
-        "31000028": { Material: "4000000022", Plant: "1120" },
-        "31000027": { Material: "4000000022", Plant: "1120" },
-        "31000020": { Material: "4000000022", Plant: "1120" },
-        "31000030": { Material: "4000000085", Plant: "1120" },
-        "31000029": { Material: "4000000068", Plant: "1130" },
-        "30000001": { Material: "4000000002", Plant: "1130" },
-        "30000021": { Material: "4000000002", Plant: "1120" },
-        "30000030": { Material: "4000000002", Plant: "1120" },
-        "32000003": { Material: "4000000002", Plant: "1120" },
-        "5000444": { Material: "4000000033", Plant: "1120" },
-        "5000443": { Material: "4000000033", Plant: "1120" }
-    };
-
     function createCreateCustomerReturnReferenceDoc(deps) {
         deps = deps || {};
         var SelectDialog = deps.SelectDialog;
@@ -130,14 +108,9 @@
                 }
 
                 var aItems = oModel.getProperty("/Items") || [];
-                var oKnown = KNOWN_REF_MATERIALS[sDoc];
                 aItems.forEach(function (it) {
                     if (!it.ReferenceSDDocument) {
                         it.ReferenceSDDocument = sDoc;
-                    }
-                    if (oKnown) {
-                        it.Material = oKnown.Material;
-                        it.ProductionPlant = oKnown.Plant;
                     }
                 });
                 oModel.setProperty("/Items", aItems);
@@ -146,7 +119,6 @@
     }
 
     var oExports = {
-        KNOWN_REF_MATERIALS: KNOWN_REF_MATERIALS,
         createCreateCustomerReturnReferenceDoc: createCreateCustomerReturnReferenceDoc
     };
 

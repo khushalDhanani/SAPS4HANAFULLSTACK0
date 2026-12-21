@@ -40,7 +40,7 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
             expect(ctx.mockModel.getProperty("/header/StatusText")).toBe("Draft");
         });
 
-        it("_loadConfigurationAndDefaults applies cached defaults and scopes the org filters before the refetch resolves", async () => {
+        it("_loadConfigurationAndDefaults fills in no sales area and scopes the org filters before the refetch resolves", async () => {
             controller._oConfigData = {
                 inquiryTypes: [{ SalesDocumentType: "ZIN" }],
                 salesOrgs: [{ SalesOrganization: "1000" }],
@@ -49,11 +49,12 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
             };
 
             const pLoad = controller._loadConfigurationAndDefaults();
+            expect(ctx.mockModel.getProperty("/header")).toMatchObject({ SalesInquiryType: "", SalesOrganization: "", DistributionChannel: "", OrganizationDivision: "" });
+            await pLoad;
 
-            expect(ctx.mockModel.getProperty("/header/SalesInquiryType")).toBe("");
-            expect(ctx.mockModel.getProperty("/header/SalesOrganization")).toBe("1000");
-            expect(ctx.mockModel.getProperty("/header/DistributionChannel")).toBe("10");
-            expect(ctx.mockModel.getProperty("/header/OrganizationDivision")).toBe("52");
+            ctx.mockModel.setProperty("/header/SalesOrganization", "1000");
+            ctx.mockModel.setProperty("/header/DistributionChannel", "10");
+            const pSecond = controller._loadConfigurationAndDefaults();
             expect(mockControls.inDistChannel.getBinding().filter).toHaveBeenCalledWith([
                 { path: "SalesOrganization", op: "EQ", val: "1000" }
             ]);
@@ -61,7 +62,7 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
                 { path: "SalesOrganization", op: "EQ", val: "1000" },
                 { path: "DistributionChannel", op: "EQ", val: "10" }
             ]);
-            await pLoad;
+            await pSecond;
         });
     });
 
@@ -169,5 +170,19 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
 
             expect(navBackSpy).toHaveBeenCalledWith("salesInquiries");
         });
+    });
+
+    it("changing the customer leaves nothing of the previous one, also when the new one has no earlier documents", async () => {
+        const settle = () => new Promise((resolve) => setImmediate(resolve));
+        const choose = async (customer, answer) => {
+            ctx.mockModel.setProperty("/header/SoldToParty", customer);
+            mockSalesInquiryService.getCustomerDefaults.mockResolvedValueOnce(answer);
+            controller.onSoldToPartyChange();
+            await settle();
+        };
+        await choose("10135", { derived: true, CustomerName: "A", ShipToParty: "10136", Currency: "USD", SalesOffice: "1010", SalesOfficeName: "Office", SalesGroup: "100" });
+        expect(ctx.mockModel.getProperty("/header")).toMatchObject({ ShipToParty: "10136", TransactionCurrency: "USD", SalesOffice: "1010" });
+        await choose("10629", { derived: false, CustomerName: "B" });
+        expect(ctx.mockModel.getProperty("/header")).toMatchObject({ CustomerName: "B", ShipToParty: "10629", TransactionCurrency: "", SalesOffice: "", SalesOfficeName: "", SalesGroup: "" });
     });
 });

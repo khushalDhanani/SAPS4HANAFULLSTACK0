@@ -20,17 +20,20 @@ sap.ui.define([
             var oModel = this.getModel("piDetail");
             var q = function (s) { return "'" + encodeURIComponent((s || "").trim().replace(/'/g, "''")) + "'"; };
 
+            this._sUuid = sUuid; // an answer for an earlier packing instruction must not reach the page
             oModel.setData({ busy: true, message: "", messageType: "Information", header: {}, components: [], texts: [] });
             ODataClient.get(BASE_PATH + "/get(systemUUID=" + q(sUuid) + ")").then(function (oResult) {
+                if (sUuid !== this._sUuid) { return; }
                 oModel.setProperty("/header", oResult);
                 oModel.setProperty("/components", oResult.Components || []);
                 oModel.setProperty("/texts", oResult.Texts || []);
-            }).catch(function (oError) {
+            }.bind(this)).catch(function (oError) {
+                if (sUuid !== this._sUuid) { return; }
                 oModel.setProperty("/messageType", "Error");
                 oModel.setProperty("/message", (oError && oError.message) || this.getText("piLoadError"));
             }.bind(this)).then(function () {
-                oModel.setProperty("/busy", false);
-            });
+                if (sUuid === this._sUuid) { oModel.setProperty("/busy", false); }
+            }.bind(this));
         }
     });
 });

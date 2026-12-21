@@ -105,7 +105,10 @@ const SUBCASES = {
             const shipTo = (await get('outbound-delivery/DeliveryWithoutRefShipToParties?$top=1'))[0];
             const row = (await get(`outbound-delivery/OrdersDueForDelivery?$filter=${encodeURIComponent(`Plant eq '${DRYRUN_PLANT}'`)}&$top=1`))[0];
             if (!shipTo || !row) throw new Error('no ship-to party or worklist row to derive dry-run data from');
-            v = { shipToParty: shipTo.Customer, shippingPoint: row.ShippingPoint, plant: DRYRUN_PLANT };
+            const material = (await get("customer-return/getMaterials(search='',top=1)"))[0];
+            if (!material) throw new Error('no material to derive dry-run data from');
+            // The dialog starts empty; the write is stubbed, so storage location and quantity are plain values.
+            v = { shipToParty: shipTo.Customer, shippingPoint: row.ShippingPoint, plant: DRYRUN_PLANT, storageLocation: 'FG01', material: material.Material, quantity: 1, uom: 'KG' };
         }
         await openWorklist(session, live ? data.plant : DRYRUN_PLANT);
         await session.page.locator('[id$="--btnCreateDeliveryNoRef"]').click();
@@ -114,26 +117,26 @@ const SUBCASES = {
         if (live) await rt.selectKey(session, 'selNoRefDeliveryType', v.deliveryType);
         await rt.typeInto(session, 'inputNoRefShipTo', v.shipToParty);
         await rt.typeInto(session, 'inputNoRefPlant', v.plant);
+        await rt.typeInto(session, 'inputNoRefSLoc', v.storageLocation);
         if (live) {
-            await rt.typeInto(session, 'inputNoRefSLoc', v.storageLocation);
             await rt.typeInto(session, 'inputNoRefSalesOrg', v.salesOrg);
             await rt.typeInto(session, 'inputNoRefDistChannel', v.distChannel);
             await rt.typeInto(session, 'inputNoRefDivision', v.division);
-            await session.page.evaluate((it) => {
-                const Element = window.sap.ui.require('sap/ui/core/Element');
-                const t = Element.registry.filter((c) => c.getId().endsWith('--tableNoRefItems'))[0];
-                const cells = t.getItems()[0].getCells();
-                const byPath = (p) => cells.find((c) => c.getBinding('value') && c.getBinding('value').getPath() === p);
-                return Object.entries(it).map(([p, val]) => byPath(p).getId() + '-inner|' + val);
-            }, { material: v.material, quantity: v.quantity, uom: v.uom }).then(async (targets) => {
-                for (const t of targets) {
-                    const [id, val] = t.split('|');
-                    await session.page.fill(`[id="${id}"]`, val);
-                    await session.page.press(`[id="${id}"]`, 'Tab');
-                }
-                await session.settle();
-            });
         }
+        await session.page.evaluate((it) => {
+            const Element = window.sap.ui.require('sap/ui/core/Element');
+            const t = Element.registry.filter((c) => c.getId().endsWith('--tableNoRefItems'))[0];
+            const cells = t.getItems()[0].getCells();
+            const byPath = (p) => cells.find((c) => c.getBinding('value') && c.getBinding('value').getPath() === p);
+            return Object.entries(it).map(([p, val]) => byPath(p).getId() + '-inner|' + val);
+        }, { material: v.material, quantity: v.quantity, uom: v.uom }).then(async (targets) => {
+            for (const t of targets) {
+                const [id, val] = t.split('|');
+                await session.page.fill(`[id="${id}"]`, val);
+                await session.page.press(`[id="${id}"]`, 'Tab');
+            }
+            await session.settle();
+        });
         const form = await rt.modelData(session.page, 'deliveryNoRefDialog');
         await session.page.locator('[id$="--btnConfirmDeliveryNoRef"]').click();
         return {

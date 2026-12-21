@@ -25,7 +25,7 @@ describe('Unit: salesInquiryCustomerDefaults', () => {
             s4hanaWL: {
                 run: jest.fn().mockImplementation(() => {
                     return Promise.resolve([
-                        { TransactionCurrency: 'USD', SalesOffice: 'US01', SalesGroup: '101' }
+                        { TransactionCurrency: 'EUR', SalesOffice: 'US01', SalesGroup: '101' }
                     ]);
                 })
             },
@@ -48,7 +48,7 @@ describe('Unit: salesInquiryCustomerDefaults', () => {
                 getOrSet: jest.fn().mockResolvedValue('US Commercial Group')
             },
             client: { get: jest.fn() },
-            rfc: { readTable: jest.fn().mockResolvedValue([]) }
+            rfc: { readTable: jest.fn().mockResolvedValue([{ VKORG: '1000', VTWEG: '10', SPART: '52', WAERS: 'USD' }]) }
         };
 
         const result = await customerDefaultsReader.getCustomerDefaults(mockAdapter, '100001', '1000', '10', '52');

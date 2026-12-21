@@ -4,6 +4,9 @@ jest.mock('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapte
     getDashboardMetrics: jest.fn()
 }));
 
+jest.mock('../../../srv/integration/s4hana/mm/purchase-order/supplierCurrency', () => ({ getSupplierCurrency: jest.fn() }));
+
+const { getSupplierCurrency } = require('../../../srv/integration/s4hana/mm/purchase-order/supplierCurrency');
 const purchaseOrderAdapter = require('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter');
 const registerPurchaseOrderHandlers = require('../../../srv/mm/purchase-order/handlers/purchaseOrder.handler');
 
@@ -20,6 +23,7 @@ function getSupplierDefaultsHandler() {
 describe('Unit: getSupplierDefaults CAP handler', () => {
     beforeEach(() => {
         purchaseOrderAdapter.readFsData.mockReset();
+        getSupplierCurrency.mockReset().mockResolvedValue('');
         jest.spyOn(console, 'error').mockImplementation(() => {});
     });
     afterEach(() => jest.restoreAllMocks());
@@ -121,6 +125,17 @@ describe('Unit: getSupplierDefaults CAP handler', () => {
             source: 'from last PO',
             lastPurchaseOrder: '300000001'
         });
+    });
+
+    it.each([
+        ['with a last order', [{ PurchaseOrder: '4500000888', DocumentCurrency: 'USD', IncotermsClassification: 'EXW' }], 'from vendor master (currency) and last PO', '4500000888'],
+        ['without any order', [], 'from vendor master', '']
+    ])('takes the currency from the vendor master, %s', async (_name, orders, source, lastPurchaseOrder) => {
+        getSupplierCurrency.mockResolvedValue('INR');
+        purchaseOrderAdapter.readFsData.mockResolvedValue(orders);
+        const result = await getSupplierDefaultsHandler()({ data: { Supplier: '10300001', PurchasingOrganization: 'AE01' } });
+        expect(result).toMatchObject({ Currency: 'INR', derived: true, source, lastPurchaseOrder });
+        expect(getSupplierCurrency).toHaveBeenCalledWith('10300001', 'AE01');
     });
 
     it('should return derived: false when no historical PO exists for supplier', async () => {

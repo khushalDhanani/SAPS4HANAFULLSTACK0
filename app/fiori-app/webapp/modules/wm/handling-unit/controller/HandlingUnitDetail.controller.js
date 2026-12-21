@@ -79,16 +79,24 @@ sap.ui.define([
             var oModel = this.getModel("huDetail");
             var q = function (s) { return "'" + encodeURIComponent((s || "").trim().replace(/'/g, "''")) + "'"; };
 
+            // Pack and unpack act on this._sHu, so an answer for another handling unit must never reach the page.
+            var that = this;
+            var iRequest = this._iLoad = (this._iLoad || 0) + 1;
+            var fnOutdated = function () { return iRequest !== that._iLoad; };
+
             oModel.setData({ busy: true, message: "", messageType: "Information", header: {}, items: [], tree: [], serials: [] });
 
             ODataClient.get(BASE_PATH + "/detail(handlingUnitExternalID=" + q(sHu) + ",warehouse=" + q(oQuery.wh) + ")")
                 .then(function (oResult) {
+                    if (fnOutdated()) { return; }
                     oModel.setProperty("/header", oResult);
                     oModel.setProperty("/items", oResult.Items || []);
                 }).catch(function (oError) {
+                    if (fnOutdated()) { return; }
                     oModel.setProperty("/messageType", "Error");
                     oModel.setProperty("/message", (oError && oError.message) || this.getText("huLoadError"));
                 }.bind(this)).then(function () {
+                    if (fnOutdated()) { return undefined; }
                     var oHeader = oModel.getProperty("/header") || {};
                     // char32 the packing tree needs: from the URL query on navigation, else resolved by detail()
                     // from the monitor so a direct link / refresh still loads the tree.
@@ -98,15 +106,15 @@ sap.ui.define([
                     var aTasks = [];
                     if (sChar32) {
                         aTasks.push(ODataClient.get(BASE_PATH + "/hierarchy(handlingUnitIDChar32=" + q(sChar32) + ",handlingUnitOrigin=" + q(sOrigin) + ")")
-                            .then(function (oHier) { oModel.setProperty("/tree", buildTree(oHier.Nodes)); })
+                            .then(function (oHier) { if (!fnOutdated()) oModel.setProperty("/tree", buildTree(oHier.Nodes)); })
                             .catch(function () { /* tree failure must not blank the page */ }));
                     }
                     if (sVenum) {
                         aTasks.push(ODataClient.get(BASE_PATH + "/serials(handlingUnitInternalNumber=" + q(sVenum) + ")")
-                            .then(function (oSer) { oModel.setProperty("/serials", oSer.Items || []); })
+                            .then(function (oSer) { if (!fnOutdated()) oModel.setProperty("/serials", oSer.Items || []); })
                             .catch(function () { /* serials via RFC are optional; detail stays usable without them */ }));
                     }
-                    return Promise.all(aTasks).then(function () { oModel.setProperty("/busy", false); });
+                    return Promise.all(aTasks).then(function () { if (!fnOutdated()) oModel.setProperty("/busy", false); });
                 });
         },
 

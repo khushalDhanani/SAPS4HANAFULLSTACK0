@@ -36,6 +36,9 @@ function containsWhere(query, fields) {
     return fit.map(([name], i) => `${i === 0 ? 'AND (' : 'OR'} ${name} LIKE '${escaped}'${i === fit.length - 1 ? ' )' : ''}`);
 }
 const MAX_TOP = 200;
+const STATUS_SCAN_PAGE = 5000;
+const STATUS_SCAN_PARALLEL = 4;
+const ORDER_KEY_CHUNK = 50;
 const SELECT_FIELDS = [
     'MaintenanceOrder',
     'MaintenanceOrderType',
@@ -208,10 +211,11 @@ function _splitStatusCodes(raw) {
     return out;
 }
 
-const STATUS_LIFECYCLE_ORDER = ['DLT', 'LOCK', 'CLSD', 'TECO', 'REL', 'CRTD'];
+// SAP short texts of the order statuses (TJ02T, READ-ONLY 2026-12-21): locked is LKD (I0043), deletion flag DLFL (I0076).
+const STATUS_LIFECYCLE_ORDER = ['DLT', 'DLFL', 'LKD', 'CLSD', 'TECO', 'REL', 'CRTD'];
 
 function _statusStateForCode(code) {
-    if (code === 'DLT' || code === 'LOCK') return 'Error';
+    if (code === 'DLT' || code === 'DLFL' || code === 'LKD') return 'Error';
     if (code === 'TECO' || code === 'CLSD') return 'Success';
     if (code === 'REL') return 'Information';
     if (code === 'CRTD') return 'Warning';
@@ -265,6 +269,7 @@ class MaintenanceOrderAdapter {
         this.plantCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.orderTypeCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.flCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 1000 });
+        this.statusScanCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 20 });
         this.statusCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5 });
     }
 
@@ -444,14 +449,13 @@ class MaintenanceOrderAdapter {
         const skip = Math.max(0, parseInt(params.skip, 10) || 0);
         const statusFilter = String(params.status || '').trim().toUpperCase();
         const filter = _buildFilter(params);
-        const sapTop = statusFilter ? MAX_TOP : top;
-        const sapSkip = statusFilter ? 0 : skip;
+        if (statusFilter) return this._listByStatus({ filter, status: statusFilter, top, skip });
 
         const qsParts = [
             `$select=${SELECT_FIELDS}`,
             `$orderby=MaintOrderCreationDateTime desc`,
-            `$top=${sapTop}`,
-            `$skip=${sapSkip}`,
+            `$top=${top}`,
+            `$skip=${skip}`,
             `$inlinecount=allpages`,
             `$format=json`
         ];
@@ -472,21 +476,70 @@ class MaintenanceOrderAdapter {
         const formatted = results.map(_formatRow).filter(Boolean);
         const items = await this._enrichRows(formatted);
 
-        if (statusFilter) {
-            const matching = items.filter((item) => {
-                const tokens = _splitStatusCodes(`${item.systemStatusText || ''} ${item.userStatusText || ''}`);
-                return tokens.includes(statusFilter);
-            });
-            return {
-                totalCount: matching.length,
-                items: matching.slice(skip, skip + top)
-            };
-        }
-
         return {
             totalCount,
             items
         };
+    }
+
+    async _readOrders(parts) {
+        try {
+            const res = await this.client.get(`${SERVICE_PATH}/${ENTITY_SET}?${parts.join('&')}&$format=json`);
+            return res?.data?.d || {};
+        } catch (err) {
+            throw _toAdapterError(err, 'list by status');
+        }
+    }
+
+    /**
+     * SAP cannot filter on the status texts, so the statuses of all orders matching the other filters are read and
+     * compared here. The matching numbers are kept for the next pages; the first page always reads them again.
+     */
+    async _listByStatus({ filter, status, top, skip }) {
+        const key = JSON.stringify([filter, status]);
+        if (skip === 0) this.statusScanCache.delete(key);
+        const numbers = await this.statusScanCache.getOrSet(key, () => this._scanStatus(filter, status));
+        const page = numbers.slice(skip, skip + top);
+        const chunks = [];
+        for (let i = 0; i < page.length; i += ORDER_KEY_CHUNK) chunks.push(page.slice(i, i + ORDER_KEY_CHUNK));
+        const answers = await Promise.all(chunks.map((chunk) => this._readOrders([
+            `$select=${SELECT_FIELDS}`,
+            `$top=${chunk.length}`,
+            `$filter=${encodeURIComponent(chunk.map((no) => `MaintenanceOrder eq ${odataString(no)}`).join(' or '))}`
+        ])));
+        const byNumber = new Map(answers.flatMap((d) => d.results || []).map((row) => [row.MaintenanceOrder, row]));
+        const rows = page.map((no) => byNumber.get(no)).filter(Boolean).map(_formatRow);
+        return { totalCount: numbers.length, items: await this._enrichRows(rows) };
+    }
+
+    /** Numbers of all orders with the status, newest first. An incomplete read is an error, not a shorter list. */
+    async _scanStatus(filter, status) {
+        const read = (skip) => this._readOrders([
+            '$select=MaintenanceOrder,SystemStatusText,UserStatusText',
+            `$orderby=${encodeURIComponent('MaintOrderCreationDateTime desc,MaintenanceOrder desc')}`,
+            `$top=${STATUS_SCAN_PAGE}`,
+            `$skip=${skip}`,
+            '$inlinecount=allpages',
+            ...(filter ? [`$filter=${encodeURIComponent(filter)}`] : [])
+        ]);
+        const first = await read(0);
+        const total = parseInt(first.__count, 10);
+        const pages = [first.results || []];
+        const pageCount = Math.ceil(total / STATUS_SCAN_PAGE);
+        let next = 1;
+        await Promise.all(Array.from({ length: STATUS_SCAN_PARALLEL }, async () => {
+            while (next < pageCount) {
+                const i = next++;
+                pages[i] = (await read(i * STATUS_SCAN_PAGE)).results || [];
+            }
+        }));
+        const rows = pages.flat();
+        if (!(rows.length >= total)) {
+            throw Object.assign(new Error('SAP did not return all maintenance orders for this status. Try again.'), { status: 502, $sanitize: false });
+        }
+        return [...new Set(rows
+            .filter((row) => _splitStatusCodes(`${row.SystemStatusText || ''} ${row.UserStatusText || ''}`).includes(status))
+            .map((row) => row.MaintenanceOrder))];
     }
 
     /**
@@ -623,7 +676,7 @@ class MaintenanceOrderAdapter {
         ];
         const statusMaps = await this._getStatusMaps();
         const sysMap = statusMaps?.sysMap || new Map();
-        const statusOptions = ['CRTD', 'REL', 'TECO', 'CLSD', 'LOCK', 'DLT'].map((code) => ({
+        const statusOptions = ['CRTD', 'REL', 'TECO', 'CLSD', 'LKD', 'DLFL'].map((code) => ({
             code,
             name: sysMap.get(code) || code
         }));
@@ -997,11 +1050,11 @@ class MaintenanceOrderAdapter {
         const activity = operation.padStart(4, '0');
         const workCenter = String(input.workCenter || '').trim().toUpperCase();
         const plant = String(input.plant || '').trim().toUpperCase();
-        const controlKey = String(input.controlKey || 'PM01').trim().toUpperCase();
+        const controlKey = String(input.controlKey || '').trim().toUpperCase();
         const description = String(input.description || '').trim();
 
-        if (!orderNo || !operation || !workCenter || !plant || !description) {
-            throw Object.assign(new Error('Order, Operation, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
+        if (!orderNo || !operation || !controlKey || !workCenter || !plant || !description) {
+            throw Object.assign(new Error('Order, Operation, Control Key, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
         }
 
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
@@ -1028,16 +1081,17 @@ class MaintenanceOrderAdapter {
      */
     async addComponent(input = {}) {
         const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
-        const activity = String(input.operation || '0010').trim().padStart(4, '0');
+        const operation = String(input.operation || '').trim();
+        const activity = operation.padStart(4, '0');
         const material = String(input.product || '').trim().toUpperCase();
         const qty = Number(input.requiredQuantity);
-        const uom = String(input.unit || 'NOS').trim().toUpperCase();
+        const uom = String(input.unit || '').trim().toUpperCase();
         const plant = String(input.plant || '').trim().toUpperCase();
         const storageLocation = String(input.storageLocation || '').trim().toUpperCase();
-        const itemCategory = String(input.itemCategory || 'L').trim().toUpperCase();
+        const itemCategory = String(input.itemCategory || '').trim().toUpperCase();
 
-        if (!orderNo || !material || !Number.isFinite(qty) || qty <= 0 || !plant) {
-            throw Object.assign(new Error('Order, Material, positive Quantity, and Plant are required.'), { status: 400, $sanitize: false });
+        if (!orderNo || !operation || !material || !Number.isFinite(qty) || qty <= 0 || !uom || !plant || !itemCategory) {
+            throw Object.assign(new Error('Order, Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.'), { status: 400, $sanitize: false });
         }
 
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
@@ -1097,6 +1151,22 @@ class MaintenanceOrderAdapter {
             linked ? '&AssignedMaintNotifIsToBeClosed=true' : '');
     }
 
+    /** Company code of the order in SAP. Plants belong to different company codes, so it is never assumed. */
+    async _companyCodeOf(orderNo) {
+        const safeKey = encodeURIComponent(orderNo.replace(/'/g, "''"));
+        let res;
+        try {
+            res = await this.client.get(`${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$select=MaintenanceOrder,CompanyCode&$format=json`);
+        } catch (err) {
+            throw _toAdapterError(err, 'companyCodeOf');
+        }
+        const companyCode = String(res?.data?.d?.CompanyCode || '').trim().toUpperCase();
+        if (!companyCode) {
+            throw Object.assign(new Error(`SAP returned no company code for maintenance order ${orderNo}, so the cost center was not saved.`), { status: 502, $sanitize: false });
+        }
+        return companyCode;
+    }
+
     /**
      * Maintains Cost Center (Header Account Assignment) and 100% Cost Center Settlement Rule
      * on an existing Maintenance Order via BAPI_ALM_ORDER_MAINTAIN.
@@ -1109,7 +1179,7 @@ class MaintenanceOrderAdapter {
         }
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
         const ccKey = /^\d+$/.test(costCenter) ? costCenter.padStart(10, '0') : costCenter;
-        const compCode = String(input.companyCode || '1000').trim().toUpperCase();
+        const compCode = await this._companyCodeOf(orderNo);
         const bapiPayload = {
             IT_METHODS: [
                 { REFNUMBER: '000001', OBJECTTYPE: 'HEADER', METHOD: 'CHANGE', OBJECTKEY: orderKey },

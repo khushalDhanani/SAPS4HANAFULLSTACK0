@@ -64,6 +64,9 @@ sap.ui.define([], function () {
             _deriveCustomerData: function (sCustomer) {
                 var that = this;
                 var oModel = this.getView().getModel("newInquiry");
+                SalesInquiryModel.clearCustomerValues(oModel, sCustomer);
+                SalesInquiryModel.clearCustomerSalesArea(oModel, sCustomer);
+                var iRequest = this._iCustomerRequest = (this._iCustomerRequest || 0) + 1;
                 if (!sCustomer || String(sCustomer).trim() === "") {
                     SalesInquiryModel.deriveCustomerDefaults(oModel, "", null);
                     return;
@@ -75,8 +78,16 @@ sap.ui.define([], function () {
 
                 SalesInquiryService.getCustomerDefaults(sCustomer, sOrg, sChannel, sDivision).then(function (oDefaults) {
                     var oCurrentModel = that.getView().getModel("newInquiry");
-                    if (oCurrentModel && oCurrentModel.getProperty("/header/SoldToParty") === sCustomer) {
-                        SalesInquiryModel.deriveCustomerDefaults(oCurrentModel, sCustomer, oDefaults);
+                    // An answer for an earlier customer or sales area must not fill the form.
+                    if (iRequest === that._iCustomerRequest && oCurrentModel === oModel && oCurrentModel.getProperty("/header/SoldToParty") === sCustomer) {
+                        SalesInquiryModel.fillCustomerValues(oCurrentModel, sCustomer, function () {
+                            SalesInquiryModel.deriveCustomerDefaults(oCurrentModel, sCustomer, oDefaults);
+                        });
+                        if (oDefaults) {
+                            SalesInquiryModel.fillCustomerSalesArea(oCurrentModel, sCustomer, oDefaults);
+                            if (typeof that._updateOrganizationalFilters === "function") that._updateOrganizationalFilters();
+                            if (oDefaults.validForSalesArea !== false) SalesInquiryModel.validateSingleField(oCurrentModel, "SoldToParty");
+                        }
                         if (oDefaults && oDefaults.validForSalesArea === false) {
                             var sErrText = oDefaults.salesAreaError || ("Customer " + sCustomer + " is not maintained for sales area " + sOrg + " " + sChannel + " " + sDivision);
                             oCurrentModel.setProperty("/errors/SoldToParty", {
@@ -92,8 +103,9 @@ sap.ui.define([], function () {
                             );
                         }
                         if (oDefaults && oDefaults.derived) {
-                            MessageToast.show((typeof that.getText === "function" && that.getText("msgCustomerDefaultsFromHistory")) || "Currency, sales office and sales group were taken from this customer's previous sales documents. Verify before submitting.");
+                            MessageToast.show((typeof that.getText === "function" && that.getText("msgCustomerDefaultsFromHistory")) || "Sales office and sales group were taken from this customer's previous sales documents. Verify before submitting.");
                         }
+                        SalesInquiryModel.updateStatus(oCurrentModel);
                     }
                 }).catch(function (err) {
                     console.warn("[CreateSalesInquiry] Error fetching customer defaults:", err);
