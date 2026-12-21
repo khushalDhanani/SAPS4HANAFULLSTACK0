@@ -1,8 +1,10 @@
 sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "saps4hana/fiori/modules/sd/sales-order/model/SalesOrderValidator",
-    "saps4hana/fiori/modules/sd/sales-order/model/SalesOrderPayloadBuilder"
-], function (JSONModel, SalesOrderValidator, SalesOrderPayloadBuilder) {
+    "saps4hana/fiori/modules/sd/sales-order/model/SalesOrderPayloadBuilder",
+    "saps4hana/fiori/modules/sd/common/CustomerValues",
+    "saps4hana/fiori/model/MaterialRow"
+], function (JSONModel, SalesOrderValidator, SalesOrderPayloadBuilder, CustomerValues, MaterialRow) {
     "use strict";
 
     var isNode = typeof module !== "undefined" && module.exports;
@@ -16,6 +18,8 @@ sap.ui.define([
 
     var modValidator = req(SalesOrderValidator, "./SalesOrderValidator");
     var modPayload = req(SalesOrderPayloadBuilder, "./SalesOrderPayloadBuilder");
+    var modCustomerValues = req(CustomerValues, "../../common/CustomerValues");
+    var modMaterialRow = req(MaterialRow, "../../../../model/MaterialRow");
 
     var oModelBase = {
         getCurrentUserName: function (oComponent) {
@@ -126,10 +130,21 @@ sap.ui.define([
                 NetAmount: "0.00",
                 errors: {}
             };
+        },
+
+        /** Sets the material of an item row; oData: values already known, fnRead: looks up what is missing (see MaterialRow). */
+        setRowMaterial: function (oModel, sPath, sMaterial, oData, fnRead) {
+            return modMaterialRow.setRowMaterial(oModel, sPath, {
+                material: sMaterial,
+                data: oData,
+                fields: ["SalesOrderItemText", "OrderQuantityUnit"],
+                read: fnRead,
+                apply: function (sRowPath, oMaterial) { oModelBase.applyMaterialDefaults(oModel, sRowPath, oMaterial, true); }
+            });
         }
     };
 
-    Object.assign(oModelBase, modValidator, modPayload);
+    Object.assign(oModelBase, modValidator, modPayload, modCustomerValues);
 
     if (isNode) {
         module.exports = oModelBase;

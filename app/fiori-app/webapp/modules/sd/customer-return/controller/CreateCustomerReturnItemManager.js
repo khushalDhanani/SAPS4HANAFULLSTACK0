@@ -56,13 +56,13 @@
                 var oModel = this.getView().getModel("createReturnModel");
                 if (!oModel) return;
 
-                if (!sVal.trim()) {
-                    oModel.setProperty("/SoldToPartyName", "");
-                    return;
-                }
+                // Never show the previous customer's name next to a new number.
+                oModel.setProperty("/SoldToPartyName", "");
+                if (!sVal.trim()) return;
 
                 CustomerReturnService.getCustomers(sVal.trim(), 1).then(function (aCusts) {
-                    if (Array.isArray(aCusts) && aCusts.length > 0 && aCusts[0].Customer === sVal.trim()) {
+                    if (Array.isArray(aCusts) && aCusts.length > 0 && aCusts[0].Customer === sVal.trim() &&
+                        String(oModel.getProperty("/SoldToParty") || "").trim() === sVal.trim()) {
                         oModel.setProperty("/SoldToPartyName", aCusts[0].OrganizationBPName1 || aCusts[0].Customer);
                     }
                 }).catch(function () {});

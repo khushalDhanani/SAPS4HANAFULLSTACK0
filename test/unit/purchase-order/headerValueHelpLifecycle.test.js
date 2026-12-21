@@ -90,6 +90,58 @@ describe('Unit: CreatePurchaseOrder Controller Localization & Model Lifecycle', 
             expect(mockMessageToast.show.mock.calls[0][0]).toContain('Supplier defaults applied');
         });
 
+        describe('changing the supplier', () => {
+            const SUPPLIER_A = { Currency: 'USD', PaymentTerms: 'PT01', IncotermsClassification: 'CIF', IncotermsLocation1: 'Mumbai', derived: true, lastPurchaseOrder: '4500000001' };
+            const settle = () => new Promise((resolve) => setImmediate(resolve));
+            const choose = async (supplier, answer) => {
+                oModel.setProperty('/header/Supplier', supplier);
+                mockPurchaseOrderService.getSupplierDefaults.mockReturnValueOnce(answer);
+                controller.onSupplierChange(supplier);
+                await settle();
+            };
+            beforeEach(() => {
+                oModel.setProperty('/userModified', {});
+                oModel.setProperty('/header/Currency', 'INR');
+            });
+
+            it('nothing of the previous supplier is left when the new one has no earlier purchase order', async () => {
+                await choose('10300001', Promise.resolve(SUPPLIER_A));
+                expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'USD', PaymentTerms: 'PT01', IncotermsClassification: 'CIF', IncotermsLocation1: 'Mumbai' });
+                await choose('10300002', Promise.resolve({ derived: false }));
+                expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'INR', PaymentTerms: '', IncotermsClassification: '', IncotermsLocation1: '' });
+                expect(oModel.getProperty('/supplierDefaultsMessage')).toBe('');
+            });
+
+            it('nor when the history cannot be read, or the supplier is emptied; what the user entered stays', async () => {
+                await choose('10300001', Promise.resolve(SUPPLIER_A));
+                await choose('10300002', Promise.resolve({ source: 'lookup failed' }));
+                expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'INR', PaymentTerms: '' });
+                await choose('10300001', Promise.resolve(SUPPLIER_A));
+                oModel.setProperty('/header/PaymentTerms', 'PT77');
+                oModel.setProperty('/userModified/PaymentTerms', true);
+                controller.onSupplierChange('');
+                expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'INR', PaymentTerms: 'PT77', IncotermsClassification: '' });
+            });
+
+            it('a domestic order (ZDOM) stays in INR when the supplier\'s last order was in USD', async () => {
+                oModel.setProperty('/header/PurchaseOrderType', 'ZDOM');
+                await choose('10300001', Promise.resolve(SUPPLIER_A));
+                expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'INR', PaymentTerms: 'PT01' });
+                oModel.setProperty('/header/PurchaseOrderType', 'ZIMP');
+                await choose('10300001', Promise.resolve(SUPPLIER_A));
+                expect(oModel.getProperty('/header/Currency')).toBe('USD');
+            });
+
+            it('a late answer for the previous supplier is ignored', async () => {
+                let answerA;
+                await choose('10300001', new Promise((resolve) => { answerA = resolve; }));
+                await choose('10300002', Promise.resolve({ PaymentTerms: 'PT09', derived: true }));
+                answerA(SUPPLIER_A);
+                await settle();
+                expect(oModel.getProperty('/header')).toMatchObject({ Currency: 'INR', PaymentTerms: 'PT09' });
+            });
+        });
+
         it('PurchaseOrderModel.setDocumentType should set valid doc type and update model state', () => {
             const testModel = PurchaseOrderModel.createInitialModel('TESTUSER');
             PurchaseOrderModel.setDocumentType(testModel, 'ZCAP', null, 'Capital Goods PO');

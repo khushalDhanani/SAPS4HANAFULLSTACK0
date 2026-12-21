@@ -14,7 +14,7 @@ const { inspectScreen } = require('../support/screenCheck');
 
 const SVC = 'sales-order';
 
-/** Header from the screen's defaults function; sold-to = a customer with a contact person, maintained for the sales area. */
+/** Order type from the screen's defaults; sold-to = a customer with a contact person, one sales area and an allowed currency. */
 async function deriveData(read) {
     const d = await read(`${SVC}/getSalesOrderDefaults()`);
     let party = null;
@@ -22,23 +22,22 @@ async function deriveData(read) {
     for (const cp of await read(`${SVC}/ContactPersonVH`, { $top: 50 })) {
         if (!cp.Customer || tried.has(cp.Customer) || tried.size >= 15) continue;
         tried.add(cp.Customer);
-        const c = await read(`${SVC}/getCustomerDefaults(Customer='${cp.Customer}',SalesOrganization='${d.SalesOrganization}',DistributionChannel='${d.DistributionChannel}',Division='${d.OrganizationDivision}')`);
-        if (c && c.validForSalesArea !== false) { party = { customer: cp.Customer, contact: cp.ContactPerson, paymentTerms: c.PaymentTerms }; break; }
+        const c = await read(`${SVC}/getCustomerDefaults(Customer='${cp.Customer}')`);
+        if (c && c.OrganizationDivision && c.Currency === d.TransactionCurrency) { party = { customer: cp.Customer, contact: cp.ContactPerson, paymentTerms: c.PaymentTerms, area: c }; break; }
     }
-    if (!party) throw new Error(`none of ${tried.size} customers with a contact person is maintained for sales area ${d.SalesOrganization}/${d.DistributionChannel}/${d.OrganizationDivision}`);
+    if (!party) throw new Error(`none of ${tried.size} customers with a contact person has exactly one sales area and the currency ${d.TransactionCurrency}`);
     const paymentTerms = party.paymentTerms || (await read(`${SVC}/PaymentTermsVH`, { $top: 1 }))[0].PaymentTerms;
 
-    // Sellable material from the screen's MaterialVH, at a plant it is extended to (material-plant value help);
-    // the screen's default plant is preferred when the material is extended there
+    // Sellable material from the screen's MaterialVH, at a plant it is extended to (material-plant value help)
     for (const vh of await read(`${SVC}/MaterialVH`, { $top: 20 })) {
         if (!vh.MaterialBaseUnit) continue;
         const plants = (await read('purchase-order/MaterialVH', { $filter: `Material eq '${vh.Material}'`, $top: 20 })).map((r) => r.Plant);
-        const plant = plants.includes(d.Plant) ? d.Plant : plants[0];
+        const plant = plants[0];
         if (plant) {
             return {
                 header: {
-                    SalesOrderType: d.SalesOrderType, SalesOrganization: d.SalesOrganization, DistributionChannel: d.DistributionChannel,
-                    OrganizationDivision: d.OrganizationDivision, SoldToParty: party.customer, TransactionCurrency: d.TransactionCurrency,
+                    SalesOrderType: d.SalesOrderType, SalesOrganization: party.area.SalesOrganization, DistributionChannel: party.area.DistributionChannel,
+                    OrganizationDivision: party.area.OrganizationDivision, SoldToParty: party.customer, TransactionCurrency: d.TransactionCurrency,
                     PaymentTerms: paymentTerms, ContactPerson: party.contact
                 },
                 item: { Material: vh.Material, OrderQuantity: '1', OrderQuantityUnit: vh.MaterialBaseUnit, Plant: plant }
@@ -66,7 +65,7 @@ const SPEC = {
         await ui.enter('inDistChannel', h.DistributionChannel);
         await ui.enter('inDivision', h.OrganizationDivision);
         await ui.enter('inSoldToParty', h.SoldToParty);
-        await ui.enter('inCurrency', h.TransactionCurrency);
+        // The currency is the customer's and cannot be typed.
         await ui.enter('inPaymentTerms', h.PaymentTerms);
         await ui.enter('inContactPerson', h.ContactPerson);
         const i = v.item;

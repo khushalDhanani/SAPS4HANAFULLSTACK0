@@ -28,6 +28,8 @@ const PATTERNS = Object.freeze({
   vbeln: [/^\d{1,10}$/, 'Delivery number'],
   posnr: [/^\d{1,6}$/, 'Delivery item'],
   kunnr: [/^\d{1,10}$/, 'Customer number'],
+  lifnr: [/^[A-Z0-9]{1,10}$/, 'Vendor number'],
+  ekorg: [/^[A-Z0-9]{1,4}$/, 'Purchasing organization'],
   vkorg: [/^[A-Z0-9]{1,4}$/, 'Sales organization'],
   vtweg: [/^[A-Z0-9]{1,2}$/, 'Distribution channel'],
   spart: [/^[A-Z0-9]{1,2}$/, 'Division'],

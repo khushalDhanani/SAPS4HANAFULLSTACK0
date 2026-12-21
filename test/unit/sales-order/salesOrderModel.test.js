@@ -104,7 +104,7 @@ describe("SalesOrderModel - Calculation and Item Operations", () => {
         oModel.setProperty("/header/TransactionCurrency", "EUR");
 
         SalesOrderModel.applyServerDefaults(oModel, {
-            SalesOrderType: "ZDOM",
+            SalesOrderType: "ZEXP",
             SalesOrganization: "1000",
             DistributionChannel: "10",
             OrganizationDivision: "52",
@@ -117,7 +117,7 @@ describe("SalesOrderModel - Calculation and Item Operations", () => {
         const header = oModel.getProperty("/header");
         const item = oModel.getProperty("/items/0");
 
-        expect(header.SalesOrderType).toBe("ZDOM");
+        expect(header.SalesOrderType).toBe("ZEXP");
         expect(header.SalesOrganization).toBe("1000");
         expect(header.DistributionChannel).toBe("10");
         expect(header.OrganizationDivision).toBe("52");
@@ -396,7 +396,8 @@ describe("SalesOrderModel - Validation and Payload Generation", () => {
 
         expect(oModel.getProperty("/header/CustomerName")).toBe("Customer ABC");
         expect(oModel.getProperty("/header/PaymentTerms")).toBe("USER");
-        expect(oModel.getProperty("/header/TransactionCurrency")).toBe("USD");
+        // Not a user decision: SAP takes the currency from the customer.
+        expect(oModel.getProperty("/header/TransactionCurrency")).toBe("EUR");
     });
 
     test("buildPayload leaves empty fields without hardcoded fallbacks", () => {

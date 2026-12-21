@@ -51,6 +51,21 @@ sap.ui.define([], function () {
                 SalesOrderModel.validateForm(oModel);
             },
 
+            /** Puts a material into an item row and looks up what oData does not give. */
+            _setItemMaterial: function (sPath, sMaterial, oData) {
+                var oModel = this.getView().getModel("newOrder");
+                var oServiceModel = (this.getModel && this.getModel("salesOrder")) || null;
+                var bComplete = oData && (oData.MaterialBaseUnit || oData.BaseUnit) && (oData.MaterialName || oData.Material_Text);
+                SalesOrderModel.setRowMaterial(oModel, sPath, sMaterial, oData, bComplete ? null : function () {
+                    return oServiceModel ?
+                        SalesOrderService.getMaterialDetails(oServiceModel, sMaterial) :
+                        SalesOrderService.getMaterialDetails(sMaterial);
+                }).then(function () {
+                    SalesOrderModel.updateStatus(oModel);
+                });
+                SalesOrderModel.updateStatus(oModel);
+            },
+
             onItemMaterialChange: function (oEvent) {
                 var oSource = oEvent.getSource();
                 var oContext = oSource.getBindingContext("newOrder");
@@ -60,9 +75,8 @@ sap.ui.define([], function () {
                 var oModel = this.getView().getModel("newOrder");
                 var sPath = oContext.getPath();
 
-                oModel.setProperty(sPath + "/Material", sVal);
-
                 if (!sVal) {
+                    SalesOrderModel.setRowMaterial(oModel, sPath, "");
                     oModel.setProperty(sPath + "/errors/Material", { state: "Error", text: "Material is required" });
                     SalesOrderModel.updateStatus(oModel);
                     return;
@@ -70,17 +84,7 @@ sap.ui.define([], function () {
 
                 oModel.setProperty(sPath + "/errors/Material", { state: "None", text: "" });
 
-                var oSalesOrderModel = (this.getModel && this.getModel("salesOrder")) || null;
-                var oPromise = oSalesOrderModel ?
-                    SalesOrderService.getMaterialDetails(oSalesOrderModel, sVal) :
-                    SalesOrderService.getMaterialDetails(sVal);
-
-                oPromise.then(function (oMat) {
-                    if (oMat) {
-                        SalesOrderModel.applyMaterialDefaults(oModel, sPath, oMat, true);
-                    }
-                    SalesOrderModel.updateStatus(oModel);
-                });
+                this._setItemMaterial(sPath, sVal);
             },
 
             onItemMaterialLiveChange: function (oEvent) {
@@ -113,7 +117,6 @@ sap.ui.define([], function () {
                     sKey = aCells[0] && aCells[0].getTitle ? aCells[0].getTitle() : (aCells[0] && aCells[0].getText ? aCells[0].getText() : (oRow.getKey ? oRow.getKey() : ""));
                 }
 
-                var oModel = this.getView().getModel("newOrder");
                 var sPath = oContext.getPath();
 
                 var oMaterialData = null;
@@ -136,39 +139,15 @@ sap.ui.define([], function () {
                     }
                 }
 
-                if (oMaterialData && oMaterialData.Material) {
-                    SalesOrderModel.applyMaterialDefaults(oModel, sPath, oMaterialData, true);
-                } else {
-                    oModel.setProperty(sPath + "/Material", sKey);
-                    var sDesc = (oRow.getAdditionalText && oRow.getAdditionalText()) || "";
-                    if (!sDesc && oRow.getCells) {
-                        var aCellsDesc = oRow.getCells();
-                        sDesc = (aCellsDesc[1] && aCellsDesc[1].getText && aCellsDesc[1].getText()) || "";
-                    }
-                    if (sDesc) {
-                        oModel.setProperty(sPath + "/SalesOrderItemText", sDesc);
-                    }
-                    oModel.setProperty(sPath + "/errors/Material", { state: "None", text: "" });
+                if (!oMaterialData || !oMaterialData.Material) {
+                    var aCellsDesc = oRow.getCells ? oRow.getCells() : [];
+                    oMaterialData = {
+                        Material: sKey,
+                        MaterialName: (oRow.getAdditionalText && oRow.getAdditionalText()) ||
+                            (aCellsDesc[1] && aCellsDesc[1].getText && aCellsDesc[1].getText()) || ""
+                    };
                 }
-
-                var sMatUnit = oMaterialData && (oMaterialData.MaterialBaseUnit || oMaterialData.BaseUnit);
-                var sMatDesc = oMaterialData && (oMaterialData.MaterialName || oMaterialData.Material_Text);
-                if (!sMatUnit || !sMatDesc) {
-                    var oSalesOrderModel = (this.getModel && this.getModel("salesOrder")) || null;
-                    var oDetailsPromise = oSalesOrderModel ?
-                        SalesOrderService.getMaterialDetails(oSalesOrderModel, sKey) :
-                        SalesOrderService.getMaterialDetails(sKey);
-                    if (oDetailsPromise && typeof oDetailsPromise.then === "function") {
-                        oDetailsPromise.then(function (oMat) {
-                            if (oMat) {
-                                SalesOrderModel.applyMaterialDefaults(oModel, sPath, oMat, true);
-                                SalesOrderModel.updateStatus(oModel);
-                            }
-                        });
-                    }
-                }
-
-                SalesOrderModel.updateStatus(oModel);
+                this._setItemMaterial(sPath, sKey, oMaterialData);
             },
 
             onItemCalculationChange: function (oEvent) {

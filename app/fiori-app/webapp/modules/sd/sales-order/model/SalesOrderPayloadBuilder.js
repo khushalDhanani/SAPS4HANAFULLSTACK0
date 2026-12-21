@@ -33,9 +33,7 @@
             if (oCustomerData.Country) {
                 oModel.setProperty("/header/CustomerCountry", oCustomerData.Country);
             }
-            if (oCustomerData.Currency && !oModified.TransactionCurrency && (!oHeader.TransactionCurrency || String(oHeader.TransactionCurrency).trim() === "")) {
-                oModel.setProperty("/header/TransactionCurrency", oCustomerData.Currency);
-            }
+            this.applyCurrency(oModel, oCustomerData.Currency || "");
             if (oCustomerData.ShipToParty && !oModified.ShipToParty && (!oHeader.ShipToParty || String(oHeader.ShipToParty).trim() === "")) {
                 oModel.setProperty("/header/ShipToParty", oCustomerData.ShipToParty);
             }
@@ -89,6 +87,58 @@
             this.calculateTotals(oModel);
         },
 
+        /**
+         * The currency of an order is the customer's (SAP takes it from the customer master and accepts no other).
+         * Until the customer's is known, the one the order type prescribes is shown (ZDOM: INR).
+         * @param {string} [sCustomerCurrency] new currency of the customer, "" when there is none; omit to keep it
+         */
+        applyCurrency: function (oModel, sCustomerCurrency) {
+            if (sCustomerCurrency !== undefined) {
+                oModel.setProperty("/customerCurrency", String(sCustomerCurrency).trim().toUpperCase());
+            }
+            var sBefore = oModel.getProperty("/currencyFilled");
+            var sNew = oModel.getProperty("/customerCurrency") || this.fixedCurrencyOf(oModel.getProperty("/header/SalesOrderType"));
+            if (sNew) {
+                oModel.setProperty("/header/TransactionCurrency", sNew);
+            } else if (sBefore && oModel.getProperty("/header/TransactionCurrency") === sBefore) {
+                oModel.setProperty("/header/TransactionCurrency", "");
+            }
+            oModel.setProperty("/currencyFilled", sNew);
+            if (oModel.getProperty("/header/TransactionCurrency")) {
+                this.validateSingleField(oModel, "TransactionCurrency");
+            } else {
+                oModel.setProperty("/errors/TransactionCurrency", { state: "None", text: "" });
+            }
+        },
+
+        /** Takes the sales area of a previous customer out again; what the user entered stays. Call before the new one is read. */
+        clearCustomerSalesArea: function (oModel, sCustomer) {
+            var oFilled = oModel.getProperty("/salesAreaFilled");
+            if (!oFilled || oFilled.customer === sCustomer) return;
+            Object.keys(oFilled.values).forEach(function (sField) {
+                if (oModel.getProperty("/header/" + sField) === oFilled.values[sField]) {
+                    oModel.setProperty("/header/" + sField, "");
+                }
+            });
+            oModel.setProperty("/salesAreaFilled", null);
+        },
+
+        /** Fills empty sales area fields when the customer has exactly one sales area that fits (as VA01 does). */
+        fillCustomerSalesArea: function (oModel, sCustomer, oCustomerData) {
+            var that = this;
+            var oValues = {};
+            ["SalesOrganization", "DistributionChannel", "OrganizationDivision"].forEach(function (sField) {
+                if (oCustomerData[sField] && !oModel.getProperty("/header/" + sField)) {
+                    oValues[sField] = oCustomerData[sField];
+                    oModel.setProperty("/header/" + sField, oCustomerData[sField]);
+                    that.validateSingleField(oModel, sField);
+                }
+            });
+            if (Object.keys(oValues).length > 0) {
+                oModel.setProperty("/salesAreaFilled", { customer: sCustomer, values: oValues });
+            }
+        },
+
         applyServerDefaults: function (oModel, oDefaults) {
             if (!oModel || !oDefaults) return;
 
@@ -99,7 +149,6 @@
                 "SalesOrganization",
                 "DistributionChannel",
                 "OrganizationDivision",
-                "TransactionCurrency",
                 "RequestedDeliveryDate"
             ];
 
@@ -108,6 +157,8 @@
                     oModel.setProperty("/header/" + sField, oDefaults[sField]);
                 }
             });
+
+            this.applyCurrency(oModel);
 
             var aItems = oModel.getProperty("/items") || [];
             var sDefPlant = oDefaults.Plant || "";

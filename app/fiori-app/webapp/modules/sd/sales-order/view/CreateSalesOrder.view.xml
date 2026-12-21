@@ -127,6 +127,14 @@
                             showIcon="true"
                             visible="{= ${newOrder>/errors/SoldToParty/state} === 'Error' &amp;&amp; !!${newOrder>/errors/SoldToParty/text} }"
                             class="sapUiTinyMarginBottom" />
+                        <!-- The currency field is read-only once the customer's is known, and UI5 shows no error on a read-only field. -->
+                        <MessageStrip
+                            id="msgCustomerCurrencyError"
+                            text="{newOrder>/errors/TransactionCurrency/text}"
+                            type="Error"
+                            showIcon="true"
+                            visible="{= !!${newOrder>/customerCurrency} &amp;&amp; ${newOrder>/errors/TransactionCurrency/state} === 'Error' &amp;&amp; !!${newOrder>/errors/TransactionCurrency/text} }"
+                            class="sapUiTinyMarginBottom" />
                         <f:SimpleForm
                             id="orderCustomerForm"
                             editable="true"
@@ -172,7 +180,7 @@
                                     change=".onHeaderFieldChange" />
 
                                 <Label text="{i18n>labelCurrency}" required="true" />
-                                <Input id="inCurrency" value="{newOrder>/header/TransactionCurrency}" placeholder="{i18n>salesOrderPlaceholderCurrency}" maxLength="3"
+                                <Input id="inCurrency" value="{newOrder>/header/TransactionCurrency}" editable="{= !${newOrder>/customerCurrency} }" placeholder="{i18n>salesOrderPlaceholderCurrency}" maxLength="3"
                                     valueState="{newOrder>/errors/TransactionCurrency/state}"
                                     valueStateText="{newOrder>/errors/TransactionCurrency/text}"
                                     change=".onCurrencyChange" suggestionItemSelected=".onCurrencySelect"

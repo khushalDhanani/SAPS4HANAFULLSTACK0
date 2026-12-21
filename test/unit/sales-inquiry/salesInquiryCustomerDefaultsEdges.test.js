@@ -71,7 +71,7 @@ describe('getCustomerDefaults edges', () => {
       C_SalesGroupValueHelp: { SalesGroupName: 'Group North' }
     } });
     await expect(getCustomerDefaults(a, '17100001')).resolves.toMatchObject({
-      Currency: 'EUR', SalesOffice: '1010', SalesOfficeName: 'Office Berlin', SalesGroup: '100', SalesGroupName: 'Group North', derived: true
+      Currency: '', SalesOffice: '1010', SalesOfficeName: 'Office Berlin', SalesGroup: '100', SalesGroupName: 'Group North', derived: true
     });
     expect(a.salesOfficeVhCache.getOrSet).toHaveBeenCalledWith('office:1010', expect.any(Function));
     expect(a.salesGroupVhCache.getOrSet).toHaveBeenCalledWith('group_name:100', expect.any(Function));
@@ -153,6 +153,32 @@ describe('getCustomerDefaults edges', () => {
     const res = await getCustomerDefaults(adapter({ rfcRows }), '17100001', '1710', '10', '00');
     expect(rfcRows).toHaveBeenCalledTimes(1);
     expect(res).toMatchObject({ Incoterms: '', PaymentTerms: '', SalesOffice: '', SalesGroup: '' });
+  });
+
+  test.each([
+    ['one sales area: its currency, terms and the area itself', [{ VKORG: '1000', VTWEG: '10', SPART: '52', WAERS: 'USD', ZTERM: 'NT30' }],
+      { Currency: 'USD', PaymentTerms: 'NT30', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '52' }],
+    ['several with one currency: only the currency', [{ VKORG: '1000', WAERS: 'INR', ZTERM: 'NT30' }, { VKORG: '2000', WAERS: 'INR', ZTERM: 'NT60' }],
+      { Currency: 'INR', PaymentTerms: '', SalesOrganization: '' }],
+    ['several with different currencies: nothing', [{ VKORG: '1000', WAERS: 'INR' }, { VKORG: '2000', WAERS: 'USD' }],
+      { Currency: '', SalesOrganization: '' }],
+    ['a sales area marked for deletion does not count', [{ VKORG: '1000', WAERS: 'INR' }, { VKORG: '2000', WAERS: 'USD', LOEVM: 'X' }],
+      { Currency: 'INR', SalesOrganization: '1000' }]
+  ])('customer master, %s', async (_name, rfcRows, expected) => {
+    await expect(getCustomerDefaults(adapter({ rfcRows }), '10135')).resolves.toMatchObject(expected);
+  });
+
+  test('the currency of another sales area is never taken', async () => {
+    const rfcRows = async (_t, _f, where) => (where.length > 1 ? [] : [{ VKORG: '2000', WAERS: 'USD' }]);
+    await expect(getCustomerDefaults(adapter({ rfcRows }), '10135', '1000', '10', '52')).resolves.toMatchObject({ Currency: '', SalesOrganization: '' });
+  });
+
+  test('part of a sales area that fits several: no terms of either', async () => {
+    const a = adapter({ salesAreas: [
+      { SalesOrganization: '1000', DistributionChannel: '10', Division: '51', PaymentTerms: 'NT30' },
+      { SalesOrganization: '1000', DistributionChannel: '10', Division: '52', PaymentTerms: 'NT60' }
+    ] });
+    await expect(getCustomerDefaults(a, '10135', '1000')).resolves.toMatchObject({ validForSalesArea: true, PaymentTerms: '' });
   });
 
   test('KNVV is not read with an invalid customer key (no unvalidated value in the RFC WHERE)', async () => {

@@ -71,6 +71,11 @@
                 return;
             }
 
+            // From the customer master, so also without earlier documents.
+            if (!oUserMod.TransactionCurrency && oDefaults && oDefaults.Currency) {
+                oModel.setProperty("/header/TransactionCurrency", oDefaults.Currency);
+            }
+
             if (oDefaults && oDefaults.derived) {
                 if (oDefaults.CustomerName) {
                     oModel.setProperty("/header/CustomerName", oDefaults.CustomerName);
@@ -87,10 +92,6 @@
                     oModel.setProperty("/header/ShipToPartyName", oDefaults.ShipToPartyName || oDefaults.CustomerName || oModel.getProperty("/header/CustomerName") || "");
                 }
 
-                if (!oUserMod.TransactionCurrency && oDefaults.Currency) {
-                    oModel.setProperty("/header/TransactionCurrency", oDefaults.Currency);
-                }
-
                 if (!oUserMod.SalesOffice && oDefaults.SalesOffice) {
                     oModel.setProperty("/header/SalesOffice", oDefaults.SalesOffice);
                     oModel.setProperty("/header/SalesOfficeName", oDefaults.SalesOfficeName || "");
@@ -104,6 +105,9 @@
                     this.setFieldValidation(oModel, "SoldToParty", "None", "");
                 }
             } else {
+                if (oDefaults && oDefaults.CustomerName) {
+                    oModel.setProperty("/header/CustomerName", oDefaults.CustomerName);
+                }
                 if (!oUserMod.ShipToParty && !oModel.getProperty("/header/ShipToParty")) {
                     oModel.setProperty("/header/ShipToParty", sCustomer);
                 }

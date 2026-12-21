@@ -1,8 +1,10 @@
 sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "saps4hana/fiori/modules/sd/sales-inquiry/model/SalesInquiryValidator",
-    "saps4hana/fiori/modules/sd/sales-inquiry/model/SalesInquiryPayloadBuilder"
-], function (JSONModel, SalesInquiryValidator, SalesInquiryPayloadBuilder) {
+    "saps4hana/fiori/modules/sd/sales-inquiry/model/SalesInquiryPayloadBuilder",
+    "saps4hana/fiori/modules/sd/common/CustomerValues",
+    "saps4hana/fiori/model/MaterialRow"
+], function (JSONModel, SalesInquiryValidator, SalesInquiryPayloadBuilder, CustomerValues, MaterialRow) {
     "use strict";
 
     var isNode = typeof module !== "undefined" && module.exports;
@@ -16,6 +18,8 @@ sap.ui.define([
 
     var modValidator = req(SalesInquiryValidator, "./SalesInquiryValidator");
     var modPayload = req(SalesInquiryPayloadBuilder, "./SalesInquiryPayloadBuilder");
+    var modCustomerValues = req(CustomerValues, "../../common/CustomerValues");
+    var modMaterialRow = req(MaterialRow, "../../../../model/MaterialRow");
 
     var oModelBase = {
         getCurrentUserName: function (oComponent) {
@@ -111,10 +115,21 @@ sap.ui.define([
         markUserModified: function (oModel, sField, bModified) {
             if (!oModel) return;
             oModel.setProperty("/userModified/" + sField, bModified !== false);
+        },
+
+        /** Sets the material of an item row; oData: values already known, fnRead: looks up what is missing (see MaterialRow). */
+        setRowMaterial: function (oModel, sPath, sMaterial, oData, fnRead) {
+            return modMaterialRow.setRowMaterial(oModel, sPath, {
+                material: sMaterial,
+                data: oData,
+                fields: ["SalesInquiryItemText", "OrderQuantityUnit"],
+                read: fnRead,
+                apply: function (sRowPath, oMaterial) { oModelBase.applyMaterialDefaults(oModel, sRowPath, oMaterial, true); }
+            });
         }
     };
 
-    Object.assign(oModelBase, modValidator, modPayload);
+    Object.assign(oModelBase, modValidator, modPayload, modCustomerValues);
 
     if (isNode) {
         module.exports = oModelBase;
