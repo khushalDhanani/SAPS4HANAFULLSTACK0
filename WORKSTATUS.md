@@ -550,6 +550,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-22 11:45 IST — CI performance, second round: evidence and options — IN PROGRESS (waits for the owner's choice; not committed)
+
+- **REQUEST:** optimize the whole CI workflow (dynamic Jest shards, installs, browser suites, reporting) with EGM Lite.
+- **CHANGE:** `egm-reviews/ci-speed-up/alternatives.md` only. No workflow change.
+- **MEASURED:** three green runs of the old workflow: 186 to 198 s, 15 to 16 billed minutes. Simulated with real timings: distribution by duration makes the slowest of five shards 14 to 17 s shorter.
+- **FAILED ON GITHUB:** `main` run `50986858706` (PR 79) in `test/postgres/databaseDeploy.test.js`: `Pool resource could not be acquired within 1s`. The deployment was skipped, so the diagnostics request limit is not on `sapserver`. The fix is in local commit `dd3029b4`, not pushed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `repoHygiene.test.js` (documents only).
+- **DECISION (2026-12-22):** the owner chose option B. Checklist: `egm-reviews/ci-speed-up/egm_lite_checklist.md`.
+- **REVIEW AND APPROVAL (2026-12-22):** independent review of the checklist: 0 blockers, 9 findings, all accepted. The owner approved the work with `exec`.
+- **NEXT:** publish `dd3029b4`, measure it, then build option B. `stable` is one commit ahead of and four behind `origin/stable`.
+
 ### 2026-12-22 11:35 IST — Shorter GitHub CI runs: browser E2E in two groups, Jest in five shards — PARTIAL (in the `stable` working copy, not committed)
 
 - **REQUEST:** the owner approved `egm-reviews/ci-speed-up/plan.md` with option A on 2026-12-22.
