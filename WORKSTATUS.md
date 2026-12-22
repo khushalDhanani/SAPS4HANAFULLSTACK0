@@ -17,7 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **`http-cache-semantics` 4.3.0 (`2026-12-22 10:55 IST`) — PARTIAL (in the `stable` working copy, not committed, not deployed):** replaces Dependabot PR 74, which CI refuses because it goes straight into `main`. Details in the Changes Log.
+- **`SAP_ALL` of the connection user, H4 (`2026-12-22 11:17 IST`) — BLOCKED (SAP Basis):** the handover is updated and ready; nothing is changed in SAP. Details in the Changes Log.
+
+- **Code scanning alerts 11, 12 and 15 (`2026-12-22 11:13 IST`) — PARTIAL (commit `9472ebc2` in `stable`, not in `main`, not deployed):** the two SAP diagnostics routes answer at most 10 requests per minute per user. Details in the Changes Log.
+
+- **Security policy (`2026-12-22 11:05 IST`) — PARTIAL (commit `6b777b72` in `stable`, pushed, not in `main`):** says how to report a vulnerability. GitHub shows it only once it is in `main`. Details in the Changes Log.
+
+- **`http-cache-semantics` 4.3.0 (`2026-12-22 10:55 IST`) — PARTIAL (commit `9c7c6e8c` in `stable`, pushed, not deployed):** replaces Dependabot PR 74, which CI refuses because it goes straight into `main`. Details in the Changes Log.
 
 - **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 and PR 70 merged, in `main`, not deployed):** owner decision. Details in the Changes Log.
 
@@ -410,7 +416,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **`http-cache-semantics` 4.3.0 (`2026-12-22`):** commit in `stable`, then PR into `development` and `main`. PR 74 can be closed once `main` has it.
+- **Code scanning (`2026-12-22`):** PR from `stable` into `development` and `main`, then read the three alerts: GitHub closes them only after its own scan. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`, Admin only) starts the same diagnostics without a limit.
+
+- **Security policy (`2026-12-22`):** PR from `stable` into `development` and `main`; then open the Security page and check that GitHub shows it. Owner may add a reply time.
+- **`http-cache-semantics` 4.3.0 (`2026-12-22`):** PR from `stable` into `development` and `main`. PR 74 can be closed once `main` has it.
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
 - **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it.
 - **Customer returns:** `customerSalesArea.js` still reads table `KNVV`, which most sales users may not read; same change there?
@@ -425,7 +434,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **EGM H5 / N5 (`2026-12-18 11:15 IST`):** Policy, `healthcheck.sh` >26h alert, and the PostgreSQL 18 restore drill (`369` `userrole` rows + config archive) are all verified. Remaining to close `H5` + `N5`: confirm with IT that `/opt/sap/backups/*.age` is copied off-server daily, ensure `healthcheck.sh` runs in `cis`'s crontab with `MAILTO`, and delete the old unencrypted `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
 - **EGM H8 / N6 (`2026-12-18 11:53 IST`):** **CLOSED** — `LTAP-NLENR` (`10` chars max across `143,174` rows) and physical 100% print + barcode scanner test both confirmed.
 - **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) ; confirm CI is green; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
-- **EGM H4 (`2026-12-17 10:15 IST`):** Hand off updated [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis to trace (`STAUTHTRACE`/`SU53`) in a non-production client, switch `S4_USERNAME` to System user (`B`), assign the least-privilege role, and remove `SAP_ALL`; then re-run READ-ONLY `BAPI_USER_GET_DETAIL` to close `H4`.
+- **EGM H4 (`2026-12-22`):** give [docs/audits/f24-connection-user-minimum-role-2026-12-08.md](docs/audits/f24-connection-user-minimum-role-2026-12-08.md) to SAP Basis: new System user with the small role, test client first, then switch `S4_USERNAME`, then remove `SAP_ALL` from the old user. Close H4 after the read-only check named there.
 - **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9`, `N1` are closed/fixed. Remaining Step 2 items require external/owner input: `H4` (SAP Basis removes `SAP_ALL`), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill; `age` + `backup-recipients.txt` now set up on `sapserver`), `N4` (`sapserver` updated to `62121d15` on `2026-12-17`, tracker row still open). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`).
 - **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
 - **EGM step 2 (`2026-12-15 15:15 IST`):** SAP Basis: remove `SAP_ALL` from the connection user. IT: off-server copy of the backups.
@@ -541,7 +550,45 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-22 10:55 IST — `http-cache-semantics` 4.3.0 — PARTIAL (in the `stable` working copy, not committed, not deployed)
+### 2026-12-22 11:17 IST — Handover to remove `SAP_ALL` from the connection user (H4) — BLOCKED (SAP Basis)
+
+- **REQUEST (owner):** remove `SAP_ALL`. This is a change in SAP by Basis; from here only the handover was checked and corrected. No SAP call was made.
+- **CHANGE:** `docs/audits/f24-connection-user-minimum-role-2026-12-08.md`: the proposed role listed 4 of the 14 tables the code reads (the rest stood only in a later note); the rollout did not test the 2-minute role sync or maintenance orders; it said calls outside a request always run as the connection user, which production now refuses. New: a separate System user instead of changing the old one, a way back, and a list of checks, because several missing authorizations cause no visible error.
+- **RISK FOUND:** the app refuses a sign-in only for the user now in `S4_USERNAME`. After the switch the old user can sign in until Basis removes its authorizations or locks it.
+- **ASSUMPTIONS:** authorization objects and values are standard SAP, Not verified here; who else uses the old user is UNKNOWN.
+- **TEST DECISION:** TEST NOT POSSIBLE: document only; the role needs a trace in SAP.
+- **VALIDATION:** tables and functions compared with the code; repository hygiene test, secret scan and `git diff --check` PASS.
+
+### 2026-12-22 11:15 IST — README: `config/` is not all frozen — PASS (in the `stable` working copy, not committed)
+
+- **REQUEST (owner):** correct the README line that called all of `config/` frozen BTP configuration.
+- **CHANGE:** `README.md` lists `role-map.json`, `role-scope.json` and `schema/` as app configuration used in production (`sapRoleMapper.js:37`, `roleScope.js:17`, `purchaseOrder.validation.js:7`); only `config/connectivity/` and `config/destinations/` stay under frozen BTP configuration.
+- **TEST DECISION:** TEST NOT POSSIBLE: documentation text only.
+- **VALIDATION:** repository hygiene test, secret scan and `git diff --check` PASS.
+
+### 2026-12-22 11:13 IST — Code scanning alerts 11, 12 and 15 — PARTIAL (commit `9472ebc2` in `stable`, not in `main`, not deployed)
+
+- **REQUEST (owner):** plan and fix the three open alerts; plan reviewed with EGM, accepted with option A ([plan](egm-reviews/code-scanning-fixes/plan.md), [report](egm-reviews/code-scanning-fixes/goldfish_review_report.md)).
+- **CHANGE, server:** `GET /admin/diagnostics/sap` and `GET /health/diagnostic` (`srv/common/health.js`) share a limit of 10 requests per minute per signed-in user, anonymous requests per address; then HTTP 429 with `Retry-After`. The public health probes are not limited.
+- **NEW PACKAGE:** `express-rate-limit` 8.7.6 (MIT). No installed package limits requests; `loginThrottle` counts failed sign-ins only, and CodeQL recognises known packages.
+- **CHANGE, test:** `runWithAlert.test.js` starts the script by its relative path (alert 15, no real risk).
+- **OPEN (owner's choice, option A):** the CAP function `runIntegrationDiagnostics` stays without a limit.
+- **TEST DECISION:** TEST ADDED in `integrationDiagnosticsEndpoint.test.js` (limit over both routes, own count per user). TEST UPDATED: `healthHelpers`, `batch18EdgeCases`, `batch26EdgeCases`, `runWithAlert`.
+- **VALIDATION:** full Jest with coverage 448/448 suites, 5,455 passed, 13 skipped, lines 98.53%, `health.js` 100%; SAP-free E2E 11/11; ESLint, secret scan, dependency scan, `npm ci --dry-run`, `git diff --check` PASS.
+- **NOT VERIFIED:** that GitHub closes the alerts; the limit on the server with a real Admin sign-in; the Docker image build (CI builds it).
+- **ROLLBACK:** revert the commit and run `npm ci`; no schema or data change.
+
+### 2026-12-22 11:05 IST — Security policy — PARTIAL (commit `6b777b72` in `stable`, pushed, not in `main`)
+
+- **REQUEST (owner):** define how users report security vulnerabilities for this repository.
+- **CHANGE:** new `.github/SECURITY.md`: employees tell the application administrator, everyone else uses GitHub's private report form. Also supported version, scope, testing rules and what happens next. It is in `.github/` because the root is reserved.
+- **CHECKED ON GITHUB (read only):** repository public; private vulnerability reporting, secret scanning and push protection are on; no open secret alerts; 3 open code scanning alerts (rate limit on two diagnostics routes, one test file).
+- **REVIEW:** two independent EGM reviewers. Fixed: `config/` was wrongly called frozen; the fix was promised in the private report, which does not match the branch flow; employees had no clear route; secrets in old commits; problems found in other versions. Not added: a reply time, which the owner must choose.
+- **ASSUMPTION:** the application administrator is the right contact for employees.
+- **TEST DECISION:** TEST NOT POSSIBLE: a text file; GitHub shows it only from `main`.
+- **ROLLBACK:** delete the file.
+
+### 2026-12-22 10:55 IST — `http-cache-semantics` 4.3.0 — PARTIAL (commit `9c7c6e8c` in `stable`, pushed, not deployed)
 
 - **REQUEST (owner):** apply the update of Dependabot PR 74 in `stable`. That PR goes straight into `main`, so the branch-flow step in CI refuses it; its other checks passed.
 - **CHANGE:** root `package-lock.json`, `http-cache-semantics` 4.2.0 to 4.3.0 (GHSA-f27v-pv5m-c5g6, high). Same three lines as PR 74. Used only by the build tool `@ui5/cli`; the UI5 app's lockfile already had 4.3.0.

@@ -43,7 +43,7 @@ describe('srv/common/health helpers & diagnostics handler', () => {
 
     test('handleDiagnostics enforces auth, Admin role, and maps runner 200/502/500 responses', async () => {
         const routes = new Map();
-        const app = { get: (p, fn) => routes.set(p, fn) };
+        const app = { get: (p, ...fns) => routes.set(p, fns.at(-1)) };
         const runner = jest.fn();
         registerHealth(app, {
             includePublic: false,

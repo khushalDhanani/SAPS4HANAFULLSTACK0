@@ -195,7 +195,8 @@ buttons of the invoice list, toolbar and rows, are disabled with a permission me
 the order is **Not verified**, so it is now limited to SalesRepresentative, SalesRepresentativeNoBilling, SalesManager and Admin (action
 `sdCheckAvailability` in `srv/auth/permissions.json`, `"ui": false` because no screen uses it). The SAP integration
 diagnostics (`/admin/diagnostics/sap`, `/health/diagnostic`) accept Admin only; a `TechnicalUser` role that no role
-source defines no longer opens them.
+source defines no longer opens them. Both routes together answer 10 requests per minute per user (anonymous requests:
+per address), then HTTP 429 (`srv/common/health.js`).
 
 **Cached SAP data is per user.** SAP data is read with the signed-in user's own SAP credentials, so every cache holding
 it is kept per SAP user session (`currentCacheScope` in `srv/integration/s4hana/SapRequestContext.js`): `TtlCache`

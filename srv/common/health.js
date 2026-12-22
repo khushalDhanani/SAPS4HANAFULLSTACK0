@@ -1,6 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const LOG = require('./logger')('health');
 
 /**
@@ -223,8 +224,24 @@ function registerHealth(app, {
   };
 
   if (includeDiagnostics) {
-    app.get('/admin/diagnostics/sap', handleDiagnostics);
-    app.get('/health/diagnostic', handleDiagnostics);
+    // Each run sends several requests to SAP: one user must not start runs without end. Anonymous calls count per
+    // address, so they cannot use up an Admin's limit.
+    const diagnosticsLimit = rateLimit({
+      windowMs: 60 * 1000,
+      limit: 10,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      keyGenerator: (req) => {
+        const user = extractUser(req);
+        return user ? `user:${user.id}` : `ip:${ipKeyGenerator(req.ip)}`;
+      },
+      handler: (_req, res) => send(res, 429, {
+        error: 'TOO_MANY_REQUESTS',
+        message: 'Too many SAP diagnostics requests. Wait one minute and try again.'
+      })
+    });
+    app.get('/admin/diagnostics/sap', diagnosticsLimit, handleDiagnostics);
+    app.get('/health/diagnostic', diagnosticsLimit, handleDiagnostics);
   }
 }
 

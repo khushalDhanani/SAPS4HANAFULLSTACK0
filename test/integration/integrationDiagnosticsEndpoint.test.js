@@ -11,6 +11,27 @@ const express = require('express');
 const axios = require('axios');
 const { registerHealth } = require('../../srv/common/health');
 
+const mockSignIn = (req, _res, next) => {
+  const auth = req.headers.authorization || '';
+  if (auth.includes('Bearer admin-token')) {
+    req.user = {
+      id: 'admin-user',
+      is: (role) => role === 'Admin'
+    };
+  } else if (auth.includes('Bearer technical-token')) {
+    req.user = {
+      id: 'technical-user',
+      is: (role) => role === 'TechnicalUser'
+    };
+  } else if (auth.includes('Bearer viewer-token')) {
+    req.user = {
+      id: 'viewer-user',
+      is: (role) => role === 'Viewer'
+    };
+  }
+  next();
+};
+
 describe('Integration: Separately Controlled SAP Integration Diagnostics (/admin/diagnostics/sap)', () => {
   let app;
   let server;
@@ -47,26 +68,7 @@ describe('Integration: Separately Controlled SAP Integration Diagnostics (/admin
     }));
 
     // Attach mock authentication middleware simulating req.user
-    app.use((req, _res, next) => {
-      const auth = req.headers.authorization || '';
-      if (auth.includes('Bearer admin-token')) {
-        req.user = {
-          id: 'admin-user',
-          is: (role) => role === 'Admin'
-        };
-      } else if (auth.includes('Bearer technical-token')) {
-        req.user = {
-          id: 'technical-user',
-          is: (role) => role === 'TechnicalUser'
-        };
-      } else if (auth.includes('Bearer viewer-token')) {
-        req.user = {
-          id: 'viewer-user',
-          is: (role) => role === 'Viewer'
-        };
-      }
-      next();
-    });
+    app.use(mockSignIn);
 
     registerHealth(app, {
       diagnosticsRunner: mockDiagnosticsRunner
@@ -191,6 +193,42 @@ describe('Integration: Separately Controlled SAP Integration Diagnostics (/admin
       expect(res.data.dependencies.sapOData).toBe('NOT_CHECKED');
       expect(res.data.diagnosticsEndpoint).toBe('/admin/diagnostics/sap');
       expect(res.data.note).toContain('Unauthenticated dependency health reports local configuration and SDK state only');
+    });
+  });
+
+  describe('Request limit', () => {
+    it('answers 10 requests per minute per user over both routes, then 429 without starting a run', async () => {
+      const runner = jest.fn().mockResolvedValue({ overallStatus: 'HEALTHY' });
+      const limitedApp = express();
+      limitedApp.use(mockSignIn);
+      registerHealth(limitedApp, { diagnosticsRunner: runner });
+      const limitedServer = await new Promise((resolve) => {
+        const srv = limitedApp.listen(0, '127.0.0.1', () => resolve(srv));
+      });
+      const call = (path, token) => axios.get(`http://127.0.0.1:${limitedServer.address().port}${path}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        validateStatus: () => true
+      });
+
+      try {
+        for (let i = 0; i < 10; i++) {
+          const res = await call(i % 2 ? '/health/diagnostic' : '/admin/diagnostics/sap', 'admin-token');
+          expect(res.status).toBe(200);
+        }
+        const refused = await call('/admin/diagnostics/sap', 'admin-token');
+        expect(refused.status).toBe(429);
+        expect(refused.data.error).toBe('TOO_MANY_REQUESTS');
+        expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+        expect(refused.headers['cache-control']).toBe('no-store');
+        expect(runner).toHaveBeenCalledTimes(10);
+
+        // Another user, an anonymous caller and the health probes have their own count or none.
+        expect((await call('/admin/diagnostics/sap', 'viewer-token')).status).toBe(403);
+        expect((await call('/admin/diagnostics/sap')).status).toBe(401);
+        expect((await call('/health/live')).status).toBe(200);
+      } finally {
+        await new Promise((resolve) => limitedServer.close(resolve));
+      }
     });
   });
 });
