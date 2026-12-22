@@ -28,6 +28,8 @@ function excludedReasonsOf(req, rawFilter) {
 function registerCustomerReturnHandlers(srv) {
   // 1. READ CustomerReturns: the exact-match filters go to SAP. The page goes to SAP too, unless a text search
   // is active: SAP refuses to filter SoldToPartyName (sap:filterable="false"), so the search runs here.
+  // shortcut: a requested $orderby is sorted here too, on all returns (186 on 2026-12-18); send it to SAP once SAP is
+  // proven to sort CustomerReturnDate, or when there are thousands of returns.
   srv.on('READ', 'CustomerReturns', async (req) => {
     try {
       const rawFilter = rawFilterOf(req);
@@ -51,14 +53,14 @@ function registerCustomerReturnHandlers(srv) {
       const searchTerms = containsMatches.map(m => m[2].trim()).filter(Boolean);
       for (const s of req.query?.SELECT?.search || []) if (String(s?.val || '').trim()) searchTerms.push(String(s.val).trim());
 
-      if (searchTerms.length === 0) {
+      if (searchTerms.length === 0 && !req.query?.SELECT?.orderBy?.length) {
         const { top, skip } = pagingOf(req);
         const { results, count } = await customerReturnAdapter.getCustomerReturns({ criteria, top, skip });
         return withCount(results, count, req);
       }
 
       const { results } = await customerReturnAdapter.getCustomerReturns({ criteria });
-      const filtered = results.filter(r => {
+      const filtered = searchTerms.length === 0 ? results : results.filter(r => {
         const haystack = `${r.CustomerReturn || ''} ${r.SoldToParty || ''} ${r.SoldToPartyName || ''} ${r.ReferenceSDDocument || ''} ${r.ReturnsOrderReason || ''} ${r.SDDocumentReasonText || ''}`.toLowerCase();
         return searchTerms.some(term => haystack.includes(term.toLowerCase()));
       });

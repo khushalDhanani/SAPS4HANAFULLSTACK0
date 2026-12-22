@@ -156,11 +156,12 @@ describe('Integration: SD list $filter read from the request', () => {
         expect(res.data['@odata.count']).toBe(2);
     });
 
-    test('returns: search results follow $orderby before the page is cut', async () => {
+    test.each([['with a search', '$search=Bajaj&'], ['without a search', '']])('returns %s follow $orderby before the page is cut', async (_name, search) => {
         const row = (CustomerReturn, CustomerReturnDate) => ({ CustomerReturn, CustomerReturnDate, SoldToPartyName: 'Bajaj' });
         returns.mockResolvedValue({ results: [row('3', '2026-01-01'), row('2', '2026-02-01'), row('1', '2026-02-01')], count: 3 });
-        const res = await axios.get(`/odata/v4/customer-return/CustomerReturns?$search=Bajaj&$top=2&$orderby=${encodeURIComponent('CustomerReturnDate desc,CustomerReturn desc')}`, AUTH);
+        const res = await axios.get(`/odata/v4/customer-return/CustomerReturns?${search}$count=true&$top=2&$orderby=${encodeURIComponent('CustomerReturnDate desc,CustomerReturn desc')}`, AUTH);
         expect(res.status).toBe(200);
         expect(res.data.value.map((r) => r.CustomerReturn)).toEqual(['2', '1']);
+        expect(res.data['@odata.count']).toBe(3);
     });
 });

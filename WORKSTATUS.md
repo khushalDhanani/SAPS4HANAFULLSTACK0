@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Lists refuse a filter they cannot apply; detail pages, dashboard tiles and unknown addresses corrected (`2026-12-22 14:06 IST`) — PARTIAL (local, not committed, not deployed, not tried with SAP):** details in the Changes Log.
+- **Lists refuse a filter they cannot apply; detail pages, dashboard tiles and unknown addresses corrected (`2026-12-22 14:06 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** details in the Changes Log.
 
 - **List filters with `or`, `not` or `in` no longer answer with wrong documents (`2026-12-22 13:57 IST`) — PARTIAL (local, not committed, not deployed, not tried with SAP):** details in the Changes Log.
 
@@ -437,7 +437,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **List filters (`2026-12-22`):** done, see the Changes Log. Next: commit in `stable`, pull request into `development`, then `main`; after the deployment open the invoice, return and orders due lists, one maintenance order and one handling unit.
-- **Sort order of customer returns (`2026-12-22`):** the screen asks for return date, then number; search results follow that order, the list without a search is still sorted by number. Whether SAP can sort `CustomerReturnDate` is Not verified (needs a READ-ONLY check of the service metadata).
+- **Sort order of customer returns (`2026-12-22`):** done in our server on all returns. When there are thousands of returns, check in the service metadata whether SAP can sort `CustomerReturnDate` and send the sort order to SAP.
 - **CSRF token for the OData models (`2026-12-22`):** commit in `stable`, pull request into `development`, then `main`; after the deployment open one list on the server and check that its first `$batch` answers 200.
 - **After the deployment of `1468b68b` (`2026-12-22`):** done, sign-in and one list confirmed by the owner. This also covers the check after PR 79.
 - **CI run time (`2026-12-22`):** pull request from `stable` into `development`, then `main`. Shard 5 was the slowest Jest shard in three of the four runs; look at it first if runs must become shorter.
@@ -582,6 +582,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-22 14:12 IST — Customer returns: the whole list in the order the screen asks for — PARTIAL (local, not deployed, not tried with SAP)
+
+- **CHANGE:** `customerReturn.handler.js` sorts by the requested `$orderby` (return date, then number) also without a search. It reads all returns for this, as the search and the figures of the same page already do. This takes back the SAP-side page of audit fix 5 (2026-12-18) for requests with `$orderby`; that check counted 186 returns. This closes the BLOCKED item of 14:09: the SAP metadata is not needed.
+- **RISK:** each page of the list now reads all returns; the read time with SAP was not measured.
+- **TEST DECISION:** TEST UPDATED `test/integration/sdRawFilter.test.js` (with and without a search).
+- **VALIDATION (local, no SAP):** complete Jest suite in three shards: 453/453 suites, 5524 tests PASS, 13 skipped. SAP-free browser suites 11/11 PASS. Page sweep, 25 addresses: no "undefined". ESLint, secret scan, `git diff --check` PASS.
+
 ### 2026-12-22 14:09 IST — Customer returns: search results in the order the screen asks for — PARTIAL (local, not deployed, not tried with SAP)
 
 - **CHANGE:** with a search the server holds all rows, so `customerReturn.handler.js` now sorts them by `$orderby` before the page is cut. Without a search SAP cuts the page and still sorts by number.
@@ -589,7 +596,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **TEST DECISION:** TEST UPDATED `test/integration/sdRawFilter.test.js`.
 - **VALIDATION (local, no SAP):** complete Jest suite in three shards: 453/453 suites, 5523 tests PASS, 13 skipped. ESLint PASS. Page sweep, 25 addresses: no "undefined". The SAP-free browser suites last ran at 14:06, before this change.
 
-### 2026-12-22 14:06 IST — Filters that were ignored, detail pages without data, dashboard tiles, unknown addresses — PARTIAL (local, not committed, not deployed, not tried with SAP)
+### 2026-12-22 14:06 IST — Filters that were ignored, detail pages without data, dashboard tiles, unknown addresses — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP)
 
 - **REQUEST:** "Next Find and fix. Until All Fix Don't Stop." Taken: the open filter item, the detail pages, unknown addresses, the remaining READ handlers and the open items of this file that need nobody else.
 - **FIXED 1, maintenance order:** when the order could not be read, Release, Schedule, TECO, Set Cost Center, Add Operation, Add Component and Upload Drawing stayed active and could have changed an order the user never saw. They now need the loaded order.
