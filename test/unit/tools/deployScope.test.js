@@ -80,13 +80,30 @@ describe('deployScope', () => {
     for (const m of mounts.filter((x) => x !== 'certs')) expect([m, isRuntimePath(`${m}/x`) || isRuntimePath(m)]).toEqual([m, true]);
   });
 
-  test('ci.yml: deploy-sapserver needs deploy-scope and runs only for runtime changes', () => {
+  test('ci.yml: a push to main only reports whether a deployment is needed', () => {
     const jobs = require('yaml').parse(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8')).jobs;
     expect(jobs['deploy-scope'].steps.find((s) => s.id === 'scope').run).toContain('tools/docker/deployScope.js');
     expect(jobs['deploy-scope'].steps[0].with['fetch-depth']).toBe(0);
-    expect(jobs['deploy-sapserver'].needs).toContain('deploy-scope');
-    expect(jobs['deploy-sapserver'].if).toContain("needs.deploy-scope.outputs.runtime == 'true'");
-    expect(jobs['deploy-sapserver'].environment).toBe('sapserver-production');
+    expect(jobs['deploy-scope'].steps.at(-1)).toMatchObject({ if: "steps.scope.outputs.runtime == 'true'", run: expect.stringContaining('::notice') });
+  });
+
+  test('ci.yml: only the owner deploys, by hand, from main, after all gates', () => {
+    const { on, jobs } = require('yaml').parse(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'));
+    const job = jobs['deploy-sapserver'];
+    expect(on.workflow_dispatch.inputs.deploy_to_sapserver).toMatchObject({ type: 'boolean', default: false });
+    expect(job.needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']);
+    expect(job.environment).toBe('sapserver-production');
+    // No always() or !cancelled(): a failed gate must skip the deployment.
+    const expression = job.if.match(/^\$\{\{(.*)\}\}$/)[1];
+    expect(expression).not.toMatch(/always|cancelled|failure|\|\|/);
+    const manual = { event_name: 'workflow_dispatch', ref: 'refs/heads/main', triggering_actor: 'owner', repository_owner: 'owner', event: { inputs: { deploy_to_sapserver: 'true' } } };
+    const deploys = (change) => new Function('github', `return ${expression}`)({ ...manual, ...change });
+    expect(deploys({})).toBe(true);
+    expect(deploys({ event_name: 'push', event: { inputs: {} } })).toBe(false);
+    expect(deploys({ event_name: 'pull_request' })).toBe(false);
+    expect(deploys({ ref: 'refs/heads/development' })).toBe(false);
+    expect(deploys({ event: { inputs: { deploy_to_sapserver: 'false' } } })).toBe(false);
+    expect(deploys({ triggering_actor: 'someone-else' })).toBe(false);
   });
 
   test('ci.yml: the required check fails a pull request into main from any branch but development', () => {

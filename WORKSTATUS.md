@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Deployment starts only by hand (`2026-12-22 12:33 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** a push to `main` no longer deploys. Details in the Changes Log.
+
 - **CI run time (`2026-12-22 12:31 IST`) — PASS (in `main` with PR 82):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. The distribution by duration is removed. Details in the Changes Log.
 
 - **Release of PR 79 (`2026-12-22 12:31 IST`) — DEPLOYED (`dabf2cfa`):** second attempt of `main` run `50986858706`, approved by the owner; `/opt/sap` is at `dabf2cfa`. PARTIAL: sign-in and lists on the server are not checked after the deployment, and whether the backup ran is not known.
@@ -421,7 +423,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **After the deployment of PR 79 (`2026-12-22`):** the owner signs in on the server and opens one list.
-- **Repository public or private (`2026-12-22`):** owner decision. Before a change to private, the deployment needs another approval step; see the Changes Log.
+- **Repository public or private (`2026-12-22`):** the owner may change it to private only after the manual deployment is in `main` and a push to `main` with a runtime file was seen not to deploy.
 - **`SAP_ALL` (`2026-12-22`):** the owner sends `docs/audits/f24-connection-user-minimum-role-2026-12-08.md` to SAP Basis.
 
 - **Code scanning (`2026-12-22`):** done, alerts closed. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`) has no request limit.
@@ -557,6 +559,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 12:33 IST — Deployment to `sapserver` starts only by hand — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub)
+
+- **REQUEST:** the owner asked for it, so that the repository can become private. There GitHub offers no required reviewers on the Free, Pro and Team plans.
+- **CHANGE:** `.github/workflows/ci.yml`: new option `deploy_to_sapserver` of the manual start. `deploy-sapserver` runs only when the repository owner starts it on `main` with this option and all four gates passed. A push to `main` never deploys; `deploy-scope` only shows a notice when runtime files changed. The environment `sapserver-production`, its approval while the repository is public, the runner and the deployment script are unchanged.
+- **DOCS:** `docs/deployment/docker.md` (steps for the owner), `saps4hana-session-loss-on-deploy-2026-12-19.md` (SD-02), comment in `tools/docker/deployScope.js`.
+- **TEST DECISION:** TEST UPDATED: `deployScope.test.js` evaluates the real condition: owner on `main` with the option deploys; push, pull request, other branch, other user and a missing tick do not. `e2eRunner.test.js` updated.
+- **VALIDATION (local):** `test/unit/tools` 388/388, ESLint, secret scan, `git diff --check` PASS; `actionlint` no syntax or expression error.
+- **NOT VERIFIED:** a real manual deployment on GitHub.
+- **KNOWN LIMIT:** in a private repository on the GitHub Free plan the environment rules do not apply. A person with write access could change the workflow in a branch and use the `sapserver` runner. Today only the owner has access.
+- **ROLLBACK:** revert the commit; the automatic deployment then returns.
+- **NEXT:** pull request from `stable` into `development`, then into `main`.
 
 ### 2026-12-22 12:31 IST — Release of PR 79 deployed, PR 81 and PR 82 merged, repository visibility checked — PARTIAL (server not checked after the deployment)
 
