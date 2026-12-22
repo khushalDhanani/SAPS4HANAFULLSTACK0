@@ -19,7 +19,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 - **CI run time (`2026-12-22 12:13 IST`) — PARTIAL (split into more jobs in `development` with PR 80; the removal of the distribution by duration is only in `stable`):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. Details in the Changes Log.
 
-- **Release of PR 79 (`2026-12-22`) — NOT DEPLOYED:** the `main` run `50986858706` failed in the unstable database test, so the deployment was skipped. The fix is in `development` (PR 80).
+- **Release of PR 79 (`2026-12-22`) — NOT DEPLOYED:** the `main` run `50986858706` failed in the unstable database test, so the deployment was skipped. The next release into `main` will not deploy it, because it changes no runtime file. The failed jobs of that run were started again on 2026-12-22 (second attempt, result open when this was written); after a pass the deployment waits for the owner's approval. The test fix is in `development` (PR 80).
 
 - **`SAP_ALL` of the connection user, H4 (`2026-12-22 11:17 IST`) — BLOCKED (SAP Basis):** the handover is updated and ready; nothing is changed in SAP. Details in the Changes Log.
 
@@ -420,7 +420,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **CI and database test fix (`2026-12-22`):** pull request from `stable` into `development`, then from `development` into `main`. Run `/opt/sap/backup.sh` before approving the deployment.
+- **CI and database test fix (`2026-12-22`):** pull request from `stable` into `development`, then from `development` into `main` (no deployment).
+- **Deploy PR 79 (`2026-12-22`):** read the second attempt of `main` run `50986858706`; the old database test can fail again by chance. Run `/opt/sap/backup.sh` before approving the deployment.
 
 - **Code scanning (`2026-12-22`):** PR from `stable` into `development` and `main`, then read the three alerts: GitHub closes them only after its own scan. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`, Admin only) starts the same diagnostics without a limit.
 
@@ -564,7 +565,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **TEST DECISION:** TEST ADDED in `ciTimings.test.js`: real exit codes of `check-test-files.js`. With a deliberately broken exit code the test fails.
 - **VALIDATION (local):** five Jest shards 449 files, each once, 5,462 passed, 13 skipped; merged coverage limits PASS (lines 98.53%); real merge step of `ci.yml` exit 0; performance 3/3; ESLint, secret scan, dependency audit PASS; `actionlint` no syntax or expression error. The browser groups did not change.
 - **MEASURED LATER:** the `development` run of PR 80 (`50992118757`, with distribution by duration) took 161 s, all checks passed. Slow single runs also happen with it.
-- **NEXT:** pull request from `stable` into `development`, then into `main`. The `main` release also brings the fix for the unstable database test and the waiting release of the diagnostics limit, which deploys after the owner's approval.
+- **NEXT:** pull request from `stable` into `development`, then into `main`. This release does not deploy: it changes no runtime file.
+- **FOUND:** the waiting release of PR 79 (diagnostics limit) does not come with the next release either. `deployScope.js` compares only with the previous `main`, and that already contains those files. Checked with the real script: `runtime=false` for the next release, `runtime=true` for the failed run. The failed jobs of run `50986858706` were started again on 2026-12-22.
 
 ### 2026-12-22 11:59 IST — CI: Jest shards of about equal duration, check of the test files, run time report — PASS on GitHub, no measurable gain in total time (commit `0a9fc794`, PR 80 merged into `development`); the distribution by duration is removed again, see the entry above
 
