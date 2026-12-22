@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **CI run time, third round (`2026-12-22 12:53 IST`) — PARTIAL (committed in `stable`, runs on GitHub pending):** less waiting in the Jest, browser and coverage jobs. No gain is proven yet. Details in the Changes Log.
+
 - **Dependabot alerts (`2026-12-22 12:41 IST`) — PARTIAL (committed in `stable`, not in `main`):** 10 of 47 fixed; 37 for `tar` have no usable fix and are dismissed on GitHub (owner decision). Details in the Changes Log.
 
 - **Deployment starts only by hand (`2026-12-22 12:33 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** a push to `main` no longer deploys. Details in the Changes Log.
@@ -424,6 +426,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **CI run time (`2026-12-22`):** the owner approved the push and four manual runs. Start them on `stable` one after another (the first one fills the Jest cache and does not count) and compare them with `node tools/ci/ci-timings.js`. Remove the Jest cache if it brings no gain.
+
 - **Dependabot `tar` alerts (`2026-12-22`):** dismissed; GitHub does not remind any more. When `pacote` and `@sap/cds-dk` use `tar` 8, update them.
 
 - **After the deployment of PR 79 (`2026-12-22`):** the owner signs in on the server and opens one list.
@@ -563,6 +567,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 12:53 IST — CI: less waiting in the Jest, browser and coverage jobs — PARTIAL (committed in `stable`, runs on GitHub pending)
+
+- **REQUEST:** optimize the whole CI workflow, not only the Jest shards.
+- **BASELINE:** five GitHub runs with today's jobs (`50993437905`, `50993922067`, `50996299001`, `50996824475`, `50997358155`): 141 to 162 s, median 151 s, 21 to 23 billed minutes. In all five the path Jest shards plus `Build, Test & Validate` ended last, 9 to 29 s after the browser tests. A job waits 1 to 3 s for a machine.
+- **FOUND:** the first test starts 14 to 16 s after the test command, against about 2 s locally with the image `postgres:18` (740 MB) already loaded. INFERRED: most of it is loading the image. `Build, Test & Validate` spends about 17 of its 32 s on the npm cache and 999 packages, but uses 8.
+- **CHANGE, `.github/workflows/ci.yml`:** (1) `jest-shard`, `checks` and `e2e-shard` load `postgres:18` in the background during the installation. (2) The `ci` job installs only `tools/ci/package.json` (new, with lockfile); the list of test files comes from `checks` as artifact `jest-test-files`, and a missing list fails the job. (3) Jest's compiled files are kept in the GitHub cache per shard; pull requests only read it. (4) The browser jobs load only the headless Chromium.
+- **NOT CHANGED:** tests, coverage limits, five shards, `fail-fast: false`, required check names, triggers, deployment, `sapserver` runner, manual SAP and browser runs (except (4)).
+- **CHECKED, NO CHANGE:** `npm ci` without audit and funding messages is not faster. The Jest, `checks` and browser jobs need both installations. The two browser groups take equally long (run step 81 and 83 s median). UI5/MTA and Docker end long before the slowest job.
+- **OWNER DECISION (2026-12-22 12:54 IST, "Keep it out"):** the distribution of the Jest files by duration stays out. The automatic number of shards is not built either. Reason: 139 s against 138 s on GitHub. New simulation from three runs, slowest shard: five shards by name 52 to 53 s, by duration 44 to 50 s; eight shards by name 36 to 43 s, by duration 29 to 38 s.
+- **TEST DECISION:** TEST ADDED: image name and place of the background step, cache key and save rule, source of the test file list (`e2eRunner.test.js`), package versions equal to the root lockfile (`checkCoverage.test.js`).
+- **VALIDATION (local):** five Jest shards 449 files, each once, 5,466 passed, 13 skipped; merged coverage limits PASS (lines 98.53%); performance 3/3. The real merge step of `ci.yml`: complete input exit 0; missing shard, missing result file, missing list, empty or wrong number of shards exit 1. Lists for 3, 5 and 8 shards hold every file once. SAP-free E2E 11/11 with only the headless Chromium of this Playwright version installed. ESLint, secret scan, dependency scan, `git diff --check` PASS. `actionlint`: the same three findings as before the change. Jest cache, one shard, two measurements: 20.9 and 19.7 s empty, 16.0 and 15.7 s filled.
+- **NOT VERIFIED:** any gain on GitHub; saving and reading the cache there.
+- **RISK:** the Jest cache is new storage on GitHub, five entries per push (90 MB each before compression, measured for one shard). `tools/ci/package.json` must follow the root lockfile; the test reports a difference.
+- **ROLLBACK:** revert the commit. No schema, data or runtime change.
+- **NEXT:** see Next Steps.
 
 ### 2026-12-22 12:42 IST — 37 Dependabot alerts for `tar` dismissed on GitHub — PASS
 

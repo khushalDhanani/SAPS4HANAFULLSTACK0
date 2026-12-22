@@ -57,6 +57,10 @@ jobs:
       total: ${{ strategy.job-total }}
 
     steps:
+      # 740 MB that the tests need later: loaded beside the installation. If this fails, `docker run` loads it itself.
+      - name: Load the PostgreSQL image in the background
+        run: docker pull -q postgres:18 > /dev/null 2>&1 &
+
       - name: Checkout repository
         uses: actions/checkout@v5
 
@@ -78,12 +82,28 @@ jobs:
           cd app/fiori-app
           npm ci
 
+      # Compiled test and source files. Jest checks each entry against the file content, so an old cache is only slower.
+      - name: Restore the Jest transform cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/jest-cache
+          key: jest-${{ hashFiles('package-lock.json', 'jest.config.js') }}-${{ matrix.shard }}-${{ strategy.job-total }}-${{ github.sha }}
+          restore-keys: jest-${{ hashFiles('package-lock.json', 'jest.config.js') }}-${{ matrix.shard }}-${{ strategy.job-total }}-
+
       # Includes test/a11y and test/unit/monitoring; test/performance runs alone in the `checks` job, so parallel load cannot distort it.
       # A shard cannot meet the thresholds alone: they are checked on the merged coverage in the `ci` job.
       - name: Run automated test suite shard with coverage
         run: |
           mkdir -p test-results
-          npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/${{ strategy.job-total }} --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
+          npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/${{ strategy.job-total }} --cacheDirectory="$RUNNER_TEMP/jest-cache" --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
+
+      # Pull requests read the cache of their base branch; saving one per pull request would only fill the storage.
+      - name: Save the Jest transform cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/jest-cache
+          key: jest-${{ hashFiles('package-lock.json', 'jest.config.js') }}-${{ matrix.shard }}-${{ strategy.job-total }}-${{ github.sha }}
 
       - name: Publish shard coverage and test results
         if: always()
@@ -101,6 +121,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # 740 MB that the tests need later: loaded beside the installation. If this fails, `docker run` loads it itself.
+      - name: Load the PostgreSQL image in the background
+        run: docker pull -q postgres:18 > /dev/null 2>&1 &
+
       - name: Checkout repository
         uses: actions/checkout@v5
 
@@ -129,6 +153,17 @@ jobs:
 
       - name: Run root ESLint
         run: npm run lint
+
+      # Here, because the `ci` job does not install Jest.
+      - name: List the test files the shards must run
+        run: npm run -s test:coverage -- --listTests --json > test-files.json
+
+      - name: Publish the list of test files
+        uses: actions/upload-artifact@v6
+        with:
+          name: jest-test-files
+          path: test-files.json
+          if-no-files-found: error
 
       - name: Run performance & scalability benchmarks
         run: npm run test:performance
@@ -171,18 +206,15 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            app/fiori-app/package-lock.json
 
-      - name: Install root dependencies
-        run: npm ci
+      # Only the coverage packages, in the versions of the root lockfile (test/unit/tools/checkCoverage.test.js).
+      - name: Install coverage check dependencies
+        run: npm ci --prefix tools/ci
 
-      - name: Download shard coverage and test results
+      - name: Download shard coverage, test results and the list of test files
         uses: actions/download-artifact@v8
         with:
-          pattern: jest-shard-*
+          pattern: jest-*
           path: shards
 
       - name: Check that every shard delivered, every test file ran once, and the merged coverage meets the thresholds
@@ -191,8 +223,7 @@ jobs:
         run: |
           set -- shards/jest-shard-*/coverage/coverage-final.json
           [ "$#" -eq "$SHARDS" ] || { echo "Expected '$SHARDS' shard coverage files, found $#: $*"; exit 1; }
-          npm run -s test:coverage -- --listTests --json > test-files.json
-          node tools/ci/check-test-files.js test-files.json shards/jest-shard-*/test-results/jest-results-*.json
+          node tools/ci/check-test-files.js shards/jest-test-files/test-files.json shards/jest-shard-*/test-results/jest-results-*.json
           node tools/ci/check-coverage.js coverage "$@"
           mkdir -p test-results
           cp shards/jest-shard-*/test-results/jest-results-*.json test-results/
@@ -329,6 +360,10 @@ jobs:
           - group: other
             only: negative/verifyNegativeUi,negative/verifyAdministrationMenu,admin/verifyRoleRightsScreens,negative/verifyPurchaseOrderAskAI,shell/verifySapPasswordPrompt,negative/verifyWriteAuthorization,wm/verifyQuarantineLabels,wm/verifyMibLabels
     steps:
+      # 740 MB that the tests need later: loaded beside the installation. If this fails, `docker run` loads it itself.
+      - name: Load the PostgreSQL image in the background
+        run: docker pull -q postgres:18 > /dev/null 2>&1 &
+
       - name: Checkout repository
         uses: actions/checkout@v5
 
@@ -349,8 +384,8 @@ jobs:
           cd app/fiori-app
           npm ci
 
-      - name: Install Playwright Chromium
-        run: npx playwright install chromium
+      - name: Install Playwright Chromium (headless)
+        run: npx playwright install --only-shell chromium
 
       - name: Run SAP-free browser E2E (isolated test-profile server, SAP unreachable, writes mocked)
         run: npm run test:e2e:sap-free -- --only=${{ matrix.only }}
@@ -421,8 +456,8 @@ jobs:
           cd app/fiori-app
           npm ci
 
-      - name: Install Playwright Chromium
-        run: npx playwright install chromium
+      - name: Install Playwright Chromium (headless)
+        run: npx playwright install --only-shell chromium
 
       - name: RFC preflight (READ-ONLY T000 read; fails fast with the broken layer)
         env:

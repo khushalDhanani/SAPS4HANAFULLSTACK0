@@ -380,3 +380,10 @@ The run tests `main` again and deploys only when all gates pass. It deploys the 
 Then the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).
 
 **CI run times.** The number of shards stands only in the matrix of `jest-shard` in `ci.yml`. `node tools/ci/ci-timings.js <run id>...` needs a signed-in `gh`, only reads from GitHub, and shows the whole time, queue, installation and run time per job, machine time and billed minutes. Use at least three runs per version: equal runs differ by up to 25 percent. Start a new run instead of a re-run, because a re-run can delete the results of the first attempt.
+
+To keep runs short, `ci.yml` does this:
+
+- `jest-shard`, `checks` and `e2e-shard` load the image `postgres:18` in the background while they install the packages.
+- `ci` installs only the coverage packages of `tools/ci/package.json`. After a change of the root lockfile, `test/unit/tools/checkCoverage.test.js` fails when the versions differ. Then set the same versions in `tools/ci/package.json` and run `npm install --package-lock-only` in `tools/ci`. The list of test files comes from the `checks` job.
+- `jest-shard` keeps Jest's compiled files in the GitHub cache, one entry per shard. Pushes and manual runs save it; pull requests only read it. To start without it, delete the `jest-` entries under Actions > Caches.
+- The browser jobs load only the headless Chromium.

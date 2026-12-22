@@ -45,7 +45,7 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('uses Node 24 actions while retaining Node 22 application tests and a pinned runner', () => {
-        const allowedActions = ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6', 'actions/download-artifact@v8'];
+        const allowedActions = ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6', 'actions/download-artifact@v8', 'actions/cache/restore@v5', 'actions/cache/save@v5'];
         for (const configured of Object.values(ci.jobs)) {
             expect(configured['runs-on']).not.toContain('ubuntu-latest');
             for (const step of configured.steps) {
@@ -121,7 +121,27 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(shard.outputs).toEqual({ total: '${{ strategy.job-total }}' });
         expect(merge.steps.find((s) => s.run === check).env).toEqual({ SHARDS: '${{ needs.jest-shard.outputs.total }}' });
         expect(check).toContain('[ "$#" -eq "$SHARDS" ]');
-        expect(check).toContain('node tools/ci/check-test-files.js');
+        expect(check).toContain('node tools/ci/check-test-files.js shards/jest-test-files/test-files.json ');
+        // The list comes from a job without --shard, so a shard cannot shorten it.
+        const list = ci.jobs.checks.steps.find((s) => (s.run || '').includes('--listTests')).run;
+        expect(list).toBe('npm run -s test:coverage -- --listTests --json > test-files.json');
+        expect(ci.jobs.checks.steps.find((s) => s.with?.name === 'jest-test-files').with).toMatchObject({ path: 'test-files.json', 'if-no-files-found': 'error' });
+        expect(merge.steps.find((s) => s.uses === 'actions/download-artifact@v8').with.pattern).toBe('jest-*');
+    });
+
+    it('loads the database image the tests use before the installation, without waiting for it', () => {
+        const [, image] = fs.readFileSync(path.join(__dirname, '../../../tools/postgres/throwaway.js'), 'utf8').match(/'(postgres:[^']+)'/);
+        for (const name of ['jest-shard', 'checks', 'e2e-shard']) expect(ci.jobs[name].steps[0].run).toBe(`docker pull -q ${image} > /dev/null 2>&1 &`);
+    });
+
+    it('keeps the Jest cache apart per shard, dependencies and Jest settings, and saves none for a pull request', () => {
+        const step = (uses) => ci.jobs['jest-shard'].steps.find((s) => s.uses === uses);
+        const restore = step('actions/cache/restore@v5').with;
+        const save = step('actions/cache/save@v5');
+        expect(save.with).toEqual({ path: restore.path, key: restore.key });
+        expect(restore.key).toBe(`${restore['restore-keys']}\${{ github.sha }}`);
+        for (const part of ["hashFiles('package-lock.json', 'jest.config.js')", 'matrix.shard', 'strategy.job-total']) expect(restore.key).toContain(part);
+        expect(save.if).toBe("github.event_name != 'pull_request'");
     });
 
     it('bounds every job with a timeout', () => {
