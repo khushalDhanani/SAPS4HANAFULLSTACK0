@@ -17,17 +17,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **CI run time (`2026-12-22 12:13 IST`) — PARTIAL (split into more jobs in `development` with PR 80; the removal of the distribution by duration is only in `stable`):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. Details in the Changes Log.
+- **Deployment starts only by hand (`2026-12-22 12:33 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** a push to `main` no longer deploys. Details in the Changes Log.
 
-- **Release of PR 79 (`2026-12-22`) — NOT DEPLOYED:** the `main` run `50986858706` failed in the unstable database test, so the deployment was skipped. The next release into `main` will not deploy it, because it changes no runtime file. The failed jobs of that run were started again on 2026-12-22 (second attempt, result open when this was written); after a pass the deployment waits for the owner's approval. The test fix is in `development` (PR 80).
+- **CI run time (`2026-12-22 12:31 IST`) — PASS (in `main` with PR 82):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. The distribution by duration is removed. Details in the Changes Log.
+
+- **Release of PR 79 (`2026-12-22 12:31 IST`) — DEPLOYED (`dabf2cfa`):** second attempt of `main` run `50986858706`, approved by the owner; `/opt/sap` is at `dabf2cfa`. PARTIAL: sign-in and lists on the server are not checked after the deployment, and whether the backup ran is not known.
 
 - **`SAP_ALL` of the connection user, H4 (`2026-12-22 11:17 IST`) — BLOCKED (SAP Basis):** the handover is updated and ready; nothing is changed in SAP. Details in the Changes Log.
 
-- **Code scanning alerts 11, 12 and 15 (`2026-12-22 11:13 IST`) — PARTIAL (commit `9472ebc2` in `stable`, not in `main`, not deployed):** the two SAP diagnostics routes answer at most 10 requests per minute per user. Details in the Changes Log.
+- **Code scanning alerts 11, 12 and 15 (`2026-12-22 12:31 IST`) — PASS (in `main` (PR 79), deployed to `sapserver` `2026-12-22 12:26 IST`):** the two SAP diagnostics routes answer at most 10 requests per minute per user. GitHub shows no open alert. The limit was not tried on the server.
 
-- **Security policy (`2026-12-22 11:05 IST`) — PARTIAL (commit `6b777b72` in `stable`, pushed, not in `main`):** says how to report a vulnerability. GitHub shows it only once it is in `main`. Details in the Changes Log.
+- **Security policy (`2026-12-22 12:31 IST`) — PASS (in `main`):** `.github/SECURITY.md` says how to report a vulnerability; the private report form is on.
 
-- **`http-cache-semantics` 4.3.0 (`2026-12-22 10:55 IST`) — PARTIAL (commit `9c7c6e8c` in `stable`, pushed, not deployed):** replaces Dependabot PR 74, which CI refuses because it goes straight into `main`. Details in the Changes Log.
+- **`http-cache-semantics` 4.3.0 (`2026-12-22 12:31 IST`) — PASS (in `main` (PR 79), deployed to `sapserver` `2026-12-22 12:26 IST`):** replaces Dependabot PR 74, which is closed.
 
 - **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 and PR 70 merged, in `main`, not deployed):** owner decision. Details in the Changes Log.
 
@@ -420,13 +422,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **CI and database test fix (`2026-12-22`):** pull request from `stable` into `development`, then from `development` into `main` (no deployment).
-- **Deploy PR 79 (`2026-12-22`):** read the second attempt of `main` run `50986858706`; the old database test can fail again by chance. Run `/opt/sap/backup.sh` before approving the deployment.
+- **After the deployment of PR 79 (`2026-12-22`):** the owner signs in on the server and opens one list.
+- **Repository public or private (`2026-12-22`):** the owner may change it to private only after the manual deployment is in `main` and a push to `main` with a runtime file was seen not to deploy.
+- **`SAP_ALL` (`2026-12-22`):** the owner sends `docs/audits/f24-connection-user-minimum-role-2026-12-08.md` to SAP Basis.
 
-- **Code scanning (`2026-12-22`):** PR from `stable` into `development` and `main`, then read the three alerts: GitHub closes them only after its own scan. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`, Admin only) starts the same diagnostics without a limit.
+- **Code scanning (`2026-12-22`):** done, alerts closed. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`) has no request limit.
 
-- **Security policy (`2026-12-22`):** PR from `stable` into `development` and `main`; then open the Security page and check that GitHub shows it. Owner may add a reply time.
-- **`http-cache-semantics` 4.3.0 (`2026-12-22`):** PR from `stable` into `development` and `main`. PR 74 can be closed once `main` has it.
+- **Security policy (`2026-12-22`):** done. The owner may add a reply time.
+- **`http-cache-semantics` 4.3.0 (`2026-12-22`):** done.
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
 - **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it.
 - **Customer returns:** `customerSalesArea.js` still reads table `KNVV`, which most sales users may not read; same change there?
@@ -556,6 +559,29 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 12:33 IST — Deployment to `sapserver` starts only by hand — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub)
+
+- **REQUEST:** the owner asked for it, so that the repository can become private. There GitHub offers no required reviewers on the Free, Pro and Team plans.
+- **CHANGE:** `.github/workflows/ci.yml`: new option `deploy_to_sapserver` of the manual start. `deploy-sapserver` runs only when the repository owner starts it on `main` with this option and all four gates passed. A push to `main` never deploys; `deploy-scope` only shows a notice when runtime files changed. The environment `sapserver-production`, its approval while the repository is public, the runner and the deployment script are unchanged.
+- **DOCS:** `docs/deployment/docker.md` (steps for the owner), `saps4hana-session-loss-on-deploy-2026-12-19.md` (SD-02), comment in `tools/docker/deployScope.js`.
+- **TEST DECISION:** TEST UPDATED: `deployScope.test.js` evaluates the real condition: owner on `main` with the option deploys; push, pull request, other branch, other user and a missing tick do not. `e2eRunner.test.js` updated.
+- **VALIDATION (local):** `test/unit/tools` 388/388, ESLint, secret scan, `git diff --check` PASS; `actionlint` no syntax or expression error.
+- **NOT VERIFIED:** a real manual deployment on GitHub.
+- **KNOWN LIMIT:** in a private repository on the GitHub Free plan the environment rules do not apply. A person with write access could change the workflow in a branch and use the `sapserver` runner. Today only the owner has access.
+- **ROLLBACK:** revert the commit; the automatic deployment then returns.
+- **NEXT:** pull request from `stable` into `development`, then into `main`.
+
+### 2026-12-22 12:31 IST — Release of PR 79 deployed, PR 81 and PR 82 merged, repository visibility checked — PARTIAL (server not checked after the deployment)
+
+- **DEPLOYED:** the owner approved the second attempt of `main` run `50986858706`. The log shows `/opt/sap` moved from `8d6acf11` to `dabf2cfa`, database healthy, backend and proxy started, no error line.
+- **MERGED:** PR 81 into `development` (`b2de91ba`), PR 82 into `main` (`fc5b6e6e`). `main` run `50994594170`: all checks passed; the deployment was skipped, as expected, because no runtime file changed.
+- **CODE SCANNING:** no open alert.
+- **REPOSITORY VISIBILITY (read only, owner decides):** the repository is public, has 0 forks, and its documents describe open security findings. GitHub's documentation says: on the Free, Pro and Team plans required reviewers work only in public repositories, and code scanning stops in a private repository without a paid licence. **Risk:** after a change to private, a merge of runtime files into `main` could deploy without the owner's approval. Needed first: another approval step, for example a deployment that is started by hand.
+- **USE OF CI:** 301 runs of `ci.yml` since 2026-11-22. With 15 to 22 billed minutes per run that is at most about 4,500 to 6,600 minutes; shorter and cancelled runs make it less. Estimate, not a bill.
+- **CHANGE:** only this file.
+- **TEST DECISION:** TEST NOT POSSIBLE for the server: a sign-in needs a personal SAP password.
+- **NEXT:** the owner checks the app, sends the `SAP_ALL` handover to SAP Basis and decides on the visibility.
 
 ### 2026-12-22 12:13 IST — CI: distribution of the Jest files by duration removed, exit code test added — PARTIAL (commit in `stable`, pull request and run on GitHub pending)
 
