@@ -2,6 +2,7 @@
 
 const cds = require('@sap/cds');
 const { registerHealth, extractUser, hasAdminRole } = require('../../../srv/common/health');
+const { applyBearerToken } = require('../../../srv/auth/localTokenUtil');
 
 describe('srv/common/health helpers & diagnostics handler', () => {
     function makeRes() {
@@ -30,6 +31,14 @@ describe('srv/common/health helpers & diagnostics handler', () => {
         cds.context = prevCtx;
 
         expect(extractUser({ headers: { authorization: 'Bearer invalid.token' } })).toBeNull();
+    });
+
+    test('a long run of blanks in the Authorization header is refused at once', () => {
+        const authorization = `Bearer${'\t'.repeat(200000)}\n`;
+        const started = Date.now();
+        expect(extractUser({ headers: { authorization } })).toBeNull();
+        applyBearerToken({ headers: { authorization } }, {}, () => {});
+        expect(Date.now() - started).toBeLessThan(1000);
     });
 
     test('handleDiagnostics enforces auth, Admin role, and maps runner 200/502/500 responses', async () => {

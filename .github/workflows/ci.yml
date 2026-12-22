@@ -1,5 +1,9 @@
 name: CI Pipeline
 
+# The jobs only read the repository; artifacts use their own token.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -122,6 +126,13 @@ jobs:
         if: needs.jest-shard.result != 'success'
         run: |
           echo "Jest shards result: ${{ needs.jest-shard.result }}"
+          exit 1
+
+      # Branch flow (AGENTS.md): other branches -> development -> main. Dependabot security updates open into main.
+      - name: Fail when a pull request into main does not come from development
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref != 'development'
+        run: |
+          echo "::error::Only development may be merged into main. Change the base branch of this pull request to development, then close and reopen it to run the checks again."
           exit 1
 
       - name: Checkout repository

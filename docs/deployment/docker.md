@@ -338,6 +338,22 @@ Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](pos
 
 The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For future updates, run `sudo /opt/sap/backup.sh` before rebuilding and keep backups until normal use is verified.
 
+### Branch flow
+
+`stable` → `development` → `main`. Dependabot branches → `development`.
+
+- `main` is production: a merge into it starts the deployment. Only `development` is merged into it; the CI check
+  `Build, Test & Validate` fails any other pull request into `main`.
+- All changes are made in `stable`, a permanent branch created from `development`. Its pull requests go into
+  `development`.
+- Use merge commits, not squash. Never force-push, never commit directly to `main` or `development`.
+- After each merge into `main`, `development` is one merge commit behind, and GitHub blocks the next release as out of
+  date. Before new work, bring `stable` up to date: merge `origin/development` and `origin/main` into it.
+- Dependabot opens security updates against `main`. Change their base branch to `development`, then close and reopen
+  the pull request to run the checks again.
+- Never delete `main`, `development` or `stable`. Delete any other branch once its pull request is merged, never one
+  with unmerged work.
+
 ### Before you deploy
 
 A deployment restarts the backend (and recreates the proxy). For about a minute the app answers with the

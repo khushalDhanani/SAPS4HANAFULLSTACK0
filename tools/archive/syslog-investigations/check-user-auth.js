@@ -6,25 +6,25 @@ const { RfcClient } = require('../srv/integration/s4hana/RfcClient');
 async function checkUserAuth() {
   const rfc = new RfcClient();
   const uname = (process.env.S4_USERNAME || '').toUpperCase();
-  console.log(`Checking profiles and authorizations for technical user: ${uname}...`);
+  console.log(`Checking profiles and authorizations for the technical user...`);
 
   try {
     const usr02 = await rfc.readTable('USR02', ['BNAME', 'USTYP', 'CLASS', 'UFLAG'], [`BNAME = '${uname}'`]);
-    console.log('USR02 entry:', usr02);
+    console.log('USR02 entry:', usr02.map(({ USTYP, CLASS, UFLAG }) => ({ USTYP, CLASS, UFLAG })));
   } catch (e) {
     console.log('USR02 read failed:', e.message);
   }
 
   try {
     const ust04 = await rfc.readTable('UST04', ['BNAME', 'PROFILE'], [`BNAME = '${uname}'`]);
-    console.log(`UST04 profiles for ${uname} (${ust04.length} rows):`, ust04.map(r => r.PROFILE).join(', '));
+    console.log(`UST04 profiles (${ust04.length} rows):`, ust04.map(r => r.PROFILE).join(', '));
   } catch (e) {
     console.log('UST04 read failed:', e.message);
   }
 
   try {
     const agr = await rfc.readTable('AGR_USERS', ['AGR_NAME', 'UNAME'], [`UNAME = '${uname}'`]);
-    console.log(`AGR_USERS roles for ${uname} (${agr.length} rows):`, agr.map(r => r.AGR_NAME).join(', '));
+    console.log(`AGR_USERS roles (${agr.length} rows):`, agr.map(r => r.AGR_NAME).join(', '));
   } catch (e) {
     console.log('AGR_USERS read failed:', e.message);
   }

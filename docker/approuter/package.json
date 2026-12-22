@@ -6,5 +6,8 @@
   },
   "dependencies": {
     "@sap/approuter": "23.5.0"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }

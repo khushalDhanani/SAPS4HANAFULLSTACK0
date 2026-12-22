@@ -21,7 +21,7 @@ These instructions apply to every agent and every change in this repository.
 Follow this sequence for every task:
 
 ```text
-Inspect → Plan → Change → Test → Validate → Review → Report
+Inspect → Plan → Change → Test → Validate → Review → Update WORKSTATUS.md → Report
 ```
 
 Completion requires evidence: **PASS** = implementation + applicable tests + integration verification + verified business result; **PARTIAL** = implementation exists but validation is incomplete; **BLOCKED** = required evidence, environment, service, credential, or dependency is unavailable. **FAIL** records an observed failure; **NOT VERIFIED** records an untested claim. A successful command alone does not prove business behavior.
@@ -45,13 +45,12 @@ After every change, update `WORKSTATUS.md` in the same work session. Record the 
 - Use a timestamp for every work-session/change entry.
 - Never hide a failed test, error, warning, blocker, or skipped validation.
 - Mark incomplete work as **In Progress** or **Blocked**.
-- The final response must match `WORKSTATUS.md` exactly. Before reporting completion, follow:
-
-  ```text
-  Inspect → Plan → Change → Test → Validate → Review → Update WORKSTATUS.md → Report
-  ```
-
+- The final response must match `WORKSTATUS.md` exactly.
 - `WORKSTATUS.md` must never claim a test, build, deployment, or validation passed unless the agent actually ran and verified it.
+
+### Branch flow
+
+`stable` (all work) → `development` → `main`, by PR, merge commits: `docs/deployment/docker.md` › "Branch flow".
 
 ### 1. Inspect
 

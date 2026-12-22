@@ -288,7 +288,7 @@ function verifyToken(token) {
  * Full specification: docs/architecture/authentication-middleware-ordering.md
  */
 function applyBearerToken(req, res, next) {
-    const [, token] = /^bearer\s+(.+)$/i.exec(req.headers.authorization || '') || [];
+    const [, token] = /^bearer\s+(\S.*)$/i.exec(req.headers.authorization || '') || [];
     if (!token) {
         return next();
     }

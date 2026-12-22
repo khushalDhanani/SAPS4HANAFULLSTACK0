@@ -47,8 +47,7 @@ describe('Unit: salesInquiryCustomerDefaults', () => {
             salesGroupVhCache: {
                 getOrSet: jest.fn().mockResolvedValue('US Commercial Group')
             },
-            client: { get: jest.fn() },
-            rfc: { readTable: jest.fn().mockResolvedValue([{ VKORG: '1000', VTWEG: '10', SPART: '52', WAERS: 'USD' }]) }
+            client: { get: jest.fn().mockResolvedValue({ data: { d: { results: [{ SalesOrganization: '1000', DistributionChannel: '10', Division: '52', Currency: 'USD' }] } } }) }
         };
 
         const result = await customerDefaultsReader.getCustomerDefaults(mockAdapter, '100001', '1000', '10', '52');
