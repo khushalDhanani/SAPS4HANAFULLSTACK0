@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **CI run time, third round (`2026-12-22 12:53 IST`) — PARTIAL (committed in `stable`, runs on GitHub pending):** less waiting in the Jest, browser and coverage jobs. No gain is proven yet. Details in the Changes Log.
+- **CI run time, third round (`2026-12-22 13:07 IST`) — PASS on GitHub (commit `e0549d3f` in `stable`, not in `development`):** median 151 s before (five runs), 133 s after (three runs); 20 instead of 21 billed minutes. Details in the Changes Log.
 
 - **Dependabot alerts (`2026-12-22 12:41 IST`) — PARTIAL (committed in `stable`, not in `main`):** 10 of 47 fixed; 37 for `tar` have no usable fix and are dismissed on GitHub (owner decision). Details in the Changes Log.
 
@@ -426,7 +426,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **CI run time (`2026-12-22`):** the owner approved the push and four manual runs. Start them on `stable` one after another (the first one fills the Jest cache and does not count) and compare them with `node tools/ci/ci-timings.js`. Remove the Jest cache if it brings no gain.
+- **CI run time (`2026-12-22`):** pull request from `stable` into `development`, then `main`. Shard 5 was the slowest Jest shard in three of the four runs; look at it first if runs must become shorter.
 
 - **Dependabot `tar` alerts (`2026-12-22`):** dismissed; GitHub does not remind any more. When `pacote` and `@sap/cds-dk` use `tar` 8, update them.
 
@@ -568,7 +568,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-22 12:53 IST — CI: less waiting in the Jest, browser and coverage jobs — PARTIAL (committed in `stable`, runs on GitHub pending)
+### 2026-12-22 12:53 IST — CI: less waiting in the Jest, browser and coverage jobs — PASS on GitHub (commit `e0549d3f` in `stable`, not in `development`)
 
 - **REQUEST:** optimize the whole CI workflow, not only the Jest shards.
 - **BASELINE:** five GitHub runs with today's jobs (`50993437905`, `50993922067`, `50996299001`, `50996824475`, `50997358155`): 141 to 162 s, median 151 s, 21 to 23 billed minutes. In all five the path Jest shards plus `Build, Test & Validate` ended last, 9 to 29 s after the browser tests. A job waits 1 to 3 s for a machine.
@@ -579,8 +579,11 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **OWNER DECISION (2026-12-22 12:54 IST, "Keep it out"):** the distribution of the Jest files by duration stays out. The automatic number of shards is not built either. Reason: 139 s against 138 s on GitHub. New simulation from three runs, slowest shard: five shards by name 52 to 53 s, by duration 44 to 50 s; eight shards by name 36 to 43 s, by duration 29 to 38 s.
 - **TEST DECISION:** TEST ADDED: image name and place of the background step, cache key and save rule, source of the test file list (`e2eRunner.test.js`), package versions equal to the root lockfile (`checkCoverage.test.js`).
 - **VALIDATION (local):** five Jest shards 449 files, each once, 5,466 passed, 13 skipped; merged coverage limits PASS (lines 98.53%); performance 3/3. The real merge step of `ci.yml`: complete input exit 0; missing shard, missing result file, missing list, empty or wrong number of shards exit 1. Lists for 3, 5 and 8 shards hold every file once. SAP-free E2E 11/11 with only the headless Chromium of this Playwright version installed. ESLint, secret scan, dependency scan, `git diff --check` PASS. `actionlint`: the same three findings as before the change. Jest cache, one shard, two measurements: 20.9 and 19.7 s empty, 16.0 and 15.7 s filled.
-- **NOT VERIFIED:** any gain on GitHub; saving and reading the cache there.
-- **RISK:** the Jest cache is new storage on GitHub, five entries per push (90 MB each before compression, measured for one shard). `tools/ci/package.json` must follow the root lockfile; the test reports a difference.
+- **MEASURED ON GITHUB (2026-12-22 13:07 IST), four manual runs one after another, all checks passed:** `51000045840` 152 s (empty Jest cache, does not count), `51000500113` 135 s, `51000902875` 133 s, `51001305323` 132 s. Median of the last three 133 s against 151 s; machine time 780 s against 928 s; 20 against 21 billed minutes. In the last run two shards waited 37 and 40 s for a machine.
+- **WHERE THE TIME WENT (median per job step, before and after):** Jest shard step 70 and 47 s, performance step 22 and 12 s, browser group `other` 83 and 61 s, `role-matrix` 81 and 78 s, `Build, Test & Validate` 28 to 33 s and 9 to 10 s.
+- **JEST CACHE, NOT PROVEN ALONE:** the shard steps add up to 265 s with an empty cache (one run) and 251, 239 and 218 s with a filled one. All runs tested the same commit, so this is the best case. Kept.
+- **NOT VERIFIED:** a pull request that reads the cache of its base branch.
+- **RISK:** the Jest cache is new storage on GitHub, five entries per push (about 7 MB each). `tools/ci/package.json` must follow the root lockfile; the test reports a difference.
 - **ROLLBACK:** revert the commit. No schema, data or runtime change.
 - **NEXT:** see Next Steps.
 
