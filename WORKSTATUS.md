@@ -17,6 +17,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **CI run time (`2026-12-22 12:13 IST`) — PARTIAL (split into more jobs in `development` with PR 80; the removal of the distribution by duration is only in `stable`):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. Details in the Changes Log.
+
+- **Release of PR 79 (`2026-12-22`) — NOT DEPLOYED:** the `main` run `50986858706` failed in the unstable database test, so the deployment was skipped. The next release into `main` will not deploy it, because it changes no runtime file. The failed jobs of that run were started again on 2026-12-22 (second attempt, result open when this was written); after a pass the deployment waits for the owner's approval. The test fix is in `development` (PR 80).
+
 - **`SAP_ALL` of the connection user, H4 (`2026-12-22 11:17 IST`) — BLOCKED (SAP Basis):** the handover is updated and ready; nothing is changed in SAP. Details in the Changes Log.
 
 - **Code scanning alerts 11, 12 and 15 (`2026-12-22 11:13 IST`) — PARTIAL (commit `9472ebc2` in `stable`, not in `main`, not deployed):** the two SAP diagnostics routes answer at most 10 requests per minute per user. Details in the Changes Log.
@@ -416,6 +420,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **CI and database test fix (`2026-12-22`):** pull request from `stable` into `development`, then from `development` into `main` (no deployment).
+- **Deploy PR 79 (`2026-12-22`):** read the second attempt of `main` run `50986858706`; the old database test can fail again by chance. Run `/opt/sap/backup.sh` before approving the deployment.
+
 - **Code scanning (`2026-12-22`):** PR from `stable` into `development` and `main`, then read the three alerts: GitHub closes them only after its own scan. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`, Admin only) starts the same diagnostics without a limit.
 
 - **Security policy (`2026-12-22`):** PR from `stable` into `development` and `main`; then open the Security page and check that GitHub shows it. Owner may add a reply time.
@@ -549,6 +556,76 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 12:13 IST — CI: distribution of the Jest files by duration removed, exit code test added — PARTIAL (commit in `stable`, pull request and run on GitHub pending)
+
+- **REQUEST:** independent diff review: 0 blockers, 7 findings, all accepted. The owner decided `exec remove` on 2026-12-22.
+- **CHANGE:** removed `tools/ci/jest-sequencer.js`, `jest-timings.json`, `jestSequencer.test.js`, `testSequencer` in `jest.config.js` and `--write-jest-timings`. Reason: over 600 lines and a manual refresh without a measurable gain. Kept: five shards, the number of shards in one place, `check-test-files.js`, the report `ci-timings.js`.
+- **DOCS:** `docs/deployment/docker.md`, `alternatives.md` (closed), `egm_lite_checklist.md` (measured result, reason, corrections).
+- **TEST DECISION:** TEST ADDED in `ciTimings.test.js`: real exit codes of `check-test-files.js`. With a deliberately broken exit code the test fails.
+- **VALIDATION (local):** five Jest shards 449 files, each once, 5,462 passed, 13 skipped; merged coverage limits PASS (lines 98.53%); real merge step of `ci.yml` exit 0; performance 3/3; ESLint, secret scan, dependency audit PASS; `actionlint` no syntax or expression error. The browser groups did not change.
+- **MEASURED LATER:** the `development` run of PR 80 (`50992118757`, with distribution by duration) took 161 s, all checks passed. Slow single runs also happen with it.
+- **NEXT:** pull request from `stable` into `development`, then into `main`. This release does not deploy: it changes no runtime file.
+- **FOUND:** the waiting release of PR 79 (diagnostics limit) does not come with the next release either. `deployScope.js` compares only with the previous `main`, and that already contains those files. Checked with the real script: `runtime=false` for the next release, `runtime=true` for the failed run. The failed jobs of run `50986858706` were started again on 2026-12-22.
+
+### 2026-12-22 11:59 IST — CI: Jest shards of about equal duration, check of the test files, run time report — PASS on GitHub, no measurable gain in total time (commit `0a9fc794`, PR 80 merged into `development`); the distribution by duration is removed again, see the entry above
+
+- **REQUEST:** option B of `egm-reviews/ci-speed-up/alternatives.md`, approved with `exec` on 2026-12-22.
+- **CHANGE:** `tools/ci/jest-sequencer.js` and `jest-timings.json` (split by duration, used through `jest.config.js`); `tools/ci/check-test-files.js` (every test file ran exactly once); `tools/ci/ci-timings.js` (report, refresh of the durations). `ci.yml`: the number of shards stands only in the matrix; the coverage job checks the number of results and the test files.
+- **DOCS:** `docs/deployment/docker.md`, section "Automated CI/CD deployment".
+- **TEST DECISION:** TEST ADDED: `jestSequencer.test.js`, `ciTimings.test.js`. TEST UPDATED: `e2eRunner.test.js`.
+- **VALIDATION (local):** all Jest files with 3, 5 and 8 shards: 450 files, each once, 5,476 passed, 13 skipped, 0 failed; merged coverage equal (lines 98.53%, branches 85.37 to 85.38%). The real merge step of `ci.yml` ends with 0 for complete results and with 1 for a missing shard, a missing coverage file, an empty number and a doubled shard. `actionlint` 1.7.12 (`sha256:b1934ee5…`): no syntax or expression error; 3 notes on lines that did not change. ESLint, secret scan, dependency audit, performance 3/3 PASS. The browser groups did not change and run on GitHub.
+- **MEASURED (GitHub, first split `dd3029b4`):** runs `50989220382`, `50989217396`, `50989733838`: 138, 168 and 136 s, median 138 s, 22 billed minutes. Before: 187, 199 and 186 s, median 187 s, 15 billed minutes.
+- **FOUND, NOT CHANGED:** with a single Jest worker, one test in the group of shard 6 of 8 leaves exit code 1 although all tests pass. It happens without this change too. CI uses 4 workers and is not affected.
+- **MEASURED (GitHub, this version):** runs `50990735881`, `50990727833`, `50991171904`: 138, 139 and 146 s, median 139 s, 22 billed minutes. All jobs passed; in each run 450 test files ran once and the coverage limits were met.
+- **RESULT:** the split into more jobs saves about 48 s (median 187 to 139 s, 26%). The distribution by duration adds no measurable gain to the median (138 to 139 s). The difference between the fastest and slowest shard fell from 21 to 59 s to 11 to 19 s, and the slowest shard from a median of 109 to 104 s. The simulated gain of 14 to 17 s did not appear. Machine time rose from 683 to 942 s, billed minutes from 15 to 22.
+- **NOT VERIFIED:** whether the smaller difference between shards lasts; three runs per version are few.
+- **CORRECTION:** the first two runs of each version overlapped; only the third ran alone. Both median runs ended with the browser tests, so shorter Jest shards could not help there.
+- **NEXT:** done, see the entry above.
+
+### 2026-12-22 11:45 IST — CI performance, second round: evidence and options — IN PROGRESS (waits for the owner's choice; not committed)
+
+- **REQUEST:** optimize the whole CI workflow (dynamic Jest shards, installs, browser suites, reporting) with EGM Lite.
+- **CHANGE:** `egm-reviews/ci-speed-up/alternatives.md` only. No workflow change.
+- **MEASURED:** three green runs of the old workflow: 186 to 198 s, 15 to 16 billed minutes. Simulated with real timings: distribution by duration makes the slowest of five shards 14 to 17 s shorter.
+- **FAILED ON GITHUB:** `main` run `50986858706` (PR 79) in `test/postgres/databaseDeploy.test.js`: `Pool resource could not be acquired within 1s`. The deployment was skipped, so the diagnostics request limit is not on `sapserver`. The fix is in local commit `dd3029b4`, not pushed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `repoHygiene.test.js` (documents only).
+- **DECISION (2026-12-22):** the owner chose option B. Checklist: `egm-reviews/ci-speed-up/egm_lite_checklist.md`.
+- **REVIEW AND APPROVAL (2026-12-22):** independent review of the checklist: 0 blockers, 9 findings, all accepted. The owner approved the work with `exec`.
+- **NEXT:** publish `dd3029b4`, measure it, then build option B. `stable` is one commit ahead of and four behind `origin/stable`.
+
+### 2026-12-22 11:35 IST — Shorter GitHub CI runs: browser E2E in two groups, Jest in five shards — PARTIAL (in the `stable` working copy, not committed)
+
+- **REQUEST:** the owner approved `egm-reviews/ci-speed-up/plan.md` with option A on 2026-12-22.
+- **CHANGE:** `.github/workflows/ci.yml`: new job `e2e-shard` (groups `role-matrix` and `other`); `browser-e2e-sap-free` keeps the required name and fails unless both groups passed; `jest-shard` has five shards; new job `checks` (secret scan, dependency audit, ESLint, performance, smoke test), which `ci` also needs. No check was removed. The concurrency groups did not change (option A).
+- **DOCS:** `docs/deployment/docker.md`, `docs/e2e-coverage-matrix.md` (also the missing SAP password prompt suite), `docs/sap-test-classification.md`.
+- **TEST DECISION:** TEST UPDATED: `test/unit/tools/e2eRunner.test.js` (required jobs, moved steps); TEST ADDED there: every SAP-free suite runs in exactly one group, and the browser gate is never skipped.
+- **VALIDATION:** five Jest shards 448/448 suites, 5,457 passed, 13 skipped; merged coverage limits PASS (206 files, lines 98.53%); performance 3/3; browser groups 3/3 and 8/8 suites; ESLint, secret scan, dependency audit PASS. Smoke test 9/9 in a clean copy without `.env`, as in CI; an earlier try in the working copy, which has local settings, failed 3 of 9 with 401.
+- **NOT VERIFIED:** the real times and the required checks on GitHub (about 125 s estimated, before 161 to 199 s).
+- **FOUND, NOT CHANGED:** `ci` is not started when someone cancels a run by hand (`!cancelled()`); `README.md` names `feature/**` as a CI trigger, which `ci.yml` does not have.
+- **NEXT:** commit and push `stable`, open the pull request into `development`, read the job times; above 130 s report the slowest job.
+
+### 2026-12-22 11:31 IST — Plan to shorten the GitHub CI runs — IN PROGRESS (plan only, waits for the owner's approval; not committed)
+
+- **REQUEST:** shorten the CI jobs as much as possible, with an EGM review of the plan first.
+- **CHANGE:** `egm-reviews/ci-speed-up/plan.md` and `goldfish_review_report.md`. No workflow change yet.
+- **MEASURED:** three green runs take 161 to 199 s. The browser E2E job (160 to 197 s) and the slowest Jest shard plus `Build, Test & Validate` decide the total.
+- **PLAN:** browser E2E in two groups, Jest in five shards, the other checks in their own job; about 125 s estimated.
+- **REVIEW:** three independent reviewers, 0 blockers. One concurrency group per run on `main` was removed from the steps: an older deployment could arrive after a newer one.
+- **VALIDATION:** both browser groups pass locally (3 suites in 45 s, 8 suites in 32 s); `repoHygiene` 3/3, secret scan, `git diff --check` PASS.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `repoHygiene.test.js` (documents only).
+- **NEXT:** the owner approves the plan with option A or B; then implement it in `stable`.
+
+### 2026-12-22 11:21 IST — Test database helper waits as long as the app for a connection — PARTIAL (in the `stable` working copy, not committed)
+
+- **PROBLEM:** the CI run of `development` for PR 76 (`50983378199`) failed in `test/postgres/databaseDeploy.test.js`: `Pool resource could not be acquired within 1s`. That push changed only documents.
+- **CAUSE:** `connectEmptyDatabase` in `test/support/database.js` did not pass the app's pool setting, so CAP's default of 1 s applied instead of 30 s. Production uses 30 s and is not affected.
+- **CHANGE:** the helper passes the pool setting of `cds.requires.db`.
+- **REPRODUCED:** with every new connection delayed by 1.5 s the old helper fails with the same error, the new one passes.
+- **TEST DECISION:** TEST UPDATED: the shared helper of the existing database tests.
+- **VALIDATION:** all Jest suites in 3 shards 449/449, 5,458 passed, 13 skipped; ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** the CI run on GitHub.
+- **NEXT:** commit in `stable`; the next pull request into `development` runs it in CI.
 
 ### 2026-12-22 11:17 IST — Handover to remove `SAP_ALL` from the connection user (H4) — BLOCKED (SAP Basis)
 
