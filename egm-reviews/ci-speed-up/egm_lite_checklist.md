@@ -12,8 +12,8 @@ review (0 blockers, 9 findings, all accepted and included below).
       holds the fix for the test that stopped the last release. **Approved with `exec`: two commits on `stable` and the merge
       of `origin/stable`, two pushes, one pull request into `development` (one more if it is merged before Part 4), and up to
       6 manual CI runs on `stable`. Not approved: a merge into `development` or `main`, a deployment, any SAP access.**
-- [x] Measure at least three separate runs: the pull request run and manual runs on `stable`, one after another, with both
-      manual options off. No re-runs: a re-run seems to delete the stored results of the first attempt. If a check fails,
+- [x] Measure at least three separate runs: the pull request run and manual runs on `stable`, with both manual options
+      off. As done: the first two runs of each version overlapped, only the third ran alone. No re-runs: a re-run seems to delete the stored results of the first attempt. If a check fails,
       stop and report.
 
 ## Part 2: distribution by duration
@@ -46,7 +46,7 @@ review (0 blockers, 9 findings, all accepted and included below).
 - [x] TEST ADDED `test/unit/tools/jestSequencer.test.js`: with 3, 5 and 8 shards every file runs exactly once; the same input in
       another order gives the same result; shards are even; new file, deleted file, missing and damaged timing file, valid JSON with wrong content, paths from another machine.
 - [x] TEST ADDED `test/unit/tools/ciTimings.test.js`: calculation from saved job data; skipped and unfinished jobs; a second
-      attempt; missing results.
+      attempt. "Missing results" was ticked here by mistake; that code is removed (Part 5).
 - [x] TEST UPDATED [`e2eRunner.test.js`](../../test/unit/tools/e2eRunner.test.js): the number of shards comes from one place, and the
       coverage job checks it.
 - [x] Full Jest run with 3, 5 and 8 shards, each shard with its own `--coverageDirectory` and `--outputFile` outside the project:
@@ -56,8 +56,32 @@ review (0 blockers, 9 findings, all accepted and included below).
       `rhysd/actionlint:1.7.12` (fixed version); no new package in the project.
 - [x] Both browser groups, ESLint, secret scan, dependency audit, `git diff --check`.
 - [x] Documents: `docs/deployment/docker.md` (how to refresh the timings and read the report), `WORKSTATUS.md`.
-- [ ] Second commit and push to the same pull request; measure at least three runs; compare old workflow, `dd3029b4` and
+- [x] Second commit and push to the same pull request; measure at least three runs; compare old workflow, `dd3029b4` and
       option B. Report gains and losses as measured.
+
+## Measured result
+
+| Version | Three runs | Median | Slowest shard | Fastest to slowest shard | Machine time | Billed minutes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Old workflow, 3 shards | 187, 199, 186 s | 187 s | not compared | not compared | 683 s | 15 |
+| `dd3029b4`, 5 shards by file name | 138, 168, 136 s | 138 s | 93, 131, 109 s | 21, 59, 42 s apart | 895 s | 22 |
+| `0a9fc794`, 5 shards by duration | 138, 139, 146 s | 139 s | 104, 103, 106 s | 15, 11, 19 s apart | 942 s | 22 |
+
+The distribution by duration made the shards even but did not shorten the median run. The simulated gain of 14 to 17
+seconds did not appear. Reason: two paths take about the same time, the browser tests and Jest plus `Build, Test &
+Validate`. Both median runs ended with the browser tests (`role-matrix` 130 and 132 s), so shorter shards could not help
+there. The other four runs ended with `Build, Test & Validate`. A shorter run needs both paths to become faster.
+
+The two follow-ups that depended on Part 1 stay open and are not planned: a fourth role matrix suite (this group was the
+slowest job in one of three runs) and a coverage job without the full `npm ci` (this path ended last in two of three).
+
+## Part 5: after the diff review (0 blockers, 7 findings, all accepted; owner: `exec remove`, 2026-12-22)
+
+- [x] Remove the distribution by duration: `jest-sequencer.js`, `jest-timings.json`, `jestSequencer.test.js`, `testSequencer` and
+      `--write-jest-timings`. Reason: over 600 lines and a manual refresh without a measurable gain.
+- [x] Keep: the check that every test file ran once, the number of shards in one place, the run time report.
+- [x] TEST ADDED: real exit codes of `check-test-files.js` for complete, missing and unreadable input.
+- [x] Correct this file, `alternatives.md`, `docker.md` and `WORKSTATUS.md`.
 
 ## Not in this checklist
 
@@ -69,10 +93,8 @@ review (0 blockers, 9 findings, all accepted and included below).
 
 ## Open points
 
-- `[⏳ ACK]` `strategy.job-total` in the job name, in `--shard` and as a job output works as described by GitHub: proven by the first run of Part 4. If it is
-  empty, the coverage job fails; it cannot pass by mistake.
+- Proven on GitHub (three runs): `strategy.job-total` works in the job name, in `--shard` and as a job output.
 - `[⏳ ACK]` The times on GitHub differ by up to 25 percent between equal runs: at least three runs per version.
-- `[⏳ ACK]` Timings get old when tests change. Effect: uneven shards, never a missing test.
 
 ---
 

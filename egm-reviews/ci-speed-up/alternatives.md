@@ -6,7 +6,8 @@
 
 ---
 
-Date: 2026-12-22. Status: waits for the owner's choice. No workflow change was made for this document.
+Date: 2026-12-22. Status: closed. The owner chose option B; it was built and measured, brought no
+gain in the median run, and was removed again by the owner's decision. Result: [egm_lite_checklist.md](egm_lite_checklist.md).
 
 ## Measured on GitHub
 
@@ -82,6 +83,6 @@ Time of the slowest shard, tests only, four workers. "By duration" uses the timi
 
 ## Risks and open points
 
-- `[UNVERIFIED]` the real time of `dd3029b4` and every estimate above. Needs a pull request on GitHub.
-- `[UNVERIFIED]` the delay of a planning job.
+- The real time of `dd3029b4` is measured: median 138 s. The simulated gain by duration did not appear.
+- The delay of a planning job was never measured. Option A was not chosen.
 - Times differ by up to 25 percent between equal runs. A comparison needs at least three runs of each version.
