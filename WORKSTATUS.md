@@ -17,9 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **One failed value help no longer empties the others; the sales order list loads through its fallback (`2026-12-22 13:55 IST`) — PARTIAL (local, not committed, not deployed, not tried with SAP):** details in the Changes Log.
+- **Lists refuse a filter they cannot apply; detail pages, dashboard tiles and unknown addresses corrected (`2026-12-22 14:06 IST`) — PARTIAL (local, not committed, not deployed, not tried with SAP):** details in the Changes Log.
 
-- **No 403 on the first `$batch` of each OData model (`2026-12-22 13:48 IST`) — PARTIAL (local, not committed, not deployed):** the models get the session's CSRF token before their first request. The 403 was harmless: UI5 repeated the request itself. Details in the Changes Log.
+- **List filters with `or`, `not` or `in` no longer answer with wrong documents (`2026-12-22 13:57 IST`) — PARTIAL (local, not committed, not deployed, not tried with SAP):** details in the Changes Log.
+
+- **One failed value help no longer empties the others; the sales order list loads through its fallback (`2026-12-22 13:55 IST`) — PARTIAL (commit `069d67b8` in local `stable`, not pushed, not deployed, not tried with SAP):** details in the Changes Log.
+
+- **No 403 on the first `$batch` of each OData model (`2026-12-22 13:48 IST`) — PARTIAL (commit `069d67b8` in local `stable`, not pushed, not deployed):** the models get the session's CSRF token before their first request. The 403 was harmless: UI5 repeated the request itself. Details in the Changes Log.
 
 - **No CI run for a merge into `development` (`2026-12-22 13:28 IST`) — PARTIAL (not committed, not tried on GitHub):** the pull request into `main` tests the same commit. Details in the Changes Log.
 
@@ -432,7 +436,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Filter `(SalesOrder eq '1' or SalesOrder eq '2')` returns order 1 only (`2026-12-22`, open):** `extractFilterParam` (`srv/common/filterUtils.js`) takes the first `eq` as a key lookup, also inside an `or`. No screen sends such a filter. The helper serves five modules, so it needs its own change.
+- **List filters (`2026-12-22`):** done, see the Changes Log. Next: commit in `stable`, pull request into `development`, then `main`; after the deployment open the invoice, return and orders due lists, one maintenance order and one handling unit.
+- **Sort order of customer returns (`2026-12-22`):** the screen asks for return date, then number; search results follow that order, the list without a search is still sorted by number. Whether SAP can sort `CustomerReturnDate` is Not verified (needs a READ-ONLY check of the service metadata).
 - **CSRF token for the OData models (`2026-12-22`):** commit in `stable`, pull request into `development`, then `main`; after the deployment open one list on the server and check that its first `$batch` answers 200.
 - **After the deployment of `1468b68b` (`2026-12-22`):** done, sign-in and one list confirmed by the owner. This also covers the check after PR 79.
 - **CI run time (`2026-12-22`):** pull request from `stable` into `development`, then `main`. Shard 5 was the slowest Jest shard in three of the four runs; look at it first if runs must become shorter.
@@ -577,7 +582,42 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-22 13:55 IST — Reads in one `$batch` fail independently; sales order list fallback — PARTIAL (local, not committed, not deployed, not tried with SAP)
+### 2026-12-22 14:09 IST — Customer returns: search results in the order the screen asks for — PARTIAL (local, not deployed, not tried with SAP)
+
+- **CHANGE:** with a search the server holds all rows, so `customerReturn.handler.js` now sorts them by `$orderby` before the page is cut. Without a search SAP cuts the page and still sorts by number.
+- **BLOCKED:** whether SAP can sort `CustomerReturnDate` is Not verified. One READ-ONLY GET of `SD_F2651_CRT_CREATE_SRV/$metadata` was prepared and refused by the permission check of the agent's environment; no SAP call was made.
+- **TEST DECISION:** TEST UPDATED `test/integration/sdRawFilter.test.js`.
+- **VALIDATION (local, no SAP):** complete Jest suite in three shards: 453/453 suites, 5523 tests PASS, 13 skipped. ESLint PASS. Page sweep, 25 addresses: no "undefined". The SAP-free browser suites last ran at 14:06, before this change.
+
+### 2026-12-22 14:06 IST — Filters that were ignored, detail pages without data, dashboard tiles, unknown addresses — PARTIAL (local, not committed, not deployed, not tried with SAP)
+
+- **REQUEST:** "Next Find and fix. Until All Fix Don't Stop." Taken: the open filter item, the detail pages, unknown addresses, the remaining READ handlers and the open items of this file that need nobody else.
+- **FIXED 1, maintenance order:** when the order could not be read, Release, Schedule, TECO, Set Cost Center, Add Operation, Add Component and Upload Drawing stayed active and could have changed an order the user never saw. They now need the loaded order.
+- **FIXED 2, ignored filters:** customer invoices, customer returns and orders due dropped a filter they do not know and answered with too many rows. New `assertFilterSupported` (`srv/common/filterUtils.js`) answers 400. Orders due also apply `SalesOrderItem` and `ScheduleLine` now.
+- **FIXED 3, sorting:** orders due ignored the sort order the screen asks for (goods issue date, then order). New `applyOrderBy` sorts before the page is cut. Shipping points and the two lists for a delivery without reference apply filter and sort order too.
+- **FIXED 4, `in`:** `cqnFilterEvaluator.js` did not know `in` and dropped it with every condition after it.
+- **FIXED 5, material search:** `MaterialName` inside a nested filter was sent to SAP unmapped (`salesInquiryCatalogReader.js`). Found by reading the code.
+- **FIXED 6, "undefined":** handling unit and packing instruction showed "undefined" in title and figures when SAP gave no data.
+- **FIXED 7, dashboard:** tiles that could not load, and the create tiles, showed 0. They show no figure now.
+- **FIXED 8, unknown address:** the dashboard opened with tiles that loaded forever. The address is now replaced by the dashboard's own.
+- **CHECKED, NOTHING TO DO:** `docs/architecture/ARCHITECTURE.md` already describes `SupplierDrawing`.
+- **BEHAVIOUR CHANGE FOR API CALLERS:** 400 where too many rows came back before. The filters the three screens send are covered by tests.
+- **TEST DECISION:** TEST ADDED `test/unit/frontend/detailPageNotLoaded.test.js`; TEST UPDATED `sdRawFilter.test.js`, `filterUtils.test.js`, `cqnFilterEvaluatorExtra.test.js`, `componentAuthGate.test.js`, `themeService.test.js`, `salesInquiryCatalogReaderEdges.test.js`.
+- **VALIDATION (local, no SAP):** complete Jest suite in three shards: 453/453 suites, 5522 tests PASS, 13 skipped. SAP-free browser suites 11/11 PASS. Page sweep in Chromium, 25 addresses: no "undefined", no page errors, no 4xx answers. ESLint, UI5 linter, secret scan, `git diff --check` PASS. The first run of the new view test failed on its own button pattern; corrected.
+- **NOT VERIFIED:** real SAP, the server, pages with real data; unit line coverage was not measured.
+
+### 2026-12-22 13:57 IST — List filters: one value per field, or a clear refusal — PARTIAL (local, not committed, not deployed, not tried with SAP)
+
+- **REQUEST:** "Next Find and fix". Taken: the open item of 13:55.
+- **REPRODUCED (HTTP, SAP mocked):** sales orders, sales inquiries, customer invoices and customer returns answered `X eq '1' or X eq '2'` with document 1 only, and `not (X eq '1')` with document 1, the opposite. For sales orders and inquiries every further condition next to the key was ignored too.
+- **CAUSE:** `extractFilterParam` (`srv/common/filterUtils.js`) took the first `field eq value` it found in the parsed filter or in the URL, whatever stood around it.
+- **CHANGE:** it reads the parsed filter with its nesting. A comparison under `or` or `not`, an `in` list, or two different values for one field give 400 "The filter on ... is not supported". New `extractKeyLookup`: sales orders and inquiries read one document only when the filter is nothing but the key; any other filter goes to the list read as a whole. The URL is read only when CAP gives no parsed filter.
+- **BEHAVIOUR CHANGE FOR API CALLERS:** invoices, returns and orders due answer 400 where they gave wrong rows before. The screens send single values joined with `and` (checked in their filter code) and are not affected.
+- **TEST DECISION:** TEST ADDED in `test/unit/common/filterUtils.test.js` (9) and `test/integration/sdRawFilter.test.js` (5, five entities over HTTP).
+- **VALIDATION (local, no SAP):** complete Jest suite in three shards: 452/452 suites, 5500 tests PASS, 13 skipped. SAP-free browser suites 11/11 PASS. ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** real SAP, the server, unit line coverage.
+
+### 2026-12-22 13:55 IST — Reads in one `$batch` fail independently; sales order list fallback — PARTIAL (commit `069d67b8` in local `stable`, not pushed, not deployed, not tried with SAP)
 
 - **REQUEST:** "Next Find and fix". Read as: find the next browser errors and fix them. All 21 routes without a key were opened in Chromium on the isolated server (no SAP).
 - **FOUND AND FIXED 1:** CAP stops a multipart `$batch` at the first error, so one failed value help cancelled all later ones of the page (47 log lines "HTTP request was not processed because the previous request failed"). `srv/common/readOnlyBatch.js` (new, registered in `server.js` after the CSRF check) adds `Prefer: odata.continue-on-error` when every part is a `GET`. A batch with a write, such as invoice release or cancel, still stops at the first error; a 401 still stops every batch.
@@ -588,7 +628,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **VALIDATION (local, no SAP):** the same page sweep afterwards: 0 cancelled reads, 0 filter errors, 0 page errors; the remaining errors come from the missing SAP connection. Complete Jest suite in two shards: 452/452 suites, 5486 tests PASS, 13 skipped. SAP-free browser suites 11/11 PASS. ESLint, UI5 linter, secret scan, `git diff --check` PASS. This run also covers the CSRF change of 13:48.
 - **NOT VERIFIED:** real SAP, the server, detail pages with a key; unit line coverage was not measured.
 
-### 2026-12-22 13:48 IST — Frontend: CSRF token before the first `$batch` of each OData model — PARTIAL (local, not committed, not deployed)
+### 2026-12-22 13:48 IST — Frontend: CSRF token before the first `$batch` of each OData model — PARTIAL (commit `069d67b8` in local `stable`, not pushed, not deployed)
 
 - **REPORTED:** the owner saw `403 (Forbidden)` on `$batch` of outbound delivery, customer invoice, sales order and purchase order on the server.
 - **CAUSE:** UI5 sends its first `$batch` with `X-CSRF-Token: Fetch`; `srv/auth/csrf.js` refuses it with 403 `Required`; UI5 then gets a token (`HEAD`) and repeats the request. No data was missing because of it, but each model showed one 403 per page load.

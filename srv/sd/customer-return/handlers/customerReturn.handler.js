@@ -3,7 +3,7 @@ const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
-const { applyPaging, extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
+const { applyOrderBy, applyPaging, assertFilterSupported, extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
 
 /** Reasons the request excludes (`ReturnsOrderReason ne '101'`), from CAP's parsed query or, over HTTP, the URL. */
 function excludedReasonsOf(req, rawFilter) {
@@ -40,6 +40,12 @@ function registerCustomerReturnHandlers(srv) {
         excludedReasons: excludedReasonsOf(req, rawFilter)
       };
 
+      assertFilterSupported(req, {
+        equals: ['CustomerReturn', 'CustomerReturnType', 'SoldToParty', 'ReturnsOrderReason', 'ReferenceSDDocument'],
+        notEquals: { ReturnsOrderReason: true },
+        contains: ['CustomerReturn', 'SoldToParty', 'SoldToPartyName', 'ReferenceSDDocument', 'ReturnsOrderReason', 'SDDocumentReasonText']
+      });
+
       // Check search parameter: contains(...) in $filter or $search
       const containsMatches = [...rawFilter.matchAll(/contains\((?:tolower\()?([^,)]+)\)?,\s*['"]([^'"]+)['"]\)/gi)];
       const searchTerms = containsMatches.map(m => m[2].trim()).filter(Boolean);
@@ -56,7 +62,7 @@ function registerCustomerReturnHandlers(srv) {
         const haystack = `${r.CustomerReturn || ''} ${r.SoldToParty || ''} ${r.SoldToPartyName || ''} ${r.ReferenceSDDocument || ''} ${r.ReturnsOrderReason || ''} ${r.SDDocumentReasonText || ''}`.toLowerCase();
         return searchTerms.some(term => haystack.includes(term.toLowerCase()));
       });
-      return applyPaging(filtered, req);
+      return applyPaging(applyOrderBy(filtered, req), req);
     } catch (err) {
       LOG.error('Failed to handle READ CustomerReturns', err);
       return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve Customer Returns' });

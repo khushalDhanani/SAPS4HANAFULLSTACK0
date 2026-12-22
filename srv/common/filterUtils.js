@@ -19,6 +19,130 @@ function _normalizeValue(val) {
   return String(val).replace(/^['"]|['"]$/g, '').trim();
 }
 
+const _isWord = (token, word) => typeof token === 'string' && token.toLowerCase() === word;
+
+/** The where tokens with every '(' ... ')' run turned into one { xpr } token, as CAP's own parser writes it. */
+function _groupParentheses(tokens) {
+  const levels = [[]];
+  for (const token of tokens) {
+    if (token === '(') levels.push([]);
+    else if (token === ')' && levels.length > 1) {
+      const xpr = levels.pop();
+      levels[levels.length - 1].push({ xpr });
+    } else levels[levels.length - 1].push(token);
+  }
+  return levels[0];
+}
+
+function _unsupportedFilter(fieldName) {
+  return Object.assign(new Error(`The filter on ${fieldName} is not supported: give one value, without "or", "not" or "in".`), { status: 400, statusCode: 400, code: '400' });
+}
+
+/**
+ * Collects the values `fieldName` must equal. A caller can pass on one value only, so a comparison that does not hold
+ * for every row (inside an "or" or "not", or an "in" list) is refused: using its first value returned wrong rows.
+ */
+function _collectEquals(tokens, fieldName, mustHold, values) {
+  const always = mustHold && !tokens.some((token) => _isWord(token, 'or'));
+  tokens.forEach((token, i) => {
+    const holds = always && !_isWord(tokens[i - 1], 'not');
+    if (Array.isArray(token?.xpr)) {
+      _collectEquals(_groupParentheses(token.xpr), fieldName, holds, values);
+      return;
+    }
+    if (token !== fieldName && token?.ref?.[0] !== fieldName) return;
+    const operator = tokens[i + 1];
+    if (_isWord(operator, 'in')) throw _unsupportedFilter(fieldName);
+    if ((operator !== '=' && operator !== '==') || tokens[i + 2] === undefined) return;
+    if (!holds) throw _unsupportedFilter(fieldName);
+    const value = _normalizeValue(tokens[i + 2]);
+    if (value !== '') values.add(value);
+  });
+}
+
+const _badFilter = (message) => Object.assign(new Error(message), { status: 400, statusCode: 400, code: '400' });
+
+/**
+ * Refuses (400) a $filter the handler cannot apply. Without it the unknown part was dropped and too many rows came back.
+ * Reads CAP's parsed where; "or" may join contains(...) terms only, as the search fields of the lists do.
+ *
+ * @param {import('@sap/cds').Request} req
+ * @param {{ equals?: string[], notEquals?: Object<string, string[]|true>, contains?: string[] }} supported - the fields per
+ *   comparison; for notEquals the values the handler knows, or true for any
+ */
+function assertFilterSupported(req, { equals = [], notEquals = {}, contains = [] }) {
+  const fieldOf = (token) => token?.ref?.[token.ref.length - 1];
+
+  /** Checks one level; returns how many parts of it hold a contains(...) term. */
+  const check = (list, underOr) => {
+    const tokens = _groupParentheses(list);
+    const or = tokens.some((t) => _isWord(t, 'or'));
+    if (tokens.some((t) => _isWord(t, 'not'))) throw _badFilter('A filter with "not" is not supported here.');
+    let searches = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (Array.isArray(token?.xpr)) {
+        if (check(token.xpr, underOr || or)) searches++;
+      } else if (token?.func) {
+        const arg = token.args?.[0];
+        const field = fieldOf(arg?.func ? arg.args?.[0] : arg);
+        if (String(token.func).toLowerCase() !== 'contains' || !contains.includes(field)) {
+          throw _badFilter(`Filtering with ${token.func}(${field || ''}) is not supported here.`);
+        }
+        searches++;
+      } else if (token?.ref) {
+        const field = fieldOf(token);
+        const operator = tokens[i + 1];
+        const value = _normalizeValue(tokens[i + 2]);
+        const known = notEquals[field];
+        const ok = operator === '=' ? equals.includes(field) && value !== ''
+          : (operator === '!=' || operator === '<>') && (known === true || Boolean(known?.includes(value)));
+        if (!ok || underOr || or) throw _badFilter(`This filter on ${field} is not supported here.`);
+        i += 2;
+      }
+    }
+    if (searches > 1 && tokens.some((t) => _isWord(t, 'and'))) throw _badFilter('Only one search term is supported in a filter.');
+    return searches;
+  };
+
+  const where = req?.query?.SELECT?.where;
+  if (Array.isArray(where) && where.length > 0) check(where, false);
+}
+
+/**
+ * Sorts rows computed here by the request's $orderby, before the page is cut. Empty values come first, as in SAP.
+ *
+ * @param {Array<Object>} items
+ * @param {import('@sap/cds').Request} req
+ * @returns {Array<Object>}
+ */
+function applyOrderBy(items, req) {
+  const order = (req?.query?.SELECT?.orderBy || []).filter((o) => o?.ref);
+  if (!Array.isArray(items) || order.length === 0) return items;
+  return [...items].sort((a, b) => {
+    for (const { ref, sort } of order) {
+      const field = ref[ref.length - 1];
+      const [x, y] = [String(a[field] ?? ''), String(b[field] ?? '')];
+      if (x !== y) return (x < y ? -1 : 1) * (sort === 'desc' ? -1 : 1);
+    }
+    return 0;
+  });
+}
+
+/**
+ * The key of a request for one document: read by key, or a $filter that is only `key eq value`. Any other filter gives
+ * null, so the caller reads the list with the whole filter.
+ *
+ * @param {import('@sap/cds').Request} req
+ * @param {string} keyName
+ * @returns {string|null}
+ */
+function extractKeyLookup(req, keyName) {
+  const where = req?.query?.SELECT?.where;
+  if (Array.isArray(where) && where.length > 0 && !(where.length === 3 && where[1] === '=')) return null;
+  return extractFilterParam(req, keyName);
+}
+
 /**
  * Extracts a single filter parameter value from a CAP request.
  *
@@ -26,7 +150,9 @@ function _normalizeValue(val) {
  *  1. req.data[fieldName]
  *  2. req.params (as object { fieldName: val } or first primitive parameter)
  *  3. req.query.SELECT.where array
- *  4. The raw $filter in the request URL (rawFilterOf)
+ *  4. The raw $filter in the request URL (rawFilterOf), when there is no parsed where
+ *
+ * Throws a 400 error when the where compares the field in a way one value cannot stand for ("or", "not", "in").
  *
  * @param {import('@sap/cds').Request} req - The CAP request object
  * @param {string} fieldName - The parameter name to extract (e.g., 'Plant', 'Warehouse', 'OrderNo')
@@ -53,23 +179,19 @@ function extractFilterParam(req, fieldName) {
     }
   }
 
-  // 3. CAP SELECT.where AST array
+  // 3. CAP SELECT.where AST array: CAP's parsed $filter, so the URL is not read again
   const where = req.query?.SELECT?.where;
-  if (Array.isArray(where)) {
-    for (let i = 0; i < where.length; i++) {
-      const token = where[i];
-      const isMatch = (token === fieldName) || (token && typeof token === 'object' && token.ref && token.ref[0] === fieldName);
-      if (isMatch && (where[i + 1] === '=' || where[i + 1] === '==') && where[i + 2] !== undefined) {
-        const val = _normalizeValue(where[i + 2]);
-        if (val !== '') return val;
-      }
-    }
+  if (Array.isArray(where) && where.length > 0) {
+    const values = new Set();
+    _collectEquals(_groupParentheses(where), fieldName, true, values);
+    if (values.size > 1) throw _unsupportedFilter(fieldName);
+    return values.size ? [...values][0] : null;
   }
 
   // 4. The raw $filter in the request URL
   const rawFilter = rawFilterOf(req);
   if (rawFilter) {
-    const re = new RegExp(`${fieldName}\\s+eq\\s+['"]?([^'"&\\s)]+)['"]?`, 'i');
+    const re = new RegExp(`\\b${fieldName}\\s+eq\\s+['"]?([^'"&\\s)]+)['"]?`, 'i');
     const m = rawFilter.match(re);
     if (m && m[1]) return m[1].trim();
   }
@@ -251,6 +373,9 @@ module.exports = {
   withCount,
   extractFilterParam,
   extractFilterParams,
+  extractKeyLookup,
+  assertFilterSupported,
+  applyOrderBy,
   extractIfMatch,
   applyPaging,
   applyWhere,

@@ -6,7 +6,7 @@ const { validateCreateSalesOrderPayload } = require('../../sales-inquiry/validat
 const { normalizeSalesDocumentData } = require('../../sales-inquiry/mapping/salesInquiry.mapper');
 const { mapToS4OrderPayload } = require('../../../integration/s4hana/sd/sales-inquiry/SalesInquiryMapper');
 const { resolveUserIdentity } = require('../../../auth/userIdentity');
-const { extractFilterParam } = require('../../../common/filterUtils');
+const { extractKeyLookup } = require('../../../common/filterUtils');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /**
@@ -17,7 +17,7 @@ const { rejectWithSapError } = require('../../../common/sapRequestError');
 function registerSalesOrderHandlers(srv) {
     // 1. READ SalesOrders
     srv.on('READ', 'SalesOrders', async (req) => {
-        const sKey = extractFilterParam(req, 'SalesOrder');
+        const sKey = extractKeyLookup(req, 'SalesOrder');
         if (sKey) {
             try {
                 const doc = await salesInquiryAdapter.getSalesOrder(sKey);

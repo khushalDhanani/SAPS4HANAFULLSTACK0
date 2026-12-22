@@ -124,6 +124,8 @@ sap.ui.define([
             var oRouter = this.getRouter();
             this._guardRoutes(oRouter);
             oRouter.attachRouteMatched(this._onRouteMatched, this);
+            // An unknown address: open the dashboard's own route, which loads its figures (the bypassed target does not).
+            oRouter.attachBypassed(function () { oRouter.navTo(this._sLandingRoute, {}, true); }, this);
 
             // Also listen for hash changes that the router might not fire routeMatched for
             // (e.g. when hash is set to the same value as current)

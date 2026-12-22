@@ -1,7 +1,7 @@
 const LOG = require('../../../common/logger')('customer-invoice');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const customerInvoiceAdapter = require('../../../integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
-const { extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
+const { assertFilterSupported, extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { rowInWriteScope } = require('../../../auth/authorization/capEnforcer');
 
@@ -40,6 +40,12 @@ function registerCustomerInvoiceHandlers(srv) {
       const containsMatches = [...rawFilter.matchAll(/contains\((?:tolower\()?([^,)]+)\)?,\s*['"]([^'"]+)['"]\)/gi)];
       criteria.anyText = [...new Set(containsMatches.map(m => m[2].trim()).filter(Boolean))];
       criteria.allText = (req.query?.SELECT?.search || []).map(s => String(s.val || '').trim()).filter(Boolean);
+
+      assertFilterSupported(req, {
+        equals: ['BillingDocument', 'AccountingTransferStatus', 'BillingDocumentIsCancelled'],
+        notEquals: { AccountingTransferStatus: ['C'] },
+        contains: ['BillingDocument', 'SoldToParty', 'SoldToPartyFullName', 'BillingDocumentType']
+      });
 
       const { top, skip } = pagingOf(req);
       const { results, count } = await customerInvoiceAdapter.getBillingDocuments({ criteria, top, skip });

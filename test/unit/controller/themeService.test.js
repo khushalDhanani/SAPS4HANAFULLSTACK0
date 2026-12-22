@@ -144,7 +144,7 @@ describe('Theme lists stay in sync', () => {
     Component.init.call(Object.assign(Object.create(Component), {
       getModel: () => null,
       setModel: () => {},
-      getRouter: () => ({ attachRouteMatched: () => {}, getHashChanger: () => null, initialize: () => {} })
+      getRouter: () => ({ attachRouteMatched: () => {}, attachBypassed: () => {}, getHashChanger: () => null, initialize: () => {} })
     }));
 
     expect(calls).toEqual(['restore theme', 'base init']);

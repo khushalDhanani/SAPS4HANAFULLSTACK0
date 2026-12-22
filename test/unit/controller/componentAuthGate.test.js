@@ -47,7 +47,7 @@ function setup({ authResult, hash, sapPasswordRequired = false }) {
     'saps4hana/fiori/service/SapPasswordPrompt': SapPasswordPrompt,
     'sap/ui/security/Security': Security
   });
-  const router = { initialize, attachRouteMatched: jest.fn(), getHashChanger: () => ({ attachEvent: jest.fn() }) };
+  const router = { initialize, attachRouteMatched: jest.fn(), attachBypassed: jest.fn(), navTo: jest.fn(), getHashChanger: () => ({ attachEvent: jest.fn() }) };
   const self = Object.assign(Object.create(Component), { getModel: () => null, setModel: jest.fn(), getRouter: () => router });
   return { Component, self, initialize, AuthService, ODataClient, SapPasswordPrompt, Security, toast, router };
 }
@@ -194,4 +194,12 @@ describe('CSRF token for the OData V4 models', () => {
       await expect(handlerOf(t)('/odata/v4/sales-order/')).resolves.toEqual({ 'X-CSRF-Token': 'Fetch' });
     }
   });
+});
+
+test('an unknown address opens the dashboard route, so its figures load', () => {
+  const { Component, self, router } = setup({ authResult: Promise.resolve(true), hash: '#/no/such/page' });
+  Component.init.call(self);
+  const [handler, listener] = router.attachBypassed.mock.calls[0];
+  handler.call(listener);
+  expect(router.navTo).toHaveBeenCalledWith('dashboard', {}, true);
 });

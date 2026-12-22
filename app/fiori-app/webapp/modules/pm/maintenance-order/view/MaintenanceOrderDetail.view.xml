@@ -56,7 +56,7 @@
                         icon="sap-icon://begin"
                         type="Emphasized"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('REL') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
-                        enabled="{= !${pmOrderDetail>/busy} }"
+                        enabled="{= !${pmOrderDetail>/busy} &amp;&amp; !!${pmOrderDetail>/order/maintenanceOrder} }"
                         press=".onReleaseOrder" />
                     <Button
                         id="pmOrderScheduleBtn"
@@ -64,7 +64,7 @@
                         icon="sap-icon://calendar"
                         type="Default"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
-                        enabled="{= !${pmOrderDetail>/busy} }"
+                        enabled="{= !${pmOrderDetail>/busy} &amp;&amp; !!${pmOrderDetail>/order/maintenanceOrder} }"
                         press=".onScheduleOrder" />
                     <Button
                         id="pmOrderTecoBtn"
@@ -72,7 +72,7 @@
                         icon="sap-icon://complete"
                         type="Accept"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
-                        enabled="{= !${pmOrderDetail>/busy} }"
+                        enabled="{= !${pmOrderDetail>/busy} &amp;&amp; !!${pmOrderDetail>/order/maintenanceOrder} }"
                         press=".onTecoOrder" />
                     <Button
                         id="pmOrderCostCenterBtn"
@@ -80,7 +80,7 @@
                         icon="sap-icon://customer-financial-fact-sheet"
                         type="Default"
                         visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; !${pmOrderDetail>/order/costCenter} &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
-                        enabled="{= !${pmOrderDetail>/busy} }"
+                        enabled="{= !${pmOrderDetail>/busy} &amp;&amp; !!${pmOrderDetail>/order/maintenanceOrder} }"
                         press=".onOpenCostCenterDialog" />
                     <Button
                         id="pmOrderDetailBackBtn"
@@ -217,6 +217,7 @@
                                             icon="sap-icon://add"
                                             type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenAddOperation" />
                                     </OverflowToolbar>
                                 </headerToolbar>
@@ -270,6 +271,7 @@
                                             icon="sap-icon://add"
                                             type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenAddComponent" />
                                     </OverflowToolbar>
                                 </headerToolbar>
@@ -339,6 +341,7 @@
                                             icon="sap-icon://upload"
                                             type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenUploadDrawing" />
                                     </OverflowToolbar>
                                 </headerToolbar>
