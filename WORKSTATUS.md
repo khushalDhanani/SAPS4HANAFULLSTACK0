@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **`http-cache-semantics` 4.3.0 (`2026-12-22 10:55 IST`) — PARTIAL (in the `stable` working copy, not committed, not deployed):** replaces Dependabot PR 74, which CI refuses because it goes straight into `main`. Details in the Changes Log.
+
 - **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 and PR 70 merged, in `main`, not deployed):** owner decision. Details in the Changes Log.
 
 - **Currency from the customer or vendor master; sales order form opens without sales area and plant (`2026-12-21 17:15 IST`) — PARTIAL (local branch `fix/previous-customer-values`, PR 68 and PR 70 merged, in `main`, not deployed):** owner decision. Replaces the currency part of the 17:02 entry below. Details in the Changes Log.
@@ -408,6 +410,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **`http-cache-semantics` 4.3.0 (`2026-12-22`):** commit in `stable`, then PR into `development` and `main`. PR 74 can be closed once `main` has it.
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
 - **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it.
 - **Customer returns:** `customerSalesArea.js` still reads table `KNVV`, which most sales users may not read; same change there?
@@ -537,6 +540,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 10:55 IST — `http-cache-semantics` 4.3.0 — PARTIAL (in the `stable` working copy, not committed, not deployed)
+
+- **REQUEST (owner):** apply the update of Dependabot PR 74 in `stable`. That PR goes straight into `main`, so the branch-flow step in CI refuses it; its other checks passed.
+- **CHANGE:** root `package-lock.json`, `http-cache-semantics` 4.2.0 to 4.3.0 (GHSA-f27v-pv5m-c5g6, high). Same three lines as PR 74. Used only by the build tool `@ui5/cli`; the UI5 app's lockfile already had 4.3.0.
+- **NOTE:** Dependabot security updates open into `main`, so each one will fail that CI step; apply them in `stable`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: UI5 build, which runs `@ui5/cli`, and the existing Jest suites.
+- **VALIDATION:** unit tests 399/399 suites, 4,932 passed, 13 skipped; integration, accessibility and PostgreSQL tests 49/49 suites, 522 passed; SAP-free E2E 11/11; UI5 build, ESLint, UI5 lint, secret scan, `git diff --check` PASS; `npm ci --dry-run` accepts the lockfile; `npm audit` no longer lists the package.
+- **STILL OPEN:** `npm audit` reports 52 findings in the root, none for this package.
+- **NOT VERIFIED:** CI for `stable`; coverage was not measured (no source change).
+- **ROLLBACK:** restore `package-lock.json` and run `npm ci`; no schema or data change.
 
 ### 2026-12-21 18:03 IST — Vendor and customer currency for users without table rights — PARTIAL (committed in `stable`, not pushed, not deployed)
 
