@@ -18,6 +18,17 @@ const file = (rel, hits) => ({
 const mapOf = (...files) => libCoverage.createCoverageMap(Object.fromEntries(files.map((f) => [f.path, f])));
 
 describe('tools/ci/check-coverage.js', () => {
+    it('runs in CI with the package versions of the root lockfile', () => {
+        const root = require('../../../package-lock.json').packages;
+        const { '': _own, ...ci } = require('../../../tools/ci/package-lock.json').packages;
+        expect(Object.keys(ci)).toContain('node_modules/istanbul-lib-coverage');
+        // npm may nest a package where the project needs a second version of it.
+        for (const [name, { version }] of Object.entries(ci)) {
+            const versions = Object.keys(root).filter((k) => k.endsWith(name)).map((k) => root[k].version);
+            expect([name, versions]).toEqual([name, expect.arrayContaining([version])]);
+        }
+    });
+
     it('merges shards so a statement run in any shard counts as covered', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cov-'));
         const a = path.join(dir, 'a.json');

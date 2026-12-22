@@ -1,0 +1,10 @@
+{
+  "name": "saps4hana-ci-coverage-check",
+  "private": true,
+  "description": "What check-coverage.js needs, so that the CI job Build, Test & Validate does not install the whole project",
+  "dependencies": {
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-report": "3.0.1",
+    "istanbul-reports": "3.2.0"
+  }
+}
