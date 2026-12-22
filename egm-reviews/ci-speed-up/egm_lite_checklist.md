@@ -7,55 +7,55 @@ review (0 blockers, 9 findings, all accepted and included below).
 
 ## Part 1: measure the split that is already committed
 
-- [ ] Merge `origin/stable` into `stable` (4 merge commits, no conflict in a trial merge), commit the documents of this
+- [x] Merge `origin/stable` into `stable` (4 merge commits, no conflict in a trial merge), commit the documents of this
       round, push `stable`, and open a pull request into `development`. Reason: `dd3029b4` has never run on GitHub, and it
       holds the fix for the test that stopped the last release. **Approved with `exec`: two commits on `stable` and the merge
       of `origin/stable`, two pushes, one pull request into `development` (one more if it is merged before Part 4), and up to
       6 manual CI runs on `stable`. Not approved: a merge into `development` or `main`, a deployment, any SAP access.**
-- [ ] Measure at least three separate runs: the pull request run and manual runs on `stable`, one after another, with both
+- [x] Measure at least three separate runs: the pull request run and manual runs on `stable`, one after another, with both
       manual options off. No re-runs: a re-run seems to delete the stored results of the first attempt. If a check fails,
       stop and report.
 
 ## Part 2: distribution by duration
 
-- [ ] New [`tools/ci/jest-sequencer.js`](../../tools/ci/): extends `@jest/test-sequencer` and replaces only `shard()`. Longest
+- [x] New [`tools/ci/jest-sequencer.js`](../../tools/ci/): extends `@jest/test-sequencer` and replaces only `shard()`. Longest
       file first, always into the shard with the least time so far; equal times are ordered by path (by code unit), equal
       shards by number. Keys are paths relative to the project. Only finite numbers of 0 or more count. A file without a
       timing gets the median. No usable timing: a warning and Jest's own method. It prints how many files had a timing. Reason: Jest calls
       `shard()` itself, so no planning job is needed. `package.json` stays unchanged (a change there would start a
       production deployment); a `shortcut:` comment names the package that comes with Jest.
-- [ ] [`jest.config.js`](../../jest.config.js): `testSequencer` points to it. Runs without `--shard` do not change.
-- [ ] New `tools/ci/jest-timings.json`: seconds per test file, median of three green runs. Written by the command in Part 3.
-- [ ] [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml): the number of shards stands once, in the matrix. `--shard`
+- [x] [`jest.config.js`](../../jest.config.js): `testSequencer` points to it. Runs without `--shard` do not change.
+- [x] New `tools/ci/jest-timings.json`: seconds per test file, median of three green runs. Written by the command in Part 3.
+- [x] [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml): the number of shards stands once, in the matrix. `--shard`
       uses `strategy.job-total`, and the coverage job gets the expected number of files as an output of `jest-shard`. An
       empty or different number fails the job. The job name uses `strategy.job-total` too and shows the same text. Stays:
       `fail-fast: false`, all steps, all conditions.
-- [ ] The coverage job also compares the test files in the shard results with Jest's own list: a missing or doubled file
+- [x] The coverage job also compares the test files in the shard results with Jest's own list: a missing or doubled file
       fails the job. Reason: a coverage file alone does not prove that a shard ran all its tests.
-- [ ] Number of shards: 5, fixed for this round. 3 and 8 are tested locally only.
+- [x] Number of shards: 5, fixed for this round. 3 and 8 are tested locally only.
 
 ## Part 3: report
 
-- [ ] New `tools/ci/ci-timings.js <run id>...`: reads runs through the `gh` command and prints, per run, the total time, and per
+- [x] New `tools/ci/ci-timings.js <run id>...`: reads runs through the `gh` command and prints, per run, the total time, and per
       job the queue, installation and run time (of the latest attempt), the machine seconds and the billed minutes; for several runs also the
       median. `--write-jest-timings` writes `jest-timings.json` from the test results GitHub stores with the runs, and stops when a
       shard result is missing. It only reads from GitHub. Reason: GitHub keeps the history, so parallel runs cannot damage it.
 
 ## Part 4: tests, documents, measurement
 
-- [ ] TEST ADDED `test/unit/tools/jestSequencer.test.js`: with 3, 5 and 8 shards every file runs exactly once; the same input in
+- [x] TEST ADDED `test/unit/tools/jestSequencer.test.js`: with 3, 5 and 8 shards every file runs exactly once; the same input in
       another order gives the same result; shards are even; new file, deleted file, missing and damaged timing file, valid JSON with wrong content, paths from another machine.
-- [ ] TEST ADDED `test/unit/tools/ciTimings.test.js`: calculation from saved job data; skipped and unfinished jobs; a second
+- [x] TEST ADDED `test/unit/tools/ciTimings.test.js`: calculation from saved job data; skipped and unfinished jobs; a second
       attempt; missing results.
-- [ ] TEST UPDATED [`e2eRunner.test.js`](../../test/unit/tools/e2eRunner.test.js): the number of shards comes from one place, and the
+- [x] TEST UPDATED [`e2eRunner.test.js`](../../test/unit/tools/e2eRunner.test.js): the number of shards comes from one place, and the
       coverage job checks it.
-- [ ] Full Jest run with 3, 5 and 8 shards, each shard with its own `--coverageDirectory` and `--outputFile` outside the project:
+- [x] Full Jest run with 3, 5 and 8 shards, each shard with its own `--coverageDirectory` and `--outputFile` outside the project:
       each file runs once, and the merged totals are the same up to 0.1 points. Then run the real `run:` block of `ci.yml` with
       all files, with one file missing, and with an empty number: exit codes 0, 1, 1.
-- [ ] Check `ci.yml` with `actionlint` (syntax and expressions), started from its Docker image. This downloads the image
+- [x] Check `ci.yml` with `actionlint` (syntax and expressions), started from its Docker image. This downloads the image
       `rhysd/actionlint:1.7.12` (fixed version); no new package in the project.
-- [ ] Both browser groups, ESLint, secret scan, dependency audit, `git diff --check`.
-- [ ] Documents: `docs/deployment/docker.md` (how to refresh the timings and read the report), `WORKSTATUS.md`.
+- [x] Both browser groups, ESLint, secret scan, dependency audit, `git diff --check`.
+- [x] Documents: `docs/deployment/docker.md` (how to refresh the timings and read the report), `WORKSTATUS.md`.
 - [ ] Second commit and push to the same pull request; measure at least three runs; compare old workflow, `dd3029b4` and
       option B. Report gains and losses as measured.
 

@@ -39,14 +39,17 @@ on:
 
 jobs:
   jest-shard:
-    # Jest in 5 parallel shards (3 shards took up to 154 s); coverage thresholds are checked on the merged map in `ci` below.
-    name: Jest shard ${{ matrix.shard }}/5
+    # Jest in parallel shards of about equal duration (tools/ci/jest-sequencer.js). The matrix is the only place with the
+    # number of shards. Coverage thresholds are checked on the merged map in `ci` below.
+    name: Jest shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5]
+    outputs:
+      total: ${{ strategy.job-total }}
 
     steps:
       - name: Checkout repository
@@ -75,7 +78,7 @@ jobs:
       - name: Run automated test suite shard with coverage
         run: |
           mkdir -p test-results
-          npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/5 --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
+          npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/${{ strategy.job-total }} --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
 
       - name: Publish shard coverage and test results
         if: always()
@@ -177,10 +180,14 @@ jobs:
           pattern: jest-shard-*
           path: shards
 
-      - name: Merge shard coverage and check coverage thresholds
+      - name: Check that every shard delivered, every test file ran once, and the merged coverage meets the thresholds
+        env:
+          SHARDS: ${{ needs.jest-shard.outputs.total }}
         run: |
           set -- shards/jest-shard-*/coverage/coverage-final.json
-          [ "$#" -eq 5 ] || { echo "Expected 5 shard coverage files, found $#: $*"; exit 1; }
+          [ "$#" -eq "$SHARDS" ] || { echo "Expected '$SHARDS' shard coverage files, found $#: $*"; exit 1; }
+          npm run -s test:coverage -- --listTests --json > test-files.json
+          node tools/ci/check-test-files.js test-files.json shards/jest-shard-*/test-results/jest-results-*.json
           node tools/ci/check-coverage.js coverage "$@"
           mkdir -p test-results
           cp shards/jest-shard-*/test-results/jest-results-*.json test-results/

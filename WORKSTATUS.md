@@ -550,6 +550,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-22 11:59 IST — CI: Jest shards of about equal duration, check of the test files, run time report — PARTIAL (measurement on GitHub pending)
+
+- **REQUEST:** option B of `egm-reviews/ci-speed-up/alternatives.md`, approved with `exec` on 2026-12-22.
+- **CHANGE:** `tools/ci/jest-sequencer.js` and `jest-timings.json` (split by duration, used through `jest.config.js`); `tools/ci/check-test-files.js` (every test file ran exactly once); `tools/ci/ci-timings.js` (report, refresh of the durations). `ci.yml`: the number of shards stands only in the matrix; the coverage job checks the number of results and the test files.
+- **DOCS:** `docs/deployment/docker.md`, section "Automated CI/CD deployment".
+- **TEST DECISION:** TEST ADDED: `jestSequencer.test.js`, `ciTimings.test.js`. TEST UPDATED: `e2eRunner.test.js`.
+- **VALIDATION (local):** all Jest files with 3, 5 and 8 shards: 450 files, each once, 5,476 passed, 13 skipped, 0 failed; merged coverage equal (lines 98.53%, branches 85.37 to 85.38%). The real merge step of `ci.yml` ends with 0 for complete results and with 1 for a missing shard, a missing coverage file, an empty number and a doubled shard. `actionlint` 1.7.12 (`sha256:b1934ee5…`): no syntax or expression error; 3 notes on lines that did not change. ESLint, secret scan, dependency audit, performance 3/3 PASS. The browser groups did not change and run on GitHub.
+- **MEASURED (GitHub, first split `dd3029b4`):** runs `50989220382`, `50989217396`, `50989733838`: 138, 168 and 136 s, median 138 s, 22 billed minutes. Before: 187, 199 and 186 s, median 187 s, 15 billed minutes.
+- **FOUND, NOT CHANGED:** with a single Jest worker, one test in the group of shard 6 of 8 leaves exit code 1 although all tests pass. It happens without this change too. CI uses 4 workers and is not affected.
+- **NOT VERIFIED:** the run time of this version on GitHub.
+- **NEXT:** measure at least three runs, then the owner merges PR 80 into `development`.
+
 ### 2026-12-22 11:45 IST — CI performance, second round: evidence and options — IN PROGRESS (waits for the owner's choice; not committed)
 
 - **REQUEST:** optimize the whole CI workflow (dynamic Jest shards, installs, browser suites, reporting) with EGM Lite.

@@ -107,8 +107,8 @@ describe('SAP-free browser E2E PR gate', () => {
         const shards = shard.strategy.matrix.shard;
         expect(shard.strategy['fail-fast']).toBe(false);
         const run = shard.steps.map((s) => s.run || '').find((r) => r.includes('test:coverage'));
-        expect(shard.name).toBe('Jest shard ${{ matrix.shard }}/' + shards.length);
-        expect(run).toContain('--shard=${{ matrix.shard }}/' + shards.length);
+        expect(shard.name).toBe('Jest shard ${{ matrix.shard }}/${{ strategy.job-total }}');
+        expect(run).toContain('--shard=${{ matrix.shard }}/${{ strategy.job-total }} ');
         expect(shards).toEqual(Array.from({ length: shards.length }, (_, i) => i + 1));
         const merge = ci.jobs.ci;
         // The branch ruleset requires this name; a skipped job would count as passed, so it must run and fail itself.
@@ -118,7 +118,10 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(merge.steps[0]).toMatchObject({ if: "needs.jest-shard.result != 'success' || needs.checks.result != 'success'" });
         expect(merge.steps[0].run).toContain('exit 1');
         const check = merge.steps.map((s) => s.run || '').find((r) => r.includes('tools/ci/check-coverage.js'));
-        expect(check).toContain(`[ "$#" -eq ${shards.length} ]`);
+        expect(shard.outputs).toEqual({ total: '${{ strategy.job-total }}' });
+        expect(merge.steps.find((s) => s.run === check).env).toEqual({ SHARDS: '${{ needs.jest-shard.outputs.total }}' });
+        expect(check).toContain('[ "$#" -eq "$SHARDS" ]');
+        expect(check).toContain('node tools/ci/check-test-files.js');
     });
 
     it('bounds every job with a timeout', () => {
