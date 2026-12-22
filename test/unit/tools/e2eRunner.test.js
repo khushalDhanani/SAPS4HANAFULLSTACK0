@@ -36,11 +36,12 @@ describe('E2E suite registration', () => {
 describe('SAP-free browser E2E PR gate', () => {
     const yaml = require('yaml'); // shortcut: transitive via @sap/cds, add as devDependency if cds ever drops it
     const ci = yaml.parse(fs.readFileSync(path.join(__dirname, '../../../.github/workflows/ci.yml'), 'utf8'));
-    const job = ci.jobs['browser-e2e-sap-free'];
+    const job = ci.jobs['e2e-shard'];
+    const gate = ci.jobs['browser-e2e-sap-free'];
+    const sapFreeFiles = () => RUNNERS[0].split('\n').filter((l) => l.includes('sapFree: true')).map((l) => l.match(/file: '([^']+)'/)[1]);
 
     it('marks exactly the suites that pass without SAP', () => {
-        const sapFree = RUNNERS[0].split('\n').filter((l) => l.includes('sapFree: true')).map((l) => l.match(/file: '([^']+)'/)[1]);
-        expect(sapFree).toEqual(['negative/verifyNegativeUi.e2e.js', 'negative/verifyAdministrationMenu.e2e.js', 'admin/verifyRoleRightsScreens.e2e.js', 'negative/verifyPurchaseOrderAskAI.e2e.js', 'shell/verifySapPasswordPrompt.e2e.js', 'negative/verifyWriteAuthorization.e2e.js', 'negative/verifyRoleMatrix.e2e.js', 'wm/verifyQuarantineLabels.e2e.js', 'wm/verifyMibLabels.e2e.js']);
+        expect(sapFreeFiles()).toEqual(['negative/verifyNegativeUi.e2e.js', 'negative/verifyAdministrationMenu.e2e.js', 'admin/verifyRoleRightsScreens.e2e.js', 'negative/verifyPurchaseOrderAskAI.e2e.js', 'shell/verifySapPasswordPrompt.e2e.js', 'negative/verifyWriteAuthorization.e2e.js', 'negative/verifyRoleMatrix.e2e.js', 'wm/verifyQuarantineLabels.e2e.js', 'wm/verifyMibLabels.e2e.js']);
     });
 
     it('uses Node 24 actions while retaining Node 22 application tests and a pinned runner', () => {
@@ -64,16 +65,39 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(job.if).toBeUndefined();
         expect(job.environment).toBeUndefined();
         expect(JSON.stringify(job)).not.toMatch(/secrets\.|S4_|ALLOW_LIVE_SAP/);
-        expect(job.steps.map((s) => s.run)).toContain('npm run test:e2e:sap-free');
+        expect(job.steps.map((s) => s.run)).toContain('npm run test:e2e:sap-free -- --only=${{ matrix.only }}');
+    });
+
+    it('runs every SAP-free suite in exactly one group', () => {
+        const { selectSuites } = require('../../e2e/support/selectSuites');
+        const { include, ...rest } = job.strategy.matrix;
+        expect(rest).toEqual({});
+        expect(job.strategy['fail-fast']).toBe(false);
+        const suites = sapFreeFiles().map((file) => ({ name: '', file }));
+        const selected = include.flatMap(({ only }) => {
+            expect(only).toBeTruthy(); // no terms would select every suite
+            return selectSuites(suites, only).map((s) => s.file);
+        });
+        expect(selected.sort()).toEqual(sapFreeFiles().sort());
+    });
+
+    it('fails the required browser check unless every group passed, and never skips it', () => {
+        expect(gate.name).toBe('Browser E2E, SAP-free suites (PR gate)');
+        expect(gate.needs).toBe('e2e-shard');
+        expect(gate.if).toBe('${{ always() }}');
+        expect(gate.steps[0]).toMatchObject({ if: "needs.e2e-shard.result != 'success'" });
+        expect(gate.steps[0].run).toContain('exit 1');
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        for (const gate of ['jest-shard', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']) expect(ci.jobs[gate].needs).toBeUndefined();
+        for (const name of ['jest-shard', 'checks', 'ui5-and-mta', 'docker-image', 'e2e-shard', 'deploy-scope']) expect(ci.jobs[name].needs).toBeUndefined();
         // deploy-scope: deploys only when runtime files changed (test/unit/tools/deployScope.test.js).
         expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
         const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
-        expect(shard.steps.map((s) => s.run)).toContain('npm run test:performance');
+        const checks = ci.jobs.checks.steps.map((s) => s.run || '');
+        for (const command of ['npm run scan:secrets', 'npm run scan:dependencies', 'npm run lint', 'npm run test:performance']) expect(checks).toContain(command);
+        expect(checks.join()).toContain('node tools/smoke-test-deployment.js');
         // Label PDF tests require jspdf from app/fiori-app/node_modules; dropping this install turned CI red (fbcaba38).
         expect(shard.steps.map((s) => s.run)).toContain('cd app/fiori-app\nnpm ci\n');
     });
@@ -83,14 +107,15 @@ describe('SAP-free browser E2E PR gate', () => {
         const shards = shard.strategy.matrix.shard;
         expect(shard.strategy['fail-fast']).toBe(false);
         const run = shard.steps.map((s) => s.run || '').find((r) => r.includes('test:coverage'));
+        expect(shard.name).toBe('Jest shard ${{ matrix.shard }}/' + shards.length);
         expect(run).toContain('--shard=${{ matrix.shard }}/' + shards.length);
         expect(shards).toEqual(Array.from({ length: shards.length }, (_, i) => i + 1));
         const merge = ci.jobs.ci;
         // The branch ruleset requires this name; a skipped job would count as passed, so it must run and fail itself.
         expect(merge.name).toBe('Build, Test & Validate');
-        expect(merge.needs).toBe('jest-shard');
+        expect(merge.needs).toEqual(['jest-shard', 'checks']);
         expect(merge.if).toBe('${{ !cancelled() }}');
-        expect(merge.steps[0]).toMatchObject({ if: "needs.jest-shard.result != 'success'" });
+        expect(merge.steps[0]).toMatchObject({ if: "needs.jest-shard.result != 'success' || needs.checks.result != 'success'" });
         expect(merge.steps[0].run).toContain('exit 1');
         const check = merge.steps.map((s) => s.run || '').find((r) => r.includes('tools/ci/check-coverage.js'));
         expect(check).toContain(`[ "$#" -eq ${shards.length} ]`);

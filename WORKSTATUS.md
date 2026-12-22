@@ -550,6 +550,39 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-22 11:35 IST — Shorter GitHub CI runs: browser E2E in two groups, Jest in five shards — PARTIAL (in the `stable` working copy, not committed)
+
+- **REQUEST:** the owner approved `egm-reviews/ci-speed-up/plan.md` with option A on 2026-12-22.
+- **CHANGE:** `.github/workflows/ci.yml`: new job `e2e-shard` (groups `role-matrix` and `other`); `browser-e2e-sap-free` keeps the required name and fails unless both groups passed; `jest-shard` has five shards; new job `checks` (secret scan, dependency audit, ESLint, performance, smoke test), which `ci` also needs. No check was removed. The concurrency groups did not change (option A).
+- **DOCS:** `docs/deployment/docker.md`, `docs/e2e-coverage-matrix.md` (also the missing SAP password prompt suite), `docs/sap-test-classification.md`.
+- **TEST DECISION:** TEST UPDATED: `test/unit/tools/e2eRunner.test.js` (required jobs, moved steps); TEST ADDED there: every SAP-free suite runs in exactly one group, and the browser gate is never skipped.
+- **VALIDATION:** five Jest shards 448/448 suites, 5,457 passed, 13 skipped; merged coverage limits PASS (206 files, lines 98.53%); performance 3/3; browser groups 3/3 and 8/8 suites; ESLint, secret scan, dependency audit PASS. Smoke test 9/9 in a clean copy without `.env`, as in CI; an earlier try in the working copy, which has local settings, failed 3 of 9 with 401.
+- **NOT VERIFIED:** the real times and the required checks on GitHub (about 125 s estimated, before 161 to 199 s).
+- **FOUND, NOT CHANGED:** `ci` is not started when someone cancels a run by hand (`!cancelled()`); `README.md` names `feature/**` as a CI trigger, which `ci.yml` does not have.
+- **NEXT:** commit and push `stable`, open the pull request into `development`, read the job times; above 130 s report the slowest job.
+
+### 2026-12-22 11:31 IST — Plan to shorten the GitHub CI runs — IN PROGRESS (plan only, waits for the owner's approval; not committed)
+
+- **REQUEST:** shorten the CI jobs as much as possible, with an EGM review of the plan first.
+- **CHANGE:** `egm-reviews/ci-speed-up/plan.md` and `goldfish_review_report.md`. No workflow change yet.
+- **MEASURED:** three green runs take 161 to 199 s. The browser E2E job (160 to 197 s) and the slowest Jest shard plus `Build, Test & Validate` decide the total.
+- **PLAN:** browser E2E in two groups, Jest in five shards, the other checks in their own job; about 125 s estimated.
+- **REVIEW:** three independent reviewers, 0 blockers. One concurrency group per run on `main` was removed from the steps: an older deployment could arrive after a newer one.
+- **VALIDATION:** both browser groups pass locally (3 suites in 45 s, 8 suites in 32 s); `repoHygiene` 3/3, secret scan, `git diff --check` PASS.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `repoHygiene.test.js` (documents only).
+- **NEXT:** the owner approves the plan with option A or B; then implement it in `stable`.
+
+### 2026-12-22 11:21 IST — Test database helper waits as long as the app for a connection — PARTIAL (in the `stable` working copy, not committed)
+
+- **PROBLEM:** the CI run of `development` for PR 76 (`50983378199`) failed in `test/postgres/databaseDeploy.test.js`: `Pool resource could not be acquired within 1s`. That push changed only documents.
+- **CAUSE:** `connectEmptyDatabase` in `test/support/database.js` did not pass the app's pool setting, so CAP's default of 1 s applied instead of 30 s. Production uses 30 s and is not affected.
+- **CHANGE:** the helper passes the pool setting of `cds.requires.db`.
+- **REPRODUCED:** with every new connection delayed by 1.5 s the old helper fails with the same error, the new one passes.
+- **TEST DECISION:** TEST UPDATED: the shared helper of the existing database tests.
+- **VALIDATION:** all Jest suites in 3 shards 449/449, 5,458 passed, 13 skipped; ESLint, secret scan, `git diff --check` PASS.
+- **NOT VERIFIED:** the CI run on GitHub.
+- **NEXT:** commit in `stable`; the next pull request into `development` runs it in CI.
+
 ### 2026-12-22 11:17 IST — Handover to remove `SAP_ALL` from the connection user (H4) — BLOCKED (SAP Basis)
 
 - **REQUEST (owner):** remove `SAP_ALL`. This is a change in SAP by Basis; from here only the handover was checked and corrected. No SAP call was made.
