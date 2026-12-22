@@ -23,7 +23,9 @@ module.exports = async () => {
 module.exports.connectEmptyDatabase = async (model) => {
   const cds = require('@sap/cds');
   const name = await createDatabase('unit', process.env.TEST_POSTGRES_TEMPLATE);
-  const db = await cds.connect.to({ kind: 'postgres', impl: 'srv/common/PostgresService.js', model, credentials: settings(name) });
+  // The app's pool setting: CAP's default waits only 1 s for a connection, too short on a busy CI machine.
+  const { pool } = cds.env.requires.db;
+  const db = await cds.connect.to({ kind: 'postgres', impl: 'srv/common/PostgresService.js', model, credentials: settings(name), pool });
   const disconnect = db.disconnect.bind(db);
   db.disconnect = async () => { await disconnect(); await dropDatabase(name); };
   return db;

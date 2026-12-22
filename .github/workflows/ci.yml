@@ -39,14 +39,17 @@ on:
 
 jobs:
   jest-shard:
-    # Jest in 3 parallel shards (one job took 158 s); coverage thresholds are checked on the merged map in `ci` below.
-    name: Jest shard ${{ matrix.shard }}/3
+    # Jest in parallel shards of about equal duration (tools/ci/jest-sequencer.js). The matrix is the only place with the
+    # number of shards. Coverage thresholds are checked on the merged map in `ci` below.
+    name: Jest shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
+    outputs:
+      total: ${{ strategy.job-total }}
 
     steps:
       - name: Checkout repository
@@ -70,37 +73,12 @@ jobs:
           cd app/fiori-app
           npm ci
 
-      - name: Secret Scan (Credential & Key Leak Prevention)
-        if: matrix.shard == 1
-        run: npm run scan:secrets
-
-      - name: Dependency Vulnerability Audit
-        if: matrix.shard == 1
-        run: npm run scan:dependencies
-
-      - name: Run root ESLint
-        if: matrix.shard == 1
-        run: npm run lint
-
-      # Includes test/a11y and test/unit/monitoring; test/performance runs alone below, so parallel load cannot distort it.
+      # Includes test/a11y and test/unit/monitoring; test/performance runs alone in the `checks` job, so parallel load cannot distort it.
       # A shard cannot meet the thresholds alone: they are checked on the merged coverage in the `ci` job.
       - name: Run automated test suite shard with coverage
         run: |
           mkdir -p test-results
-          npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/3 --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
-
-      - name: Run performance & scalability benchmarks
-        if: matrix.shard == 2
-        run: npm run test:performance
-
-      - name: Run post-deployment smoke tests against server
-        if: matrix.shard == 2
-        # Test profile: this job has no SAP; any other profile fails closed in srv/common/productionGuard.js (S4 config missing).
-        run: |
-          NODE_ENV=test node tools/postgres/throwaway.js npx cds-serve &
-          PID=$!
-          node tools/smoke-test-deployment.js --wait=30
-          kill $PID || true
+          npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/${{ strategy.job-total }} --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
 
       - name: Publish shard coverage and test results
         if: always()
@@ -112,20 +90,66 @@ jobs:
             coverage/coverage-final.json
           if-no-files-found: warn
 
+  checks:
+    # The checks that need no Jest shard. `ci` below fails when one of them fails.
+    name: Static checks, performance & smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            app/fiori-app/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install UI5 application dependencies
+        run: |
+          cd app/fiori-app
+          npm ci
+
+      - name: Secret Scan (Credential & Key Leak Prevention)
+        run: npm run scan:secrets
+
+      - name: Dependency Vulnerability Audit
+        run: npm run scan:dependencies
+
+      - name: Run root ESLint
+        run: npm run lint
+
+      - name: Run performance & scalability benchmarks
+        run: npm run test:performance
+
+      - name: Run post-deployment smoke tests against server
+        # Test profile: this job has no SAP; any other profile fails closed in srv/common/productionGuard.js (S4 config missing).
+        run: |
+          NODE_ENV=test node tools/postgres/throwaway.js npx cds-serve &
+          PID=$!
+          node tools/smoke-test-deployment.js --wait=30
+          kill $PID || true
+
   ci:
     # Keeps the name the branch ruleset requires. A job whose needs failed is skipped, and a skipped required check
-    # counts as passed, so this job always runs (unless cancelled) and fails itself when any shard did not pass.
+    # counts as passed, so this job always runs (unless cancelled) and fails itself when any shard or `checks` did not pass.
     name: Build, Test & Validate
-    needs: jest-shard
+    needs: [jest-shard, checks]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
-      - name: Fail unless every Jest shard passed
-        if: needs.jest-shard.result != 'success'
+      - name: Fail unless every Jest shard and the static checks passed
+        if: needs.jest-shard.result != 'success' || needs.checks.result != 'success'
         run: |
-          echo "Jest shards result: ${{ needs.jest-shard.result }}"
+          echo "Jest shards result: ${{ needs.jest-shard.result }}; checks result: ${{ needs.checks.result }}"
           exit 1
 
       # Branch flow (AGENTS.md): other branches -> development -> main. Dependabot security updates open into main.
@@ -156,10 +180,14 @@ jobs:
           pattern: jest-shard-*
           path: shards
 
-      - name: Merge shard coverage and check coverage thresholds
+      - name: Check that every shard delivered, every test file ran once, and the merged coverage meets the thresholds
+        env:
+          SHARDS: ${{ needs.jest-shard.outputs.total }}
         run: |
           set -- shards/jest-shard-*/coverage/coverage-final.json
-          [ "$#" -eq 3 ] || { echo "Expected 3 shard coverage files, found $#: $*"; exit 1; }
+          [ "$#" -eq "$SHARDS" ] || { echo "Expected '$SHARDS' shard coverage files, found $#: $*"; exit 1; }
+          npm run -s test:coverage -- --listTests --json > test-files.json
+          node tools/ci/check-test-files.js test-files.json shards/jest-shard-*/test-results/jest-results-*.json
           node tools/ci/check-coverage.js coverage "$@"
           mkdir -p test-results
           cp shards/jest-shard-*/test-results/jest-results-*.json test-results/
@@ -280,12 +308,21 @@ jobs:
       - name: Smoke test (health, CSP, auth refusals, non-root, self-hosted profile, graceful stop, dev-flag refusal)
         run: tools/docker/smoke-selfhosted.sh saps4hana-fullstack:ci
 
-  browser-e2e-sap-free:
-    # PR gate: runs on every push/PR. No environment, no secrets, no SAP; the runner starts its own test-profile server.
-    name: Browser E2E, SAP-free suites (PR gate)
+  e2e-shard:
+    # Runs on every push/PR. No environment, no secrets, no SAP; the E2E script starts its own test-profile server.
+    # Every sapFree suite belongs to exactly one group (test/unit/tools/e2eRunner.test.js).
+    name: Browser E2E ${{ matrix.group }}
     # Pin the image supported by installed Playwright; review deliberately before upgrading.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: role-matrix
+            only: negative/verifyRoleMatrix
+          - group: other
+            only: negative/verifyNegativeUi,negative/verifyAdministrationMenu,admin/verifyRoleRightsScreens,negative/verifyPurchaseOrderAskAI,shell/verifySapPasswordPrompt,negative/verifyWriteAuthorization,wm/verifyQuarantineLabels,wm/verifyMibLabels
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -311,17 +348,32 @@ jobs:
         run: npx playwright install chromium
 
       - name: Run SAP-free browser E2E (isolated test-profile server, SAP unreachable, writes mocked)
-        run: npm run test:e2e:sap-free
+        run: npm run test:e2e:sap-free -- --only=${{ matrix.only }}
 
       - name: Upload browser E2E evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-e2e-sap-free-evidence
+          name: browser-e2e-sap-free-evidence-${{ matrix.group }}
           path: |
             test-results/e2e-summary.json
             test-results/e2e-evidence/
           if-no-files-found: warn
+
+  browser-e2e-sap-free:
+    # PR gate: keeps the name the branch ruleset requires. A skipped required check counts as passed, so this job runs
+    # even when a group failed or was cancelled.
+    name: Browser E2E, SAP-free suites (PR gate)
+    needs: e2e-shard
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every browser E2E group passed
+        if: needs.e2e-shard.result != 'success'
+        run: |
+          echo "Browser E2E groups result: ${{ needs.e2e-shard.result }}"
+          exit 1
 
   browser-e2e:
     name: Browser E2E, full suite (Separately Controlled)
