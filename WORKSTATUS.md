@@ -17,7 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Security policy (`2026-12-22 11:05 IST`) — PARTIAL (`.github/SECURITY.md` in the `stable` working copy, not committed):** says how to report a vulnerability. GitHub shows it only once it is in `main`. Details in the Changes Log.
+- **Code scanning alerts 11, 12 and 15 (`2026-12-22 11:13 IST`) — PARTIAL (in the `stable` working copy, not committed, not deployed):** the two SAP diagnostics routes answer at most 10 requests per minute per user. Details in the Changes Log.
+
+- **Security policy (`2026-12-22 11:05 IST`) — PARTIAL (commit `6b777b72` in `stable`, pushed, not in `main`):** says how to report a vulnerability. GitHub shows it only once it is in `main`. Details in the Changes Log.
 
 - **`http-cache-semantics` 4.3.0 (`2026-12-22 10:55 IST`) — PARTIAL (commit `9c7c6e8c` in `stable`, pushed, not deployed):** replaces Dependabot PR 74, which CI refuses because it goes straight into `main`. Details in the Changes Log.
 
@@ -412,7 +414,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Security policy (`2026-12-22`):** commit in `stable`, then PR into `development` and `main`; then open the Security page and check that GitHub shows it. Owner may add a reply time. `README.md` lists all of `config/` as frozen BTP configuration, but the production image uses it (`Dockerfile:69`, `role-map.json`, `role-scope.json`): correct that line.
+- **Code scanning (`2026-12-22`):** commit in `stable`, PR into `development` and `main`, then read the three alerts: GitHub closes them only after its own scan. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`, Admin only) starts the same diagnostics without a limit.
+
+- **Security policy (`2026-12-22`):** PR from `stable` into `development` and `main`; then open the Security page and check that GitHub shows it. Owner may add a reply time. `README.md` lists all of `config/` as frozen BTP configuration, but the production image uses it (`Dockerfile:69`, `role-map.json`, `role-scope.json`): correct that line.
 - **`http-cache-semantics` 4.3.0 (`2026-12-22`):** PR from `stable` into `development` and `main`. PR 74 can be closed once `main` has it.
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
 - **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it.
@@ -544,7 +548,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-22 11:05 IST — Security policy — PARTIAL (in the `stable` working copy, not committed)
+### 2026-12-22 11:13 IST — Code scanning alerts 11, 12 and 15 — PARTIAL (in the `stable` working copy, not committed, not deployed)
+
+- **REQUEST (owner):** plan and fix the three open alerts; plan reviewed with EGM, accepted with option A ([plan](egm-reviews/code-scanning-fixes/plan.md), [report](egm-reviews/code-scanning-fixes/goldfish_review_report.md)).
+- **CHANGE, server:** `GET /admin/diagnostics/sap` and `GET /health/diagnostic` (`srv/common/health.js`) share a limit of 10 requests per minute per signed-in user, anonymous requests per address; then HTTP 429 with `Retry-After`. The public health probes are not limited.
+- **NEW PACKAGE:** `express-rate-limit` 8.7.6 (MIT). No installed package limits requests; `loginThrottle` counts failed sign-ins only, and CodeQL recognises known packages.
+- **CHANGE, test:** `runWithAlert.test.js` starts the script by its relative path (alert 15, no real risk).
+- **OPEN (owner's choice, option A):** the CAP function `runIntegrationDiagnostics` stays without a limit.
+- **TEST DECISION:** TEST ADDED in `integrationDiagnosticsEndpoint.test.js` (limit over both routes, own count per user). TEST UPDATED: `healthHelpers`, `batch18EdgeCases`, `batch26EdgeCases`, `runWithAlert`.
+- **VALIDATION:** full Jest with coverage 448/448 suites, 5,455 passed, 13 skipped, lines 98.53%, `health.js` 100%; SAP-free E2E 11/11; ESLint, secret scan, dependency scan, `npm ci --dry-run`, `git diff --check` PASS.
+- **NOT VERIFIED:** that GitHub closes the alerts; the limit on the server with a real Admin sign-in; the Docker image build (CI builds it).
+- **ROLLBACK:** revert the commit and run `npm ci`; no schema or data change.
+
+### 2026-12-22 11:05 IST — Security policy — PARTIAL (commit `6b777b72` in `stable`, pushed, not in `main`)
 
 - **REQUEST (owner):** define how users report security vulnerabilities for this repository.
 - **CHANGE:** new `.github/SECURITY.md`: employees tell the application administrator, everyone else uses GitHub's private report form. Also supported version, scope, testing rules and what happens next. It is in `.github/` because the root is reserved.
