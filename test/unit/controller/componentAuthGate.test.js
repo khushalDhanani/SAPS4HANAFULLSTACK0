@@ -30,7 +30,8 @@ function setup({ authResult, hash, sapPasswordRequired = false }) {
     endSession: jest.fn(),
     getModel: () => ({ getProperty: (p) => (p === '/sapPasswordRequired' ? sapPasswordRequired : undefined) })
   };
-  const ODataClient = { setPasswordRequiredHandler: jest.fn(), setSessionEndedHandler: jest.fn() };
+  const ODataClient = { setPasswordRequiredHandler: jest.fn(), setSessionEndedHandler: jest.fn(), fetchCsrfToken: jest.fn(() => Promise.resolve('session-token')) };
+  const Security = { setSecurityTokenHandlers: jest.fn() };
   const SapPasswordPrompt = { init: jest.fn(), ask: jest.fn(() => Promise.resolve(true)) };
   global.window = { location: { hash, replace: jest.fn() } };
   global.document = undefined;
@@ -43,11 +44,12 @@ function setup({ authResult, hash, sapPasswordRequired = false }) {
     'saps4hana/fiori/service/AuthService': AuthService,
     'saps4hana/fiori/service/ThemeService': { restoreTheme: jest.fn() },
     'saps4hana/fiori/service/ODataClient': ODataClient,
-    'saps4hana/fiori/service/SapPasswordPrompt': SapPasswordPrompt
+    'saps4hana/fiori/service/SapPasswordPrompt': SapPasswordPrompt,
+    'sap/ui/security/Security': Security
   });
   const router = { initialize, attachRouteMatched: jest.fn(), getHashChanger: () => ({ attachEvent: jest.fn() }) };
   const self = Object.assign(Object.create(Component), { getModel: () => null, setModel: jest.fn(), getRouter: () => router });
-  return { Component, self, initialize, AuthService, ODataClient, SapPasswordPrompt, toast, router };
+  return { Component, self, initialize, AuthService, ODataClient, SapPasswordPrompt, Security, toast, router };
 }
 
 afterEach(() => { delete global.window; delete global.document; });
@@ -169,4 +171,27 @@ test('an ended session signs out here, keeps the page for after sign-in, and ope
   t.AuthService.isAuthenticated.mockReturnValue(false);
   onEnded();
   expect(t.AuthService.endSession).toHaveBeenCalledTimes(1);
+});
+
+/** Without a token the first $batch of every OData V4 model was refused with 403 and repeated (2026-12-22). */
+describe('CSRF token for the OData V4 models', () => {
+  const handlerOf = (t) => t.Security.setSecurityTokenHandlers.mock.calls[0][0][0];
+
+  test('is registered when Component.js loads (the constructor creates the models, before init), and all models share one token request', async () => {
+    const t = setup({ authResult: Promise.resolve(true), hash: '#/' });
+    const handler = handlerOf(t); // init() was not called
+    expect(t.ODataClient.fetchCsrfToken).not.toHaveBeenCalled();
+
+    const headers = await Promise.all([handler('/odata/v4/sales-order/'), handler('/odata/v4/purchase-order/')]);
+    expect(headers).toEqual([{ 'X-CSRF-Token': 'session-token' }, { 'X-CSRF-Token': 'session-token' }]);
+    expect(t.ODataClient.fetchCsrfToken).toHaveBeenCalledTimes(1);
+  });
+
+  test('falls back to "Fetch" and never rejects when there is no token or the request fails', async () => {
+    for (const result of [() => Promise.resolve(null), () => Promise.reject(new Error('network'))]) {
+      const t = setup({ authResult: Promise.resolve(true), hash: '#/' });
+      t.ODataClient.fetchCsrfToken.mockImplementation(result);
+      await expect(handlerOf(t)('/odata/v4/sales-order/')).resolves.toEqual({ 'X-CSRF-Token': 'Fetch' });
+    }
+  });
 });

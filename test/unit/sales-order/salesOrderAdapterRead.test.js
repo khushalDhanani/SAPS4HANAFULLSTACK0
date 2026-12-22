@@ -112,6 +112,23 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
             expect(mockExecute).not.toHaveBeenCalled();
         });
 
+        test('getSalesOrders HTTP fallback reads the plain list of a CAP query without a filter', async () => {
+            adapter.s4hanaSO = null;
+            const mockExecute = jest.fn().mockResolvedValue({ data: { d: { results: [{ SalesOrder: '1' }] } } });
+            const query = require('@sap/cds').ql.SELECT.from('SalesOrders').limit(25); // query.where is a method here
+            await expect(adapter.getSalesOrders(query, { executeHttpRequest: mockExecute })).resolves.toHaveLength(1);
+            expect(mockExecute.mock.calls[0][1].url).not.toContain('$filter');
+        });
+
+        test('_cqnWhereToODataFilter keeps nested expressions and gives no filter for a part it cannot translate', () => {
+            const eq = (field, val) => [{ ref: [field] }, '=', { val }];
+            expect(adapter._cqnWhereToODataFilter([{ xpr: [...eq('SalesOrder', '1'), 'or', ...eq('SalesOrder', '2')] }, 'and', ...eq('SoldToParty', '3')]))
+                .toBe("(SalesOrder eq '1' or SalesOrder eq '2') and SoldToParty eq '3'");
+            const inList = [{ ref: ['SalesOrder'] }, 'in', { list: [{ val: '1' }, { val: '2' }] }];
+            expect(adapter._cqnWhereToODataFilter(inList)).toBe('');
+            expect(adapter._cqnWhereToODataFilter([...eq('SoldToParty', '3'), 'and', { xpr: inList }])).toBe('');
+        });
+
         test('_cqnWhereToODataFilter translates AST tokens, operators, parentheses, and plain objects', () => {
             expect(adapter._cqnWhereToODataFilter(null)).toBe('');
             expect(adapter._cqnWhereToODataFilter('')).toBe('');

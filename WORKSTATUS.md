@@ -17,6 +17,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **One failed value help no longer empties the others; the sales order list loads through its fallback (`2026-12-22 13:55 IST`) — PARTIAL (local, not committed, not deployed, not tried with SAP):** details in the Changes Log.
+
+- **No 403 on the first `$batch` of each OData model (`2026-12-22 13:48 IST`) — PARTIAL (local, not committed, not deployed):** the models get the session's CSRF token before their first request. The 403 was harmless: UI5 repeated the request itself. Details in the Changes Log.
+
 - **No CI run for a merge into `development` (`2026-12-22 13:28 IST`) — PARTIAL (not committed, not tried on GitHub):** the pull request into `main` tests the same commit. Details in the Changes Log.
 
 - **CI run time, third round (`2026-12-22 13:07 IST`) — PASS on GitHub (commit `e0549d3f` in `stable`, not in `development`):** median 151 s before (five runs), 133 s after (three runs); 20 instead of 21 billed minutes. Details in the Changes Log.
@@ -428,6 +432,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Filter `(SalesOrder eq '1' or SalesOrder eq '2')` returns order 1 only (`2026-12-22`, open):** `extractFilterParam` (`srv/common/filterUtils.js`) takes the first `eq` as a key lookup, also inside an `or`. No screen sends such a filter. The helper serves five modules, so it needs its own change.
+- **CSRF token for the OData models (`2026-12-22`):** commit in `stable`, pull request into `development`, then `main`; after the deployment open one list on the server and check that its first `$batch` answers 200.
 - **After the deployment of `1468b68b` (`2026-12-22`):** done, sign-in and one list confirmed by the owner. This also covers the check after PR 79.
 - **CI run time (`2026-12-22`):** pull request from `stable` into `development`, then `main`. Shard 5 was the slowest Jest shard in three of the four runs; look at it first if runs must become shorter.
 
@@ -570,6 +576,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 13:55 IST — Reads in one `$batch` fail independently; sales order list fallback — PARTIAL (local, not committed, not deployed, not tried with SAP)
+
+- **REQUEST:** "Next Find and fix". Read as: find the next browser errors and fix them. All 21 routes without a key were opened in Chromium on the isolated server (no SAP).
+- **FOUND AND FIXED 1:** CAP stops a multipart `$batch` at the first error, so one failed value help cancelled all later ones of the page (47 log lines "HTTP request was not processed because the previous request failed"). `srv/common/readOnlyBatch.js` (new, registered in `server.js` after the CSRF check) adds `Prefer: odata.continue-on-error` when every part is a `GET`. A batch with a write, such as invoice release or cancel, still stops at the first error; a 401 still stops every batch.
+- **FOUND AND FIXED 2:** `salesOrderReader.js` took the builder method `query.where` of a CAP query for a filter. The HTTP fallback of the sales order list therefore always failed without a filter and hid the SAP error.
+- **FOUND AND FIXED 3:** `_cqnWhereToODataFilter` skipped nested expressions and lists and could send SAP a broken filter. Nested expressions are translated; for a part it does not know it gives no filter, and the reader refuses.
+- **FOUND, NOT CHANGED:** see Next Steps, filter with `or` on the key.
+- **TEST DECISION:** TEST ADDED `test/unit/common/readOnlyBatch.test.js`, `test/integration/readOnlyBatch.test.js`, two tests in `salesOrderAdapterRead.test.js`.
+- **VALIDATION (local, no SAP):** the same page sweep afterwards: 0 cancelled reads, 0 filter errors, 0 page errors; the remaining errors come from the missing SAP connection. Complete Jest suite in two shards: 452/452 suites, 5486 tests PASS, 13 skipped. SAP-free browser suites 11/11 PASS. ESLint, UI5 linter, secret scan, `git diff --check` PASS. This run also covers the CSRF change of 13:48.
+- **NOT VERIFIED:** real SAP, the server, detail pages with a key; unit line coverage was not measured.
+
+### 2026-12-22 13:48 IST — Frontend: CSRF token before the first `$batch` of each OData model — PARTIAL (local, not committed, not deployed)
+
+- **REPORTED:** the owner saw `403 (Forbidden)` on `$batch` of outbound delivery, customer invoice, sales order and purchase order on the server.
+- **CAUSE:** UI5 sends its first `$batch` with `X-CSRF-Token: Fetch`; `srv/auth/csrf.js` refuses it with 403 `Required`; UI5 then gets a token (`HEAD`) and repeats the request. No data was missing because of it, but each model showed one 403 per page load.
+- **CHANGE:** `app/fiori-app/webapp/Component.js` registers a UI5 security token handler (`sap/ui/security/Security`) when the file loads; all models share one token request of `ODataClient`. When no token can be read, the handler returns `Fetch`, which is the earlier behaviour. The server check is unchanged.
+- **FIRST ATTEMPT FAILED:** registered in `init()`, the handler had no effect: UI5 creates the manifest models in the component's constructor. Found in the browser check, not by the unit test; the unit test now covers it.
+- **TEST DECISION:** TEST ADDED in `test/unit/controller/componentAuthGate.test.js` (2); TEST UPDATED `test/unit/controller/themeService.test.js` (stub for the new dependency; it failed once without it).
+- **VALIDATION (local, no SAP):** Chromium with a real session cookie on the isolated server, sales orders, purchase orders, invoices, orders due: before 403, `HEAD` 200, `$batch` 200; after `HEAD /odata/v4/auth/` 200 and `$batch` 200, no 403; with the token request blocked the earlier sequence, `$batch` 200. This check was a temporary script, not in the repository. SAP-free browser suites 11/11 PASS. Jest `test/unit/controller`, `frontend`, `tools`, `auth` and `csrfSession.test.js`: 136/136 suites, 1462/1462 tests PASS after the stub was added. ESLint, UI5 linter, secret scan and `git diff --check` PASS.
+- **NOT VERIFIED:** the server; the other OData models in the browser; the complete Jest suite.
 
 ### 2026-12-22 13:38 IST — `main` (`1468b68b`) deployed to `sapserver` by manual start — PASS
 
