@@ -16,7 +16,8 @@ MM, WM, LE, SD, FI, and AI service areas, automated tests, and deployment files.
 | S/4HANA integration | `srv/integration/s4hana/` | Technical clients, adapters, and SAP payload mappings |
 | Persistence | `db/` | App data: authorization store, PM notification audit, admin monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)); [PostgreSQL](docs/deployment/postgresql.md) (HANA HDI only on the frozen BTP setup) |
 | Deployment | `docker-compose.yml`, `Dockerfile`, `docker/` | Self-hosted Docker stack (production target) |
-| BTP configuration (frozen) | `config/`, `mta/`, `mta.yaml`, `xs-security.json` | Destination/Connectivity templates, deployment topology, and XSUAA roles |
+| App configuration | `config/role-map.json`, `config/role-scope.json`, `config/schema/` | Viewer role overrides with their plants and warehouses, and purchase order rules; used in production |
+| BTP configuration (frozen) | `config/connectivity/`, `config/destinations/`, `mta/`, `mta.yaml`, `xs-security.json` | Destination/Connectivity templates, deployment topology, and XSUAA roles |
 | Tests | `test/` | Unit, integration, and end-to-end tests with controlled fixtures |
 
 ## Business areas
