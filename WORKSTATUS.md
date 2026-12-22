@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Dependabot alerts (`2026-12-22 12:41 IST`) — PARTIAL (committed in `stable`, not in `main`):** 10 of 47 fixed; 37 for `tar` have no usable fix and are dismissed on GitHub (owner decision). Details in the Changes Log.
+
 - **Deployment starts only by hand (`2026-12-22 12:33 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** a push to `main` no longer deploys. Details in the Changes Log.
 
 - **CI run time (`2026-12-22 12:31 IST`) — PASS (in `main` with PR 82):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. The distribution by duration is removed. Details in the Changes Log.
@@ -422,6 +424,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Dependabot `tar` alerts (`2026-12-22`):** dismissed; GitHub does not remind any more. When `pacote` and `@sap/cds-dk` use `tar` 8, update them.
+
 - **After the deployment of PR 79 (`2026-12-22`):** the owner signs in on the server and opens one list.
 - **Repository public or private (`2026-12-22`):** the owner may change it to private only after the manual deployment is in `main` and a push to `main` with a runtime file was seen not to deploy.
 - **`SAP_ALL` (`2026-12-22`):** the owner sends `docs/audits/f24-connection-user-minimum-role-2026-12-08.md` to SAP Basis.
@@ -559,6 +563,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 12:42 IST — 37 Dependabot alerts for `tar` dismissed on GitHub — PASS
+
+- **OWNER DECISION:** dismiss them ("Dismiss on GitHub"). Reason on GitHub: `tolerable_risk`, with a comment that names the blocker.
+- **ALERTS:** root 127 to 136, 138 to 144, 149, 150; UI5 app 32, 34 to 41, 44 to 50, 59, 60. The vulnerable versions stay installed in the development tools.
+- **TEST DECISION:** TEST NOT POSSIBLE: a setting on GitHub, no code.
+- **STILL OPEN on GitHub:** the 10 alerts fixed in the entry below, until that change is in `main`.
+- **ROLLBACK:** reopen the alerts on GitHub.
+
+### 2026-12-22 12:41 IST — Dependabot alerts: 10 of 47 fixed, 37 for `tar` blocked upstream — PARTIAL (committed in `stable`, not in `main`)
+
+- **REQUEST (owner):** fix all Dependabot alerts. GitHub showed 47 open (24 root, 23 UI5 app), all in development packages.
+- **CHANGE:** `overrides` in `package.json` and `app/fiori-app/package.json`, both lockfiles refreshed: `css-what` 8.1.0, `minimatch` 11.0.21, `glob` 14.0.9, `sigstore` 5.0.3 (brings `@sigstore/core` 4.0.2; the root override for it is removed). `glob` is raised everywhere because `glob` 10 cannot work with `minimatch` 11, which no longer uses regular expressions. No package of the production installation changed.
+- **BLOCKED, `tar` (19 alerts root, 18 UI5 app):** the fix is only in 8.x. An override to 8.1.12 was tried and removed: `pacote` failed with `this.dest.on is not a function`, because `tar.x()` returns no stream any more. The newest `pacote` (22.0.2) still requires `tar` `^7.4.3`; the install script of `mbt` 1.2.49 and `@sap/cds` 10.1.1 use the same stream. `@sap/cds-dk` 10.2.1 (newest) ships its own `tar` 7.5.22, which an override does not change.
+- **USE OF `tar` HERE:** `@ui5/project` loads `pacote` only to download UI5 framework packages, and no `ui5*.yaml` has a `framework` section; the `mbt` install script unpacks the SAP release from GitHub. INFERRED: low risk; not proven for every tool path.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: Jest, SAP-free E2E and the UI5 build run on these packages.
+- **VALIDATION:** three Jest shards 449 files, each once, 5,463 passed, 13 skipped; merged coverage limits PASS (lines 98.53%); performance 3/3; SAP-free E2E 11/11; ESLint, UI5 lint, secret scan, dependency scan, `git diff --check` PASS. Node 22.23.5 in Docker: `npm ci` for both lockfiles, UI5 build, `mbt` install and `css-what` through `require` work. `pacote` with the new `sigstore`: download, signature and attestation check, packing work. `npm audit` root: 13 findings (before: 52 on 2026-12-22 10:55), UI5 app: 11.
+- **STILL OPEN in `npm audit`, no open Dependabot alert:** `pacote`, `parse5` (both lockfiles), `ws` inside `@sap/cds-dk`.
+- **NOT VERIFIED:** CI on GitHub; closing of the 10 alerts, which happens only when the change is in `main`.
+- **ROLLBACK:** revert the four package files and run `npm ci`; no schema or data change.
+- **NEXT:** pull request from `stable` into `development`, then `main`. The `tar` alerts: see the entry above.
 
 ### 2026-12-22 12:33 IST — Deployment to `sapserver` starts only by hand — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub)
 
