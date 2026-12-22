@@ -36,6 +36,11 @@ on:
         required: false
         type: string
         default: 'ubuntu-24.04'
+      deploy_to_sapserver:
+        description: 'PRODUCTION: deploy main to sapserver after all checks passed. Only from branch main, only the repository owner. Run /opt/sap/backup.sh first'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   jest-shard:
@@ -450,14 +455,12 @@ jobs:
           if-no-files-found: warn
 
   deploy-scope:
-    # A deployment restarts the backend: only a push that changes what runs on sapserver deploys (SD-02).
-    # Runtime files are listed in tools/docker/deployScope.js; docs, tests and WORKSTATUS.md alone do not deploy.
+    # Tells the owner whether a push to main needs a deployment; it starts none (SD-02).
+    # Runtime files are listed in tools/docker/deployScope.js; docs, tests and WORKSTATUS.md alone need no deployment.
     name: Deploy scope (runtime files changed?)
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      runtime: ${{ steps.scope.outputs.runtime }}
     steps:
       - name: Checkout with history
         uses: actions/checkout@v5
@@ -471,13 +474,18 @@ jobs:
           AFTER: ${{ github.sha }}
         run: node tools/docker/deployScope.js >> "$GITHUB_OUTPUT"
 
+      - name: Say that a deployment is needed
+        if: steps.scope.outputs.runtime == 'true'
+        run: echo "::notice title=Deployment needed::Runtime files changed. Start this workflow on main with deploy_to_sapserver (docs/deployment/docker.md)."
+
   deploy-sapserver:
-    name: Auto-Deploy to sapserver (/opt/sap)
-    needs: [ci, ui5-and-mta, docker-image, browser-e2e-sap-free, deploy-scope]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.deploy-scope.outputs.runtime == 'true' }}
+    name: Deploy to sapserver (/opt/sap)
+    needs: [ci, ui5-and-mta, docker-image, browser-e2e-sap-free]
+    # Starting by hand is the production approval. It also works in a private repository, where GitHub offers
+    # "Required reviewers" only on the Enterprise plan. triggering_actor also covers a re-run by somebody else.
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.deploy_to_sapserver == 'true' && github.triggering_actor == github.repository_owner }}
     runs-on: [self-hosted, linux, x64, sapserver]
-    # Production approval: set "Required reviewers" on this environment (GitHub Settings > Environments); the job
-    # then waits for an approval before it runs (docs/deployment/docker.md, "Before you deploy").
+    # While the repository is public, the "Required reviewers" of this environment ask for a second approval.
     environment: sapserver-production
     concurrency:
       group: deploy-sapserver
