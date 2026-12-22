@@ -39,7 +39,7 @@ on:
 
 jobs:
   jest-shard:
-    # Jest in parallel shards of about equal duration (tools/ci/jest-sequencer.js). The matrix is the only place with the
+    # Jest in parallel shards. The matrix is the only place with the
     # number of shards. Coverage thresholds are checked on the merged map in `ci` below.
     name: Jest shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-24.04

@@ -12,8 +12,6 @@ module.exports = {
   ],
   // One PostgreSQL server in Docker for the run, one database per test file.
   globalSetup: '<rootDir>/test/support/database.js',
-  // With --shard: shards of about equal duration.
-  testSequencer: '<rootDir>/tools/ci/jest-sequencer.js',
   setupFiles: ['<rootDir>/test/setupEnv.js'],
   setupFilesAfterEnv: ['<rootDir>/test/support/databasePerFile.js'],
   moduleNameMapper: {

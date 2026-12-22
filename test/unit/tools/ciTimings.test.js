@@ -1,8 +1,10 @@
 'use strict';
 
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const { summarize, jestTimings } = require('../../../tools/ci/ci-timings');
+const { summarize } = require('../../../tools/ci/ci-timings');
 const { checkTestFiles } = require('../../../tools/ci/check-test-files');
 
 const at = (seconds) => new Date(Date.UTC(2026, 0, 1) + seconds * 1000).toISOString();
@@ -34,12 +36,6 @@ describe('tools/ci/ci-timings.js', () => {
         expect(() => summarize({ id: 8 }, [])).toThrow('run 8 has no finished job');
     });
 
-    it('takes the median per test file over several runs', () => {
-        const run = (ms) => [{ testResults: [{ name: '/x/test/unit/a.test.js', startTime: 0, endTime: ms }] }];
-        expect(jestTimings([run(1000), run(9000), run(2000)])).toEqual({ 'test/unit/a.test.js': 2 });
-        expect(() => jestTimings([[{ testResults: [{ name: '/x/a.js', startTime: 0, endTime: 1 }] }]])).toThrow('unexpected test path');
-    });
-
     it('refuses missing or wrong run ids without calling GitHub', () => {
         const run = (...args) => spawnSync(process.execPath, [path.resolve(__dirname, '../../../tools/ci/ci-timings.js'), ...args], { encoding: 'utf8' });
         expect(run()).toMatchObject({ status: 1, stderr: expect.stringContaining('usage') });
@@ -54,5 +50,25 @@ describe('tools/ci/check-test-files.js', () => {
         expect(checkTestFiles(['a', 'b'], [shard('a'), shard('b')])).toEqual([]);
         expect(checkTestFiles(['a', 'b', 'c'], [shard('a', 'b'), shard('b', 'x')])).toEqual(['Not run by any shard: c', 'Run 2 times: b', "Not in Jest's list: x"]);
         expect(checkTestFiles([], [])).toEqual(['Jest lists no test files.']);
+    });
+
+    it('ends with an error code when a file is missing or the input cannot be read, so the CI job fails', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'files-'));
+        const save = (name, content) => {
+            fs.writeFileSync(path.join(dir, name), content);
+            return path.join(dir, name);
+        };
+        const run = (...args) => spawnSync(process.execPath, [path.resolve(__dirname, '../../../tools/ci/check-test-files.js'), ...args], { encoding: 'utf8' });
+        try {
+            const list = save('list.json', '["a","b"]');
+            const one = save('1.json', JSON.stringify(shard('a')));
+            const two = save('2.json', JSON.stringify(shard('b')));
+            expect(run(list, one, two)).toMatchObject({ status: 0, stdout: expect.stringContaining('PASS (2 files, each run once in 2 shards)') });
+            expect(run(list, one)).toMatchObject({ status: 1, stderr: expect.stringContaining('Not run by any shard: b') });
+            expect(run(list, save('bad.json', '{'))).toMatchObject({ status: 1, stderr: expect.stringContaining('check-test-files:') });
+            expect(run().status).toBe(1);
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
     });
 });
