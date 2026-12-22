@@ -582,6 +582,12 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-22 14:14 IST — Coverage gate measured, orders due item filter tested — PASS (tests only, local, not pushed)
+
+- **REASON:** the entries of 13:48 to 14:09 left the unit coverage open. The measurement showed that the new item and schedule line filters of orders due had no test.
+- **TEST DECISION:** TEST ADDED in `test/integration/sdRawFilter.test.js`.
+- **VALIDATION:** unit tests alone: lines 98.14% (gate above 98%: PASS), statements 96.38%, branches 84.32%, functions 95.58%. This run ended with exit 1 because the threshold for functions in `srv/authorization` (90%) is set for the complete suite; unit tests alone reach 88.91%. Complete suite with the thresholds of `jest.config.js`: exit 0, 453/453 suites, 5525 tests PASS, 13 skipped; lines 98.53%, statements 97.07%, branches 85.47%, functions 97.8%. ESLint on the test file PASS.
+
 ### 2026-12-22 14:12 IST — Customer returns: the whole list in the order the screen asks for — PARTIAL (local, not deployed, not tried with SAP)
 
 - **CHANGE:** `customerReturn.handler.js` sorts by the requested `$orderby` (return date, then number) also without a search. It reads all returns for this, as the search and the figures of the same page already do. This takes back the SAP-side page of audit fix 5 (2026-12-18) for requests with `$orderby`; that check counted 186 returns. This closes the BLOCKED item of 14:09: the SAP metadata is not needed.

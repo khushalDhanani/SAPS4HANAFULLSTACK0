@@ -164,4 +164,13 @@ describe('Integration: SD list $filter read from the request', () => {
         expect(res.data.value.map((r) => r.CustomerReturn)).toEqual(['2', '1']);
         expect(res.data['@odata.count']).toBe(3);
     });
+
+    test('orders due: item and schedule line select the row, with or without leading zeros', async () => {
+        const adapter = require('../../srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryAdapter');
+        const row = (SalesOrderItem, ScheduleLine) => ({ SalesOrder: '1', SalesOrderItem, ScheduleLine });
+        jest.spyOn(adapter, 'getOrdersDueForDelivery').mockResolvedValue([row('10', '1'), row('10', '2'), row('20', '1')]);
+        const res = await read('outbound-delivery/OrdersDueForDelivery', "Plant eq '1120' and SalesOrderItem eq '000010' and ScheduleLine eq '2'");
+        expect(res.status).toBe(200);
+        expect(res.data.value.map((r) => [r.SalesOrderItem, r.ScheduleLine])).toEqual([['10', '2']]);
+    });
 });
