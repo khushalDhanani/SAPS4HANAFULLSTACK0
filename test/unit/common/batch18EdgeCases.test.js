@@ -32,7 +32,7 @@ describe('Batch 18: health.js & S4HttpErrors.js edge cases', () => {
     expect(hasAdminRole({})).toBe(false);
 
     const routes = {};
-    const app = { get: (p, fn) => { routes[p] = fn; } };
+    const app = { get: (p, ...fns) => { routes[p] = fns.at(-1); } };
     const startupLog = { warn: jest.fn() };
     const diagnosticsRunner = jest.fn()
       .mockResolvedValueOnce({ overallStatus: 'FAILED' })

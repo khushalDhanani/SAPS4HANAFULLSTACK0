@@ -5,13 +5,14 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const SCRIPT = path.join(__dirname, '../../../tools/docker/run-with-alert.sh');
+const REPO_ROOT = path.join(__dirname, '../../..');
 
 /** Runs the wrapper in a temporary folder; a stand-in for curl records the message, its config and its arguments. */
 describe('run-with-alert.sh', () => {
   let root;
   const at = (name) => path.join(root, name);
-  const run = (command, env = {}) => spawnSync('bash', [SCRIPT, 'job', 'bash', '-c', command], {
+  const run = (command, env = {}) => spawnSync('bash', ['tools/docker/run-with-alert.sh', 'job', 'bash', '-c', command], {
+    cwd: REPO_ROOT,
     env: { ...process.env, ...env, BACKUP_ROOT: root, PATH: `${at('bin')}:${process.env.PATH}` }, encoding: 'utf8'
   });
   const mails = () => fs.readdirSync(at('sent')).sort().map((f) => fs.readFileSync(at(`sent/${f}`), 'utf8'));

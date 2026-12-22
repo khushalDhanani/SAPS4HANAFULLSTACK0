@@ -27,7 +27,7 @@ describe('Batch 26 edge cases', () => {
   test('health handleDiagnostics covers 401 unauthenticated, 403 non-Admin without db, and authorizeExpressRequest denial', async () => {
     const origDb = cds.db;
     const routes = {};
-    const app = { get: (p, h) => { routes[p] = h; } };
+    const app = { get: (p, ...fns) => { routes[p] = fns.at(-1); } };
     const makeRes = () => ({
       statusCode: 0,
       headers: {},
