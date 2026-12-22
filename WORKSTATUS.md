@@ -19,7 +19,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 - **CI run time, third round (`2026-12-22 13:07 IST`) — PASS on GitHub (commit `e0549d3f` in `stable`, not in `development`):** median 151 s before (five runs), 133 s after (three runs); 20 instead of 21 billed minutes. Details in the Changes Log.
 
-- **Dependabot alerts (`2026-12-22 12:41 IST`) — PARTIAL (committed in `stable`, not in `main`):** 10 of 47 fixed; 37 for `tar` have no usable fix and are dismissed on GitHub (owner decision). Details in the Changes Log.
+- **Dependabot alerts (`2026-12-22 13:08 IST`) — PASS (in `main`, PR 86, `b509f0ff`):** no open alert. 10 of 47 fixed, checked on GitHub; 37 for `tar` have no usable fix and are dismissed (owner decision). Details in the Changes Log.
 
 - **Deployment starts only by hand (`2026-12-22 12:33 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** a push to `main` no longer deploys. Details in the Changes Log.
 
@@ -567,6 +567,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 13:08 IST — Dependabot fixes released to `main` — PASS (`main` CI run still going at the time of this entry)
+
+- **MERGED:** PR 85 into `development` (`421617c0`), PR 86 into `main` (`b509f0ff`, merged by the owner). All checks of PR 86 passed (run `51001273819`).
+- **RESULT:** GitHub shows the 10 alerts 1, 2, 26, 30, 63, 118, 121, 123, 124 and 153 as fixed; no Dependabot alert is open.
+- **CHANGE:** only this file.
+- **TEST DECISION:** TEST NOT POSSIBLE: a release record, no code.
+- **NOT VERIFIED:** the result of the CI run for `b509f0ff`.
 
 ### 2026-12-22 12:53 IST — CI: less waiting in the Jest, browser and coverage jobs — PASS on GitHub (commit `e0549d3f` in `stable`, not in `development`)
 
