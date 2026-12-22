@@ -9,7 +9,7 @@ Evidence labels as in the 2026-12-09 audit: **V** verified in source or by a run
 The findings and draft below describe the state at commit `29d8b9a`. Since then, Phase 0 and Phase 1 were merged in PR #42 (`67e80021`) and deployed to `sapserver`. The current implementation and validation state is:
 
 - **SD-01, SD-04:** sessions and the per-session CSRF key persist in PostgreSQL; the two-process HTTP restart test passes with mock SAP. It stores no SAP password.
-- **SD-02:** a push to `main` no longer deploys (2026-12-22): the owner starts each deployment by hand, and `deploy-scope` only tells whether one is needed. The `sapserver-production` environment has a required reviewer while the repository is public.
+- **SD-02:** deployment scope excludes docs-only changes, and the `sapserver-production` environment has a required reviewer. The automatic start was off for a part of 2026-12-22; since then a manual start exists too, and a push does not deploy while the repository is private.
 - **SD-03, SD-06:** passwords remain memory-only. After restart, Phase 1 asks the user to re-enter the SAP password instead of repeating full sign-in and role derivation. Phase 2 could remove this prompt, but is not approved.
 - **SD-05:** signed-out handling and OData V4 binding handlers are implemented. Real end-user browser behavior after restart remains unverified.
 - **SD-07, SD-08, SD-09, SD-10, SD-11:** shutdown cleanup, persisted login throttles, configurable session limits, pre-deploy notice, and proxy update page are implemented. Current server defaults are 8 h absolute and 1 h idle.
