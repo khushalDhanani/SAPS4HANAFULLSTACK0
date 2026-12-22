@@ -342,7 +342,7 @@ The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For futu
 
 `stable` → `development` → `main`. Dependabot branches → `development`.
 
-- `main` is production: a merge into it starts the deployment. Only `development` is merged into it; the CI check
+- `main` is production: a merge that changes runtime files starts the deployment, which waits for the owner's approval. Only `development` is merged into it; the CI check
   `Build, Test & Validate` fails any other pull request into `main`.
 - All changes are made in `stable`, a permanent branch created from `development`. Its pull requests go into
   `development`.
@@ -367,15 +367,17 @@ for their SAP password again. Before every deployment to production, on the serv
 
 ### Automated CI/CD deployment (`deploy-sapserver`)
 
-Pushes to `development` and `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). `ci` waits for the `jest-shard` jobs and `checks`, and fails when a shard result is missing or a test file did not run exactly once; `browser-e2e-sap-free` waits for the two `e2e-shard` groups. A push to `main` never deploys. The `deploy-scope` job runs `tools/docker/deployScope.js` (what the Dockerfile copies, what `docker-compose.yml` mounts, and the build inputs) and shows the notice "Deployment needed" when a runtime file changed or the changed files cannot be listed.
+Pushes to `development` and `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). `ci` waits for the `jest-shard` jobs and `checks`, and fails when a shard result is missing or a test file did not run exactly once; `browser-e2e-sap-free` waits for the two `e2e-shard` groups. A push to `main` starts a deployment when it changes a runtime file: the `deploy-scope` job runs `tools/docker/deployScope.js` (what the Dockerfile copies, what `docker-compose.yml` mounts, and the build inputs). A merge of docs, tests or `WORKSTATUS.md` alone does not deploy; when the changed files cannot be listed, it does. No deployment runs before all gates pass and `sapserver-production` is approved (Settings > Environments > Required reviewers; the workflow file cannot set this).
 
 To deploy, the repository owner does this:
 
-1. Follow "Before you deploy" and run `/opt/sap/backup.sh` on the server.
-2. In GitHub open Actions > CI Pipeline > Run workflow, choose the branch `main`, tick `deploy_to_sapserver` and start it.
-3. While the repository is public, also approve `sapserver-production` when GitHub asks (Settings > Environments > Required reviewers). In a private repository GitHub offers this second approval only on the Enterprise plan.
+1. Merge the release into `main`. When it changes runtime files, GitHub asks for the approval after the gates pass.
+2. Follow "Before you deploy" and run `/opt/sap/backup.sh` on the server.
+3. In the run open **Review deployments** and approve `sapserver-production`. To deploy later, leave it waiting; do not merge into `main` meanwhile, because newer runs wait behind it and can replace each other.
 
-The run tests `main` again and deploys only when all gates pass. It deploys the newest state of `main`, so a release that was missed before is included. Do not merge into `main` until the run has finished: a newer run can replace one that still waits. Other users, other branches and a run without the tick do not deploy.
+**Manual start**, for a release that was rejected, failed or missed: `deploy-scope` compares only with the previous `main`, so a later merge does not catch up on it. In GitHub open Actions > CI Pipeline > Run workflow, choose the branch `main`, tick `deploy_to_sapserver` and start it, then approve as above. It deploys the newest state of `main`. Other users, other branches and a run without the tick do not deploy.
+
+**Private repository:** GitHub offers the approval there only on the Enterprise plan. A push to `main` therefore does not deploy while the repository is private; the manual start by the owner still works, without a second approval.
 
 Then the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).
 

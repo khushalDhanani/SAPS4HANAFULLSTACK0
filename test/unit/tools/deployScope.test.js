@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * deploy-sapserver deploys only when a push to main changes runtime files (SD-02,
+ * deploy-sapserver deploys when a push to main changes runtime files, or by hand (SD-02,
  * docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md): tools/docker/deployScope.js and its wiring in
  * .github/workflows/ci.yml. The runtime list is checked against what the Dockerfile copies and compose mounts, so a new
  * COPY cannot silently stop deploying.
@@ -80,30 +80,51 @@ describe('deployScope', () => {
     for (const m of mounts.filter((x) => x !== 'certs')) expect([m, isRuntimePath(`${m}/x`) || isRuntimePath(m)]).toEqual([m, true]);
   });
 
-  test('ci.yml: a push to main only reports whether a deployment is needed', () => {
-    const jobs = require('yaml').parse(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8')).jobs;
-    expect(jobs['deploy-scope'].steps.find((s) => s.id === 'scope').run).toContain('tools/docker/deployScope.js');
-    expect(jobs['deploy-scope'].steps[0].with['fetch-depth']).toBe(0);
-    expect(jobs['deploy-scope'].steps.at(-1)).toMatchObject({ if: "steps.scope.outputs.runtime == 'true'", run: expect.stringContaining('::notice') });
-  });
-
-  test('ci.yml: only the owner deploys, by hand, from main, after all gates', () => {
+  describe('ci.yml: deploy-sapserver', () => {
     const { on, jobs } = require('yaml').parse(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'));
     const job = jobs['deploy-sapserver'];
-    expect(on.workflow_dispatch.inputs.deploy_to_sapserver).toMatchObject({ type: 'boolean', default: false });
-    expect(job.needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']);
-    expect(job.environment).toBe('sapserver-production');
-    // No always() or !cancelled(): a failed gate must skip the deployment.
-    const expression = job.if.match(/^\$\{\{(.*)\}\}$/)[1];
-    expect(expression).not.toMatch(/always|cancelled|failure|\|\|/);
-    const manual = { event_name: 'workflow_dispatch', ref: 'refs/heads/main', triggering_actor: 'owner', repository_owner: 'owner', event: { inputs: { deploy_to_sapserver: 'true' } } };
-    const deploys = (change) => new Function('github', `return ${expression}`)({ ...manual, ...change });
-    expect(deploys({})).toBe(true);
-    expect(deploys({ event_name: 'push', event: { inputs: {} } })).toBe(false);
-    expect(deploys({ event_name: 'pull_request' })).toBe(false);
-    expect(deploys({ ref: 'refs/heads/development' })).toBe(false);
-    expect(deploys({ event: { inputs: { deploy_to_sapserver: 'false' } } })).toBe(false);
-    expect(deploys({ triggering_actor: 'someone-else' })).toBe(false);
+    const scope = jobs['deploy-scope'];
+    const expression = (j) => j.if.match(/^\$\{\{(.*)\}\}$/)[1];
+    const push = { event_name: 'push', ref: 'refs/heads/main', triggering_actor: 'owner', repository_owner: 'owner', event: { inputs: {}, repository: { private: false } } };
+    const manual = { ...push, event_name: 'workflow_dispatch', event: { inputs: { deploy_to_sapserver: 'true' }, repository: { private: false } } };
+    const scopeRuns = (github) => new Function('github', `return ${expression(scope)}`)(github);
+    // A skipped deploy-scope skips the deployment as well.
+    const deploys = (github, runtime = 'true') => scopeRuns(github)
+      && new Function('github', 'needs', `return ${expression(job).replace('needs.deploy-scope', "needs['deploy-scope']")}`)(github, { 'deploy-scope': { outputs: { runtime } } });
+
+    test('waits for all gates, the scope and the approval', () => {
+      expect(job.needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
+      expect(job.environment).toBe('sapserver-production');
+      // No always() or !cancelled(): a failed gate must skip the deployment.
+      expect(expression(job)).not.toMatch(/always|cancelled|failure/);
+      expect(scope.outputs.runtime).toBe('${{ steps.scope.outputs.runtime }}');
+      expect(scope.steps.find((s) => s.id === 'scope').run).toContain('tools/docker/deployScope.js');
+      expect(scope.steps[0].with['fetch-depth']).toBe(0);
+    });
+
+    test('a push to main deploys when runtime files changed, and never in a private repository', () => {
+      expect(deploys(push)).toBe(true);
+      expect(deploys(push, 'false')).toBe(false);
+      expect(deploys(push, '')).toBe(false);
+      expect(deploys({ ...push, ref: 'refs/heads/development' })).toBe(false);
+      expect(deploys({ ...push, event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false);
+      expect(deploys({ ...push, event: { inputs: {}, repository: { private: true } } })).toBe(false);
+    });
+
+    test('by hand only the owner deploys, from main, with the option', () => {
+      expect(on.workflow_dispatch.inputs.deploy_to_sapserver).toMatchObject({ type: 'boolean', default: false });
+      expect(deploys(manual)).toBe(true);
+      expect(deploys({ ...manual, event: { ...manual.event, repository: { private: true } } })).toBe(true);
+      expect(deploys({ ...manual, ref: 'refs/heads/development' })).toBe(false);
+      expect(deploys({ ...manual, event: { ...manual.event, inputs: { deploy_to_sapserver: 'false' } } })).toBe(false);
+      expect(deploys({ ...manual, triggering_actor: 'someone-else' })).toBe(false);
+    });
+
+    test('a manual start has no previous main, so deployScope.js answers "deploy"', () => {
+      const script = path.join(root, 'tools/docker/deployScope.js');
+      const out = execFileSync(process.execPath, [script], { encoding: 'utf8', env: { ...process.env, BEFORE: '', AFTER: 'a'.repeat(40) }, stdio: ['ignore', 'pipe', 'ignore'] });
+      expect(out.trim()).toBe('runtime=true');
+    });
   });
 
   test('ci.yml: the required check fails a pull request into main from any branch but development', () => {

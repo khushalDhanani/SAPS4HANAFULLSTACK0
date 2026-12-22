@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Whether a push to main changes what runs on sapserver, so that the owner knows if a deployment is needed; merges of
- * docs, tests or WORKSTATUS.md only need none (SD-02, docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md).
- * The deployment itself starts by hand (deploy-sapserver in .github/workflows/ci.yml) and restarts the backend.
+ * Whether a push to main changes what runs on sapserver, so that deploy-sapserver (.github/workflows/ci.yml) skips
+ * merges of docs, tests or WORKSTATUS.md only (SD-02, docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md).
+ * A deployment restarts the backend, so it should happen only when the running app changes.
  *
  * Runtime files: what the Dockerfile copies into the image, what docker-compose.yml mounts or reads, and the build
- * inputs. When the changed files cannot be listed (first push, force push, git error) the answer is "deploy".
+ * inputs. When the changed files cannot be listed (manual start, first push, force push, git error) the answer is "deploy".
  *
  * CLI: BEFORE=<sha> AFTER=<sha> node tools/docker/deployScope.js  ->  prints "runtime=true|false" (GITHUB_OUTPUT).
  */

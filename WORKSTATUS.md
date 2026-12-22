@@ -21,7 +21,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 - **Dependabot alerts (`2026-12-22 13:08 IST`) — PASS (in `main`, PR 86, `b509f0ff`):** no open alert. 10 of 47 fixed, checked on GitHub; 37 for `tar` have no usable fix and are dismissed (owner decision). Details in the Changes Log.
 
-- **Deployment starts only by hand (`2026-12-22 12:33 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** a push to `main` no longer deploys. Details in the Changes Log.
+- **Deployment starts again with a merge into `main` (`2026-12-22 13:18 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** only for runtime files, after all gates and the owner's approval; the manual start stays. Until this is in `main`, only the manual start works. Details in the Changes Log.
 
 - **CI run time (`2026-12-22 12:31 IST`) — PASS (in `main` with PR 82):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. The distribution by duration is removed. Details in the Changes Log.
 
@@ -426,12 +426,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Waiting deployment (`2026-12-22`):** `sapserver` is at `dabf2cfa`; `main` has the build tool update since then. The next merge does not catch up on it: the owner starts it by hand (`deploy_to_sapserver`). Not urgent.
 - **CI run time (`2026-12-22`):** pull request from `stable` into `development`, then `main`. Shard 5 was the slowest Jest shard in three of the four runs; look at it first if runs must become shorter.
 
 - **Dependabot `tar` alerts (`2026-12-22`):** dismissed; GitHub does not remind any more. When `pacote` and `@sap/cds-dk` use `tar` 8, update them.
 
 - **After the deployment of PR 79 (`2026-12-22`):** the owner signs in on the server and opens one list.
-- **Repository public or private (`2026-12-22`):** the owner may change it to private only after the manual deployment is in `main` and a push to `main` with a runtime file was seen not to deploy.
+- **Repository public or private (`2026-12-22`):** when it becomes private, a push to `main` does not deploy any more; the owner then deploys by hand, without a second approval.
 - **`SAP_ALL` (`2026-12-22`):** the owner sends `docs/audits/f24-connection-user-minimum-role-2026-12-08.md` to SAP Basis.
 
 - **Code scanning (`2026-12-22`):** done, alerts closed. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`) has no request limit.
@@ -568,13 +569,27 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-22 13:18 IST — Automatic start of the deployment restored — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub)
+
+- **OWNER DECISION:** "Bring back automatic". Replaces the entry of 12:33 (commit `46b6d557`).
+- **CHANGE:** `.github/workflows/ci.yml`: a push to `main` that changes runtime files starts `deploy-sapserver` after all gates; the job waits for the approval of `sapserver-production`. That approval was never removed (checked on GitHub: required reviewer is the owner, unchanged since 2026-12-17).
+- **KEPT:** the manual start with `deploy_to_sapserver`, only for the owner on `main`. `deployScope.js` compares only with the previous `main`, so a rejected, failed or missed release needs it.
+- **ADDED PROTECTION:** a push does not deploy while the repository is private, because GitHub asks for no approval there below the Enterprise plan.
+- **DOCS:** `docs/deployment/docker.md` (also the "Branch flow" line, which had stayed wrong), `saps4hana-session-loss-on-deploy-2026-12-19.md` (SD-02), comment in `tools/docker/deployScope.js`.
+- **TEST DECISION:** TEST UPDATED `deployScope.test.js` (real conditions for push, private repository, other branch, other user, missing tick) and `e2eRunner.test.js`.
+- **VALIDATION (local):** `test/unit/tools` 393/393, ESLint for `tools` and `test/unit/tools`, secret scan, `git diff --check` PASS; `actionlint` shows the same three findings as before. The other suites were not run: no application file changed.
+- **NOT VERIFIED:** a real automatic or manual deployment on GitHub with this version.
+- **ALSO TODAY:** the repository setting "Allow auto-merge" is on (owner's request). PR 87 is merged into `development`, PR 88 into `main` (`64b02cc8`, CI run `51003144323` passed). Backup on the server at 13:14, database and configuration files present, no restore tested. Nothing deployed since `dabf2cfa`.
+- **ROLLBACK:** revert the commit.
+- **NEXT:** commit, pull request from `stable` into `development`, then `main`.
+
 ### 2026-12-22 13:08 IST — Dependabot fixes released to `main` — PASS (`main` CI run still going at the time of this entry)
 
 - **MERGED:** PR 85 into `development` (`421617c0`), PR 86 into `main` (`b509f0ff`, merged by the owner). All checks of PR 86 passed (run `51001273819`).
 - **RESULT:** GitHub shows the 10 alerts 1, 2, 26, 30, 63, 118, 121, 123, 124 and 153 as fixed; no Dependabot alert is open.
 - **CHANGE:** only this file.
 - **TEST DECISION:** TEST NOT POSSIBLE: a release record, no code.
-- **NOT VERIFIED:** the result of the CI run for `b509f0ff`.
+- **NOT VERIFIED at that time:** the result of the CI run for `b509f0ff`. It passed later (run `51001958768`).
 
 ### 2026-12-22 12:53 IST — CI: less waiting in the Jest, browser and coverage jobs — PASS on GitHub (commit `e0549d3f` in `stable`, not in `development`)
 

@@ -91,8 +91,8 @@ describe('SAP-free browser E2E PR gate', () => {
 
     it('starts the gates in parallel and deploys only after all of them', () => {
         for (const name of ['jest-shard', 'checks', 'ui5-and-mta', 'docker-image', 'e2e-shard', 'deploy-scope']) expect(ci.jobs[name].needs).toBeUndefined();
-        // The deployment starts only by hand (test/unit/tools/deployScope.test.js).
-        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free']);
+        // deploy-scope: a push deploys only when runtime files changed (test/unit/tools/deployScope.test.js).
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
         const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
         const checks = ci.jobs.checks.steps.map((s) => s.run || '');
