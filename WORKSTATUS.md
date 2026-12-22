@@ -17,11 +17,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **No CI run for a merge into `development` (`2026-12-22 13:28 IST`) — PARTIAL (not committed, not tried on GitHub):** the pull request into `main` tests the same commit. Details in the Changes Log.
+
 - **CI run time, third round (`2026-12-22 13:07 IST`) — PASS on GitHub (commit `e0549d3f` in `stable`, not in `development`):** median 151 s before (five runs), 133 s after (three runs); 20 instead of 21 billed minutes. Details in the Changes Log.
 
 - **Dependabot alerts (`2026-12-22 13:08 IST`) — PASS (in `main`, PR 86, `b509f0ff`):** no open alert. 10 of 47 fixed, checked on GitHub; 37 for `tar` have no usable fix and are dismissed (owner decision). Details in the Changes Log.
 
-- **Deployment starts again with a merge into `main` (`2026-12-22 13:18 IST`) — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub):** only for runtime files, after all gates and the owner's approval; the manual start stays. Until this is in `main`, only the manual start works. Details in the Changes Log.
+- **Deployment to `sapserver` (`2026-12-22 13:38 IST`) — DEPLOYED (`1468b68b`):** by manual start and the owner's approval, run `51006126861`. PASS: the owner confirmed sign-in and one list on the server. The automatic start with a merge into `main` is in `main` (PR 90) but has not deployed anything yet. Details in the Changes Log.
 
 - **CI run time (`2026-12-22 12:31 IST`) — PASS (in `main` with PR 82):** median 187 s before, 138 to 139 s after, three runs each; 22 instead of 15 billed minutes. The distribution by duration is removed. Details in the Changes Log.
 
@@ -426,12 +428,12 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **Waiting deployment (`2026-12-22`):** `sapserver` is at `dabf2cfa`; `main` has the build tool update since then. The next merge does not catch up on it: the owner starts it by hand (`deploy_to_sapserver`). Not urgent.
+- **After the deployment of `1468b68b` (`2026-12-22`):** done, sign-in and one list confirmed by the owner. This also covers the check after PR 79.
 - **CI run time (`2026-12-22`):** pull request from `stable` into `development`, then `main`. Shard 5 was the slowest Jest shard in three of the four runs; look at it first if runs must become shorter.
 
 - **Dependabot `tar` alerts (`2026-12-22`):** dismissed; GitHub does not remind any more. When `pacote` and `@sap/cds-dk` use `tar` 8, update them.
 
-- **After the deployment of PR 79 (`2026-12-22`):** the owner signs in on the server and opens one list.
+- **After the deployment of PR 79 (`2026-12-22`):** done, see the line above on `1468b68b`.
 - **Repository public or private (`2026-12-22`):** when it becomes private, a push to `main` does not deploy any more; the owner then deploys by hand, without a second approval.
 - **`SAP_ALL` (`2026-12-22`):** the owner sends `docs/audits/f24-connection-user-minimum-role-2026-12-08.md` to SAP Basis.
 
@@ -568,6 +570,31 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-22 13:38 IST — `main` (`1468b68b`) deployed to `sapserver` by manual start — PASS
+
+- **REQUEST:** the owner asked for the start of the run and approved `sapserver-production`. First real use of `deploy_to_sapserver`.
+- **BEFORE:** run `51005327989` of PR 90 skipped the deployment, as intended: no runtime file among 7 changed files. The build tool update of PR 86 was still missing on the server.
+- **BACKUP:** 13:31, `db-2026-12-22-1331.dump.age` and `config-2026-12-22-1331.tgz.age` on the server; no restore tested.
+- **RESULT:** run `51006126861`: all required checks passed, deployment job successful. `/opt/sap` moved from `dabf2cfa` to `1468b68b`; backend and proxy restarted, backend healthy, `/health/ready` `UP`, HTTPS start page 200, no error line in the backend log at 13:37.
+- **TEST DECISION:** TEST NOT POSSIBLE for the sign-in: it needs a personal SAP password.
+- **CONFIRMED BY THE OWNER (2026-12-22 13:38 IST):** sign-in and one list work on the server.
+- **NOT VERIFIED:** an automatic deployment by a merge.
+- **ROLLBACK:** the previous image has the tag `saps4hana-fullstack:before-update` (`docs/deployment/docker.md`).
+
+### 2026-12-22 13:28 IST — CI: duplicate run on pushes to `development` removed — PARTIAL (not committed, not tried on GitHub)
+
+- **OWNER DECISION:** "Remove duplicate".
+- **REASON:** a push to `development` and the pull request from it into `main` test the same commit (example `8259b588`: runs `51002782634` and `51002996186`). A release then needs three runs instead of four; expected saving about 20 billed minutes, not measured.
+- **CHANGE:** `.github/workflows/ci.yml`: `push` only for `main`. Pull requests into `development` and `main`, manual runs and all gates are unchanged.
+- **CHECKED ON GITHUB (read only):** the rules of both branches allow changes only through a pull request that is up to date and has passed `Build, Test & Validate` and `Browser E2E, SAP-free suites (PR gate)`. `main` has its own Jest cache, which pull requests may read.
+- **DOCS:** `docs/deployment/docker.md`.
+- **TEST DECISION:** TEST UPDATED `e2eRunner.test.js`: push only for `main`; pull requests into `development` and `main` must run the gates.
+- **VALIDATION (local):** `test/unit/tools` 393/393, ESLint for `test/unit/tools`, secret scan, `git diff --check` PASS; `actionlint` shows the same three findings as before. The other suites were not run: no application file changed.
+- **KNOWN LIMIT:** a problem on `development` shows only when the pull request into `main` is opened.
+- **ALSO:** PR 89 (automatic start of the deployment) is merged into `development` (`0d1cb201`), not in `main`.
+- **ROLLBACK:** revert the commit.
+- **NEXT:** commit, pull request from `stable` into `development`, then `main`.
 
 ### 2026-12-22 13:18 IST — Automatic start of the deployment restored — PARTIAL (committed in `stable`, not in `main`, not tried on GitHub)
 

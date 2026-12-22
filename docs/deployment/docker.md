@@ -367,7 +367,7 @@ for their SAP password again. Before every deployment to production, on the serv
 
 ### Automated CI/CD deployment (`deploy-sapserver`)
 
-Pushes to `development` and `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). `ci` waits for the `jest-shard` jobs and `checks`, and fails when a shard result is missing or a test file did not run exactly once; `browser-e2e-sap-free` waits for the two `e2e-shard` groups. A push to `main` starts a deployment when it changes a runtime file: the `deploy-scope` job runs `tools/docker/deployScope.js` (what the Dockerfile copies, what `docker-compose.yml` mounts, and the build inputs). A merge of docs, tests or `WORKSTATUS.md` alone does not deploy; when the changed files cannot be listed, it does. No deployment runs before all gates pass and `sapserver-production` is approved (Settings > Environments > Required reviewers; the workflow file cannot set this).
+Pull requests into `development` and `main` and pushes to `main` run the full CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`). A merge into `development` starts no run of its own: its pull request was up to date and tested, and the pull request into `main` tests the same commit again. `ci` waits for the `jest-shard` jobs and `checks`, and fails when a shard result is missing or a test file did not run exactly once; `browser-e2e-sap-free` waits for the two `e2e-shard` groups. A push to `main` starts a deployment when it changes a runtime file: the `deploy-scope` job runs `tools/docker/deployScope.js` (what the Dockerfile copies, what `docker-compose.yml` mounts, and the build inputs). A merge of docs, tests or `WORKSTATUS.md` alone does not deploy; when the changed files cannot be listed, it does. No deployment runs before all gates pass and `sapserver-production` is approved (Settings > Environments > Required reviewers; the workflow file cannot set this).
 
 To deploy, the repository owner does this:
 
@@ -387,5 +387,5 @@ To keep runs short, `ci.yml` does this:
 
 - `jest-shard`, `checks` and `e2e-shard` load the image `postgres:18` in the background while they install the packages.
 - `ci` installs only the coverage packages of `tools/ci/package.json`. After a change of the root lockfile, `test/unit/tools/checkCoverage.test.js` fails when the versions differ. Then set the same versions in `tools/ci/package.json` and run `npm install --package-lock-only` in `tools/ci`. The list of test files comes from the `checks` job.
-- `jest-shard` keeps Jest's compiled files in the GitHub cache, one entry per shard. Pushes and manual runs save it; pull requests only read it. To start without it, delete the `jest-` entries under Actions > Caches.
+- `jest-shard` keeps Jest's compiled files in the GitHub cache, one entry per shard. Pushes to `main` and manual runs save it; pull requests only read it. To start without it, delete the `jest-` entries under Actions > Caches.
 - The browser jobs load only the headless Chromium.
