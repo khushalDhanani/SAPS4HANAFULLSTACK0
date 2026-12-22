@@ -17,7 +17,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **`http-cache-semantics` 4.3.0 (`2026-12-22 10:55 IST`) — PARTIAL (in the `stable` working copy, not committed, not deployed):** replaces Dependabot PR 74, which CI refuses because it goes straight into `main`. Details in the Changes Log.
+- **Security policy (`2026-12-22 11:05 IST`) — PARTIAL (`.github/SECURITY.md` in the `stable` working copy, not committed):** says how to report a vulnerability. GitHub shows it only once it is in `main`. Details in the Changes Log.
+
+- **`http-cache-semantics` 4.3.0 (`2026-12-22 10:55 IST`) — PARTIAL (commit `9c7c6e8c` in `stable`, pushed, not deployed):** replaces Dependabot PR 74, which CI refuses because it goes straight into `main`. Details in the Changes Log.
 
 - **Sales inquiry form opens without a sales area (`2026-12-21 17:22 IST`) — PARTIAL (PR 69 and PR 70 merged, in `main`, not deployed):** owner decision. Details in the Changes Log.
 
@@ -410,7 +412,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **`http-cache-semantics` 4.3.0 (`2026-12-22`):** commit in `stable`, then PR into `development` and `main`. PR 74 can be closed once `main` has it.
+- **Security policy (`2026-12-22`):** commit in `stable`, then PR into `development` and `main`; then open the Security page and check that GitHub shows it. Owner may add a reply time. `README.md` lists all of `config/` as frozen BTP configuration, but the production image uses it (`Dockerfile:69`, `role-map.json`, `role-scope.json`): correct that line.
+- **`http-cache-semantics` 4.3.0 (`2026-12-22`):** PR from `stable` into `development` and `main`. PR 74 can be closed once `main` has it.
 - **Sales area prefill:** done for sales orders and sales inquiries (owner decisions 2026-12-21).
 - **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it.
 - **Customer returns:** `customerSalesArea.js` still reads table `KNVV`, which most sales users may not read; same change there?
@@ -541,7 +544,17 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
-### 2026-12-22 10:55 IST — `http-cache-semantics` 4.3.0 — PARTIAL (in the `stable` working copy, not committed, not deployed)
+### 2026-12-22 11:05 IST — Security policy — PARTIAL (in the `stable` working copy, not committed)
+
+- **REQUEST (owner):** define how users report security vulnerabilities for this repository.
+- **CHANGE:** new `.github/SECURITY.md`: employees tell the application administrator, everyone else uses GitHub's private report form. Also supported version, scope, testing rules and what happens next. It is in `.github/` because the root is reserved.
+- **CHECKED ON GITHUB (read only):** repository public; private vulnerability reporting, secret scanning and push protection are on; no open secret alerts; 3 open code scanning alerts (rate limit on two diagnostics routes, one test file).
+- **REVIEW:** two independent EGM reviewers. Fixed: `config/` was wrongly called frozen; the fix was promised in the private report, which does not match the branch flow; employees had no clear route; secrets in old commits; problems found in other versions. Not added: a reply time, which the owner must choose.
+- **ASSUMPTION:** the application administrator is the right contact for employees.
+- **TEST DECISION:** TEST NOT POSSIBLE: a text file; GitHub shows it only from `main`.
+- **ROLLBACK:** delete the file.
+
+### 2026-12-22 10:55 IST — `http-cache-semantics` 4.3.0 — PARTIAL (commit `9c7c6e8c` in `stable`, pushed, not deployed)
 
 - **REQUEST (owner):** apply the update of Dependabot PR 74 in `stable`. That PR goes straight into `main`, so the branch-flow step in CI refuses it; its other checks passed.
 - **CHANGE:** root `package-lock.json`, `http-cache-semantics` 4.2.0 to 4.3.0 (GHSA-f27v-pv5m-c5g6, high). Same three lines as PR 74. Used only by the build tool `@ui5/cli`; the UI5 app's lockfile already had 4.3.0.
