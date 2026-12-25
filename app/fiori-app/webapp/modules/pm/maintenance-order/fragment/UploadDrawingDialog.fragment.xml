@@ -32,7 +32,7 @@
                     <Input value="{pmOrderDetail>/drawingForm/documentNumber}" placeholder="{i18n>maintOrderUiLeaveBlankToAutoGenerateIn}" maxLength="40" />
 
                     <Label text="{i18n>maintOrderUiRevision}" required="true" />
-                    <Input value="{pmOrderDetail>/drawingForm/revision}" placeholder="e.g. A or 01" maxLength="10" />
+                    <Input value="{pmOrderDetail>/drawingForm/revision}" placeholder="{i18n>maintOrderUiEGAOr01}" maxLength="10" />
 
                     <Label text="{i18n>maintOrderUiSupplier}" required="true" />
                     <Input value="{pmOrderDetail>/drawingForm/supplier}" placeholder="{i18n>maintOrderUiSupplierNameOrCode}" maxLength="80" />

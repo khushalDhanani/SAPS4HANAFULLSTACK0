@@ -145,7 +145,7 @@
                                                 suggest=".onSuggestPlant"
                                                 suggestionItemSelected=".onSelectPlanningPlant"
                                                 suggestionItems="{pmCreateOrderView>/plantSuggestions}"
-                                                placeholder="e.g. 1120">
+                                                placeholder="{i18n>maintOrderUiEG1120}">
                                                 <suggestionItems>
                                                     <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
                                                 </suggestionItems>

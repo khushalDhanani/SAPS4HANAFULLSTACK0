@@ -191,7 +191,7 @@
                                     text="{path: 'pmMaintOrdersView>maintPriority', formatter: '.formatPriorityText'}"
                                     state="{path: 'pmMaintOrdersView>maintPriority', formatter: '.formatPriorityState'}" />
                                 <ObjectStatus
-                                    text="{= ${pmMaintOrdersView>statusLabel} || ${pmMaintOrdersView>systemStatusText} || 'No Status' }"
+                                    text="{= ${pmMaintOrdersView>statusLabel} || ${pmMaintOrdersView>systemStatusText} || ${i18n>maintOrderUiNoStatus} }"
                                     state="{= ${pmMaintOrdersView>statusState} || ${path: 'pmMaintOrdersView>systemStatusText', formatter: '.formatOrderStatusState'} }"
                                     tooltip="{pmMaintOrdersView>statusTooltip}" />
                                 <Text text="{path: 'pmMaintOrdersView>maintOrdBasicStartDate', formatter: '.formatDisplayDate'}" />

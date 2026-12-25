@@ -20,7 +20,7 @@
                                     <Input
                                         id="pmInstalledEquipPlant"
                                         value="{pmInstalledEquipView>/draftFilters/plant}"
-                                        placeholder="e.g. 1110"
+                                        placeholder="{i18n>maintNotifUiEG1110}"
                                         maxLength="4"
                                         showValueHelp="true"
                                         valueHelpRequest=".onValueHelpPlant"

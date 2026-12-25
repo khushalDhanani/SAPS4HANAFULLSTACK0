@@ -3,7 +3,7 @@
     xmlns:core="sap.ui.core">
     <Dialog
         id="pmDrawingPreviewDialog"
-        title="{= 'Preview: ' + (${pmOrderDetail>/preview/fileName} || 'Document') }"
+        title="{= ${i18n>maintOrderUiPreview} + ': ' + (${pmOrderDetail>/preview/fileName} || ${i18n>maintOrderUiDocument}) }"
         contentWidth="56rem"
         contentHeight="42rem"
         resizable="true"

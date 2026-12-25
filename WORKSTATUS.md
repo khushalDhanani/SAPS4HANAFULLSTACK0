@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Names for screen readers: fields, tables, preview image, first focus in four dialogs (`2026-12-25 16:00 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with a real screen reader):** batch 7 of the full skill scan (findings U2, U3, U5, U6). Details in the Changes Log.
+- **Maintenance clean-up: user search by name, priorities from SAP, no assumed controlling area, translatable texts (`2026-12-25 16:11 IST`) — PARTIAL (local, uncommitted, not deployed, screens not tried with SAP):** batch 8 of the full skill scan (findings P3 to P6, U9). Details in the Changes Log.
+- **Names for screen readers: fields, tables, preview image, first focus in four dialogs (`2026-12-25 16:00 IST`) — PARTIAL (committed locally as `5f8d19f4`, not pushed, not deployed, not tried with a real screen reader):** batch 7 of the full skill scan (findings U2, U3, U5, U6). Details in the Changes Log.
 - **Limit on AI requests per user (`2026-12-25 15:50 IST`) — PARTIAL (committed locally as `95eda619`, not pushed, not deployed, not tried with a real AI provider):** batch 6 of the full skill scan (finding A1). Details in the Changes Log.
 - **Duplicate protection for handling unit, packing instruction and drawing upload; a failed upload continues; drawing lists filtered by the database (`2026-12-25 15:46 IST`) — PARTIAL (committed locally as `8c96e149`, not pushed, not deployed, not tried with SAP):** batch 5 of the full skill scan (S2, P1, P2). It widens one database column. Details in the Changes Log.
 - **Duplicate protection for customer return, billing document, delivery without reference and sales inquiry (`2026-12-25 15:39 IST`) — PARTIAL (committed locally as `c12e8383`, not pushed, not deployed, not tried with SAP):** batch 4 of the full skill scan (finding S2, first four flows). Details in the Changes Log.
@@ -100,7 +101,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **U2/U3/U5/U6, batch 7 (`2026-12-25 16:00 IST`):** commit on the owner's approval, then one check with a real screen reader.
+- **P3 to P6 and U9, batch 8 (`2026-12-25 16:11 IST`):** commit on the owner's approval. Then open Create Maintenance Order as a normal maintenance user: if the priority list is empty, that user lacks SAP read access to table `T356_T`.
+- **Fixed SAP lists on the maintenance order detail page (Low, `2026-12-25 16:11 IST`):** control keys, units and item categories are written in `MaintenanceOrderDetail.controller.js:41-57`, not read from SAP. Not in the scan and not changed.
+- **U2/U3/U5/U6, batch 7 (`2026-12-25 16:00 IST`):** one check with a real screen reader.
 - **A1, batch 6 (`2026-12-25 15:50 IST`):** the owner confirms or changes the default of 60 requests per user and hour before AI is switched on in production.
 - **S2/P1/P2, batch 5 (`2026-12-25 15:46 IST`):** before the deployment take a database backup, because `TransactionAttempt.documentNumber` gets longer. Then one live create per flow, each with its own written "go".
 - **S2, batch 4 (`2026-12-25 15:39 IST`):** one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in.
@@ -265,6 +268,23 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 16:11 IST — Maintenance: user search by name, priorities from SAP, no assumed controlling area, translatable texts — PARTIAL (local, uncommitted)
+
+- **WHY:** scan findings P3, P4, P5, P6 and U9.
+- **P3, "Reported by" search:** `BAPI_USER_GETLIST` is called with `WITH_USERNAME = 'X'` and without `MAX_ROWS`. **Correction to the scan:** the limit of 500 cut nothing, because SAP has 283 users. The real fault was that SAP returned no names, so a search by name found nobody.
+- **P4, order priorities:** read from `T356_T` for priority type `PM` instead of a fixed list, cached for 10 minutes. If SAP refuses the read, the list is empty and a warning is logged; the other lists stay.
+- **P5, cost center search:** the controlling area is required (400 without it). The browser no longer assumes `1000`; it tells the user when the order has no controlling area.
+- **P6:** `PM_DMS_GOS_ATTACH_ENABLED` is described in `.env.example` with its default `false`.
+- **U9:** the texts of the maintenance screens come from both `i18n` files (107 new keys), including value help titles, messages and placeholders. The wording is the same, except "Rev" in the drawing table, which is now "Rev.".
+- **SAP EVIDENCE (READ-ONLY, DS4 client 220, 2026-12-25):** in 20,000 orders read from `AFIH` every order has priority type `PM`, also where its order type names none. The new code returned the four priorities and all 283 users; a search by a name that is in no user ID found its user.
+- **INTEGRATION POINTS:** (1) interfaces: `RFC_READ_TABLE` on `T356_T`, `BAPI_USER_GETLIST`; (2) direction: read only; (3) identity: the signed-in user, no new read as the connection user; (4) errors: priorities empty with a warning, user search as before; (5) registry: `T356_T` added to `MaintenanceOrderService` in `sapServiceRegistry.js`.
+- **TEST DECISION:** TEST ADDED — `test/unit/frontend/maintenanceTexts.test.js`, and cases in `maintenanceOrderActions.test.js` and `maintenanceOrderSearchIdentity.test.js`. TEST UPDATED — `adapterAndService.test.js`, `maintenanceOrderDetailController.test.js`. The new checks failed before the change.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 464/464 suites, 5,779 passed, 13 skipped, lines 98.6%. ESLint, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0. `runAllE2E.js --sap-free` exit 0. In a browser with simulated SAP answers: the detail page with and without a controlling area, and the value helps for cost center, priority and plant; no page errors.
+- **TOOL:** the `ui5-mcp` API reference was not reachable earlier today, so `ui5lint` and the running app were used.
+- **NOT VERIFIED:** the screens with real SAP data; the reads as a normal maintenance user (the SAP check ran as the connection user).
+- **ROLLBACK:** revert this change; no database or SAP change.
+- **NEXT:** commit on the owner's approval.
 
 ### 2026-12-25 16:00 IST — Fields, tables and the preview image have names for screen readers — PARTIAL (local, uncommitted)
 

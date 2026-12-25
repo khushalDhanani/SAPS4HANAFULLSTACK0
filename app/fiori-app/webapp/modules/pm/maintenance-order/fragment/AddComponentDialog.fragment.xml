@@ -58,7 +58,7 @@
                         class="sapUiTinyText textMuted" />
 
                     <Label text="{i18n>maintOrderUiQuantity}" required="true" />
-                    <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="e.g. 1" />
+                    <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="{i18n>maintOrderUiEG1}" />
 
                     <Label text="{i18n>maintOrderUiUnit}" required="true" />
                     <Input

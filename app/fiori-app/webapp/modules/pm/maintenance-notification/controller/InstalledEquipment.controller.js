@@ -150,7 +150,7 @@ sap.ui.define([
                 })
                 .catch(function (oErr) {
                     if (nReqId !== that._requestSeq) { return; }
-                    var sMsg = (oErr && oErr.message) ? oErr.message : "Failed to load installed equipment.";
+                    var sMsg = (oErr && oErr.message) ? oErr.message : that.getText("maintNotifUiFailedToLoadInstalledEquipment", null, "Failed to load installed equipment.");
                     if (!bAppend) {
                         oModel.setProperty("/items", []);
                         oModel.setProperty("/totalCount", null);
@@ -253,7 +253,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + PmListState.encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                PmValueHelp.openTableSelectDialog(this.getView(), "Filter by Plant", aList, function (oObj) {
+                PmValueHelp.openTableSelectDialog(this.getView(), this.getText("maintNotifUiFilterByPlant", null, "Filter by Plant"), aList, function (oObj) {
                     if (oObj && oObj.code) {
                         this.getView().getModel("pmInstalledEquipView").setProperty("/draftFilters/plant", oObj.code);
                     }

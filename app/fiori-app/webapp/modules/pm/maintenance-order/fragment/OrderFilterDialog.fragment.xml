@@ -20,7 +20,7 @@
                                     <Input
                                         id="pmMaintOrdersFilterPlant"
                                         value="{pmMaintOrdersView>/draftFilters/plant}"
-                                        placeholder="e.g. 1120"
+                                        placeholder="{i18n>maintOrderUiEG1120}"
                                         maxLength="4"
                                         showValueHelp="true"
                                         valueHelpRequest=".onValueHelpFilterPlant"

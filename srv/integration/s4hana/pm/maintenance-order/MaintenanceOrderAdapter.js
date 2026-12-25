@@ -268,6 +268,7 @@ class MaintenanceOrderAdapter {
         this.rfc = options.rfc || null; // created on first create(); tests inject a mock
         this.plantCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.orderTypeCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
+        this.priorityCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.flCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 1000 });
         this.statusScanCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 20 });
         this.statusCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5 });
@@ -636,8 +637,29 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Priorities of priority type PM, as the signed-in user. Every order in SAP has that type, also where its order
+     * type names none (AFIH-ARTPR, 20,000 orders read READ-ONLY on 2026-12-25). Empty when SAP refuses the read.
+     */
+    async _getPriorities() {
+        const cached = this.priorityCache.get('PM');
+        if (cached) return cached;
+        try {
+            const rows = await (this.rfc || new RfcClient()).readTable('T356_T', ['PRIOK', 'PRIOKX'], ["SPRAS = 'E' AND ARTPR = 'PM'"]);
+            const priorities = rows
+                .filter((r) => r.PRIOK)
+                .map((r) => ({ code: r.PRIOK, name: r.PRIOKX.startsWith(`${r.PRIOK}-`) ? r.PRIOKX.slice(r.PRIOK.length + 1) : r.PRIOKX }))
+                .sort((a, b) => a.code.localeCompare(b.code));
+            if (priorities.length > 0) this.priorityCache.set('PM', priorities);
+            return priorities;
+        } catch (err) {
+            LOG.warn(`_getPriorities skipped: ${err?.message || err}`);
+            return [];
+        }
+    }
+
+    /**
      * Returns order types (filtered by T399X scheduling parameters when plant is provided)
-     * and standard priorities for Create Maintenance Order value helps.
+     * and SAP's priorities for Create Maintenance Order value helps.
      */
     async getValueHelps(plant = '') {
         const orderTypeMap = await this._getOrderTypeMap();
@@ -668,12 +690,7 @@ class MaintenanceOrderAdapter {
             }
         }
 
-        const priorities = [
-            { code: '1', name: 'Very High' },
-            { code: '2', name: 'High' },
-            { code: '3', name: 'Medium' },
-            { code: '4', name: 'Low' }
-        ];
+        const priorities = await this._getPriorities();
         const statusMaps = await this._getStatusMaps();
         const sysMap = statusMaps?.sysMap || new Map();
         const statusOptions = ['CRTD', 'REL', 'TECO', 'CLSD', 'LKD', 'DLFL'].map((code) => ({
@@ -875,9 +892,12 @@ class MaintenanceOrderAdapter {
     /**
      * Searches SAP Cost Centers (READ-ONLY) via RFC_READ_TABLE on CSKT (SPRAS = 'E').
      */
-    async searchCostCenters(query = '', controllingArea = '1000') {
+    async searchCostCenters(query = '', controllingArea = '') {
         const q = String(query || '').trim().toUpperCase();
-        const kokrs = String(controllingArea || '1000').trim().toUpperCase();
+        const kokrs = String(controllingArea || '').trim().toUpperCase();
+        if (!kokrs) {
+            throw Object.assign(new Error('Controlling area is required.'), { status: 400, $sanitize: false });
+        }
         if (!/^[A-Za-z0-9_-]{1,4}$/.test(kokrs)) {
             throw Object.assign(new Error('Invalid controlling area format.'), { status: 400, $sanitize: false });
         }

@@ -12,7 +12,7 @@
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
                 <f:content>
                     <Label text="{i18n>maintOrderUiOperation}" required="true" />
-                    <Input id="pmAddOpNumber" value="{pmOrderDetail>/opForm/operation}" placeholder="e.g. 0030" maxLength="4" />
+                    <Input id="pmAddOpNumber" value="{pmOrderDetail>/opForm/operation}" placeholder="{i18n>maintOrderUiEG0030}" maxLength="4" />
 
                     <Label text="{i18n>maintOrderUiControlKey}" required="true" />
                     <Input

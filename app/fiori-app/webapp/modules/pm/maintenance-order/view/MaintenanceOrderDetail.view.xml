@@ -30,7 +30,7 @@
                     <HBox alignItems="Center" wrap="Wrap">
                         <Title
                             id="pmOrderDetailTitle"
-                            text="{= ${pmOrderDetail>/order/maintenanceOrder} ? ('Maintenance Order ' + ${pmOrderDetail>/order/maintenanceOrder}) : 'Maintenance Order' }"
+                            text="{i18n>maintOrderUiMaintenanceOrder} {pmOrderDetail>/order/maintenanceOrder}"
                             class="sapUiTinyMarginEnd" />
                         <ObjectStatus
                             id="pmOrderDetailStatus"
@@ -143,16 +143,16 @@
                                     <f:formContainers>
                                         <f:FormContainer title="{i18n>maintOrderUiOrderHeader}">
                                             <f:formElements>
-                                                <f:FormElement label="Order Number">
+                                                <f:FormElement label="{i18n>maintOrderUiOrderNumber}">
                                                     <f:fields><Text text="{pmOrderDetail>/order/maintenanceOrder}" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Description">
+                                                <f:FormElement label="{i18n>maintOrderUiDescription}">
                                                     <f:fields><Text text="{pmOrderDetail>/order/maintenanceOrderDesc}" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Notification (IW21)">
+                                                <f:FormElement label="{i18n>maintOrderUiNotifRef}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/maintenanceNotification} || '—' }" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Maintenance Plan">
+                                                <f:FormElement label="{i18n>maintOrderUiMaintenancePlan}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/maintenancePlan} || '—' }" /></f:fields>
                                                 </f:FormElement>
                                             </f:formElements>
@@ -160,16 +160,16 @@
 
                                         <f:FormContainer title="{i18n>maintOrderUiTechnicalObjectDates}">
                                             <f:formElements>
-                                                <f:FormElement label="Equipment">
+                                                <f:FormElement label="{i18n>maintOrderUiEquipment}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/equipment} ? (${pmOrderDetail>/order/equipmentName} ? ${pmOrderDetail>/order/equipment} + ' — ' + ${pmOrderDetail>/order/equipmentName} : ${pmOrderDetail>/order/equipment}) : '—' }" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Functional Location">
+                                                <f:FormElement label="{i18n>maintOrderUiFuncLoc}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/functionalLocationLabel} || ${pmOrderDetail>/order/functionalLocation} || '—' }" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Basic Start Date">
+                                                <f:FormElement label="{i18n>maintOrderUiBasicStartDate}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicStartDate} || '—' }" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Basic End Date">
+                                                <f:FormElement label="{i18n>maintOrderUiBasicEndDate}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicEndDate} || '—' }" /></f:fields>
                                                 </f:FormElement>
                                             </f:formElements>
@@ -177,16 +177,16 @@
 
                                         <f:FormContainer title="{i18n>maintOrderUiOrganizationControlling}">
                                             <f:formElements>
-                                                <f:FormElement label="Maintenance Plant">
+                                                <f:FormElement label="{i18n>maintOrderUiMaintPlant}">
                                                     <f:fields><Text text="{pmOrderDetail>/order/maintenancePlant}" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Cost Center">
+                                                <f:FormElement label="{i18n>maintOrderUiCostCenter}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/costCenter} || '—' }" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="Controlling Area">
+                                                <f:FormElement label="{i18n>maintOrderUiControllingArea}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/controllingArea} || '—' }" /></f:fields>
                                                 </f:FormElement>
-                                                <f:FormElement label="User Status">
+                                                <f:FormElement label="{i18n>maintOrderUiUserStatus}">
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/userStatusText} || '—' }" /></f:fields>
                                                 </f:FormElement>
                                             </f:formElements>
@@ -199,7 +199,7 @@
                 </uxap:subSections>
             </uxap:ObjectPageSection>
 
-            <uxap:ObjectPageSection id="pmOrderOperationsSection" title="Operations ({= (${pmOrderDetail>/order/operations} || []).length })" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderOperationsSection" title="{i18n>maintOrderUiOperations} ({= (${pmOrderDetail>/order/operations} || []).length })" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderOperationsSubSection">
                         <uxap:blocks>
@@ -253,7 +253,7 @@
                 </uxap:subSections>
             </uxap:ObjectPageSection>
 
-            <uxap:ObjectPageSection id="pmOrderComponentsSection" title="Components ({= (${pmOrderDetail>/order/components} || []).length })" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderComponentsSection" title="{i18n>maintOrderUiComponents} ({= (${pmOrderDetail>/order/components} || []).length })" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderComponentsSubSection">
                         <uxap:blocks>
@@ -356,7 +356,7 @@
                                 <items>
                                     <ColumnListItem>
                                         <cells>
-                                            <ObjectIdentifier title="{pmOrderDetail>documentNumber} (Rev {pmOrderDetail>revision})" text="{pmOrderDetail>description}" />
+                                            <ObjectIdentifier title="{pmOrderDetail>documentNumber} ({i18n>maintOrderUiRev} {pmOrderDetail>revision})" text="{pmOrderDetail>description}" />
                                             <ObjectIdentifier title="{pmOrderDetail>tagNumber}" text="{pmOrderDetail>equipment}" />
                                             <Text text="{pmOrderDetail>supplier}" />
                                             <ObjectIdentifier title="{pmOrderDetail>fileName}" text="{pmOrderDetail>uploadedBy}" />
@@ -390,7 +390,7 @@
                 </uxap:subSections>
             </uxap:ObjectPageSection>
 
-            <uxap:ObjectPageSection id="pmOrderPartnersSection" title="Partners ({= (${pmOrderDetail>/order/partners} || []).length })" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderPartnersSection" title="{i18n>maintOrderUiPartners} ({= (${pmOrderDetail>/order/partners} || []).length })" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderPartnersSubSection">
                         <uxap:blocks>

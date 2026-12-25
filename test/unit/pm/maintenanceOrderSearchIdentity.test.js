@@ -38,6 +38,13 @@ describe('MaintenanceOrderAdapter searches use the user\'s SAP identity', () => 
         expect(rfc.readTable.mock.calls[0][2]).toEqual(["SPRAS = 'E' AND KOKRS = '1000'", "AND ( KOSTL LIKE '%FIN%'", "OR MCTXT LIKE '%FIN%' )"]);
     });
 
+    it.each([[undefined], [''], ['  ']])('asks for the controlling area instead of assuming one (%p)', async (area) => {
+        const rfc = rfcReturning([]);
+        const adapter = new MaintenanceOrderAdapter({ client: {}, rfc });
+        await expect(adapter.searchCostCenters('x', area)).rejects.toMatchObject({ status: 400, message: 'Controlling area is required.' });
+        expect(rfc.readTable).not.toHaveBeenCalled();
+    });
+
     it('leaves out a field the pattern does not fit, and skips SAP when no field fits', async () => {
         const rfc = rfcReturning([]);
         const adapter = new MaintenanceOrderAdapter({ client: {}, rfc });

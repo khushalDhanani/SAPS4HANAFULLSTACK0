@@ -123,10 +123,10 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 
 | ID | Skill | Where | Problem and impact | Fix | Effort | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| P3 | sap-s4hana-integration | `srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter.js:496` | "Reported by" reads at most 500 SAP users and searches only those. Later users cannot be found, and nothing says so | Search in SAP, or show that the list is cut | S | CONFIRMED in code; number of SAP users NOT VERIFIED |
-| P4 | sap-s4hana-integration | `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js:671-676` | Order priorities are fixed in code, while notifications read them from SAP. They can differ from SAP settings | Reuse the notification reader | S | CONFIRMED |
-| P5 | sap-s4hana-integration | `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js:878-880` | Cost center search falls back to controlling area `1000` | Require the area | S | CONFIRMED |
-| P6 | sap-cap | `srv/pm/maintenance-order/service.js:225` | `PM_DMS_GOS_ATTACH_ENABLED` is not in any example environment file, so operators cannot know it exists | Document it | S | CONFIRMED |
+| P3 | sap-s4hana-integration | `srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter.js:496` | "Reported by" reads at most 500 SAP users and searches only those. Later users cannot be found, and nothing says so | Search in SAP, or show that the list is cut | S | **Corrected and fixed locally 2026-12-25 16:11 IST:** SAP has 283 users, so nothing was cut. The real fault: SAP returned no names, so a search by name found nobody |
+| P4 | sap-s4hana-integration | `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js:671-676` | Order priorities are fixed in code, while notifications read them from SAP. They can differ from SAP settings | Reuse the notification reader | S | CONFIRMED; fixed locally |
+| P5 | sap-s4hana-integration | `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js:878-880` | Cost center search falls back to controlling area `1000` | Require the area | S | CONFIRMED; fixed locally |
+| P6 | sap-cap | `srv/pm/maintenance-order/service.js:225` | `PM_DMS_GOS_ATTACH_ENABLED` is not in any example environment file, so operators cannot know it exists | Document it | S | CONFIRMED; fixed locally |
 
 ### User interface
 
@@ -157,7 +157,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 | U6 | accessibility | `app/fiori-app/webapp/modules/pm/maintenance-order/fragment/DrawingPreviewDialog.fragment.xml:16` | Preview image has no alternative text | Add `alt` with the file name | S | CONFIRMED; fixed locally |
 | U7 | ui5-best-practices | 28 `SimpleForm` uses in 21 files, for example `app/fiori-app/webapp/view/Login.view.xml:46` | The skill asks for `Form` with `ColumnLayout`. No user impact seen | Change only when a form is edited anyway | L | CONFIRMED |
 | U8 | sap-fiori-guidelines | 12 views with more than one emphasized button, for example `app/fiori-app/webapp/modules/le/outbound-delivery/view/OrdersDueForDelivery.view.xml` | The main action may be unclear. Some buttons may never be visible together | Check on screen first | S | NOT VERIFIED |
-| U9 | sap-ui5 | `app/fiori-app/webapp/modules/pm/maintenance-order/view/MaintenanceOrderDetail.view.xml:146-189` and 22 messages in controllers | Fixed English texts, not translatable | Move to both i18n files | S | CONFIRMED, KNOWN |
+| U9 | sap-ui5 | `app/fiori-app/webapp/modules/pm/maintenance-order/view/MaintenanceOrderDetail.view.xml:146-189` and 22 messages in controllers | Fixed English texts, not translatable | Move to both i18n files | S | CONFIRMED, KNOWN; fixed locally |
 
 ### AI assistant
 
@@ -250,7 +250,7 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists (done locally) | S2, P1, P2 | M | go, for the live proof |
 | 6 | AI request limit (done locally) | A1 | S | Before AI is switched on |
 | 7 | Names for the 32 fields, then tables, image and dialogs (done locally) | U2, U3, U5, U6 | M | Screen reader check |
-| 8 | Maintenance clean-up: texts, priorities, user search, variable | P3 to P6, U9 | S | – |
+| 8 | Maintenance clean-up: texts, priorities, user search, variable (done locally) | P3 to P6, U9 | S | – |
 | 9 | Matrix, branch tests, skill files | T1 to T3 | M | – |
 | 10 | Permanent route for customer returns | S3 | M | Decision and go |
 
