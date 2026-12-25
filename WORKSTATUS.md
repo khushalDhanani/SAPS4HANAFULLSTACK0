@@ -246,6 +246,28 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 13:55 IST — Added `initialFocus` to all 9 `<Dialog>` definitions across 7 UI5 fragments — PASS (local, uncommitted)
+
+- **CHANGED:** added `initialFocus` attributes to `userBulkConfirmDialog` (`userBulkReason`), `userBulkProgressDialog` (`btnBulkCancel`), `userBulkResultDialog` (`btnBulkDownload`), `huCreateDialog` (`huCreatePkgMat`), `huPackDialog` (`huPackMaterial`), `huQrDialog` (`huQrDownloadSvg`), `huSizeDialog` (`huSizeConfirm`), `huQrLayoutDialog` (`huQrLayoutConfirm`), and `piCreateDialog` (`piCreateName`) per `ui5-best-practices-accessibility`.
+- **VERIFIED FALSE POSITIVE:** `MibLabel.view.xml:88` (`mibDownloadSelected`) and `QuarantineLabels.view.xml:81` (`qlDownloadSelected`) already have `text=` bindings on the next line; no change needed.
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `npm --prefix app/fiori-app run lint` (`ui5lint`), `npm run scan:secrets`, `git diff --check`.
+- **EXECUTED:** see command output below.
+- **NEXT:** approve committing and pushing these 8 files to `origin/stable`.
+
+### 2026-12-25 13:47 IST — Added 4 SAFE official SAP skills + `bank-integration` playbook — PASS (local, uncommitted)
+
+- **CHANGED:** added canonical skills under `skills/` with discovery symlinks in `.agents/skills/`, `.claude/skills/`, and `.opencode/skills/`:
+  - `ui5-best-practices` (`UI5/plugins-coding-agents`, SAFE)
+  - `ui5-best-practices-accessibility` (`UI5/plugins-coding-agents`, SAFE; `tests/` fixtures excluded)
+  - `ui5-best-practices-integration-cards` (`UI5/plugins-coding-agents`, SAFE)
+  - `clean-core-general` (`SAP/ai-skills-library`, SAFE)
+  - `bank-integration` (project-authored playbook aligned with `AGENTS.md` and `docs/architecture/STANDARD.md`)
+  Updated `skills/README.md` catalog.
+- **AUDIT NOTE:** checked local `skills/sap-fiori-guidelines/SKILL.md` (flagged `DO_NOT_INSTALL` upstream on `skills.cloud.sap`): pure markdown design guidelines, no scripts or unsafe commands; left unchanged.
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `skillLinks.test.js`, `codexInstructionBudget.test.js`, `docsIndex.test.js`, `scan:secrets`, `git diff --check`.
+- **EXECUTED:** see verification output below.
+- **NEXT:** approve committing and pushing these skill additions to `origin/stable`.
+
 ### 2026-12-25 13:32 IST — Added process-wide concurrency limiter to `S4HttpClient` — PASS (local, uncommitted)
 
 - **ROOT CAUSE:** 16 `new S4HttpClient(` sites had no process-wide cap on outbound HTTP calls to S/4HANA Gateway (unlike `RfcClient`, which shares a `WeakMap` per-`env` limiter).

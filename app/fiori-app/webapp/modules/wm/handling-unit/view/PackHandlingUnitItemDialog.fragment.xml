@@ -2,7 +2,7 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
     xmlns:form="sap.ui.layout.form">
-    <Dialog id="huPackDialog" title="{i18n>huPackTitle}" contentWidth="32rem" busy="{huPack>/busy}">
+    <Dialog id="huPackDialog" title="{i18n>huPackTitle}" contentWidth="32rem" busy="{huPack>/busy}" initialFocus="huPackMaterial">
         <content>
             <VBox class="sapUiSmallMargin">
                 <MessageStrip id="huPackError" visible="{= !!${huPack>/error} }" text="{huPack>/error}" type="Error" showIcon="true" class="sapUiSmallMarginBottom" />

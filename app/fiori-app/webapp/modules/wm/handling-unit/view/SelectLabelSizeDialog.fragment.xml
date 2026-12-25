@@ -1,7 +1,7 @@
 <core:FragmentDefinition
     xmlns="sap.m"
     xmlns:core="sap.ui.core">
-    <Dialog id="huSizeDialog" title="{i18n>huSelectSizeTitle}" contentWidth="30rem">
+    <Dialog id="huSizeDialog" title="{i18n>huSelectSizeTitle}" contentWidth="30rem" initialFocus="huSizeConfirm">
         <content>
             <MessageStrip id="huSizeLimitWarning" visible="{huSize>/showLimitWarning}" text="{huSize>/warningText}"
                 type="Warning" showIcon="true" class="sapUiSmallMargin" />
