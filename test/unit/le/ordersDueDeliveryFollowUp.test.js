@@ -118,4 +118,36 @@ describe('OrdersDueForDelivery Controller - Follow-Up, Billing & ETag Concurrenc
             expect(controller.onLoadDeliveryStatus).toHaveBeenCalled();
         });
     });
+
+    test('billing without a confirmed answer: nothing more is sent until the status is loaded again, then with a new key', async () => {
+        controller.onInit();
+        await flush();
+        const fu = mockView.getModel('deliveryFollowUp');
+        const send = MockOutboundDeliveryService.createBillingDocument;
+        MockOutboundDeliveryService.getDeliveryStatus.mockResolvedValue({ DeliveryDocument: '80000085' });
+        MockMessageBox.confirm.mockImplementation((_msg, opts) => opts.onClose(MockMessageBox.Action.OK));
+        controller.byId = jest.fn((id) => (id === 'ordersDueTable' ? mockTable : null));
+        fu.setProperty('/delivery', '80000085');
+        // 409 is also the status of a repeated open request: it must not be shown as changed data.
+        send.mockRejectedValue(Object.assign(new Error('The earlier send of this request is NOT confirmed'), { status: 409 }));
+
+        await controller.onLoadDeliveryStatus();
+        controller.onCreateBillingDocument();
+        await flush();
+        controller.onCreateBillingDocument();
+        await flush();
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(MockMessageBox.error).toHaveBeenCalledTimes(1);
+        expect(MockMessageBox.error.mock.calls[0][0]).toContain('NOT confirmed');
+        expect(MockMessageBox.error.mock.calls[0][0]).not.toContain('reload the latest delivery data');
+
+        await controller.onLoadDeliveryStatus();
+        controller.onCreateBillingDocument();
+        await flush();
+        const keys = send.mock.calls.map(([params]) => params.idempotencyKey);
+        expect(keys).toEqual([expect.stringMatching(/^sd-bil-/), expect.stringMatching(/^sd-bil-/)]);
+        expect(keys[1]).not.toBe(keys[0]);
+        send.mockReset();
+        MockMessageBox.confirm.mockReset();
+    });
 });

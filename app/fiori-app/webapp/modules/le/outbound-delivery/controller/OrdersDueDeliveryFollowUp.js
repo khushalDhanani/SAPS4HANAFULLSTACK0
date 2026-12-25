@@ -20,6 +20,9 @@
                     oFU.setProperty("/delivery", String(oInput.getValue() || "").trim());
                 }
                 var sDelivery = (oFU.getProperty("/delivery") || "").trim();
+                // The status is read again from SAP, so a new billing request may start.
+                oFU.setProperty("/idempotencyKey", this.newIdempotencyKey("sd-bil-"));
+                oFU.setProperty("/submitBlocked", false);
                 oFU.setProperty("/status", null);
                 oFU.setProperty("/statusText", "");
                 oFU.setProperty("/canBill", false);
@@ -69,7 +72,7 @@
             onCreateBillingDocument: function () {
                 var that = this;
                 var oFU = this.getView().getModel("deliveryFollowUp");
-                if (oFU && oFU.getProperty("/busy")) return;
+                if (oFU && (oFU.getProperty("/busy") || oFU.getProperty("/submitBlocked"))) return;
                 var sDelivery = (oFU.getProperty("/delivery") || "").trim();
                 var sType = oFU.getProperty("/billingType") || "";
                 if (!sDelivery) {
@@ -83,7 +86,7 @@
                         oFU.setProperty("/busy", true);
                         var sETag = oFU.getProperty("/etag") || "";
                         OutboundDeliveryService.createBillingDocument(
-                            { delivery: sDelivery, billingType: sType, billingDate: oFU.getProperty("/billingDate") },
+                            { delivery: sDelivery, billingType: sType, billingDate: oFU.getProperty("/billingDate"), idempotencyKey: oFU.getProperty("/idempotencyKey") },
                             sETag ? { etag: sETag } : undefined
                         )
                             .then(function (oRes) {
@@ -97,6 +100,11 @@
                                 });
                             })
                             .catch(function (err) {
+                                var sBlocked = that.blockSubmitIfNotConfirmed(oFU, (err && err.message) || "");
+                                if (sBlocked) {
+                                    MessageBox.error(sBlocked);
+                                    return;
+                                }
                                 if (err && (err.status === 409 || err.statusCode === 409 || err.code === "STALE_DATA")) {
                                     var sConflictMsg = (err.message || that._text("msgStaleDataConflict", "This delivery was modified by another user or session in SAP S/4HANA (stale data).")) +
                                         "\n\n" + that._text("msgPromptReloadData", "Please reload the latest delivery data from SAP before retrying.");

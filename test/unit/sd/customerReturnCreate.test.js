@@ -232,7 +232,8 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
           Items: [{ Material: '4000000001', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }]
         })
       ).rejects.toMatchObject({
-        code: 502,
+        status: 502,
+        code: 'NO_DOCUMENT_NUMBER',
         message: expect.stringContaining('Sales Order / Customer Return number not returned')
       });
     });

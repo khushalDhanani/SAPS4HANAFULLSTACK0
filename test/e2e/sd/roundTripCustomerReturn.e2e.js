@@ -3,8 +3,8 @@
 
 /**
  * Tier C SAP round trip: customer return create on #/sd/returns/create (CreateCustomerReturn.controller.js:574)
- * → createCustomerReturn (srv/sd/customer-return/service.cds:122-152), called through
- * ODataModel#bindContext(...).execute() (CustomerReturnService.js:124), i.e. as the single request of a `$batch`.
+ * → createCustomerReturn (srv/sd/customer-return/service.cds:122-152) as a direct POST
+ * with an Idempotency-Key (CustomerReturnService.js).
  * The list (#/sd/returns) does not create: its Create button navigates here (CustomerReturns.controller.js onCreateReturnPress).
  *
  * dry-run (default): reference document picked in the screen's value help (getReferenceDocuments, READ-ONLY);

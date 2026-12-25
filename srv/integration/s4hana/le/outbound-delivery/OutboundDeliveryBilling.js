@@ -128,8 +128,11 @@ class OutboundDeliveryBilling {
       .map(r => ({ MessageType: r.MessageType || '', MessageId: r.MessageId || '', Message: r.Message || '' }));
     const created = results.find(r => r && r.BillingDocument && String(r.BillingDocument).trim() !== '');
     if (!created) {
-      const err = new Error(`S/4HANA returned no billing document for delivery ${dlv}: ${messages.map(m => m.Message).filter(Boolean).join(' | ') || 'no message'}`);
+      // Without an error message from SAP nothing says it refused, so a document may exist.
+      const refused = messages.some(m => ['E', 'A'].includes(m.MessageType));
+      const err = new Error(`S/4HANA returned no billing document for delivery ${dlv}: ${messages.map(m => m.Message).filter(Boolean).join(' | ') || 'no message'}${refused ? '' : '. It is NOT confirmed. Check it in SAP before trying again.'}`);
       err.status = 422;
+      if (!refused) err.code = 'NO_DOCUMENT_NUMBER';
       err.details = messages;
       throw err;
     }

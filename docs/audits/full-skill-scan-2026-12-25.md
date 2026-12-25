@@ -51,7 +51,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Evidence:** with scope `11*` or `1100..1199`, plant 1120 was refused. With scope `1120` it was allowed.
 - **Impact:** an administrator saves a valid-looking limit and the user can no longer work. It fails on the safe side: no extra access. Whether such values are stored today was not checked.
 - **Fix:** use the existing pattern function in `scope.js` too.
-- **Update 2026-12-25 15:28 IST:** fixed locally, waiting for the authorization review. The fix above was not enough: the existing function could widen access when two limits overlap (`11*` with `1100..2000`), and lists and plant fields need real plant codes. Both are covered.
+- **Update 2026-12-25 15:28 IST:** fixed locally; the owner approved the authorization change. The fix above was not enough: the existing function could widen access when two limits overlap (`11*` with `1100..2000`), and lists and plant fields need real plant codes. Both are covered.
 
 ### Sales, returns and deliveries
 
@@ -70,6 +70,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Impact:** a repeated request can create a second document. The forms have a busy state or block a second submit after an unconfirmed answer, which lowers the risk but does not cover a second tab, a reload or a direct API call. SAP may refuse some duplicates itself, for example a second invoice; this was not verified.
 - **Relation to a known item:** the open item "writes accepted without `Idempotency-Key`" covers only the flows that support a key. Setting `IDEMPOTENCY_KEY_MODE=enforce` would not protect these seven.
 - **Fix:** wrap them in `withOptionalIdempotency` and send a key from the form, as sales order does.
+- **Update 2026-12-25 15:39 IST:** fixed locally for customer return, billing document, delivery without reference and sales inquiry. Open: handling unit, packing instruction, drawing upload and maintenance order changes. A second tab or a reload gets a new key and is not covered.
 
 #### S3. Customer returns lose the reason, reference and storage location (KNOWN)
 
@@ -239,8 +240,8 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | --- | --- | --- | --- | --- |
 | 1 | Stop the switch to the technical user, with a test (committed) | S1 | S | Approval to push and deploy |
 | 2 | Tell the user what SAP did not receive ; stop inventing a reference (both done locally) | S3 (warning), S5, S6 | S | Approval to commit |
-| 3 | Fix plant patterns and apostrophes (done locally) | S4, U1 | M | Review of the authorization change |
-| 4 | Duplicate protection: returns, billing, delivery without reference, inquiry | S2 | M | go, for the live proof |
+| 3 | Fix plant patterns and apostrophes (done locally) | S4, U1 | M | – (approved) |
+| 4 | Duplicate protection: returns, billing, delivery without reference, inquiry (done locally) | S2 | M | go, for the live proof |
 | 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists | S2, P1, P2 | M | go, for the live proof |
 | 6 | AI request limit | A1 | S | Before AI is switched on |
 | 7 | Names for the 32 fields, then tables, image and dialogs | U2, U3, U5, U6 | M | Screen reader check |

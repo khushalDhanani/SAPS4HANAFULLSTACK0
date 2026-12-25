@@ -78,6 +78,17 @@ sap.ui.define([
             return sMessage + "\n\n" + this.getText("msgSubmitBlockedNotConfirmed", null, "Create is turned off on this form so this cannot be sent twice. After you have checked SAP, leave this form and start again.");
         },
 
+        /**
+         * One key per open form, sent as Idempotency-Key: a repeat with it never creates a second SAP document.
+         *
+         * @param {string} sPrefix names the flow, for example "sd-ret-"
+         * @returns {string}
+         */
+        newIdempotencyKey: function (sPrefix) {
+            // crypto.randomUUID exists only on https and localhost
+            return sPrefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        },
+
         isSapForbiddenError: function (oError) {
             if (!oError) { return false; }
             var sCode = oError.code || (oError.error && oError.error.code) || "";

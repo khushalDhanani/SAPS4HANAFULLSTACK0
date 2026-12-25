@@ -121,6 +121,12 @@ function _unconfirmedReturn(message, customerReturn) {
   });
 }
 
+/** What the user entered that LORD_ODATA_ORDER_SRV has no field for (gap G-SD4), so it is not lost silently. */
+const _notSentToSap = (payload) => {
+  const rows = [payload, ...(payload.Items || []).filter((it) => it && String(it.Material || '').trim())];
+  return ['ReturnsOrderReason', 'ReferenceSDDocument', 'StorageLocation'].filter((field) => rows.some((row) => String(row[field] || '').trim()));
+};
+
 const _sameNumber = (a, b) =>
   String(a || '').trim().replace(/^0+/, '') === String(b || '').trim().replace(/^0+/, '');
 
@@ -144,5 +150,6 @@ module.exports = {
   _formatReturnHeaderRow,
   _formatReturnItemRow,
   _unconfirmedReturn,
+  _notSentToSap,
   _sameNumber
 };

@@ -1,4 +1,5 @@
 const { throwIfTextMustShow } = require('../../../common/visibleError');
+const { withOptionalIdempotency } = require('../../../common/transactionAttempt');
 const LOG = require('../../../common/logger')('sales-inquiry');
 const salesInquiryAdapter = require('../../../integration/s4hana/sd/sales-inquiry/SalesInquiryAdapter');
 const { validateCreateSalesInquiryPayload } = require('../validation/salesInquiry.validation');
@@ -68,14 +69,20 @@ function registerSalesInquiryHandlers(srv) {
         }
 
         try {
-            const result = await salesInquiryAdapter.createSalesInquiryViaRfc(s4Payload.header, s4Payload.items, { user: authenticatedUser });
-            const inquiryId = result && (result.SalesInquiry || result.SalesDocument || result.SalesOrderID);
-            if (!inquiryId || String(inquiryId).trim() === '') {
-                LOG.error('S/4HANA Sales Inquiry creation succeeded but no Sales Inquiry document number was returned by SAP.');
-                req.error(502, 'S/4HANA Sales Inquiry creation succeeded but no Sales Inquiry document number was returned by SAP.');
-                return;
-            }
-            return String(inquiryId).trim();
+            return await withOptionalIdempotency(req, {
+                flow: 'SD_INQ_CREATE',
+                userId: authenticatedUser,
+                payload: req.data,
+                log: LOG,
+                run: async () => {
+                    const result = await salesInquiryAdapter.createSalesInquiryViaRfc(s4Payload.header, s4Payload.items, { user: authenticatedUser });
+                    const inquiryId = result && (result.SalesInquiry || result.SalesDocument || result.SalesOrderID);
+                    if (!inquiryId || String(inquiryId).trim() === '') {
+                        throw Object.assign(new Error('S/4HANA Sales Inquiry creation succeeded but no Sales Inquiry document number was returned by SAP. It is NOT confirmed. Check it in SAP before trying again.'), { status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false });
+                    }
+                    return String(inquiryId).trim();
+                }
+            });
         } catch (error) {
             LOG.error('Error creating Sales Inquiry:', error.message);
             throwIfTextMustShow(error);

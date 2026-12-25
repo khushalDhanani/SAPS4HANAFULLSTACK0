@@ -204,10 +204,10 @@ sap.ui.define([
                 BillingDocumentDate: mParams.billingDate ? String(mParams.billingDate).trim() : null
             };
             var sETag = (mOptions && (mOptions.etag || mOptions.ifMatch)) || (mParams && (mParams.etag || mParams.ifMatch)) || "";
-            if (sETag) {
-                return ODataClient.post(SERVICE_BASE + "/createBillingDocument", oPayload, { "If-Match": sETag });
-            }
-            return ODataClient.post(SERVICE_BASE + "/createBillingDocument", oPayload);
+            var mHeaders = {};
+            if (sETag) { mHeaders["If-Match"] = sETag; }
+            if (mParams.idempotencyKey) { mHeaders["Idempotency-Key"] = String(mParams.idempotencyKey); }
+            return ODataClient.post(SERVICE_BASE + "/createBillingDocument", oPayload, mHeaders);
         },
 
         /**
@@ -241,7 +241,8 @@ sap.ui.define([
                 Items: aItems
             };
 
-            return ODataClient.post(SERVICE_BASE + "/createDeliveryWithoutRef", oPayload).then(function (result) {
+            var mHeaders = mParams.idempotencyKey ? { "Idempotency-Key": String(mParams.idempotencyKey) } : undefined;
+            return ODataClient.post(SERVICE_BASE + "/createDeliveryWithoutRef", oPayload, mHeaders).then(function (result) {
                 return (result && result.value !== undefined) ? result.value : result;
             });
         },

@@ -150,12 +150,14 @@ sap.ui.define([
          * @param {Object} oPayload
          * @param {Object} oPayload.header
          * @param {Array<Object>} oPayload.items
+         * @param {string} [sIdempotencyKey] one key per form: a repeat with it never creates a second inquiry
          * @returns {Promise<string>} Resolves to created Sales Inquiry ID
          */
-        createSalesInquiry: function (oPayload) {
+        createSalesInquiry: function (oPayload, sIdempotencyKey) {
             var sUrl = SERVICE_BASE + "/createSalesInquiry";
             var oCleanPayload = this._sanitizePayload(oPayload);
-            return ODataClient.post(sUrl, oCleanPayload).then(function (result) {
+            var mHeaders = sIdempotencyKey ? { "Idempotency-Key": String(sIdempotencyKey) } : undefined;
+            return ODataClient.post(sUrl, oCleanPayload, mHeaders).then(function (result) {
                 if (!result) return "";
                 return result.value || result.SalesInquiry || result;
             });

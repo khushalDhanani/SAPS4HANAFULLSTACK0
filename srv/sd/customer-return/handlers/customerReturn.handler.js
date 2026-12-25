@@ -1,4 +1,6 @@
 const LOG = require('../../../common/logger')('customer-return');
+const { withOptionalIdempotency } = require('../../../common/transactionAttempt');
+const { _notSentToSap } = require('../../../integration/s4hana/sd/customer-return/customerReturnUtils');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
@@ -254,11 +256,24 @@ function registerCustomerReturnHandlers(srv) {
 
       // CUSTOMER_RETURN_ROUTE=rfc: BAPI_CUSTOMERRETURN_CREATE, which carries the order reason, reference document and storage location
       // (the default Lean Order route cannot). Opt-in until a live create has proven it; then it becomes the only route.
-      const create = process.env.CUSTOMER_RETURN_ROUTE === 'rfc'
-        ? customerReturnAdapter.createCustomerReturnViaRfc
-        : customerReturnAdapter.createCustomerReturn;
-      const result = await create.call(customerReturnAdapter, payload);
-      return result;
+      const viaRfc = process.env.CUSTOMER_RETURN_ROUTE === 'rfc';
+      const create = viaRfc ? customerReturnAdapter.createCustomerReturnViaRfc : customerReturnAdapter.createCustomerReturn;
+      return await withOptionalIdempotency(req, {
+        flow: 'SD_RET_CREATE',
+        userId: req.user?.id,
+        payload: req.data,
+        log: LOG,
+        run: () => create.call(customerReturnAdapter, payload),
+        extractDocumentNumber: (result) => result?.CustomerReturn,
+        formatReplay: (number) => ({
+          CustomerReturn: number,
+          CustomerReturnType,
+          SoldToParty,
+          NotSentToSap: viaRfc ? [] : _notSentToSap(payload),
+          Success: true,
+          Message: `Customer Return ${number} was already created in SAP S/4HANA by this request.`
+        })
+      });
     } catch (err) {
       LOG.error('Failed to execute createCustomerReturn:', err.message);
       throwIfTextMustShow(err);

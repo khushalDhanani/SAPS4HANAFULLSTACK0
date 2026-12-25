@@ -10,7 +10,6 @@ sap.ui.define([
     "sap/m/Text",
     "sap/ui/core/CustomData",
     "sap/ui/core/BusyIndicator",
-    "sap/ui/core/Messaging",
     "saps4hana/fiori/modules/sd/customer-return/service/CustomerReturnService",
     "saps4hana/fiori/service/AuthService",
     "saps4hana/fiori/modules/sd/customer-return/controller/CreateCustomerReturnReferenceDoc",
@@ -29,7 +28,6 @@ sap.ui.define([
     Text,
     CustomData,
     BusyIndicator,
-    Messaging,
     CustomerReturnService,
     AuthService,
     CreateCustomerReturnReferenceDoc,
@@ -87,7 +85,6 @@ sap.ui.define([
     var mSubmit = typeof fnSubmit === "function" ? fnSubmit({
         MessageBox: MessageBox,
         BusyIndicator: BusyIndicator,
-        Messaging: Messaging,
         CustomerReturnService: CustomerReturnService
     }) : {};
 
@@ -141,6 +138,7 @@ sap.ui.define([
             // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
             var sToday = new Date().toLocaleDateString("sv-SE");
             return {
+                idempotencyKey: this.newIdempotencyKey("sd-ret-"),
                 CustomerReturnType: "ZRET",
                 SoldToParty: "",
                 SoldToPartyName: "",

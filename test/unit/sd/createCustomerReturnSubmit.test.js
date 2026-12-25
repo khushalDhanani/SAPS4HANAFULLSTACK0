@@ -86,7 +86,19 @@ describe('CreateCustomerReturn Controller — submission', () => {
                     ReferenceSDDocument: "31000007",
                     ReferenceSDDocumentItem: "000010"
                 }]
-            }, undefined);
+            }, expect.stringMatching(/^sd-ret-/));
+        });
+
+        test("a repeat of the same form sends the same key; a form opened again gets a new one", () => {
+            controller.onInit();
+            for (const reopen of [false, false, true]) {
+                if (reopen) controller._resetModel();
+                fillValidReturn(models["createReturnModel"]);
+                controller.onConfirmCreateReturn();
+            }
+            const keys = MockCustomerReturnService.createCustomerReturn.mock.calls.map((call) => call[1]);
+            expect(keys[1]).toBe(keys[0]);
+            expect(keys[2]).not.toBe(keys[0]);
         });
 
         test.each([

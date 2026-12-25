@@ -11,6 +11,7 @@ const {
   _cleanOptions,
   _sleep,
   _unconfirmedReturn,
+  _notSentToSap,
   _sameNumber
 } = require('./customerReturnUtils');
 
@@ -141,9 +142,8 @@ class CustomerReturnWriter {
       const returnNumber = String(createdHeader?.SalesOrderID || '').trim();
 
       if (!returnNumber) {
-        const error = new Error('Sales Order / Customer Return number not returned from SAP S/4HANA');
-        error.code = 502;
-        throw error;
+        throw Object.assign(new Error('Sales Order / Customer Return number not returned from SAP S/4HANA: the return is NOT confirmed. Check it in SAP before trying again.'),
+          { status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false });
       }
 
       LOG.info(`Customer Return successfully created in S/4HANA with document number: ${returnNumber}`);
@@ -172,17 +172,13 @@ class CustomerReturnWriter {
       const totalNet = verifiedDoc?.TotalNetAmount ?? (createdHeader?.TotalAmount ? Number(createdHeader.TotalAmount) : (createdHeader?.NetAmount ? Number(createdHeader.NetAmount) : null));
       const currency = verifiedDoc?.TransactionCurrency || createdHeader?.DocumentCurrency || null; // document already exists in SAP: report what SAP returned, never invent a currency
 
-      // LORD_ODATA_ORDER_SRV has no field for these (gap G-SD4): name what the user entered, so it is not lost silently.
-      const given = (field) => [payload, ...withMaterial].some((it) => String(it[field] || '').trim());
-      const notSentToSap = ['ReturnsOrderReason', 'ReferenceSDDocument', 'StorageLocation'].filter(given);
-
       return {
         CustomerReturn: returnNumber,
         CustomerReturnType: returnType,
         SoldToParty: deepPayload.SoldToPartyID,
         TotalNetAmount: totalNet,
         TransactionCurrency: currency,
-        NotSentToSap: notSentToSap,
+        NotSentToSap: _notSentToSap({ ...payload, Items: withMaterial }),
         Success: true,
         Message: `Customer Return ${returnNumber} successfully created and verified in SAP S/4HANA.`
       };

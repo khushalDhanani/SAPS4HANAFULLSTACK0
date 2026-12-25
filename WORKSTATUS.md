@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Plant patterns and apostrophes in search (`2026-12-25 15:28 IST`) — PARTIAL (local, uncommitted, not deployed, not tried in a browser or with SAP):** findings S4 and U1. One test stays red until the owner has reviewed the authorization change (frozen files `scope.js`, `roleScope.js`). Details in the Changes Log.
+- **Duplicate protection for customer return, billing document, delivery without reference and sales inquiry (`2026-12-25 15:39 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with SAP):** batch 4 of the full skill scan (finding S2, first four flows). Details in the Changes Log.
+- **Plant patterns and apostrophes in search (`2026-12-25 15:28 IST`) — PARTIAL (commit `c7a3df72` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S4 and U1. The owner approved the authorization change; the full suite passes (`2026-12-25 15:31 IST`). Details in the Changes Log.
 - **The customer reference is mandatory on customer returns (`2026-12-25 15:19 IST`) — PARTIAL (commit `dfbb3f95` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** the app no longer invents a `RET-` number (finding S6). Details in the Changes Log.
 - **The app names entries SAP did not receive on sales orders and customer returns (`2026-12-25 15:14 IST`) — PARTIAL (commit `8e513d22` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S5 and S3 (warning part) of the full skill scan. Details in the Changes Log.
 
@@ -96,7 +97,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **S4, review of the authorization change (`2026-12-25 15:28 IST`):** owner reviews the diff of `srv/auth/scope.js` and `srv/auth/roleScope.js`. Only then update their two digests in `permissionsMatchCds.test.js`, rerun the suite, and commit on approval.
+- **S2, batch 4 (`2026-12-25 15:39 IST`):** commit on the owner's approval. Then one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in. Batch 5 covers handling unit, packing instruction and drawing upload.
+- **S4 and U1, commit (`2026-12-25 15:31 IST`):** the code is in commit `c7a3df72` with the old digests, so its guard test fails there; the digest update is not committed. Commit it on the owner's approval; then try a user with a pattern limit in the browser and against SAP (READ-ONLY).
 - **Apostrophe in code fields (Low, `2026-12-25 15:28 IST`):** the same unescaped quoting remains for document numbers, sales areas, suppliers, SAP user names and log filters in `SalesOrderService.js`, `SalesInquiryService.js`, `OutboundDeliveryService.js`, `PurchaseOrderService.js`, `PurchaseOrderAiIntent.js`, `PurchaseOrderAiDataFetcher.js`, `PurchaseOrderDetail.controller.js`, `SapLogsLogic.js` and three admin dashboard sections. The request is refused, nothing is exposed.
 - **Revoked plant with a `*` limit (`2026-12-25 15:28 IST`):** in `scopeResolver.js` a user whose limit is `*` keeps every plant after one plant is revoked. Existing behaviour, not changed. Owner decides what a revocation should mean there.
 - **S6, customer reference on returns (`2026-12-25 15:19 IST`):** mandatory in the form and on the server (owner's decision). Owner approves the commit. Then check the form in a browser.
@@ -257,6 +259,31 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 15:39 IST — Four more create actions cannot create a second SAP document from the same form — PARTIAL (local, uncommitted)
+
+- **WHY:** finding S2. A repeated request for a customer return, billing document, delivery without reference or sales inquiry could create a second document.
+- **CHANGED, server:** the four handlers use the existing `withOptionalIdempotency` (flows `SD_RET_CREATE`, `SD_BIL_CREATE`, `LE_DLV_NOREF_CREATE`, `SD_INQ_CREATE`). Permission and plant checks still run first. A repeat of a confirmed request answers with the same number; a repeated return still names the entries SAP did not receive.
+- **CHANGED, open results:** when SAP answers a create without a number, the result is now "NOT confirmed" instead of refused, so the same form cannot send it again. For billing this applies only when SAP gives no error message. The number of a return or inquiry that could not be read back is kept with the attempt.
+- **CHANGED, browser:** each open form sends one key (`newIdempotencyKey` in `BaseController.js`). For billing, loading the delivery status starts a new key. After an unconfirmed answer billing is turned off until the status is loaded again; before, the button stayed active.
+- **CHANGED, customer return request:** the form now posts directly instead of through the UI5 model, because only a direct request can carry the key. The old model path and its message lookup are removed. E2E scripts updated to match.
+- **LIMITS:** the key belongs to one open form. A second tab, a reload, or entering the data again can still create a duplicate. A call without a key is still accepted (`IDEMPOTENCY_KEY_MODE=warn`). With `enforce`, these four actions now also require a key.
+- **OPERATIONS:** unresolved attempts of these flows now appear in `tools/reconcile-tx-attempts.js`; runbook 6.7 and `ARCHITECTURE.md` updated.
+- **TEST DECISION:** TEST ADDED — `duplicateProtectionSdLe.test.js` (23 cases, all failed before the change), `idempotencyKeyInForms.test.js`, cases in the return, delivery and billing screen tests. TEST UPDATED — tests that expected the old texts and the old request path.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 460/460 suites, 5,641 passed, 13 skipped, lines 98.59%. `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean. SAP-free E2E on an isolated server: "Write authorization" and "Negative UI paths" (11 cases) PASS. The UI suite first failed because Playwright's browser build 1200 is not installed; it passed with the installed build 1260, set from outside the repository. A one-off browser check of the return form with a mocked unconfirmed answer: one request, with a key; the warning shows and Create is turned off.
+- **NOT VERIFIED:** SAP (no call was made), the round-trip and submit-failure E2E scripts (need an SAP sign-in), unit-only coverage.
+- **ROLLBACK:** revert this change; no table or configuration changes.
+- **NEXT:** commit on the owner's approval.
+
+### 2026-12-25 15:31 IST — Authorization change for plant patterns approved; frozen baseline updated — PARTIAL (digest update uncommitted)
+
+- **WHY:** the owner approved the change to `srv/auth/scope.js` and `srv/auth/roleScope.js` described in the entry below ("Approve the change").
+- **CHANGED:** the two digests in `test/unit/auth/permissionsMatchCds.test.js`. No other digest and no application code.
+- **TEST DECISION:** TEST UPDATED — `permissionsMatchCds.test.js`.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 458/458 suites, 5,610 passed, 13 skipped, lines 98.57%. `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean.
+- **NOT VERIFIED:** browser, E2E, SAP.
+- **NOTE:** the code was committed as `c7a3df72` during this work, not by the agent and without the digest update.
+- **NEXT:** commit the digest update on the owner's approval.
 
 ### 2026-12-25 15:28 IST — Plant and warehouse patterns work in every check; apostrophes work in search — PARTIAL (local, uncommitted)
 

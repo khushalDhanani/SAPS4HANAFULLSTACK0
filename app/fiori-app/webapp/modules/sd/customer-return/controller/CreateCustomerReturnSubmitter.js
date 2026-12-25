@@ -11,7 +11,6 @@
         deps = deps || {};
         var MessageBox = deps.MessageBox;
         var BusyIndicator = deps.BusyIndicator;
-        var Messaging = deps.Messaging;
         var CustomerReturnService = deps.CustomerReturnService;
 
         return {
@@ -71,7 +70,7 @@
                     })
                 };
 
-                CustomerReturnService.createCustomerReturn(oPayload, this.getView().getModel("customerReturn"))
+                CustomerReturnService.createCustomerReturn(oPayload, oCreateData.idempotencyKey)
                     .then(function (oResult) {
                         BusyIndicator.hide();
                         var sDocNum = oResult && (oResult.CustomerReturn || (oResult.d && oResult.d.CustomerReturn));
@@ -92,31 +91,7 @@
                     })
                     .catch(function (oErr) {
                         BusyIndicator.hide();
-                        var sMsg = "";
-                        if (oErr && oErr.message && oErr.message.indexOf("Communication error") === -1) {
-                            sMsg = oErr.message;
-                        }
-                        if (!sMsg) {
-                            try {
-                                var aMessages = [];
-                                if (typeof Messaging !== "undefined" && Messaging && typeof Messaging.getMessageModel === "function") {
-                                    aMessages = Messaging.getMessageModel().getData() || [];
-                                }
-                                if (Array.isArray(aMessages)) {
-                                    for (var i = aMessages.length - 1; i >= 0; i--) {
-                                        if (aMessages[i].type === "Error" && aMessages[i].message && aMessages[i].message.indexOf("Communication error") === -1) {
-                                            sMsg = aMessages[i].message;
-                                            break;
-                                        }
-                                    }
-                                }
-                            } catch (e) {
-                                // ignore
-                            }
-                        }
-                        if (!sMsg) {
-                            sMsg = (oErr && oErr.error && oErr.error.message) || (oErr && oErr.message) || JSON.stringify(oErr);
-                        }
+                        var sMsg = (oErr && oErr.message) || JSON.stringify(oErr);
                         var sBlocked = that.blockSubmitIfNotConfirmed(oModel, sMsg);
                         var sAuthMsg = !sBlocked && that.isSapForbiddenError && that.isSapForbiddenError(oErr)
                             ? that.formatAuthorizationError(oErr)
@@ -125,7 +100,7 @@
                             title: (that.isSapForbiddenError && that.isSapForbiddenError(oErr))
                                 ? that.getText("poErrTitleSapAuthDenied", null, "Authorization Denied in SAP S/4HANA")
                                 : (that.getText("titleCreateReturnFailed") || "Create Customer Return Failed"),
-                            details: (oErr && oErr.originalError && oErr.originalError.message) || (oErr && oErr.stack) || ""
+                            details: (oErr && oErr.stack) || ""
                         });
                     });
             }

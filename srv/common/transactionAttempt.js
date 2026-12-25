@@ -36,7 +36,7 @@ const NOT_CONFIRMED_CODES = new Set(['SAP_WRITE_NOT_CONFIRMED', 'SAP_READBACK_UN
 const FINALIZED_STATUSES = Object.freeze(['CONFIRMED', 'REJECTED', 'RECONCILED_FOUND', 'RECONCILED_NOT_FOUND']);
 const UNRESOLVED_STATUSES = Object.freeze(['UNCERTAIN', 'PENDING']);
 const IDEMPOTENCY_MODES = new Set(['optional', 'warn', 'enforce']);
-const documentOf = (err) => String(err?.SalesOrder || err?.SalesDocument || err?.maintenanceOrder || err?.documentNumber || '').trim();
+const documentOf = (err) => String(err?.SalesOrder || err?.SalesDocument || err?.SalesInquiry || err?.CustomerReturn || err?.maintenanceOrder || err?.documentNumber || '').trim();
 /** True when SAP may hold the document. `$sanitize: false` is no sign of it: plain input errors carry it too, to keep their text. */
 const isNotConfirmed = (err) => NOT_CONFIRMED_CODES.has(err?.code) || err?.status === 504 || documentOf(err) !== '';
 

@@ -87,12 +87,6 @@ const MockCustomData = function (opts) {
     this.getValue = () => (opts && opts.value);
 };
 
-const MockMessaging = {
-    getMessageModel: jest.fn(() => ({
-        getData: jest.fn(() => [])
-    }))
-};
-
 const MockAuthService = {
     syncModelHeaders: jest.fn()
 };
@@ -140,6 +134,7 @@ const MockBaseController = {
     extend: function (name, proto) {
         function Controller() {
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
+            this.newIdempotencyKey = require('../helpers/realBlockSubmit').realNewIdempotencyKey();
             Object.assign(this, proto);
         }
         Controller.prototype = proto;
@@ -163,7 +158,6 @@ beforeAll(() => {
                     MockText,
                     MockCustomData,
                     MockBusyIndicator,
-                    MockMessaging,
                     MockCustomerReturnService,
                     MockAuthService
                 );

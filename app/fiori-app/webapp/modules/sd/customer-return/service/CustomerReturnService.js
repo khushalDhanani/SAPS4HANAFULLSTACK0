@@ -1,9 +1,8 @@
 sap.ui.define([
     "saps4hana/fiori/service/ODataClient",
     "sap/ui/model/Filter",
-    "sap/ui/model/FilterOperator",
-    "sap/ui/core/Messaging"
-], function (ODataClient, Filter, FilterOperator, Messaging) {
+    "sap/ui/model/FilterOperator"
+], function (ODataClient, Filter, FilterOperator) {
     "use strict";
 
     var SERVICE_BASE = "/odata/v4/customer-return";
@@ -130,45 +129,10 @@ sap.ui.define([
             });
         },
 
-        createCustomerReturn: function (oPayload, oModel) {
-            var oTargetModel = oModel || _oModel;
-
-            if (oTargetModel && typeof oTargetModel.bindContext === "function") {
-                var oAction = oTargetModel.bindContext("/createCustomerReturn(...)");
-                Object.keys(oPayload).forEach(function (key) {
-                    oAction.setParameter(key, oPayload[key]);
-                });
-                return oAction.execute().then(function () {
-                    var oCtx = oAction.getBoundContext();
-                    return oCtx ? oCtx.getObject() : null;
-                }).catch(function (oErr) {
-                    var sBackendMsg = "";
-                    try {
-                        var aMessages = [];
-                        if (typeof Messaging !== "undefined" && Messaging && typeof Messaging.getMessageModel === "function") {
-                            aMessages = Messaging.getMessageModel().getData() || [];
-                        }
-                        if (Array.isArray(aMessages)) {
-                            for (var i = aMessages.length - 1; i >= 0; i--) {
-                                if (aMessages[i].type === "Error" && aMessages[i].message && aMessages[i].message.indexOf("Communication error") === -1) {
-                                    sBackendMsg = aMessages[i].message;
-                                    break;
-                                }
-                            }
-                        }
-                    } catch (e) {
-                        // ignore
-                    }
-                    if (sBackendMsg) {
-                        var oRichErr = new Error(sBackendMsg);
-                        oRichErr.originalError = oErr;
-                        throw oRichErr;
-                    }
-                    throw oErr;
-                });
-            }
-
-            return ODataClient.post(SERVICE_BASE + "/createCustomerReturn", oPayload);
+        /** Sent directly, not through the model: only a direct request can carry the key that stops a second return. */
+        createCustomerReturn: function (oPayload, sIdempotencyKey) {
+            var mHeaders = sIdempotencyKey ? { "Idempotency-Key": String(sIdempotencyKey) } : undefined;
+            return ODataClient.post(SERVICE_BASE + "/createCustomerReturn", oPayload, mHeaders);
         }
     };
 });
