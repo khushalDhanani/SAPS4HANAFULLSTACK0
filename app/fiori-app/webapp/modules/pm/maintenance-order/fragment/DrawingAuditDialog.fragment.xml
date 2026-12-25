@@ -8,7 +8,8 @@
         contentHeight="24rem"
         resizable="true">
         <content>
-            <Table items="{pmOrderDetail>/drawingAudit}" noDataText="{i18n>maintOrderUiNoAuditHistoryFound}">
+            <core:InvisibleText id="pmDrawingAuditTableName" text="{i18n>maintOrderUiDrawingRevisionAuditHistory}" />
+            <Table id="pmDrawingAuditTable" ariaLabelledBy="pmDrawingAuditTableName" items="{pmOrderDetail>/drawingAudit}" noDataText="{i18n>maintOrderUiNoAuditHistoryFound}">
                 <columns>
                     <Column width="7rem"><Text text="{i18n>maintOrderUiAction}" /></Column>
                     <Column width="8rem"><Text text="{i18n>maintOrderUiDocument}" /></Column>

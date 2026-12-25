@@ -5,7 +5,8 @@
         <content>
             <MessageStrip id="huSizeLimitWarning" visible="{huSize>/showLimitWarning}" text="{huSize>/warningText}"
                 type="Warning" showIcon="true" class="sapUiSmallMargin" />
-            <List id="huSizeList" mode="SingleSelectMaster" selectionChange=".onSelectLabelSize"
+            <core:InvisibleText id="huSizeListName" text="{i18n>huSelectSizeTitle}" />
+            <List id="huSizeList" ariaLabelledBy="huSizeListName" mode="SingleSelectMaster" selectionChange=".onSelectLabelSize"
                 items="{huSize>/sizes}" showSeparators="Inner">
                 <CustomListItem type="Active" selected="{= ${huSize>key} === ${huSize>/selectedKey} }">
                     <HBox alignItems="Center" class="sapUiSmallMargin">

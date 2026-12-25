@@ -394,25 +394,29 @@
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderPartnersSubSection">
                         <uxap:blocks>
-                            <Table
-                                id="pmOrderPartnersTable"
-                                items="{pmOrderDetail>/order/partners}"
-                                noDataText="{i18n>maintOrderUiNoPartnersAssignedToThisOrder}">
-                                <columns>
-                                    <Column importance="High"><Text text="{i18n>maintOrderUiPartnerFunction}" /></Column>
-                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPartner}" /></Column>
-                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiName}" /></Column>
-                                </columns>
-                                <items>
-                                    <ColumnListItem>
-                                        <cells>
-                                            <Text text="{pmOrderDetail>partnerFunction}" />
-                                            <Text text="{pmOrderDetail>partner}" />
-                                            <Text text="{pmOrderDetail>name}" />
-                                        </cells>
-                                    </ColumnListItem>
-                                </items>
-                            </Table>
+                            <VBox>
+                                <core:InvisibleText id="pmOrderPartnersTableName" text="{i18n>maintOrderUiPartners}" />
+                                <Table
+                                    id="pmOrderPartnersTable"
+                                    ariaLabelledBy="pmOrderPartnersTableName"
+                                    items="{pmOrderDetail>/order/partners}"
+                                    noDataText="{i18n>maintOrderUiNoPartnersAssignedToThisOrder}">
+                                    <columns>
+                                        <Column importance="High"><Text text="{i18n>maintOrderUiPartnerFunction}" /></Column>
+                                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPartner}" /></Column>
+                                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiName}" /></Column>
+                                    </columns>
+                                    <items>
+                                        <ColumnListItem>
+                                            <cells>
+                                                <Text text="{pmOrderDetail>partnerFunction}" />
+                                                <Text text="{pmOrderDetail>partner}" />
+                                                <Text text="{pmOrderDetail>name}" />
+                                            </cells>
+                                        </ColumnListItem>
+                                    </items>
+                                </Table>
+                            </VBox>
                         </uxap:blocks>
                     </uxap:ObjectPageSubSection>
                 </uxap:subSections>

@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Limit on AI requests per user (`2026-12-25 15:50 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with a real AI provider):** batch 6 of the full skill scan (finding A1). Details in the Changes Log.
+- **Names for screen readers: fields, tables, preview image, first focus in four dialogs (`2026-12-25 16:00 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with a real screen reader):** batch 7 of the full skill scan (findings U2, U3, U5, U6). Details in the Changes Log.
+- **Limit on AI requests per user (`2026-12-25 15:50 IST`) — PARTIAL (committed locally as `95eda619`, not pushed, not deployed, not tried with a real AI provider):** batch 6 of the full skill scan (finding A1). Details in the Changes Log.
 - **Duplicate protection for handling unit, packing instruction and drawing upload; a failed upload continues; drawing lists filtered by the database (`2026-12-25 15:46 IST`) — PARTIAL (committed locally as `8c96e149`, not pushed, not deployed, not tried with SAP):** batch 5 of the full skill scan (S2, P1, P2). It widens one database column. Details in the Changes Log.
 - **Duplicate protection for customer return, billing document, delivery without reference and sales inquiry (`2026-12-25 15:39 IST`) — PARTIAL (committed locally as `c12e8383`, not pushed, not deployed, not tried with SAP):** batch 4 of the full skill scan (finding S2, first four flows). Details in the Changes Log.
 - **Plant patterns and apostrophes in search (`2026-12-25 15:28 IST`) — PARTIAL (commit `c7a3df72` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S4 and U1. The owner approved the authorization change; the full suite passes (`2026-12-25 15:31 IST`). Details in the Changes Log.
@@ -99,7 +100,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **A1, batch 6 (`2026-12-25 15:50 IST`):** commit on the owner's approval. The owner confirms or changes the default of 60 requests per user and hour before AI is switched on in production.
+- **U2/U3/U5/U6, batch 7 (`2026-12-25 16:00 IST`):** commit on the owner's approval, then one check with a real screen reader.
+- **A1, batch 6 (`2026-12-25 15:50 IST`):** the owner confirms or changes the default of 60 requests per user and hour before AI is switched on in production.
 - **S2/P1/P2, batch 5 (`2026-12-25 15:46 IST`):** before the deployment take a database backup, because `TransactionAttempt.documentNumber` gets longer. Then one live create per flow, each with its own written "go".
 - **S2, batch 4 (`2026-12-25 15:39 IST`):** one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in.
 - **S4 and U1, commit (`2026-12-25 15:31 IST`):** the code is in commit `c7a3df72` with the old digests, so its guard test fails there; the digest update is not committed. Commit it on the owner's approval; then try a user with a pattern limit in the browser and against SAP (READ-ONLY).
@@ -263,6 +265,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 16:00 IST — Fields, tables and the preview image have names for screen readers — PARTIAL (local, uncommitted)
+
+- **WHY:** scan findings U2, U3, U5 and U6. A screen reader said only "combo box" or "table" in several places.
+- **CHANGED, fields:** the labels on the Roles and Rights and SAP Logs toolbars are linked to their fields (30 `labelFor`). Four filter lists without a visible label and five fields grouped in a box inside a form have a hidden name.
+- **CHANGED, tables:** 26 tables and lists without a title have a name.
+- **CHANGED, image and dialogs:** the drawing preview has the file name as alternative text. Create Delivery starts at Shipping Point and Upload Drawing at Equipment, because their first field is read-only. Cancel Invoice and the notification detail start at the closing button, because their first button starts an action.
+- **TEXTS:** four new keys in both `i18n` files. Layout: the partners table of the maintenance order now sits in a `VBox` with its hidden name.
+- **CORRECTION TO THE SCAN:** fields in item tables already had a name; UI5 takes it from the column header. My first version named them again and the browser read "Material Material", so I removed those names.
+- **DOCUMENTS:** `docs/architecture/STANDARD.md` section 4a, scan report.
+- **TOOL:** `ui5-mcp` could not reach its API reference. Used instead: the labeling rules in `skills/ui5-best-practices-accessibility`, `ui5lint` and the running app.
+- **TEST DECISION:** TEST ADDED — `test/unit/frontend/namesForScreenReaders.test.js` checks every view and fragment. It failed before the change.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 463/463 suites, 5,744 passed, 13 skipped, lines 98.6%. ESLint, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0. `runAllE2E.js --sap-free` exit 0. Accessibility E2E (axe, 22 routes) on an isolated server without SAP: PASS, nothing new against the baseline. In the browser the names of the fields and tables were read on the create forms (two also at phone width), the Roles and Rights tabs and ten dialogs; the first focus was right in the four dialogs. The table names on the detail pages and SAP Logs point to existing texts.
+- **NOT VERIFIED:** a real screen reader; the bulk user result dialog in a browser; the detail pages with real SAP data.
+- **ROLLBACK:** revert this change; no database or SAP change.
+- **NEXT:** commit on the owner's approval.
 
 ### 2026-12-25 15:50 IST — One user can send at most 60 AI requests per hour — PARTIAL (local, uncommitted)
 

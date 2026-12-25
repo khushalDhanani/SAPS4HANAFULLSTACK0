@@ -28,7 +28,8 @@
                 </form:SimpleForm>
 
                 <Panel id="piCreateMaterialsPanel" headerText="{i18n>piCreateMaterialsSection}" class="sapUiSmallMarginTop">
-                    <Table id="piCreateMaterialsTable" items="{piCreate>/materials}" noDataText="{i18n>piCreateNoMaterials}">
+                    <core:InvisibleText id="piCreateMaterialsTableName" text="{i18n>piCreateMaterialsSection}" />
+                    <Table id="piCreateMaterialsTable" ariaLabelledBy="piCreateMaterialsTableName" items="{piCreate>/materials}" noDataText="{i18n>piCreateNoMaterials}">
                         <headerToolbar>
                             <OverflowToolbar>
                                 <ToolbarSpacer />

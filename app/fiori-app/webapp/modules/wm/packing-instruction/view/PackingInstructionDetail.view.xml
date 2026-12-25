@@ -1,6 +1,7 @@
 <mvc:View
     controllerName="saps4hana.fiori.modules.wm.packing-instruction.controller.PackingInstructionDetail"
     xmlns:mvc="sap.ui.core.mvc"
+    xmlns:core="sap.ui.core"
     xmlns="sap.m"
     xmlns:form="sap.ui.layout.form"
     displayBlock="true">
@@ -29,7 +30,8 @@
                 </ObjectHeader>
 
                 <Panel id="piComponentsPanel" headerText="{= ${i18n>piComponentsTitle} + ' (' + ${piDetail>/components}.length + ')' }" expandable="true" expanded="true" class="sapUiSmallMarginTop">
-                    <Table id="piComponentsTable" items="{piDetail>/components}" noDataText="{i18n>piNoComponents}">
+                    <core:InvisibleText id="piComponentsTableName" text="{i18n>piComponentsTitle}" />
+                    <Table id="piComponentsTable" ariaLabelledBy="piComponentsTableName" items="{piDetail>/components}" noDataText="{i18n>piNoComponents}">
                         <columns>
                             <Column><Text text="{i18n>huItemCol}" /></Column>
                             <Column><Text text="{i18n>huItemMaterial}" /></Column>
@@ -48,7 +50,8 @@
                 </Panel>
 
                 <Panel id="piTextsPanel" headerText="{= ${i18n>piTextsTitle} + ' (' + ${piDetail>/texts}.length + ')' }" expandable="true" expanded="true" class="sapUiSmallMarginTop">
-                    <Table id="piTextsTable" items="{piDetail>/texts}" noDataText="{i18n>piNoTexts}">
+                    <core:InvisibleText id="piTextsTableName" text="{i18n>piTextsTitle}" />
+                    <Table id="piTextsTable" ariaLabelledBy="piTextsTableName" items="{piDetail>/texts}" noDataText="{i18n>piNoTexts}">
                         <columns>
                             <Column><Text text="{i18n>piTextLanguage}" /></Column>
                             <Column><Text text="{i18n>piTextValue}" /></Column>

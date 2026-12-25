@@ -1,0 +1,93 @@
+'use strict';
+
+/**
+ * Screen readers need a name for every input field, table, list and content image (scan findings U2, U3, U6).
+ * This reads the XML of all views and fragments. A placeholder or tooltip is accepted as the name only where no
+ * visible label exists.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const WEBAPP = path.join(__dirname, '../../../app/fiori-app/webapp');
+const FIELDS = new Set(['Input', 'ComboBox', 'Select', 'MultiComboBox', 'MultiInput', 'DatePicker', 'TextArea', 'SearchField',
+    'StepInput', 'DateRangeSelection', 'DateTimePicker', 'TimePicker', 'CheckBox', 'Switch', 'MaskInput', 'FileUploader']);
+const TABLES = new Set(['Table', 'List', 'Tree', 'TreeTable']);
+// UI5 names these fields itself; a second name would be read twice. In a table row it uses the column header.
+const NAMED_BY_PARENT = new Set(['SimpleForm', 'FormElement', 'FilterGroupItem', 'cells']);
+
+/** Flat list of the elements, each with its attributes, its parents and the element before it. */
+function parse(xml) {
+    const elements = [];
+    const open = [];
+    const last = [null];
+    for (const [, close, tag, rest] of xml.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(\/?)([\w:.]+)((?:[^"'>]|"[^"]*"|'[^']*')*)>/g)) {
+        if (close) { open.pop(); last.pop(); continue; }
+        const attributes = Object.fromEntries([...rest.matchAll(/([\w:.]+)\s*=\s*"([^"]*)"/g)].map(([, key, value]) => [key, value]));
+        const element = { name: tag.split(':').pop(), attributes, parents: [...open], previous: last[last.length - 1] };
+        elements.push(element);
+        last[last.length - 1] = element;
+        if (!rest.trim().endsWith('/')) { open.push(element); last.push(null); }
+    }
+    return elements;
+}
+
+/** A form names only the fields placed directly in it, not those grouped in a box. */
+function inBoxInForm(e) {
+    const names = e.parents.map((p) => p.name);
+    const form = names.lastIndexOf('SimpleForm');
+    return form >= 0 && !names.includes('cells') && names.slice(form).some((n) => n === 'HBox' || n === 'VBox');
+}
+
+function problems(xml) {
+    const elements = parse(xml);
+    const ids = new Set(elements.map((e) => e.attributes.id).filter(Boolean));
+    const labelled = new Set(elements.map((e) => e.attributes.labelFor).filter(Boolean));
+    const found = [];
+    const report = (e, text) => found.push(`${e.name} ${e.attributes.id || e.attributes.value || e.attributes.selectedKey || ''}: ${text}`);
+    for (const e of elements) {
+        const a = e.attributes;
+        for (const id of `${a.ariaLabelledBy || ''} ${a.labelFor || ''} ${a.initialFocus || ''}`.split(/[\s,]+/).filter(Boolean)) {
+            if (!ids.has(id)) report(e, `refers to the unknown id ${id}`);
+        }
+        if (FIELDS.has(e.name)) {
+            const byParent = e.parents.some((p) => NAMED_BY_PARENT.has(p.name)) && !inBoxInForm(e);
+            const afterLabel = e.previous && e.previous.name === 'Label';
+            if (byParent && a.ariaLabelledBy) report(e, 'would be read with two names');
+            if (!byParent && !a.ariaLabelledBy && !labelled.has(a.id) && (afterLabel || inBoxInForm(e) || !(a.placeholder || a.tooltip || a.text))) report(e, 'has no name');
+        }
+        if (TABLES.has(e.name) && !a.ariaLabelledBy && !a.headerText) {
+            // UI5 takes the Title of the table's own toolbar as the name.
+            const hasTitle = elements.some((t) => t.name === 'Title' && t.parents.includes(e) && t.parents.some((p) => p.name === 'headerToolbar' && p.parents[p.parents.length - 1] === e));
+            if (!hasTitle) report(e, 'has no name');
+        }
+        if (e.name === 'Image' && !a.alt && a.decorative !== 'true') report(e, 'has no alternative text');
+    }
+    return found;
+}
+
+const files = fs.readdirSync(WEBAPP, { recursive: true }).filter((f) => /\.(view|fragment)\.xml$/.test(f)).sort();
+
+test('the check itself finds a missing name and a wrong reference', () => {
+    expect(files.length).toBeGreaterThan(50);
+    expect(problems('<V><Table id="t"><cells><Input value="{x}"/></cells></Table><Select/><Image src="{y}"/></V>')).toHaveLength(3);
+    expect(problems('<V><Label text="a"/><Input id="i" placeholder="p"/></V>')).toEqual(['Input i: has no name']);
+    expect(problems('<V><Label id="l"/><cells><Input ariaLabelledBy="l"/></cells></V>')).toEqual(['Input : would be read with two names']);
+    expect(problems('<V><SimpleForm><Label text="a"/><Input/><HBox><Input id="i" placeholder="p"/></HBox></SimpleForm></V>')).toEqual(['Input i: has no name']);
+    expect(problems('<V><Input ariaLabelledBy="gone"/></V>')).toEqual(['Input : refers to the unknown id gone']);
+    expect(problems('<V><Label text="a" labelFor="i"/><Input id="i"/><Table><headerToolbar><Title text="a"/></headerToolbar></Table></V>')).toEqual([]);
+});
+
+test.each(files)('%s: every field, table and image has a name', (file) => {
+    expect(problems(fs.readFileSync(path.join(WEBAPP, file), 'utf8'))).toEqual([]);
+});
+
+// The first field cannot be changed, or the first button cannot be undone.
+test.each([
+    ['modules/le/outbound-delivery/view/CreateDeliveryDialog.fragment.xml', 'comboDeliveryShippingPoint'],
+    ['modules/pm/maintenance-order/fragment/UploadDrawingDialog.fragment.xml', 'pmDrawingEquipment'],
+    ['modules/sd/customer-invoice/view/CancelInvoiceDialog.fragment.xml', 'btnCloseCancelInvoiceDialog'],
+    ['modules/pm/maintenance-notification/fragment/NotificationDetailDialog.fragment.xml', 'pmNotifDetailCloseBtn']
+])('%s starts at %s', (file, id) => {
+    const dialog = parse(fs.readFileSync(path.join(WEBAPP, file), 'utf8')).find((e) => e.name === 'Dialog');
+    expect(dialog.attributes.initialFocus).toBe(id);
+});

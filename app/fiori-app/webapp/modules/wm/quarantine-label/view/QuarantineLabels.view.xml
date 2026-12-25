@@ -58,9 +58,10 @@
                                 displayFormat="dd-MM-yyyy" enabled="{= !${qlList>/materialDocument} }" />
                             <Label text="{i18n>qlListDocSearch}" labelFor="qlListDoc" />
                             <HBox id="qlListDocBox">
+                                <core:InvisibleText id="qlListYearName" text="{i18n>qlColYear}" />
                                 <Input id="qlListDoc" value="{qlList>/materialDocument}" maxLength="10" width="11rem" submit=".onListGo"
                                     class="sapUiTinyMarginEnd" />
-                                <Input id="qlListYear" value="{qlList>/year}" maxLength="4" width="6rem" submit=".onListGo"
+                                <Input id="qlListYear" ariaLabelledBy="qlListYearName" value="{qlList>/year}" maxLength="4" width="6rem" submit=".onListGo"
                                     placeholder="{i18n>qlColYear}" tooltip="{i18n>qlColYear}" />
                             </HBox>
                             <Label />

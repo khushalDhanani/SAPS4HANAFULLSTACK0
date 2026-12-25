@@ -145,15 +145,16 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Where:** 92 fields have no linked label. 60 of them have a placeholder or tooltip as a weak substitute; 32 have nothing. Examples: `app/fiori-app/webapp/modules/sd/customer-return/view/CreateCustomerReturn.view.xml:230-240`, `app/fiori-app/webapp/modules/admin/role-rights/scopes/ScopesTab.fragment.xml:9`, `app/fiori-app/webapp/modules/wm/packing-instruction/view/CreatePackingInstructionDialog.fragment.xml:47-49`
 - **Impact:** in item tables and on the Roles and Rights tabs, a screen reader says "edit" or "combo box" without saying which field it is.
 - **Fix:** add `ariaLabelledBy` that points to the column header or the visible label. Start with the 32.
+- **Update 2026-12-25 16:00 IST:** fixed locally. **Correction:** the item tables were not affected. The browser shows that UI5 1.136 names a field in a table row from its column header, so those fields already had a name. The toolbar fields on the Roles and Rights and SAP Logs tabs had no linked label. Five fields grouped in a box inside a form, which the scan had missed, were read only by their placeholder.
 
 #### Low findings
 
 | ID | Skill | Where | Problem and impact | Fix | Effort | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| U3 | accessibility | 24 tables and lists, for example `app/fiori-app/webapp/modules/mm/purchase-order/view/CreatePurchaseOrder.view.xml:226` | No header or name, so screen readers cannot tell tables apart | Add `ariaLabelledBy` | S | CONFIRMED in views |
+| U3 | accessibility | 24 tables and lists, for example `app/fiori-app/webapp/modules/mm/purchase-order/view/CreatePurchaseOrder.view.xml:226` | No header or name, so screen readers cannot tell tables apart | Add `ariaLabelledBy` | S | CONFIRMED in views; fixed locally |
 | U4 | accessibility | 29 pages, no `landmarkInfo` anywhere in the app | Screen reader users cannot jump between page areas by name | Add it to the page template first | M | CONFIRMED |
-| U5 | accessibility | 16 dialogs, for example `app/fiori-app/webapp/fragment/SapPasswordDialog.fragment.xml:5` | No `initialFocus`. Commit `2c68a0b6` says "all UI5 dialogs" but covers nine. UI5 then picks the first field itself, so the effect is small | Set it where the first field is wrong | S | CONFIRMED |
-| U6 | accessibility | `app/fiori-app/webapp/modules/pm/maintenance-order/fragment/DrawingPreviewDialog.fragment.xml:16` | Preview image has no alternative text | Add `alt` with the file name | S | CONFIRMED |
+| U5 | accessibility | 16 dialogs, for example `app/fiori-app/webapp/fragment/SapPasswordDialog.fragment.xml:5` | No `initialFocus`. Commit `2c68a0b6` says "all UI5 dialogs" but covers nine. UI5 then picks the first field itself, so the effect is small | Set it where the first field is wrong | S | CONFIRMED; fixed locally in the four dialogs where it matters |
+| U6 | accessibility | `app/fiori-app/webapp/modules/pm/maintenance-order/fragment/DrawingPreviewDialog.fragment.xml:16` | Preview image has no alternative text | Add `alt` with the file name | S | CONFIRMED; fixed locally |
 | U7 | ui5-best-practices | 28 `SimpleForm` uses in 21 files, for example `app/fiori-app/webapp/view/Login.view.xml:46` | The skill asks for `Form` with `ColumnLayout`. No user impact seen | Change only when a form is edited anyway | L | CONFIRMED |
 | U8 | sap-fiori-guidelines | 12 views with more than one emphasized button, for example `app/fiori-app/webapp/modules/le/outbound-delivery/view/OrdersDueForDelivery.view.xml` | The main action may be unclear. Some buttons may never be visible together | Check on screen first | S | NOT VERIFIED |
 | U9 | sap-ui5 | `app/fiori-app/webapp/modules/pm/maintenance-order/view/MaintenanceOrderDetail.view.xml:146-189` and 22 messages in controllers | Fixed English texts, not translatable | Move to both i18n files | S | CONFIRMED, KNOWN |
@@ -248,7 +249,7 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | 4 | Duplicate protection: returns, billing, delivery without reference, inquiry (done locally) | S2 | M | go, for the live proof |
 | 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists (done locally) | S2, P1, P2 | M | go, for the live proof |
 | 6 | AI request limit (done locally) | A1 | S | Before AI is switched on |
-| 7 | Names for the 32 fields, then tables, image and dialogs | U2, U3, U5, U6 | M | Screen reader check |
+| 7 | Names for the 32 fields, then tables, image and dialogs (done locally) | U2, U3, U5, U6 | M | Screen reader check |
 | 8 | Maintenance clean-up: texts, priorities, user search, variable | P3 to P6, U9 | S | – |
 | 9 | Matrix, branch tests, skill files | T1 to T3 | M | – |
 | 10 | Permanent route for customer returns | S3 | M | Decision and go |

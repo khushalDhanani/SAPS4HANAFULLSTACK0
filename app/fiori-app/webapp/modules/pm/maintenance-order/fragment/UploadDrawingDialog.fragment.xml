@@ -5,6 +5,7 @@
     xmlns:u="sap.ui.unified">
     <Dialog
         id="pmUploadDrawingDialog"
+        initialFocus="pmDrawingEquipment"
         title="{i18n>maintOrderUiUploadSupplierDrawing}"
         contentWidth="34rem"
         busy="{pmOrderDetail>/drawingBusy}"
@@ -22,7 +23,7 @@
                     <Input value="{pmOrderDetail>/drawingForm/maintenanceOrder}" editable="false" />
 
                     <Label text="{i18n>maintOrderUiEquipment}" />
-                    <Input value="{pmOrderDetail>/drawingForm/equipment}" placeholder="{i18n>maintOrderUiOptionalEquipmentID}" maxLength="18" />
+                    <Input id="pmDrawingEquipment" value="{pmOrderDetail>/drawingForm/equipment}" placeholder="{i18n>maintOrderUiOptionalEquipmentID}" maxLength="18" />
 
                     <Label text="{i18n>maintOrderUiEquipmentTagNumber}" required="true" />
                     <Input value="{pmOrderDetail>/drawingForm/tagNumber}" placeholder="{i18n>maintOrderUiEGTAGPUMP101}" maxLength="40" />

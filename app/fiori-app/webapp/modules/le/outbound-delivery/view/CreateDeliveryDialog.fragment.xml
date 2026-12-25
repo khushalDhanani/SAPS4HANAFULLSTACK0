@@ -4,6 +4,7 @@
     xmlns:form="sap.ui.layout.form">
     <Dialog
         id="dlgCreateDelivery"
+        initialFocus="comboDeliveryShippingPoint"
         title="{i18n>dlgCreateDeliveryTitle}"
         type="Message"
         contentWidth="28rem"

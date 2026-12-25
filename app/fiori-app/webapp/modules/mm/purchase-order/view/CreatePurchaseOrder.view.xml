@@ -217,13 +217,14 @@
                 <Panel id="panelPOItems">
                     <headerToolbar>
                         <Toolbar>
-                            <Title text="{i18n>poItemsTitle} ({= ${newPO>/items}.length })" level="H2"/>
+                            <Title id="poItemsTableTitle" text="{i18n>poItemsTitle} ({= ${newPO>/items}.length })" level="H2"/>
                             <ToolbarSpacer />
                             <Button icon="sap-icon://add" text="{i18n>poBtnAddItem}" press=".onAddItem" type="Transparent" />
                         </Toolbar>
                     </headerToolbar>
                     <Table
                         id="poItemsTable"
+                        ariaLabelledBy="poItemsTableTitle"
                         items="{newPO>/items}"
                         noDataText="{i18n>poNoItemsAdded}"
                         mode="Delete"

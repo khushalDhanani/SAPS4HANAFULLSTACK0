@@ -202,8 +202,10 @@
                                     type="Warning"
                                     showIcon="true"
                                     class="sapUiTinyMarginBottom" />
+                                <core:InvisibleText id="detailItemsTableName" text="{i18n>salesInquirySubSecLineItems}" />
                                 <Table
                                     id="detailItemsTable"
+                                    ariaLabelledBy="detailItemsTableName"
                                     items="{detail>/items}"
                                     growing="true"
                                     growingThreshold="20"
