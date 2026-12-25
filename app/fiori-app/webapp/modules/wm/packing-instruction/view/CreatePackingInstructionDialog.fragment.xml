@@ -2,7 +2,7 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
     xmlns:form="sap.ui.layout.form">
-    <Dialog id="piCreateDialog" title="{i18n>piCreateTitle}" contentWidth="40rem" busy="{piCreate>/busy}">
+    <Dialog id="piCreateDialog" title="{i18n>piCreateTitle}" contentWidth="40rem" busy="{piCreate>/busy}" initialFocus="piCreateName">
         <content>
             <VBox class="sapUiSmallMargin">
                 <MessageStrip id="piCreateError" visible="{= !!${piCreate>/error} }" text="{piCreate>/error}" type="Error" showIcon="true" class="sapUiSmallMarginBottom" />

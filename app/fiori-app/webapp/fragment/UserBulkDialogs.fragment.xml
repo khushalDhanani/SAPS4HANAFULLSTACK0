@@ -4,7 +4,8 @@
     <Dialog
         id="userBulkConfirmDialog"
         title="{adminView>/bulk/confirmTitle}"
-        contentWidth="30rem">
+        contentWidth="30rem"
+        initialFocus="userBulkReason">
         <content>
             <VBox class="sapUiSmallMargin">
                 <Text text="{adminView>/bulk/confirmText}" class="sapUiTinyMarginBottom" />
@@ -36,7 +37,7 @@
         </endButton>
     </Dialog>
 
-    <Dialog id="userBulkProgressDialog" title="{adminView>/bulk/progressTitle}" contentWidth="24rem">
+    <Dialog id="userBulkProgressDialog" title="{adminView>/bulk/progressTitle}" contentWidth="24rem" initialFocus="btnBulkCancel">
         <content>
             <VBox class="sapUiSmallMargin">
                 <ProgressIndicator
@@ -59,7 +60,7 @@
         </endButton>
     </Dialog>
 
-    <Dialog id="userBulkResultDialog" title="{adminView>/bulk/resultTitle}" contentWidth="44rem">
+    <Dialog id="userBulkResultDialog" title="{adminView>/bulk/resultTitle}" contentWidth="44rem" initialFocus="btnBulkDownload">
         <content>
             <VBox class="sapUiSmallMargin">
                 <Title id="userBulkSummary" text="{adminView>/bulk/summary}" level="H4" class="sapUiTinyMarginBottom" />
