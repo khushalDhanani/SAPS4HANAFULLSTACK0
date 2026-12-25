@@ -276,6 +276,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 17:32 IST — Restored missing `scope` / `source` / registry entries from `959c8ed4`; live browser verification PASS — PASS for read-only UI + SAP read scope (local, uncommitted; write E2E not run)
+
+- **ROOT CAUSE OF 400:** Commit `959c8ed4` dropped `source: String(40)` and `scope: String(10)` from `service.cds`, `data.scope` from `service.js`, and `MARC`/`RESB`/`EQST`/`TPST`/`STPO` from `sapServiceRegistry.js` (plus `scope: 'ORDER'` assertions in two tests).
+- **CHANGED:** `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js`, `srv/integration/s4hana/sapServiceRegistry.js`, `test/integration/maintenanceOrderService.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TEST DECISION:** TEST UPDATED — `test/integration/maintenanceOrderService.test.js` and `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TESTED:** `npx cds compile srv/pm/maintenance-order/service.cds --to json` (exit 0); `npx jest test/integration/maintenanceOrderService.test.js test/unit/pm/maintenanceOrderServiceHandlers.test.js test/unit/pm/maintenanceOrderMaterialSearch.test.js --runInBand` (3/3 suites, 77/77 tests PASS); `eslint` (No issues found).
+- **LIVE BROWSER CHECK (READ-ONLY on `localhost:4004`, order `4000057846`):**
+  - `$metadata` exposes `query`, `plant`, `maintenanceOrder`, `scope` on `searchMaterials`.
+  - `Order & BOM` (default): `HTTP 200`, returned only `8000002437 | Reducing flange, MSPFA, 40NB x 15NB | Order component`.
+  - `Plant Materials`: `HTTP 200`, returned only `Plant 1110` rows (`8000004880`, `8000004879`, `8000004866`, `8000004173`, `8000002917`, ...).
+  - 0 console errors/warnings; 0 HTTP >= 400 responses (all 40 XHR/fetch requests returned 200/304).
+- **NOT VERIFIED:** Normal maintenance user PFCG read access to `MARC`/`RESB`/`EQST`/`TPST`/`STPO`; `addComponent` live SAP write round trip (needs explicit written "go"); `ui5lint` (not installed in root `package.json`).
+- **NEXT:** Owner approval to commit these 5 restored files (plus `WORKSTATUS.md`); optionally decide whether to add a `Z*` `MTART` filter for `Plant Materials`.
+
 ### 2026-12-25 17:22 IST — Add Component hybrid material filtering (Option C: Order & BOM first, Plant MARC toggle) — PARTIAL (local, uncommitted; browser E2E and normal-user table auth not yet verified)
 
 - **SAP DISCOVERY (READ-ONLY on order `4000057846`):**
