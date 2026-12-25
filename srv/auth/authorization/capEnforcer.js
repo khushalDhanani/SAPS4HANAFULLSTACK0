@@ -40,6 +40,7 @@ const {
 const { isAssignmentEffective } = require('./policyValidator');
 const { resolveIdentityContext } = require('./identityResolver');
 const { resolveDbScope } = require('./scopeResolver');
+const { intersectCodes } = require('../roleScope');
 const { withImpliedRoles } = require('../permissions');
 const { runtimeMode } = require('../../common/runtimeMode');
 const { setDbScope, clearDbScope } = require('../dbScopeContext');
@@ -800,7 +801,7 @@ function _narrowToMatchedRoleScope(dbScope, matchedRoles, user) {
   const intersect = (current, limit) => {
     if (limit === null) return current;
     if (current === null || current === undefined) return limit;
-    return current.filter((code) => limit.includes(String(code).trim().toUpperCase()));
+    return intersectCodes(current, limit);
   };
   const base = dbScope || { plants: null, warehouses: null };
   return {

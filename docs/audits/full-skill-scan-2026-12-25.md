@@ -51,6 +51,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Evidence:** with scope `11*` or `1100..1199`, plant 1120 was refused. With scope `1120` it was allowed.
 - **Impact:** an administrator saves a valid-looking limit and the user can no longer work. It fails on the safe side: no extra access. Whether such values are stored today was not checked.
 - **Fix:** use the existing pattern function in `scope.js` too.
+- **Update 2026-12-25 15:28 IST:** fixed locally, waiting for the authorization review. The fix above was not enough: the existing function could widen access when two limits overlap (`11*` with `1100..2000`), and lists and plant fields need real plant codes. Both are covered.
 
 ### Sales, returns and deliveries
 
@@ -132,6 +133,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Problem:** the search text goes into the address without doubling the apostrophe. The CAP parser refuses `O'Brien` with "Invalid resource path" and accepts `O''Brien`.
 - **Impact:** a customer, material or equipment with an apostrophe cannot be searched. This is not a security hole: the request is refused.
 - **Fix:** use one shared helper. The maintenance order screens already have it (`app/fiori-app/webapp/modules/pm/PmListState.js:14`). The same pattern with codes instead of free text occurs in the sales order, sales inquiry, delivery, purchase order and admin services.
+- **Update 2026-12-25 15:28 IST:** fixed locally for free-text searches. The code fields listed above are still open (recorded in `WORKSTATUS.md`).
 
 #### U2. Input fields without a name for screen readers
 
@@ -237,7 +239,7 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | --- | --- | --- | --- | --- |
 | 1 | Stop the switch to the technical user, with a test (committed) | S1 | S | Approval to push and deploy |
 | 2 | Tell the user what SAP did not receive ; stop inventing a reference (both done locally) | S3 (warning), S5, S6 | S | Approval to commit |
-| 3 | Fix plant patterns and apostrophes | S4, U1 | S | – |
+| 3 | Fix plant patterns and apostrophes (done locally) | S4, U1 | M | Review of the authorization change |
 | 4 | Duplicate protection: returns, billing, delivery without reference, inquiry | S2 | M | go, for the live proof |
 | 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists | S2, P1, P2 | M | go, for the live proof |
 | 6 | AI request limit | A1 | S | Before AI is switched on |

@@ -4,7 +4,8 @@ const LOG = require('../../../../common/logger')('outbound-delivery-adapter');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { sapKey } = require('../../sapKey');
 const { currentCacheScope } = require('../../SapRequestContext');
-const { ownPlants } = require('../../../../auth/scope');
+const { ownPlants, isPlantAllowed } = require('../../../../auth/scope');
+const { isPattern } = require('../../../../auth/roleScope');
 
 /** Cache key of a plant's shipping points: per SAP user session, so one user's SAP read never serves another. */
 function tvstzKey(cleanPlant) {
@@ -127,6 +128,19 @@ class OutboundDeliveryShippingPoints {
     return points;
   }
 
+  /** The plants a shipping point belongs to (TVSTZ). Needed for a plant limit such as '11*', which names no plant to look up. */
+  async _plantsOfShippingPoint(point, options = {}) {
+    const where = [`VSTEL = '${sapKey(point, 'vstel')}'`];
+    try {
+      const rows = await (options.rfc || this.rfc).readTable('TVSTZ', ['WERKS', 'VSTEL'], where);
+      return rows.map((r) => String(r.WERKS || '').trim());
+    } catch (err) {
+      LOG.warn(`Failed to read TVSTZ for shipping point ${point}: ${err.message}`);
+      throw Object.assign(new Error(`The plants of shipping point ${point} could not be read from SAP, so nothing was read or posted. Try again.`),
+        { status: 503, statusCode: 503, $sanitize: false, isScopeRefusal: true });
+    }
+  }
+
   /**
    * Refuses (403) a shipping point that belongs to none of the plants, or (503) when their points cannot be read.
    *
@@ -137,8 +151,11 @@ class OutboundDeliveryShippingPoints {
    */
   async assertShippingPointInPlants(shippingPoint, plants, options = {}) {
     const fnScope = (pts, opts) => (this.adapter ? this.adapter._shippingPointsInScope(pts, opts) : this._shippingPointsInScope(pts, opts));
-    const allowed = plants.length ? await fnScope(plants, options) : [];
-    if (!allowed.includes(String(shippingPoint).trim().toUpperCase())) {
+    const point = String(shippingPoint).trim().toUpperCase();
+    const allowed = !plants.length ? [] : plants.some(isPattern)
+      ? ((await this._plantsOfShippingPoint(point, options)).some((plant) => isPlantAllowed(plant, plants)) ? [point] : [])
+      : await fnScope(plants, options);
+    if (!allowed.includes(point)) {
       const err = new Error(`Shipping point '${shippingPoint}' is outside user's authorized plants: [${plants.join(', ')}]. Access denied.`);
       err.status = 403;
       err.statusCode = 403;
@@ -201,8 +218,7 @@ class OutboundDeliveryShippingPoints {
 
       // If plant is specified or derived from request context, filter to points valid in TVSTZ
       const plant = options.plant ||
-        ownPlants(options.req?.user)[0] ||
-        ownPlants(options.user)[0] ||
+        [...ownPlants(options.req?.user), ...ownPlants(options.user)].find((code) => code === '*' || !isPattern(code)) ||
         null;
 
       if (plant) {

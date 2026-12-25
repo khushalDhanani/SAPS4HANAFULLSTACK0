@@ -162,7 +162,7 @@ sap.ui.define([
                             sValue = sValue !== undefined ? sValue : (f.getValue1 ? f.getValue1() : "");
                             sPath = sPath || (f.getPath ? f.getPath() : "");
                         }
-                        return sPath + " eq '" + encodeURIComponent(sValue) + "'";
+                        return sPath + " eq '" + encodeURIComponent(String(sValue).replace(/'/g, "''")) + "'";
                     });
                     aParts.push("$filter=" + aFilterParts.join(" and "));
                 }

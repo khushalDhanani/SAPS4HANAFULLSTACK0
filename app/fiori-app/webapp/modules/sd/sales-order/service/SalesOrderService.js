@@ -363,10 +363,11 @@ sap.ui.define([
                 });
             }
 
+            var sQuoted = encodeURIComponent(sClean.replace(/'/g, "''")); // OData ends a text at a single apostrophe
             var sFilter =
-                "?$filter=Material eq '" + encodeURIComponent(sClean) + "' or " +
-                "MaterialName eq '" + encodeURIComponent(sClean) + "' or " +
-                "contains(MaterialName,'" + encodeURIComponent(sClean) + "')&$top=1";
+                "?$filter=Material eq '" + sQuoted + "' or " +
+                "MaterialName eq '" + sQuoted + "' or " +
+                "contains(MaterialName,'" + sQuoted + "')&$top=1";
 
             return ODataClient.get(SERVICE_BASE + "/MaterialVH" + sFilter)
                 .then(function (res) {

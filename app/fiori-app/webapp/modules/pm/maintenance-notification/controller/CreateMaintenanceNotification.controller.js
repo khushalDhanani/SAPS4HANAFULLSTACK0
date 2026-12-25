@@ -11,8 +11,9 @@ sap.ui.define([
     "sap/ui/core/Fragment",
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient",
-    "saps4hana/fiori/service/AuthService"
-], function (BaseController, JSONModel, MessageBox, MessageToast, TableSelectDialog, Column, ColumnListItem, ObjectIdentifier, Text, Fragment, uid, ODataClient, AuthService) {
+    "saps4hana/fiori/service/AuthService",
+    "saps4hana/fiori/modules/pm/PmListState"
+], function (BaseController, JSONModel, MessageBox, MessageToast, TableSelectDialog, Column, ColumnListItem, ObjectIdentifier, Text, Fragment, uid, ODataClient, AuthService, PmListState) {
     "use strict";
 
     function _pad2(n) {
@@ -173,7 +174,7 @@ sap.ui.define([
                         if (oPrefill.plant) {
                             oModel.setProperty("/form/plant", oPrefill.plant);
                             this._lastPlant = String(oPrefill.plant).trim().toUpperCase();
-                            ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(oPrefill.plant) + "')")
+                            ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(oPrefill.plant) + ")")
                                 .then(function (res) {
                                     var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
                                     var oP = aRows.find(function (r) { return String(r.code || "").toUpperCase() === String(oPrefill.plant).trim().toUpperCase(); });
@@ -362,9 +363,9 @@ sap.ui.define([
             var sPlantSnapshot = sPlant !== undefined ? String(sPlant || "").trim().toUpperCase() : undefined;
 
             this._suggestTimers[sKey] = setTimeout(function () {
-                var aArgs = ["query='" + encodeURIComponent(String(sQuery || "").trim()) + "'"];
+                var aArgs = ["query=" + PmListState.encodeODataString(String(sQuery || "").trim())];
                 if (sPlantSnapshot !== undefined) {
-                    aArgs.push("plant='" + encodeURIComponent(sPlantSnapshot) + "'");
+                    aArgs.push("plant=" + PmListState.encodeODataString(sPlantSnapshot));
                 }
                 var sUrl = fnPath + "(" + aArgs.join(",") + ")";
                 ODataClient.get(sUrl)
@@ -402,7 +403,7 @@ sap.ui.define([
             var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
             this._applyPlantChange(sVal, oMatch ? oMatch.name : undefined);
             if (sVal && !oMatch) {
-                ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(sVal) + "')")
+                ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(sVal) + ")")
                     .then(function (res) {
                         var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
                         var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
@@ -447,7 +448,7 @@ sap.ui.define([
                 return;
             }
             var sPlantSnapshot = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
-            var sUrl = "/odata/v4/notification/searchEquipment(query='" + encodeURIComponent(sVal) + "',plant='" + encodeURIComponent(sPlantSnapshot) + "')";
+            var sUrl = "/odata/v4/notification/searchEquipment(query=" + PmListState.encodeODataString(sVal) + ",plant=" + PmListState.encodeODataString(sPlantSnapshot) + ")";
             ODataClient.get(sUrl)
                 .then(function (res) {
                     if (iSeq !== that._equipLookupSeq) { return; }
@@ -531,9 +532,9 @@ sap.ui.define([
                     return;
                 }
                 var sPlantSnapshot = mCfg.plantParam ? String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() : undefined;
-                var aArgs = ["query='" + encodeURIComponent(String(sQuery || "").trim()) + "'"];
+                var aArgs = ["query=" + PmListState.encodeODataString(String(sQuery || "").trim())];
                 if (mCfg.plantParam) {
-                    aArgs.push("plant='" + encodeURIComponent(sPlantSnapshot) + "'");
+                    aArgs.push("plant=" + PmListState.encodeODataString(sPlantSnapshot));
                 }
                 var sUrl = mCfg.path + "(" + aArgs.join(",") + ")";
                 if (oDialog) { oDialog.setBusy(true); }
@@ -629,7 +630,7 @@ sap.ui.define([
         _loadEquipmentVh: function (sQuery, oDialog) {
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sPlant = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
-            var sUrl = "/odata/v4/notification/searchEquipment(query='" + encodeURIComponent(String(sQuery || "").trim()) + "',plant='" + encodeURIComponent(sPlant) + "')";
+            var sUrl = "/odata/v4/notification/searchEquipment(query=" + PmListState.encodeODataString(String(sQuery || "").trim()) + ",plant=" + PmListState.encodeODataString(sPlant) + ")";
             if (oDialog) { oDialog.setBusy(true); }
             ODataClient.get(sUrl)
                 .then(function (res) {

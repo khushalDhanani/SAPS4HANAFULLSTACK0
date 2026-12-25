@@ -106,15 +106,16 @@ sap.ui.define([
         /**
          * The current user's plants for the worklist plant selector (server-side scope).
          *
-         * @returns {Promise<{plants: string[], unrestricted: boolean}>}
+         * A limit such as '11*' or '1100..1199' is no plant to pre-fill; `patterns` tells that the server must decide.
+         *
+         * @returns {Promise<{plants: string[], unrestricted: boolean, patterns: boolean}>}
          */
         getPlantContext: function () {
             return ODataClient.get(SERVICE_BASE + "/getPlantContext()").then(function (result) {
                 var oData = (result && result.value) || result || {};
-                return {
-                    plants: Array.isArray(oData.plants) ? oData.plants : [],
-                    unrestricted: oData.unrestricted === true
-                };
+                var aAll = Array.isArray(oData.plants) ? oData.plants : [];
+                var aPlants = aAll.filter(function (sPlant) { return !/\*|\.\./.test(sPlant); });
+                return { plants: aPlants, unrestricted: oData.unrestricted === true, patterns: aPlants.length < aAll.length };
             });
         },
 

@@ -12,6 +12,7 @@ const {
   quote,
   orLines,
 } = require('./MibLabelUtils');
+const { isWarehouseAllowed } = require('../../../auth/scope');
 
 /**
  * Read-only data assembly from SAP tables (LTAK, LTAP, MAKT, AFPO) matching report ZMM_R_067_F01.
@@ -19,7 +20,7 @@ const {
 async function readMibStickerData(rfc, input, options = {}) {
   const { lgnum, tanum, bname, bname1 } = normalizeInput(input);
   const allowedWarehouses = options?.allowedWarehouses ?? input?.allowedWarehouses ?? null;
-  if (Array.isArray(allowedWarehouses) && !allowedWarehouses.includes(lgnum)) {
+  if (Array.isArray(allowedWarehouses) && !isWarehouseAllowed(lgnum, allowedWarehouses)) {
     throw httpError(403, `Warehouse ${lgnum} is outside your authorized warehouses.`);
   }
 
@@ -115,7 +116,7 @@ async function readMibStickerData(rfc, input, options = {}) {
 async function listTransferOrders(rfc, input, options = {}) {
   const q = normalizeListInput(input);
   const allowedWarehouses = options?.allowedWarehouses ?? input?.allowedWarehouses ?? null;
-  if (Array.isArray(allowedWarehouses) && !allowedWarehouses.includes(q.lgnum)) {
+  if (Array.isArray(allowedWarehouses) && !isWarehouseAllowed(q.lgnum, allowedWarehouses)) {
     throw httpError(403, `Warehouse ${q.lgnum} is outside your authorized warehouses.`);
   }
   const sap = (d) => d.replace(/-/g, '');

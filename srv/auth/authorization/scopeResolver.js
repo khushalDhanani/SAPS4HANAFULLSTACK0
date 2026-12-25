@@ -8,7 +8,7 @@
  */
 
 const { plantScope, warehouseScope, plantContext } = require('../scope');
-const { ALL, isUnrestricted } = require('../roleScope');
+const { ALL, isUnrestricted, codeMatches, intersectCodes } = require('../roleScope');
 const { isAssignmentEffective, ASSIGNMENT_SOURCES, ASSIGNMENT_STATUSES } = require('./policyValidator');
 
 const DIMENSIONS = Object.freeze({
@@ -38,35 +38,12 @@ function _collapseCodes(codes) {
   return [...set].sort();
 }
 
-function _codeMatchesPattern(value, pattern) {
-  const val = String(value || '').trim().toUpperCase();
-  const pat = String(pattern || '').trim().toUpperCase();
-  if (!val || !pat) return false;
-  if (pat === ALL) return true;
-  if (pat.includes('..')) {
-    const [low, high] = pat.split('..');
-    return Boolean(low && high && val >= low && val <= high);
-  }
-  if (pat.includes('*')) {
-    const escaped = pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-    return new RegExp(`^${escaped}$`).test(val);
-  }
-  return val === pat;
-}
-
 function _intersectCodeLists(upperCodes, lowerCodes) {
   const upper = _collapseCodes(upperCodes);
   const lower = _collapseCodes(lowerCodes);
   if (upper.includes(ALL)) return lower;
   if (lower.includes(ALL)) return upper;
-  const out = [];
-  for (const l of lower) {
-    if (upper.some((u) => _codeMatchesPattern(l, u))) out.push(l);
-  }
-  for (const u of upper) {
-    if (!out.includes(u) && lower.some((l) => _codeMatchesPattern(u, l))) out.push(u);
-  }
-  return [...new Set(out)].sort();
+  return intersectCodes(upper, lower).sort();
 }
 
 /**
@@ -170,6 +147,9 @@ async function resolveDbScope({ roles = [], matchedRoles = null, principalId = n
     const manualCodes = manualActiveByDim.get(dim) || [];
     const revokedSet = manualRevokedByDim.get(dim) || new Set();
 
+    // A pattern that covers a revoked code goes too: '11*' would still allow the revoked 1120. '*' keeps its meaning.
+    const isRevoked = (c) => revokedSet.has(c) || (c !== ALL && [...revokedSet].some((r) => codeMatches(r, c)));
+
     const ceiling = sapCodes.length > 0 ? sapCodes : (roleCodes.length > 0 ? roleCodes : null);
     let finalCodes = null;
     let explicitlyRevoked = false;
@@ -179,10 +159,10 @@ async function resolveDbScope({ roles = [], matchedRoles = null, principalId = n
       if (manualCodes.length > 0) {
         base = _intersectCodeLists(ceiling, manualCodes);
       }
-      finalCodes = _collapseCodes(base).filter((c) => !revokedSet.has(c));
+      finalCodes = _collapseCodes(base).filter((c) => !isRevoked(c));
       if (finalCodes.length === 0 && revokedSet.size > 0) explicitlyRevoked = true;
     } else if (manualCodes.length > 0) {
-      finalCodes = _collapseCodes(manualCodes).filter((c) => !revokedSet.has(c));
+      finalCodes = _collapseCodes(manualCodes).filter((c) => !isRevoked(c));
       if (finalCodes.length === 0 && revokedSet.size > 0) explicitlyRevoked = true;
     } else if (revokedSet.size > 0) {
       finalCodes = [];
@@ -237,7 +217,7 @@ function evaluateScopeAccess(resolvedScope, request) {
       return { allowed: true, reason: 'UNRESTRICTED_PLANT' };
     }
     const allowed = Array.isArray(resolvedScope?.plants) &&
-      resolvedScope.plants.some((pat) => _codeMatchesPattern(value, pat));
+      resolvedScope.plants.some((pat) => codeMatches(value, pat));
     return { allowed, reason: allowed ? 'PLANT_ALLOWED' : 'PLANT_OUT_OF_SCOPE' };
   }
 
@@ -246,7 +226,7 @@ function evaluateScopeAccess(resolvedScope, request) {
       return { allowed: true, reason: 'UNRESTRICTED_WAREHOUSE' };
     }
     const allowed = Array.isArray(resolvedScope?.warehouses) &&
-      resolvedScope.warehouses.some((pat) => _codeMatchesPattern(value, pat));
+      resolvedScope.warehouses.some((pat) => codeMatches(value, pat));
     return { allowed, reason: allowed ? 'WAREHOUSE_ALLOWED' : 'WAREHOUSE_OUT_OF_SCOPE' };
   }
 
@@ -262,7 +242,7 @@ function evaluateScopeAccess(resolvedScope, request) {
     return { allowed: true, reason: `UNRESTRICTED_${dim}` };
   }
   const allowed = Array.isArray(dimEntry.codes) &&
-    dimEntry.codes.some((pat) => _codeMatchesPattern(value, pat));
+    dimEntry.codes.some((pat) => codeMatches(value, pat));
   return { allowed, reason: allowed ? `${dim}_ALLOWED` : `${dim}_OUT_OF_SCOPE` };
 }
 
@@ -271,7 +251,5 @@ module.exports = {
   ALL_DIMENSIONS,
   resolveRuntimeScope,
   resolveDbScope,
-  evaluateScopeAccess,
-  _codeMatchesPattern,
-  _intersectCodeLists
+  evaluateScopeAccess
 };

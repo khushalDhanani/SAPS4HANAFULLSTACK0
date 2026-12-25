@@ -10,6 +10,11 @@ sap.ui.define([
 
     var _oModel = null;
 
+    /** Text inside OData quotes: an apostrophe is doubled, or it would end the text. */
+    function _odataText(sValue) {
+        return encodeURIComponent(sValue.replace(/'/g, "''"));
+    }
+
     /** Rows of a function that returns `array of`: OData V4 delivers them as { value: [...] }, not as an array. */
     function _rows(oResult) {
         if (Array.isArray(oResult)) {
@@ -75,7 +80,7 @@ sap.ui.define([
         getCustomers: function (sSearch, iTop) {
             var sSearchVal = sSearch ? String(sSearch).trim() : "";
             var iTopVal = iTop || 50;
-            var sUrl = SERVICE_BASE + "/getCustomers(search='" + encodeURIComponent(sSearchVal) + "',top=" + iTopVal + ")";
+            var sUrl = SERVICE_BASE + "/getCustomers(search='" + _odataText(sSearchVal) + "',top=" + iTopVal + ")";
             return ODataClient.get(sUrl).then(function (res) {
                 return (res && res.value) || res || [];
             });
@@ -84,7 +89,7 @@ sap.ui.define([
         getMaterials: function (sSearch, iTop) {
             var sSearchVal = sSearch ? String(sSearch).trim() : "";
             var iTopVal = iTop || 50;
-            var sUrl = SERVICE_BASE + "/getMaterials(search='" + encodeURIComponent(sSearchVal) + "',top=" + iTopVal + ")";
+            var sUrl = SERVICE_BASE + "/getMaterials(search='" + _odataText(sSearchVal) + "',top=" + iTopVal + ")";
             return ODataClient.get(sUrl).then(function (res) {
                 return (res && res.value) || res || [];
             });
@@ -119,7 +124,7 @@ sap.ui.define([
                 });
             }
 
-            var sUrl = SERVICE_BASE + "/getReferenceDocuments(search='" + encodeURIComponent(sSearchVal) + "',top=" + iTopVal + ")";
+            var sUrl = SERVICE_BASE + "/getReferenceDocuments(search='" + _odataText(sSearchVal) + "',top=" + iTopVal + ")";
             return ODataClient.get(sUrl).then(function (res) {
                 return (res && res.value) || res || [];
             });

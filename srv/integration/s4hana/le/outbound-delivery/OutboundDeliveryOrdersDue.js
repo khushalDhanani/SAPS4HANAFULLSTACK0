@@ -7,7 +7,8 @@ const { sapAuthFailureStatus } = require('../../S4HttpErrors');
 const { _parseODataV2Date } = require('./outboundDeliveryDateUtils');
 const { currentCacheScope } = require('../../SapRequestContext');
 
-const { plantScope, ownPlants } = require('../../../../auth/scope');
+const { plantScope, ownPlants, isPlantAllowed } = require('../../../../auth/scope');
+const { isPattern } = require('../../../../auth/roleScope');
 
 const APPROVAL_PAGE_SIZE = 1000;
 
@@ -84,15 +85,13 @@ class OutboundDeliveryOrdersDue {
             err.statusCode = 403;
             throw err;
           }
-          if (requestedPlant && !authorizedPlants.includes(requestedPlant)) {
+          if (requestedPlant && !isPlantAllowed(requestedPlant, authorizedPlants)) {
             const err = new Error(`Plant '${requestedPlant}' is outside user's authorized plants: [${authorizedPlants.join(', ')}]. Access denied.`);
             err.status = 403;
             err.statusCode = 403;
             throw err;
           }
-          resolvedPlant = requestedPlant && authorizedPlants.includes(requestedPlant)
-            ? requestedPlant
-            : authorizedPlants[0];
+          resolvedPlant = requestedPlant || authorizedPlants.find((code) => !isPattern(code)) || null;
         } else {
           resolvedPlant = requestedPlant || ownPlants(user)[0] || null;
         }

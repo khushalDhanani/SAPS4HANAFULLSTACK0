@@ -71,4 +71,53 @@ function isUnrestricted(attr) {
   return [].concat(attr || []).some((v) => String(v).trim() === ALL);
 }
 
-module.exports = { DEFAULT_ROLE_SCOPE_PATH, ALL, loadRoleScope, isUnrestricted };
+const _clean = (v) => String(v || '').trim().toUpperCase();
+
+/** True for a scope value that stands for several codes: '11*' or '1100..1199' ('*' alone means every code). */
+function isPattern(code) {
+  const c = _clean(code);
+  return c.includes('*') || c.includes('..');
+}
+
+/** Whether one real code falls under a scope value: the code itself, '*', a pattern ('11*') or a range ('1100..1199'). */
+function codeMatches(value, pattern) {
+  const val = _clean(value);
+  const pat = _clean(pattern);
+  if (!val || !pat) return false;
+  if (pat === ALL) return true;
+  if (pat.includes('..')) {
+    const [low, high] = pat.split('..');
+    return Boolean(low && high && val >= low && val <= high);
+  }
+  if (pat.includes('*')) {
+    const escaped = pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    return new RegExp(`^${escaped}$`).test(val);
+  }
+  return val === pat;
+}
+
+/** Whether every code of scope value `inner` surely falls under `outer`. When in doubt: false, which refuses. */
+function _isWithin(inner, outer) {
+  if (outer === ALL || inner === outer) return true;
+  if (!isPattern(inner)) return codeMatches(inner, outer);
+  if (inner.includes('..')) {
+    const [low, high] = inner.split('..');
+    if (outer.includes('..')) return codeMatches(low, outer) && codeMatches(high, outer);
+    // Between two codes that both start with the prefix there are only codes that start with it.
+    return /^[^*]+\*$/.test(outer) && codeMatches(low, outer) && codeMatches(high, outer);
+  }
+  return /^[^*]+\*$/.test(inner) && /^[^*]+\*$/.test(outer) && inner.startsWith(outer.slice(0, -1));
+}
+
+/**
+ * The scope values allowed by both lists, in the order of the first. A value is kept only when it lies completely inside
+ * the other list, so the result never allows more than either ('11*' with '1100..2000' gives nothing).
+ */
+function intersectCodes(first, second) {
+  const a = [...new Set((first || []).map(_clean).filter(Boolean))];
+  const b = [...new Set((second || []).map(_clean).filter(Boolean))];
+  const kept = a.filter((c) => b.some((o) => _isWithin(c, o)));
+  return [...kept, ...b.filter((c) => !kept.includes(c) && a.some((o) => _isWithin(c, o)))];
+}
+
+module.exports = { DEFAULT_ROLE_SCOPE_PATH, ALL, loadRoleScope, isUnrestricted, isPattern, codeMatches, intersectCodes };

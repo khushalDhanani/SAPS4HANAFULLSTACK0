@@ -2,6 +2,7 @@
 
 const cds = require('@sap/cds');
 const { sapKey } = require('../sapKey');
+const { isPlantAllowed } = require('../../../auth/scope');
 const {
   QUARANTINE_STORAGE_TYPES,
   ATINN,
@@ -200,7 +201,7 @@ async function lookup(rfc, table, keyField, valueField, keys, prefix) {
  */
 async function listDocuments(rfc, { allowedPlants, ...input }) {
   const q = normalizeListInput(input);
-  if (Array.isArray(allowedPlants) && !allowedPlants.includes(q.plant)) {
+  if (Array.isArray(allowedPlants) && !isPlantAllowed(q.plant, allowedPlants)) {
     throw httpError(403, `You are not authorized for plant ${q.plant}.`);
   }
   const sap = (d) => d.replace(/-/g, '');

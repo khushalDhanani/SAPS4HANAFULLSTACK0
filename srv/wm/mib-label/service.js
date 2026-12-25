@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const { MibLabelAdapter } = require('../../integration/s4hana/wm/MibLabelAdapter');
 const { warehouseScope, assertWarehouseAllowed } = require('../../auth/scope');
+const { isPattern } = require('../../auth/roleScope');
 const { rejectWithSapError } = require('../../common/sapRequestError');
 
 /**
@@ -55,7 +56,7 @@ module.exports = class MibLabelService extends cds.ApplicationService {
     this.on('getWarehouseContext', (req) => {
       const allowedWarehouses = warehouseScope(req.user);
       const isUnrestricted = allowedWarehouses === null;
-      const warehouses = isUnrestricted ? ['W01'] : allowedWarehouses;
+      const warehouses = isUnrestricted ? ['W01'] : allowedWarehouses.filter((code) => !isPattern(code)); // the selector needs real numbers
       return {
         warehouses,
         unrestricted: isUnrestricted

@@ -18,8 +18,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **The customer reference is mandatory on customer returns (`2026-12-25 15:19 IST`) — PARTIAL (local, uncommitted, not deployed, not tried in a browser or with SAP):** the app no longer invents a `RET-` number (finding S6). Details in the Changes Log.
-- **The app names entries SAP did not receive on sales orders and customer returns (`2026-12-25 15:14 IST`) — PARTIAL (local, uncommitted, not deployed, not tried in a browser or with SAP):** findings S5 and S3 (warning part) of the full skill scan. Details in the Changes Log.
+- **Plant patterns and apostrophes in search (`2026-12-25 15:28 IST`) — PARTIAL (local, uncommitted, not deployed, not tried in a browser or with SAP):** findings S4 and U1. One test stays red until the owner has reviewed the authorization change (frozen files `scope.js`, `roleScope.js`). Details in the Changes Log.
+- **The customer reference is mandatory on customer returns (`2026-12-25 15:19 IST`) — PARTIAL (commit `dfbb3f95` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** the app no longer invents a `RET-` number (finding S6). Details in the Changes Log.
+- **The app names entries SAP did not receive on sales orders and customer returns (`2026-12-25 15:14 IST`) — PARTIAL (commit `8e513d22` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S5 and S3 (warning part) of the full skill scan. Details in the Changes Log.
 
 - **SAP calls always use the signed-in user on the self-hosted server (`2026-12-25 15:08 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** finding S1 of `docs/audits/full-skill-scan-2026-12-25.md`. Details in the Changes Log.
 
@@ -95,6 +96,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **S4, review of the authorization change (`2026-12-25 15:28 IST`):** owner reviews the diff of `srv/auth/scope.js` and `srv/auth/roleScope.js`. Only then update their two digests in `permissionsMatchCds.test.js`, rerun the suite, and commit on approval.
+- **Apostrophe in code fields (Low, `2026-12-25 15:28 IST`):** the same unescaped quoting remains for document numbers, sales areas, suppliers, SAP user names and log filters in `SalesOrderService.js`, `SalesInquiryService.js`, `OutboundDeliveryService.js`, `PurchaseOrderService.js`, `PurchaseOrderAiIntent.js`, `PurchaseOrderAiDataFetcher.js`, `PurchaseOrderDetail.controller.js`, `SapLogsLogic.js` and three admin dashboard sections. The request is refused, nothing is exposed.
+- **Revoked plant with a `*` limit (`2026-12-25 15:28 IST`):** in `scopeResolver.js` a user whose limit is `*` keeps every plant after one plant is revoked. Existing behaviour, not changed. Owner decides what a revocation should mean there.
 - **S6, customer reference on returns (`2026-12-25 15:19 IST`):** mandatory in the form and on the server (owner's decision). Owner approves the commit. Then check the form in a browser.
 - **S3, S5 warnings (`2026-12-25 15:14 IST`):** owner approves the commit. After the deployment, check the two messages in the browser at the next approved create. The permanent fix for returns stays R1-1.
 - **S1, SAP identity (Critical, `2026-12-25 15:08 IST`):** fixed and committed in local `stable`. Owner approves push and deployment. The scan report is committed in local `stable` too (`aea3aba8`), so a push of `stable` publishes it. The repository is public: push only when the fix can be deployed straight away. After the deployment, check READ-ONLY that a request with a session and a Bearer header is read in SAP as the signed-in user.
@@ -253,6 +257,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 15:28 IST — Plant and warehouse patterns work in every check; apostrophes work in search — PARTIAL (local, uncommitted)
+
+- **WHY (S4):** a limit such as `11*` or `1100..1199` could be saved, or came from SAP, but warehouse, delivery and maintenance checks compared exact text and refused every plant. The scan report named one compare; ten files used the list that way, and SAP filters and plant fields need real codes.
+- **WHY (U1):** search text with an apostrophe was sent without doubling it, so the request was refused.
+- **CHANGED, authorization:** `roleScope.js` holds the one matcher (`isPattern`, `codeMatches`, `intersectCodes`). `scope.js`, `scopeResolver.js`, `capEnforcer.js` and the WM, LE and PM code use it. A pattern sent in a request is never accepted as a plant.
+- **FOUND AND FIXED, too much access:** combining the SAP limit `11*` with a manual range `1100..2000` gave `1100..2000`, more than SAP allows. A value is now kept only when it lies completely inside the other limit. A plant revoked by an administrator stayed allowed through a pattern that covers it; the pattern is now dropped (refuses rather than allows).
+- **CHANGED, SAP reads:** for a pattern limit, the handling unit list and counts use the plants of the existing plant value help (first 500), and a shipping point is checked by reading its plants from `TVSTZ` (new filter on a table already read; READ-ONLY). Limits without a pattern read SAP as before. No SAP call was made.
+- **CHANGED, warehouses:** a warehouse pattern from SAP is used; before, it was ignored and the plant mapping decided. Plant patterns give the mapped warehouses.
+- **CHANGED, browser:** the orders due and quarantine label screens do not pre-fill a pattern; for pattern limits the server decides on a typed plant. Doubling of apostrophes in customer return search, material lookup by name (sales order, inquiry), create notification, and the shared list reader in `ODataClient.js`.
+- **EFFECT:** two limits that only overlap (`11*` with `1100..2000`) now allow nothing. An administrator must enter one that lies inside the other.
+- **TEST DECISION:** TEST ADDED — `scopePatterns.test.js`, `apostropheInSearch.test.js`, a case in `wmServices.test.js`; all failed before the change except cases added for gaps found during the review. TEST UPDATED — `outboundDeliveryService.test.js` (new `patterns` field).
+- **VALIDATION:** full suite with coverage (the `test:coverage` command with 8 workers instead of 4) exit 1: 457/458 suites, 5,609 passed, 13 skipped, **1 failed**, lines 98.57%. The failure is the frozen-baseline guard in `permissionsMatchCds.test.js`; it names `srv/auth/scope.js` and `srv/auth/roleScope.js` and stays red until the review. Earlier runs also failed on errors in the new and one existing test; corrected. `npm run lint` exit 0; UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` exit 0; `git diff --check` clean. A script compared all pairs of 15 limits over 4,009 codes: 902,025 checks, none wider than either limit.
+- **NOT VERIFIED:** browser, E2E dry-run (needs an SAP sign-in), SAP, whether pattern limits are stored today, unit-only coverage.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **NEXT:** owner reviews the authorization change.
 
 ### 2026-12-25 15:19 IST — Customer returns need a customer reference; no invented number — PARTIAL (local, uncommitted)
 
