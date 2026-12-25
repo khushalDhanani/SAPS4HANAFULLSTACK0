@@ -18,6 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **SAP calls always use the signed-in user on the self-hosted server (`2026-12-25 15:08 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** finding S1 of `docs/audits/full-skill-scan-2026-12-25.md`. Details in the Changes Log.
+
 - **Lock guard for the SAP connection user (`2026-12-25 11:56 IST`) — PARTIAL (`6c1ced87` in local `stable`, not pushed, not deployed, not tried with SAP):** an administrator could lock the user the app connects to SAP with. Now refused with 403. The older red UI test is fixed as well (`59cee8ed`); the full Jest suite is green. Details in the Changes Log.
 
 - **Project rules aligned (`2026-12-25 11:43 IST`) — PASS (documentation only; `1296bd3e` in local `stable`, not pushed; review fixes committed after it):** `AGENTS.md` shortened to 15,717 bytes, `docs/INDEX.md` and its link test added, older entries of this file moved to `docs/archive/`. Documentation plus one new test file; no application code.
@@ -90,6 +92,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **S1, SAP identity (Critical, `2026-12-25 15:08 IST`):** fixed and committed in local `stable`. Owner approves push and deployment. The scan report is not committed. Do not push it before the fix is deployed, because the repository is public. After the deployment, check READ-ONLY that a request with a session and a Bearer header is read in SAP as the signed-in user.
 - **Project rules (`2026-12-25 11:43 IST`):** committed in local `stable`; owner approves the push. Owner decides which of the proposed checks for text-only rules to build (list in the Changes Log entry).
 - **Value help dialogs (`2026-12-25 12:30 IST`):** all 4 remaining `SelectDialog` usages migrated to `TableSelectDialog` (uncommitted; see Changes Log).
 - **AI privacy (`2026-12-25 11:43 IST`):** `redactExternalText` (`srv/common/aiClient.js:36`) does not remove personal names before external NIM calls. Owner decides whether names must be masked too.
@@ -245,6 +248,18 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 15:08 IST — Self-hosted production ignores a Bearer header when it chooses the SAP user — PARTIAL (committed locally, not pushed)
+
+- **WHY:** finding S1. `resolveSapAuth` used the `userJwt` mode for every production request with a Bearer header, before it looked at the SAP session. That mode is only for BTP; on the self-hosted server the calls then ran as the connection user.
+- **CHANGED:** `srv/integration/s4hana/SapRequestContext.js`: the `userJwt` mode now needs `isBtp(env)`. HTTP and RFC calls both use this function, so no caller changed. BTP behavior is unchanged.
+- **BEHAVIOR:** with a session, SAP calls run as the signed-in user. Without one, the answer is 401 `SAP_SESSION_REQUIRED`.
+- **TEST DECISION:** TEST ADDED — two tests in `test/unit/auth/sapSessionIsolation.test.js` (HTTP and RFC, with and without a session). Both failed before the fix.
+- **SAP CONTRACT:** no service, payload, timeout or retry changed. No SAP call was made.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **VALIDATION:** `npm run test:coverage` exit 0, 456/456 suites, 5,571 passed, 13 skipped, lines 98.54%; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; docs and hygiene tests 51/51; `git diff --check` clean. An offline script with placeholder values showed the signed-in user for HTTP and RFC calls, with and without a Bearer header. Unit-only coverage and E2E were not rerun.
+- **NOT VERIFIED:** the live server and SAP; whether the header was ever used this way in the past.
+- **NEXT:** owner approves push and deployment.
 
 ### 2026-12-25 13:55 IST — Added `initialFocus` to all 9 `<Dialog>` definitions across 7 UI5 fragments — PASS (local, uncommitted)
 
