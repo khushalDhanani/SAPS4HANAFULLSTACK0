@@ -32,7 +32,7 @@ const WRITES = [
   ['invoice release', '/odata/v4/customer-invoice/releaseInvoiceToAccounting', { BillingDocument: '31000112' }],
   ['invoice cancel', '/odata/v4/customer-invoice/cancelBillingDocument', { BillingDocument: '31000112' }],
   ['customer return', '/odata/v4/customer-return/createCustomerReturn', {
-    SoldToParty: '10082', ReturnsOrderReason: '101', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '52',
+    SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '52',
     Items: [{ Material: '4000000001', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }]
   }],
   ['delivery from order', '/odata/v4/outbound-delivery/createOutboundDelivery', { SalesOrder: '5000104', ShippingPoint: 'WAVG' }],

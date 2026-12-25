@@ -52,7 +52,7 @@ async function deriveData(get) {
         if (items[0] && items[0].Material) {
             return {
                 ReferenceSDDocument: d.ReferenceSDDocument, ReferenceSDDocumentCategory: d.SDDocumentCategory,
-                SoldToParty: d.SoldToParty, SalesOrganization: d.SalesOrganization,
+                SoldToParty: d.SoldToParty, PurchaseOrderByCustomer: 'E2E-RETURN', SalesOrganization: d.SalesOrganization,
                 DistributionChannel: d.DistributionChannel, OrganizationDivision: d.Division, Material: items[0].Material,
                 ReferenceSDDocumentItem: items[0].SalesDocumentItem, ReturnsOrderReason: reason.ReasonCode,
                 ProductionPlant: plant.Plant, OrderQuantity: 1, OrderQuantityUnit: 'KG', StorageLocation: 'FG01'
@@ -96,6 +96,7 @@ async function fill(session, v) {
         await rt.typeInto(session, 'inputRefSDDoc', v.ReferenceSDDocument);
     }
     await rt.typeInto(session, 'inputSoldToCustomer', v.SoldToParty);
+    await rt.typeInto(session, 'inputCustRef', v.PurchaseOrderByCustomer);
     await rt.typeInto(session, 'inputSalesOrg', v.SalesOrganization);
     await rt.typeInto(session, 'inputDistChannel', v.DistributionChannel);
     await rt.typeInto(session, 'inputDivision', v.OrganizationDivision);
@@ -167,7 +168,7 @@ async function roundTripCustomerReturn(options = {}) {
         out.details.ui = box;
         out.details.calls = calls;
         const expected = {
-            ReferenceSDDocument: v.ReferenceSDDocument, SoldToParty: v.SoldToParty, SalesOrganization: v.SalesOrganization,
+            ReferenceSDDocument: v.ReferenceSDDocument, SoldToParty: v.SoldToParty, PurchaseOrderByCustomer: v.PurchaseOrderByCustomer, SalesOrganization: v.SalesOrganization,
             DistributionChannel: v.DistributionChannel, OrganizationDivision: v.OrganizationDivision
         };
         if (live) expected.ReturnsOrderReason = v.ReturnsOrderReason;

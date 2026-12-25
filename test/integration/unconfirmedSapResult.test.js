@@ -29,7 +29,7 @@ const RETURN = {
     path: '/odata/v4/customer-return',
     action: 'createCustomerReturn',
     body: {
-        SoldToParty: '10082', ReturnsOrderReason: '101', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '52',
+        SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '52',
         Items: [{ Material: '4000000001', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }]
     }
 };

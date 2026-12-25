@@ -41,6 +41,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
         function fillValidReturn(createModel) {
             createModel.setProperty("/SoldToParty", " 10082 ");
             createModel.setProperty("/ReturnsOrderReason", "101");
+            createModel.setProperty("/PurchaseOrderByCustomer", " PO-1 ");
             createModel.setProperty("/ReferenceSDDocument", "31000007");
             createModel.setProperty("/CustomerReturnDate", "2026-10-29");
             createModel.setProperty("/SalesOrganization", "1000");
@@ -74,7 +75,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
                 DistributionChannel: "10",
                 OrganizationDivision: "52",
                 CustomerReturnDate: "2026-10-29",
-                PurchaseOrderByCustomer: "",
+                PurchaseOrderByCustomer: "PO-1",
                 Items: [{
                     Material: "4000000001",
                     OrderQuantity: 10,
@@ -90,7 +91,8 @@ describe('CreateCustomerReturn Controller — submission', () => {
 
         test.each([
             ["/Items/0/OrderQuantity", ""], ["/Items/0/OrderQuantity", "0"], ["/Items/0/OrderQuantityUnit", " "],
-            ["/Items/0/ProductionPlant", ""], ["/Items/1", { Material: "" }], ["/SalesOrganization", ""]
+            ["/Items/0/ProductionPlant", ""], ["/Items/1", { Material: "" }], ["/SalesOrganization", ""],
+            ["/PurchaseOrderByCustomer", ""], ["/PurchaseOrderByCustomer", " "]
         ])("sends nothing instead of filling in a value when %s is %j", (path, value) => {
             controller.onInit();
             fillValidReturn(models["createReturnModel"]);
@@ -163,6 +165,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
             const createModel = models["createReturnModel"];
             createModel.setProperty("/SoldToParty", "10082");
             createModel.setProperty("/ReturnsOrderReason", "101");
+            createModel.setProperty("/PurchaseOrderByCustomer", " PO-1 ");
             createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10", OrderQuantityUnit: "KG", ProductionPlant: "1110" }]);
             MockCustomerReturnService.createCustomerReturn.mockClear();
             MockCustomerReturnService.createCustomerReturn.mockRejectedValueOnce(new Error("SAP did not answer this request, so the result is NOT confirmed: it may have been saved. Check it in SAP before trying again."));
@@ -185,6 +188,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
             const createModel = models["createReturnModel"];
             createModel.setProperty("/SoldToParty", "10082");
             createModel.setProperty("/ReturnsOrderReason", "101");
+            createModel.setProperty("/PurchaseOrderByCustomer", " PO-1 ");
             createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10", OrderQuantityUnit: "KG", ProductionPlant: "1110" }]);
 
             MockCustomerReturnService.createCustomerReturn.mockRejectedValueOnce(new Error("SAP Backend 500 error"));

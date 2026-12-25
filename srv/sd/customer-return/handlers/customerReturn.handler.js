@@ -227,6 +227,9 @@ function registerCustomerReturnHandlers(srv) {
       if (!ReturnsOrderReason) {
         return req.error(400, 'ReturnsOrderReason is mandatory to create a Customer Return.');
       }
+      if (!String(PurchaseOrderByCustomer || '').trim()) {
+        return req.error(400, 'PurchaseOrderByCustomer is mandatory to create a Customer Return.');
+      }
 
       // Check user authorization
       const allowedRoles = ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'];

@@ -210,7 +210,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
   describe('createCustomerReturn', () => {
     test('a user named alice has no special access: without a role the request is refused', async () => {
       const req = {
-        data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101' },
+        data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' },
         user: { id: 'alice', is: jest.fn().mockReturnValue(false) },
         error: jest.fn()
       };
@@ -224,7 +224,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
     test('SalesRepresentativeNoBilling may create Customer Returns', async () => {
       customerReturnAdapter.createCustomerReturn.mockResolvedValueOnce({ CustomerReturn: '4500099', Success: true });
       const req = {
-        data: { SoldToParty: '10082', ReturnsOrderReason: '101' },
+        data: { SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' },
         user: { is: jest.fn((role) => role === 'SalesRepresentativeNoBilling') },
         error: jest.fn()
       };
@@ -237,7 +237,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
     test.each([['mock'], [undefined]])('no user name bypasses the role check: user id %s without a role is refused (audit M4)', async (id) => {
       const req = {
-        data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101' },
+        data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' },
         user: { id, is: jest.fn().mockReturnValue(false) },
         error: jest.fn()
       };
@@ -249,7 +249,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
     });
 
     test('a request without a user is refused', async () => {
-      const req = { data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101' }, error: jest.fn() };
+      const req = { data: { CustomerReturnType: 'CBAR', SoldToParty: '10001', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' }, error: jest.fn() };
       await handlers['createCustomerReturn'](req);
       expect(req.error).toHaveBeenCalledWith(403, expect.stringContaining('not authorized'));
       expect(customerReturnAdapter.createCustomerReturn).not.toHaveBeenCalled();
@@ -257,7 +257,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
     test('rejects missing SoldToParty with 400', async () => {
       const req = {
-        data: { ReturnsOrderReason: '101' },
+        data: { ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' },
         error: jest.fn()
       };
 
@@ -275,13 +275,21 @@ describe('Unit: CustomerReturnService Handlers', () => {
       expect(req.error).toHaveBeenCalledWith(400, expect.stringContaining('ReturnsOrderReason is mandatory'));
     });
 
+    test.each([[undefined], ['  ']])('rejects customer reference %j with 400', async (PurchaseOrderByCustomer) => {
+      const req = { data: { SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer }, user: { is: jest.fn().mockReturnValue(true) }, error: jest.fn() };
+
+      await handlers['createCustomerReturn'](req);
+      expect(req.error).toHaveBeenCalledWith(400, expect.stringContaining('PurchaseOrderByCustomer is mandatory'));
+      expect(customerReturnAdapter.createCustomerReturn).not.toHaveBeenCalled();
+    });
+
     test('passes only the declared action fields to the adapter', async () => {
       customerReturnAdapter.createCustomerReturn.mockResolvedValueOnce({ CustomerReturn: '4500099', Success: true });
 
       const req = {
         data: {
           SoldToParty: '10082',
-          ReturnsOrderReason: '101',
+          ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1',
           ReferenceSDDocument: '31000007',
           NotAnActionField: 'dropped'
         },
@@ -294,12 +302,12 @@ describe('Unit: CustomerReturnService Handlers', () => {
       expect(customerReturnAdapter.createCustomerReturn).toHaveBeenCalledTimes(1);
       const [payload] = customerReturnAdapter.createCustomerReturn.mock.calls[0];
       expect(payload.NotAnActionField).toBeUndefined();
-      expect(payload).toEqual({ SoldToParty: '10082', ReturnsOrderReason: '101', ReferenceSDDocument: '31000007' });
+      expect(payload).toEqual({ SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', ReferenceSDDocument: '31000007' });
     });
 
     describe('route selection (CUSTOMER_RETURN_ROUTE)', () => {
       const req = () => ({
-        data: { SoldToParty: '10276', ReturnsOrderReason: '008', ReferenceSDDocument: '5000446' },
+        data: { SoldToParty: '10276', ReturnsOrderReason: '008', PurchaseOrderByCustomer: 'PO-1', ReferenceSDDocument: '5000446' },
         user: { is: jest.fn().mockReturnValue(true) },
         error: jest.fn()
       });
@@ -309,7 +317,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
         process.env.CUSTOMER_RETURN_ROUTE = 'rfc';
         customerReturnAdapter.createCustomerReturnViaRfc.mockResolvedValueOnce({ CustomerReturn: '4500200', Success: true });
         const res = await handlers['createCustomerReturn'](req());
-        expect(customerReturnAdapter.createCustomerReturnViaRfc).toHaveBeenCalledWith(expect.objectContaining({ SoldToParty: '10276', ReturnsOrderReason: '008', ReferenceSDDocument: '5000446' }));
+        expect(customerReturnAdapter.createCustomerReturnViaRfc).toHaveBeenCalledWith(expect.objectContaining({ SoldToParty: '10276', ReturnsOrderReason: '008', PurchaseOrderByCustomer: 'PO-1', ReferenceSDDocument: '5000446' }));
         expect(customerReturnAdapter.createCustomerReturn).not.toHaveBeenCalled();
         expect(res.CustomerReturn).toBe('4500200');
       });
@@ -330,7 +338,7 @@ describe('Unit: CustomerReturnService Handlers', () => {
       const req = {
         data: {
           SoldToParty: '10082',
-          ReturnsOrderReason: '101'
+          ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1'
         },
         user: { is: jest.fn().mockReturnValue(true) },
         reject: jest.fn()

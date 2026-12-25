@@ -95,6 +95,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Problem:** when the customer reference is empty, the app sends `RET-` and six digits of the clock as the customer's purchase order number.
 - **Impact:** a number the customer never gave stands in SAP and may appear on documents.
 - **Fix:** ask for the reference, or leave it empty if SAP allows that (**Not verified**).
+- **Update 2026-12-25 15:19 IST:** fixed locally. The reference is mandatory in the form and on the server; the invented number is removed.
 
 ### Maintenance orders, notifications and drawings
 
@@ -235,7 +236,7 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | Batch | Content | Findings | Effort | Needs |
 | --- | --- | --- | --- | --- |
 | 1 | Stop the switch to the technical user, with a test (committed) | S1 | S | Approval to push and deploy |
-| 2 | Tell the user what SAP did not receive (done locally); stop inventing a reference (open) | S3 (warning), S5, S6 | S | Decision: is the customer reference mandatory? |
+| 2 | Tell the user what SAP did not receive ; stop inventing a reference (both done locally) | S3 (warning), S5, S6 | S | Approval to commit |
 | 3 | Fix plant patterns and apostrophes | S4, U1 | S | – |
 | 4 | Duplicate protection: returns, billing, delivery without reference, inquiry | S2 | M | go, for the live proof |
 | 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists | S2, P1, P2 | M | go, for the live proof |

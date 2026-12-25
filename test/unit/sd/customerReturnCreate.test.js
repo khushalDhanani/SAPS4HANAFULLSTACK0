@@ -17,7 +17,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
 
   describe('createCustomerReturn', () => {
     test('rejects missing SoldToParty with 400', async () => {
-      await expect(adapter.createCustomerReturn({ ReturnsOrderReason: '101' })).rejects.toThrow(
+      await expect(adapter.createCustomerReturn({ ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' })).rejects.toThrow(
         'SoldToParty is mandatory for Customer Return creation'
       );
     });
@@ -30,7 +30,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       ['DistributionChannel (partial sales area)', { Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }], SalesOrganization: '1000', OrganizationDivision: '52' }, 'given together'],
       ['Division (partial sales area)', { Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }], SalesOrganization: '1000', DistributionChannel: '10' }, 'given together']
     ])('rejects a missing %s with 400 instead of assuming a default; nothing is posted', async (_what, extra, text) => {
-      await expect(adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', ...extra })).rejects.toMatchObject({ code: 400, message: expect.stringContaining(text) });
+      await expect(adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', ...extra })).rejects.toMatchObject({ code: 400, message: expect.stringContaining(text) });
       expect(mockHttpClient.post).not.toHaveBeenCalled();
     });
 
@@ -38,7 +38,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       mockRfc.readTable.mockImplementation(async (table) => (table === 'KNVV' ? [{ VKORG: '1000', VTWEG: '14', SPART: '00', LOEVM: '' }] : table === 'T001W' ? [{ WERKS: '1110' }] : []));
       mockHttpClient.post.mockResolvedValueOnce({ data: { d: { SalesOrderID: '4500100', SalesOrderTypeCode: 'ZRET', DocumentCurrency: 'INR' } } });
       mockHttpClient.get.mockResolvedValueOnce({ data: { d: { CustomerReturn: '4500100', TransactionCurrency: 'INR' } } });
-      await adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }] });
+      await adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }] });
       expect(mockHttpClient.post.mock.calls[0][1].data).toMatchObject({ SalesOrganization: '1000', DistributionChannel: '14', Division: '00' });
     });
 
@@ -47,7 +47,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       mockRfc.readTable.mockImplementation(async (table) => (table === 'KNVV' ? [{ VKORG: '1000', VTWEG: '14', SPART: '00', LOEVM: '' }] : table === 'T001W' ? [{ WERKS: '1110' }] : []));
       mockHttpClient.post.mockResolvedValue({ data: { d: { SalesOrderID: '4500102' } } });
       mockHttpClient.get.mockResolvedValue({ data: { d: { CustomerReturn: '4500102' } } });
-      const create = (extra) => adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', Items: [item], ...extra });
+      const create = (extra) => adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', Items: [item], ...extra });
 
       expect((await create({})).NotSentToSap).toEqual(['ReturnsOrderReason']);
       expect((await create({ ReferenceSDDocument: '31000007', Items: [{ ...item, StorageLocation: 'FG01' }] })).NotSentToSap)
@@ -59,18 +59,18 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       mockRfc.readTable.mockImplementation(async (table) => (table === 'KNVV' ? [{ VKORG: '1000', VTWEG: '14', SPART: '00', LOEVM: '' }] : table === 'T001W' ? [{ WERKS: '1110' }] : []));
       mockHttpClient.post.mockResolvedValueOnce({ data: { d: { SalesOrderID: '4500101', SalesOrderTypeCode: 'ZRET', DocumentCurrency: 'INR' } } });
       mockHttpClient.get.mockResolvedValueOnce({ data: { d: { CustomerReturn: '4500101', TransactionCurrency: 'INR' } } });
-      await adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110', UnitPrice: '250', Currency: 'INR' }] });
+      await adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110', UnitPrice: '250', Currency: 'INR' }] });
       expect(mockHttpClient.post.mock.calls[0][1].data.ItemSet[0]).not.toHaveProperty('PriceCondSet');
     });
 
     test('a requested sales area that KNVV does not hold for the customer is rejected with 400; nothing is posted', async () => {
-      await expect(adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', SalesOrganization: '2000', DistributionChannel: '10', OrganizationDivision: '52', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }] }))
+      await expect(adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', SalesOrganization: '2000', DistributionChannel: '10', OrganizationDivision: '52', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }] }))
         .rejects.toMatchObject({ code: 400, message: expect.stringContaining('not maintained for customer 10082') });
       expect(mockHttpClient.post).not.toHaveBeenCalled();
     });
 
     test('a plant unknown to SAP (T001W) is rejected with 400; nothing is posted', async () => {
-      await expect(adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '9999' }] }))
+      await expect(adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '9999' }] }))
         .rejects.toMatchObject({ code: 400, message: expect.stringContaining('Plant 9999 does not exist in SAP (T001W)') });
       expect(mockHttpClient.post).not.toHaveBeenCalled();
     });
@@ -110,7 +110,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
 
       const payload = {
         SoldToParty: '10082',
-        ReturnsOrderReason: '101',
+        ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1',
         ReferenceSDDocument: '31000007',
         ReferenceSDDocumentCategory: 'M',
         SalesOrganization: '1000',
@@ -152,7 +152,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
     describe('read-back of the created return', () => {
       const payload = {
         SoldToParty: '10082',
-        ReturnsOrderReason: '101',
+        ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1',
         SalesOrganization: '1000',
         DistributionChannel: '10',
         OrganizationDivision: '52',
@@ -210,7 +210,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
 
     test('rejects when no items with material are provided', async () => {
       await expect(
-        adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', Items: [] })
+        adapter.createCustomerReturn({ SoldToParty: '10082', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1', Items: [] })
       ).rejects.toThrow('At least one line item with a Material is required');
     });
 
@@ -225,7 +225,7 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       await expect(
         adapter.createCustomerReturn({
           SoldToParty: '10082',
-          ReturnsOrderReason: '101',
+          ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1',
           SalesOrganization: '1000',
           DistributionChannel: '10',
           OrganizationDivision: '52',

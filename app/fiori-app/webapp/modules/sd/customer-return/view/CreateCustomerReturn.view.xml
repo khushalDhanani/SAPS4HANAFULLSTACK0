@@ -143,7 +143,7 @@
                             <Label id="lblCustomerName" text="{i18n>lblCustomerName}" />
                             <Text id="txtCustomerName" text="{= ${createReturnModel>/SoldToPartyName} || '-' }" />
 
-                            <Label id="lblCustRef" text="{i18n>lblCustomerReference}" />
+                            <Label id="lblCustRef" text="{i18n>lblCustomerReference}" required="true" />
                             <Input
                                 id="inputCustRef"
                                 value="{createReturnModel>/PurchaseOrderByCustomer}"

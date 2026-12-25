@@ -25,7 +25,8 @@
                     MessageBox.error(this.getText("msgCreateReturnValidationFailed"));
                     return;
                 }
-                if (!oCreateData.ReturnsOrderReason) {
+                var sCustomerReference = String(oCreateData.PurchaseOrderByCustomer || "").trim();
+                if (!oCreateData.ReturnsOrderReason || !sCustomerReference) {
                     MessageBox.error(this.getText("msgCreateReturnValidationFailed"));
                     return;
                 }
@@ -55,7 +56,7 @@
                     OrganizationDivision: aSalesArea[2],
                     // sv-SE gives YYYY-MM-DD in the user's own time zone; toISOString() is still yesterday until 05:30 IST
                     CustomerReturnDate: oCreateData.CustomerReturnDate || new Date().toLocaleDateString("sv-SE"),
-                    PurchaseOrderByCustomer: oCreateData.PurchaseOrderByCustomer ? oCreateData.PurchaseOrderByCustomer.trim() : "",
+                    PurchaseOrderByCustomer: sCustomerReference,
                     Items: (oCreateData.Items || []).map(function (it, idx) {
                         return {
                             Material: it.Material.trim(),

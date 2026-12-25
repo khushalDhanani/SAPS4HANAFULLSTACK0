@@ -18,6 +18,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **The customer reference is mandatory on customer returns (`2026-12-25 15:19 IST`) — PARTIAL (local, uncommitted, not deployed, not tried in a browser or with SAP):** the app no longer invents a `RET-` number (finding S6). Details in the Changes Log.
 - **The app names entries SAP did not receive on sales orders and customer returns (`2026-12-25 15:14 IST`) — PARTIAL (local, uncommitted, not deployed, not tried in a browser or with SAP):** findings S5 and S3 (warning part) of the full skill scan. Details in the Changes Log.
 
 - **SAP calls always use the signed-in user on the self-hosted server (`2026-12-25 15:08 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** finding S1 of `docs/audits/full-skill-scan-2026-12-25.md`. Details in the Changes Log.
@@ -94,7 +95,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **S6, customer reference on returns (Medium, `2026-12-25 15:14 IST`):** `CustomerReturnWriter.js` posts an invented `RET-` number when the field is empty. Owner decides: make the field mandatory (recommended) or send it empty. Whether SAP accepts a return without it is NOT VERIFIED.
+- **S6, customer reference on returns (`2026-12-25 15:19 IST`):** mandatory in the form and on the server (owner's decision). Owner approves the commit. Then check the form in a browser.
 - **S3, S5 warnings (`2026-12-25 15:14 IST`):** owner approves the commit. After the deployment, check the two messages in the browser at the next approved create. The permanent fix for returns stays R1-1.
 - **S1, SAP identity (Critical, `2026-12-25 15:08 IST`):** fixed and committed in local `stable`. Owner approves push and deployment. The scan report is committed in local `stable` too (`aea3aba8`), so a push of `stable` publishes it. The repository is public: push only when the fix can be deployed straight away. After the deployment, check READ-ONLY that a request with a session and a Bearer header is read in SAP as the signed-in user.
 - **Project rules (`2026-12-25 11:43 IST`):** committed in local `stable`; owner approves the push. Owner decides which of the proposed checks for text-only rules to build (list in the Changes Log entry).
@@ -252,6 +253,21 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 15:19 IST — Customer returns need a customer reference; no invented number — PARTIAL (local, uncommitted)
+
+- **WHY:** finding S6. With an empty reference the app posted `RET-` and six digits of the clock to SAP as the customer's purchase order number. The owner decided to make the field mandatory.
+- **CHANGED, server:** `customerReturn.handler.js` and both create routes in `CustomerReturnWriter.js` (Lean Order and BAPI) refuse an empty or blank `PurchaseOrderByCustomer` with 400 before any SAP call. The invented number is removed.
+- **CHANGED, form:** the field is marked as required, `CreateCustomerReturnSubmitter.js` stops the submit without it, and the validation message names it (both i18n files).
+- **CHANGED, E2E:** `roundTripCustomerReturn.e2e.js` fills the field and checks it in the payload (`verifySubmitFailures.e2e.js` uses the same fill step). `testData.example.json` has the new field; a local `testData.json` for a live run needs it too.
+- **SAP CONTRACT:** same field and format as before (`PurchaseOrderNumber`, BAPI `PURCH_NO_C`); only the invented value is gone. No SAP call was made.
+- **EFFECT ON CALLERS:** any other caller of `createCustomerReturn` that sends no reference now gets 400.
+- **TEST DECISION:** TEST ADDED — eight cases in `customerReturnWriterEdgeCases`, `customerReturnHandler` and `createCustomerReturnSubmit`; all failed before the change. TEST UPDATED — existing return payloads now carry a reference.
+- **VALIDATION:** full suite with coverage (the `test:coverage` command with 8 workers instead of 4) 456/456 suites, 5,585 passed, 13 skipped, lines 98.54%, exit 0. `npm run lint` exit 0; UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` exit 0; `git diff --check` clean. Unit-only coverage was not run.
+- **BLOCKED:** `node test/e2e/sd/roundTripCustomerReturn.e2e.js` (READ-ONLY dry-run) exit 1: `getReferenceDocuments` answered HTTP 401 before the form was opened. The local app needs a signed-in SAP session.
+- **NOT VERIFIED:** browser, SAP.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **NEXT:** owner approves the commit of this change and the warnings entry below.
 
 ### 2026-12-25 15:14 IST — Sales order and customer return name the entries SAP did not receive — PARTIAL (local, uncommitted)
 

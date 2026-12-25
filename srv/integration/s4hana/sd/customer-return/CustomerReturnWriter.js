@@ -53,6 +53,12 @@ class CustomerReturnWriter {
       err.code = 400;
       throw err;
     }
+    const customerReference = String(payload.PurchaseOrderByCustomer || '').trim();
+    if (!customerReference) {
+      const err = new Error('PurchaseOrderByCustomer is mandatory for Customer Return creation');
+      err.code = 400;
+      throw err;
+    }
 
     const cleanOpts = _cleanOptions(options);
     const returnType = payload.CustomerReturnType || DEFAULT_RETURN_TYPE;
@@ -113,9 +119,7 @@ class CustomerReturnWriter {
       DistributionChannel: salesArea.distributionChannel,
       Division: salesArea.division,
       SoldToPartyID: String(payload.SoldToParty).trim(),
-      PurchaseOrderNumber: payload.PurchaseOrderByCustomer
-        ? String(payload.PurchaseOrderByCustomer).trim()
-        : `RET-${Date.now().toString().slice(-6)}`,
+      PurchaseOrderNumber: customerReference,
       ItemSet: deepItems
     };
 
@@ -202,6 +206,7 @@ class CustomerReturnWriter {
     const bad = (message) => { const e = new Error(message); e.code = 400; e.status = 400; return e; };
     if (!payload.SoldToParty) throw bad('SoldToParty is mandatory for Customer Return creation');
     if (!payload.ReturnsOrderReason) throw bad('ReturnsOrderReason is mandatory for Customer Return creation');
+    if (!String(payload.PurchaseOrderByCustomer || '').trim()) throw bad('PurchaseOrderByCustomer is mandatory for Customer Return creation');
 
     const returnType = payload.CustomerReturnType || DEFAULT_RETURN_TYPE;
     const rawItems = Array.isArray(payload.Items) && payload.Items.length > 0

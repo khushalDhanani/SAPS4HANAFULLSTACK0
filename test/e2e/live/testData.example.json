@@ -54,6 +54,7 @@
   "customerReturn": {
     "ReferenceSDDocument": "NOT PROVIDED",
     "SoldToParty": "NOT PROVIDED",
+    "PurchaseOrderByCustomer": "NOT PROVIDED",
     "SalesOrganization": "NOT PROVIDED",
     "DistributionChannel": "NOT PROVIDED",
     "OrganizationDivision": "NOT PROVIDED",
