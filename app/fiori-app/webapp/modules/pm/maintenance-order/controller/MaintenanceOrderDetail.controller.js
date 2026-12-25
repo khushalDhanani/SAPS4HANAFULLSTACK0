@@ -61,6 +61,7 @@ sap.ui.define([
                 workCenterSuggestions: [],
                 materialSuggestions: [],
                 materialVhItems: [],
+                materialVhScope: "ORDER",
                 selectedMaterialName: "",
                 storageLocationSuggestions: [],
                 costCenterSuggestions: [],
@@ -368,6 +369,7 @@ sap.ui.define([
             oModel.setProperty("/selectedMaterialName", "");
             oModel.setProperty("/materialSuggestions", []);
             oModel.setProperty("/materialVhItems", []);
+            oModel.setProperty("/materialVhScope", "ORDER");
             oModel.setProperty("/compForm", {
                 operation: (aOps[0] && aOps[0].operation) || "",
                 product: "",
@@ -531,15 +533,25 @@ sap.ui.define([
             }.bind(this));
         },
 
+        onMaterialScopeChange: function (oEvent) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sKey = (oEvent && oEvent.getParameter("item") && oEvent.getParameter("item").getKey()) || oModel.getProperty("/materialVhScope") || "ORDER";
+            oModel.setProperty("/materialVhScope", sKey);
+            oModel.setProperty("/materialSuggestions", []);
+            oModel.setProperty("/materialVhItems", []);
+        },
         onSuggestMaterial: function (oEvent) {
             var sVal = oEvent.getParameter("suggestValue") || "";
-            var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/compForm/plant") || "";
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sPlant = oModel.getProperty("/compForm/plant") || "";
             var sOrder = this._orderId || "";
+            var sScope = oModel.getProperty("/materialVhScope") || "ORDER";
             this._debouncedSuggest("mat", function () {
                 return ODataClient.get(
                     BASE_PATH + "/searchMaterials(query=" + encodeODataString(sVal) +
                     ",plant=" + encodeODataString(sPlant) +
-                    ",maintenanceOrder=" + encodeODataString(sOrder) + ")"
+                    ",maintenanceOrder=" + encodeODataString(sOrder) +
+                    ",scope=" + encodeODataString(sScope) + ")"
                 );
             }, "/materialSuggestions");
         },
@@ -562,12 +574,14 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var sPlant = oModel.getProperty("/compForm/plant") || "";
             var sOrder = this._orderId || "";
+            var sScope = oModel.getProperty("/materialVhScope") || "ORDER";
             var iSeq = this._iMaterialVhSeq = (this._iMaterialVhSeq || 0) + 1;
             if (oDialog) { oDialog.setBusy(true); }
             ODataClient.get(
                 BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQuery) +
                 ",plant=" + encodeODataString(sPlant) +
-                ",maintenanceOrder=" + encodeODataString(sOrder) + ")"
+                ",maintenanceOrder=" + encodeODataString(sOrder) +
+                ",scope=" + encodeODataString(sScope) + ")"
             )
                 .then(function (aRes) {
                     if (iSeq !== this._iMaterialVhSeq) { return; }

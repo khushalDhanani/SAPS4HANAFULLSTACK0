@@ -34,6 +34,17 @@
                         </suggestionItems>
                     </Input>
 
+                    <Label text="{i18n>maintOrderUiMaterialScope}" />
+                    <SegmentedButton
+                        id="pmAddCompMaterialScope"
+                        selectedKey="{pmOrderDetail>/materialVhScope}"
+                        selectionChange=".onMaterialScopeChange">
+                        <items>
+                            <SegmentedButtonItem key="ORDER" text="{i18n>maintOrderUiOrderAndBom}" />
+                            <SegmentedButtonItem key="PLANT" text="{i18n>maintOrderUiPlantMaterials}" />
+                        </items>
+                    </SegmentedButton>
+
                     <Label text="{i18n>maintOrderUiMaterial}" required="true" />
                     <Input
                         id="pmAddCompMaterial"

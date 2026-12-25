@@ -276,6 +276,23 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 17:22 IST — Add Component hybrid material filtering (Option C: Order & BOM first, Plant MARC toggle) — PARTIAL (local, uncommitted; browser E2E and normal-user table auth not yet verified)
+
+- **SAP DISCOVERY (READ-ONLY on order `4000057846`):**
+  - `BAPI_ALM_ORDER_GET_DETAIL`: Order `4000057846`, type `ZCAL`, plant/planning plant `1110`, work center `INST`, equipment `10001119`, FL `?0100000000000001042`, no assembly, 1 component (`8000002437`, `Reducing flange, MSPFA, 40NB x 15NB`, `100.000 NOS`, `MT01`, reservation `0000557797/0001`).
+  - `RESB` returned that 1 row; `MARA` showed custom material type `ZCON` (Consumable Materials). Standard `ERSA` and `HIBE` returned 0 rows in `MARA`; `T134T` lists 20 custom `Z*` types (`ZCON`, `ZSAT`, `ZENG`, `ZCAP`, `ZSER`, `ZNVM`, etc.).
+  - `EQST` had only 1 row across the system (plant `1120`, 0 in `1110`); `TPST` had 0 rows; `STPO` is readable. No `MTART` filter was hardcoded.
+- **CHANGED:**
+  - `srv/integration/s4hana/sapServiceRegistry.js`: added `MARC`, `RESB`, `EQST`, `TPST`, `STPO` to `MaintenanceOrderService.tables`.
+  - `srv/pm/maintenance-order/service.cds` & `service.js`: added `source` to `ValueHelpOption` and optional `scope : String(10)` (`ORDER` | `PLANT`) to `searchMaterials`.
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`: implemented `_searchOrderLinkedMaterials` (`RESB`, `getDetail` backup, `EQST`/`TPST`→`STPO`), `_searchPlantMaterials` (`MARC` active rows intersected with `MAKT`), `_enrichMaterials`, and `_matnrInWhere` (<=72-char `RFC_READ_TABLE` lines); preserved legacy 1-arg `MAKT` behavior.
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/fragment/AddComponentDialog.fragment.xml`, `MaterialValueHelpDialog.fragment.xml`, `controller/MaintenanceOrderDetail.controller.js`, `i18n/i18n.properties`, `i18n/i18n_en.properties`: added `Order & BOM` / `Plant Materials` `SegmentedButton` (default `ORDER`) and `Source` column in the value help dialog.
+  - `test/unit/pm/maintenanceOrderMaterialSearch.test.js` (new), `test/integration/maintenanceOrderService.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TEST DECISION:** TEST ADDED + TEST UPDATED — added `test/unit/pm/maintenanceOrderMaterialSearch.test.js` and updated `test/integration/maintenanceOrderService.test.js` and `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TESTED:** `npx jest` on 7 PM/i18n suites (7/7 suites, 150/150 tests PASS); `eslint` (No issues found); `npx cds compile srv/pm/maintenance-order/service.cds --to json` (exit 0); `git diff --check` (clean). Live browser check on `localhost:4004` rendered the `Order & BOM` / `Plant Materials` toggle and `Source` column cleanly, but returned `400 Bad Request: Property "scope" does not exist in saps4hana.pm.MaintenanceOrderService.searchMaterials` because the running CAP backend on port 4004 still has the old CDS model loaded.
+- **NOT VERIFIED:** Normal maintenance user PFCG read access to `MARC`/`RESB`/`EQST`/`TPST`/`STPO`; live `Order & BOM` and `Plant Materials` rows after restarting the `localhost:4004` backend; `ui5lint` (not installed in root `package.json`).
+- **NEXT:** Restart the running CAP backend on `localhost:4004` so it loads the updated `service.cds`, then re-run the read-only browser check on order `4000057846`.
+
 ### 2026-12-25 17:16 IST — Add Component material value help passes plant & order context, enforces scope, clears stale items, guards overlapping requests — PARTIAL (local, uncommitted; global MAKT query still pending Option A/B/C & READ-ONLY SAP check)
 
 - **WHY:** `/egm-resolve` on the Add Component investigation for order `4000057846` (approved `goldfish_review_report.md`). Applied all 3 `PROPOSE FIX` items (Issues 2, 5, 6); bypassed all 3 `ESCALATE` items (Issues 1, 3, 4).
