@@ -228,6 +228,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         plant              : String(4);
         functionalLocation : String(40);
         unit               : String(10);
+        source             : String(40);
     };
 
     type MaintenanceOrderValueHelps {
@@ -300,7 +301,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         'MaintenanceUser',
         'MaintenanceViewer'
     ])
-    function searchMaterials(query: String(40), plant: String(4), maintenanceOrder: String(12)) returns array of ValueHelpOption;
+    function searchMaterials(query: String(40), plant: String(4), maintenanceOrder: String(12), scope: String(10)) returns array of ValueHelpOption;
 
     @(requires: [
         'Viewer',

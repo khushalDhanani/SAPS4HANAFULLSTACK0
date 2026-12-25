@@ -48,7 +48,7 @@ describe('Integration: MaintenanceOrderService', () => {
         ['searchEquipment', { query: 'a', plant: '1120' }, 'searchEquipment', ['a', '1120']],
         ['searchFunctionalLocations', { query: 'a', plant: '1120' }, 'searchFunctionalLocations', ['a', '1120']],
         ['searchNotifications', { query: 'a' }, 'searchNotifications', ['a']],
-        ['searchMaterials', { query: 'a', plant: '1120', maintenanceOrder: '4000057846' }, 'searchMaterials', ['a', '1120', '4000057846']],
+        ['searchMaterials', { query: 'a', plant: '1120', maintenanceOrder: '4000057846', scope: 'ORDER' }, 'searchMaterials', ['a', '1120', '4000057846', 'ORDER']],
         ['searchStorageLocations', { query: 'a', plant: '1120' }, 'searchStorageLocations', ['a', '1120']],
         ['searchCostCenters', { query: 'a', controllingArea: '1000' }, 'searchCostCenters', ['a', '1000']]
     ])('%s hands its input to the SAP adapter', async (event, data, method, args) => {

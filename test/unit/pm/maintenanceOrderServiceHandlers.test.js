@@ -33,7 +33,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             searchEquipment: jest.fn(async (q, p) => [{ code: 'EQ1', query: q, plant: p }]),
             searchFunctionalLocations: jest.fn(async (q, p) => [{ code: 'FL1', query: q, plant: p }]),
             searchNotifications: jest.fn(async (q) => [{ code: '10050001', query: q }]),
-            searchMaterials: jest.fn(async (q, p, o) => [{ code: '8300000264', query: q, plant: p, maintenanceOrder: o }]),
+            searchMaterials: jest.fn(async (q, p, o, s) => [{ code: '8300000264', query: q, plant: p, maintenanceOrder: o, scope: s }]),
             searchStorageLocations: jest.fn(async (q, p) => [{ code: '0001', query: q, plant: p }]),
             searchCostCenters: jest.fn(async (q, co) => [{ code: 'CC1', query: q, controllingArea: co }])
         };
@@ -129,8 +129,8 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
         await expect(tx.send('searchEquipment', { query: 'EQ', plant: '1120' })).resolves.toEqual([{ code: 'EQ1', query: 'EQ', plant: '1120' }]);
         await expect(tx.send('searchFunctionalLocations', { query: 'FL', plant: '1120' })).resolves.toEqual([{ code: 'FL1', query: 'FL', plant: '1120' }]);
         await expect(tx.send('searchNotifications', { query: '1005' })).resolves.toEqual([{ code: '10050001', query: '1005' }]);
-        await expect(tx.send('searchMaterials', { query: '8300', plant: '1120', maintenanceOrder: '4000056006' }))
-            .resolves.toEqual([{ code: '8300000264', query: '8300', plant: '1120', maintenanceOrder: '4000056006' }]);
+        await expect(tx.send('searchMaterials', { query: '8300', plant: '1120', maintenanceOrder: '4000056006', scope: 'ORDER' }))
+            .resolves.toEqual([{ code: '8300000264', query: '8300', plant: '1120', maintenanceOrder: '4000056006', scope: 'ORDER' }]);
         await expect(tx.send('searchMaterials', { query: '8300', plant: '1130' })).rejects.toMatchObject({ status: 403 });
         await expect(tx.send('searchMaterials', { query: '8300', maintenanceOrder: '4000099999' })).rejects.toMatchObject({ status: 403 });
         await expect(tx.send('searchStorageLocations', { query: '0001', plant: '1120' })).resolves.toEqual([{ code: '0001', query: '0001', plant: '1120' }]);

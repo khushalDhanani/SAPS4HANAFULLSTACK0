@@ -104,7 +104,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('searchMaterials', run(async (data, req) => {
             if (data.plant) assertCreatePlants({ maintenancePlanningPlant: data.plant, maintenancePlant: data.plant }, req.user);
             if (data.maintenanceOrder) await assertOrderPlants(req.user, data.maintenanceOrder);
-            return adapter.searchMaterials(data.query, data.plant, data.maintenanceOrder);
+            return adapter.searchMaterials(data.query, data.plant, data.maintenanceOrder, data.scope);
         }));
         this.on('searchStorageLocations', run((data) => adapter.searchStorageLocations(data.query, data.plant)));
         this.on('searchCostCenters', run((data) => adapter.searchCostCenters(data.query, data.controllingArea)));
