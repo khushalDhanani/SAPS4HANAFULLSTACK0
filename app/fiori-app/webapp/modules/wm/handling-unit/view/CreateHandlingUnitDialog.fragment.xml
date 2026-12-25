@@ -2,7 +2,7 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
     xmlns:form="sap.ui.layout.form">
-    <Dialog id="huCreateDialog" title="{i18n>huCreateTitle}" contentWidth="32rem" busy="{huCreate>/busy}">
+    <Dialog id="huCreateDialog" title="{i18n>huCreateTitle}" contentWidth="32rem" busy="{huCreate>/busy}" initialFocus="huCreatePkgMat">
         <content>
             <VBox class="sapUiSmallMargin">
                 <MessageStrip id="huCreateError" visible="{= !!${huCreate>/error} }" text="{huCreate>/error}" type="Error" showIcon="true" class="sapUiSmallMarginBottom" />

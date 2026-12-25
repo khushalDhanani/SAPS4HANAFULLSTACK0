@@ -5,7 +5,8 @@
             title="{i18n>huQrTitle}"
             contentWidth="26rem"
             resizable="false"
-            draggable="true">
+            draggable="true"
+            initialFocus="huQrDownloadSvg">
         <content>
             <VBox alignItems="Center" class="sapUiMediumMargin">
                 <!-- QR SVG is set via setContent() on this HTML control -->

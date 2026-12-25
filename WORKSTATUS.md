@@ -246,6 +246,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 13:55 IST — Added `initialFocus` to all 9 `<Dialog>` definitions across 7 UI5 fragments — PASS (local, uncommitted)
+
+- **CHANGED:** added `initialFocus` attributes to `userBulkConfirmDialog` (`userBulkReason`), `userBulkProgressDialog` (`btnBulkCancel`), `userBulkResultDialog` (`btnBulkDownload`), `huCreateDialog` (`huCreatePkgMat`), `huPackDialog` (`huPackMaterial`), `huQrDialog` (`huQrDownloadSvg`), `huSizeDialog` (`huSizeConfirm`), `huQrLayoutDialog` (`huQrLayoutConfirm`), and `piCreateDialog` (`piCreateName`) per `ui5-best-practices-accessibility`.
+- **VERIFIED FALSE POSITIVE:** `MibLabel.view.xml:88` (`mibDownloadSelected`) and `QuarantineLabels.view.xml:81` (`qlDownloadSelected`) already have `text=` bindings on the next line; no change needed.
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `npm --prefix app/fiori-app run lint` (`ui5lint`), `npm run scan:secrets`, `git diff --check`.
+- **EXECUTED:** see command output below.
+- **NEXT:** approve committing and pushing these 8 files to `origin/stable`.
+
 ### 2026-12-25 13:47 IST — Added 4 SAFE official SAP skills + `bank-integration` playbook — PASS (local, uncommitted)
 
 - **CHANGED:** added canonical skills under `skills/` with discovery symlinks in `.agents/skills/`, `.claude/skills/`, and `.opencode/skills/`:

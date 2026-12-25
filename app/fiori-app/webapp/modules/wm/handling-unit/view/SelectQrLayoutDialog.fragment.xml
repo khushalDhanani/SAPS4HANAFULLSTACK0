@@ -1,7 +1,7 @@
 <core:FragmentDefinition
     xmlns="sap.m"
     xmlns:core="sap.ui.core">
-    <Dialog id="huQrLayoutDialog" title="{i18n>huQrCombineTitle}" contentWidth="32rem">
+    <Dialog id="huQrLayoutDialog" title="{i18n>huQrCombineTitle}" contentWidth="32rem" initialFocus="huQrLayoutConfirm">
         <content>
             <VBox class="sapUiSmallMargin">
                 <Text text="{huQrLayout>/infoText}" class="sapUiSmallMarginBottom fontBold" />
