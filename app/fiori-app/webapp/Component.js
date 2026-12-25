@@ -10,8 +10,9 @@ sap.ui.define([
     "saps4hana/fiori/modules/sd/customer-invoice/service/CustomerInvoiceService",
     "saps4hana/fiori/service/ThemeService",
     "saps4hana/fiori/service/ODataClient",
-    "saps4hana/fiori/service/SapPasswordPrompt"
-], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, OutboundDeliveryService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt) {
+    "saps4hana/fiori/service/SapPasswordPrompt",
+    "sap/ui/security/Security"
+], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, OutboundDeliveryService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt, Security) {
     "use strict";
 
     // Defensive normalization for UI5 MessageToast dock validation issue (SAP DINC0487249)
@@ -42,6 +43,25 @@ sap.ui.define([
         }
     }
     normalizeMessageToastDock();
+
+    /**
+     * Gives every OData V4 model the session's CSRF token before its first $batch, which the server otherwise refuses
+     * once with 403 "X-CSRF-Token: Required". All models share one token request. Never rejects: UI5 would then hold
+     * the model's requests back for good; "Fetch" is UI5's own default and leads to its refresh and retry.
+     */
+    function registerCsrfTokenHandler() {
+        var pHeaders = null;
+        Security.setSecurityTokenHandlers([function () {
+            pHeaders = pHeaders || ODataClient.fetchCsrfToken().then(function (sToken) {
+                return { "X-CSRF-Token": sToken || "Fetch" };
+            }, function () {
+                return { "X-CSRF-Token": "Fetch" };
+            });
+            return pHeaders;
+        }]);
+    }
+    // At module load: the component's constructor creates the manifest models, before init() runs.
+    registerCsrfTokenHandler();
 
     return UIComponent.extend("saps4hana.fiori.Component", {
         metadata: {
@@ -104,6 +124,8 @@ sap.ui.define([
             var oRouter = this.getRouter();
             this._guardRoutes(oRouter);
             oRouter.attachRouteMatched(this._onRouteMatched, this);
+            // An unknown address: open the dashboard's own route, which loads its figures (the bypassed target does not).
+            oRouter.attachBypassed(function () { oRouter.navTo(this._sLandingRoute, {}, true); }, this);
 
             // Also listen for hash changes that the router might not fire routeMatched for
             // (e.g. when hash is set to the same value as current)

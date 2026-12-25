@@ -50,7 +50,7 @@ describe('getMaterials', () => {
   test('user filter on MaterialName is mapped to Material_Text and combined with the scope; paging and count kept', async () => {
     const fs = svc([]);
     fs.run.mockResolvedValueOnce({ value: [{ Material: 'FG1' }], $count: 7 });
-    const userWhere = [{ func: 'contains', args: [{ ref: ['MaterialName'] }, { val: 'bi' }] }];
+    const userWhere = [{ func: 'contains', args: [{ ref: ['MaterialName'] }, { val: 'bi' }] }, 'and', { xpr: [{ ref: ['MaterialName'] }, '!=', { val: 'x' }] }];
     const res = await adapter({ s4hanaFS: fs }).getMaterials(capQuery({ where: userWhere, limit: { rows: { val: 20 }, offset: { val: 40 } }, count: true }));
     const q = sentQuery(fs);
     expect(where(q)).toContain('Material_Text');

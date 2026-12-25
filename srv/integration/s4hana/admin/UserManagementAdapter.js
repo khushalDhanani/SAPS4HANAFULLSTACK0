@@ -228,9 +228,12 @@ class UserManagementAdapter {
     return readLockHistory(this._rfc, cursor);
   }
 
-  /** The user RFC logs on with: local env, or the BTP destination in production. */
+  /**
+   * The app's own SAP connection user (local env, or the BTP destination), never the signed-in user: without
+   * allowSystemCredentials a user request resolves to the caller's SAP session. Only reads settings; no SAP call.
+   */
   async getConnectionUser() {
-    const { user } = await this._rfc.resolveConnectionParams();
+    const { user } = await this._rfc.resolveConnectionParams({ allowSystemCredentials: true });
     return String(user || '').trim().toUpperCase();
   }
 

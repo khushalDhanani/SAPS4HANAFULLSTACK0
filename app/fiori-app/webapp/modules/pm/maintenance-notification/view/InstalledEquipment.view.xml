@@ -5,136 +5,185 @@
     xmlns:core="sap.ui.core"
     displayBlock="true">
 
-    <Page id="pmInstalledEquipPage" showHeader="false" backgroundDesign="Solid" class="sapUiSizeCompact">
+    <Page id="pmInstalledEquipPage" showHeader="false" backgroundDesign="Solid" class="pmTouchPage">
         <content>
-            <VBox class="sapUiResponsiveMargin" width="auto">
+            <VBox class="sapUiResponsiveMargin pmListContainer" width="auto">
 
-                <VBox class="sapUiTinyMarginBottom">
-                    <Title text="{i18n>maintNotifUiInstalledEquipment}" level="H3" titleStyle="H4" />
-                    <Text text="{i18n>maintNotifUiSAPEquipmentActivelyInstalledAtA}" class="textMuted" />
+                <HBox justifyContent="SpaceBetween" alignItems="Start" wrap="Wrap" class="pmPageHeader sapUiSmallMarginBottom">
+                    <VBox class="pmPageHeaderText sapUiSmallMarginEnd">
+                        <Title text="{i18n>maintNotifUiInstalledEquipment}" level="H2" titleStyle="H3" wrapping="true" />
+                        <Text text="{i18n>pmEquipSubtitleSimple}" class="textMuted" />
+                        <Text
+                            text="{= ${pmInstalledEquipView>/totalCount} !== null ? (${i18n>pmTotalLabel} + ' ' + ${pmInstalledEquipView>/totalCountDisplay}) : '' }"
+                            visible="{= ${pmInstalledEquipView>/totalCount} !== null }"
+                            class="pmMetaCount textMuted sapUiTinyMarginTop" />
+                    </VBox>
+                </HBox>
+
+                <!-- Search & Filters Row -->
+                <HBox alignItems="Center" wrap="Wrap" class="pmSearchRow sapUiSmallMarginBottom">
+                    <SearchField
+                        id="pmInstalledEquipSearch"
+                        value="{pmInstalledEquipView>/searchQuery}"
+                        placeholder="{i18n>maintNotifUiSearchEquipmentDescriptionOrFL}"
+                        search=".onSearch"
+                        class="pmSearchField" />
+                    <Button
+                        id="pmInstalledEquipFilterBtn"
+                        icon="sap-icon://filter"
+                        text="{= ${pmInstalledEquipView>/activeDialogFilterCount} > 0 ? (${i18n>pmFiltersBtn} + ' (' + ${pmInstalledEquipView>/activeDialogFilterCount} + ')') : ${i18n>pmFiltersBtn} }"
+                        press=".onOpenFilterDialog" />
+                    <Button
+                        id="pmInstalledEquipRefresh"
+                        icon="sap-icon://refresh"
+                        tooltip="{i18n>pmRefreshTooltip}"
+                        press=".onRefresh"
+                        enabled="{= !${pmInstalledEquipView>/busy} }" />
+                    <Button
+                        id="pmInstalledEquipClearBtn"
+                        text="{i18n>pmClearFilters}"
+                        type="Transparent"
+                        icon="sap-icon://clear-filter"
+                        visible="{pmInstalledEquipView>/hasActiveFilters}"
+                        press=".onClearFilters" />
+                </HBox>
+
+                <!-- Error State with Retry -->
+                <VBox
+                    id="pmInstalledEquipError"
+                    visible="{= !${pmInstalledEquipView>/busy} &amp;&amp; !!${pmInstalledEquipView>/errorMessage} }"
+                    alignItems="Center"
+                    justifyContent="Center"
+                    class="pmStateBox sapUiSmallMarginTop">
+                    <core:Icon src="sap-icon://message-error" size="2.5rem" color="Negative" class="sapUiSmallMarginBottom" />
+                    <Title text="{i18n>pmErrorTitle}" level="H4" class="sapUiTinyMarginBottom" />
+                    <Text text="{pmInstalledEquipView>/errorMessage}" textAlign="Center" class="textMuted sapUiSmallMarginBottom" />
+                    <Button
+                        text="{i18n>pmRetryBtn}"
+                        icon="sap-icon://refresh"
+                        press=".onRetry" />
                 </VBox>
 
-                <HBox wrap="Wrap" alignItems="End" class="sapUiSmallMarginTop sapUiTinyMarginBottom">
-                    <VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
-                        <Label text="{i18n>maintNotifUiPlant}" />
-                        <Input
-                            id="pmInstalledEquipPlant"
-                            width="9rem"
-                            value="{pmInstalledEquipView>/filters/plant}"
-                            placeholder="e.g. 1110"
-                            maxLength="4"
-                            showValueHelp="true"
-                            valueHelpRequest=".onValueHelpPlant"
-                            showSuggestion="true"
-                            filterSuggests="false"
-                            startSuggestion="0"
-                            change=".onSearch"
-                            suggest=".onSuggestPlant"
-                            suggestionItemSelected=".onSelectPlant"
-                            suggestionItems="{pmInstalledEquipView>/plantSuggestions}">
-                            <suggestionItems>
-                                <core:ListItem key="{pmInstalledEquipView>code}" text="{pmInstalledEquipView>code}" additionalText="{pmInstalledEquipView>name}" />
-                            </suggestionItems>
-                        </Input>
-                    </VBox>
-                    <HBox class="sapUiTinyMarginBottom">
-                        <Button text="Go" type="Emphasized" press=".onSearch" class="sapUiTinyMarginEnd" />
-                        <Button text="{i18n>maintNotifUiClear}" press=".onClearFilters" />
-                    </HBox>
-                </HBox>
+                <!-- Empty State -->
+                <VBox
+                    id="pmInstalledEquipEmpty"
+                    visible="{= !${pmInstalledEquipView>/busy} &amp;&amp; !${pmInstalledEquipView>/errorMessage} &amp;&amp; ${pmInstalledEquipView>/items}.length === 0 }"
+                    alignItems="Center"
+                    justifyContent="Center"
+                    class="pmStateBox sapUiSmallMarginTop">
+                    <core:Icon src="sap-icon://search" size="2.5rem" color="Neutral" class="sapUiSmallMarginBottom" />
+                    <Title text="{i18n>maintNotifUiNoInstalledEquipmentFoundInSAP}" level="H4" class="sapUiTinyMarginBottom" />
+                    <Text
+                        text="{= ${pmInstalledEquipView>/hasActiveFilters} ? ${i18n>pmEmptyFilteredHint} : ${i18n>pmEmptyEquipHint} }"
+                        textAlign="Center"
+                        class="textMuted sapUiSmallMarginBottom" />
+                    <Button
+                        text="{i18n>pmClearFilters}"
+                        icon="sap-icon://clear-filter"
+                        visible="{pmInstalledEquipView>/hasActiveFilters}"
+                        press=".onClearFilters" />
+                </VBox>
 
                 <Table
                     id="pmInstalledEquipTable"
                     items="{pmInstalledEquipView>/items}"
-                    noDataText="{i18n>maintNotifUiNoInstalledEquipmentFoundInSAP}"
-                    sticky="ColumnHeaders,HeaderToolbar"
+                    visible="{= ${pmInstalledEquipView>/busy} || (!${pmInstalledEquipView>/errorMessage} &amp;&amp; ${pmInstalledEquipView>/items}.length > 0) }"
+                    noDataText="{i18n>pmLoadingText}"
+                    sticky="ColumnHeaders"
                     busy="{pmInstalledEquipView>/busy}"
                     busyIndicatorDelay="0"
-                    class="sapUiSmallMarginTop">
+                    class="pmResponsiveTable">
                     <headerToolbar>
                         <OverflowToolbar>
                             <Title
-                                text="{= ${pmInstalledEquipView>/totalCount} !== null ? ('Installed Equipment (' + ${pmInstalledEquipView>/totalCountDisplay} + ')') : 'Installed Equipment' }"
+                                text="{= ${pmInstalledEquipView>/totalCount} !== null ? (${i18n>maintNotifUiInstalledEquipment} + ' (' + ${pmInstalledEquipView>/totalCountDisplay} + ')') : ${i18n>maintNotifUiInstalledEquipment} }"
                                 level="H4" />
-                            <ToolbarSpacer />
-                            <SearchField
-                                id="pmInstalledEquipSearch"
-                                width="18rem"
-                                placeholder="{i18n>maintNotifUiSearchEquipmentDescriptionOrFL}"
-                                search=".onSearch" />
-                            <Button
-                                icon="sap-icon://refresh"
-                                tooltip="{i18n>maintNotifUiRefresh}"
-                                press=".onRefresh"
-                                enabled="{= !${pmInstalledEquipView>/busy} }" />
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>
-                        <Column width="10rem"><Text text="{i18n>maintNotifUiEquipment}" /></Column>
-                        <Column><Text text="{i18n>maintNotifUiDescription}" /></Column>
-                        <Column width="12rem"><Text text="{i18n>maintNotifUiInstalledAtFuncLoc}" /></Column>
-                        <Column width="6rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintNotifUiPlant}" /></Column>
-                        <Column width="12rem"><Text text="{i18n>maintNotifUiAction}" /></Column>
+                        <Column importance="High"><Text text="{i18n>maintNotifUiEquipment}" /></Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block" importance="High"><Text text="{i18n>pmColDescription}" /></Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" importance="Medium"><Text text="{i18n>maintNotifUiInstalledAtFuncLoc}" /></Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" importance="Low"><Text text="{i18n>maintNotifUiPlant}" /></Column>
+                        <Column hAlign="End" importance="High"><Text text="{i18n>maintNotifUiAction}" /></Column>
                     </columns>
                     <items>
-                        <ColumnListItem>
+                        <ColumnListItem class="pmTableRow">
                             <cells>
                                 <ObjectIdentifier title="{pmInstalledEquipView>equipment}" />
-                                <Text text="{pmInstalledEquipView>description}" />
+                                <Text text="{= ${pmInstalledEquipView>description} || '—' }" wrapping="true" />
                                 <ObjectIdentifier
-                                    title="{pmInstalledEquipView>functionalLocation}"
+                                    title="{= ${pmInstalledEquipView>functionalLocation} || '—' }"
                                     text="{pmInstalledEquipView>functionalLocationName}" />
-                                <Text text="{pmInstalledEquipView>plant}" />
+                                <Text text="{= ${pmInstalledEquipView>plant} || '—' }" />
                                 <Button
-                                    text="{i18n>maintNotifUiCreateNotification}"
-                                    icon="sap-icon://add"
-                                    type="Emphasized"
+                                    text="{i18n>pmDashReport}"
+                                    icon="sap-icon://alert"
+                                    type="Default"
                                     enabled="{= ${auth>/perm/pmCreateNotification} === true }"
-                                    tooltip="{= ${auth>/perm/pmCreateNotification} === true ? 'Create Maintenance Notification for this equipment' : ${i18n>noPerm_pmCreateNotification} }"
+                                    tooltip="{= ${auth>/perm/pmCreateNotification} === true ? ${i18n>pmDashReportProblem} : ${i18n>noPerm_pmCreateNotification} }"
                                     press=".onCreateNotificationForEquipment" />
                             </cells>
                         </ColumnListItem>
                     </items>
                 </Table>
 
-                <OverflowToolbar
+                <!-- Phone-only Load more button -->
+                <Button
+                    id="pmInstalledEquipPhoneLoadMore"
+                    text="{i18n>pmLoadMore}"
+                    icon="sap-icon://download"
+                    width="100%"
+                    visible="{= !${pmInstalledEquipView>/errorMessage} &amp;&amp; ${pmInstalledEquipView>/canLoadMore} }"
+                    enabled="{= !${pmInstalledEquipView>/busy} }"
+                    press=".onLoadMore"
+                    class="pmPhoneLoadMore sapUiSmallMarginTop" />
+
+                <!-- Desktop/Tablet Pagination Bar -->
+                <HBox
                     id="pmInstalledEquipPaginationBar"
-                    visible="{= ${pmInstalledEquipView>/totalCount} !== null &amp;&amp; ${pmInstalledEquipView>/totalCount} > 0 }"
-                    class="sapUiSmallMarginTop">
-                    <Label text="{i18n>maintNotifUiRowsPerPage}" labelFor="selInstalledEquipPageSize" />
-                    <Select
-                        id="selInstalledEquipPageSize"
-                        selectedKey="{pmInstalledEquipView>/pageSize}"
-                        change=".onPageSizeChange"
-                        enabled="{= !${pmInstalledEquipView>/busy} }">
-                        <core:Item key="25" text="25" />
-                        <core:Item key="50" text="50" />
-                        <core:Item key="100" text="100" />
-                    </Select>
-                    <ToolbarSpacer />
-                    <Text text="{pmInstalledEquipView>/pageRangeText}" class="sapUiSmallMarginEnd textMuted" />
-                    <Button
-                        icon="sap-icon://close-command-field"
-                        tooltip="{i18n>maintNotifUiFirstPage}"
-                        enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
-                        press=".onFirstPage" />
-                    <Button
-                        icon="sap-icon://navigation-left-arrow"
-                        tooltip="{i18n>maintNotifUiPreviousPage}"
-                        enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
-                        press=".onPrevPage" />
-                    <Text text="{= 'Page ' + ${pmInstalledEquipView>/currentPage} + ' of ' + ${pmInstalledEquipView>/totalPages} }" class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
-                    <Button
-                        icon="sap-icon://navigation-right-arrow"
-                        tooltip="{i18n>maintNotifUiNextPage}"
-                        enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
-                        press=".onNextPage" />
-                    <Button
-                        icon="sap-icon://open-command-field"
-                        tooltip="{i18n>maintNotifUiLastPage}"
-                        enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
-                        press=".onLastPage" />
-                </OverflowToolbar>
+                    visible="{= !${pmInstalledEquipView>/errorMessage} &amp;&amp; ${pmInstalledEquipView>/totalCount} !== null &amp;&amp; ${pmInstalledEquipView>/totalCount} > 0 }"
+                    justifyContent="SpaceBetween"
+                    alignItems="Center"
+                    wrap="Wrap"
+                    class="pmPaginationBar pmDesktopPager sapUiSmallMarginTop">
+                    <HBox alignItems="Center" class="sapUiTinyMarginBottom">
+                        <Label text="{i18n>pmRowsPerPage}" labelFor="selInstalledEquipPageSize" class="sapUiTinyMarginEnd" />
+                        <Select
+                            id="selInstalledEquipPageSize"
+                            selectedKey="{pmInstalledEquipView>/pageSize}"
+                            change=".onPageSizeChange"
+                            enabled="{= !${pmInstalledEquipView>/busy} }">
+                            <core:Item key="25" text="25" />
+                            <core:Item key="50" text="50" />
+                            <core:Item key="100" text="100" />
+                        </Select>
+                    </HBox>
+                    <HBox alignItems="Center" wrap="Wrap" class="pmPaginationControls sapUiTinyMarginBottom">
+                        <Text text="{pmInstalledEquipView>/pageRangeText}" class="sapUiSmallMarginEnd textMuted" />
+                        <Button
+                            icon="sap-icon://close-command-field"
+                            tooltip="{i18n>pmFirstPage}"
+                            enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
+                            press=".onFirstPage" />
+                        <Button
+                            icon="sap-icon://navigation-left-arrow"
+                            tooltip="{i18n>pmPreviousPage}"
+                            enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
+                            press=".onPrevPage" />
+                        <Text text="{= ${pmInstalledEquipView>/currentPage} + ' / ' + ${pmInstalledEquipView>/totalPages} }" class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
+                        <Button
+                            icon="sap-icon://navigation-right-arrow"
+                            tooltip="{i18n>pmNextPage}"
+                            enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
+                            press=".onNextPage" />
+                        <Button
+                            icon="sap-icon://open-command-field"
+                            tooltip="{i18n>pmLastPage}"
+                            enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
+                            press=".onLastPage" />
+                    </HBox>
+                </HBox>
 
             </VBox>
         </content>

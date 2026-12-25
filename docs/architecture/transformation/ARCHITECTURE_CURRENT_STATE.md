@@ -1,5 +1,7 @@
 # Architecture: current state
 
+> **Proposed / snapshot of 2026-12-11, not the running system.** Current: [ARCHITECTURE.md](../ARCHITECTURE.md) and the accepted ADRs in [docs/decisions](../../decisions/). Accepted from this set: ADR-0005 and ADR-0008.
+
 - **Baseline:** branch `v1-RoleRightFix`, commit `e93f328a` (assessed 2026-12-11). The audit was requested at `ce1ea2b5`; 28 PM commits landed during the assessment (section 9).
 - **Method:** read-only inspection of code, configuration, docs and tests. No SAP call, no build, no deployment.
 - **Labels:** **CONFIRMED** = read in the code at this commit. **INFERRED** = concluded from incomplete evidence. **UNKNOWN** / **Not verified** = no evidence.

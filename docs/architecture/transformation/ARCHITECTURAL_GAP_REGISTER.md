@@ -1,5 +1,7 @@
 # Architectural gap register
 
+> **Proposed / snapshot of 2026-12-11, not the running system.** Current: [ARCHITECTURE.md](../ARCHITECTURE.md) and the accepted ADRs in [docs/decisions](../../decisions/). Accepted from this set: ADR-0005 and ADR-0008.
+
 Baseline: `v1-RoleRightFix` at `e93f328a` (2026-12-11). Each gap ID (G-xx) is referenced by the other transformation documents.
 
 **Priority**

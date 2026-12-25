@@ -186,8 +186,8 @@ Before any production deployment or milestone release certification, the release
    - Multi-buildpack pipeline configured in `mta.yaml` and `mta/extensions/prod/prod.mtaext`.
    - Deployment certification requires provisioning the enterprise-hosted SAP NW RFC SDK 7.50 Linux x86-64 archive in the target space and verifying via `npm run check:rfc-runtime`.
 2. **SAP-Only Persistence Migration**:
-   - Status remains **BLOCKED** per `docs/decisions/sap-only-persistence-migration.md`.
-   - Durable SAP HANA persistence via HDI container (`saps4hana-db`) must be retained to enforce atomic posting claims, duplicate prevention, and restart recovery until the SAP-side atomic claim contract is proven.
+   - **Superseded** by `docs/decisions/ADR-0002-application-data-classes.md`: the app database is permanent, so this migration is no longer planned.
+   - Production uses PostgreSQL 18 in the self-hosted Docker stack (ADR-0005). The HANA HDI container (`saps4hana-db`) belongs to the frozen BTP setup.
 3. **Full Live SAP Write Round Trips**:
    - Kept strictly separate from automated CI.
    - Any live SAP write execution requires user's explicit written authorization naming the target system, business flow, and approved test data.

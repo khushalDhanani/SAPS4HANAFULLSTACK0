@@ -8,7 +8,7 @@ Which test layers may touch SAP, how each is gated, and what to run first. Sourc
 | Browser E2E, SAP-free (PR gate) | `npm run test:e2e:sap-free` | **Never.** Own `NODE_ENV=test` server with SAP variables stripped; `assertSapUnreachable()` runs before any suite; only `sapFree` suites run. | CI `e2e-shard` job (two groups) on every pull request and on pushes to `main` and `development`; `browser-e2e-sap-free` fails unless both groups passed. |
 | Browser E2E (Tier A/B) | `npm run test:e2e` | CAP server reads only; every write is aborted by `test/e2e/support/writeGuard.js` or answered by a mock. | Needs a running server. |
 | Tier C round trip, dry-run | `npm run test:e2e:sap` | CAP server reads; the one write action is stubbed. | Default mode. |
-| Tier C round trip, live | `ALLOW_LIVE_SAP_TOOLS=1 E2E_SAP_WRITE_FLOWS=<flow> E2E_SAP_LIVE_TARGET=<label> npm run test:e2e:sap -- --allow-live-sap` | One real SAP write per flow. | `test/e2e/support/liveWriteGate.js` + **RFC preflight** (below) + the user's written go per run (AGENTS.md). |
+| Tier C round trip, live | `ALLOW_LIVE_SAP_TOOLS=1 E2E_SAP_WRITE_FLOWS=<flow> E2E_SAP_LIVE_TARGET=<label> npm run test:e2e:sap -- --allow-live-sap` | One real SAP write per flow. | `test/e2e/support/liveWriteGate.js` + **RFC preflight** (below) + the user's written go for each SAP write call (AGENTS.md). |
 | Live tools | `ALLOW_LIVE_SAP_TOOLS=1 node tools/<tool>.js --allow-live-sap` | Read-only unless the tool says otherwise. | `tools/live-sap-gate.js`; the CI sandbox stage adds `RUN_LIVE_SAP=1` and a non-prod `SAP_SYSTEM_TYPE`. |
 
 ## RFC preflight

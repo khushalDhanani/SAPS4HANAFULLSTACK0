@@ -30,4 +30,11 @@ describe('srv/common/cqnFilterEvaluator (extra branches)', () => {
     expect(applyWhere(rows, [{ ref: ['Note'] }, '=', null])).toEqual([rows[0]]);
     expect(applyWhere(rows, [{ func: 'unknownfn', args: [{ ref: ['Name'] }] }])).toEqual(rows);
   });
+
+  test('"in" and "not in" are applied, and the conditions after them are kept', () => {
+    const two = { list: [{ val: '10' }, { val: '2' }] };
+    expect(applyWhere(rows, [{ ref: ['Code'] }, 'in', two])).toEqual([rows[0], rows[1]]);
+    expect(applyWhere(rows, [{ ref: ['Code'] }, 'not', 'in', two])).toEqual([rows[2]]);
+    expect(applyWhere(rows, [{ ref: ['Code'] }, 'in', two, 'and', { ref: ['Note'] }, '=', { val: 'ok' }])).toEqual([rows[1]]);
+  });
 });

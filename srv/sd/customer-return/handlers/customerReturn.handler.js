@@ -3,7 +3,7 @@ const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
 const customerReturnAdapter = require('../../../integration/s4hana/sd/customer-return/CustomerReturnAdapter');
-const { applyPaging, extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
+const { applyOrderBy, applyPaging, assertFilterSupported, extractFilterParam, pagingOf, rawFilterOf, withCount } = require('../../../common/filterUtils');
 
 /** Reasons the request excludes (`ReturnsOrderReason ne '101'`), from CAP's parsed query or, over HTTP, the URL. */
 function excludedReasonsOf(req, rawFilter) {
@@ -28,6 +28,8 @@ function excludedReasonsOf(req, rawFilter) {
 function registerCustomerReturnHandlers(srv) {
   // 1. READ CustomerReturns: the exact-match filters go to SAP. The page goes to SAP too, unless a text search
   // is active: SAP refuses to filter SoldToPartyName (sap:filterable="false"), so the search runs here.
+  // shortcut: a requested $orderby is sorted here too, on all returns (186 on 2026-12-18); send it to SAP once SAP is
+  // proven to sort CustomerReturnDate, or when there are thousands of returns.
   srv.on('READ', 'CustomerReturns', async (req) => {
     try {
       const rawFilter = rawFilterOf(req);
@@ -40,23 +42,29 @@ function registerCustomerReturnHandlers(srv) {
         excludedReasons: excludedReasonsOf(req, rawFilter)
       };
 
+      assertFilterSupported(req, {
+        equals: ['CustomerReturn', 'CustomerReturnType', 'SoldToParty', 'ReturnsOrderReason', 'ReferenceSDDocument'],
+        notEquals: { ReturnsOrderReason: true },
+        contains: ['CustomerReturn', 'SoldToParty', 'SoldToPartyName', 'ReferenceSDDocument', 'ReturnsOrderReason', 'SDDocumentReasonText']
+      });
+
       // Check search parameter: contains(...) in $filter or $search
       const containsMatches = [...rawFilter.matchAll(/contains\((?:tolower\()?([^,)]+)\)?,\s*['"]([^'"]+)['"]\)/gi)];
       const searchTerms = containsMatches.map(m => m[2].trim()).filter(Boolean);
       for (const s of req.query?.SELECT?.search || []) if (String(s?.val || '').trim()) searchTerms.push(String(s.val).trim());
 
-      if (searchTerms.length === 0) {
+      if (searchTerms.length === 0 && !req.query?.SELECT?.orderBy?.length) {
         const { top, skip } = pagingOf(req);
         const { results, count } = await customerReturnAdapter.getCustomerReturns({ criteria, top, skip });
         return withCount(results, count, req);
       }
 
       const { results } = await customerReturnAdapter.getCustomerReturns({ criteria });
-      const filtered = results.filter(r => {
+      const filtered = searchTerms.length === 0 ? results : results.filter(r => {
         const haystack = `${r.CustomerReturn || ''} ${r.SoldToParty || ''} ${r.SoldToPartyName || ''} ${r.ReferenceSDDocument || ''} ${r.ReturnsOrderReason || ''} ${r.SDDocumentReasonText || ''}`.toLowerCase();
         return searchTerms.some(term => haystack.includes(term.toLowerCase()));
       });
-      return applyPaging(filtered, req);
+      return applyPaging(applyOrderBy(filtered, req), req);
     } catch (err) {
       LOG.error('Failed to handle READ CustomerReturns', err);
       return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve Customer Returns' });

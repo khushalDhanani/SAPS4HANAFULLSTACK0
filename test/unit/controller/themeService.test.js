@@ -133,7 +133,8 @@ describe('Theme lists stay in sync', () => {
       'saps4hana/fiori/service/AuthService': { init: () => Promise.resolve(true), syncModelHeaders: () => {}, getModel: () => ({ getProperty: () => false }) },
       'saps4hana/fiori/service/ThemeService': { restoreTheme: () => calls.push('restore theme') },
       'saps4hana/fiori/service/ODataClient': { setPasswordRequiredHandler: () => {}, setSessionEndedHandler: () => {} },
-      'saps4hana/fiori/service/SapPasswordPrompt': { init: () => {}, ask: () => Promise.resolve(false) }
+      'saps4hana/fiori/service/SapPasswordPrompt': { init: () => {}, ask: () => Promise.resolve(false) },
+      'sap/ui/security/Security': { setSecurityTokenHandlers: () => {} }
     };
     let Component;
     new Function('sap', read('Component.js'))({
@@ -143,7 +144,7 @@ describe('Theme lists stay in sync', () => {
     Component.init.call(Object.assign(Object.create(Component), {
       getModel: () => null,
       setModel: () => {},
-      getRouter: () => ({ attachRouteMatched: () => {}, getHashChanger: () => null, initialize: () => {} })
+      getRouter: () => ({ attachRouteMatched: () => {}, attachBypassed: () => {}, getHashChanger: () => null, initialize: () => {} })
     }));
 
     expect(calls).toEqual(['restore theme', 'base init']);

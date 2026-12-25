@@ -129,6 +129,13 @@ function _compileWhere(tokens) {
       const cmp = COMPARE[op.toLowerCase()];
       return (row) => cmp(left(row), right(row));
     }
+    const notIn = isWord(op, 'not') && isWord(tokens[i + 1], 'in');
+    if (isWord(op, 'in') || notIn) {
+      i += notIn ? 2 : 1;
+      const values = next();
+      const list = (values?.list || values?.xpr || (Array.isArray(values) ? values : [])).filter((v) => v !== ',').map(_operand);
+      return (row) => list.some((value) => _eq(left(row), value(row))) !== notIn;
+    }
     if (isWord(op, 'is')) {
       next();
       let negate = false;

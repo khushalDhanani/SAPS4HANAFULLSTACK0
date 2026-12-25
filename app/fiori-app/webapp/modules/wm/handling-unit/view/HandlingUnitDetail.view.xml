@@ -26,7 +26,7 @@
 
                 <ObjectHeader
                     id="huDetailHeader"
-                    title="{= ${i18n>huDetailTitle} + ' ' + ${huDetail>/header/HandlingUnitExternalID} }"
+                    title="{= ${i18n>huDetailTitle} + ' ' + (${huDetail>/header/HandlingUnitExternalID} || '') }"
                     responsive="true"
                     numberState="None">
                     <attributes>
@@ -36,8 +36,8 @@
                         <ObjectAttribute title="{i18n>huCreatedBy}" text="{= (${huDetail>/header/CreatedByUser} || '-') + (${huDetail>/header/CreationDateTime} ? ' · ' + ${huDetail>/header/CreationDateTime} : '') }" />
                     </attributes>
                     <statuses>
-                        <ObjectStatus title="{i18n>huColGrossWeight}" text="{= ${huDetail>/header/GrossWeight} + ' ' + ${huDetail>/header/WeightUnit} }" />
-                        <ObjectStatus title="{i18n>huNetWeight}" text="{= ${huDetail>/header/NetWeight} + ' ' + ${huDetail>/header/WeightUnit} }" />
+                        <ObjectStatus title="{i18n>huColGrossWeight}" text="{= ${huDetail>/header/HandlingUnitExternalID} ? (${huDetail>/header/GrossWeight} + ' ' + (${huDetail>/header/WeightUnit} || '')) : '-' }" />
+                        <ObjectStatus title="{i18n>huNetWeight}" text="{= ${huDetail>/header/HandlingUnitExternalID} ? (${huDetail>/header/NetWeight} + ' ' + (${huDetail>/header/WeightUnit} || '')) : '-' }" />
                         <ObjectStatus title="{i18n>huTareWeight}" text="{= ${huDetail>/header/TareWeight} > 0 ? (${huDetail>/header/TareWeight} + ' ' + ${huDetail>/header/WeightUnit}) : '-' }" />
                         <ObjectStatus title="{i18n>huGrossVolume}" text="{= ${huDetail>/header/GrossVolume} > 0 ? (${huDetail>/header/GrossVolume} + ' ' + ${huDetail>/header/VolumeUnit}) : '-' }" />
                         <ObjectStatus title="{i18n>huColStatus}" text="{= ${huDetail>/header/StatusText} || ${huDetail>/header/Status} || '-' }" state="{= ${huDetail>/header/Status} === 'B' ? 'Success' : (${huDetail>/header/Status} === 'A' ? 'Information' : 'None') }" />

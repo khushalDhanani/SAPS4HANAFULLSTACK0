@@ -34,13 +34,14 @@ async function verifyPmFlow(baseUrl) {
 
         const rowProblems = [];
         if (initial.count !== 25) rowProblems.push(`expected 25 initial rows, got ${initial.count}`);
-        const plantCell = initial.firstCells[2] || '';
-        const flCell = initial.firstCells[3] || '';
-        if (plantCell.includes(' / ')) rowProblems.push(`plant cell repeated codes: "${plantCell}"`);
-        if (flCell.startsWith('?0')) rowProblems.push(`functional location remained raw key: "${flCell}"`);
-        console.log(`  [${rowProblems.length ? 'FAIL' : 'PASS'}] Enriched initial rows (${initial.count}; order="${initial.firstOrder}", plant="${plantCell}", FL="${flCell}")`);
-        rowProblems.forEach((p) => errors.push(`Enriched initial rows: ${p}`));
-        details.push({ step: 'Enriched initial rows', status: rowProblems.length ? 'FAIL' : 'PASS', errors: rowProblems });
+        if (initial.firstCells.length !== 6) rowProblems.push(`expected 6 key columns, got ${initial.firstCells.length}`);
+        const equipCell = initial.firstCells[2] || '';
+        const statusCell = initial.firstCells[4] || '';
+        if (equipCell.startsWith('?0')) rowProblems.push(`equipment cell remained raw key: "${equipCell}"`);
+        if (!statusCell) rowProblems.push('status cell is empty');
+        console.log(`  [${rowProblems.length ? 'FAIL' : 'PASS'}] Initial 6-column rows (${initial.count}; order="${initial.firstOrder}", equipment="${equipCell}", status="${statusCell}")`);
+        rowProblems.forEach((p) => errors.push(`Initial 6-column rows: ${p}`));
+        details.push({ step: 'Initial 6-column rows', status: rowProblems.length ? 'FAIL' : 'PASS', errors: rowProblems });
 
         // 2. Search for the first order ID and confirm SAP server-side filter returns it
         const searchInput = page.locator('[id$="--pmMaintOrdersSearch"] input');

@@ -1,7 +1,9 @@
 # Proposed architectural decision records
 
+> **Proposed / snapshot of 2026-12-11, not the running system.** Current: [ARCHITECTURE.md](../ARCHITECTURE.md) and the accepted ADRs in [docs/decisions](../../decisions/). Accepted from this set: ADR-0005 and ADR-0008.
+
 - **Baseline:** `e93f328a`.
-- **Status of every ADR below:** **Proposed**. Accepted ADRs are moved to `docs/decisions/ADR-00NN-*.md` only after your approval.
+- **Status of every ADR below:** **Proposed**, except ADR-0005 (accepted, in `docs/decisions/`) and ADR-0008 (accepted 2026-12-17, recorded only here). Accepted ADRs are moved to `docs/decisions/ADR-00NN-*.md` only after your approval.
 - **Existing ADRs:**
   - **ADR-0001** (pure façade): partly superseded by ADR-0002.
   - **ADR-0002** (application data classes): **stays valid**. Extended by ADR-0010 below; not replaced.

@@ -9,11 +9,11 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 on:
-  # Feature branches are checked by their pull_request run; a push run as well would test the same commit twice.
+  # Other branches are checked by their pull_request run; a push run as well would test the same commit twice. That
+  # includes development: only up-to-date pull requests get in, and the pull request into main tests it again.
   push:
     branches:
       - main
-      - development
   pull_request:
     branches:
       - main
@@ -97,7 +97,7 @@ jobs:
           mkdir -p test-results
           npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/${{ strategy.job-total }} --cacheDirectory="$RUNNER_TEMP/jest-cache" --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
 
-      # Pull requests read the cache of their base branch; saving one per pull request would only fill the storage.
+      # Pull requests read the cache of main; saving one per pull request would only fill the storage.
       - name: Save the Jest transform cache
         if: github.event_name != 'pull_request'
         uses: actions/cache/save@v5

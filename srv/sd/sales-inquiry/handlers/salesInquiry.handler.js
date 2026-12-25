@@ -5,7 +5,7 @@ const { validateCreateSalesInquiryPayload } = require('../validation/salesInquir
 const { normalizeSalesInquiryData } = require('../mapping/salesInquiry.mapper');
 const { mapToS4InquiryPayload } = require('../../../integration/s4hana/sd/sales-inquiry/SalesInquiryMapper');
 const { resolveUserIdentity } = require('../../../auth/userIdentity');
-const { extractFilterParam } = require('../../../common/filterUtils');
+const { extractKeyLookup } = require('../../../common/filterUtils');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 
 /**
@@ -16,7 +16,7 @@ const { rejectWithSapError } = require('../../../common/sapRequestError');
 function registerSalesInquiryHandlers(srv) {
     // 1. READ SalesInquiries
     srv.on('READ', 'SalesInquiries', async (req) => {
-        const sKey = extractFilterParam(req, 'SalesInquiry');
+        const sKey = extractKeyLookup(req, 'SalesInquiry');
         if (sKey) {
             try {
                 const doc = await salesInquiryAdapter.getInquiry(sKey);

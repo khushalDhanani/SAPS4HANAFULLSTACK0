@@ -1,0 +1,89 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="pmMaintNotifDetailDialog"
+        title="{= ${i18n>maintNotifDetailTitle} + ' ' + (${pmMaintNotifsView>/selectedNotification/notificationNumber} || '') }"
+        contentWidth="36rem"
+        class="pmTouchDialog">
+        <content>
+            <VBox class="sapUiSmallMargin">
+                <HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginBottom">
+                    <ObjectStatus
+                        text="{pmMaintNotifsView>/selectedNotification/statusText}"
+                        state="{path: 'pmMaintNotifsView>/selectedNotification/status', formatter: '.formatStatusState'}"
+                        class="sapUiSmallMarginEnd" />
+                    <ObjectStatus
+                        text="{path: 'pmMaintNotifsView>/selectedNotification/priority', formatter: '.formatPriorityText'}"
+                        state="{path: 'pmMaintNotifsView>/selectedNotification/priority', formatter: '.formatPriorityState'}" />
+                </HBox>
+                <Title text="{pmMaintNotifsView>/selectedNotification/description}" level="H4" wrapping="true" class="sapUiSmallMarginBottom" />
+                <f:Form editable="false">
+                    <f:layout>
+                        <f:ColumnLayout columnsM="2" columnsL="2" columnsXL="2" />
+                    </f:layout>
+                    <f:formContainers>
+                        <f:FormContainer>
+                            <f:formElements>
+                                <f:FormElement label="{i18n>pmColNumber}">
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/notificationNumber} || '—' }" /></f:fields>
+                                </f:FormElement>
+                                <f:FormElement label="{i18n>maintNotifsColType}">
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/notificationType} || '—' }" /></f:fields>
+                                </f:FormElement>
+                                <f:FormElement label="{i18n>maintNotifUiPlant}">
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/plant} || '—' }" /></f:fields>
+                                </f:FormElement>
+                                <f:FormElement label="{i18n>pmColEquipment}">
+                                    <f:fields>
+                                        <Text
+                                            text="{= ${pmMaintNotifsView>/selectedNotification/technicalObjectDisplay} ? (${pmMaintNotifsView>/selectedNotification/technicalObjectDesc} ? (${pmMaintNotifsView>/selectedNotification/technicalObjectDisplay} + ' — ' + ${pmMaintNotifsView>/selectedNotification/technicalObjectDesc}) : ${pmMaintNotifsView>/selectedNotification/technicalObjectDisplay}) : (${pmMaintNotifsView>/selectedNotification/equipment} || '—') }" />
+                                    </f:fields>
+                                </f:FormElement>
+                                <f:FormElement label="{i18n>maintNotifsColCreatedDate}">
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/createdTime} ? (${path: 'pmMaintNotifsView>/selectedNotification/createdDate', formatter: '.formatDisplayDate'} + ' ' + ${pmMaintNotifsView>/selectedNotification/createdTime}) : ${path: 'pmMaintNotifsView>/selectedNotification/createdDate', formatter: '.formatDisplayDate'} }" /></f:fields>
+                                </f:FormElement>
+                                <f:FormElement label="{i18n>maintNotifsColCreatedBy}">
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/createdBy} || '—' }" /></f:fields>
+                                </f:FormElement>
+                            </f:formElements>
+                        </f:FormContainer>
+                    </f:formContainers>
+                </f:Form>
+                <HBox wrap="Wrap" class="sapUiSmallMarginTop">
+                    <Button
+                        id="pmNotifDetailSetInProcessBtn"
+                        text="{i18n>maintNotifUiSetInProcess}"
+                        icon="sap-icon://process"
+                        type="Default"
+                        visible="{= ${auth>/perm/pmCreateNotification} === true &amp;&amp; ${pmMaintNotifsView>/selectedNotification/status} === '1' }"
+                        press=".onSetInProcessFromDetail"
+                        class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+                    <Button
+                        id="pmNotifDetailCompleteBtn"
+                        text="{i18n>maintNotifUiCompleteNotification}"
+                        icon="sap-icon://complete"
+                        type="Accept"
+                        visible="{= ${auth>/perm/pmCreateNotification} === true &amp;&amp; ${pmMaintNotifsView>/selectedNotification/status} !== '4' }"
+                        press=".onCompleteFromDetail"
+                        class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+                    <Button
+                        id="pmNotifDetailCreateOrderBtn"
+                        text="{i18n>maintNotifUiCreateMaintenanceOrder}"
+                        icon="sap-icon://add-document"
+                        type="Default"
+                        visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                        press=".onCreateOrderFromDetail"
+                        class="sapUiTinyMarginBottom" />
+                </HBox>
+            </VBox>
+        </content>
+        <endButton>
+            <Button
+                id="pmNotifDetailCloseBtn"
+                text="{i18n>maintOrderUiClose}"
+                press=".onCloseDetailDialog" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

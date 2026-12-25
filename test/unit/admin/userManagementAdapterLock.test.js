@@ -6,6 +6,7 @@
  */
 
 const cds = require('@sap/cds');
+const sapSessionStore = require('../../../srv/auth/sapSessionStore');
 const {
   UserManagementAdapter,
   RfcClient,
@@ -164,6 +165,41 @@ describe('UserManagementAdapter.lockUser self-lock guard with a real RfcClient',
 
     await expect(adapter.lockUser('LOCAL_USER')).rejects.toMatchObject({ status: 403 });
     expect(called).toEqual([]);
+  });
+
+  describe('self-hosted request of an administrator signed in with an own SAP session', () => {
+    const env = { NODE_ENV: 'production', CDS_ENV: 'selfhosted', S4_DESTINATION_URL: 'https://sap.example.invalid', S4_RFC_SYSNR: '00', S4_CLIENT: '220', S4_USERNAME: 'Tech_User', S4_PASSWORD: 'placeholder-not-a-secret' };
+    const asSignedInAdmin = () => {
+      const { sessionId } = sapSessionStore.createSession({ username: 'ADMIN1', password: 'placeholder-not-a-secret', sapClient: '220' });
+      cds.context = { http: { req: { headers: {} } }, user: { id: 'ADMIN1', sapSessionId: sessionId } };
+    };
+    afterEach(() => sapSessionStore.clearAll());
+
+    test('refuses the connection user, not the administrator, and calls nothing in SAP', async () => {
+      asSignedInAdmin();
+      const { called, noderfc } = fakeNodeRfc();
+      const adapter = new UserManagementAdapter({ rfcClient: new RfcClient(env, () => noderfc) });
+
+      await expect(adapter.getConnectionUser()).resolves.toBe('TECH_USER');
+      await expect(adapter.lockUser('tech_user')).rejects.toMatchObject({
+        status: 403,
+        message: "Cannot lock user 'TECH_USER': operation refused because it is the active RFC connection user",
+      });
+      expect(called).toEqual([]);
+    });
+
+    test('another user is still locked with the SAP session of the administrator', async () => {
+      asSignedInAdmin();
+      const { called, noderfc } = fakeNodeRfc();
+      const logons = [];
+      const Client = noderfc.Client;
+      noderfc.Client = function RecordingClient(params) { logons.push(params.user); return new Client(params); };
+      const adapter = new UserManagementAdapter({ rfcClient: new RfcClient(env, () => noderfc) });
+
+      await expect(adapter.lockUser('ALICE')).resolves.toMatchObject({ success: true, username: 'ALICE' });
+      expect(called).toEqual(['BAPI_USER_LOCK', 'BAPI_TRANSACTION_COMMIT']);
+      expect(logons).toEqual(['ADMIN1']);
+    });
   });
 
   test('locks nothing when the connection user cannot be read', async () => {

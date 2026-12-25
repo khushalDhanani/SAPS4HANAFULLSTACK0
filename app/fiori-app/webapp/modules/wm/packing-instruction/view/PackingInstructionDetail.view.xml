@@ -13,18 +13,18 @@
 
                 <ObjectHeader
                     id="piDetailHeader"
-                    title="{= ${i18n>piDetailTitle} + ' ' + ${piDetail>/header/PackingInstructionNumber} }"
+                    title="{= ${i18n>piDetailTitle} + ' ' + (${piDetail>/header/PackingInstructionNumber} || '') }"
                     responsive="true"
                     numberState="None">
                     <attributes>
                         <ObjectAttribute title="{i18n>piColExternalName}" text="{= ${piDetail>/header/PackingInstructionExternalName} || '-' }" />
                         <ObjectAttribute title="{i18n>piColHuType}" text="{= ${piDetail>/header/HandlingUnitType} || '-' }" />
-                        <ObjectAttribute title="{i18n>huCreatedBy}" text="{= ${piDetail>/header/CreatedByUser} + ' · ' + ${piDetail>/header/CreationDate} }" />
+                        <ObjectAttribute title="{i18n>huCreatedBy}" text="{= (${piDetail>/header/CreatedByUser} || '-') + (${piDetail>/header/CreationDate} ? ' · ' + ${piDetail>/header/CreationDate} : '') }" />
                     </attributes>
                     <statuses>
-                        <ObjectStatus title="{i18n>piColDimensions}" text="{= ${piDetail>/header/Length} + ' × ' + ${piDetail>/header/Width} + ' × ' + ${piDetail>/header/Height} + ' ' + (${piDetail>/header/DimensionUnit} || '') }" />
-                        <ObjectStatus title="{i18n>piColGrossWeight}" text="{= ${piDetail>/header/GrossWeight} + ' ' + (${piDetail>/header/WeightUnit} || '') }" />
-                        <ObjectStatus title="{i18n>huGrossVolume}" text="{= ${piDetail>/header/GrossVolume} + ' ' + (${piDetail>/header/VolumeUnit} || '') }" />
+                        <ObjectStatus title="{i18n>piColDimensions}" text="{= ${piDetail>/header/PackingInstructionNumber} ? (${piDetail>/header/Length} + ' × ' + ${piDetail>/header/Width} + ' × ' + ${piDetail>/header/Height} + ' ' + (${piDetail>/header/DimensionUnit} || '')) : '-' }" />
+                        <ObjectStatus title="{i18n>piColGrossWeight}" text="{= ${piDetail>/header/PackingInstructionNumber} ? (${piDetail>/header/GrossWeight} + ' ' + (${piDetail>/header/WeightUnit} || '')) : '-' }" />
+                        <ObjectStatus title="{i18n>huGrossVolume}" text="{= ${piDetail>/header/PackingInstructionNumber} ? (${piDetail>/header/GrossVolume} + ' ' + (${piDetail>/header/VolumeUnit} || '')) : '-' }" />
                     </statuses>
                 </ObjectHeader>
 

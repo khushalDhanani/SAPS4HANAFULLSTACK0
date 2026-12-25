@@ -161,11 +161,10 @@ function _cqnWhereToODataFilter(where) {
       continue;
     }
 
-    if (Array.isArray(token)) {
-      const sub = _cqnWhereToODataFilter(token);
-      if (sub) {
-        tokens.push(`(${sub})`);
-      }
+    if (Array.isArray(token) || Array.isArray(token.xpr)) {
+      const sub = _cqnWhereToODataFilter(token.xpr || token);
+      if (!sub) return '';
+      tokens.push(`(${sub})`);
       continue;
     }
 
@@ -173,6 +172,9 @@ function _cqnWhereToODataFilter(where) {
       tokens.push(String(token));
       continue;
     }
+
+    // Unknown part (e.g. the list of an "in"): no filter at all, so the caller refuses instead of sending a wrong one.
+    return '';
   }
 
   let filterStr = tokens.join(' ');

@@ -23,6 +23,12 @@ Use `mcp__ui5-mcp__*` tools — primarily `mcp__ui5-mcp__get_api_reference`,
 `mcp__ui5-mcp__get_guidelines`, `mcp__ui5-mcp__run_ui5_linter`, and `mcp__ui5-mcp__get_project_info`.
 The server is registered in `.mcp.json`.
 
+## When ui5-mcp is unavailable
+
+State that the server or tool failed; do not imply it succeeded. Fall back to the existing views and controllers, ui5lint,
+and the official SAPUI5 documentation for the `minUI5Version`. If material behavior remains unverified, stop that
+dependent change and report what is missing.
+
 ## Workflow
 
 1. **Query before coding** — call `mcp__ui5-mcp__get_api_reference` for control APIs, or

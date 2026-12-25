@@ -1,7 +1,9 @@
 # Architecture: target state
 
+> **Proposed / snapshot of 2026-12-11, not the running system.** Current: [ARCHITECTURE.md](../ARCHITECTURE.md) and the accepted ADRs in [docs/decisions](../../decisions/). Accepted from this set: ADR-0005 and ADR-0008.
+
 - **Baseline:** `v1-RoleRightFix` at `e93f328a`, 2026-12-11.
-- **Status:** **Proposed**, pending your review. Nothing here is implemented.
+- **Status:** **Proposed**, pending your review. Parts are implemented since (ADR-0005, ADR-0008); see the gap register and [ARCHITECTURE.md](../ARCHITECTURE.md).
 - **Decisions this target is built on (CONFIRMED by you, 2026-12-11):**
 
 | Topic | Decision |
