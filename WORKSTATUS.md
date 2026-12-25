@@ -18,6 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **The app names entries SAP did not receive on sales orders and customer returns (`2026-12-25 15:14 IST`) — PARTIAL (local, uncommitted, not deployed, not tried in a browser or with SAP):** findings S5 and S3 (warning part) of the full skill scan. Details in the Changes Log.
+
 - **SAP calls always use the signed-in user on the self-hosted server (`2026-12-25 15:08 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** finding S1 of `docs/audits/full-skill-scan-2026-12-25.md`. Details in the Changes Log.
 
 - **Lock guard for the SAP connection user (`2026-12-25 11:56 IST`) — PARTIAL (`6c1ced87` in local `stable`, not pushed, not deployed, not tried with SAP):** an administrator could lock the user the app connects to SAP with. Now refused with 403. The older red UI test is fixed as well (`59cee8ed`); the full Jest suite is green. Details in the Changes Log.
@@ -92,7 +94,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **S1, SAP identity (Critical, `2026-12-25 15:08 IST`):** fixed and committed in local `stable`. Owner approves push and deployment. The scan report is not committed. Do not push it before the fix is deployed, because the repository is public. After the deployment, check READ-ONLY that a request with a session and a Bearer header is read in SAP as the signed-in user.
+- **S6, customer reference on returns (Medium, `2026-12-25 15:14 IST`):** `CustomerReturnWriter.js` posts an invented `RET-` number when the field is empty. Owner decides: make the field mandatory (recommended) or send it empty. Whether SAP accepts a return without it is NOT VERIFIED.
+- **S3, S5 warnings (`2026-12-25 15:14 IST`):** owner approves the commit. After the deployment, check the two messages in the browser at the next approved create. The permanent fix for returns stays R1-1.
+- **S1, SAP identity (Critical, `2026-12-25 15:08 IST`):** fixed and committed in local `stable`. Owner approves push and deployment. The scan report is committed in local `stable` too (`aea3aba8`), so a push of `stable` publishes it. The repository is public: push only when the fix can be deployed straight away. After the deployment, check READ-ONLY that a request with a session and a Bearer header is read in SAP as the signed-in user.
 - **Project rules (`2026-12-25 11:43 IST`):** committed in local `stable`; owner approves the push. Owner decides which of the proposed checks for text-only rules to build (list in the Changes Log entry).
 - **Value help dialogs (`2026-12-25 12:30 IST`):** all 4 remaining `SelectDialog` usages migrated to `TableSelectDialog` (uncommitted; see Changes Log).
 - **AI privacy (`2026-12-25 11:43 IST`):** `redactExternalText` (`srv/common/aiClient.js:36`) does not remove personal names before external NIM calls. Owner decides whether names must be masked too.
@@ -248,6 +252,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 15:14 IST — Sales order and customer return name the entries SAP did not receive — PARTIAL (local, uncommitted)
+
+- **WHY:** findings S5 and S3. The create service `LORD_ODATA_ORDER_SRV` has no field for Incoterms, return reason, reference document or storage location (recorded metadata: `docs/sap-metadata-reference/LORD_ODATA_ORDER_SRV.edmx`). The app dropped these entries and showed plain success.
+- **CHANGED, sales order:** `salesOrder.handler.js` reports each lost field as a CAP warning (`sap-messages` header, code `FIELD_NOT_SENT_TO_SAP`); the action still returns the order number. `ODataClient.js` has a new optional `onMessages`; `SalesOrderService.js` and `CreateSalesOrder.controller.js` show a warning. Only fields the user changed are named, because SAP fills the customer defaults itself.
+- **CHANGED, customer return:** `CustomerReturnWriter.js` returns the new `NotSentToSap` list (`service.cds`), and `CreateCustomerReturnSubmitter.js` shows a warning instead of plain success. The reason is mandatory, so every return on the default route now shows it. The BAPI route is unchanged.
+- **ALSO:** two texts in both i18n files; `roundTripCustomerReturn.e2e.js` accepts the warning in live mode.
+- **SAP CONTRACT:** nothing that is sent to SAP changed. No SAP call was made.
+- **KNOWN LIMIT:** when a repeated request is answered from the stored attempt, the sales order warning is not repeated.
+- **TEST DECISION:** TEST ADDED — `lostSapAnswerIsRemembered` (real HTTP), `customerReturnCreate`, `createCustomerReturnSubmit`, `createSalesOrderController`, `salesOrderUiService`. All five failed before the change. One assertion in `salesOrderUiService` was adapted to the two new optional arguments.
+- **VALIDATION:** `npm run test:coverage` 456/456 suites, 5,577 passed, 13 skipped, lines 98.54%, exit 0. An earlier run had one failure: the new `salesOrderUiService` test passed its diagnostics stub in the wrong position; corrected in the test. ESLint (`srv` and the changed test folders) exit 0; UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` clean. Unit-only coverage was not run.
+- **NOT VERIFIED:** browser, E2E dry-run, SAP.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **NEXT:** owner approves the commit and decides S6.
 
 ### 2026-12-25 15:08 IST — Self-hosted production ignores a Bearer header when it chooses the SAP user — PARTIAL (committed locally, not pushed)
 

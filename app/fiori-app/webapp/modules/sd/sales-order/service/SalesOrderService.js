@@ -167,15 +167,21 @@ sap.ui.define([
          * @param {Object} oPayload
          * @param {Object} oPayload.header
          * @param {Array<Object>} oPayload.items
+         * @param {string} [sIdempotencyKey]
+         * @param {function(string[])} [fnNotSent] gets the entered fields that SAP could not take
          * @returns {Promise<string>} Resolves to created Sales Order ID
          */
-        createSalesOrder: function (oPayload, sIdempotencyKey) {
+        createSalesOrder: function (oPayload, sIdempotencyKey, fnNotSent) {
             var sUrl = SERVICE_BASE + "/createSalesOrder";
             var oCleanPayload = this._sanitizePayload(oPayload);
-            var pPost = sIdempotencyKey
-                ? ODataClient.post(sUrl, oCleanPayload, { "Idempotency-Key": String(sIdempotencyKey) })
-                : ODataClient.post(sUrl, oCleanPayload);
-            return pPost.then(function (result) {
+            var mHeaders = sIdempotencyKey ? { "Idempotency-Key": String(sIdempotencyKey) } : undefined;
+            var mOptions = fnNotSent ? {
+                onMessages: function (aMessages) {
+                    fnNotSent(aMessages.filter(function (m) { return m.code === "FIELD_NOT_SENT_TO_SAP"; })
+                        .map(function (m) { return m.target; }));
+                }
+            } : undefined;
+            return ODataClient.post(sUrl, oCleanPayload, mHeaders, mOptions).then(function (result) {
                 if (!result) return "";
                 return result.value || result.SalesOrder || result;
             });

@@ -1,6 +1,12 @@
 (function () {
     "use strict";
 
+    var NOT_SENT_LABELS = {
+        ReturnsOrderReason: "lblReturnReason",
+        ReferenceSDDocument: "lblReferenceSDDocument",
+        StorageLocation: "colReturnStorageLocation"
+    };
+
     function createCreateCustomerReturnSubmitter(deps) {
         deps = deps || {};
         var MessageBox = deps.MessageBox;
@@ -68,8 +74,13 @@
                     .then(function (oResult) {
                         BusyIndicator.hide();
                         var sDocNum = oResult && (oResult.CustomerReturn || (oResult.d && oResult.d.CustomerReturn));
-                        MessageBox.success(
-                            that.getText("msgReturnCreatedSuccess", [sDocNum || ""]),
+                        var aNotSent = ((oResult && oResult.NotSentToSap) || []).map(function (sField) {
+                            return NOT_SENT_LABELS[sField] ? that.getText(NOT_SENT_LABELS[sField]) : sField;
+                        });
+                        MessageBox[aNotSent.length ? "warning" : "success"](
+                            aNotSent.length
+                                ? that.getText("msgReturnCreatedNotSent", [sDocNum || "", aNotSent.join(", ")])
+                                : that.getText("msgReturnCreatedSuccess", [sDocNum || ""]),
                             {
                                 title: that.getText("msgReturnCreatedSuccessTitle"),
                                 onClose: function () {

@@ -42,6 +42,19 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       expect(mockHttpClient.post.mock.calls[0][1].data).toMatchObject({ SalesOrganization: '1000', DistributionChannel: '14', Division: '00' });
     });
 
+    test('names the entries the Lean Order route cannot send, and only those that were given', async () => {
+      const item = { Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' };
+      mockRfc.readTable.mockImplementation(async (table) => (table === 'KNVV' ? [{ VKORG: '1000', VTWEG: '14', SPART: '00', LOEVM: '' }] : table === 'T001W' ? [{ WERKS: '1110' }] : []));
+      mockHttpClient.post.mockResolvedValue({ data: { d: { SalesOrderID: '4500102' } } });
+      mockHttpClient.get.mockResolvedValue({ data: { d: { CustomerReturn: '4500102' } } });
+      const create = (extra) => adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', Items: [item], ...extra });
+
+      expect((await create({})).NotSentToSap).toEqual(['ReturnsOrderReason']);
+      expect((await create({ ReferenceSDDocument: '31000007', Items: [{ ...item, StorageLocation: 'FG01' }] })).NotSentToSap)
+        .toEqual(['ReturnsOrderReason', 'ReferenceSDDocument', 'StorageLocation']);
+      expect((await create({ Items: [{ ...item, ReferenceSDDocument: '31000007' }] })).NotSentToSap).toContain('ReferenceSDDocument');
+    });
+
     test('does not post PriceCondSet even when UnitPrice is provided', async () => {
       mockRfc.readTable.mockImplementation(async (table) => (table === 'KNVV' ? [{ VKORG: '1000', VTWEG: '14', SPART: '00', LOEVM: '' }] : table === 'T001W' ? [{ WERKS: '1110' }] : []));
       mockHttpClient.post.mockResolvedValueOnce({ data: { d: { SalesOrderID: '4500101', SalesOrderTypeCode: 'ZRET', DocumentCurrency: 'INR' } } });

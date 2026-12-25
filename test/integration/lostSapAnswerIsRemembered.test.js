@@ -71,6 +71,26 @@ describe.each(FLOWS)('%s', (name, url, body, adapter, method) => {
   });
 });
 
+describe('sales order fields the SAP service cannot take', () => {
+  const url = '/odata/v4/sales-order/createSalesOrder';
+  const messagesFor = async (notTransmitted) => {
+    jest.spyOn(SalesInquiryAdapter, 'createSalesOrder').mockResolvedValue({ SalesOrder: '5000465', notTransmitted });
+    const res = await cdsTest.POST(url, SO);
+    expect(res.data.value).toBe('5000465');
+    return JSON.parse(res.headers['sap-messages'] || '[]').map((m) => [m.code, m.target]);
+  };
+
+  test('are named once each in sap-messages; the action still returns the order number', async () => {
+    expect(await messagesFor(['PortOfLoading', 'Incoterms', 'IncotermsLocation1', 'INCO1', 'INCO2', 'INCO2_L']))
+      .toEqual([['FIELD_NOT_SENT_TO_SAP', 'PortOfLoading'], ['FIELD_NOT_SENT_TO_SAP', 'Incoterms'], ['FIELD_NOT_SENT_TO_SAP', 'IncotermsLocation1']]);
+  });
+
+  test('a value SAP took under one of its other names is not reported; no list, no message', async () => {
+    expect(await messagesFor(['Incoterms'])).toEqual([]);
+    expect(await messagesFor(undefined)).toEqual([]);
+  });
+});
+
 describe('sales order without a number from SAP', () => {
   test('is UNCERTAIN, not refused', async () => {
     const create = jest.spyOn(SalesInquiryAdapter, 'createSalesOrder').mockResolvedValue({});

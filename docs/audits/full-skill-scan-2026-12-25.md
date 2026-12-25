@@ -35,6 +35,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 #### S1. A Bearer header switches SAP calls to the technical user
 
 - **Severity:** Critical · **Skill:** sap-s4hana-integration, sap-cap · **Status:** CONFIRMED offline · **Effort:** S
+- **Update 2026-12-25 15:08 IST:** fixed in `SapRequestContext.js` with two tests, commit `2cba45ba`. Not deployed, not tried with SAP. The text below describes the state before the fix.
 - **Where:** `srv/integration/s4hana/SapRequestContext.js:98-103`, `srv/auth/selfHostedAuth.js:12-17`, `srv/integration/s4hana/S4DestinationResolver.js:36-48`, `srv/integration/s4hana/RfcClient.js:143-167`
 - **Problem:** in production, the code uses the "user token" mode whenever a request carries a Bearer token, before it looks at the user's SAP session. That mode was made for BTP. On the self-hosted server it falls back to the technical connection user. The token is not checked, and self-hosted sign-in ignores the header, so the user stays signed in through the cookie.
 - **Evidence:** a local script with placeholder values and no network. Without the header, HTTP and RFC calls used the session user. With `Bearer x`, both used the technical user.
@@ -74,6 +75,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Severity:** High · **Skill:** sap-s4hana-api-discovery · **Status:** CONFIRMED, KNOWN (gap G-SD4, remediation R1-1) · **Effort:** M
 - **Where:** `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js:110-120`, `srv/sd/customer-return/handlers/customerReturn.handler.js:252-257`
 - **New detail:** the form requires a reason, and then reports "successfully created and verified" although the default route never sends it. The user gets no warning.
+- **Update 2026-12-25 15:14 IST:** the app now names the missing entries in a warning (local change). The entries still do not reach SAP.
 - **Impact:** credit memos without a link to the original sale, and return statistics without reasons.
 - **Fix:** decide on the route that carries these fields; it needs a written go for a live proof. Until then, show a warning in the success message (effort S).
 
@@ -82,6 +84,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Severity:** Medium · **Skill:** sap-s4hana-integration, sap-fiori-guidelines · **Status:** CONFIRMED · **Effort:** S
 - **Where:** `srv/integration/s4hana/sd/sales-inquiry/SalesOrderDocumentCreator.js:144-155`, `srv/integration/s4hana/sd/sales-inquiry/SalesOrderDocumentCreator.js:277`, `srv/sd/sales-order/handlers/salesOrder.handler.js:73-79`
 - **Problem:** the writer lists the entered fields that the SAP service cannot take. The handler returns only the order number, so the list ends in the server log.
+- **Update 2026-12-25 15:14 IST:** fixed locally. The app names the lost entries that the user had changed.
 - **Impact:** the user believes the order holds data that SAP never received.
 - **Fix:** return the list and show it in the success message.
 
@@ -231,8 +234,8 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 
 | Batch | Content | Findings | Effort | Needs |
 | --- | --- | --- | --- | --- |
-| 1 | Stop the switch to the technical user, with a test | S1 | S | Deploy soon after review |
-| 2 | Tell the user what SAP did not receive; stop inventing a reference | S3 (warning), S5, S6 | S | Decision: is the customer reference mandatory? |
+| 1 | Stop the switch to the technical user, with a test (committed) | S1 | S | Approval to push and deploy |
+| 2 | Tell the user what SAP did not receive (done locally); stop inventing a reference (open) | S3 (warning), S5, S6 | S | Decision: is the customer reference mandatory? |
 | 3 | Fix plant patterns and apostrophes | S4, U1 | S | – |
 | 4 | Duplicate protection: returns, billing, delivery without reference, inquiry | S2 | M | go, for the live proof |
 | 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists | S2, P1, P2 | M | go, for the live proof |

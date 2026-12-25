@@ -140,6 +140,24 @@ describe('CreateCustomerReturn Controller — submission', () => {
             expect(mockRouter.navTo).toHaveBeenCalledWith("customerReturns", {}, true);
         });
 
+        test("a return SAP saved without some entries shows a warning that names them, not plain success", async () => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            MockMessageBox.success.mockClear();
+            MockMessageBox.warning = jest.fn();
+            MockCustomerReturnService.createCustomerReturn.mockResolvedValueOnce({ CustomerReturn: "4500099", NotSentToSap: ["ReturnsOrderReason", "StorageLocation"] });
+
+            controller.onConfirmCreateReturn();
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(MockMessageBox.success).not.toHaveBeenCalled();
+            const [sText, mOptions] = MockMessageBox.warning.mock.calls[0];
+            ["msgReturnCreatedNotSent", "4500099", "lblReturnReason", "colReturnStorageLocation"].forEach((s) => expect(sText).toContain(s));
+            mOptions.onClose();
+            expect(mockRouter.navTo).toHaveBeenCalledWith("customerReturns", {}, true);
+        });
+
         test("onConfirmCreateReturn turns submit off after a not-confirmed answer, so a second press sends nothing", async () => {
             controller.onInit();
             const createModel = models["createReturnModel"];

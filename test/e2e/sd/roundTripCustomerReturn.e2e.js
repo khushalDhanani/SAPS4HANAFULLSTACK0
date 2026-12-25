@@ -183,7 +183,8 @@ async function roundTripCustomerReturn(options = {}) {
         });
         const docNo = live ? ((call.result || {}).CustomerReturn || '') : STUB_DOC;
         out.details.documentNumber = docNo;
-        if (box.type !== 'success') out.errors.push(`UI showed ${box.type || 'no'} result: ${box.text}`);
+        // Live, the default SAP route cannot take the return reason, so the UI answers with a warning that names it.
+        if (box.type !== 'success' && !(live && box.type === 'warning')) out.errors.push(`UI showed ${box.type || 'no'} result: ${box.text}`);
         if (!docNo || !box.text.includes(docNo)) out.errors.push(`UI result does not show customer return ${docNo || '(none returned)'}: ${box.text}`);
         // Controller: success OK → back to the returns list (onNavBack)
         await rt.pressBoxButton(session, 'OK');

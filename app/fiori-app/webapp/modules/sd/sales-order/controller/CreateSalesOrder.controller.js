@@ -82,6 +82,11 @@ sap.ui.define([
         SalesOrderModel: SalesOrderModel
     }) : {};
 
+    var NOT_SENT_LABELS = {
+        Incoterms: ["salesOrderLabelIncoterms", "Incoterms"],
+        IncotermsLocation1: ["salesOrderLabelIncotermsLocation", "Incoterms Location"]
+    };
+
     function _newIdempotencyKey(sPrefix) {
         if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
             return sPrefix + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -194,11 +199,22 @@ sap.ui.define([
             BusyIndicator.show(0);
             var oPayload = SalesOrderModel.buildPayload(oModel);
 
-            SalesOrderService.createSalesOrder(oPayload, oModel.getProperty("/idempotencyKey")).then(function (sOrderId) {
+            var aNotSent = [];
+            SalesOrderService.createSalesOrder(oPayload, oModel.getProperty("/idempotencyKey"), function (aFields) {
+                // An untouched customer default is no loss: SAP fills it from the customer master itself.
+                aNotSent = aFields.filter(function (sField) { return oModel.getProperty("/modifiedFields/" + sField); });
+            }).then(function (sOrderId) {
                 BusyIndicator.hide();
                 var sSuccessMsg = (typeof that.getText === "function" && that.getText("msgOrderCreatedInApproval", [sOrderId])) ||
                     ("Sales Order " + sOrderId + " has been successfully created in SAP S/4HANA (Approval Status: In Approval via SAP Flexible Workflow WS02000006). An authorized approver must release the order before an outbound delivery can be created.");
-                MessageBox.success(sSuccessMsg, {
+                if (aNotSent.length) {
+                    var sFields = aNotSent.map(function (sField) {
+                        return NOT_SENT_LABELS[sField] ? that.getText(NOT_SENT_LABELS[sField][0], null, NOT_SENT_LABELS[sField][1]) : sField;
+                    }).join(", ");
+                    sSuccessMsg += "\n\n" + that.getText("msgOrderFieldsNotSent", [sFields],
+                        "SAP did not receive: " + sFields + ". SAP uses the customer's default values instead. Check the order in SAP.");
+                }
+                MessageBox[aNotSent.length ? "warning" : "success"](sSuccessMsg, {
                     title: "Sales Order Created",
                     actions: ["Create Another", "Worklist", "Close"],
                     emphasizedAction: "Worklist",

@@ -168,12 +168,17 @@ class CustomerReturnWriter {
       const totalNet = verifiedDoc?.TotalNetAmount ?? (createdHeader?.TotalAmount ? Number(createdHeader.TotalAmount) : (createdHeader?.NetAmount ? Number(createdHeader.NetAmount) : null));
       const currency = verifiedDoc?.TransactionCurrency || createdHeader?.DocumentCurrency || null; // document already exists in SAP: report what SAP returned, never invent a currency
 
+      // LORD_ODATA_ORDER_SRV has no field for these (gap G-SD4): name what the user entered, so it is not lost silently.
+      const given = (field) => [payload, ...withMaterial].some((it) => String(it[field] || '').trim());
+      const notSentToSap = ['ReturnsOrderReason', 'ReferenceSDDocument', 'StorageLocation'].filter(given);
+
       return {
         CustomerReturn: returnNumber,
         CustomerReturnType: returnType,
         SoldToParty: deepPayload.SoldToPartyID,
         TotalNetAmount: totalNet,
         TransactionCurrency: currency,
+        NotSentToSap: notSentToSap,
         Success: true,
         Message: `Customer Return ${returnNumber} successfully created and verified in SAP S/4HANA.`
       };
