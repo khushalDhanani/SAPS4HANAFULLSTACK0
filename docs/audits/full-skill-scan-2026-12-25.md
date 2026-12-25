@@ -79,6 +79,8 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Where:** `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js:110-120`, `srv/sd/customer-return/handlers/customerReturn.handler.js:252-257`
 - **New detail:** the form requires a reason, and then reports "successfully created and verified" although the default route never sends it. The user gets no warning.
 - **Update 2026-12-25 15:14 IST:** the app now names the missing entries in a warning (local change). The entries still do not reach SAP.
+- **Update 2026-12-25 16:17 IST:** READ-ONLY check of the two routes. The BAPI route stores the reason, the reference and the storage location, but no price: the sales price `ZPR1` is entered by hand and has no condition record, and the app does not send it. The released `API_CUSTOMER_RETURN_SRV` is still not registered in Gateway. The route waits for the owner's decision.
+- **Update 2026-12-25 16:23 IST:** the owner chose the BAPI route. It now takes the price from the referenced SAP document (local change). It is not the default until one approved live create proves it.
 - **Impact:** credit memos without a link to the original sale, and return statistics without reasons.
 - **Fix:** decide on the route that carries these fields; it needs a written go for a live proof. Until then, show a warning in the success message (effort S).
 

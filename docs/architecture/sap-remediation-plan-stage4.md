@@ -39,7 +39,7 @@ Earlier READ-ONLY check (same day): of 73 custom billing roles, 29 allow every s
 | --- | --- | --- | --- |
 | D-1 | Module of the billing-create resource: `sd` or `le` | R0-1 | `sd` matches the 12-10 canonical right `sdCreateBillingDocument`; `le` matches the seed |
 | D-2 | Who may override a sales price (A3 says SAP prices only) | R0-2 | Nobody (recommended) / a named role later |
-| D-3 | Register `API_CUSTOMER_RETURN_SRV` in Gateway (Basis task) or keep the BAPI route | R1-1 | Register (released, recommended) / BAPI route as level B |
+| D-3 | Register `API_CUSTOMER_RETURN_SRV` in Gateway (Basis task) or keep the BAPI route | R1-1 | Register (released, recommended) / BAPI route as level B. **Decided 2026-12-25 by the owner: BAPI route, price from the referenced SAP document** |
 | D-4 | LE-WM licence (A2) | R3-1 | Basis/licensing answer |
 | D-5 | New dependency `@cap-js/audit-logging` (AGENTS.md requires proof of need) | R2-4 | Adopt / extend the existing `AuthorizationAuditLog` pattern instead |
 | D-6 | Billing creation: stay on `SD_CUSTOMER_INVOICES_CREATE` (released `A_BillingDocument` is not creatable here) or look for a billing-document-request / V4 API | R2-1 | Keep (documented exception) / investigate |

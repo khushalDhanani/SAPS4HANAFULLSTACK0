@@ -4,7 +4,9 @@
     var NOT_SENT_LABELS = {
         ReturnsOrderReason: "lblReturnReason",
         ReferenceSDDocument: "lblReferenceSDDocument",
-        StorageLocation: "colReturnStorageLocation"
+        StorageLocation: "colReturnStorageLocation",
+        Price: "lblReturnPrice",
+        PriceParts: "lblReturnPriceParts"
     };
 
     function createCreateCustomerReturnSubmitter(deps) {

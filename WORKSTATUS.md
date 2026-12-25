@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **E2E matrix complete, error paths of the handling unit code tested, Fiori skill without dead links (`2026-12-25 16:15 IST`) — PASS for documents and tests (local, uncommitted):** batch 9 of the full skill scan (T1 to T3). No application code changed. Details in the Changes Log.
+- **Customer returns, BAPI route with the price of the referenced SAP document (`2026-12-25 16:23 IST`) — PARTIAL (committed in local `stable`, not pushed; no live create; the old route is still the default):** batch 10 of the full skill scan (finding S3). Details in the Changes Log.
+- **E2E matrix complete, error paths of the handling unit code tested, Fiori skill without dead links (`2026-12-25 16:15 IST`) — PASS for documents and tests (committed locally as `bf761c1c`, not pushed):** batch 9 of the full skill scan (T1 to T3). No application code changed. Details in the Changes Log.
 - **Maintenance clean-up: user search by name, priorities from SAP, no assumed controlling area, translatable texts (`2026-12-25 16:11 IST`) — PARTIAL (committed locally as `ee3df1b0`, not pushed, not deployed, screens not tried with SAP):** batch 8 of the full skill scan (findings P3 to P6, U9). Details in the Changes Log.
 - **Names for screen readers: fields, tables, preview image, first focus in four dialogs (`2026-12-25 16:00 IST`) — PARTIAL (committed locally as `5f8d19f4`, not pushed, not deployed, not tried with a real screen reader):** batch 7 of the full skill scan (findings U2, U3, U5, U6). Details in the Changes Log.
 - **Limit on AI requests per user (`2026-12-25 15:50 IST`) — PARTIAL (committed locally as `95eda619`, not pushed, not deployed, not tried with a real AI provider):** batch 6 of the full skill scan (finding A1). Details in the Changes Log.
@@ -102,6 +103,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **S3 / R1-1, customer returns (`2026-12-25 16:23 IST`):** (1) written "go" for one live create in development through the BAPI route, then read it back; (2) after that proof make the BAPI route the only one: remove the Lean Order create, `CUSTOMER_RETURN_ROUTE` and the "not sent" list of the old route; (3) owner decides whether a return without a reference document stays allowed (it has no price) and whether freight must be copied (38 of 178 referenced invoices have freight or another manual price part); (4) before switching production, SAP Basis confirms that users may read `VBRK`, `VBRP` and `PRCD_ELEMENTS`.
 - **T1 to T3, batch 9 (`2026-12-25 16:15 IST`):** commit on the owner's approval.
 - **Maintenance actions without E2E (`2026-12-25 16:15 IST`):** release, schedule, technically complete, cost center, add operation, add component, upload and review drawing, set in process and complete notification have no browser or SAP run. Next: a dry-run suite with simulated answers; a live run needs a written "go" per action.
 - **P3 to P6 and U9, batch 8 (`2026-12-25 16:11 IST`):** open Create Maintenance Order as a normal maintenance user: if the priority list is empty, that user lacks SAP read access to table `T356_T`.
@@ -271,6 +273,40 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 16:23 IST — Customer returns: the BAPI route takes the sales price from the referenced SAP document — PARTIAL (local, uncommitted; no live create)
+
+- **REASON:** batch 10 of the full skill scan, finding S3 (R1-1). The owner chose "BAPI with SAP price" (decision D-3). This choice is not a "go" for a SAP write.
+- **CHANGED:**
+  - New `srv/integration/s4hana/sd/customer-return/customerReturnPrice.js`: reads the invoice (`VBRK`, `VBRP`) or the sales order (`VBAK`, `VBAP`) and its `ZPR1` price (`PRCD_ELEMENTS`). The line is found by material, because the form only numbers its rows. The app refuses the return before the create when the document belongs to another customer, does not hold the material, has no price, or has different prices for the material.
+  - `CustomerReturnRfcCreator.js`: sends the price in `RETURN_CONDITIONS_IN`; no longer sends `LOGIC_SWITCH-PRICING` G, with which SAP left out most price rows (return 4500186 against 4500185).
+  - `CustomerReturnWriter.js`: checks reference, storage location and price of every item in SAP, not only the first. When the read-back fails after the commit, the message names the return number.
+  - The user is told when a return has no price (no reference document) and when freight or other manual price parts were not copied (handler, `customerReturnUtils.js`, `CreateCustomerReturnSubmitter.js`, two texts in both `i18n` files).
+  - `sapServiceRegistry.js`, `docs/deployment/rfc-production-readiness.md` (tables), `docs/architecture/sap-remediation-plan-stage4.md` (D-3), `docs/e2e-coverage-matrix.md`, scan report.
+- **NOT CHANGED:** the Lean Order route stays the default until a live create proves the BAPI route (`CUSTOMER_RETURN_ROUTE=rfc` switches it on). A return without a reference document is still allowed.
+- **INTEGRATION FACTS:** `BAPI_CUSTOMERRETURN_CREATE` (RFC, function interface read 2026-10-29 and 2026-12-25), then `BAPI_TRANSACTION_COMMIT` with `WAIT`; signed-in user's SAP rights; duplicate protection by the form's request key; no retry.
+- **READ-ONLY SAP CHECK (development, no write):** the new lookup ran for all 178 returns that refer to an invoice. It found the price that SAP holds on the return in 178 of 178 cases. In 38 of them the invoice also has freight or another manual price part. 36 of 592 invoice and material pairs have several lines.
+- **TEST DECISION:** TEST ADDED (`test/unit/sd/customerReturnPrice.test.js`, two cases in existing files) and TEST UPDATED (`customerReturnRfcCreator.test.js`).
+- **VALIDATION:** full Jest run 467 of 467 suites, 5,922 passed, 13 skipped, lines 98.61%; ESLint, UI5 lint, CDS compile and secret scan exit 0; `git diff --check` clean. Browser E2E without SAP (`runAllE2E.js --sap-free`): exit 0; it does not create a return through the BAPI route. Documentation tests after the last edit: 427 passed.
+- **NOT VERIFIED:** that the BAPI accepts the price and SAP marks the return complete; the read rights of normal users on the three tables; the two new messages in a browser. The UI5 MCP API reference was not reachable earlier in this session; the UI change adds two text keys only.
+- **ROLLBACK:** leave `CUSTOMER_RETURN_ROUTE` unset; the old route is unchanged.
+- **NEXT ACTION:** the owner gives a written "go" for one live create.
+
+### 2026-12-25 16:17 IST — Customer returns: why the BAPI route left the price empty — BLOCKED (owner's decision; no code changed)
+
+- **REASON:** batch 10 of the full skill scan, finding S3 (R1-1, decision D-3).
+- **CHANGED:** documents only: this file and the S3 section of `docs/audits/full-skill-scan-2026-12-25.md`.
+- **READ-ONLY SAP CHECKS (RFC_READ_TABLE, development system, no write):**
+  - `API_CUSTOMER_RETURN_SRV` 0001 exists in the backend (`/IWBEP/I_MGW_SRH`), but is still not registered in Gateway (`/IWFND/I_MED_SRH`).
+  - Returns 4500185 and 4500186 (BAPI route, 2026-10-29) hold the reason and the reference, but no `ZPR1` price row. The referenced order 5000446 has `ZPR1` 6500.00 INR per KG, entered by hand (`KHERK` C).
+  - `ZPR1` is mandatory in procedure `ZDOMPP`, and there is no condition record for it (`KONH` is empty for `ZPR1`). In 2,916 of 2,953 price rows it was entered by hand.
+  - 178 of 186 returns refer to an invoice (`VGTYP` M), 3 to an order (C), 5 to nothing. The 2026-10-29 tests used an order.
+  - `BAPI_CUSTOMERRETURN_CREATE` has the table `RETURN_CONDITIONS_IN` (`BAPICOND`), which the app does not fill.
+- **CONCLUSION:** new pricing (`PRICING` B) cannot find a `ZPR1` price, so it is no longer a candidate (INFERRED from the missing condition records). The remaining candidate is to read the `ZPR1` row of the referenced document in SAP and send it in `RETURN_CONDITIONS_IN`. NOT VERIFIED: that the BAPI accepts it and the return is then complete; only a live create shows this.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation tests (`repoHygiene.test.js` and the other suites in `test/unit/tools`); no behaviour changed.
+- **VALIDATION:** `jest test/unit/tools --coverage=false`: 39 of 39 suites, 427 tests passed; `git diff --check` clean; `npm run scan:secrets` passed. The full test run was not repeated, because no code changed.
+- **BLOCKED:** route decision; written "go" for one live create after the change is built.
+- **NEXT ACTION:** the owner answers the two questions in Next Steps.
 
 ### 2026-12-25 16:15 IST — E2E matrix lists every action; error paths of the handling unit code tested; Fiori skill without dead links — PASS (documents and tests only; local, uncommitted)
 

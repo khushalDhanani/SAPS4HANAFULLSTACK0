@@ -3,6 +3,7 @@ const { mapS4Error } = require('../../S4ErrorMapper');
 const { sapKey } = require('../../sapKey');
 const { resolveCustomerSalesArea } = require('../customerSalesArea');
 const { CustomerReturnRfcCreator } = require('./CustomerReturnRfcCreator');
+const { priceStored } = require('./customerReturnPrice');
 const {
   TRANSACTIONAL_SERVICE_PATH,
   DEFAULT_RETURN_TYPE,
@@ -12,6 +13,7 @@ const {
   _sleep,
   _unconfirmedReturn,
   _notSentToSap,
+  _withoutPrice,
   _sameNumber
 } = require('./customerReturnUtils');
 
@@ -228,19 +230,27 @@ class CustomerReturnWriter {
     const created = await creator.create(full, salesArea, { testRun: options.testRun === true });
     if (created.testRun) return created;
 
-    const stored = await creator.readBack(created.CustomerReturn);
+    const stored = await creator.readBack(created.CustomerReturn).catch((e) => {
+      LOG.error(`Customer return ${created.CustomerReturn} was committed, but the read-back failed: ${e.message}`);
+      return null;
+    });
     const partial = (message) => _unconfirmedReturn(message, created.CustomerReturn);
     if (!stored) throw partial(`SAP committed customer return ${created.CustomerReturn}, but it could not be read back from SAP, so it is NOT confirmed. Check it in SAP before creating it again.`);
 
     // Persistence check: everything the user entered that the BAPI route is meant to carry must be in SAP
     const missing = [];
     if (String(stored.header.AUGRU || '').trim() !== String(payload.ReturnsOrderReason).trim()) missing.push(`order reason (stored "${String(stored.header.AUGRU || '').trim()}")`);
-    const item = stored.items[0] || {};
-    const wantItem = items[0];
-    const wantRef = String(wantItem.ReferenceSDDocument || payload.ReferenceSDDocument || '').trim();
-    if (wantRef && !_sameNumber(item.VGBEL || stored.header.VGBEL, wantRef)) missing.push(`reference document ${wantRef}`);
-    const wantSloc = String(wantItem.StorageLocation || '').trim().toUpperCase();
-    if (wantSloc && String(item.LGORT || '').trim().toUpperCase() !== wantSloc) missing.push(`storage location ${wantSloc}`);
+    items.forEach((want, i) => {
+      const posnr = String((i + 1) * 10).padStart(6, '0');
+      const at = items.length > 1 ? ` (item ${posnr})` : '';
+      const item = stored.items.find((row) => row.POSNR === posnr) || (items.length === 1 && stored.items[0]) || {};
+      const wantRef = String(want.ReferenceSDDocument || payload.ReferenceSDDocument || '').trim();
+      if (wantRef && !_sameNumber(item.VGBEL || stored.header.VGBEL, wantRef)) missing.push(`reference document ${wantRef}${at}`);
+      const wantSloc = String(want.StorageLocation || '').trim().toUpperCase();
+      if (wantSloc && String(item.LGORT || '').trim().toUpperCase() !== wantSloc) missing.push(`storage location ${wantSloc}${at}`);
+      const price = created.prices && created.prices[i];
+      if (price && !priceStored(stored.prices, posnr, price)) missing.push(`sales price ${Number(price.COND_VALUE)} ${price.CURRENCY}${at}`);
+    });
     if (missing.length) throw partial(`SAP created customer return ${created.CustomerReturn}, but did not store: ${missing.join(', ')}`);
 
     let net = null;
@@ -260,6 +270,7 @@ class CustomerReturnWriter {
       SoldToParty: String(payload.SoldToParty).trim(),
       TotalNetAmount: net,
       TransactionCurrency: currency,
+      NotSentToSap: [..._withoutPrice(full), ...(created.otherPriceParts ? ['PriceParts'] : [])],
       Success: true,
       Message: `Customer Return ${number} successfully created and verified in SAP S/4HANA.`
     };

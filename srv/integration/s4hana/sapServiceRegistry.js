@@ -242,7 +242,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     readOData: Object.freeze(['SD_F2651_CRT_CREATE_SRV']),
     writeOData: Object.freeze(['LORD_ODATA_ORDER_SRV']),
     rfcFunctions: Object.freeze(['BAPI_CUSTOMERRETURN_CREATE', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE']),
-    tables: Object.freeze(['T001W', 'VBAK', 'VBAP', 'KNVV'])
+    tables: Object.freeze(['T001W', 'VBAK', 'VBAP', 'VBRK', 'VBRP', 'PRCD_ELEMENTS', 'KNVV'])
   }),
   OutboundDeliveryService: Object.freeze({
     module: 'le',

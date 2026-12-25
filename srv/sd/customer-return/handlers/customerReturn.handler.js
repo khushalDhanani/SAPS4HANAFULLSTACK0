@@ -1,6 +1,6 @@
 const LOG = require('../../../common/logger')('customer-return');
 const { withOptionalIdempotency } = require('../../../common/transactionAttempt');
-const { _notSentToSap } = require('../../../integration/s4hana/sd/customer-return/customerReturnUtils');
+const { _notSentToSap, _withoutPrice } = require('../../../integration/s4hana/sd/customer-return/customerReturnUtils');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 const { sapAuthFailureStatus } = require('../../../integration/s4hana/S4HttpErrors');
@@ -269,7 +269,7 @@ function registerCustomerReturnHandlers(srv) {
           CustomerReturn: number,
           CustomerReturnType,
           SoldToParty,
-          NotSentToSap: viaRfc ? [] : _notSentToSap(payload),
+          NotSentToSap: viaRfc ? _withoutPrice(payload) : _notSentToSap(payload),
           Success: true,
           Message: `Customer Return ${number} was already created in SAP S/4HANA by this request.`
         })

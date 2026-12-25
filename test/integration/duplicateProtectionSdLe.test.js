@@ -106,6 +106,18 @@ test('a repeated return still names the entries SAP did not receive', async () =
   expect((await post(FLOWS[0][1].url, RETURN, 'test-dup-return-notsent')).data).toMatchObject({ NotSentToSap: ['ReturnsOrderReason', 'StorageLocation'], Success: true });
 });
 
+test('BAPI route: a repeated return without a reference still says that it has no price', async () => {
+  process.env.CUSTOMER_RETURN_ROUTE = 'rfc';
+  try {
+    jest.spyOn(returnAdapter, 'createCustomerReturnViaRfc').mockResolvedValue({ CustomerReturn: '4500099', Success: true });
+    await post(FLOWS[0][1].url, RETURN, 'test-dup-return-noprice');
+    expect((await post(FLOWS[0][1].url, RETURN, 'test-dup-return-noprice')).data).toMatchObject({ NotSentToSap: ['Price'], Success: true });
+    expect(returnAdapter.createCustomerReturnViaRfc).toHaveBeenCalledTimes(1);
+  } finally {
+    delete process.env.CUSTOMER_RETURN_ROUTE;
+  }
+});
+
 describe('SAP answers a create without a document number: the result is open, not refused', () => {
   const unconfirmed = { code: 'NO_DOCUMENT_NUMBER', message: expect.stringContaining('NOT confirmed') };
   const client = (data) => ({ post: jest.fn().mockResolvedValue({ data }) });

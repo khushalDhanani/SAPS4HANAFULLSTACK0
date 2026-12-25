@@ -172,6 +172,20 @@ describe('CreateCustomerReturn Controller — submission', () => {
             expect(mockRouter.navTo).toHaveBeenCalledWith("customerReturns", {}, true);
         });
 
+        test("onConfirmCreateReturn names a missing price and price parts that were not copied", async () => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            MockMessageBox.warning = jest.fn();
+            MockCustomerReturnService.createCustomerReturn.mockResolvedValueOnce({ CustomerReturn: "4500099", NotSentToSap: ["Price", "PriceParts"] });
+
+            controller.onConfirmCreateReturn();
+            await Promise.resolve();
+            await Promise.resolve();
+
+            const [sText] = MockMessageBox.warning.mock.calls[0];
+            ["msgReturnCreatedNotSent", "lblReturnPrice", "lblReturnPriceParts"].forEach((s) => expect(sText).toContain(s));
+        });
+
         test("onConfirmCreateReturn turns submit off after a not-confirmed answer, so a second press sends nothing", async () => {
             controller.onInit();
             const createModel = models["createReturnModel"];
