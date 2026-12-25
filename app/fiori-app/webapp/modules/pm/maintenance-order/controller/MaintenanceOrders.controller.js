@@ -4,15 +4,25 @@ sap.ui.define([
     "saps4hana/fiori/service/ODataClient",
     "sap/m/MessageToast",
     "sap/ui/core/format/DateFormat",
-    "saps4hana/fiori/modules/pm/PmValueHelp"
-], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, PmValueHelp) {
+    "sap/ui/core/Fragment",
+    "saps4hana/fiori/modules/pm/PmValueHelp",
+    "saps4hana/fiori/modules/pm/PmListState"
+], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment, PmValueHelp, PmListState) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
     var PAGE_SIZE = 25;
+    var STATE_KEY = "maintenanceOrders";
+    var DIALOG_FILTER_KEYS = ["plant", "orderType", "mainWorkCenter", "priority"];
 
-    function encodeODataString(sVal) {
-        return "'" + encodeURIComponent(String(sVal || "").trim().replace(/'/g, "''")) + "'";
+    function emptyFilters() {
+        return {
+            plant: "",
+            orderType: "",
+            mainWorkCenter: "",
+            priority: "",
+            status: ""
+        };
     }
 
     return BaseController.extend(
@@ -22,6 +32,7 @@ sap.ui.define([
                 this._requestSeq = 0;
                 this._suggestTimers = {};
                 this._suggestSeq = {};
+                this._oFilterDialog = null;
                 var oModel = new JSONModel({
                     items: [],
                     totalCount: null,
@@ -34,16 +45,14 @@ sap.ui.define([
                     hasPrevPage: false,
                     hasNextPage: false,
                     pageRangeText: "",
+                    searchQuery: "",
+                    activeDialogFilterCount: 0,
+                    hasActiveFilters: false,
                     errorMessage: "",
                     busy: false,
                     kpiBusy: false,
-                    filters: {
-                        plant: "",
-                        orderType: "",
-                        mainWorkCenter: "",
-                        priority: "",
-                        status: ""
-                    },
+                    filters: emptyFilters(),
+                    draftFilters: emptyFilters(),
                     orderTypes: [],
                     priorities: [],
                     statusOptions: [],
@@ -55,10 +64,66 @@ sap.ui.define([
                 oRouter.getRoute("maintenanceOrders").attachPatternMatched(this._onRouteMatched, this);
             },
 
+            onExit: function () {
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.destroy();
+                    this._oFilterDialog = null;
+                }
+            },
+
             _onRouteMatched: function () {
+                this._restoreState();
                 this._loadFilterValueHelps();
-                this._loadData({ skip: 0, append: false });
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var nPageSize = Math.max(1, parseInt(oModel.getProperty("/pageSize"), 10) || PAGE_SIZE);
+                var nPage = Math.max(1, oModel.getProperty("/currentPage") || 1);
+                this._loadData({ skip: (nPage - 1) * nPageSize, append: false });
                 this._loadMetrics();
+            },
+
+            _restoreState: function () {
+                var oSaved = PmListState.getState(STATE_KEY);
+                if (!oSaved) {
+                    return;
+                }
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                oModel.setProperty("/searchQuery", oSaved.searchQuery);
+                oModel.setProperty("/pageSize", oSaved.pageSize);
+                oModel.setProperty("/currentPage", oSaved.currentPage);
+                oModel.setProperty("/filters", Object.assign(emptyFilters(), oSaved.filters));
+                var oSearch = this.byId("pmMaintOrdersSearch");
+                if (oSearch && typeof oSearch.setValue === "function") {
+                    oSearch.setValue(oSaved.searchQuery);
+                }
+                this._syncFilterIndicators();
+            },
+
+            _persistState: function (nCurrentPage) {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var oSearch = this.byId("pmMaintOrdersSearch");
+                var sSearch = oSearch && typeof oSearch.getValue === "function"
+                    ? oSearch.getValue().trim()
+                    : String(oModel.getProperty("/searchQuery") || "").trim();
+                oModel.setProperty("/searchQuery", sSearch);
+                PmListState.saveState(STATE_KEY, {
+                    searchQuery: sSearch,
+                    pageSize: oModel.getProperty("/pageSize") || "25",
+                    currentPage: nCurrentPage || oModel.getProperty("/currentPage") || 1,
+                    filters: oModel.getProperty("/filters") || emptyFilters()
+                });
+                this._syncFilterIndicators();
+            },
+
+            _syncFilterIndicators: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var oFilters = oModel.getProperty("/filters") || {};
+                var nDialogCount = PmListState.countActiveFilters(oFilters, DIALOG_FILTER_KEYS);
+                var oSearch = this.byId("pmMaintOrdersSearch");
+                var sSearch = oSearch && typeof oSearch.getValue === "function"
+                    ? oSearch.getValue().trim()
+                    : String(oModel.getProperty("/searchQuery") || "").trim();
+                oModel.setProperty("/activeDialogFilterCount", nDialogCount);
+                oModel.setProperty("/hasActiveFilters", Boolean(sSearch || nDialogCount > 0 || String(oFilters.status || "").trim()));
             },
 
             _loadFilterValueHelps: function () {
@@ -77,7 +142,9 @@ sap.ui.define([
                 oModel.setProperty("/errorMessage", "");
 
                 var oSearch = this.byId("pmMaintOrdersSearch");
-                var sSearchQuery = oSearch ? oSearch.getValue().trim() : "";
+                var sSearchQuery = oSearch && typeof oSearch.getValue === "function"
+                    ? oSearch.getValue().trim()
+                    : String(oModel.getProperty("/searchQuery") || "").trim();
                 var oFilters = oModel.getProperty("/filters") || {};
 
                 var nPageSize = Math.max(1, parseInt(oModel.getProperty("/pageSize"), 10) || PAGE_SIZE);
@@ -94,25 +161,25 @@ sap.ui.define([
 
                 var aParts = ["top=" + oParams.top, "skip=" + oParams.skip];
                 if (oParams.searchQuery) {
-                    aParts.push("searchQuery=" + encodeODataString(oParams.searchQuery));
+                    aParts.push("searchQuery=" + PmListState.encodeODataString(oParams.searchQuery));
                 }
                 if (oParams.plant) {
-                    aParts.push("plant=" + encodeODataString(oParams.plant));
+                    aParts.push("plant=" + PmListState.encodeODataString(oParams.plant));
                 }
                 if (oParams.planningPlant) {
-                    aParts.push("planningPlant=" + encodeODataString(oParams.planningPlant));
+                    aParts.push("planningPlant=" + PmListState.encodeODataString(oParams.planningPlant));
                 }
                 if (oParams.mainWorkCenter) {
-                    aParts.push("mainWorkCenter=" + encodeODataString(oParams.mainWorkCenter));
+                    aParts.push("mainWorkCenter=" + PmListState.encodeODataString(oParams.mainWorkCenter));
                 }
                 if (oParams.orderType) {
-                    aParts.push("orderType=" + encodeODataString(oParams.orderType));
+                    aParts.push("orderType=" + PmListState.encodeODataString(oParams.orderType));
                 }
                 if (oParams.priority) {
-                    aParts.push("priority=" + encodeODataString(oParams.priority));
+                    aParts.push("priority=" + PmListState.encodeODataString(oParams.priority));
                 }
                 if (oParams.status) {
-                    aParts.push("status=" + encodeODataString(oParams.status));
+                    aParts.push("status=" + PmListState.encodeODataString(oParams.status));
                 }
 
                 var sUrl = BASE_PATH + "/list(" + aParts.join(",") + ")";
@@ -127,7 +194,6 @@ sap.ui.define([
                     var aNewItems = oData.items || oData.Items || [];
                     var aExisting = bAppend ? (oModel.getProperty("/items") || []) : [];
                     var aCombined = aExisting.concat(aNewItems);
-                    // The server drops out-of-scope rows (scopeFilteredCount): page by SAP offset, not by rows shown.
                     var nDropped = Number(oData.scopeFilteredCount) || 0;
                     var nSapOffset = Number(oParams.skip) + aNewItems.length + nDropped;
                     var nHidden = (bAppend ? (oModel.getProperty("/scopeHidden") || 0) : 0) + nDropped;
@@ -148,8 +214,9 @@ sap.ui.define([
                     oModel.setProperty("/totalPages", nTotPages);
                     oModel.setProperty("/hasPrevPage", !bAppend && nCurPage > 1);
                     oModel.setProperty("/hasNextPage", !bAppend && nCurPage < nTotPages);
-                    oModel.setProperty("/pageRangeText", nTotal > 0 ? ("Showing " + nStart.toLocaleString() + " – " + nEnd.toLocaleString() + " of " + Number(nTotal).toLocaleString()) : "");
+                    oModel.setProperty("/pageRangeText", nTotal > 0 ? (nStart.toLocaleString() + "–" + nEnd.toLocaleString() + " / " + Number(nTotal).toLocaleString()) : "");
                     oModel.setProperty("/busy", false);
+                    that._persistState(nCurPage);
                 }).catch(function (oErr) {
                     if (nReqId !== that._requestSeq) {
                         return;
@@ -182,7 +249,72 @@ sap.ui.define([
             },
 
             onSearch: function () {
+                this._persistState(1);
                 this._loadData({ skip: 0, append: false });
+            },
+
+            onQuickStatusPress: function (oEvent) {
+                var oSource = oEvent.getSource();
+                var sStatus = "";
+                if (oSource && typeof oSource.data === "function") {
+                    sStatus = String(oSource.data("status") || "");
+                }
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                oModel.setProperty("/filters/status", sStatus);
+                this._persistState(1);
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onOpenFilterDialog: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                oModel.setProperty("/draftFilters", Object.assign(emptyFilters(), oModel.getProperty("/filters") || {}));
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.open();
+                    return;
+                }
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-order.fragment.OrderFilterDialog",
+                    controller: this
+                }).then(function (oDialog) {
+                    this._oFilterDialog = oDialog;
+                    this.getView().addDependent(oDialog);
+                    oDialog.open();
+                }.bind(this));
+            },
+
+            onApplyFilterDialog: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var oDraft = oModel.getProperty("/draftFilters") || {};
+                var oCurrent = oModel.getProperty("/filters") || emptyFilters();
+                oModel.setProperty("/filters", Object.assign({}, oCurrent, {
+                    plant: String(oDraft.plant || "").trim().toUpperCase(),
+                    orderType: String(oDraft.orderType || "").trim().toUpperCase(),
+                    mainWorkCenter: String(oDraft.mainWorkCenter || "").trim().toUpperCase(),
+                    priority: String(oDraft.priority || "").trim()
+                }));
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.close();
+                }
+                this._persistState(1);
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onResetFilterDialog: function () {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var oCurrent = oModel.getProperty("/filters") || emptyFilters();
+                oModel.setProperty("/draftFilters", Object.assign(emptyFilters(), { status: oCurrent.status || "" }));
+            },
+
+            onCloseFilterDialog: function () {
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.close();
+                }
+            },
+
+            onRetry: function () {
+                this._loadData({ skip: 0, append: false });
+                this._loadMetrics();
             },
 
             onLoadMore: function () {
@@ -221,6 +353,7 @@ sap.ui.define([
             },
 
             onPageSizeChange: function () {
+                this._persistState(1);
                 this._loadData({ skip: 0, append: false });
             },
 
@@ -230,10 +363,11 @@ sap.ui.define([
             },
 
             formatCount: function (nVal) {
-                if (nVal === null || nVal === undefined || nVal === "" || isNaN(nVal)) {
-                    return "";
-                }
-                return Number(nVal).toLocaleString();
+                return PmListState.formatCount(nVal);
+            },
+
+            formatDisplayDate: function (sVal) {
+                return PmListState.formatDisplayDate(sVal, DateFormat);
             },
 
             formatTimestampDate: function (sIso) {
@@ -253,6 +387,7 @@ sap.ui.define([
             },
 
             onOpenCreateOrderDialog: function () {
+                this._persistState();
                 this.getOwnerComponent().getRouter().navTo("createMaintenanceOrder");
             },
 
@@ -260,6 +395,7 @@ sap.ui.define([
                 var oCtx = oEvent.getSource() && oEvent.getSource().getBindingContext("pmMaintOrdersView");
                 var sOrder = oCtx && oCtx.getProperty("maintenanceOrder");
                 if (sOrder) {
+                    this._persistState();
                     this.getOwnerComponent().getRouter().navTo("maintenanceOrderDetail", {
                         orderId: sOrder
                     });
@@ -268,17 +404,15 @@ sap.ui.define([
 
             onClearFilters: function () {
                 var oModel = this.getView().getModel("pmMaintOrdersView");
-                oModel.setProperty("/filters", {
-                    plant: "",
-                    orderType: "",
-                    mainWorkCenter: "",
-                    priority: "",
-                    status: ""
-                });
+                oModel.setProperty("/filters", emptyFilters());
+                oModel.setProperty("/draftFilters", emptyFilters());
+                oModel.setProperty("/searchQuery", "");
                 var oSearch = this.byId("pmMaintOrdersSearch");
                 if (oSearch && typeof oSearch.setValue === "function") {
                     oSearch.setValue("");
                 }
+                PmListState.clearState(STATE_KEY);
+                this._syncFilterIndicators();
                 this._loadData({ skip: 0, append: false });
             },
 
@@ -303,23 +437,21 @@ sap.ui.define([
             onSuggestFilterPlant: function (oEvent) {
                 var sVal = oEvent.getParameter("suggestValue") || "";
                 this._debouncedSuggest("fPlant", function () {
-                    return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sVal) + ")");
+                    return ODataClient.get(BASE_PATH + "/searchPlants(query=" + PmListState.encodeODataString(sVal) + ")");
                 }, "/plantSuggestions");
             },
             onSelectFilterPlant: function (oEvent) {
                 var oItem = oEvent.getParameter("selectedItem");
                 if (oItem) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/plant", oItem.getKey());
-                    this._loadData({ skip: 0, append: false });
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/plant", oItem.getKey());
                 }
             },
             onValueHelpFilterPlant: function () {
-                var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
+                var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + PmListState.encodeODataString(sQ) + ")"); };
                 fnSearch("").then(function (aRes) {
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     this._openSelectDialog("Filter by Plant", aList, function (oSel) {
-                        this.getView().getModel("pmMaintOrdersView").setProperty("/filters/plant", oSel.code);
-                        this._loadData({ skip: 0, append: false });
+                        this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/plant", oSel.code);
                     }.bind(this), fnSearch);
                 }.bind(this));
             },
@@ -327,89 +459,46 @@ sap.ui.define([
             onSelectFilterOrderType: function (oEvent) {
                 var oItem = oEvent.getParameter("selectedItem");
                 if (oItem) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/orderType", oItem.getKey());
-                    this._loadData({ skip: 0, append: false });
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/orderType", oItem.getKey());
                 }
             },
             onValueHelpFilterOrderType: function () {
                 var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/orderTypes") || [];
                 this._openSelectDialog("Filter by Order Type", aList, function (oSel) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/orderType", oSel.code);
-                    this._loadData({ skip: 0, append: false });
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/orderType", oSel.code);
                 }.bind(this));
             },
 
             onSuggestFilterWorkCenter: function (oEvent) {
                 var sVal = oEvent.getParameter("suggestValue") || "";
-                var sPlant = this.getView().getModel("pmMaintOrdersView").getProperty("/filters/plant") || "";
+                var sPlant = this.getView().getModel("pmMaintOrdersView").getProperty("/draftFilters/plant") || "";
                 this._debouncedSuggest("fWc", function () {
-                    return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sVal) + ",plant=" + encodeODataString(sPlant) + ")");
+                    return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + PmListState.encodeODataString(sVal) + ",plant=" + PmListState.encodeODataString(sPlant) + ")");
                 }, "/workCenterSuggestions");
             },
             onSelectFilterWorkCenter: function (oEvent) {
                 var oItem = oEvent.getParameter("selectedItem");
                 if (oItem) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/mainWorkCenter", oItem.getKey());
-                    this._loadData({ skip: 0, append: false });
+                    this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/mainWorkCenter", oItem.getKey());
                 }
             },
             onValueHelpFilterWorkCenter: function () {
-                var sPlant = this.getView().getModel("pmMaintOrdersView").getProperty("/filters/plant") || "";
-                var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
+                var sPlant = this.getView().getModel("pmMaintOrdersView").getProperty("/draftFilters/plant") || "";
+                var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + PmListState.encodeODataString(sQ) + ",plant=" + PmListState.encodeODataString(sPlant) + ")"); };
                 fnSearch("").then(function (aRes) {
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     this._openSelectDialog("Filter by Work Center", aList, function (oSel) {
-                        this.getView().getModel("pmMaintOrdersView").setProperty("/filters/mainWorkCenter", oSel.code);
-                        this._loadData({ skip: 0, append: false });
+                        this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/mainWorkCenter", oSel.code);
                     }.bind(this), fnSearch);
                 }.bind(this));
             },
 
-            onSelectFilterPriority: function (oEvent) {
-                var oItem = oEvent.getParameter("selectedItem");
-                if (oItem) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oItem.getKey());
-                    this._loadData({ skip: 0, append: false });
-                }
-            },
-            onValueHelpFilterPriority: function () {
-                var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/priorities") || [];
-                this._openSelectDialog("Filter by Priority", aList, function (oSel) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/priority", oSel.code);
-                    this._loadData({ skip: 0, append: false });
-                }.bind(this));
-            },
-
-            onSelectFilterStatus: function (oEvent) {
-                var oItem = oEvent.getParameter("selectedItem");
-                if (oItem) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/status", oItem.getKey());
-                    this._loadData({ skip: 0, append: false });
-                }
-            },
-            onValueHelpFilterStatus: function () {
-                var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/statusOptions") || [];
-                var aDisplay = aList.map(function (oItem) {
-                    return { code: oItem.name || oItem.code, name: oItem.code, _rawCode: oItem.code };
-                });
-                this._openSelectDialog("Filter by Status", aDisplay, function (oSel) {
-                    this.getView().getModel("pmMaintOrdersView").setProperty("/filters/status", oSel._rawCode || oSel.code);
-                    this._loadData({ skip: 0, append: false });
-                }.bind(this));
-            },
-
             formatPriorityText: function (sPrio) {
-                var s = String(sPrio || "").trim();
-                var m = { "1": "1 - Very High", "2": "2 - High", "3": "3 - Medium", "4": "4 - Low" };
-                return m[s] || s || "—";
+                return PmListState.formatPriorityText(sPrio);
             },
 
             formatPriorityState: function (sPrio) {
-                var s = String(sPrio || "").trim();
-                if (s === "1") { return "Error"; }
-                if (s === "2") { return "Warning"; }
-                if (s === "3") { return "Information"; }
-                return "None";
+                return PmListState.formatPriorityState(sPrio);
             },
 
             formatOrderStatusState: function (sStatus) {
@@ -419,12 +508,6 @@ sap.ui.define([
                 if (s.indexOf("REL") !== -1) { return "Information"; }
                 if (s.indexOf("CRTD") !== -1) { return "Warning"; }
                 return "None";
-            },
-
-            formatEndDateLabel: function (sEnd) {
-                if (!sEnd) { return ""; }
-                var sFormatted = this.formatter && this.formatter.formatDate ? this.formatter.formatDate(sEnd) : String(sEnd);
-                return sFormatted ? ("End: " + sFormatted) : "";
             }
         }
     );

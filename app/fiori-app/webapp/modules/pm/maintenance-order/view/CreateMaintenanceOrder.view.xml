@@ -6,7 +6,7 @@
     xmlns:f="sap.ui.layout.form"
     displayBlock="true">
 
-    <Page id="pmCreateOrderPage" showHeader="false" backgroundDesign="Solid" class="sapUiSizeCompact">
+    <Page id="pmCreateOrderPage" showHeader="false" backgroundDesign="Solid" class="pmTouchPage">
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto">
 
@@ -72,7 +72,7 @@
                         <f:formContainers>
                             <f:FormContainer title="{i18n>maintOrderUiGeneralInformation}">
                                 <f:formElements>
-                                    <f:FormElement label="Notification (IW21)">
+                                    <f:FormElement label="{i18n>maintOrderUiNotifRef}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderNotif"
@@ -94,7 +94,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Order Type">
+                                    <f:FormElement label="{i18n>maintOrderUiOrderType}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderType"
@@ -127,7 +127,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Description">
+                                    <f:FormElement label="{i18n>maintOrderUiDescription}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderDesc"
@@ -140,7 +140,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Priority">
+                                    <f:FormElement label="{i18n>maintOrderUiPriority}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderPriority"
@@ -177,7 +177,7 @@
 
                             <f:FormContainer title="{i18n>maintOrderUiPlanningResponsibility}">
                                 <f:formElements>
-                                    <f:FormElement label="Planning Plant">
+                                    <f:FormElement label="{i18n>maintOrderUiPlanningPlant}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderPlanPlant"
@@ -209,7 +209,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Maintenance Plant">
+                                    <f:FormElement label="{i18n>maintOrderUiMaintPlant}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderMaintPlant"
@@ -237,7 +237,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Main Work Center">
+                                    <f:FormElement label="{i18n>maintOrderUiMainWorkCenter}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderWorkCenter"
@@ -272,7 +272,7 @@
 
                             <f:FormContainer title="{i18n>maintOrderUiTechnicalObject}">
                                 <f:formElements>
-                                    <f:FormElement label="Equipment">
+                                    <f:FormElement label="{i18n>maintOrderUiEquipment}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderEquip"
@@ -300,7 +300,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Functional Location">
+                                    <f:FormElement label="{i18n>maintOrderUiFuncLoc}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderFuncLoc"

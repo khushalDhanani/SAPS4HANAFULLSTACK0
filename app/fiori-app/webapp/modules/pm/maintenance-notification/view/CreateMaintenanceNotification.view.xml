@@ -6,7 +6,7 @@
     xmlns:f="sap.ui.layout.form"
     displayBlock="true">
 
-    <Page id="pmCreateNotifPage" showHeader="false" backgroundDesign="Solid" class="sapUiSizeCompact">
+    <Page id="pmCreateNotifPage" showHeader="false" backgroundDesign="Solid" class="pmTouchPage">
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto">
 

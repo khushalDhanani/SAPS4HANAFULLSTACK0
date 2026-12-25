@@ -2,26 +2,52 @@
 
 describe('MaintenanceOrders controller unit tests', () => {
     let ControllerClass;
+    let PmListState;
     let mockODataClient;
     let mockMessageToast;
     let mockRouter;
     let mockDateFormat;
+    let mockFragment;
 
     class MockJSONModel {
         constructor(data) {
             this.data = Object.assign({}, data);
         }
         setProperty(p, v) {
-            this.data[p.replace(/^\//, '')] = v;
+            const parts = p.replace(/^\//, '').split('/');
+            let cur = this.data;
+            for (let i = 0; i < parts.length - 1; i += 1) {
+                if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') {
+                    cur[parts[i]] = {};
+                }
+                cur = cur[parts[i]];
+            }
+            cur[parts[parts.length - 1]] = v;
         }
         getProperty(p) {
-            return this.data[p.replace(/^\//, '')];
+            const parts = p.replace(/^\//, '').split('/');
+            let cur = this.data;
+            for (let i = 0; i < parts.length; i += 1) {
+                if (cur === undefined || cur === null) { return undefined; }
+                cur = cur[parts[i]];
+            }
+            return cur;
         }
     }
 
     beforeAll(() => {
+        global.sap = {
+            ui: {
+                define: (_deps, factory) => {
+                    PmListState = factory();
+                }
+            }
+        };
+        require('../../../app/fiori-app/webapp/modules/pm/PmListState.js');
+
         mockODataClient = { get: jest.fn() };
         mockMessageToast = { show: jest.fn() };
+        mockFragment = { load: jest.fn() };
         mockDateFormat = {
             getDateInstance: jest.fn(() => ({
                 format: (d) => {
@@ -37,10 +63,20 @@ describe('MaintenanceOrders controller unit tests', () => {
                 return Controller;
             }
         };
+        const mockPmValueHelp = { openTableSelectDialog: jest.fn() };
         global.sap = {
             ui: {
                 define: (_deps, factory) => {
-                    ControllerClass = factory(MockBaseController, MockJSONModel, mockODataClient, mockMessageToast, mockDateFormat);
+                    ControllerClass = factory(
+                        MockBaseController,
+                        MockJSONModel,
+                        mockODataClient,
+                        mockMessageToast,
+                        mockDateFormat,
+                        mockFragment,
+                        mockPmValueHelp,
+                        PmListState
+                    );
                 }
             }
         };
@@ -48,25 +84,32 @@ describe('MaintenanceOrders controller unit tests', () => {
     });
 
     function createController(searchValue = '') {
+        let currentSearch = searchValue;
         const models = {};
         const attached = {};
         mockRouter = {
-            getRoute: (name) => ({ attachPatternMatched: (fn, ctx) => { attached[name] = fn.bind(ctx); } })
+            getRoute: (name) => ({ attachPatternMatched: (fn, ctx) => { attached[name] = fn.bind(ctx); } }),
+            navTo: jest.fn()
         };
         const controller = new ControllerClass();
         controller.getOwnerComponent = () => ({ getRouter: () => mockRouter });
         controller.getView = () => ({
+            getId: () => 'maintOrdersView',
             setModel: (m, name) => { models[name] = m; },
-            getModel: (name) => models[name]
+            getModel: (name) => models[name],
+            addDependent: jest.fn()
         });
-        controller.byId = (id) => (id === 'pmMaintOrdersSearch' ? { getValue: () => searchValue } : null);
+        controller.byId = (id) => (id === 'pmMaintOrdersSearch'
+            ? { getValue: () => currentSearch, setValue: (v) => { currentSearch = v; } }
+            : null);
         controller.getText = (_k, _a, fallback) => fallback || _k;
         controller.onInit();
-        return { controller, model: models.pmMaintOrdersView, attached };
+        return { controller, model: models.pmMaintOrdersView, attached, getSearch: () => currentSearch };
     }
 
     beforeEach(() => {
         jest.clearAllMocks();
+        PmListState.clearState('maintenanceOrders');
     });
 
     test('onInit initializes view model and attaches maintenanceOrders route', () => {
@@ -74,6 +117,8 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(model.getProperty('/items')).toEqual([]);
         expect(model.getProperty('/totalCount')).toBeNull();
         expect(model.getProperty('/canLoadMore')).toBe(false);
+        expect(model.getProperty('/activeDialogFilterCount')).toBe(0);
+        expect(model.getProperty('/hasActiveFilters')).toBe(false);
         expect(typeof attached.maintenanceOrders).toBe('function');
     });
 
@@ -100,6 +145,46 @@ describe('MaintenanceOrders controller unit tests', () => {
         await controller._loadData({});
 
         expect(mockODataClient.get).toHaveBeenCalledWith("/odata/v4/maintenance-order/list(top=25,skip=0,searchQuery='O''Brien')");
+    });
+
+    test('persists and restores search and filters when navigating back', async () => {
+        const first = createController('motor');
+        mockODataClient.get.mockResolvedValue({ totalCount: 1, items: [{ maintenanceOrder: '4000010' }] });
+        first.model.setProperty('/filters/status', 'REL');
+        first.model.setProperty('/filters/plant', '1120');
+        await first.controller._loadData({ skip: 0 });
+
+        const second = createController('');
+        second.controller._restoreState();
+        expect(second.getSearch()).toBe('motor');
+        expect(second.model.getProperty('/filters/status')).toBe('REL');
+        expect(second.model.getProperty('/filters/plant')).toBe('1120');
+        expect(second.model.getProperty('/activeDialogFilterCount')).toBe(1);
+        expect(second.model.getProperty('/hasActiveFilters')).toBe(true);
+    });
+
+    test('onQuickStatusPress applies status chip filter and reloads', async () => {
+        const { controller, model } = createController();
+        mockODataClient.get.mockResolvedValue({ totalCount: 2, items: [] });
+
+        await controller.onQuickStatusPress({ getSource: () => ({ data: () => 'TECO' }) });
+
+        expect(model.getProperty('/filters/status')).toBe('TECO');
+        expect(mockODataClient.get).toHaveBeenCalledWith("/odata/v4/maintenance-order/list(top=25,skip=0,status='TECO')");
+    });
+
+    test('onApplyFilterDialog updates secondary filters and active count', async () => {
+        const { controller, model } = createController();
+        mockODataClient.get.mockResolvedValue({ totalCount: 0, items: [] });
+        model.setProperty('/draftFilters', { plant: '1120', orderType: 'zbdn', mainWorkCenter: 'mech', priority: '1' });
+
+        controller.onApplyFilterDialog();
+
+        expect(model.getProperty('/filters/plant')).toBe('1120');
+        expect(model.getProperty('/filters/orderType')).toBe('ZBDN');
+        expect(model.getProperty('/filters/mainWorkCenter')).toBe('MECH');
+        expect(model.getProperty('/filters/priority')).toBe('1');
+        expect(model.getProperty('/activeDialogFilterCount')).toBe(4);
     });
 
     test('onLoadMore appends next page using current items.length as skip', async () => {
@@ -144,15 +229,11 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(mockMessageToast.show).toHaveBeenCalledWith('Gateway unavailable');
     });
 
-    test('formatCount formats numbers cleanly and handles empty inputs', () => {
+    test('formatCount and formatTimestampDate handle valid and empty inputs', () => {
         const { controller } = createController();
         expect(controller.formatCount(null)).toBe('');
         expect(controller.formatCount(undefined)).toBe('');
         expect(controller.formatCount(54391)).toBe(Number(54391).toLocaleString());
-    });
-
-    test('formatTimestampDate formats ISO timestamps with DateFormat and handles empty input', () => {
-        const { controller } = createController();
         expect(controller.formatTimestampDate('')).toBe('');
         expect(controller.formatTimestampDate('2026-11-26T22:07:55.000Z')).toBe('26-11-2026');
     });

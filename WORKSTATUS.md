@@ -17,6 +17,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **PM Maintenance Orders & Notifications responsive/mobile-friendly UI redesign (`2026-12-25 11:12 IST`) — PARTIAL (local, uncommitted, not pushed; unit tests 26/26, lint, ui5lint, 360/768/1440px before/after screenshots, and all 3 dialogs PASS; live SAP write flows & full Playwright E2E not run):** details in the Changes Log.
+
 - **Lists refuse a filter they cannot apply; detail pages, dashboard tiles and unknown addresses corrected (`2026-12-22 14:06 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** details in the Changes Log.
 
 - **List filters with `or`, `not` or `in` no longer answer with wrong documents (`2026-12-22 13:57 IST`) — PARTIAL (local, not committed, not deployed, not tried with SAP):** details in the Changes Log.
@@ -581,6 +583,28 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 11:06 IST — PM Maintenance Orders & Notifications responsive/mobile-friendly UI redesign — PARTIAL (local, uncommitted, not pushed)
+
+- **REASON:** Make `#/pm/maintenance-orders` and `#/pm/maintenance-notifications` simple, responsive, and mobile-friendly across 360px, 768px, and 1440px (UI-only, standard SAPUI5/Fiori controls, no backend/SAP/auth/dependency changes).
+- **CHANGE:**
+  - Added `app/fiori-app/webapp/modules/pm/PmListState.js` (shared priority text/state, `dd-MM-yyyy` date formatter, count formatter, OData string encoder, active filter counter, and in-memory filter/search/page persistence across navigation).
+  - Added `app/fiori-app/webapp/modules/pm/maintenance-order/fragment/OrderFilterDialog.fragment.xml`, `app/fiori-app/webapp/modules/pm/maintenance-notification/fragment/NotificationFilterDialog.fragment.xml`, and `app/fiori-app/webapp/modules/pm/maintenance-notification/fragment/NotificationDetailDialog.fragment.xml`.
+  - Updated `MaintenanceOrders.view.xml`, `MaintenanceOrders.controller.js`, `MaintenanceNotifications.view.xml`, and `MaintenanceNotifications.controller.js` to share one layout and label set: header with single `Emphasized` primary CTA, top `SearchField` + `Filters (N)` dialog button + `Refresh`, wrapping quick status filter chips, explicit loading/empty/error states with Retry and Clear Filters buttons, 6 key table columns only (Number, Description, Equipment, Priority, Status, Date), row navigation to detail, and filter/search state restoration on back. Removed fixed `176px` inline Actions column on Notifications and auto-opening `startSuggestion="0"` on Orders Plant filter.
+  - Updated `CreateMaintenanceOrder.view.xml` (moved hardcoded labels to i18n, added `pmTouchPage`) and `CreateMaintenanceNotification.view.xml` (added `pmTouchPage`).
+  - Added scoped `.pmTouchPage` / `.pmTouchDialog` / responsive styles in `app/fiori-app/webapp/css/style.css` for >=44px touch targets and clean wrapping on mobile/tablet.
+  - Added shared PM i18n keys to both `app/fiori-app/webapp/i18n/i18n.properties` and `app/fiori-app/webapp/i18n/i18n_en.properties`.
+- **TEST DECISION:** TEST ADDED (`test/unit/pm/pmListState.test.js`, `test/unit/pm/maintenanceNotificationsController.test.js`) and TEST UPDATED (`test/unit/pm/maintenanceOrdersController.test.js`).
+- **VALIDATION:**
+  - `npx jest test/unit/pm/ test/unit/tools/e2eCoverageMatrix.test.js test/unit/tools/repoHygiene.test.js`: PASS (26/26 suites, 311/311 tests).
+  - `npm run lint`: PASS.
+  - `npm --prefix app/fiori-app run lint`: PASS (`Success! No findings detected.`).
+  - `git diff --check`: PASS.
+  - Browser BEFORE screenshots captured at 360px, 768px, 1440px for both pages.
+  - Browser AFTER screenshots & live read-only check (after fixing `buttons` aggregation in both filter dialogs and replacing `ObjectIdentifier` with `Text` in `NotificationDetailDialog` `ColumnLayout` form): **PASS** at 360px, 768px, and 1440px — zero horizontal scroll, zero clipped toolbars, zero Plant auto-open dropdown, exact 6 columns, all app buttons >=44px, and all 3 dialogs (`pmMaintOrdersFilterDialog`, `pmMaintNotifsFilterDialog`, `pmMaintNotifDetailDialog`) open/close cleanly with zero console errors.
+  - Updated `test/e2e/pm/verifyPmScreens.e2e.js` to assert the new 6-column table layout (Number, Description, Equipment, Priority, Status, Date) instead of the removed Plant/Functional Location columns; ESLint + `git diff --check` PASS.
+  - **NOT VERIFIED:** Live create/update/lifecycle SAP write actions (disallowed by write-gate), error/empty states against a failing backend in browser, and running `verifyPmScreens.e2e.js` (Playwright Chromium `chromium_headless_shell-1200` is not installed in this environment).
+- **NEXT STEP:** Review uncommitted diff and decide whether to commit; run `npx playwright install` then `node test/e2e/pm/verifyPmScreens.e2e.js` if you want automated Playwright confirmation.
 
 ### 2026-12-22 14:14 IST — Coverage gate measured, orders due item filter tested — PASS (tests only, local, not pushed)
 

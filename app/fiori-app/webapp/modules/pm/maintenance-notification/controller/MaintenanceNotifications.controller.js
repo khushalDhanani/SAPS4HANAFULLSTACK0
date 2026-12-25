@@ -4,15 +4,23 @@ sap.ui.define([
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/AuthService",
     "sap/m/MessageToast",
-    "sap/m/MessageBox"
-], function (BaseController, JSONModel, ODataClient, AuthService, MessageToast, MessageBox) {
+    "sap/m/MessageBox",
+    "sap/ui/core/format/DateFormat",
+    "sap/ui/core/Fragment",
+    "saps4hana/fiori/modules/pm/PmListState"
+], function (BaseController, JSONModel, ODataClient, AuthService, MessageToast, MessageBox, DateFormat, Fragment, PmListState) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/notification";
     var PAGE_SIZE = 25;
+    var STATE_KEY = "maintenanceNotifications";
+    var DIALOG_FILTER_KEYS = ["priority"];
 
-    function encodeODataString(sVal) {
-        return "'" + encodeURIComponent(String(sVal || "").trim().replace(/'/g, "''")) + "'";
+    function emptyFilters() {
+        return {
+            status: "",
+            priority: ""
+        };
     }
 
     return BaseController.extend(
@@ -20,6 +28,8 @@ sap.ui.define([
         {
             onInit: function () {
                 this._requestSeq = 0;
+                this._oFilterDialog = null;
+                this._oDetailDialog = null;
                 this.getView().setModel(new JSONModel({
                     items: [],
                     totalCount: null,
@@ -32,13 +42,15 @@ sap.ui.define([
                     hasPrevPage: false,
                     hasNextPage: false,
                     pageRangeText: "",
+                    searchQuery: "",
+                    activeDialogFilterCount: 0,
+                    hasActiveFilters: false,
                     canCreate: this._canCreateNotification(),
                     errorMessage: "",
                     busy: false,
-                    filters: {
-                        status: "",
-                        priority: ""
-                    }
+                    filters: emptyFilters(),
+                    draftFilters: emptyFilters(),
+                    selectedNotification: {}
                 }), "pmMaintNotifsView");
 
                 var oComp = this.getOwnerComponent();
@@ -59,6 +71,14 @@ sap.ui.define([
                     this._oAuthUserBinding.destroy();
                     this._oAuthUserBinding = null;
                 }
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.destroy();
+                    this._oFilterDialog = null;
+                }
+                if (this._oDetailDialog) {
+                    this._oDetailDialog.destroy();
+                    this._oDetailDialog = null;
+                }
             },
 
             _canCreateNotification: function () {
@@ -77,7 +97,56 @@ sap.ui.define([
 
             _onRouteMatched: function () {
                 this._syncCreatePermission();
-                this._loadData({ skip: 0, append: false });
+                this._restoreState();
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                var nPageSize = Math.max(1, parseInt(oModel.getProperty("/pageSize"), 10) || PAGE_SIZE);
+                var nPage = Math.max(1, oModel.getProperty("/currentPage") || 1);
+                this._loadData({ skip: (nPage - 1) * nPageSize, append: false });
+            },
+
+            _restoreState: function () {
+                var oSaved = PmListState.getState(STATE_KEY);
+                if (!oSaved) {
+                    return;
+                }
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                oModel.setProperty("/searchQuery", oSaved.searchQuery);
+                oModel.setProperty("/pageSize", oSaved.pageSize);
+                oModel.setProperty("/currentPage", oSaved.currentPage);
+                oModel.setProperty("/filters", Object.assign(emptyFilters(), oSaved.filters));
+                var oSearch = this.byId("pmMaintNotifsSearch");
+                if (oSearch && typeof oSearch.setValue === "function") {
+                    oSearch.setValue(oSaved.searchQuery);
+                }
+                this._syncFilterIndicators();
+            },
+
+            _persistState: function (nCurrentPage) {
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                var oSearch = this.byId("pmMaintNotifsSearch");
+                var sSearch = oSearch && typeof oSearch.getValue === "function"
+                    ? oSearch.getValue().trim()
+                    : String(oModel.getProperty("/searchQuery") || "").trim();
+                oModel.setProperty("/searchQuery", sSearch);
+                PmListState.saveState(STATE_KEY, {
+                    searchQuery: sSearch,
+                    pageSize: oModel.getProperty("/pageSize") || "25",
+                    currentPage: nCurrentPage || oModel.getProperty("/currentPage") || 1,
+                    filters: oModel.getProperty("/filters") || emptyFilters()
+                });
+                this._syncFilterIndicators();
+            },
+
+            _syncFilterIndicators: function () {
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                var oFilters = oModel.getProperty("/filters") || {};
+                var nDialogCount = PmListState.countActiveFilters(oFilters, DIALOG_FILTER_KEYS);
+                var oSearch = this.byId("pmMaintNotifsSearch");
+                var sSearch = oSearch && typeof oSearch.getValue === "function"
+                    ? oSearch.getValue().trim()
+                    : String(oModel.getProperty("/searchQuery") || "").trim();
+                oModel.setProperty("/activeDialogFilterCount", nDialogCount);
+                oModel.setProperty("/hasActiveFilters", Boolean(sSearch || nDialogCount > 0 || String(oFilters.status || "").trim()));
             },
 
             _loadData: function (params) {
@@ -87,7 +156,9 @@ sap.ui.define([
                 oModel.setProperty("/errorMessage", "");
 
                 var oSearch = this.byId("pmMaintNotifsSearch");
-                var sSearchQuery = oSearch ? oSearch.getValue().trim() : "";
+                var sSearchQuery = oSearch && typeof oSearch.getValue === "function"
+                    ? oSearch.getValue().trim()
+                    : String(oModel.getProperty("/searchQuery") || "").trim();
                 var sStatus = oModel.getProperty("/filters/status") || "";
                 var sPriority = oModel.getProperty("/filters/priority") || "";
 
@@ -102,13 +173,13 @@ sap.ui.define([
 
                 var aParts = ["top=" + oParams.top, "skip=" + oParams.skip];
                 if (oParams.searchQuery) {
-                    aParts.push("searchQuery=" + encodeODataString(oParams.searchQuery));
+                    aParts.push("searchQuery=" + PmListState.encodeODataString(oParams.searchQuery));
                 }
                 if (oParams.status) {
-                    aParts.push("status=" + encodeODataString(oParams.status));
+                    aParts.push("status=" + PmListState.encodeODataString(oParams.status));
                 }
                 if (oParams.priority) {
-                    aParts.push("priority=" + encodeODataString(oParams.priority));
+                    aParts.push("priority=" + PmListState.encodeODataString(oParams.priority));
                 }
 
                 var sUrl = BASE_PATH + "/list(" + aParts.join(",") + ")";
@@ -123,7 +194,6 @@ sap.ui.define([
                     var aNewItems = oData.items || [];
                     var aExisting = bAppend ? (oModel.getProperty("/items") || []) : [];
                     var aCombined = aExisting.concat(aNewItems);
-                    // The server drops out-of-scope rows (scopeFilteredCount): page by SAP offset, not by rows shown.
                     var nDropped = Number(oData.scopeFilteredCount) || 0;
                     var nSapOffset = Number(oParams.skip) + aNewItems.length + nDropped;
                     var nHidden = (bAppend ? (oModel.getProperty("/scopeHidden") || 0) : 0) + nDropped;
@@ -147,8 +217,9 @@ sap.ui.define([
                     oModel.setProperty("/totalPages", nTotPages);
                     oModel.setProperty("/hasPrevPage", !bAppend && nCurPage > 1);
                     oModel.setProperty("/hasNextPage", !bAppend && nCurPage < nTotPages);
-                    oModel.setProperty("/pageRangeText", nTotal > 0 ? ("Showing " + nStart.toLocaleString() + " – " + nEnd.toLocaleString() + " of " + Number(nTotal).toLocaleString()) : "");
+                    oModel.setProperty("/pageRangeText", nTotal > 0 ? (nStart.toLocaleString() + "–" + nEnd.toLocaleString() + " / " + Number(nTotal).toLocaleString()) : "");
                     oModel.setProperty("/busy", false);
+                    that._persistState(nCurPage);
                 }).catch(function (oErr) {
                     if (nReqId !== that._requestSeq) {
                         return;
@@ -165,19 +236,120 @@ sap.ui.define([
             },
 
             onCreateNotification: function () {
+                this._persistState();
                 this.getOwnerComponent().getRouter().navTo("createMaintenanceNotification");
             },
 
             onOpenInstalledEquipment: function () {
+                this._persistState();
                 this.getOwnerComponent().getRouter().navTo("installedEquipment");
             },
 
             onSearch: function () {
+                this._persistState(1);
                 this._loadData({ skip: 0, append: false });
             },
 
-            onFilterChange: function () {
+            onQuickStatusPress: function (oEvent) {
+                var oSource = oEvent.getSource();
+                var sStatus = "";
+                if (oSource && typeof oSource.data === "function") {
+                    sStatus = String(oSource.data("status") || "");
+                }
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                oModel.setProperty("/filters/status", sStatus);
+                this._persistState(1);
                 this._loadData({ skip: 0, append: false });
+            },
+
+            onOpenFilterDialog: function () {
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                oModel.setProperty("/draftFilters", Object.assign(emptyFilters(), oModel.getProperty("/filters") || {}));
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.open();
+                    return;
+                }
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-notification.fragment.NotificationFilterDialog",
+                    controller: this
+                }).then(function (oDialog) {
+                    this._oFilterDialog = oDialog;
+                    this.getView().addDependent(oDialog);
+                    oDialog.open();
+                }.bind(this));
+            },
+
+            onApplyFilterDialog: function () {
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                var oDraft = oModel.getProperty("/draftFilters") || {};
+                var oCurrent = oModel.getProperty("/filters") || emptyFilters();
+                oModel.setProperty("/filters", Object.assign({}, oCurrent, {
+                    priority: String(oDraft.priority || "").trim()
+                }));
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.close();
+                }
+                this._persistState(1);
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onResetFilterDialog: function () {
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                var oCurrent = oModel.getProperty("/filters") || emptyFilters();
+                oModel.setProperty("/draftFilters", Object.assign(emptyFilters(), { status: oCurrent.status || "" }));
+            },
+
+            onCloseFilterDialog: function () {
+                if (this._oFilterDialog) {
+                    this._oFilterDialog.close();
+                }
+            },
+
+            onClearFilters: function () {
+                var oModel = this.getView().getModel("pmMaintNotifsView");
+                oModel.setProperty("/filters", emptyFilters());
+                oModel.setProperty("/draftFilters", emptyFilters());
+                oModel.setProperty("/searchQuery", "");
+                var oSearch = this.byId("pmMaintNotifsSearch");
+                if (oSearch && typeof oSearch.setValue === "function") {
+                    oSearch.setValue("");
+                }
+                PmListState.clearState(STATE_KEY);
+                this._syncFilterIndicators();
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onRetry: function () {
+                this._loadData({ skip: 0, append: false });
+            },
+
+            onNotificationPress: function (oEvent) {
+                var oCtx = oEvent.getSource() && oEvent.getSource().getBindingContext("pmMaintNotifsView");
+                var oRow = oCtx && oCtx.getObject();
+                if (!oRow) {
+                    return;
+                }
+                this.getView().getModel("pmMaintNotifsView").setProperty("/selectedNotification", Object.assign({}, oRow));
+                if (this._oDetailDialog) {
+                    this._oDetailDialog.open();
+                    return;
+                }
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "saps4hana.fiori.modules.pm.maintenance-notification.fragment.NotificationDetailDialog",
+                    controller: this
+                }).then(function (oDialog) {
+                    this._oDetailDialog = oDialog;
+                    this.getView().addDependent(oDialog);
+                    oDialog.open();
+                }.bind(this));
+            },
+
+            onCloseDetailDialog: function () {
+                if (this._oDetailDialog) {
+                    this._oDetailDialog.close();
+                }
             },
 
             onLoadMore: function () {
@@ -216,6 +388,7 @@ sap.ui.define([
             },
 
             onPageSizeChange: function () {
+                this._persistState(1);
                 this._loadData({ skip: 0, append: false });
             },
 
@@ -227,14 +400,19 @@ sap.ui.define([
             },
 
             formatCount: function (vCount) {
-                return vCount !== null && vCount !== undefined ? Number(vCount).toLocaleString() : "-";
+                return PmListState.formatCount(vCount);
+            },
+
+            formatPriorityText: function (sPriority) {
+                return PmListState.formatPriorityText(sPriority);
             },
 
             formatPriorityState: function (sPriority) {
-                if (sPriority === "1") { return "Error"; }
-                if (sPriority === "2") { return "Warning"; }
-                if (sPriority === "3") { return "Information"; }
-                return "None";
+                return PmListState.formatPriorityState(sPriority);
+            },
+
+            formatDisplayDate: function (sVal) {
+                return PmListState.formatDisplayDate(sVal, DateFormat);
             },
 
             formatStatusState: function (sStatus) {
@@ -244,14 +422,13 @@ sap.ui.define([
                 return "None";
             },
 
-            _runNotifLifecycle: function (oEvent, sAction, sConfirmTitle, sSuccessMsg) {
-                var oCtx = oEvent.getSource() && oEvent.getSource().getBindingContext("pmMaintNotifsView");
-                var sNum = oCtx && oCtx.getProperty("notificationNumber");
+            _runNotifLifecycleByNumber: function (sNum, sAction, sConfirmTitle, sSuccessMsg) {
                 if (!sNum) { return; }
                 var oModel = this.getView().getModel("pmMaintNotifsView");
                 MessageBox.confirm(sConfirmTitle + " " + sNum + "?", {
                     onClose: function (sChoice) {
                         if (sChoice !== MessageBox.Action.OK) { return; }
+                        this.onCloseDetailDialog();
                         oModel.setProperty("/busy", true);
                         ODataClient.post(BASE_PATH + "/" + sAction, { notificationNumber: sNum })
                             .then(function () {
@@ -268,18 +445,21 @@ sap.ui.define([
                 });
             },
 
-            onSetInProcess: function (oEvent) {
-                this._runNotifLifecycle(oEvent, "setInProcess", "Set Notification In Process:", "Notification set in process:");
+            onSetInProcessFromDetail: function () {
+                var sNum = this.getView().getModel("pmMaintNotifsView").getProperty("/selectedNotification/notificationNumber");
+                this._runNotifLifecycleByNumber(sNum, "setInProcess", "Set Notification In Process:", "Notification set in process:");
             },
 
-            onCompleteNotification: function (oEvent) {
-                this._runNotifLifecycle(oEvent, "completeNotification", "Complete Notification:", "Notification completed:");
+            onCompleteFromDetail: function () {
+                var sNum = this.getView().getModel("pmMaintNotifsView").getProperty("/selectedNotification/notificationNumber");
+                this._runNotifLifecycleByNumber(sNum, "completeNotification", "Complete Notification:", "Notification completed:");
             },
 
-            onCreateOrderFromNotif: function (oEvent) {
-                var oCtx = oEvent.getSource() && oEvent.getSource().getBindingContext("pmMaintNotifsView");
-                var oRow = oCtx && oCtx.getObject();
-                if (!oRow) { return; }
+            onCreateOrderFromDetail: function () {
+                var oRow = this.getView().getModel("pmMaintNotifsView").getProperty("/selectedNotification");
+                if (!oRow || !oRow.notificationNumber) { return; }
+                this.onCloseDetailDialog();
+                this._persistState();
                 var oPrefill = {
                     code: oRow.notificationNumber || "",
                     name: oRow.description || "",
