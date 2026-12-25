@@ -8,6 +8,7 @@
     "@sap/approuter": "23.5.0"
   },
   "overrides": {
+    "axios": "1.22.0",
     "ws": "^8.23.0"
   }
 }
