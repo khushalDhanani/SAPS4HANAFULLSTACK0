@@ -102,7 +102,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - **Owner decisions:** WarehouseClerk evidence LT10/LT01, a label-printing role, and `Z_F0869A` granting the full role (A:3277); rest of the Stage 4 SAP plan, R0-4 to R0-6, D-1 to D-6, goods issue and reversals (A:2823, 2854, 2888); LE-WM licence (A:2871); quarantine label PDF from SAP (A:2745, 2763); drawing attachment to the SAP order fails with `SO 444`, keep or drop (A:211); MTA build in the pull request gate (A:2474); SAP NW RFC SDK licence (A:2260).
   - **Live SAP proof, WRITE, needs a written go per call:** sales order without a typed price (A:2822); duplicate protection of sales order, delivery and PM order creates (A:158, 161, 162); unconfirmed PM order and DMS saves (A:90, 186); drawing check-in and document status (A:1094).
   - **READ-ONLY or browser checks:** invoice release and cancel outside the user's sales organisation (A:2832); quarantine label filter by warehouse and plant (A:1967); invoice, return and customer default filters, also with a restricted user (A:618, 733, 1102); ended session, update page and shutdown hook (A:539); AI stream stop at a live provider (A:631); own drawing approve or reject (A:153); PM sign-in as a display-only user (A:3495); label for a receipt with several deliveries (A:2759).
-  - **Code findings, still in the code on 2026-12-25:** customer return posts a manual `PriceCondSet` (`CustomerReturnWriter.js:83`); the sales order delivery dialog does not call `blockSubmitIfNotConfirmed` (`SalesOrderDeliveryActions.js`, A:1176); PM value helps share one cache key for all users (`MaintenanceNotificationAdapter.js:225`, A:3522).
+  - **Code findings, still in the code on 2026-12-25:** customer return posts a manual `PriceCondSet` (`CustomerReturnWriter.js:83`). Closed locally (uncommitted, `2026-12-25 12:34 IST`): `SalesOrderDeliveryActions.js` now calls `blockSubmitIfNotConfirmed` and guards `_bDialogBusy`; `MaintenanceNotificationAdapter.js` `getValueHelps` now keys its cache per user id.
   - **Code findings, not re-checked:** an unreachable SAP host at sign-in is shown as a wrong password (A:2579); list totals and Ask AI counts can include rows outside the user's limits (A:1812); the lock monitor logs an empty message (A:2558); no process-wide limit in `S4HttpClient`, effect of the 30 s timeout on slow reads (A:2460, 2616).
   - **Server and production:** `sudo loginctl enable-linger cis` (A:1535); rollback never rehearsed (A:2015); `docker compose stop` during an SAP call (A:2518); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, finding H-E (A:1209).
   - **Small:** browser check of the returns "Other reasons" tab (A:25); PM texts not in i18n and the direct sales inquiry create address (A:2162, 2199); PO display transaction for reconciliation (A:1192); large files, M-F (A:1154); `pg@9` untested (A:1477); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223).
@@ -245,6 +245,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 12:34 IST — Sales order delivery dialog blocks resubmission after unconfirmed outcome — PARTIAL (local, uncommitted; live browser/E2E check pending)
+
+- **ROOT CAUSE:** `SalesOrderDeliveryActions.js` did not call `blockSubmitIfNotConfirmed` after an unconfirmed delivery error and did not guard `_bDialogBusy` against double clicks (unlike its sibling `OrdersDueDeliveryCreator.js`).
+- **CHANGED:** `app/fiori-app/webapp/modules/sd/sales-order/controller/SalesOrderDeliveryActions.js` — added `_bDialogBusy` double-click guard, `_oUnconfirmedOrders` resubmission check, `blockSubmitIfNotConfirmed(oDialogModel, sErrorMessage)`, and `formatAuthorizationError` on SAP 403 errors (matching `OrdersDueDeliveryCreator.js`).
+- **TEST DECISION:** `TEST UPDATED` — added 3 tests and wired `realBlockSubmit` in `test/unit/sales-order/salesOrdersDeliveryDialog.test.js`.
+- **EXECUTED:** `npx jest test/unit/sales-order/salesOrdersDeliveryDialog.test.js` exit 0 (13/13 passed); `npm --prefix app/fiori-app run lint` 0 findings; `npm run lint` exit 0; `npm run scan:secrets` exit 0 (0 findings, 1,523 tracked files); `git diff --check` clean.
+- **NEXT:** approve committing this change with the PM cache-key fix (or separately), and verify in browser / E2E.
+
+### 2026-12-25 12:34 IST — PM notification `getValueHelps` cache keyed per user — PASS (local, uncommitted)
+
+- **ROOT CAUSE:** `MaintenanceNotificationAdapter.getValueHelps()` cached SAP `TQ80`/`TQ80_T`/`T356`/`T356_T` reads under a single shared key (`valueHelps:pm`) for all users.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter.js` (`getValueHelps(userId = '')` keys the cache as `valueHelps:pm:<USER>`) and `srv/pm/maintenance-notification/service.js` (passes `req.user?.id`).
+- **TEST DECISION:** `TEST UPDATED` — added per-user cache isolation test in `test/unit/pm/maintenance-notification/adapterAndService.test.js`.
+- **EXECUTED:** `npx jest test/unit/pm/maintenance-notification/` exit 0 (all suites green); `npm run lint` exit 0; `npm run scan:secrets` exit 0; `git diff --check` clean.
+- **NEXT:** approve committing these changes.
 
 ### 2026-12-25 12:30 IST — Migrated remaining 4 `SelectDialog` usages to `TableSelectDialog` — PARTIAL (uncommitted; live browser/E2E check pending)
 

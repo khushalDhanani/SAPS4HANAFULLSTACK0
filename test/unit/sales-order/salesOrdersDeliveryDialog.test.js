@@ -49,7 +49,9 @@ class MockFilter {
 const MockBaseController = {
     prototype: {
         onNavBack: jest.fn(),
-        calculateKpiMetrics: () => ({ totalCount: "-" })
+        calculateKpiMetrics: () => ({ totalCount: "-" }),
+        getText: (_key, _args, sFallback) => sFallback,
+        blockSubmitIfNotConfirmed: require("../helpers/realBlockSubmit").realBlockSubmit()
     },
     extend: function (name, proto) {
         function Controller() {
@@ -239,5 +241,58 @@ describe("SalesOrders Controller — Create Delivery Dialog", () => {
             expect.stringContaining("VL03N"),
             expect.any(Object)
         );
+    });
+
+    test("onConfirmCreateDelivery blocks resubmission after an unconfirmed outcome", async () => {
+        controller.onInit();
+        const dialogModel = mockView.getModel("deliveryDialog");
+        dialogModel.setProperty("/salesOrder", "5000104");
+        dialogModel.setProperty("/shippingPoint", "1120");
+        dialogModel.setProperty("/deliveryDate", "2026-09-20");
+
+        MockOutboundDeliveryService.createOutboundDelivery.mockRejectedValueOnce(
+            new Error("Delivery save NOT confirmed after timeout. Check it in SAP before retrying.")
+        );
+
+        await controller.onConfirmCreateDelivery();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(dialogModel.getProperty("/submitBlocked")).toBe(true);
+        expect(MockMessageBox.error).toHaveBeenCalledWith(expect.stringContaining("NOT confirmed"));
+        expect(MockOutboundDeliveryService.createOutboundDelivery).toHaveBeenCalledTimes(1);
+
+        await controller.onConfirmCreateDelivery();
+
+        expect(MockMessageBox.warning).toHaveBeenCalledWith(expect.stringContaining("NOT confirmed"));
+        expect(MockOutboundDeliveryService.createOutboundDelivery).toHaveBeenCalledTimes(1);
+    });
+
+    test("onConfirmCreateDelivery ignores double clicks while busy", async () => {
+        controller.onInit();
+        const dialogModel = mockView.getModel("deliveryDialog");
+        dialogModel.setProperty("/salesOrder", "5000104");
+        dialogModel.setProperty("/shippingPoint", "1120");
+        controller._bDialogBusy = true;
+
+        await controller.onConfirmCreateDelivery();
+
+        expect(MockOutboundDeliveryService.createOutboundDelivery).not.toHaveBeenCalled();
+    });
+
+    test("onConfirmCreateDelivery shows ordinary errors without blocking submit", async () => {
+        controller.onInit();
+        const dialogModel = mockView.getModel("deliveryDialog");
+        dialogModel.setProperty("/salesOrder", "5000104");
+        dialogModel.setProperty("/shippingPoint", "1120");
+
+        MockOutboundDeliveryService.createOutboundDelivery.mockRejectedValueOnce(new Error("Shipping point invalid"));
+
+        await controller.onConfirmCreateDelivery();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(dialogModel.getProperty("/submitBlocked")).toBeUndefined();
+        expect(MockMessageBox.error).toHaveBeenCalledWith("Shipping point invalid");
     });
 });

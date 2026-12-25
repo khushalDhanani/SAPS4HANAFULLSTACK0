@@ -89,6 +89,7 @@ sap.ui.define([], function () {
             },
 
             onConfirmCreateDelivery: function () {
+                if (this._bDialogBusy) return;
                 var that = this;
                 var oDialogModel = this.getView().getModel("deliveryDialog");
                 var sSalesOrder = oDialogModel.getProperty("/salesOrder");
@@ -97,6 +98,10 @@ sap.ui.define([], function () {
 
                 if (!sSalesOrder) {
                     MessageBox.error(this._text("msgSalesOrderRequired", "Sales Order is required."));
+                    return;
+                }
+                if (this._oUnconfirmedOrders && this._oUnconfirmedOrders[sSalesOrder]) {
+                    MessageBox.warning(this._oUnconfirmedOrders[sSalesOrder]);
                     return;
                 }
                 if (!sShippingPoint) {
@@ -136,9 +141,17 @@ sap.ui.define([], function () {
                         }
                     })
                     .catch(function (err) {
-                        // Show SAP's own message on failure
+                        // Show SAP's own message on failure; block resubmission when the outcome is unconfirmed
                         var sErrorMessage = (err && (err.message || err.statusText)) || "Failed to create outbound delivery.";
-                        MessageBox.error(sErrorMessage);
+                        var sNotConfirmed = that.blockSubmitIfNotConfirmed(oDialogModel, sErrorMessage);
+                        if (sNotConfirmed) {
+                            that._oUnconfirmedOrders = that._oUnconfirmedOrders || {};
+                            that._oUnconfirmedOrders[sSalesOrder] = sNotConfirmed;
+                        }
+                        var sAuthMsg = !sNotConfirmed && that.isSapForbiddenError && that.isSapForbiddenError(err)
+                            ? that.formatAuthorizationError(err)
+                            : "";
+                        MessageBox.error(sNotConfirmed || sAuthMsg || sErrorMessage);
                     })
                     .finally(function () {
                         that._setDialogBusy(false);
@@ -146,6 +159,7 @@ sap.ui.define([], function () {
             },
 
             _setDialogBusy: function (bBusy) {
+                this._bDialogBusy = bBusy;
                 if (this._pCreateDeliveryDialog) {
                     this._pCreateDeliveryDialog.then(function (oDialog) {
                         oDialog.setBusy(bBusy);
