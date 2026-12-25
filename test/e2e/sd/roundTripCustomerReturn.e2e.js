@@ -70,12 +70,12 @@ async function pickReferenceDocument(session, doc) {
     const { page } = session;
     await page.click('[id$="--inputRefSDDoc-vhi"]');
     await session.settle();
-    const dialog = page.locator('.sapMSelectDialog').last();
+    const dialog = page.locator('.sapMDialog, .sapMSelectDialog').last();
     await dialog.waitFor({ state: 'visible', timeout: 15000 });
     await dialog.locator('input[type="search"]').fill(doc);
     await dialog.locator('input[type="search"]').press('Enter');
     await session.settle();
-    const item = dialog.locator('.sapMLIB').filter({ has: page.locator('.sapMSLITitleOnly, .sapMSLITitle', { hasText: new RegExp(`^${doc}$`) }) }).first();
+    const item = dialog.locator('.sapMLIB').filter({ has: page.locator('.sapMObjectIdentifierTitle, .sapMSLITitleOnly, .sapMSLITitle', { hasText: new RegExp(`^${doc}$`) }) }).first();
     if (await item.count()) {
         await item.click();
         await session.settle();

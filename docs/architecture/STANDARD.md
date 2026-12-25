@@ -41,6 +41,5 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 ## 6. Value Help Dialog UX Standard (`sap.m.TableSelectDialog`)
 
 - **Use `sap.m.TableSelectDialog` for every value help** (not `SelectDialog` / `StandardListItem`), so every dialog across all modules has the same readable multi-column layout.
-- **Known gap (2026-12-25, not fixed yet):** four places still open a `SelectDialog`: `app/fiori-app/webapp/service/ValueHelpService.js:137` (shared by purchase orders, sales orders and sales inquiries), and in `app/fiori-app/webapp/modules/sd/customer-return/controller/`: `CreateCustomerReturnValueHelp.js:15` and `:82`, and `CreateCustomerReturnReferenceDoc.js:16`. Do not copy them.
 - **Columns & Sizing:** Set `contentWidth="44rem"` (or `48rem` when 3–4 columns are shown), `busyIndicatorDelay="0"`, and separate columns for **Code/Number** (`ObjectIdentifier`), **Description** (`Text`), and **Context/Status** (e.g., `Plant`, `Installation Status` `ObjectStatus`), with `minScreenWidth="Tablet" demandPopin="true"` for responsive mobile/tablet popins.
 - **Live Search & Selection:** Wire `search` to the backend OData search function (`query`) and `confirm` to auto-fill dependent form fields and display names (Section 4).

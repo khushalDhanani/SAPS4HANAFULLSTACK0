@@ -49,7 +49,7 @@ const MockBusyIndicator = {
     hide: jest.fn()
 };
 
-const MockSelectDialog = function (opts) {
+const MockTableSelectDialog = function (opts) {
     this.opts = opts;
     this.open = jest.fn();
     this.close = jest.fn();
@@ -62,10 +62,24 @@ const MockSelectDialog = function (opts) {
     this.bindAggregation = jest.fn();
 };
 
-const MockStandardListItem = function (id, opts) {
+const MockColumn = function (opts) {
+    this.opts = opts;
+};
+
+const MockColumnListItem = function (id, opts) {
     this.id = id;
     this.opts = opts;
     this.addCustomData = jest.fn();
+};
+
+const MockObjectIdentifier = function (opts) {
+    this.opts = opts;
+    this.getTitle = () => (opts && opts.title);
+};
+
+const MockText = function (opts) {
+    this.opts = opts;
+    this.getText = () => (opts && opts.text);
 };
 
 const MockCustomData = function (opts) {
@@ -142,8 +156,11 @@ beforeAll(() => {
                     MockJSONModel,
                     MockMessageBox,
                     MockMessageToast,
-                    MockSelectDialog,
-                    MockStandardListItem,
+                    MockTableSelectDialog,
+                    MockColumn,
+                    MockColumnListItem,
+                    MockObjectIdentifier,
+                    MockText,
                     MockCustomData,
                     MockBusyIndicator,
                     MockMessaging,

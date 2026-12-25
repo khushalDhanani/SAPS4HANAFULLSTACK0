@@ -17,8 +17,11 @@ const MockFilterOperator = {
     BT: "BT"
 };
 
-function MockSelectDialog() {}
-function MockStandardListItem() {}
+function MockTableSelectDialog() {}
+function MockColumn() {}
+function MockColumnListItem() {}
+function MockObjectIdentifier() {}
+function MockText() {}
 
 const originalSap = global.sap;
 
@@ -26,8 +29,8 @@ beforeAll(() => {
     global.sap = {
         ui: {
             define: function (deps, factory) {
-                if (deps.includes("sap/m/SelectDialog")) {
-                    ValueHelpService = factory(MockFilter, MockFilterOperator, MockSelectDialog, MockStandardListItem);
+                if (deps.includes("sap/m/TableSelectDialog")) {
+                    ValueHelpService = factory(MockFilter, MockFilterOperator, MockTableSelectDialog, MockColumn, MockColumnListItem, MockObjectIdentifier, MockText);
                 }
             }
         }

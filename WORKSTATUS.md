@@ -91,7 +91,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **Project rules (`2026-12-25 11:43 IST`):** committed in local `stable`; owner approves the push. Owner decides which of the proposed checks for text-only rules to build (list in the Changes Log entry).
-- **Value help dialogs (`2026-12-25 11:43 IST`):** four places still use `SelectDialog` (list in `docs/architecture/STANDARD.md`, section 6). Change them to `TableSelectDialog` in a separate change.
+- **Value help dialogs (`2026-12-25 12:30 IST`):** all 4 remaining `SelectDialog` usages migrated to `TableSelectDialog` (uncommitted; see Changes Log).
 - **AI privacy (`2026-12-25 11:43 IST`):** `redactExternalText` (`srv/common/aiClient.js:36`) does not remove personal names before external NIM calls. Owner decides whether names must be masked too.
 - **ADR-0008 (`2026-12-25 11:43 IST`):** it asks for a required request key on every write and a reconciler job. The code accepts writes without a key unless `IDEMPOTENCY_KEY_MODE=enforce`, and the job was removed on 2026-12-18. Owner decides: change the ADR or the code.
 - **Open points carried over from the archived log (`2026-12-25 11:43 IST`, not re-checked since their own date):** (1) closed: the owner chose "Refuse sign-in" and "Show an error" on 2026-12-21; (2) the server had no `TransactionAttempt` row on 2026-12-21; still open: one READ-ONLY listing with `tools/reconcile-tx-attempts.js --limit 20` on the server (2026-12-18 14:20); (3) check `S4_RFC_POOL_ENABLED` on the server (2026-12-18 15:15); (4) browser checks of audit fixes 5, 6, 7 and 9 after deployment (2026-12-19 09:42); (5) confirm that a second user keeps working after another user signs out (2026-12-18 17:34). Details: `docs/archive/WORKSTATUS-archive-2026-12-19.md`.
@@ -245,6 +245,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 12:30 IST — Migrated remaining 4 `SelectDialog` usages to `TableSelectDialog` — PARTIAL (uncommitted; live browser/E2E check pending)
+
+- **CHANGED:** migrated `app/fiori-app/webapp/service/ValueHelpService.js`, `app/fiori-app/webapp/modules/sd/customer-return/controller/CreateCustomerReturn.controller.js`, `CreateCustomerReturnValueHelp.js` (Customer and Material dialogs), and `CreateCustomerReturnReferenceDoc.js` (Reference Document dialog) from `sap.m.SelectDialog` / `StandardListItem` to `sap.m.TableSelectDialog` / `ColumnListItem` / `ObjectIdentifier` / `Text` per `docs/architecture/STANDARD.md` §6 (`contentWidth`, `busyIndicatorDelay: 0`, responsive `minScreenWidth="Tablet" demandPopin="true"` columns). Removed the resolved "Known gap" line from `docs/architecture/STANDARD.md`. Updated `test/unit/sd/createCustomerReturnHelper.js`, `createCustomerReturnValueHelp.test.js`, `test/unit/purchase-order/valueHelpAudit.test.js`, `materialSelection.test.js`, `purchaseOrdersValueHelp.test.js`, and the dialog/row selector in `test/e2e/sd/roundTripCustomerReturn.e2e.js`.
+- **TEST DECISION:** `TEST UPDATED` — updated 5 unit test files and 1 E2E selector for `TableSelectDialog` / `ColumnListItem` cells.
+- **EXECUTED:** `npx jest test/unit/sd/createCustomerReturnValueHelp.test.js test/unit/purchase-order/valueHelpAudit.test.js test/unit/purchase-order/materialSelection.test.js test/unit/purchase-order/purchaseOrdersValueHelp.test.js test/unit/frontend/valueHelpDialogs.test.js test/unit/tools/docsIndex.test.js` exit 0 (6/6 suites, 45/45 passed); `npm --prefix app/fiori-app run lint` (`ui5lint`) 0 findings; `npm run lint` exit 0; `git diff --check` clean.
+- **MCP NOTE:** `ui5-mcp` `get_api_reference` failed (`https://sdk.openui5.org/1.136.5/resources/sap-ui-version.json` 404); fell back to existing `MaterialValueHelpDialog.js`, `PmValueHelp.js`, and `ui5lint`.
+- **NOT VERIFIED:** live browser / Playwright E2E execution (`roundTripCustomerReturn.e2e.js` requires live SAP/auth flow).
+- **NEXT:** approve committing these changes, and verify the dialogs in a browser / E2E run.
 
 ### 2026-12-25 12:27 IST — `@sap/cds-dk` updated to `10.2.2` under Node `v22.24.0` — PASS (local, uncommitted)
 
