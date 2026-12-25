@@ -246,6 +246,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 12:27 IST — `@sap/cds-dk` updated to `10.2.2` under Node `v22.24.0` — PASS (local, uncommitted)
+
+- **CHANGED:** `package-lock.json` only (`33 insertions(+), 35 deletions(-)`): `@sap/cds-dk` `10.2.1` -> `10.2.2`, removing its bundled `tar@7.5.22` and updating its bundled `ws@8.22.1` -> `8.23.3`. `package.json` unchanged.
+- **RESULT:** `npm audit` high-severity dev-only advisories dropped from 18 to 16 (`@sap/cds-dk` and `ws` removed; `tar` remains only in the other dev chain). Production `npm audit --omit=dev` remains 0.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run scan:dependencies` and `npx jest test/unit/tools`.
+- **EXECUTED:** `npm update @sap/cds-dk` (Node `v22.24.0`, npm `10.9.9`) exit 0; `npm audit --omit=dev` 0 vulnerabilities; `npm run scan:dependencies` exit 0 (Root 0, Fiori App 0); `npx jest test/unit/tools` exit 0 (39/39 suites, 399/399 passed); `npm run lint` exit 0; `npm run scan:secrets` exit 0 (0 findings, 1,523 tracked files); `git diff --check` clean.
+- **ROLLBACK:** `git checkout -- package-lock.json && npm ci`. **NEXT:** approve committing `package-lock.json` and `WORKSTATUS.md`.
+
 ### 2026-12-25 12:21 IST — `.nvmrc` added and offline fail-open bug fixed in `tools/scan-dependencies.js` — PARTIAL (uncommitted; `@sap/cds-dk` audit update blocked by npm 12 `EALLOWREMOTE`)
 
 - **ROOT CAUSE:** `npm ci` warnings came from running Node `v26.13.1` / npm `12.2.2` against a Node 22 baseline (CI/Docker) and from dev-only advisories (`@sap/cds-dk`, `@ui5/cli`, `cds-plugin-ui5`). Production `npm audit --omit=dev` has 0 vulnerabilities. While checking offline, `tools/scan-dependencies.js` passed with `Total: 0` when `npm audit --omit=dev --json` returned an error object without `metadata.vulnerabilities`.
