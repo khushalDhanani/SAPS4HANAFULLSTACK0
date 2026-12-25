@@ -246,6 +246,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 12:40 IST — Replaced `@aether.co.in` addresses in `passwordExpiryNotifier.test.js` with `@example.test` — PASS (local, uncommitted)
+
+- **CHANGED:** `test/unit/admin/passwordExpiryNotifier.test.js` lines 5, 165, 183, 218, 233 (`admin@aether.co.in` / `security@aether.co.in` -> `@example.test`). Historical archives under `docs/archive/` left untouched (per archive policy).
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `test/unit/admin/passwordExpiryNotifier.test.js`.
+- **EXECUTED:** `npx jest test/unit/admin/passwordExpiryNotifier.test.js`, `eslint`, `scan:secrets`, and `git diff --check`.
+- **NEXT:** approve committing these 2 files.
+
 ### 2026-12-25 12:38 IST — Removed manual `PriceCondSet` / hardcoded `ZPR1` from `CustomerReturnWriter.js` — PARTIAL (local, uncommitted; live SAP create not run)
 
 - **ROOT CAUSE:** `CustomerReturnWriter.js:81-90` still posted `PriceCondSet` with hardcoded `CondTypeCode: 'ZPR1'` when `UnitPrice` was supplied, inconsistent with `SalesOrderDocumentCreator.js:70` ("SAP pricing determines the price; a typed price is never posted"). No UI or CAP handler sends `UnitPrice`.
