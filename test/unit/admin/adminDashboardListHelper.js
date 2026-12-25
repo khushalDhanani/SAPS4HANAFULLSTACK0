@@ -62,6 +62,7 @@ function initDashboardEnv() {
     global.sap = { ui: { define: jest.fn((dependencies, factory) => { Logic = factory(encodeXML); }) } };
     require('../../../app/fiori-app/webapp/modules/admin/user-management/util/UserListLogic.js');
     global.sap.ui.define = jest.fn((dependencies, factory) => {
+        if (dependencies.length === 1 && /ODataText$/.test(dependencies[0])) return factory(require('../helpers/realBlockSubmit').realODataText());
         DashboardController = factory(
             MockBaseController,
             MockJSONModel,

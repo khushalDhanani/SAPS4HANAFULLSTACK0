@@ -238,6 +238,23 @@ describe('MaintenanceOrderAdapter status changes', () => {
 });
 
 describe('MaintenanceOrderAdapter value helps', () => {
+    test('priorities are the SAP texts of priority type PM, read once as the signed-in user', async () => {
+        const { adapter, rfc } = setup();
+        rfc.readTable = jest.fn().mockResolvedValue([{ PRIOK: '2', PRIOKX: '2-High' }, { PRIOK: '1', PRIOKX: '1-Very high' }, { PRIOK: '', PRIOKX: 'x' }]);
+        const expected = [{ code: '1', name: 'Very high' }, { code: '2', name: 'High' }];
+        expect((await adapter.getValueHelps('')).priorities).toEqual(expected);
+        expect((await adapter.getValueHelps('')).priorities).toEqual(expected);
+        expect(rfc.readTable.mock.calls).toEqual([['T356_T', ['PRIOK', 'PRIOKX'], ["SPRAS = 'E' AND ARTPR = 'PM'"]]]);
+    });
+
+    test('no invented priorities when SAP refuses the read; the other value helps stay', async () => {
+        const { adapter, rfc } = setup({ rows: [{ MaintenanceOrderType: 'PM01' }] });
+        rfc.readTable = jest.fn().mockRejectedValue(new Error('no authorization'));
+        const vh = await adapter.getValueHelps('');
+        expect(vh.priorities).toEqual([]);
+        expect(vh.orderTypes).toHaveLength(1);
+    });
+
     test('order types are limited to those of the plant, and stay complete when that read fails', async () => {
         const types = [{ MaintenanceOrderType: 'ZBDN', MaintenanceOrderTypeName: 'Breakdown' }, { MaintenanceOrderType: 'PM01' }];
         const limited = setup({ rows: types });

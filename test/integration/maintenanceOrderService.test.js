@@ -48,7 +48,7 @@ describe('Integration: MaintenanceOrderService', () => {
         ['searchEquipment', { query: 'a', plant: '1120' }, 'searchEquipment', ['a', '1120']],
         ['searchFunctionalLocations', { query: 'a', plant: '1120' }, 'searchFunctionalLocations', ['a', '1120']],
         ['searchNotifications', { query: 'a' }, 'searchNotifications', ['a']],
-        ['searchMaterials', { query: 'a' }, 'searchMaterials', ['a']],
+        ['searchMaterials', { query: 'a', plant: '1120', maintenanceOrder: '4000057846', scope: 'ORDER' }, 'searchMaterials', ['a', '1120', '4000057846', 'ORDER']],
         ['searchStorageLocations', { query: 'a', plant: '1120' }, 'searchStorageLocations', ['a', '1120']],
         ['searchCostCenters', { query: 'a', controllingArea: '1000' }, 'searchCostCenters', ['a', '1000']]
     ])('%s hands its input to the SAP adapter', async (event, data, method, args) => {
@@ -62,6 +62,8 @@ describe('Integration: MaintenanceOrderService', () => {
         await expect(send('createOrder', { input: { maintenancePlanningPlant: '9999' } }, maint)).rejects.toMatchObject({ status: 403 });
         await expect(send('addOperation', { input: { ...op, plant: '9999' } }, maint)).rejects.toMatchObject({ status: 403 });
         await expect(send('addComponent', { input: { maintenanceOrder: '1', product: 'A', requiredQuantity: 1, plant: '9999' } }, maint)).rejects.toMatchObject({ status: 403 });
+        await expect(send('searchMaterials', { query: 'a', plant: '9999' }, maint)).rejects.toMatchObject({ status: 403 });
+        expect(mockOrder.searchMaterials).not.toHaveBeenCalled();
         expect(mockOrder.create).not.toHaveBeenCalled();
         expect(mockOrder.addOperation).not.toHaveBeenCalled();
         expect(mockOrder.addComponent).not.toHaveBeenCalled();

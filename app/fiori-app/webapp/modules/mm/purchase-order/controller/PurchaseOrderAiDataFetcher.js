@@ -1,4 +1,6 @@
-sap.ui.define([], function () {
+sap.ui.define([
+    "saps4hana/fiori/service/ODataText"
+], function (ODataText) {
     function createAiDataFetcher(deps) {
         deps = deps || {};
         var Filter = deps.Filter;
@@ -147,7 +149,7 @@ sap.ui.define([], function () {
                 aOut.isFallback = aRows.isFallback || false;
                 aOut.queryFailed = aRows.queryFailed || false;
                 return Promise.all(aNumbers.map(function (sPo) {
-                    return ODataClient.get("/odata/v4/purchase-order/PurchaseOrders('" + encodeURIComponent(sPo) + "')" +
+                    return ODataClient.get("/odata/v4/purchase-order/PurchaseOrders(" + ODataText(sPo) + ")" +
                         "?$expand=to_PurchaseOrderItem($select=PurchaseOrderItem,Material,PurchaseOrderItemText,Plant,OrderQuantity," +
                         "PurchaseOrderQuantityUnit,NetPriceAmount,NetAmount,FirstDeliveryDate,PurchaseOrderItemStatus)")
                         .then(function (oPo) {

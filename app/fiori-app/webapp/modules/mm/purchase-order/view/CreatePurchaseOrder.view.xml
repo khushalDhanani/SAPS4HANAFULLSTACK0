@@ -13,6 +13,9 @@
         showHeader="false"
         backgroundDesign="Solid"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>createPOTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <MessageStrip id="poCreateNoPermStrip" visible="{= ${auth>/perm/mmCreatePurchaseOrder} !== true }" text="{i18n>noPerm_mmCreatePurchaseOrder}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
@@ -217,13 +220,14 @@
                 <Panel id="panelPOItems">
                     <headerToolbar>
                         <Toolbar>
-                            <Title text="{i18n>poItemsTitle} ({= ${newPO>/items}.length })" level="H2"/>
+                            <Title id="poItemsTableTitle" text="{i18n>poItemsTitle} ({= ${newPO>/items}.length })" level="H2"/>
                             <ToolbarSpacer />
                             <Button icon="sap-icon://add" text="{i18n>poBtnAddItem}" press=".onAddItem" type="Transparent" />
                         </Toolbar>
                     </headerToolbar>
                     <Table
                         id="poItemsTable"
+                        ariaLabelledBy="poItemsTableTitle"
                         items="{newPO>/items}"
                         noDataText="{i18n>poNoItemsAdded}"
                         mode="Delete"

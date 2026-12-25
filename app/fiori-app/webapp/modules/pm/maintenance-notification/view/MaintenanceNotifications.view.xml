@@ -6,6 +6,9 @@
     displayBlock="true">
 
     <Page id="pmMaintNotifsPage" showHeader="false" backgroundDesign="Solid" class="pmTouchPage">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>maintNotifsTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin pmListContainer" width="auto">
 

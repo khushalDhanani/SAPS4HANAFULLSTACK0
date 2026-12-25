@@ -40,7 +40,7 @@ For another IDE or agent, configure its repository instruction feature to includ
 | --- | --- | --- |
 | `sap-cap` | CDS models, CAP services and handlers in `db/`, `srv/`; cds-mcp fallback rules | adapted from SAP-samples/cap-agentic-engineered (Apache-2.0) |
 | `sap-ui5` | Freestyle SAPUI5 views, fragments, controllers in `app/fiori-app` | adapted from SAP-samples/cap-agentic-engineered (Apache-2.0) |
-| `sap-fiori-guidelines` | Fiori design decisions: floorplans, controls, messages, a11y | copied verbatim from SAP/ai-skills-library (Apache-2.0) |
+| `sap-fiori-guidelines` | Fiori design decisions: floorplans, controls, messages, a11y | adapted from SAP/ai-skills-library (Apache-2.0); its 18 reference files are not included |
 | `sap-s4hana-api-discovery` | Verify SAP OData/RFC contracts and backend capability before integration changes; full SAP API Discovery protocol, Definition of Done, creatable-services workbook steps | project-authored |
 | `sap-s4hana-integration` | Implement adapters and safe S/4 calls after the contract is verified; five-point pre-change checklist | project-authored |
 | `sap-test-validation` | Select project checks and record verified results in `WORKSTATUS.md`; per-area validation table, Business E2E coverage rules, dead-code review checklist | project-authored |

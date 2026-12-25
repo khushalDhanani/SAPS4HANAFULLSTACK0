@@ -120,13 +120,19 @@ describe("Create Sales Inquiry Controller - Submission & Save Flow", () => {
         });
 
         it("onSave success dialog: Create Another blanks the form", async () => {
+            ctx.controller._resetModel(false);
             setupSavableInquiry(ctx.mockModel);
             const oDialog = await saveSuccessfully("10000005");
+
+            const sKey = mockSalesInquiryService.createSalesInquiry.mock.calls[0][1];
+            expect(sKey).toMatch(/^sd-inq-/);
 
             oDialog.onClose("Create Another");
 
             expect(ctx.mockModel.getProperty("/header/SoldToParty")).toBe("");
             expect(ctx.mockModel.getProperty("/items/0/Material")).toBe("");
+            expect(ctx.mockModel.getProperty("/idempotencyKey")).toMatch(/^sd-inq-/);
+            expect(ctx.mockModel.getProperty("/idempotencyKey")).not.toBe(sKey);
         });
 
         it("onSave success dialog: Display Inquiry opens the created inquiry", async () => {

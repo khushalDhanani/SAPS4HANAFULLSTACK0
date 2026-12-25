@@ -9,6 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const cds = require('@sap/cds');
 
 const ROOT = path.join(__dirname, '../../..');
 const STATUSES = ['🟢', '🟡', '🔴', 'N/A'];
@@ -85,6 +86,23 @@ describe('business E2E coverage matrix', () => {
             return [];
         });
         expect(problems).toEqual([]);
+    });
+
+    it('lists exactly the actions each CAP service declares', async () => {
+        const model = await cds.load(path.join(ROOT, 'srv'));
+        const kebab = (n) => n.replace(/Service$/, '').replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+        const declared = {};
+        for (const [name, def] of Object.entries(model.definitions)) {
+            const service = name.slice(0, name.lastIndexOf('.'));
+            if (def.kind !== 'action' || model.definitions[service]['@cds.external']) continue;
+            const at = model.definitions[service]['@path'] || `/odata/v4/${kebab(service.split('.').pop())}`;
+            (declared[at.startsWith('/') ? at : `/odata/v4/${at}`] ||= []).push(name.slice(service.length + 1));
+        }
+        const md = fs.readFileSync(path.join(ROOT, 'docs/e2e-coverage-matrix.md'), 'utf8');
+        const section = md.slice(md.indexOf('## CAP services and declared write actions'), md.indexOf('## Route coverage'));
+        const listed = Object.fromEntries([...section.matchAll(/^\| `(\/[^`]+)` \| (.+) \|$/gm)]
+            .map((m) => [m[1], [...m[2].replace(/\([^)]*\)/g, '').matchAll(/`([^`]+)`/g)].map((x) => x[1]).sort()]));
+        expect(listed).toEqual(Object.fromEntries(Object.entries(declared).map(([k, v]) => [k, v.sort()])));
     });
 
     it('keeps Jest tests out of test/e2e', () => {

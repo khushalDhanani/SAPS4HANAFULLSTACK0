@@ -97,14 +97,18 @@
 
                         <Label text="{i18n>dlgDistChannel} / {i18n>dlgDivision}" />
                         <HBox width="100%">
+                            <core:InvisibleText id="inputNoRefDistChannelName" text="{i18n>dlgDistChannel}" />
+                            <core:InvisibleText id="inputNoRefDivisionName" text="{i18n>dlgDivision}" />
                             <Input
                                 id="inputNoRefDistChannel"
+                                ariaLabelledBy="inputNoRefDistChannelName"
                                 value="{deliveryNoRefDialog>/distChannel}"
                                 placeholder="{i18n>dlgSalesAreaFromSapPlaceholder}"
                                 width="48%"
                                 class="sapUiTinyMarginEnd" />
                             <Input
                                 id="inputNoRefDivision"
+                                ariaLabelledBy="inputNoRefDivisionName"
                                 value="{deliveryNoRefDialog>/division}"
                                 placeholder="{i18n>dlgSalesAreaFromSapPlaceholder}"
                                 width="48%" />

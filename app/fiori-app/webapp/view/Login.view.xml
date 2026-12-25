@@ -10,6 +10,9 @@
         showHeader="false"
         enableScrolling="false"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>loginTitle}" />
+        </landmarkInfo>
         <content>
             <VBox
                 id="loginCenterBox"

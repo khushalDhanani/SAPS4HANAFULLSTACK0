@@ -10,6 +10,7 @@
         return {
             _newDeliveryNoRefData: function () {
                 return {
+                    idempotencyKey: this.newIdempotencyKey("le-dnr-"),
                     shippingPoint: "",
                     deliveryType: "LO2",
                     plant: "",
@@ -128,7 +129,8 @@
                     division: sDivision,
                     shipToParty: sShipToParty,
                     plannedGoodsIssueDate: sPlannedGIDate,
-                    items: aItems
+                    items: aItems,
+                    idempotencyKey: oModel.getProperty("/idempotencyKey")
                 })
                     .then(function (oResult) {
                         var sDeliveryNo = (oResult && oResult.OutboundDelivery) || (typeof oResult === "string" ? oResult : "");

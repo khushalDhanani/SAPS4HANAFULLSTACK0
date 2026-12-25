@@ -22,6 +22,7 @@ function initController() {
     global.sap = {
         ui: {
             define: function (deps, factory) {
+                if (deps.length === 1 && /ODataText$/.test(deps[0])) return factory(require('../helpers/realBlockSubmit').realODataText());
                 function Base() {}
                 Base.extend = function (sName, oMembers) {
                     function Controller() {}

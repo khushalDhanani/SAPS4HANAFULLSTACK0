@@ -1,6 +1,7 @@
 'use strict';
 
 const { RfcClient } = require('../RfcClient');
+const { isWarehouseAllowed } = require('../../../auth/scope');
 const {
   FUNCTION_NAME,
   LIST_MAX_DAYS,
@@ -59,7 +60,7 @@ class MibLabelAdapter {
   async generateMibSticker(input, options = {}) {
     const { lgnum, tanum, bname, bname1 } = normalizeInput(input);
     const allowedWarehouses = options?.allowedWarehouses ?? input?.allowedWarehouses ?? null;
-    if (Array.isArray(allowedWarehouses) && !allowedWarehouses.includes(lgnum)) {
+    if (Array.isArray(allowedWarehouses) && !isWarehouseAllowed(lgnum, allowedWarehouses)) {
       throw httpError(403, `Warehouse ${lgnum} is outside your authorized warehouses.`);
     }
     await this.assertAvailable(FUNCTION_NAME);

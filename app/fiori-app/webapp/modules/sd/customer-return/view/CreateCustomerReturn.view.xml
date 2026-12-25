@@ -11,6 +11,9 @@
         backgroundDesign="Solid"
         class="sapUiSizeCompact"
         showFooter="true">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>createReturnPageTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <MessageStrip id="crCreateNoPermStrip" visible="{= ${auth>/perm/sdCreateCustomerReturn} !== true }" text="{i18n>noPerm_sdCreateCustomerReturn}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
@@ -143,7 +146,7 @@
                             <Label id="lblCustomerName" text="{i18n>lblCustomerName}" />
                             <Text id="txtCustomerName" text="{= ${createReturnModel>/SoldToPartyName} || '-' }" />
 
-                            <Label id="lblCustRef" text="{i18n>lblCustomerReference}" />
+                            <Label id="lblCustRef" text="{i18n>lblCustomerReference}" required="true" />
                             <Input
                                 id="inputCustRef"
                                 value="{createReturnModel>/PurchaseOrderByCustomer}"
@@ -256,7 +259,6 @@
                 <Button
                     id="btnFooterCreateInSAP"
                     text="{i18n>btnCreateInSAP}"
-                    type="Emphasized"
                     icon="sap-icon://save"
                     press=".onConfirmCreateReturn" tooltip="{= ${auth>/perm/sdCreateCustomerReturn} === true ? '' : ${i18n>noPerm_sdCreateCustomerReturn} }"
                     enabled="{= ${auth>/perm/sdCreateCustomerReturn} === true &amp;&amp; (!${createReturnModel>/submitBlocked}) }" />

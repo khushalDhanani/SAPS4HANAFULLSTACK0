@@ -110,9 +110,9 @@ describe('Frontend OutboundDeliveryService Unit Tests', () => {
 
   it('getPlantContext returns plants and unrestricted, defaulting safely', async () => {
     mockODataClient.get.mockResolvedValueOnce({ plants: ['1120'], unrestricted: false });
-    await expect(FrontendOutboundDeliveryService.getPlantContext()).resolves.toEqual({ plants: ['1120'], unrestricted: false });
+    await expect(FrontendOutboundDeliveryService.getPlantContext()).resolves.toEqual({ plants: ['1120'], unrestricted: false, patterns: false });
     mockODataClient.get.mockResolvedValueOnce({});
-    await expect(FrontendOutboundDeliveryService.getPlantContext()).resolves.toEqual({ plants: [], unrestricted: false });
+    await expect(FrontendOutboundDeliveryService.getPlantContext()).resolves.toEqual({ plants: [], unrestricted: false, patterns: false });
   });
 
   it('createBillingDocument passes If-Match header when mOptions.etag is supplied', async () => {

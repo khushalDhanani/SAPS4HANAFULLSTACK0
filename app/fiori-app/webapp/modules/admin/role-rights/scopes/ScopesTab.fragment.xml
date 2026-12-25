@@ -4,7 +4,7 @@
     <VBox class="sapUiSmallMarginTop">
         <Panel headerText="{i18n>roleRightsRoleScopePanel}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsColRole}" />
+                <Label text="{i18n>roleRightsColRole}" labelFor="selectRoleScopeRole" />
                 <Select
                     id="selectRoleScopeRole"
                     selectedKey="{roleRightsView>/roleScopeForm/roleCode}"
@@ -14,7 +14,7 @@
                         <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
                     </items>
                 </Select>
-                <Label text="{i18n>roleRightsColDimension}" />
+                <Label text="{i18n>roleRightsColDimension}" labelFor="selectRoleScopeDimension" />
                 <Select
                     id="selectRoleScopeDimension"
                     selectedKey="{roleRightsView>/roleScopeForm/dimension}"
@@ -34,7 +34,7 @@
                         <core:Item key="PM_NOTIF_TYPE" text="{i18n>roleRightsDimPmNotifType}" />
                     </items>
                 </Select>
-                <Label text="{i18n>roleRightsColScopeCode}" />
+                <Label text="{i18n>roleRightsColScopeCode}" labelFor="inputRoleScopeCode" />
                 <Input
                     id="inputRoleScopeCode"
                     value="{roleRightsView>/roleScopeForm/code}"
@@ -52,8 +52,10 @@
             </OverflowToolbar>
         </Panel>
 
+        <core:InvisibleText id="tblRoleScopesName" text="{i18n>roleRightsRoleScopePanel}" />
         <Table
             id="tblRoleScopes"
+            ariaLabelledBy="tblRoleScopesName"
             items="{roleRightsView>/roleScopes}"
             noDataText="{i18n>roleRightsRoleScopesEmpty}"
             class="sapUiSmallMarginBottom">
@@ -108,7 +110,7 @@
 
         <Panel headerText="{i18n>roleRightsUserScopePanel}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsLabelPrincipalId}" />
+                <Label text="{i18n>roleRightsLabelPrincipalId}" labelFor="inputUserScopePrincipal" />
                 <Input
                     id="inputUserScopePrincipal"
                     value="{roleRightsView>/userScopeForm/principalId}"
@@ -127,7 +129,7 @@
                             additionalText="{= ${roleRightsView>fullName} || ${roleRightsView>directoryStatus} || '' }" />
                     </suggestionItems>
                 </Input>
-                <Label text="{i18n>roleRightsColDimension}" />
+                <Label text="{i18n>roleRightsColDimension}" labelFor="selectUserScopeDimension" />
                 <Select
                     id="selectUserScopeDimension"
                     selectedKey="{roleRightsView>/userScopeForm/dimension}"
@@ -147,7 +149,7 @@
                         <core:Item key="PM_NOTIF_TYPE" text="{i18n>roleRightsDimPmNotifType}" />
                     </items>
                 </Select>
-                <Label text="{i18n>roleRightsColScopeCode}" />
+                <Label text="{i18n>roleRightsColScopeCode}" labelFor="inputUserScopeCode" />
                 <Input
                     id="inputUserScopeCode"
                     value="{roleRightsView>/userScopeForm/code}"
@@ -165,6 +167,7 @@
             </OverflowToolbar>
         </Panel>
 
+        <core:InvisibleText id="userScopeStatusName" text="{i18n>roleRightsColStatus}" />
         <Table
             id="tblUserScopes"
             items="{roleRightsView>/userScopes}"
@@ -183,6 +186,7 @@
                         width="16rem" />
                     <Select
                         id="selectUserScopeStatus"
+                        ariaLabelledBy="userScopeStatusName"
                         selectedKey="{roleRightsView>/scopeFilter/status}"
                         change=".onFilterUserScopes"
                         width="9rem">

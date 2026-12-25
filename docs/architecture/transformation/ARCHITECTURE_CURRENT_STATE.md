@@ -76,7 +76,7 @@ Line counts come from the exploration at `04e80a07`; the module set did not chan
 
 | Component | Role | Evidence |
 |---|---|---|
-| `SapRequestContext.js` | The single credential policy: `system` / `explicit` / `userJwt` / `session`. An HTTP request with no SAP session gets 401, with no technical fallback. | `SapRequestContext.js:57-118` |
+| `SapRequestContext.js` | The single credential policy: `system` / `explicit` / `userJwt` / `session`. An HTTP request with no SAP session gets 401, with no technical fallback. `userJwt` counts only on BTP; self-hosted production ignores a Bearer header. | `SapRequestContext.js:61-133` |
 | `S4HttpClient.js` | OData via the SAP Cloud SDK. Per-POST CSRF fetch, fail closed (503 `CSRF_TOKEN_UNAVAILABLE`). Timeout `S4_HTTP_TIMEOUT_MS` (default 30 s). No retry. Provides only `get` / `getText` / `post`. | `S4HttpClient.js:107,145,200`; `S4HttpUtils.js:94` |
 | `S4HttpErrors.js` | A write with no answer becomes 504 `SAP_WRITE_NOT_CONFIRMED`. | `S4HttpErrors.js:49-59` |
 | `RfcClient.js` | node-rfc. Per-user credential override; BTP RFC destination (technical user); 30 s timeout per call and per session; per-instance concurrency limit; optional pool. | `RfcClient.js:98-520` (methods `session` :414, `call` :471, `readTable` :481) |

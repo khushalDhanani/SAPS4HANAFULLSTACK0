@@ -29,7 +29,7 @@ const odataError = (status, code, message) => ({
 
 /** Create form driven through the page-object helpers of a roundTrip SPEC (action posted directly). */
 const specScreen = (label, SPEC, actionPath) => ({
-    label, route: SPEC.route, submit: `[id$="--${SPEC.submit}"]`, actionPath, via: 'direct',
+    label, route: SPEC.route, submit: `[id$="--${SPEC.submit}"]`, actionPath,
     actionRe: new RegExp(`${actionPath.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`),
     okBody: { '@odata.context': '$metadata#Edm.String', value: 'DRYRUN-NEG1' },
     deriveData: (baseUrl) => SPEC.deriveData(capReader(baseUrl, 'khushal')),
@@ -44,9 +44,8 @@ const SCREENS = [
     specScreen('Sales inquiry create', SI, '/odata/v4/sales-inquiry/createSalesInquiry'),
     specScreen('Sales order create', SO, '/odata/v4/sales-order/createSalesOrder'),
     {
-        // The V4 model sends this action as an OData $batch, so mocked answers are batch replies.
-        label: 'Customer return create', route: 'createCustomerReturn', submit: '[id$="--btnFooterCreateInSAP"]', via: 'batch',
-        actionRe: /\/odata\/v4\/customer-return\/(createCustomerReturn|\$batch)$/,
+        label: 'Customer return create', route: 'createCustomerReturn', submit: '[id$="--btnFooterCreateInSAP"]',
+        actionRe: /\/odata\/v4\/customer-return\/createCustomerReturn$/,
         okBody: { CustomerReturn: 'DRYRUN-NEG1', Success: true, Message: 'E2E stub' },
         deriveData: (baseUrl) => deriveReturn(rt.capGet(baseUrl)),
         async prepare(session, values) {
@@ -56,30 +55,11 @@ const SCREENS = [
     }
 ];
 
-/** Mocked answer for a screen: direct POST, or a one-request $batch reply (inner status for 4xx business errors). */
-function answer(screen, status, code, message) {
-    if (screen.via === 'direct' || status === 401 || status === 503) return odataError(status, code, message);
-    const b = 'batchresponse_neg';
-    const inner = status === 200 ? screen.okBody : { error: { code, message } };
-    return {
-        status: 200,
-        headers: { 'Content-Type': `multipart/mixed; boundary=${b}`, 'OData-Version': '4.0' },
-        body: `--${b}\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\n\r\n`
-            + `HTTP/1.1 ${status} X\r\nContent-Type: ${JSON_TYPE}\r\nOData-Version: 4.0\r\n\r\n${JSON.stringify(inner)}\r\n--${b}--\r\n`
-    };
-}
-const success = (screen) => (screen.via === 'direct'
-    ? { status: 200, contentType: JSON_TYPE, headers: { 'OData-Version': '4.0' }, body: JSON.stringify(screen.okBody) }
-    : answer(screen, 200));
+const success = (screen) => ({ status: 200, contentType: JSON_TYPE, headers: { 'OData-Version': '4.0' }, body: JSON.stringify(screen.okBody) });
 
-/** Routes only this screen's create call (for a $batch: only when it holds the action POST); everything else falls through. */
+/** Routes only this screen's create call; everything else falls through. */
 function routeAction(screen, page, handler) {
-    return page.route((url) => screen.actionRe.test(url.pathname), (route) => {
-        const req = route.request();
-        if (req.method() !== 'POST') return route.fallback();
-        if (screen.via === 'batch' && !rt.batchParts(req.postData()).some((p) => p.method === 'POST' && p.url.split('?')[0] === 'createCustomerReturn')) return route.fallback();
-        return handler(route);
-    });
+    return page.route((url) => screen.actionRe.test(url.pathname), (route) => (route.request().method() === 'POST' ? handler(route) : route.fallback()));
 }
 
 /** Polls until fn() is true or the timeout passes; the caller's own assertions report a miss. */
@@ -102,11 +82,11 @@ function uiState(page) {
 }
 
 const CASES = [
-    { name: 'SAP business error (400) is shown and the form stays editable', respond: (route, sc) => route.fulfill(answer(sc, 400, 'ME/045', SAP_MESSAGE)), expectText: /supplier is blocked/i },
-    { name: 'Stale data (409, changed by another user) is shown, nothing reported as created', respond: (route, sc) => route.fulfill(answer(sc, 409, '409', STALE_MESSAGE)), expectText: /changed by another user|stale data|modified by another user/i },
-    { name: 'Backend unavailable (503) is shown', respond: (route, sc) => route.fulfill(answer(sc, 503, '503', 'E2E simulated: S/4HANA is unavailable')), expectText: /unavailable|S\/4|503/i },
+    { name: 'SAP business error (400) is shown and the form stays editable', respond: (route) => route.fulfill(odataError(400, 'ME/045', SAP_MESSAGE)), expectText: /supplier is blocked/i },
+    { name: 'Stale data (409, changed by another user) is shown, nothing reported as created', respond: (route) => route.fulfill(odataError(409, '409', STALE_MESSAGE)), expectText: /changed by another user|stale data|modified by another user/i },
+    { name: 'Backend unavailable (503) is shown', respond: (route) => route.fulfill(odataError(503, '503', 'E2E simulated: S/4HANA is unavailable')), expectText: /unavailable|S\/4|503/i },
     { name: 'Network timeout is shown', respond: (route) => route.abort('timedout'), expectText: /./ },
-    { name: 'Expired session (401) is shown', respond: (route, sc) => route.fulfill(answer(sc, 401, '401', 'E2E simulated: session expired')), expectText: /session|sign|log ?in|authori|401/i }
+    { name: 'Expired session (401) is shown', respond: (route) => route.fulfill(odataError(401, '401', 'E2E simulated: session expired')), expectText: /session|sign|log ?in|authori|401/i }
 ];
 
 /** Uncaught page errors and guard blocks are failures in every case; the mocked action's own HTTP error is expected. */
@@ -120,7 +100,7 @@ async function failureCase(screen, baseUrl, values, c) {
     const session = await openSession({ baseUrl });
     let calls = 0;
     try {
-        await routeAction(screen, session.page, (route) => { calls++; return c.respond(route, screen); });
+        await routeAction(screen, session.page, (route) => { calls++; return c.respond(route); });
         await screen.prepare(session, values);
         await session.page.locator(screen.submit).first().click();
         await session.settle();
@@ -145,7 +125,7 @@ async function notConfirmedBlocksSubmit(screen, baseUrl, values) {
     const session = await openSession({ baseUrl });
     let calls = 0;
     try {
-        await routeAction(screen, session.page, (route) => { calls++; return route.fulfill(answer(screen, 504, 'SAP_WRITE_NOT_CONFIRMED', NOT_CONFIRMED_TEXT)); });
+        await routeAction(screen, session.page, (route) => { calls++; return route.fulfill(odataError(504, 'SAP_WRITE_NOT_CONFIRMED', NOT_CONFIRMED_TEXT)); });
         await screen.prepare(session, values);
         const submit = session.page.locator(screen.submit).first();
         await submit.click();

@@ -40,8 +40,7 @@ describe('SapLogsLogic Unit Tests', () => {
                             curr[parts[parts.length - 1]] = val;
                         };
                     };
-                    const mockMessageToast = { show: jest.fn() };
-                    SapLogsLogic = factory(mockJSONModel, mockODataClient, mockMessageToast);
+                    SapLogsLogic = factory(mockJSONModel, mockODataClient, require('../helpers/realBlockSubmit').realODataText());
                 }
             }
         };

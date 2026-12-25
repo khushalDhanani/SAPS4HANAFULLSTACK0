@@ -71,7 +71,7 @@
                     state="{adminView>/bulk/notifyState}"
                     visible="{= !!${adminView>/bulk/notifyText} }"
                     class="sapUiTinyMarginBottom" />
-                <Table id="userBulkResults" items="{adminView>/bulk/results}" noDataText="{i18n>adminBulkNoResults}" contextualWidth="Auto">
+                <Table id="userBulkResults" ariaLabelledBy="userBulkSummary" items="{adminView>/bulk/results}" noDataText="{i18n>adminBulkNoResults}" contextualWidth="Auto">
                     <columns>
                         <Column width="8rem"><Text text="{i18n>adminBulkColStatus}" /></Column>
                         <Column width="10rem"><Text text="{i18n>adminColUsername}" /></Column>

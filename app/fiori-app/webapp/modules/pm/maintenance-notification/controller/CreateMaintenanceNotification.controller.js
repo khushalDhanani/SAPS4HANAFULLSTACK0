@@ -11,8 +11,9 @@ sap.ui.define([
     "sap/ui/core/Fragment",
     "sap/base/util/uid",
     "saps4hana/fiori/service/ODataClient",
-    "saps4hana/fiori/service/AuthService"
-], function (BaseController, JSONModel, MessageBox, MessageToast, TableSelectDialog, Column, ColumnListItem, ObjectIdentifier, Text, Fragment, uid, ODataClient, AuthService) {
+    "saps4hana/fiori/service/AuthService",
+    "saps4hana/fiori/modules/pm/PmListState"
+], function (BaseController, JSONModel, MessageBox, MessageToast, TableSelectDialog, Column, ColumnListItem, ObjectIdentifier, Text, Fragment, uid, ODataClient, AuthService, PmListState) {
     "use strict";
 
     function _pad2(n) {
@@ -173,7 +174,7 @@ sap.ui.define([
                         if (oPrefill.plant) {
                             oModel.setProperty("/form/plant", oPrefill.plant);
                             this._lastPlant = String(oPrefill.plant).trim().toUpperCase();
-                            ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(oPrefill.plant) + "')")
+                            ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(oPrefill.plant) + ")")
                                 .then(function (res) {
                                     var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
                                     var oP = aRows.find(function (r) { return String(r.code || "").toUpperCase() === String(oPrefill.plant).trim().toUpperCase(); });
@@ -186,7 +187,7 @@ sap.ui.define([
                         if (oPrefill.functionalLocationName) {
                             oModel.setProperty("/equipmentFlInfo", oPrefill.functionalLocation + " — " + oPrefill.functionalLocationName);
                         } else if (oPrefill.functionalLocation) {
-                            oModel.setProperty("/equipmentFlInfo", "Installed at Functional Location: " + oPrefill.functionalLocation);
+                            oModel.setProperty("/equipmentFlInfo", this.getText("maintNotifUiInstalledAtFunctionalLocation", [oPrefill.functionalLocation], "Installed at Functional Location: {0}"));
                         }
                     }
                 }
@@ -235,7 +236,7 @@ sap.ui.define([
                     that._applyNotificationTypeChange(sCurrentType);
                 })
                 .catch(function (err) {
-                    var sMsg = (err && err.message) || "Failed to load PM Notification Types and Priorities from SAP.";
+                    var sMsg = (err && err.message) || that.getText("maintNotifUiFailedToLoadPMNotificationTypesAndPriorities", null, "Failed to load PM Notification Types and Priorities from SAP.");
                     oModel.setProperty("/errorText", sMsg);
                 })
                 .finally(function () {
@@ -252,14 +253,14 @@ sap.ui.define([
             var oType = aTypes.find(function (t) { return String(t.code || "").toUpperCase() === sCode; });
 
             if (!oType) {
-                oModel.setProperty("/selectedTypeInfo", { summaryText: sCode ? ("Type " + sCode) : "" });
+                oModel.setProperty("/selectedTypeInfo", { summaryText: sCode ? this.getText("maintNotifUiTypeCode", [sCode], "Type {0}") : "" });
                 oModel.setProperty("/priorities", oModel.getProperty("/allPriorities") || []);
                 this._applyPriorityChange(oModel.getProperty("/form/priority"));
                 return;
             }
 
             var aInfoParts = [oType.name || oType.code];
-            if (oType.orderType) { aInfoParts.push("Order Type: " + oType.orderType); }
+            if (oType.orderType) { aInfoParts.push(this.getText("maintNotifUiOrderType", [oType.orderType], "Order Type: {0}")); }
             oModel.setProperty("/selectedTypeInfo", Object.assign({}, oType, { summaryText: aInfoParts.join(" · ") }));
 
             var aAllPrios = oModel.getProperty("/allPriorities") || [];
@@ -291,7 +292,7 @@ sap.ui.define([
             var aPrios = oModel.getProperty("/priorities") || [];
             var oPrio = aPrios.find(function (p) { return String(p.code || "").toUpperCase() === sCode; });
             if (!oPrio) {
-                oModel.setProperty("/selectedPriorityInfo", { summaryText: "Priority " + sCode });
+                oModel.setProperty("/selectedPriorityInfo", { summaryText: this.getText("maintNotifUiPriorityCode", [sCode], "Priority {0}") });
                 return;
             }
 
@@ -300,7 +301,7 @@ sap.ui.define([
             if (oPrio.endUnit === "D" && typeof oPrio.endOffset === "number") {
                 var sReqStart = _formatShortLocalDate(oPrio.startUnit === "D" ? (oPrio.startOffset || 0) : 0);
                 var sReqEnd = _formatShortLocalDate(oPrio.endOffset);
-                aParts.push("Required: " + sReqStart + " – " + sReqEnd);
+                aParts.push(this.getText("maintNotifUiRequiredFromTo", [sReqStart, sReqEnd], "Required: {0} – {1}"));
             } else if (oPrio.responseSummary) {
                 aParts.push(oPrio.responseSummary);
             }
@@ -343,9 +344,9 @@ sap.ui.define([
             if (!sCode) {
                 oModel.setProperty("/equipmentFlInfo", "");
             } else if (sFl) {
-                oModel.setProperty("/equipmentFlInfo", sFlName ? (sFl + " — " + sFlName) : ("Auto-filled from Equipment " + sCode));
+                oModel.setProperty("/equipmentFlInfo", sFlName ? (sFl + " — " + sFlName) : this.getText("maintNotifUiAutoFilledFromEquipment", [sCode], "Auto-filled from Equipment {0}"));
             } else {
-                oModel.setProperty("/equipmentFlInfo", "No Functional Location installed on this equipment. You can select one manually.");
+                oModel.setProperty("/equipmentFlInfo", this.getText("maintNotifUiNoFunctionalLocationInstalledOnThisEquipmentYou", null, "No Functional Location installed on this equipment. You can select one manually."));
             }
             oModel.setProperty("/validation/techObjState", "None");
             oModel.setProperty("/validation/techObjText", "");
@@ -362,9 +363,9 @@ sap.ui.define([
             var sPlantSnapshot = sPlant !== undefined ? String(sPlant || "").trim().toUpperCase() : undefined;
 
             this._suggestTimers[sKey] = setTimeout(function () {
-                var aArgs = ["query='" + encodeURIComponent(String(sQuery || "").trim()) + "'"];
+                var aArgs = ["query=" + PmListState.encodeODataString(String(sQuery || "").trim())];
                 if (sPlantSnapshot !== undefined) {
-                    aArgs.push("plant='" + encodeURIComponent(sPlantSnapshot) + "'");
+                    aArgs.push("plant=" + PmListState.encodeODataString(sPlantSnapshot));
                 }
                 var sUrl = fnPath + "(" + aArgs.join(",") + ")";
                 ODataClient.get(sUrl)
@@ -402,7 +403,7 @@ sap.ui.define([
             var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
             this._applyPlantChange(sVal, oMatch ? oMatch.name : undefined);
             if (sVal && !oMatch) {
-                ODataClient.get("/odata/v4/notification/searchPlants(query='" + encodeURIComponent(sVal) + "')")
+                ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(sVal) + ")")
                     .then(function (res) {
                         var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
                         var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
@@ -447,7 +448,7 @@ sap.ui.define([
                 return;
             }
             var sPlantSnapshot = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
-            var sUrl = "/odata/v4/notification/searchEquipment(query='" + encodeURIComponent(sVal) + "',plant='" + encodeURIComponent(sPlantSnapshot) + "')";
+            var sUrl = "/odata/v4/notification/searchEquipment(query=" + PmListState.encodeODataString(sVal) + ",plant=" + PmListState.encodeODataString(sPlantSnapshot) + ")";
             ODataClient.get(sUrl)
                 .then(function (res) {
                     if (iSeq !== that._equipLookupSeq) { return; }
@@ -458,7 +459,7 @@ sap.ui.define([
                     if (oFound) {
                         that._applyEquipmentSelection(oFound);
                     } else {
-                        oModel.setProperty("/equipmentFlInfo", "No Functional Location installed on this equipment. You can select one manually.");
+                        oModel.setProperty("/equipmentFlInfo", that.getText("maintNotifUiNoFunctionalLocationInstalledOnThisEquipmentYou", null, "No Functional Location installed on this equipment. You can select one manually."));
                     }
                 })
                 .catch(function () {
@@ -531,9 +532,9 @@ sap.ui.define([
                     return;
                 }
                 var sPlantSnapshot = mCfg.plantParam ? String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() : undefined;
-                var aArgs = ["query='" + encodeURIComponent(String(sQuery || "").trim()) + "'"];
+                var aArgs = ["query=" + PmListState.encodeODataString(String(sQuery || "").trim())];
                 if (mCfg.plantParam) {
-                    aArgs.push("plant='" + encodeURIComponent(sPlantSnapshot) + "'");
+                    aArgs.push("plant=" + PmListState.encodeODataString(sPlantSnapshot));
                 }
                 var sUrl = mCfg.path + "(" + aArgs.join(",") + ")";
                 if (oDialog) { oDialog.setBusy(true); }
@@ -548,7 +549,7 @@ sap.ui.define([
                     .catch(function (err) {
                         if (iSeq !== that._vhSeq) { return; }
                         oModel.setProperty("/vhItems", []);
-                        var sErr = (err && err.message) || "Failed to load data from SAP.";
+                        var sErr = (err && err.message) || that.getText("maintNotifUiFailedToLoadDataFromSAP", null, "Failed to load data from SAP.");
                         oModel.setProperty("/errorText", sErr);
                         MessageToast.show(sErr);
                     })
@@ -562,8 +563,8 @@ sap.ui.define([
                     contentWidth: "44rem",
                     busyIndicatorDelay: 0,
                     columns: [
-                        new Column({ width: "13rem", header: new Text({ text: "Code / ID" }) }),
-                        new Column({ header: new Text({ text: "Description" }) })
+                        new Column({ width: "13rem", header: new Text({ text: "{i18n>pmColCode}" }) }),
+                        new Column({ header: new Text({ text: "{i18n>pmColDescription}" }) })
                     ],
                     items: {
                         path: "pmCreateNotifView>/vhItems",
@@ -581,7 +582,7 @@ sap.ui.define([
 
             var oDialog = this._oVhDialog;
             oDialog.setTitle(mCfg.title);
-            oDialog.setNoDataText(mCfg.noDataText || "No data found.");
+            oDialog.setNoDataText(mCfg.noDataText || this.getText("maintNotifUiNoDataFound", null, "No data found."));
             oDialog.detachSearch(this._fnVhSearch);
             oDialog.detachConfirm(this._fnVhConfirm);
 
@@ -617,8 +618,8 @@ sap.ui.define([
         onValueHelpPlant: function () {
             var that = this;
             this._openValueHelp({
-                title: "Select Plant",
-                noDataText: "No plants found.",
+                title: this.getText("maintNotifUiSelectPlant", null, "Select Plant"),
+                noDataText: this.getText("maintNotifUiNoPlantsFound", null, "No plants found."),
                 path: "/odata/v4/notification/searchPlants",
                 clearStateProp: "/validation/plantState",
                 pickValue: function (r) { return r.code || ""; },
@@ -629,7 +630,7 @@ sap.ui.define([
         _loadEquipmentVh: function (sQuery, oDialog) {
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sPlant = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
-            var sUrl = "/odata/v4/notification/searchEquipment(query='" + encodeURIComponent(String(sQuery || "").trim()) + "',plant='" + encodeURIComponent(sPlant) + "')";
+            var sUrl = "/odata/v4/notification/searchEquipment(query=" + PmListState.encodeODataString(String(sQuery || "").trim()) + ",plant=" + PmListState.encodeODataString(sPlant) + ")";
             if (oDialog) { oDialog.setBusy(true); }
             ODataClient.get(sUrl)
                 .then(function (res) {
@@ -638,8 +639,8 @@ sap.ui.define([
                 })
                 .catch(function (err) {
                     oModel.setProperty("/vhItems", []);
-                    MessageToast.show((err && err.message) || "Failed to load equipment from SAP.");
-                })
+                    MessageToast.show((err && err.message) || this.getText("maintNotifUiFailedToLoadEquipmentFromSAP", null, "Failed to load equipment from SAP."));
+                }.bind(this))
                 .finally(function () {
                     if (oDialog) { oDialog.setBusy(false); }
                 });
@@ -682,8 +683,12 @@ sap.ui.define([
         onValueHelpFuncLoc: function () {
             var sPlant = this.getView().getModel("pmCreateNotifView").getProperty("/form/plant");
             this._openValueHelp({
-                title: sPlant ? ("Select Functional Location (Plant " + sPlant + ")") : "Select Functional Location",
-                noDataText: sPlant ? ("No functional locations found for Plant " + sPlant + ".") : "No functional locations found.",
+                title: sPlant
+                    ? this.getText("maintNotifUiSelectFunctionalLocationPlant", [sPlant], "Select Functional Location (Plant {0})")
+                    : this.getText("maintNotifUiSelectFunctionalLocation", null, "Select Functional Location"),
+                noDataText: sPlant
+                    ? this.getText("maintNotifUiNoFunctionalLocationsFoundForPlant", [sPlant], "No functional locations found for Plant {0}.")
+                    : this.getText("maintNotifUiNoFunctionalLocationsFound", null, "No functional locations found."),
                 path: "/odata/v4/notification/searchFunctionalLocations",
                 plantParam: true,
                 targetProp: "/form/functionalLocation",
@@ -694,8 +699,8 @@ sap.ui.define([
 
         onValueHelpReportedBy: function () {
             this._openValueHelp({
-                title: "Select Reported By (SAP User)",
-                noDataText: "No SAP users found.",
+                title: this.getText("maintNotifUiSelectReportedBySAPUser", null, "Select Reported By (SAP User)"),
+                noDataText: this.getText("maintNotifUiNoSAPUsersFound", null, "No SAP users found."),
                 path: "/odata/v4/notification/searchUsers",
                 targetProp: "/form/reportedBy",
                 clearStateProp: "/validation/reportedByState",
@@ -706,13 +711,13 @@ sap.ui.define([
         onValueHelpNotifType: function () {
             var that = this;
             this._openValueHelp({
-                title: "Select Notification Type",
-                noDataText: "No PM notification types found.",
+                title: this.getText("maintNotifUiSelectNotificationType", null, "Select Notification Type"),
+                noDataText: this.getText("maintNotifUiNoPMNotificationTypesFound", null, "No PM notification types found."),
                 localProp: "/notificationTypes",
                 clearStateProp: "/validation/notifTypeState",
                 pickValue: function (r) { return r.code || ""; },
                 formatDesc: function (r) {
-                    return r.orderType ? (r.name + " (Order: " + r.orderType + ")") : (r.name || "");
+                    return r.orderType ? that.getText("maintNotifUiTypeWithOrder", [r.name, r.orderType], "{0} (Order: {1})") : (r.name || "");
                 },
                 onConfirmRow: function (r) { that._applyNotificationTypeChange(r.code || ""); }
             });
@@ -721,8 +726,8 @@ sap.ui.define([
         onValueHelpPriority: function () {
             var that = this;
             this._openValueHelp({
-                title: "Select Priority",
-                noDataText: "No priorities configured for this notification type.",
+                title: this.getText("maintNotifUiSelectPriority", null, "Select Priority"),
+                noDataText: this.getText("maintNotifUiNoPrioritiesConfiguredForThisNotificationType", null, "No priorities configured for this notification type."),
                 localProp: "/priorities",
                 pickValue: function (r) { return r.code || ""; },
                 formatDesc: function (r) {
@@ -765,41 +770,41 @@ sap.ui.define([
             var sType = String(oForm.notificationType || "").trim().toUpperCase();
             if (!sType) {
                 oVal.notifTypeState = "Error";
-                oVal.notifTypeText = "Notification Type is required.";
-                aErrors.push("Notification Type is required.");
+                oVal.notifTypeText = this.getText("maintNotifUiNotificationTypeIsRequired", null, "Notification Type is required.");
+                aErrors.push(this.getText("maintNotifUiNotificationTypeIsRequired", null, "Notification Type is required."));
             }
 
             var sDesc = String(oForm.description || "").trim();
             if (!sDesc) {
                 oVal.descriptionState = "Error";
-                oVal.descriptionText = "Description is required.";
-                aErrors.push("Description is required.");
+                oVal.descriptionText = this.getText("maintNotifUiDescriptionIsRequired", null, "Description is required.");
+                aErrors.push(this.getText("maintNotifUiDescriptionIsRequired", null, "Description is required."));
             }
 
             var sPlant = String(oForm.plant || "").trim().toUpperCase();
             if (!sPlant) {
                 oVal.plantState = "Error";
-                oVal.plantText = "Plant is required.";
-                aErrors.push("Plant is required.");
+                oVal.plantText = this.getText("maintNotifUiPlantIsRequired", null, "Plant is required.");
+                aErrors.push(this.getText("maintNotifUiPlantIsRequired", null, "Plant is required."));
             }
 
             var sEquip = String(oForm.equipment || "").trim().toUpperCase();
             var sFuncLoc = String(oForm.functionalLocation || "").trim().toUpperCase();
             if (!sEquip && !sFuncLoc) {
                 oVal.techObjState = "Error";
-                oVal.techObjText = "Equipment or Functional Location is required.";
-                aErrors.push("Either Equipment or Functional Location is required.");
+                oVal.techObjText = this.getText("maintNotifUiEquipmentOrFunctionalLocationIsRequired", null, "Equipment or Functional Location is required.");
+                aErrors.push(this.getText("maintNotifUiEitherEquipmentOrFunctionalLocationIsRequired", null, "Either Equipment or Functional Location is required."));
             }
 
             var sReportedBy = String(oForm.reportedBy || "").trim().toUpperCase();
             if (!sReportedBy) {
                 oVal.reportedByState = "Error";
-                oVal.reportedByText = "Reported By is required.";
-                aErrors.push("Reported By is required.");
+                oVal.reportedByText = this.getText("maintNotifUiReportedByIsRequired", null, "Reported By is required.");
+                aErrors.push(this.getText("maintNotifUiReportedByIsRequired", null, "Reported By is required."));
             } else if (sReportedBy.length > 12) {
                 oVal.reportedByState = "Error";
-                oVal.reportedByText = "Reported By must not exceed 12 characters.";
-                aErrors.push("Reported By must not exceed 12 characters.");
+                oVal.reportedByText = this.getText("maintNotifUiReportedByMustNotExceed12Characters", null, "Reported By must not exceed 12 characters.");
+                aErrors.push(this.getText("maintNotifUiReportedByMustNotExceed12Characters", null, "Reported By must not exceed 12 characters."));
             }
 
             this.getView().getModel("pmCreateNotifView").setProperty("/validation", oVal);
@@ -854,7 +859,7 @@ sap.ui.define([
                 .then(function (res) {
                     var oResult = res && res.value ? res.value : res;
                     var sNum = oResult && oResult.notificationNumber ? String(oResult.notificationNumber) : "";
-                    var sMsg = (oResult && oResult.message) || ("Notification " + sNum + " created in SAP S/4HANA.");
+                    var sMsg = (oResult && oResult.message) || that.getText("maintNotifUiNotificationCreatedInSAPS4HANA", [sNum], "Notification {0} created in SAP S/4HANA.");
                     oModel.setProperty("/createdNumber", sNum);
                     oModel.setProperty("/successText", sMsg);
                     oModel.setProperty("/form/requestKey", "pm-notif-" + uid());
@@ -865,7 +870,7 @@ sap.ui.define([
                     var bSapForbidden = Boolean(err && err.code === "SAP_FORBIDDEN");
                     var sErr = (err && err.status === 403 && !bSapForbidden)
                         ? that._noPermissionMessage()
-                        : ((err && err.message) || "Failed to create maintenance notification in SAP S/4HANA.");
+                        : ((err && err.message) || that.getText("maintNotifUiFailedToCreateMaintenanceNotificationInSAPS", null, "Failed to create maintenance notification in SAP S/4HANA."));
                     oModel.setProperty("/errorText", sErr);
                     MessageBox.error(sErr);
                 })

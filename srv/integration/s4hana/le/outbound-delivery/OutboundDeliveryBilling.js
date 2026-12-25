@@ -69,7 +69,8 @@ class OutboundDeliveryBilling {
     try {
       res = await this.client.post(url, { data: {}, ...options });
     } catch (err) {
-      throw mapS4Error(err, 'getBillingDocumentTypes');
+      // SAP offers this read only as POST, so the client reports a lost answer like a lost write. Nothing can have been saved.
+      throw mapS4Error(err.code === 'SAP_WRITE_NOT_CONFIRMED' ? err.cause : err, 'getBillingDocumentTypes');
     }
     const rows = res.data?.d?.results || res.data?.d || res.data?.value || [];
     return (Array.isArray(rows) ? rows : []).map(r => ({
@@ -128,8 +129,11 @@ class OutboundDeliveryBilling {
       .map(r => ({ MessageType: r.MessageType || '', MessageId: r.MessageId || '', Message: r.Message || '' }));
     const created = results.find(r => r && r.BillingDocument && String(r.BillingDocument).trim() !== '');
     if (!created) {
-      const err = new Error(`S/4HANA returned no billing document for delivery ${dlv}: ${messages.map(m => m.Message).filter(Boolean).join(' | ') || 'no message'}`);
+      // Without an error message from SAP nothing says it refused, so a document may exist.
+      const refused = messages.some(m => ['E', 'A'].includes(m.MessageType));
+      const err = new Error(`S/4HANA returned no billing document for delivery ${dlv}: ${messages.map(m => m.Message).filter(Boolean).join(' | ') || 'no message'}${refused ? '' : '. It is NOT confirmed. Check it in SAP before trying again.'}`);
       err.status = 422;
+      if (!refused) err.code = 'NO_DOCUMENT_NUMBER';
       err.details = messages;
       throw err;
     }

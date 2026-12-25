@@ -1,6 +1,7 @@
 'use strict';
 
 const { isSapOrigin, sapAuthFailureStatus } = require('../integration/s4hana/S4HttpErrors');
+const { AttemptConflict } = require('./transactionAttempt');
 
 /**
  * Error codes that tell the UI an S/4HANA call was refused or failed in SAP. The application's own refusals
@@ -26,7 +27,7 @@ function sapErrorCode(err, status) {
 
 /**
  * Answers a failed request with the error's status and text, like req.error(err.status || fallback, err.message),
- * and adds an SAP_* code when the failure came from S/4HANA.
+ * and adds an SAP_* code when the failure came from S/4HANA, or the code of a refused request key.
  *
  * @param {object} req CAP request
  * @param {Error|object} err the caught error (or a mapS4Error result)
@@ -42,7 +43,7 @@ function rejectWithSapError(req, err, options = {}) {
   const status = statusOverride || (authStatus && (!numericStatus || numericStatus >= 500) ? authStatus : numericStatus) || fallbackStatus;
   const text = err?.message || fallbackMessage;
   const message = prefix ? `${prefix}${text}` : text;
-  const code = sapErrorCode(err, status);
+  const code = err instanceof AttemptConflict ? err.code : sapErrorCode(err, status);
   const reply = typeof req.error === 'function' ? req.error.bind(req) : req.reject.bind(req);
   if (!code) return reply(status, message);
   return reply({ status, code, message });

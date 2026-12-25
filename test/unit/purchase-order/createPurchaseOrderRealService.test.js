@@ -43,7 +43,7 @@ beforeAll(() => {
                 if (deps.includes('sap/ui/model/json/JSONModel')) {
                     PurchaseOrderModel = factory(PlainJSONModel);
                 } else if (deps.includes('saps4hana/fiori/service/ODataClient')) {
-                    PurchaseOrderService = factory(httpClient, PlainFilter, { EQ: 'EQ' });
+                    PurchaseOrderService = factory(httpClient, PlainFilter, { EQ: 'EQ' }, require('../helpers/realBlockSubmit').realODataText());
                 } else {
                     Controller = factory({ extend: (_sName, oMembers) => oMembers }, messageBox, toast, function () {}, function () {}, busy, PlainFilter,
                         { EQ: 'EQ', StartsWith: 'StartsWith' }, PurchaseOrderModel, {}, PurchaseOrderService);

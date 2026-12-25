@@ -72,6 +72,15 @@ describe('WM CAP services (QuarantineLabelService, HandlingUnitService, PackingI
         mockHu.list.mockRejectedValueOnce(Object.assign(new Error('HU fail'), { status: 502 }));
         await expect(tx.send('list', {})).rejects.toMatchObject({ code: 502 });
 
+        // A limit such as '11*' becomes the plants SAP lists under it, where SAP is filtered by plant code (S4, 2026-12-25)
+        mockHu.valueHelp.mockResolvedValue({ Items: [{ key: '1110' }, { key: '1120' }] });
+        const patternTx = svc.tx({ user: new cds.User({ id: 'wm-range', roles: ['WarehouseClerk'], attr: { Plant: ['11*'] } }) });
+        for (const action of ['list', 'statusKpis']) {
+            await expect(patternTx.send(action, {})).resolves.toMatchObject({ op: action, allowedPlants: ['1110', '1120'] });
+        }
+        expect(mockHu.valueHelp).toHaveBeenLastCalledWith({ kind: 'plant', allowedPlants: ['11*'] });
+        await expect(patternTx.send('detail', {})).resolves.toMatchObject({ allowedPlants: ['11*'] });
+
         jest.dontMock('../../../srv/integration/s4hana/wm/HandlingUnitAdapter');
     });
 

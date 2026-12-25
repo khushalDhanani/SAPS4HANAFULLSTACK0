@@ -5,7 +5,8 @@ sap.ui.define([
     "sap/ui/model/FilterOperator",
     "sap/m/MessageBox",
     "sap/m/MessageToast",
-    "saps4hana/fiori/service/ODataClient"
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/ODataText"
 ], function (
     BaseController,
     JSONModel,
@@ -13,7 +14,8 @@ sap.ui.define([
     FilterOperator,
     MessageBox,
     MessageToast,
-    ODataClient
+    ODataClient,
+    ODataText
 ) {
     "use strict";
 
@@ -68,7 +70,7 @@ sap.ui.define([
                 }
             }
 
-            var sPath = "/PurchaseOrders('" + encodeURIComponent(sPoId) + "')";
+            var sPath = "/PurchaseOrders(" + ODataText(sPoId) + ")";
             var that = this;
 
             this.getView().bindElement({

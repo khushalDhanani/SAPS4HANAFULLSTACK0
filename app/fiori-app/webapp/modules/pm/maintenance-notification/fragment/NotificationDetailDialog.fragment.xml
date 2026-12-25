@@ -4,6 +4,7 @@
     xmlns:f="sap.ui.layout.form">
     <Dialog
         id="pmMaintNotifDetailDialog"
+        initialFocus="pmNotifDetailCloseBtn"
         title="{= ${i18n>maintNotifDetailTitle} + ' ' + (${pmMaintNotifsView>/selectedNotification/notificationNumber} || '') }"
         contentWidth="36rem"
         class="pmTouchDialog">

@@ -101,6 +101,7 @@ Every document under `docs/`, its status, and when to read it. Add, move or remo
 
 | Document | Status | Read when |
 | --- | --- | --- |
+| [audits/full-skill-scan-2026-12-25.md](audits/full-skill-scan-2026-12-25.md) | Open | You plan fixes from the full project scan |
 | [audits/f24-connection-user-minimum-role-2026-12-08.md](audits/f24-connection-user-minimum-role-2026-12-08.md) | Open (SAP Basis) | `SAP_ALL` is removed from the connection user |
 | [audits/development-readiness-2026-12-18.md](audits/development-readiness-2026-12-18.md) | Reference (2026-12-18) | You assess production readiness |
 | [audits/rbac-security-audit-2026-12-08.md](audits/rbac-security-audit-2026-12-08.md) | Reference (2026-12-08) | You look up finding F1 to F24 |

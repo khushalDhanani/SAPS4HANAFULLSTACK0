@@ -1,5 +1,7 @@
 'use strict';
 
+const { isPlantAllowed } = require('../../../auth/scope');
+
 const RE = {
   plant: /^[A-Z0-9]{1,4}$/,
   warehouse: /^[A-Z0-9]{1,4}$/,
@@ -24,9 +26,9 @@ const httpError = (status, message) => Object.assign(new Error(message), { statu
  * Plant authorization (server-side; never trust a plant from the browser).
  * allowed === null  -> Admin / unrestricted (all plants)
  * allowed === []    -> no plants (sees nothing)
- * allowed === [..]  -> only those plant codes (upper-cased).
+ * allowed === [..]  -> only those plant codes (upper-cased), patterns and ranges included.
  */
-const inPlantScope = (allowed, plant) => !Array.isArray(allowed) || allowed.includes(String(plant ?? '').trim().toUpperCase());
+const inPlantScope = (allowed, plant) => !Array.isArray(allowed) || isPlantAllowed(plant, allowed);
 
 /** OData $filter sub-clause for a plant list, or '' when unrestricted. An empty list yields a never-match clause. */
 const plantClause = (allowed, field = 'Plant') => {

@@ -180,7 +180,8 @@ class PackingInstructionAdapter {
     // SAP accepted the POST, so it may hold the document: a failure from here on must not read as "nothing happened".
     const notConfirmed = (found) => Object.assign(
       httpError(502, `SAP accepted packing instruction '${externalName}'${found}, but it could not be read back, so it is NOT confirmed. Check it in SAP before creating it again.`),
-      { $sanitize: false } // see srv/common/visibleError.js
+      // $sanitize: see srv/common/visibleError.js
+      { code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: strip(created.PackingInstructionNumber) }
     );
     if (!uuid) throw notConfirmed('');
     // Read the persisted document back so the caller shows SAP's result, not the POST echo.

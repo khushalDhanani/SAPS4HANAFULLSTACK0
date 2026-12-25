@@ -1,8 +1,9 @@
 sap.ui.define([
     "saps4hana/fiori/service/ODataClient",
     "sap/ui/model/Filter",
-    "sap/ui/model/FilterOperator"
-], function (ODataClient, Filter, FilterOperator) {
+    "sap/ui/model/FilterOperator",
+    "saps4hana/fiori/service/ODataText"
+], function (ODataClient, Filter, FilterOperator, ODataText) {
     "use strict";
 
     var SERVICE_BASE = "/odata/v4/purchase-order";
@@ -253,9 +254,9 @@ sap.ui.define([
             var sCleanCoCode = sCompanyCode ? String(sCompanyCode).trim() : "";
             var sCleanPurchOrg = sPurchasingOrg ? String(sPurchasingOrg).trim() : "";
 
-            var sFunctionUrl = SERVICE_BASE + "/getSupplierDefaults(Supplier='" + encodeURIComponent(sCleanSupplier) +
-                "',CompanyCode='" + encodeURIComponent(sCleanCoCode) +
-                "',PurchasingOrganization='" + encodeURIComponent(sCleanPurchOrg) + "')";
+            var sFunctionUrl = SERVICE_BASE + "/getSupplierDefaults(Supplier=" + ODataText(sCleanSupplier) +
+                ",CompanyCode=" + ODataText(sCleanCoCode) +
+                ",PurchasingOrganization=" + ODataText(sCleanPurchOrg) + ")";
 
             return ODataClient.get(sFunctionUrl).then(function (res) {
                 var result = (res && res.value !== undefined) ? res.value : res;
@@ -280,9 +281,9 @@ sap.ui.define([
                 if (oResult) return oResult;
 
                 // Resilient Fallback: Query historical PurchaseOrders for this supplier (sorted by most recent PO)
-                var sFilter = "Supplier eq '" + encodeURIComponent(sCleanSupplier) + "'";
+                var sFilter = "Supplier eq " + ODataText(sCleanSupplier);
                 if (sCleanPurchOrg) {
-                    sFilter += " and PurchasingOrganization eq '" + encodeURIComponent(sCleanPurchOrg) + "'";
+                    sFilter += " and PurchasingOrganization eq " + ODataText(sCleanPurchOrg);
                 }
                 var sPoUrl = SERVICE_BASE + "/PurchaseOrders?$filter=" + sFilter + "&$top=1&$orderby=PurchaseOrder desc&$select=PurchaseOrder,DocumentCurrency,PaymentTerms,IncotermsClassification,IncotermsTransferLocation";
 
@@ -368,9 +369,9 @@ sap.ui.define([
                 });
             }
 
-            var sFilter = "?$filter=Material eq '" + encodeURIComponent(sMatClean) + "'";
+            var sFilter = "?$filter=Material eq " + ODataText(sMatClean);
             if (sPlantVal && String(sPlantVal).trim() !== "") {
-                var sPlantFilter = sFilter + " and Plant eq '" + encodeURIComponent(String(sPlantVal).trim()) + "'&$top=1";
+                var sPlantFilter = sFilter + " and Plant eq " + ODataText(String(sPlantVal).trim()) + "&$top=1";
                 return ODataClient.get(SERVICE_BASE + "/MaterialVH" + sPlantFilter).then(function (res) {
                     var aItems = (res && (res.value || (res.d && res.d.results))) || [];
                     if (aItems.length > 0) {

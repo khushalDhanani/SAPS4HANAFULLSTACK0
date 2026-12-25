@@ -252,6 +252,7 @@ describe('onSubmitCreate after a not-confirmed answer', () => {
     it('shows the warning, turns submit off, and a second press sends nothing', async () => {
         const c = subject({ blockSubmitIfNotConfirmed: require('../helpers/realBlockSubmit').realBlockSubmit(), getText: (_k, _a, fallback) => fallback || _k });
         c._model.getData = () => c._model._d;
+        c._model._d.idempotencyKey = 'wm-hu-test1';
         ODataClient.post.mockReset();
         ODataClient.post.mockRejectedValueOnce(new Error(notConfirmed));
 
@@ -265,5 +266,6 @@ describe('onSubmitCreate after a not-confirmed answer', () => {
         c.onSubmitCreate();
 
         expect(ODataClient.post).toHaveBeenCalledTimes(1);
+        expect(ODataClient.post.mock.calls[0][2]).toEqual({ 'Idempotency-Key': 'wm-hu-test1' });
     });
 });

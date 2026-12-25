@@ -41,6 +41,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
         function fillValidReturn(createModel) {
             createModel.setProperty("/SoldToParty", " 10082 ");
             createModel.setProperty("/ReturnsOrderReason", "101");
+            createModel.setProperty("/PurchaseOrderByCustomer", " PO-1 ");
             createModel.setProperty("/ReferenceSDDocument", "31000007");
             createModel.setProperty("/CustomerReturnDate", "2026-10-29");
             createModel.setProperty("/SalesOrganization", "1000");
@@ -74,7 +75,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
                 DistributionChannel: "10",
                 OrganizationDivision: "52",
                 CustomerReturnDate: "2026-10-29",
-                PurchaseOrderByCustomer: "",
+                PurchaseOrderByCustomer: "PO-1",
                 Items: [{
                     Material: "4000000001",
                     OrderQuantity: 10,
@@ -85,12 +86,25 @@ describe('CreateCustomerReturn Controller — submission', () => {
                     ReferenceSDDocument: "31000007",
                     ReferenceSDDocumentItem: "000010"
                 }]
-            }, undefined);
+            }, expect.stringMatching(/^sd-ret-/));
+        });
+
+        test("a repeat of the same form sends the same key; a form opened again gets a new one", () => {
+            controller.onInit();
+            for (const reopen of [false, false, true]) {
+                if (reopen) controller._resetModel();
+                fillValidReturn(models["createReturnModel"]);
+                controller.onConfirmCreateReturn();
+            }
+            const keys = MockCustomerReturnService.createCustomerReturn.mock.calls.map((call) => call[1]);
+            expect(keys[1]).toBe(keys[0]);
+            expect(keys[2]).not.toBe(keys[0]);
         });
 
         test.each([
             ["/Items/0/OrderQuantity", ""], ["/Items/0/OrderQuantity", "0"], ["/Items/0/OrderQuantityUnit", " "],
-            ["/Items/0/ProductionPlant", ""], ["/Items/1", { Material: "" }], ["/SalesOrganization", ""]
+            ["/Items/0/ProductionPlant", ""], ["/Items/1", { Material: "" }], ["/SalesOrganization", ""],
+            ["/PurchaseOrderByCustomer", ""], ["/PurchaseOrderByCustomer", " "]
         ])("sends nothing instead of filling in a value when %s is %j", (path, value) => {
             controller.onInit();
             fillValidReturn(models["createReturnModel"]);
@@ -140,11 +154,44 @@ describe('CreateCustomerReturn Controller — submission', () => {
             expect(mockRouter.navTo).toHaveBeenCalledWith("customerReturns", {}, true);
         });
 
+        test("a return SAP saved without some entries shows a warning that names them, not plain success", async () => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            MockMessageBox.success.mockClear();
+            MockMessageBox.warning = jest.fn();
+            MockCustomerReturnService.createCustomerReturn.mockResolvedValueOnce({ CustomerReturn: "4500099", NotSentToSap: ["ReturnsOrderReason", "StorageLocation"] });
+
+            controller.onConfirmCreateReturn();
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(MockMessageBox.success).not.toHaveBeenCalled();
+            const [sText, mOptions] = MockMessageBox.warning.mock.calls[0];
+            ["msgReturnCreatedNotSent", "4500099", "lblReturnReason", "colReturnStorageLocation"].forEach((s) => expect(sText).toContain(s));
+            mOptions.onClose();
+            expect(mockRouter.navTo).toHaveBeenCalledWith("customerReturns", {}, true);
+        });
+
+        test("onConfirmCreateReturn names a missing price and price parts that were not copied", async () => {
+            controller.onInit();
+            fillValidReturn(models["createReturnModel"]);
+            MockMessageBox.warning = jest.fn();
+            MockCustomerReturnService.createCustomerReturn.mockResolvedValueOnce({ CustomerReturn: "4500099", NotSentToSap: ["Price", "PriceParts"] });
+
+            controller.onConfirmCreateReturn();
+            await Promise.resolve();
+            await Promise.resolve();
+
+            const [sText] = MockMessageBox.warning.mock.calls[0];
+            ["msgReturnCreatedNotSent", "lblReturnPrice", "lblReturnPriceParts"].forEach((s) => expect(sText).toContain(s));
+        });
+
         test("onConfirmCreateReturn turns submit off after a not-confirmed answer, so a second press sends nothing", async () => {
             controller.onInit();
             const createModel = models["createReturnModel"];
             createModel.setProperty("/SoldToParty", "10082");
             createModel.setProperty("/ReturnsOrderReason", "101");
+            createModel.setProperty("/PurchaseOrderByCustomer", " PO-1 ");
             createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10", OrderQuantityUnit: "KG", ProductionPlant: "1110" }]);
             MockCustomerReturnService.createCustomerReturn.mockClear();
             MockCustomerReturnService.createCustomerReturn.mockRejectedValueOnce(new Error("SAP did not answer this request, so the result is NOT confirmed: it may have been saved. Check it in SAP before trying again."));
@@ -167,6 +214,7 @@ describe('CreateCustomerReturn Controller — submission', () => {
             const createModel = models["createReturnModel"];
             createModel.setProperty("/SoldToParty", "10082");
             createModel.setProperty("/ReturnsOrderReason", "101");
+            createModel.setProperty("/PurchaseOrderByCustomer", " PO-1 ");
             createModel.setProperty("/Items", [{ Material: "4000000001", OrderQuantity: "10", OrderQuantityUnit: "KG", ProductionPlant: "1110" }]);
 
             MockCustomerReturnService.createCustomerReturn.mockRejectedValueOnce(new Error("SAP Backend 500 error"));

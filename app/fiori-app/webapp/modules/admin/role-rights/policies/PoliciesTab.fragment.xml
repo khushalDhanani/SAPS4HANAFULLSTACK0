@@ -4,14 +4,14 @@
     <VBox class="sapUiSmallMarginTop">
         <Panel headerText="{i18n>roleRightsPolicyFormPanel}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsColPolicyCode}" />
+                <Label text="{i18n>roleRightsColPolicyCode}" labelFor="inputPolicyCode" />
                 <Input
                     id="inputPolicyCode"
                     value="{roleRightsView>/policyForm/code}"
                     valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsPolicyCodePlaceholder}"
                     width="12rem" />
-                <Label text="{i18n>roleRightsColMode}" />
+                <Label text="{i18n>roleRightsColMode}" labelFor="selectPolicyMode" />
                 <Select
                     id="selectPolicyMode"
                     selectedKey="{roleRightsView>/policyForm/mode}"
@@ -22,14 +22,14 @@
                         <core:Item key="enforce" text="{i18n>roleRightsModeEnforce}" />
                     </items>
                 </Select>
-                <Label text="{i18n>roleRightsColVersion}" />
+                <Label text="{i18n>roleRightsColVersion}" labelFor="inputPolicyVersion" />
                 <Input
                     id="inputPolicyVersion"
                     value="{roleRightsView>/policyForm/version}"
                     valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsPolicyVersionPlaceholder}"
                     width="8rem" />
-                <Label text="{i18n>roleRightsColActive}" />
+                <Label text="{i18n>roleRightsColActive}" labelFor="switchPolicyActive" />
                 <Switch
                     id="switchPolicyActive"
                     state="{roleRightsView>/policyForm/active}" />
@@ -44,8 +44,10 @@
             </OverflowToolbar>
         </Panel>
 
+        <core:InvisibleText id="tblPoliciesName" text="{i18n>roleRightsTabPolicies}" />
         <Table
             id="tblPolicies"
+            ariaLabelledBy="tblPoliciesName"
             items="{roleRightsView>/policies}"
             noDataText="{i18n>roleRightsPoliciesEmpty}">
             <columns>

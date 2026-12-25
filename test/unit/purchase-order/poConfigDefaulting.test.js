@@ -61,7 +61,7 @@ beforeAll(() => {
                 if (deps.includes("sap/ui/model/json/JSONModel")) {
                     PurchaseOrderModel = factory(MockJSONModel);
                 } else if (deps.includes("saps4hana/fiori/service/ODataClient")) {
-                    PurchaseOrderService = factory(mockODataClient);
+                    PurchaseOrderService = factory(mockODataClient, undefined, undefined, require('../helpers/realBlockSubmit').realODataText());
                 }
             }
         }

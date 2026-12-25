@@ -3,7 +3,7 @@
     xmlns:core="sap.ui.core">
     <VBox class="sapUiSmallMarginTop">
         <OverflowToolbar class="sapUiTinyMarginBottom">
-            <Label text="{i18n>roleRightsColChannel}" />
+            <Label text="{i18n>roleRightsColChannel}" labelFor="selectAuditChannel" />
             <Select
                 id="selectAuditChannel"
                 selectedKey="{roleRightsView>/auditFilter/channel}"
@@ -24,8 +24,10 @@
                 liveChange=".onFilterAuditLogs"
                 width="18rem" />
         </OverflowToolbar>
+        <core:InvisibleText id="tblAuthorizationAuditName" text="{i18n>roleRightsTabAudit}" />
         <Table
             id="tblAuthorizationAudit"
+            ariaLabelledBy="tblAuthorizationAuditName"
             items="{roleRightsView>/auditLogs}"
             noDataText="{i18n>roleRightsAuditEmpty}">
             <columns>

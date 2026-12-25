@@ -15,6 +15,9 @@
         headerContentPinnable="true"
         useIconTabBar="false"
         class="sapUiSizeCompact">
+        <uxap:landmarkInfo>
+            <uxap:ObjectPageAccessibleLandmarkInfo rootLabel="{i18n>poDetailTitle}" />
+        </uxap:landmarkInfo>
 
         <!-- Dynamic Header Title (SAP Fiori Best Practice) -->
         <uxap:headerTitle>

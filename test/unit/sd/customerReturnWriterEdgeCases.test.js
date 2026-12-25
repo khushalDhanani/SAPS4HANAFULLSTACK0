@@ -8,8 +8,20 @@ describe('CustomerReturnWriter edge cases', () => {
     const rfc = { readTable: jest.fn(), call: jest.fn() };
     const item = { Material: 'MAT1', OrderQuantity: 1, OrderQuantityUnit: 'EA', ProductionPlant: '1120' };
     await expect(new CustomerReturnWriter({ client, rfc })[method]({
-      SoldToParty: '100001', ReturnsOrderReason: '001', Items: [item, { ...item, Material: ' ' }]
+      SoldToParty: '100001', ReturnsOrderReason: '001', PurchaseOrderByCustomer: 'PO-1', Items: [item, { ...item, Material: ' ' }]
     })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Material for every item') });
+    expect(client.post).not.toHaveBeenCalled();
+    expect(rfc.call).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['createCustomerReturn', undefined], ['createCustomerReturn', '  '], ['createCustomerReturnViaRfc', undefined], ['createCustomerReturnViaRfc', '  ']
+  ])('%s refuses customer reference %j instead of inventing one', async (method, PurchaseOrderByCustomer) => {
+    const client = { post: jest.fn() };
+    const rfc = { readTable: jest.fn(), call: jest.fn() };
+    await expect(new CustomerReturnWriter({ client, rfc })[method]({
+      SoldToParty: '100001', ReturnsOrderReason: '001', PurchaseOrderByCustomer, Items: [{ Material: 'MAT1', OrderQuantity: 1, OrderQuantityUnit: 'EA', ProductionPlant: '1120' }]
+    })).rejects.toMatchObject({ code: 400, message: expect.stringContaining('PurchaseOrderByCustomer is mandatory') });
     expect(client.post).not.toHaveBeenCalled();
     expect(rfc.call).not.toHaveBeenCalled();
   });
@@ -31,7 +43,7 @@ describe('CustomerReturnWriter edge cases', () => {
 
     await expect(writer.createCustomerReturn({
       SoldToParty: '100001',
-      ReturnsOrderReason: '001',
+      ReturnsOrderReason: '001', PurchaseOrderByCustomer: 'PO-1',
       CustomerReturnDate: '2026-12-18',
       Items: [{ Material: 'MAT1', OrderQuantity: 1, OrderQuantityUnit: 'EA', ProductionPlant: '1120' }]
     })).rejects.toMatchObject({ status: expect.any(Number) });
@@ -52,11 +64,11 @@ describe('CustomerReturnWriter edge cases', () => {
 
     await expect(writer.createCustomerReturnViaRfc({})).rejects.toThrow(/SoldToParty is mandatory/);
     await expect(writer.createCustomerReturnViaRfc({ SoldToParty: 'C1' })).rejects.toThrow(/ReturnsOrderReason is mandatory/);
-    await expect(writer.createCustomerReturnViaRfc({ SoldToParty: 'C1', ReturnsOrderReason: '001', Items: [] })).rejects.toThrow(/At least one line item/);
+    await expect(writer.createCustomerReturnViaRfc({ SoldToParty: 'C1', ReturnsOrderReason: '001', PurchaseOrderByCustomer: 'PO-1', Items: [] })).rejects.toThrow(/At least one line item/);
 
     await expect(writer.createCustomerReturnViaRfc({
       SoldToParty: '100001',
-      ReturnsOrderReason: '001',
+      ReturnsOrderReason: '001', PurchaseOrderByCustomer: 'PO-1',
       Items: [{ Material: 'MAT1', ProductionPlant: '9999' }]
     })).rejects.toThrow(/Plant 9999 does not exist/);
 
@@ -67,7 +79,7 @@ describe('CustomerReturnWriter edge cases', () => {
     };
     await expect(writer.createCustomerReturnViaRfc({
       SoldToParty: '100001',
-      ReturnsOrderReason: '001',
+      ReturnsOrderReason: '001', PurchaseOrderByCustomer: 'PO-1',
       Items: [{ Material: 'MAT1', ProductionPlant: '1120', StorageLocation: 'ST01' }]
     }, { creator: badCreator })).rejects.toThrow(/did not store/);
 
@@ -78,7 +90,7 @@ describe('CustomerReturnWriter edge cases', () => {
     };
     const res = await writer.createCustomerReturnViaRfc({
       SoldToParty: '100001',
-      ReturnsOrderReason: '001',
+      ReturnsOrderReason: '001', PurchaseOrderByCustomer: 'PO-1',
       Items: [{ Material: 'MAT1', ProductionPlant: '1120', StorageLocation: 'ST01', ReferenceSDDocument: '123' }]
     }, { creator: okCreator });
     expect(res).toMatchObject({ CustomerReturn: '4500185', Success: true, TotalNetAmount: null });

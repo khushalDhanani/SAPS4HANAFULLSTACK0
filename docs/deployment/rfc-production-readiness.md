@@ -173,6 +173,7 @@ Which role the technical user actually has was not read. Nothing was changed in 
   - System/Tenant: `T000`
   - Warehouse/Logistics: `LTAK`, `LTAP`, `MAKT`, `AFPO`, `VEKP`, `VEPO`
   - Sales/Customer: `KNVV`, `T001W`
+  - Customer return through the BAPI route: `VBAK`, `VBAP`, `VBRK`, `VBRP`, `PRCD_ELEMENTS` (reference price and read-back; whether normal users have them is **not verified**)
   - User/Security: `USH02`, `USR02`
 
 ### 3. `S_ADMI_FCD` (System Administrative Functions)

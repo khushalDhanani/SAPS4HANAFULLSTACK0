@@ -7,6 +7,9 @@
     displayBlock="true">
 
     <Page id="mibPage" class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>mibPageTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto" busy="{mibView>/busy}" busyIndicatorDelay="0">
                 <MessageStrip id="mibNoPermStrip" visible="{= ${auth>/perm/wmLabels} !== true }" text="{i18n>noPerm_wmLabels}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
@@ -72,7 +75,7 @@
                             </HBox>
                             <Label />
                             <HBox id="mibListButtons">
-                                <Button id="mibListGo" text="{i18n>mibListGo}" type="Emphasized" icon="sap-icon://search" press=".onListGo" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }"
+                                <Button id="mibListGo" text="{i18n>mibListGo}" icon="sap-icon://search" press=".onListGo" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }"
                                     enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${mibView>/busy}) }" />
                             </HBox>
                         </form:content>

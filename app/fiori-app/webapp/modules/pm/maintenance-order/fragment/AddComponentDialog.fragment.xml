@@ -34,6 +34,17 @@
                         </suggestionItems>
                     </Input>
 
+                    <Label text="{i18n>maintOrderUiMaterialScope}" />
+                    <SegmentedButton
+                        id="pmAddCompMaterialScope"
+                        selectedKey="{pmOrderDetail>/materialVhScope}"
+                        selectionChange=".onMaterialScopeChange">
+                        <items>
+                            <SegmentedButtonItem key="ORDER" text="{i18n>maintOrderUiOrderAndBom}" />
+                            <SegmentedButtonItem key="PLANT" text="{i18n>maintOrderUiPlantMaterials}" />
+                        </items>
+                    </SegmentedButton>
+
                     <Label text="{i18n>maintOrderUiMaterial}" required="true" />
                     <Input
                         id="pmAddCompMaterial"
@@ -58,7 +69,7 @@
                         class="sapUiTinyText textMuted" />
 
                     <Label text="{i18n>maintOrderUiQuantity}" required="true" />
-                    <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="e.g. 1" />
+                    <Input id="pmAddCompQty" value="{pmOrderDetail>/compForm/requiredQuantity}" type="Number" placeholder="{i18n>maintOrderUiEG1}" />
 
                     <Label text="{i18n>maintOrderUiUnit}" required="true" />
                     <Input
@@ -135,7 +146,7 @@
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button id="pmAddCompSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" enabled="{= !${pmOrderDetail>/submitBlocked} }" press=".onSubmitAddComponent" />
+            <Button id="pmAddCompSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" press=".onSubmitAddComponent" />
         </beginButton>
         <endButton>
             <Button id="pmAddCompCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelAddComponent" />

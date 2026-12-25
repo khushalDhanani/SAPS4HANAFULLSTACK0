@@ -97,6 +97,15 @@ describe('DmsDocumentAdapter — error paths', () => {
             expect(f.names()).toEqual(['CVAPI_DOC_CHECKIN', 'BAPI_TRANSACTION_COMMIT']);
         });
 
+        test.each([
+            ['a lost connection', Object.assign(new Error('connection closed'), { name: 'RfcLibError' }), { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', documentNumber: '7', message: expect.stringContaining('NOT confirmed') }],
+            ['an ABAP exception', Object.assign(new Error('refused'), { name: 'ABAPError' }), { message: 'refused' }]
+        ])('%s during the check-in: open only when SAP did not answer, no commit', async (_case, error, expected) => {
+            const f = fakeRfc({ CVAPI_DOC_CHECKIN: () => { throw error; } });
+            await expect(new DmsDocumentAdapter({ rfc: f.rfc }).checkInOriginalFile({ documentNumber: '7', fileName: 'a.pdf', contentBase64: CONTENT })).rejects.toMatchObject(expected);
+            expect(f.names()).toEqual(['CVAPI_DOC_CHECKIN']);
+        });
+
         test('a success or warning in the commit RETURN is a confirmed check-in', async () => {
             const f = fakeRfc({ BAPI_TRANSACTION_COMMIT: { RETURN: [{ TYPE: 'S', MESSAGE: 'ok' }, { TYPE: 'W', MESSAGE: 'note' }] } });
             await expect(new DmsDocumentAdapter({ rfc: f.rfc }).checkInOriginalFile({ documentNumber: '7', fileName: 'a.pdf', contentBase64: CONTENT }))

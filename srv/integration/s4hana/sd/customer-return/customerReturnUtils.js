@@ -121,6 +121,19 @@ function _unconfirmedReturn(message, customerReturn) {
   });
 }
 
+/** What the user entered that LORD_ODATA_ORDER_SRV has no field for (gap G-SD4), so it is not lost silently. */
+const _notSentToSap = (payload) => {
+  const rows = [payload, ...(payload.Items || []).filter((it) => it && String(it.Material || '').trim())];
+  return ['ReturnsOrderReason', 'ReferenceSDDocument', 'StorageLocation'].filter((field) => rows.some((row) => String(row[field] || '').trim()));
+};
+
+/** BAPI route: an item without a reference document has no document to take the price from. */
+const _withoutPrice = (payload) => {
+  const items = (payload.Items || []).filter((it) => it && String(it.Material || '').trim());
+  const open = String(payload.ReferenceSDDocument || '').trim() ? [] : items.filter((it) => !String(it.ReferenceSDDocument || '').trim());
+  return open.length ? ['Price'] : [];
+};
+
 const _sameNumber = (a, b) =>
   String(a || '').trim().replace(/^0+/, '') === String(b || '').trim().replace(/^0+/, '');
 
@@ -144,5 +157,7 @@ module.exports = {
   _formatReturnHeaderRow,
   _formatReturnItemRow,
   _unconfirmedReturn,
+  _notSentToSap,
+  _withoutPrice,
   _sameNumber
 };

@@ -54,6 +54,24 @@ describe('OrdersDueForDelivery Controller - Delivery Without Reference Dialog & 
         expect(model.getProperty('/submitBlocked')).toBe(false);
     });
 
+    test('delivery without reference: a repeat sends the same key, a reopened dialog a new one', async () => {
+        controller.onInit();
+        controller._pCreateDeliveryNoRefDialog = Promise.resolve({ open: jest.fn(), close: jest.fn() });
+        const send = MockOutboundDeliveryService.createDeliveryWithoutRef;
+        send.mockRejectedValue(new Error('Material is blocked'));
+        for (const reopen of [true, false, true]) {
+            if (reopen) controller.onOpenCreateDeliveryNoRefDialog();
+            fillDialog();
+            controller.onConfirmCreateDeliveryNoRef();
+            await flushLocal();
+        }
+        const keys = send.mock.calls.map(([params]) => params.idempotencyKey);
+        send.mockReset();
+        expect(keys[0]).toMatch(/^le-dnr-/);
+        expect(keys[1]).toBe(keys[0]);
+        expect(keys[2]).not.toBe(keys[0]);
+    });
+
     test('onOpenCreateDeliveryNoRefDialog clears values left over from the last use', () => {
         controller.onInit();
         const dialogModel = mockView.getModel('deliveryNoRefDialog');

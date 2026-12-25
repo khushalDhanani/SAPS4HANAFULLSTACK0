@@ -341,6 +341,8 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         expect(await adapter.searchUsers('khu')).toEqual([{ code: 'KHUSHAL', name: 'Khushal Dhanani' }]);
         expect(await adapter.searchUsers('reddy')).toEqual([{ code: 'VSREDDY', name: 'V S Reddy' }]);
         expect(rfc.call).toHaveBeenCalledTimes(1); // second call served from TtlCache
+        // SAP returns no names without WITH_USERNAME, and MAX_ROWS would cut the list (READ-ONLY check, 2026-12-25).
+        expect(rfc.call).toHaveBeenCalledWith('BAPI_USER_GETLIST', { WITH_USERNAME: 'X' });
     });
 
     test('listNotifications queries API_MAINTNOTIFICATION with filters, paging, and date parsing', async () => {

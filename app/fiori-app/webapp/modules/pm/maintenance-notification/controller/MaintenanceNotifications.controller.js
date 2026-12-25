@@ -422,37 +422,41 @@ sap.ui.define([
                 return "None";
             },
 
-            _runNotifLifecycleByNumber: function (sNum, sAction, sConfirmTitle, sSuccessMsg) {
+            _runNotifLifecycleByNumber: function (sNum, sAction, sConfirmText, sSuccessText) {
                 if (!sNum) { return; }
                 var oModel = this.getView().getModel("pmMaintNotifsView");
-                MessageBox.confirm(sConfirmTitle + " " + sNum + "?", {
+                MessageBox.confirm(sConfirmText, {
                     onClose: function (sChoice) {
                         if (sChoice !== MessageBox.Action.OK) { return; }
                         this.onCloseDetailDialog();
                         oModel.setProperty("/busy", true);
                         ODataClient.post(BASE_PATH + "/" + sAction, { notificationNumber: sNum })
                             .then(function () {
-                                MessageToast.show(sSuccessMsg + " " + sNum);
+                                MessageToast.show(sSuccessText);
                                 this._loadData({ skip: 0, append: false });
                             }.bind(this))
                             .catch(function (oErr) {
                                 oModel.setProperty("/busy", false);
-                                var sMsg = (oErr && oErr.message) ? oErr.message : "Action failed.";
+                                var sMsg = (oErr && oErr.message) ? oErr.message : this.getText("maintNotifUiActionFailed", null, "Action failed.");
                                 oModel.setProperty("/errorMessage", sMsg);
                                 MessageToast.show(sMsg);
-                            });
+                            }.bind(this));
                     }.bind(this)
                 });
             },
 
             onSetInProcessFromDetail: function () {
                 var sNum = this.getView().getModel("pmMaintNotifsView").getProperty("/selectedNotification/notificationNumber");
-                this._runNotifLifecycleByNumber(sNum, "setInProcess", "Set Notification In Process:", "Notification set in process:");
+                this._runNotifLifecycleByNumber(sNum, "setInProcess",
+                    this.getText("maintNotifUiConfirmSetInProcess", [sNum], "Set Notification In Process: {0}?"),
+                    this.getText("maintNotifUiDoneSetInProcess", [sNum], "Notification set in process: {0}"));
             },
 
             onCompleteFromDetail: function () {
                 var sNum = this.getView().getModel("pmMaintNotifsView").getProperty("/selectedNotification/notificationNumber");
-                this._runNotifLifecycleByNumber(sNum, "completeNotification", "Complete Notification:", "Notification completed:");
+                this._runNotifLifecycleByNumber(sNum, "completeNotification",
+                    this.getText("maintNotifUiConfirmCompleteNotification", [sNum], "Complete Notification: {0}?"),
+                    this.getText("maintNotifUiDoneCompleteNotification", [sNum], "Notification completed: {0}"));
             },
 
             onCreateOrderFromDetail: function () {

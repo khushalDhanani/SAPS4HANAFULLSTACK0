@@ -147,8 +147,7 @@ describe('srv/sd/sales-inquiry/handlers/salesInquiry.handler (edge & error paths
 
     jest.spyOn(salesInquiryAdapter, 'createSalesInquiryViaRfc').mockResolvedValueOnce({});
     const reqNoDoc = makeReq(validInq);
-    await handlers.createSalesInquiry(reqNoDoc);
-    expect(reqNoDoc.error).toHaveBeenCalledWith(502, expect.stringContaining('no Sales Inquiry document number'));
+    await expect(handlers.createSalesInquiry(reqNoDoc)).rejects.toMatchObject({ status: 502, message: expect.stringContaining('no Sales Inquiry document number') });
 
     jest.spyOn(salesInquiryAdapter, 'createSalesInquiryViaRfc').mockRejectedValueOnce(
       Object.assign(new Error('partial'), { name: 'PartialSalesInquiryError', SalesInquiry: '100001' })

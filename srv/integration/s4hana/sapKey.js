@@ -17,6 +17,7 @@ const PATTERNS = Object.freeze({
   matnr: [/^[A-Z0-9_\-./]{1,40}$/, 'Material'],
   batch: [/^[A-Z0-9_\-./]{1,10}$/, 'Batch'],
   plant: [/^[A-Z0-9]{4}$/, 'Plant'],
+  vstel: [/^[A-Z0-9]{1,4}$/, 'Shipping point'],
   lgort: [/^[A-Z0-9]{4}$/, 'Storage location'],
   lenum: [/^[A-Z0-9]{1,20}$/, 'Storage Unit number'],
   lgtyp: [/^[A-Z0-9*]{1,3}$/, 'Storage type'],

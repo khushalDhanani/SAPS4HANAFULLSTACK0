@@ -34,8 +34,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     };
 
     type MaintenanceOrderListResult {
-        totalCount : Integer;
-        items      : array of MaintenanceOrderItem;
+        totalCount         : Integer;
+        items              : array of MaintenanceOrderItem;
         // Rows of this SAP page removed by the user's plant scope (capEnforcer); the next page starts after them.
         scopeFilteredCount : Integer;
     };
@@ -45,22 +45,30 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     };
 
     // Read-only: list maintenance orders with optional filters and paging.
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function list(
-        plant          : String(4),
-        planningPlant  : String(4),
-        mainWorkCenter : String(8),
-        orderType      : String(4),
-        priority       : String(1),
-        status         : String(4),
-        searchQuery    : String(100),
-        top            : Integer,
-        skip           : Integer
-    ) returns MaintenanceOrderListResult;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function list(plant: String(4),
+                  planningPlant: String(4),
+                  mainWorkCenter: String(8),
+                  orderType: String(4),
+                  priority: String(1),
+                  status: String(4),
+                  searchQuery: String(100),
+                  top: Integer,
+                  skip: Integer)                                                                returns MaintenanceOrderListResult;
 
     // Read-only: total count of maintenance orders (for KPI tile).
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function getMetrics() returns MaintenanceOrderMetrics;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getMetrics()                                                                       returns MaintenanceOrderMetrics;
 
     type MaintenanceOrderOperationItem {
         operation           : String(4);
@@ -131,8 +139,13 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     };
 
     // Read-only: full detail of a single maintenance order (header + operations + partners).
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function getDetail(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getDetail(maintenanceOrder: String(12))                                            returns MaintenanceOrderDetail;
 
     type CreateMaintenanceOrderInput {
         maintenanceOrderType     : String(4);
@@ -147,8 +160,11 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     };
 
     // Create a maintenance order in SAP S/4HANA via BAPI_ALM_ORDER_MAINTAIN.
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action createOrder(input : CreateMaintenanceOrderInput) returns MaintenanceOrderItem;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   createOrder(input: CreateMaintenanceOrderInput)                                    returns MaintenanceOrderItem;
 
     type AddOperationInput {
         maintenanceOrder : String(12);
@@ -170,23 +186,41 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         itemCategory     : String(1);
     };
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action addOperation(input : AddOperationInput) returns MaintenanceOrderDetail;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   addOperation(input: AddOperationInput)                                             returns MaintenanceOrderDetail;
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action addComponent(input : AddComponentInput) returns MaintenanceOrderDetail;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   addComponent(input: AddComponentInput)                                             returns MaintenanceOrderDetail;
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action releaseOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   releaseOrder(maintenanceOrder: String(12))                                         returns MaintenanceOrderDetail;
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action scheduleOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   scheduleOrder(maintenanceOrder: String(12))                                        returns MaintenanceOrderDetail;
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action tecoOrder(maintenanceOrder : String(12)) returns MaintenanceOrderDetail;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   tecoOrder(maintenanceOrder: String(12))                                            returns MaintenanceOrderDetail;
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action maintainAccountAssignment(maintenanceOrder : String(12), costCenter : String(10)) returns MaintenanceOrderDetail;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   maintainAccountAssignment(maintenanceOrder: String(12), costCenter: String(10))    returns MaintenanceOrderDetail;
 
     type ValueHelpOption {
         code               : String(40);
@@ -194,6 +228,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         plant              : String(4);
         functionalLocation : String(40);
         unit               : String(10);
+        source             : String(40);
     };
 
     type MaintenanceOrderValueHelps {
@@ -202,17 +237,37 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         statusOptions : array of ValueHelpOption;
     };
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function getValueHelps(plant : String(4)) returns MaintenanceOrderValueHelps;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getValueHelps(plant: String(4))                                                    returns MaintenanceOrderValueHelps;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchPlants(query : String(40)) returns array of ValueHelpOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchPlants(query: String(40))                                                    returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchWorkCenters(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchWorkCenters(query: String(40), plant: String(4))                             returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchEquipment(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchEquipment(query: String(40), plant: String(4))                               returns array of ValueHelpOption;
 
     type NotificationOption {
         code               : String(12);
@@ -224,40 +279,65 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         priority           : String(1);
     };
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchFunctionalLocations(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchFunctionalLocations(query: String(40), plant: String(4))                     returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchNotifications(query : String(40)) returns array of NotificationOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchNotifications(query: String(40))                                             returns array of NotificationOption;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchMaterials(query : String(40)) returns array of ValueHelpOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchMaterials(query: String(40), plant: String(4), maintenanceOrder: String(12), scope: String(10)) returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchStorageLocations(query : String(40), plant : String(4)) returns array of ValueHelpOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchStorageLocations(query: String(40), plant: String(4))                        returns array of ValueHelpOption;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function searchCostCenters(query : String(40), controllingArea : String(4)) returns array of ValueHelpOption;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchCostCenters(query: String(40), controllingArea: String(4))                   returns array of ValueHelpOption;
 
     // ─── Supplier Drawing Upload & Tag Number Management ─────────────────────
 
     type SupplierDrawingSummary {
-        ID               : UUID;
-        maintenanceOrder : String(12);
-        equipment        : String(18);
-        tagNumber        : String(40);
-        documentNumber   : String(40);
-        revision         : String(10);
-        description      : String(255);
-        supplier         : String(80);
-        fileName         : String(255);
-        mimeType         : String(120);
-        fileExtension    : String(16);
-        fileSize         : Integer;
-        status           : String(20);
-        reviewComment    : String(255);
-        reviewedBy       : String(120);
-        reviewedAt       : Timestamp;
+        ID                 : UUID;
+        maintenanceOrder   : String(12);
+        equipment          : String(18);
+        tagNumber          : String(40);
+        documentNumber     : String(40);
+        revision           : String(10);
+        description        : String(255);
+        supplier           : String(80);
+        fileName           : String(255);
+        mimeType           : String(120);
+        fileExtension      : String(16);
+        fileSize           : Integer;
+        status             : String(20);
+        reviewComment      : String(255);
+        reviewedBy         : String(120);
+        reviewedAt         : Timestamp;
         uploadedBy         : String(120);
         uploadedAt         : Timestamp;
         dmsDocumentType    : String(3);
@@ -301,27 +381,44 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         contentBase64    : LargeString;
     };
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function listDrawings(
-        maintenanceOrder : String(12),
-        tagNumber        : String(40),
-        status           : String(20),
-        searchQuery      : String(100)
-    ) returns array of SupplierDrawingSummary;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function listDrawings(maintenanceOrder: String(12),
+                          tagNumber: String(40),
+                          status: String(20),
+                          searchQuery: String(100))                                             returns array of SupplierDrawingSummary;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function getDrawingContent(drawingId : UUID, mode : String(16)) returns SupplierDrawingContent;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getDrawingContent(drawingId: UUID, mode: String(16))                               returns SupplierDrawingContent;
 
-    @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
-    function getDrawingAuditLog(
-        maintenanceOrder : String(12),
-        tagNumber        : String(40),
-        documentNumber   : String(40)
-    ) returns array of SupplierDrawingAuditItem;
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getDrawingAuditLog(maintenanceOrder: String(12),
+                                tagNumber: String(40),
+                                documentNumber: String(40))                                     returns array of SupplierDrawingAuditItem;
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action uploadDrawing(input : UploadDrawingInput) returns SupplierDrawingSummary;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   uploadDrawing(input: UploadDrawingInput)                                           returns SupplierDrawingSummary;
 
-    @(requires: ['Admin', 'MaintenanceUser'])
-    action reviewDrawing(drawingId : UUID, decision : String(20), comment : String(255)) returns SupplierDrawingSummary;
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   reviewDrawing(drawingId: UUID, decision: String(20), comment: String(255))         returns SupplierDrawingSummary;
 }

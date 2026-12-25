@@ -59,7 +59,7 @@ sap.ui.define([
         onOpenCreate: function () {
             var oView = this.getView();
             var that = this;
-            this.getModel("piCreate").setData(emptyCreate());
+            this.getModel("piCreate").setData(Object.assign(emptyCreate(), { idempotencyKey: this.newIdempotencyKey("wm-pi-") }));
             // Reuse the HU cockpit's packaging-material value help for the P (load carrier) item.
             ODataClient.get(HU_PATH + "/valueHelp(kind='packaging')").then(function (oResult) {
                 that.getModel("piCreate").setProperty("/vhPackaging", (oResult && oResult.Items) || []);
@@ -108,10 +108,14 @@ sap.ui.define([
 
             oModel.setProperty("/busy", true);
             oModel.setProperty("/error", "");
-            ODataClient.post(BASE_PATH + "/create", { externalName: o.externalName, weightUnit: o.weightUnit, components: aComponents, texts: [] })
+            ODataClient.post(BASE_PATH + "/create", { externalName: o.externalName, weightUnit: o.weightUnit, components: aComponents, texts: [] }, { "Idempotency-Key": o.idempotencyKey })
                 .then(function (oResult) {
                     MessageToast.show(this.getText("piCreateOk", [oResult.PackingInstructionNumber]));
                     this._pCreateDialog.then(function (oDialog) { oDialog.close(); });
+                    if (!oResult.PackingInstructionSystemUUID) { // a repeat whose id SAP could not give
+                        this.onGo();
+                        return;
+                    }
                     this.getRouter().navTo("wmPackingInstructionDetail", { systemUUID: encodeURIComponent(oResult.PackingInstructionSystemUUID) });
                 }.bind(this))
                 .catch(function (oError) {

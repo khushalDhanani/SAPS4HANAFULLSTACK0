@@ -413,7 +413,6 @@ describe('unansweredWrite', () => {
     ['EHOSTUNREACH', coded('EHOSTUNREACH')],
     ['ENETUNREACH', coded('ENETUNREACH')],
     ['SAP refusing with 400', answered(400)],
-    ['SAP answering 500', answered(500)],
     ['SAP answering 503', answered(503)]
   ])('does not report %s, which proves SAP did not save it or answered', (_name, err) => {
     expect(unansweredWrite(err)).toBeNull();

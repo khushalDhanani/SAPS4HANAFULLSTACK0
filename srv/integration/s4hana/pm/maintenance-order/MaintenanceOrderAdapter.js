@@ -268,6 +268,7 @@ class MaintenanceOrderAdapter {
         this.rfc = options.rfc || null; // created on first create(); tests inject a mock
         this.plantCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.orderTypeCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
+        this.priorityCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.flCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 1000 });
         this.statusScanCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 20 });
         this.statusCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5 });
@@ -492,6 +493,32 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * The plants of many orders, read in groups. An order SAP does not return is missing from the rows.
+     *
+     * @param {string[]} orderNumbers without leading zeros
+     * @returns {Promise<{rows: object[], refused: string[]}>} refused: orders of a group SAP answered with 403; read them singly
+     */
+    async readPlants(orderNumbers) {
+        const rows = [];
+        const refused = [];
+        for (let i = 0; i < orderNumbers.length; i += ORDER_KEY_CHUNK) {
+            const chunk = orderNumbers.slice(i, i + ORDER_KEY_CHUNK);
+            try {
+                const answer = await this._readOrders([
+                    '$select=MaintenanceOrder,MaintenancePlanningPlant,MaintenancePlant',
+                    `$top=${chunk.length}`,
+                    `$filter=${encodeURIComponent(chunk.map((no) => `MaintenanceOrder eq ${odataString(no.padStart(12, '0'))}`).join(' or '))}`
+                ]);
+                rows.push(...(answer.results || []).map(_formatRow));
+            } catch (err) {
+                if (err.status !== 403) throw err;
+                refused.push(...chunk);
+            }
+        }
+        return { rows, refused };
+    }
+
+    /**
      * SAP cannot filter on the status texts, so the statuses of all orders matching the other filters are read and
      * compared here. The matching numbers are kept for the next pages; the first page always reads them again.
      */
@@ -636,8 +663,29 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Priorities of priority type PM, as the signed-in user. Every order in SAP has that type, also where its order
+     * type names none (AFIH-ARTPR, 20,000 orders read READ-ONLY on 2026-12-25). Empty when SAP refuses the read.
+     */
+    async _getPriorities() {
+        const cached = this.priorityCache.get('PM');
+        if (cached) return cached;
+        try {
+            const rows = await (this.rfc || new RfcClient()).readTable('T356_T', ['PRIOK', 'PRIOKX'], ["SPRAS = 'E' AND ARTPR = 'PM'"]);
+            const priorities = rows
+                .filter((r) => r.PRIOK)
+                .map((r) => ({ code: r.PRIOK, name: r.PRIOKX.startsWith(`${r.PRIOK}-`) ? r.PRIOKX.slice(r.PRIOK.length + 1) : r.PRIOKX }))
+                .sort((a, b) => a.code.localeCompare(b.code));
+            if (priorities.length > 0) this.priorityCache.set('PM', priorities);
+            return priorities;
+        } catch (err) {
+            LOG.warn(`_getPriorities skipped: ${err?.message || err}`);
+            return [];
+        }
+    }
+
+    /**
      * Returns order types (filtered by T399X scheduling parameters when plant is provided)
-     * and standard priorities for Create Maintenance Order value helps.
+     * and SAP's priorities for Create Maintenance Order value helps.
      */
     async getValueHelps(plant = '') {
         const orderTypeMap = await this._getOrderTypeMap();
@@ -668,12 +716,7 @@ class MaintenanceOrderAdapter {
             }
         }
 
-        const priorities = [
-            { code: '1', name: 'Very High' },
-            { code: '2', name: 'High' },
-            { code: '3', name: 'Medium' },
-            { code: '4', name: 'Low' }
-        ];
+        const priorities = await this._getPriorities();
         const statusMaps = await this._getStatusMaps();
         const sysMap = statusMaps?.sysMap || new Map();
         const statusOptions = ['CRTD', 'REL', 'TECO', 'CLSD', 'LKD', 'DLFL'].map((code) => ({
@@ -809,11 +852,226 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * Searches SAP Materials (READ-ONLY) via RFC_READ_TABLE on MAKT (SPRAS = 'E').
+     * Builds RFC_READ_TABLE `MATNR IN (...)` lines keeping every line <= 72 chars.
      */
-    async searchMaterials(query = '') {
+    _matnrInWhere(matnrs) {
+        const lines = ['MATNR IN ('];
+        matnrs.forEach((m, idx) => {
+            const escaped = String(m || '').trim().replace(/'/g, "''");
+            lines.push(`'${escaped}'${idx < matnrs.length - 1 ? ',' : ' )'}`);
+        });
+        return lines;
+    }
+
+    /**
+     * Enriches raw 18-char MATNR codes with MAKT description (SPRAS = 'E') and MARA base unit (MEINS).
+     */
+    async _enrichMaterials(rfc, matnrs, existingTextMap = new Map()) {
+        const textMap = new Map(existingTextMap);
+        const unitMap = new Map();
+        const unique = [...new Set(matnrs.map((m) => String(m || '').trim()).filter(Boolean))];
+        for (let i = 0; i < unique.length; i += 25) {
+            const chunk = unique.slice(i, i + 25);
+            const missingText = chunk.filter((m) => !textMap.has(m));
+            if (missingText.length) {
+                try {
+                    const maktRows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], ["SPRAS = 'E'", 'AND ' + this._matnrInWhere(missingText)[0], ...this._matnrInWhere(missingText).slice(1)], missingText.length);
+                    for (const r of maktRows) {
+                        const key = String(r.MATNR || '').trim();
+                        if (key && r.MAKTX) textMap.set(key, String(r.MAKTX).trim());
+                    }
+                } catch (err) {
+                    LOG.warn(`searchMaterials MAKT lookup skipped: ${err?.message || err}`);
+                }
+            }
+            try {
+                const maraRows = await rfc.readTable('MARA', ['MATNR', 'MEINS'], this._matnrInWhere(chunk), chunk.length);
+                for (const mr of maraRows) {
+                    const key = String(mr.MATNR || '').trim();
+                    const meins = String(mr.MEINS || '').trim();
+                    if (key && meins) unitMap.set(key, meins);
+                }
+            } catch (err) {
+                LOG.warn(`searchMaterials MARA UoM lookup skipped: ${err?.message || err}`);
+            }
+        }
+        return { textMap, unitMap };
+    }
+
+    /**
+     * Collects materials directly linked to a Maintenance Order:
+     *   1. Existing order components / reservations (RESB, excluding deleted lines)
+     *   2. Equipment BOM (EQST -> STPO)
+     *   3. Functional Location BOM (TPST -> STPO)
+     * Returns deduplicated array of { code, name, plant, unit, source } filtered by query.
+     */
+    async _searchOrderLinkedMaterials(rfc, q, plant, orderNo) {
+        const orderPad = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const found = new Map(); // matnr -> { matnr, plant, source, name }
+        const addMat = (rawMat, matPlant, source, name = '') => {
+            const mat = String(rawMat || '').trim();
+            if (!mat) return;
+            const matnr = /^\d+$/.test(mat) ? mat.padStart(18, '0') : mat;
+            if (!found.has(matnr)) {
+                found.set(matnr, { matnr, plant: String(matPlant || plant || '').trim(), source, name: String(name || '').trim() });
+            }
+        };
+
+        // 1. Existing reservations / components from RESB
+        try {
+            const resbRows = await rfc.readTable('RESB', ['MATNR', 'WERKS', 'XLOEK'], [`AUFNR = '${orderPad.replace(/'/g, "''")}'`], 100);
+            for (const r of resbRows) {
+                if (String(r.XLOEK || '').trim()) continue;
+                addMat(r.MATNR, r.WERKS, 'Order component');
+            }
+        } catch (err) {
+            LOG.warn(`searchMaterials RESB lookup skipped for order ${orderNo}: ${err?.message || err}`);
+        }
+
+        // 2. Read order header (equipment, functionalLocation, and backup components)
+        let equipment = '';
+        let functionalLocation = '';
+        try {
+            const detail = await this.getDetail(orderNo);
+            equipment = String(detail?.equipment || '').trim();
+            functionalLocation = String(detail?.functionalLocation || '').trim();
+            for (const c of (detail?.components || [])) {
+                addMat(c.product, c.plant, 'Order component', c.description);
+            }
+        } catch (err) {
+            if (err?.status === 401) throw err;
+            LOG.warn(`searchMaterials order detail lookup skipped for ${orderNo}: ${err?.message || err}`);
+        }
+
+        // 3. Equipment BOM (EQST -> STPO) and Functional Location BOM (TPST -> STPO)
+        const bomLinks = [];
+        if (equipment) {
+            const eqPad = /^\d+$/.test(equipment) ? equipment.padStart(18, '0') : equipment;
+            try {
+                const eqst = await rfc.readTable('EQST', ['STLNR'], [`EQUNR = '${eqPad.replace(/'/g, "''")}'`], 20);
+                for (const r of eqst) {
+                    const stlnr = String(r.STLNR || '').trim();
+                    if (stlnr) bomLinks.push({ stlnr, source: 'Equipment BOM' });
+                }
+            } catch (err) {
+                LOG.warn(`searchMaterials EQST lookup skipped for ${equipment}: ${err?.message || err}`);
+            }
+        }
+        if (functionalLocation) {
+            try {
+                const tpst = await rfc.readTable('TPST', ['STLNR'], [`TPLNR = '${functionalLocation.replace(/'/g, "''")}'`], 20);
+                for (const r of tpst) {
+                    const stlnr = String(r.STLNR || '').trim();
+                    if (stlnr) bomLinks.push({ stlnr, source: 'FL BOM' });
+                }
+            } catch (err) {
+                LOG.warn(`searchMaterials TPST lookup skipped for ${functionalLocation}: ${err?.message || err}`);
+            }
+        }
+        for (const { stlnr, source } of bomLinks) {
+            try {
+                const stpo = await rfc.readTable('STPO', ['IDNRK'], [`STLNR = '${stlnr.replace(/'/g, "''")}'`], 100);
+                for (const r of stpo) {
+                    addMat(r.IDNRK, plant, source);
+                }
+            } catch (err) {
+                LOG.warn(`searchMaterials STPO lookup skipped for BOM ${stlnr}: ${err?.message || err}`);
+            }
+        }
+
+        if (!found.size) return [];
+        const entries = [...found.values()];
+        const existingTextMap = new Map(entries.filter((e) => e.name).map((e) => [e.matnr, e.name]));
+        const { textMap, unitMap } = await this._enrichMaterials(rfc, entries.map((e) => e.matnr), existingTextMap);
+
+        return entries
+            .map((e) => {
+                const code = /^\d+$/.test(e.matnr) ? e.matnr.replace(/^0+/, '') : e.matnr;
+                const name = textMap.get(e.matnr) || e.name || '';
+                const unit = unitMap.get(e.matnr);
+                const item = { code, name, plant: e.plant, source: e.source };
+                if (unit) item.unit = unit;
+                return item;
+            })
+            .filter((r) => r.code && (!q || r.code.toUpperCase().includes(q) || r.name.toUpperCase().includes(q)))
+            .slice(0, 25);
+    }
+
+    /**
+     * Searches materials assigned to a specific plant (MARC, LVORM blank) intersected with MAKT (SPRAS = 'E').
+     */
+    async _searchPlantMaterials(rfc, q, plant) {
+        const plantWhere = [`WERKS = '${plant}'`];
+        let matchedMatnrs = [];
+        const existingTextMap = new Map();
+
+        if (q) {
+            const match = containsWhere(q, [['MATNR', 40], ['MAKTG', 40]]);
+            if (!match) return [];
+            const maktRows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], ["SPRAS = 'E'", ...match], 200);
+            if (!maktRows.length) return [];
+            const candidates = maktRows.map((r) => String(r.MATNR || '').trim()).filter(Boolean);
+            for (const r of maktRows) {
+                const key = String(r.MATNR || '').trim();
+                if (key) existingTextMap.set(key, String(r.MAKTX || '').trim());
+            }
+            for (let i = 0; i < candidates.length && matchedMatnrs.length < 25; i += 20) {
+                const chunk = candidates.slice(i, i + 20);
+                const inLines = this._matnrInWhere(chunk);
+                const marcRows = await rfc.readTable('MARC', ['MATNR', 'LVORM'], [...plantWhere, 'AND ' + inLines[0], ...inLines.slice(1)], chunk.length);
+                for (const mr of marcRows) {
+                    if (String(mr.LVORM || '').trim()) continue;
+                    const key = String(mr.MATNR || '').trim();
+                    if (key && !matchedMatnrs.includes(key)) matchedMatnrs.push(key);
+                }
+            }
+            matchedMatnrs = matchedMatnrs.slice(0, 25);
+        } else {
+            const marcRows = await rfc.readTable('MARC', ['MATNR', 'LVORM'], plantWhere, 100);
+            matchedMatnrs = [...new Set(
+                marcRows
+                    .filter((r) => !String(r.LVORM || '').trim())
+                    .map((r) => String(r.MATNR || '').trim())
+                    .filter(Boolean)
+            )].slice(0, 25);
+        }
+
+        if (!matchedMatnrs.length) return [];
+        const { textMap, unitMap } = await this._enrichMaterials(rfc, matchedMatnrs, existingTextMap);
+        return matchedMatnrs.map((matnr) => {
+            const code = /^\d+$/.test(matnr) ? matnr.replace(/^0+/, '') : matnr;
+            const item = { code, name: textMap.get(matnr) || '', plant, source: `Plant ${plant}` };
+            const unit = unitMap.get(matnr);
+            if (unit) item.unit = unit;
+            return item;
+        }).filter((r) => r.code);
+    }
+
+    /**
+     * Searches SAP Materials (READ-ONLY) as the signed-in SAP user (G-03).
+     * - When `scope === 'ORDER'` (or omitted with `maintenanceOrder`): returns existing order components/reservations
+     *   (RESB) and Equipment/FL BOM items (EQST/TPST -> STPO).
+     * - When `scope === 'PLANT'` (or `plant` provided without `maintenanceOrder`): returns materials extended to
+     *   that plant (MARC, not deletion-flagged) enriched with MAKT/MARA.
+     * - With no `plant` and no `maintenanceOrder`: falls back to legacy global MAKT search for backward compatibility.
+     */
+    async searchMaterials(query = '', plant = '', maintenanceOrder = '', scope = '') {
         const q = String(query || '').trim().toUpperCase();
+        const rawPlant = String(plant || '').trim().toUpperCase();
+        if (rawPlant && !/^[A-Za-z0-9_-]{1,4}$/.test(rawPlant)) {
+            throw Object.assign(new Error('Invalid plant code format.'), { status: 400, $sanitize: false });
+        }
+        const orderNo = String(maintenanceOrder || '').trim().replace(/^0+/, '');
+        const mode = String(scope || '').trim().toUpperCase() || (orderNo ? 'ORDER' : (rawPlant ? 'PLANT' : ''));
         const rfc = this.rfc || new RfcClient();
+
+        if (mode === 'ORDER' && orderNo) {
+            return this._searchOrderLinkedMaterials(rfc, q, rawPlant, orderNo);
+        }
+        if (mode === 'PLANT' && rawPlant) {
+            return this._searchPlantMaterials(rfc, q, rawPlant);
+        }
+
         const where = ["SPRAS = 'E'"];
         if (q) {
             // MAKTG: SAP's upper-case copy of MAKTX for searching, so a description search ignores case.
@@ -828,12 +1086,7 @@ class MaintenanceOrderAdapter {
         if (matnrs.length) {
             try {
                 // Keep every OPTIONS line <= 72 chars for RFC_READ_TABLE.
-                const inWhere = ['MATNR IN ('];
-                matnrs.forEach((m, idx) => {
-                    const escaped = m.replace(/'/g, "''");
-                    inWhere.push(`'${escaped}'${idx < matnrs.length - 1 ? ',' : ' )'}`);
-                });
-                const maraRows = await rfc.readTable('MARA', ['MATNR', 'MEINS'], inWhere, matnrs.length);
+                const maraRows = await rfc.readTable('MARA', ['MATNR', 'MEINS'], this._matnrInWhere(matnrs), matnrs.length);
                 for (const mr of maraRows) {
                     const key = String(mr.MATNR || '').trim();
                     const meins = String(mr.MEINS || '').trim();
@@ -875,9 +1128,12 @@ class MaintenanceOrderAdapter {
     /**
      * Searches SAP Cost Centers (READ-ONLY) via RFC_READ_TABLE on CSKT (SPRAS = 'E').
      */
-    async searchCostCenters(query = '', controllingArea = '1000') {
+    async searchCostCenters(query = '', controllingArea = '') {
         const q = String(query || '').trim().toUpperCase();
-        const kokrs = String(controllingArea || '1000').trim().toUpperCase();
+        const kokrs = String(controllingArea || '').trim().toUpperCase();
+        if (!kokrs) {
+            throw Object.assign(new Error('Controlling area is required.'), { status: 400, $sanitize: false });
+        }
         if (!/^[A-Za-z0-9_-]{1,4}$/.test(kokrs)) {
             throw Object.assign(new Error('Invalid controlling area format.'), { status: 400, $sanitize: false });
         }

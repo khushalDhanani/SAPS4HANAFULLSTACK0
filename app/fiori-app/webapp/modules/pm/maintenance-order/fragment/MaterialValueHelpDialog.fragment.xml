@@ -11,14 +11,16 @@
         search=".onMaterialVhSearch"
         confirm=".onMaterialVhConfirm">
         <columns>
-            <Column width="13rem"><Text text="{i18n>maintOrderUiMaterialNumber}" /></Column>
+            <Column width="11rem"><Text text="{i18n>maintOrderUiMaterialNumber}" /></Column>
             <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
+            <Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiSource}" /></Column>
         </columns>
         <items>
             <ColumnListItem type="Active">
                 <cells>
                     <ObjectIdentifier title="{pmOrderDetail>code}" />
                     <Text text="{pmOrderDetail>name}" />
+                    <Text text="{pmOrderDetail>source}" />
                 </cells>
             </ColumnListItem>
         </items>
