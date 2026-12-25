@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Maintenance clean-up: user search by name, priorities from SAP, no assumed controlling area, translatable texts (`2026-12-25 16:11 IST`) — PARTIAL (local, uncommitted, not deployed, screens not tried with SAP):** batch 8 of the full skill scan (findings P3 to P6, U9). Details in the Changes Log.
+- **E2E matrix complete, error paths of the handling unit code tested, Fiori skill without dead links (`2026-12-25 16:15 IST`) — PASS for documents and tests (local, uncommitted):** batch 9 of the full skill scan (T1 to T3). No application code changed. Details in the Changes Log.
+- **Maintenance clean-up: user search by name, priorities from SAP, no assumed controlling area, translatable texts (`2026-12-25 16:11 IST`) — PARTIAL (committed locally as `ee3df1b0`, not pushed, not deployed, screens not tried with SAP):** batch 8 of the full skill scan (findings P3 to P6, U9). Details in the Changes Log.
 - **Names for screen readers: fields, tables, preview image, first focus in four dialogs (`2026-12-25 16:00 IST`) — PARTIAL (committed locally as `5f8d19f4`, not pushed, not deployed, not tried with a real screen reader):** batch 7 of the full skill scan (findings U2, U3, U5, U6). Details in the Changes Log.
 - **Limit on AI requests per user (`2026-12-25 15:50 IST`) — PARTIAL (committed locally as `95eda619`, not pushed, not deployed, not tried with a real AI provider):** batch 6 of the full skill scan (finding A1). Details in the Changes Log.
 - **Duplicate protection for handling unit, packing instruction and drawing upload; a failed upload continues; drawing lists filtered by the database (`2026-12-25 15:46 IST`) — PARTIAL (committed locally as `8c96e149`, not pushed, not deployed, not tried with SAP):** batch 5 of the full skill scan (S2, P1, P2). It widens one database column. Details in the Changes Log.
@@ -101,7 +102,9 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **P3 to P6 and U9, batch 8 (`2026-12-25 16:11 IST`):** commit on the owner's approval. Then open Create Maintenance Order as a normal maintenance user: if the priority list is empty, that user lacks SAP read access to table `T356_T`.
+- **T1 to T3, batch 9 (`2026-12-25 16:15 IST`):** commit on the owner's approval.
+- **Maintenance actions without E2E (`2026-12-25 16:15 IST`):** release, schedule, technically complete, cost center, add operation, add component, upload and review drawing, set in process and complete notification have no browser or SAP run. Next: a dry-run suite with simulated answers; a live run needs a written "go" per action.
+- **P3 to P6 and U9, batch 8 (`2026-12-25 16:11 IST`):** open Create Maintenance Order as a normal maintenance user: if the priority list is empty, that user lacks SAP read access to table `T356_T`.
 - **Fixed SAP lists on the maintenance order detail page (Low, `2026-12-25 16:11 IST`):** control keys, units and item categories are written in `MaintenanceOrderDetail.controller.js:41-57`, not read from SAP. Not in the scan and not changed.
 - **U2/U3/U5/U6, batch 7 (`2026-12-25 16:00 IST`):** one check with a real screen reader.
 - **A1, batch 6 (`2026-12-25 15:50 IST`):** the owner confirms or changes the default of 60 requests per user and hour before AI is switched on in production.
@@ -268,6 +271,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 16:15 IST — E2E matrix lists every action; error paths of the handling unit code tested; Fiori skill without dead links — PASS (documents and tests only; local, uncommitted)
+
+- **WHY:** scan findings T1, T2 and T3.
+- **T1, matrix:** `docs/e2e-coverage-matrix.md` lists all 61 actions; 24 were missing (the scan said 19). The test now compares the list with the CDS model.
+- **T1, wrong rows:** `maintenanceOrderDetail` and `maintenanceNotifications` were marked "N/A, read-only", but both screens change SAP data. They are now 🔴 with a dated reason. `maintenanceOrders` was 🔴 for the create action, which has its own row and a live run; the list only reads, so it is N/A.
+- **T2, tests:** `sapKey.js` branch coverage 50% to 100%, `HandlingUnitAdapter.js` 39% to 94%. The tests cover refused input, missing plant rights, failed SAP reads, refusals by SAP and creates that could not be read back. They found no fault in the code.
+- **T3, skill:** `skills/sap-fiori-guidelines/SKILL.md` no longer points to 18 files that are not in the repository. It names the sources to use instead. `skills/README.md` says so, and a test checks the files each skill names.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/sapKey.test.js`, `test/unit/wm/handlingUnitErrorPaths.test.js`. TEST UPDATED — `e2eCoverageMatrix.test.js` (failed before the matrix was corrected), `skillLinks.test.js`.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 466/466 suites, 5,900 passed, 13 skipped, lines 98.6%. ESLint, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0.
+- **NOT RUN:** browser E2E, because no application code changed. No SAP call.
+- **NOT VERIFIED:** which screen calls which action for the other services; the matrix says so.
+- **ROLLBACK:** revert this change.
+- **NEXT:** commit on the owner's approval.
 
 ### 2026-12-25 16:11 IST — Maintenance: user search by name, priorities from SAP, no assumed controlling area, translatable texts — PARTIAL (local, uncommitted)
 

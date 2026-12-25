@@ -38,3 +38,15 @@ describe('skill discovery links', () => {
         });
     });
 });
+
+describe('files a skill tells the agent to read', () => {
+    it.each(canonicalSkills)('%s names only files that exist', (name) => {
+        const dir = path.join(ROOT, 'skills', name);
+        const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+        const named = [
+            ...[...text.matchAll(/(?<![\w/-])(?:references|knowledge)\/[\w./-]+\.\w+/g)].map((m) => path.join(dir, m[0])),
+            ...[...text.matchAll(/`((?:skills|docs)\/[\w./-]+\.md)`/g)].map((m) => path.join(ROOT, m[1]))
+        ];
+        expect(named.filter((f) => !fs.existsSync(f)).map((f) => path.relative(ROOT, f))).toEqual([]);
+    });
+});

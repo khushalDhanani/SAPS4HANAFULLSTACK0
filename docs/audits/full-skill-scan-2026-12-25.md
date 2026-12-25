@@ -178,10 +178,10 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 
 | ID | Skill | Where | Problem and impact | Fix | Effort | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| T1 | sap-test-validation | `docs/e2e-coverage-matrix.md` | 19 of 61 service actions are missing from the matrix, among them all maintenance notification actions and most maintenance order actions. The guard test checks routes only | Add them and extend the test | S | CONFIRMED |
-| T2 | sap-test-validation | `srv/integration/s4hana/sapKey.js`, `srv/integration/s4hana/wm/HandlingUnitAdapter.js` | Total coverage is good, but few branches are tested in code that builds SAP filters and writes handling units (50% and 39%) | Test the error paths first | M | CONFIRMED |
+| T1 | sap-test-validation | `docs/e2e-coverage-matrix.md` | 19 of 61 service actions are missing from the matrix, among them all maintenance notification actions and most maintenance order actions. The guard test checks routes only | Add them and extend the test | S | CONFIRMED; fixed locally. **Corrected 2026-12-25 16:15 IST:** 24 of 61 were missing, not 19. Two rows also called a maintenance screen read-only although it changes SAP data |
+| T2 | sap-test-validation | `srv/integration/s4hana/sapKey.js`, `srv/integration/s4hana/wm/HandlingUnitAdapter.js` | Total coverage is good, but few branches are tested in code that builds SAP filters and writes handling units (50% and 39%) | Test the error paths first | M | CONFIRMED; fixed locally (100% and 94%) |
 
-T3 is a tool issue: `skills/sap-fiori-guidelines/SKILL.md:47-51` points to `references/*.md` files that are not in the repository, so agents work with part of the rules. Fix: add the files or remove the links. Low, S, CONFIRMED.
+T3 is a tool issue: `skills/sap-fiori-guidelines/SKILL.md:47-51` points to `references/*.md` files that are not in the repository, so agents work with part of the rules. Fix: add the files or remove the links. Low, S, CONFIRMED. **Update 2026-12-25 16:15 IST:** fixed locally; the links are removed and the skill names the sources to use instead.
 
 **Dead code candidates, NOT VERIFIED:** 92 text keys have no literal use in the app, mainly old maintenance texts (`maintOrders*`, `maintNotif*`). Some, such as `adminDateFormat*`, are built at run time, so check each key before removing it. No unused server module, skipped test or oversized unit test file was found.
 
@@ -251,7 +251,7 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | 6 | AI request limit (done locally) | A1 | S | Before AI is switched on |
 | 7 | Names for the 32 fields, then tables, image and dialogs (done locally) | U2, U3, U5, U6 | M | Screen reader check |
 | 8 | Maintenance clean-up: texts, priorities, user search, variable (done locally) | P3 to P6, U9 | S | – |
-| 9 | Matrix, branch tests, skill files | T1 to T3 | M | – |
+| 9 | Matrix, branch tests, skill files (done locally) | T1 to T3 | M | – |
 | 10 | Permanent route for customer returns | S3 | M | Decision and go |
 
 Leave U4, U7 and U8 until those screens are changed anyway.
