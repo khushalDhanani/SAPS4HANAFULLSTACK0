@@ -73,13 +73,14 @@ describe('MaintenanceOrderAdapter.searchMaterials (Option C hybrid ORDER / PLANT
         ]);
     });
 
-    test('PLANT scope intersects MAKT with MARC for the plant and excludes deletion-flagged items', async () => {
+    test('PLANT scope intersects MAKT with MARC, excludes deletion flags, and keeps only ZCON materials', async () => {
         const readTable = jest.fn(async (table, _fields, where) => {
             if (table === 'MAKT') {
                 return [
                     { MATNR: '000000008000002437', MAKTX: 'Reducing flange' },
                     { MATNR: '000000008000009001', MAKTX: 'Other plant flange' },
-                    { MATNR: '000000008000009002', MAKTX: 'Deleted flange' }
+                    { MATNR: '000000008000009002', MAKTX: 'Deleted flange' },
+                    { MATNR: '000000004000000001', MAKTX: 'Finished flange' }
                 ];
             }
             if (table === 'MARC') {
@@ -87,10 +88,16 @@ describe('MaintenanceOrderAdapter.searchMaterials (Option C hybrid ORDER / PLANT
                 where.forEach((line) => expect(line.length).toBeLessThanOrEqual(72));
                 return [
                     { MATNR: '000000008000002437', LVORM: '' },
-                    { MATNR: '000000008000009002', LVORM: 'X' }
+                    { MATNR: '000000008000009002', LVORM: 'X' },
+                    { MATNR: '000000004000000001', LVORM: '' }
                 ];
             }
-            if (table === 'MARA') return [{ MATNR: '000000008000002437', MEINS: 'NOS' }];
+            if (table === 'MARA') {
+                return [
+                    { MATNR: '000000008000002437', MEINS: 'NOS', MTART: 'ZCON' },
+                    { MATNR: '000000004000000001', MEINS: 'KG', MTART: 'ZFRT' }
+                ];
+            }
             return [];
         });
         const adapter = new MaintenanceOrderAdapter({ client: {}, rfc: { readTable } });
@@ -100,16 +107,22 @@ describe('MaintenanceOrderAdapter.searchMaterials (Option C hybrid ORDER / PLANT
         ]);
     });
 
-    test('PLANT scope without query reads active MARC rows and enriches MAKT/MARA', async () => {
+    test('PLANT scope without query reads active MARC rows and keeps only ZCON enriched with MAKT/MARA', async () => {
         const readTable = jest.fn(async (table) => {
             if (table === 'MARC') {
                 return [
                     { MATNR: '000000008000004880', LVORM: '' },
-                    { MATNR: '000000008000004881', LVORM: 'X' }
+                    { MATNR: '000000008000004881', LVORM: 'X' },
+                    { MATNR: '000000004000000001', LVORM: '' }
+                ];
+            }
+            if (table === 'MARA') {
+                return [
+                    { MATNR: '000000008000004880', MEINS: 'NOS', MTART: 'ZCON' },
+                    { MATNR: '000000004000000001', MEINS: 'KG', MTART: 'ZFRT' }
                 ];
             }
             if (table === 'MAKT') return [{ MATNR: '000000008000004880', MAKTX: 'Bearing' }];
-            if (table === 'MARA') return [{ MATNR: '000000008000004880', MEINS: 'NOS' }];
             return [];
         });
         const adapter = new MaintenanceOrderAdapter({ client: {}, rfc: { readTable } });

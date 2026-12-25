@@ -276,6 +276,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 17:38 IST — Restricted PM `Plant Materials` search to owner-selected `MTART = ZCON` — PARTIAL (local, uncommitted; live SAP read check on `Plant Materials` pending server restart)
+
+- **WHY:** Owner selected `ZCON` (Consumable Materials, confirmed on order `4000057846` component `8000002437` via live `T134T` / `MARA` read) so `Plant Materials` excludes non-consumable material types (`ZFRT`, `ZSFG`, `ZROH`, etc.). `Order & BOM` scope stays unfiltered by `MTART`.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js` (added `PM_PLANT_MATERIAL_TYPES = Object.freeze(['ZCON'])`, `_filterAllowedPlantTypes`, updated `_searchPlantMaterials`), `test/unit/pm/maintenanceOrderMaterialSearch.test.js`.
+- **TEST DECISION:** TEST UPDATED — `test/unit/pm/maintenanceOrderMaterialSearch.test.js` (verifies `ZCON` kept and `ZFRT` excluded in both query and empty-query `PLANT` searches).
+- **TESTED:** `npx jest test/unit/pm/maintenanceOrderMaterialSearch.test.js test/unit/pm/maintenanceOrderSearchIdentity.test.js test/unit/pm/maintenanceOrderAdapterEdgeCases.test.js test/integration/maintenanceOrderService.test.js --runInBand` (4/4 suites, 90/90 tests PASS); `eslint` (No issues found); `git diff --check` (clean).
+- **NOT VERIFIED:** Live `Plant Materials` browser check after restart; normal maintenance user PFCG read access to `MARC`/`MARA`/`RESB`/`EQST`/`TPST`/`STPO`.
+- **NEXT:** Restart `localhost:4004` (if not auto-reloading) to confirm `Plant Materials` returns only `ZCON` materials for plant `1110`; approve commit.
+
 ### 2026-12-25 17:32 IST — Restored missing `scope` / `source` / registry entries from `959c8ed4`; live browser verification PASS — PASS for read-only UI + SAP read scope (local, uncommitted; write E2E not run)
 
 - **ROOT CAUSE OF 400:** Commit `959c8ed4` dropped `source: String(40)` and `scope: String(10)` from `service.cds`, `data.scope` from `service.js`, and `MARC`/`RESB`/`EQST`/`TPST`/`STPO` from `sapServiceRegistry.js` (plus `scope: 'ORDER'` assertions in two tests).
