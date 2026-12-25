@@ -7,7 +7,7 @@
  * - dry-run (default): Tier 0 write guard on; only the flow's single CAP write action is answered by a stub shaped
  *   like its CDS return type. Proves the UI flow (fill → submit → document number shown), never SAP persistence.
  * - live: real SAP write through a context whose guard allows exactly that action path; submitted once, never
- *   retried, then the document is read back through the CAP read API. Needs the user's written go per run (AGENTS.md).
+ *   retried, then the document is read back through the CAP read API. Needs the user's written go per call (AGENTS.md).
  */
 
 const { openSession, openHash, inspectScreen } = require('./screenCheck');

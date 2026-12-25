@@ -107,7 +107,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - **Server and production:** `sudo loginctl enable-linger cis` (A:1535); rollback never rehearsed (A:2015); `docker compose stop` during an SAP call (A:2518); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, finding H-E (A:1209).
   - **Small:** browser check of the returns "Other reasons" tab (A:25); PM texts not in i18n and the direct sales inquiry create address (A:2162, 2199); PO display transaction for reconciliation (A:1192); large files, M-F (A:1154); `pg@9` untested (A:1477); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223).
   - **A:** means `docs/archive/WORKSTATUS-archive-2026-12-19.md`, line number.
-- **Go "per run" in test comments (`2026-12-25 11:51 IST`):** `test/e2e/support/roundTrip.js:10`, `test/e2e/support/liveWriteGate.js:9` and `test/e2e/live/testData.example.json:2` still describe the go for a whole run; the rule is per call. Correct them with the next test change.
+- **Go "per run" in test comments (`2026-12-25 12:35 IST`):** fixed locally (uncommitted) in `test/e2e/support/roundTrip.js:10`, `test/e2e/support/liveWriteGate.js:9`, and `test/e2e/live/testData.example.json:2` to say "per call".
 
 - **List filters (`2026-12-22`):** done, see the Changes Log. Next: commit in `stable`, pull request into `development`, then `main`; after the deployment open the invoice, return and orders due lists, one maintenance order and one handling unit.
 - **Sort order of customer returns (`2026-12-22`):** done in our server on all returns. When there are thousands of returns, check in the service metadata whether SAP can sort `CustomerReturnDate` and send the sort order to SAP.
@@ -245,6 +245,13 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 12:35 IST — Corrected E2E live-write go comments from "per run" to "per call" — PASS (comments/JSON readme only; uncommitted)
+
+- **CHANGED:** `test/e2e/support/roundTrip.js:10`, `test/e2e/support/liveWriteGate.js:9`, and `test/e2e/live/testData.example.json:2` now state the `AGENTS.md` rule accurately: written go per call (not per run).
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `test/unit/tools/e2eLiveWriteGate.test.js`, `test/unit/tools/e2eRoundTripKit.test.js`, JSON validity check, `eslint`, and `git diff --check`.
+- **EXECUTED:** see command output below.
+- **NEXT:** approve committing these 4 files.
 
 ### 2026-12-25 12:34 IST — Sales order delivery dialog blocks resubmission after unconfirmed outcome — PARTIAL (local, uncommitted; live browser/E2E check pending)
 
