@@ -25,7 +25,7 @@
 | [srv/auth/appUsers.js](../../srv/auth/appUsers.js) | Validates known application roles and resolves explicit-user overrides, Admin assignments, local CDS users, and default roles. `Admin` cannot come from defaults or SAP role mapping. |
 | [srv/auth/sapRoleMapper.js](../../srv/auth/sapRoleMapper.js) | Resolves dated SAP PFCG assignments and maps exact SAP role names; falls back to configured defaults on missing/failed SAP role lookup. |
 | [config/role-map.json](../../config/role-map.json) | SAP role → application role mapping. It is not a user-to-role assignment list. |
-| [config/app-users.json](../../config/app-users.json) | Optional per-user override file; currently empty. |
+| `config/app-users.json` | Optional per-user override file; currently empty. |
 | [config/role-scope.json](../../config/role-scope.json) | SAP role → plant/warehouse scope data; not a role assignment list. |
 | [config/users.csv.example](../../config/users.csv.example) | Example/template only, not current assignment data. |
 | [srv/auth/permissions.json](../../srv/auth/permissions.json), [srv/auth/permissions.js](../../srv/auth/permissions.js) | Single action/service/route permission source; validates roles and returns write and route permissions to the UI. |

@@ -246,6 +246,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 12:04 IST — Two document links to a file that Git ignores removed — PASS (documentation only; committed with this entry in local `stable`, not pushed)
+
+- **ROOT CAUSE:** `docs/audits/roles-rights-assignment-comparison.md` and `docs/audits/roles-rights-inventory.md` linked to `config/app-users.json`, which `.gitignore` excludes. The file exists on this machine, so `test/unit/tools/docsIndex.test.js` passed here, but it fails in a fresh checkout. This affects every commit since `1296bd3e`, where the test was added.
+- **CHANGED:** both links are now plain file names.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex.test.js`, "resolve in AGENTS.md, README.md, docs/, skills/ and egm-reviews/": red in clean copies of `59cee8ed`, `6c1ced87` and `9b418594`, green in a fresh clone with this change.
+- **EXECUTED:** `npm run test:coverage` in a fresh clone with this change: exit 0, 456/456 suites, 5,544 passed, 13 skipped; lines 98.51%, statements 97.05%, functions 97.80%, branches 85.46%. Two earlier clone runs failed because of the test setup, not the repository: a symlinked `node_modules` (root hygiene test), then a missing `app/fiori-app/node_modules` (seven label suites). `npm run lint` exit 0; `npm run scan:secrets` 0 findings.
+- **CORRECTION:** the earlier entries of today report a green full suite. That was true only in this working folder; a fresh checkout failed on this link test.
+- **LIMIT:** the link test accepts a link to an ignored file when that file exists locally, so this can happen again. Not changed.
+- **NOT VERIFIED:** the CI run itself. **NEXT:** owner approves the push of `stable`.
+
 ### 2026-12-25 12:03 IST — Review fixes, lock guard and UI fix committed in local `stable` — PASS (commits only; not pushed, not deployed)
 
 - **CHANGE:** three commits, approved by the owner: `59cee8ed` (CSS classes), `6c1ced87` (lock guard with its tests and `ARCHITECTURE.md`), and the commit that holds this entry (review fixes of the rules and this file). The three entries below still say "uncommitted"; this entry corrects them.
