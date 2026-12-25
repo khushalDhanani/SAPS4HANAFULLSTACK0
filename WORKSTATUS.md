@@ -246,6 +246,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 12:21 IST — `.nvmrc` added and offline fail-open bug fixed in `tools/scan-dependencies.js` — PARTIAL (uncommitted; `@sap/cds-dk` audit update blocked by npm 12 `EALLOWREMOTE`)
+
+- **ROOT CAUSE:** `npm ci` warnings came from running Node `v26.13.1` / npm `12.2.2` against a Node 22 baseline (CI/Docker) and from dev-only advisories (`@sap/cds-dk`, `@ui5/cli`, `cds-plugin-ui5`). Production `npm audit --omit=dev` has 0 vulnerabilities. While checking offline, `tools/scan-dependencies.js` passed with `Total: 0` when `npm audit --omit=dev --json` returned an error object without `metadata.vulnerabilities`.
+- **CHANGED:** added `.nvmrc` (`22`); updated `analyzeAuditReport()` in `tools/scan-dependencies.js` to return `ok: false` when `report.error` is present or `metadata.vulnerabilities` is missing; added two unit tests in `test/unit/tools/scanDependencies.test.js`. `package-lock.json` and `allowScripts` left unchanged.
+- **NOT CHANGED:** `npm audit fix --dry-run` could not update `tar@7.5.22` and `ws@8.22.1` (bundled inside `@sap/cds-dk@10.2.1`) and failed with `EALLOWREMOTE` trying to fetch `@sap/cds-dk@10.2.2.tgz` under npm `12.2.2`. `npm audit fix --force` was NOT run because it downgrades `@ui5/cli` from `^4.0.71` to `2.14.20`. `whatwg-encoding@3.1.1` (transitive under `@ui5/cli` -> `cheerio` -> `encoding-sniffer`) and `node-rfc@3.3.1` (optional dependency) remain as-is.
+- **TEST DECISION:** TEST UPDATED — added two unit tests in `test/unit/tools/scanDependencies.test.js`.
+- **EXECUTED:** `npx jest test/unit/tools/scanDependencies.test.js` exit 0 (10/10 passed); offline `npm run scan:dependencies` exit 1 (fails closed); online `npm run scan:dependencies` exit 0 (Root 0, Fiori App 0); `npm run lint` exit 0; `npm run scan:secrets` exit 0 (0 findings, 1,523 tracked files); `git diff --check` clean.
+- **VERIFIED (`2026-12-25 12:23 IST`):** installed Node `v22.24.0` (npm `10.9.9`) with `nvm install 22`; `nvm use` picked up `.nvmrc`; `npm ci` exited 0 with no `EBADENGINE` or `allowScripts` warnings (only the 2 deprecated warnings and 18 dev-only high-severity advisories remain).
+- **NEXT:** approve committing these changes (`.nvmrc`, `tools/scan-dependencies.js`, `test/unit/tools/scanDependencies.test.js`, `WORKSTATUS.md`), and decide separately whether to bump `@sap/cds-dk` to `10.2.2` under Node 22.
+
 ### 2026-12-25 12:15 IST — `axios` updated to 1.22.0 so that the dependency audit in CI passes — PARTIAL (new CI run pending)
 
 - **ROOT CAUSE:** pull request 92 (`stable` into `development`) failed in "Dependency Vulnerability Audit": `npm audit` reports high-severity advisories (GHSA-6746-99mh-37fc, GHSA-26pv-57r2-4g6r) for `axios` up to 1.21.1. The lockfile had 1.20.0, the same as `main`. "Build, Test & Validate" failed only because it needs that job.
