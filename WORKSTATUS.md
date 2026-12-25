@@ -246,6 +246,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 13:08 IST — Overrode `axios` `1.22.0` in `docker/approuter` and `domutils` `4.1.2` in root + `app/fiori-app` (all 8 Dependabot alerts fixed locally) — PASS (uncommitted)
+
+- **ROOT CAUSE:** 8 open Dependabot alerts on `main`: `docker/approuter/package-lock.json` had `axios@1.20.0` (alerts #162 high, #168 medium); root `package-lock.json` (#172 high, #169 medium, #159 medium) and `app/fiori-app/package-lock.json` (#166 high, #163 medium, #160 medium) had `domutils <= 4.0.2`.
+- **CHANGED:** added `"axios": "1.22.0"` override in `docker/approuter/package.json` (lockfile updated, 2 -> 0 vulnerabilities); added `"domutils": "^4.1.2"` override in `package.json` (dev highs 16 -> 11) and `app/fiori-app/package.json` (dev highs 15 -> 11). Avoided a major `@sap/approuter` 23 -> 24 jump.
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `npm run scan:dependencies`, `ui5lint`, `ui5 build --all`, `eslint .`, `scan:secrets`, and `npx jest test/unit/tools`.
+- **EXECUTED:** `npm --prefix docker/approuter audit` 0 vulnerabilities; `npm run scan:dependencies` exit 0 (Root 0, Fiori App 0); `ui5lint` 0 findings; `ui5 build --all` succeeded (1.5 s); `eslint .` exit 0; `scan:secrets` 0 findings (1,523 tracked files); `npx jest test/unit/tools` 39/39 suites, 399/399 passed; `git diff --check` clean.
+- **DEPLOY WATCH:** `CI Pipeline` run `51747853768` on `main` (`98a7ce73`, PR #98 merge) including `Deploy to sapserver (/opt/sap)` completed with **`success`**.
+- **ROLLBACK:** `git checkout -- package.json package-lock.json app/fiori-app/package.json app/fiori-app/package-lock.json docker/approuter/package.json docker/approuter/package-lock.json && npm ci`.
+- **NEXT:** approve committing and pushing these 7 files to `origin/stable` (then `stable` -> `development` -> `main` closes all 8 Dependabot alerts and supersedes Dependabot PR #91).
+
 ### 2026-12-25 12:43 IST — Lock monitor logs `errorString`/`key`/`code` when `e.message` is empty — PASS (local, uncommitted)
 
 - **ROOT CAUSE:** `srv/admin/lockNotifier.js` logged `e.message` directly in `LOG.error` (`pollOnce` lines 55, 86; `runCycle` line 231), which prints an empty message for `node-rfc` errors that expose `errorString`, `key`, or `code`.
