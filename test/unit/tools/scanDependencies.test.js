@@ -63,6 +63,18 @@ describe('Release Automation: Dependency Scanner Unit Tests', () => {
     expect(res.error).toContain('without package details');
   });
 
+  it('fails release gate when the audit report contains an error (e.g. offline)', () => {
+    const res = analyzeAuditReport({ error: { code: 'ENOTFOUND', summary: 'request failed' } }, 'Root', { allowlist: [], today: TODAY });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('Audit report unavailable for Root: request failed.');
+  });
+
+  it('fails release gate when metadata.vulnerabilities is missing', () => {
+    const res = analyzeAuditReport({}, 'Root', { allowlist: [], today: TODAY });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('missing metadata.vulnerabilities');
+  });
+
   it('ships a well-formed allowlist, which may be empty: unique high-only entries, each with a reason and a valid expiry', () => {
     const entries = loadAllowlist();
     entries.forEach((e) => {
