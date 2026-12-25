@@ -58,10 +58,12 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(ci.on.workflow_dispatch.inputs.e2e_runner.default).toBe('ubuntu-24.04');
     });
 
-    it('runs on every PR and on pushes to main and development, without SAP environment or secrets', () => {
+    it('runs on every PR and on pushes to main, without SAP environment or secrets', () => {
         expect(Object.keys(ci.on)).toEqual(expect.arrayContaining(['push', 'pull_request']));
         // A push to a feature branch would test the same commit as its pull_request run a second time.
-        expect(ci.on.push.branches).toEqual(['main', 'development']);
+        expect(ci.on.push.branches).toEqual(['main']);
+        // development has no push run, so the pull requests into and out of it must run the gates.
+        expect(ci.on.pull_request.branches).toEqual(expect.arrayContaining(['main', 'development']));
         expect(job.if).toBeUndefined();
         expect(job.environment).toBeUndefined();
         expect(JSON.stringify(job)).not.toMatch(/secrets\.|S4_|ALLOW_LIVE_SAP/);

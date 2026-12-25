@@ -30,23 +30,15 @@ its result was inspected. Follow `AGENTS.md` and maintain `WORKSTATUS.md`.
 3. **Run and inspect each command.** Capture its exit status and review failures, warnings,
    and stack traces. Fix or report the actual failure; do not hide it or claim success from
    partial output.
-4. **Run applicable project checks.** Current root scripts include `npm test`,
-   `npm run test:unit`, `npm run test:integration`, `npm run test:e2e`, `npm run lint`,
-   and `npm run validate:mta`. The UI5 package and CI workflow define additional lint and
-   build checks. Confirm scripts before relying on them.
-5. **Validate the diff.** Run `git diff --check`, inspect `git diff`, and check `git status`
-   for unrelated or unexpected files. For SAP writes, automated mocks do not replace the
-   live persistence proof required by `AGENTS.md`.
-6. **Record truthful results.** Add a timestamped `WORKSTATUS.md` entry for every change.
-   Include affected files, reason, exact commands and outcomes, skipped checks and why,
-   blockers, current status, and the exact next action. Update the entry after validation.
+4. **Run the "Pre-report gate"** below. Confirm scripts in `package.json` before relying on them.
+   For SAP writes, automated mocks do not replace the live persistence proof required by `AGENTS.md`.
+5. **Record truthful results** in `WORKSTATUS.md`, as `AGENTS.md` › "WORKSTATUS.md is mandatory" says.
 
 ## Result language
 
-- Say **PASS** only for a command that completed successfully and whose result was checked.
-- Say **FAIL** with the relevant error when a command fails.
-- Say **NOT RUN** with the reason when a check was unavailable or inapplicable.
-- Keep live SAP, BTP, build, and test evidence distinct; one does not prove another.
+The status words are defined in `AGENTS.md` › "Non-negotiable workflow". For a single command, **PASS** means
+it completed successfully and its result was checked; use **NOT RUN** with the reason when it was unavailable or inapplicable. Keep live SAP, BTP, build, and test evidence distinct; one does
+not prove another.
 
 ## Required validation per change area (moved from AGENTS.md)
 
@@ -56,7 +48,7 @@ Run applicable commands after each meaningful layer and again before completion.
 | --- | --- |
 | All changes | `git diff --check`, targeted tests, relevant regression tests, `git status` |
 | CAP model/service/handlers | `cds --version`, CDS compile/serve/test commands defined by the project, CAP unit and integration tests |
-| UI5/Fiori | `cd app/fiori-app && npm install`, configured UI5 lint/test/build commands, relevant UI5 unit/integration tests, the affected Playwright E2E flow (`npm run test:e2e`) and its row in `docs/e2e-coverage-matrix.md` |
+| UI5/Fiori | `npm --prefix app/fiori-app ci`, configured UI5 lint/test/build commands, relevant UI5 unit/integration tests, the affected Playwright E2E flow (`npm run test:e2e`) and its row in `docs/e2e-coverage-matrix.md` |
 | S/4 integration | Safe connectivity/authentication/metadata checks, adapter and service integration tests with controlled inputs |
 | MTA or BTP resources | `mbt validate`, validate module/resource references and the relevant environment extension |
 | Dependencies | lockfile consistency, package compatibility, build and affected tests |
@@ -73,7 +65,7 @@ The current project may not yet define every command or provision every service.
 - When a write flow gets its E2E suite, cover the applicable negative paths: unauthorized user, invalid input, missing mandatory SAP data, SAP 4xx/5xx surfaced in the UI, duplicate submission, timeout/backend failure, stale data, reload/navigation during submit, and session expiry.
 - Update the matrix status whenever E2E evidence changes; never mark 🟢/🟡 without citing an existing suite.
 - CI enforces the matrix: no route may lose browser E2E (🔴), and every route with an SAP write cites a `roundTrip*.e2e.js` Tier C suite or a dated `Tier C pending (YYYY-MM-DD): reason`.
-- Browser suites run behind the write guard (`test/e2e/support/writeGuard.js`). Tier C suites run via `npm run test:e2e:sap`, in dry-run by default (write action stubbed — UI proof only, never SAP proof); live mode is refused unless `test/e2e/support/liveWriteGate.js` is satisfied, and still needs the user's written go per run.
+- Browser suites run behind the write guard (`test/e2e/support/writeGuard.js`). Tier C suites run via `npm run test:e2e:sap`, in dry-run by default (write action stubbed — UI proof only, never SAP proof); live mode is refused unless `test/e2e/support/liveWriteGate.js` is satisfied, and still needs the user's written go per call.
 
 ## Dead-code and unused-code review (moved from AGENTS.md)
 
@@ -90,13 +82,13 @@ Lint warnings or a text search alone do not prove code is safe to remove. Use ex
 
 ## Unit coverage gate (mandatory, set 2026-12-18)
 
-Every change, and every coverage task, must keep these rules. Missing one makes the change **PARTIAL** at best.
+Every change to code or tests, and every coverage task, must keep these rules. A documentation-only change needs the documentation and hygiene suites instead. A missed coverage gate (rule 1 or 2) is **FAIL**; missing another rule makes the change **PARTIAL** at best.
 
 1. **Gate.** Unit-only line coverage stays **above 98%**. Measure it with
    `npx jest test/unit --coverage --coverageThreshold='{}'` (unit tests alone; the full suite also counts
    integration, performance and a11y tests and reads higher). Baseline: 98.02% lines on 2026-12-18.
    A change that drops it to 98% or below is **FAIL** until tests bring it back.
-2. **Full suite too.** `npx jest --coverage` with the repo thresholds in `jest.config.js` must exit 0.
+2. **Full suite too.** `npm run test:coverage` (as in CI) with the repo thresholds in `jest.config.js` must exit 0.
 3. **Report every metric.** State lines, statements, branches and functions with their numbers, and name
    each one below 98%. Never present line coverage as overall coverage.
 4. **Tests only.** Raise coverage by adding tests under `test/`. Never edit `srv/`, `server.js` or config to
@@ -110,11 +102,26 @@ Every change, and every coverage task, must keep these rules. Missing one makes 
    replaces `dbc.query`), keep a reference to the mock before the wrap and assert on that reference.
 8. **Parallel writers.** Check `git status` and `git log` before writing; others may commit in this folder at
    the same time. Add new files with distinct names under `test/unit/<module>/`, at most 500 lines each.
-   Never edit or stage another writer's in-progress file. Do not commit or push without the user's approval.
+   Never edit or stage another writer's in-progress file.
 9. **Unreachable code.** A line no input can reach is a dead-code candidate. Record it in `WORKSTATUS.md`
    with file:line and do not remove it; follow "Dead-code and unused-code review" above.
 10. **True timestamps.** Take each `WORKSTATUS.md` entry time from `date` when writing it. Never invent or
     future-date a time. If other entries are dated ahead of the clock, record the mismatch; do not rewrite them.
-11. **Pre-report gate.** Run `git diff --check`, `npm run lint`, `test/unit/tools/repoHygiene.test.js`, and
-    `npm run scan:secrets` when docs or config change (never through RTK). Record the coverage numbers in
-    `WORKSTATUS.md`.
+11. **Pre-report gate.** Run "Pre-report gate" below and record the coverage numbers in `WORKSTATUS.md`.
+
+## Test layers (moved from AGENTS.md)
+
+- **Unit:** isolated domain, handler, formatter, adapter, and validation behavior. Never rely on the global Jest thresholds to hide an untested file.
+- **Integration:** CAP-to-S/4 boundaries with controlled fixtures and mocks; never mutable production data.
+- **E2E:** the applicable complete round trip and the actual business result. A working UI, a passing build or unit test, HTTP 200, or a successful mock is insufficient. Mocks and demo data are allowed only in explicitly appropriate test or demo environments.
+- For every meaningful change run the applicable static, unit, integration, regression, negative/error-path and E2E tests, plus real SAP verification for SAP functionality (a write needs the user's "go"). Protect existing READ, list and detail flows when adding CREATE or UPDATE. Report each untested required layer without claiming PASS.
+
+## Pre-report gate (moved from AGENTS.md)
+
+Targeted tests alone do not justify `PASS`. Before reporting completion run:
+
+1. `git diff --check`, `git diff` and `git status`; look for unrelated or unexpected files.
+2. `npm run lint`, and `npm --prefix app/fiori-app run lint` when `app/` is touched.
+3. `npm run scan:secrets` when config, env or docs are touched (never through RTK).
+4. `npx jest test/unit/tools/repoHygiene.test.js`; for docs, rules or skills also `docsIndex`, `codexInstructionBudget` and `skillLinks` in the same folder.
+5. All affected Jest and Playwright suites, and the checks of "Required validation per change area".

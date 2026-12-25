@@ -143,7 +143,7 @@ Difference calculated strictly as $\text{MARD LABST} - \sum \text{LQUA VERME}$ (
 
 ## (d) The Single Sandbox Test Specification (See docs/abap/test-runbook.md)
 
-Detailed numbered checklist and snapshot commands are in [test-runbook.md](file:///Users/khushaldhanani/Desktop/SAPS4HANAFULLSTACK0/docs/abap/test-runbook.md). Summary:
+Detailed numbered checklist and snapshot commands are in [test-runbook.md](test-runbook.md). Summary:
 
 Before going live, the consultant must witness one controlled execution:
 

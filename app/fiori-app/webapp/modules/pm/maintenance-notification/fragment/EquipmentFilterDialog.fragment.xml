@@ -1,0 +1,60 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="pmInstalledEquipFilterDialog"
+        title="{i18n>pmFilterDialogTitle}"
+        contentWidth="26rem"
+        class="pmTouchDialog">
+        <content>
+            <f:Form editable="true" class="sapUiSmallMargin">
+                <f:layout>
+                    <f:ColumnLayout columnsM="1" columnsL="1" columnsXL="1" />
+                </f:layout>
+                <f:formContainers>
+                    <f:FormContainer>
+                        <f:formElements>
+                            <f:FormElement label="{i18n>maintNotifUiPlant}">
+                                <f:fields>
+                                    <Input
+                                        id="pmInstalledEquipPlant"
+                                        value="{pmInstalledEquipView>/draftFilters/plant}"
+                                        placeholder="e.g. 1110"
+                                        maxLength="4"
+                                        showValueHelp="true"
+                                        valueHelpRequest=".onValueHelpPlant"
+                                        showSuggestion="true"
+                                        filterSuggests="false"
+                                        startSuggestion="1"
+                                        suggest=".onSuggestPlant"
+                                        suggestionItemSelected=".onSelectPlant"
+                                        suggestionItems="{pmInstalledEquipView>/plantSuggestions}">
+                                        <suggestionItems>
+                                            <core:ListItem key="{pmInstalledEquipView>code}" text="{pmInstalledEquipView>code}" additionalText="{pmInstalledEquipView>name}" />
+                                        </suggestionItems>
+                                    </Input>
+                                </f:fields>
+                            </f:FormElement>
+                        </f:formElements>
+                    </f:FormContainer>
+                </f:formContainers>
+            </f:Form>
+        </content>
+        <buttons>
+            <Button
+                id="pmInstalledEquipFilterApply"
+                text="{i18n>pmApplyFilters}"
+                type="Emphasized"
+                press=".onApplyFilterDialog" />
+            <Button
+                id="pmInstalledEquipFilterReset"
+                text="{i18n>pmResetFilters}"
+                press=".onResetFilterDialog" />
+            <Button
+                id="pmInstalledEquipFilterCancel"
+                text="{i18n>maintOrderUiCancel}"
+                press=".onCloseFilterDialog" />
+        </buttons>
+    </Dialog>
+</core:FragmentDefinition>

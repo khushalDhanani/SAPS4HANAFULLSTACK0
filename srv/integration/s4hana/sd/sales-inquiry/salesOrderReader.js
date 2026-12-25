@@ -77,7 +77,8 @@ async function getSalesOrders(adapter, query, options = {}) {
     const orderByStr = options.orderBy || _cqnOrderByToOData(query?.SELECT?.orderBy) || 'CreationDate desc,SalesOrder desc';
 
     // 3. Filtering: honour user's filter and refuse to drop it
-    const rawWhere = query?.SELECT?.where || query?.where;
+    // On a CAP query, query.where is the builder method, not a filter.
+    const rawWhere = query?.SELECT ? query.SELECT.where : query?.where;
     const hasFilterRequirement = !!(options.filter || rawWhere);
     let filterStr = options.filter || '';
     if (!filterStr && rawWhere) {

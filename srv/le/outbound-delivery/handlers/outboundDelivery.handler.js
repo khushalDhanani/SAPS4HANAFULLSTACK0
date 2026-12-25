@@ -1,7 +1,7 @@
 const LOG = require('../../../common/logger')('outbound-delivery');
 const outboundDeliveryAdapter = require('../../../integration/s4hana/le/outbound-delivery/OutboundDeliveryAdapter');
 const deliveryNoRefAdapter = require('../../../integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter');
-const { applyPaging, extractFilterParam, extractIfMatch } = require('../../../common/filterUtils');
+const { applyOrderBy, applyPaging, applyWhere, assertFilterSupported, extractFilterParam, extractIfMatch } = require('../../../common/filterUtils');
 const { plantScope, plantContext, isPlantAllowed, assertPlantsInScope } = require('../../../auth/scope');
 const { throwIfTextMustShow } = require('../../../common/visibleError');
 const { withOptionalIdempotency } = require('../../../common/transactionAttempt');
@@ -28,6 +28,11 @@ const assertDeliveryReadable = (req, deliveryDocument) => assertPlantsInScope(
 // Fields of the computed worklist rows a text search may match (OrdersDueForDelivery has no SoldToParty/Material).
 const SEARCH_FIELDS = ['SalesOrder', 'ShipToParty', 'ShippingPoint'];
 
+const ORDERS_DUE_FILTERS = ['Plant', 'ShippingPoint', 'SalesOrder', 'IsDeliverable', 'SalesDocApprovalStatus', 'SalesOrderItem', 'ScheduleLine'];
+
+/** SAP returns these short lists whole, so the request's $filter, $orderby and page are applied here. */
+const wholeListResult = (rows, req) => applyPaging(applyOrderBy(applyWhere(rows, req.query?.SELECT?.where), req), req);
+
 /** contains(field, 'term') clauses on SEARCH_FIELDS anywhere in the CQN where (the UI sends them as one OR group). */
 function searchTerms(where, out = []) {
   for (const t of where || []) {
@@ -49,10 +54,15 @@ function registerOutboundDeliveryHandlers(srv) {
   // 1. READ OrdersDueForDelivery
   srv.on('READ', 'OrdersDueForDelivery', async (req) => {
     try {
-      const orders = await outboundDeliveryAdapter.getOrdersDueForDelivery(req);
-      let filtered = orders;
+      // Plant, ShippingPoint and SalesOrder select the rows in the adapter; the other fields are compared here.
+      for (const field of ORDERS_DUE_FILTERS) extractFilterParam(req, field); // refuses "or" and "not" before SAP is read
       const isDeliverableParam = extractFilterParam(req, 'IsDeliverable');
       const approvalStatusParam = extractFilterParam(req, 'SalesDocApprovalStatus');
+      const itemParam = extractFilterParam(req, 'SalesOrderItem');
+      const scheduleLineParam = extractFilterParam(req, 'ScheduleLine');
+      assertFilterSupported(req, { equals: ORDERS_DUE_FILTERS, contains: SEARCH_FIELDS });
+      const orders = await outboundDeliveryAdapter.getOrdersDueForDelivery(req);
+      let filtered = orders;
 
       if (isDeliverableParam !== null) {
         const targetBool = String(isDeliverableParam).toLowerCase() === 'true';
@@ -61,13 +71,15 @@ function registerOutboundDeliveryHandlers(srv) {
       if (approvalStatusParam !== null) {
         filtered = filtered.filter(o => String(o.SalesDocApprovalStatus || '') === String(approvalStatusParam));
       }
+      if (itemParam !== null) filtered = filtered.filter(o => Number(o.SalesOrderItem) === Number(itemParam));
+      if (scheduleLineParam !== null) filtered = filtered.filter(o => Number(o.ScheduleLine) === Number(scheduleLineParam));
       // The rows are computed here, so CAP does not apply $filter to them: apply the text search ourselves
       const terms = searchTerms(req.query && req.query.SELECT && req.query.SELECT.where);
       if (terms.length) {
         filtered = filtered.filter(o => terms.some(({ field, term }) => String(o[field] || '').toUpperCase().includes(term)));
       }
 
-      return applyPaging(filtered, req);
+      return applyPaging(applyOrderBy(filtered, req), req);
     } catch (err) {
       LOG.error(`Failed to read due orders: ${err.message}`);
       throwIfTextMustShow(err);
@@ -79,7 +91,7 @@ function registerOutboundDeliveryHandlers(srv) {
   srv.on('READ', 'ShippingPointVH', async (req) => {
     try {
       const shippingPoints = await outboundDeliveryAdapter.getShippingPoints({ req });
-      return applyPaging(shippingPoints, req);
+      return wholeListResult(shippingPoints, req);
     } catch (err) {
       LOG.error(`Failed to read shipping points: ${err.message}`);
       return rejectWithSapError(req, err, { fallbackStatus: 500 });
@@ -224,7 +236,7 @@ function registerOutboundDeliveryHandlers(srv) {
   srv.on('READ', 'DeliveryWithoutRefTypes', async (req) => {
     try {
       const types = await deliveryNoRefAdapter.getDeliveryTypes();
-      return applyPaging(types, req);
+      return wholeListResult(types, req);
     } catch (err) {
       LOG.error(`Failed to read delivery types without ref: ${err.message}`);
       return rejectWithSapError(req, err, { fallbackStatus: 500 });
@@ -234,7 +246,7 @@ function registerOutboundDeliveryHandlers(srv) {
   srv.on('READ', 'DeliveryWithoutRefShipToParties', async (req) => {
     try {
       const parties = await deliveryNoRefAdapter.getShipToParties();
-      return applyPaging(parties, req);
+      return wholeListResult(parties, req);
     } catch (err) {
       LOG.error(`Failed to read ship-to parties: ${err.message}`);
       return rejectWithSapError(req, err, { fallbackStatus: 500 });

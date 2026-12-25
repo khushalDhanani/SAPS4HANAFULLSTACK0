@@ -25,7 +25,7 @@ Before changing S/4 integration code or its configuration, verify and document:
 1. The actual required business OData service—not just `/sap/opu/odata` or the Gateway catalog.
 2. Its technical service name, active service URL, `$metadata` URL, SAP client, required entity sets, operations, and request/response contract.
 3. Authentication and authorization behavior using a safe read-only request where possible.
-4. Destination name and properties, Connectivity requirements, and XSUAA scopes/roles for the target environment.
+4. Connection settings of the target environment (`S4_*` and RFC settings, SAP authorizations of the calling user); Destination, Connectivity and XSUAA only for the frozen BTP setup.
 5. The relevant CAP service contract, adapter mapping, timeout/error behavior, and retry/idempotency requirements.
 
 ## Workflow
@@ -54,8 +54,8 @@ Before changing S/4 integration code or its configuration, verify and document:
 
 ## Security and configuration
 
-- Use BTP Destination, Connectivity, and XSUAA bindings for deployed environments; use
-  local environment variables only for local development.
+- Self-hosted production and local development read the connection from environment variables outside Git. BTP
+  Destination, Connectivity, and XSUAA bindings apply only to the frozen BTP setup (ADR-0005).
 - Keep secrets out of code, logs, test fixtures, and documentation.
 - Preserve certificate validation, authorization, CSRF protection, and destination
   routing.

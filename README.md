@@ -2,7 +2,7 @@
 
 A SAPUI5/Fiori application and SAP CAP service layer for business workflows that integrate
 with SAP S/4HANA through adapters in `srv/integration/s4hana/`. The repository includes
-MM, WM, LE, SD, FI, and AI service areas, automated tests, and deployment files.
+MM, WM, LE, SD, PM, and AI service areas, automated tests, and deployment files.
 
 **Production target: self-hosted Docker. SAP BTP is frozen**, its files are kept for reference only
 ([ADR-0005](docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md)).
@@ -104,8 +104,8 @@ Docker must be running: Jest and the browser tests start a throwaway PostgreSQL 
 | `npm run validate:mta` | Validate the base MTA descriptor |
 
 The configured [GitHub Actions workflow](.github/workflows/ci.yml) runs root and UI5 lint,
-the Jest suite, the UI5 build, and base MTA validation. It runs on pushes to `main` and
-`feature/**`, pull requests targeting `main`, and manual dispatch. Check the latest workflow
+the Jest suite, the UI5 build, and base MTA validation. It runs on pushes to `main`,
+pull requests targeting `main`, `development` or `feature01`, and manual dispatch. Check the latest workflow
 run for current validation results.
 
 ## SAP integration and security
@@ -118,7 +118,7 @@ run for current validation results.
 - Self-hosted: users sign in with their SAP login; connection settings come from the server's `.env`.
 - BTP (frozen): configuration uses Destination, Connectivity, and XSUAA bindings. Environment
   extensions are under `mta/extensions/dev/`, `test/`, and `prod/`.
-- `docs/sap-metadata-reference/creatable-services.xlsx` is generated. Follow the regeneration steps in `AGENTS.md`; do not
+- `docs/sap-metadata-reference/creatable-services.xlsx` is generated. Follow the regeneration steps in `skills/sap-s4hana-api-discovery/SKILL.md`; do not
   edit the workbook manually.
 
 ## Deployment
@@ -141,9 +141,9 @@ does not verify live SAP connectivity, destination credentials, or backend trans
 
 | Path | Contents |
 | --- | --- |
-| `srv/mm/`, `srv/wm/`, `srv/le/`, `srv/sd/`, `srv/fi/`, `srv/ai/` | CAP domain services and handlers |
+| `srv/mm/`, `srv/wm/`, `srv/le/`, `srv/sd/`, `srv/pm/`, `srv/ai/` | CAP domain services and handlers |
 | `srv/integration/s4hana/` | S/4HANA clients and adapters |
-| `db/` | CDS persistence model for administrator monitoring state |
+| `db/` | CDS model of the app's own data: authorization, sessions, audit, SAP write attempts, supplier drawings, monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)) |
 | `app/fiori-app/webapp/modules/` | Fiori business-area modules |
 | `test/unit/`, `test/integration/`, `test/e2e/` | Automated test suites |
 | `docs/` | Architecture, SAP discovery evidence, decisions, and runbooks |

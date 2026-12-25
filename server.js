@@ -157,6 +157,7 @@ cds.on('bootstrap', (app) => {
     // session cookie must present it (srv/auth/csrf.js).
     app.use(csrf.issueCsrfToken);
     app.use(csrf.verifyCsrfToken);
+    require('./srv/common/readOnlyBatch').registerReadOnlyBatch(app);
 
     // Mount authenticated SAP diagnostics behind session cookie, bearer token, DB user roles, CAP auth, and capEnforcer.
     app.use(['/admin/diagnostics/sap', '/health/diagnostic'], ...cds.middlewares.before);

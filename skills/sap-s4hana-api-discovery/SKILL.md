@@ -30,8 +30,8 @@ summary. Both apply; where one is more specific, follow the stricter rule.
    verify the callable function/module signature and behavior from authoritative system
    evidence. Record service URL and SAP client only in approved project documentation,
    never credentials or service keys.
-4. **Verify authorization and connectivity.** Check the applicable destination, BTP
-   Connectivity requirements, authentication, and XSUAA roles/scopes. Prefer a safe,
+4. **Verify authorization and connectivity.** Check the connection settings, authentication and SAP
+   authorizations of the target (Destination, Connectivity and XSUAA only on frozen BTP). Prefer a safe,
    read-only live request. Never bypass authorization, CSRF, certificate, or destination
    controls.
 5. **Prove transactional capability before implementation.** Metadata or implementation
@@ -55,7 +55,7 @@ summary. Both apply; where one is more specific, follow the stricter rule.
 
 ## SAP API Discovery — Non-Negotiable Protocol (full text, moved from AGENTS.md)
 
-Before implementing or modifying ANY SAP create/update/post transaction, the agent MUST first discover and prove the real SAP backend capability.
+Before implementing or modifying ANY SAP create/update/post/delete transaction, the agent MUST first discover and prove the real SAP backend capability.
 
 ### Required workflow
 
@@ -134,7 +134,7 @@ Inspect SAP → Verify Metadata → Verify Operation → Test Live SAP → Imple
    Every such capability must be verified from the actual SAP metadata, implementation, or live SAP test.
 
 10. **Reject placeholder input** and 11. **Strict write-gate**: both apply exactly as written in
-    `AGENTS.md` › "Evidence, uncertainty, and approval" (always loaded), to every SAP call.
+    `AGENTS.md` › "Approval gates" and "Evidence and uncertainty" (always loaded), to every SAP call.
 
 ### Definition of Done
 

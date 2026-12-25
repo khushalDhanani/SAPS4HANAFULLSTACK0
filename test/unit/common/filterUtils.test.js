@@ -1,4 +1,4 @@
-const { extractFilterParam, extractFilterParams, odataString, applyWhere } = require('../../../srv/common/filterUtils');
+const { extractFilterParam, extractFilterParams, extractKeyLookup, odataString, applyWhere } = require('../../../srv/common/filterUtils');
 
 describe('Unit: filterUtils', () => {
   describe('extractFilterParam', () => {
@@ -74,6 +74,38 @@ describe('Unit: filterUtils', () => {
     it('should return null when parameter is not found', () => {
       const req = { query: { SELECT: { where: ['Plant', '=', '1120'] } } };
       expect(extractFilterParam(req, 'StorageLocation')).toBeNull();
+    });
+  });
+
+  describe('a comparison one value cannot stand for', () => {
+    const eq = (field, val) => [{ ref: [field] }, '=', { val }];
+    const reqOf = (...where) => ({ query: { SELECT: { where } } });
+
+    it.each([
+      ['or', reqOf(...eq('Plant', '1110'), 'or', ...eq('Plant', '1120'))],
+      ['or with another field', reqOf(...eq('Plant', '1110'), 'or', ...eq('Material', 'M1'))],
+      ['nested or', reqOf({ xpr: [...eq('Plant', '1110'), 'or', ...eq('Plant', '1120')] }, 'and', ...eq('Material', 'M1'))],
+      ['or in plain parentheses', reqOf('(', ...eq('Plant', '1110'), 'or', ...eq('Plant', '1120'), ')', 'and', ...eq('Material', 'M1'))],
+      ['not', reqOf('not', { xpr: eq('Plant', '1110') })],
+      ['in', reqOf({ ref: ['Plant'] }, 'in', { list: [{ val: '1110' }, { val: '1120' }] })],
+      ['two different values', reqOf(...eq('Plant', '1110'), 'and', ...eq('Plant', '1120'))]
+    ])('is refused with 400: %s', (_name, req) => {
+      expect(() => extractFilterParam(req, 'Plant')).toThrow(expect.objectContaining({ status: 400, message: expect.stringContaining('Plant') }));
+    });
+
+    it('does not affect another field, or the same field in a nested "and"', () => {
+      const req = reqOf({ xpr: [...eq('Plant', '1110'), 'or', ...eq('Plant', '1120')] }, 'and', { xpr: [...eq('Material', 'M1'), 'and', { ref: ['Status'] }, '!=', { val: 'C' }] });
+      expect(extractFilterParam(req, 'Material')).toBe('M1');
+      expect(extractFilterParam(req, 'Status')).toBeNull();
+    });
+
+    it('extractKeyLookup gives the key only when the filter is nothing but the key', () => {
+      expect(extractKeyLookup(reqOf(...eq('SalesOrder', '1')), 'SalesOrder')).toBe('1');
+      expect(extractKeyLookup({ params: [{ SalesOrder: '1' }], query: { SELECT: { one: true } } }, 'SalesOrder')).toBe('1');
+      expect(extractKeyLookup(reqOf(...eq('SalesOrder', '1'), 'or', ...eq('SalesOrder', '2')), 'SalesOrder')).toBeNull();
+      expect(extractKeyLookup(reqOf(...eq('SalesOrder', '1'), 'and', ...eq('SoldToParty', '3')), 'SalesOrder')).toBeNull();
+      expect(extractKeyLookup(reqOf('not', { xpr: eq('SalesOrder', '1') }), 'SalesOrder')).toBeNull();
+      expect(extractKeyLookup({}, 'SalesOrder')).toBeNull();
     });
   });
 
@@ -254,5 +286,34 @@ describe('Unit: filterUtils', () => {
       expect(applyWhere(rows, [{ func: 'geo.distance', args: [] }])).toHaveLength(3);
       expect(applyWhere(rows, [{ ref: ['PaymentTerms'] }, 'is', 'not', 'null'])).toHaveLength(3);
     });
+  });
+});
+
+describe('assertFilterSupported and applyOrderBy', () => {
+  const { assertFilterSupported, applyOrderBy } = require('../../../srv/common/filterUtils');
+  const ref = (f) => ({ ref: [f] });
+  const has = (f, v) => ({ func: 'contains', args: [{ func: 'tolower', args: [ref(f)] }, { val: v }] });
+  const run = (where) => () => assertFilterSupported({ query: { SELECT: { where } } }, { equals: ['A'], notEquals: { A: ['C'], B: true }, contains: ['T', 'U'] });
+
+  test('accepts the comparisons a handler applies', () => {
+    for (const where of [undefined, [], [ref('A'), '=', { val: '1' }], [ref('A'), '=', { val: false }],
+      [{ xpr: [ref('A'), '!=', { val: 'C' }, 'and', ref('B'), '<>', { val: '9' }] }, 'and', '(', has('T', 'x'), 'or', has('U', 'x'), ')']]) {
+      expect(run(where)).not.toThrow();
+    }
+  });
+
+  test('refuses with 400 what the handler would drop', () => {
+    for (const where of [[ref('X'), '=', { val: '1' }], [ref('A'), '=', { val: '' }], [ref('A'), '>', { val: '1' }], [ref('A'), '!=', { val: 'D' }],
+      [ref('A'), '=', { val: '1' }, 'or', has('T', 'x')], ['not', has('T', 'x')], [has('X', 'x')], [{ func: 'startswith', args: [ref('T'), { val: 'x' }] }],
+      [has('T', 'x'), 'and', has('U', 'y')]]) {
+      expect(run(where)).toThrow(expect.objectContaining({ status: 400 }));
+    }
+  });
+
+  test('sorts by several fields, empty values first, and leaves rows without $orderby alone', () => {
+    const rows = [{ d: '2', n: '1' }, { d: null, n: '2' }, { d: '2', n: '3' }, { d: '2', n: '3' }];
+    const by = (orderBy) => applyOrderBy(rows, { query: { SELECT: { orderBy } } }).map((r) => r.n);
+    expect(by([{ ref: ['d'], sort: 'asc' }, { ref: ['n'], sort: 'desc' }])).toEqual(['2', '3', '3', '1']);
+    expect(applyOrderBy(rows, {})).toBe(rows);
   });
 });

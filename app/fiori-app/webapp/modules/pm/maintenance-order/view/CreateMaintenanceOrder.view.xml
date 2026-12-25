@@ -6,39 +6,14 @@
     xmlns:f="sap.ui.layout.form"
     displayBlock="true">
 
-    <Page id="pmCreateOrderPage" showHeader="false" backgroundDesign="Solid" class="sapUiSizeCompact">
+    <Page id="pmCreateOrderPage" showHeader="false" showFooter="true" backgroundDesign="Solid" class="pmTouchPage">
         <content>
-            <VBox class="sapUiResponsiveMargin" width="auto">
+            <VBox class="sapUiResponsiveMargin pmListContainer" width="auto">
 
-                <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
-                    <VBox>
-                        <Title text="{i18n>maintOrderUiCreateMaintenanceOrder}" level="H3" titleStyle="H4" />
-                        <Text text="{i18n>maintOrderUiCreateANewPlantMaintenanceOrder}" class="textMuted" />
-                    </VBox>
-                    <HBox wrap="Wrap" class="sapUiTinyMarginTop">
-                        <Button
-                            id="btnMaintOrderBack"
-                            text="{i18n>maintOrderUiBackToOrders}"
-                            type="Transparent"
-                            press=".onNavBack"
-                            class="sapUiTinyMarginEnd" />
-                        <Button
-                            id="btnMaintOrderReset"
-                            text="{i18n>maintOrderUiReset}"
-                            type="Default"
-                            press=".onResetForm"
-                            enabled="{= !${pmCreateOrderView>/busy} }"
-                            class="sapUiTinyMarginEnd" />
-                        <Button
-                            id="btnMaintOrderSubmit"
-                            text="{i18n>maintOrderUiCreateOrder}"
-                            type="Emphasized"
-                            icon="sap-icon://accept"
-                            press=".onSubmit"
-                            enabled="{= !${pmCreateOrderView>/busy} &amp;&amp; !${pmCreateOrderView>/submitBlocked} &amp;&amp; ${pmCreateOrderView>/canCreate} }"
-                            tooltip="{= ${pmCreateOrderView>/canCreate} ? '' : 'Missing Maintenance Order create permission' }" />
-                    </HBox>
-                </HBox>
+                <VBox class="sapUiSmallMarginBottom">
+                    <Title text="{i18n>maintOrderUiCreateMaintenanceOrder}" level="H2" titleStyle="H3" wrapping="true" />
+                    <Text text="{i18n>maintOrderUiCreateANewPlantMaintenanceOrder}" class="textMuted" />
+                </VBox>
 
                 <MessageStrip
                     id="pmCreateOrderNoPermStrip"
@@ -64,15 +39,177 @@
                     visible="{= !!${pmCreateOrderView>/successText} }"
                     class="sapUiSmallMarginBottom" />
 
-                <Panel headerText="{i18n>maintOrderUiMaintenanceOrderDetails}" busy="{= ${pmCreateOrderView>/busy} || ${pmCreateOrderView>/valueHelpBusy} }" busyIndicatorDelay="0">
+                <!-- Essential Required Fields -->
+                <Panel
+                    headerText="{i18n>pmRequiredFields}"
+                    busy="{= ${pmCreateOrderView>/busy} || ${pmCreateOrderView>/valueHelpBusy} }"
+                    busyIndicatorDelay="0"
+                    class="sapUiSmallMarginBottom">
                     <f:Form id="pmCreateOrderForm" editable="true">
                         <f:layout>
-                            <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
+                            <f:ColumnLayout columnsM="2" columnsL="2" columnsXL="3" />
                         </f:layout>
                         <f:formContainers>
-                            <f:FormContainer title="{i18n>maintOrderUiGeneralInformation}">
+                            <f:FormContainer>
                                 <f:formElements>
-                                    <f:FormElement label="Notification (IW21)">
+                                    <f:FormElement label="{i18n>maintOrderUiOrderType}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintOrderType"
+                                                placeholder="{i18n>maintOrderUiSelectOrTypeOrderTypeE}"
+                                                value="{pmCreateOrderView>/form/maintenanceOrderType}"
+                                                valueState="{pmCreateOrderView>/validation/orderTypeState}"
+                                                valueStateText="{pmCreateOrderView>/validation/orderTypeText}"
+                                                maxLength="4"
+                                                required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpOrderType"
+                                                change=".onOrderTypeChange"
+                                                showSuggestion="true"
+                                                startSuggestion="1"
+                                                suggestionItemSelected=".onSelectOrderType"
+                                                suggestionItems="{pmCreateOrderView>/orderTypes}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
+                                                </suggestionItems>
+                                            </Input>
+                                            <ObjectStatus
+                                                id="pmOrderTypeInfo"
+                                                text="{pmCreateOrderView>/selectedTypeInfo/summaryText}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedTypeInfo/summaryText} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>maintOrderUiDescription}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintOrderDesc"
+                                                value="{pmCreateOrderView>/form/maintenanceOrderDesc}"
+                                                valueState="{pmCreateOrderView>/validation/descriptionState}"
+                                                valueStateText="{pmCreateOrderView>/validation/descriptionText}"
+                                                maxLength="40"
+                                                required="true"
+                                                placeholder="{i18n>maintOrderUiShortDescriptionMax40Chars}" />
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>maintOrderUiPriority}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintOrderPriority"
+                                                placeholder="{i18n>maintOrderUiSelectPriority14}"
+                                                value="{pmCreateOrderView>/form/maintPriority}"
+                                                valueState="{pmCreateOrderView>/validation/priorityState}"
+                                                valueStateText="{pmCreateOrderView>/validation/priorityText}"
+                                                maxLength="1"
+                                                required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpPriority"
+                                                change=".onPriorityChange"
+                                                showSuggestion="true"
+                                                startSuggestion="1"
+                                                suggestionItemSelected=".onSelectPriority"
+                                                suggestionItems="{pmCreateOrderView>/priorities}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
+                                                </suggestionItems>
+                                            </Input>
+                                            <ObjectStatus
+                                                id="pmOrderPriorityInfo"
+                                                text="{pmCreateOrderView>/selectedPriorityInfo/summaryText}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedPriorityInfo/summaryText} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>maintOrderUiPlanningPlant}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintOrderPlanPlant"
+                                                value="{pmCreateOrderView>/form/maintenancePlanningPlant}"
+                                                valueState="{pmCreateOrderView>/validation/planningPlantState}"
+                                                valueStateText="{pmCreateOrderView>/validation/planningPlantText}"
+                                                maxLength="4"
+                                                required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpPlanningPlant"
+                                                change=".onPlanningPlantChange"
+                                                showSuggestion="true"
+                                                filterSuggests="false"
+                                                startSuggestion="1"
+                                                suggest=".onSuggestPlant"
+                                                suggestionItemSelected=".onSelectPlanningPlant"
+                                                suggestionItems="{pmCreateOrderView>/plantSuggestions}"
+                                                placeholder="e.g. 1120">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
+                                                </suggestionItems>
+                                            </Input>
+                                            <ObjectStatus
+                                                text="{pmCreateOrderView>/selectedPlanPlantName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedPlanPlantName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>maintOrderUiMainWorkCenter}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintOrderWorkCenter"
+                                                value="{pmCreateOrderView>/form/mainWorkCenter}"
+                                                valueState="{pmCreateOrderView>/validation/workCenterState}"
+                                                valueStateText="{pmCreateOrderView>/validation/workCenterText}"
+                                                maxLength="8"
+                                                required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpWorkCenter"
+                                                showSuggestion="true"
+                                                filterSuggests="false"
+                                                startSuggestion="1"
+                                                suggest=".onSuggestWorkCenter"
+                                                suggestionItemSelected=".onSelectWorkCenter"
+                                                suggestionItems="{pmCreateOrderView>/workCenterSuggestions}"
+                                                placeholder="{i18n>maintOrderUiEGMECH}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
+                                                </suggestionItems>
+                                            </Input>
+                                            <ObjectStatus
+                                                text="{pmCreateOrderView>/selectedWorkCenterName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateOrderView>/selectedWorkCenterName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
+                                        </f:fields>
+                                    </f:FormElement>
+                                </f:formElements>
+                            </f:FormContainer>
+                        </f:formContainers>
+                    </f:Form>
+                </Panel>
+
+                <!-- Optional Fields (collapsed by default) -->
+                <Panel
+                    expandable="true"
+                    expanded="false"
+                    headerText="{i18n>pmOptionalFields}"
+                    busy="{= ${pmCreateOrderView>/busy} || ${pmCreateOrderView>/valueHelpBusy} }"
+                    busyIndicatorDelay="0">
+                    <f:Form editable="true">
+                        <f:layout>
+                            <f:ColumnLayout columnsM="2" columnsL="2" columnsXL="3" />
+                        </f:layout>
+                        <f:formContainers>
+                            <f:FormContainer>
+                                <f:formElements>
+                                    <f:FormElement label="{i18n>maintOrderUiNotifRef}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderNotif"
@@ -94,122 +231,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Order Type">
-                                        <f:fields>
-                                            <Input
-                                                id="inpMaintOrderType"
-                                                placeholder="{i18n>maintOrderUiSelectOrTypeOrderTypeE}"
-                                                value="{pmCreateOrderView>/form/maintenanceOrderType}"
-                                                valueState="{pmCreateOrderView>/validation/orderTypeState}"
-                                                valueStateText="{pmCreateOrderView>/validation/orderTypeText}"
-                                                maxLength="4"
-                                                required="true"
-                                                showValueHelp="true"
-                                                valueHelpRequest=".onValueHelpOrderType"
-                                                change=".onOrderTypeChange"
-                                                showSuggestion="true"
-                                                startSuggestion="0"
-                                                suggestionItemSelected=".onSelectOrderType"
-                                                suggestionItems="{pmCreateOrderView>/orderTypes}">
-                                                <suggestionItems>
-                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
-                                                </suggestionItems>
-                                            </Input>
-                                            <ObjectStatus
-                                                id="pmOrderTypeInfo"
-                                                text="{pmCreateOrderView>/selectedTypeInfo/summaryText}"
-                                                state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedTypeInfo/summaryText} }">
-                                                <layoutData>
-                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
-                                                </layoutData>
-                                            </ObjectStatus>
-                                        </f:fields>
-                                    </f:FormElement>
-
-                                    <f:FormElement label="Description">
-                                        <f:fields>
-                                            <Input
-                                                id="inpMaintOrderDesc"
-                                                value="{pmCreateOrderView>/form/maintenanceOrderDesc}"
-                                                valueState="{pmCreateOrderView>/validation/descriptionState}"
-                                                valueStateText="{pmCreateOrderView>/validation/descriptionText}"
-                                                maxLength="40"
-                                                required="true"
-                                                placeholder="{i18n>maintOrderUiShortDescriptionMax40Chars}" />
-                                        </f:fields>
-                                    </f:FormElement>
-
-                                    <f:FormElement label="Priority">
-                                        <f:fields>
-                                            <Input
-                                                id="inpMaintOrderPriority"
-                                                placeholder="{i18n>maintOrderUiSelectPriority14}"
-                                                value="{pmCreateOrderView>/form/maintPriority}"
-                                                valueState="{pmCreateOrderView>/validation/priorityState}"
-                                                valueStateText="{pmCreateOrderView>/validation/priorityText}"
-                                                maxLength="1"
-                                                required="true"
-                                                showValueHelp="true"
-                                                valueHelpRequest=".onValueHelpPriority"
-                                                change=".onPriorityChange"
-                                                showSuggestion="true"
-                                                startSuggestion="0"
-                                                suggestionItemSelected=".onSelectPriority"
-                                                suggestionItems="{pmCreateOrderView>/priorities}">
-                                                <suggestionItems>
-                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
-                                                </suggestionItems>
-                                            </Input>
-                                            <ObjectStatus
-                                                id="pmOrderPriorityInfo"
-                                                text="{pmCreateOrderView>/selectedPriorityInfo/summaryText}"
-                                                state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedPriorityInfo/summaryText} }">
-                                                <layoutData>
-                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
-                                                </layoutData>
-                                            </ObjectStatus>
-                                        </f:fields>
-                                    </f:FormElement>
-                                </f:formElements>
-                            </f:FormContainer>
-
-                            <f:FormContainer title="{i18n>maintOrderUiPlanningResponsibility}">
-                                <f:formElements>
-                                    <f:FormElement label="Planning Plant">
-                                        <f:fields>
-                                            <Input
-                                                id="inpMaintOrderPlanPlant"
-                                                value="{pmCreateOrderView>/form/maintenancePlanningPlant}"
-                                                valueState="{pmCreateOrderView>/validation/planningPlantState}"
-                                                valueStateText="{pmCreateOrderView>/validation/planningPlantText}"
-                                                maxLength="4"
-                                                required="true"
-                                                showValueHelp="true"
-                                                valueHelpRequest=".onValueHelpPlanningPlant"
-                                                change=".onPlanningPlantChange"
-                                                showSuggestion="true"
-                                                filterSuggests="false"
-                                                startSuggestion="0"
-                                                suggest=".onSuggestPlant"
-                                                suggestionItemSelected=".onSelectPlanningPlant"
-                                                suggestionItems="{pmCreateOrderView>/plantSuggestions}"
-                                                placeholder="e.g. 1120">
-                                                <suggestionItems>
-                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
-                                                </suggestionItems>
-                                            </Input>
-                                            <ObjectStatus
-                                                text="{pmCreateOrderView>/selectedPlanPlantName}"
-                                                state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedPlanPlantName} }">
-                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
-                                            </ObjectStatus>
-                                        </f:fields>
-                                    </f:FormElement>
-
-                                    <f:FormElement label="Maintenance Plant">
+                                    <f:FormElement label="{i18n>maintOrderUiMaintPlant}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderMaintPlant"
@@ -219,7 +241,7 @@
                                                 valueHelpRequest=".onValueHelpMaintPlant"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
-                                                startSuggestion="0"
+                                                startSuggestion="1"
                                                 suggest=".onSuggestPlant"
                                                 suggestionItemSelected=".onSelectMaintPlant"
                                                 suggestionItems="{pmCreateOrderView>/plantSuggestions}"
@@ -237,42 +259,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Main Work Center">
-                                        <f:fields>
-                                            <Input
-                                                id="inpMaintOrderWorkCenter"
-                                                value="{pmCreateOrderView>/form/mainWorkCenter}"
-                                                valueState="{pmCreateOrderView>/validation/workCenterState}"
-                                                valueStateText="{pmCreateOrderView>/validation/workCenterText}"
-                                                maxLength="8"
-                                                required="true"
-                                                showValueHelp="true"
-                                                valueHelpRequest=".onValueHelpWorkCenter"
-                                                showSuggestion="true"
-                                                filterSuggests="false"
-                                                startSuggestion="0"
-                                                suggest=".onSuggestWorkCenter"
-                                                suggestionItemSelected=".onSelectWorkCenter"
-                                                suggestionItems="{pmCreateOrderView>/workCenterSuggestions}"
-                                                placeholder="{i18n>maintOrderUiEGMECH}">
-                                                <suggestionItems>
-                                                    <core:ListItem key="{pmCreateOrderView>code}" text="{pmCreateOrderView>code}" additionalText="{pmCreateOrderView>name}" />
-                                                </suggestionItems>
-                                            </Input>
-                                            <ObjectStatus
-                                                text="{pmCreateOrderView>/selectedWorkCenterName}"
-                                                state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedWorkCenterName} }">
-                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
-                                            </ObjectStatus>
-                                        </f:fields>
-                                    </f:FormElement>
-                                </f:formElements>
-                            </f:FormContainer>
-
-                            <f:FormContainer title="{i18n>maintOrderUiTechnicalObject}">
-                                <f:formElements>
-                                    <f:FormElement label="Equipment">
+                                    <f:FormElement label="{i18n>maintOrderUiEquipment}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderEquip"
@@ -300,7 +287,7 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="Functional Location">
+                                    <f:FormElement label="{i18n>maintOrderUiFuncLoc}">
                                         <f:fields>
                                             <Input
                                                 id="inpMaintOrderFuncLoc"
@@ -335,5 +322,33 @@
 
             </VBox>
         </content>
+        <footer>
+            <OverflowToolbar>
+                <Button
+                    id="btnMaintOrderBack"
+                    text="{i18n>maintOrderUiCancel}"
+                    type="Transparent"
+                    press=".onNavBack" />
+                <ToolbarSpacer />
+                <Button
+                    id="btnMaintOrderReset"
+                    text="{i18n>maintOrderUiReset}"
+                    type="Default"
+                    press=".onResetForm"
+                    enabled="{= !${pmCreateOrderView>/busy} }">
+                    <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
+                </Button>
+                <Button
+                    id="btnMaintOrderSubmit"
+                    text="{i18n>maintOrderUiCreateOrder}"
+                    type="Emphasized"
+                    icon="sap-icon://accept"
+                    press=".onSubmit"
+                    enabled="{= !${pmCreateOrderView>/busy} &amp;&amp; !${pmCreateOrderView>/submitBlocked} &amp;&amp; ${pmCreateOrderView>/canCreate} }"
+                    tooltip="{= ${pmCreateOrderView>/canCreate} ? '' : ${i18n>noPerm_pmCreateOrder} }">
+                    <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+                </Button>
+            </OverflowToolbar>
+        </footer>
     </Page>
 </mvc:View>

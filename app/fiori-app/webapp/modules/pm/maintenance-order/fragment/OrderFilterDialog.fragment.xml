@@ -1,0 +1,114 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="pmMaintOrdersFilterDialog"
+        title="{i18n>pmFilterDialogTitle}"
+        contentWidth="28rem"
+        class="pmTouchDialog">
+        <content>
+            <f:Form editable="true" class="sapUiSmallMargin">
+                <f:layout>
+                    <f:ColumnLayout columnsM="1" columnsL="1" columnsXL="1" />
+                </f:layout>
+                <f:formContainers>
+                    <f:FormContainer>
+                        <f:formElements>
+                            <f:FormElement label="{i18n>maintOrderUiPlant}">
+                                <f:fields>
+                                    <Input
+                                        id="pmMaintOrdersFilterPlant"
+                                        value="{pmMaintOrdersView>/draftFilters/plant}"
+                                        placeholder="e.g. 1120"
+                                        maxLength="4"
+                                        showValueHelp="true"
+                                        valueHelpRequest=".onValueHelpFilterPlant"
+                                        showSuggestion="true"
+                                        filterSuggests="false"
+                                        startSuggestion="1"
+                                        suggest=".onSuggestFilterPlant"
+                                        suggestionItemSelected=".onSelectFilterPlant"
+                                        suggestionItems="{pmMaintOrdersView>/plantSuggestions}">
+                                        <suggestionItems>
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                        </suggestionItems>
+                                    </Input>
+                                </f:fields>
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>maintOrderUiOrderType}">
+                                <f:fields>
+                                    <Input
+                                        id="pmMaintOrdersFilterType"
+                                        value="{pmMaintOrdersView>/draftFilters/orderType}"
+                                        placeholder="{i18n>maintOrderUiEGZBDN}"
+                                        maxLength="4"
+                                        showValueHelp="true"
+                                        valueHelpRequest=".onValueHelpFilterOrderType"
+                                        showSuggestion="true"
+                                        startSuggestion="1"
+                                        suggestionItemSelected=".onSelectFilterOrderType"
+                                        suggestionItems="{pmMaintOrdersView>/orderTypes}">
+                                        <suggestionItems>
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                        </suggestionItems>
+                                    </Input>
+                                </f:fields>
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>maintOrderUiWorkCenter}">
+                                <f:fields>
+                                    <Input
+                                        id="pmMaintOrdersFilterWorkCenter"
+                                        value="{pmMaintOrdersView>/draftFilters/mainWorkCenter}"
+                                        placeholder="{i18n>maintOrderUiEGMECH}"
+                                        maxLength="8"
+                                        showValueHelp="true"
+                                        valueHelpRequest=".onValueHelpFilterWorkCenter"
+                                        showSuggestion="true"
+                                        filterSuggests="false"
+                                        startSuggestion="1"
+                                        suggest=".onSuggestFilterWorkCenter"
+                                        suggestionItemSelected=".onSelectFilterWorkCenter"
+                                        suggestionItems="{pmMaintOrdersView>/workCenterSuggestions}">
+                                        <suggestionItems>
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                        </suggestionItems>
+                                    </Input>
+                                </f:fields>
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>maintOrderUiPriority}">
+                                <f:fields>
+                                    <Select
+                                        id="pmMaintOrdersFilterPriority"
+                                        width="100%"
+                                        selectedKey="{pmMaintOrdersView>/draftFilters/priority}">
+                                        <core:Item key="" text="{i18n>pmAllPriorities}" />
+                                        <core:Item key="1" text="{i18n>pmPriority1}" />
+                                        <core:Item key="2" text="{i18n>pmPriority2}" />
+                                        <core:Item key="3" text="{i18n>pmPriority3}" />
+                                        <core:Item key="4" text="{i18n>pmPriority4}" />
+                                    </Select>
+                                </f:fields>
+                            </f:FormElement>
+                        </f:formElements>
+                    </f:FormContainer>
+                </f:formContainers>
+            </f:Form>
+        </content>
+        <buttons>
+            <Button
+                id="pmMaintOrdersFilterApply"
+                text="{i18n>pmApplyFilters}"
+                type="Emphasized"
+                press=".onApplyFilterDialog" />
+            <Button
+                id="pmMaintOrdersFilterReset"
+                text="{i18n>pmResetFilters}"
+                press=".onResetFilterDialog" />
+            <Button
+                id="pmMaintOrdersFilterCancel"
+                text="{i18n>maintOrderUiCancel}"
+                press=".onCloseFilterDialog" />
+        </buttons>
+    </Dialog>
+</core:FragmentDefinition>

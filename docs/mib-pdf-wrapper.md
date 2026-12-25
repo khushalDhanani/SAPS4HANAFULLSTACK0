@@ -1,7 +1,7 @@
 # ZMIB Material Issued To Batch Sticker — RFC Wrapper Specification
 
-> **Status:** Proposal for Review — Source: [`docs/abap/z_mm_mib_label.fugr.abap`](file:///Users/khushaldhanani/Desktop/SAPS4HANAFULLSTACK0/docs/abap/z_mm_mib_label.fugr.abap).
-> **Reference:** Parallels [`docs/zquaran-pdf-wrapper.md`](file:///Users/khushaldhanani/Desktop/SAPS4HANAFULLSTACK0/docs/zquaran-pdf-wrapper.md).
+> **Status:** Proposal for Review — Source: [`docs/abap/z_mm_mib_label.fugr.abap`](abap/z_mm_mib_label.fugr.abap).
+> **Reference:** Parallels [`docs/zquaran-pdf-wrapper.md`](zquaran-pdf-wrapper.md).
 
 ---
 

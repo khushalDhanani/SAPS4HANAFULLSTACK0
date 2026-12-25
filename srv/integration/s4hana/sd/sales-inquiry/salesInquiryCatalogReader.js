@@ -48,6 +48,9 @@ module.exports = {
           if (Array.isArray(copy.args)) {
             copy.args = copy.args.map(mapWhereNode);
           }
+          if (Array.isArray(copy.xpr)) {
+            copy.xpr = copy.xpr.map(mapWhereNode);
+          }
           return copy;
         }
         return node;

@@ -6,39 +6,14 @@
     xmlns:f="sap.ui.layout.form"
     displayBlock="true">
 
-    <Page id="pmCreateNotifPage" showHeader="false" backgroundDesign="Solid" class="sapUiSizeCompact">
+    <Page id="pmCreateNotifPage" showHeader="false" showFooter="true" backgroundDesign="Solid" class="pmTouchPage">
         <content>
-            <VBox class="sapUiResponsiveMargin" width="auto">
+            <VBox class="sapUiResponsiveMargin pmListContainer" width="auto">
 
-                <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
-                    <VBox>
-                        <Title text="{i18n>createMaintNotifTitle}" level="H3" titleStyle="H4" />
-                        <Text text="{i18n>createMaintNotifSubtitle}" class="textMuted" />
-                    </VBox>
-                    <HBox wrap="Wrap" class="sapUiTinyMarginTop">
-                        <Button
-                            id="btnMaintNotifBack"
-                            text="{i18n>createMaintNotifBack}"
-                            type="Transparent"
-                            press=".onNavBack"
-                            class="sapUiTinyMarginEnd" />
-                        <Button
-                            id="btnMaintNotifReset"
-                            text="{i18n>createMaintNotifReset}"
-                            type="Default"
-                            press=".onResetForm"
-                            enabled="{= !${pmCreateNotifView>/busy} }"
-                            class="sapUiTinyMarginEnd" />
-                        <Button
-                            id="btnMaintNotifSubmit"
-                            text="{i18n>createMaintNotifSubmit}"
-                            type="Emphasized"
-                            icon="sap-icon://accept"
-                            press=".onSubmit"
-                            enabled="{= !${pmCreateNotifView>/busy} &amp;&amp; ${pmCreateNotifView>/canCreate} &amp;&amp; !${pmCreateNotifView>/typesBlocked} }"
-                            tooltip="{= ${pmCreateNotifView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }" />
-                    </HBox>
-                </HBox>
+                <VBox class="sapUiSmallMarginBottom">
+                    <Title text="{i18n>createMaintNotifTitle}" level="H2" titleStyle="H3" wrapping="true" />
+                    <Text text="{i18n>pmCreateNotifSubtitleSimple}" class="textMuted" />
+                </VBox>
 
                 <MessageStrip
                     id="pmCreateNotifNoPermStrip"
@@ -72,13 +47,18 @@
                     visible="{= !!${pmCreateNotifView>/successText} }"
                     class="sapUiSmallMarginBottom" />
 
-                <Panel headerText="{i18n>createMaintNotifFormHeader}" busy="{= ${pmCreateNotifView>/busy} || ${pmCreateNotifView>/valueHelpBusy} }" busyIndicatorDelay="0">
+                <!-- Essential Required Fields -->
+                <Panel
+                    headerText="{i18n>pmRequiredFields}"
+                    busy="{= ${pmCreateNotifView>/busy} || ${pmCreateNotifView>/valueHelpBusy} }"
+                    busyIndicatorDelay="0"
+                    class="sapUiSmallMarginBottom">
                     <f:Form id="pmCreateNotifForm" editable="true">
                         <f:layout>
-                            <f:ColumnLayout columnsM="2" columnsL="3" columnsXL="4" />
+                            <f:ColumnLayout columnsM="2" columnsL="2" columnsXL="3" />
                         </f:layout>
                         <f:formContainers>
-                            <f:FormContainer title="{i18n>createMaintNotifGeneralGroup}">
+                            <f:FormContainer>
                                 <f:formElements>
                                     <f:FormElement label="{i18n>createMaintNotifTypeLabel}">
                                         <f:fields>
@@ -94,7 +74,7 @@
                                                 valueHelpRequest=".onValueHelpNotifType"
                                                 change=".onNotifTypeChange"
                                                 showSuggestion="true"
-                                                startSuggestion="0"
+                                                startSuggestion="1"
                                                 suggestionItemSelected=".onSelectNotifType"
                                                 suggestionItems="{pmCreateNotifView>/notificationTypes}">
                                                 <suggestionItems>
@@ -106,12 +86,11 @@
                                                 text="{pmCreateNotifView>/selectedTypeInfo/summaryText}"
                                                 state="Information"
                                                 visible="{= !!${pmCreateNotifView>/selectedTypeInfo/summaryText} }">
-                                                <layoutData>
-                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
-                                                </layoutData>
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
+
                                     <f:FormElement label="{i18n>createMaintNotifDescLabel}">
                                         <f:fields>
                                             <Input
@@ -124,66 +103,7 @@
                                                 placeholder="{i18n>createMaintNotifDescPlaceholder}" />
                                         </f:fields>
                                     </f:FormElement>
-                                    <f:FormElement label="{i18n>createMaintNotifPriorityLabel}">
-                                        <f:fields>
-                                            <Input
-                                                id="selMaintNotifPriority"
-                                                placeholder="{i18n>createMaintNotifPriorityPlaceholder}"
-                                                value="{pmCreateNotifView>/form/priority}"
-                                                maxLength="1"
-                                                enabled="{= ${pmCreateNotifView>/priorities}.length > 0 }"
-                                                showValueHelp="true"
-                                                valueHelpRequest=".onValueHelpPriority"
-                                                change=".onPriorityChange"
-                                                showSuggestion="true"
-                                                startSuggestion="0"
-                                                suggestionItemSelected=".onSelectPriority"
-                                                suggestionItems="{pmCreateNotifView>/priorities}">
-                                                <suggestionItems>
-                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
-                                                </suggestionItems>
-                                            </Input>
-                                            <ObjectStatus
-                                                id="pmNotifPriorityInfo"
-                                                text="{pmCreateNotifView>/selectedPriorityInfo/summaryText}"
-                                                state="Information"
-                                                visible="{= !!${pmCreateNotifView>/selectedPriorityInfo/summaryText} }">
-                                                <layoutData>
-                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
-                                                </layoutData>
-                                            </ObjectStatus>
-                                        </f:fields>
-                                    </f:FormElement>
-                                    <f:FormElement label="{i18n>createMaintNotifBreakdownLabel}">
-                                        <f:fields>
-                                            <CheckBox id="chkMaintNotifBreakdown" selected="{pmCreateNotifView>/form/breakdownIndicator}" />
-                                        </f:fields>
-                                    </f:FormElement>
-                                    <f:FormElement label="{i18n>createMaintNotifMalfDateLabel}">
-                                        <f:fields>
-                                            <DatePicker
-                                                id="dpMaintNotifMalfDate"
-                                                value="{pmCreateNotifView>/form/malfunctionStartDate}"
-                                                valueFormat="yyyy-MM-dd"
-                                                displayFormat="medium"
-                                                placeholder="{i18n>createMaintNotifMalfDatePlaceholder}" />
-                                        </f:fields>
-                                    </f:FormElement>
-                                    <f:FormElement label="{i18n>createMaintNotifMalfTimeLabel}">
-                                        <f:fields>
-                                            <TimePicker
-                                                id="tpMaintNotifMalfTime"
-                                                value="{pmCreateNotifView>/form/malfunctionStartTime}"
-                                                valueFormat="HH:mm:ss"
-                                                displayFormat="HH:mm:ss"
-                                                placeholder="HH:mm:ss" />
-                                        </f:fields>
-                                    </f:FormElement>
-                                </f:formElements>
-                            </f:FormContainer>
 
-                            <f:FormContainer title="{i18n>createMaintNotifTechObjGroup}">
-                                <f:formElements>
                                     <f:FormElement label="{i18n>createMaintNotifPlantLabel}">
                                         <f:fields>
                                             <Input
@@ -198,7 +118,7 @@
                                                 change=".onPlantChange"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
-                                                startSuggestion="0"
+                                                startSuggestion="1"
                                                 suggest=".onSuggestPlant"
                                                 suggestionItemSelected=".onSelectPlant"
                                                 suggestionItems="{pmCreateNotifView>/plantSuggestions}"
@@ -212,12 +132,11 @@
                                                 text="{pmCreateNotifView>/selectedPlantName}"
                                                 state="Information"
                                                 visible="{= !!${pmCreateNotifView>/selectedPlantName} }">
-                                                <layoutData>
-                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
-                                                </layoutData>
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
+
                                     <f:FormElement label="{i18n>createMaintNotifEquipLabel}">
                                         <f:fields>
                                             <Input
@@ -246,12 +165,11 @@
                                                 text="{pmCreateNotifView>/selectedEquipName}"
                                                 state="Information"
                                                 visible="{= !!${pmCreateNotifView>/selectedEquipName} }">
-                                                <layoutData>
-                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
-                                                </layoutData>
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
+
                                     <f:FormElement label="{i18n>createMaintNotifFuncLocLabel}">
                                         <f:fields>
                                             <Input
@@ -279,12 +197,11 @@
                                                 text="{pmCreateNotifView>/equipmentFlInfo}"
                                                 state="Information"
                                                 visible="{= !!${pmCreateNotifView>/equipmentFlInfo} }">
-                                                <layoutData>
-                                                    <f:ColumnElementData cellsSmall="12" cellsLarge="12" />
-                                                </layoutData>
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
                                     </f:FormElement>
+
                                     <f:FormElement label="{i18n>createMaintNotifReportedByLabel}">
                                         <f:fields>
                                             <Input
@@ -311,9 +228,81 @@
                                     </f:FormElement>
                                 </f:formElements>
                             </f:FormContainer>
+                        </f:formContainers>
+                    </f:Form>
+                </Panel>
 
-                            <f:FormContainer title="{i18n>createMaintNotifDetailsGroup}">
+                <!-- Optional Fields (collapsed by default) -->
+                <Panel
+                    expandable="true"
+                    expanded="false"
+                    headerText="{i18n>pmOptionalFields}"
+                    busy="{= ${pmCreateNotifView>/busy} || ${pmCreateNotifView>/valueHelpBusy} }"
+                    busyIndicatorDelay="0">
+                    <f:Form editable="true">
+                        <f:layout>
+                            <f:ColumnLayout columnsM="2" columnsL="2" columnsXL="3" />
+                        </f:layout>
+                        <f:formContainers>
+                            <f:FormContainer>
                                 <f:formElements>
+                                    <f:FormElement label="{i18n>createMaintNotifPriorityLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="selMaintNotifPriority"
+                                                placeholder="{i18n>createMaintNotifPriorityPlaceholder}"
+                                                value="{pmCreateNotifView>/form/priority}"
+                                                maxLength="1"
+                                                enabled="{= ${pmCreateNotifView>/priorities}.length > 0 }"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpPriority"
+                                                change=".onPriorityChange"
+                                                showSuggestion="true"
+                                                startSuggestion="1"
+                                                suggestionItemSelected=".onSelectPriority"
+                                                suggestionItems="{pmCreateNotifView>/priorities}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
+                                            <ObjectStatus
+                                                id="pmNotifPriorityInfo"
+                                                text="{pmCreateNotifView>/selectedPriorityInfo/summaryText}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateNotifView>/selectedPriorityInfo/summaryText} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>createMaintNotifBreakdownLabel}">
+                                        <f:fields>
+                                            <CheckBox id="chkMaintNotifBreakdown" selected="{pmCreateNotifView>/form/breakdownIndicator}" />
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>createMaintNotifMalfDateLabel}">
+                                        <f:fields>
+                                            <DatePicker
+                                                id="dpMaintNotifMalfDate"
+                                                value="{pmCreateNotifView>/form/malfunctionStartDate}"
+                                                valueFormat="yyyy-MM-dd"
+                                                displayFormat="medium"
+                                                placeholder="{i18n>createMaintNotifMalfDatePlaceholder}" />
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>createMaintNotifMalfTimeLabel}">
+                                        <f:fields>
+                                            <TimePicker
+                                                id="tpMaintNotifMalfTime"
+                                                value="{pmCreateNotifView>/form/malfunctionStartTime}"
+                                                valueFormat="HH:mm:ss"
+                                                displayFormat="HH:mm:ss"
+                                                placeholder="HH:mm:ss" />
+                                        </f:fields>
+                                    </f:FormElement>
+
                                     <f:FormElement label="{i18n>createMaintNotifOrderLabel}">
                                         <f:fields>
                                             <Input
@@ -323,6 +312,7 @@
                                                 placeholder="{i18n>createMaintNotifOrderPlaceholder}" />
                                         </f:fields>
                                     </f:FormElement>
+
                                     <f:FormElement label="{i18n>createMaintNotifLongTextLabel}">
                                         <f:fields>
                                             <TextArea
@@ -340,5 +330,33 @@
 
             </VBox>
         </content>
+        <footer>
+            <OverflowToolbar>
+                <Button
+                    id="btnMaintNotifBack"
+                    text="{i18n>maintOrderUiCancel}"
+                    type="Transparent"
+                    press=".onNavBack" />
+                <ToolbarSpacer />
+                <Button
+                    id="btnMaintNotifReset"
+                    text="{i18n>createMaintNotifReset}"
+                    type="Default"
+                    press=".onResetForm"
+                    enabled="{= !${pmCreateNotifView>/busy} }">
+                    <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
+                </Button>
+                <Button
+                    id="btnMaintNotifSubmit"
+                    text="{i18n>createMaintNotifSubmit}"
+                    type="Emphasized"
+                    icon="sap-icon://accept"
+                    press=".onSubmit"
+                    enabled="{= !${pmCreateNotifView>/busy} &amp;&amp; ${pmCreateNotifView>/canCreate} &amp;&amp; !${pmCreateNotifView>/typesBlocked} }"
+                    tooltip="{= ${pmCreateNotifView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }">
+                    <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+                </Button>
+            </OverflowToolbar>
+        </footer>
     </Page>
 </mvc:View>
