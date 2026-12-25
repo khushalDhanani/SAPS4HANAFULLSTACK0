@@ -1,4 +1,6 @@
-sap.ui.define([], function () {
+sap.ui.define([
+    "saps4hana/fiori/service/ODataText"
+], function (ODataText) {
     function createAdminUserDetailSection(deps) {
         deps = deps || {};
         var ODataClient = deps.ODataClient;
@@ -24,7 +26,7 @@ sap.ui.define([], function () {
                 oAdminModel.setProperty("/detailError", "");
                 oAdminModel.setProperty("/detailBusy", true);
 
-                var sUrl = "/odata/v4/user-management/getUserDetail(username='" + encodeURIComponent(sUsername) + "')";
+                var sUrl = "/odata/v4/user-management/getUserDetail(username=" + ODataText(sUsername) + ")";
                 return ODataClient.get(sUrl)
                     .then(function (res) {
                         var oDetail = res && res.value ? res.value : res;
@@ -168,7 +170,7 @@ sap.ui.define([], function () {
                 return ODataClient.post(sUrl, { username: sUsername })
                     .then(function (res) {
                         bActionAccepted = true;
-                        var sDetailUrl = "/odata/v4/user-management/getUserDetail(username='" + encodeURIComponent(sUsername) + "')";
+                        var sDetailUrl = "/odata/v4/user-management/getUserDetail(username=" + ODataText(sUsername) + ")";
                         return ODataClient.get(sDetailUrl)
                             .then(function (detailRes) {
                                 var oDetail = detailRes && detailRes.value ? detailRes.value : detailRes;

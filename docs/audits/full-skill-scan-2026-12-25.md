@@ -72,6 +72,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Fix:** wrap them in `withOptionalIdempotency` and send a key from the form, as sales order does.
 - **Update 2026-12-25 15:39 IST:** fixed locally for customer return, billing document, delivery without reference and sales inquiry. Open: handling unit, packing instruction, drawing upload and maintenance order changes. A second tab or a reload gets a new key and is not covered.
 - **Update 2026-12-25 15:46 IST:** also fixed locally for handling unit, packing instruction and drawing upload. Open: changes to maintenance orders, and pack and unpack.
+- **Update 2026-12-25 16:56 IST:** also fixed locally for adding an operation or component, and for pack and unpack. Release, schedule, technical completion and cost center set a value and are left out.
 
 #### S3. Customer returns lose the reason, reference and storage location (KNOWN)
 
@@ -120,6 +121,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Problem:** every drawing row is read and filtered in memory. Without an order filter, limited users also cause one SAP read per order, one after another. The screen always passes an order, so the slow case needs a direct API call.
 - **Fix:** put the filters and a row limit into the database query.
 - **Update 2026-12-25 15:46 IST:** fixed locally, newest 500 rows. The single SAP reads per order without an order filter remain.
+- **Update 2026-12-25 16:56 IST:** the reads per order are fixed locally: one SAP read per 50 orders.
 
 #### Low findings
 
@@ -140,6 +142,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Impact:** a customer, material or equipment with an apostrophe cannot be searched. This is not a security hole: the request is refused.
 - **Fix:** use one shared helper. The maintenance order screens already have it (`app/fiori-app/webapp/modules/pm/PmListState.js:14`). The same pattern with codes instead of free text occurs in the sales order, sales inquiry, delivery, purchase order and admin services.
 - **Update 2026-12-25 15:28 IST:** fixed locally for free-text searches. The code fields listed above are still open (recorded in `WORKSTATUS.md`).
+- **Update 2026-12-25 16:56 IST:** the code fields are fixed locally as well.
 
 #### U2. Input fields without a name for screen readers
 
@@ -154,11 +157,11 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 | ID | Skill | Where | Problem and impact | Fix | Effort | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | U3 | accessibility | 24 tables and lists, for example `app/fiori-app/webapp/modules/mm/purchase-order/view/CreatePurchaseOrder.view.xml:226` | No header or name, so screen readers cannot tell tables apart | Add `ariaLabelledBy` | S | CONFIRMED in views; fixed locally |
-| U4 | accessibility | 29 pages, no `landmarkInfo` anywhere in the app | Screen reader users cannot jump between page areas by name | Add it to the page template first | M | CONFIRMED |
+| U4 | accessibility | 29 pages, no `landmarkInfo` anywhere in the app | Screen reader users cannot jump between page areas by name | Add it to the page template first | M | **Corrected and fixed locally 2026-12-25 16:56 IST:** 27 views; three object pages already had a main area, with the same name on each |
 | U5 | accessibility | 16 dialogs, for example `app/fiori-app/webapp/fragment/SapPasswordDialog.fragment.xml:5` | No `initialFocus`. Commit `2c68a0b6` says "all UI5 dialogs" but covers nine. UI5 then picks the first field itself, so the effect is small | Set it where the first field is wrong | S | CONFIRMED; fixed locally in the four dialogs where it matters |
 | U6 | accessibility | `app/fiori-app/webapp/modules/pm/maintenance-order/fragment/DrawingPreviewDialog.fragment.xml:16` | Preview image has no alternative text | Add `alt` with the file name | S | CONFIRMED; fixed locally |
 | U7 | ui5-best-practices | 28 `SimpleForm` uses in 21 files, for example `app/fiori-app/webapp/view/Login.view.xml:46` | The skill asks for `Form` with `ColumnLayout`. No user impact seen | Change only when a form is edited anyway | L | CONFIRMED |
-| U8 | sap-fiori-guidelines | 12 views with more than one emphasized button, for example `app/fiori-app/webapp/modules/le/outbound-delivery/view/OrdersDueForDelivery.view.xml` | The main action may be unclear. Some buttons may never be visible together | Check on screen first | S | NOT VERIFIED |
+| U8 | sap-fiori-guidelines | 12 views with more than one emphasized button, for example `app/fiori-app/webapp/modules/le/outbound-delivery/view/OrdersDueForDelivery.view.xml` | The main action may be unclear. Some buttons may never be visible together | Check on screen first | S | Fixed locally 2026-12-25 16:56 IST in the eight views of the approved list; the purchase order list still shows two |
 | U9 | sap-ui5 | `app/fiori-app/webapp/modules/pm/maintenance-order/view/MaintenanceOrderDetail.view.xml:146-189` and 22 messages in controllers | Fixed English texts, not translatable | Move to both i18n files | S | CONFIRMED, KNOWN; fixed locally |
 
 ### AI assistant
@@ -198,6 +201,8 @@ No new finding. The app runs outside SAP and calls SAP through services, which f
 ## Open question
 
 An HTTP 500 answer to an SAP write is recorded as refused, so the same key may be sent again (`srv/common/transactionAttempt.js`). Whether SAP can answer 500 after it has saved a document is **NOT VERIFIED**, so this is not counted as a finding.
+
+**Update 2026-12-25 16:56 IST:** changed locally. A 500 without a business reason now counts as open, so the same key is not sent again. How SAP really behaves is still **NOT VERIFIED**.
 
 ## Known open items seen again
 
@@ -256,4 +261,4 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | 9 | Matrix, branch tests, skill files (done locally) | T1 to T3 | M | – |
 | 10 | Permanent route for customer returns | S3 | M | Decision and go |
 
-Leave U4, U7 and U8 until those screens are changed anyway.
+Leave U7 until those screens are changed anyway. **Update 2026-12-25 16:56 IST:** U4, U8 and the rest of S2, P2 and U1 are done locally.

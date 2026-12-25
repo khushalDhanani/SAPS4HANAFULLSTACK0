@@ -56,8 +56,6 @@ describe('BaseController.blockSubmitIfNotConfirmed', () => {
     ['modules/wm/handling-unit/view/CreateHandlingUnitDialog.fragment.xml', 'huCreate', 1],
     ['modules/le/outbound-delivery/view/CreateDeliveryNoRefDialog.fragment.xml', 'deliveryNoRefDialog', 1],
     ['modules/pm/maintenance-order/view/CreateMaintenanceOrder.view.xml', 'pmCreateOrderView', 1],
-    ['modules/pm/maintenance-order/fragment/AddOperationDialog.fragment.xml', 'pmOrderDetail', 1],
-    ['modules/pm/maintenance-order/fragment/AddComponentDialog.fragment.xml', 'pmOrderDetail', 1],
     ['modules/pm/maintenance-order/fragment/UploadDrawingDialog.fragment.xml', 'pmOrderDetail', 1],
     ['modules/pm/maintenance-order/fragment/MaintainCostCenterDialog.fragment.xml', 'pmOrderDetail', 1]
   ])('%s turns its submit button off from the %s model', (file, name, count) => {

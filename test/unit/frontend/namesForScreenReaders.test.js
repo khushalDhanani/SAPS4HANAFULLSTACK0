@@ -91,3 +91,35 @@ test.each([
     const dialog = parse(fs.readFileSync(path.join(WEBAPP, file), 'utf8')).find((e) => e.name === 'Dialog');
     expect(dialog.attributes.initialFocus).toBe(id);
 });
+
+/** What is wrong with the page areas of one view: exactly one main area, and every area with a name. */
+function areaProblems(xml) {
+    const elements = parse(xml);
+    const found = [];
+    const areas = elements.filter((e) => ['Page', 'ObjectPageLayout'].includes(e.name)).map((page) => {
+        const info = elements.find((e) => /AccessibleLandmarkInfo$/.test(e.name) && e.parents[e.parents.length - 2] === page);
+        const a = info ? info.attributes : {};
+        // An object page is one main area by itself; a page only gets the areas its landmarkInfo names.
+        if (page.name === 'ObjectPageLayout') return { role: 'Main', label: a.rootLabel };
+        // Left out, UI5 makes these three an area without a name.
+        if (['rootRole', 'headerRole', 'footerRole'].some((role) => a[role] !== 'None')) found.push(`${page.attributes.id}: unnamed area`);
+        return { role: a.contentRole || 'Main', label: a.contentLabel };
+    });
+    if (areas.filter((a) => a.role === 'Main').length !== 1) found.push('not exactly one main area');
+    if (areas.some((a) => !/^\{i18n>\w+\}$/.test(a.label || ''))) found.push('area without a name');
+    return found;
+}
+
+const views = files.filter((f) => f.endsWith('.view.xml') && !f.endsWith('App.view.xml')); // App only holds the frame
+
+test('the area check finds a missing name and a second main area', () => {
+    const info = (role) => `<landmarkInfo><PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="${role}" contentLabel="{i18n>a}"/></landmarkInfo>`;
+    expect(areaProblems('<V><Page id="p"/></V>')).toEqual(['p: unnamed area', 'area without a name']);
+    expect(areaProblems(`<V><Page>${info('Main')}<Page>${info('Main')}</Page></Page></V>`)).toEqual(['not exactly one main area']);
+    expect(areaProblems(`<V><Page>${info('Main')}<Page>${info('Region')}</Page></Page></V>`)).toEqual([]);
+    expect(views).toHaveLength(27);
+});
+
+test.each(views)('%s: one main area, and every area has a name', (file) => {
+    expect(areaProblems(fs.readFileSync(path.join(WEBAPP, file), 'utf8'))).toEqual([]);
+});

@@ -18,6 +18,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Remaining scan findings, seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`) — PARTIAL (local, uncommitted, not pushed; no live SAP write):** duplicate protection for operation, component, pack and unpack; an unexplained SAP 500 counts as open; drawing lists read plants in groups; apostrophes in codes; one main button; named page areas; 66 unused texts removed. Details in the Changes Log.
 - **Customer returns, BAPI route with the price of the referenced SAP document (`2026-12-25 16:23 IST`) — PARTIAL (committed in local `stable`, not pushed; no live create; the old route is still the default):** batch 10 of the full skill scan (finding S3). Details in the Changes Log.
 - **E2E matrix complete, error paths of the handling unit code tested, Fiori skill without dead links (`2026-12-25 16:15 IST`) — PASS for documents and tests (committed locally as `bf761c1c`, not pushed):** batch 9 of the full skill scan (T1 to T3). No application code changed. Details in the Changes Log.
 - **Maintenance clean-up: user search by name, priorities from SAP, no assumed controlling area, translatable texts (`2026-12-25 16:11 IST`) — PARTIAL (committed locally as `ee3df1b0`, not pushed, not deployed, screens not tried with SAP):** batch 8 of the full skill scan (findings P3 to P6, U9). Details in the Changes Log.
@@ -103,6 +104,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
 - **S3 / R1-1, customer returns (`2026-12-25 16:23 IST`):** (1) written "go" for one live create in development through the BAPI route, then read it back; (2) after that proof make the BAPI route the only one: remove the Lean Order create, `CUSTOMER_RETURN_ROUTE` and the "not sent" list of the old route; (3) owner decides whether a return without a reference document stays allowed (it has no price) and whether freight must be copied (38 of 178 referenced invoices have freight or another manual price part); (4) before switching production, SAP Basis confirms that users may read `VBRK`, `VBRP` and `PRCD_ELEMENTS`.
 - **T1 to T3, batch 9 (`2026-12-25 16:15 IST`):** commit on the owner's approval.
 - **Maintenance actions without E2E (`2026-12-25 16:15 IST`):** release, schedule, technically complete, cost center, add operation, add component, upload and review drawing, set in process and complete notification have no browser or SAP run. Next: a dry-run suite with simulated answers; a live run needs a written "go" per action.
@@ -273,6 +275,82 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 16:56 IST — Checklist run: validation of the seven changes below — PARTIAL (local, uncommitted; no live SAP write)
+
+- **SCOPE:** the seven entries below come from `egm-reviews/egm_lite_checklist.md`, which the owner released with "exec".
+- **JEST:** full suite with coverage (8 workers) exit 0: 470/470 suites, 6,041 passed, 13 skipped, lines 98.62%. One unused test variable was removed afterwards (that suite and ESLint on the file passed again; the full suite was not repeated).
+- **LINT AND BUILD:** `npm run lint` exit 0 (one older warning in `test/unit/sd/customerReturnPrice.test.js:9`); UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` 0 findings; `git diff --check` clean.
+- **BROWSER:** `runAllE2E.js --sap-free` exit 0, 11/11 suites. The accessibility suite against an isolated server passed: 22 routes, nothing new against the baseline. A look at 12 changed pages: one emphasized button at most, no raw text keys. `verifyActionFailures` was not run, because it needs SAP data; it does not cover operation and component.
+- **SAP:** one READ-ONLY check in development (see P2). No SAP write.
+- **NOT VERIFIED:** adding an operation or component and packing or unpacking against SAP; how SAP answers a real 500 after saving; a real screen reader.
+- **TOOL:** the `ui5-mcp` API reference was not reachable, so UI5 1.136.22 source files, `ui5lint` and the running app were used.
+- **ASSUMPTIONS:** SAP sends a class and number with a 500 that has a business reason. If it does not, a refused request is shown as open: one more check for the user, no second booking.
+- **NEXT:** independent review of the change (`review`), then the owner's approval to commit.
+
+### 2026-12-25 16:56 IST — 66 unused texts removed from both i18n files — PARTIAL (local, uncommitted)
+
+- **WHY:** they were left over from the earlier maintenance screens. 1,938 keys became 1,872.
+- **CHECK:** none of the 66 is used in `app/`, `srv/`, `tools/` or as a text in a test. The 31 keys whose name is built at run time stay.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/frontend/maintenanceTexts.test.js` (every used key exists in both files) and the parity check of both files.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Every page has one named main area for screen readers (U4) — PARTIAL (local, uncommitted; no real screen reader)
+
+- **CHANGE:** `landmarkInfo` on the pages of all 27 views. The name is the existing page title, so no new text was needed. The user list inside the dashboard is a named region, not a second main area.
+- **CORRECTION TO THE SCAN:** the three object pages already had a main area, but all three were named "Object details". They now carry their own name.
+- **EVIDENCE:** read from the running app on all 27 routes. Before: 24 without exactly one named main area. After: 0.
+- **NOT CHANGED:** some smaller areas inside the pages still have no name (forms, tab bars). UI5 creates them.
+- **TEST DECISION:** TEST UPDATED — `test/unit/frontend/namesForScreenReaders.test.js` (28 new cases).
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — One main button where two were visible together (U8) — PARTIAL (local, uncommitted)
+
+- **CHANGE:** the emphasis is removed from: the lower Create button on the customer return; Create and Print All on handling units; Create on packing instructions; the list Go button on batch stickers and quarantine labels; the three add buttons on the maintenance order; the row buttons and the billing button on orders due; the row Unlock button in the user list. What the buttons do is unchanged.
+- **EVIDENCE:** measured in the running app before the change for all pages except orders due and the user list. Those two show the buttons only with data; the decision there comes from the view.
+- **FOUND, NOT CHANGED:** on orders due the action column is cut off at 1,440 px width. The purchase order list also shows Go and Create together (`PurchaseOrders.view.xml`). It is not in the approved list.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — UI5 lint and the browser suites; a look only, no behavior.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Codes with an apostrophe no longer break a request (U1, rest) — PARTIAL (local, uncommitted)
+
+- **CHANGE:** new `app/fiori-app/webapp/service/ODataText.js`. Twelve files in sales, delivery, purchase order and administration use it for 36 values.
+- **TEST DECISION:** TEST UPDATED — `test/unit/frontend/apostropheInSearch.test.js`: ten new cases, one of which fails when any module puts a value between quotes without doubling its apostrophes. Eight module loaders in other suites got the new dependency.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Drawing lists without an order read the plants in groups of 50 (P2, rest) — PARTIAL (local, uncommitted)
+
+- **CHANGE:** `MaintenanceOrderAdapter.readPlants` reads number and plants for up to 50 orders per call. `filterRowsByOrderPlantScope` uses it for the drawing list and the audit log; before, each order was one SAP read.
+- **RULES:** an order outside the plant limit, unknown to SAP or without any plant is never shown. A group refused with 403 is read order by order. 401 passes unchanged. Any other failure ends with 503 instead of a shorter list.
+- **SAP (READ-ONLY, development, 2026-12-25):** a filter with 50 known order numbers returned all 50, each with a plant, in 355 ms.
+- **INTEGRATION POINTS:** (1) interface: the maintenance order service already in use; (2) direction: read only; (3) identity: the signed-in user; (4) errors: as above; (5) registry: unchanged.
+- **TEST DECISION:** TEST UPDATED — `supplierDrawingAuth.test.js`, `maintenanceOrderAdapter.test.js`, `maintenanceOrderServiceHandlers.test.js`.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — An SAP error 500 without a reason counts as "result open" — PARTIAL (local, uncommitted; simulated answers only)
+
+- **WHY:** the scan left open whether SAP can answer 500 after it has saved. Until that is proven, the app must not offer a second try with the same key.
+- **CHANGE:** `srv/integration/s4hana/S4HttpErrors.js`: a write answered with 500 and no business reason gives `SAP_WRITE_NOT_CONFIRMED`. A 500 with a business reason stays a refusal. The posting block of invoices and the reading of billing types look at the original answer.
+- **EFFECT FOR USERS:** after such an error the user checks SAP and opens the form again, also when SAP saved nothing.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/unexplainedServerError.test.js`. TEST UPDATED — `s4HttpClient.test.js`, `unansweredSapWrite.test.js`, `unconfirmedSapResult.test.js` (their expectation for a bare 500 changed on purpose).
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Operation, component, pack and unpack cannot be booked twice (S2, rest) — PARTIAL (local, uncommitted; not tried with SAP)
+
+- **CHANGE:** the four actions send an `Idempotency-Key` and use the existing attempt table. A repeat is answered with 409 `REQUEST_ALREADY_SAVED`. New `app/fiori-app/webapp/service/WriteKeys.js` keeps the key and the block per object and action.
+- **CORRECTS batch 5:** the block after an open result ended as soon as any dialog on the order was opened. It now ends only after the page was read again and the user confirms.
+- **NOT COVERED:** a reload or a second browser tab gets a new key. Release, schedule, technical completion and cost center set a value and are left out.
+- **DEVIATION FROM THE CHECKLIST:** no second plant-limited user in the integration test, because a repeat no longer reads or returns SAP data. The existing handler tests cover the plant refusal.
+- **DOCS:** runbook section 6.7 and `docs/architecture/ARCHITECTURE.md`.
+- **TEST DECISION:** TEST ADDED — `writeKeys.test.js`, `handlingUnitDetailController.test.js`. TEST UPDATED — `duplicateProtectionWmPm.test.js`, `maintenanceOrderDetailController.test.js`, `transactionAttempt.test.js`, `blockSubmitIfNotConfirmed.test.js` (two rows removed, replaced by the new suites).
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
 
 ### 2026-12-25 16:23 IST — Customer returns: the BAPI route takes the sales price from the referenced SAP document — PARTIAL (local, uncommitted; no live create)
 

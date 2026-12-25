@@ -8,7 +8,7 @@ const { rejectWithSapError } = require('../../common/sapRequestError');
 const { isUnrestricted, findPlantOutside, assertOrderInScope } = require('./orderPlantScope');
 const { validateDrawingUpload } = require('./drawingValidator');
 const { uploadDrawing, UPLOADING } = require('./drawingUpload');
-const { withOptionalIdempotency } = require('../../common/transactionAttempt');
+const { withOptionalIdempotency, alreadySaved } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-order-service');
 
 const MAX_DRAWING_ROWS = 500;
@@ -69,17 +69,27 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 run: () => adapter.create(input)
             });
         }));
+        // A repeat adds nothing to the order, so it is answered as "already saved", not as a new success.
+        const addOnce = (req, flow, input, add) => withOptionalIdempotency(req, {
+            flow,
+            userId: req.user?.id || 'anonymous',
+            payload: input,
+            log: LOG,
+            extractDocumentNumber: () => input.maintenanceOrder,
+            formatReplay: (order) => { throw alreadySaved(order); },
+            run: () => add(input)
+        });
         this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
             await assertOrderPlants(req.user, input.maintenanceOrder);
-            return adapter.addOperation(input);
+            return addOnce(req, 'PM_ORD_ADD_OPERATION', input, (i) => adapter.addOperation(i));
         }));
         this.on('addComponent', run(async (data, req) => {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
             await assertOrderPlants(req.user, input.maintenanceOrder);
-            return adapter.addComponent(input);
+            return addOnce(req, 'PM_ORD_ADD_COMPONENT', input, (i) => adapter.addComponent(i));
         }));
         this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));
@@ -115,26 +125,29 @@ class MaintenanceOrderService extends cds.ApplicationService {
 
         const filterRowsByOrderPlantScope = async (user, rows) => {
             if (isUnrestricted(user)) return rows;
-            const decisionByOrder = new Map();
-            const out = [];
-            for (const row of rows) {
-                const orderId = String(row.maintenanceOrder || '').trim();
-                if (!orderId) continue;
-                if (!decisionByOrder.has(orderId)) {
-                    try {
-                        await assertOrderPlants(user, orderId);
-                        decisionByOrder.set(orderId, true);
-                    } catch (err) {
-                        if (err.status === 403 || err.statusCode === 403) {
-                            decisionByOrder.set(orderId, false);
-                        } else {
-                            throw err;
-                        }
-                    }
-                }
-                if (decisionByOrder.get(orderId)) out.push(row);
+            const plainNumber = (row) => String(row.maintenanceOrder || '').trim().replace(/^0+/, '');
+            const orders = [...new Set(rows.map(plainNumber).filter(Boolean))];
+            if (!orders.length) return [];
+            let read;
+            try {
+                read = await adapter.readPlants(orders);
+            } catch (err) {
+                if (err.status === 401) throw err; // opens the SAP password prompt
+                throw Object.assign(new Error('The plants of the maintenance orders could not be read from SAP, so no drawings are shown. Try again.'),
+                    { status: 503, statusCode: 503, $sanitize: false, cause: err });
             }
-            return out;
+            const visible = new Set(read.rows
+                .filter((o) => (o.maintenancePlanningPlant || o.maintenancePlant) && !findPlantOutside(user, o.maintenancePlanningPlant, o.maintenancePlant))
+                .map((o) => o.maintenanceOrder));
+            for (const order of read.refused) {
+                try {
+                    await assertOrderPlants(user, order);
+                    visible.add(order);
+                } catch (err) {
+                    if (err.status !== 403 && err.statusCode !== 403) throw err;
+                }
+            }
+            return rows.filter((row) => visible.has(plainNumber(row)));
         };
 
         this.on('listDrawings', run(async (data, req) => {

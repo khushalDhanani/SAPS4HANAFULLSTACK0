@@ -9,6 +9,9 @@
     displayBlock="true">
 
     <Page id="huDetailPage" class="sapUiSizeCompact" showHeader="false">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>huDetailTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto" busy="{huDetail>/busy}">
 

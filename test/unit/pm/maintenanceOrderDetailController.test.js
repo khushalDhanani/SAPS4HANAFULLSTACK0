@@ -1,6 +1,6 @@
 'use strict';
 
-const { realBlockSubmit, realNewIdempotencyKey } = require('../helpers/realBlockSubmit');
+const { realBlockSubmit, realNewIdempotencyKey, realWriteKeys } = require('../helpers/realBlockSubmit');
 
 const NOT_CONFIRMED = 'SAP did not confirm saving the change to maintenance order 4000001, so it is NOT confirmed. Check it in SAP before trying again.';
 
@@ -12,7 +12,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
 
     beforeAll(() => {
         toast = { show: jest.fn() };
-        box = { error: jest.fn(), warning: jest.fn() };
+        box = { error: jest.fn(), warning: jest.fn(), Action: { YES: 'YES', NO: 'NO' } };
         client = { get: jest.fn(), post: jest.fn() };
         const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
         const define = (_deps, factory) => { Controller = factory(Base, class {}, toast, box, {}, {}, client); };
@@ -30,19 +30,88 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         };
         const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
         const c = new Controller();
-        Object.assign(c, { _orderId: '4000001', getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), newIdempotencyKey: realNewIdempotencyKey(), _loadDetail: jest.fn() });
+        Object.assign(c, { _orderId: '4000001', getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), newIdempotencyKey: realNewIdempotencyKey(), _loadDetail: jest.fn().mockResolvedValue(true) });
+        const { WriteKeys, closingChangeError, openUnlocked } = realWriteKeys(box);
+        Object.assign(c, { closingChangeError, openUnlocked, _oWriteKeys: new WriteKeys(c.newIdempotencyKey.bind(c, 'pm-add-')) });
         return { c, data };
     }
     const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-    test.each(['onSubmitAddOperation', 'onSubmitAddComponent', 'onSubmitCostCenter'])('%s: an unconfirmed change turns submit off and reloads the order', async (submit) => {
+    test('cost center: an unconfirmed change turns submit off and reloads the order', async () => {
         const { c, data } = open();
         client.post.mockRejectedValue(new Error(NOT_CONFIRMED));
-        c[submit]();
+        c.onSubmitCostCenter();
         await settle();
         expect(data['/submitBlocked']).toBe(true);
         expect(box.error).toHaveBeenCalledWith(expect.stringContaining(NOT_CONFIRMED));
         expect(c._loadDetail).toHaveBeenCalledTimes(1);
+    });
+
+    describe.each([
+        ['operation', 'onOpenAddOperation', 'onSubmitAddOperation', '_oAddOpDlg'],
+        ['component', 'onOpenAddComponent', 'onSubmitAddComponent', '_oAddCompDlg']
+    ])('adding an %s cannot be booked twice', (_name, openDialog, submit, dialogField) => {
+        const fail = (message, code) => client.post.mockRejectedValue(Object.assign(new Error(message), { code }));
+        const keys = () => client.post.mock.calls.map((call) => call[2]['Idempotency-Key']);
+        const send = async (c) => { c[submit](); await settle(); };
+        function page() {
+            const { c, data } = open();
+            const dialog = { open: jest.fn(), close: jest.fn() };
+            c[dialogField] = Promise.resolve(dialog);
+            const reopen = async () => {
+                const forms = { op: data['/opForm'], comp: data['/compForm'] };
+                c[openDialog]();
+                await settle();
+                Object.assign(data, { '/opForm': forms.op, '/compForm': forms.comp });
+            };
+            return { c, dialog, reopen };
+        }
+
+        test('the key is sent, kept after a refusal, a lost answer and closing, and new once the change is saved', async () => {
+            const { c, reopen } = page();
+            fail('Work center does not exist');
+            await send(c);
+            fail('Failed to fetch');
+            await send(c);
+            await reopen();
+            client.post.mockResolvedValue({});
+            await send(c);
+            await send(c);
+            const [first, second, third, next] = keys();
+            expect(first).toMatch(/^pm-add-/);
+            expect([second, third]).toEqual([first, first]);
+            expect(next).not.toBe(first);
+        });
+
+        test('not confirmed: the dialog closes and opens again only after the user has checked SAP', async () => {
+            const { c, dialog, reopen } = page();
+            box.warning.mockImplementation(() => {});
+            fail(NOT_CONFIRMED, 'SAP_WRITE_NOT_CONFIRMED');
+            await send(c);
+            expect(dialog.close).toHaveBeenCalledTimes(1);
+            expect(box.error).toHaveBeenCalledWith(expect.stringMatching(/NOT confirmed[^]*locked/));
+            expect(c._loadDetail).toHaveBeenCalledTimes(1);
+            c._loadDetail.mockResolvedValueOnce(false);
+            await reopen();
+            expect(box.warning).not.toHaveBeenCalled();
+            await reopen();
+            box.warning.mock.calls[0][1].onClose('NO');
+            await settle();
+            expect(dialog.open).not.toHaveBeenCalled();
+            await reopen();
+            box.warning.mock.calls[1][1].onClose('YES');
+            await settle();
+            expect(dialog.open).toHaveBeenCalledTimes(1);
+        });
+
+        test('already saved: the dialog closes, the order is reloaded and nothing is reported as added', async () => {
+            const { c, dialog } = page();
+            fail('An earlier request from this form was already saved in SAP', 'REQUEST_ALREADY_SAVED');
+            await send(c);
+            expect(dialog.close).toHaveBeenCalledTimes(1);
+            expect(c._loadDetail).toHaveBeenCalledTimes(1);
+            expect(toast.show).not.toHaveBeenCalled();
+        });
     });
 
     test.each(['onSubmitAddOperation', 'onSubmitAddComponent', 'onSubmitCostCenter'])('%s: a refusal by SAP leaves submit on, so the user can correct it', async (submit) => {
@@ -68,13 +137,14 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('required'));
     });
 
-    test('the dialogs open without a guessed work center, operation or unit', () => {
+    test('the dialogs open without a guessed work center, operation or unit', async () => {
         const { c, data } = open();
         data['/order'] = { maintenancePlant: '2100', operations: [] };
         const dialog = Promise.resolve({ open: jest.fn() });
         Object.assign(c, { _oAddOpDlg: dialog, _oAddCompDlg: dialog, _nextOperationNumber: () => '0010' });
         c.onOpenAddOperation();
         c.onOpenAddComponent();
+        await settle();
         expect(data['/opForm']).toMatchObject({ workCenter: '', plant: '2100' });
         expect(data['/compForm']).toMatchObject({ operation: '', unit: '', plant: '2100' });
     });

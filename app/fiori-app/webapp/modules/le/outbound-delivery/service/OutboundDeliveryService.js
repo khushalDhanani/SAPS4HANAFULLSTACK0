@@ -1,6 +1,7 @@
 sap.ui.define([
-    "saps4hana/fiori/service/ODataClient"
-], function (ODataClient) {
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/ODataText"
+], function (ODataClient, ODataText) {
     "use strict";
 
     var SERVICE_BASE = "/odata/v4/outbound-delivery";
@@ -179,7 +180,7 @@ sap.ui.define([
         /** Delivery header statuses from SAP (picking / goods movement / billing). Rejects when SAP has no such delivery. */
         getDeliveryStatus: function (sDelivery) {
             if (!sDelivery) { return Promise.reject(new Error("Delivery number is required.")); }
-            return ODataClient.get(SERVICE_BASE + "/getDeliveryStatus(DeliveryDocument='" + encodeURIComponent(String(sDelivery).trim()) + "')").then(function (result) {
+            return ODataClient.get(SERVICE_BASE + "/getDeliveryStatus(DeliveryDocument=" + ODataText(String(sDelivery).trim()) + ")").then(function (result) {
                 var o = (result && result.value !== undefined && typeof result.value === "object") ? result.value : result;
                 if (!o || !o.DeliveryDocument) { throw new Error("getDeliveryStatus returned no data"); }
                 return o;
@@ -189,7 +190,7 @@ sap.ui.define([
         /** Billing document types SAP allows for this delivery (never a hardcoded list). */
         getBillingDocumentTypes: function (sDelivery) {
             if (!sDelivery) { return Promise.reject(new Error("Delivery number is required.")); }
-            return ODataClient.get(SERVICE_BASE + "/getBillingDocumentTypes(DeliveryDocument='" + encodeURIComponent(String(sDelivery).trim()) + "')").then(function (result) {
+            return ODataClient.get(SERVICE_BASE + "/getBillingDocumentTypes(DeliveryDocument=" + ODataText(String(sDelivery).trim()) + ")").then(function (result) {
                 var aRows = (result && Array.isArray(result.value)) ? result.value : (Array.isArray(result) ? result : []);
                 return aRows;
             });
@@ -255,7 +256,7 @@ sap.ui.define([
          */
         getDeliveryWithoutRef: function (sDeliveryId) {
             if (!sDeliveryId) { return Promise.reject(new Error("Delivery ID is required.")); }
-            return ODataClient.get(SERVICE_BASE + "/getDeliveryWithoutRef(OutboundDelivery='" + encodeURIComponent(String(sDeliveryId).trim()) + "')").then(function (result) {
+            return ODataClient.get(SERVICE_BASE + "/getDeliveryWithoutRef(OutboundDelivery=" + ODataText(String(sDeliveryId).trim()) + ")").then(function (result) {
                 return (result && result.value !== undefined) ? result.value : result;
             });
         }

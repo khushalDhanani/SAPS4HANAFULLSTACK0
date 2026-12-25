@@ -7,6 +7,9 @@
     displayBlock="true">
 
     <Page id="piDetailPage" class="sapUiSizeCompact" showHeader="false">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>piDetailTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto" busy="{piDetail>/busy}">
 

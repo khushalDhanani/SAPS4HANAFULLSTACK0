@@ -395,4 +395,28 @@ describe('MaintenanceOrderAdapter', () => {
             expect(tecoOpt).toEqual({ code: 'TECO', name: 'Technically completed' });
         });
     });
+
+    describe('readPlants', () => {
+        const rows = (...results) => ({ data: { d: { results } } });
+
+        test('reads 50 orders per call with 12-digit numbers; a missing maintenance plant falls back to the planning plant', async () => {
+            mockClient.get.mockResolvedValueOnce(rows({ MaintenanceOrder: '4000001', MaintenancePlanningPlant: '1120', MaintenancePlant: '' })).mockResolvedValueOnce(rows());
+            const { rows: read, refused } = await adapter.readPlants(Array.from({ length: 51 }, (_, i) => String(4000001 + i)));
+            const [first, second] = mockClient.get.mock.calls.map(([url]) => decodeURIComponent(url));
+            expect(first).toContain('$top=50&');
+            expect(first).toContain("MaintenanceOrder eq '000004000001' or MaintenanceOrder eq '000004000002'");
+            expect(second).toContain('$top=1&');
+            expect(second).toContain("$filter=MaintenanceOrder eq '000004000051'&");
+            expect(read).toEqual([expect.objectContaining({ maintenanceOrder: '4000001', maintenancePlanningPlant: '1120', maintenancePlant: '1120' })]);
+            expect(refused).toEqual([]);
+        });
+
+        test('a refused group is named, any other failure is thrown with its status', async () => {
+            const answer = (status) => Object.assign(new Error('x'), { status, response: { status, data: {} } });
+            mockClient.get.mockRejectedValueOnce(answer(403));
+            expect(await adapter.readPlants(['1', '2'])).toEqual({ rows: [], refused: ['1', '2'] });
+            mockClient.get.mockRejectedValueOnce(answer(401));
+            await expect(adapter.readPlants(['1'])).rejects.toMatchObject({ status: 401 });
+        });
+    });
 });

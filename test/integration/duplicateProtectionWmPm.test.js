@@ -9,6 +9,7 @@ const cds = require('@sap/cds');
 const HandlingUnitAdapter = require('../../srv/integration/s4hana/wm/HandlingUnitAdapter');
 const HandlingUnitBapiWriter = require('../../srv/integration/s4hana/wm/HandlingUnitBapiWriter');
 const PackingInstructionAdapter = require('../../srv/integration/s4hana/wm/PackingInstructionAdapter');
+const MaintenanceOrderAdapter = require('../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
 const DmsAdapter = require('../../srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
 
 const cdsTest = cds.test(__dirname + '/../../');
@@ -34,7 +35,7 @@ const FLOWS = [
 
 const attempt = (idempotencyKey) => cds.db.run(cds.ql.SELECT.one.from(ATTEMPT).where({ idempotencyKey }));
 const post = (url, body, key) => cdsTest.POST(url, body, key ? { headers: { 'Idempotency-Key': key } } : {})
-  .then((r) => ({ status: r.status, data: r.data }), (e) => ({ status: e.response.status, message: e.response.data.error.message }));
+  .then((r) => ({ status: r.status, data: r.data }), (e) => ({ status: e.response.status, message: e.response.data.error.message, code: e.response.data.error.code }));
 const list = async (args = "maintenanceOrder='4000001',tagNumber='',status='',searchQuery=''") => (await cdsTest.GET(`${PM}/listDrawings(${args})`)).data.value;
 
 let checkIn;
@@ -87,6 +88,58 @@ describe.each(FLOWS)('%s', (name, { flow, url, body, proto, method, result, fiel
     const statuses = (await Promise.all([post(url, body, key('twice')), post(url, body, key('twice'))])).map((r) => r.status).sort();
     expect(statuses).toEqual([200, 409]);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+});
+
+const PACK = { handlingUnitExternalID: '2000020166', material: '4000000181', quantity: 1, unit: 'KG', batch: '', plant: '1120', storageLocation: 'FG01' };
+const OPERATION = { maintenanceOrder: '4000001', operation: '0020', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'x' };
+const COMPONENT = { maintenanceOrder: '4000001', operation: '0010', product: 'A', requiredQuantity: 1, unit: 'KG', plant: '1120', storageLocation: '', itemCategory: 'L' };
+
+describe.each([
+  ['WM_HU_PACK', '/odata/v4/handling-unit/pack', PACK, { ...PACK, quantity: 2 }, HandlingUnitAdapter.prototype, 'pack', '2000020166'],
+  ['WM_HU_UNPACK', '/odata/v4/handling-unit/unpack', { ...PACK, item: '1' }, { ...PACK, item: '2' }, HandlingUnitAdapter.prototype, 'unpack', '2000020166'],
+  ['PM_ORD_ADD_OPERATION', `${PM}/addOperation`, { input: OPERATION }, { input: { ...OPERATION, operation: '0030' } }, MaintenanceOrderAdapter.prototype, 'addOperation', '4000001'],
+  ['PM_ORD_ADD_COMPONENT', `${PM}/addComponent`, { input: COMPONENT }, { input: { ...COMPONENT, requiredQuantity: 2 } }, MaintenanceOrderAdapter.prototype, 'addComponent', '4000001']
+])('%s', (flow, url, body, changed, proto, method, number) => {
+  const key = (suffix) => `test-add-${flow}-${suffix}`;
+  let sap;
+  beforeEach(() => { sap = jest.spyOn(proto, method).mockResolvedValue({}); });
+
+  test('saved: a repeat and a changed repeat are told so and do not reach SAP', async () => {
+    expect((await post(url, body, key('again'))).status).toBe(200);
+    for (const input of [body, changed]) {
+      expect(await post(url, input, key('again'))).toMatchObject({ status: 409, code: 'REQUEST_ALREADY_SAVED', message: expect.stringContaining(number) });
+    }
+    expect(await attempt(key('again'))).toMatchObject({ flow, status: 'CONFIRMED', documentNumber: number });
+    expect(sap).toHaveBeenCalledTimes(1);
+  });
+
+  test('a retry while the first is still running is refused, and later told that the first was saved', async () => {
+    let finish;
+    sap.mockImplementation(() => new Promise((resolve) => { finish = () => resolve({}); }));
+    const first = post(url, body, key('running'));
+    while (!finish) await new Promise((resolve) => { setTimeout(resolve, 10); });
+    expect(await post(url, body, key('running'))).toMatchObject({ status: 409, code: 'REQUEST_IN_PROGRESS' });
+    finish();
+    expect((await first).status).toBe(200);
+    expect(await post(url, body, key('running'))).toMatchObject({ code: 'REQUEST_ALREADY_SAVED' });
+    expect(sap).toHaveBeenCalledTimes(1);
+  });
+
+  test('not confirmed: the code reaches the page and the same key stays refused; an operator can settle it', async () => {
+    sap.mockImplementation(async () => { throw Object.assign(new Error('NOT confirmed'), { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false }); });
+    expect(await post(url, body, key('lost'))).toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED' });
+    expect(await post(url, body, key('lost'))).toMatchObject({ status: 409, code: 'SAP_WRITE_NOT_CONFIRMED' });
+    await cds.db.run(cds.ql.UPDATE(ATTEMPT).set({ status: 'RECONCILED_NOT_FOUND' }).where({ idempotencyKey: key('lost') }));
+    expect(await post(url, body, key('lost'))).toMatchObject({ status: 409, code: 'REQUEST_SETTLED' });
+    expect(sap).toHaveBeenCalledTimes(1);
+  });
+
+  test('refused by SAP: the corrected input may be sent with the same key', async () => {
+    sap.mockImplementationOnce(async () => { throw Object.assign(new Error('Input is wrong'), { status: 422 }); });
+    expect((await post(url, body, key('refused'))).status).toBe(422);
+    expect((await post(url, changed, key('refused'))).status).toBe(200);
+    expect(sap).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -28,6 +28,8 @@ const NO_ANSWER = [
   ['a gateway 504', () => Object.assign(new Error('Request failed with status code 504'), { response: { status: 504, data: 'Gateway Timeout', headers: {} } })],
   ['a gateway 502', () => Object.assign(new Error('Request failed with status code 502'), { response: { status: 502, data: 'Bad Gateway', headers: {} } })]
 ];
+const INTERNAL = 'SAP reported an internal error for this request, so the result is NOT confirmed: it may have been saved. Check it in SAP before trying again.';
+const answer500 = (data) => () => { throw Object.assign(new Error('Request failed with status code 500'), { response: { status: 500, data, headers: {} } }); };
 const WRITES = [
   ['invoice release', '/odata/v4/customer-invoice/releaseInvoiceToAccounting', { BillingDocument: '31000112' }],
   ['invoice cancel', '/odata/v4/customer-invoice/cancelBillingDocument', { BillingDocument: '31000112' }],
@@ -94,6 +96,14 @@ describe('Integration: a write SAP did not answer (production mode)', () => {
       expect(posts).toHaveLength(1);
     });
 
+    it('warns after an HTTP 500 without a business reason, and not when SAP names one', async () => {
+      stubSap({ post: answer500('<html>Internal Server Error</html>') });
+      expect(await send(path, body)).toMatchObject({ status: 504, data: { error: { code: 'SAP_WRITE_NOT_CONFIRMED', message: INTERNAL } } });
+
+      stubSap({ post: answer500({ error: { code: 'MM/001', message: { value: 'Refused' } } }) });
+      expect((await send(path, body)).data.error.message).not.toContain('NOT confirmed');
+    });
+
     it('does not warn when the connection was refused, because nothing reached SAP', async () => {
       stubSap({ post: () => { throw Object.assign(new Error('connect refused'), { code: 'ECONNREFUSED' }); } });
 
@@ -113,7 +123,44 @@ describe('Integration: a write SAP did not answer (production mode)', () => {
     });
   });
 
+  it('invoice release: a posting block, which SAP reports as a runtime error, keeps its own hint', async () => {
+    stubSap({ post: answer500("<error><code>ASSERTION_FAILED</code><message>Runtime Error: 'ASSERTION_FAILED'</message></error>") });
+
+    const res = await send(...WRITES[0].slice(1));
+
+    expect(res.status).toBe(400);
+    expect(res.data.error.message).toContain('Posting Block');
+  });
+
+  it.each([['an HTTP 500', answer500('')], ['a timeout', () => { throw NO_ANSWER[0][1](); }]])('billing types are only read: %s never says that something may have been saved', async (_kind, post) => {
+    stubSap({ post });
+
+    const res = await axios.get("/odata/v4/outbound-delivery/getBillingDocumentTypes(DeliveryDocument='80000001')", { validateStatus: () => true });
+
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(res.data.error.message).not.toContain('NOT confirmed');
+  });
+
+  it('an HTTP 500 leaves the attempt open, and the same key does not reach SAP again', async () => {
+    const posts = stubSap({ post: answer500('') });
+    const [, path, body] = WRITES[2];
+    const withKey = () => axios.post(path, body, { validateStatus: () => true, headers: { 'Idempotency-Key': 'test-http-500-open' } });
+
+    expect((await withKey()).status).toBe(504);
+    const row = await cds.db.run(cds.ql.SELECT.one.from('saps4hana.tx.TransactionAttempt').where({ idempotencyKey: 'test-http-500-open' }));
+    expect(row).toMatchObject({ status: 'UNCERTAIN' });
+    const again = await withKey();
+    expect(again.status).toBe(409);
+    expect(again.data.error.message).toContain('NOT confirmed');
+    expect(posts).toHaveLength(1);
+  });
+
   describe('sales order', () => {
+    it('warns when the header POST gets an HTTP 500 without a business reason', async () => {
+      stubSap({ post: answer500('') });
+      expect((await send('/odata/v4/sales-order/createSalesOrder', ORDER)).data.error.message).toBe(INTERNAL);
+    });
+
     it('keeps the code and text the screen needs when the order is already in SAP', async () => {
       const message = 'Sales Order 5000999 was created in SAP S/4HANA, but the read-back check failed. Do not create it again.';
       jest.spyOn(inquiryAdapter, 'createSalesDocument').mockRejectedValue(Object.assign(new Error(message), { status: 502, SalesOrder: '5000999' }));

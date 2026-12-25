@@ -235,8 +235,7 @@ describe('Integration: a SAP write that reading it back does not confirm (produc
 
     it('hides the text of an ordinary 5xx, so production mode is really on in these tests', async () => {
         stubSap({
-            get: () => openInvoice,
-            post: () => { throw Object.assign(new Error('Request failed with status code 500'), { response: { status: 500, data: { error: { message: { value: 'internal SAP detail' } } } } }); }
+            get: () => { throw Object.assign(new Error('Request failed with status code 500'), { response: { status: 500, data: { error: { message: { value: 'internal SAP detail' } } } } }); }
         });
 
         const res = await direct(INVOICE);

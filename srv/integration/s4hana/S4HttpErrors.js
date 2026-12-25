@@ -39,19 +39,36 @@ function codeOf(err) {
 const NEVER_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
 
 /**
- * The error for a write that got no answer from SAP (timeout, dropped connection, gateway 502/504), or null if
- * this failure proves nothing about that. SAP may have saved such a write, so a retry could duplicate it.
+ * True when an HTTP 500 names a reason that means nothing was saved: a service that is not set up, a business exception
+ * or a message such as MM/001. A technical or runtime error wins over such a code, because it can follow a save, and
+ * warnings do not count. Class SY is the ABAP system's own, not a business message.
+ */
+function refusedWith500(body) {
+  const text = typeof body === 'string' ? body : JSON.stringify(body || '');
+  const error = body?.error || {};
+  const top = typeof body === 'string' ? /<code[^>]*>([^<]*)<\/code>/i.exec(body)?.[1] : error.code;
+  if (/^\/IWFND\/CM_COS\//.test(top || '')) return true;
+  if (/TECH_EXCEPTION|runtime error/i.test(text)) return false;
+  const details = Array.isArray(error.innererror?.errordetails) ? error.innererror.errordetails : [];
+  return [top, ...details.filter((d) => d?.severity === 'error').map((d) => d.code)]
+    .some((code) => /BUSI_EXCEPTION/.test(code || '') || /^(?!SY\/)\w+\/\d{3}$/.test(code || ''));
+}
+
+/**
+ * The error for a write whose result SAP did not state (timeout, dropped connection, gateway 502/504, HTTP 500 without
+ * a business reason), or null if this failure proves nothing about that. SAP may have saved such a write, so a retry could duplicate it.
  * $sanitize keeps the text in production: see srv/common/visibleError.js.
  *
  * @param {Error} err
  * @returns {S4HttpError|null}
  */
 function unansweredWrite(err) {
-  const status = responseOf(err)?.status;
+  const { status, data } = responseOf(err) || {};
+  const internalError = status === 500 && !refusedWith500(data);
   const unanswered = status ? [502, 504].includes(status) : !NEVER_SENT_CODES.has(codeOf(err));
-  if (!unanswered) return null;
+  if (!unanswered && !internalError) return null;
   const unknown = new S4HttpError(
-    'SAP did not answer this request, so the result is NOT confirmed: it may have been saved. Check it in SAP before trying again.',
+    `SAP ${internalError ? 'reported an internal error for' : 'did not answer'} this request, so the result is NOT confirmed: it may have been saved. Check it in SAP before trying again.`,
     { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', cause: err }
   );
   unknown.$sanitize = false;

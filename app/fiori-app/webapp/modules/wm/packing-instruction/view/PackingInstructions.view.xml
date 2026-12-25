@@ -7,6 +7,9 @@
     displayBlock="true">
 
     <Page id="piListPage" class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>piTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto">
 
@@ -34,7 +37,7 @@
                         <OverflowToolbar>
                             <Title id="piCount" text="{= ${i18n>piListTitle} + ' (' + ${piView>/items}.length + ')' }" level="H2" />
                             <ToolbarSpacer />
-                            <Button id="piCreateBtn" icon="sap-icon://add" text="{i18n>piCreate}" type="Emphasized" press=".onOpenCreate" tooltip="{= ${auth>/perm/wmPackingInstructionCreate} === true ? '' : ${i18n>noPerm_wmPackingInstructionCreate} }" enabled="{= ${auth>/perm/wmPackingInstructionCreate} === true }" />
+                            <Button id="piCreateBtn" icon="sap-icon://add" text="{i18n>piCreate}" press=".onOpenCreate" tooltip="{= ${auth>/perm/wmPackingInstructionCreate} === true ? '' : ${i18n>noPerm_wmPackingInstructionCreate} }" enabled="{= ${auth>/perm/wmPackingInstructionCreate} === true }" />
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>

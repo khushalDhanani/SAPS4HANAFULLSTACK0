@@ -17,6 +17,9 @@
         busy="{pmOrderDetail>/busy}"
         busyIndicatorDelay="0"
         class="pmTouchPage">
+        <uxap:landmarkInfo>
+            <uxap:ObjectPageAccessibleLandmarkInfo rootLabel="{i18n>maintOrderUiMaintenanceOrder}" />
+        </uxap:landmarkInfo>
 
         <uxap:headerTitle>
             <uxap:ObjectPageDynamicHeaderTitle id="pmOrderHeaderTitle">
@@ -215,7 +218,6 @@
                                             id="pmAddOperationBtn"
                                             text="{i18n>maintOrderUiAddOperation}"
                                             icon="sap-icon://add"
-                                            type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
                                             enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenAddOperation" />
@@ -269,7 +271,6 @@
                                             id="pmAddComponentBtn"
                                             text="{i18n>maintOrderUiAddComponent}"
                                             icon="sap-icon://add"
-                                            type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
                                             enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenAddComponent" />
@@ -339,7 +340,6 @@
                                             id="pmUploadDrawingBtn"
                                             text="{i18n>maintOrderUiUploadDrawing}"
                                             icon="sap-icon://upload"
-                                            type="Emphasized"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true }"
                                             enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenUploadDrawing" />

@@ -5,8 +5,9 @@ sap.ui.define([
     "sap/m/MessageBox",
     "saps4hana/fiori/modules/pm/PmValueHelp",
     "sap/ui/core/Fragment",
-    "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient) {
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/WriteKeys"
+], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient, WriteKeys) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -18,6 +19,7 @@ sap.ui.define([
     return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail", {
         onInit: function () {
             this._orderId = "";
+            this._oWriteKeys = new WriteKeys(this.newIdempotencyKey.bind(this, "pm-add-"));
             this._suggestTimers = {};
             this._suggestSeq = {};
             this.getView().setModel(new JSONModel({
@@ -88,26 +90,29 @@ sap.ui.define([
             this._loadDetail();
         },
 
+        /** @returns {Promise<boolean>} true when SAP answered and the page still shows this order */
         _loadDetail: function () {
             if (!this._orderId) {
-                return;
+                return Promise.resolve(false);
             }
             var oModel = this.getView().getModel("pmOrderDetail");
             var sOrderId = this._orderId;
             oModel.setProperty("/busy", true);
             oModel.setProperty("/errorText", "");
 
-            ODataClient.get(BASE_PATH + "/getDetail(maintenanceOrder=" + encodeODataString(this._orderId) + ")")
+            return ODataClient.get(BASE_PATH + "/getDetail(maintenanceOrder=" + encodeODataString(this._orderId) + ")")
                 .then(function (oData) {
-                    if (sOrderId !== this._orderId) { return; } // another order was opened meanwhile
+                    if (sOrderId !== this._orderId) { return false; } // another order was opened meanwhile
                     oModel.setProperty("/busy", false);
                     oModel.setProperty("/order", oData || { operations: [], components: [], partners: [] });
                     this._loadDrawings();
+                    return true;
                 }.bind(this))
                 .catch(function (oErr) {
-                    if (sOrderId !== this._orderId) { return; }
+                    if (sOrderId !== this._orderId) { return false; }
                     oModel.setProperty("/busy", false);
                     oModel.setProperty("/errorText", (oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiFailedToLoadMaintenanceOrderDetails", null, "Failed to load Maintenance Order details."));
+                    return false;
                 }.bind(this));
         },
 
@@ -186,6 +191,18 @@ sap.ui.define([
             } else {
                 MessageToast.show(sMsg);
             }
+        },
+
+        /** Shows why adding to the order failed. True when the dialog must close, because SAP has or may have saved it. */
+        _showAddError: function (sOrderId, sId, sKey, oErr, sFallback) {
+            var sClosing = this.closingChangeError(this._oWriteKeys, sId, sKey, oErr);
+            if (!sClosing) {
+                MessageToast.show((oErr && oErr.message) || sFallback);
+                return false;
+            }
+            MessageBox.error(sClosing);
+            if (sOrderId === this._orderId) { this._loadDetail(); }
+            return true;
         },
 
         onOpenCostCenterDialog: function () {
@@ -273,9 +290,12 @@ sap.ui.define([
         },
 
         onOpenAddOperation: function () {
+            return this.openUnlocked(this._oWriteKeys, this._orderId + "|operation", this._loadDetail.bind(this), this._openAddOperation.bind(this));
+        },
+
+        _openAddOperation: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
-            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/opBusy", false);
             oModel.setProperty("/opForm", {
                 operation: this._nextOperationNumber(),
@@ -309,6 +329,8 @@ sap.ui.define([
                 return;
             }
             var sOrderId = this._orderId;
+            var sId = sOrderId + "|operation";
+            var sKey = this._oWriteKeys.get(sId);
             oModel.setProperty("/opBusy", true);
             ODataClient.post(BASE_PATH + "/addOperation", {
                 input: {
@@ -319,22 +341,28 @@ sap.ui.define([
                     plant: String(oForm.plant).trim(),
                     description: String(oForm.description).trim()
                 }
-            }).then(function (oUpdated) {
+            }, { "Idempotency-Key": sKey }).then(function (oUpdated) {
+                this._oWriteKeys.saved(sId, sKey);
                 oModel.setProperty("/opBusy", false);
                 this.onCancelAddOperation();
                 this._showUpdatedOrder(sOrderId, oUpdated);
                 MessageToast.show(this.getText("maintOrderUiOperationAdded", null, "Operation added."));
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/opBusy", false);
-                this._showChangeError(oErr, this.getText("maintOrderUiFailedToAddOperation", null, "Failed to add operation."));
+                if (this._showAddError(sOrderId, sId, sKey, oErr, this.getText("maintOrderUiFailedToAddOperation", null, "Failed to add operation."))) {
+                    this.onCancelAddOperation();
+                }
             }.bind(this));
         },
 
         onOpenAddComponent: function () {
+            return this.openUnlocked(this._oWriteKeys, this._orderId + "|component", this._loadDetail.bind(this), this._openAddComponent.bind(this));
+        },
+
+        _openAddComponent: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
             var aOps = oOrder.operations || [];
-            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/compBusy", false);
             oModel.setProperty("/compError", "");
             oModel.setProperty("/selectedMaterialName", "");
@@ -373,6 +401,8 @@ sap.ui.define([
                 return;
             }
             var sOrderId = this._orderId;
+            var sId = sOrderId + "|component";
+            var sKey = this._oWriteKeys.get(sId);
             oModel.setProperty("/compBusy", true);
             oModel.setProperty("/compError", "");
             ODataClient.post(BASE_PATH + "/addComponent", {
@@ -386,7 +416,8 @@ sap.ui.define([
                     storageLocation: String(oForm.storageLocation || "").trim(),
                     itemCategory: String(oForm.itemCategory).trim()
                 }
-            }).then(function (oUpdated) {
+            }, { "Idempotency-Key": sKey }).then(function (oUpdated) {
+                this._oWriteKeys.saved(sId, sKey);
                 oModel.setProperty("/compBusy", false);
                 this.onCancelAddComponent();
                 this._showUpdatedOrder(sOrderId, oUpdated);
@@ -394,7 +425,9 @@ sap.ui.define([
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/compBusy", false);
                 oModel.setProperty("/compError", (oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiFailedToAddComponent", null, "Failed to add component."));
-                this._showChangeError(oErr, this.getText("maintOrderUiFailedToAddComponent", null, "Failed to add component."));
+                if (this._showAddError(sOrderId, sId, sKey, oErr, this.getText("maintOrderUiFailedToAddComponent", null, "Failed to add component."))) {
+                    this.onCancelAddComponent();
+                }
             }.bind(this));
         },
 

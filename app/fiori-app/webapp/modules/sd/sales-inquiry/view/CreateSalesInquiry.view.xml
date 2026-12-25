@@ -11,6 +11,9 @@
         showHeader="false"
         backgroundDesign="Solid"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>createSalesInquiryTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <MessageStrip id="siCreateNoPermStrip" visible="{= ${auth>/perm/sdCreateSalesInquiry} !== true }" text="{i18n>noPerm_sdCreateSalesInquiry}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />

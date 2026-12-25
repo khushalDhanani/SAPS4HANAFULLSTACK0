@@ -13,7 +13,7 @@ beforeAll(() => {
     global.sap = {
         ui: {
             define: function (deps, factory) {
-                SalesInquiryService = factory(mockODataClient);
+                SalesInquiryService = factory(mockODataClient, undefined, undefined, require('../helpers/realBlockSubmit').realODataText());
             }
         }
     };

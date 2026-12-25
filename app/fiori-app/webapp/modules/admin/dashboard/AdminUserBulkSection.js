@@ -1,4 +1,6 @@
-sap.ui.define([], function () {
+sap.ui.define([
+    "saps4hana/fiori/service/ODataText"
+], function (ODataText) {
     var UNDO_WINDOW_MS = 10000;
     var RESULT_LOOK = {
         success: { state: "Success", icon: "sap-icon://sys-enter-2", text: "adminBulkStatusSuccess" },
@@ -63,7 +65,7 @@ sap.ui.define([], function () {
                             status: (res && res.status) || "success",
                             messages: (res && res.messages && res.messages.length) ? res.messages : [{ type: "S", id: "", number: "", message: (res && res.message) || "" }]
                         };
-                        var sDetailUrl = "/odata/v4/user-management/getUserDetail(username='" + encodeURIComponent(sUsername) + "')";
+                        var sDetailUrl = "/odata/v4/user-management/getUserDetail(username=" + ODataText(sUsername) + ")";
                         return ODataClient.get(sDetailUrl).then(function (detailRes) {
                             var oDetail = detailRes && detailRes.value ? detailRes.value : detailRes;
                             that._updateAdminUserListEntry(oDetail, true);

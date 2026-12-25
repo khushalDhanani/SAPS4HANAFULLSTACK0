@@ -20,6 +20,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
                 maintenancePlanningPlant: orderId === '4000099999' ? '1130' : '1120',
                 maintenancePlant: orderId === '4000099999' ? '1130' : '1120'
             })),
+            readPlants: jest.fn(async (orders) => ({ rows: await Promise.all(orders.map((o) => mockAdapter.getDetail(o))), refused: [] })),
             addOperation: jest.fn(async (input) => ({ ok: true, op: input.description })),
             addComponent: jest.fn(async (input) => ({ ok: true, mat: input.product })),
             releaseOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'REL' })),

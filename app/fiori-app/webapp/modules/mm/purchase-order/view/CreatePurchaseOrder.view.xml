@@ -13,6 +13,9 @@
         showHeader="false"
         backgroundDesign="Solid"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>createPOTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <MessageStrip id="poCreateNoPermStrip" visible="{= ${auth>/perm/mmCreatePurchaseOrder} !== true }" text="{i18n>noPerm_mmCreatePurchaseOrder}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />

@@ -1,8 +1,9 @@
 sap.ui.define([
     "saps4hana/fiori/service/ODataClient",
     "sap/ui/model/Filter",
-    "sap/ui/model/FilterOperator"
-], function (ODataClient, Filter, FilterOperator) {
+    "sap/ui/model/FilterOperator",
+    "saps4hana/fiori/service/ODataText"
+], function (ODataClient, Filter, FilterOperator, ODataText) {
     "use strict";
 
     var SERVICE_BASE = "/odata/v4/sales-order";
@@ -220,7 +221,7 @@ sap.ui.define([
             var sOrderVal = _isModel(oModelOrOrder) ? sOrderNumber : oModelOrOrder;
             var bForce = typeof sOrderNumber === "boolean" ? sOrderNumber : !!bForceRefresh;
             if (oModel && typeof oModel.bindContext === "function") {
-                var oContextBinding = oModel.bindContext("/SalesOrders('" + encodeURIComponent(sOrderVal) + "')", undefined, {
+                var oContextBinding = oModel.bindContext("/SalesOrders(" + ODataText(sOrderVal) + ")", undefined, {
                     $expand: "to_SalesDocumentItemWl"
                 });
                 if (bForce && typeof oContextBinding.refresh === "function") {
@@ -228,7 +229,7 @@ sap.ui.define([
                 }
                 return oContextBinding.requestObject();
             }
-            var sUrl = SERVICE_BASE + "/SalesOrders('" + encodeURIComponent(sOrderVal) + "')?$expand=to_SalesDocumentItemWl";
+            var sUrl = SERVICE_BASE + "/SalesOrders(" + ODataText(sOrderVal) + ")?$expand=to_SalesDocumentItemWl";
             if (bForce) {
                 sUrl += "&_t=" + Date.now();
             }
@@ -314,10 +315,10 @@ sap.ui.define([
                 });
             }
 
-            var sParams = "Customer='" + encodeURIComponent(String(sCustomer).trim()) + "'";
-            if (sSalesOrg) sParams += ",SalesOrganization='" + encodeURIComponent(String(sSalesOrg).trim()) + "'";
-            if (sDistChannel) sParams += ",DistributionChannel='" + encodeURIComponent(String(sDistChannel).trim()) + "'";
-            if (sDivision) sParams += ",Division='" + encodeURIComponent(String(sDivision).trim()) + "'";
+            var sParams = "Customer=" + ODataText(String(sCustomer).trim());
+            if (sSalesOrg) sParams += ",SalesOrganization=" + ODataText(String(sSalesOrg).trim());
+            if (sDistChannel) sParams += ",DistributionChannel=" + ODataText(String(sDistChannel).trim());
+            if (sDivision) sParams += ",Division=" + ODataText(String(sDivision).trim());
 
             var sUrl = SERVICE_BASE + "/getCustomerDefaults(" + sParams + ")";
             return ODataClient.get(sUrl).then(function (result) {

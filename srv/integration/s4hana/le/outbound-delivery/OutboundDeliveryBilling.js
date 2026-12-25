@@ -69,7 +69,8 @@ class OutboundDeliveryBilling {
     try {
       res = await this.client.post(url, { data: {}, ...options });
     } catch (err) {
-      throw mapS4Error(err, 'getBillingDocumentTypes');
+      // SAP offers this read only as POST, so the client reports a lost answer like a lost write. Nothing can have been saved.
+      throw mapS4Error(err.code === 'SAP_WRITE_NOT_CONFIRMED' ? err.cause : err, 'getBillingDocumentTypes');
     }
     const rows = res.data?.d?.results || res.data?.d || res.data?.value || [];
     return (Array.isArray(rows) ? rows : []).map(r => ({

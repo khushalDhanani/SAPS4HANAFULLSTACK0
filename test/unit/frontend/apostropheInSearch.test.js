@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { realODataText } = require('../helpers/realBlockSubmit');
 
 const WEBAPP = path.resolve(__dirname, '../../../app/fiori-app/webapp');
 const CREATE_NOTIFICATION = 'modules/pm/maintenance-notification/controller/CreateMaintenanceNotification.controller.js';
@@ -17,7 +18,7 @@ function load(file, doubles = {}, globals = {}) {
   let result;
   vm.runInNewContext(fs.readFileSync(path.join(WEBAPP, file), 'utf8'), {
     console, setTimeout: (fn) => { fn(); return 0; }, clearTimeout: () => {}, ...globals,
-    sap: { ui: { define: (deps, factory) => { result = factory(...deps.map((d) => doubles[d.split('/').pop()] || {})); } } }
+    sap: { ui: { define: (deps, factory) => { result = factory(...deps.map((d) => ({ ODataText: realODataText(), ...doubles })[d.split('/').pop()] || {})); } } }
   });
   return result;
 }
@@ -74,4 +75,34 @@ test('orders due and quarantine labels: a plant pattern is never pre-filled, and
   await expect(orders.getPlantContext()).resolves.toEqual({ plants: ['2100'], unrestricted: false, patterns: true });
   const labels = load('modules/wm/quarantine-label/service/QuarantineLabelService.js', { ODataClient });
   expect((await labels.getPlantContext()).plants).toEqual(['2100']);
+});
+
+test.each([
+  ['sales order', 'modules/sd/sales-order/service/SalesOrderService.js', (s) => s.getSalesOrder("5'1"), "SalesOrders('5''1')"],
+  ['sales order customer', 'modules/sd/sales-order/service/SalesOrderService.js', (s) => s.getCustomerDefaults("O'B", "1'0", "2'0", "3'0"), "(Customer='O''B',SalesOrganization='1''0',DistributionChannel='2''0',Division='3''0')"],
+  ['inquiry', 'modules/sd/sales-inquiry/service/SalesInquiryService.js', (s) => s.getSalesInquiry("1'2"), "SalesInquiries('1''2')"],
+  ['inquiry customer', 'modules/sd/sales-inquiry/service/SalesInquiryService.js', (s) => s.getCustomerDefaults("O'B"), "(Customer='O''B')"],
+  ['delivery status', 'modules/le/outbound-delivery/service/OutboundDeliveryService.js', (s) => s.getDeliveryStatus("8'1"), "DeliveryDocument='8''1'"],
+  ['billing types', 'modules/le/outbound-delivery/service/OutboundDeliveryService.js', (s) => s.getBillingDocumentTypes("8'1"), "DeliveryDocument='8''1'"],
+  ['delivery without reference', 'modules/le/outbound-delivery/service/OutboundDeliveryService.js', (s) => s.getDeliveryWithoutRef("8'1"), "OutboundDelivery='8''1'"],
+  ['supplier', 'modules/mm/purchase-order/service/PurchaseOrderService.js', (s) => s.getSupplierDefaults("O'B", "1'0", "2'0"), "(Supplier='O''B',CompanyCode='1''0',PurchasingOrganization='2''0')"]
+])('code field with an apostrophe: %s', async (_name, file, call, expected) => {
+  const ODataClient = answering();
+  await Promise.resolve(call(load(file, { ODataClient }))).catch(() => {}); // an empty answer may be refused afterwards
+  expect(sent(ODataClient.get)[0]).toContain(expected);
+});
+
+test('log filters: instance and user', () => {
+  const logic = load('modules/admin/sap-logs/util/SapLogsLogic.js');
+  const state = { fromUtc: 'a', toUtc: 'b', instance: "s'1", userFilter: "o'b" };
+  expect(decodeURIComponent(logic.buildSystemLogUrl(state))).toContain("instance='s''1'");
+  expect(decodeURIComponent(logic.buildSecurityAuditLogUrl(state))).toContain("user='O''B'");
+});
+
+test('no module puts a value between quotes without doubling its apostrophes', () => {
+  const files = fs.readdirSync(WEBAPP, { recursive: true }).filter((f) => f.endsWith('.js') && !f.includes('thirdparty'));
+  const found = files.flatMap((f) => fs.readFileSync(path.join(WEBAPP, f), 'utf8').split('\n')
+    .filter((line) => /'" \+ (encodeURIComponent\(|sEncoded)/.test(line) && !/replace\(\/'\/g, "''"\)/.test(line)).map((line) => `${f}: ${line.trim()}`));
+  expect(files.length).toBeGreaterThan(100);
+  expect(found).toEqual([]);
 });

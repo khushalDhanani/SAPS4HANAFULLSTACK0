@@ -43,6 +43,11 @@ const isNotConfirmed = (err) => NOT_CONFIRMED_CODES.has(err?.code) || err?.statu
 const hashPayload = (payload) => crypto.createHash('sha256').update(JSON.stringify(payload ?? null)).digest('hex');
 const isValidKey = (key) => KEY_PATTERN.test(String(key || ''));
 
+/** The key's request was saved before, so this one was not sent. Its code lets a page show that instead of a new success. */
+const alreadySaved = (documentNumber) => new AttemptConflict(
+  `An earlier request from this form was already saved in SAP${documentNumber ? ` (${documentNumber})` : ''}. Nothing was saved this time. Reload the form before you send a new one.`,
+  'REQUEST_ALREADY_SAVED');
+
 /**
  * Returns the configured missing-key behavior (`optional` | `warn` | `enforce`).
  * Defaults to `warn` per roadmap M2 so missing Idempotency-Key headers are logged before enforcing 400.
@@ -97,7 +102,7 @@ async function claim({ key, flow, userId, payload, db = cds.db }) {
     const reused = () => new AttemptConflict('This request key was already used for a different request. Reload the form and try again.', 'IDEMPOTENCY_KEY_REUSED');
     if (existing.flow !== flow || existing.userId !== userId) throw reused();
     if (existing.status === 'CONFIRMED') {
-      if (existing.payloadHash !== payloadHash) throw reused();
+      if (existing.payloadHash !== payloadHash) throw alreadySaved(existing.documentNumber);
       return { replay: true, documentNumber: existing.documentNumber };
     }
     if (existing.status === 'REJECTED') {
@@ -218,6 +223,7 @@ async function withOptionalIdempotency(req, {
 }
 
 module.exports = {
+  alreadySaved,
   claim,
   finish,
   purgeOlderThan,

@@ -493,6 +493,32 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * The plants of many orders, read in groups. An order SAP does not return is missing from the rows.
+     *
+     * @param {string[]} orderNumbers without leading zeros
+     * @returns {Promise<{rows: object[], refused: string[]}>} refused: orders of a group SAP answered with 403; read them singly
+     */
+    async readPlants(orderNumbers) {
+        const rows = [];
+        const refused = [];
+        for (let i = 0; i < orderNumbers.length; i += ORDER_KEY_CHUNK) {
+            const chunk = orderNumbers.slice(i, i + ORDER_KEY_CHUNK);
+            try {
+                const answer = await this._readOrders([
+                    '$select=MaintenanceOrder,MaintenancePlanningPlant,MaintenancePlant',
+                    `$top=${chunk.length}`,
+                    `$filter=${encodeURIComponent(chunk.map((no) => `MaintenanceOrder eq ${odataString(no.padStart(12, '0'))}`).join(' or '))}`
+                ]);
+                rows.push(...(answer.results || []).map(_formatRow));
+            } catch (err) {
+                if (err.status !== 403) throw err;
+                refused.push(...chunk);
+            }
+        }
+        return { rows, refused };
+    }
+
+    /**
      * SAP cannot filter on the status texts, so the statuses of all orders matching the other filters are read and
      * compared here. The matching numbers are kept for the next pages; the first page always reads them again.
      */

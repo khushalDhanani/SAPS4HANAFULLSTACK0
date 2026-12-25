@@ -23,6 +23,7 @@ jest.mock('../../../../srv/integration/s4hana/pm/maintenance-notification/Mainte
 });
 
 jest.mock('../../../../srv/common/transactionAttempt', () => ({
+  ...jest.requireActual('../../../../srv/common/transactionAttempt'),
   runInOwnTx: jest.fn()
 }));
 

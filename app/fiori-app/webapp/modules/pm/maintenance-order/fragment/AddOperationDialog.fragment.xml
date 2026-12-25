@@ -75,7 +75,7 @@
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button id="pmAddOpSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" enabled="{= !${pmOrderDetail>/submitBlocked} }" press=".onSubmitAddOperation" />
+            <Button id="pmAddOpSubmitBtn" text="{i18n>maintOrderUiAdd}" type="Emphasized" press=".onSubmitAddOperation" />
         </beginButton>
         <endButton>
             <Button id="pmAddOpCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelAddOperation" />

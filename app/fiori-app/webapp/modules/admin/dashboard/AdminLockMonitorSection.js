@@ -1,4 +1,6 @@
-sap.ui.define([], function () {
+sap.ui.define([
+    "saps4hana/fiori/service/ODataText"
+], function (ODataText) {
     var BULK_EMAIL_CHECK_MS = 15000;
     var LOCK_MONITOR_REFRESH_MS = 60000;
 
@@ -24,7 +26,7 @@ sap.ui.define([], function () {
                 }
                 fnShow("adminBulkNotifyQueued", "Queued", "Information");
                 var fnCheck = function () {
-                    return ODataClient.get("/odata/v4/user-management/getBulkLockEmailStatus(bulkRunId='" + encodeURIComponent(sRunId) + "')")
+                    return ODataClient.get("/odata/v4/user-management/getBulkLockEmailStatus(bulkRunId=" + ODataText(sRunId) + ")")
                         .then(function (res) {
                             var sStatus = res && res.status;
                             if (sStatus === "sent") {

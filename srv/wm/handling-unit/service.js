@@ -4,7 +4,7 @@ const HandlingUnitAdapter = require('../../integration/s4hana/wm/HandlingUnitAda
 const { plantScope } = require('../../auth/scope');
 const { isPattern } = require('../../auth/roleScope');
 const { rejectWithSapError } = require('../../common/sapRequestError');
-const { withOptionalIdempotency } = require('../../common/transactionAttempt');
+const { withOptionalIdempotency, alreadySaved } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('handling-unit-service');
 
 /** Thin CAP binding; validation, the SAP reads and the BAPI writes live in HandlingUnitAdapter. */
@@ -45,8 +45,18 @@ module.exports = class HandlingUnitService extends cds.ApplicationService {
       extractDocumentNumber: (result) => result?.HandlingUnitExternalID,
       formatReplay: (number) => ({ HandlingUnitExternalID: number, Deleted: false, Items: [] })
     })));
-    this.on('pack', run((data, req) => adapter.pack({ ...data, allowedPlants: scope(req) })));
-    this.on('unpack', run((data, req) => adapter.unpack({ ...data, allowedPlants: scope(req) })));
+    // A repeat moves nothing, so it is answered as "already saved", not as a new success.
+    const moveOnce = (flow, move) => run((data, req) => withOptionalIdempotency(req, {
+      flow,
+      userId: req.user?.id,
+      payload: data,
+      log: LOG,
+      run: () => move({ ...data, allowedPlants: scope(req) }),
+      extractDocumentNumber: () => data.handlingUnitExternalID,
+      formatReplay: (number) => { throw alreadySaved(number); }
+    }));
+    this.on('pack', moveOnce('WM_HU_PACK', (input) => adapter.pack(input)));
+    this.on('unpack', moveOnce('WM_HU_UNPACK', (input) => adapter.unpack(input)));
     this.on('remove', run((data, req) => adapter.remove({ ...data, allowedPlants: scope(req) })));
     return super.init();
   }
