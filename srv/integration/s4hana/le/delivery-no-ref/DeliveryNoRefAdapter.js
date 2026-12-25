@@ -164,7 +164,8 @@ class DeliveryNoRefAdapter {
       const deliveryNum = d?.OutboundDelivery;
 
       if (!deliveryNum) {
-        throw new Error('SAP S/4HANA responded with HTTP 201 but no OutboundDelivery number was returned.');
+        throw Object.assign(new Error('SAP S/4HANA responded with HTTP 201 but no OutboundDelivery number was returned: the delivery is NOT confirmed. Check it in SAP before trying again.'),
+          { status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false });
       }
 
       LOG.info(`Successfully created SAP Outbound Delivery without reference: ${deliveryNum}`);

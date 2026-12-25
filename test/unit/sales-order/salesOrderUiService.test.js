@@ -50,6 +50,31 @@ describe("Fiori SalesOrderService", () => {
         expect(oBinding.requestContexts).toHaveBeenCalledWith(0, 1);
     });
 
+    test("createSalesOrder returns the number and hands over the fields named in sap-messages", async () => {
+        let ODataClient;
+        const answer = (sHeader) => ({ ok: true, status: 200, headers: { get: (n) => (n === "sap-messages" ? sHeader : null) }, json: async () => ({ value: "5000465" }) });
+        const fetchMock = jest.fn();
+        require('vm').runInNewContext(require('fs').readFileSync(
+            require('path').resolve(__dirname, '../../../app/fiori-app/webapp/service/ODataClient.js'), 'utf8'), {
+            fetch: fetchMock, setTimeout, sap: { ui: { define: (_deps, factory) => { ODataClient = factory({}, {}, { HEADER: 'x-diagnostic-id' }); } } }
+        });
+        ODataClient.fetchCsrfToken = async () => "t";
+        ODataClient.authHeaders = () => ({});
+        mockODataClient.post.mockImplementation((...args) => ODataClient.post(...args));
+        const create = async (sHeader) => {
+            fetchMock.mockResolvedValueOnce(answer(sHeader));
+            const fnNotSent = jest.fn();
+            expect(await SalesOrderService.createSalesOrder({ header: {}, items: [] }, "key-1", fnNotSent)).toBe("5000465");
+            return fnNotSent.mock.calls.map((c) => Array.from(c[0]));
+        };
+
+        expect(await create(JSON.stringify([{ code: "FIELD_NOT_SENT_TO_SAP", target: "Incoterms" }, { code: "OTHER", target: "x" }]))).toEqual([["Incoterms"]]);
+        expect(await create(null)).toEqual([[]]);
+        expect(await create("not json")).toEqual([[]]); // a broken header never turns a created order into a failure
+        expect(fetchMock.mock.calls[0][1].headers["Idempotency-Key"]).toBe("key-1");
+        mockODataClient.post.mockReset();
+    });
+
     test("getMaterialDetails resolves null when nothing matches or the model is missing", async () => {
         const oBinding = { requestContexts: jest.fn().mockResolvedValue([]) };
         const oModel = { bindList: jest.fn().mockReturnValue(oBinding) };
@@ -90,6 +115,6 @@ describe("Fiori SalesOrderService", () => {
         mockODataClient.post.mockResolvedValue({ value: "5000501" });
         const sId = await SalesOrderService.createSalesOrder({ header: { SalesOrderType: "ZDOM", Foo: "x" }, items: [] });
         expect(sId).toBe("5000501");
-        expect(mockODataClient.post).toHaveBeenCalledWith("/odata/v4/sales-order/createSalesOrder", { header: { SalesOrderType: "ZDOM" }, items: [] });
+        expect(mockODataClient.post).toHaveBeenCalledWith("/odata/v4/sales-order/createSalesOrder", { header: { SalesOrderType: "ZDOM" }, items: [] }, undefined, undefined);
     });
 });

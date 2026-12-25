@@ -279,7 +279,7 @@ Because the application interacts with SAP S/4HANA via a multi-step orchestratio
 
 **Applies to the self-hosted production server** (ADR-0005), unlike the rest of this runbook. Decision 2026-12-18 (option a, `docs/audits/development-readiness-2026-12-18.md` H-C): these rows are resolved **by hand only**. Nothing in the app resolves or resubmits them automatically, and an automatic search in SAP is deferred.
 
-**What the rows are.** Every create of a purchase order (`MM_PO_CREATE`), sales order (`SD_SO_CREATE`), outbound delivery (`LE_DLV_CREATE`) or maintenance order (`PM_ORD_CREATE`) that carries an `Idempotency-Key` gets one `TransactionAttempt` row (`db/tx/transaction-attempt.cds`).
+**What the rows are.** Every create of a purchase order (`MM_PO_CREATE`), sales order (`SD_SO_CREATE`), outbound delivery (`LE_DLV_CREATE`), delivery without reference (`LE_DLV_NOREF_CREATE`), customer return (`SD_RET_CREATE`), billing document (`SD_BIL_CREATE`), sales inquiry (`SD_INQ_CREATE`), handling unit (`WM_HU_CREATE`), packing instruction (`WM_PI_CREATE`) or maintenance order (`PM_ORD_CREATE`), every drawing upload (`PM_DRW_UPLOAD`), and every operation or component added to a maintenance order (`PM_ORD_ADD_OPERATION`, `PM_ORD_ADD_COMPONENT`) and every pack or unpack of a handling unit (`WM_HU_PACK`, `WM_HU_UNPACK`), that carries an `Idempotency-Key` gets one `TransactionAttempt` row (`db/tx/transaction-attempt.cds`).
 - `UNCERTAIN`: the request reached SAP, but the app does not know whether SAP saved the document (lost answer, timeout, or failed read-back). Usually `documentNumber` is empty.
 - `PENDING`: the app died during the write. The row blocks its key.
 - Both stay until a person resolves them. Retention never deletes them.
@@ -295,15 +295,17 @@ docker exec saps4hana-backend node tools/reconcile-tx-attempts.js
 docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --flow MM_PO_CREATE --status UNCERTAIN --limit 20
 ```
 
-Filters: `--flow` (one of the four flows above), `--status` (`UNCERTAIN` or `PENDING` only), `--limit` (whole number of 1 or more). An unknown or incomplete argument stops the tool with exit code 1 and changes nothing. Each row shows `idempotencyKey`, `flow`, `userId`, `status`, `documentNumber`, `errorCode`, `createdAt` and `updatedAt`.
+Filters: `--flow` (one of the flows above), `--status` (`UNCERTAIN` or `PENDING` only), `--limit` (whole number of 1 or more). An unknown or incomplete argument stops the tool with exit code 1 and changes nothing. Each row shows `idempotencyKey`, `flow`, `userId`, `status`, `documentNumber`, `errorCode`, `createdAt` and `updatedAt`.
 
 #### Step 2 — Check the document in SAP (by hand)
+
+For the four flows that add to an existing object (`PM_ORD_ADD_OPERATION`, `PM_ORD_ADD_COMPONENT`, `WM_HU_PACK`, `WM_HU_UNPACK`), `documentNumber` is the order or handling unit. It exists in any case, so it proves nothing: check whether the operation, the component or the packed item is there.
 
 For each row, decide from SAP itself whether the document exists:
 - `documentNumber` set: display that document in SAP.
 - `documentNumber` empty: search SAP for a document of that type created by `userId` around `createdAt`, and compare it with what the user entered.
 
-Display transactions: maintenance order `IW33` (`srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`), sales order `VA03` (`docs/incoterms-create-post-alias-runbook.md`), outbound delivery `VL03N` (historical docs only), purchase order **Not verified**. Ask the SAP team when unsure.
+Display transactions: maintenance order `IW33` (`srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`), sales order `VA03` (`docs/incoterms-create-post-alias-runbook.md`), outbound delivery `VL03N` (historical docs only), drawing document `CV03N` (same file as `IW33`; check that the document has its original file), purchase order, customer return, billing document, sales inquiry, handling unit and packing instruction **Not verified**. Ask the SAP team when unsure.
 
 Record the evidence in the incident ticket before Step 3: row key, flow, what was searched, the result, the SAP document number if found, who checked, and when.
 
@@ -327,8 +329,8 @@ docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --resolve <KEY
 | Status set | Same key sent again |
 |---|---|
 | `RECONCILED_FOUND` | Refused (`REQUEST_SETTLED`): the message names the SAP document and says not to send it again. |
-| `RECONCILED_NOT_FOUND` | Refused (`REQUEST_SETTLED`): the message says it was not saved in SAP. The user reopens the create form or dialog, which makes a new key (`_newIdempotencyKey` in the PM and SD controllers; `CreatePurchaseOrder.controller.js:68`; `OrdersDueDeliveryCreator.js:50`). |
-| `CONFIRMED` | Same body: the stored document number is returned and SAP is not called. |
+| `RECONCILED_NOT_FOUND` | Refused (`REQUEST_SETTLED`): the message says it was not saved in SAP. The user reopens the create form or dialog, which makes a new key (`_newIdempotencyKey` in the PM and SD controllers; `CreatePurchaseOrder.controller.js:68`; `OrdersDueDeliveryCreator.js:50`; `newIdempotencyKey` in `BaseController.js` for the other flows; for billing, loading the delivery status again). For the four flows that add to an existing object, the page makes a new key as soon as it has shown this message (`WriteKeys.js`). |
+| `CONFIRMED` | Same body: the stored document number is returned and SAP is not called. The four flows that add to an existing object, and any other body, are refused with `REQUEST_ALREADY_SAVED`. |
 | `REJECTED` | The user may send the form again; SAP is called again. Use only when SAP holds **no** document. |
 
 Prefer the two `RECONCILED_*` statuses: they show the row was settled by an operator.

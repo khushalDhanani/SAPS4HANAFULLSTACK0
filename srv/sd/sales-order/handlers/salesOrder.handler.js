@@ -9,6 +9,14 @@ const { resolveUserIdentity } = require('../../../auth/userIdentity');
 const { extractKeyLookup } = require('../../../common/filterUtils');
 const { rejectWithSapError } = require('../../../common/sapRequestError');
 
+// The payload carries some fields under several names; a field is lost only when SAP took none of them.
+const FIELD_NAMES = [
+    ['CustomerGroup2'], ['PortOfLoading'], ['PortOfDischarge'], ['Incoterms', 'INCO1'], ['IncotermsLocation1', 'INCO2', 'INCO2_L']
+];
+const notSentToSap = (notTransmitted = []) => FIELD_NAMES
+    .filter((names) => names.every((name) => notTransmitted.includes(name)))
+    .map(([name]) => name);
+
 /**
  * Registers Sales Order business handlers on the CAP service.
  *
@@ -77,6 +85,11 @@ function registerSalesOrderHandlers(srv) {
                         LOG.error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP.');
                         throw Object.assign(new Error('S/4HANA Sales Order creation succeeded but no Sales Order document number was returned by SAP. It is NOT confirmed. Check it in SAP before trying again.'), { status: 502, code: 'NO_DOCUMENT_NUMBER', $sanitize: false });
                     }
+                    notSentToSap(result.notTransmitted).forEach((field) => req.warn({
+                        code: 'FIELD_NOT_SENT_TO_SAP',
+                        message: `${field} was not sent to SAP: the create service has no field for it.`,
+                        target: field
+                    }));
                     return String(orderId).trim();
                 }
             });

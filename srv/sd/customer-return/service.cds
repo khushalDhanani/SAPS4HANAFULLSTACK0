@@ -152,6 +152,7 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
         SoldToParty         : String(10);
         TotalNetAmount      : Decimal(15, 2);
         TransactionCurrency : String(5);
+        NotSentToSap        : array of String; // entered fields the SAP create route cannot take
         Success             : Boolean;
         Message             : String;
     };

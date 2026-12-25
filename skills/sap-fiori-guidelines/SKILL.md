@@ -38,45 +38,14 @@ SAP Fiori is built on five principles:
 
 ## Reference Documentation
 
-Read the appropriate reference file based on your task:
+The upstream skill has 18 detail files under `references/`. They are **not in this repository**, so this file holds the summary only. For details, use:
 
-### UI Elements
+- SAP Fiori Design Guidelines (link under External Resources) for floorplans, controls, colors, writing and AI patterns
+- `skills/sap-ui5/SKILL.md` and `skills/ui5-best-practices/SKILL.md` for how this project builds screens
+- `skills/ui5-best-practices-accessibility/SKILL.md` for labels, focus and keyboard
+- `docs/architecture/STANDARD.md` for this project's forms, value helps and object pages
 
-| Reference | Contents |
-|-----------|----------|
-| `references/ui-actions.md` | Buttons, links, toggle buttons, menu buttons |
-| `references/ui-inputs.md` | Input fields, selects, checkboxes, radio buttons, sliders, date/time pickers, filter bar |
-| `references/ui-containers.md` | Panels, cards, dialogs, popovers, toolbars, forms, shell bar, user menu, notification center |
-| `references/ui-display.md` | Avatars, progress indicators, busy indicators, illustrated messages |
-| `references/ui-lists-tables.md` | Responsive tables, grid tables, analytical tables, grid lists, lists |
-| `references/ui-navigation.md` | Icon tab bar, segmented button, side navigation, shell search |
-| `references/ui-messages.md` | Message strips, message strip web component |
-| `references/ui-ai.md` | AI button, AI notice, AI writing assistant, AI acknowledgment, guided prompts, quick prompts, regenerate, home page banner |
-| `references/ui-upload.md` | Upload set with table plugin |
-
-### Page Types & Floorplans
-
-| Reference | Contents |
-|-----------|----------|
-| `references/page-types.md` | Object page, list report, analytical list page, overview page, dynamic page layout, page header |
-
-### Foundations
-
-| Reference | Contents |
-|-----------|----------|
-| `references/foundations-visual.md` | Colors, typography, iconography, theming, content density |
-| `references/foundations-interaction.md` | States, cursors, screen reader support |
-| `references/foundations-writing-and-wording.md` | UX writing, UI text guidelines |
-| `references/foundations-best-practices.md` | Navigation, messaging, object handling, action placement |
-| `references/foundations-ai-and-joule-design.md` | AI design patterns, Joule assistant, situation handling, AI guidelines |
-| `references/foundations-integration-and-services.md` | Fiori launchpad, integration patterns |
-
-### SAP Fiori Elements & S/4HANA
-
-| Reference | Contents |
-|-----------|----------|
-| `references/fiori-elements.md` | Smart templates, list report, object page, table features, AI input assistance |
-| `references/sap-s4hana.md` | S/4HANA specific design: navigation menu, product home page, AI error explanation |
+If a rule is in none of these, say so. Do not guess it.
 
 ## Quick Reference
 
@@ -185,5 +154,5 @@ When building a Fiori application:
 
 ---
 
-When implementing specific components, always read the relevant reference file for detailed guidance and examples.
+When implementing specific components, read the matching source under Reference Documentation first.
 

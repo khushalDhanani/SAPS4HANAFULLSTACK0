@@ -78,6 +78,35 @@ sap.ui.define([
             return sMessage + "\n\n" + this.getText("msgSubmitBlockedNotConfirmed", null, "Create is turned off on this form so this cannot be sent twice. After you have checked SAP, leave this form and start again.");
         },
 
+        /**
+         * One key per open form, sent as Idempotency-Key: a repeat with it never creates a second SAP document.
+         *
+         * @param {string} sPrefix names the flow, for example "sd-ret-"
+         * @returns {string}
+         */
+        newIdempotencyKey: function (sPrefix) {
+            // crypto.randomUUID exists only on https and localhost
+            return sPrefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        },
+
+        /**
+         * A change with a key of the page's WriteKeys failed.
+         *
+         * @returns {string} the text to show in a message box when the dialog must close and the page reload, because the
+         *   change may be or is saved; otherwise "", and the user may correct the input and send again
+         */
+        closingChangeError: function (oKeys, sId, sKey, oError) {
+            var sOutcome = oKeys.failed(sId, sKey, oError);
+            if (sOutcome === "kept") { return ""; }
+            return oError.message + (sOutcome === "blocked" ? "\n\n" + this.getText("msgChangeLocked", null, "This action is locked so that nothing is booked twice. When you open it again, you are asked whether you have checked SAP.") : "");
+        },
+
+        /** Opens an action of the page's WriteKeys; after an unconfirmed change only once the user has checked SAP. */
+        openUnlocked: function (oKeys, sId, fnReload, fnOpen) {
+            var sQuestion = this.getText("msgChangeUnlockQuestion", null, "SAP did not confirm the last request for this action, so it may have been saved. The page has just been reloaded. A new request is booked in addition to it. Have you checked in SAP whether the last one was saved?");
+            return oKeys.mayOpen(sId, fnReload, sQuestion).then(function (bOpen) { if (bOpen) { fnOpen(); } });
+        },
+
         isSapForbiddenError: function (oError) {
             if (!oError) { return false; }
             var sCode = oError.code || (oError.error && oError.error.code) || "";

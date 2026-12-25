@@ -19,7 +19,7 @@ entity SupplierDrawing : cuid {
     fileExtension    : String(16) not null;
     fileSize         : Integer not null;
     contentBase64    : LargeString not null;
-    status           : String(20) not null default 'PENDING'; // PENDING | APPROVED | REJECTED
+    status           : String(20) not null default 'PENDING'; // UPLOADING (SAP document without a confirmed file, never listed) | PENDING | APPROVED | REJECTED
     reviewComment    : String(255);
     reviewedBy       : String(120);
     reviewedAt       : Timestamp;

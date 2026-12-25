@@ -19,9 +19,10 @@
 
 const { httpError } = require('../integration/s4hana/sapKey');
 const { getDbScope } = require('./dbScopeContext');
+const { ALL, isPattern, codeMatches, intersectCodes } = require('./roleScope');
 
-const ALL = '*';
 const LGNUM_PATTERN = /^[A-Z0-9]{1,3}$/;
+const LGNUM_RANGE = /^(?=.*[A-Z0-9])([A-Z0-9*]{1,3}|[A-Z0-9]{1,3}\.\.[A-Z0-9]{1,3})$/;
 
 /**
  * The seven confirmed SAP Plant (WERKS) to Warehouse (LGNUM) pairs from T320 (READ-ONLY RFC_READ_TABLE, 2026-12-04,
@@ -50,7 +51,14 @@ const isAdmin = (user) => Boolean(user && typeof user.is === 'function' && user.
 function narrowByDbScope(attributeScope, dbScope) {
   if (!Array.isArray(dbScope)) return attributeScope;
   if (attributeScope === null) return [...dbScope];
-  return attributeScope.filter((code) => dbScope.includes(code));
+  return intersectCodes(attributeScope, dbScope);
+}
+
+/** One real code against a scope list; the list may hold patterns ('11*') and ranges ('1100..1199'), the code may not. */
+function isCodeAllowed(code, allowed) {
+  if (allowed === null) return true;
+  if (!Array.isArray(allowed) || !String(code || '').trim() || isPattern(code)) return false;
+  return allowed.some((entry) => codeMatches(code, entry));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -72,7 +80,8 @@ function ownPlants(user) {
  * The plants a user may access.
  *   null  -> Admin, or a Plant attribute holding "*" (all plants)
  *   []    -> no plants (a non-Admin with no, empty, or blank Plant attribute sees nothing)
- *   [..]  -> exactly those plant codes, trimmed + upper-cased (a malformed value simply matches no real plant)
+ *   [..]  -> those plant codes, trimmed + upper-cased; may hold patterns ('11*') and ranges ('1100..1199'), so check a
+ *            plant with isPlantAllowed, never with includes()
  *
  * @param {object} user  the CAP request user (req.user)
  * @returns {string[]|null}
@@ -96,9 +105,7 @@ function plantContext(user) {
 }
 
 function isPlantAllowed(plant, allowedPlants) {
-  if (allowedPlants === null) return true;
-  const normalized = String(plant || '').trim().toUpperCase();
-  return Boolean(normalized) && allowedPlants.includes(normalized);
+  return isCodeAllowed(plant, allowedPlants);
 }
 
 /**
@@ -142,7 +149,7 @@ async function assertPlantsInScope(user, readPlants, what, options = {}) {
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Extracts and normalizes warehouse strings into a clean, unique array of 1-3 alphanumeric codes.
+ * Extracts and normalizes warehouse strings into a clean, unique array of 1-3 alphanumeric codes, patterns and ranges.
  *
  * @param {string|string[]} rawValues
  * @returns {string[]}
@@ -153,7 +160,7 @@ function normalizeWarehouses(rawValues) {
   for (const item of list) {
     if (item === null || item === undefined) continue;
     const s = String(item).trim().toUpperCase();
-    if (LGNUM_PATTERN.test(s) && !normalized.includes(s)) {
+    if ((LGNUM_PATTERN.test(s) || LGNUM_RANGE.test(s)) && !normalized.includes(s)) {
       normalized.push(s);
     }
   }
@@ -166,7 +173,7 @@ function normalizeWarehouses(rawValues) {
  *   - Non-Admin: the explicit warehouse attribute (WarehouseNumber, Warehouse, LGNUM; "*" -> null); without one, the
  *     warehouses of the user's plants from the Plant -> Warehouse mapping (T320). A Plant code is NEVER treated as a
  *     warehouse code. Neither -> [] (fail closed).
- *   - Warehouse numbers are upper-cased, trimmed and must match /^[A-Z0-9]{1,3}$/.
+ *   - Warehouse numbers are upper-cased, trimmed and must match /^[A-Z0-9]{1,3}$/, or be a pattern or range of them.
  *
  * @param {object} user - The CAP request user (req.user)
  * @param {object} [plantToWarehouseMap=DEFAULT_PLANT_TO_WAREHOUSE] - Authoritative plant-to-warehouse mapping
@@ -189,11 +196,11 @@ function attributeWarehouseScope(user, plantToWarehouseMap) {
   }
 
   // 2. Server-side mapping from the user's plants (T320 configuration)
-  const plants = ownPlants(user);
+  const plants = ownPlants(user).filter((code) => code !== ALL);
   if (plants.length > 0) {
     const derived = new Set();
     const map = plantToWarehouseMap || DEFAULT_PLANT_TO_WAREHOUSE;
-    for (const plant of plants) {
+    for (const plant of Object.keys(map).filter((code) => isCodeAllowed(code, plants))) {
       const mappedWarehouses = map[plant];
       if (Array.isArray(mappedWarehouses)) {
         for (const wh of mappedWarehouses) {
@@ -217,10 +224,7 @@ function attributeWarehouseScope(user, plantToWarehouseMap) {
  * @returns {boolean}
  */
 function isWarehouseAllowed(warehouse, allowedWarehouses) {
-  if (allowedWarehouses === null) return true;
-  if (!Array.isArray(allowedWarehouses)) return false;
-  const normalized = String(warehouse || '').trim().toUpperCase();
-  return Boolean(normalized) && allowedWarehouses.includes(normalized);
+  return isCodeAllowed(warehouse, allowedWarehouses);
 }
 
 /**

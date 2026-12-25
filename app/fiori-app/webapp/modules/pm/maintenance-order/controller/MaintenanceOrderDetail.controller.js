@@ -5,8 +5,9 @@ sap.ui.define([
     "sap/m/MessageBox",
     "saps4hana/fiori/modules/pm/PmValueHelp",
     "sap/ui/core/Fragment",
-    "saps4hana/fiori/service/ODataClient"
-], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient) {
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/WriteKeys"
+], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient, WriteKeys) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -18,6 +19,7 @@ sap.ui.define([
     return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail", {
         onInit: function () {
             this._orderId = "";
+            this._oWriteKeys = new WriteKeys(this.newIdempotencyKey.bind(this, "pm-add-"));
             this._suggestTimers = {};
             this._suggestSeq = {};
             this.getView().setModel(new JSONModel({
@@ -59,6 +61,7 @@ sap.ui.define([
                 workCenterSuggestions: [],
                 materialSuggestions: [],
                 materialVhItems: [],
+                materialVhScope: "ORDER",
                 selectedMaterialName: "",
                 storageLocationSuggestions: [],
                 costCenterSuggestions: [],
@@ -88,26 +91,29 @@ sap.ui.define([
             this._loadDetail();
         },
 
+        /** @returns {Promise<boolean>} true when SAP answered and the page still shows this order */
         _loadDetail: function () {
             if (!this._orderId) {
-                return;
+                return Promise.resolve(false);
             }
             var oModel = this.getView().getModel("pmOrderDetail");
             var sOrderId = this._orderId;
             oModel.setProperty("/busy", true);
             oModel.setProperty("/errorText", "");
 
-            ODataClient.get(BASE_PATH + "/getDetail(maintenanceOrder=" + encodeODataString(this._orderId) + ")")
+            return ODataClient.get(BASE_PATH + "/getDetail(maintenanceOrder=" + encodeODataString(this._orderId) + ")")
                 .then(function (oData) {
-                    if (sOrderId !== this._orderId) { return; } // another order was opened meanwhile
+                    if (sOrderId !== this._orderId) { return false; } // another order was opened meanwhile
                     oModel.setProperty("/busy", false);
                     oModel.setProperty("/order", oData || { operations: [], components: [], partners: [] });
                     this._loadDrawings();
+                    return true;
                 }.bind(this))
                 .catch(function (oErr) {
-                    if (sOrderId !== this._orderId) { return; }
+                    if (sOrderId !== this._orderId) { return false; }
                     oModel.setProperty("/busy", false);
-                    oModel.setProperty("/errorText", (oErr && oErr.message) ? oErr.message : "Failed to load Maintenance Order details.");
+                    oModel.setProperty("/errorText", (oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiFailedToLoadMaintenanceOrderDetails", null, "Failed to load Maintenance Order details."));
+                    return false;
                 }.bind(this));
         },
 
@@ -144,7 +150,7 @@ sap.ui.define([
                         })
                         .catch(function (oErr) {
                             oModel.setProperty("/busy", false);
-                            var sMsg = (oErr && oErr.message) ? oErr.message : "Action failed.";
+                            var sMsg = (oErr && oErr.message) ? oErr.message : that.getText("maintOrderUiActionFailed", null, "Action failed.");
                             oModel.setProperty("/errorText", sMsg);
                             MessageToast.show(sMsg);
                         });
@@ -153,20 +159,24 @@ sap.ui.define([
         },
 
         onReleaseOrder: function () {
-            this._runLifecycleAction("releaseOrder", "Release Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " released.");
+            this._runLifecycleAction("releaseOrder",
+                this.getText("maintOrderUiConfirmReleaseOrder", [this._orderId], "Release Maintenance Order {0}?"),
+                this.getText("maintOrderUiDoneReleaseOrder", [this._orderId], "Order {0} released."));
         },
 
         onScheduleOrder: function () {
-            this._runLifecycleAction("scheduleOrder", "Schedule Maintenance Order " + this._orderId + "?", "Order " + this._orderId + " scheduled.");
+            this._runLifecycleAction("scheduleOrder",
+                this.getText("maintOrderUiConfirmScheduleOrder", [this._orderId], "Schedule Maintenance Order {0}?"),
+                this.getText("maintOrderUiDoneScheduleOrder", [this._orderId], "Order {0} scheduled."));
         },
 
         onTecoOrder: function () {
             var sNotif = this.getView().getModel("pmOrderDetail").getProperty("/order/maintenanceNotification");
-            var sConfirm = "Technically Complete (TECO) Maintenance Order " + this._orderId + "?";
+            var sConfirm = this.getText("maintOrderUiConfirmTecoOrder", [this._orderId], "Technically Complete (TECO) Maintenance Order {0}?");
             if (sNotif) {
                 sConfirm += " " + this.getText("maintOrderTecoWithNotif", [sNotif], "Notification " + sNotif + " will be completed with it.");
             }
-            this._runLifecycleAction("tecoOrder", sConfirm, "Order " + this._orderId + " technically completed (TECO).");
+            this._runLifecycleAction("tecoOrder", sConfirm, this.getText("maintOrderUiDoneTecoOrder", [this._orderId], "Order {0} technically completed (TECO)."));
         },
 
         /**
@@ -182,6 +192,18 @@ sap.ui.define([
             } else {
                 MessageToast.show(sMsg);
             }
+        },
+
+        /** Shows why adding to the order failed. True when the dialog must close, because SAP has or may have saved it. */
+        _showAddError: function (sOrderId, sId, sKey, oErr, sFallback) {
+            var sClosing = this.closingChangeError(this._oWriteKeys, sId, sKey, oErr);
+            if (!sClosing) {
+                MessageToast.show((oErr && oErr.message) || sFallback);
+                return false;
+            }
+            MessageBox.error(sClosing);
+            if (sOrderId === this._orderId) { this._loadDetail(); }
+            return true;
         },
 
         onOpenCostCenterDialog: function () {
@@ -211,7 +233,7 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var sCC = String(oModel.getProperty("/ccForm/costCenter") || "").trim().toUpperCase();
             if (!sCC) {
-                MessageToast.show("Cost Center is required.");
+                MessageToast.show(this.getText("maintOrderUiCostCenterIsRequired", null, "Cost Center is required."));
                 return;
             }
             var sOrderId = this._orderId;
@@ -223,16 +245,17 @@ sap.ui.define([
                 oModel.setProperty("/ccBusy", false);
                 this.onCancelCostCenter();
                 this._showUpdatedOrder(sOrderId, oUpdated);
-                MessageToast.show("Cost Center & Settlement Rule saved.");
+                MessageToast.show(this.getText("maintOrderUiCostCenterSettlementRuleSaved", null, "Cost Center & Settlement Rule saved."));
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/ccBusy", false);
-                this._showChangeError(oErr, "Failed to save Cost Center.");
+                this._showChangeError(oErr, this.getText("maintOrderUiFailedToSaveCostCenter", null, "Failed to save Cost Center."));
             }.bind(this));
         },
 
         onSuggestCostCenter: function (oEvent) {
             var sVal = oEvent.getParameter("suggestValue") || "";
-            var sKoka = this.getView().getModel("pmOrderDetail").getProperty("/order/controllingArea") || "1000";
+            var sKoka = this.getView().getModel("pmOrderDetail").getProperty("/order/controllingArea");
+            if (!sKoka) { return; }
             this._debouncedSuggest("cc", function () {
                 return ODataClient.get(BASE_PATH + "/searchCostCenters(query=" + encodeODataString(sVal) + ",controllingArea=" + encodeODataString(sKoka) + ")");
             }, "/costCenterSuggestions");
@@ -244,11 +267,15 @@ sap.ui.define([
         },
 
         onValueHelpCostCenter: function () {
-            var sKoka = this.getView().getModel("pmOrderDetail").getProperty("/order/controllingArea") || "1000";
+            var sKoka = this.getView().getModel("pmOrderDetail").getProperty("/order/controllingArea");
+            if (!sKoka) {
+                MessageToast.show(this.getText("maintOrderUiNoControllingArea", null, "SAP shows no controlling area on this order, so cost centers cannot be searched."));
+                return;
+            }
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchCostCenters(query=" + encodeODataString(sQ) + ",controllingArea=" + encodeODataString(sKoka) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Cost Center", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectCostCenter", null, "Select Cost Center"), aList, function (oSel) {
                     this.getView().getModel("pmOrderDetail").setProperty("/ccForm/costCenter", oSel.code);
                 }.bind(this), fnSearch);
             }.bind(this));
@@ -264,9 +291,12 @@ sap.ui.define([
         },
 
         onOpenAddOperation: function () {
+            return this.openUnlocked(this._oWriteKeys, this._orderId + "|operation", this._loadDetail.bind(this), this._openAddOperation.bind(this));
+        },
+
+        _openAddOperation: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
-            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/opBusy", false);
             oModel.setProperty("/opForm", {
                 operation: this._nextOperationNumber(),
@@ -300,6 +330,8 @@ sap.ui.define([
                 return;
             }
             var sOrderId = this._orderId;
+            var sId = sOrderId + "|operation";
+            var sKey = this._oWriteKeys.get(sId);
             oModel.setProperty("/opBusy", true);
             ODataClient.post(BASE_PATH + "/addOperation", {
                 input: {
@@ -310,25 +342,34 @@ sap.ui.define([
                     plant: String(oForm.plant).trim(),
                     description: String(oForm.description).trim()
                 }
-            }).then(function (oUpdated) {
+            }, { "Idempotency-Key": sKey }).then(function (oUpdated) {
+                this._oWriteKeys.saved(sId, sKey);
                 oModel.setProperty("/opBusy", false);
                 this.onCancelAddOperation();
                 this._showUpdatedOrder(sOrderId, oUpdated);
-                MessageToast.show("Operation added.");
+                MessageToast.show(this.getText("maintOrderUiOperationAdded", null, "Operation added."));
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/opBusy", false);
-                this._showChangeError(oErr, "Failed to add operation.");
+                if (this._showAddError(sOrderId, sId, sKey, oErr, this.getText("maintOrderUiFailedToAddOperation", null, "Failed to add operation."))) {
+                    this.onCancelAddOperation();
+                }
             }.bind(this));
         },
 
         onOpenAddComponent: function () {
+            return this.openUnlocked(this._oWriteKeys, this._orderId + "|component", this._loadDetail.bind(this), this._openAddComponent.bind(this));
+        },
+
+        _openAddComponent: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
             var aOps = oOrder.operations || [];
-            oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/compBusy", false);
             oModel.setProperty("/compError", "");
             oModel.setProperty("/selectedMaterialName", "");
+            oModel.setProperty("/materialSuggestions", []);
+            oModel.setProperty("/materialVhItems", []);
+            oModel.setProperty("/materialVhScope", "ORDER");
             oModel.setProperty("/compForm", {
                 operation: (aOps[0] && aOps[0].operation) || "",
                 product: "",
@@ -364,6 +405,8 @@ sap.ui.define([
                 return;
             }
             var sOrderId = this._orderId;
+            var sId = sOrderId + "|component";
+            var sKey = this._oWriteKeys.get(sId);
             oModel.setProperty("/compBusy", true);
             oModel.setProperty("/compError", "");
             ODataClient.post(BASE_PATH + "/addComponent", {
@@ -377,15 +420,18 @@ sap.ui.define([
                     storageLocation: String(oForm.storageLocation || "").trim(),
                     itemCategory: String(oForm.itemCategory).trim()
                 }
-            }).then(function (oUpdated) {
+            }, { "Idempotency-Key": sKey }).then(function (oUpdated) {
+                this._oWriteKeys.saved(sId, sKey);
                 oModel.setProperty("/compBusy", false);
                 this.onCancelAddComponent();
                 this._showUpdatedOrder(sOrderId, oUpdated);
-                MessageToast.show("Component added.");
+                MessageToast.show(this.getText("maintOrderUiComponentAdded", null, "Component added."));
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/compBusy", false);
-                oModel.setProperty("/compError", (oErr && oErr.message) ? oErr.message : "Failed to add component.");
-                this._showChangeError(oErr, "Failed to add component.");
+                oModel.setProperty("/compError", (oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiFailedToAddComponent", null, "Failed to add component."));
+                if (this._showAddError(sOrderId, sId, sKey, oErr, this.getText("maintOrderUiFailedToAddComponent", null, "Failed to add component."))) {
+                    this.onCancelAddComponent();
+                }
             }.bind(this));
         },
 
@@ -413,7 +459,7 @@ sap.ui.define([
         },
         onValueHelpControlKey: function () {
             var aList = this.getView().getModel("pmOrderDetail").getProperty("/controlKeys") || [];
-            this._openSelectDialog("Select Control Key", aList, function (oSel) {
+            this._openSelectDialog(this.getText("maintOrderUiSelectControlKey", null, "Select Control Key"), aList, function (oSel) {
                 this.getView().getModel("pmOrderDetail").setProperty("/opForm/controlKey", oSel.code);
             }.bind(this));
         },
@@ -434,7 +480,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Work Center", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectWorkCenter", null, "Select Work Center"), aList, function (oSel) {
                     this.getView().getModel("pmOrderDetail").setProperty("/opForm/workCenter", oSel.code);
                 }.bind(this), fnSearch);
             }.bind(this));
@@ -454,7 +500,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Plant", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectPlant", null, "Select Plant"), aList, function (oSel) {
                     this.getView().getModel("pmOrderDetail").setProperty("/opForm/plant", oSel.code);
                 }.bind(this), fnSearch);
             }.bind(this));
@@ -468,7 +514,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Plant", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectPlant", null, "Select Plant"), aList, function (oSel) {
                     this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oSel.code);
                 }.bind(this), fnSearch);
             }.bind(this));
@@ -482,15 +528,31 @@ sap.ui.define([
             var aOps = (this.getView().getModel("pmOrderDetail").getProperty("/order/operations") || []).map(function (op) {
                 return { code: op.operation, name: op.description };
             });
-            this._openSelectDialog("Select Operation", aOps, function (oSel) {
+            this._openSelectDialog(this.getText("maintOrderUiSelectOperation", null, "Select Operation"), aOps, function (oSel) {
                 this.getView().getModel("pmOrderDetail").setProperty("/compForm/operation", oSel.code);
             }.bind(this));
         },
 
+        onMaterialScopeChange: function (oEvent) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sKey = (oEvent && oEvent.getParameter("item") && oEvent.getParameter("item").getKey()) || oModel.getProperty("/materialVhScope") || "ORDER";
+            oModel.setProperty("/materialVhScope", sKey);
+            oModel.setProperty("/materialSuggestions", []);
+            oModel.setProperty("/materialVhItems", []);
+        },
         onSuggestMaterial: function (oEvent) {
             var sVal = oEvent.getParameter("suggestValue") || "";
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sPlant = oModel.getProperty("/compForm/plant") || "";
+            var sOrder = this._orderId || "";
+            var sScope = oModel.getProperty("/materialVhScope") || "ORDER";
             this._debouncedSuggest("mat", function () {
-                return ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sVal) + ")");
+                return ODataClient.get(
+                    BASE_PATH + "/searchMaterials(query=" + encodeODataString(sVal) +
+                    ",plant=" + encodeODataString(sPlant) +
+                    ",maintenanceOrder=" + encodeODataString(sOrder) +
+                    ",scope=" + encodeODataString(sScope) + ")"
+                );
             }, "/materialSuggestions");
         },
         onSelectMaterial: function (oEvent) {
@@ -510,18 +572,29 @@ sap.ui.define([
         },
         _loadMaterialVh: function (sQuery, oDialog) {
             var oModel = this.getView().getModel("pmOrderDetail");
+            var sPlant = oModel.getProperty("/compForm/plant") || "";
+            var sOrder = this._orderId || "";
+            var sScope = oModel.getProperty("/materialVhScope") || "ORDER";
+            var iSeq = this._iMaterialVhSeq = (this._iMaterialVhSeq || 0) + 1;
             if (oDialog) { oDialog.setBusy(true); }
-            ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQuery) + ")")
+            ODataClient.get(
+                BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQuery) +
+                ",plant=" + encodeODataString(sPlant) +
+                ",maintenanceOrder=" + encodeODataString(sOrder) +
+                ",scope=" + encodeODataString(sScope) + ")"
+            )
                 .then(function (aRes) {
+                    if (iSeq !== this._iMaterialVhSeq) { return; }
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     oModel.setProperty("/materialVhItems", aList);
-                })
+                }.bind(this))
                 .catch(function () {
+                    if (iSeq !== this._iMaterialVhSeq) { return; }
                     oModel.setProperty("/materialVhItems", []);
-                })
+                }.bind(this))
                 .finally(function () {
-                    if (oDialog) { oDialog.setBusy(false); }
-                });
+                    if (oDialog && iSeq === this._iMaterialVhSeq) { oDialog.setBusy(false); }
+                }.bind(this));
         },
         onValueHelpMaterial: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
@@ -565,7 +638,7 @@ sap.ui.define([
         },
         onValueHelpUnit: function () {
             var aList = this.getView().getModel("pmOrderDetail").getProperty("/units") || [];
-            this._openSelectDialog("Select Unit", aList, function (oSel) {
+            this._openSelectDialog(this.getText("maintOrderUiSelectUnit", null, "Select Unit"), aList, function (oSel) {
                 this.getView().getModel("pmOrderDetail").setProperty("/compForm/unit", oSel.code);
             }.bind(this));
         },
@@ -586,7 +659,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchStorageLocations(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Storage Location", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectStorageLocation", null, "Select Storage Location"), aList, function (oSel) {
                     this.getView().getModel("pmOrderDetail").setProperty("/compForm/storageLocation", oSel.code);
                 }.bind(this), fnSearch);
             }.bind(this));
@@ -598,7 +671,7 @@ sap.ui.define([
         },
         onValueHelpItemCategory: function () {
             var aList = this.getView().getModel("pmOrderDetail").getProperty("/itemCategories") || [];
-            this._openSelectDialog("Select Item Category", aList, function (oSel) {
+            this._openSelectDialog(this.getText("maintOrderUiSelectItemCategory", null, "Select Item Category"), aList, function (oSel) {
                 this.getView().getModel("pmOrderDetail").setProperty("/compForm/itemCategory", oSel.code);
             }.bind(this));
         },
@@ -631,6 +704,8 @@ sap.ui.define([
             var oFirstPartner = aPartners[0] || null;
             var sDefaultTag = oOrder.functionalLocationLabel || oOrder.functionalLocation || oOrder.equipment || (oOrder.maintenanceOrder ? ("TAG-" + oOrder.maintenanceOrder) : "");
             var sDefaultSupplier = oFirstPartner ? (oFirstPartner.name || oFirstPartner.partner || "") : (oOrder.createdByUser || "");
+            oModel.setProperty("/submitBlocked", false);
+            this._sDrawingKey = this.newIdempotencyKey("pm-drw-");
             oModel.setProperty("/drawingForm", {
                 maintenanceOrder: oOrder.maintenanceOrder || this._orderId,
                 equipment: oOrder.equipment || "",
@@ -677,13 +752,14 @@ sap.ui.define([
 
         onConfirmUploadDrawing: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
+            if (oModel.getProperty("/drawingBusy") || oModel.getProperty("/submitBlocked")) { return; }
             var oForm = oModel.getProperty("/drawingForm") || {};
             if (!oForm.tagNumber || !oForm.revision || !oForm.supplier || !oForm.contentBase64) {
-                MessageToast.show("Tag Number, Revision, Supplier, and File are required.");
+                MessageToast.show(this.getText("maintOrderUiTagNumberRevisionSupplierAndFileAreRequired", null, "Tag Number, Revision, Supplier, and File are required."));
                 return;
             }
             oModel.setProperty("/drawingBusy", true);
-            ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oForm })
+            ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oForm }, { "Idempotency-Key": this._sDrawingKey })
                 .then(function (oDrawing) {
                     oModel.setProperty("/drawingBusy", false);
                     if (this._oUploadDrawingDialog) { this._oUploadDrawingDialog.close(); }
@@ -691,14 +767,15 @@ sap.ui.define([
                         MessageBox.warning(this.getText("maintOrderDrawingNotAttached", [oDrawing.documentNumber],
                             "The drawing was saved in SAP as document " + oDrawing.documentNumber + ", but the attachment to the maintenance order is not confirmed."));
                     } else {
-                        MessageToast.show("Drawing uploaded successfully.");
+                        MessageToast.show(this.getText("maintOrderUiDrawingUploadedSuccessfully", null, "Drawing uploaded successfully."));
                     }
                     this._loadDrawings();
                 }.bind(this))
                 .catch(function (oErr) {
                     oModel.setProperty("/drawingBusy", false);
-                    MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to upload drawing.");
-                });
+                    var sMsg = (oErr && oErr.message) || this.getText("maintOrderUiFailedToUploadDrawing", null, "Failed to upload drawing.");
+                    MessageBox.error(this.blockSubmitIfNotConfirmed(oModel, sMsg) || sMsg);
+                }.bind(this));
         },
 
         onCancelUploadDrawing: function () {
@@ -739,8 +816,8 @@ sap.ui.define([
                     oModel.setProperty("/previewBusy", false);
                 }).catch(function (oErr) {
                     oModel.setProperty("/previewBusy", false);
-                    MessageToast.show((oErr && oErr.message) ? oErr.message : "Preview failed.");
-                });
+                    MessageToast.show((oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiPreviewFailed", null, "Preview failed."));
+                }.bind(this));
             }.bind(this);
 
             if (!this._oPreviewDrawingDialog) {
@@ -793,8 +870,8 @@ sap.ui.define([
                 oLink.click();
                 document.body.removeChild(oLink);
             }).catch(function (oErr) {
-                MessageToast.show((oErr && oErr.message) ? oErr.message : "Download failed.");
-            });
+                MessageToast.show((oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiDownloadFailed", null, "Download failed."));
+            }.bind(this));
         },
 
         _reviewDrawing: function (sId, sDecision, sComment) {
@@ -803,11 +880,13 @@ sap.ui.define([
                 decision: sDecision,
                 comment: sComment || ""
             }).then(function () {
-                MessageToast.show("Drawing " + sDecision.toLowerCase() + ".");
+                MessageToast.show(sDecision === "APPROVED"
+                    ? this.getText("maintOrderUiDrawingApproved", null, "Drawing approved.")
+                    : this.getText("maintOrderUiDrawingRejected", null, "Drawing rejected."));
                 this._loadDrawings();
             }.bind(this)).catch(function (oErr) {
-                MessageToast.show((oErr && oErr.message) ? oErr.message : "Review failed.");
-            });
+                MessageToast.show((oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiReviewFailed", null, "Review failed."));
+            }.bind(this));
         },
 
         onApproveDrawing: function (oEvent) {
@@ -847,8 +926,8 @@ sap.ui.define([
                     this._oDrawingAuditDialog.open();
                 }
             }.bind(this)).catch(function () {
-                MessageToast.show("Failed to load audit history.");
-            });
+                MessageToast.show(this.getText("maintOrderUiFailedToLoadAuditHistory", null, "Failed to load audit history."));
+            }.bind(this));
         },
 
         onCloseDrawingAudit: function () {

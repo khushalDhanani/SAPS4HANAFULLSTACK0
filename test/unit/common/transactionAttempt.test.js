@@ -65,7 +65,9 @@ describe('srv/common/transactionAttempt (TransactionAttempt claim / finish, real
   test('same key with another body, user or flow is refused (no replay of someone else\'s document)', async () => {
     await claim('key-owned');
     await attempts.finish({ key: 'key-owned', status: 'CONFIRMED', documentNumber: '4500000001', db });
-    for (const over of [{ payload: { header: { Supplier: 'OTHER' }, items: [] } }, { userId: 'BUYER2' }, { flow: 'SD_SO_CREATE' }]) {
+    await expect(claim('key-owned', { payload: { header: { Supplier: 'OTHER' }, items: [] } }))
+      .rejects.toMatchObject({ status: 409, code: 'REQUEST_ALREADY_SAVED', message: expect.stringContaining('4500000001') });
+    for (const over of [{ userId: 'BUYER2' }, { flow: 'SD_SO_CREATE' }]) {
       await expect(claim('key-owned', over)).rejects.toMatchObject({ status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
     }
   });

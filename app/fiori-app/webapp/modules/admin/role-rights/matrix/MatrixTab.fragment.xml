@@ -3,7 +3,7 @@
     xmlns:core="sap.ui.core">
     <VBox class="sapUiSmallMarginTop">
         <OverflowToolbar class="sapUiTinyMarginBottom">
-            <Title text="{i18n>roleRightsMatrixHeading}" level="H4" />
+            <Title id="tblRoleMatrixTitle" text="{i18n>roleRightsMatrixHeading}" level="H4" />
             <ToolbarSpacer />
             <SearchField
                 id="searchRoleMatrix"
@@ -13,6 +13,7 @@
         </OverflowToolbar>
         <Table
             id="tblRoleMatrix"
+            ariaLabelledBy="tblRoleMatrixTitle"
             items="{roleRightsView>/matrix}"
             noDataText="{i18n>roleRightsMatrixEmpty}">
             <columns>

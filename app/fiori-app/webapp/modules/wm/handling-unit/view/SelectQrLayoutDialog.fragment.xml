@@ -5,7 +5,8 @@
         <content>
             <VBox class="sapUiSmallMargin">
                 <Text text="{huQrLayout>/infoText}" class="sapUiSmallMarginBottom fontBold" />
-                <List id="huQrLayoutList" mode="SingleSelectMaster" selectionChange=".onSelectQrLayout"
+                <core:InvisibleText id="huQrLayoutListName" text="{i18n>huQrCombineTitle}" />
+                <List id="huQrLayoutList" ariaLabelledBy="huQrLayoutListName" mode="SingleSelectMaster" selectionChange=".onSelectQrLayout"
                     items="{huQrLayout>/layouts}" showSeparators="Inner">
                     <CustomListItem type="Active" selected="{= ${huQrLayout>key} === ${huQrLayout>/selectedKey} }">
                         <HBox alignItems="Center" class="sapUiSmallMargin">

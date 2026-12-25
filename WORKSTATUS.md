@@ -18,6 +18,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **Remaining scan findings, seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`) — PARTIAL (local, uncommitted, not pushed; no live SAP write):** duplicate protection for operation, component, pack and unpack; an unexplained SAP 500 counts as open; drawing lists read plants in groups; apostrophes in codes; one main button; named page areas; 66 unused texts removed. Details in the Changes Log.
+- **Customer returns, BAPI route with the price of the referenced SAP document (`2026-12-25 16:23 IST`) — PARTIAL (committed in local `stable`, not pushed; no live create; the old route is still the default):** batch 10 of the full skill scan (finding S3). Details in the Changes Log.
+- **E2E matrix complete, error paths of the handling unit code tested, Fiori skill without dead links (`2026-12-25 16:15 IST`) — PASS for documents and tests (committed locally as `bf761c1c`, not pushed):** batch 9 of the full skill scan (T1 to T3). No application code changed. Details in the Changes Log.
+- **Maintenance clean-up: user search by name, priorities from SAP, no assumed controlling area, translatable texts (`2026-12-25 16:11 IST`) — PARTIAL (committed locally as `ee3df1b0`, not pushed, not deployed, screens not tried with SAP):** batch 8 of the full skill scan (findings P3 to P6, U9). Details in the Changes Log.
+- **Names for screen readers: fields, tables, preview image, first focus in four dialogs (`2026-12-25 16:00 IST`) — PARTIAL (committed locally as `5f8d19f4`, not pushed, not deployed, not tried with a real screen reader):** batch 7 of the full skill scan (findings U2, U3, U5, U6). Details in the Changes Log.
+- **Limit on AI requests per user (`2026-12-25 15:50 IST`) — PARTIAL (committed locally as `95eda619`, not pushed, not deployed, not tried with a real AI provider):** batch 6 of the full skill scan (finding A1). Details in the Changes Log.
+- **Duplicate protection for handling unit, packing instruction and drawing upload; a failed upload continues; drawing lists filtered by the database (`2026-12-25 15:46 IST`) — PARTIAL (committed locally as `8c96e149`, not pushed, not deployed, not tried with SAP):** batch 5 of the full skill scan (S2, P1, P2). It widens one database column. Details in the Changes Log.
+- **Duplicate protection for customer return, billing document, delivery without reference and sales inquiry (`2026-12-25 15:39 IST`) — PARTIAL (committed locally as `c12e8383`, not pushed, not deployed, not tried with SAP):** batch 4 of the full skill scan (finding S2, first four flows). Details in the Changes Log.
+- **Plant patterns and apostrophes in search (`2026-12-25 15:28 IST`) — PARTIAL (commit `c7a3df72` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S4 and U1. The owner approved the authorization change; the full suite passes (`2026-12-25 15:31 IST`). Details in the Changes Log.
+- **The customer reference is mandatory on customer returns (`2026-12-25 15:19 IST`) — PARTIAL (commit `dfbb3f95` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** the app no longer invents a `RET-` number (finding S6). Details in the Changes Log.
+- **The app names entries SAP did not receive on sales orders and customer returns (`2026-12-25 15:14 IST`) — PARTIAL (commit `8e513d22` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S5 and S3 (warning part) of the full skill scan. Details in the Changes Log.
+
+- **SAP calls always use the signed-in user on the self-hosted server (`2026-12-25 15:08 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** finding S1 of `docs/audits/full-skill-scan-2026-12-25.md`. Details in the Changes Log.
+
 - **Lock guard for the SAP connection user (`2026-12-25 11:56 IST`) — PARTIAL (`6c1ced87` in local `stable`, not pushed, not deployed, not tried with SAP):** an administrator could lock the user the app connects to SAP with. Now refused with 403. The older red UI test is fixed as well (`59cee8ed`); the full Jest suite is green. Details in the Changes Log.
 
 - **Project rules aligned (`2026-12-25 11:43 IST`) — PASS (documentation only; `1296bd3e` in local `stable`, not pushed; review fixes committed after it):** `AGENTS.md` shortened to 15,717 bytes, `docs/INDEX.md` and its link test added, older entries of this file moved to `docs/archive/`. Documentation plus one new test file; no application code.
@@ -90,6 +104,22 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
+- **S3 / R1-1, customer returns (`2026-12-25 16:23 IST`):** (1) written "go" for one live create in development through the BAPI route, then read it back; (2) after that proof make the BAPI route the only one: remove the Lean Order create, `CUSTOMER_RETURN_ROUTE` and the "not sent" list of the old route; (3) owner decides whether a return without a reference document stays allowed (it has no price) and whether freight must be copied (38 of 178 referenced invoices have freight or another manual price part); (4) before switching production, SAP Basis confirms that users may read `VBRK`, `VBRP` and `PRCD_ELEMENTS`.
+- **T1 to T3, batch 9 (`2026-12-25 16:15 IST`):** commit on the owner's approval.
+- **Maintenance actions without E2E (`2026-12-25 16:15 IST`):** release, schedule, technically complete, cost center, add operation, add component, upload and review drawing, set in process and complete notification have no browser or SAP run. Next: a dry-run suite with simulated answers; a live run needs a written "go" per action.
+- **P3 to P6 and U9, batch 8 (`2026-12-25 16:11 IST`):** open Create Maintenance Order as a normal maintenance user: if the priority list is empty, that user lacks SAP read access to table `T356_T`.
+- **Fixed SAP lists on the maintenance order detail page (Low, `2026-12-25 16:11 IST`):** control keys, units and item categories are written in `MaintenanceOrderDetail.controller.js:41-57`, not read from SAP. Not in the scan and not changed.
+- **U2/U3/U5/U6, batch 7 (`2026-12-25 16:00 IST`):** one check with a real screen reader.
+- **A1, batch 6 (`2026-12-25 15:50 IST`):** the owner confirms or changes the default of 60 requests per user and hour before AI is switched on in production.
+- **S2/P1/P2, batch 5 (`2026-12-25 15:46 IST`):** before the deployment take a database backup, because `TransactionAttempt.documentNumber` gets longer. Then one live create per flow, each with its own written "go".
+- **S2, batch 4 (`2026-12-25 15:39 IST`):** one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in.
+- **S4 and U1, commit (`2026-12-25 15:31 IST`):** the code is in commit `c7a3df72` with the old digests, so its guard test fails there; the digest update is not committed. Commit it on the owner's approval; then try a user with a pattern limit in the browser and against SAP (READ-ONLY).
+- **Apostrophe in code fields (Low, `2026-12-25 15:28 IST`):** the same unescaped quoting remains for document numbers, sales areas, suppliers, SAP user names and log filters in `SalesOrderService.js`, `SalesInquiryService.js`, `OutboundDeliveryService.js`, `PurchaseOrderService.js`, `PurchaseOrderAiIntent.js`, `PurchaseOrderAiDataFetcher.js`, `PurchaseOrderDetail.controller.js`, `SapLogsLogic.js` and three admin dashboard sections. The request is refused, nothing is exposed.
+- **Revoked plant with a `*` limit (`2026-12-25 15:28 IST`):** in `scopeResolver.js` a user whose limit is `*` keeps every plant after one plant is revoked. Existing behaviour, not changed. Owner decides what a revocation should mean there.
+- **S6, customer reference on returns (`2026-12-25 15:19 IST`):** mandatory in the form and on the server (owner's decision). Owner approves the commit. Then check the form in a browser.
+- **S3, S5 warnings (`2026-12-25 15:14 IST`):** owner approves the commit. After the deployment, check the two messages in the browser at the next approved create. The permanent fix for returns stays R1-1.
+- **S1, SAP identity (Critical, `2026-12-25 15:08 IST`):** fixed and committed in local `stable`. Owner approves push and deployment. The scan report is committed in local `stable` too (`aea3aba8`), so a push of `stable` publishes it. The repository is public: push only when the fix can be deployed straight away. After the deployment, check READ-ONLY that a request with a session and a Bearer header is read in SAP as the signed-in user.
 - **Project rules (`2026-12-25 11:43 IST`):** committed in local `stable`; owner approves the push. Owner decides which of the proposed checks for text-only rules to build (list in the Changes Log entry).
 - **Value help dialogs (`2026-12-25 12:30 IST`):** all 4 remaining `SelectDialog` usages migrated to `TableSelectDialog` (uncommitted; see Changes Log).
 - **AI privacy (`2026-12-25 11:43 IST`):** `redactExternalText` (`srv/common/aiClient.js:36`) does not remove personal names before external NIM calls. Owner decides whether names must be masked too.
@@ -245,6 +275,312 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 17:32 IST — Restored missing `scope` / `source` / registry entries from `959c8ed4`; live browser verification PASS — PASS for read-only UI + SAP read scope (local, uncommitted; write E2E not run)
+
+- **ROOT CAUSE OF 400:** Commit `959c8ed4` dropped `source: String(40)` and `scope: String(10)` from `service.cds`, `data.scope` from `service.js`, and `MARC`/`RESB`/`EQST`/`TPST`/`STPO` from `sapServiceRegistry.js` (plus `scope: 'ORDER'` assertions in two tests).
+- **CHANGED:** `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js`, `srv/integration/s4hana/sapServiceRegistry.js`, `test/integration/maintenanceOrderService.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TEST DECISION:** TEST UPDATED — `test/integration/maintenanceOrderService.test.js` and `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TESTED:** `npx cds compile srv/pm/maintenance-order/service.cds --to json` (exit 0); `npx jest test/integration/maintenanceOrderService.test.js test/unit/pm/maintenanceOrderServiceHandlers.test.js test/unit/pm/maintenanceOrderMaterialSearch.test.js --runInBand` (3/3 suites, 77/77 tests PASS); `eslint` (No issues found).
+- **LIVE BROWSER CHECK (READ-ONLY on `localhost:4004`, order `4000057846`):**
+  - `$metadata` exposes `query`, `plant`, `maintenanceOrder`, `scope` on `searchMaterials`.
+  - `Order & BOM` (default): `HTTP 200`, returned only `8000002437 | Reducing flange, MSPFA, 40NB x 15NB | Order component`.
+  - `Plant Materials`: `HTTP 200`, returned only `Plant 1110` rows (`8000004880`, `8000004879`, `8000004866`, `8000004173`, `8000002917`, ...).
+  - 0 console errors/warnings; 0 HTTP >= 400 responses (all 40 XHR/fetch requests returned 200/304).
+- **NOT VERIFIED:** Normal maintenance user PFCG read access to `MARC`/`RESB`/`EQST`/`TPST`/`STPO`; `addComponent` live SAP write round trip (needs explicit written "go"); `ui5lint` (not installed in root `package.json`).
+- **NEXT:** Owner approval to commit these 5 restored files (plus `WORKSTATUS.md`); optionally decide whether to add a `Z*` `MTART` filter for `Plant Materials`.
+
+### 2026-12-25 17:22 IST — Add Component hybrid material filtering (Option C: Order & BOM first, Plant MARC toggle) — PARTIAL (local, uncommitted; browser E2E and normal-user table auth not yet verified)
+
+- **SAP DISCOVERY (READ-ONLY on order `4000057846`):**
+  - `BAPI_ALM_ORDER_GET_DETAIL`: Order `4000057846`, type `ZCAL`, plant/planning plant `1110`, work center `INST`, equipment `10001119`, FL `?0100000000000001042`, no assembly, 1 component (`8000002437`, `Reducing flange, MSPFA, 40NB x 15NB`, `100.000 NOS`, `MT01`, reservation `0000557797/0001`).
+  - `RESB` returned that 1 row; `MARA` showed custom material type `ZCON` (Consumable Materials). Standard `ERSA` and `HIBE` returned 0 rows in `MARA`; `T134T` lists 20 custom `Z*` types (`ZCON`, `ZSAT`, `ZENG`, `ZCAP`, `ZSER`, `ZNVM`, etc.).
+  - `EQST` had only 1 row across the system (plant `1120`, 0 in `1110`); `TPST` had 0 rows; `STPO` is readable. No `MTART` filter was hardcoded.
+- **CHANGED:**
+  - `srv/integration/s4hana/sapServiceRegistry.js`: added `MARC`, `RESB`, `EQST`, `TPST`, `STPO` to `MaintenanceOrderService.tables`.
+  - `srv/pm/maintenance-order/service.cds` & `service.js`: added `source` to `ValueHelpOption` and optional `scope : String(10)` (`ORDER` | `PLANT`) to `searchMaterials`.
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`: implemented `_searchOrderLinkedMaterials` (`RESB`, `getDetail` backup, `EQST`/`TPST`→`STPO`), `_searchPlantMaterials` (`MARC` active rows intersected with `MAKT`), `_enrichMaterials`, and `_matnrInWhere` (<=72-char `RFC_READ_TABLE` lines); preserved legacy 1-arg `MAKT` behavior.
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/fragment/AddComponentDialog.fragment.xml`, `MaterialValueHelpDialog.fragment.xml`, `controller/MaintenanceOrderDetail.controller.js`, `i18n/i18n.properties`, `i18n/i18n_en.properties`: added `Order & BOM` / `Plant Materials` `SegmentedButton` (default `ORDER`) and `Source` column in the value help dialog.
+  - `test/unit/pm/maintenanceOrderMaterialSearch.test.js` (new), `test/integration/maintenanceOrderService.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TEST DECISION:** TEST ADDED + TEST UPDATED — added `test/unit/pm/maintenanceOrderMaterialSearch.test.js` and updated `test/integration/maintenanceOrderService.test.js` and `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TESTED:** `npx jest` on 7 PM/i18n suites (7/7 suites, 150/150 tests PASS); `eslint` (No issues found); `npx cds compile srv/pm/maintenance-order/service.cds --to json` (exit 0); `git diff --check` (clean). Live browser check on `localhost:4004` rendered the `Order & BOM` / `Plant Materials` toggle and `Source` column cleanly, but returned `400 Bad Request: Property "scope" does not exist in saps4hana.pm.MaintenanceOrderService.searchMaterials` because the running CAP backend on port 4004 still has the old CDS model loaded.
+- **NOT VERIFIED:** Normal maintenance user PFCG read access to `MARC`/`RESB`/`EQST`/`TPST`/`STPO`; live `Order & BOM` and `Plant Materials` rows after restarting the `localhost:4004` backend; `ui5lint` (not installed in root `package.json`).
+- **NEXT:** Restart the running CAP backend on `localhost:4004` so it loads the updated `service.cds`, then re-run the read-only browser check on order `4000057846`.
+
+### 2026-12-25 17:16 IST — Add Component material value help passes plant & order context, enforces scope, clears stale items, guards overlapping requests — PARTIAL (local, uncommitted; global MAKT query still pending Option A/B/C & READ-ONLY SAP check)
+
+- **WHY:** `/egm-resolve` on the Add Component investigation for order `4000057846` (approved `goldfish_review_report.md`). Applied all 3 `PROPOSE FIX` items (Issues 2, 5, 6); bypassed all 3 `ESCALATE` items (Issues 1, 3, 4).
+- **CHANGED:** `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js`, `app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js`, `test/integration/maintenanceOrderService.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TEST DECISION:** TEST UPDATED — `test/integration/maintenanceOrderService.test.js` and `test/unit/pm/maintenanceOrderServiceHandlers.test.js` (pass `plant` & `maintenanceOrder`, verify 403 for out-of-scope plant/order before SAP).
+- **TESTED:** `npx jest test/integration/maintenanceOrderService.test.js test/unit/pm/maintenanceOrderServiceHandlers.test.js test/unit/pm/maintenanceOrderSearchIdentity.test.js test/unit/pm/maintenanceOrderAdapterEdgeCases.test.js test/unit/pm/maintenanceOrderDetailController.test.js --runInBand` (5/5 suites, 115/115 tests PASS); `eslint` on changed server/test JS files (0 errors; controller ignored by eslint config); `git diff --check` clean; `npx ui5lint` failed (`ENOTFOUND registry.npmjs.org` — not installed in root `package.json`).
+- **NOT VERIFIED:** `MaintenanceOrderAdapter.searchMaterials` still reads global `MAKT` (Issue 1, `ESCALATE`); `sapServiceRegistry.js` table allowlist (Issue 3, `ESCALATE`); tenant `MARA-MTART` codes (Issue 4, `ESCALATE`); live SAP data for order `4000057846`; browser E2E.
+- **NEXT:** Owner chooses Option A, B, or C and approves READ-ONLY SAP check on order `4000057846` before modifying `MaintenanceOrderAdapter.js` or `sapServiceRegistry.js`.
+
+### 2026-12-25 16:56 IST — Checklist run: validation of the seven changes below — PARTIAL (local, uncommitted; no live SAP write)
+
+- **SCOPE:** the seven entries below come from `egm-reviews/egm_lite_checklist.md`, which the owner released with "exec".
+- **JEST:** full suite with coverage (8 workers) exit 0: 470/470 suites, 6,041 passed, 13 skipped, lines 98.62%. One unused test variable was removed afterwards (that suite and ESLint on the file passed again; the full suite was not repeated).
+- **LINT AND BUILD:** `npm run lint` exit 0 (one older warning in `test/unit/sd/customerReturnPrice.test.js:9`); UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` 0 findings; `git diff --check` clean.
+- **BROWSER:** `runAllE2E.js --sap-free` exit 0, 11/11 suites. The accessibility suite against an isolated server passed: 22 routes, nothing new against the baseline. A look at 12 changed pages: one emphasized button at most, no raw text keys. `verifyActionFailures` was not run, because it needs SAP data; it does not cover operation and component.
+- **SAP:** one READ-ONLY check in development (see P2). No SAP write.
+- **NOT VERIFIED:** adding an operation or component and packing or unpacking against SAP; how SAP answers a real 500 after saving; a real screen reader.
+- **TOOL:** the `ui5-mcp` API reference was not reachable, so UI5 1.136.22 source files, `ui5lint` and the running app were used.
+- **ASSUMPTIONS:** SAP sends a class and number with a 500 that has a business reason. If it does not, a refused request is shown as open: one more check for the user, no second booking.
+- **NEXT:** independent review of the change (`review`), then the owner's approval to commit.
+
+### 2026-12-25 16:56 IST — 66 unused texts removed from both i18n files — PARTIAL (local, uncommitted)
+
+- **WHY:** they were left over from the earlier maintenance screens. 1,938 keys became 1,872.
+- **CHECK:** none of the 66 is used in `app/`, `srv/`, `tools/` or as a text in a test. The 31 keys whose name is built at run time stay.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/frontend/maintenanceTexts.test.js` (every used key exists in both files) and the parity check of both files.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Every page has one named main area for screen readers (U4) — PARTIAL (local, uncommitted; no real screen reader)
+
+- **CHANGE:** `landmarkInfo` on the pages of all 27 views. The name is the existing page title, so no new text was needed. The user list inside the dashboard is a named region, not a second main area.
+- **CORRECTION TO THE SCAN:** the three object pages already had a main area, but all three were named "Object details". They now carry their own name.
+- **EVIDENCE:** read from the running app on all 27 routes. Before: 24 without exactly one named main area. After: 0.
+- **NOT CHANGED:** some smaller areas inside the pages still have no name (forms, tab bars). UI5 creates them.
+- **TEST DECISION:** TEST UPDATED — `test/unit/frontend/namesForScreenReaders.test.js` (28 new cases).
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — One main button where two were visible together (U8) — PARTIAL (local, uncommitted)
+
+- **CHANGE:** the emphasis is removed from: the lower Create button on the customer return; Create and Print All on handling units; Create on packing instructions; the list Go button on batch stickers and quarantine labels; the three add buttons on the maintenance order; the row buttons and the billing button on orders due; the row Unlock button in the user list. What the buttons do is unchanged.
+- **EVIDENCE:** measured in the running app before the change for all pages except orders due and the user list. Those two show the buttons only with data; the decision there comes from the view.
+- **FOUND, NOT CHANGED:** on orders due the action column is cut off at 1,440 px width. The purchase order list also shows Go and Create together (`PurchaseOrders.view.xml`). It is not in the approved list.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — UI5 lint and the browser suites; a look only, no behavior.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Codes with an apostrophe no longer break a request (U1, rest) — PARTIAL (local, uncommitted)
+
+- **CHANGE:** new `app/fiori-app/webapp/service/ODataText.js`. Twelve files in sales, delivery, purchase order and administration use it for 36 values.
+- **TEST DECISION:** TEST UPDATED — `test/unit/frontend/apostropheInSearch.test.js`: ten new cases, one of which fails when any module puts a value between quotes without doubling its apostrophes. Eight module loaders in other suites got the new dependency.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Drawing lists without an order read the plants in groups of 50 (P2, rest) — PARTIAL (local, uncommitted)
+
+- **CHANGE:** `MaintenanceOrderAdapter.readPlants` reads number and plants for up to 50 orders per call. `filterRowsByOrderPlantScope` uses it for the drawing list and the audit log; before, each order was one SAP read.
+- **RULES:** an order outside the plant limit, unknown to SAP or without any plant is never shown. A group refused with 403 is read order by order. 401 passes unchanged. Any other failure ends with 503 instead of a shorter list.
+- **SAP (READ-ONLY, development, 2026-12-25):** a filter with 50 known order numbers returned all 50, each with a plant, in 355 ms.
+- **INTEGRATION POINTS:** (1) interface: the maintenance order service already in use; (2) direction: read only; (3) identity: the signed-in user; (4) errors: as above; (5) registry: unchanged.
+- **TEST DECISION:** TEST UPDATED — `supplierDrawingAuth.test.js`, `maintenanceOrderAdapter.test.js`, `maintenanceOrderServiceHandlers.test.js`.
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — An SAP error 500 without a reason counts as "result open" — PARTIAL (local, uncommitted; simulated answers only)
+
+- **WHY:** the scan left open whether SAP can answer 500 after it has saved. Until that is proven, the app must not offer a second try with the same key.
+- **CHANGE:** `srv/integration/s4hana/S4HttpErrors.js`: a write answered with 500 and no business reason gives `SAP_WRITE_NOT_CONFIRMED`. A 500 with a business reason stays a refusal. The posting block of invoices and the reading of billing types look at the original answer.
+- **EFFECT FOR USERS:** after such an error the user checks SAP and opens the form again, also when SAP saved nothing.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/unexplainedServerError.test.js`. TEST UPDATED — `s4HttpClient.test.js`, `unansweredSapWrite.test.js`, `unconfirmedSapResult.test.js` (their expectation for a bare 500 changed on purpose).
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:56 IST — Operation, component, pack and unpack cannot be booked twice (S2, rest) — PARTIAL (local, uncommitted; not tried with SAP)
+
+- **CHANGE:** the four actions send an `Idempotency-Key` and use the existing attempt table. A repeat is answered with 409 `REQUEST_ALREADY_SAVED`. New `app/fiori-app/webapp/service/WriteKeys.js` keeps the key and the block per object and action.
+- **CORRECTS batch 5:** the block after an open result ended as soon as any dialog on the order was opened. It now ends only after the page was read again and the user confirms.
+- **NOT COVERED:** a reload or a second browser tab gets a new key. Release, schedule, technical completion and cost center set a value and are left out.
+- **DEVIATION FROM THE CHECKLIST:** no second plant-limited user in the integration test, because a repeat no longer reads or returns SAP data. The existing handler tests cover the plant refusal.
+- **DOCS:** runbook section 6.7 and `docs/architecture/ARCHITECTURE.md`.
+- **TEST DECISION:** TEST ADDED — `writeKeys.test.js`, `handlingUnitDetailController.test.js`. TEST UPDATED — `duplicateProtectionWmPm.test.js`, `maintenanceOrderDetailController.test.js`, `transactionAttempt.test.js`, `blockSubmitIfNotConfirmed.test.js` (two rows removed, replaced by the new suites).
+- **DATABASE:** no change. **ROLLBACK:** revert this change. **COMMIT / PUSH / DEPLOY:** none; each needs the owner's approval.
+- **VALIDATION:** see the entry "Checklist run: validation" of the same time.
+
+### 2026-12-25 16:23 IST — Customer returns: the BAPI route takes the sales price from the referenced SAP document — PARTIAL (local, uncommitted; no live create)
+
+- **REASON:** batch 10 of the full skill scan, finding S3 (R1-1). The owner chose "BAPI with SAP price" (decision D-3). This choice is not a "go" for a SAP write.
+- **CHANGED:**
+  - New `srv/integration/s4hana/sd/customer-return/customerReturnPrice.js`: reads the invoice (`VBRK`, `VBRP`) or the sales order (`VBAK`, `VBAP`) and its `ZPR1` price (`PRCD_ELEMENTS`). The line is found by material, because the form only numbers its rows. The app refuses the return before the create when the document belongs to another customer, does not hold the material, has no price, or has different prices for the material.
+  - `CustomerReturnRfcCreator.js`: sends the price in `RETURN_CONDITIONS_IN`; no longer sends `LOGIC_SWITCH-PRICING` G, with which SAP left out most price rows (return 4500186 against 4500185).
+  - `CustomerReturnWriter.js`: checks reference, storage location and price of every item in SAP, not only the first. When the read-back fails after the commit, the message names the return number.
+  - The user is told when a return has no price (no reference document) and when freight or other manual price parts were not copied (handler, `customerReturnUtils.js`, `CreateCustomerReturnSubmitter.js`, two texts in both `i18n` files).
+  - `sapServiceRegistry.js`, `docs/deployment/rfc-production-readiness.md` (tables), `docs/architecture/sap-remediation-plan-stage4.md` (D-3), `docs/e2e-coverage-matrix.md`, scan report.
+- **NOT CHANGED:** the Lean Order route stays the default until a live create proves the BAPI route (`CUSTOMER_RETURN_ROUTE=rfc` switches it on). A return without a reference document is still allowed.
+- **INTEGRATION FACTS:** `BAPI_CUSTOMERRETURN_CREATE` (RFC, function interface read 2026-10-29 and 2026-12-25), then `BAPI_TRANSACTION_COMMIT` with `WAIT`; signed-in user's SAP rights; duplicate protection by the form's request key; no retry.
+- **READ-ONLY SAP CHECK (development, no write):** the new lookup ran for all 178 returns that refer to an invoice. It found the price that SAP holds on the return in 178 of 178 cases. In 38 of them the invoice also has freight or another manual price part. 36 of 592 invoice and material pairs have several lines.
+- **TEST DECISION:** TEST ADDED (`test/unit/sd/customerReturnPrice.test.js`, two cases in existing files) and TEST UPDATED (`customerReturnRfcCreator.test.js`).
+- **VALIDATION:** full Jest run 467 of 467 suites, 5,922 passed, 13 skipped, lines 98.61%; ESLint, UI5 lint, CDS compile and secret scan exit 0; `git diff --check` clean. Browser E2E without SAP (`runAllE2E.js --sap-free`): exit 0; it does not create a return through the BAPI route. Documentation tests after the last edit: 427 passed.
+- **NOT VERIFIED:** that the BAPI accepts the price and SAP marks the return complete; the read rights of normal users on the three tables; the two new messages in a browser. The UI5 MCP API reference was not reachable earlier in this session; the UI change adds two text keys only.
+- **ROLLBACK:** leave `CUSTOMER_RETURN_ROUTE` unset; the old route is unchanged.
+- **NEXT ACTION:** the owner gives a written "go" for one live create.
+
+### 2026-12-25 16:17 IST — Customer returns: why the BAPI route left the price empty — BLOCKED (owner's decision; no code changed)
+
+- **REASON:** batch 10 of the full skill scan, finding S3 (R1-1, decision D-3).
+- **CHANGED:** documents only: this file and the S3 section of `docs/audits/full-skill-scan-2026-12-25.md`.
+- **READ-ONLY SAP CHECKS (RFC_READ_TABLE, development system, no write):**
+  - `API_CUSTOMER_RETURN_SRV` 0001 exists in the backend (`/IWBEP/I_MGW_SRH`), but is still not registered in Gateway (`/IWFND/I_MED_SRH`).
+  - Returns 4500185 and 4500186 (BAPI route, 2026-10-29) hold the reason and the reference, but no `ZPR1` price row. The referenced order 5000446 has `ZPR1` 6500.00 INR per KG, entered by hand (`KHERK` C).
+  - `ZPR1` is mandatory in procedure `ZDOMPP`, and there is no condition record for it (`KONH` is empty for `ZPR1`). In 2,916 of 2,953 price rows it was entered by hand.
+  - 178 of 186 returns refer to an invoice (`VGTYP` M), 3 to an order (C), 5 to nothing. The 2026-10-29 tests used an order.
+  - `BAPI_CUSTOMERRETURN_CREATE` has the table `RETURN_CONDITIONS_IN` (`BAPICOND`), which the app does not fill.
+- **CONCLUSION:** new pricing (`PRICING` B) cannot find a `ZPR1` price, so it is no longer a candidate (INFERRED from the missing condition records). The remaining candidate is to read the `ZPR1` row of the referenced document in SAP and send it in `RETURN_CONDITIONS_IN`. NOT VERIFIED: that the BAPI accepts it and the return is then complete; only a live create shows this.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation tests (`repoHygiene.test.js` and the other suites in `test/unit/tools`); no behaviour changed.
+- **VALIDATION:** `jest test/unit/tools --coverage=false`: 39 of 39 suites, 427 tests passed; `git diff --check` clean; `npm run scan:secrets` passed. The full test run was not repeated, because no code changed.
+- **BLOCKED:** route decision; written "go" for one live create after the change is built.
+- **NEXT ACTION:** the owner answers the two questions in Next Steps.
+
+### 2026-12-25 16:15 IST — E2E matrix lists every action; error paths of the handling unit code tested; Fiori skill without dead links — PASS (documents and tests only; local, uncommitted)
+
+- **WHY:** scan findings T1, T2 and T3.
+- **T1, matrix:** `docs/e2e-coverage-matrix.md` lists all 61 actions; 24 were missing (the scan said 19). The test now compares the list with the CDS model.
+- **T1, wrong rows:** `maintenanceOrderDetail` and `maintenanceNotifications` were marked "N/A, read-only", but both screens change SAP data. They are now 🔴 with a dated reason. `maintenanceOrders` was 🔴 for the create action, which has its own row and a live run; the list only reads, so it is N/A.
+- **T2, tests:** `sapKey.js` branch coverage 50% to 100%, `HandlingUnitAdapter.js` 39% to 94%. The tests cover refused input, missing plant rights, failed SAP reads, refusals by SAP and creates that could not be read back. They found no fault in the code.
+- **T3, skill:** `skills/sap-fiori-guidelines/SKILL.md` no longer points to 18 files that are not in the repository. It names the sources to use instead. `skills/README.md` says so, and a test checks the files each skill names.
+- **TEST DECISION:** TEST ADDED — `test/unit/common/sapKey.test.js`, `test/unit/wm/handlingUnitErrorPaths.test.js`. TEST UPDATED — `e2eCoverageMatrix.test.js` (failed before the matrix was corrected), `skillLinks.test.js`.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 466/466 suites, 5,900 passed, 13 skipped, lines 98.6%. ESLint, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0.
+- **NOT RUN:** browser E2E, because no application code changed. No SAP call.
+- **NOT VERIFIED:** which screen calls which action for the other services; the matrix says so.
+- **ROLLBACK:** revert this change.
+- **NEXT:** commit on the owner's approval.
+
+### 2026-12-25 16:11 IST — Maintenance: user search by name, priorities from SAP, no assumed controlling area, translatable texts — PARTIAL (local, uncommitted)
+
+- **WHY:** scan findings P3, P4, P5, P6 and U9.
+- **P3, "Reported by" search:** `BAPI_USER_GETLIST` is called with `WITH_USERNAME = 'X'` and without `MAX_ROWS`. **Correction to the scan:** the limit of 500 cut nothing, because SAP has 283 users. The real fault was that SAP returned no names, so a search by name found nobody.
+- **P4, order priorities:** read from `T356_T` for priority type `PM` instead of a fixed list, cached for 10 minutes. If SAP refuses the read, the list is empty and a warning is logged; the other lists stay.
+- **P5, cost center search:** the controlling area is required (400 without it). The browser no longer assumes `1000`; it tells the user when the order has no controlling area.
+- **P6:** `PM_DMS_GOS_ATTACH_ENABLED` is described in `.env.example` with its default `false`.
+- **U9:** the texts of the maintenance screens come from both `i18n` files (107 new keys), including value help titles, messages and placeholders. The wording is the same, except "Rev" in the drawing table, which is now "Rev.".
+- **SAP EVIDENCE (READ-ONLY, DS4 client 220, 2026-12-25):** in 20,000 orders read from `AFIH` every order has priority type `PM`, also where its order type names none. The new code returned the four priorities and all 283 users; a search by a name that is in no user ID found its user.
+- **INTEGRATION POINTS:** (1) interfaces: `RFC_READ_TABLE` on `T356_T`, `BAPI_USER_GETLIST`; (2) direction: read only; (3) identity: the signed-in user, no new read as the connection user; (4) errors: priorities empty with a warning, user search as before; (5) registry: `T356_T` added to `MaintenanceOrderService` in `sapServiceRegistry.js`.
+- **TEST DECISION:** TEST ADDED — `test/unit/frontend/maintenanceTexts.test.js`, and cases in `maintenanceOrderActions.test.js` and `maintenanceOrderSearchIdentity.test.js`. TEST UPDATED — `adapterAndService.test.js`, `maintenanceOrderDetailController.test.js`. The new checks failed before the change.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 464/464 suites, 5,779 passed, 13 skipped, lines 98.6%. ESLint, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0. `runAllE2E.js --sap-free` exit 0. In a browser with simulated SAP answers: the detail page with and without a controlling area, and the value helps for cost center, priority and plant; no page errors.
+- **TOOL:** the `ui5-mcp` API reference was not reachable earlier today, so `ui5lint` and the running app were used.
+- **NOT VERIFIED:** the screens with real SAP data; the reads as a normal maintenance user (the SAP check ran as the connection user).
+- **ROLLBACK:** revert this change; no database or SAP change.
+- **NEXT:** commit on the owner's approval.
+
+### 2026-12-25 16:00 IST — Fields, tables and the preview image have names for screen readers — PARTIAL (local, uncommitted)
+
+- **WHY:** scan findings U2, U3, U5 and U6. A screen reader said only "combo box" or "table" in several places.
+- **CHANGED, fields:** the labels on the Roles and Rights and SAP Logs toolbars are linked to their fields (30 `labelFor`). Four filter lists without a visible label and five fields grouped in a box inside a form have a hidden name.
+- **CHANGED, tables:** 26 tables and lists without a title have a name.
+- **CHANGED, image and dialogs:** the drawing preview has the file name as alternative text. Create Delivery starts at Shipping Point and Upload Drawing at Equipment, because their first field is read-only. Cancel Invoice and the notification detail start at the closing button, because their first button starts an action.
+- **TEXTS:** four new keys in both `i18n` files. Layout: the partners table of the maintenance order now sits in a `VBox` with its hidden name.
+- **CORRECTION TO THE SCAN:** fields in item tables already had a name; UI5 takes it from the column header. My first version named them again and the browser read "Material Material", so I removed those names.
+- **DOCUMENTS:** `docs/architecture/STANDARD.md` section 4a, scan report.
+- **TOOL:** `ui5-mcp` could not reach its API reference. Used instead: the labeling rules in `skills/ui5-best-practices-accessibility`, `ui5lint` and the running app.
+- **TEST DECISION:** TEST ADDED — `test/unit/frontend/namesForScreenReaders.test.js` checks every view and fragment. It failed before the change.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 463/463 suites, 5,744 passed, 13 skipped, lines 98.6%. ESLint, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0. `runAllE2E.js --sap-free` exit 0. Accessibility E2E (axe, 22 routes) on an isolated server without SAP: PASS, nothing new against the baseline. In the browser the names of the fields and tables were read on the create forms (two also at phone width), the Roles and Rights tabs and ten dialogs; the first focus was right in the four dialogs. The table names on the detail pages and SAP Logs point to existing texts.
+- **NOT VERIFIED:** a real screen reader; the bulk user result dialog in a browser; the detail pages with real SAP data.
+- **ROLLBACK:** revert this change; no database or SAP change.
+- **NEXT:** commit on the owner's approval.
+
+### 2026-12-25 15:50 IST — One user can send at most 60 AI requests per hour — PARTIAL (local, uncommitted)
+
+- **WHY:** scan finding A1. Nothing limited the number of AI requests, so one user or a faulty script could cause high provider costs. AI is off by default in production.
+- **CHANGED:** `srv/ai/service.js` counts each request per user right before it goes to the provider. The stream, `chat` and `askAI` share one count, and each question in an OData `$batch` counts. Above the limit the answer is 429 with the time to wait. Requests refused for wrong input do not count. The counter comes from the installed `express-rate-limit`.
+- **CONFIGURATION:** new variable `AI_MAX_REQUESTS_PER_HOUR` in `.env.example`, default 60.
+- **ASSUMPTION:** the number 60 per hour is my choice; no business rule was found.
+- **LIMITS:** the count is kept in memory, so a restart clears it, and each app instance counts for itself. When a stream fails before its first text, the screen asks again through `chat`; that counts as a second request. The size and cost of a request are not limited further.
+- **TEST DECISION:** TEST ADDED — `test/integration/aiRequestLimit.test.js` (2 cases, both failed before the change).
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 462/462 suites, 5,673 passed, 13 skipped, lines 98.6%. `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean.
+- **NOT VERIFIED:** a real AI provider; the chat screen in a browser after a 429. In the code the chat shows the server's text.
+- **ROLLBACK:** revert this change; no database change.
+- **NEXT:** commit on the owner's approval.
+
+### 2026-12-25 15:46 IST — Handling unit, packing instruction and drawing upload cannot be created twice from one form; a failed upload continues — PARTIAL (local, uncommitted)
+
+- **WHY:** scan findings S2 (last three create actions), P1 (a failed upload left an SAP document behind and the next try created another) and P2 (drawing lists read the whole table).
+- **CHANGED, duplicates:** the three create actions use `withOptionalIdempotency` (flows `WM_HU_CREATE`, `WM_PI_CREATE`, `PM_DRW_UPLOAD`), and each opened dialog sends one key. A repeated packing instruction reads its id from SAP again, so the screen can open it.
+- **CHANGED, drawing upload:** moved to `srv/pm/maintenance-order/drawingUpload.js`. The app records the SAP document before it sends the file. When SAP refuses the file, uploading again from the same dialog adds the file to that document. If order, equipment, revision or document number changed, a new document is created and the old one is logged.
+- **CHANGED, open results:** a file check-in without an answer from SAP, or a file that SAP saved but the app could not record, is now "NOT confirmed". Before, it looked like a plain failure and a second try was possible. The upload button turns off after such an answer, and upload errors now stay on screen until closed.
+- **CHANGED, lists:** drawing and audit lists filter in the database and return the newest 500 rows. When the limit is reached, this is written to the log.
+- **DATABASE:** `TransactionAttempt.documentNumber` grows from 20 to 40 characters (drawing numbers of the app have 21). The startup deployment does this; no data is changed. Required before the deployment: a backup ("Backups and restore drill" in `docs/deployment/docker.md`). Rollback: start the previous version; it accepts the longer column, but it would list `UPLOADING` rows.
+- **LIMITS:** a second tab, a reload or a dialog that is closed and opened again gets a new key; an upload then creates a new SAP document. `UPLOADING` rows are kept and are not cleaned up. Without an order number, a user with limited plants still causes one SAP read per order. The screen always sends an order. Pack, unpack and changes to maintenance orders have no key.
+- **TEST DECISION:** TEST ADDED — `duplicateProtectionWmPm.test.js`, plus cases for the check-in and the upload dialog. TEST UPDATED — packing instruction, handling unit and submit-block tests. 30 cases failed before the change.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 461/461 suites, 5,670 passed, 13 skipped, lines 98.59%. One more case was added after that run; its file and the documentation tests pass (440 tests). `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean. SAP-free E2E on an isolated server, with the installed Playwright browser build 1260: "Write authorization" and "Negative UI paths" PASS. One-off browser check of the three dialogs with mocked answers: a refusal keeps the same key for the next try; an unconfirmed answer turns the button off.
+- **NOT VERIFIED:** SAP (no call was made), the round-trip E2E scripts for handling unit and packing instruction, unit-only coverage, the column change on a copy of the production database.
+- **NEXT:** commit on the owner's approval.
+
+### 2026-12-25 15:39 IST — Four more create actions cannot create a second SAP document from the same form — PARTIAL (local, uncommitted)
+
+- **WHY:** finding S2. A repeated request for a customer return, billing document, delivery without reference or sales inquiry could create a second document.
+- **CHANGED, server:** the four handlers use the existing `withOptionalIdempotency` (flows `SD_RET_CREATE`, `SD_BIL_CREATE`, `LE_DLV_NOREF_CREATE`, `SD_INQ_CREATE`). Permission and plant checks still run first. A repeat of a confirmed request answers with the same number; a repeated return still names the entries SAP did not receive.
+- **CHANGED, open results:** when SAP answers a create without a number, the result is now "NOT confirmed" instead of refused, so the same form cannot send it again. For billing this applies only when SAP gives no error message. The number of a return or inquiry that could not be read back is kept with the attempt.
+- **CHANGED, browser:** each open form sends one key (`newIdempotencyKey` in `BaseController.js`). For billing, loading the delivery status starts a new key. After an unconfirmed answer billing is turned off until the status is loaded again; before, the button stayed active.
+- **CHANGED, customer return request:** the form now posts directly instead of through the UI5 model, because only a direct request can carry the key. The old model path and its message lookup are removed. E2E scripts updated to match.
+- **LIMITS:** the key belongs to one open form. A second tab, a reload, or entering the data again can still create a duplicate. A call without a key is still accepted (`IDEMPOTENCY_KEY_MODE=warn`). With `enforce`, these four actions now also require a key.
+- **OPERATIONS:** unresolved attempts of these flows now appear in `tools/reconcile-tx-attempts.js`; runbook 6.7 and `ARCHITECTURE.md` updated.
+- **TEST DECISION:** TEST ADDED — `duplicateProtectionSdLe.test.js` (23 cases, all failed before the change), `idempotencyKeyInForms.test.js`, cases in the return, delivery and billing screen tests. TEST UPDATED — tests that expected the old texts and the old request path.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 460/460 suites, 5,641 passed, 13 skipped, lines 98.59%. `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean. SAP-free E2E on an isolated server: "Write authorization" and "Negative UI paths" (11 cases) PASS. The UI suite first failed because Playwright's browser build 1200 is not installed; it passed with the installed build 1260, set from outside the repository. A one-off browser check of the return form with a mocked unconfirmed answer: one request, with a key; the warning shows and Create is turned off.
+- **NOT VERIFIED:** SAP (no call was made), the round-trip and submit-failure E2E scripts (need an SAP sign-in), unit-only coverage.
+- **ROLLBACK:** revert this change; no table or configuration changes.
+- **NEXT:** commit on the owner's approval.
+
+### 2026-12-25 15:31 IST — Authorization change for plant patterns approved; frozen baseline updated — PARTIAL (digest update uncommitted)
+
+- **WHY:** the owner approved the change to `srv/auth/scope.js` and `srv/auth/roleScope.js` described in the entry below ("Approve the change").
+- **CHANGED:** the two digests in `test/unit/auth/permissionsMatchCds.test.js`. No other digest and no application code.
+- **TEST DECISION:** TEST UPDATED — `permissionsMatchCds.test.js`.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 458/458 suites, 5,610 passed, 13 skipped, lines 98.57%. `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean.
+- **NOT VERIFIED:** browser, E2E, SAP.
+- **NOTE:** the code was committed as `c7a3df72` during this work, not by the agent and without the digest update.
+- **NEXT:** commit the digest update on the owner's approval.
+
+### 2026-12-25 15:28 IST — Plant and warehouse patterns work in every check; apostrophes work in search — PARTIAL (local, uncommitted)
+
+- **WHY (S4):** a limit such as `11*` or `1100..1199` could be saved, or came from SAP, but warehouse, delivery and maintenance checks compared exact text and refused every plant. The scan report named one compare; ten files used the list that way, and SAP filters and plant fields need real codes.
+- **WHY (U1):** search text with an apostrophe was sent without doubling it, so the request was refused.
+- **CHANGED, authorization:** `roleScope.js` holds the one matcher (`isPattern`, `codeMatches`, `intersectCodes`). `scope.js`, `scopeResolver.js`, `capEnforcer.js` and the WM, LE and PM code use it. A pattern sent in a request is never accepted as a plant.
+- **FOUND AND FIXED, too much access:** combining the SAP limit `11*` with a manual range `1100..2000` gave `1100..2000`, more than SAP allows. A value is now kept only when it lies completely inside the other limit. A plant revoked by an administrator stayed allowed through a pattern that covers it; the pattern is now dropped (refuses rather than allows).
+- **CHANGED, SAP reads:** for a pattern limit, the handling unit list and counts use the plants of the existing plant value help (first 500), and a shipping point is checked by reading its plants from `TVSTZ` (new filter on a table already read; READ-ONLY). Limits without a pattern read SAP as before. No SAP call was made.
+- **CHANGED, warehouses:** a warehouse pattern from SAP is used; before, it was ignored and the plant mapping decided. Plant patterns give the mapped warehouses.
+- **CHANGED, browser:** the orders due and quarantine label screens do not pre-fill a pattern; for pattern limits the server decides on a typed plant. Doubling of apostrophes in customer return search, material lookup by name (sales order, inquiry), create notification, and the shared list reader in `ODataClient.js`.
+- **EFFECT:** two limits that only overlap (`11*` with `1100..2000`) now allow nothing. An administrator must enter one that lies inside the other.
+- **TEST DECISION:** TEST ADDED — `scopePatterns.test.js`, `apostropheInSearch.test.js`, a case in `wmServices.test.js`; all failed before the change except cases added for gaps found during the review. TEST UPDATED — `outboundDeliveryService.test.js` (new `patterns` field).
+- **VALIDATION:** full suite with coverage (the `test:coverage` command with 8 workers instead of 4) exit 1: 457/458 suites, 5,609 passed, 13 skipped, **1 failed**, lines 98.57%. The failure is the frozen-baseline guard in `permissionsMatchCds.test.js`; it names `srv/auth/scope.js` and `srv/auth/roleScope.js` and stays red until the review. Earlier runs also failed on errors in the new and one existing test; corrected. `npm run lint` exit 0; UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` exit 0; `git diff --check` clean. A script compared all pairs of 15 limits over 4,009 codes: 902,025 checks, none wider than either limit.
+- **NOT VERIFIED:** browser, E2E dry-run (needs an SAP sign-in), SAP, whether pattern limits are stored today, unit-only coverage.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **NEXT:** owner reviews the authorization change.
+
+### 2026-12-25 15:19 IST — Customer returns need a customer reference; no invented number — PARTIAL (local, uncommitted)
+
+- **WHY:** finding S6. With an empty reference the app posted `RET-` and six digits of the clock to SAP as the customer's purchase order number. The owner decided to make the field mandatory.
+- **CHANGED, server:** `customerReturn.handler.js` and both create routes in `CustomerReturnWriter.js` (Lean Order and BAPI) refuse an empty or blank `PurchaseOrderByCustomer` with 400 before any SAP call. The invented number is removed.
+- **CHANGED, form:** the field is marked as required, `CreateCustomerReturnSubmitter.js` stops the submit without it, and the validation message names it (both i18n files).
+- **CHANGED, E2E:** `roundTripCustomerReturn.e2e.js` fills the field and checks it in the payload (`verifySubmitFailures.e2e.js` uses the same fill step). `testData.example.json` has the new field; a local `testData.json` for a live run needs it too.
+- **SAP CONTRACT:** same field and format as before (`PurchaseOrderNumber`, BAPI `PURCH_NO_C`); only the invented value is gone. No SAP call was made.
+- **EFFECT ON CALLERS:** any other caller of `createCustomerReturn` that sends no reference now gets 400.
+- **TEST DECISION:** TEST ADDED — eight cases in `customerReturnWriterEdgeCases`, `customerReturnHandler` and `createCustomerReturnSubmit`; all failed before the change. TEST UPDATED — existing return payloads now carry a reference.
+- **VALIDATION:** full suite with coverage (the `test:coverage` command with 8 workers instead of 4) 456/456 suites, 5,585 passed, 13 skipped, lines 98.54%, exit 0. `npm run lint` exit 0; UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` exit 0; `git diff --check` clean. Unit-only coverage was not run.
+- **BLOCKED:** `node test/e2e/sd/roundTripCustomerReturn.e2e.js` (READ-ONLY dry-run) exit 1: `getReferenceDocuments` answered HTTP 401 before the form was opened. The local app needs a signed-in SAP session.
+- **NOT VERIFIED:** browser, SAP.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **NEXT:** owner approves the commit of this change and the warnings entry below.
+
+### 2026-12-25 15:14 IST — Sales order and customer return name the entries SAP did not receive — PARTIAL (local, uncommitted)
+
+- **WHY:** findings S5 and S3. The create service `LORD_ODATA_ORDER_SRV` has no field for Incoterms, return reason, reference document or storage location (recorded metadata: `docs/sap-metadata-reference/LORD_ODATA_ORDER_SRV.edmx`). The app dropped these entries and showed plain success.
+- **CHANGED, sales order:** `salesOrder.handler.js` reports each lost field as a CAP warning (`sap-messages` header, code `FIELD_NOT_SENT_TO_SAP`); the action still returns the order number. `ODataClient.js` has a new optional `onMessages`; `SalesOrderService.js` and `CreateSalesOrder.controller.js` show a warning. Only fields the user changed are named, because SAP fills the customer defaults itself.
+- **CHANGED, customer return:** `CustomerReturnWriter.js` returns the new `NotSentToSap` list (`service.cds`), and `CreateCustomerReturnSubmitter.js` shows a warning instead of plain success. The reason is mandatory, so every return on the default route now shows it. The BAPI route is unchanged.
+- **ALSO:** two texts in both i18n files; `roundTripCustomerReturn.e2e.js` accepts the warning in live mode.
+- **SAP CONTRACT:** nothing that is sent to SAP changed. No SAP call was made.
+- **KNOWN LIMIT:** when a repeated request is answered from the stored attempt, the sales order warning is not repeated.
+- **TEST DECISION:** TEST ADDED — `lostSapAnswerIsRemembered` (real HTTP), `customerReturnCreate`, `createCustomerReturnSubmit`, `createSalesOrderController`, `salesOrderUiService`. All five failed before the change. One assertion in `salesOrderUiService` was adapted to the two new optional arguments.
+- **VALIDATION:** `npm run test:coverage` 456/456 suites, 5,577 passed, 13 skipped, lines 98.54%, exit 0. An earlier run had one failure: the new `salesOrderUiService` test passed its diagnostics stub in the wrong position; corrected in the test. ESLint (`srv` and the changed test folders) exit 0; UI5 lint no findings; `cds compile` exit 0; `npm run scan:secrets` 0 secrets; `git diff --check` clean. Unit-only coverage was not run.
+- **NOT VERIFIED:** browser, E2E dry-run, SAP.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **NEXT:** owner approves the commit and decides S6.
+
+### 2026-12-25 15:08 IST — Self-hosted production ignores a Bearer header when it chooses the SAP user — PARTIAL (committed locally, not pushed)
+
+- **WHY:** finding S1. `resolveSapAuth` used the `userJwt` mode for every production request with a Bearer header, before it looked at the SAP session. That mode is only for BTP; on the self-hosted server the calls then ran as the connection user.
+- **CHANGED:** `srv/integration/s4hana/SapRequestContext.js`: the `userJwt` mode now needs `isBtp(env)`. HTTP and RFC calls both use this function, so no caller changed. BTP behavior is unchanged.
+- **BEHAVIOR:** with a session, SAP calls run as the signed-in user. Without one, the answer is 401 `SAP_SESSION_REQUIRED`.
+- **TEST DECISION:** TEST ADDED — two tests in `test/unit/auth/sapSessionIsolation.test.js` (HTTP and RFC, with and without a session). Both failed before the fix.
+- **SAP CONTRACT:** no service, payload, timeout or retry changed. No SAP call was made.
+- **ROLLBACK:** revert this change; no data or configuration is affected.
+- **VALIDATION:** `npm run test:coverage` exit 0, 456/456 suites, 5,571 passed, 13 skipped, lines 98.54%; `npm run lint` exit 0; `npm run scan:secrets` 0 secrets; docs and hygiene tests 51/51; `git diff --check` clean. An offline script with placeholder values showed the signed-in user for HTTP and RFC calls, with and without a Bearer header. Unit-only coverage and E2E were not rerun.
+- **NOT VERIFIED:** the live server and SAP; whether the header was ever used this way in the past.
+- **NEXT:** owner approves push and deployment.
 
 ### 2026-12-25 13:55 IST — Added `initialFocus` to all 9 `<Dialog>` definitions across 7 UI5 fragments — PASS (local, uncommitted)
 

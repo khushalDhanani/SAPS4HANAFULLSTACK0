@@ -1,6 +1,7 @@
 sap.ui.define([
-    "saps4hana/fiori/service/ODataClient"
-], function (ODataClient) {
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/ODataText"
+], function (ODataClient, ODataText) {
     "use strict";
 
     var SERVICE_BASE = "/odata/v4/outbound-delivery";
@@ -106,15 +107,16 @@ sap.ui.define([
         /**
          * The current user's plants for the worklist plant selector (server-side scope).
          *
-         * @returns {Promise<{plants: string[], unrestricted: boolean}>}
+         * A limit such as '11*' or '1100..1199' is no plant to pre-fill; `patterns` tells that the server must decide.
+         *
+         * @returns {Promise<{plants: string[], unrestricted: boolean, patterns: boolean}>}
          */
         getPlantContext: function () {
             return ODataClient.get(SERVICE_BASE + "/getPlantContext()").then(function (result) {
                 var oData = (result && result.value) || result || {};
-                return {
-                    plants: Array.isArray(oData.plants) ? oData.plants : [],
-                    unrestricted: oData.unrestricted === true
-                };
+                var aAll = Array.isArray(oData.plants) ? oData.plants : [];
+                var aPlants = aAll.filter(function (sPlant) { return !/\*|\.\./.test(sPlant); });
+                return { plants: aPlants, unrestricted: oData.unrestricted === true, patterns: aPlants.length < aAll.length };
             });
         },
 
@@ -178,7 +180,7 @@ sap.ui.define([
         /** Delivery header statuses from SAP (picking / goods movement / billing). Rejects when SAP has no such delivery. */
         getDeliveryStatus: function (sDelivery) {
             if (!sDelivery) { return Promise.reject(new Error("Delivery number is required.")); }
-            return ODataClient.get(SERVICE_BASE + "/getDeliveryStatus(DeliveryDocument='" + encodeURIComponent(String(sDelivery).trim()) + "')").then(function (result) {
+            return ODataClient.get(SERVICE_BASE + "/getDeliveryStatus(DeliveryDocument=" + ODataText(String(sDelivery).trim()) + ")").then(function (result) {
                 var o = (result && result.value !== undefined && typeof result.value === "object") ? result.value : result;
                 if (!o || !o.DeliveryDocument) { throw new Error("getDeliveryStatus returned no data"); }
                 return o;
@@ -188,7 +190,7 @@ sap.ui.define([
         /** Billing document types SAP allows for this delivery (never a hardcoded list). */
         getBillingDocumentTypes: function (sDelivery) {
             if (!sDelivery) { return Promise.reject(new Error("Delivery number is required.")); }
-            return ODataClient.get(SERVICE_BASE + "/getBillingDocumentTypes(DeliveryDocument='" + encodeURIComponent(String(sDelivery).trim()) + "')").then(function (result) {
+            return ODataClient.get(SERVICE_BASE + "/getBillingDocumentTypes(DeliveryDocument=" + ODataText(String(sDelivery).trim()) + ")").then(function (result) {
                 var aRows = (result && Array.isArray(result.value)) ? result.value : (Array.isArray(result) ? result : []);
                 return aRows;
             });
@@ -203,10 +205,10 @@ sap.ui.define([
                 BillingDocumentDate: mParams.billingDate ? String(mParams.billingDate).trim() : null
             };
             var sETag = (mOptions && (mOptions.etag || mOptions.ifMatch)) || (mParams && (mParams.etag || mParams.ifMatch)) || "";
-            if (sETag) {
-                return ODataClient.post(SERVICE_BASE + "/createBillingDocument", oPayload, { "If-Match": sETag });
-            }
-            return ODataClient.post(SERVICE_BASE + "/createBillingDocument", oPayload);
+            var mHeaders = {};
+            if (sETag) { mHeaders["If-Match"] = sETag; }
+            if (mParams.idempotencyKey) { mHeaders["Idempotency-Key"] = String(mParams.idempotencyKey); }
+            return ODataClient.post(SERVICE_BASE + "/createBillingDocument", oPayload, mHeaders);
         },
 
         /**
@@ -240,7 +242,8 @@ sap.ui.define([
                 Items: aItems
             };
 
-            return ODataClient.post(SERVICE_BASE + "/createDeliveryWithoutRef", oPayload).then(function (result) {
+            var mHeaders = mParams.idempotencyKey ? { "Idempotency-Key": String(mParams.idempotencyKey) } : undefined;
+            return ODataClient.post(SERVICE_BASE + "/createDeliveryWithoutRef", oPayload, mHeaders).then(function (result) {
                 return (result && result.value !== undefined) ? result.value : result;
             });
         },
@@ -253,7 +256,7 @@ sap.ui.define([
          */
         getDeliveryWithoutRef: function (sDeliveryId) {
             if (!sDeliveryId) { return Promise.reject(new Error("Delivery ID is required.")); }
-            return ODataClient.get(SERVICE_BASE + "/getDeliveryWithoutRef(OutboundDelivery='" + encodeURIComponent(String(sDeliveryId).trim()) + "')").then(function (result) {
+            return ODataClient.get(SERVICE_BASE + "/getDeliveryWithoutRef(OutboundDelivery=" + ODataText(String(sDeliveryId).trim()) + ")").then(function (result) {
                 return (result && result.value !== undefined) ? result.value : result;
             });
         }

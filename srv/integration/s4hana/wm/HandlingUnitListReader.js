@@ -1,7 +1,7 @@
 'use strict';
 
 const { formatDateToYMD } = require('../../../common/dateUtils');
-const { strip, num, plantClause, clean, RE } = require('./handlingUnitUtils');
+const { strip, num, inPlantScope, plantClause, clean, RE } = require('./handlingUnitUtils');
 
 const MONITOR = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/HandlingUnit';
 const ITEM_COMBINED = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/I_HandlingUnitItemCombined';
@@ -38,7 +38,7 @@ class HandlingUnitListReader {
     const allowed = input.allowedPlants;
     let plantFilter = '';
     if (Array.isArray(allowed)) {
-      const eff = plant ? (allowed.includes(plant) ? [plant] : []) : allowed;
+      const eff = plant ? (inPlantScope(allowed, plant) ? [plant] : []) : allowed;
       if (!eff.length) return { TotalCount: 0, SapCount: 0, Truncated: false, Items: [] };
       plantFilter = plantClause(eff);
     } else if (plant) {

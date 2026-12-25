@@ -11,6 +11,9 @@
         showHeader="false"
         backgroundDesign="Solid"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>createSalesInquiryTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <MessageStrip id="siCreateNoPermStrip" visible="{= ${auth>/perm/sdCreateSalesInquiry} !== true }" text="{i18n>noPerm_sdCreateSalesInquiry}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
@@ -210,9 +213,11 @@
 
                                 <Label text="{i18n>salesInquiryRequestedValidity}" required="true" />
                                 <HBox alignItems="Center">
-                                    <DatePicker id="inValStartDate" value="{newInquiry>/header/BindingPeriodValidityStartDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" change=".onValidityDateChange" class="sapUiTinyMarginEnd" />
+                                    <core:InvisibleText id="inValStartDateName" text="{i18n>salesInquiryValidFrom}" />
+                                    <core:InvisibleText id="inValEndDateName" text="{i18n>salesInquiryValidTo}" />
+                                    <DatePicker id="inValStartDate" ariaLabelledBy="inValStartDateName" value="{newInquiry>/header/BindingPeriodValidityStartDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" change=".onValidityDateChange" class="sapUiTinyMarginEnd" />
                                     <Text text="{i18n>toWord}" class="sapUiTinyMarginEnd" />
-                                    <DatePicker id="inValEndDate" value="{newInquiry>/header/BindingPeriodValidityEndDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy"
+                                    <DatePicker id="inValEndDate" ariaLabelledBy="inValEndDateName" value="{newInquiry>/header/BindingPeriodValidityEndDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy"
                                         valueState="{newInquiry>/errors/BindingPeriodValidityEndDate/state}"
                                         valueStateText="{newInquiry>/errors/BindingPeriodValidityEndDate/text}"
                                         change=".onValidityDateChange" />
@@ -237,13 +242,14 @@
                 <Panel id="panelInquiryItems">
                     <headerToolbar>
                         <Toolbar>
-                            <Title text="{i18n>salesInquiryItemsCountTitle} ({= ${newInquiry>/items} ? ${newInquiry>/items}.length : 0 })" level="H2" />
+                            <Title id="inquiryItemsTableTitle" text="{i18n>salesInquiryItemsCountTitle} ({= ${newInquiry>/items} ? ${newInquiry>/items}.length : 0 })" level="H2" />
                             <ToolbarSpacer />
                             <Button id="btnAddItem" icon="sap-icon://add" text="{i18n>salesInquiryBtnAddItem}" press=".onAddItem" type="Transparent" />
                         </Toolbar>
                     </headerToolbar>
                     <Table
                         id="inquiryItemsTable"
+                        ariaLabelledBy="inquiryItemsTableTitle"
                         items="{newInquiry>/items}"
                         noDataText="{i18n>salesInquiryNoItemsAdded}"
                         mode="Delete"

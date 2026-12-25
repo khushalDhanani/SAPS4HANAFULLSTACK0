@@ -304,7 +304,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchNotifications(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Maintenance Notification (IW21)", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectMaintenanceNotificationIW21", null, "Select Maintenance Notification (IW21)"), aList, function (oSel) {
                     this._applyNotificationData(oSel);
                 }.bind(this), fnSearch);
             }.bind(this));
@@ -361,7 +361,7 @@ sap.ui.define([
 
         onValueHelpOrderType: function () {
             var aTypes = this.getView().getModel("pmCreateOrderView").getProperty("/orderTypes") || [];
-            this._openSelectDialog("Select Order Type", aTypes, function (oSel) {
+            this._openSelectDialog(this.getText("maintOrderUiSelectOrderType", null, "Select Order Type"), aTypes, function (oSel) {
                 this.getView().getModel("pmCreateOrderView").setProperty("/form/maintenanceOrderType", oSel.code);
                 this._updateTypeInfo();
             }.bind(this));
@@ -369,7 +369,7 @@ sap.ui.define([
 
         onValueHelpPriority: function () {
             var aPrios = this.getView().getModel("pmCreateOrderView").getProperty("/priorities") || [];
-            this._openSelectDialog("Select Priority", aPrios, function (oSel) {
+            this._openSelectDialog(this.getText("maintOrderUiSelectPriority", null, "Select Priority"), aPrios, function (oSel) {
                 this.getView().getModel("pmCreateOrderView").setProperty("/form/maintPriority", oSel.code);
                 this._updatePriorityInfo();
             }.bind(this));
@@ -379,7 +379,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Planning Plant", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectPlanningPlant", null, "Select Planning Plant"), aList, function (oSel) {
                     var oModel = this.getView().getModel("pmCreateOrderView");
                     oModel.setProperty("/form/maintenancePlanningPlant", oSel.code);
                     oModel.setProperty("/selectedPlanPlantName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
@@ -396,7 +396,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Maintenance Plant", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectMaintenancePlant", null, "Select Maintenance Plant"), aList, function (oSel) {
                     var oModel = this.getView().getModel("pmCreateOrderView");
                     oModel.setProperty("/form/maintenancePlant", oSel.code);
                     oModel.setProperty("/selectedMaintPlantName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
@@ -409,7 +409,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Main Work Center", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectMainWorkCenter", null, "Select Main Work Center"), aList, function (oSel) {
                     var oModel = this.getView().getModel("pmCreateOrderView");
                     oModel.setProperty("/form/mainWorkCenter", oSel.code);
                     oModel.setProperty("/selectedWorkCenterName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
@@ -422,7 +422,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchEquipment(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Equipment", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectEquipment", null, "Select Equipment"), aList, function (oSel) {
                     var oModel = this.getView().getModel("pmCreateOrderView");
                     oModel.setProperty("/form/equipment", oSel.code);
                     oModel.setProperty("/selectedEquipName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
@@ -442,7 +442,7 @@ sap.ui.define([
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchFunctionalLocations(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                this._openSelectDialog("Select Functional Location", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiSelectFunctionalLocation", null, "Select Functional Location"), aList, function (oSel) {
                     var oModel = this.getView().getModel("pmCreateOrderView");
                     oModel.setProperty("/form/functionalLocation", oSel.code);
                     oModel.setProperty("/selectedFlName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
@@ -480,17 +480,17 @@ sap.ui.define([
             var sWorkCenter = String(oForm.mainWorkCenter || "").trim().toUpperCase();
             var sPriority = String(oForm.maintPriority || "").trim();
 
-            if (!sOrderType) { oVal.orderTypeState = "Error"; oVal.orderTypeText = "Order Type is required"; bValid = false; }
-            if (!sDesc) { oVal.descriptionState = "Error"; oVal.descriptionText = "Description is required"; bValid = false; }
-            if (!sPlanPlant) { oVal.planningPlantState = "Error"; oVal.planningPlantText = "Planning Plant is required"; bValid = false; }
-            if (!sWorkCenter) { oVal.workCenterState = "Error"; oVal.workCenterText = "Main Work Center is required"; bValid = false; }
-            if (!sPriority) { oVal.priorityState = "Error"; oVal.priorityText = "Priority is required"; bValid = false; }
+            if (!sOrderType) { oVal.orderTypeState = "Error"; oVal.orderTypeText = this.getText("maintOrderUiOrderTypeIsRequired", null, "Order Type is required"); bValid = false; }
+            if (!sDesc) { oVal.descriptionState = "Error"; oVal.descriptionText = this.getText("maintOrderUiDescriptionIsRequired", null, "Description is required"); bValid = false; }
+            if (!sPlanPlant) { oVal.planningPlantState = "Error"; oVal.planningPlantText = this.getText("maintOrderUiPlanningPlantIsRequired", null, "Planning Plant is required"); bValid = false; }
+            if (!sWorkCenter) { oVal.workCenterState = "Error"; oVal.workCenterText = this.getText("maintOrderUiMainWorkCenterIsRequired", null, "Main Work Center is required"); bValid = false; }
+            if (!sPriority) { oVal.priorityState = "Error"; oVal.priorityText = this.getText("maintOrderUiPriorityIsRequired", null, "Priority is required"); bValid = false; }
 
             oModel.setProperty("/validation", oVal);
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/successText", "");
             if (!bValid) {
-                MessageToast.show("Please fill all required fields.");
+                MessageToast.show(this.getText("maintOrderUiPleaseFillAllRequiredFields", null, "Please fill all required fields."));
                 return;
             }
 
@@ -516,7 +516,9 @@ sap.ui.define([
             pCreate.then(function (oRes) {
                 oModel.setProperty("/busy", false);
                 var sOrderNo = oRes && oRes.maintenanceOrder ? oRes.maintenanceOrder : "";
-                var sMsg = sOrderNo ? ("Maintenance Order " + sOrderNo + " created successfully.") : "Maintenance Order created successfully.";
+                var sMsg = sOrderNo
+                    ? this.getText("maintOrderUiOrderNumberCreated", [sOrderNo], "Maintenance Order {0} created successfully.")
+                    : this.getText("maintOrderUiMaintenanceOrderCreatedSuccessfully", null, "Maintenance Order created successfully.");
                 // The order exists: a second create would duplicate it, so submit stays off until the form is reset.
                 oModel.setProperty("/submitBlocked", true);
                 oModel.setProperty("/successText", sMsg + " " + this.getText("maintOrderResetForNext", [], "Press Reset to create another order."));
@@ -528,7 +530,7 @@ sap.ui.define([
                 }
             }.bind(this)).catch(function (oErr) {
                 oModel.setProperty("/busy", false);
-                var sMsg = (oErr && oErr.message) ? oErr.message : "Failed to create Maintenance Order.";
+                var sMsg = (oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiFailedToCreateMaintenanceOrder", null, "Failed to create Maintenance Order.");
                 oModel.setProperty("/errorText", this.blockSubmitIfNotConfirmed(oModel, sMsg) || sMsg);
             }.bind(this));
         }

@@ -162,7 +162,7 @@ sap.ui.define([
                             sValue = sValue !== undefined ? sValue : (f.getValue1 ? f.getValue1() : "");
                             sPath = sPath || (f.getPath ? f.getPath() : "");
                         }
-                        return sPath + " eq '" + encodeURIComponent(sValue) + "'";
+                        return sPath + " eq '" + encodeURIComponent(String(sValue).replace(/'/g, "''")) + "'";
                     });
                     aParts.push("$filter=" + aFilterParts.join(" and "));
                 }
@@ -341,6 +341,8 @@ sap.ui.define([
          * @param {any} [mOptions.body]
          * @param {number} [mOptions.maxRetries=1]
          * @param {number} [mOptions.retryDelayMs=300]
+         * @param {function(Array<{code: string, target: string, message: string}>)} [mOptions.onMessages] gets the
+         *   warnings of a successful answer (OData "sap-messages" header)
          * @returns {Promise<any>}
          */
         request: function (sUrl, mOptions) {
@@ -465,6 +467,16 @@ sap.ui.define([
                             return that.parseError(response).then(function (err) {
                                 throw err;
                             });
+                        }
+
+                        if (typeof options.onMessages === "function") {
+                            var aMessages = [];
+                            try {
+                                aMessages = JSON.parse(response.headers.get("sap-messages") || "[]");
+                            } catch (e) {
+                                // An unreadable header must not turn a successful write into an error.
+                            }
+                            options.onMessages(aMessages);
                         }
 
                         // Handle 204 No Content

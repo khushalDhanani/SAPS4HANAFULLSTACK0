@@ -19,11 +19,11 @@ sap.ui.define([
             title: sTitle,
             contentWidth: "44rem",
             busyIndicatorDelay: 0,
-            noDataText: "No matching records found.",
+            noDataText: "{i18n>pmNoRecords}",
             rememberSelections: false,
             columns: [
-                new Column({ width: "13rem", header: new Text({ text: "Code / ID" }) }),
-                new Column({ header: new Text({ text: "Description" }) })
+                new Column({ width: "13rem", header: new Text({ text: "{i18n>pmColCode}" }) }),
+                new Column({ header: new Text({ text: "{i18n>pmColDescription}" }) })
             ],
             items: {
                 path: "/items",

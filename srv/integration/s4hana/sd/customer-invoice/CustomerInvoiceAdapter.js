@@ -230,7 +230,8 @@ class CustomerInvoiceAdapter {
     try {
       res = await this.client.post(url, { data: {}, ...transportOptions });
     } catch (err) {
-      if (err.message && err.message.includes('ASSERTION_FAILED')) {
+      // A 500 without a business reason arrives as "not confirmed"; SAP's own text is then in its cause.
+      if ([err, err.cause].some((e) => e?.message?.includes('ASSERTION_FAILED'))) {
         const customErr = new Error(`SAP S/4HANA Gateway Runtime Error (ASSERTION_FAILED): The OData interface in SAP S/4HANA aborted execution because billing document ${doc} has an active Posting Block (Status A) or inconsistent buffer state. Please review and release the invoice in transaction VF02.`);
         customErr.status = 400;
         throw customErr;

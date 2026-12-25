@@ -11,6 +11,9 @@
         busy="{roleRightsView>/busy}"
         busyIndicatorDelay="0"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>roleRightsTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">

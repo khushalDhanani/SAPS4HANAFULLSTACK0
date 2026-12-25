@@ -7,6 +7,9 @@
     displayBlock="true">
 
     <Page id="qlPage" class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>qlTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin" width="auto" busy="{qlView>/busy}" busyIndicatorDelay="0">
                 <MessageStrip id="qlNoPermStrip" visible="{= ${auth>/perm/wmLabels} !== true }" text="{i18n>noPerm_wmLabels}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
@@ -58,14 +61,15 @@
                                 displayFormat="dd-MM-yyyy" enabled="{= !${qlList>/materialDocument} }" />
                             <Label text="{i18n>qlListDocSearch}" labelFor="qlListDoc" />
                             <HBox id="qlListDocBox">
+                                <core:InvisibleText id="qlListYearName" text="{i18n>qlColYear}" />
                                 <Input id="qlListDoc" value="{qlList>/materialDocument}" maxLength="10" width="11rem" submit=".onListGo"
                                     class="sapUiTinyMarginEnd" />
-                                <Input id="qlListYear" value="{qlList>/year}" maxLength="4" width="6rem" submit=".onListGo"
+                                <Input id="qlListYear" ariaLabelledBy="qlListYearName" value="{qlList>/year}" maxLength="4" width="6rem" submit=".onListGo"
                                     placeholder="{i18n>qlColYear}" tooltip="{i18n>qlColYear}" />
                             </HBox>
                             <Label />
                             <HBox id="qlListButtons">
-                                <Button id="qlListGo" text="{i18n>qlListGo}" type="Emphasized" icon="sap-icon://search" press=".onListGo" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }"
+                                <Button id="qlListGo" text="{i18n>qlListGo}" icon="sap-icon://search" press=".onListGo" tooltip="{= ${auth>/perm/wmLabels} === true ? '' : ${i18n>noPerm_wmLabels} }"
                                     enabled="{= ${auth>/perm/wmLabels} === true &amp;&amp; (!${qlView>/busy}) }" />
                             </HBox>
                         </form:content>

@@ -1,4 +1,6 @@
-sap.ui.define([], function () {
+sap.ui.define([
+    "saps4hana/fiori/service/ODataText"
+], function (ODataText) {
     var AI_CONTEXT_ROWS = 100;
     var AI_ITEM_POS = 120;
 
@@ -125,7 +127,7 @@ sap.ui.define([], function () {
             oIntents.entities.poNumbers.forEach(function (sPo) {
                 aOperations.push({
                     id: "OP_EXPAND_PO_" + sPo, operation: "EXPAND_PURCHASE_ORDER", entitySet: "PurchaseOrders",
-                    servicePath: "/PurchaseOrders('" + encodeURIComponent(sPo) + "')?$expand=to_PurchaseOrderItem",
+                    servicePath: "/PurchaseOrders(" + ODataText(sPo) + ")?$expand=to_PurchaseOrderItem",
                     po: sPo, purpose: "Retrieve complete document header and all line items (materials, quantities, delivery dates, net prices)",
                     required: true
                 });

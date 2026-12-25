@@ -59,7 +59,7 @@
 
                             <ToolbarSeparator />
 
-                            <Label text="{i18n>sapLogsColInstance}" />
+                            <Label text="{i18n>sapLogsColInstance}" labelFor="inputSm21Instance" />
                             <Input
                                 id="inputSm21Instance"
                                 value="{sapLogsView>/sm21/instance}"
@@ -67,7 +67,7 @@
                                 width="12rem"
                                 submit=".onRefreshSapLogs" />
 
-                            <Label text="{i18n>sapLogsLabelMaxRows}" />
+                            <Label text="{i18n>sapLogsLabelMaxRows}" labelFor="selectSm21MaxRows" />
                             <Select
                                 id="selectSm21MaxRows"
                                 selectedKey="{sapLogsView>/sm21/maxRows}"
@@ -98,8 +98,10 @@
                         </OverflowToolbar>
 
                         <!-- SM21 Table -->
+                        <core:InvisibleText id="tableSm21LogsName" text="{i18n>sapLogsTabSm21Title}" />
                         <Table
                             id="tableSm21Logs"
+                            ariaLabelledBy="tableSm21LogsName"
                             noDataText="{i18n>sapLogsNoData}"
                             items="{sapLogsView>/sm21/filteredEntries}"
                             growing="true"
@@ -177,7 +179,7 @@
 
                             <ToolbarSeparator />
 
-                            <Label text="{i18n>sapLogsColUser}" />
+                            <Label text="{i18n>sapLogsColUser}" labelFor="inputSm20UserFilter" />
                             <Input
                                 id="inputSm20UserFilter"
                                 value="{sapLogsView>/sm20/userFilter}"
@@ -185,7 +187,7 @@
                                 width="10rem"
                                 submit=".onRefreshSapLogs" />
 
-                            <Label text="{i18n>sapLogsLabelMaxRows}" />
+                            <Label text="{i18n>sapLogsLabelMaxRows}" labelFor="selectSm20MaxRows" />
                             <Select
                                 id="selectSm20MaxRows"
                                 selectedKey="{sapLogsView>/sm20/maxRows}"
@@ -216,8 +218,10 @@
                         </OverflowToolbar>
 
                         <!-- SM20 Table -->
+                        <core:InvisibleText id="tableSm20LogsName" text="{i18n>sapLogsTabSm20Title}" />
                         <Table
                             id="tableSm20Logs"
+                            ariaLabelledBy="tableSm20LogsName"
                             noDataText="{i18n>sapLogsNoData}"
                             items="{sapLogsView>/sm20/filteredEntries}"
                             growing="true"

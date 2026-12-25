@@ -7,8 +7,20 @@ const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-orde
 const { rejectWithSapError } = require('../../common/sapRequestError');
 const { isUnrestricted, findPlantOutside, assertOrderInScope } = require('./orderPlantScope');
 const { validateDrawingUpload } = require('./drawingValidator');
-const { withOptionalIdempotency } = require('../../common/transactionAttempt');
+const { uploadDrawing, UPLOADING } = require('./drawingUpload');
+const { withOptionalIdempotency, alreadySaved } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-order-service');
+
+const MAX_DRAWING_ROWS = 500;
+/** Order numbers are stored without leading zeros; rows from outside the upload may carry them. */
+const storedOrderNumbers = (order) => [order, order.padStart(12, '0')];
+
+/** Newest rows first. More rows than the limit are left out, before the plant check, and logged. */
+async function newestRows(query, what) {
+    const rows = await query.limit(MAX_DRAWING_ROWS);
+    if (rows.length === MAX_DRAWING_ROWS) LOG.warn(`${what}: only the newest ${MAX_DRAWING_ROWS} rows were read; filter by order to see older ones.`);
+    return rows;
+}
 
 /** A create may only name plants in the user's plant scope (both the planning and the maintenance plant). */
 function assertCreatePlants(input, user) {
@@ -57,17 +69,27 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 run: () => adapter.create(input)
             });
         }));
+        // A repeat adds nothing to the order, so it is answered as "already saved", not as a new success.
+        const addOnce = (req, flow, input, add) => withOptionalIdempotency(req, {
+            flow,
+            userId: req.user?.id || 'anonymous',
+            payload: input,
+            log: LOG,
+            extractDocumentNumber: () => input.maintenanceOrder,
+            formatReplay: (order) => { throw alreadySaved(order); },
+            run: () => add(input)
+        });
         this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
             await assertOrderPlants(req.user, input.maintenanceOrder);
-            return adapter.addOperation(input);
+            return addOnce(req, 'PM_ORD_ADD_OPERATION', input, (i) => adapter.addOperation(i));
         }));
         this.on('addComponent', run(async (data, req) => {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
             await assertOrderPlants(req.user, input.maintenanceOrder);
-            return adapter.addComponent(input);
+            return addOnce(req, 'PM_ORD_ADD_COMPONENT', input, (i) => adapter.addComponent(i));
         }));
         this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));
@@ -79,7 +101,11 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('searchEquipment', run((data) => adapter.searchEquipment(data.query, data.plant)));
         this.on('searchFunctionalLocations', run((data) => adapter.searchFunctionalLocations(data.query, data.plant)));
         this.on('searchNotifications', run((data) => adapter.searchNotifications(data.query)));
-        this.on('searchMaterials', run((data) => adapter.searchMaterials(data.query)));
+        this.on('searchMaterials', run(async (data, req) => {
+            if (data.plant) assertCreatePlants({ maintenancePlanningPlant: data.plant, maintenancePlant: data.plant }, req.user);
+            if (data.maintenanceOrder) await assertOrderPlants(req.user, data.maintenanceOrder);
+            return adapter.searchMaterials(data.query, data.plant, data.maintenanceOrder, data.scope);
+        }));
         this.on('searchStorageLocations', run((data) => adapter.searchStorageLocations(data.query, data.plant)));
         this.on('searchCostCenters', run((data) => adapter.searchCostCenters(data.query, data.controllingArea)));
 
@@ -103,26 +129,29 @@ class MaintenanceOrderService extends cds.ApplicationService {
 
         const filterRowsByOrderPlantScope = async (user, rows) => {
             if (isUnrestricted(user)) return rows;
-            const decisionByOrder = new Map();
-            const out = [];
-            for (const row of rows) {
-                const orderId = String(row.maintenanceOrder || '').trim();
-                if (!orderId) continue;
-                if (!decisionByOrder.has(orderId)) {
-                    try {
-                        await assertOrderPlants(user, orderId);
-                        decisionByOrder.set(orderId, true);
-                    } catch (err) {
-                        if (err.status === 403 || err.statusCode === 403) {
-                            decisionByOrder.set(orderId, false);
-                        } else {
-                            throw err;
-                        }
-                    }
-                }
-                if (decisionByOrder.get(orderId)) out.push(row);
+            const plainNumber = (row) => String(row.maintenanceOrder || '').trim().replace(/^0+/, '');
+            const orders = [...new Set(rows.map(plainNumber).filter(Boolean))];
+            if (!orders.length) return [];
+            let read;
+            try {
+                read = await adapter.readPlants(orders);
+            } catch (err) {
+                if (err.status === 401) throw err; // opens the SAP password prompt
+                throw Object.assign(new Error('The plants of the maintenance orders could not be read from SAP, so no drawings are shown. Try again.'),
+                    { status: 503, statusCode: 503, $sanitize: false, cause: err });
             }
-            return out;
+            const visible = new Set(read.rows
+                .filter((o) => (o.maintenancePlanningPlant || o.maintenancePlant) && !findPlantOutside(user, o.maintenancePlanningPlant, o.maintenancePlant))
+                .map((o) => o.maintenanceOrder));
+            for (const order of read.refused) {
+                try {
+                    await assertOrderPlants(user, order);
+                    visible.add(order);
+                } catch (err) {
+                    if (err.status !== 403 && err.statusCode !== 403) throw err;
+                }
+            }
+            return rows.filter((row) => visible.has(plainNumber(row)));
         };
 
         this.on('listDrawings', run(async (data, req) => {
@@ -137,21 +166,19 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 'status', 'reviewComment', 'reviewedBy', 'reviewedAt', 'uploadedBy', 'uploadedAt',
                 'dmsDocumentType', 'dmsDocumentPart', 'dmsDocumentVersion', 'dmsSynced'
             ).orderBy('uploadedAt desc');
-            const rows = await q;
+            q.where({ status: { '!=': UPLOADING } });
+            if (orderFilter) q.where({ maintenanceOrder: { in: storedOrderNumbers(orderFilter) } });
             const tagFilter = String(data.tagNumber || '').trim().toUpperCase();
             const statusFilter = String(data.status || '').trim().toUpperCase();
             const search = String(data.searchQuery || '').trim().toUpperCase();
-            const matched = rows.filter((r) => {
-                if (orderFilter && String(r.maintenanceOrder || '').replace(/^0+/, '') !== orderFilter) return false;
-                if (tagFilter && !String(r.tagNumber || '').toUpperCase().includes(tagFilter)) return false;
-                if (statusFilter && String(r.status || '').toUpperCase() !== statusFilter) return false;
-                if (search) {
-                    const hay = `${r.documentNumber} ${r.tagNumber} ${r.supplier} ${r.description} ${r.fileName}`.toUpperCase();
-                    if (!hay.includes(search)) return false;
-                }
-                return true;
-            });
-            return orderFilter ? matched : filterRowsByOrderPlantScope(req.user, matched);
+            if (tagFilter) q.where`contains(toupper(tagNumber), ${tagFilter})`;
+            if (statusFilter) q.where({ status: statusFilter });
+            if (search) {
+                q.where`(contains(toupper(documentNumber), ${search}) or contains(toupper(tagNumber), ${search}) or contains(toupper(supplier), ${search})
+                    or contains(toupper(description), ${search}) or contains(toupper(fileName), ${search}))`;
+            }
+            const rows = await newestRows(q, 'Drawing list');
+            return orderFilter ? rows : filterRowsByOrderPlantScope(req.user, rows);
         }));
 
         this.on('getDrawingContent', run(async (data, req) => {
@@ -159,7 +186,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
             const id = String(data.drawingId || '').trim();
             if (!id) throw Object.assign(new Error('Drawing ID is required.'), { status: 400, $sanitize: false });
             const row = await SELECT.one.from(SupplierDrawing).where({ ID: id });
-            if (!row) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+            if (!row || row.status === UPLOADING) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
             await assertOrderPlants(req.user, row.maintenanceOrder);
             const action = String(data.mode || '').toUpperCase() === 'PREVIEW' ? 'PREVIEWED' : 'DOWNLOADED';
             await recordAudit({
@@ -187,86 +214,20 @@ class MaintenanceOrderService extends cds.ApplicationService {
             if (orderFilter) {
                 await assertOrderPlants(req.user, orderFilter);
             }
-            const rows = await SELECT.from(SupplierDrawingAudit).orderBy('createdAt desc');
             const tagFilter = String(data.tagNumber || '').trim().toUpperCase();
             const docFilter = String(data.documentNumber || '').trim().toUpperCase();
-            const matched = rows.filter((r) => {
-                if (orderFilter && String(r.maintenanceOrder || '').replace(/^0+/, '') !== orderFilter) return false;
-                if (tagFilter && String(r.tagNumber || '').toUpperCase() !== tagFilter) return false;
-                if (docFilter && String(r.documentNumber || '').toUpperCase() !== docFilter) return false;
-                return true;
-            });
-            return orderFilter ? matched : filterRowsByOrderPlantScope(req.user, matched);
+            const q = SELECT.from(SupplierDrawingAudit).orderBy('createdAt desc');
+            if (orderFilter) q.where({ maintenanceOrder: { in: storedOrderNumbers(orderFilter) } });
+            if (tagFilter) q.where({ tagNumber: tagFilter });
+            if (docFilter) q.where({ documentNumber: docFilter });
+            const rows = await newestRows(q, 'Drawing audit log');
+            return orderFilter ? rows : filterRowsByOrderPlantScope(req.user, rows);
         }));
 
         this.on('uploadDrawing', run(async (data, req) => {
-            const { SupplierDrawing } = getDrawingEntities();
             const valid = validateDrawingUpload(data.input || data);
             await assertOrderPlants(req.user, valid.maintenanceOrder);
-            const now = new Date().toISOString();
-            const actor = req.user?.id || 'anonymous';
-            const dir = await dmsAdapter.createDocumentInfoRecord({
-                documentNumber: valid.documentNumber,
-                documentVersion: valid.revision,
-                description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
-                equipment: valid.equipment
-            });
-            await dmsAdapter.checkInOriginalFile({
-                documentType: dir.documentType,
-                documentNumber: dir.documentNumber,
-                documentPart: dir.documentPart,
-                documentVersion: dir.documentVersion,
-                fileName: valid.fileName,
-                fileExtension: valid.fileExtension,
-                description: valid.description || `${valid.tagNumber} ${valid.fileName}`,
-                contentBase64: valid.contentBase64
-            });
-            let orderAttached = false;
-            if (String(process.env.PM_DMS_GOS_ATTACH_ENABLED || '').trim().toLowerCase() === 'true') {
-                try {
-                    await dmsAdapter.attachToMaintenanceOrderGos({
-                        maintenanceOrder: valid.maintenanceOrder,
-                        fileName: valid.fileName,
-                        description: valid.description || `${valid.tagNumber} (${dir.documentNumber})`,
-                        contentBase64: valid.contentBase64
-                    });
-                    orderAttached = true;
-                } catch (gosErr) {
-                    orderAttached = false;
-                    LOG.warn('[maintenance-order] SAP GOS attachment skipped:', gosErr?.message || gosErr);
-                }
-            }
-            const resolvedDocNum = dir.documentNumber || valid.documentNumber;
-            const dmsMeta = {
-                dmsDocumentType: dir.documentType,
-                dmsDocumentPart: dir.documentPart,
-                dmsDocumentVersion: dir.documentVersion,
-                dmsSynced: true
-            };
-            const row = {
-                ID: cds.utils.uuid(),
-                ...valid,
-                documentNumber: resolvedDocNum,
-                ...dmsMeta,
-                status: 'PENDING',
-                reviewComment: '',
-                reviewedBy: null,
-                reviewedAt: null,
-                uploadedBy: actor,
-                uploadedAt: now
-            };
-            await INSERT.into(SupplierDrawing).entries(row);
-            await recordAudit({
-                drawingId: row.ID,
-                maintenanceOrder: row.maintenanceOrder,
-                tagNumber: row.tagNumber,
-                documentNumber: row.documentNumber,
-                revision: row.revision,
-                action: 'UPLOADED',
-                actor,
-                comment: `${orderAttached ? '' : 'Not attached to the order in SAP. '}Uploaded ${row.fileName} (${row.fileExtension})`.slice(0, 255)
-            });
-            return { ...toSummary(row), orderAttached };
+            return uploadDrawing(req, { valid, dms: dmsAdapter, log: LOG });
         }));
 
         this.on('reviewDrawing', run(async (data, req) => {
@@ -279,7 +240,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 throw Object.assign(new Error('Decision must be APPROVED or REJECTED.'), { status: 400, $sanitize: false });
             }
             const existing = await SELECT.one.from(SupplierDrawing).where({ ID: id });
-            if (!existing) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+            if (!existing || existing.status === UPLOADING) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
             await assertOrderPlants(req.user, existing.maintenanceOrder);
 
             const now = new Date().toISOString();

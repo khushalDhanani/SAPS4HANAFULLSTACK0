@@ -450,7 +450,7 @@ sap.ui.define([
                 var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + PmListState.encodeODataString(sQ) + ")"); };
                 fnSearch("").then(function (aRes) {
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                    this._openSelectDialog("Filter by Plant", aList, function (oSel) {
+                    this._openSelectDialog(this.getText("maintOrderUiFilterByPlant", null, "Filter by Plant"), aList, function (oSel) {
                         this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/plant", oSel.code);
                     }.bind(this), fnSearch);
                 }.bind(this));
@@ -464,7 +464,7 @@ sap.ui.define([
             },
             onValueHelpFilterOrderType: function () {
                 var aList = this.getView().getModel("pmMaintOrdersView").getProperty("/orderTypes") || [];
-                this._openSelectDialog("Filter by Order Type", aList, function (oSel) {
+                this._openSelectDialog(this.getText("maintOrderUiFilterByOrderType", null, "Filter by Order Type"), aList, function (oSel) {
                     this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/orderType", oSel.code);
                 }.bind(this));
             },
@@ -487,7 +487,7 @@ sap.ui.define([
                 var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchWorkCenters(query=" + PmListState.encodeODataString(sQ) + ",plant=" + PmListState.encodeODataString(sPlant) + ")"); };
                 fnSearch("").then(function (aRes) {
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                    this._openSelectDialog("Filter by Work Center", aList, function (oSel) {
+                    this._openSelectDialog(this.getText("maintOrderUiFilterByWorkCenter", null, "Filter by Work Center"), aList, function (oSel) {
                         this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/mainWorkCenter", oSel.code);
                     }.bind(this), fnSearch);
                 }.bind(this));

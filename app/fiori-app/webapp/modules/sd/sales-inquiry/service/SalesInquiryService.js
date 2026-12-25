@@ -1,8 +1,9 @@
 sap.ui.define([
     "saps4hana/fiori/service/ODataClient",
     "sap/ui/model/Filter",
-    "sap/ui/model/FilterOperator"
-], function (ODataClient, Filter, FilterOperator) {
+    "sap/ui/model/FilterOperator",
+    "saps4hana/fiori/service/ODataText"
+], function (ODataClient, Filter, FilterOperator, ODataText) {
     "use strict";
 
     var SERVICE_BASE = "/odata/v4/sales-inquiry";
@@ -150,12 +151,14 @@ sap.ui.define([
          * @param {Object} oPayload
          * @param {Object} oPayload.header
          * @param {Array<Object>} oPayload.items
+         * @param {string} [sIdempotencyKey] one key per form: a repeat with it never creates a second inquiry
          * @returns {Promise<string>} Resolves to created Sales Inquiry ID
          */
-        createSalesInquiry: function (oPayload) {
+        createSalesInquiry: function (oPayload, sIdempotencyKey) {
             var sUrl = SERVICE_BASE + "/createSalesInquiry";
             var oCleanPayload = this._sanitizePayload(oPayload);
-            return ODataClient.post(sUrl, oCleanPayload).then(function (result) {
+            var mHeaders = sIdempotencyKey ? { "Idempotency-Key": String(sIdempotencyKey) } : undefined;
+            return ODataClient.post(sUrl, oCleanPayload, mHeaders).then(function (result) {
                 if (!result) return "";
                 return result.value || result.SalesInquiry || result;
             });
@@ -174,7 +177,7 @@ sap.ui.define([
             var sInquiryVal = _isModel(oModelOrInquiry) ? sInquiryNumber : oModelOrInquiry;
             var bForce = typeof sInquiryNumber === "boolean" ? sInquiryNumber : !!bForceRefresh;
             if (oModel && typeof oModel.bindContext === "function") {
-                var oContextBinding = oModel.bindContext("/SalesInquiries('" + encodeURIComponent(sInquiryVal) + "')", undefined, {
+                var oContextBinding = oModel.bindContext("/SalesInquiries(" + ODataText(sInquiryVal) + ")", undefined, {
                     $expand: "to_Items"
                 });
                 if (bForce && typeof oContextBinding.refresh === "function") {
@@ -182,7 +185,7 @@ sap.ui.define([
                 }
                 return oContextBinding.requestObject();
             }
-            var sUrl = SERVICE_BASE + "/SalesInquiries('" + encodeURIComponent(sInquiryVal) + "')?$expand=to_Items";
+            var sUrl = SERVICE_BASE + "/SalesInquiries(" + ODataText(sInquiryVal) + ")?$expand=to_Items";
             if (bForce) {
                 sUrl += "&_t=" + Date.now();
             }
@@ -269,10 +272,10 @@ sap.ui.define([
                 });
             }
 
-            var sParams = "Customer='" + encodeURIComponent(String(sCustomer).trim()) + "'";
-            if (sSalesOrg) sParams += ",SalesOrganization='" + encodeURIComponent(String(sSalesOrg).trim()) + "'";
-            if (sDistChannel) sParams += ",DistributionChannel='" + encodeURIComponent(String(sDistChannel).trim()) + "'";
-            if (sDivision) sParams += ",Division='" + encodeURIComponent(String(sDivision).trim()) + "'";
+            var sParams = "Customer=" + ODataText(String(sCustomer).trim());
+            if (sSalesOrg) sParams += ",SalesOrganization=" + ODataText(String(sSalesOrg).trim());
+            if (sDistChannel) sParams += ",DistributionChannel=" + ODataText(String(sDistChannel).trim());
+            if (sDivision) sParams += ",Division=" + ODataText(String(sDivision).trim());
 
             var sUrl = SERVICE_BASE + "/getCustomerDefaults(" + sParams + ")";
             return ODataClient.get(sUrl).then(function (result) {
@@ -334,10 +337,11 @@ sap.ui.define([
                 });
             }
 
+            var sQuoted = encodeURIComponent(sClean.replace(/'/g, "''")); // OData ends a text at a single apostrophe
             var sFilter =
-                "?$filter=Material eq '" + encodeURIComponent(sClean) + "' or " +
-                "MaterialName eq '" + encodeURIComponent(sClean) + "' or " +
-                "contains(MaterialName,'" + encodeURIComponent(sClean) + "')&$top=1";
+                "?$filter=Material eq '" + sQuoted + "' or " +
+                "MaterialName eq '" + sQuoted + "' or " +
+                "contains(MaterialName,'" + sQuoted + "')&$top=1";
 
             return ODataClient.get(SERVICE_BASE + "/MaterialVH" + sFilter)
                 .then(function (res) {

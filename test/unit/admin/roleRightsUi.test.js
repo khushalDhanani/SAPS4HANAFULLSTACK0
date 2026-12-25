@@ -50,7 +50,8 @@ describe('app/fiori-app RoleRights UI modules', () => {
       post: jest.fn().mockResolvedValue({ ok: true })
     };
     const svc = loadUi5Module('service/RoleRightsService.js', {
-      'saps4hana/fiori/service/ODataClient': client
+      'saps4hana/fiori/service/ODataClient': client,
+      'saps4hana/fiori/service/ODataText': require('../helpers/realBlockSubmit').realODataText()
     });
 
     expect(await svc.getRoles()).toEqual([{ code: 'Admin' }]);

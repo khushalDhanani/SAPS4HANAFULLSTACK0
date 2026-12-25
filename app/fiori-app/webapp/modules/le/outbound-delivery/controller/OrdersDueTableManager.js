@@ -40,7 +40,7 @@
                 var oVm = this.getView().getModel("ordersDueView");
                 var sPlant = this._getPlant();
                 var oScope = this._oPlantScope;
-                if (sPlant && oScope && !oScope.unrestricted && oScope.plants.indexOf(sPlant) === -1) {
+                if (sPlant && oScope && !oScope.unrestricted && !oScope.patterns && oScope.plants.indexOf(sPlant) === -1) {
                     oVm.setProperty("/plant", this._sLoadedPlant || "");
                     this._setPlantState("Error", this._text("ordersDuePlantOutOfScope", "Plant {0} is not one of your plants ({1}).")
                         .replace("{0}", sPlant).replace("{1}", oScope.plants.join(", ")));

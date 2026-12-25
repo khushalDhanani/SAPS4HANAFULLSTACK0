@@ -105,13 +105,13 @@ describe('srv/sd/customer-return/handlers/customerReturn.handler (edge & error p
     await handlers.createCustomerReturn(r2);
     expect(r2.error).toHaveBeenCalledWith(400, expect.stringContaining('ReturnsOrderReason'));
 
-    const r403 = makeReq({ SoldToParty: '101', ReturnsOrderReason: '101' }, { user: { id: 'U1', is: () => false } });
+    const r403 = makeReq({ SoldToParty: '101', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' }, { user: { id: 'U1', is: () => false } });
     await handlers.createCustomerReturn(r403);
     expect(r403.error).toHaveBeenCalledWith(403, expect.any(String));
 
     process.env.CUSTOMER_RETURN_ROUTE = 'rfc';
     jest.spyOn(customerReturnAdapter, 'createCustomerReturnViaRfc').mockRejectedValueOnce(Object.assign(new Error('fail'), { code: '422' }));
-    const rErr = makeReq({ SoldToParty: '101', ReturnsOrderReason: '101' });
+    const rErr = makeReq({ SoldToParty: '101', ReturnsOrderReason: '101', PurchaseOrderByCustomer: 'PO-1' });
     await handlers.createCustomerReturn(rErr);
     expect(rErr.reject).toHaveBeenCalledWith(422, 'fail');
   });

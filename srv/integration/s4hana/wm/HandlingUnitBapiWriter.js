@@ -34,7 +34,7 @@ class HandlingUnitBapiWriter {
       if (commitSent) {
         LOG.error(`${context}: outcome not confirmed: ${e.message}`);
         const hu = key ? ` to handling unit ${strip(key)}` : '';
-        throw Object.assign(httpError(502, `${context}: SAP may have saved this change${hu}, but it could not be read back, so it is NOT confirmed. Check it in SAP before trying again.`), { $sanitize: false });
+        throw Object.assign(httpError(502, `${context}: SAP may have saved this change${hu}, but it could not be read back, so it is NOT confirmed. Check it in SAP before trying again.`), { code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: key ? strip(key) : '' });
       }
       if (e.status) throw preserveSapError(e, e.message, { fallbackStatus: e.status });
       LOG.error(`${context}: ${e.message}`);
@@ -108,7 +108,7 @@ class HandlingUnitBapiWriter {
     if (content) header.CONTENT = content;
     const r = await fnBapi('Create handling unit', (call) => call('BAPI_HU_CREATE', { HEADERPROPOSAL: header }));
     if (r.Deleted) {
-      throw Object.assign(httpError(502, `Create handling unit: SAP committed handling unit ${r.HandlingUnitExternalID}, but it could not be read back, so it is NOT confirmed. Check it in SAP before creating it again.`), { $sanitize: false });
+      throw Object.assign(httpError(502, `Create handling unit: SAP committed handling unit ${r.HandlingUnitExternalID}, but it could not be read back, so it is NOT confirmed. Check it in SAP before creating it again.`), { code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: r.HandlingUnitExternalID });
     }
     if (this.kpiCache) this.kpiCache.clear();
     return r;

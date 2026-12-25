@@ -5,6 +5,7 @@
 
     <Dialog
         id="cancelInvoiceDialog"
+        initialFocus="btnCloseCancelInvoiceDialog"
         title="{i18n>cancelInvoiceDialogTitle}"
         type="Message"
         state="Warning"

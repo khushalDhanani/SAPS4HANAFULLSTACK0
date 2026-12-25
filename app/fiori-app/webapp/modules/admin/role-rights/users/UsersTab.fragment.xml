@@ -25,7 +25,7 @@
         </Panel>
         <Panel headerText="{i18n>roleRightsUsersPanelTitle}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsLabelPrincipalId}" />
+                <Label text="{i18n>roleRightsLabelPrincipalId}" labelFor="inputPrincipalId" />
                 <Input
                     id="inputPrincipalId"
                     value="{roleRightsView>/userForm/principalId}"
@@ -51,7 +51,7 @@
                     icon="sap-icon://search"
                     press=".onLookupPrincipal" />
                 <ToolbarSeparator />
-                <Label text="{i18n>roleRightsColRole}" />
+                <Label text="{i18n>roleRightsColRole}" labelFor="selectUserRoleCode" />
                 <Select
                     id="selectUserRoleCode"
                     selectedKey="{roleRightsView>/userForm/roleCode}"
@@ -142,6 +142,7 @@
             </items>
         </Table>
 
+        <core:InvisibleText id="selectSapUserStatusName" text="{i18n>roleRightsColStatus}" />
         <Table
             id="tblSapUsers"
             items="{roleRightsView>/sapUsers}"
@@ -161,6 +162,7 @@
                         width="16rem" />
                     <Select
                         id="selectSapUserStatus"
+                        ariaLabelledBy="selectSapUserStatusName"
                         selectedKey="{roleRightsView>/sapDirectoryFilter/status}"
                         change=".onFilterSapUsers"
                         width="10rem">
@@ -234,6 +236,8 @@
             </items>
         </Table>
 
+        <core:InvisibleText id="selectUserRoleStatusName" text="{i18n>roleRightsColStatus}" />
+        <core:InvisibleText id="selectUserRoleSourceName" text="{i18n>roleRightsColSource}" />
         <Table
             id="tblAllUserRoles"
             items="{roleRightsView>/userRoles}"
@@ -252,6 +256,7 @@
                         width="16rem" />
                     <Select
                         id="selectUserRoleSource"
+                        ariaLabelledBy="selectUserRoleSourceName"
                         selectedKey="{roleRightsView>/userFilter/source}"
                         change=".onFilterUserRoles"
                         width="9rem">
@@ -263,6 +268,7 @@
                     </Select>
                     <Select
                         id="selectUserRoleStatus"
+                        ariaLabelledBy="selectUserRoleStatusName"
                         selectedKey="{roleRightsView>/userFilter/status}"
                         change=".onFilterUserRoles"
                         width="9rem">
@@ -341,21 +347,21 @@
 
         <Panel headerText="{i18n>roleRightsIdentityPanelHeading}" class="sapUiSmallMarginTop sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsColExternalSubject}" />
+                <Label text="{i18n>roleRightsColExternalSubject}" labelFor="inputIdentityExternalSubject" />
                 <Input
                     id="inputIdentityExternalSubject"
                     value="{roleRightsView>/identityForm/externalSubject}"
                     valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsExternalSubjectPlaceholder}"
                     width="15rem" />
-                <Label text="{i18n>roleRightsColSapUsername}" />
+                <Label text="{i18n>roleRightsColSapUsername}" labelFor="inputIdentitySapUsername" />
                 <Input
                     id="inputIdentitySapUsername"
                     value="{roleRightsView>/identityForm/sapUsername}"
                     valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsSapUsernamePlaceholder}"
                     width="10rem" />
-                <Label text="{i18n>roleRightsColVerifiedEmail}" />
+                <Label text="{i18n>roleRightsColVerifiedEmail}" labelFor="inputIdentityEmail" />
                 <Input
                     id="inputIdentityEmail"
                     value="{roleRightsView>/identityForm/verifiedEmail}"
@@ -371,8 +377,10 @@
                     tooltip="{= ${roleRightsView>/canManage} ? '' : ${i18n>roleRightsReadOnlyTooltip} }"
                     press=".onReconcilePrincipalIdentity" />
             </OverflowToolbar>
+            <core:InvisibleText id="tblPrincipalIdentitiesName" text="{i18n>roleRightsIdentityPanelHeading}" />
             <Table
                 id="tblPrincipalIdentities"
+                ariaLabelledBy="tblPrincipalIdentitiesName"
                 items="{roleRightsView>/principalIdentities}"
                 growing="true"
                 growingThreshold="15"

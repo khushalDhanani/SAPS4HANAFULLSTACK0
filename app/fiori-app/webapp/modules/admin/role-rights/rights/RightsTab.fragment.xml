@@ -4,14 +4,14 @@
     <VBox class="sapUiSmallMarginTop">
         <Panel headerText="{i18n>roleRightsRightUpsertPanel}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsColRight}" />
+                <Label text="{i18n>roleRightsColRight}" labelFor="inputRightCode" />
                 <Input
                     id="inputRightCode"
                     value="{roleRightsView>/rightForm/code}"
                     valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsRightCodePlaceholder}"
                     width="14rem" />
-                <Label text="{i18n>roleRightsColOperation}" />
+                <Label text="{i18n>roleRightsColOperation}" labelFor="selectRightOp" />
                 <Select
                     id="selectRightOp"
                     selectedKey="{roleRightsView>/rightForm/operation}"
@@ -21,7 +21,7 @@
                         <core:Item key="execute" text="{i18n>roleRightsOpExecute}" />
                     </items>
                 </Select>
-                <Label text="{i18n>roleRightsColModule}" />
+                <Label text="{i18n>roleRightsColModule}" labelFor="selectRightModule" />
                 <Select
                     id="selectRightModule"
                     selectedKey="{roleRightsView>/rightForm/moduleCode}"
@@ -50,7 +50,7 @@
 
         <Panel headerText="{i18n>roleRightsLinkPanel}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsColRight}" />
+                <Label text="{i18n>roleRightsColRight}" labelFor="selectLinkRightCode" />
                 <Select
                     id="selectLinkRightCode"
                     selectedKey="{roleRightsView>/linkForm/rightCode}"
@@ -60,7 +60,7 @@
                         <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
                     </items>
                 </Select>
-                <Label text="{i18n>roleRightsColResource}" />
+                <Label text="{i18n>roleRightsColResource}" labelFor="selectLinkResourceCode" />
                 <Select
                     id="selectLinkResourceCode"
                     selectedKey="{roleRightsView>/linkForm/resourceCode}"
@@ -80,8 +80,10 @@
             </OverflowToolbar>
         </Panel>
 
+        <core:InvisibleText id="tblRightsCatalogName" text="{i18n>roleRightsTabRights}" />
         <Table
             id="tblRightsCatalog"
+            ariaLabelledBy="tblRightsCatalogName"
             items="{roleRightsView>/rights}"
             noDataText="{i18n>roleRightsRightsEmpty}"
             class="sapUiSmallMarginBottom">
@@ -111,8 +113,10 @@
             </items>
         </Table>
 
+        <core:InvisibleText id="tblRightResourcesName" text="{i18n>roleRightsRightResourcesTable}" />
         <Table
             id="tblRightResources"
+            ariaLabelledBy="tblRightResourcesName"
             items="{roleRightsView>/rightResources}"
             noDataText="{i18n>roleRightsLinksEmpty}">
             <columns>

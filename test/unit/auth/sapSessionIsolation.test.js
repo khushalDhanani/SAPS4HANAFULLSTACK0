@@ -159,6 +159,43 @@ describe('Per-user SAP session isolation (Option 1)', () => {
     expect(cache.get('notif_list')).toBe('data_for_A');
   });
 
+  describe('self-hosted production ignores a Bearer header (audit 2026-12-25, S1)', () => {
+    const env = {
+      NODE_ENV: 'production',
+      CDS_ENV: 'selfhosted',
+      S4_DESTINATION_URL: 'https://sap.example.invalid',
+      S4_RFC_SYSNR: '00',
+      S4_CLIENT: '100',
+      S4_USERNAME: 'TECHUSER',
+      S4_PASSWORD: 'placeholder'
+    };
+    const requestWith = (sapSessionId) => {
+      cds.context = {
+        http: { req: { headers: { authorization: 'Bearer any.token.value' }, ...(sapSessionId ? { sapSessionId } : {}) } },
+        user: { id: 'ENDUSER' }
+      };
+    };
+
+    test('HTTP and RFC calls keep running as the signed-in SAP user', async () => {
+      const { sessionId } = sapSessionStore.createSession({ username: 'enduser', password: 'placeholder', sapClient: '100' });
+      requestWith(sessionId);
+
+      expect(resolveSapAuth({ env })).toMatchObject({ mode: 'session', username: 'ENDUSER' });
+      const destination = await resolveDestination({ _env: env, destinationName: '', _cdsRequires: () => ({}) });
+      expect(destination.username).toBe('ENDUSER');
+      const params = await new RfcClient(env).resolveConnectionParams();
+      expect(params.user).toBe('ENDUSER');
+    });
+
+    test('without a SAP session the request is refused, never sent as the connection user', async () => {
+      requestWith(null);
+
+      expect(() => resolveSapAuth({ env })).toThrow(expect.objectContaining({ status: 401, code: 'SAP_SESSION_REQUIRED' }));
+      await expect(resolveDestination({ _env: env, destinationName: '', _cdsRequires: () => ({}) })).rejects.toMatchObject({ status: 401 });
+      await expect(new RfcClient(env).resolveConnectionParams()).rejects.toMatchObject({ status: 401 });
+    });
+  });
+
   test('BTP production userJwt forwarding is preserved', () => {
     const previous = cds.context;
     cds.context = { http: { req: { headers: {} } } };

@@ -1,6 +1,7 @@
 'use strict';
 
 const { RfcClient } = require('../RfcClient');
+const { isPlantAllowed } = require('../../../auth/scope');
 const {
   FUNCTION_NAME,
   ATINN,
@@ -54,7 +55,7 @@ class QuarantineLabelAdapter {
     const plants = await this.documentPlants(mblnr, mjahr);
     if (plants.length === 0) throw httpError(404, `Material document ${mblnr}/${mjahr} not found.`);
     if (allowedPlants !== null) {
-      const outside = plants.filter((p) => !(allowedPlants || []).includes(p));
+      const outside = plants.filter((p) => !isPlantAllowed(p, allowedPlants || []));
       if (outside.length) throw httpError(403, `Material document ${mblnr}/${mjahr} includes plant(s) outside your authorization: ${outside.join(', ')}.`);
     }
     return plants;

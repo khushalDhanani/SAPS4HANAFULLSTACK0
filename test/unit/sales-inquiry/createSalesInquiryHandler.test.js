@@ -102,8 +102,8 @@ describe('Unit: createSalesInquiry handler', () => {
             error: jest.fn()
         };
 
-        await handler()(req);
-        expect(req.error).toHaveBeenCalledWith(502, expect.stringContaining('no Sales Inquiry document number was returned by SAP'));
+        // Thrown, not req.error: CAP would drop the text that stops a duplicate
+        await expect(handler()(req)).rejects.toMatchObject({ status: 502, $sanitize: false, message: expect.stringContaining('no Sales Inquiry document number was returned by SAP') });
     });
 
     test('rejects invalid payload with HTTP 400', async () => {

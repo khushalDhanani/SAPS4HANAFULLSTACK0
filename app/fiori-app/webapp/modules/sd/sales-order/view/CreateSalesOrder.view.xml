@@ -11,6 +11,9 @@
         showHeader="false"
         backgroundDesign="Solid"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>createSalesOrderTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <MessageStrip id="soCreateNoPermStrip" visible="{= ${auth>/perm/sdCreateSalesOrder} !== true }" text="{i18n>noPerm_sdCreateSalesOrder}" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" />
@@ -249,13 +252,14 @@
                 <Panel id="panelOrderItems">
                     <headerToolbar>
                         <Toolbar>
-                            <Title text="{i18n>salesOrderItemsCountTitle} ({= ${newOrder>/items} ? ${newOrder>/items}.length : 0 })" level="H2" />
+                            <Title id="orderItemsTableTitle" text="{i18n>salesOrderItemsCountTitle} ({= ${newOrder>/items} ? ${newOrder>/items}.length : 0 })" level="H2" />
                             <ToolbarSpacer />
                             <Button id="btnAddItem" icon="sap-icon://add" text="{i18n>salesOrderBtnAddItem}" press=".onAddItem" type="Transparent" />
                         </Toolbar>
                     </headerToolbar>
                     <Table
                         id="orderItemsTable"
+                        ariaLabelledBy="orderItemsTableTitle"
                         items="{newOrder>/items}"
                         noDataText="{i18n>salesOrderNoItemsAdded}"
                         mode="Delete"

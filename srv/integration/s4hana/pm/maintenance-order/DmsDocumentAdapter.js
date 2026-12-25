@@ -212,7 +212,7 @@ class DmsDocumentAdapter {
 
         const rfc = this._getRfc();
         return rfc.session(async (call) => {
-            const res = await call('CVAPI_DOC_CHECKIN', {
+            const checkIn = {
                 PF_DOKAR: docType,
                 PF_DOKNR: sapDocNum,
                 PF_DOKVR: docVer,
@@ -230,6 +230,16 @@ class DmsDocumentAdapter {
                     UPDATEFLAG: 'I'
                 }],
                 PT_CONTENT: chunks
+            };
+            const res = await call('CVAPI_DOC_CHECKIN', checkIn).catch((err) => {
+                if (/^ABAP/.test(err?.name)) throw err; // SAP answered: refused
+                // COMMIT_FLAG 'X' saves inside the call, so a lost answer may hide a saved file.
+                const displayNum = _normalizeDocNumberDisplay(sapDocNum);
+                LOG.error(`File check-in for document ${docType} ${displayNum} got no answer: ${err?.message || err}`);
+                throw Object.assign(
+                    new Error(`SAP did not answer the file check-in for document ${docType} ${displayNum}, so it is NOT confirmed. Check the document's originals in SAP (CV03N) before uploading the drawing again.`),
+                    { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: displayNum, cause: err }
+                );
             });
             const msg = res && res.PSX_MESSAGE ? res.PSX_MESSAGE : null;
             if (msg && ['E', 'A', 'X'].includes(String(msg.MSG_TYPE || '').toUpperCase())) {

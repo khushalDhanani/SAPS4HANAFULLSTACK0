@@ -77,8 +77,7 @@ class HandlingUnitHierarchyKpiReader {
       let Items = (d.results || []).map((r) => ({ key: r[vh.key] || '', text: r[vh.text] || '' }))
         .filter((x) => x.key && !seen.has(x.key) && seen.add(x.key));
       if (kind === 'plant' && Array.isArray(input.allowedPlants)) {
-        const set = new Set(input.allowedPlants);
-        Items = Items.filter((x) => set.has(String(x.key).trim().toUpperCase()));
+        Items = Items.filter((x) => inPlantScope(input.allowedPlants, x.key));
       }
       return { Items };
     };

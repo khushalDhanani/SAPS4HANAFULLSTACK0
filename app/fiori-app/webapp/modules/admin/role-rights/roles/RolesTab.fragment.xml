@@ -4,14 +4,14 @@
     <VBox class="sapUiSmallMarginTop">
         <Panel headerText="{i18n>roleRightsRoleUpsertPanel}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsColRole}" />
+                <Label text="{i18n>roleRightsColRole}" labelFor="inputRoleCode" />
                 <Input
                     id="inputRoleCode"
                     value="{roleRightsView>/roleForm/code}"
                     valueLiveUpdate="true"
                     placeholder="{i18n>roleRightsRoleCodePlaceholder}"
                     width="14rem" />
-                <Label text="{i18n>roleRightsColDescription}" />
+                <Label text="{i18n>roleRightsColDescription}" labelFor="inputRoleDescription" />
                 <Input
                     id="inputRoleDescription"
                     value="{roleRightsView>/roleForm/description}"
@@ -31,7 +31,7 @@
 
         <Panel headerText="{i18n>roleRightsRoleRightPanel}" class="sapUiSmallMarginBottom">
             <OverflowToolbar>
-                <Label text="{i18n>roleRightsColRole}" />
+                <Label text="{i18n>roleRightsColRole}" labelFor="selectGrantRoleCode" />
                 <Select
                     id="selectGrantRoleCode"
                     selectedKey="{roleRightsView>/roleRightForm/roleCode}"
@@ -41,7 +41,7 @@
                         <core:Item key="{roleRightsView>code}" text="{roleRightsView>code}" />
                     </items>
                 </Select>
-                <Label text="{i18n>roleRightsColRight}" />
+                <Label text="{i18n>roleRightsColRight}" labelFor="selectGrantRightCode" />
                 <Select
                     id="selectGrantRightCode"
                     selectedKey="{roleRightsView>/roleRightForm/rightCode}"
@@ -70,8 +70,10 @@
             </OverflowToolbar>
         </Panel>
 
+        <core:InvisibleText id="tblRolesCatalogName" text="{i18n>roleRightsTabRoles}" />
         <Table
             id="tblRolesCatalog"
+            ariaLabelledBy="tblRolesCatalogName"
             items="{roleRightsView>/roles}"
             noDataText="{i18n>roleRightsRolesEmpty}">
             <columns>

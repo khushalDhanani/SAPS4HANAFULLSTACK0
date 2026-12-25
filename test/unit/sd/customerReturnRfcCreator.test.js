@@ -26,7 +26,12 @@ function fakeRfc(answers = {}) {
             if (a instanceof Error) throw a;
             return a || {};
         }),
-        readTable: jest.fn()
+        // The reference order of payload(), for the price lookup before the BAPI
+        readTable: jest.fn(async (table) => ({
+            VBAK: [{ VBELN: '0005000446', KUNNR: '0000010276', VBTYP: 'C', KNUMV: '0000006862' }],
+            VBAP: [{ POSNR: '000010', MATNR: '000000004000000181' }],
+            PRCD_ELEMENTS: [{ KPOSN: '000010', KSCHL: 'ZPR1', KBETR: '6500.00', WAERS: 'INR', KPEIN: '1', KMEIN: 'KG', KHERK: 'C', KSTAT: '', KINAK: '' }]
+        })[table] || [])
     };
 }
 const ok = { SALESDOCUMENT: '0004500190', RETURN: [{ TYPE: 'S', ID: 'V1', NUMBER: '311', MESSAGE: 'Return saved' }] };
@@ -43,11 +48,8 @@ describe('buildInput: domain -> BAPI_CUSTOMERRETURN_CREATE', () => {
         expect(b.RETURN_SCHEDULES_INX).toEqual([{ ITM_NUMBER: '000010', SCHED_LINE: '0001', UPDATEFLAG: 'I', REQ_DATE: 'X', REQ_QTY: 'X' }]);
     });
 
-    // Only the value we send: live runs show SAP did not copy the price with it (net 0.00, docs/e2e-coverage-matrix.md:54).
-    it('sends LOGIC_SWITCH PRICING G when there is a reference document and no switch without one', () => {
-        expect(buildInput(payload(), salesArea).LOGIC_SWITCH).toEqual({ PRICING: 'G' });
-        const p = payload(); delete p.ReferenceSDDocument; delete p.ReferenceSDDocumentCategory; p.Items[0].ReferenceSDDocument = '';
-        expect(buildInput(p, salesArea)).not.toHaveProperty('LOGIC_SWITCH');
+    it('sends no LOGIC_SWITCH: with PRICING G SAP left out most price rows (live return 4500186)', () => {
+        expect(buildInput(payload(), salesArea)).not.toHaveProperty('LOGIC_SWITCH');
     });
 
     it('sends no reference fields when none is given and treats item reference "0" as none', () => {

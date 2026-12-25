@@ -15,6 +15,9 @@
         showHeader="false"
         backgroundDesign="Solid"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>dashboardTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <MessageStrip
@@ -374,6 +377,9 @@
                                         layout="{= ${adminView>/selectedUser} ? 'TwoColumnsBeginExpanded' : 'OneColumn' }">
                                         <f:beginColumnPages>
                                             <Page id="adminUserListPage" showHeader="false" backgroundDesign="Transparent">
+                                                <landmarkInfo>
+                                                    <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Region" contentLabel="{i18n>tabUserMasterTitle}" />
+                                                </landmarkInfo>
                                                 <content>
                                                 <HBox id="adminKpiTiles" wrap="Wrap" class="adminKpiTiles sapUiTinyMarginBottom">
                                                     <GenericTile
@@ -769,7 +775,6 @@
                                                                         press=".onLockUser" />
                                                                     <Button
                                                                         text="{i18n>adminBtnUnlockUser}"
-                                                                        type="Emphasized"
                                                                         icon="sap-icon://unlocked"
                                                                         visible="{= ${adminView>detailsAvailable} &amp;&amp; ${adminView>isLocked} === true &amp;&amp; ${adminView>protectedReason} !== 'self' }"
                                                                         press=".onUnlockUser" />

@@ -1,6 +1,7 @@
 'use strict';
 
 const cds = require('@sap/cds');
+const { MemoryStore } = require('express-rate-limit');
 const aiClient = require('../common/aiClient');
 const getLogger = require('../common/logger');
 const { readRoles } = require('../auth/permissions');
@@ -11,6 +12,13 @@ const logger = getLogger('ai-service');
 const MAX_QUESTION_LENGTH = aiClient.num('AI_MAX_QUESTION_LENGTH', 8000);
 const MAX_SYSTEM_LENGTH = aiClient.num('AI_MAX_SYSTEM_LENGTH', 96000);
 const MAX_HISTORY = aiClient.num('AI_MAX_HISTORY', 20);
+const DEFAULT_REQUESTS_PER_HOUR = 60;
+const HOUR_MS = 60 * 60 * 1000;
+const configuredLimit = Math.floor(aiClient.num('AI_MAX_REQUESTS_PER_HOUR', DEFAULT_REQUESTS_PER_HOUR));
+const MAX_REQUESTS_PER_HOUR = configuredLimit >= 1 ? configuredLimit : DEFAULT_REQUESTS_PER_HOUR;
+// shortcut: counted in this process, move to a shared store once more than one app instance runs.
+const requestCounts = new MemoryStore();
+requestCounts.init({ windowMs: HOUR_MS });
 const CREDENTIAL_REGEX = /(?:Bearer\s+[A-Za-z0-9\-._~+/]+=*)|(?:Basic\s+[A-Za-z0-9+/]+=*)|(?:nvapi-[A-Za-z0-9\-_]{20,})|(?:sk-[A-Za-z0-9\-_]{20,})/gi;
 const SAFE_MODEL_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_\-.:]*(?:\/[a-zA-Z0-9_\-.:]+)*$/;
 
@@ -78,6 +86,22 @@ function prepareChat(data) {
   return { messages: system ? [{ role: 'system', content: system }, ...msgs] : msgs, model };
 }
 
+/**
+ * Counts one request to the provider for this user, and throws 429 above the hourly limit. Called right before the
+ * provider and not on the URL, because one OData $batch can hold many questions.
+ */
+async function countRequest(user) {
+  const { totalHits, resetTime } = await requestCounts.increment(String(user.id).toUpperCase());
+  if (totalHits <= MAX_REQUESTS_PER_HOUR) return;
+  const seconds = Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000));
+  const minutes = Math.ceil(seconds / 60);
+  if (totalHits === MAX_REQUESTS_PER_HOUR + 1) logger.warn(`AI request limit of ${MAX_REQUESTS_PER_HOUR} per hour reached by one user`);
+  throw Object.assign(
+    new Error(`You have reached the limit of ${MAX_REQUESTS_PER_HOUR} AI requests per hour. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`),
+    { status: 429, retryAfter: seconds }
+  );
+}
+
 /** Maps provider errors to HTTP status + message, ensuring credentials are never reflected. */
 function mapError(err) {
   const safeMsg = scrub(err.message || 'unknown error');
@@ -127,7 +151,13 @@ async function streamHandler(req, res) {
   if (!isAIChatEnabled()) return res.status(503).json({ error: 'AI chat is disabled' });
 
   let input;
-  try { input = prepareChat(req.body || {}); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
+  try {
+    input = prepareChat(req.body || {});
+    await countRequest(user);
+  } catch (e) {
+    if (e.retryAfter) res.setHeader('Retry-After', String(e.retryAfter));
+    return res.status(e.status || 400).json({ error: e.message });
+  }
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('X-Accel-Buffering', 'no');
@@ -175,7 +205,12 @@ module.exports = class AIService extends cds.ApplicationService {
     }
     if (!isAIChatEnabled()) return req.reject(503, 'AI chat is disabled');
     let input;
-    try { input = prepareChat(data); } catch (e) { return req.reject(e.status || 400, e.message); }
+    try {
+      input = prepareChat(data);
+      await countRequest(req.user);
+    } catch (e) {
+      return req.reject(e.status || 400, e.message);
+    }
     try {
       const result = await aiClient.chat(input.messages, { model: input.model });
       return {

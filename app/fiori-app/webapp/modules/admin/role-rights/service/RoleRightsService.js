@@ -1,6 +1,7 @@
 sap.ui.define([
-    "saps4hana/fiori/service/ODataClient"
-], function (_ODataClient) {
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/ODataText"
+], function (_ODataClient, ODataText) {
     "use strict";
 
     var isNode = typeof module !== "undefined" && module.exports;
@@ -74,8 +75,7 @@ sap.ui.define([
         },
 
         getPrincipalAssignments: function (sPrincipalId) {
-            var sEncoded = encodeURIComponent(String(sPrincipalId || "").trim());
-            return this.getClient().get(BASE_URL + "/getPrincipalAssignments(principalId='" + sEncoded + "')");
+            return this.getClient().get(BASE_URL + "/getPrincipalAssignments(principalId=" + ODataText(String(sPrincipalId || "").trim()) + ")");
         },
 
         upsertRole: function (oPayload) {

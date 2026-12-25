@@ -307,6 +307,28 @@ describe("CreateSalesOrder Controller", () => {
         );
     });
 
+    test("onSave warns about entries SAP did not get, but only those the user changed", async () => {
+        controller.onInit();
+        const oModel = mockView.getModel("newOrder");
+        fillValidOrder(oModel);
+        const save = async () => {
+            [mockMessageBox.success, mockMessageBox.warning].forEach((m) => m.mockClear());
+            mockSalesOrderService.createSalesOrder.mockImplementationOnce((_payload, _key, fnNotSent) => {
+                fnNotSent(["Incoterms", "IncotermsLocation1"]);
+                return Promise.resolve("5000465");
+            });
+            controller.onSave();
+            await new Promise(setImmediate);
+        };
+        await save(); // customer defaults only: SAP uses the same source, nothing is lost
+        expect(mockMessageBox.success).toHaveBeenCalledTimes(1);
+        expect(mockMessageBox.warning).not.toHaveBeenCalled();
+        oModel.setProperty("/modifiedFields/Incoterms", true);
+        await save();
+        expect(mockMessageBox.success).not.toHaveBeenCalled();
+        expect(mockMessageBox.warning.mock.calls[0][0]).toMatch(/5000465[^]*did not receive: Incoterms\./);
+    });
+
     test("onSave does not call the service when a required header field is empty", () => {
         controller.onInit();
         const oModel = mockView.getModel("newOrder");

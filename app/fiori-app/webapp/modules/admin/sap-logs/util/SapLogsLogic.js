@@ -1,7 +1,8 @@
 sap.ui.define([
     "sap/ui/model/json/JSONModel",
-    "saps4hana/fiori/service/ODataClient"
-], function (JSONModel, ODataClient) {
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/ODataText"
+], function (JSONModel, ODataClient, ODataText) {
     "use strict";
 
     var PRESETS_SM21_MINUTES = {
@@ -89,11 +90,11 @@ sap.ui.define([
          */
         buildSystemLogUrl: function (mState) {
             var aParams = [
-                "fromUtc='" + encodeURIComponent(mState.fromUtc) + "'",
-                "toUtc='" + encodeURIComponent(mState.toUtc) + "'"
+                "fromUtc=" + ODataText(mState.fromUtc),
+                "toUtc=" + ODataText(mState.toUtc)
             ];
             if (mState.instance && mState.instance.trim() !== "") {
-                aParams.push("instance='" + encodeURIComponent(mState.instance.trim()) + "'");
+                aParams.push("instance=" + ODataText(mState.instance.trim()));
             }
             if (mState.maxRows) {
                 aParams.push("top=" + parseInt(mState.maxRows, 10));
@@ -108,11 +109,11 @@ sap.ui.define([
          */
         buildSecurityAuditLogUrl: function (mState) {
             var aParams = [
-                "fromUtc='" + encodeURIComponent(mState.fromUtc) + "'",
-                "toUtc='" + encodeURIComponent(mState.toUtc) + "'"
+                "fromUtc=" + ODataText(mState.fromUtc),
+                "toUtc=" + ODataText(mState.toUtc)
             ];
             if (mState.userFilter && mState.userFilter.trim() !== "") {
-                aParams.push("user='" + encodeURIComponent(mState.userFilter.trim().toUpperCase()) + "'");
+                aParams.push("user=" + ODataText(mState.userFilter.trim().toUpperCase()));
             }
             if (mState.maxRows) {
                 aParams.push("top=" + parseInt(mState.maxRows, 10));

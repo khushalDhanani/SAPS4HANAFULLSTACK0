@@ -178,9 +178,17 @@ function registerOutboundDeliveryHandlers(srv) {
       await assertDeliveryInScope(req);
       const ifMatch = extractIfMatch(req);
       const payload = { deliveryDocument: DeliveryDocument, billingDocumentType: BillingDocumentType, billingDocumentDate: BillingDocumentDate };
-      return ifMatch
-        ? await outboundDeliveryAdapter.createBillingDocument(payload, { ifMatch })
-        : await outboundDeliveryAdapter.createBillingDocument(payload);
+      return await withOptionalIdempotency(req, {
+        flow: 'SD_BIL_CREATE',
+        userId: req.user?.id,
+        payload: req.data,
+        log: LOG,
+        run: () => (ifMatch
+          ? outboundDeliveryAdapter.createBillingDocument(payload, { ifMatch })
+          : outboundDeliveryAdapter.createBillingDocument(payload)),
+        extractDocumentNumber: (result) => result?.BillingDocument,
+        formatReplay: (number) => ({ BillingDocument: number, Messages: [] })
+      });
     } catch (err) {
       LOG.error(`createBillingDocument failed: ${err.message}`);
       throwIfTextMustShow(err);
@@ -282,10 +290,24 @@ function registerOutboundDeliveryHandlers(srv) {
         items: data.Items
       };
       // The user types the sales area in this dialog; SAP validates it; plant and shipping point scope are checked above.
-      const result = ifMatch
-        ? await deliveryNoRefAdapter.createDeliveryWithoutRef(payload, { ifMatch, isTrusted: true })
-        : await deliveryNoRefAdapter.createDeliveryWithoutRef(payload, { isTrusted: true });
-      return result;
+      return await withOptionalIdempotency(req, {
+        flow: 'LE_DLV_NOREF_CREATE',
+        userId: req.user?.id,
+        payload: req.data,
+        log: LOG,
+        run: () => deliveryNoRefAdapter.createDeliveryWithoutRef(payload, ifMatch ? { ifMatch, isTrusted: true } : { isTrusted: true }),
+        extractDocumentNumber: (result) => result?.OutboundDelivery,
+        formatReplay: (number) => ({
+          OutboundDelivery: number,
+          ShippingPoint: data.ShippingPoint,
+          DeliveryDocumentType: data.DeliveryDocumentType,
+          PlannedGoodsIssueDate: data.PlannedGoodsIssueDate,
+          Plant: data.Plant,
+          StorageLocation: data.StorageLocation,
+          ShipToParty: data.ShipToParty,
+          ItemCount: (data.Items || []).length
+        })
+      });
     } catch (err) {
       LOG.error(`Error in createDeliveryWithoutRef (${err.status || 500}): ${err.message}`);
       throwIfTextMustShow(err);

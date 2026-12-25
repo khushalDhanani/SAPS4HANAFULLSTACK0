@@ -3,9 +3,9 @@
     xmlns:core="sap.ui.core">
     <VBox class="sapUiSmallMarginTop">
         <OverflowToolbar class="sapUiTinyMarginBottom">
-            <Title text="{i18n>roleRightsApprovalsHeading}" level="H4" />
+            <Title id="tblChangeRequestsTitle" text="{i18n>roleRightsApprovalsHeading}" level="H4" />
             <ToolbarSpacer />
-            <Label text="{i18n>roleRightsLabelDecisionReason}" />
+            <Label text="{i18n>roleRightsLabelDecisionReason}" labelFor="inputApprovalDecisionReason" />
             <Input
                 id="inputApprovalDecisionReason"
                 value="{roleRightsView>/approvalForm/reason}"
@@ -16,6 +16,7 @@
 
         <Table
             id="tblChangeRequests"
+            ariaLabelledBy="tblChangeRequestsTitle"
             items="{roleRightsView>/changeRequests}"
             noDataText="{i18n>roleRightsApprovalsEmpty}">
             <columns>

@@ -9,6 +9,9 @@
         showHeader="false"
         backgroundDesign="Solid"
         class="sapUiSizeCompact">
+        <landmarkInfo>
+            <PageAccessibleLandmarkInfo rootRole="None" headerRole="None" footerRole="None" contentRole="Main" contentLabel="{i18n>ordersDueForDeliveryTitle}" />
+        </landmarkInfo>
         <content>
             <VBox class="sapUiResponsiveMargin">
                 <!-- Header Toolbar & Title -->
@@ -111,7 +114,7 @@
                             <Label text="{i18n>dlvFollowUpBillingDate}" labelFor="dpBillingDate" />
                             <DatePicker id="dpBillingDate" value="{deliveryFollowUp>/billingDate}" valueFormat="yyyy-MM-dd" displayFormat="yyyy-MM-dd" width="10rem" placeholder="{i18n>dlvFollowUpBillingDatePlaceholder}" />
                         </VBox>
-                        <Button id="btnCreateBillingDocument" text="{i18n>btnCreateBillingDocument}" icon="sap-icon://sales-document" type="Emphasized" press=".onCreateBillingDocument" tooltip="{= ${auth>/perm/sdCreateBillingDocument} === true ? '' : ${i18n>noPerm_sdCreateBillingDocument} }" enabled="{= ${auth>/perm/sdCreateBillingDocument} === true &amp;&amp; ${deliveryFollowUp>/canBill} }" />
+                        <Button id="btnCreateBillingDocument" text="{i18n>btnCreateBillingDocument}" icon="sap-icon://sales-document" press=".onCreateBillingDocument" tooltip="{= ${auth>/perm/sdCreateBillingDocument} === true ? '' : ${i18n>noPerm_sdCreateBillingDocument} }" enabled="{= ${auth>/perm/sdCreateBillingDocument} === true &amp;&amp; ${deliveryFollowUp>/canBill} &amp;&amp; !${deliveryFollowUp>/submitBlocked} }" />
                     </HBox>
                     <Text text="{deliveryFollowUp>/statusText}" class="sapUiTinyMargin" visible="{= !!${deliveryFollowUp>/statusText} }" />
                     <Text text="{deliveryFollowUp>/lastResult}" class="sapUiTinyMargin" visible="{= !!${deliveryFollowUp>/lastResult} }" />
@@ -219,7 +222,6 @@
                                 <Button
                                     text="{i18n>btnCreateDelivery}"
                                     icon="sap-icon://shipping-status"
-                                    type="Emphasized"
                                     press=".onCreateDeliveryPress"
                                     enabled="{= ${auth>/perm/leCreateDelivery} === true &amp;&amp; (!%{outboundDelivery>DelivBlockReasonForSchedLine} &amp;&amp; %{outboundDelivery>SalesDocApprovalStatus} !== 'unknown' &amp;&amp; (%{outboundDelivery>SalesDocApprovalStatus} === 'B' || !%{outboundDelivery>SalesDocApprovalStatus})) }"
                                     tooltip="{= ${auth>/perm/leCreateDelivery} === true ? (${outboundDelivery>DelivBlockReasonForSchedLine} ? ${i18n>tooltipOrderDeliveryBlocked} : (${outboundDelivery>SalesDocApprovalStatus} === 'unknown' ? ${i18n>tooltipOrderApprovalUnknown} : (${outboundDelivery>SalesDocApprovalStatus} === 'A' ? ${i18n>tooltipOrderInApproval} : (${outboundDelivery>SalesDocApprovalStatus} === 'C' ? ${i18n>tooltipOrderRejected} : (${outboundDelivery>SalesDocApprovalStatus} === 'D' ? ${i18n>tooltipOrderRework} : ${i18n>tooltipCreateDelivery}))))) : ${i18n>noPerm_leCreateDelivery} }" />

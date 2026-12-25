@@ -56,7 +56,9 @@ sap.ui.define([
         getPlantContext: function () {
             return ODataClient.get(SERVICE_BASE + "/getPlantContext()").then(function (result) {
                 var oData = (result && result.value) || result || {};
-                return { plants: Array.isArray(oData.plants) ? oData.plants : [], unrestricted: oData.unrestricted === true };
+                // A limit such as '11*' or '1100..1199' is no plant to pre-fill.
+                var aPlants = (Array.isArray(oData.plants) ? oData.plants : []).filter(function (sPlant) { return !/\*|\.\./.test(sPlant); });
+                return { plants: aPlants, unrestricted: oData.unrestricted === true };
             });
         }
     };

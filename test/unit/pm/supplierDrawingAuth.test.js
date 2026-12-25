@@ -7,6 +7,8 @@ const express = require('express');
 describe('Supplier Drawing Plant-Scope & Review', () => {
   let service;
   let mockDrawingRow;
+  let readPlants;
+  const getDetail = jest.fn();
 
   afterAll(() => cds.db.disconnect());
 
@@ -16,13 +18,8 @@ describe('Supplier Drawing Plant-Scope & Review', () => {
 
     jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter', () => {
       return class MockMaintenanceOrderAdapter {
-        async getDetail(orderId) {
-          return {
-            maintenanceOrder: orderId,
-            maintenancePlanningPlant: '1120',
-            maintenancePlant: '1120'
-          };
-        }
+        getDetail(orderId) { return getDetail(orderId); }
+        readPlants(orders) { return readPlants(orders); }
       };
     });
     jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter', () => {
@@ -60,6 +57,44 @@ describe('Supplier Drawing Plant-Scope & Review', () => {
   afterAll(() => {
     jest.dontMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
     jest.dontMock('../../../srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
+  });
+
+  beforeEach(() => {
+    getDetail.mockReset().mockImplementation(async (orderId) => ({ maintenanceOrder: orderId, maintenancePlanningPlant: '1120', maintenancePlant: '1120' }));
+  });
+
+  describe.each(['listDrawings', 'getDrawingAuditLog'])('%s without an order', (action) => {
+    const user = new cds.User({ id: 'reader', roles: ['MaintenanceUser'], attr: { Plant: ['1120'] } });
+    const order = (maintenanceOrder, plant) => ({ maintenanceOrder, maintenancePlanningPlant: plant, maintenancePlant: plant });
+    const shown = async () => (await service.tx({ user }).send(action, {})).map((r) => r.maintenanceOrder).sort();
+
+    beforeAll(async () => {
+      for (const maintenanceOrder of ['5000001', '000005000002', '5000003', '5000004', '5000005']) {
+        const more = { maintenanceOrder, documentNumber: `D-${maintenanceOrder}` };
+        if (action === 'listDrawings') await INSERT.into('saps4hana.pm.SupplierDrawing').entries({ ...mockDrawingRow, ID: cds.utils.uuid(), ...more });
+        else await INSERT.into('saps4hana.pm.SupplierDrawingAudit').entries({ ID: cds.utils.uuid(), drawingId: mockDrawingRow.ID, action: 'UPLOADED', tagNumber: 'T', revision: 'A', actor: 'x', createdAt: new Date().toISOString(), ...more });
+      }
+    });
+
+    test('shows the user\'s plants only: not another plant, an unknown order or one without a plant', async () => {
+      readPlants = jest.fn(async () => ({ rows: [order('5000001', '1120'), order('5000002', '1120'), order('5000003', '1130'), order('5000004', '')], refused: [] }));
+      expect(await shown()).toEqual(['000005000002', '5000001']);
+      expect(readPlants).toHaveBeenCalledTimes(1);
+      expect(readPlants.mock.calls[0][0]).toContain('5000002'); // stored with leading zeros
+      expect(getDetail).not.toHaveBeenCalled();
+    });
+
+    test('a refused group is read order by order, so one refusal does not hide the others', async () => {
+      readPlants = jest.fn(async () => ({ rows: [], refused: ['5000001', '5000003'] }));
+      getDetail.mockImplementation(async (id) => { if (id === '5000003') throw Object.assign(new Error('no'), { status: 403 }); return order(id, '1120'); });
+      expect(await shown()).toEqual(['5000001']);
+    });
+
+    test.each([[401, 401], [404, 503], [500, 503]])('SAP answers %s: the list fails with %s', async (status, expected) => {
+      readPlants = jest.fn(async () => { throw Object.assign(new Error('x'), { status }); });
+      const err = await shown().catch((e) => e);
+      expect(Number(err.status || err.code)).toBe(expected);
+    });
   });
 
   test('the uploader may approve their own drawing (owner decision 2026-12-15), but not one of another plant', async () => {

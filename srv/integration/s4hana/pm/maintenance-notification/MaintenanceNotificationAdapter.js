@@ -493,7 +493,8 @@ class MaintenanceNotificationAdapter {
     async searchUsers(query = '') {
         let allUsers = this._vhCache.get('users:all');
         if (!allUsers) {
-            const res = await this._rfc.call('BAPI_USER_GETLIST', { MAX_ROWS: 500 });
+            // Without WITH_USERNAME SAP leaves every name empty; without MAX_ROWS it returns all users.
+            const res = await this._rfc.call('BAPI_USER_GETLIST', { WITH_USERNAME: 'X' });
             allUsers = (res?.USERLIST || []).map((u) => ({
                 code: String(u.USERNAME || '').trim(),
                 name: String(u.FULLNAME || [u.FIRSTNAME, u.LASTNAME].filter(Boolean).join(' ') || u.USERNAME || '').trim()

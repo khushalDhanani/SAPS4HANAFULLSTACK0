@@ -64,6 +64,7 @@ const MockBaseController = {
         function Controller() {
             this.getText = (_key, _args, fallback) => fallback;
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
+            this.newIdempotencyKey = require('../helpers/realBlockSubmit').realNewIdempotencyKey();
             Object.assign(this, proto);
         }
         Controller.prototype = proto;

@@ -89,7 +89,9 @@ global.sap = {
                 MockFilter,
                 FilterOperator,
                 mockMessageBox,
-                mockMessageToast
+                mockMessageToast,
+                undefined,
+                require('../helpers/realBlockSubmit').realODataText()
             );
         },
         model: {
