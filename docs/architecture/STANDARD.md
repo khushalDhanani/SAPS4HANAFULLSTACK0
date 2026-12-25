@@ -7,7 +7,7 @@ This document defines the **mandatory project-wide** UI and integration standard
 Every form or dialog input field that represents an **SAP code, key, or master/config value** (for example: Order Type, Notification, Plant, Work Center, Equipment, Functional Location, Material, Storage Location, Unit of Measure, Control Key, Item Category, Priority, Vendor, Customer, Sales Org) **MUST** provide:
 
 1. **Value Help (`showValueHelp="true"`):**
-   - Opens a searchable `sap.m.SelectDialog` (`valueHelpRequest`) showing `code` (`title`) and `name` (`description`).
+   - Opens a searchable `sap.m.TableSelectDialog` (`valueHelpRequest`) with code and name columns; layout in Section 6.
 2. **Live Typeahead Suggestions (`showSuggestion="true"`):**
    - Binds `suggestionItems` (`<core:ListItem key="{...}" text="{...}" additionalText="{...}" />`) with `startSuggestion="0"` (for small/static lists) or `startSuggestion="1"` + debounced `suggest` handler + `filterSuggests="false"` (for live SAP searches).
 3. **Auto-Fill & Cross-Field Filtering:**
@@ -24,7 +24,7 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 ## 3. SAP Number & ID Display Standard (ALPHA Conversion)
 
 - **Never display SAP internal zero-padded IDs in the UI or CAP API responses.** Numeric SAP identifiers (such as Order numbers `AUFNR`, Notification numbers `QMNUM`, Equipment `EQUNR`, Material `MATNR`, Cost Center `KOSTL`, and DMS Document Numbers `DOKNR`) **MUST** have leading zeros stripped before returning to Fiori (e.g., `0000000000000010000000007` → `10000000007`).
-- **Zero-pad only at the SAP RFC/BAPI boundary:** Adapters (`srv/integration/s4hana/`) must apply SAP DDIC ALPHA padding (`padStart(12|18|25, '0')` when `/^\d+$/`) internally right before calling SAP BAPIs/RFCs, and normalize the returned ID back to unpadded form on output.
+- **Zero-pad only at the SAP RFC/BAPI boundary:** Adapters (`srv/integration/s4hana/`) must apply SAP DDIC ALPHA padding (`padStart(<length>, '0')` when `/^\d+$/`, with the verified DDIC length of that field) internally right before calling SAP BAPIs/RFCs, and normalize the returned ID back to unpadded form on output.
 - **Alphanumeric IDs** (e.g., `DWG-2026-001`, `TAG-PUM-001`) must be preserved as-is without stripping non-numeric prefixes.
 
 ## 4. Display Names Alongside SAP Codes in Forms
@@ -34,12 +34,12 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 
 ## 5. No Assumptions — Verify Every SAP Contract First
 
-- **Never guess or hardcode** SAP status texts, BAPI parameters, OData entity/field names, object links, or configuration values.
-- Always verify against live SAP `$metadata`, `RFC_GET_FUNCTION_INTERFACE`, or `RFC_READ_TABLE` (READ-ONLY) before implementing any integration or UI label (for example, `TJ02T`/`TJ30T` for statuses, `T399X` for order-type scheduling, `TDWO` for DMS object links).
-- Never claim a flow works until it is verified end-to-end without hidden fallbacks.
+- The rules are in [AGENTS.md](../../AGENTS.md), "Evidence and uncertainty" and "SAP API Discovery". They also cover UI labels, SAP status texts and DMS object links.
+- READ-ONLY sources to verify against: SAP `$metadata`, `RFC_GET_FUNCTION_INTERFACE`, or `RFC_READ_TABLE` (for example `TJ02T`/`TJ30T` for statuses, `T399X` for order-type scheduling, `TDWO` for DMS object links).
 
 ## 6. Value Help Dialog UX Standard (`sap.m.TableSelectDialog`)
 
-- **Use `sap.m.TableSelectDialog` (not single-line `SelectDialog` / `StandardListItem`)** for SAP master/transactional value helps (Equipment, Material, Functional Location, Plant, Work Center, Notifications, Cost Center, Customers, Vendors) so every dialog across all modules has a consistent, readable multi-column layout.
+- **Use `sap.m.TableSelectDialog` for every value help** (not `SelectDialog` / `StandardListItem`), so every dialog across all modules has the same readable multi-column layout.
+- **Known gap (2026-12-25, not fixed yet):** four places still open a `SelectDialog`: `app/fiori-app/webapp/service/ValueHelpService.js:137` (shared by purchase orders, sales orders and sales inquiries), and in `app/fiori-app/webapp/modules/sd/customer-return/controller/`: `CreateCustomerReturnValueHelp.js:15` and `:82`, and `CreateCustomerReturnReferenceDoc.js:16`. Do not copy them.
 - **Columns & Sizing:** Set `contentWidth="44rem"` (or `48rem` when 3–4 columns are shown), `busyIndicatorDelay="0"`, and separate columns for **Code/Number** (`ObjectIdentifier`), **Description** (`Text`), and **Context/Status** (e.g., `Plant`, `Installation Status` `ObjectStatus`), with `minScreenWidth="Tablet" demandPopin="true"` for responsive mobile/tablet popins.
 - **Live Search & Selection:** Wire `search` to the backend OData search function (`query`) and `confirm` to auto-fill dependent form fields and display names (Section 4).

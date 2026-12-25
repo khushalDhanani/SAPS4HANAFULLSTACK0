@@ -1,9 +1,11 @@
 # Docker deployment
 
-The Docker deployment reuses the CAP application and existing integration
-clients without changing the BTP MTA, BTP approuter configuration, or BTP
-service bindings. The `dev` profile is deliberately local-only; `qa` and `prod`
-retain XSUAA and external HANA/HDI.
+Production is the self-hosted Docker stack (`docker-compose.yml`) with PostgreSQL 18
+([ADR-0005](../decisions/ADR-0005-self-hosted-production-btp-frozen.md)).
+
+`compose.yaml` is a separate stack that reuses the CAP application without changing the BTP
+files. Its `dev` profile is local-only. Its `qa` and `prod` profiles (XSUAA and external
+HANA/HDI) are frozen and are not a supported production target.
 
 ## Local development profile
 
@@ -72,7 +74,7 @@ module loading and required RFC settings. Other npm install scripts still run.
 The offline profile remains SDK-free. Connecting to
 SAP does not authorize any business write; live writes require a specific go.
 
-### Deployed profiles
+### Deployed profiles (frozen, BTP only)
 
 For QA or production, obtain protected `xsuaa.json`, `destination.json`, and
 `hana.json` binding files as described in [`secrets/README.md`](../../secrets/README.md).

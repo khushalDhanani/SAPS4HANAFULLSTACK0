@@ -91,7 +91,7 @@ These are the SAP OData services listed as referenced in `srv/integration/s4hana
 
 | Service | Module | Needed For | Blocker | Ticket |
 |---|---|---|---|---|
-| `API_MATERIAL_DOCUMENT_SRV` | MM | Movement 261 posting (decommissioned) | **Not registered** — `/IWFND/MED/170` | [Item 2 in gateway ticket](file:///Users/khushaldhanani/Desktop/SAPS4HANA/SAPS4HANAFULLSTACK/docs/ticket-gateway-remediation-ds4.md) |
+| `API_MATERIAL_DOCUMENT_SRV` | MM | Movement 261 posting (decommissioned) | **Not registered** — `/IWFND/MED/170` | [Item 2 in gateway ticket](ticket-gateway-remediation-ds4.md) |
 | `ZMMIM_MATDOC_SRV` | MM | Material document posting (decommissioned) | Registered but returns **HTTP 501** `CREATE_ENTITY not implemented` | Decommissioned |
 
 ---
@@ -109,7 +109,7 @@ These are the SAP OData services listed as referenced in `srv/integration/s4hana
 | `SD_PRE_BIL_DOC_MANAGE` | `CreateBillingDocument(PreliminaryBillingDocuments...)` | Preliminary billing |
 
 > [!WARNING]
-> **Sales Quotation** (`API_SALES_QUOTATION_SRV`) and **Sales Contract** (`API_SALES_CONTRACT_SRV`) remain **blocked** — no system alias / not registered. Tracked in [gateway remediation ticket Items 1 and 4](file:///Users/khushaldhanani/Desktop/SAPS4HANA/SAPS4HANAFULLSTACK/docs/ticket-gateway-remediation-ds4.md).
+> **Sales Quotation** (`API_SALES_QUOTATION_SRV`) and **Sales Contract** (`API_SALES_CONTRACT_SRV`) remain **blocked** — no system alias / not registered. Tracked in [gateway remediation ticket Items 1 and 4](ticket-gateway-remediation-ds4.md).
 
 ### FI - Finance (121 creatable services — largest module)
 

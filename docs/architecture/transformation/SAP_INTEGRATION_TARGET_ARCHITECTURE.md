@@ -1,5 +1,7 @@
 # SAP integration target architecture
 
+> **Proposed / snapshot of 2026-12-11, not the running system.** Current: [ARCHITECTURE.md](../ARCHITECTURE.md) and the accepted ADRs in [docs/decisions](../../decisions/). Accepted from this set: ADR-0005 and ADR-0008.
+
 - **Baseline:** `e93f328a`.
 - **Status:** Proposed.
 - **Target system:** S/4HANA 2024 Private Cloud, embedded Gateway, client 220.

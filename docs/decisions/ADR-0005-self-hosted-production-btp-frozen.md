@@ -28,10 +28,10 @@ In the `selfhosted` profile (`package.json` `cds.requires`):
 - **`LOCAL_AUTH_SECRET`:** optional; strength-checked when set.
 - **`ENABLE_DEV_TOKEN_ISSUER` and the other dev flags:** still refused.
 
-Changes still pending:
+Follow-up changes (checked 2026-12-25):
 
-- **AGENTS.md:** the "Security and environment rules" section still names BTP bindings for deployed environments. The owner amends it (draft in `WORKSTATUS.md`, M1a entry).
-- **Compose file and image:** a single compose file and image follow in M1c (roadmap).
+- **AGENTS.md: done.** "Security and environment rules" names the self-hosted Docker stack; BTP bindings apply only to the frozen setup.
+- **Compose file and image: open.** `docker-compose.yml` and `Dockerfile` run the self-hosted production stack. A single compose file and image is not reached: `compose.yaml`, `compose.sap-dev.yaml`, `docker-compose.dev.yml` and the other Dockerfiles still exist.
 
 ## Rejected
 - **Support both topologies equally:** this doubles the configuration surface, which has already drifted.

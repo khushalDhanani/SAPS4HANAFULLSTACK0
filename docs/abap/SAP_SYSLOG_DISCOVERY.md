@@ -433,7 +433,7 @@ To enforce least-privilege access in production without overloading the generic 
 - Role collection: `SAPS4HANA_LogAuditor` (references `$XSAPPNAME.SapLogsReader`).
 
 ### 13.2 CDS Model Configuration
-Annotated in [srv/admin/sap-logs-service.cds](srv/admin/sap-logs-service.cds):
+Annotated in [srv/admin/sap-logs-service.cds](../../srv/admin/sap-logs-service.cds):
 ```cds
 @(requires: 'SapLogsReader')
 service SapLogsService @(path: '/odata/v4/sap-logs', impl: './sapLogsService.js') { ... }
