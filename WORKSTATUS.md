@@ -17,7 +17,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **PM Maintenance Orders & Notifications responsive/mobile-friendly UI redesign (`2026-12-25 11:12 IST`) — PARTIAL (local, uncommitted, not pushed; unit tests 26/26, lint, ui5lint, 360/768/1440px before/after screenshots, and all 3 dialogs PASS; live SAP write flows & full Playwright E2E not run):** details in the Changes Log.
+- **Full PM Module Responsive Redesign (`2026-12-25 11:30 IST`) — PASS for UI scope (local, uncommitted, not pushed; 27/27 Jest suites 314/314 tests, eslint, ui5lint, git diff --check, i18n parity, and live 360/768/1440px checks all PASS with zero console errors; live SAP writes & Playwright E2E not run):** details in the Changes Log.
 
 - **Lists refuse a filter they cannot apply; detail pages, dashboard tiles and unknown addresses corrected (`2026-12-22 14:06 IST`) — PARTIAL (committed in local `stable`, not pushed, not deployed, not tried with SAP):** details in the Changes Log.
 
@@ -583,6 +583,26 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 11:20 IST — Full PM Module responsive/mobile-friendly redesign — PARTIAL (local, uncommitted, not pushed)
+
+- **CHANGE:**
+  - **Lists (`MaintenanceOrders.view.xml`, `MaintenanceNotifications.view.xml`, `style.css`):** Added phone-only full-width `Load More` button (`pmPhoneLoadMore`) and hid First/Prev/Next/Last bar on `<= 599px` (`pmDesktopPager`).
+  - **PM Dashboard (`Dashboard.view.xml`, `Dashboard.controller.js`):** Added 5 permission-gated quick action buttons (`Report a Problem`, `Create Order`, `Orders`, `Notifications`, `Equipment`) and fixed `NumericContent` 4-digit count truncation (`truncateValueTo="10"`).
+  - **Installed Equipment (`InstalledEquipment.view.xml`, `InstalledEquipment.controller.js`, `EquipmentFilterDialog.fragment.xml`):** Shared list layout, zero fixed column widths with pop-in, Plant Filter dialog, `PmListState` persistence, clear error/empty + Retry, phone `Load More`, `.pmTouchPage` >=44px targets.
+  - **Order Detail (`MaintenanceOrderDetail.view.xml`):** Applied `.pmTouchPage`, removed all fixed column widths on Operations/Components/Drawings/Partners tables with `minScreenWidth` + `demandPopin="true"` + `popinDisplay="Inline"`, renamed sections to `Overview` and `Drawings`.
+  - **Create Forms (`CreateMaintenanceOrder.view.xml`, `CreateMaintenanceNotification.view.xml`):** Essential required fields open by default, optional fields collapsed in `Panel expandable="true" expanded="false"`, fixed `<Page><footer><OverflowToolbar>` with Cancel/Reset/Submit.
+  - Added new shared PM i18n keys to `i18n.properties` and `i18n_en.properties`.
+- **TEST DECISION:** TEST ADDED (`test/unit/pm/installedEquipmentController.test.js`).
+- **VALIDATION:**
+  - `npx jest test/unit/pm/ test/unit/tools/e2eCoverageMatrix.test.js test/unit/tools/repoHygiene.test.js`: PASS (27/27 suites, 314/314 tests).
+  - `npm run lint`: PASS.
+  - `npm --prefix app/fiori-app run lint`: PASS (`Success! No findings detected.`).
+  - `git diff --check`: PASS.
+  - Browser AFTER screenshots & live check across all 7 PM screens: **PASS** — zero console errors/warnings, zero horizontal scroll (`docOverflow: false`), full counts `57509`/`52283` on Dashboard, phone `Load More` (279×50px) with desktop pager hidden on Orders/Notifications/Equipment, Order Detail `opwrapper` overflow fixed (169px → 0px) with clean 5 sections (`OVERVIEW`, `OPERATIONS`, `COMPONENTS`, `DRAWINGS`, `PARTNERS`), Create forms open `Required Details` / collapsed `Optional Details` / fixed bottom footer.
+  - Final double-check (2026-12-25 11:30 IST): **PASS** — `Create Notification` footer @ 360px shows `Create Notification` (`162×50px`) directly; `Installed Equipment` @ 360px shows `Report` (`79×50px`, zero clipping); `#/pm/maintenance-orders` & `#/pm/maintenance-orders/4000057846` @ 768px confirm compact `32px` density and `0px` overflow (`opwrapper` `703/703`); `i18n.properties` / `i18n_en.properties` exact key parity; zero console errors/warnings.
+  - **NOT VERIFIED:** Live SAP write actions (disallowed by write-gate) and Playwright `verifyPmScreens.e2e.js` (Chromium binary `chromium_headless_shell-1200` not installed).
+- **NEXT STEP:** Review uncommitted diff and commit when ready.
 
 ### 2026-12-25 11:06 IST — PM Maintenance Orders & Notifications responsive/mobile-friendly UI redesign — PARTIAL (local, uncommitted, not pushed)
 

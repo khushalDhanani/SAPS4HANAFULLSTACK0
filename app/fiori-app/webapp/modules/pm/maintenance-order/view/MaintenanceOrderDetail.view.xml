@@ -5,7 +5,7 @@
     xmlns:core="sap.ui.core"
     xmlns:uxap="sap.uxap"
     xmlns:f="sap.ui.layout.form"
-    class="sapUiSizeCompact">
+    class="pmTouchPage">
 
     <uxap:ObjectPageLayout
         id="pmOrderObjectPage"
@@ -16,7 +16,7 @@
         useIconTabBar="false"
         busy="{pmOrderDetail>/busy}"
         busyIndicatorDelay="0"
-        class="sapUiSizeCompact">
+        class="pmTouchPage">
 
         <uxap:headerTitle>
             <uxap:ObjectPageDynamicHeaderTitle id="pmOrderHeaderTitle">
@@ -123,7 +123,7 @@
         </uxap:headerContent>
 
         <uxap:sections>
-            <uxap:ObjectPageSection id="pmOrderGeneralSection" title="{i18n>maintOrderUiGeneralInformation}" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderGeneralSection" title="{i18n>pmSectionOverview}" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderGeneralSubSection">
                         <uxap:blocks>
@@ -222,15 +222,15 @@
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>
-                                    <Column width="6rem"><Text text="{i18n>maintOrderUiOperation}" /></Column>
-                                    <Column width="6rem"><Text text="{i18n>maintOrderUiCtrlKey}" /></Column>
-                                    <Column width="7rem"><Text text="{i18n>maintOrderUiWorkCenter}" /></Column>
-                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiPlant}" /></Column>
-                                    <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
-                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiDuration}" /></Column>
-                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiActualWork}" /></Column>
-                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiStatus}" /></Column>
-                                    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiPurchaseReq}" /></Column>
+                                    <Column importance="High"><Text text="{i18n>maintOrderUiOperation}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiCtrlKey}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiWorkCenter}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPlant}" /></Column>
+                                    <Column importance="High" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiDescription}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiDuration}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiActualWork}" /></Column>
+                                    <Column hAlign="End" importance="High"><Text text="{i18n>maintOrderUiStatus}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPurchaseReq}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>
@@ -276,17 +276,17 @@
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>
-                                    <Column width="6rem"><Text text="{i18n>maintOrderUiOperation}" /></Column>
-                                    <Column width="5rem"><Text text="{i18n>maintOrderUiItem}" /></Column>
-                                    <Column width="9rem"><Text text="{i18n>maintOrderUiMaterial}" /></Column>
-                                    <Column><Text text="{i18n>maintOrderUiDescription}" /></Column>
-                                    <Column width="7rem"><Text text="{i18n>maintOrderUiReqQty}" /></Column>
-                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiWithdrawn}" /></Column>
-                                    <Column width="5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiPlant}" /></Column>
-                                    <Column width="5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiSLoc}" /></Column>
-                                    <Column width="4rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiCat}" /></Column>
-                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiReservation}" /></Column>
-                                    <Column width="7rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiPrice}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiOperation}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiItem}" /></Column>
+                                    <Column importance="High"><Text text="{i18n>maintOrderUiMaterial}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiDescription}" /></Column>
+                                    <Column hAlign="End" importance="High"><Text text="{i18n>maintOrderUiReqQty}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiWithdrawn}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPlant}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiSLoc}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiCat}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiReservation}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPrice}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>
@@ -311,7 +311,7 @@
                 </uxap:subSections>
             </uxap:ObjectPageSection>
 
-            <uxap:ObjectPageSection id="pmOrderDrawingsSection" title="Supplier Drawings &amp; Tags ({= (${pmOrderDetail>/drawings} || []).length })" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderDrawingsSection" title="{i18n>pmSectionDrawings} ({= (${pmOrderDetail>/drawings} || []).length })" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderDrawingsSubSection">
                         <uxap:blocks>
@@ -346,12 +346,12 @@
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>
-                                    <Column><Text text="{i18n>maintOrderUiDocumentRev}" /></Column>
-                                    <Column width="9rem"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
-                                    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiSupplier}" /></Column>
-                                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>maintOrderUiFile}" /></Column>
-                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>maintOrderUiStatus}" /></Column>
-                                    <Column width="12rem"><Text text="{i18n>maintOrderUiActions}" /></Column>
+                                    <Column importance="High"><Text text="{i18n>maintOrderUiDocumentRev}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiSupplier}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiFile}" /></Column>
+                                    <Column hAlign="End" importance="High"><Text text="{i18n>maintOrderUiStatus}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiActions}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>
@@ -399,9 +399,9 @@
                                 items="{pmOrderDetail>/order/partners}"
                                 noDataText="{i18n>maintOrderUiNoPartnersAssignedToThisOrder}">
                                 <columns>
-                                    <Column width="10rem"><Text text="{i18n>maintOrderUiPartnerFunction}" /></Column>
-                                    <Column width="12rem"><Text text="{i18n>maintOrderUiPartner}" /></Column>
-                                    <Column><Text text="{i18n>maintOrderUiName}" /></Column>
+                                    <Column importance="High"><Text text="{i18n>maintOrderUiPartnerFunction}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPartner}" /></Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiName}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>

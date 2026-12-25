@@ -211,14 +211,25 @@
                     </items>
                 </Table>
 
-                <!-- Shared Pagination Bar -->
+                <!-- Phone-only Load more button -->
+                <Button
+                    id="pmMaintOrdersPhoneLoadMore"
+                    text="{i18n>pmLoadMore}"
+                    icon="sap-icon://download"
+                    width="100%"
+                    visible="{= !${pmMaintOrdersView>/errorMessage} &amp;&amp; ${pmMaintOrdersView>/canLoadMore} }"
+                    enabled="{= !${pmMaintOrdersView>/busy} }"
+                    press=".onLoadMore"
+                    class="pmPhoneLoadMore sapUiSmallMarginTop" />
+
+                <!-- Shared Pagination Bar (tablet/desktop) -->
                 <HBox
                     id="pmMaintOrdersPaginationBar"
                     visible="{= !${pmMaintOrdersView>/errorMessage} &amp;&amp; ${pmMaintOrdersView>/filteredCount} !== null &amp;&amp; ${pmMaintOrdersView>/filteredCount} > 0 }"
                     justifyContent="SpaceBetween"
                     alignItems="Center"
                     wrap="Wrap"
-                    class="pmPaginationBar sapUiSmallMarginTop">
+                    class="pmPaginationBar pmDesktopPager sapUiSmallMarginTop">
                     <HBox alignItems="Center" class="sapUiTinyMarginBottom">
                         <Label text="{i18n>pmRowsPerPage}" labelFor="selMaintOrdersPageSize" class="sapUiTinyMarginEnd" />
                         <Select

@@ -267,11 +267,57 @@
 
                         <!-- PLANT MAINTENANCE (PM) -->
                         <VBox id="sectionPM" visible="{= ${dashboardView>/selectedTab} === 'pm' }">
-                            <VBox class="sapUiSmallMarginTop">
-                                <VBox class="sapUiTinyMarginBottom">
+                            <VBox class="sapUiSmallMarginTop pmTouchPage">
+                                <VBox class="sapUiSmallMarginBottom">
                                     <Title text="{i18n>tabPMHeading}" level="H3" titleStyle="H4" />
                                     <Text text="{i18n>tabPMSubheading}" class="textMuted" />
                                 </VBox>
+                                <HBox wrap="Wrap" class="pmDashboardActions sapUiSmallMarginBottom">
+                                    <Button
+                                        id="btnPmReportProblem"
+                                        text="{i18n>pmDashReportProblem}"
+                                        icon="sap-icon://alert"
+                                        type="Emphasized"
+                                        visible="{auth>/route/createMaintenanceNotification}"
+                                        enabled="{= ${auth>/perm/pmCreateNotification} === true }"
+                                        tooltip="{= ${auth>/perm/pmCreateNotification} === true ? ${i18n>pmDashReportProblem} : ${i18n>noPerm_pmCreateNotification} }"
+                                        press=".onNavigateToCreateMaintNotif"
+                                        class="pmDashboardActionBtn" />
+                                    <Button
+                                        id="btnPmCreateOrder"
+                                        text="{i18n>maintOrdersCreateButton}"
+                                        icon="sap-icon://add"
+                                        type="Default"
+                                        visible="{auth>/route/createMaintenanceOrder}"
+                                        enabled="{= ${auth>/perm/pmCreateOrder} === true }"
+                                        tooltip="{= ${auth>/perm/pmCreateOrder} === true ? ${i18n>maintOrdersCreateTitle} : ${i18n>noPerm_pmCreateOrder} }"
+                                        press=".onNavigateToCreateMaintOrder"
+                                        class="pmDashboardActionBtn" />
+                                    <Button
+                                        id="btnPmOpenOrders"
+                                        text="{i18n>pmDashOrders}"
+                                        icon="sap-icon://technical-object"
+                                        type="Default"
+                                        visible="{auth>/route/maintenanceOrders}"
+                                        press=".onNavigateToMaintenanceOrders"
+                                        class="pmDashboardActionBtn" />
+                                    <Button
+                                        id="btnPmOpenNotifs"
+                                        text="{i18n>pmDashNotifications}"
+                                        icon="sap-icon://notification-2"
+                                        type="Default"
+                                        visible="{auth>/route/maintenanceNotifications}"
+                                        press=".onNavigateToMaintNotifs"
+                                        class="pmDashboardActionBtn" />
+                                    <Button
+                                        id="btnPmOpenEquip"
+                                        text="{i18n>pmDashEquipment}"
+                                        icon="sap-icon://machine"
+                                        type="Default"
+                                        visible="{auth>/route/installedEquipment}"
+                                        press=".onNavigateToInstalledEquipment"
+                                        class="pmDashboardActionBtn" />
+                                </HBox>
                                 <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
                                     <GenericTile
                                         id="tileMaintOrders" visible="{auth>/route/maintenanceOrders}"
@@ -281,7 +327,7 @@
                                         state="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatTileState'}"
                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileMaintOrdersUnit}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://technical-object" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://technical-object" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile
@@ -292,7 +338,7 @@
                                         state="{path: 'dashboardView>/maintenanceNotificationCount', formatter: '.formatTileState'}"
                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileMaintNotifsUnit}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/maintenanceNotificationCount', formatter: '.formatMetricValue'}" icon="sap-icon://notification-2" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/maintenanceNotificationCount', formatter: '.formatMetricValue'}" icon="sap-icon://notification-2" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                 </HBox>

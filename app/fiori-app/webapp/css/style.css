@@ -846,63 +846,69 @@
     gap: 0.25rem;
 }
 
-/* Ensure >= 44px touch targets on PM pages and dialogs (overrides root sapUiSizeCompact) */
-.pmTouchPage .sapMBtn,
-.pmTouchDialog .sapMBtn {
-    min-height: 2.75rem !important;
-    height: auto !important;
-}
-
-.pmTouchPage .sapMBtnInner,
-.pmTouchDialog .sapMBtnInner {
-    min-height: 2.75rem !important;
-    min-width: 2.75rem !important;
-    height: auto !important;
-    line-height: 2.625rem !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    box-sizing: border-box !important;
-}
-
-.pmTouchPage .sapMSF,
-.pmTouchPage .sapMSFF,
-.pmTouchPage .sapMInputBase,
-.pmTouchPage .sapMInputBaseContentWrapper,
-.pmTouchPage .sapMSlt,
-.pmTouchDialog .sapMInputBase,
-.pmTouchDialog .sapMInputBaseContentWrapper,
-.pmTouchDialog .sapMSlt {
-    min-height: 2.75rem !important;
-    height: auto !important;
-}
-
-.pmTouchPage .sapMSFI,
-.pmTouchPage .sapMInputBaseInner,
-.pmTouchPage .sapMSltLabel,
-.pmTouchDialog .sapMInputBaseInner,
-.pmTouchDialog .sapMSltLabel {
-    min-height: 2.625rem !important;
-    line-height: 2.625rem !important;
-}
-
-.pmTouchPage .sapMSFB,
-.pmTouchPage .sapMInputBaseIcon,
-.pmTouchDialog .sapMInputBaseIcon {
-    min-width: 2.75rem !important;
-    min-height: 2.75rem !important;
-    line-height: 2.75rem !important;
-}
-
-.pmTouchPage .pmTableRow {
-    min-height: 3.25rem;
-}
-
 .pmResponsiveTable .sapMListTblCell {
     word-break: break-word;
 }
 
+.pmPhoneLoadMore {
+    display: none !important;
+}
+
+.pmDashboardActions {
+    gap: 0.5rem;
+}
+
+.pmDashboardActionBtn .sapMBtnInner {
+    font-weight: 600;
+}
+
 @media (max-width: 599px) {
+    /* Phone only: >= 44px touch targets while keeping sapUiSizeCompact on tablet/desktop */
+    .pmTouchPage .sapMBtn,
+    .pmTouchDialog .sapMBtn {
+        min-height: 2.75rem !important;
+        height: auto !important;
+    }
+    .pmTouchPage .sapMBtnInner,
+    .pmTouchDialog .sapMBtnInner {
+        min-height: 2.75rem !important;
+        min-width: 2.75rem !important;
+        height: auto !important;
+        line-height: 2.625rem !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        box-sizing: border-box !important;
+    }
+    .pmTouchPage .sapMSF,
+    .pmTouchPage .sapMSFF,
+    .pmTouchPage .sapMInputBase,
+    .pmTouchPage .sapMInputBaseContentWrapper,
+    .pmTouchPage .sapMSlt,
+    .pmTouchDialog .sapMInputBase,
+    .pmTouchDialog .sapMInputBaseContentWrapper,
+    .pmTouchDialog .sapMSlt {
+        min-height: 2.75rem !important;
+        height: auto !important;
+    }
+    .pmTouchPage .sapMSFI,
+    .pmTouchPage .sapMInputBaseInner,
+    .pmTouchPage .sapMSltLabel,
+    .pmTouchDialog .sapMInputBaseInner,
+    .pmTouchDialog .sapMSltLabel {
+        min-height: 2.625rem !important;
+        line-height: 2.625rem !important;
+    }
+    .pmTouchPage .sapMSFB,
+    .pmTouchPage .sapMInputBaseIcon,
+    .pmTouchDialog .sapMInputBaseIcon {
+        min-width: 2.75rem !important;
+        min-height: 2.75rem !important;
+        line-height: 2.75rem !important;
+    }
+    .pmTouchPage .pmTableRow {
+        min-height: 3.25rem;
+    }
     .pmPageHeaderActions {
         width: 100%;
     }
@@ -921,5 +927,16 @@
     }
     .pmPaginationBar {
         justify-content: center;
+    }
+    .pmDesktopPager {
+        display: none !important;
+    }
+    .pmPhoneLoadMore {
+        display: inline-flex !important;
+        width: 100% !important;
+    }
+    .pmDashboardActionBtn {
+        flex: 1 1 100%;
+        width: 100% !important;
     }
 }
