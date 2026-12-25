@@ -366,6 +366,8 @@ sap.ui.define([
             oModel.setProperty("/compBusy", false);
             oModel.setProperty("/compError", "");
             oModel.setProperty("/selectedMaterialName", "");
+            oModel.setProperty("/materialSuggestions", []);
+            oModel.setProperty("/materialVhItems", []);
             oModel.setProperty("/compForm", {
                 operation: (aOps[0] && aOps[0].operation) || "",
                 product: "",
@@ -531,8 +533,14 @@ sap.ui.define([
 
         onSuggestMaterial: function (oEvent) {
             var sVal = oEvent.getParameter("suggestValue") || "";
+            var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/compForm/plant") || "";
+            var sOrder = this._orderId || "";
             this._debouncedSuggest("mat", function () {
-                return ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sVal) + ")");
+                return ODataClient.get(
+                    BASE_PATH + "/searchMaterials(query=" + encodeODataString(sVal) +
+                    ",plant=" + encodeODataString(sPlant) +
+                    ",maintenanceOrder=" + encodeODataString(sOrder) + ")"
+                );
             }, "/materialSuggestions");
         },
         onSelectMaterial: function (oEvent) {
@@ -552,18 +560,27 @@ sap.ui.define([
         },
         _loadMaterialVh: function (sQuery, oDialog) {
             var oModel = this.getView().getModel("pmOrderDetail");
+            var sPlant = oModel.getProperty("/compForm/plant") || "";
+            var sOrder = this._orderId || "";
+            var iSeq = this._iMaterialVhSeq = (this._iMaterialVhSeq || 0) + 1;
             if (oDialog) { oDialog.setBusy(true); }
-            ODataClient.get(BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQuery) + ")")
+            ODataClient.get(
+                BASE_PATH + "/searchMaterials(query=" + encodeODataString(sQuery) +
+                ",plant=" + encodeODataString(sPlant) +
+                ",maintenanceOrder=" + encodeODataString(sOrder) + ")"
+            )
                 .then(function (aRes) {
+                    if (iSeq !== this._iMaterialVhSeq) { return; }
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     oModel.setProperty("/materialVhItems", aList);
-                })
+                }.bind(this))
                 .catch(function () {
+                    if (iSeq !== this._iMaterialVhSeq) { return; }
                     oModel.setProperty("/materialVhItems", []);
-                })
+                }.bind(this))
                 .finally(function () {
-                    if (oDialog) { oDialog.setBusy(false); }
-                });
+                    if (oDialog && iSeq === this._iMaterialVhSeq) { oDialog.setBusy(false); }
+                }.bind(this));
         },
         onValueHelpMaterial: function () {
             var oModel = this.getView().getModel("pmOrderDetail");

@@ -276,6 +276,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 17:16 IST — Add Component material value help passes plant & order context, enforces scope, clears stale items, guards overlapping requests — PARTIAL (local, uncommitted; global MAKT query still pending Option A/B/C & READ-ONLY SAP check)
+
+- **WHY:** `/egm-resolve` on the Add Component investigation for order `4000057846` (approved `goldfish_review_report.md`). Applied all 3 `PROPOSE FIX` items (Issues 2, 5, 6); bypassed all 3 `ESCALATE` items (Issues 1, 3, 4).
+- **CHANGED:** `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js`, `app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js`, `test/integration/maintenanceOrderService.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`.
+- **TEST DECISION:** TEST UPDATED — `test/integration/maintenanceOrderService.test.js` and `test/unit/pm/maintenanceOrderServiceHandlers.test.js` (pass `plant` & `maintenanceOrder`, verify 403 for out-of-scope plant/order before SAP).
+- **TESTED:** `npx jest test/integration/maintenanceOrderService.test.js test/unit/pm/maintenanceOrderServiceHandlers.test.js test/unit/pm/maintenanceOrderSearchIdentity.test.js test/unit/pm/maintenanceOrderAdapterEdgeCases.test.js test/unit/pm/maintenanceOrderDetailController.test.js --runInBand` (5/5 suites, 115/115 tests PASS); `eslint` on changed server/test JS files (0 errors; controller ignored by eslint config); `git diff --check` clean; `npx ui5lint` failed (`ENOTFOUND registry.npmjs.org` — not installed in root `package.json`).
+- **NOT VERIFIED:** `MaintenanceOrderAdapter.searchMaterials` still reads global `MAKT` (Issue 1, `ESCALATE`); `sapServiceRegistry.js` table allowlist (Issue 3, `ESCALATE`); tenant `MARA-MTART` codes (Issue 4, `ESCALATE`); live SAP data for order `4000057846`; browser E2E.
+- **NEXT:** Owner chooses Option A, B, or C and approves READ-ONLY SAP check on order `4000057846` before modifying `MaintenanceOrderAdapter.js` or `sapServiceRegistry.js`.
+
 ### 2026-12-25 16:56 IST — Checklist run: validation of the seven changes below — PARTIAL (local, uncommitted; no live SAP write)
 
 - **SCOPE:** the seven entries below come from `egm-reviews/egm_lite_checklist.md`, which the owner released with "exec".
