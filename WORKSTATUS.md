@@ -103,7 +103,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - **Live SAP proof, WRITE, needs a written go per call:** sales order without a typed price (A:2822); duplicate protection of sales order, delivery and PM order creates (A:158, 161, 162); unconfirmed PM order and DMS saves (A:90, 186); drawing check-in and document status (A:1094).
   - **READ-ONLY or browser checks:** invoice release and cancel outside the user's sales organisation (A:2832); quarantine label filter by warehouse and plant (A:1967); invoice, return and customer default filters, also with a restricted user (A:618, 733, 1102); ended session, update page and shutdown hook (A:539); AI stream stop at a live provider (A:631); own drawing approve or reject (A:153); PM sign-in as a display-only user (A:3495); label for a receipt with several deliveries (A:2759).
   - **Code findings (`2026-12-25`):** closed locally (uncommitted): `CustomerReturnWriter.js` no longer posts manual `PriceCondSet` / hardcoded `ZPR1`; pushed to `origin/stable`: `SalesOrderDeliveryActions.js` (`3166647d`) and `MaintenanceNotificationAdapter.js` (`ca3b1d00`).
-  - **Code findings, not re-checked:** an unreachable SAP host at sign-in is shown as a wrong password (A:2579); list totals and Ask AI counts can include rows outside the user's limits (A:1812); the lock monitor logs an empty message (A:2558); no process-wide limit in `S4HttpClient`, effect of the 30 s timeout on slow reads (A:2460, 2616).
+  - **Code findings, not re-checked (`2026-12-25`):** (1) unreachable SAP host at sign-in verified already handled in `AuthAdapter.js:199-214` (HTTP 503); (2) list totals & Ask AI status counts can include rows outside user limits (A:1812); (3) lock monitor empty error log fixed locally (uncommitted, `lockNotifier.js` `describeError`); (4) no process-wide limit in `S4HttpClient`, effect of the 30 s timeout on slow reads (A:2460, 2616).
   - **Server and production:** `sudo loginctl enable-linger cis` (A:1535); rollback never rehearsed (A:2015); `docker compose stop` during an SAP call (A:2518); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, finding H-E (A:1209).
   - **Small:** browser check of the returns "Other reasons" tab (A:25); PM texts not in i18n and the direct sales inquiry create address (A:2162, 2199); PO display transaction for reconciliation (A:1192); large files, M-F (A:1154); `pg@9` untested (A:1477); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223).
   - **A:** means `docs/archive/WORKSTATUS-archive-2026-12-19.md`, line number.
@@ -245,6 +245,14 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 12:43 IST — Lock monitor logs `errorString`/`key`/`code` when `e.message` is empty — PASS (local, uncommitted)
+
+- **ROOT CAUSE:** `srv/admin/lockNotifier.js` logged `e.message` directly in `LOG.error` (`pollOnce` lines 55, 86; `runCycle` line 231), which prints an empty message for `node-rfc` errors that expose `errorString`, `key`, or `code`.
+- **CHANGED:** added and exported `describeError(e)` in `srv/admin/lockNotifier.js` and used it in all 3 `LOG.error` lines; added unit test in `test/unit/admin/lockMonitorModules.test.js`. Also verified finding #1 (unreachable SAP host at login) is already handled in `AuthAdapter.js:199-214` (HTTP 503, no throttle increment).
+- **TEST DECISION:** `TEST UPDATED` — `test/unit/admin/lockMonitorModules.test.js`.
+- **EXECUTED:** `npx jest test/unit/admin/lockMonitorModules.test.js test/unit/admin/lockNotifierRules.test.js`, `eslint`, `scan:secrets`, and `git diff --check`.
+- **NEXT:** approve committing and pushing these 3 files.
 
 ### 2026-12-25 12:40 IST — Replaced `@aether.co.in` addresses in `passwordExpiryNotifier.test.js` with `@example.test` — PASS (local, uncommitted)
 
