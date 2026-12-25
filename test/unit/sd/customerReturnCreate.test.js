@@ -26,7 +26,6 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       ['Plant', { Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG' }] }, 'Plant for item M1'],
       ['OrderQuantity', { Items: [{ Material: 'M1', OrderQuantityUnit: 'KG', ProductionPlant: '1110' }] }, 'Order quantity for item M1'],
       ['OrderQuantityUnit', { Items: [{ Material: 'M1', OrderQuantity: 1, ProductionPlant: '1110' }] }, 'Order quantity unit for item M1'],
-      ['Currency with a price', { Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110', UnitPrice: '5' }] }, 'Currency for the unit price of item M1'],
       ['SalesOrganization (partial sales area)', { Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }], DistributionChannel: '10', OrganizationDivision: '52' }, 'given together'],
       ['DistributionChannel (partial sales area)', { Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }], SalesOrganization: '1000', OrganizationDivision: '52' }, 'given together'],
       ['Division (partial sales area)', { Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }], SalesOrganization: '1000', DistributionChannel: '10' }, 'given together']
@@ -41,6 +40,14 @@ describe('Unit: CustomerReturnAdapter — create & read-back', () => {
       mockHttpClient.get.mockResolvedValueOnce({ data: { d: { CustomerReturn: '4500100', TransactionCurrency: 'INR' } } });
       await adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110' }] });
       expect(mockHttpClient.post.mock.calls[0][1].data).toMatchObject({ SalesOrganization: '1000', DistributionChannel: '14', Division: '00' });
+    });
+
+    test('does not post PriceCondSet even when UnitPrice is provided', async () => {
+      mockRfc.readTable.mockImplementation(async (table) => (table === 'KNVV' ? [{ VKORG: '1000', VTWEG: '14', SPART: '00', LOEVM: '' }] : table === 'T001W' ? [{ WERKS: '1110' }] : []));
+      mockHttpClient.post.mockResolvedValueOnce({ data: { d: { SalesOrderID: '4500101', SalesOrderTypeCode: 'ZRET', DocumentCurrency: 'INR' } } });
+      mockHttpClient.get.mockResolvedValueOnce({ data: { d: { CustomerReturn: '4500101', TransactionCurrency: 'INR' } } });
+      await adapter.createCustomerReturn({ SoldToParty: '1120', ReturnsOrderReason: '101', Items: [{ Material: 'M1', OrderQuantity: 1, OrderQuantityUnit: 'KG', ProductionPlant: '1110', UnitPrice: '250', Currency: 'INR' }] });
+      expect(mockHttpClient.post.mock.calls[0][1].data.ItemSet[0]).not.toHaveProperty('PriceCondSet');
     });
 
     test('a requested sales area that KNVV does not hold for the customer is rejected with 400; nothing is posted', async () => {

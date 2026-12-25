@@ -102,7 +102,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - **Owner decisions:** WarehouseClerk evidence LT10/LT01, a label-printing role, and `Z_F0869A` granting the full role (A:3277); rest of the Stage 4 SAP plan, R0-4 to R0-6, D-1 to D-6, goods issue and reversals (A:2823, 2854, 2888); LE-WM licence (A:2871); quarantine label PDF from SAP (A:2745, 2763); drawing attachment to the SAP order fails with `SO 444`, keep or drop (A:211); MTA build in the pull request gate (A:2474); SAP NW RFC SDK licence (A:2260).
   - **Live SAP proof, WRITE, needs a written go per call:** sales order without a typed price (A:2822); duplicate protection of sales order, delivery and PM order creates (A:158, 161, 162); unconfirmed PM order and DMS saves (A:90, 186); drawing check-in and document status (A:1094).
   - **READ-ONLY or browser checks:** invoice release and cancel outside the user's sales organisation (A:2832); quarantine label filter by warehouse and plant (A:1967); invoice, return and customer default filters, also with a restricted user (A:618, 733, 1102); ended session, update page and shutdown hook (A:539); AI stream stop at a live provider (A:631); own drawing approve or reject (A:153); PM sign-in as a display-only user (A:3495); label for a receipt with several deliveries (A:2759).
-  - **Code findings, still in the code on 2026-12-25:** customer return posts a manual `PriceCondSet` (`CustomerReturnWriter.js:83`). Closed locally (uncommitted, `2026-12-25 12:34 IST`): `SalesOrderDeliveryActions.js` now calls `blockSubmitIfNotConfirmed` and guards `_bDialogBusy`; `MaintenanceNotificationAdapter.js` `getValueHelps` now keys its cache per user id.
+  - **Code findings (`2026-12-25`):** closed locally (uncommitted): `CustomerReturnWriter.js` no longer posts manual `PriceCondSet` / hardcoded `ZPR1`; pushed to `origin/stable`: `SalesOrderDeliveryActions.js` (`3166647d`) and `MaintenanceNotificationAdapter.js` (`ca3b1d00`).
   - **Code findings, not re-checked:** an unreachable SAP host at sign-in is shown as a wrong password (A:2579); list totals and Ask AI counts can include rows outside the user's limits (A:1812); the lock monitor logs an empty message (A:2558); no process-wide limit in `S4HttpClient`, effect of the 30 s timeout on slow reads (A:2460, 2616).
   - **Server and production:** `sudo loginctl enable-linger cis` (A:1535); rollback never rehearsed (A:2015); `docker compose stop` during an SAP call (A:2518); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, finding H-E (A:1209).
   - **Small:** browser check of the returns "Other reasons" tab (A:25); PM texts not in i18n and the direct sales inquiry create address (A:2162, 2199); PO display transaction for reconciliation (A:1192); large files, M-F (A:1154); `pg@9` untested (A:1477); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223).
@@ -245,6 +245,15 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 12:38 IST — Removed manual `PriceCondSet` / hardcoded `ZPR1` from `CustomerReturnWriter.js` — PARTIAL (local, uncommitted; live SAP create not run)
+
+- **ROOT CAUSE:** `CustomerReturnWriter.js:81-90` still posted `PriceCondSet` with hardcoded `CondTypeCode: 'ZPR1'` when `UnitPrice` was supplied, inconsistent with `SalesOrderDocumentCreator.js:70` ("SAP pricing determines the price; a typed price is never posted"). No UI or CAP handler sends `UnitPrice`.
+- **CHANGED:** removed the `PriceCondSet` block from `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js`; updated `test/unit/sd/customerReturnCreate.test.js` to assert `ItemSet[0]` has no `PriceCondSet` even when `UnitPrice` is passed.
+- **TEST DECISION:** `TEST UPDATED` — `test/unit/sd/customerReturnCreate.test.js`.
+- **EXECUTED:** `npx jest test/unit/sd/customerReturnCreate.test.js test/unit/sd/customerReturnWriterEdgeCases.test.js`, `eslint`, `scan:secrets`, and `git diff --check` (all exit 0).
+- **NOT VERIFIED:** live SAP create via `LORD_ODATA_ORDER_SRV` without `PriceCondSet` (needs written go per call).
+- **NEXT:** approve committing these 3 files.
 
 ### 2026-12-25 12:35 IST — Corrected E2E live-write go comments from "per run" to "per call" — PASS (comments/JSON readme only; uncommitted)
 
