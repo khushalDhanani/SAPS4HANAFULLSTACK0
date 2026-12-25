@@ -42,6 +42,20 @@ const {
  * immediately before it is sent and passes them along in the same request. No token or cookie is ever
  * stored on a shared instance, so concurrent requests cannot leak SAP sessions into each other.
  */
+const LIMITERS = new WeakMap();
+function limiterFor(env) {
+  if (!LIMITERS.has(env)) LIMITERS.set(env, { active: 0, queue: [] });
+  return LIMITERS.get(env);
+}
+
+function maxConcurrentFor(env) {
+  if (env && env.S4_HTTP_MAX_CONCURRENT !== undefined && String(env.S4_HTTP_MAX_CONCURRENT).trim() !== '') {
+    const n = Number(env.S4_HTTP_MAX_CONCURRENT);
+    if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+  }
+  return 20;
+}
+
 class S4HttpClient {
   /**
    * @param {Object} [deps]
@@ -57,6 +71,7 @@ class S4HttpClient {
     this._customGetDestination = getDestination;
     this._customExecute = executeHttpRequest;
     this._cdsRequires = cdsRequires || (() => require('@sap/cds').env.requires);
+    this._limiter = limiterFor(this._env);
   }
 
   get _getDestination() {
@@ -67,8 +82,47 @@ class S4HttpClient {
     const execute = this._customExecute || httpClient.executeHttpRequest;
     // Adapters that call the raw executor (PO draft, sales order, readers) get the same timeout as get/post,
     // so a hung SAP call fails instead of hanging the request; an explicit timeout in the config wins.
-    return (destination, requestConfig = {}, options) =>
-      execute(destination, { ...requestConfig, timeout: requestConfig.timeout ?? requestTimeoutMs() }, options);
+    return (destination, requestConfig = {}, options) => {
+      const timeout = requestConfig.timeout ?? requestTimeoutMs();
+      return this._withConcurrency(
+        () => execute(destination, { ...requestConfig, timeout }, options),
+        timeout
+      );
+    };
+  }
+
+  async _withConcurrency(fn, timeoutMs) {
+    const maxConcurrent = maxConcurrentFor(this._env);
+    if (maxConcurrent <= 0) return fn();
+    const limiter = this._limiter;
+    if (limiter.active >= maxConcurrent) {
+      await new Promise((resolve, reject) => {
+        let timer;
+        if (timeoutMs > 0) {
+          timer = setTimeout(() => {
+            const idx = limiter.queue.findIndex((item) => item.resolve === resolve);
+            if (idx >= 0) limiter.queue.splice(idx, 1);
+            reject(new S4HttpError(`S/4HANA HTTP concurrency limit reached (${maxConcurrent}) and wait queue timed out`, {
+              status: 503,
+              code: 'S4_HTTP_QUEUE_TIMEOUT',
+            }));
+          }, timeoutMs);
+          if (timer && typeof timer.unref === 'function') timer.unref();
+        }
+        limiter.queue.push({ resolve, timer });
+      });
+    }
+    limiter.active++;
+    try {
+      return await fn();
+    } finally {
+      limiter.active--;
+      if (limiter.queue.length > 0) {
+        const next = limiter.queue.shift();
+        if (next.timer) clearTimeout(next.timer);
+        next.resolve();
+      }
+    }
   }
 
   static requestTimeoutMs() {
