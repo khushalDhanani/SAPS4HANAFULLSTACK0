@@ -246,6 +246,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 12:15 IST — `axios` updated to 1.22.0 so that the dependency audit in CI passes — PARTIAL (new CI run pending)
+
+- **ROOT CAUSE:** pull request 92 (`stable` into `development`) failed in "Dependency Vulnerability Audit": `npm audit` reports high-severity advisories (GHSA-6746-99mh-37fc, GHSA-26pv-57r2-4g6r) for `axios` up to 1.21.1. The lockfile had 1.20.0, the same as `main`. "Build, Test & Validate" failed only because it needs that job.
+- **CHANGED:** `package-lock.json` only: `axios` 1.20.0 to 1.22.0. `proxy-from-env` is gone because `axios` now has its own proxy code. `axios` comes in through the SAP Cloud SDK and `mbt`, whose version ranges allow 1.22.0. 1.23.0 was not used because it is three days old.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run scan:dependencies`: red before, exit 0 now.
+- **EXECUTED:** in a fresh clone after `npm ci`: `npm run scan:dependencies` 0 findings; `npm run test:coverage` exit 0, 456/456 suites, 5,544 passed, 13 skipped, lines 98.51%, statements 97.05%, functions 97.80%, branches 85.46%; `npm run test:performance`, `npm run lint` exit 0; `npm run scan:secrets` 0 findings.
+- **NOT VERIFIED:** real SAP calls with the new version, and the smoke test, which runs in CI. No SAP call was made.
+- **CORRECTION:** entries below that say "not pushed" are out of date: `stable` was pushed on 2026-12-25 at 12:10 IST from the Antigravity IDE.
+- **ROLLBACK:** revert this commit and run `npm ci`. **NEXT:** read the CI result of pull request 92.
+
 ### 2026-12-25 12:04 IST — Two document links to a file that Git ignores removed — PASS (documentation only; committed with this entry in local `stable`, not pushed)
 
 - **ROOT CAUSE:** `docs/audits/roles-rights-assignment-comparison.md` and `docs/audits/roles-rights-inventory.md` linked to `config/app-users.json`, which `.gitignore` excludes. The file exists on this machine, so `test/unit/tools/docsIndex.test.js` passed here, but it fails in a fresh checkout. This affects every commit since `1296bd3e`, where the test was added.
