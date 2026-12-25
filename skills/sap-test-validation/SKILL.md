@@ -36,8 +36,8 @@ its result was inspected. Follow `AGENTS.md` and maintain `WORKSTATUS.md`.
 
 ## Result language
 
-The status words are defined in `AGENTS.md` › "Non-negotiable workflow". For a single command also use **NOT RUN** with
-the reason when a check was unavailable or inapplicable. Keep live SAP, BTP, build, and test evidence distinct; one does
+The status words are defined in `AGENTS.md` › "Non-negotiable workflow". For a single command, **PASS** means
+it completed successfully and its result was checked; use **NOT RUN** with the reason when it was unavailable or inapplicable. Keep live SAP, BTP, build, and test evidence distinct; one does
 not prove another.
 
 ## Required validation per change area (moved from AGENTS.md)
@@ -82,7 +82,7 @@ Lint warnings or a text search alone do not prove code is safe to remove. Use ex
 
 ## Unit coverage gate (mandatory, set 2026-12-18)
 
-Every change, and every coverage task, must keep these rules. A missed coverage gate (rule 1 or 2) is **FAIL**; missing another rule makes the change **PARTIAL** at best.
+Every change to code or tests, and every coverage task, must keep these rules. A documentation-only change needs the documentation and hygiene suites instead. A missed coverage gate (rule 1 or 2) is **FAIL**; missing another rule makes the change **PARTIAL** at best.
 
 1. **Gate.** Unit-only line coverage stays **above 98%**. Measure it with
    `npx jest test/unit --coverage --coverageThreshold='{}'` (unit tests alone; the full suite also counts

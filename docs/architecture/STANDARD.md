@@ -34,7 +34,8 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 
 ## 5. No Assumptions — Verify Every SAP Contract First
 
-- The rules are in [AGENTS.md](../../AGENTS.md), "Evidence and uncertainty" and "SAP API Discovery". They also cover UI labels, SAP status texts and DMS object links.
+- The rules are in [AGENTS.md](../../AGENTS.md), "Evidence and uncertainty" and "SAP API Discovery". They also cover UI labels, SAP status texts and DMS object links: never guess or hardcode them.
+- Never claim a flow works until it is verified end to end without hidden fallbacks.
 - READ-ONLY sources to verify against: SAP `$metadata`, `RFC_GET_FUNCTION_INTERFACE`, or `RFC_READ_TABLE` (for example `TJ02T`/`TJ30T` for statuses, `T399X` for order-type scheduling, `TDWO` for DMS object links).
 
 ## 6. Value Help Dialog UX Standard (`sap.m.TableSelectDialog`)

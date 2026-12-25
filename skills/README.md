@@ -28,7 +28,7 @@ For another IDE or agent, configure its repository instruction feature to includ
 
 - **Frontmatter is the trigger:** `name` and `description` are required; write the description as a classifier (when to use, synonyms, file areas).
 - **Keep skills small** (1–6k tokens). Split rather than grow.
-- **`AGENTS.md` budget:** keep `AGENTS.md` under 16,000 bytes. This is a project rule that no test enforces: `test/unit/tools/codexInstructionBudget.test.js` fails only above 23 KiB. `AGENTS.md` keeps every hard rule and names the skill or document that holds the detail.
+- **`AGENTS.md` budget:** keep `AGENTS.md` under 16,000 bytes. This is a project rule that no test enforces: `test/unit/tools/codexInstructionBudget.test.js` fails only above 23 KiB. `AGENTS.md` keeps the safety rules in full; the skills and documents it names are equally binding.
 - **MCP servers** for live docs/model lookups are configured per agent in the locations above (`cds-mcp`, `ui5-mcp`). Keep server names, pinned packages, and arguments synchronized. Skills say *when* to query them.
   Pinned versions: `cds-mcp` = `@cap-js/mcp-server@0.0.8`, `ui5-mcp` = `@ui5/mcp-server@0.3.2`. The root `.mcp.json` is used by Claude Code and portable Copilot clients.
 - **Evals/scratch:** directories matching `*-workspace/` are gitignored.

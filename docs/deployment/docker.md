@@ -348,6 +348,7 @@ The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For futu
   `Build, Test & Validate` fails any other pull request into `main`.
 - All changes are made in `stable`, a permanent branch created from `development`. Its pull requests go into
   `development`.
+- Every commit, push, merge and branch deletion below needs the owner's approval (`AGENTS.md`, "Approval gates").
 - Use merge commits, not squash. Never force-push, never commit directly to `main` or `development`.
 - After each merge into `main`, `development` is one merge commit behind, and GitHub blocks the next release as out of
   date. Before new work, bring `stable` up to date: merge `origin/development` and `origin/main` into it.
