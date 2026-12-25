@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Duplicate protection for handling unit, packing instruction and drawing upload; a failed upload continues; drawing lists filtered by the database (`2026-12-25 15:46 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with SAP):** batch 5 of the full skill scan (S2, P1, P2). It widens one database column. Details in the Changes Log.
+- **Limit on AI requests per user (`2026-12-25 15:50 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with a real AI provider):** batch 6 of the full skill scan (finding A1). Details in the Changes Log.
+- **Duplicate protection for handling unit, packing instruction and drawing upload; a failed upload continues; drawing lists filtered by the database (`2026-12-25 15:46 IST`) — PARTIAL (committed locally as `8c96e149`, not pushed, not deployed, not tried with SAP):** batch 5 of the full skill scan (S2, P1, P2). It widens one database column. Details in the Changes Log.
 - **Duplicate protection for customer return, billing document, delivery without reference and sales inquiry (`2026-12-25 15:39 IST`) — PARTIAL (committed locally as `c12e8383`, not pushed, not deployed, not tried with SAP):** batch 4 of the full skill scan (finding S2, first four flows). Details in the Changes Log.
 - **Plant patterns and apostrophes in search (`2026-12-25 15:28 IST`) — PARTIAL (commit `c7a3df72` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S4 and U1. The owner approved the authorization change; the full suite passes (`2026-12-25 15:31 IST`). Details in the Changes Log.
 - **The customer reference is mandatory on customer returns (`2026-12-25 15:19 IST`) — PARTIAL (commit `dfbb3f95` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** the app no longer invents a `RET-` number (finding S6). Details in the Changes Log.
@@ -98,7 +99,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **S2/P1/P2, batch 5 (`2026-12-25 15:46 IST`):** commit on the owner's approval. Before the deployment take a database backup, because `TransactionAttempt.documentNumber` gets longer. Then one live create per flow, each with its own written "go".
+- **A1, batch 6 (`2026-12-25 15:50 IST`):** commit on the owner's approval. The owner confirms or changes the default of 60 requests per user and hour before AI is switched on in production.
+- **S2/P1/P2, batch 5 (`2026-12-25 15:46 IST`):** before the deployment take a database backup, because `TransactionAttempt.documentNumber` gets longer. Then one live create per flow, each with its own written "go".
 - **S2, batch 4 (`2026-12-25 15:39 IST`):** one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in.
 - **S4 and U1, commit (`2026-12-25 15:31 IST`):** the code is in commit `c7a3df72` with the old digests, so its guard test fails there; the digest update is not committed. Commit it on the owner's approval; then try a user with a pattern limit in the browser and against SAP (READ-ONLY).
 - **Apostrophe in code fields (Low, `2026-12-25 15:28 IST`):** the same unescaped quoting remains for document numbers, sales areas, suppliers, SAP user names and log filters in `SalesOrderService.js`, `SalesInquiryService.js`, `OutboundDeliveryService.js`, `PurchaseOrderService.js`, `PurchaseOrderAiIntent.js`, `PurchaseOrderAiDataFetcher.js`, `PurchaseOrderDetail.controller.js`, `SapLogsLogic.js` and three admin dashboard sections. The request is refused, nothing is exposed.
@@ -261,6 +263,19 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 15:50 IST — One user can send at most 60 AI requests per hour — PARTIAL (local, uncommitted)
+
+- **WHY:** scan finding A1. Nothing limited the number of AI requests, so one user or a faulty script could cause high provider costs. AI is off by default in production.
+- **CHANGED:** `srv/ai/service.js` counts each request per user right before it goes to the provider. The stream, `chat` and `askAI` share one count, and each question in an OData `$batch` counts. Above the limit the answer is 429 with the time to wait. Requests refused for wrong input do not count. The counter comes from the installed `express-rate-limit`.
+- **CONFIGURATION:** new variable `AI_MAX_REQUESTS_PER_HOUR` in `.env.example`, default 60.
+- **ASSUMPTION:** the number 60 per hour is my choice; no business rule was found.
+- **LIMITS:** the count is kept in memory, so a restart clears it, and each app instance counts for itself. When a stream fails before its first text, the screen asks again through `chat`; that counts as a second request. The size and cost of a request are not limited further.
+- **TEST DECISION:** TEST ADDED — `test/integration/aiRequestLimit.test.js` (2 cases, both failed before the change).
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 462/462 suites, 5,673 passed, 13 skipped, lines 98.6%. `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean.
+- **NOT VERIFIED:** a real AI provider; the chat screen in a browser after a 429. In the code the chat shows the server's text.
+- **ROLLBACK:** revert this change; no database change.
+- **NEXT:** commit on the owner's approval.
 
 ### 2026-12-25 15:46 IST — Handling unit, packing instruction and drawing upload cannot be created twice from one form; a failed upload continues — PARTIAL (local, uncommitted)
 

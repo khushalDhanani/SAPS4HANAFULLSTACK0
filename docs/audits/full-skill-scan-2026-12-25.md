@@ -167,6 +167,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Problem:** each request may carry a system text of 96,000 characters and 20 messages. Nothing counts requests per user.
 - **Impact:** one user or a faulty script can cause high provider costs. AI is off by default in production, so this counts from the day it is switched on.
 - **Fix:** reuse the installed `express-rate-limit` per signed-in user.
+- **Update 2026-12-25 15:50 IST:** fixed locally, 60 requests per user and hour (`AI_MAX_REQUESTS_PER_HOUR`). It limits the number of requests, not their size or cost.
 
 **Already open (KNOWN), not repeated as findings:** the browser sends the full system text; names are not masked before data leaves the app; privacy and retention terms of the provider are unverified (F-08); status counts may include rows outside the user's limits.
 
@@ -246,7 +247,7 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | 3 | Fix plant patterns and apostrophes (done locally) | S4, U1 | M | – (approved) |
 | 4 | Duplicate protection: returns, billing, delivery without reference, inquiry (done locally) | S2 | M | go, for the live proof |
 | 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists (done locally) | S2, P1, P2 | M | go, for the live proof |
-| 6 | AI request limit | A1 | S | Before AI is switched on |
+| 6 | AI request limit (done locally) | A1 | S | Before AI is switched on |
 | 7 | Names for the 32 fields, then tables, image and dialogs | U2, U3, U5, U6 | M | Screen reader check |
 | 8 | Maintenance clean-up: texts, priorities, user search, variable | P3 to P6, U9 | S | – |
 | 9 | Matrix, branch tests, skill files | T1 to T3 | M | – |
