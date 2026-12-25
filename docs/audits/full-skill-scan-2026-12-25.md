@@ -71,6 +71,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Relation to a known item:** the open item "writes accepted without `Idempotency-Key`" covers only the flows that support a key. Setting `IDEMPOTENCY_KEY_MODE=enforce` would not protect these seven.
 - **Fix:** wrap them in `withOptionalIdempotency` and send a key from the form, as sales order does.
 - **Update 2026-12-25 15:39 IST:** fixed locally for customer return, billing document, delivery without reference and sales inquiry. Open: handling unit, packing instruction, drawing upload and maintenance order changes. A second tab or a reload gets a new key and is not covered.
+- **Update 2026-12-25 15:46 IST:** also fixed locally for handling unit, packing instruction and drawing upload. Open: changes to maintenance orders, and pack and unpack.
 
 #### S3. Customer returns lose the reason, reference and storage location (KNOWN)
 
@@ -108,6 +109,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Problem:** three steps follow each other: create the SAP document, check in the file, save the app row. There is no clean-up or resume if step two or three fails.
 - **Impact:** SAP documents without a file, or files the app does not list. A second try can create one more.
 - **Fix:** record the document number before the check-in and let the retry continue from there. Do this together with S2.
+- **Update 2026-12-25 15:46 IST:** fixed locally. A retry from the same dialog continues with the same SAP document.
 
 #### P2. Drawing lists read the whole table
 
@@ -115,6 +117,7 @@ One critical, two high, eight medium and fourteen low findings. S3 (high) and U9
 - **Where:** `srv/pm/maintenance-order/service.js:128-155`, `srv/pm/maintenance-order/service.js:105-126`
 - **Problem:** every drawing row is read and filtered in memory. Without an order filter, limited users also cause one SAP read per order, one after another. The screen always passes an order, so the slow case needs a direct API call.
 - **Fix:** put the filters and a row limit into the database query.
+- **Update 2026-12-25 15:46 IST:** fixed locally, newest 500 rows. The single SAP reads per order without an order filter remain.
 
 #### Low findings
 
@@ -242,7 +245,7 @@ Each batch is one small, separately reviewable change with its own tests. Batche
 | 2 | Tell the user what SAP did not receive ; stop inventing a reference (both done locally) | S3 (warning), S5, S6 | S | Approval to commit |
 | 3 | Fix plant patterns and apostrophes (done locally) | S4, U1 | M | – (approved) |
 | 4 | Duplicate protection: returns, billing, delivery without reference, inquiry (done locally) | S2 | M | go, for the live proof |
-| 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists | S2, P1, P2 | M | go, for the live proof |
+| 5 | Duplicate protection: handling unit, packing instruction, drawing; resume a failed upload; faster lists (done locally) | S2, P1, P2 | M | go, for the live proof |
 | 6 | AI request limit | A1 | S | Before AI is switched on |
 | 7 | Names for the 32 fields, then tables, image and dialogs | U2, U3, U5, U6 | M | Screen reader check |
 | 8 | Maintenance clean-up: texts, priorities, user search, variable | P3 to P6, U9 | S | – |

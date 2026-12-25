@@ -631,6 +631,8 @@ sap.ui.define([
             var oFirstPartner = aPartners[0] || null;
             var sDefaultTag = oOrder.functionalLocationLabel || oOrder.functionalLocation || oOrder.equipment || (oOrder.maintenanceOrder ? ("TAG-" + oOrder.maintenanceOrder) : "");
             var sDefaultSupplier = oFirstPartner ? (oFirstPartner.name || oFirstPartner.partner || "") : (oOrder.createdByUser || "");
+            oModel.setProperty("/submitBlocked", false);
+            this._sDrawingKey = this.newIdempotencyKey("pm-drw-");
             oModel.setProperty("/drawingForm", {
                 maintenanceOrder: oOrder.maintenanceOrder || this._orderId,
                 equipment: oOrder.equipment || "",
@@ -677,13 +679,14 @@ sap.ui.define([
 
         onConfirmUploadDrawing: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
+            if (oModel.getProperty("/drawingBusy") || oModel.getProperty("/submitBlocked")) { return; }
             var oForm = oModel.getProperty("/drawingForm") || {};
             if (!oForm.tagNumber || !oForm.revision || !oForm.supplier || !oForm.contentBase64) {
                 MessageToast.show("Tag Number, Revision, Supplier, and File are required.");
                 return;
             }
             oModel.setProperty("/drawingBusy", true);
-            ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oForm })
+            ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oForm }, { "Idempotency-Key": this._sDrawingKey })
                 .then(function (oDrawing) {
                     oModel.setProperty("/drawingBusy", false);
                     if (this._oUploadDrawingDialog) { this._oUploadDrawingDialog.close(); }
@@ -697,8 +700,9 @@ sap.ui.define([
                 }.bind(this))
                 .catch(function (oErr) {
                     oModel.setProperty("/drawingBusy", false);
-                    MessageToast.show((oErr && oErr.message) ? oErr.message : "Failed to upload drawing.");
-                });
+                    var sMsg = (oErr && oErr.message) || "Failed to upload drawing.";
+                    MessageBox.error(this.blockSubmitIfNotConfirmed(oModel, sMsg) || sMsg);
+                }.bind(this));
         },
 
         onCancelUploadDrawing: function () {

@@ -50,7 +50,7 @@
             </f:SimpleForm>
         </content>
         <beginButton>
-            <Button text="{i18n>maintOrderUiUpload}" type="Emphasized" press=".onConfirmUploadDrawing" enabled="{= !${pmOrderDetail>/drawingBusy} }" />
+            <Button text="{i18n>maintOrderUiUpload}" type="Emphasized" press=".onConfirmUploadDrawing" enabled="{= !${pmOrderDetail>/drawingBusy} &amp;&amp; !${pmOrderDetail>/submitBlocked} }" />
         </beginButton>
         <endButton>
             <Button text="{i18n>maintOrderUiCancel}" press=".onCancelUploadDrawing" />

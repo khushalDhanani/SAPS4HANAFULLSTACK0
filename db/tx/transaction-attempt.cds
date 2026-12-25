@@ -11,7 +11,7 @@ entity TransactionAttempt {
     userId             : String(120);
     payloadHash        : String(64);   // sha256 of the request body: same key + other body = 409
     status             : String(24);   // PENDING | CONFIRMED | REJECTED | UNCERTAIN
-    documentNumber     : String(20);
+    documentNumber     : String(40);   // DMS document numbers have up to 25 characters
     errorCode          : String(60);
     createdAt          : Timestamp;
     updatedAt          : Timestamp;

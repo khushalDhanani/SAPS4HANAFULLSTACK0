@@ -18,7 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **Duplicate protection for customer return, billing document, delivery without reference and sales inquiry (`2026-12-25 15:39 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with SAP):** batch 4 of the full skill scan (finding S2, first four flows). Details in the Changes Log.
+- **Duplicate protection for handling unit, packing instruction and drawing upload; a failed upload continues; drawing lists filtered by the database (`2026-12-25 15:46 IST`) — PARTIAL (local, uncommitted, not deployed, not tried with SAP):** batch 5 of the full skill scan (S2, P1, P2). It widens one database column. Details in the Changes Log.
+- **Duplicate protection for customer return, billing document, delivery without reference and sales inquiry (`2026-12-25 15:39 IST`) — PARTIAL (committed locally as `c12e8383`, not pushed, not deployed, not tried with SAP):** batch 4 of the full skill scan (finding S2, first four flows). Details in the Changes Log.
 - **Plant patterns and apostrophes in search (`2026-12-25 15:28 IST`) — PARTIAL (commit `c7a3df72` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S4 and U1. The owner approved the authorization change; the full suite passes (`2026-12-25 15:31 IST`). Details in the Changes Log.
 - **The customer reference is mandatory on customer returns (`2026-12-25 15:19 IST`) — PARTIAL (commit `dfbb3f95` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** the app no longer invents a `RET-` number (finding S6). Details in the Changes Log.
 - **The app names entries SAP did not receive on sales orders and customer returns (`2026-12-25 15:14 IST`) — PARTIAL (commit `8e513d22` in local `stable`, not pushed, not deployed, not tried in a browser or with SAP):** findings S5 and S3 (warning part) of the full skill scan. Details in the Changes Log.
@@ -97,7 +98,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **S2, batch 4 (`2026-12-25 15:39 IST`):** commit on the owner's approval. Then one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in. Batch 5 covers handling unit, packing instruction and drawing upload.
+- **S2/P1/P2, batch 5 (`2026-12-25 15:46 IST`):** commit on the owner's approval. Before the deployment take a database backup, because `TransactionAttempt.documentNumber` gets longer. Then one live create per flow, each with its own written "go".
+- **S2, batch 4 (`2026-12-25 15:39 IST`):** one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in.
 - **S4 and U1, commit (`2026-12-25 15:31 IST`):** the code is in commit `c7a3df72` with the old digests, so its guard test fails there; the digest update is not committed. Commit it on the owner's approval; then try a user with a pattern limit in the browser and against SAP (READ-ONLY).
 - **Apostrophe in code fields (Low, `2026-12-25 15:28 IST`):** the same unescaped quoting remains for document numbers, sales areas, suppliers, SAP user names and log filters in `SalesOrderService.js`, `SalesInquiryService.js`, `OutboundDeliveryService.js`, `PurchaseOrderService.js`, `PurchaseOrderAiIntent.js`, `PurchaseOrderAiDataFetcher.js`, `PurchaseOrderDetail.controller.js`, `SapLogsLogic.js` and three admin dashboard sections. The request is refused, nothing is exposed.
 - **Revoked plant with a `*` limit (`2026-12-25 15:28 IST`):** in `scopeResolver.js` a user whose limit is `*` keeps every plant after one plant is revoked. Existing behaviour, not changed. Owner decides what a revocation should mean there.
@@ -259,6 +261,20 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 15:46 IST — Handling unit, packing instruction and drawing upload cannot be created twice from one form; a failed upload continues — PARTIAL (local, uncommitted)
+
+- **WHY:** scan findings S2 (last three create actions), P1 (a failed upload left an SAP document behind and the next try created another) and P2 (drawing lists read the whole table).
+- **CHANGED, duplicates:** the three create actions use `withOptionalIdempotency` (flows `WM_HU_CREATE`, `WM_PI_CREATE`, `PM_DRW_UPLOAD`), and each opened dialog sends one key. A repeated packing instruction reads its id from SAP again, so the screen can open it.
+- **CHANGED, drawing upload:** moved to `srv/pm/maintenance-order/drawingUpload.js`. The app records the SAP document before it sends the file. When SAP refuses the file, uploading again from the same dialog adds the file to that document. If order, equipment, revision or document number changed, a new document is created and the old one is logged.
+- **CHANGED, open results:** a file check-in without an answer from SAP, or a file that SAP saved but the app could not record, is now "NOT confirmed". Before, it looked like a plain failure and a second try was possible. The upload button turns off after such an answer, and upload errors now stay on screen until closed.
+- **CHANGED, lists:** drawing and audit lists filter in the database and return the newest 500 rows. When the limit is reached, this is written to the log.
+- **DATABASE:** `TransactionAttempt.documentNumber` grows from 20 to 40 characters (drawing numbers of the app have 21). The startup deployment does this; no data is changed. Required before the deployment: a backup ("Backups and restore drill" in `docs/deployment/docker.md`). Rollback: start the previous version; it accepts the longer column, but it would list `UPLOADING` rows.
+- **LIMITS:** a second tab, a reload or a dialog that is closed and opened again gets a new key; an upload then creates a new SAP document. `UPLOADING` rows are kept and are not cleaned up. Without an order number, a user with limited plants still causes one SAP read per order. The screen always sends an order. Pack, unpack and changes to maintenance orders have no key.
+- **TEST DECISION:** TEST ADDED — `duplicateProtectionWmPm.test.js`, plus cases for the check-in and the upload dialog. TEST UPDATED — packing instruction, handling unit and submit-block tests. 30 cases failed before the change.
+- **VALIDATION:** full suite with coverage (8 workers) exit 0: 461/461 suites, 5,670 passed, 13 skipped, lines 98.59%. One more case was added after that run; its file and the documentation tests pass (440 tests). `npm run lint`, UI5 lint, `cds compile`, `npm run scan:secrets` exit 0; `git diff --check` clean. SAP-free E2E on an isolated server, with the installed Playwright browser build 1260: "Write authorization" and "Negative UI paths" PASS. One-off browser check of the three dialogs with mocked answers: a refusal keeps the same key for the next try; an unconfirmed answer turns the button off.
+- **NOT VERIFIED:** SAP (no call was made), the round-trip E2E scripts for handling unit and packing instruction, unit-only coverage, the column change on a copy of the production database.
+- **NEXT:** commit on the owner's approval.
 
 ### 2026-12-25 15:39 IST — Four more create actions cannot create a second SAP document from the same form — PARTIAL (local, uncommitted)
 

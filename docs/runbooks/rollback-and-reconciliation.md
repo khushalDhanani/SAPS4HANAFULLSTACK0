@@ -279,7 +279,7 @@ Because the application interacts with SAP S/4HANA via a multi-step orchestratio
 
 **Applies to the self-hosted production server** (ADR-0005), unlike the rest of this runbook. Decision 2026-12-18 (option a, `docs/audits/development-readiness-2026-12-18.md` H-C): these rows are resolved **by hand only**. Nothing in the app resolves or resubmits them automatically, and an automatic search in SAP is deferred.
 
-**What the rows are.** Every create of a purchase order (`MM_PO_CREATE`), sales order (`SD_SO_CREATE`), outbound delivery (`LE_DLV_CREATE`), delivery without reference (`LE_DLV_NOREF_CREATE`), customer return (`SD_RET_CREATE`), billing document (`SD_BIL_CREATE`), sales inquiry (`SD_INQ_CREATE`) or maintenance order (`PM_ORD_CREATE`) that carries an `Idempotency-Key` gets one `TransactionAttempt` row (`db/tx/transaction-attempt.cds`).
+**What the rows are.** Every create of a purchase order (`MM_PO_CREATE`), sales order (`SD_SO_CREATE`), outbound delivery (`LE_DLV_CREATE`), delivery without reference (`LE_DLV_NOREF_CREATE`), customer return (`SD_RET_CREATE`), billing document (`SD_BIL_CREATE`), sales inquiry (`SD_INQ_CREATE`), handling unit (`WM_HU_CREATE`), packing instruction (`WM_PI_CREATE`) or maintenance order (`PM_ORD_CREATE`), and every drawing upload (`PM_DRW_UPLOAD`), that carries an `Idempotency-Key` gets one `TransactionAttempt` row (`db/tx/transaction-attempt.cds`).
 - `UNCERTAIN`: the request reached SAP, but the app does not know whether SAP saved the document (lost answer, timeout, or failed read-back). Usually `documentNumber` is empty.
 - `PENDING`: the app died during the write. The row blocks its key.
 - Both stay until a person resolves them. Retention never deletes them.
@@ -303,7 +303,7 @@ For each row, decide from SAP itself whether the document exists:
 - `documentNumber` set: display that document in SAP.
 - `documentNumber` empty: search SAP for a document of that type created by `userId` around `createdAt`, and compare it with what the user entered.
 
-Display transactions: maintenance order `IW33` (`srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`), sales order `VA03` (`docs/incoterms-create-post-alias-runbook.md`), outbound delivery `VL03N` (historical docs only), purchase order, customer return, billing document and sales inquiry **Not verified**. Ask the SAP team when unsure.
+Display transactions: maintenance order `IW33` (`srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`), sales order `VA03` (`docs/incoterms-create-post-alias-runbook.md`), outbound delivery `VL03N` (historical docs only), drawing document `CV03N` (same file as `IW33`; check that the document has its original file), purchase order, customer return, billing document, sales inquiry, handling unit and packing instruction **Not verified**. Ask the SAP team when unsure.
 
 Record the evidence in the incident ticket before Step 3: row key, flow, what was searched, the result, the SAP document number if found, who checked, and when.
 

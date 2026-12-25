@@ -58,6 +58,7 @@ describe('BaseController.blockSubmitIfNotConfirmed', () => {
     ['modules/pm/maintenance-order/view/CreateMaintenanceOrder.view.xml', 'pmCreateOrderView', 1],
     ['modules/pm/maintenance-order/fragment/AddOperationDialog.fragment.xml', 'pmOrderDetail', 1],
     ['modules/pm/maintenance-order/fragment/AddComponentDialog.fragment.xml', 'pmOrderDetail', 1],
+    ['modules/pm/maintenance-order/fragment/UploadDrawingDialog.fragment.xml', 'pmOrderDetail', 1],
     ['modules/pm/maintenance-order/fragment/MaintainCostCenterDialog.fragment.xml', 'pmOrderDetail', 1]
   ])('%s turns its submit button off from the %s model', (file, name, count) => {
     const xml = fs.readFileSync(path.join(WEBAPP, file), 'utf8');
@@ -79,7 +80,7 @@ describe('Packing instruction dialog after a not-confirmed answer', () => {
   });
 
   it('shows the warning, turns submit off, and a second press sends nothing', async () => {
-    const data = { externalName: 'BOX1', weightUnit: 'KG', pkgMaterial: '2000000041', pkgQty: 1, pkgUnit: 'NOS', materials: [] };
+    const data = { idempotencyKey: 'wm-pi-test1', externalName: 'BOX1', weightUnit: 'KG', pkgMaterial: '2000000041', pkgQty: 1, pkgUnit: 'NOS', materials: [] };
     const form = { getData: () => data, getProperty: (p) => data[p.slice(1)], setProperty: (p, v) => { data[p.slice(1)] = v; } };
     const c = Object.assign(Object.create(proto), { getModel: () => form, getText: (_k, _a, fallback) => fallback || _k, blockSubmitIfNotConfirmed: realBlockSubmit() });
     odata.post.mockRejectedValueOnce(new Error(notConfirmed));
@@ -94,5 +95,6 @@ describe('Packing instruction dialog after a not-confirmed answer', () => {
     c.onSubmitCreate();
 
     expect(odata.post).toHaveBeenCalledTimes(1);
+    expect(odata.post.mock.calls[0][2]).toEqual({ 'Idempotency-Key': 'wm-pi-test1' });
   });
 });

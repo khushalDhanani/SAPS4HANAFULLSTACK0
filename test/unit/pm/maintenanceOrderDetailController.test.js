@@ -1,6 +1,6 @@
 'use strict';
 
-const { realBlockSubmit } = require('../helpers/realBlockSubmit');
+const { realBlockSubmit, realNewIdempotencyKey } = require('../helpers/realBlockSubmit');
 
 const NOT_CONFIRMED = 'SAP did not confirm saving the change to maintenance order 4000001, so it is NOT confirmed. Check it in SAP before trying again.';
 
@@ -30,7 +30,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         };
         const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
         const c = new Controller();
-        Object.assign(c, { _orderId: '4000001', getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), _loadDetail: jest.fn() });
+        Object.assign(c, { _orderId: '4000001', getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), newIdempotencyKey: realNewIdempotencyKey(), _loadDetail: jest.fn() });
         return { c, data };
     }
     const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -103,6 +103,32 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         await settle();
         expect(toast.show).toHaveBeenCalledWith('Drawing uploaded successfully.');
         expect(box.warning).toHaveBeenCalledTimes(1);
+    });
+
+    test('upload: one key per opened dialog, sent again after a refusal; an unconfirmed answer turns the button off', async () => {
+        const { c, data } = open();
+        Object.assign(c, { _loadDrawings: jest.fn(), _oUploadDrawingDialog: { open: jest.fn(), close: jest.fn() } });
+        const upload = async (error) => {
+            data['/drawingForm'].contentBase64 = 'QQ==';
+            client.post.mockRejectedValue(new Error(error));
+            c.onConfirmUploadDrawing();
+            await settle();
+        };
+        data['/order'] = { maintenanceOrder: '4000001', functionalLocation: 'FL1', createdByUser: 'X' };
+        c.onOpenUploadDrawing();
+        await upload('Storage category not allowed');
+        expect(box.error).toHaveBeenLastCalledWith('Storage category not allowed');
+        await upload(NOT_CONFIRMED);
+        expect(data['/submitBlocked']).toBe(true);
+        await upload('never sent');
+        expect(client.post).toHaveBeenCalledTimes(2);
+        c.onOpenUploadDrawing();
+        await upload('x');
+        const [first, second, reopened] = client.post.mock.calls.map((call) => call[2]['Idempotency-Key']);
+        expect(first).toMatch(/^pm-drw-/);
+        expect(second).toBe(first);
+        expect(reopened).not.toBe(first);
+        expect(client.post.mock.calls[0][1].input).not.toHaveProperty('idempotencyKey');
     });
 });
 

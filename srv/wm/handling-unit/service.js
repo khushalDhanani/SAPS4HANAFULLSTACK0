@@ -4,6 +4,8 @@ const HandlingUnitAdapter = require('../../integration/s4hana/wm/HandlingUnitAda
 const { plantScope } = require('../../auth/scope');
 const { isPattern } = require('../../auth/roleScope');
 const { rejectWithSapError } = require('../../common/sapRequestError');
+const { withOptionalIdempotency } = require('../../common/transactionAttempt');
+const LOG = require('../../common/logger')('handling-unit-service');
 
 /** Thin CAP binding; validation, the SAP reads and the BAPI writes live in HandlingUnitAdapter. */
 module.exports = class HandlingUnitService extends cds.ApplicationService {
@@ -34,7 +36,15 @@ module.exports = class HandlingUnitService extends cds.ApplicationService {
     this.on('serials', run((data, req) => adapter.serials({ ...data, allowedPlants: scope(req) })));
     this.on('labels', run((data, req) => adapter.labels({ ...data, allowedPlants: scope(req) })));
     // Write actions keep their role guards; plant scope is applied additively (403 for an HU/plant outside scope).
-    this.on('create', run((data, req) => adapter.create({ ...data, allowedPlants: scope(req) })));
+    this.on('create', run((data, req) => withOptionalIdempotency(req, {
+      flow: 'WM_HU_CREATE',
+      userId: req.user?.id,
+      payload: data,
+      log: LOG,
+      run: () => adapter.create({ ...data, allowedPlants: scope(req) }),
+      extractDocumentNumber: (result) => result?.HandlingUnitExternalID,
+      formatReplay: (number) => ({ HandlingUnitExternalID: number, Deleted: false, Items: [] })
+    })));
     this.on('pack', run((data, req) => adapter.pack({ ...data, allowedPlants: scope(req) })));
     this.on('unpack', run((data, req) => adapter.unpack({ ...data, allowedPlants: scope(req) })));
     this.on('remove', run((data, req) => adapter.remove({ ...data, allowedPlants: scope(req) })));

@@ -19,6 +19,7 @@
                     plant: o.plant || "",
                     storageLocation: o.storageLocation || "",
                     content: "",
+                    idempotencyKey: this.newIdempotencyKey("wm-hu-"),
                     busy: false,
                     error: ""
                 });
@@ -50,7 +51,7 @@
                     plant: o.plant,
                     storageLocation: o.storageLocation,
                     content: o.content
-                })
+                }, { "Idempotency-Key": o.idempotencyKey })
                     .then(function (oResult) {
                         MessageToast.show(this.getText("huCreateOk", [oResult.HandlingUnitExternalID]));
                         this._pCreateDialog.then(function (oDialog) { oDialog.close(); });
