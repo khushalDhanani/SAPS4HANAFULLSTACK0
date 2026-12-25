@@ -78,16 +78,7 @@ class CustomerReturnWriter {
         SalesUnit: String(it.OrderQuantityUnit).trim(),
         Plant: plant
       };
-      if (it.UnitPrice && !isNaN(Number(it.UnitPrice))) {
-        if (!String(it.Currency || '').trim()) missing(`Currency for the unit price of item ${material}`);
-        itemObj.PriceCondSet = [
-          {
-            CondTypeCode: 'ZPR1', // shortcut: condition type still hard-coded, resolve via BusinessConfigResolver.conditionType in Phase 2 step 2
-            AmountInternal: String(it.UnitPrice),
-            RateUnitExternal: String(it.Currency).trim()
-          }
-        ];
-      }
+      // No PriceCondSet: SAP pricing determines the price; a typed price is never posted.
       return itemObj;
     });
 

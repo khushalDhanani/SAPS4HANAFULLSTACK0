@@ -204,7 +204,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
 
         this.on('getValueHelps', async (req) => {
             try {
-                const helps = await adapter.getValueHelps();
+                const helps = await adapter.getValueHelps(req.user?.id);
                 const typeScope = await resolveTypeScope(adapter, req.user);
                 if (!typeScope) return { ...helps, notificationTypesCheck: 'NOT_RESTRICTED' };
                 const notificationTypes = (helps.notificationTypes || []).filter((t) => allowsType(typeScope, t.code));

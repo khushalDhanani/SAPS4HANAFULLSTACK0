@@ -219,10 +219,12 @@ class MaintenanceNotificationAdapter {
      * Returns live PM notification types (TQ80/TQ80_T where QMTYP='01') and
      * priorities by priority type (T356/T356_T) from SAP S/4HANA (READ-ONLY).
      *
+     * @param {string} [userId] - Calling user id used to isolate the cache entry per user
      * @returns {Promise<{ notificationTypes: Array<object>, priorities: Array<object> }>}
      */
-    async getValueHelps() {
-        const cacheKey = 'valueHelps:pm';
+    async getValueHelps(userId = '') {
+        const userKey = String(userId || '').trim().toUpperCase();
+        const cacheKey = userKey ? `valueHelps:pm:${userKey}` : 'valueHelps:pm';
         const cached = this._vhCache.get(cacheKey);
         if (cached) return cached;
 

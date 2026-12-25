@@ -47,8 +47,11 @@ const MockFilterOperator = {
     BT: "BT"
 };
 
-function MockSelectDialog() {}
-function MockStandardListItem() {}
+function MockTableSelectDialog() {}
+function MockColumn() {}
+function MockColumnListItem() {}
+function MockObjectIdentifier() {}
+function MockText() {}
 
 const mockODataClient = {};
 
@@ -82,8 +85,8 @@ beforeAll(() => {
             define: function (deps, factory) {
                 if (deps.includes("sap/ui/model/json/JSONModel")) {
                     PurchaseOrderModel = factory(MockJSONModel);
-                } else if (deps.includes("sap/m/SelectDialog")) {
-                    ValueHelpService = factory(MockFilter, MockFilterOperator, MockSelectDialog, MockStandardListItem, undefined, undefined, mockODataClient);
+                } else if (deps.includes("sap/m/TableSelectDialog")) {
+                    ValueHelpService = factory(MockFilter, MockFilterOperator, MockTableSelectDialog, MockColumn, MockColumnListItem, MockObjectIdentifier, MockText, undefined, undefined, mockODataClient);
                 } else if (deps.includes("saps4hana/fiori/service/ODataClient")) {
                     PurchaseOrderService = factory(mockODataClient);
                 }

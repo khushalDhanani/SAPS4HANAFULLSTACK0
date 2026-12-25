@@ -3,19 +3,41 @@
 
     function createCreateCustomerReturnReferenceDoc(deps) {
         deps = deps || {};
-        var SelectDialog = deps.SelectDialog;
-        var StandardListItem = deps.StandardListItem;
+        var TableSelectDialog = deps.TableSelectDialog;
+        var Column = deps.Column;
+        var ColumnListItem = deps.ColumnListItem;
+        var ObjectIdentifier = deps.ObjectIdentifier;
+        var Text = deps.Text;
         var CustomData = deps.CustomData;
         var JSONModel = deps.JSONModel;
         var CustomerReturnService = deps.CustomerReturnService;
+
+        function readCellKey(oSelectedItem) {
+            var aCells = oSelectedItem && typeof oSelectedItem.getCells === "function" ? oSelectedItem.getCells() : [];
+            if (aCells[0] && typeof aCells[0].getTitle === "function") {
+                return aCells[0].getTitle();
+            }
+            if (aCells[0] && typeof aCells[0].getText === "function") {
+                return aCells[0].getText();
+            }
+            return oSelectedItem && typeof oSelectedItem.getTitle === "function" ? oSelectedItem.getTitle() : "";
+        }
 
         return {
             onReferenceDocValueHelp: function () {
                 var that = this;
                 if (!this._oRefDocSelectDialog) {
-                    this._oRefDocSelectDialog = new SelectDialog({
+                    this._oRefDocSelectDialog = new TableSelectDialog({
                         title: this.getText("titleReferenceDocument") || "Reference Document",
                         noDataText: this.getText("noDataText") || "No reference documents found",
+                        contentWidth: "48rem",
+                        busyIndicatorDelay: 0,
+                        columns: [
+                            new Column({ width: "10rem", header: new Text({ text: "Reference Document" }) }),
+                            new Column({ minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "Document Type" }) }),
+                            new Column({ width: "9rem", minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "Customer" }) }),
+                            new Column({ width: "10rem", minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "Sales Area" }) })
+                        ],
                         search: function (oEvt) {
                             var sValue = oEvt.getParameter("value");
                             that._loadReferenceDocuments(sValue);
@@ -23,7 +45,7 @@
                         confirm: function (oEvt) {
                             var oSelectedItem = oEvt.getParameter("selectedItem");
                             if (oSelectedItem) {
-                                var sDoc = oSelectedItem.getTitle();
+                                var sDoc = readCellKey(oSelectedItem);
                                 var aCustomData = oSelectedItem.getCustomData();
                                 that._onSelectReferenceDoc(sDoc, aCustomData);
                             }
@@ -35,10 +57,14 @@
                         path: "refDocs>/",
                         factory: function (sId, oCtx) {
                             var item = oCtx.getObject();
-                            var oLi = new StandardListItem(sId, {
-                                title: item.ReferenceSDDocument,
-                                description: (item.SDDocumentCategoryName || item.SDDocumentCategory || "") + " | Customer: " + (item.SoldToParty || "-"),
-                                info: (item.SalesOrganization || "") + "/" + (item.DistributionChannel || "") + "/" + (item.Division || "")
+                            var oLi = new ColumnListItem(sId, {
+                                type: "Active",
+                                cells: [
+                                    new ObjectIdentifier({ title: item.ReferenceSDDocument }),
+                                    new Text({ text: item.SDDocumentCategoryName || item.SDDocumentCategory || "" }),
+                                    new Text({ text: item.SoldToParty || "-" }),
+                                    new Text({ text: (item.SalesOrganization || "") + "/" + (item.DistributionChannel || "") + "/" + (item.Division || "") })
+                                ]
                             });
                             oLi.addCustomData(new CustomData({ key: "data", value: item }));
                             return oLi;

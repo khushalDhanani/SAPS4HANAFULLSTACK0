@@ -25,8 +25,11 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
 
             const createModel = models["createReturnModel"];
             const oSelected = {
-                getTitle: () => "10082",
-                getDescription: () => "Bajaj Healthcare Limited"
+                getCells: () => [
+                    { getTitle: () => "10082" },
+                    { getText: () => "Bajaj Healthcare Limited" },
+                    { getText: () => "Mumbai" }
+                ]
             };
             controller._oCustomerSelectDialog.opts.confirm({
                 getParameter: () => oSelected
@@ -52,7 +55,10 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
 
             const createModel = models["createReturnModel"];
             const oSelected = {
-                getTitle: () => "4000000001"
+                getCells: () => [
+                    { getTitle: () => "4000000001" },
+                    { getText: () => "X-265 Active Substance" }
+                ]
             };
             controller._oMaterialSelectDialog.opts.confirm({
                 getParameter: () => oSelected
@@ -80,7 +86,12 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
                 }
             });
             const oSelected = {
-                getTitle: () => "31000007",
+                getCells: () => [
+                    { getTitle: () => "31000007" },
+                    { getText: () => "Invoice" },
+                    { getText: () => "10082" },
+                    { getText: () => "1000/10/52" }
+                ],
                 getCustomData: () => [mockCustomData]
             };
             controller._oRefDocSelectDialog.opts.confirm({

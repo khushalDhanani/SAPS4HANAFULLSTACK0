@@ -3,6 +3,12 @@
 const store = require('./lockEventStore');
 const LOG = require('../common/logger')('lock-monitor');
 
+function describeError(e) {
+  if (!e) return 'Unknown error';
+  const msg = e.message || e.errorString || e.key || e.code;
+  return msg ? String(msg) : String(e);
+}
+
 const {
   DEFAULT_INTERVAL_SEC,
   DEFAULT_LEASE_MS,
@@ -52,7 +58,7 @@ async function pollOnce(adapter, { now = new Date(), retryDelays } = {}) {
     if (!current.length) throw new Error('USR02 returned no users');
   } catch (e) {
     const pollDurationMs = Date.now() - startMs;
-    LOG.error('Lock check failed, snapshot kept:', e.message);
+    LOG.error('Lock check failed, snapshot kept:', describeError(e));
     await store.saveMonitor({
       lastCheckedAt: now.toISOString(),
       lastFailedPollAt: now.toISOString(),
@@ -83,7 +89,7 @@ async function pollOnce(adapter, { now = new Date(), retryDelays } = {}) {
     }
   } catch (e) {
     cursorStallCount++;
-    LOG.error('Lock history catch-up failed; watermark kept:', e.message);
+    LOG.error('Lock history catch-up failed; watermark kept:', describeError(e));
   }
   const historyNeedsBaseline = historyCursor === null;
   const monitorHealth = {
@@ -228,7 +234,7 @@ async function runCycle(adapter, options) {
   try {
     return await pollOnce(adapter, options);
   } catch (e) {
-    LOG.error('Lock monitor cycle failed:', e.message);
+    LOG.error('Lock monitor cycle failed:', describeError(e));
     return { failed: true };
   } finally {
     running = false;
@@ -269,6 +275,7 @@ module.exports = {
   diffLockState,
   splitSettled,
   describeLock,
+  describeError,
   describeHistoryLock,
   addedHistoryLocks,
   pollOnce,
