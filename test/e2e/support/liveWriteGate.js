@@ -6,7 +6,7 @@
  *   (fill → submit → result shown) is exercised with no SAP write. Proves UI wiring only, never SAP persistence.
  * - live: a real SAP write. Allowed only when ALL hold: ALLOW_LIVE_SAP_TOOLS=1, the --allow-live-sap flag,
  *   the flow listed in E2E_SAP_WRITE_FLOWS (comma-separated), and test/e2e/live/testData.json provides that flow's
- *   data with no placeholders. Per AGENTS.md this still needs the user's written go for that specific run.
+ *   data with no placeholders. Per AGENTS.md this still needs the user's written go for each specific call.
  */
 
 const fs = require('fs');

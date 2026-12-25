@@ -393,4 +393,22 @@ describe('MaintenanceNotificationAdapter BAPI lifecycle', () => {
         expect(calledUrl).toContain("NotifProcessingPhase%20eq%20'1'");
         expect(calledUrl).toContain("MaintPriority%20eq%20'1'");
     });
+
+    test('getValueHelps isolates cache entries per user id', async () => {
+        const readTable = jest.fn(async (table) => {
+            if (table === 'TQ80') return [{ QMART: 'M1', QMTYP: '01', ARTPR: 'PM' }];
+            if (table === 'TQ80_T') return [{ QMART: 'M1', QMARTX: 'Maintenance Request' }];
+            return [];
+        });
+        const adapter = new MaintenanceNotificationAdapter({ rfcClient: { session: jest.fn(), readTable } });
+
+        await adapter.getValueHelps('alice');
+        expect(readTable).toHaveBeenCalledTimes(4);
+
+        await adapter.getValueHelps('alice');
+        expect(readTable).toHaveBeenCalledTimes(4);
+
+        await adapter.getValueHelps('bob');
+        expect(readTable).toHaveBeenCalledTimes(8);
+    });
 });

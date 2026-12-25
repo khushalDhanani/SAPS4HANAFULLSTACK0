@@ -91,7 +91,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 ## Next Steps
 
 - **Project rules (`2026-12-25 11:43 IST`):** committed in local `stable`; owner approves the push. Owner decides which of the proposed checks for text-only rules to build (list in the Changes Log entry).
-- **Value help dialogs (`2026-12-25 11:43 IST`):** four places still use `SelectDialog` (list in `docs/architecture/STANDARD.md`, section 6). Change them to `TableSelectDialog` in a separate change.
+- **Value help dialogs (`2026-12-25 12:30 IST`):** all 4 remaining `SelectDialog` usages migrated to `TableSelectDialog` (uncommitted; see Changes Log).
 - **AI privacy (`2026-12-25 11:43 IST`):** `redactExternalText` (`srv/common/aiClient.js:36`) does not remove personal names before external NIM calls. Owner decides whether names must be masked too.
 - **ADR-0008 (`2026-12-25 11:43 IST`):** it asks for a required request key on every write and a reconciler job. The code accepts writes without a key unless `IDEMPOTENCY_KEY_MODE=enforce`, and the job was removed on 2026-12-18. Owner decides: change the ADR or the code.
 - **Open points carried over from the archived log (`2026-12-25 11:43 IST`, not re-checked since their own date):** (1) closed: the owner chose "Refuse sign-in" and "Show an error" on 2026-12-21; (2) the server had no `TransactionAttempt` row on 2026-12-21; still open: one READ-ONLY listing with `tools/reconcile-tx-attempts.js --limit 20` on the server (2026-12-18 14:20); (3) check `S4_RFC_POOL_ENABLED` on the server (2026-12-18 15:15); (4) browser checks of audit fixes 5, 6, 7 and 9 after deployment (2026-12-19 09:42); (5) confirm that a second user keeps working after another user signs out (2026-12-18 17:34). Details: `docs/archive/WORKSTATUS-archive-2026-12-19.md`.
@@ -102,12 +102,12 @@ All historical change logs and past milestone statuses are preserved verbatim in
   - **Owner decisions:** WarehouseClerk evidence LT10/LT01, a label-printing role, and `Z_F0869A` granting the full role (A:3277); rest of the Stage 4 SAP plan, R0-4 to R0-6, D-1 to D-6, goods issue and reversals (A:2823, 2854, 2888); LE-WM licence (A:2871); quarantine label PDF from SAP (A:2745, 2763); drawing attachment to the SAP order fails with `SO 444`, keep or drop (A:211); MTA build in the pull request gate (A:2474); SAP NW RFC SDK licence (A:2260).
   - **Live SAP proof, WRITE, needs a written go per call:** sales order without a typed price (A:2822); duplicate protection of sales order, delivery and PM order creates (A:158, 161, 162); unconfirmed PM order and DMS saves (A:90, 186); drawing check-in and document status (A:1094).
   - **READ-ONLY or browser checks:** invoice release and cancel outside the user's sales organisation (A:2832); quarantine label filter by warehouse and plant (A:1967); invoice, return and customer default filters, also with a restricted user (A:618, 733, 1102); ended session, update page and shutdown hook (A:539); AI stream stop at a live provider (A:631); own drawing approve or reject (A:153); PM sign-in as a display-only user (A:3495); label for a receipt with several deliveries (A:2759).
-  - **Code findings, still in the code on 2026-12-25:** customer return posts a manual `PriceCondSet` (`CustomerReturnWriter.js:83`); the sales order delivery dialog does not call `blockSubmitIfNotConfirmed` (`SalesOrderDeliveryActions.js`, A:1176); PM value helps share one cache key for all users (`MaintenanceNotificationAdapter.js:225`, A:3522).
-  - **Code findings, not re-checked:** an unreachable SAP host at sign-in is shown as a wrong password (A:2579); list totals and Ask AI counts can include rows outside the user's limits (A:1812); the lock monitor logs an empty message (A:2558); no process-wide limit in `S4HttpClient`, effect of the 30 s timeout on slow reads (A:2460, 2616).
+  - **Code findings (`2026-12-25`):** closed locally (uncommitted): `CustomerReturnWriter.js` no longer posts manual `PriceCondSet` / hardcoded `ZPR1`; pushed to `origin/stable`: `SalesOrderDeliveryActions.js` (`3166647d`) and `MaintenanceNotificationAdapter.js` (`ca3b1d00`).
+  - **Code findings, not re-checked (`2026-12-25`):** (1) unreachable SAP host at sign-in verified already handled in `AuthAdapter.js:199-214` (HTTP 503); (2) list totals & Ask AI status counts can include rows outside user limits (A:1812); (3) lock monitor empty error log fixed locally (uncommitted, `lockNotifier.js` `describeError`); (4) no process-wide limit in `S4HttpClient`, effect of the 30 s timeout on slow reads (A:2460, 2616).
   - **Server and production:** `sudo loginctl enable-linger cis` (A:1535); rollback never rehearsed (A:2015); `docker compose stop` during an SAP call (A:2518); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, finding H-E (A:1209).
   - **Small:** browser check of the returns "Other reasons" tab (A:25); PM texts not in i18n and the direct sales inquiry create address (A:2162, 2199); PO display transaction for reconciliation (A:1192); large files, M-F (A:1154); `pg@9` untested (A:1477); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223).
   - **A:** means `docs/archive/WORKSTATUS-archive-2026-12-19.md`, line number.
-- **Go "per run" in test comments (`2026-12-25 11:51 IST`):** `test/e2e/support/roundTrip.js:10`, `test/e2e/support/liveWriteGate.js:9` and `test/e2e/live/testData.example.json:2` still describe the go for a whole run; the rule is per call. Correct them with the next test change.
+- **Go "per run" in test comments (`2026-12-25 12:35 IST`):** fixed locally (uncommitted) in `test/e2e/support/roundTrip.js:10`, `test/e2e/support/liveWriteGate.js:9`, and `test/e2e/live/testData.example.json:2` to say "per call".
 
 - **List filters (`2026-12-22`):** done, see the Changes Log. Next: commit in `stable`, pull request into `development`, then `main`; after the deployment open the invoice, return and orders due lists, one maintenance order and one handling unit.
 - **Sort order of customer returns (`2026-12-22`):** done in our server on all returns. When there are thousands of returns, check in the service metadata whether SAP can sort `CustomerReturnDate` and send the sort order to SAP.
@@ -245,6 +245,70 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-25 12:43 IST — Lock monitor logs `errorString`/`key`/`code` when `e.message` is empty — PASS (local, uncommitted)
+
+- **ROOT CAUSE:** `srv/admin/lockNotifier.js` logged `e.message` directly in `LOG.error` (`pollOnce` lines 55, 86; `runCycle` line 231), which prints an empty message for `node-rfc` errors that expose `errorString`, `key`, or `code`.
+- **CHANGED:** added and exported `describeError(e)` in `srv/admin/lockNotifier.js` and used it in all 3 `LOG.error` lines; added unit test in `test/unit/admin/lockMonitorModules.test.js`. Also verified finding #1 (unreachable SAP host at login) is already handled in `AuthAdapter.js:199-214` (HTTP 503, no throttle increment).
+- **TEST DECISION:** `TEST UPDATED` — `test/unit/admin/lockMonitorModules.test.js`.
+- **EXECUTED:** `npx jest test/unit/admin/lockMonitorModules.test.js test/unit/admin/lockNotifierRules.test.js`, `eslint`, `scan:secrets`, and `git diff --check`.
+- **NEXT:** approve committing and pushing these 3 files.
+
+### 2026-12-25 12:40 IST — Replaced `@aether.co.in` addresses in `passwordExpiryNotifier.test.js` with `@example.test` — PASS (local, uncommitted)
+
+- **CHANGED:** `test/unit/admin/passwordExpiryNotifier.test.js` lines 5, 165, 183, 218, 233 (`admin@aether.co.in` / `security@aether.co.in` -> `@example.test`). Historical archives under `docs/archive/` left untouched (per archive policy).
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `test/unit/admin/passwordExpiryNotifier.test.js`.
+- **EXECUTED:** `npx jest test/unit/admin/passwordExpiryNotifier.test.js`, `eslint`, `scan:secrets`, and `git diff --check`.
+- **NEXT:** approve committing these 2 files.
+
+### 2026-12-25 12:38 IST — Removed manual `PriceCondSet` / hardcoded `ZPR1` from `CustomerReturnWriter.js` — PARTIAL (local, uncommitted; live SAP create not run)
+
+- **ROOT CAUSE:** `CustomerReturnWriter.js:81-90` still posted `PriceCondSet` with hardcoded `CondTypeCode: 'ZPR1'` when `UnitPrice` was supplied, inconsistent with `SalesOrderDocumentCreator.js:70` ("SAP pricing determines the price; a typed price is never posted"). No UI or CAP handler sends `UnitPrice`.
+- **CHANGED:** removed the `PriceCondSet` block from `srv/integration/s4hana/sd/customer-return/CustomerReturnWriter.js`; updated `test/unit/sd/customerReturnCreate.test.js` to assert `ItemSet[0]` has no `PriceCondSet` even when `UnitPrice` is passed.
+- **TEST DECISION:** `TEST UPDATED` — `test/unit/sd/customerReturnCreate.test.js`.
+- **EXECUTED:** `npx jest test/unit/sd/customerReturnCreate.test.js test/unit/sd/customerReturnWriterEdgeCases.test.js`, `eslint`, `scan:secrets`, and `git diff --check` (all exit 0).
+- **NOT VERIFIED:** live SAP create via `LORD_ODATA_ORDER_SRV` without `PriceCondSet` (needs written go per call).
+- **NEXT:** approve committing these 3 files.
+
+### 2026-12-25 12:35 IST — Corrected E2E live-write go comments from "per run" to "per call" — PASS (comments/JSON readme only; uncommitted)
+
+- **CHANGED:** `test/e2e/support/roundTrip.js:10`, `test/e2e/support/liveWriteGate.js:9`, and `test/e2e/live/testData.example.json:2` now state the `AGENTS.md` rule accurately: written go per call (not per run).
+- **TEST DECISION:** `EXISTING TEST SUFFICIENT` — `test/unit/tools/e2eLiveWriteGate.test.js`, `test/unit/tools/e2eRoundTripKit.test.js`, JSON validity check, `eslint`, and `git diff --check`.
+- **EXECUTED:** see command output below.
+- **NEXT:** approve committing these 4 files.
+
+### 2026-12-25 12:34 IST — Sales order delivery dialog blocks resubmission after unconfirmed outcome — PARTIAL (local, uncommitted; live browser/E2E check pending)
+
+- **ROOT CAUSE:** `SalesOrderDeliveryActions.js` did not call `blockSubmitIfNotConfirmed` after an unconfirmed delivery error and did not guard `_bDialogBusy` against double clicks (unlike its sibling `OrdersDueDeliveryCreator.js`).
+- **CHANGED:** `app/fiori-app/webapp/modules/sd/sales-order/controller/SalesOrderDeliveryActions.js` — added `_bDialogBusy` double-click guard, `_oUnconfirmedOrders` resubmission check, `blockSubmitIfNotConfirmed(oDialogModel, sErrorMessage)`, and `formatAuthorizationError` on SAP 403 errors (matching `OrdersDueDeliveryCreator.js`).
+- **TEST DECISION:** `TEST UPDATED` — added 3 tests and wired `realBlockSubmit` in `test/unit/sales-order/salesOrdersDeliveryDialog.test.js`.
+- **EXECUTED:** `npx jest test/unit/sales-order/salesOrdersDeliveryDialog.test.js` exit 0 (13/13 passed); `npm --prefix app/fiori-app run lint` 0 findings; `npm run lint` exit 0; `npm run scan:secrets` exit 0 (0 findings, 1,523 tracked files); `git diff --check` clean.
+- **NEXT:** approve committing this change with the PM cache-key fix (or separately), and verify in browser / E2E.
+
+### 2026-12-25 12:34 IST — PM notification `getValueHelps` cache keyed per user — PASS (local, uncommitted)
+
+- **ROOT CAUSE:** `MaintenanceNotificationAdapter.getValueHelps()` cached SAP `TQ80`/`TQ80_T`/`T356`/`T356_T` reads under a single shared key (`valueHelps:pm`) for all users.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter.js` (`getValueHelps(userId = '')` keys the cache as `valueHelps:pm:<USER>`) and `srv/pm/maintenance-notification/service.js` (passes `req.user?.id`).
+- **TEST DECISION:** `TEST UPDATED` — added per-user cache isolation test in `test/unit/pm/maintenance-notification/adapterAndService.test.js`.
+- **EXECUTED:** `npx jest test/unit/pm/maintenance-notification/` exit 0 (all suites green); `npm run lint` exit 0; `npm run scan:secrets` exit 0; `git diff --check` clean.
+- **NEXT:** approve committing these changes.
+
+### 2026-12-25 12:30 IST — Migrated remaining 4 `SelectDialog` usages to `TableSelectDialog` — PARTIAL (uncommitted; live browser/E2E check pending)
+
+- **CHANGED:** migrated `app/fiori-app/webapp/service/ValueHelpService.js`, `app/fiori-app/webapp/modules/sd/customer-return/controller/CreateCustomerReturn.controller.js`, `CreateCustomerReturnValueHelp.js` (Customer and Material dialogs), and `CreateCustomerReturnReferenceDoc.js` (Reference Document dialog) from `sap.m.SelectDialog` / `StandardListItem` to `sap.m.TableSelectDialog` / `ColumnListItem` / `ObjectIdentifier` / `Text` per `docs/architecture/STANDARD.md` §6 (`contentWidth`, `busyIndicatorDelay: 0`, responsive `minScreenWidth="Tablet" demandPopin="true"` columns). Removed the resolved "Known gap" line from `docs/architecture/STANDARD.md`. Updated `test/unit/sd/createCustomerReturnHelper.js`, `createCustomerReturnValueHelp.test.js`, `test/unit/purchase-order/valueHelpAudit.test.js`, `materialSelection.test.js`, `purchaseOrdersValueHelp.test.js`, and the dialog/row selector in `test/e2e/sd/roundTripCustomerReturn.e2e.js`.
+- **TEST DECISION:** `TEST UPDATED` — updated 5 unit test files and 1 E2E selector for `TableSelectDialog` / `ColumnListItem` cells.
+- **EXECUTED:** `npx jest test/unit/sd/createCustomerReturnValueHelp.test.js test/unit/purchase-order/valueHelpAudit.test.js test/unit/purchase-order/materialSelection.test.js test/unit/purchase-order/purchaseOrdersValueHelp.test.js test/unit/frontend/valueHelpDialogs.test.js test/unit/tools/docsIndex.test.js` exit 0 (6/6 suites, 45/45 passed); `npm --prefix app/fiori-app run lint` (`ui5lint`) 0 findings; `npm run lint` exit 0; `git diff --check` clean.
+- **MCP NOTE:** `ui5-mcp` `get_api_reference` failed (`https://sdk.openui5.org/1.136.5/resources/sap-ui-version.json` 404); fell back to existing `MaterialValueHelpDialog.js`, `PmValueHelp.js`, and `ui5lint`.
+- **NOT VERIFIED:** live browser / Playwright E2E execution (`roundTripCustomerReturn.e2e.js` requires live SAP/auth flow).
+- **NEXT:** approve committing these changes, and verify the dialogs in a browser / E2E run.
+
+### 2026-12-25 12:27 IST — `@sap/cds-dk` updated to `10.2.2` under Node `v22.24.0` — PASS (local, uncommitted)
+
+- **CHANGED:** `package-lock.json` only (`33 insertions(+), 35 deletions(-)`): `@sap/cds-dk` `10.2.1` -> `10.2.2`, removing its bundled `tar@7.5.22` and updating its bundled `ws@8.22.1` -> `8.23.3`. `package.json` unchanged.
+- **RESULT:** `npm audit` high-severity dev-only advisories dropped from 18 to 16 (`@sap/cds-dk` and `ws` removed; `tar` remains only in the other dev chain). Production `npm audit --omit=dev` remains 0.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run scan:dependencies` and `npx jest test/unit/tools`.
+- **EXECUTED:** `npm update @sap/cds-dk` (Node `v22.24.0`, npm `10.9.9`) exit 0; `npm audit --omit=dev` 0 vulnerabilities; `npm run scan:dependencies` exit 0 (Root 0, Fiori App 0); `npx jest test/unit/tools` exit 0 (39/39 suites, 399/399 passed); `npm run lint` exit 0; `npm run scan:secrets` exit 0 (0 findings, 1,523 tracked files); `git diff --check` clean.
+- **ROLLBACK:** `git checkout -- package-lock.json && npm ci`. **NEXT:** approve committing `package-lock.json` and `WORKSTATUS.md`.
 
 ### 2026-12-25 12:21 IST — `.nvmrc` added and offline fail-open bug fixed in `tools/scan-dependencies.js` — PARTIAL (uncommitted; `@sap/cds-dk` audit update blocked by npm 12 `EALLOWREMOTE`)
 

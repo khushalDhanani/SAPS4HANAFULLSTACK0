@@ -2,7 +2,7 @@
 
 jest.mock('../../../srv/common/mailer', () => ({
   isConfigured: jest.fn(() => true),
-  sendMail: jest.fn().mockResolvedValue({ accepted: ['admin@aether.co.in'] })
+  sendMail: jest.fn().mockResolvedValue({ accepted: ['admin@example.test'] })
 }));
 
 const mailer = require('../../../srv/common/mailer');
@@ -162,7 +162,7 @@ describe('passwordExpiryNotifier pollOnce', () => {
   });
 
   test('executes successful poll cycle and dispatches email when enabled', async () => {
-    process.env.PWD_NOTIFY_TO = 'security@aether.co.in';
+    process.env.PWD_NOTIFY_TO = 'security@example.test';
 
     const result = await notifier.pollOnce(() => mockAdapter, new Date('2026-11-06T10:00:00.000Z'));
 
@@ -180,7 +180,7 @@ describe('passwordExpiryNotifier pollOnce', () => {
     // Verify mailer.sendMail was invoked with correct arguments
     expect(mailer.sendMail).toHaveBeenCalledTimes(1);
     const mailArgs = mailer.sendMail.mock.calls[0][0];
-    expect(mailArgs.to).toBe('security@aether.co.in');
+    expect(mailArgs.to).toBe('security@example.test');
     expect(mailArgs.subject).toContain('[SAP Security Alert] 3 User Passwords Expired & Expiring Soon');
     expect(mailArgs.html).toContain('Alice Smith');
     expect(mailArgs.html).toContain('Bob Jones');
@@ -215,7 +215,7 @@ describe('passwordExpiryNotifier pollOnce', () => {
   });
 
   test('a mail that was sent but could not be recorded is not released for an immediate resend', async () => {
-    process.env.PWD_NOTIFY_TO = 'security@aether.co.in';
+    process.env.PWD_NOTIFY_TO = 'security@example.test';
     const complete = jest.spyOn(store, 'completeEvents').mockRejectedValueOnce(new Error('database down'));
     const release = jest.spyOn(store, 'releaseOrFailEvents');
     try {
@@ -230,7 +230,7 @@ describe('passwordExpiryNotifier pollOnce', () => {
   });
 
   test('handles SMTP dispatch failure by releasing claimed events with retry backoff', async () => {
-    process.env.PWD_NOTIFY_TO = 'security@aether.co.in';
+    process.env.PWD_NOTIFY_TO = 'security@example.test';
     mailer.sendMail.mockRejectedValueOnce(new Error('SMTP connection refused'));
 
     const result = await notifier.pollOnce(() => mockAdapter, new Date('2026-11-06T10:00:00.000Z'));

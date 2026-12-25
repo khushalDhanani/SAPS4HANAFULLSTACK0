@@ -3,18 +3,47 @@
 
     function createCreateCustomerReturnValueHelp(deps) {
         deps = deps || {};
-        var SelectDialog = deps.SelectDialog;
-        var StandardListItem = deps.StandardListItem;
+        var TableSelectDialog = deps.TableSelectDialog;
+        var Column = deps.Column;
+        var ColumnListItem = deps.ColumnListItem;
+        var ObjectIdentifier = deps.ObjectIdentifier;
+        var Text = deps.Text;
         var JSONModel = deps.JSONModel;
         var CustomerReturnService = deps.CustomerReturnService;
+
+        function readCellKey(oSelectedItem) {
+            var aCells = oSelectedItem && typeof oSelectedItem.getCells === "function" ? oSelectedItem.getCells() : [];
+            if (aCells[0] && typeof aCells[0].getTitle === "function") {
+                return aCells[0].getTitle();
+            }
+            if (aCells[0] && typeof aCells[0].getText === "function") {
+                return aCells[0].getText();
+            }
+            return oSelectedItem && typeof oSelectedItem.getTitle === "function" ? oSelectedItem.getTitle() : "";
+        }
+
+        function readCellText(oSelectedItem, iIndex) {
+            var aCells = oSelectedItem && typeof oSelectedItem.getCells === "function" ? oSelectedItem.getCells() : [];
+            if (aCells[iIndex] && typeof aCells[iIndex].getText === "function") {
+                return aCells[iIndex].getText();
+            }
+            return oSelectedItem && typeof oSelectedItem.getDescription === "function" ? oSelectedItem.getDescription() : "";
+        }
 
         return {
             onCustomerValueHelp: function () {
                 var that = this;
                 if (!this._oCustomerSelectDialog) {
-                    this._oCustomerSelectDialog = new SelectDialog({
+                    this._oCustomerSelectDialog = new TableSelectDialog({
                         title: this.getText("dlgTitleSelectCustomer") || "Select Customer",
                         noDataText: this.getText("noDataText") || "No customers found",
+                        contentWidth: "48rem",
+                        busyIndicatorDelay: 0,
+                        columns: [
+                            new Column({ width: "10rem", header: new Text({ text: "Customer" }) }),
+                            new Column({ minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "Name" }) }),
+                            new Column({ width: "12rem", minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "City" }) })
+                        ],
                         search: function (oEvt) {
                             var sValue = oEvt.getParameter("value");
                             that._loadCustomers(sValue);
@@ -22,8 +51,8 @@
                         confirm: function (oEvt) {
                             var oSelectedItem = oEvt.getParameter("selectedItem");
                             if (oSelectedItem) {
-                                var sCust = oSelectedItem.getTitle();
-                                var sName = oSelectedItem.getDescription();
+                                var sCust = readCellKey(oSelectedItem);
+                                var sName = readCellText(oSelectedItem, 1);
                                 var oModel = that.getView().getModel("createReturnModel");
                                 if (oModel) {
                                     oModel.setProperty("/SoldToParty", sCust);
@@ -38,10 +67,13 @@
                         path: "customers>/",
                         factory: function (sId, oCtx) {
                             var item = oCtx.getObject();
-                            return new StandardListItem(sId, {
-                                title: item.Customer,
-                                description: item.OrganizationBPName1 || "",
-                                info: item.CityName || ""
+                            return new ColumnListItem(sId, {
+                                type: "Active",
+                                cells: [
+                                    new ObjectIdentifier({ title: item.Customer }),
+                                    new Text({ text: item.OrganizationBPName1 || "" }),
+                                    new Text({ text: item.CityName || "" })
+                                ]
                             });
                         }
                     });
@@ -79,9 +111,15 @@
                 this._oActiveItemContext = oEvent.getSource().getBindingContext("createReturnModel");
                 var that = this;
                 if (!this._oMaterialSelectDialog) {
-                    this._oMaterialSelectDialog = new SelectDialog({
+                    this._oMaterialSelectDialog = new TableSelectDialog({
                         title: this.getText("dlgTitleSelectMaterial") || "Select Material",
                         noDataText: this.getText("noDataText") || "No materials found",
+                        contentWidth: "44rem",
+                        busyIndicatorDelay: 0,
+                        columns: [
+                            new Column({ width: "12rem", header: new Text({ text: "Material" }) }),
+                            new Column({ minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "Description" }) })
+                        ],
                         search: function (oEvt) {
                             var sValue = oEvt.getParameter("value");
                             that._loadMaterials(sValue);
@@ -89,7 +127,7 @@
                         confirm: function (oEvt) {
                             var oSelectedItem = oEvt.getParameter("selectedItem");
                             if (oSelectedItem && that._oActiveItemContext) {
-                                var sMaterial = oSelectedItem.getTitle();
+                                var sMaterial = readCellKey(oSelectedItem);
                                 var sPath = that._oActiveItemContext.getPath();
                                 var oModel = that.getView().getModel("createReturnModel");
                                 if (oModel && sPath) {
@@ -104,9 +142,12 @@
                         path: "materials>/",
                         factory: function (sId, oCtx) {
                             var item = oCtx.getObject();
-                            return new StandardListItem(sId, {
-                                title: item.Material,
-                                description: item.Material_Text || ""
+                            return new ColumnListItem(sId, {
+                                type: "Active",
+                                cells: [
+                                    new ObjectIdentifier({ title: item.Material }),
+                                    new Text({ text: item.Material_Text || "" })
+                                ]
                             });
                         }
                     });

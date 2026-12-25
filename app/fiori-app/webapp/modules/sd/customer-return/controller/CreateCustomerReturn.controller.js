@@ -3,8 +3,11 @@ sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageBox",
     "sap/m/MessageToast",
-    "sap/m/SelectDialog",
-    "sap/m/StandardListItem",
+    "sap/m/TableSelectDialog",
+    "sap/m/Column",
+    "sap/m/ColumnListItem",
+    "sap/m/ObjectIdentifier",
+    "sap/m/Text",
     "sap/ui/core/CustomData",
     "sap/ui/core/BusyIndicator",
     "sap/ui/core/Messaging",
@@ -19,8 +22,11 @@ sap.ui.define([
     JSONModel,
     MessageBox,
     MessageToast,
-    SelectDialog,
-    StandardListItem,
+    TableSelectDialog,
+    Column,
+    ColumnListItem,
+    ObjectIdentifier,
+    Text,
     CustomData,
     BusyIndicator,
     Messaging,
@@ -53,16 +59,22 @@ sap.ui.define([
     var fnSubmit = typeof createCreateCustomerReturnSubmitter === "function" ? createCreateCustomerReturnSubmitter : (modSubmit && modSubmit.createCreateCustomerReturnSubmitter);
 
     var mRefDoc = typeof fnRefDoc === "function" ? fnRefDoc({
-        SelectDialog: SelectDialog,
-        StandardListItem: StandardListItem,
+        TableSelectDialog: TableSelectDialog,
+        Column: Column,
+        ColumnListItem: ColumnListItem,
+        ObjectIdentifier: ObjectIdentifier,
+        Text: Text,
         CustomData: CustomData,
         JSONModel: JSONModel,
         CustomerReturnService: CustomerReturnService
     }) : {};
 
     var mValHelp = typeof fnValHelp === "function" ? fnValHelp({
-        SelectDialog: SelectDialog,
-        StandardListItem: StandardListItem,
+        TableSelectDialog: TableSelectDialog,
+        Column: Column,
+        ColumnListItem: ColumnListItem,
+        ObjectIdentifier: ObjectIdentifier,
+        Text: Text,
         JSONModel: JSONModel,
         CustomerReturnService: CustomerReturnService
     }) : {};

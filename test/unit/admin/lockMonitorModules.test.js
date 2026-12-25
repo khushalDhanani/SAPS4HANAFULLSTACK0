@@ -221,4 +221,13 @@ describe('LockNotificationSender', () => {
             lastError: 'ETIMEDOUT'
         }));
     });
+
+    test('describeError falls back to errorString, key, code, or string form when message is empty', () => {
+        const { describeError } = require('../../../srv/admin/lockNotifier');
+        expect(describeError(new Error('boom'))).toBe('boom');
+        expect(describeError({ message: '', errorString: 'RFC host unreachable' })).toBe('RFC host unreachable');
+        expect(describeError({ message: '', key: 'RFC_COMMUNICATION_FAILURE' })).toBe('RFC_COMMUNICATION_FAILURE');
+        expect(describeError({ message: '', code: 'ECONNREFUSED' })).toBe('ECONNREFUSED');
+        expect(describeError(null)).toBe('Unknown error');
+    });
 });

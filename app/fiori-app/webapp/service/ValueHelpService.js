@@ -1,12 +1,15 @@
 sap.ui.define([
     "sap/ui/model/Filter",
     "sap/ui/model/FilterOperator",
-    "sap/m/SelectDialog",
-    "sap/m/StandardListItem",
+    "sap/m/TableSelectDialog",
+    "sap/m/Column",
+    "sap/m/ColumnListItem",
+    "sap/m/ObjectIdentifier",
+    "sap/m/Text",
     "saps4hana/fiori/service/valuehelp/InquiryTypeValueHelpDialog",
     "saps4hana/fiori/service/valuehelp/MaterialValueHelpDialog",
     "saps4hana/fiori/service/ODataClient"
-], function (Filter, FilterOperator, SelectDialog, StandardListItem, InquiryTypeValueHelpDialog, MaterialValueHelpDialog, ODataClient) {
+], function (Filter, FilterOperator, TableSelectDialog, Column, ColumnListItem, ObjectIdentifier, Text, InquiryTypeValueHelpDialog, MaterialValueHelpDialog, ODataClient) {
     "use strict";
 
     var oValueHelpConfig = {
@@ -134,11 +137,30 @@ sap.ui.define([
             var sDialogTitle = resolved.title;
             aActiveContextFilters = resolved.filters;
 
-            var oSelectDialog = new SelectDialog({
+            var sCleanPath = sPath.indexOf(">") !== -1 ? sPath.substring(sPath.indexOf(">") + 1) : sPath;
+            var sDescTemplate = oConf.descAlt ? "{= ${" + oConf.desc + "} || ${" + oConf.descAlt + "} || '' }" : "{" + oConf.desc + "}";
+            var sInfoTemplate = buildTemplateInfo(sCleanPath, oConf);
+
+            var aColumns = [
+                new Column({ width: "10rem", header: new Text({ text: "Code" }) }),
+                new Column({ minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "Description" }) })
+            ];
+            var aCells = [
+                new ObjectIdentifier({ title: "{" + oConf.key + "}" }),
+                new Text({ text: sDescTemplate })
+            ];
+            if (sInfoTemplate) {
+                aColumns.push(new Column({ width: "12rem", minScreenWidth: "Tablet", demandPopin: true, header: new Text({ text: "Details" }) }));
+                aCells.push(new Text({ text: sInfoTemplate }));
+            }
+
+            var oSelectDialog = new TableSelectDialog({
                 title: sDialogTitle,
-                contentWidth: "42rem",
+                contentWidth: sInfoTemplate ? "48rem" : "44rem",
+                busyIndicatorDelay: 0,
                 growing: true,
                 growingThreshold: 50,
+                columns: aColumns,
                 search: function (oSearchEvent) {
                     var sValue = oSearchEvent.getParameter("value");
                     var aSearchFilters = [];
@@ -160,14 +182,20 @@ sap.ui.define([
                 confirm: function (oConfirmEvent) {
                     var oSelectedItem = oConfirmEvent.getParameter("selectedItem");
                     if (oSelectedItem) {
-                        var sKey = oSelectedItem.getTitle();
+                        var oBindingContext = oSelectedItem.getBindingContext();
+                        var aItemCells = typeof oSelectedItem.getCells === "function" ? oSelectedItem.getCells() : [];
+                        var sKey = (aItemCells[0] && typeof aItemCells[0].getTitle === "function" && aItemCells[0].getTitle()) ||
+                            (aItemCells[0] && typeof aItemCells[0].getText === "function" && aItemCells[0].getText()) ||
+                            (typeof oSelectedItem.getTitle === "function" && oSelectedItem.getTitle()) ||
+                            (oBindingContext && typeof oBindingContext.getProperty === "function" && oBindingContext.getProperty(oConf.key)) || "";
+                        var sDesc = (aItemCells[1] && typeof aItemCells[1].getText === "function" && aItemCells[1].getText()) ||
+                            (typeof oSelectedItem.getDescription === "function" && oSelectedItem.getDescription()) || "";
                         oInput.setValue(sKey);
                         var oValBinding = oInput.getBinding("value");
                         if (oValBinding) {
                             oValBinding.setValue(sKey);
                         }
 
-                        var oBindingContext = oSelectedItem.getBindingContext();
                         var oSelectedData = null;
                         if (oBindingContext) {
                             try {
@@ -188,22 +216,22 @@ sap.ui.define([
                             };
 
                             oSelectedData.Customer = oSelectedData.Customer || fnProp("Customer") || sKey;
-                            oSelectedData.CustomerName = oSelectedData.CustomerName || fnProp("CustomerName") || oSelectedItem.getDescription() || "";
+                            oSelectedData.CustomerName = oSelectedData.CustomerName || fnProp("CustomerName") || sDesc || "";
                             oSelectedData.OrganizationBPName1 = oSelectedData.OrganizationBPName1 || fnProp("OrganizationBPName1") || "";
                             oSelectedData.CityName = oSelectedData.CityName || fnProp("CityName") || "";
                             oSelectedData.Country = oSelectedData.Country || fnProp("Country") || "";
                             oSelectedData.SupplierAccountGroup = oSelectedData.SupplierAccountGroup || fnProp("SupplierAccountGroup") || "";
 
                             oSelectedData.Material = oSelectedData.Material || fnProp("Material") || sKey;
-                            oSelectedData.MaterialName = oSelectedData.MaterialName || fnProp("MaterialName") || fnProp("Material_Text") || oSelectedItem.getDescription() || "";
-                            oSelectedData.Material_Text = oSelectedData.Material_Text || fnProp("Material_Text") || fnProp("MaterialName") || oSelectedItem.getDescription() || "";
+                            oSelectedData.MaterialName = oSelectedData.MaterialName || fnProp("MaterialName") || fnProp("Material_Text") || sDesc || "";
+                            oSelectedData.Material_Text = oSelectedData.Material_Text || fnProp("Material_Text") || fnProp("MaterialName") || sDesc || "";
                             oSelectedData.MaterialBaseUnit = oSelectedData.MaterialBaseUnit || fnProp("MaterialBaseUnit") || "";
                             oSelectedData.Plant = oSelectedData.Plant || fnProp("Plant") || "";
                             oSelectedData.MaterialGroup = oSelectedData.MaterialGroup || fnProp("MaterialGroup") || "";
                             oSelectedData.MaterialType = oSelectedData.MaterialType || fnProp("MaterialType") || "";
 
                             oSelectedData.UnitOfMeasure = oSelectedData.UnitOfMeasure || fnProp("UnitOfMeasure") || sKey;
-                            oSelectedData.UnitOfMeasure_Text = oSelectedData.UnitOfMeasure_Text || fnProp("UnitOfMeasure_Text") || oSelectedItem.getDescription() || "";
+                            oSelectedData.UnitOfMeasure_Text = oSelectedData.UnitOfMeasure_Text || fnProp("UnitOfMeasure_Text") || sDesc || "";
                         }
 
                         if (typeof fnCallback === "function") {
@@ -223,20 +251,13 @@ sap.ui.define([
                 oSelectDialog.setModel(oModel, "salesOrder");
             }
 
-            var sCleanPath = sPath.indexOf(">") !== -1 ? sPath.substring(sPath.indexOf(">") + 1) : sPath;
-            var oTemplateConfig = {
-                title: "{" + oConf.key + "}",
-                description: oConf.descAlt ? "{= ${" + oConf.desc + "} || ${" + oConf.descAlt + "} || '' }" : "{" + oConf.desc + "}"
-            };
-            var sInfoTemplate = buildTemplateInfo(sCleanPath, oConf);
-            if (sInfoTemplate) {
-                oTemplateConfig.info = sInfoTemplate;
-            }
-
             oSelectDialog.bindAggregation("items", {
                 path: sCleanPath,
                 filters: aActiveContextFilters,
-                template: new StandardListItem(oTemplateConfig)
+                template: new ColumnListItem({
+                    type: "Active",
+                    cells: aCells
+                })
             });
             if (ODataClient && typeof ODataClient.attachBindingUnauthorized === "function" && typeof oSelectDialog.getBinding === "function") {
                 ODataClient.attachBindingUnauthorized(oSelectDialog.getBinding("items"));

@@ -1,5 +1,5 @@
 {
-  "_readme": "Copy to testData.json (gitignored) and replace every NOT PROVIDED with DEV test data before a live Tier C run. Live mode also needs ALLOW_LIVE_SAP_TOOLS=1, --allow-live-sap, E2E_SAP_WRITE_FLOWS=<flow> and the user's written go per run (AGENTS.md). See test/e2e/support/liveWriteGate.js.",
+  "_readme": "Copy to testData.json (gitignored) and replace every NOT PROVIDED with DEV test data before a live Tier C run. Live mode also needs ALLOW_LIVE_SAP_TOOLS=1, --allow-live-sap, E2E_SAP_WRITE_FLOWS=<flow> and the user's written go per call (AGENTS.md). See test/e2e/support/liveWriteGate.js.",
   "po": {
     "header": {
       "PurchaseOrderType": "NOT PROVIDED",

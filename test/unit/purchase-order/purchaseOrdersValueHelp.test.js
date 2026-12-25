@@ -8,7 +8,7 @@ function PlainFilter(sPath, sOperator, oValue1) {
     this.oValue1 = oValue1;
 }
 
-function PlainSelectDialog() {
+function PlainTableSelectDialog() {
     this.setModel = () => {};
     this.addStyleClass = () => {};
     this.bindAggregation = (sName, oInfo) => { this.bound = { name: sName, path: oInfo.path, filters: oInfo.filters }; };
@@ -22,11 +22,11 @@ beforeAll(() => {
     global.sap = {
         ui: {
             define: (deps, factory) => {
-                if (deps.includes('sap/m/SelectDialog')) {
+                if (deps.includes('sap/m/TableSelectDialog')) {
                     ValueHelpService = factory(...deps.map((sDep) => ({
                         'sap/ui/model/Filter': PlainFilter,
                         'sap/ui/model/FilterOperator': { EQ: 'EQ', Contains: 'Contains' },
-                        'sap/m/SelectDialog': PlainSelectDialog
+                        'sap/m/TableSelectDialog': PlainTableSelectDialog
                     })[sDep] || function () {}));
                 } else {
                     const members = {};
