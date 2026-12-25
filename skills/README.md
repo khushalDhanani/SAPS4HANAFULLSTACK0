@@ -45,6 +45,11 @@ For another IDE or agent, configure its repository instruction feature to includ
 | `sap-s4hana-integration` | Implement adapters and safe S/4 calls after the contract is verified; five-point pre-change checklist | project-authored |
 | `sap-test-validation` | Select project checks and record verified results in `WORKSTATUS.md`; per-area validation table, Business E2E coverage rules, dead-code review checklist | project-authored |
 | `sap-ai-integration-privacy` | Review AI provider integration, prompt boundaries, and data privacy in the CAP AI flow | project-authored |
+| `ui5-best-practices` | Official UI5 coding standards (`sap.ui.define`, OData binding, i18n, CSP, `ColumnLayout` forms, `ui5-mcp` workflow) | copied from `UI5/plugins-coding-agents` (`skills.cloud.sap`, SAFE, Apache-2.0) |
+| `ui5-best-practices-accessibility` | Audit/fix ARIA, WCAG, landmarks, labeling, headings, keyboard navigation, and touch target size in UI5 | copied from `UI5/plugins-coding-agents` (`skills.cloud.sap`, SAFE, Apache-2.0; `tests/` excluded) |
+| `ui5-best-practices-integration-cards` | UI5 Integration Cards (`manifest.json`), chart types, and dashboard card configuration editor patterns | copied from `UI5/plugins-coding-agents` (`skills.cloud.sap`, SAFE, Apache-2.0) |
+| `clean-core-general` | SAP Clean Core overview, extensibility principles, governance, and KPI framework | copied from `SAP/ai-skills-library` (`skills.cloud.sap`, SAFE, Apache-2.0) |
+| `bank-integration` | Bank Integration Dashboard architecture, discovery gates, Integration Cards, security/privacy, and validation | project-authored |
 
 ## Adding a skill
 
