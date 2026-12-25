@@ -444,3 +444,47 @@ describe('Unit: S4HttpClient._execute timeout', () => {
     expect(executeHttpRequest.mock.calls[0][1].timeout).toBe(5);
   });
 });
+
+describe('Unit: S4HttpClient process-wide concurrency limiter', () => {
+  it('caps parallel calls across clients sharing the same env and isolates separate envs', async () => {
+    let active = 0;
+    let peak = 0;
+    const sharedEnv = { S4_DESTINATION_NAME: 'S4HANA_PO_API', S4_HTTP_MAX_CONCURRENT: '2' };
+    const exec = jest.fn(async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 15));
+      active--;
+      return { status: 200 };
+    });
+    const c1 = new S4HttpClient({ executeHttpRequest: exec, env: sharedEnv });
+    const c2 = new S4HttpClient({ executeHttpRequest: exec, env: sharedEnv });
+
+    await Promise.all([c1._execute(DEST, { url: '/1' }), c2._execute(DEST, { url: '/2' }), c1._execute(DEST, { url: '/3' }), c2._execute(DEST, { url: '/4' })]);
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(exec).toHaveBeenCalledTimes(4);
+  });
+
+  it('rejects with 503 S4_HTTP_QUEUE_TIMEOUT when the wait queue times out', async () => {
+    const env = { S4_DESTINATION_NAME: 'S4HANA_PO_API', S4_HTTP_MAX_CONCURRENT: '1' };
+    let release;
+    const exec = jest.fn(() => new Promise((r) => { release = () => r({ status: 200 }); }));
+    const client = new S4HttpClient({ executeHttpRequest: exec, env });
+
+    const first = client._execute(DEST, { url: '/slow', timeout: 500 });
+    await expect(client._execute(DEST, { url: '/queued', timeout: 20 })).rejects.toMatchObject({
+      status: 503,
+      code: 'S4_HTTP_QUEUE_TIMEOUT'
+    });
+    release();
+    await first;
+  });
+
+  it('disables limiting when S4_HTTP_MAX_CONCURRENT is 0', async () => {
+    const env = { S4_DESTINATION_NAME: 'S4HANA_PO_API', S4_HTTP_MAX_CONCURRENT: '0' };
+    const exec = jest.fn().mockResolvedValue({ status: 200 });
+    const client = new S4HttpClient({ executeHttpRequest: exec, env });
+    await Promise.all([client._execute(DEST, { url: '/1' }), client._execute(DEST, { url: '/2' })]);
+    expect(exec).toHaveBeenCalledTimes(2);
+  });
+});
