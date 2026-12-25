@@ -28,7 +28,7 @@
                             type="Default"
                             visible="{auth>/route/installedEquipment}"
                             press=".onOpenInstalledEquipment"
-                            class="pmTouchBtn sapUiTinyMarginEnd" />
+                            class="sapUiTinyMarginEnd" />
                         <Button
                             id="btnMaintNotifsCreate"
                             text="{i18n>maintNotifsCreateBtn}"
@@ -36,8 +36,7 @@
                             icon="sap-icon://add"
                             press=".onCreateNotification"
                             enabled="{pmMaintNotifsView>/canCreate}"
-                            tooltip="{= ${pmMaintNotifsView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }"
-                            class="pmTouchBtn" />
+                            tooltip="{= ${pmMaintNotifsView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }" />
                     </HBox>
                 </HBox>
 
@@ -62,15 +61,13 @@
                         id="pmMaintNotifsFilterBtn"
                         icon="sap-icon://filter"
                         text="{= ${pmMaintNotifsView>/activeDialogFilterCount} > 0 ? (${i18n>pmFiltersBtn} + ' (' + ${pmMaintNotifsView>/activeDialogFilterCount} + ')') : ${i18n>pmFiltersBtn} }"
-                        press=".onOpenFilterDialog"
-                        class="pmTouchBtn" />
+                        press=".onOpenFilterDialog" />
                     <Button
                         id="pmMaintNotifsRefresh"
                         icon="sap-icon://refresh"
                         tooltip="{i18n>pmRefreshTooltip}"
                         press=".onRefresh"
-                        enabled="{= !${pmMaintNotifsView>/busy} }"
-                        class="pmTouchBtn" />
+                        enabled="{= !${pmMaintNotifsView>/busy} }" />
                 </HBox>
 
                 <!-- Quick Status Filter Chips -->
@@ -78,36 +75,31 @@
                     <ToggleButton
                         text="{i18n>pmStatusAll}"
                         pressed="{= !${pmMaintNotifsView>/filters/status} }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>maintNotifsStatusOutstanding}"
                         pressed="{= ${pmMaintNotifsView>/filters/status} === '1' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="1" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>maintNotifsStatusInProcess}"
                         pressed="{= ${pmMaintNotifsView>/filters/status} === '3' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="3" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>maintNotifsStatusCompleted}"
                         pressed="{= ${pmMaintNotifsView>/filters/status} === '4' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="4" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>maintNotifsStatusPostponed}"
                         pressed="{= ${pmMaintNotifsView>/filters/status} === '2' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="2" /></customData>
                     </ToggleButton>
                     <Button
@@ -116,8 +108,7 @@
                         type="Transparent"
                         icon="sap-icon://clear-filter"
                         visible="{pmMaintNotifsView>/hasActiveFilters}"
-                        press=".onClearFilters"
-                        class="pmTouchBtn" />
+                        press=".onClearFilters" />
                 </HBox>
 
                 <!-- Error State with Retry -->
@@ -135,8 +126,7 @@
                         text="{i18n>pmRetryBtn}"
                         icon="sap-icon://refresh"
                         type="Default"
-                        press=".onRetry"
-                        class="pmTouchBtn" />
+                        press=".onRetry" />
                 </VBox>
 
                 <!-- Empty State -->
@@ -156,8 +146,7 @@
                         text="{i18n>pmClearFilters}"
                         icon="sap-icon://clear-filter"
                         visible="{pmMaintNotifsView>/hasActiveFilters}"
-                        press=".onClearFilters"
-                        class="pmTouchBtn" />
+                        press=".onClearFilters" />
                 </VBox>
 
                 <!-- Main Responsive Table: 6 Key Fields Only -->
@@ -184,8 +173,7 @@
                                 text="{i18n>pmLoadMore}"
                                 visible="{pmMaintNotifsView>/canLoadMore}"
                                 press=".onLoadMore"
-                                enabled="{= !${pmMaintNotifsView>/busy} }"
-                                class="pmTouchBtn" />
+                                enabled="{= !${pmMaintNotifsView>/busy} }" />
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>
@@ -266,15 +254,13 @@
                             icon="sap-icon://close-command-field"
                             tooltip="{i18n>pmFirstPage}"
                             enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasPrevPage} }"
-                            press=".onFirstPage"
-                            class="pmTouchBtn" />
+                            press=".onFirstPage" />
                         <Button
                             id="btnMaintNotifsPrev"
                             icon="sap-icon://navigation-left-arrow"
                             tooltip="{i18n>pmPreviousPage}"
                             enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasPrevPage} }"
-                            press=".onPrevPage"
-                            class="pmTouchBtn" />
+                            press=".onPrevPage" />
                         <Text
                             id="txtMaintNotifsPageInfo"
                             text="{= ${pmMaintNotifsView>/currentPage} + ' / ' + ${pmMaintNotifsView>/totalPages} }"
@@ -284,15 +270,13 @@
                             icon="sap-icon://navigation-right-arrow"
                             tooltip="{i18n>pmNextPage}"
                             enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasNextPage} }"
-                            press=".onNextPage"
-                            class="pmTouchBtn" />
+                            press=".onNextPage" />
                         <Button
                             id="btnMaintNotifsLast"
                             icon="sap-icon://open-command-field"
                             tooltip="{i18n>pmLastPage}"
                             enabled="{= !${pmMaintNotifsView>/busy} &amp;&amp; ${pmMaintNotifsView>/hasNextPage} }"
-                            press=".onLastPage"
-                            class="pmTouchBtn" />
+                            press=".onLastPage" />
                     </HBox>
                 </HBox>
 

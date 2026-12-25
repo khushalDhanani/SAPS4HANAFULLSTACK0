@@ -32,23 +32,20 @@
                         id="pmInstalledEquipFilterBtn"
                         icon="sap-icon://filter"
                         text="{= ${pmInstalledEquipView>/activeDialogFilterCount} > 0 ? (${i18n>pmFiltersBtn} + ' (' + ${pmInstalledEquipView>/activeDialogFilterCount} + ')') : ${i18n>pmFiltersBtn} }"
-                        press=".onOpenFilterDialog"
-                        class="pmTouchBtn" />
+                        press=".onOpenFilterDialog" />
                     <Button
                         id="pmInstalledEquipRefresh"
                         icon="sap-icon://refresh"
                         tooltip="{i18n>pmRefreshTooltip}"
                         press=".onRefresh"
-                        enabled="{= !${pmInstalledEquipView>/busy} }"
-                        class="pmTouchBtn" />
+                        enabled="{= !${pmInstalledEquipView>/busy} }" />
                     <Button
                         id="pmInstalledEquipClearBtn"
                         text="{i18n>pmClearFilters}"
                         type="Transparent"
                         icon="sap-icon://clear-filter"
                         visible="{pmInstalledEquipView>/hasActiveFilters}"
-                        press=".onClearFilters"
-                        class="pmTouchBtn" />
+                        press=".onClearFilters" />
                 </HBox>
 
                 <!-- Error State with Retry -->
@@ -64,8 +61,7 @@
                     <Button
                         text="{i18n>pmRetryBtn}"
                         icon="sap-icon://refresh"
-                        press=".onRetry"
-                        class="pmTouchBtn" />
+                        press=".onRetry" />
                 </VBox>
 
                 <!-- Empty State -->
@@ -85,8 +81,7 @@
                         text="{i18n>pmClearFilters}"
                         icon="sap-icon://clear-filter"
                         visible="{pmInstalledEquipView>/hasActiveFilters}"
-                        press=".onClearFilters"
-                        class="pmTouchBtn" />
+                        press=".onClearFilters" />
                 </VBox>
 
                 <Table
@@ -127,8 +122,7 @@
                                     type="Default"
                                     enabled="{= ${auth>/perm/pmCreateNotification} === true }"
                                     tooltip="{= ${auth>/perm/pmCreateNotification} === true ? ${i18n>pmDashReportProblem} : ${i18n>noPerm_pmCreateNotification} }"
-                                    press=".onCreateNotificationForEquipment"
-                                    class="pmTouchBtn" />
+                                    press=".onCreateNotificationForEquipment" />
                             </cells>
                         </ColumnListItem>
                     </items>
@@ -171,27 +165,23 @@
                             icon="sap-icon://close-command-field"
                             tooltip="{i18n>pmFirstPage}"
                             enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
-                            press=".onFirstPage"
-                            class="pmTouchBtn" />
+                            press=".onFirstPage" />
                         <Button
                             icon="sap-icon://navigation-left-arrow"
                             tooltip="{i18n>pmPreviousPage}"
                             enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasPrevPage} }"
-                            press=".onPrevPage"
-                            class="pmTouchBtn" />
+                            press=".onPrevPage" />
                         <Text text="{= ${pmInstalledEquipView>/currentPage} + ' / ' + ${pmInstalledEquipView>/totalPages} }" class="sapUiTinyMarginBegin sapUiTinyMarginEnd" />
                         <Button
                             icon="sap-icon://navigation-right-arrow"
                             tooltip="{i18n>pmNextPage}"
                             enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
-                            press=".onNextPage"
-                            class="pmTouchBtn" />
+                            press=".onNextPage" />
                         <Button
                             icon="sap-icon://open-command-field"
                             tooltip="{i18n>pmLastPage}"
                             enabled="{= !${pmInstalledEquipView>/busy} &amp;&amp; ${pmInstalledEquipView>/hasNextPage} }"
-                            press=".onLastPage"
-                            class="pmTouchBtn" />
+                            press=".onLastPage" />
                     </HBox>
                 </HBox>
 

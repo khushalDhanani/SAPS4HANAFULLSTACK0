@@ -44,15 +44,13 @@
                         id="pmMaintOrdersFilterBtn"
                         icon="sap-icon://filter"
                         text="{= ${pmMaintOrdersView>/activeDialogFilterCount} > 0 ? (${i18n>pmFiltersBtn} + ' (' + ${pmMaintOrdersView>/activeDialogFilterCount} + ')') : ${i18n>pmFiltersBtn} }"
-                        press=".onOpenFilterDialog"
-                        class="pmTouchBtn" />
+                        press=".onOpenFilterDialog" />
                     <Button
                         id="pmMaintOrdersRefresh"
                         icon="sap-icon://refresh"
                         tooltip="{i18n>pmRefreshTooltip}"
                         press=".onRefresh"
-                        enabled="{= !${pmMaintOrdersView>/busy} }"
-                        class="pmTouchBtn" />
+                        enabled="{= !${pmMaintOrdersView>/busy} }" />
                 </HBox>
 
                 <!-- Quick Status Filter Chips -->
@@ -60,36 +58,31 @@
                     <ToggleButton
                         text="{i18n>pmStatusAll}"
                         pressed="{= !${pmMaintOrdersView>/filters/status} }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>pmOrderStatusCreated}"
                         pressed="{= ${pmMaintOrdersView>/filters/status} === 'CRTD' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="CRTD" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>pmOrderStatusReleased}"
                         pressed="{= ${pmMaintOrdersView>/filters/status} === 'REL' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="REL" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>pmOrderStatusCompleted}"
                         pressed="{= ${pmMaintOrdersView>/filters/status} === 'TECO' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="TECO" /></customData>
                     </ToggleButton>
                     <ToggleButton
                         text="{i18n>pmOrderStatusClosed}"
                         pressed="{= ${pmMaintOrdersView>/filters/status} === 'CLSD' }"
-                        press=".onQuickStatusPress"
-                        class="pmStatusChip">
+                        press=".onQuickStatusPress">
                         <customData><core:CustomData key="status" value="CLSD" /></customData>
                     </ToggleButton>
                     <Button
@@ -98,8 +91,7 @@
                         type="Transparent"
                         icon="sap-icon://clear-filter"
                         visible="{pmMaintOrdersView>/hasActiveFilters}"
-                        press=".onClearFilters"
-                        class="pmTouchBtn" />
+                        press=".onClearFilters" />
                 </HBox>
 
                 <!-- Error State with Retry -->
@@ -117,8 +109,7 @@
                         text="{i18n>pmRetryBtn}"
                         icon="sap-icon://refresh"
                         type="Default"
-                        press=".onRetry"
-                        class="pmTouchBtn" />
+                        press=".onRetry" />
                 </VBox>
 
                 <!-- Empty State -->
@@ -138,8 +129,7 @@
                         text="{i18n>pmClearFilters}"
                         icon="sap-icon://clear-filter"
                         visible="{pmMaintOrdersView>/hasActiveFilters}"
-                        press=".onClearFilters"
-                        class="pmTouchBtn" />
+                        press=".onClearFilters" />
                 </VBox>
 
                 <!-- Main Responsive Table: 6 Key Fields Only -->
@@ -166,8 +156,7 @@
                                 text="{i18n>pmLoadMore}"
                                 visible="{pmMaintOrdersView>/canLoadMore}"
                                 press=".onLoadMore"
-                                enabled="{= !${pmMaintOrdersView>/busy} }"
-                                class="pmTouchBtn" />
+                                enabled="{= !${pmMaintOrdersView>/busy} }" />
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>
@@ -249,15 +238,13 @@
                             icon="sap-icon://close-command-field"
                             tooltip="{i18n>pmFirstPage}"
                             enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasPrevPage} }"
-                            press=".onFirstPage"
-                            class="pmTouchBtn" />
+                            press=".onFirstPage" />
                         <Button
                             id="btnMaintOrdersPrev"
                             icon="sap-icon://navigation-left-arrow"
                             tooltip="{i18n>pmPreviousPage}"
                             enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasPrevPage} }"
-                            press=".onPrevPage"
-                            class="pmTouchBtn" />
+                            press=".onPrevPage" />
                         <Text
                             id="txtMaintOrdersPageInfo"
                             text="{= ${pmMaintOrdersView>/currentPage} + ' / ' + ${pmMaintOrdersView>/totalPages} }"
@@ -267,15 +254,13 @@
                             icon="sap-icon://navigation-right-arrow"
                             tooltip="{i18n>pmNextPage}"
                             enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasNextPage} }"
-                            press=".onNextPage"
-                            class="pmTouchBtn" />
+                            press=".onNextPage" />
                         <Button
                             id="btnMaintOrdersLast"
                             icon="sap-icon://open-command-field"
                             tooltip="{i18n>pmLastPage}"
                             enabled="{= !${pmMaintOrdersView>/busy} &amp;&amp; ${pmMaintOrdersView>/hasNextPage} }"
-                            press=".onLastPage"
-                            class="pmTouchBtn" />
+                            press=".onLastPage" />
                     </HBox>
                 </HBox>
 
