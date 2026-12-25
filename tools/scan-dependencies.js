@@ -52,8 +52,15 @@ function analyzeAuditReport(report, targetLabel = 'Root', {
   allowlist = loadAllowlist(),
   today = new Date().toISOString().slice(0, 10)
 } = {}) {
-  const metadata = report.metadata || {};
-  const vulnerabilities = metadata.vulnerabilities || {};
+  if (!report || report.error || !report.metadata || !report.metadata.vulnerabilities) {
+    const detail = report && report.error && (report.error.summary || report.error.detail || report.error.code);
+    return {
+      ok: false,
+      error: `Audit report unavailable for ${targetLabel}${detail ? `: ${detail}` : ' (missing metadata.vulnerabilities)'}.`
+    };
+  }
+  const metadata = report.metadata;
+  const vulnerabilities = metadata.vulnerabilities;
   const total = vulnerabilities.total || 0;
   const critical = vulnerabilities.critical || 0;
   const high = vulnerabilities.high || 0;

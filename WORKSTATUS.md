@@ -96,8 +96,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **ADR-0008 (`2026-12-25 11:43 IST`):** it asks for a required request key on every write and a reconciler job. The code accepts writes without a key unless `IDEMPOTENCY_KEY_MODE=enforce`, and the job was removed on 2026-12-18. Owner decides: change the ADR or the code.
 - **Open points carried over from the archived log (`2026-12-25 11:43 IST`, not re-checked since their own date):** (1) closed: the owner chose "Refuse sign-in" and "Show an error" on 2026-12-21; (2) the server had no `TransactionAttempt` row on 2026-12-21; still open: one READ-ONLY listing with `tools/reconcile-tx-attempts.js --limit 20` on the server (2026-12-18 14:20); (3) check `S4_RFC_POOL_ENABLED` on the server (2026-12-18 15:15); (4) browser checks of audit fixes 5, 6, 7 and 9 after deployment (2026-12-19 09:42); (5) confirm that a second user keeps working after another user signs out (2026-12-18 17:34). Details: `docs/archive/WORKSTATUS-archive-2026-12-19.md`.
 - **SAP Basis, S_SERVICE (`2026-12-09`, open):** `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce` has been on in production since 2026-12-09 and removed 35 role grants. SAP Basis adds the missing `S_SERVICE` entries to the PFCG roles of users who should keep the apps. What these users see is NOT VERIFIED. The stored revoke reason of the 35 rows is wrong; correcting it is a database write and needs a go (A:2982-2991).
-- **Lock guard (High, `2026-12-11`):** fixed on 2026-12-25 in `6c1ced87` (see the Changes Log). Open: owner approves the push of `stable`; after the deployment, check READ-ONLY that the user list marks the connection user as protected. Do not try the lock itself: it is a SAP write.
-- **Personal data in the public repository (High, `2026-12-15`, open):** `tools/archive/syslog-investigations/phase1_smoke_results.json` holds an email address; SAP usernames are in code, tests, this history and Git history (A:2022). Owner decides: remove, rewrite history, or make the repository private.
+- **Lock guard (High, `2026-12-11`):** fixed on 2026-12-25 in `6c1ced87` (see the Changes Log). Pushed to `origin/stable` on 2026-12-25. Open: after the deployment, check READ-ONLY that the user list marks the connection user as protected. Do not try the lock itself: it is a SAP write.
+- **Personal data in the public repository (High, `2026-12-15`, open):** the email address in `tools/archive/syslog-investigations/phase1_smoke_results.json` was replaced on 2026-12-25 12:11 IST (uncommitted) but stays in Git history; SAP usernames are in code, tests, this history and Git history (A:2022). Owner decides: remove, rewrite history, or make the repository private.
 - **Open points restored from the archive (`2026-12-25 11:51 IST`; dates and details at the A: lines; not compared with the code unless stated):**
   - **Owner decisions:** WarehouseClerk evidence LT10/LT01, a label-printing role, and `Z_F0869A` granting the full role (A:3277); rest of the Stage 4 SAP plan, R0-4 to R0-6, D-1 to D-6, goods issue and reversals (A:2823, 2854, 2888); LE-WM licence (A:2871); quarantine label PDF from SAP (A:2745, 2763); drawing attachment to the SAP order fails with `SO 444`, keep or drop (A:211); MTA build in the pull request gate (A:2474); SAP NW RFC SDK licence (A:2260).
   - **Live SAP proof, WRITE, needs a written go per call:** sales order without a typed price (A:2822); duplicate protection of sales order, delivery and PM order creates (A:158, 161, 162); unconfirmed PM order and DMS saves (A:90, 186); drawing check-in and document status (A:1094).
@@ -246,6 +246,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Changes Log
 
+### 2026-12-25 12:21 IST — `.nvmrc` added and offline fail-open bug fixed in `tools/scan-dependencies.js` — PARTIAL (uncommitted; `@sap/cds-dk` audit update blocked by npm 12 `EALLOWREMOTE`)
+
+- **ROOT CAUSE:** `npm ci` warnings came from running Node `v26.13.1` / npm `12.2.2` against a Node 22 baseline (CI/Docker) and from dev-only advisories (`@sap/cds-dk`, `@ui5/cli`, `cds-plugin-ui5`). Production `npm audit --omit=dev` has 0 vulnerabilities. While checking offline, `tools/scan-dependencies.js` passed with `Total: 0` when `npm audit --omit=dev --json` returned an error object without `metadata.vulnerabilities`.
+- **CHANGED:** added `.nvmrc` (`22`); updated `analyzeAuditReport()` in `tools/scan-dependencies.js` to return `ok: false` when `report.error` is present or `metadata.vulnerabilities` is missing; added two unit tests in `test/unit/tools/scanDependencies.test.js`. `package-lock.json` and `allowScripts` left unchanged.
+- **NOT CHANGED:** `npm audit fix --dry-run` could not update `tar@7.5.22` and `ws@8.22.1` (bundled inside `@sap/cds-dk@10.2.1`) and failed with `EALLOWREMOTE` trying to fetch `@sap/cds-dk@10.2.2.tgz` under npm `12.2.2`. `npm audit fix --force` was NOT run because it downgrades `@ui5/cli` from `^4.0.71` to `2.14.20`. `whatwg-encoding@3.1.1` (transitive under `@ui5/cli` -> `cheerio` -> `encoding-sniffer`) and `node-rfc@3.3.1` (optional dependency) remain as-is.
+- **TEST DECISION:** TEST UPDATED — added two unit tests in `test/unit/tools/scanDependencies.test.js`.
+- **EXECUTED:** `npx jest test/unit/tools/scanDependencies.test.js` exit 0 (10/10 passed); offline `npm run scan:dependencies` exit 1 (fails closed); online `npm run scan:dependencies` exit 0 (Root 0, Fiori App 0); `npm run lint` exit 0; `npm run scan:secrets` exit 0 (0 findings, 1,523 tracked files); `git diff --check` clean.
+- **VERIFIED (`2026-12-25 12:23 IST`):** installed Node `v22.24.0` (npm `10.9.9`) with `nvm install 22`; `nvm use` picked up `.nvmrc`; `npm ci` exited 0 with no `EBADENGINE` or `allowScripts` warnings (only the 2 deprecated warnings and 18 dev-only high-severity advisories remain).
+- **NEXT:** approve committing these changes (`.nvmrc`, `tools/scan-dependencies.js`, `test/unit/tools/scanDependencies.test.js`, `WORKSTATUS.md`), and decide separately whether to bump `@sap/cds-dk` to `10.2.2` under Node 22.
+
 ### 2026-12-25 12:15 IST — `axios` updated to 1.22.0 so that the dependency audit in CI passes — PARTIAL (new CI run pending)
 
 - **ROOT CAUSE:** pull request 92 (`stable` into `development`) failed in "Dependency Vulnerability Audit": `npm audit` reports high-severity advisories (GHSA-6746-99mh-37fc, GHSA-26pv-57r2-4g6r) for `axios` up to 1.21.1. The lockfile had 1.20.0, the same as `main`. "Build, Test & Validate" failed only because it needs that job.
@@ -255,6 +265,16 @@ All historical change logs and past milestone statuses are preserved verbatim in
 - **NOT VERIFIED:** real SAP calls with the new version, and the smoke test, which runs in CI. No SAP call was made.
 - **CORRECTION:** entries below that say "not pushed" are out of date: `stable` was pushed on 2026-12-25 at 12:10 IST from the Antigravity IDE.
 - **ROLLBACK:** revert this commit and run `npm ci`. **NEXT:** read the CI result of pull request 92.
+
+### 2026-12-25 12:11 IST — Email address removed from an archived SAP log sample — PASS (current files only; uncommitted)
+
+- **CHANGED:** the value of `SMTP_ADDR` in `tools/archive/syslog-investigations/phase1_smoke_results.json` is now `<redacted>`. No program reads this file.
+- **NOT CHANGED:** the address stays in Git history and in the other branches of the public repository. SAP usernames in code, tests and history also stay.
+- **FINDING:** `stable` was pushed to `origin/stable` (`e92aac67`) at 2026-12-25 12:10 IST by the Antigravity IDE, according to its Git log, and a pull request from `stable` into `development` was opened right after. This agent did neither. The entries below that say "not pushed" are out of date.
+- **TEST DECISION:** TEST NOT POSSIBLE — a data value in an archived file that no code reads. Checked instead: the file is valid JSON and the address is in no tracked file.
+- **EXECUTED:** Jest `test/unit/tools` and `test/unit/guard` green; `npm run lint` exit 0; `npm run scan:secrets` 0 findings; `git diff --check` clean.
+- **FINDING, NOT CHANGED:** the same record still names an SAP user (`SLGUSER`), and `test/unit/admin/passwordExpiryNotifier.test.js` uses two addresses with the same mail domain. Whether they belong to real people is UNKNOWN.
+- **NEXT:** owner approves the commit, and decides about the Git history or a private repository.
 
 ### 2026-12-25 12:04 IST — Two document links to a file that Git ignores removed — PASS (documentation only; committed with this entry in local `stable`, not pushed)
 
