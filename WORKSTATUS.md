@@ -18,7 +18,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
-- **AI agent platform plan (`2026-12-26 13:43 IST`) — PARTIAL (draft document, uncommitted; not approved, not independently reviewed; no code changed):** `egm-reviews/ai-agent-platform/concepts_brief.md`. It records six defects in the current purchase order agent, among them missing duplicate protection on approval. Details in the Changes Log.
+- **AI agent platform, Phase 0 (`2026-12-26 13:58 IST`) — PARTIAL (local, uncommitted, not deployed):** the agent is off unless `AI_AGENT_ENABLED=true`, and the Python sidecar is removed; this replaces the sidecar line below. Phase 1 is not started, so the ten defects in `egm-reviews/ai-agent-platform/concepts_brief.md` are still open: keep the agent off with live SAP. Details in the Changes Log.
 
 - **Option B Python LangGraph sidecar (`2026-12-26 13:43 IST`) — PARTIAL (local, ready to commit/push on `stable`; `pytest` 4/4 PASS, Jest `test/unit/ai/` 5/5 50/50 PASS, ESLint 0 errors, secret scan PASS, Docker Compose `agent` + `backend` build & healthcheck PASS; final browser read-only turn after `req.user = user` fix pending password re-entry; live SAP writes NOT RUN):** added `agent/` (`pyproject.toml`, `Dockerfile`, `app/__init__.py`, `app/graph.py`, `app/main.py`, `tests/test_graph.py`), `srv/ai/langgraphClient.js`, `/ai/agent/internal/tool` bridge in `srv/ai/service.js` and `server.js`, `agent` profile in `docker-compose.yml`, `.env.example` keys, and `test/unit/ai/langgraphClient.test.js`. Fixed during live testing: (1) moved `POST /ai/agent/internal/tool` before `requireHttpsOutsideLocalhost`/CSRF in `server.js`; (2) kept live `{ user, headers, http }` in an in-memory `jti`-keyed map in `srv/ai/langgraphClient.js` and passed `http` context in `srv/ai/mmTools.js`; (3) replaced `{ ...req, user }` spread in `srv/ai/service.js` with `req.user = user` so `req.headers` stays intact; (4) parsed first valid JSON object via `JSONDecoder().raw_decode` in `agent/app/graph.py`.
 
@@ -110,7 +110,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
-- **AI agent platform (`2026-12-26 13:43 IST`):** (1) owner decides which agent runtime stays, Node.js or the Python sidecar; (2) independent review of the plan; (3) after approval, Phases 0 and 1. Until D1 to D3 are fixed, do not approve an agent proposal against a live SAP system.
+- **AI agent platform (`2026-12-26 13:58 IST`):** (1) owner approves the commit of Phase 0; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) remove the unused keys `AI_AGENT_RUNTIME`, `AGENT_SIDECAR_URL` and `AGENT_INTERNAL_TOKEN` from the local `.env`, if present; (4) owner approves Phase 1 (drafts open in the create form).
 - **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
 - **S3 / R1-1, customer returns (`2026-12-25 16:23 IST`):** (1) written "go" for one live create in development through the BAPI route, then read it back; (2) after that proof make the BAPI route the only one: remove the Lean Order create, `CUSTOMER_RETURN_ROUTE` and the "not sent" list of the old route; (3) owner decides whether a return without a reference document stays allowed (it has no price) and whether freight must be copied (38 of 178 referenced invoices have freight or another manual price part); (4) before switching production, SAP Basis confirms that users may read `VBRK`, `VBRP` and `PRCD_ELEMENTS`.
 - **T1 to T3, batch 9 (`2026-12-25 16:15 IST`):** commit on the owner's approval.
@@ -282,6 +282,50 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-26 13:58 IST — AI agent Phase 0: off switch added, Python sidecar removed — PARTIAL (local, uncommitted, not deployed)
+
+- **WHY:** The owner approved Phase 0 of the AI agent platform plan ("Start Phase 0").
+- **CHANGED, off switch:** `isAIAgentEnabled` in `srv/common/productionGuard.js`; `srv/ai/service.js` answers 503 for turn, approve and reject while it is off; new route `GET /ai/agent/status` in `server.js`; the Agent button shows only when the server has the switch on (`PurchaseOrderAiWidget.js`, `PurchaseOrders.controller.js`, `AskAIDialog.fragment.xml`); `.env.example`.
+- **REMOVED:** `agent/` with its local `.venv`, `srv/ai/langgraphClient.js` and its test, the Compose service, three `.env.example` keys, the internal tool route, and the `srv/ai/mmTools.js` change from `8d94ff29`. The `saps4hana-agent` container was stopped and deleted; it had no volumes. The image `saps4hana-mm-agent:latest` is still on the machine.
+- **DOCS:** `ARCHITECTURE.md`, `authentication-middleware-ordering.md`, the plan.
+- **TEST DECISION:** TEST ADDED — `test/unit/ai/agentHttpContext.test.js`, `test/integration/aiAgentSwitch.test.js`. TEST UPDATED — `mmAgent.test.js`, `productionGuard.test.js`, `purchaseOrdersAskAIDialog.test.js`, `verifyPurchaseOrderAskAI.e2e.js` (it clicked Clear instead of Close while the Agent button was visible).
+- **VALIDATION, coverage:** unit only: 420 suites, 5,435 passed, 13 skipped; lines 98.01% (gate above 98%), statements 96.22%, branches 84.26%, functions 95.01%. Full suite: lines 98.62%, statements 97.13%, branches 85.55%, functions 98.15%.
+- **VALIDATION, full suite: no single run was green.** Run 1: `goodsReceiptDecommissioned` failed, because it reads every file Git lists and the deleted `langgraphClient.js` is not committed. Run 2, with a temporary Git index holding the deletion: that test passed, and `deployScope` failed, because its own Git commands used the temporary index. Each passes in the other setup (6,068 passed, 1 failed, 13 skipped per run). Run the suite again after the commit.
+- **VALIDATION, browser:** the Ask AI suite passed with the switch off and on, on the private server without SAP, with the installed Chrome because the Playwright browser is missing here.
+- **VALIDATION, other:** `test/unit/tools` 427/427; ESLint 0 errors, 1 older warning; UI5 lint no findings; secret scan 0 findings, new files included; `git diff --check` clean. The context test fails when the old kind of `mmTools.js` change is put back.
+- **NOT RUN:** SAP calls, real AI provider, deployment.
+- **NEXT:** the owner approves the commit; then rebuild the local `backend` container.
+
+### 2026-12-26 13:52 IST — Owner decision: agent drafts are saved in the create form — PASS (documentation only)
+
+- **WHY:** The owner answered decision 6 of the AI agent platform plan with "In the create form".
+- **CHANGED:** `egm-reviews/ai-agent-platform/concepts_brief.md`: decision recorded, requirements for approval inside the chat removed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex`, `repoHygiene`, `codexInstructionBudget` and `skillLinks` in `test/unit/tools/`.
+- **VALIDATION:** the four suites passed, 63/63 tests; `git diff --check` clean.
+- **NEXT:** the owner approves Phase 0.
+
+### 2026-12-26 13:51 IST — Independent review of the AI agent platform plan — PARTIAL (plan revised; owner decision and approval open)
+
+- **WHY:** The owner asked to start the review. Seven independent read-only reviewers completed it.
+- **CHANGED:** `egm-reviews/ai-agent-platform/concepts_brief.md`, second version, with a review record. No application code changed.
+- **CORRECTION to the 13:43 entry:** D1 has two causes, the wrong header name and the wrong place. Renaming the header alone does not fix it.
+- **FINDINGS (not fixed):** D7 the credential filter changes the order after validation; D8 the hourly limit counts turns, not provider calls; D9 order lists do not say that more rows exist; D10 rejecting does not check that the row was still open. The Ask AI browser test clicks Clear instead of Close (read, not run).
+- **FINDING:** the `srv/ai/mmTools.js` change in `8d94ff29` drops the HTTP response object, which the SAP password prompt needs; remove it with the sidecar.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex`, `repoHygiene`, `codexInstructionBudget` and `skillLinks` in `test/unit/tools/`.
+- **TESTED:** throwaway scripts outside the repository, no SAP or database: header delivery, HTTP context, credential filter, `isNotConfirmed` for a failed read-back. Each confirmed the finding.
+- **VALIDATION:** the four suites passed, 63/63 tests; `git diff --check` clean.
+- **NOT RUN:** full Jest suite, E2E and SAP calls, because no code changed.
+- **NEXT:** the owner decides form or chat approval, then approves Phase 0.
+
+### 2026-12-26 13:45 IST — Owner decision: the agent runtime stays Node.js — PASS (documentation only)
+
+- **WHY:** The owner answered decision 1 of the AI agent platform plan with "Keep Node.js".
+- **CHANGED:** `egm-reviews/ai-agent-platform/concepts_brief.md` (status, Phase 0, alternatives, decision table). The Python sidecar files are untouched.
+- **FINDING:** the sidecar was committed as `8d94ff29` at 2026-12-26 13:43 IST, not by this agent, and `origin/stable` contains it. Entries below that call it uncommitted or not pushed are out of date. It is off by default (`AI_AGENT_RUNTIME=node`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex` and `repoHygiene` in `test/unit/tools/`.
+- **VALIDATION:** `docsIndex`, `repoHygiene`, `codexInstructionBudget` and `skillLinks`: 63/63 tests passed; `git diff --check` clean.
+- **NEXT:** independent review of the plan, then the owner's approval for Phases 0 and 1, including the removal of the sidecar.
 
 ### 2026-12-26 13:43 IST — Plan for the AI agent platform — PARTIAL (draft; owner decision and independent review open)
 

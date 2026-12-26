@@ -67,6 +67,7 @@ Removing either registration causes critical security or functionality regressio
 - **Scope**: All HTTP traffic entering the Node.js server.
 - **Why Required**: Custom endpoints registered directly on Express run **outside** the CAP OData dispatcher and bypass `cds.middlewares`. Examples include:
   * `/ai/chat/stream` (AI assistant server-sent events streaming handler).
+  * `/ai/agent/status`, `/ai/agent/turn`, `/ai/agent/approve`, `/ai/agent/reject` (AI agent; the last three answer 503 unless `AI_AGENT_ENABLED=true`).
   * `/admin/diagnostics/sap` (Separately controlled read-only integration diagnostic endpoint).
   * `/sap/bc/lrep/flex/...` (UI5 layered repository flexibility handlers).
 - **Consequence of Removal**: If Boundary 1 were removed, all custom Express endpoints would receive an unauthenticated request with `req.user = undefined`, breaking AI streaming and diagnostic authorization.

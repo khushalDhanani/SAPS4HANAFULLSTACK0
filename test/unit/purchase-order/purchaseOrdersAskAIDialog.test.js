@@ -4,7 +4,8 @@ const {
     getControllerClass,
     mkController,
     resetMocks,
-    mockPost
+    mockPost,
+    mockGet
 } = require('./purchaseOrdersAskAIHelper');
 
 describe('PurchaseOrders Ask AI helpers - dialog controls, follow-ups, and security policies', () => {
@@ -24,6 +25,32 @@ describe('PurchaseOrders Ask AI helpers - dialog controls, follow-ups, and secur
         c.onAIClose();
         expect(data.open).toBe(false);
         expect(mockFab.focus).toHaveBeenCalled();
+    });
+
+    test('Agent mode is offered only while the server has it on, and a failed check turns it off', async () => {
+        const { c, data } = mkController();
+        mockGet.mockResolvedValueOnce({ enabled: true });
+        await c._loadAgentAvailability();
+        expect(mockGet).toHaveBeenCalledWith('/ai/agent/status');
+        expect(data.agentAvailable).toBe(true);
+
+        for (const answer of [() => Promise.resolve({ enabled: false }), () => Promise.resolve(null), () => Promise.reject(new Error('offline'))]) {
+            data.agentAvailable = true;
+            data.agentMode = true;
+            mockGet.mockImplementationOnce(answer);
+            await c._loadAgentAvailability();
+            expect([data.agentAvailable, data.agentMode]).toEqual([false, false]);
+        }
+    });
+
+    test('opening the panel asks the server about Agent mode', async () => {
+        const { c } = mkController();
+        c._initAIWidget = () => Promise.resolve();
+        c._scrollAIChatToBottom = jest.fn();
+        c._loadAgentAvailability = jest.fn();
+        c.onAskAI();
+        await Promise.resolve();
+        expect(c._loadAgentAvailability).toHaveBeenCalledTimes(1);
     });
 
     test('onAIClear resets messages, question, followUps, loadingStep, and lastQuestion', () => {

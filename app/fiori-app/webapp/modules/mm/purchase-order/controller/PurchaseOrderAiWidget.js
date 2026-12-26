@@ -3,6 +3,7 @@ sap.ui.define([], function () {
         deps = deps || {};
         var Fragment = deps.Fragment;
         var JSONModel = deps.JSONModel;
+        var ODataClient = deps.ODataClient;
         var ControllerClass = deps.ControllerClass;
 
         return {
@@ -12,6 +13,7 @@ sap.ui.define([], function () {
                 if (this._pAIWidget) { return this._pAIWidget; }
                 oView.setModel(new JSONModel({
                     open: false,
+                    agentAvailable: false,
                     agentMode: false,
                     sessionId: null,
                     question: "",
@@ -72,9 +74,23 @@ sap.ui.define([], function () {
                 var that = this;
                 this._initAIWidget().then(function () {
                     that.getView().getModel("aiDialog").setProperty("/open", true);
+                    that._loadAgentAvailability();
                     that._scrollAIChatToBottom();
                     var oInput = that.byId("aiInput");
                     if (oInput) { setTimeout(function () { oInput.focus(); }, 100); }
+                });
+            },
+
+            /** Offers Agent mode only while the server has it switched on. Any failure counts as off. */
+            _loadAgentAvailability: function () {
+                var oModel = this.getView().getModel("aiDialog");
+                return ODataClient.get("/ai/agent/status").then(function (oStatus) {
+                    return !!oStatus && oStatus.enabled === true;
+                }, function () {
+                    return false;
+                }).then(function (bEnabled) {
+                    oModel.setProperty("/agentAvailable", bEnabled);
+                    if (!bEnabled) { oModel.setProperty("/agentMode", false); }
                 });
             },
 

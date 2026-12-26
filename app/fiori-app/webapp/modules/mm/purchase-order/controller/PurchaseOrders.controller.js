@@ -296,6 +296,7 @@ sap.ui.define([
     var mAiWidget = AiWidget && typeof AiWidget.createAiWidget === "function" ? AiWidget.createAiWidget({
         Fragment: Fragment,
         JSONModel: JSONModel,
+        ODataClient: ODataClient,
         ControllerClass: PurchaseOrdersController
     }) : {};
 

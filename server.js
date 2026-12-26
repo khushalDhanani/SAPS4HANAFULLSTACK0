@@ -144,12 +144,6 @@ cds.on('bootstrap', (app) => {
     app.use(csp.applyPolicy);
     app.post('/csp-report', express.json({ type: ['application/csp-report', 'application/json'], limit: '8kb' }), csp.receiveReport);
 
-    // Internal sidecar tool callback: container-to-container HTTP on internal network (e.g. http://backend:4004),
-    // gated by X-Agent-Internal-Token + HMAC-signed turnToken (never browser-accessible), so mount before
-    // requireHttpsOutsideLocalhost and browser cookie/CSRF middlewares.
-    const aiService = require('./srv/ai/service');
-    app.post('/ai/agent/internal/tool', express.json({ limit: '256kb' }), aiService.agentInternalToolHandler);
-
     // Finding DEBT-02 (Boundary 1 - Express Bootstrap Layer):
     // Verifies Bearer tokens for all root Express endpoints mounted outside the CAP OData dispatcher
     // (such as /ai/chat/stream, /admin/diagnostics/sap, and /health/diagnostic).
@@ -176,7 +170,9 @@ cds.on('bootstrap', (app) => {
     const signedInOnly = (req, res, next) => (req.user && !req.user._is_anonymous
       ? next()
       : res.status(401).json({ error: { code: '401', message: 'Unauthorized' } }));
+    const aiService = require('./srv/ai/service');
     app.post('/ai/chat/stream', ...cds.middlewares.before, signedInOnly, express.json({ limit: '4mb' }), aiService.streamHandler);
+    app.get('/ai/agent/status', ...cds.middlewares.before, signedInOnly, aiService.agentStatusHandler);
     app.post('/ai/agent/turn', ...cds.middlewares.before, signedInOnly, express.json({ limit: '1mb' }), aiService.agentTurnHandler);
     app.post('/ai/agent/approve', ...cds.middlewares.before, signedInOnly, express.json({ limit: '256kb' }), aiService.agentApproveHandler);
     app.post('/ai/agent/reject', ...cds.middlewares.before, signedInOnly, express.json({ limit: '256kb' }), aiService.agentRejectHandler);

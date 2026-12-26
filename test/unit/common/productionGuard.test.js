@@ -2,7 +2,7 @@
 
 const {
   assertDevFlagsOff, assertS4ConnectionConfig, assertLocalAuthSecret, ProductionGuardError,
-  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS, isAIChatEnabled
+  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS, isAIChatEnabled, isAIAgentEnabled
 } = require('../../../srv/common/productionGuard');
 
 describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of the local token issuer)', () => {
@@ -122,6 +122,16 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
       expect(() => assertDevFlagsOff({ NODE_ENV: 'production' })).not.toThrow();
       expect(isAIChatEnabled({ NODE_ENV: 'production' })).toBe(false);
       expect(isAIChatEnabled({ NODE_ENV: 'production', AI_ENABLED: 'true' })).toBe(true);
+    });
+
+    test('the AI agent runs only with AI_AGENT_ENABLED=true, and never while AI chat is off', () => {
+      for (const AI_AGENT_ENABLED of [undefined, '', 'false', 'yes', '1']) {
+        expect(isAIAgentEnabled({ NODE_ENV: 'development', AI_AGENT_ENABLED })).toBe(false);
+      }
+      expect(isAIAgentEnabled({ NODE_ENV: 'development', AI_AGENT_ENABLED: ' TRUE ' })).toBe(true);
+      expect(isAIAgentEnabled({ NODE_ENV: 'development', AI_AGENT_ENABLED: 'true', AI_ENABLED: 'false' })).toBe(false);
+      expect(isAIAgentEnabled({ NODE_ENV: 'production', AI_AGENT_ENABLED: 'true' })).toBe(false);
+      expect(isAIAgentEnabled({ NODE_ENV: 'production', AI_AGENT_ENABLED: 'true', AI_ENABLED: 'true' })).toBe(true);
     });
 
     test('rejects malformed AI_ENABLED values in production', () => {

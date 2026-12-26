@@ -330,7 +330,7 @@ describe('AI Agent Express Handlers', () => {
   const authEnforcer = require('../../../srv/auth/authorization/capEnforcer');
   const guard = require('../../../srv/common/productionGuard');
   const spyAuth = jest.spyOn(authEnforcer, 'authorizeExpressRequest');
-  const spyAiEnabled = jest.spyOn(guard, 'isAIChatEnabled');
+  const spyAgentEnabled = jest.spyOn(guard, 'isAIAgentEnabled');
   const { agentTurnHandler, agentApproveHandler, agentRejectHandler } = require('../../../srv/ai/service');
 
   function makeRes() {
@@ -347,7 +347,7 @@ describe('AI Agent Express Handlers', () => {
 
   afterEach(() => {
     spyAuth.mockReset();
-    spyAiEnabled.mockReset();
+    spyAgentEnabled.mockReset();
     jest.restoreAllMocks();
   });
 
@@ -359,7 +359,7 @@ describe('AI Agent Express Handlers', () => {
 
   test('agentTurnHandler runs agent turn when authorized and enabled', async () => {
     spyAuth.mockResolvedValue({ allowed: true });
-    spyAiEnabled.mockReturnValue(true);
+    spyAgentEnabled.mockReturnValue(true);
     jest.spyOn(mmAgent, 'runAgentTurn').mockResolvedValue({ sessionId: 's1', answer: 'ok', toolCalls: [] });
 
     const res = makeRes();
@@ -370,7 +370,7 @@ describe('AI Agent Express Handlers', () => {
 
   test('agentApproveHandler and agentRejectHandler validate proposalId and delegate', async () => {
     spyAuth.mockResolvedValue({ allowed: true });
-    spyAiEnabled.mockReturnValue(true);
+    spyAgentEnabled.mockReturnValue(true);
     jest.spyOn(mmAgent, 'approveProposal').mockResolvedValue({ proposalId: 'p1', status: 'EXECUTED', documentNumber: '450001' });
     jest.spyOn(mmAgent, 'rejectProposal').mockResolvedValue({ proposalId: 'p2', status: 'REJECTED' });
 
@@ -438,7 +438,7 @@ describe('AI Agent Express Handlers', () => {
       .rejects.toThrow(/could not be claimed/);
 
     spyAuth.mockResolvedValue({ allowed: true });
-    spyAiEnabled.mockReturnValue(false);
+    spyAgentEnabled.mockReturnValue(false);
     const { agentTurnHandler } = require('../../../srv/ai/service');
     const disabledRes = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
     await agentTurnHandler({ user: makeUser(), body: { message: 'hi' } }, disabledRes);

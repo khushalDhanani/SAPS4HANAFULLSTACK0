@@ -27,14 +27,22 @@ async function verifyPurchaseOrderAskAI(options = {}) {
 
         const launcher = page.locator('[id$="--btnAskAI"]');
         await launcher.waitFor({ state: 'visible', timeout: 15000 });
+        const agentStatus = page.waitForResponse((r) => r.url().endsWith('/ai/agent/status'), { timeout: 15000 });
         await launcher.click();
+        const agentEnabled = (await (await agentStatus).json()).enabled === true;
 
         const widget = page.locator('[id$="--aiWidget"]');
         await widget.waitFor({ state: 'visible', timeout: 15000 });
         if (!(await widget.locator('.aiHeaderTitle').isVisible())) errors.push('Ask AI title is not visible');
         if (!(await page.locator('[id$="--aiInput"]').isVisible())) errors.push('Ask AI input is not visible');
 
-        const close = widget.locator('.aiWidgetHeader button').nth(1);
+        try {
+            await widget.locator('.aiWidgetHeader button[aria-pressed]').waitFor({ state: agentEnabled ? 'visible' : 'hidden', timeout: 5000 });
+        } catch (_) {
+            errors.push(`Agent mode is ${agentEnabled ? 'on, but its button is hidden' : 'off, but its button is visible'}`);
+        }
+
+        const close = widget.locator('.aiWidgetHeader button').last();
         await close.click();
         await widget.waitFor({ state: 'hidden', timeout: 10000 });
         if (!(await launcher.isVisible())) errors.push('Ask AI launcher did not return after closing the panel');

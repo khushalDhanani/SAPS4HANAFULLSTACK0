@@ -26,6 +26,7 @@
                 text="{i18n>aiAgentMode}"
                 tooltip="{i18n>aiAgentModeTooltip}"
                 pressed="{aiDialog>/agentMode}"
+                visible="{aiDialog>/agentAvailable}"
                 type="Transparent"
                 class="sapUiTinyMarginEnd" />
             <Button

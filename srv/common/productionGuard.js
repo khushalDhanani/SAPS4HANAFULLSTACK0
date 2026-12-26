@@ -114,6 +114,11 @@ function isAIChatEnabled(env = process.env) {
   return true;
 }
 
+/** The AI agent (tools and order proposals) is opt-in in every profile, and never runs while AI chat is off. */
+function isAIAgentEnabled(env = process.env) {
+  return isAIChatEnabled(env) && String(env.AI_AGENT_ENABLED || '').trim().toLowerCase() === 'true';
+}
+
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
@@ -233,6 +238,7 @@ module.exports = {
   assertS4ConnectionConfig,
   assertLocalAuthSecret,
   isAIChatEnabled,
+  isAIAgentEnabled,
   ProductionGuardError,
   EXAMPLE_ENV_FILES,
   EXAMPLE_SECRET_DIGESTS
