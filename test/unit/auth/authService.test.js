@@ -34,13 +34,13 @@ describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev L
             }));
         });
 
-        it('should return authenticated user profile and mapped scopes for XSUAA user', async () => {
+        it('should return authenticated user profile and mapped scopes for a user with a token', async () => {
             const req = {
                 user: {
                     id: 'CB9980000001',
                     _is_anonymous: false,
                     roles: ['PurchasingManager', 'Viewer'],
-                    token: 'xsuaa.jwt.token'
+                    token: 'user.jwt.token'
                 }
             };
             const res = await service._handleGetUserInfo(req);
@@ -48,7 +48,7 @@ describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev L
                 authenticated: true,
                 username: 'CB9980000001',
                 avatarInitials: 'CB',
-                token: 'xsuaa.jwt.token',
+                token: 'user.jwt.token',
                 scopes: ['$XSAPPNAME.PurchasingManager', '$XSAPPNAME.Viewer']
             }));
         });
@@ -166,45 +166,20 @@ describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev L
             expect(validate).toHaveBeenCalledWith('CASE_USER', 'own-password');
         });
 
-        it.each([
-            ['test-clerk-1120', 'local-password', true, ''],
-            ['khushal', 'local-password', false, 'without the Admin role'],
-            ['khushal', 'wrong-password', false, 'Invalid local credentials'],
-            ['another-user', 'local-password', false, 'Invalid local credentials'],
-            ['khushal', 'sap-password', false, 'Invalid username or password.']
-        ])('isolated local login for %s with %s authenticates=%s without SAP fallback', async (username, password, authenticated, message) => {
-            process.env.APP_ROLE = 'cap-local';
+        it('LOCAL_DEV_PASSWORD never signs a user in: SAP checks every password', async () => {
             process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'local-test-signing-secret-at-least-32-characters';
+            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
             process.env.LOCAL_DEV_PASSWORD = 'local-password';
-            process.env.S4_PASSWORD = 'sap-password';
-            const sap = jest.spyOn(authAdapter, 'validateCredentials').mockRejectedValue(new Error('SAP must not be called'));
-            const result = await service._handleLogin({ data: { username, password } });
-            expect(result.authenticated).toBe(authenticated);
-            expect(sap).not.toHaveBeenCalled();
-            if (authenticated) expect(result.token).toEqual(expect.any(String));
-            else {
-                expect(result.token).toBeUndefined();
-                expect(result.message).toContain(message);
+            const sap = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({ authenticated: false, statusCode: 401 });
+
+            for (const nodeEnv of ['development', 'test', 'staging', '']) {
+                process.env.NODE_ENV = nodeEnv;
+                loginThrottle.reset();
+                const res = await service._handleLogin({ data: { username: 'test-clerk-1120', password: 'local-password' } });
+                expect(res.authenticated).toBe(false);
+                expect(res.token).toBeUndefined();
             }
-        });
-
-        it('should reject with 403 in production environment', async () => {
-            process.env.NODE_ENV = 'production';
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret';
-
-            const req = {
-                data: { username: 'khushal', password: 'password' },
-                error: jest.fn((status, msg) => {
-                    const err = new Error(msg);
-                    err.status = status;
-                    throw err;
-                })
-            };
-
-            await expect(service._handleLogin(req)).rejects.toThrow(/disabled in deployed environments/i);
-            expect(req.error).toHaveBeenCalledWith(403, expect.stringContaining('SAP BTP XSUAA Single Sign-On'));
+            expect(sap).toHaveBeenCalledTimes(4);
         });
 
         it('should reject with 403 when dev token issuer is not enabled', async () => {
@@ -220,121 +195,8 @@ describe('Unit: AuthService (CAP Authentication Handler) - Profile & Local Dev L
                 })
             };
 
-            await expect(service._handleLogin(req)).rejects.toThrow(/disabled in deployed environments/i);
-            expect(req.error).toHaveBeenCalledWith(403, expect.stringContaining('SAP BTP XSUAA Single Sign-On'));
-        });
-
-        it('should allow dev login for a listed user without Admin with the local password and keep the configured roles', async () => {
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-            process.env.LOCAL_DEV_PASSWORD = 'local-password';
-            const sap = jest.spyOn(authAdapter, 'validateCredentials').mockRejectedValue(new Error('SAP must not be called'));
-
-            const res = await service._handleLogin({ data: { username: 'test-clerk-1120', password: 'local-password' } });
-            expect(res.authenticated).toBe(true);
-            expect(res.username).toBe('test-clerk-1120');
-            expect(typeof res.token).toBe('string');
-            expect(res.scopes).toEqual(['$XSAPPNAME.Viewer', '$XSAPPNAME.WarehouseClerk']);
-            expect(sap).not.toHaveBeenCalled();
-        });
-
-        it.each([
-            ['khushal (package.json user)', 'khushal', {}],
-            ['a user given Admin in APP_USER_ROLES', 'MADMIN', { APP_USER_ROLES: '{"MADMIN":["Viewer","Admin"]}' }],
-            ['under cap-local', 'MADMIN', { APP_ROLE: 'cap-local', APP_USER_ROLES: '{"MADMIN":["Admin"]}' }]
-        ])('never accepts LOCAL_DEV_PASSWORD for a user holding Admin: %s', async (_case, username, env) => {
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-            process.env.LOCAL_DEV_PASSWORD = 'local-password';
-            Object.assign(process.env, env);
-            const sap = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({ authenticated: true });
-
-            const res = await service._handleLogin({ data: { username, password: 'local-password' } });
-            expect(res.authenticated).toBe(false);
-            expect(res.token).toBeUndefined();
-            expect(sap).not.toHaveBeenCalled();
-        });
-
-        it.each(['test', 'staging', 'qa', ''])('LOCAL_DEV_PASSWORD is not a password when NODE_ENV is "%s" (and not cap-local)', async (nodeEnv) => {
-            process.env.NODE_ENV = nodeEnv;
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-            process.env.LOCAL_DEV_PASSWORD = 'local-password';
-            const sap = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({ authenticated: false, statusCode: 401 });
-
-            const res = await service._handleLogin({ data: { username: 'test-clerk-1120', password: 'local-password' } });
-            expect(res.authenticated).toBe(false);
-            expect(res.token).toBeUndefined();
-            expect(sap).toHaveBeenCalledWith('test-clerk-1120', 'local-password');
-
-            process.env.APP_ROLE = 'cap-local';
-            loginThrottle.reset();
-            expect((await service._handleLogin({ data: { username: 'test-clerk-1120', password: 'local-password' } })).authenticated).toBe(true);
-        });
-
-        it('compares the local password exactly, including upper and lower case', async () => {
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-            process.env.LOCAL_DEV_PASSWORD = 'Local-Password';
-            const validate = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({ authenticated: false });
-
-            const wrongCase = await service._handleLogin({ data: { username: 'test-clerk-1120', password: 'local-password' } });
-            expect(wrongCase.authenticated).toBe(false);
-            expect(validate).toHaveBeenCalledTimes(1);
-
-            const exact = await service._handleLogin({ data: { username: 'test-clerk-1120', password: 'Local-Password' } });
-            expect(exact.authenticated).toBe(true);
-        });
-
-        it('allows a whitelisted second user to log in under cap-local with LOCAL_DEV_PASSWORD and grants configured roles', async () => {
-            process.env.APP_ROLE = 'cap-local';
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-            process.env.LOCAL_DEV_PASSWORD = 'local-password';
-            process.env.APP_USER_ROLES = JSON.stringify({ jdoe: ['Viewer', 'SalesManager'] });
-            const sap = jest.spyOn(authAdapter, 'validateCredentials').mockRejectedValue(new Error('SAP must not be called'));
-
-            const res = await service._handleLogin({ data: { username: 'JDOE', password: 'local-password' } });
-
-            expect(res.authenticated).toBe(true);
-            expect(res.username).toBe('JDOE');
-            expect(res.scopes).toEqual(expect.arrayContaining(['$XSAPPNAME.Viewer', '$XSAPPNAME.SalesManager']));
-            expect(res.token).toEqual(expect.any(String));
-            expect(sap).not.toHaveBeenCalled();
-        });
-
-        it('refuses a non-whitelisted user under cap-local even with LOCAL_DEV_PASSWORD', async () => {
-            process.env.APP_ROLE = 'cap-local';
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-            process.env.LOCAL_DEV_PASSWORD = 'local-password';
-            process.env.APP_USER_ROLES = JSON.stringify({ jdoe: ['Viewer'] });
-            const sap = jest.spyOn(authAdapter, 'validateCredentials').mockRejectedValue(new Error('SAP must not be called'));
-
-            const res = await service._handleLogin({ data: { username: 'stranger', password: 'local-password' } });
-
-            expect(res.authenticated).toBe(false);
-            expect(res.token).toBeUndefined();
-            expect(res.message).toContain('Invalid local credentials');
-            expect(sap).not.toHaveBeenCalled();
-        });
-
-        it('locks out a cap-local user after three failed sign-in attempts', async () => {
-            process.env.APP_ROLE = 'cap-local';
-            process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
-            process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-            process.env.LOCAL_DEV_PASSWORD = 'local-password';
-            process.env.APP_USER_ROLES = JSON.stringify({ jdoe: ['Viewer'] });
-
-            const attempt = (password) => service._handleLogin({ data: { username: 'jdoe', password } });
-
-            expect((await attempt('wrong-1')).authenticated).toBe(false);
-            expect((await attempt('wrong-2')).authenticated).toBe(false);
-            expect((await attempt('wrong-3')).authenticated).toBe(false);
-
-            const blocked = await attempt('local-password');
-            expect(blocked.authenticated).toBe(false);
-            expect(blocked.message).toContain('Too many failed sign-in attempts');
+            await expect(service._handleLogin(req)).rejects.toThrow(/Sign-in is disabled on this server/);
+            expect(req.error).toHaveBeenCalledWith(403, expect.stringContaining('ENABLE_DEV_TOKEN_ISSUER=true'));
         });
 
         it.each(['alice', 'bob', 'carol', 'dave', 'eve', 'erin', 'fred', 'me', 'yves'])('%s is not a listed user: refused without asking SAP', async (name) => {

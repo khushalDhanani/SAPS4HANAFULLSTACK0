@@ -8,15 +8,6 @@ sap.ui.define([
     "sap/m/MessageBox",
     "saps4hana/fiori/service/ValueHelpService",
     "saps4hana/fiori/service/ODataClient",
-    "sap/ui/core/Fragment",
-    "sap/ui/core/InvisibleMessage",
-    "saps4hana/fiori/model/formatter",
-    "./PurchaseOrderAiPrompt",
-    "./PurchaseOrderAiIntent",
-    "./PurchaseOrderAiStream",
-    "./PurchaseOrderAiDataFetcher",
-    "./PurchaseOrderAiWidget",
-    "./PurchaseOrderAiChat",
     "./PurchaseOrderTableFilter"
 ], function (
     BaseController,
@@ -28,31 +19,12 @@ sap.ui.define([
     MessageBox,
     ValueHelpService,
     ODataClient,
-    Fragment,
-    InvisibleMessage,
-    formatter,
-    _AiPrompt,
-    _AiIntent,
-    _AiStream,
-    _AiDataFetcher,
-    _AiWidget,
-    _AiChat,
     _TableFilter
 ) {
     "use strict";
 
     var isNode = typeof module !== "undefined" && module.exports;
-    var AiPrompt = _AiPrompt || (isNode ? require("./PurchaseOrderAiPrompt") : {});
-    var AiIntent = _AiIntent || (isNode ? require("./PurchaseOrderAiIntent") : {});
-    var AiStream = _AiStream || (isNode ? require("./PurchaseOrderAiStream") : {});
-    var AiDataFetcher = _AiDataFetcher || (isNode ? require("./PurchaseOrderAiDataFetcher") : {});
-    var AiWidget = _AiWidget || (isNode ? require("./PurchaseOrderAiWidget") : {});
-    var AiChat = _AiChat || (isNode ? require("./PurchaseOrderAiChat") : {});
     var TableFilter = _TableFilter || (isNode ? require("./PurchaseOrderTableFilter") : {});
-
-    if (AiPrompt && typeof AiPrompt.setFilterClasses === "function") {
-        AiPrompt.setFilterClasses(Filter, FilterOperator);
-    }
 
     var SortOrder = coreLibrary.SortOrder;
 
@@ -102,7 +74,6 @@ sap.ui.define([
         },
 
         onAfterRendering: function () {
-            this._initAIWidget();
             var oTable = this.byId("purchaseOrdersTable");
             var oBinding = oTable ? oTable.getBinding("items") : null;
             if (oBinding && !this._bDataReceivedAttached) {
@@ -130,7 +101,7 @@ sap.ui.define([
                         }
                         if (iStatus === 401) {
                             MessageBox.error(
-                                that.getText("poAuthErrorMsg", null, "Failed to load Purchase Orders from SAP S/4HANA.\n\nThe SAP S/4HANA Gateway rejected the configured credentials with HTTP 401 Unauthorized.\n\nAction Required:\n1. Ask your administrator to verify the SAP connection credentials: the BTP destination in a deployed system, or .env.local in local development.\n2. Check transaction SU01 in SAP to ensure user account is not locked due to failed logon attempts."),
+                                that.getText("poAuthErrorMsg", null, "Failed to load Purchase Orders from SAP S/4HANA.\n\nThe SAP S/4HANA Gateway rejected the configured credentials with HTTP 401 Unauthorized.\n\nAction Required:\n1. Ask your administrator to verify the SAP connection credentials (S4_USERNAME and S4_PASSWORD in the server settings).\n2. Check transaction SU01 in SAP to ensure user account is not locked due to failed logon attempts."),
                                 { title: that.getText("poAuthErrorTitle", null, "S/4HANA Authentication Error") }
                             );
                         } else if (iStatus === 403) {
@@ -273,39 +244,14 @@ sap.ui.define([
         }
     });
 
-    // Wire static methods and constants
-    Object.assign(PurchaseOrdersController, AiPrompt, AiIntent, AiStream);
-
     // Wire prototype methods
     var mTableFilter = TableFilter && typeof TableFilter.createTableFilter === "function" ? TableFilter.createTableFilter({
         Filter: Filter,
         FilterOperator: FilterOperator,
-        ValueHelpService: ValueHelpService,
-        ControllerClass: PurchaseOrdersController
+        ValueHelpService: ValueHelpService
     }) : {};
 
-    var mAiDataFetcher = AiDataFetcher && typeof AiDataFetcher.createAiDataFetcher === "function" ? AiDataFetcher.createAiDataFetcher({
-        Filter: Filter,
-        FilterOperator: FilterOperator,
-        Sorter: Sorter,
-        ODataClient: ODataClient,
-        formatter: formatter,
-        ControllerClass: PurchaseOrdersController
-    }) : {};
-
-    var mAiWidget = AiWidget && typeof AiWidget.createAiWidget === "function" ? AiWidget.createAiWidget({
-        Fragment: Fragment,
-        JSONModel: JSONModel,
-        ControllerClass: PurchaseOrdersController
-    }) : {};
-
-    var mAiChat = AiChat && typeof AiChat.createAiChat === "function" ? AiChat.createAiChat({
-        ODataClient: ODataClient,
-        InvisibleMessage: InvisibleMessage,
-        ControllerClass: PurchaseOrdersController
-    }) : {};
-
-    Object.assign(PurchaseOrdersController.prototype, mTableFilter, mAiDataFetcher, mAiWidget, mAiChat);
+    Object.assign(PurchaseOrdersController.prototype, mTableFilter);
 
     return PurchaseOrdersController;
 });

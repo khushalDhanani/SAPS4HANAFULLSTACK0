@@ -1,6 +1,6 @@
 'use strict';
 
-const { sapKey, sapKeyOpt, PATTERNS } = require('../../../srv/integration/s4hana/sapKey');
+const { sapKey, PATTERNS } = require('../../../srv/integration/s4hana/sapKey');
 
 const FIELDS = Object.keys(PATTERNS);
 const badRequest = (message) => expect.objectContaining({ status: 400, message });
@@ -33,9 +33,4 @@ describe('sapKey: the check before a value goes into an RFC_READ_TABLE condition
     expect(() => sapKey('1', 'nosuchfield')).toThrow("sapKey: unknown field 'nosuchfield'");
   });
 
-  test('sapKeyOpt allows an empty value and checks every other one', () => {
-    for (const empty of [undefined, null, '', '  ']) expect(sapKeyOpt(empty, 'batch')).toBe('');
-    expect(sapKeyOpt('a1', 'batch')).toBe('A1');
-    expect(thrown(() => sapKeyOpt("a'1", 'batch', 'Lot'))).toEqual(badRequest('Lot is missing or invalid'));
-  });
 });

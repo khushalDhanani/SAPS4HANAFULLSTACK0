@@ -124,35 +124,10 @@ describe('UserManagementAdapter.lockUser self-lock guard with a real RfcClient',
     };
     return { called, noderfc };
   }
-  const destination = async () => ({
-    originalProperties: { 'jco.client.ashost': 'sap.internal', 'jco.client.sysnr': '00', 'jco.client.client': '220', 'jco.client.user': 'TECH_USER', 'jco.client.passwd': 'x' },
-  });
-
-  // In production a lock request is an HTTP request that carries the administrator's JWT; a call without one is refused
-  // (srv/integration/s4hana/SapRequestContext.js). The local-connection test below needs no such context.
-  const asProductionAdminRequest = () => {
-    cds.context = { http: { req: { headers: {} } }, user: { id: 'ADMIN1', token: 'caller.jwt.value' } };
-  };
-  afterEach(() => { cds.context = undefined; });
-
-  test('refuses to lock the user the BTP destination connects with', async () => {
-    asProductionAdminRequest();
+  test('still locks another user than the connection user', async () => {
     const { called, noderfc } = fakeNodeRfc();
-    const rfcClient = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, () => noderfc, destination);
-    const adapter = new UserManagementAdapter({ rfcClient });
-
-    await expect(adapter.lockUser('tech_user')).rejects.toMatchObject({
-      status: 403,
-      message: "Cannot lock user 'TECH_USER': operation refused because it is the active RFC connection user",
-    });
-    expect(called).toEqual([]);
-  });
-
-  test('still locks another user through that destination', async () => {
-    asProductionAdminRequest();
-    const { called, noderfc } = fakeNodeRfc();
-    const rfcClient = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, () => noderfc, destination);
-    const adapter = new UserManagementAdapter({ rfcClient });
+    const env = { S4_DESTINATION_URL: 'https://sap.internal', S4_RFC_SYSNR: '00', S4_CLIENT: '220', S4_USERNAME: 'TECH_USER', S4_PASSWORD: 'x' };
+    const adapter = new UserManagementAdapter({ rfcClient: new RfcClient(env, () => noderfc) });
 
     await expect(adapter.lockUser('ALICE')).resolves.toMatchObject({ success: true, username: 'ALICE' });
     expect(called).toEqual(['BAPI_USER_LOCK', 'BAPI_TRANSACTION_COMMIT']);
@@ -203,11 +178,8 @@ describe('UserManagementAdapter.lockUser self-lock guard with a real RfcClient',
   });
 
   test('locks nothing when the connection user cannot be read', async () => {
-    asProductionAdminRequest();
     const { called, noderfc } = fakeNodeRfc();
-    const unreachable = async () => { throw new Error('Destination service down'); };
-    const rfcClient = new RfcClient({ S4_RFC_DESTINATION_NAME: 'S4_RFC', NODE_ENV: 'production' }, () => noderfc, unreachable);
-    const adapter = new UserManagementAdapter({ rfcClient });
+    const adapter = new UserManagementAdapter({ rfcClient: new RfcClient({}, () => noderfc) });
 
     await expect(adapter.lockUser('ALICE')).rejects.toMatchObject({ status: 503 });
     expect(called).toEqual([]);

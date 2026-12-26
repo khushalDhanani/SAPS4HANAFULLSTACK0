@@ -199,7 +199,6 @@ sap.ui.define([
 
     var mValueHelp = CreatePurchaseOrderValueHelp.createCreatePurchaseOrderValueHelp ? CreatePurchaseOrderValueHelp.createCreatePurchaseOrderValueHelp({
         PurchaseOrderModel: PurchaseOrderModel,
-        PurchaseOrderService: PurchaseOrderService,
         ValueHelpService: ValueHelpService
     }) : {};
 

@@ -6,7 +6,7 @@ jest.mock('../../../srv/integration/s4hana/sd/customerSalesArea', () => ({
 }));
 
 const { priceFromReference, priceStored } = require('../../../srv/integration/s4hana/sd/customer-return/customerReturnPrice');
-const { CustomerReturnRfcCreator, BAPI } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnRfcCreator');
+const { BAPI } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnRfcCreator');
 const CustomerReturnWriter = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnWriter');
 
 const MAT = '000000004000000181';

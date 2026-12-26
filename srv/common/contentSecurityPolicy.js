@@ -3,7 +3,7 @@
 const LOG = require('./logger')('csp');
 
 /**
- * Content Security Policy of the app (roadmap M1, gap G-15). UI5 loads from the SAP CDN (app/fiori-app/webapp/index.html);
+ * Content Security Policy of the app. UI5 loads from the SAP CDN (app/fiori-app/webapp/index.html);
  * UI5 sets inline styles at runtime; the label and drawing previews show PDFs from blob: URLs in a frame.
  * Report-only unless CSP_ENFORCE=true: violations are reported to /csp-report and logged, nothing is blocked.
  */

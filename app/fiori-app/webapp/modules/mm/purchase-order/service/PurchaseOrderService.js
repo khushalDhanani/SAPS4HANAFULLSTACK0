@@ -66,14 +66,6 @@ sap.ui.define([
         },
 
         /**
-         * Get the current OData V4 model
-         * @returns {sap.ui.model.odata.v4.ODataModel|null}
-         */
-        getModel: function () {
-            return _oModel;
-        },
-
-        /**
          * Sanitizes the purchase order creation payload by stripping UI-only state properties,
          * errors objects, and non-schema attributes before dispatching to CAP OData.
          *

@@ -9,7 +9,6 @@
  * - Icon-only buttons declare tooltip or ariaLabel
  * - Form inputs have accessible labels or placeholder descriptions
  * - Tables declare column header semantics
- * - AI assistant send and stop buttons are named by tooltips
  */
 
 const fs = require('fs');
@@ -144,17 +143,5 @@ describe('Release Automation: SAP Fiori Accessibility (a11y) Suite', () => {
     it('names every Input and SearchField', () => {
       expect(unnamedInputs()).toEqual([]);
     });
-  });
-
-  // 4. AI Assistant: send and stop are icon-only buttons, so the tooltip is what names them
-  it('names the AI send and stop buttons through tooltips whose i18n text exists', () => {
-    const fragment = parseXml(fs.readFileSync(path.join(WEBAPP_DIR, 'modules/mm/purchase-order/view/AskAIDialog.fragment.xml'), 'utf8'));
-    const i18n = fs.readFileSync(path.join(WEBAPP_DIR, 'i18n/i18n.properties'), 'utf8');
-    const byId = (id) => allNodes(fragment).find((n) => attr(n, 'id') === id);
-
-    expect(attr(byId('aiSendBtn'), 'tooltip')).toBe('{i18n>aiAsk}');
-    expect(attr(byId('aiStopBtn'), 'tooltip')).toBe('{i18n>aiStop}');
-    expect(i18n).toMatch(/^aiAsk=Send$/m);
-    expect(i18n).toMatch(/^aiStop=Stop$/m);
   });
 });

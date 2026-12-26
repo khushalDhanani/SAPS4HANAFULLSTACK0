@@ -16,7 +16,6 @@ const DASHBOARD_METRIC_KEYS = [
   'openSalesOrderCount',
   'totalSalesOrderCount',
   'warehouseCount',
-  'openReservationCount',
   'ordersDueCount',
   'customerInvoiceCount',
   'customerReturnCount',
@@ -26,7 +25,7 @@ const DASHBOARD_METRIC_KEYS = [
 
 /**
  * Adapter class to encapsulate all communication with S/4HANA services
- * using SAP Cloud SDK and BTP Destination management via S4HttpClient.
+ * using the SAP Cloud SDK via S4HttpClient.
  *
  * Designed to be completely stateless to guarantee thread-safe concurrent execution
  * without CSRF token or session cookie collisions between parallel requests.
@@ -123,8 +122,6 @@ class PurchaseOrderAdapter {
 
   /**
    * Resolve destination for S/4HANA communication using the shared S4HttpClient.
-   * Resolves destination via BTP Destination Service (or registered local destination).
-   * Propagates caller userJwt for Principal Propagation when available.
    *
    * @param {Object} [options]
    */
@@ -265,7 +262,7 @@ class PurchaseOrderAdapter {
       ? new Set(options.metricKeys.filter((k) => DASHBOARD_METRIC_KEYS.includes(k)))
       : null;
     // TtlCache already isolates entries per user session; the key adds the permitted metric set.
-    const cacheKey = `${rootUrl}:${dest.url || ''}:${options.userJwt || 'default'}:${allowedKeys ? [...allowedKeys].sort().join(',') : '*'}`;
+    const cacheKey = `${rootUrl}:${dest.url || ''}:${allowedKeys ? [...allowedKeys].sort().join(',') : '*'}`;
 
     if (options.forceRefresh) {
       this.metricsCache.delete(cacheKey);
@@ -323,7 +320,6 @@ class PurchaseOrderAdapter {
         openSalesOrderCount: () => fetchCount("/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1&$filter=OverallSDProcessStatus ne 'C'", 'openSalesOrderCount'),
         totalSalesOrderCount: () => fetchCount('/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1', 'totalSalesOrderCount'),
         warehouseCount: () => fetchCount('/sap/opu/odata/sap/API_WAREHOUSE/Warehouse?$inlinecount=allpages&$top=1', 'warehouseCount'),
-        openReservationCount: () => fetchCount('/sap/opu/odata/sap/UI_RESERVATION_ITM_MNG_V2/ReservationDocumentItem?$inlinecount=allpages&$top=1&$filter=ReservationItemIsFinallyIssued eq false and ReservationItmIsMarkedForDeltn eq false', 'openReservationCount'),
         ordersDueCount: () => fetchCount('/sap/opu/odata/sap/LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate?$inlinecount=allpages&$top=1', 'ordersDueCount'),
         customerInvoiceCount: () => fetchCount('/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$inlinecount=allpages&$top=1', 'customerInvoiceCount'),
         customerReturnCount: () => fetchCount('/sap/opu/odata/sap/SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg?$inlinecount=allpages&$top=1', 'customerReturnCount'),
@@ -346,8 +342,8 @@ class PurchaseOrderAdapter {
       }
 
       // Probe totalCount first to verify backend authentication & reachability before firing remaining queries.
-      // If S/4HANA returns 401 Unauthorized, authFailed is set and the remaining 25 queries
-      // immediately return null without making HTTP calls, preventing SU01 user locks and 26x gateway load.
+      // If S/4HANA returns 401 Unauthorized, authFailed is set and the remaining queries
+      // immediately return null without making HTTP calls, preventing SU01 user locks and needless gateway load.
       const firstKey = keys[0]; // 'totalCount' when the PO metric is permitted
       const firstValue = await sources[firstKey]();
 

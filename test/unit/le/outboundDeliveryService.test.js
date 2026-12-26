@@ -1,21 +1,12 @@
 describe('Frontend OutboundDeliveryService Unit Tests', () => {
   let FrontendOutboundDeliveryService;
   let mockODataClient;
-  let mockModel;
-  let mockBinding;
 
   beforeAll(() => {
     mockODataClient = {
       get: jest.fn(),
       post: jest.fn()
     };
-    // Exercise the shared reader with mocked transport, rather than duplicating its logic.
-    require('vm').runInNewContext(require('fs').readFileSync(
-        require('path').resolve(__dirname, '../../../app/fiori-app/webapp/service/ODataClient.js'), 'utf8'), {
-        sap: { ui: { define: (_deps, factory) => {
-            mockODataClient.readEntitySet = factory({}).readEntitySet;
-        } } }
-    });
     const origSap = global.sap;
     global.sap = {
       ui: {
@@ -31,37 +22,6 @@ describe('Frontend OutboundDeliveryService Unit Tests', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockBinding = {
-      requestContexts: jest.fn().mockResolvedValue([
-        { getObject: () => ({ SalesOrder: '5000104', ShippingPoint: '1120', ShipToParty: '10082' }) }
-      ])
-    };
-    mockModel = {
-      bindList: jest.fn().mockReturnValue(mockBinding)
-    };
-  });
-
-  it('supports setModel and getModel', () => {
-    FrontendOutboundDeliveryService.setModel(mockModel);
-    expect(FrontendOutboundDeliveryService.getModel()).toBe(mockModel);
-    FrontendOutboundDeliveryService.setModel(null);
-    expect(FrontendOutboundDeliveryService.getModel()).toBeNull();
-  });
-
-  it('queries shipping points via V4 model binding', async () => {
-    FrontendOutboundDeliveryService.setModel(mockModel);
-    mockBinding.requestContexts.mockResolvedValueOnce([
-      { getObject: () => ({ ShippingPoint: '1120', ShippingPointName: '1130-FG Loading Area' }) }
-    ]);
-    const res = await FrontendOutboundDeliveryService.getShippingPoints();
-    expect(mockModel.bindList).toHaveBeenCalledWith(
-      '/ShippingPointVH',
-      undefined,
-      undefined,
-      undefined,
-      undefined
-    );
-    expect(res).toEqual([{ ShippingPoint: '1120', ShippingPointName: '1130-FG Loading Area' }]);
   });
 
   it('rejects createOutboundDelivery when salesOrder is missing', async () => {

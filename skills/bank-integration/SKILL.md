@@ -45,7 +45,7 @@ defines SAP S/4HANA OData/RFC contracts or bank file specifications.
 ## 4. Security, Privacy & Reliability
 
 - Never log, store in clear, or expose bank account numbers, IBANs, tokens, or payment
-  credentials to the browser or unmasked AI prompts (`skills/sap-ai-integration-privacy/SKILL.md`).
+  credentials to the browser or to an external AI service.
 - Fail closed on failed reads (never show a failed bank/SAP read as "0 exceptions" or
   "all reconciled").
 - Require explicit idempotency keys and read-back verification for any future write flow.

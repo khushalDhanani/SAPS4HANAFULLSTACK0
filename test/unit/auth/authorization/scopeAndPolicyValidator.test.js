@@ -161,6 +161,13 @@ describe('srv/auth/authorization/policyValidator', () => {
     expect(validateScopeEntry({ dimension: 'WAREHOUSE', code: 'W010' }).valid).toBe(false);
     expect(validateScopeEntry({ dimension: 'ORG', code: '1000' }).valid).toBe(false);
 
+    // Every refusal names the dimension, so the administrator sees which field is wrong.
+    expect(validateScopeEntry({ dimension: 'PLANT', code: ' ' }).error).toBe("Scope code is required for dimension 'PLANT'");
+    expect(validateScopeEntry({ dimension: 'PLANT', code: '11;0' }).error).toBe("Invalid PLANT scope code '11;0'");
+    expect(validateScopeEntry({ dimension: 'WAREHOUSE', code: 'W0;1..W02' }).error).toBe("Invalid WAREHOUSE scope code 'W0;1..W02'");
+    expect(validateScopeEntry({ dimension: 'SALES_ORG', code: '10;0' }).error).toBe("Invalid SALES_ORG scope code '10;0'");
+    expect(validateScopeEntry({ dimension: 'sales_org', code: '1000' })).toEqual({ valid: true, value: { dimension: 'SALES_ORG', code: '1000' } });
+
     expect(
       validateRoleRightAssignment({
         roleCode: 'Viewer',

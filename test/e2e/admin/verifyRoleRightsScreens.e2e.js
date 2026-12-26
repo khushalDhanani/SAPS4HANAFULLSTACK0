@@ -96,7 +96,8 @@ async function verifyRoleRightsScreens(options = {}) {
 
         const screen = await inspectScreen(auditorSession.page);
         if (screen.route !== 'roleRights') audProblems.push(`expected route roleRights, got ${screen.route}`);
-        const noticeVisible = await auditorSession.page.locator('[id$="--roleRightsNoticeStrip"]').isVisible();
+        const noticeVisible = await auditorSession.page.locator('[id$="--roleRightsNoticeStrip"]')
+            .waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
         if (!noticeVisible) audProblems.push('expected read-only SecurityAuditor notice strip');
 
         await auditorSession.page.click('[id$="--tabRoleRightsRoles"]');
@@ -144,7 +145,6 @@ async function verifyRoleRightsScreens(options = {}) {
             { id: 'tabRoleRightsRights', checkSelector: '[id$="--btnSaveRight"]' },
             { id: 'tabRoleRightsScopes', checkSelector: '[id$="--btnSetRoleScope"]' },
             { id: 'tabRoleRightsAudit', checkSelector: '[id$="--tblAuthorizationAudit"]' },
-            { id: 'tabRoleRightsPolicies', checkSelector: '[id$="--btnSavePolicyMode"]' },
             { id: 'tabRoleRightsApprovals', checkSelector: '[id$="--tblChangeRequests"]' },
             { id: 'tabRoleRightsMatrix', checkSelector: '[id$="--tblRoleMatrix"]' }
         ];
@@ -153,7 +153,7 @@ async function verifyRoleRightsScreens(options = {}) {
             await secAdminSession.page.click(`[id$="--${t.id}"]`);
             await secAdminSession.page.locator(t.checkSelector).waitFor({ timeout: 10000 });
         }
-        record('All 8 Roles & Rights tabs (including Approvals) render cleanly for SecurityAdmin', tabProblems);
+        record('All 7 Roles & Rights tabs (including Approvals) render cleanly for SecurityAdmin', tabProblems);
 
         const validationProblems = [];
         await secAdminSession.page.click('[id$="--tabRoleRightsUsers"]');
@@ -179,7 +179,7 @@ async function verifyRoleRightsScreens(options = {}) {
         await secAdminSession.close();
     }
 
-    // Delegated BusinessAdmin: opens #/admin/role-rights with User/Scope assign enabled, Roles/Policies/Approve disabled, and 403 on governance/privileged APIs
+    // Delegated BusinessAdmin: opens #/admin/role-rights with User/Scope assign enabled, Roles/Approve disabled, and 403 on governance/privileged APIs
     const delegatedSession = await openSession({ baseUrl, user: 'test-business-admin' });
     try {
         await openHash(delegatedSession, 'dashboard');

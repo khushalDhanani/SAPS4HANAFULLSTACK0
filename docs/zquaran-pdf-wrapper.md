@@ -1,9 +1,8 @@
 # ZQUARAN quarantine labels over RFC — PDF wrapper proposal
 
 > **Status (2026-12-11)**: single reference for the ZQUARAN PDF route. Source: `docs/abap/z_mm_quar_label.fugr.abap`.
-> Created and activated in DEV client 220 as `$TMP` on 2026-10-26 (no transport); the label render has never run and is NOT PROVEN
-> (`docs/archive/WORKSTATUS-archive-2026-10-31.md:150`). The app's Preview is switched off by default until it is (`QUAR_LABEL_SAP_PDF_ENABLED`).
-> Former plan (archived): `docs/archive/zquaran-fiori-implementation-plan.md`. Evidence: `docs/evidence/2026-10-26/zquaran/`.
+> Created and activated in DEV client 220 as `$TMP` on 2026-10-26 (no transport); the label render has never run and is NOT PROVEN. The app's Preview is switched off by default until it is (`QUAR_LABEL_SAP_PDF_ENABLED`).
+> The evidence files named below were removed from the repository on 2026-12-26; they are in Git history under `docs/evidence/2026-10-26/zquaran/`.
 
 ## 1. Why a wrapper
 
@@ -48,13 +47,13 @@ no `COMMIT`, no printer dispatch.
 | `MSEG-MJAHR` | CONFIRMED (selected by the report) | `ZMM_R_062_F01.abap:6` |
 | `ZMM_AF_017` → interface `ZMM_FI_017` → `/1BCDWB/SM00000137`: `GT_FINAL TYPE ZMM_TT_026`, `/1BCDWB/DOCPARAMS TYPE SFPDOCPARAMS` (optional), `/1BCDWB/FORMOUTPUT TYPE FPFORMOUTPUT`, exceptions `USAGE_ERROR/SYSTEM_ERROR/INTERNAL_ERROR` | CONFIRMED | `form-contract.json`, `generated-form-contract.json` |
 | `FP_JOB_OPEN`, `FP_FUNCTION_MODULE_NAME`, `FP_JOB_CLOSE` exist; their exceptions | CONFIRMED | `form-rfc-metadata.json`, report calls, `fp-function-source.abap` |
-| `MATDOC` fields `MBLNR, MJAHR, WERKS` | CONFIRMED (read live by working adapter) | `srv/integration/s4hana/wm/TrToAdapter.js:1458` |
-| `M_MSEG_WMB` fields `ACTVT, WERKS` ("Material Documents: Plant") | CONFIRMED | `docs/evidence/2026-10-26/261-auth-objects.raw.json` (TOBJ) |
+| `MATDOC` fields `MBLNR, MJAHR, WERKS` | CONFIRMED (read live by working adapter) | read by an adapter that was removed with the transfer order feature |
+| `M_MSEG_WMB` fields `ACTVT, WERKS` ("Material Documents: Plant") | CONFIRMED | `261-auth-objects.raw.json` (TOBJ) |
 | `ACTVT = '03'` (display) permitted for `M_MSEG_WMB` | CONFIRMED (permitted: 01, 02, 03, 04, 06, 69, F4) | `dictionary-sfp-fpformoutput-tactz.json` (TACTZ) |
 | `SFPOUTPUTPARAMS-NODIALOG`, `-GETPDF` (both `CHAR1`) | CONFIRMED | `dictionary-sfp-fpformoutput-tactz.json` (DD03L, 58 fields) |
 | `FPFORMOUTPUT-PDF` (`RSTR`, returned as `XSTRING`) | CONFIRMED | `dictionary-sfp-fpformoutput-tactz.json` (DD03L: PDL, XML, PDF, PAGES, LANGU) |
 | Rendering without spool/output records when `GETPDF` is set and no device/destination is given | **Not verified** | needs the proof run (§6, step 4) |
-| Function group/module names, package `ZAMM` | Proposal | `ZAMM` is the package of `ZQUARAN` (`docs/wm-discovery/tran_Z.xml:1`); confirm naming convention |
+| Function group/module names, package `ZAMM` | Proposal | `ZAMM` is the package of `ZQUARAN`; confirm naming convention |
 
 The three dictionary items were confirmed by the user-approved READ-ONLY read on 26 Oct 2026 (RFC_READ_TABLE on
 DD03L and TACTZ). Still open before CAP/Fiori: rendering side effects, which only the proof run can show.
@@ -87,4 +86,4 @@ DD03L and TACTZ). Still open before CAP/Fiori: rendering side effects, which onl
 
 ## Addendum 2026-10-27 — optional form name (draft)
 
-`Z_MM_QUAR_LABEL_PDF` in `docs/abap/z_mm_quar_label.fugr.abap` now has an optional `IV_FORM TYPE FPNAME DEFAULT 'ZMM_AF_017'`, accepted only for active forms on interface `ZMM_FI_017`. Backward compatible; draft only — the function active in DEV client 220 does not have it yet. Purpose and the 4 x 6 in layout copy: `docs/abap/zmm_af_017_4x6-spec.md` (shelved 2026-12-11: the 4 x 6 label is the browser label only, so `IV_FORM` is not needed).
+`Z_MM_QUAR_LABEL_PDF` in `docs/abap/z_mm_quar_label.fugr.abap` now has an optional `IV_FORM TYPE FPNAME DEFAULT 'ZMM_AF_017'`, accepted only for active forms on interface `ZMM_FI_017`. Backward compatible; draft only — the function active in DEV client 220 does not have it yet. Shelved 2026-12-11: the 4 x 6 label is the browser label only, so `IV_FORM` is not needed.

@@ -3,8 +3,7 @@
  * Environment configuration module for S/4HANA connectivity.
  *
  * Scope: system identity, destination, client (SAP Mandant).
- * These are connection/infrastructure values that come from BTP service bindings
- * or the operator's environment — never from business documents or admin tables.
+ * These are connection/infrastructure values that come from the operator's environment — never from business documents or admin tables.
  *
  * Business-data (salesOrganization, distributionChannel, division, currency,
  * inquiryType, orderType, conditionType, shippingPoints, salesMaterialTypes,
@@ -12,7 +11,7 @@
  * Use BusinessConfigResolver to resolve them per request context.
  *
  * Resolution order:
- *   1. cds.env.s4.<key>  (set by BTP service bindings or CDS_S4_* env vars)
+ *   1. cds.env.s4.<key>  (set by CDS_S4_* env vars)
  *   2. process.env S4_* / CDS_S4_* fallback
  *   3. ConfigurationError — never falls back to a hardcoded default
  */
@@ -72,7 +71,7 @@ class S4Config {
       const candidates = [`cds.s4.${key}`, ...envVars].join(' / ');
       throw new ConfigurationError(
         `Missing required S/4HANA connectivity configuration: ${key}. ` +
-        `Set it via BTP service binding or environment variable (${candidates}).`
+        `Set the environment variable (${candidates}).`
       );
     }
     return String(val).trim();

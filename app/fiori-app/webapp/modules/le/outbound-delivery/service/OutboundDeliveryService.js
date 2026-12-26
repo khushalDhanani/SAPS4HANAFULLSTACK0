@@ -6,78 +6,11 @@ sap.ui.define([
 
     var SERVICE_BASE = "/odata/v4/outbound-delivery";
 
-    var _oModel = null;
-
-    /**
-     * Read an entity set via the OData V4 model's list binding.
-     * Falls back to ODataClient.get() if no model is provided.
-     *
-     * @param {sap.ui.model.odata.v4.ODataModel} [oModel]
-     * @param {string} sEntitySet
-     * @param {sap.ui.model.Filter[]} [aFilters]
-     * @param {Object} [mParameters]
-     * @returns {Promise<Array>}
-     */
-    function _readEntitySet(oModel, sEntitySet, aFilters, mParameters) {
-        return ODataClient.readEntitySet(SERVICE_BASE, oModel || _oModel, sEntitySet, aFilters, mParameters,
-            { useFilterGetters: true });
-    }
-
     /**
      * OutboundDeliveryService
      * Encapsulates Outbound Delivery API communication with the CAP backend.
      */
     return {
-        /**
-         * Set the OData V4 model for entity set reads
-         * @param {sap.ui.model.odata.v4.ODataModel} oModel
-         */
-        setModel: function (oModel) {
-            _oModel = oModel;
-        },
-
-        /**
-         * Get the current OData V4 model
-         * @returns {sap.ui.model.odata.v4.ODataModel|null}
-         */
-        getModel: function () {
-            return _oModel;
-        },
-
-        /**
-         * Fetch orders due for delivery.
-         *
-         * @param {sap.ui.model.odata.v4.ODataModel} [oModel]
-         * @param {sap.ui.model.Filter[]} [aFilters]
-         * @param {Object} [mParameters]
-         * @returns {Promise<Array>}
-         */
-        getOrdersDueForDelivery: function (oModel, aFilters, mParameters) {
-            if (oModel && typeof oModel.bindList !== "function") {
-                mParameters = aFilters;
-                aFilters = oModel;
-                oModel = _oModel;
-            }
-            return _readEntitySet(oModel || _oModel, "/OrdersDueForDelivery", aFilters, mParameters);
-        },
-
-        /**
-         * Fetch shipping point value help list.
-         *
-         * @param {sap.ui.model.odata.v4.ODataModel} [oModel]
-         * @param {sap.ui.model.Filter[]} [aFilters]
-         * @param {Object} [mParameters]
-         * @returns {Promise<Array>}
-         */
-        getShippingPoints: function (oModel, aFilters, mParameters) {
-            if (oModel && typeof oModel.bindList !== "function") {
-                mParameters = aFilters;
-                aFilters = oModel;
-                oModel = _oModel;
-            }
-            return _readEntitySet(oModel || _oModel, "/ShippingPointVH", aFilters, mParameters);
-        },
-
         /**
          * KPI figures computed by the server over the full due-for-delivery set (not the loaded page).
          * Rejects on failure so the caller can show "-" instead of a number.

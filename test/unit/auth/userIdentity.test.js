@@ -11,17 +11,17 @@ describe('Unit: Shared User Identity Resolution (srv/auth/userIdentity)', () => 
         }
     });
 
-    it('should derive user identity from XSUAA logon_name attribute', () => {
+    it('should derive user identity from the logon_name attribute', () => {
         const req = {
             user: {
                 id: '12345',
-                attr: { logon_name: 'XSUAA_USER' }
+                attr: { logon_name: 'LOGON_USER' }
             }
         };
-        expect(resolveUserIdentity(req)).toBe('XSUAA_USER');
+        expect(resolveUserIdentity(req)).toBe('LOGON_USER');
     });
 
-    it('should derive user identity from XSUAA email attribute when logon_name is absent', () => {
+    it('should derive user identity from the email attribute when logon_name is absent', () => {
         const req = {
             user: {
                 id: '12345',
@@ -102,7 +102,7 @@ describe('Unit: Shared User Identity Resolution (srv/auth/userIdentity)', () => 
             process.env.NODE_ENV = origNodeEnv;
         });
 
-        it('should derive identity from trusted XSUAA logon_name in production', () => {
+        it('should derive identity from the logon_name in production', () => {
             const req = {
                 user: {
                     id: '12345',
@@ -112,7 +112,7 @@ describe('Unit: Shared User Identity Resolution (srv/auth/userIdentity)', () => 
             expect(resolveUserIdentity(req)).toBe('PROD_SALES_REP');
         });
 
-        it('should derive identity from trusted XSUAA email in production', () => {
+        it('should derive identity from the email in production', () => {
             const req = {
                 user: {
                     id: '12345',

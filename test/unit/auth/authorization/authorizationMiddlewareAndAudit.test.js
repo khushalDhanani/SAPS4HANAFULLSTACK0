@@ -21,7 +21,7 @@ describe('srv/authorization/audit/authorizationAudit', () => {
     });
 
     const rec = buildAuditRecord({
-      channel: 'shadow',
+      channel: 'engine',
       eventType: 'mismatch',
       principalId: 'uuid-1',
       actor: 'KHUSHAL',

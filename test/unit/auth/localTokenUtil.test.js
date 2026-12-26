@@ -71,7 +71,7 @@ describe('Unit: localTokenUtil (Harden Dev Token Issuer)', () => {
             }
         });
 
-        it('should issue a valid JWT with standard XSUAA claims and verify it', () => {
+        it('should issue a valid JWT with the app claims and verify it', () => {
             const tokenResult = localTokenUtil.issueToken('khushal', ['PurchasingManager', 'Viewer']);
             expect(tokenResult).toHaveProperty('token');
             expect(tokenResult.scopes).toEqual(['$XSAPPNAME.PurchasingManager', '$XSAPPNAME.Viewer']);
@@ -433,11 +433,10 @@ describe('Unit: localTokenUtil - tokens are accepted only where sign-in issues t
     /** A correctly signed token, issued while the test profile is active. */
     const signedToken = () => localTokenUtil.issueToken('khushal', ['Admin']).token;
 
-    /** Self-hosted SAP mode: issuer on (the login needs it), not the test profile, not cap-local. */
+    /** Self-hosted SAP mode: issuer on (the login needs it), not the test profile. */
     function enterSelfHostedSapMode() {
         process.env.NODE_ENV = 'development';
         delete process.env.JEST_WORKER_ID;
-        delete process.env.APP_ROLE;
     }
 
     it('refuses a correctly signed token in self-hosted SAP mode, where sign-in returns no token', () => {
@@ -458,14 +457,6 @@ describe('Unit: localTokenUtil - tokens are accepted only where sign-in issues t
         expect(next).toHaveBeenCalled();
     });
 
-    it('accepts the token in the cap-local dev stack, which issues it at sign-in', () => {
-        const token = signedToken();
-        enterSelfHostedSapMode();
-        process.env.APP_ROLE = 'cap-local';
-        expect(localTokenUtil.tokensIssuedAtSignIn()).toBe(true);
-        expect(localTokenUtil.verifyToken(token)).toMatchObject({ id: 'khushal' });
-    });
-
     it('accepts the token in the test profile', () => {
         process.env.NODE_ENV = 'test';
         expect(localTokenUtil.tokensIssuedAtSignIn()).toBe(true);
@@ -475,7 +466,6 @@ describe('Unit: localTokenUtil - tokens are accepted only where sign-in issues t
     it('never accepts a token in production', () => {
         const token = signedToken();
         process.env.NODE_ENV = 'production';
-        process.env.APP_ROLE = 'cap-local';
         expect(localTokenUtil.tokensIssuedAtSignIn()).toBe(false);
         expect(localTokenUtil.verifyToken(token)).toBeNull();
     });

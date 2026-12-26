@@ -310,20 +310,8 @@ describe('job start conditions', () => {
     expect(startJob(jest.fn(), { ...env, LOCK_POLL_INTERVAL_SEC: '0' })).toBeNull();
   });
 
-  test('runs on the first instance only', () => {
-    expect(startJob(jest.fn(), { ...env, CF_INSTANCE_INDEX: '1' })).toBeNull();
-    timer = startJob(jest.fn(), { ...env, CF_INSTANCE_INDEX: '0' });
-    expect(timer).not.toBeNull();
-  });
-
-  test('LOCK_MONITOR_IN_TEST=1 runs it under the test profile', () => {
-    timer = startJob(jest.fn(), { ...env, NODE_ENV: 'test', LOCK_MONITOR_IN_TEST: '1' });
-    expect(timer).not.toBeNull();
-  });
-
   test('does not run under test', () => {
     expect(startJob(jest.fn(), { ...env, NODE_ENV: 'test' })).toBeNull();
-    expect(startJob(jest.fn(), { ...env, NODE_ENV: 'test', LOCK_MONITOR_IN_TEST: 'true' })).toBeNull();
   });
 
   test('runs without a recipient: detection does not depend on email', () => {

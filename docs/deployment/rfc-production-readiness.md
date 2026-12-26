@@ -1,128 +1,30 @@
-# SAP RFC Production Readiness Architecture & Operational Guide
+# SAP RFC on the self-hosted server
 
-## 1. Executive Summary & Context (Finding SAP-01)
-
-This document addresses **Finding SAP-01: RFC production readiness is not fully established (P1)**.
-Several administrative and warehouse capabilities in this platform currently interface with SAP S/4HANA via RFC function modules (such as `RFC_READ_TABLE`, `TH_SERVER_LIST`, `RSLG_READ_SLG`, `RSAU_API_GET_LOG_DATA`, and BAPIs for user and handling unit operations).
-
-Because `node-rfc` is a native C++ addon requiring the proprietary SAP NetWeaver RFC SDK (`libsapnwrfc.so` on Linux, `libsapnwrfc.dylib` on macOS), deploying an MTA package to SAP BTP Cloud Foundry with standard `nodejs_buildpack` does not automatically furnish the required native dynamic libraries.
-
-This guide establishes the production readiness baseline across:
-1. **Cloud Foundry Runtime Provisioning** of the SAP NW RFC SDK.
-2. **Native Library Compatibility & Verification** across Linux stacks.
-3. **BTP RFC Destination Mapping** for live production Destination Service instances.
-4. **SAP ABAP Authorization Requirements** (least-privilege matrix).
-5. **Connection Lifecycle & Connection Pooling** (`noderfc.Pool` and LUW session scoping).
-6. **Concurrency Limits & RFC Timeout Protection**.
-7. **Read-Only Preflight & Health Verification Runbook**.
+Several admin, warehouse, sales and maintenance functions call SAP through RFC (`node-rfc`, `srv/integration/s4hana/RfcClient.js`).
+`node-rfc` is a native addon and needs the proprietary SAP NW RFC SDK. SAP has declared `node-rfc` unsupported
+(github.com/SAP/node-rfc/issues/329), so prefer an OData service where SAP offers one.
 
 ---
 
-## 2. Cloud Foundry NW RFC SDK Provisioning
+## 1. SAP NW RFC SDK
 
-### Why Standard Buildpacks Are Insufficient
-The standard Cloud Foundry Node.js buildpack (`nodejs_buildpack` on `cflinuxfs4` / Ubuntu 22.04 LTS) runs on an open container root filesystem. The SAP NW RFC SDK is proprietary SAP software requiring an active SAP customer license and S-User download from the SAP Support Portal / Software Download Center. Consequently:
-- SAP NW RFC SDK cannot be mirrored to public npm or open repositories.
-- `package.json` retains `"node-rfc": "^3.3.1"` as an `optionalDependency` so non-RFC developer machines and standard CI runners (`ubuntu-24.04`) can execute `npm ci` without native compilation failures.
-- A standard `mbt build` and `cf push` with `nodejs_buildpack` will omit the dynamic libraries, causing runtime calls to `node-rfc` to fail closed with status 503.
+- The SDK is licensed SAP software. It is never in Git, npm or the image. `node-rfc` is an `optionalDependency`, so machines without the
+  SDK can still run `npm ci`.
+- The production stack mounts it read-only from the host: "Standalone stack" in [`docker.md`](docker.md), and `docker-compose.yml`.
+- Without the SDK, `RfcClient.isAvailable()` returns `false`, `/health/dependencies` reports `rfcSdk: "DOWN"`, and every RFC function
+  answers 503. OData functions keep working.
 
-### Production Provisioning Strategies
+## 2. Connection settings
 
-#### Option A: Cloud Foundry Multi-Buildpack with Private Supply Buildpack (Recommended for Native MTA)
-In BTP Cloud Foundry, configure a multi-buildpack pipeline in `mta.yaml` or a production MTA extension:
-
-```yaml
-modules:
-  - name: saps4hana-srv
-    type: nodejs
-    path: gen/srv
-    parameters:
-      buildpacks:
-        - https://<internal-corporate-repo>/buildpacks/sap-nwrfcsdk-supply-buildpack.zip
-        - nodejs_buildpack
-      memory: 1024M
-      instances: 2
-```
-
-**Supply Buildpack Behavior:**
-1. Downloads the approved, licensed `nwrfc750P_XX-linuxx86_64.zip` from an authenticated internal enterprise artifact repository (e.g. Artifactory, Nexus, or private BTP Object Store).
-2. Extracts headers to `$DEPS_DIR/<idx>/nwrfcsdk/include` and shared libraries to `$DEPS_DIR/<idx>/nwrfcsdk/lib`.
-3. Creates `.profile.d/000_nwrfcsdk.sh` exporting:
-   ```sh
-   export RFC_SDK_PATH="$DEPS_DIR/<idx>/nwrfcsdk"
-   export LD_LIBRARY_PATH="$DEPS_DIR/<idx>/nwrfcsdk/lib:$LD_LIBRARY_PATH"
-   ```
-4. During staging, `node-rfc` detects the headers and compiles or validates the Linux x86-64 prebuilt. At runtime, the dynamic linker loads `libsapnwrfc.so`.
-
-#### Option B: Container Deployment (Cloud Foundry Docker / Kyma Runtime)
-Where container runtime is preferred over droplet staging, use the repository's native Docker container specification:
-- Dockerfile: `docker/cap/Dockerfile`
-- Container Startup & Verification Guard: `tools/docker/runtime.js`
-- Configuration:
-  ```dockerfile
-  ENV RFC_SDK_PATH=/usr/sap/nwrfcsdk \
-      LD_LIBRARY_PATH=/usr/sap/nwrfcsdk/lib
-  ```
-- The proprietary SDK is mounted read-only at `/usr/sap/nwrfcsdk` from a persistent volume or internal image layer, keeping secrets and proprietary binaries outside Git.
-
-#### Option C: Strategic OData Migration (SAP Target Architecture)
-As documented in `RfcClient.js` and SAP Note 329 on `node-rfc`, SAP has declared `node-rfc` non-strategic. The long-term architecture is to migrate remaining RFC operations to S/4HANA OData V2/V4 services or RAP facades. `RfcClient.js` serves as a migration facade until ABAP services are deployed.
+`RfcClient.connectionParams` reads `S4_DESTINATION_URL` (host name), `S4_RFC_SYSNR`, `S4_CLIENT`, `S4_USERNAME` and `S4_PASSWORD`. A user
+request runs with the signed-in user's own SAP user and password; only the documented exceptions run as the connection user
+([ARCHITECTURE.md](../architecture/ARCHITECTURE.md), section 6.1). Passwords never appear in logs or error messages. `S4_RFC_TRACE` is off by default.
 
 ---
 
-## 3. Native Library Compatibility & Verification
+## 3. SAP ABAP Backend RFC Authorization Matrix
 
-In production Linux environments (Cloud Foundry `cflinuxfs4` Ubuntu 22.04 LTS x86_64):
-- **Node.js**: Node 22 (LTS)
-- **Linux Architecture**: `linux/amd64` (ELF Machine 62 / x86-64)
-- **Required Dynamic Libraries** in `LD_LIBRARY_PATH`:
-  - `libsapnwrfc.so` (SAP NW RFC SDK 7.50 PL 12+)
-  - `libsapucum.so`
-  - `libicudata.so.57`
-  - `libicui18n.so.57`
-  - `libicuuc.so.57`
-- **Verification Hook**:
-  `tools/docker/runtime.js` (`checkRfcSdk`) inspects the ELF header of `libsapnwrfc.so`, verifying machine architecture `62` before attempting to load `node-rfc`.
-- **Graceful Failure**:
-  If the SDK is missing or incompatible, `RfcClient.isAvailable()` returns `false`. `/health/dependencies` reports `rfcSdk: "DOWN"`, while the CAP application continues serving non-RFC HTTP and OData traffic.
-
----
-
-## 4. Production RFC Destination Properties Resolution
-
-In SAP BTP Destination Service, RFC destinations can be defined using standard SAP Java Connector (JCo) conventions, logon load-balancing parameters, or simplified aliases. `RfcClient.js` supports all proven enterprise property formats:
-
-### Supported BTP Destination Formats
-
-| Property Type | Standard JCo Name | Alias / Simplified Name | Example / Notes |
-| :--- | :--- | :--- | :--- |
-| **Application Server Host** | `jco.client.ashost` | `ashost` | `s4app01.internal.corp` |
-| **System Number** | `jco.client.sysnr` | `sysnr` | `00` |
-| **Message Server Host** | `jco.client.mshost` | `mshost` | `s4ms01.internal.corp` (load balancing) |
-| **Logon Group** | `jco.client.group` | `group` | `PUBLIC` or `DIAL` |
-| **System ID (SID)** | `jco.client.r3name` | `r3name` | `S4H` or `PRD` |
-| **Message Server Service** | `jco.client.msserv` | `msserv` | `3600` |
-| **SAP Gateway Host** | `jco.client.gwhost` | `gwhost` | Optional gateway override |
-| **SAP Gateway Service** | `jco.client.gwserv` | `gwserv` | `sapgw00` |
-| **SAP Client** | `jco.client.client` | `client` | `100` or `220` |
-| **RFC Technical User** | `jco.client.user` | `user`, `username` | `RFC_TECH_USER` |
-| **RFC Password** | `jco.client.passwd` | `passwd`, `password` | Vault-injected secret |
-| **Logon Language** | `jco.client.lang` | `lang` | Default `EN` |
-| **SDK Trace Level** | `jco.client.trace` | `trace` | Default `0` (off) |
-| **Pool Capacity** | `jco.destination.pool_capacity` | `pool_capacity` | Maximum idle pooled connections |
-| **Peak Limit** | `jco.destination.peak_limit` | `peak_limit` | Maximum active concurrent connections |
-
-### Destination Caching & Security
-- Destination properties are retrieved via `@sap-cloud-sdk/connectivity` `getDestination({ destinationName: S4_RFC_DESTINATION_NAME })`.
-- Parameters are cached in-memory with a 5-minute TTL (`DESTINATION_PARAMS_TTL_MS = 300000 ms`).
-- Passwords are scrubbed from all logs, error messages, and thrown exceptions.
-- In production (`NODE_ENV=production`), `RfcClient.resolveConnectionParams()` strictly forbids local environment credentials, failing closed if `S4_RFC_DESTINATION_NAME` is absent or the destination lacks required connection keys.
-
----
-
-## 5. SAP ABAP Backend RFC Authorization Matrix
-
-To establish production least-privilege security, the technical user designated in the BTP RFC destination must be assigned a role with the following authorizations:
+To establish production least-privilege security, the SAP connection user (`S4_USERNAME`) must be assigned a role with the following authorizations:
 
 ### 1. `S_RFC` (RFC Execution Authorization)
 - `ACTVT`: `16` (Execute)
@@ -182,7 +84,7 @@ Which role the technical user actually has was not read. Nothing was changed in 
 
 ---
 
-## 6. Connection Lifecycle, Concurrency Limits & Timeouts
+## 4. Connection Lifecycle, Concurrency Limits & Timeouts
 
 ### Connection Lifecycle & SAP LUW Isolation
 - **Single Calls (`call`)**: A connection is acquired, the function module is executed, and the connection is returned to the pool or closed.
@@ -190,7 +92,7 @@ Which role the technical user actually has was not read. Nothing was changed in 
 - **Faulted State Isolation**: If any call inside a session throws an error, times out, or fails, no further call is sent on that connection. A direct connection is closed. A pooled one goes back through `pool.release()`, which resets the ABAP session (uncommitted work and locks are dropped) and discards a broken connection; after a timeout this waits until the running call has ended in SAP. `close()` is not possible on pooled connections: node-rfc refuses it and the connection would leak.
 
 ### Connection Pooling (`noderfc.Pool`)
-- Controlled via `S4_RFC_POOL_ENABLED=true` (or `mta/extensions/prod/prod.mtaext`).
+- Controlled via `S4_RFC_POOL_ENABLED=true`.
 - When enabled, `RfcClient` initializes `noderfc.Pool` with `low` (default 2) and `high` (default `peak_limit` or `maxConcurrent`).
 - Pools are shared by every `RfcClient` built from the same settings object: one for the SAP connection user, one per signed-in SAP session (closed at logout).
 - Connection acquisition is guarded by `withTimeout` to prevent indefinite blocking under connection starvation.
@@ -209,43 +111,25 @@ Which role the technical user actually has was not read. Nothing was changed in 
 
 ---
 
-## 7. Verification & Operational Runbook
+## 5. Checks
 
-### Step 1: Automated Unit & Destination Regression Suites
-Run in any development or CI environment (zero SAP connection required):
+Without SAP:
 ```sh
-npx jest test/unit/rfcClientDestination.test.js --runInBand
-npx jest test/unit/s4HttpClient.test.js --runInBand
-npx jest test/unit/tools/verifyCfRfcRuntime.test.js --runInBand
-npx jest test/unit/networkSafety.test.js --runInBand
+npx jest test/unit/rfcClientTimeout.test.js test/unit/rfcClientTableReadRefusal.test.js test/unit/networkSafety.test.js
 ```
 
-### Step 2: Cloud Foundry RFC Runtime Dependency & Deployment Certification Check
-Verify whether the running environment satisfies all native dynamic library, platform, and destination prerequisites:
-```sh
-npm run check:rfc-runtime
-```
-(See `docs/deployment/cf-native-rfc-runtime-proof.md` for the full deployment proof and multi-buildpack provisioning specification).
-
-### Step 3: Post-Deployment Service Connectivity Check
-Run post-deployment to verify security guardrails and destination configuration:
+After a deployment:
 ```sh
 npm run check:connectivity
 ```
 
-### Step 4: Read-Only Live RFC Preflight Probe
-In an SAP-connected environment (with NW RFC SDK installed and authorized read-only target):
+READ-ONLY probe of a live SAP system (reads `T000`; needs the SDK and the connection settings):
 ```sh
 ALLOW_LIVE_SAP_TOOLS=1 node tools/rfc-preflight.js --allow-live-sap
 ```
-**Preflight Diagnostic Classification Stages:**
-- `sdk`: Native `node-rfc` or `libsapnwrfc.so` not loadable in runtime.
-- `config`: Connection parameters missing from BTP destination or `.env.local`.
-- `auth`: SAP logon rejected (invalid user/password or locked account).
-- `network`: SAP host unreachable (`RFC_COMMUNICATION_FAILURE`, timeout, or port 33XX closed).
-- `client`: Connected, but specified SAP client does not exist in `T000`.
-- `ok`: Successful read-only read from `T000`.
+Result classes: `sdk` (library not loadable), `config` (setting missing), `auth` (SAP refused the logon), `network` (host not reachable),
+`client` (client not in `T000`), `ok`.
 
-### Step 5: Universal PFCG Capability Synchronization & Rollback
-- **Automatic role/capability grants:** Full `SAP_SYNC` capability derivation (`USR02`, `AGR_USERS`, `AGR_AGRS`, `UST04`, `AGR_1251`, `AGR_TCODES`, `AGR_1252`) requires `RfcClient.isAvailable() === true` (NW RFC SDK present). HTTP-only Gateway fallback (`/iwfnd/USERSERVICE`) does not expose `USR02` flags/validity or `AGR_1251`/`AGR_1252` and is rejected for automatic role grants in production (`RFC_REQUIRED_FOR_AUTO_GRANTS`).
-- **Rollback (BTP only; self-hosted production refuses this value at start):** Setting `APP_USER_ROLE_SOURCE=mapped` (the BTP default when unset) reverts runtime role evaluation back to verified XSUAA role collections immediately without schema rollback.
+**Role sync needs RFC.** The derivation of roles from SAP (`USR02`, `AGR_USERS`, `AGR_AGRS`, `UST04`, `AGR_1251`, `AGR_TCODES`, `AGR_1252`) works
+only with the SDK. The HTTP fallback (`/iwfnd/USERSERVICE`) has no lock, validity or authorization data and is refused for automatic
+role grants in production (`RFC_REQUIRED_FOR_AUTO_GRANTS`).

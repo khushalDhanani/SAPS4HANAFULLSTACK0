@@ -35,7 +35,6 @@ module.exports = {
 
   /**
    * Resolve destination for S/4HANA communication using the shared S4HttpClient.
-   * Propagates caller userJwt for Principal Propagation when available.
    *
    * @param {Object} [options]
    */

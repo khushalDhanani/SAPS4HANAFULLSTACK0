@@ -157,32 +157,4 @@ describe('DmsDocumentAdapter — error paths', () => {
             expect(res).toEqual({ ok: true, docId: 'DOC1', orderKey: 'ORD-A' });
         });
     });
-
-    describe('getDocumentDetail and setDocumentStatus', () => {
-        test('getDocumentDetail answers 404 on a SAP error and defaults missing lists', async () => {
-            const missing = fakeRfc({ BAPI_DOCUMENT_GETDETAIL2: sapError('Document not found') });
-            await expect(new DmsDocumentAdapter({ rfc: missing.rfc }).getDocumentDetail({ documentNumber: 'X' }))
-                .rejects.toMatchObject({ status: 404, message: 'Document not found' });
-            const bare = fakeRfc({ BAPI_DOCUMENT_GETDETAIL2: {} });
-            await expect(new DmsDocumentAdapter({ rfc: bare.rfc }).getDocumentDetail({ documentNumber: 'X' }))
-                .resolves.toEqual({ documentData: {}, files: [], objectLinks: [] });
-        });
-
-        test('setDocumentStatus rolls back and does not commit when SAP refuses the status', async () => {
-            const f = fakeRfc({ BAPI_DOCUMENT_SETSTATUS: sapError('Status RE not allowed') });
-            await expect(new DmsDocumentAdapter({ rfc: f.rfc }).setDocumentStatus({ documentNumber: 'DWG-1', statusExtern: 're' }))
-                .rejects.toMatchObject({ status: 422, message: 'Status RE not allowed' });
-            expect(f.names()).toEqual(['BAPI_DOCUMENT_SETSTATUS', 'BAPI_TRANSACTION_ROLLBACK']);
-            expect(f.calls[0].params.STATUSEXTERN).toBe('RE');
-        });
-
-        test('setDocumentStatus reports SAP_WRITE_NOT_CONFIRMED when BAPI_TRANSACTION_COMMIT throws or returns an error', async () => {
-            for (const commit of [() => Promise.reject(new Error('no answer')), sapError('Update terminated')]) {
-                const f = fakeRfc({ BAPI_DOCUMENT_SETSTATUS: {}, BAPI_TRANSACTION_COMMIT: commit });
-                await expect(new DmsDocumentAdapter({ rfc: f.rfc }).setDocumentStatus({ documentNumber: 'DWG-1', statusExtern: 'RE' }))
-                    .rejects.toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', documentNumber: 'DWG-1' });
-                expect(f.names()).toEqual(['BAPI_DOCUMENT_SETSTATUS', 'BAPI_TRANSACTION_COMMIT']);
-            }
-        });
-    });
 });

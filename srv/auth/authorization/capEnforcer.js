@@ -4,10 +4,10 @@
  * Active database-backed CAP authorization enforcer (Choice 1 transitional strategy).
  *
  * Enforces database RoleRight, RightResource, and Right grants (plus populated RoleScope and
- * UserScope entries) BEFORE CAP service/action handlers and streaming Express handlers run.
+ * UserScope entries) BEFORE CAP service/action handlers and Express routes outside CAP run.
  *
  * Security invariants:
- *   1. Always runs `AuthorizationEngine` in `enforce` mode — never defaults to shadow mode.
+ *   1. Always enforces the decision of `AuthorizationEngine`.
  *   2. Resolves caller identity and CAP roles strictly from verified server-side identity
  *      (`srv/auth/authorization/roleMapping.js`) and verifies mapped roles against active DB Role rows.
  *   3. Explicitly maps audited read-only/service-wide actions via allowlists; every unmapped or
@@ -33,7 +33,6 @@ const {
 } = require('./authorizationCache');
 const {
   AuthorizationEngine,
-  ENGINE_MODES,
   EVALUATION_STATUS,
   buildDecisionContract
 } = require('./authorizationEngine');
@@ -64,7 +63,7 @@ const EXTERNAL_PROXY_SERVICES = new Set([
 /**
  * Baseline transitional role source ('mapped'). Effective runtime role source:
  *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database'); self-hosted production starts only with 'database' (productionGuard.js);
- *   - self-hosted production default when unset: 'database'; BTP: 'mapped';
+ *   - self-hosted production default when unset: 'database';
  *   - test/Jest default when unset: 'mapped';
  *   - local/self-hosted development default when unset: 'database' (UserRole authoritative).
  */
@@ -76,9 +75,8 @@ function effectiveRoleSource(env = process.env) {
   if (override === 'mapped' || override === 'hybrid' || override === 'database') {
     return override;
   }
-  // Self-hosted production: the app database is the authority (ADR-0007); BTP keeps XSUAA-mapped roles until M4.
+  // Self-hosted production: the app database is the authority.
   if (runtimeMode(env) === 'selfhosted') return 'database';
-  if (env.NODE_ENV === 'production') return 'mapped';
   if (env.NODE_ENV === 'test' || env.JEST_WORKER_ID) return 'mapped';
   if (env.NODE_ENV === 'development') return 'database';
   return ROLE_SOURCE;
@@ -100,8 +98,6 @@ function _withImpliedRoles(roles) {
  * Every other CAP action requires an explicit `${Service}.${action}` (`execute`) grant.
  */
 const READ_ONLY_ACTION_RESOURCES = Object.freeze({
-  'AIService.askAI': Object.freeze({ resource: 'AIService', operation: 'read' }),
-  'AIService.chat': Object.freeze({ resource: 'AIService', operation: 'read' }),
   'HandlingUnitService.labels': Object.freeze({ resource: 'HandlingUnitService', operation: 'read' }),
   'QuarantineLabelService.listDocuments': Object.freeze({ resource: 'QuarantineLabelService', operation: 'read' }),
   'QuarantineLabelService.labelRows': Object.freeze({ resource: 'QuarantineLabelService', operation: 'read' }),
@@ -133,26 +129,6 @@ function _lacksLocationScope(serviceName, populated) {
   if (dims.includes('WAREHOUSE')) dims.push('PLANT');
   return dims.length > 0 && !dims.some((dim) => populated.has(dim));
 }
-
-const PLANT_SCOPED_SERVICES = new Set([
-  'PurchaseOrderService',
-  'SalesInquiryService',
-  'SalesOrderService',
-  'CustomerInvoiceService',
-  'CustomerReturnService',
-  'OutboundDeliveryService',
-  'HandlingUnitService',
-  'PackingInstructionService',
-  'QuarantineLabelService',
-  'MaintenanceOrderService',
-  'MaintenanceNotificationService'
-]);
-
-const WAREHOUSE_SCOPED_SERVICES = new Set([
-  'HandlingUnitService',
-  'PackingInstructionService',
-  'MibLabelService'
-]);
 
 const DIMENSION_FIELD_NAMES = Object.freeze({
   PLANT: new Set(['plant', 'werk', 'werks', 'productionplant', 'maintenanceplant', 'planningplant']),
@@ -685,7 +661,6 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const scopeRoles = caller.roles;
 
   const engine = new AuthorizationEngine({
-    mode: ENGINE_MODES.ENFORCE,
     roleSource,
     rightSource: 'database',
     scopeSource: 'database',
@@ -1052,7 +1027,7 @@ function registerRowScopeFilter(srv) {
 }
 
 /**
- * Actively enforces DB RoleRight/RightResource on Express streaming routes such as POST /ai/chat/stream.
+ * Actively enforces DB RoleRight/RightResource on Express routes outside CAP such as GET /admin/diagnostics/sap.
  */
 async function authorizeExpressRequest({
   req,
@@ -1105,28 +1080,6 @@ async function authorizeExpressRequest({
 
   setDbScope(req.user, evaluation.dbScope);
   return evaluation;
-}
-
-/**
- * Attaches active DB authorization enforcement to the front of a CAP ApplicationService handler chain.
- */
-function installCapDbAuthorization(srv, options = {}) {
-  if (!srv || typeof srv.prepend !== 'function' || typeof srv.before !== 'function') return false;
-  if (!(srv instanceof cds.ApplicationService)) return false;
-  const serviceName = _shortName(srv.name);
-  if (EXEMPT_SERVICES.has(serviceName) || EXTERNAL_PROXY_SERVICES.has(serviceName)) return false;
-
-  srv.prepend(() => {
-    srv.before('*', async (req) => {
-      await authorizeCapRequest({
-        srv,
-        req,
-        db: options.db || cds.db,
-        cache: options.cache || getSharedAuthorizationCache()
-      });
-    });
-  });
-  return true;
 }
 
 /**
@@ -1259,7 +1212,6 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
 }
 
 module.exports = {
-  EXEMPT_SERVICES,
   EXTERNAL_PROXY_SERVICES,
   ROLE_SOURCE,
   effectiveRoleSource,
@@ -1268,8 +1220,6 @@ module.exports = {
   prepareAuthorizationDatabase,
   applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,
-  PLANT_SCOPED_SERVICES,
-  WAREHOUSE_SCOPED_SERVICES,
   extractScopeRequests,
   resolveCapOperation,
   authorizeCapRequest,
@@ -1277,6 +1227,5 @@ module.exports = {
   rowInWriteScope,
   registerRowScopeFilter,
   readableResources,
-  authorizeExpressRequest,
-  installCapDbAuthorization
+  authorizeExpressRequest
 };

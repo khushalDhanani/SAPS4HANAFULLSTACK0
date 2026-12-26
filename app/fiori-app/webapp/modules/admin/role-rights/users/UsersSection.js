@@ -205,7 +205,7 @@ sap.ui.define([], function () {
                 var sSapUser = this._readInputValue(oModel, "/identityForm/sapUsername", "inputIdentitySapUsername").toUpperCase();
                 var sEmail = String(oModel.getProperty("/identityForm/verifiedEmail") || "").trim();
                 if (!sSub || !sSapUser) {
-                    this._setNotice("Error", this._text("roleRightsErrIdentityRequired", "External subject (XSUAA UUID/sub) and SAP Username are required."));
+                    this._setNotice("Error", this._text("roleRightsErrIdentityRequired", "External subject and SAP Username are required."));
                     return Promise.resolve(false);
                 }
                 return this._runMutation(function () {

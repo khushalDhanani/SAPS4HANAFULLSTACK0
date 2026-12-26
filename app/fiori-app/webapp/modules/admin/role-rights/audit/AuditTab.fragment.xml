@@ -12,7 +12,6 @@
                 <items>
                     <core:Item key="ALL" text="{i18n>roleRightsChannelAll}" />
                     <core:Item key="admin" text="{i18n>roleRightsChannelAdmin}" />
-                    <core:Item key="shadow" text="{i18n>roleRightsChannelShadow}" />
                     <core:Item key="engine" text="{i18n>roleRightsChannelEngine}" />
                 </items>
             </Select>

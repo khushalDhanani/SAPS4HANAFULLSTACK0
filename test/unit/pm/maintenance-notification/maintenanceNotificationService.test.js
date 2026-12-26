@@ -93,9 +93,9 @@ describe('MaintenanceNotificationService handlers & NotificationAudit lifecycle'
 
         // 2. CHECK_REQUIRED -> adapter failure -> 403
         const checkRequiredUser = new cds.User({
-            id: 'xsuaa-user',
+            id: 'check-user',
             roles: ['MaintenanceUser'],
-            attr: { logon_name: 'XSUAA_SAP', NotificationTypesCheck: 'CHECK_REQUIRED' }
+            attr: { logon_name: 'CHECK_SAP', NotificationTypesCheck: 'CHECK_REQUIRED' }
         });
         mockAdapter.getAuthorizedNotificationTypes.mockRejectedValueOnce(new Error('RFC down'));
         await expect(service.tx({ user: checkRequiredUser }).send('createNotification', {
@@ -135,7 +135,7 @@ describe('MaintenanceNotificationService handlers & NotificationAudit lifecycle'
         });
 
         // 5. Duplicate CREATED requestKey -> idempotent replay without calling SAP again
-        const replay = await tx.send('createPMNotification', {
+        const replay = await tx.send('createNotification', {
             requestKey: key1,
             notificationType: 'M1',
             description: 'Pump vibration'
@@ -224,9 +224,9 @@ describe('MaintenanceNotificationService handlers & NotificationAudit lifecycle'
         expect(vhUnrestricted.notificationTypesCheck).toBe('NOT_RESTRICTED');
 
         const checkReqUser = new cds.User({
-            id: 'xsuaa-ok',
+            id: 'check-ok',
             roles: ['MaintenanceUser'],
-            attr: { logon_name: 'XSUAA_OK', NotificationTypesCheck: 'CHECK_REQUIRED' }
+            attr: { logon_name: 'CHECK_OK', NotificationTypesCheck: 'CHECK_REQUIRED' }
         });
         mockAdapter.getAuthorizedNotificationTypes.mockResolvedValueOnce(['M1']);
         const vhChecked = await service.tx({ user: checkReqUser }).send('getValueHelps', {});

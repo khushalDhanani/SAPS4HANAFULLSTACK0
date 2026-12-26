@@ -37,7 +37,7 @@ Follow it for every task; completion requires evidence. **Status words:** **PASS
 - **Before a change:** read its **Current Status** and **Next Steps**, and search the **Changes Log** for the affected area.
 - **After a change, in the same session:** add a log entry (newest on top) with the time from `date`, change, affected files, reason, commands/tests with results, errors/blockers and the exact next action. Record the change first, then add the validation results. Keep Current Status and Next Steps current.
 - Every independently reviewable change gets its own entry; do not bundle unrelated work. Mark incomplete work **In Progress** or **Blocked**.
-- Never rewrite or delete a historical entry; correct it with a new entry. Never remove an issue without recording its resolution. Rotation moves old entries verbatim to `docs/archive/` (policy in `WORKSTATUS.md`).
+- Never rewrite or delete a historical entry; correct it with a new entry. Never remove an issue without recording its resolution. Older entries removed on 2026-12-26 by the repository owner's decision are in Git history.
 - Never claim a test, build, deployment, or validation passed unless you ran and verified it. Never hide a failed test, error, warning, blocker, or skipped validation. The final response states the same facts and status as `WORKSTATUS.md`.
 
 ### Branch flow
@@ -70,14 +70,13 @@ No code is written until these are done and their result is stated in the plan:
 | `srv/` | CAP APIs, authorization, validation, orchestration | UI implementation, duplicate integration clients |
 | `srv/integration/s4hana/` | The only S/4 clients, adapters, technical mappings | UI behavior, CAP business workflows |
 | `config/` | Version-safe configuration templates | Secrets, production-only values |
-| `mta/`, `mta.yaml` | BTP deployment (frozen) | Credentials, duplicate modules/resources |
 
 - UI5 communicates only through defined HTTP/OData APIs. Business logic is not duplicated in UI controllers or adapters. Keep modules independently testable.
 - **Before any UI5 form, dialog, Object Page or CAP/S4 adapter work, read [STANDARD.md](docs/architecture/STANDARD.md)** (value help, zero-stripping, names beside codes).
 
 ### 4. Repository file-placement standard (no ad-hoc root files)
 
-- The root is reserved for `package.json`, `package-lock.json`, `server.js`, `Dockerfile*`, `docker-compose*.yml`, `compose*.yaml`, `.env*.example`, `backup.sh`, `healthcheck.sh`, `AGENTS.md`, `GEMINI.md`, `README.md`, `WORKSTATUS.md`, `mta.yaml`, `xs-security.json`, `eslint.config.js`, `jest.config.js`, `opencode.json`, and root dotfiles. Ask the user before creating another root file or top-level directory.
+- The root is reserved for `package.json`, `package-lock.json`, `server.js`, `Dockerfile*`, `docker-compose*.yml`, `.env*.example`, `backup.sh`, `healthcheck.sh`, `AGENTS.md`, `GEMINI.md`, `README.md`, `WORKSTATUS.md`, `eslint.config.js`, `jest.config.js`, `opencode.json`, and root dotfiles. Ask the user before creating another root file or top-level directory.
 - **Before creating or moving any other file, read `docs/INDEX.md` › "Where new files go".** Scratch files and logs stay outside the repo; never commit `*.log`, `*.sqlite*` or temporary outputs.
 
 EGM artifact directory: egm-reviews
@@ -93,13 +92,12 @@ EGM artifact directory: egm-reviews
 - This file is the only project policy. IDE instruction files stay short pointers to it. Skills are written once at `skills/<name>/SKILL.md`; read `skills/README.md` before adding or editing skills, discovery links or MCP server configuration.
 - Read `skills/sap-cap/SKILL.md` before CDS or CAP work and `skills/sap-ui5/SKILL.md` before UI5 work. Use cds-mcp and ui5-mcp first; if one fails, say so, use the fallback in the skill, and stop a change whose material behavior stays unverified.
 - These servers never define S/4HANA service contracts.
-- Read `skills/sap-ai-integration-privacy/SKILL.md` before changing the AI flow.
 
 ## Security and environment rules
 
 - Never hardcode or commit usernames, passwords, client secrets, OAuth tokens, API keys, certificates, private keys, URLs, SAP clients, or environment-specific values.
 - Treat `.env`, `.env.*`, credential files, service keys, and local configuration as secrets. Never display their values in logs, test output, reports, commits, or documentation, and never expose credentials or destination details to the browser.
-- Local development and the self-hosted Docker production stack read environment variables kept outside Git ([ADR-0005](docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md)). BTP Destination, Connectivity, XSUAA bindings and `mta/extensions/<env>/` apply only to the frozen BTP setup. SMTP settings come from environment variables everywhere (user's choice, 2026-11-05).
+- Local development and the self-hosted Docker production stack read environment variables kept outside Git ([ADR-0005](docs/decisions/ADR-0005-self-hosted-production.md)). SMTP settings come from environment variables everywhere (user's choice, 2026-11-05).
 - Do not bypass certificate validation, authorization checks, CSRF protection, or destination/connectivity mechanisms merely to make a request work.
 
 ## Database and production-data safety

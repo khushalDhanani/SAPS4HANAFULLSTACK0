@@ -2,7 +2,6 @@ sap.ui.define([], function () {
     function createCreateSalesOrderValueHelp(deps) {
         deps = deps || {};
         var SalesOrderModel = deps.SalesOrderModel;
-        var SalesOrderService = deps.SalesOrderService;
         var ValueHelpService = deps.ValueHelpService;
         var Filter = deps.Filter;
         var FilterOperator = deps.FilterOperator;

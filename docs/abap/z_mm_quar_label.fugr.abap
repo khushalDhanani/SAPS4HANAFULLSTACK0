@@ -19,7 +19,7 @@
 *&   same label rows, same Adobe form ZMM_AF_017, but keyed by material
 *&   document AND year, and returning the PDF instead of printing.
 *&
-*& Evidence (docs/evidence/2026-10-26/zquaran/):
+*& Evidence (read 2026-10-26, files in Git history only):
 *&   - ZMM_R_062_F01.abap  label-row assembly ported 1:1 below, with the
 *&     year predicate added and the BREAK statements removed.
 *&   - generated-form-contract.json  ZMM_AF_017 -> /1BCDWB/SM00000137:
@@ -311,7 +311,7 @@ FUNCTION z_mm_quar_label_pdf.
   ENDIF.
 
   " DRAFT 2026-10-27 (not activated): IV_FORM selects a layout variant such as a
-  " 4 x 6 in copy (docs/abap/zmm_af_017_4x6-spec.md). Omitted -> ZMM_AF_017, so
+  " 4 x 6 in copy. Omitted -> ZMM_AF_017, so
   " existing callers are unchanged. Only active forms on the same interface
   " ZMM_FI_017 (FPCONTEXT-INTERFACE, confirmed READ-ONLY 2026-10-27) are accepted,
   " so a caller cannot render an unrelated form with label data.

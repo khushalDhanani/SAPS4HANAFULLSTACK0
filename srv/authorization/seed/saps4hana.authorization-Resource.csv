@@ -1,5 +1,4 @@
 code,module_code,kind
-AIService,ai,service
 AuthorizationService,admin,service
 AuthorizationService.approveChangeRequest,admin,action
 AuthorizationService.assignUserRole,admin,action
@@ -12,7 +11,6 @@ AuthorizationService.removeUserScope,admin,action
 AuthorizationService.revokePrincipalIdentity,admin,action
 AuthorizationService.revokeRoleRight,admin,action
 AuthorizationService.revokeUserRole,admin,action
-AuthorizationService.setPolicyMode,admin,action
 AuthorizationService.setRoleScope,admin,action
 AuthorizationService.setUserScope,admin,action
 AuthorizationService.triggerSapSync,admin,action
@@ -33,7 +31,6 @@ MaintenanceNotificationService,pm,service
 MaintenanceNotificationService.createNotification,pm,action
 MaintenanceNotificationService.setInProcess,pm,action
 MaintenanceNotificationService.completeNotification,pm,action
-MaintenanceNotificationService.createPMNotification,pm,action
 MaintenanceOrderService,pm,service
 MaintenanceOrderService.createOrder,pm,action
 MaintenanceOrderService.addOperation,pm,action

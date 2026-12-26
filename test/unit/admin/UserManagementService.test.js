@@ -120,7 +120,7 @@ describe('UserManagementService lock protection identity', () => {
   });
 
   test.each([
-    ['the XSUAA logon name', { id: 'alice.smith@example.test', attr: { logon_name: 'alice' } }],
+    ['the logon name attribute', { id: 'alice.smith@example.test', attr: { logon_name: 'alice' } }],
     ['the email name when no logon name is set', { id: 'someone-else', attr: { email: 'alice@example.test' } }],
     ['the CAP id when no attributes are set', { id: 'alice' }],
   ])('refuses self-lock when the caller is identified by %s', async (_name, user) => {
@@ -225,7 +225,7 @@ describe('UserManagementService._handleUnlockUser', () => {
   });
 
   test.each([
-    ['the XSUAA logon name', { id: 'alice.smith@example.test', attr: { logon_name: 'alice' } }],
+    ['the logon name attribute', { id: 'alice.smith@example.test', attr: { logon_name: 'alice' } }],
     ['the email name when no logon name is set', { id: 'someone-else', attr: { email: 'alice@example.test' } }],
     ['the CAP id when no attributes are set', { id: 'alice' }],
   ])('refuses self-unlock (403) when the caller is identified by %s (audit F6)', async (_name, user) => {

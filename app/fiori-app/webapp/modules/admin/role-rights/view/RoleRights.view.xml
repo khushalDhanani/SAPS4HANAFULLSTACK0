@@ -62,9 +62,6 @@
                         <IconTabFilter id="tabRoleRightsAudit" key="audit" icon="sap-icon://history" text="{i18n>roleRightsTabAudit}">
                             <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.audit.AuditTab" type="XML" />
                         </IconTabFilter>
-                        <IconTabFilter id="tabRoleRightsPolicies" key="policies" icon="sap-icon://shield" text="{i18n>roleRightsTabPolicies}">
-                            <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.policies.PoliciesTab" type="XML" />
-                        </IconTabFilter>
                         <IconTabFilter id="tabRoleRightsApprovals" key="approvals" icon="sap-icon://accept" text="{i18n>roleRightsTabApprovals}">
                             <core:Fragment fragmentName="saps4hana.fiori.modules.admin.role-rights.approvals.ApprovalsTab" type="XML" />
                         </IconTabFilter>

@@ -1,153 +1,17 @@
 # Docker deployment
 
 Production is the self-hosted Docker stack (`docker-compose.yml`) with PostgreSQL 18
-([ADR-0005](../decisions/ADR-0005-self-hosted-production-btp-frozen.md)).
+([ADR-0005](../decisions/ADR-0005-self-hosted-production.md)).
 
-`compose.yaml` is a separate stack that reuses the CAP application without changing the BTP
-files. Its `dev` profile is local-only. Its `qa` and `prod` profiles (XSUAA and external
-HANA/HDI) are frozen and are not a supported production target.
+## RFC SDK and CA certificate
 
-## Local development profile
+`PLATFORM` defaults to `linux/amd64`, the only platform with a packaged node-rfc build (`INSTALL_RFC_PREBUILD=true`).
+The licensed SAP NW RFC SDK is never copied into the image. Mount the host directory read-only with `RFC_SDK_HOST_PATH`
+(default `./nwrfcsdk`, holding `lib/libsapnwrfc.so`). While it is empty the server starts, RFC-based functions answer
+503 and `/health/dependencies` shows `rfcSdk` as `DOWN`. See [`rfc-production-readiness.md`](rfc-production-readiness.md).
 
-The local profile uses the repository's `NODE_ENV=test` configuration: mocked
-CAP auth, a local development login, and an in-memory PostgreSQL (`postgres-dev`). Data is discarded on
-restart. It does not mount BTP bindings or the RFC SDK, and its CAP container
-does not join the SAP egress network. The router and CAP API are published only
-through the loopback-bound local approuter; this profile must not be used for
-shared or deployed environments.
-
-Create a separate local login secret file. Do not pass the project `.env` into
-the container because it may contain SAP credentials:
-
-```sh
-umask 077
-printf 'LOCAL_AUTH_SECRET=%s\nLOCAL_DEV_PASSWORD=%s\nAPP_USER_ROLES=%s\n' \
-  "$(openssl rand -hex 32)" \
-  "$(openssl rand -hex 24)" \
-  '{"LOCALDEV":["Viewer","PurchasingManager","SalesManager","WarehouseManager"]}' > .env.docker.local
-```
-
-The generated password is the local login password for `LOCALDEV`; it is not an
-SAP password. The local password is never accepted for a user who holds Admin
-(`khushal`), so the administration screens are not reachable in this isolated profile. The JWT signing secret stays in that ignored host file and is
-never baked into the image or printed by the startup code. Start the local app:
-
-```sh
-docker compose --env-file .env.example --profile dev up --build
-```
-
-Set `PLATFORM`, `ROUTER_PLATFORM`, and `ROUTER_PORT` in a separate non-secret Compose env file as
-needed. In local development (`dev` profile), `approuter-dev` defaults to the host's native
-architecture (e.g. `linux/arm64` on Apple Silicon) so it runs natively without emulation. Open
-`http://127.0.0.1:5000` and log in with username `LOCALDEV` and the generated local password.
-
-## QA and production profiles
-
-### Opt-in SAP-connected local development
-
-The default local profile cannot load real SAP dashboard data. To enable OData
-and RFC reads, set `S4_DESTINATION_URL`, `S4_USERNAME`, `S4_PASSWORD`, `S4_CLIENT`,
-and the verified `S4_RFC_SYSNR` in
-the ignored `.env.docker.local`, and place the approved SAP CA bundle (PEM) at
-`certs/ca-bundle.pem`. Compose mounts `./certs` read-only at `/run/certs`, and
-`compose.sap-dev.yaml` sets `CUSTOM_CA_CERT_FILE=/run/certs/ca-bundle.pem`, so
-the file must exist before the connected profile starts. Set `RFC_SDK_HOST_PATH` to your existing
-Linux x86-64 SDK directory (including `include/` and `lib/`). Use `PLATFORM=linux/amd64`
-for the packaged node-rfc 3.3.1 Linux prebuilt binary. macOS dylib libraries are not compatible.
-Do not disable TLS verification.
-
-Use the explicit override for all commands against this connected local stack:
-
-```sh
-docker compose --env-file .env.example -f compose.yaml -f compose.sap-dev.yaml --profile dev up --build -d --force-recreate cap-dev approuter-dev
-```
-
-Recreation reloads the environment file. Recreate `postgres-dev` too to clear the local in-memory database.
-This override adds SAP egress and a read-only CA mount; local authentication,
-loopback-only browser access, and the test database remain unchanged. The
-existing server bootstrap replaces test service URLs with the configured SAP
-destination. This is local development only, not QA/production deployment.
-The SDK stays on the host and is mounted read-only, never copied into the image.
-The override retains the lockfile-pinned node-rfc prebuilt during npm installation;
-its SDK load test is deferred to the startup guard, which checks architecture,
-module loading and required RFC settings. Other npm install scripts still run.
-The offline profile remains SDK-free. Connecting to
-SAP does not authorize any business write; live writes require a specific go.
-
-### Deployed profiles (frozen, BTP only)
-
-For QA or production, obtain protected `xsuaa.json`, `destination.json`, and
-`hana.json` binding files as described in [`secrets/README.md`](../../secrets/README.md).
-Do not put binding files in source control. Place the licensed RFC SDK at the
-read-only mount path when RFC is required, and optionally install the approved
-CA bundle as `certs/ca-bundle.pem`. Then start only the matching profile, for
-example:
-
-```sh
-docker compose --env-file .env --profile qa up --build -d
-# or --profile prod for the separately approved production target
-```
-
-The production approuter is published only on
-`127.0.0.1:${ROUTER_PORT:-5000}`. Put the approved TLS-terminating reverse
-proxy in front of it for remote access. CAP is not published on a host port.
-The `application` network is internal; QA/production CAP also joins
-`sap-egress` to reach external HANA and SAP endpoints. Docker networking does
-not create a VPN or private route; host routing and egress controls must provide
-those paths.
-
-After the intended non-production SAP target, bindings, network, and RFC SDK
-have been confirmed, the existing RFC preflight can be run with the runtime
-binding loader. This is a **READ-ONLY** SAP T000 check and still requires the
-repository's explicit live-tool gate and user authorization for the target:
-
-```sh
-docker compose exec -e ALLOW_LIVE_SAP_TOOLS=1 cap \
-  node tools/docker/runtime.js node tools/rfc-preflight.js --allow-live-sap
-```
-
-## Architecture and RFC SDK
-
-`PLATFORM` defaults to `linux/amd64` and is used as the Compose target and
-Docker build argument. To select ARM64, set `PLATFORM=linux/arm64` in `.env`
-before building. The container checks that Node and
-`/usr/sap/nwrfcsdk/lib/libsapnwrfc.so` match the selected architecture and
-attempts to load `node-rfc` before CAP starts. Missing SDK files, ELF
-architecture mismatches, and native module load errors fail startup without
-printing credentials.
-
-The licensed SAP NW RFC SDK is deliberately not copied into either image. Mount
-the host SDK read-only at `/usr/sap/nwrfcsdk`; `.env.example` provides
-`RFC_SDK_HOST_PATH` for the source directory. Compose creates the host directory
-if it is missing, so the container can start its preflight and report a clear
-missing-library error rather than failing before container startup. Replace that
-empty directory with the licensed SDK. Use an SDK supported for the selected
-Linux architecture and verify that the host's network can reach SAP. The image
-build does not prove SDK or SAP connectivity.
-
-## Bindings and CA certificates
-
-The entrypoint reads individual, read-only binding files from `/run/secrets`,
-validates their service labels, and builds `VCAP_SERVICES` for the existing CAP,
-Cloud SDK, and XSUAA consumers. CAP requires `xsuaa`, `destination`, and `hana`;
-the approuter requires `xsuaa`. Missing or malformed files stop startup with a
-service-specific message. File values are never logged.
-
-Custom CA material is optional. Mount `certs/ca-bundle.pem` read-only under
-`/run/certs`; the entrypoint sets `NODE_EXTRA_CA_CERTS` only when the file is
-present. An explicitly configured `CUSTOM_CA_CERT_FILE` must exist.
-
-## Container safety and limits of verification
-
-Both images use exact Node base-image tags, run as the unprivileged `node` user,
-drop Linux capabilities, use a read-only root filesystem with a small `/tmp`,
-and define health checks. The production approuter's `localDir` route serves
-the built Fiori application; its API routes require XSUAA and forward the token
-to CAP. In contrast, the `dev` profile uses a separate router config with auth
-disabled and must remain loopback-only. Its mock/test roles are for local
-development, not an authorization or production-security validation. A
-successful image build or health check does not verify XSUAA login, role
-enforcement, HANA persistence, SAP TLS, or RFC connectivity.
+Place the CA certificate bundle (PEM) of SAP at `certs/ca-bundle.pem`; `docker-compose.yml` mounts `./certs` at
+`/run/certs` and points `NODE_EXTRA_CA_CERTS` to it. Do not switch certificate checks off.
 
 ## Standalone stack (`docker-compose.yml`) and its TLS proxy
 
@@ -162,7 +26,7 @@ be bound to a network interface. Remote users reach it through the `proxy` servi
 1. Set `SERVER_NAME` in `.env` to the host name on the certificate.
    Set `POSTGRES_PASSWORD` there too (`openssl rand -hex 24`); the stack does not start without it.
 2. Place `certs/server.crt` (certificate and chain) and `certs/server.key` on the host.
-3. Start both services, naming the file because `compose.yaml` otherwise takes precedence:
+3. Start both services:
 
 ```sh
 docker compose -f docker-compose.yml --profile tls up -d --build
@@ -175,8 +39,7 @@ violations are only logged (`[csp] - CSP violation` in `docker compose logs back
 with no such lines, set `CSP_ENFORCE=true` in `.env` and recreate the backend to enforce it.
 The proxy adds HSTS and basic security headers and forwards the client address;
 `TRUST_PROXY_HOPS` defaults to 1 in this file so the failed sign-in limit counts it.
-Sign-in stays the SAP password login, with no single sign-on, until the corporate IdP step (roadmap M5). The BTP
-`qa`/`prod` profiles above are frozen (ADR-0005) and are not a supported production target.
+Sign-in stays the SAP password login, with no single sign-on, until the corporate IdP step (roadmap M5).
 
 ### Sign-in passwords in memory
 
@@ -189,7 +52,6 @@ written to disk; after a restart users stay signed in but enter it again (below)
 user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
 (`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
 account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
-The sign-in action is refused only on BTP (`NODE_ENV=production` without the `selfhosted` profile, srv/auth-service.js).
 Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is ever written to disk or to a backup.
 
 A restart no longer signs users out (2026-12-19, `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md`
@@ -213,8 +75,7 @@ A PostgreSQL that accepts connections but does not answer counts as down after 5
 
 The stack keeps its data in PostgreSQL 18: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is
 published on `127.0.0.1` only. `docker compose down` keeps the volume; **`down -v` deletes the data**. The app creates and
-upgrades the schema at start. (The `sapserver` cutover from `data/db.sqlite` to PostgreSQL 18 completed on `2026-12-17`; see
-[`postgresql.md`](postgresql.md).)
+upgrades the schema at start; see [`postgresql.md`](postgresql.md).
 
 ### Backups and restore drill
 
@@ -281,9 +142,7 @@ Restore `.env` and `certs/` from the config archive only if they were lost.
 
 ### Updating the stack on the server
 
-Next update of SAPSERVER: use [`sapserver-update-checklist.md`](sapserver-update-checklist.md) together with these steps.
-
-Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](postgresql.md) for the completed 2026-12-17 cutover record):
+Steps for `sapserver`, in this order:
 
 1. Put the new version of the repository on the server, the way you usually do (git pull of the merged branch, or a
    copy). Do not restart anything yet.
@@ -296,10 +155,12 @@ Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](pos
             <(grep -oE '^#? ?[A-Z][A-Z0-9_]+=' .env | tr -d '# =' | sort -u)
    ```
 
-   - `ENABLE_DEV_TOKEN_ISSUER` is removed or commented out: production refuses to start with it. A `NODE_ENV` line has
-     no effect any more (the stack always runs `NODE_ENV=production` with `CDS_ENV=selfhosted`).
+   - Lines for `NODE_ENV`, `ENABLE_DEV_TOKEN_ISSUER` and `LOCAL_AUTH_SECRET` have no effect: `docker-compose.yml` always sets
+     production, off and empty.
    - `S4_DESTINATION_URL` starts with `https://` (the server refuses plain http except to loopback).
-   - `LOCAL_AUTH_SECRET`, if set, is your own random value of 32 bytes or more (it is optional).
+   - `APP_USER_ROLE_SOURCE` and `CAP_SCOPE_ROW_MODE` are unset (or `database` and `enforce`): with another value the
+     server refuses to start.
+   - `ROLE_MAP_PATH` is not read any more since 2026-12-26: a custom role map is named with `APP_ROLE_MAP_FILE`.
    - Optional: `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, set below SAP's `login/fails_to_user_lock` (audit S-3).
 3. Take a backup: run `backup.sh`, and copy `.env` to `backups/env-before-update` (mode 600).
 4. Keep the running image for going back: `docker tag saps4hana-fullstack:latest saps4hana-fullstack:before-update`.
@@ -338,7 +199,7 @@ Steps for `sapserver` on PostgreSQL 18, in this order (see [`postgresql.md`](pos
    docker compose -f docker-compose.yml --profile tls up -d --no-build --force-recreate
    ```
 
-The PostgreSQL 18 cutover was completed on `sapserver` on `2026-12-17`. For future updates, run `sudo /opt/sap/backup.sh` before rebuilding and keep backups until normal use is verified.
+Keep the backup from step 3 until normal use is verified.
 
 ### Branch flow
 

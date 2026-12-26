@@ -4,7 +4,21 @@ sap.ui.define([], function () {
         var Filter = deps.Filter;
         var FilterOperator = deps.FilterOperator;
         var ValueHelpService = deps.ValueHelpService;
-        var ControllerClass = deps.ControllerClass;
+
+        /** Filter for a Status column value: a two-digit SAP status code of an order not deleted, or "Deleted". */
+        function statusFilter(sKey) {
+            if (sKey === "Deleted") {
+                return new Filter("PurchasingDocumentDeletionCode", FilterOperator.EQ, "L");
+            }
+            if (!/^\d{2}$/.test(sKey || "")) { return null; }
+            return new Filter({
+                filters: [
+                    new Filter("PurchasingDocumentStatus", FilterOperator.EQ, sKey),
+                    new Filter("PurchasingDocumentDeletionCode", FilterOperator.NE, "L")
+                ],
+                and: true
+            });
+        }
 
         return {
             _buildFilterBarContextFilters: function (oSource) {
@@ -229,7 +243,7 @@ sap.ui.define([], function () {
 
                 // 10. FilterBar: SAP status code or Deleted, as shown in the Status column
                 var oFbStatus = this.byId("fbStatus");
-                var oStatusFilter = oFbStatus ? ControllerClass._statusFilter(oFbStatus.getSelectedKey()) : null;
+                var oStatusFilter = oFbStatus ? statusFilter(oFbStatus.getSelectedKey()) : null;
                 if (oStatusFilter) { aFilters.push(oStatusFilter); }
 
                 return aFilters;

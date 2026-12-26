@@ -57,9 +57,4 @@ function sapKey(value, field, label) {
   return s;
 }
 
-/** Like sapKey but returns '' for an empty value (field is optional). */
-function sapKeyOpt(value, field, label) {
-  return String(value ?? '').trim() === '' ? '' : sapKey(value, field, label);
-}
-
-module.exports = { sapKey, sapKeyOpt, PATTERNS, httpError };
+module.exports = { sapKey, PATTERNS, httpError };

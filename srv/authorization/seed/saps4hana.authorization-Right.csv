@@ -1,5 +1,4 @@
 code,operation,module_code,description
-AIService,read,ai,
 AuthorizationService,read,admin,Read authorization catalogue and audit logs
 AuthorizationService.delegateWrite,execute,admin,Delegated non-privileged user role and scope administration
 AuthorizationService.write,execute,admin,Manage authorization catalogue and policies

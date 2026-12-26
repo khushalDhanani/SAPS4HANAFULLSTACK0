@@ -244,13 +244,11 @@ async function runCycle(adapter, options) {
 let activeTimer = null;
 
 /**
- * Runs on one instance only: production's 2 instances would otherwise each send the same cycle.
  * Starts without SMTP too: detection must not depend on the mail server.
  */
 function startJob(getAdapter, env = process.env) {
   const everySec = pollIntervalSec(env);
-  const instance = env.CF_INSTANCE_INDEX;
-  if (isTestProfile(env) || everySec <= 0 || (instance !== undefined && String(instance) !== '0')) {
+  if (isTestProfile(env) || everySec <= 0) {
     return null;
   }
   if (activeTimer) return activeTimer;

@@ -24,7 +24,7 @@ using from './tx/transaction-attempt';
 // PM Supplier Drawing & Tag Number management + audit log
 using from './pm/supplier-drawing';
 
-// Authorization store: read on every request; XSUAA scopes and this store together decide access.
+// Authorization store: read on every request; this store decides access.
 using from './auth/authorization-schema';
 
 // Signed-in sessions without the SAP password, so a restart does not sign users out (self-hosted only)
@@ -32,3 +32,6 @@ using from './auth/app-session';
 
 // Failed sign-in throttle counters, so a restart does not reset brute-force/SAP-lock limits (SD-08)
 using from './auth/app-login-throttle';
+
+// Unused tables of the removed AI feature; they stay because CAP cannot drop a table (see the file)
+using from './ai/agent-session';

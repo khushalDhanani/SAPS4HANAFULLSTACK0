@@ -90,13 +90,6 @@ service PurchaseOrderService {
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity CurrencyVH as projection on external.I_CurrencyStdVH;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity UnitOfMeasureVH as projection on external.I_UnitOfMeasure;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity TaxCodeVH as projection on external.I_TaxCode;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity GLAccountVH as projection on external.I_GLAccountStdVH;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity CostCenterVH as projection on external.I_CostCenterVH;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity ProfitCenterVH as projection on external.I_ProfitCenterStdVH;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity FixedAssetVH as projection on external.I_MasterFixedAssetStdVH;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity WBSElementVH as projection on external.I_WBSElementBasicDataStdVH;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity InternalOrderVH as projection on external.I_InternalOrderStdVH;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity PurchaseContractVH as projection on external.C_PurchaseContractValHelp;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity ItemCategoryVH as projection on external.I_PurgDocumentItemCategoryText where Language = 'EN';
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity AcctAssignmentCategoryVH as projection on external.I_AcctAssignmentCategoryText where Language = 'EN';
 

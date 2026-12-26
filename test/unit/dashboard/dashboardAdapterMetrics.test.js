@@ -28,7 +28,6 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         'C_PurchasingOrgValueHelp': '9',
         'C_PurchasingGroupValueHelp': '44',
         'API_WAREHOUSE/Warehouse': '1',
-        'UI_RESERVATION_ITM_MNG_V2': '54',
         'LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate': '1078',
         'SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797': '508',
         'SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg': '183',
@@ -58,16 +57,16 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         jest.restoreAllMocks();
     });
 
-    test('getDashboardMetrics reads all 13 counts live from SAP and reports none unavailable', async () => {
+    test('getDashboardMetrics reads all 12 counts live from SAP and reports none unavailable', async () => {
         const mockExecute = liveSap();
         const metrics = await poAdapter.getDashboardMetrics({ destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute });
 
-        expect(mockExecute).toHaveBeenCalledTimes(13);
+        expect(mockExecute).toHaveBeenCalledTimes(12);
         expect(typeof metrics.asOf).toBe('string');
         expect(new Date(metrics.asOf).getTime()).not.toBeNaN();
         delete metrics.asOf; // read time, asserted above
         expect(metrics.notPermitted).toEqual([]);
-        expect(Object.values(metrics.status)).toEqual(Array(13).fill('ok'));
+        expect(Object.values(metrics.status)).toEqual(Array(12).fill('ok'));
         delete metrics.notPermitted;
         delete metrics.status;
         expect(metrics).toEqual({
@@ -78,7 +77,6 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
             openSalesOrderCount: 498,
             totalSalesOrderCount: 880,
             warehouseCount: 1,
-            openReservationCount: 54,
             ordersDueCount: 1078,
             customerInvoiceCount: 508,
             customerReturnCount: 183,
@@ -142,24 +140,24 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, useCache: true };
 
         const metrics1 = await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(13);
+        expect(mockExecute).toHaveBeenCalledTimes(12);
 
         // Second call should return cached object without invoking executeHttpRequest
         const metrics2 = await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(13); // No new calls
+        expect(mockExecute).toHaveBeenCalledTimes(12); // No new calls
         expect(metrics2).toEqual(metrics1);
     });
 
-    test('forceRefresh re-reads all 13 counts, master data counts included', async () => {
+    test('forceRefresh re-reads all 12 counts, master data counts included', async () => {
         poAdapter.clearMetricsCache();
         const mockExecute = liveSap();
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, useCache: true };
 
         await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(13);
+        expect(mockExecute).toHaveBeenCalledTimes(12);
 
         await poAdapter.getDashboardMetrics({ ...opts, forceRefresh: true });
-        expect(mockExecute).toHaveBeenCalledTimes(26);
+        expect(mockExecute).toHaveBeenCalledTimes(24);
     });
 
     test('clearMetricsCache invalidates cached metrics', async () => {
@@ -168,14 +166,14 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, useCache: true };
 
         await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(13);
+        expect(mockExecute).toHaveBeenCalledTimes(12);
 
         poAdapter.clearMetricsCache();
         await poAdapter.getDashboardMetrics(opts);
-        expect(mockExecute).toHaveBeenCalledTimes(26);
+        expect(mockExecute).toHaveBeenCalledTimes(24);
     });
 
-    test('coalesces concurrent in-flight getDashboardMetrics calls into a single batch of 13 requests', async () => {
+    test('coalesces concurrent in-flight getDashboardMetrics calls into a single batch of 12 requests', async () => {
         poAdapter.clearMetricsCache();
         let resolveExecute;
         const delayedExecution = new Promise((resolve) => { resolveExecute = resolve; });
@@ -193,8 +191,8 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         resolveExecute();
         const [m1, m2, m3] = await Promise.all([p1, p2, p3]);
 
-        // Only 13 calls executed total (1 single pass), not 3 * 13 = 39
-        expect(mockExecute).toHaveBeenCalledTimes(13);
+        // Only 12 calls executed total (1 single pass), not 3 * 12 = 36
+        expect(mockExecute).toHaveBeenCalledTimes(12);
         expect(m1).toEqual(m2);
         expect(m2).toEqual(m3);
         expect(m1.totalCount).toBe(2729);
@@ -206,13 +204,13 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: failMock, useCache: true, negativeTtlMs: 2000 };
 
         const metrics1 = await poAdapter.getDashboardMetrics(opts);
-        expect(failMock).toHaveBeenCalledTimes(13);
-        expect(metrics1.unavailable.length).toBe(13);
+        expect(failMock).toHaveBeenCalledTimes(12);
+        expect(metrics1.unavailable.length).toBe(12);
         expect(metrics1.error).toContain('500 Internal Server Error');
 
-        // Subsequent call within negative TTL should return cached failure without re-executing 13 calls
+        // Subsequent call within negative TTL should return cached failure without re-executing 12 calls
         const metrics2 = await poAdapter.getDashboardMetrics(opts);
-        expect(failMock).toHaveBeenCalledTimes(13); // No new calls!
+        expect(failMock).toHaveBeenCalledTimes(12); // No new calls!
         expect(metrics2).toEqual(metrics1);
     });
 
@@ -222,7 +220,7 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const forbidden = jest.fn().mockRejectedValue(Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } }));
         const metrics = await poAdapter.getDashboardMetrics({ destination: { url: 'https://mock.s4hana' }, executeHttpRequest: forbidden, useCache: false });
 
-        expect(metrics.unavailable.length).toBe(13);
+        expect(metrics.unavailable.length).toBe(12);
         expect(metrics.error).toBe(SAP_NOT_AUTHORIZED_MESSAGE);
 
         const mixed = jest.fn()
@@ -232,16 +230,16 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         expect(mixedMetrics.error).toContain('SAP S/4HANA backend unavailable');
     });
 
-    test('fast-fails on 401 Unauthorized probe and halts remaining 13 calls to avoid SU01 lockouts', async () => {
+    test('fast-fails on 401 Unauthorized probe and halts the remaining 11 calls to avoid SU01 lockouts', async () => {
         poAdapter.clearMetricsCache();
         const authFailMock = jest.fn().mockRejectedValue(new Error('HTTP 401 Unauthorized: logon rejected'));
         const opts = { destination: { url: 'https://mock.s4hana' }, executeHttpRequest: authFailMock, useCache: true };
 
         const metrics = await poAdapter.getDashboardMetrics(opts);
 
-        // Crucial: Only the 1st probe call executed, avoiding 13 more 401 errors
+        // Crucial: Only the 1st probe call executed, avoiding 11 more 401 errors
         expect(authFailMock).toHaveBeenCalledTimes(1);
-        expect(metrics.unavailable.length).toBe(13);
+        expect(metrics.unavailable.length).toBe(12);
         expect(metrics.error).toContain('HTTP 401 Unauthorized');
         expect(metrics.totalCount).toBeNull();
         expect(metrics.supplierCount).toBeNull();
@@ -264,7 +262,7 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         expect(metrics.salesInquiryCount).toBe(618);
         expect(metrics.totalCount).toBeNull();
         expect(metrics.maintenanceOrderCount).toBeNull();
-        expect(metrics.notPermitted).toHaveLength(11);
+        expect(metrics.notPermitted).toHaveLength(10);
         expect(metrics.unavailable).toEqual([]);
         expect(metrics.status.totalCount).toBe('not_permitted');
         expect(metrics.status.salesInquiryCount).toBe('ok');
@@ -274,7 +272,7 @@ describe('Unit: PurchaseOrderAdapter getDashboardMetrics', () => {
         const mockExecute = liveSap();
         const metrics = await poAdapter.getDashboardMetrics({ destination: { url: 'https://mock.s4hana' }, executeHttpRequest: mockExecute, metricKeys: [] });
         expect(mockExecute).not.toHaveBeenCalled();
-        expect(metrics.notPermitted).toHaveLength(13);
+        expect(metrics.notPermitted).toHaveLength(12);
         expect(metrics.error).toBeUndefined();
     });
 

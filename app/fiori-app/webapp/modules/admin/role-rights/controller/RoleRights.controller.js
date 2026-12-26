@@ -9,7 +9,6 @@ sap.ui.define([
     "saps4hana/fiori/modules/admin/role-rights/matrix/MatrixSection",
     "saps4hana/fiori/modules/admin/role-rights/scopes/ScopesSection",
     "saps4hana/fiori/modules/admin/role-rights/audit/AuditSection",
-    "saps4hana/fiori/modules/admin/role-rights/policies/PoliciesSection",
     "saps4hana/fiori/modules/admin/role-rights/approvals/ApprovalsSection"
 ], function (
     BaseController,
@@ -22,7 +21,6 @@ sap.ui.define([
     _MatrixSection,
     _ScopesSection,
     _AuditSection,
-    _PoliciesSection,
     _ApprovalsSection
 ) {
     "use strict";
@@ -38,7 +36,6 @@ sap.ui.define([
     var MatrixSection = req(_MatrixSection, "../matrix/MatrixSection");
     var ScopesSection = req(_ScopesSection, "../scopes/ScopesSection");
     var AuditSection = req(_AuditSection, "../audit/AuditSection");
-    var PoliciesSection = req(_PoliciesSection, "../policies/PoliciesSection");
     var ApprovalsSection = req(_ApprovalsSection, "../approvals/ApprovalsSection");
 
     function createInitialState() {
@@ -65,7 +62,6 @@ sap.ui.define([
             sapSyncRuns: [],
             principalIdentities: [],
             sapSyncSummary: "",
-            policies: [],
             changeRequests: [],
             auditLogsAll: [],
             auditLogs: [],
@@ -85,7 +81,6 @@ sap.ui.define([
             sapDirectoryFilter: { search: "", status: "ALL" },
             scopeFilter: { search: "", status: "ALL" },
             auditFilter: { search: "", channel: "ALL" },
-            policyForm: { code: "default", mode: "legacy", version: "1.0.0", description: "", active: true },
             approvalForm: { reason: "" }
         };
     }
@@ -279,7 +274,6 @@ sap.ui.define([
                 RoleRightsService.getRightResources(),
                 RoleRightsService.getRoleScopes(),
                 RoleRightsService.getUserScopes(),
-                RoleRightsService.getPolicies(),
                 RoleRightsService.getAuditLogs(100),
                 RoleRightsService.getRoleMatrix(),
                 typeof RoleRightsService.getUserRoles === "function" ? RoleRightsService.getUserRoles() : Promise.resolve([]),
@@ -296,15 +290,14 @@ sap.ui.define([
                 var aRightResources = aRes[4] || [];
                 var aRoleScopes = aRes[5] || [];
                 var aUserScopes = aRes[6] || [];
-                var aPolicies = aRes[7] || [];
-                var aAuditLogs = aRes[8] || [];
-                var aMatrix = that.formatMatrixRows(aRes[9] || []);
-                var aUserRoles = aRes[10] || [];
-                var aChangeRequests = aRes[11] || [];
-                var aSapUsers = aRes[12] || [];
-                var aSyncStates = aRes[13] || [];
-                var aSyncRuns = aRes[14] || [];
-                var aIdentities = aRes[15] || [];
+                var aAuditLogs = aRes[7] || [];
+                var aMatrix = that.formatMatrixRows(aRes[8] || []);
+                var aUserRoles = aRes[9] || [];
+                var aChangeRequests = aRes[10] || [];
+                var aSapUsers = aRes[11] || [];
+                var aSyncStates = aRes[12] || [];
+                var aSyncRuns = aRes[13] || [];
+                var aIdentities = aRes[14] || [];
 
                 oModel.setProperty("/roles", aRoles);
                 oModel.setProperty("/modules", aModules);
@@ -330,7 +323,6 @@ sap.ui.define([
                 if (typeof that.onFilterUserScopes === "function") {
                     that.onFilterUserScopes();
                 }
-                oModel.setProperty("/policies", aPolicies);
                 oModel.setProperty("/changeRequests", aChangeRequests);
                 oModel.setProperty("/auditLogsAll", aAuditLogs);
                 oModel.setProperty("/auditLogs", aAuditLogs);
@@ -401,7 +393,6 @@ sap.ui.define([
         MatrixSection.createMatrixSection({}),
         ScopesSection.createScopesSection({ RoleRightsService: RoleRightsService }),
         AuditSection.createAuditSection({}),
-        PoliciesSection.createPoliciesSection({ RoleRightsService: RoleRightsService }),
         ApprovalsSection.createApprovalsSection({ RoleRightsService: RoleRightsService })
     );
 

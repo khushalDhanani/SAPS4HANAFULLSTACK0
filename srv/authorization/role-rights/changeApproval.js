@@ -15,7 +15,6 @@ const { applyUpsertRole, applyGrantRoleRight, applyRevokeRoleRight } = require('
 const { applyUpsertRight, applyLinkRightResource, applyUnlinkRightResource } = require('./rightsManagement');
 const { applyAssignUserRole, applyRevokeUserRole } = require('./assignmentManagement');
 const { applySetRoleScope, applyRemoveRoleScope, applySetUserScope, applyRemoveUserScope } = require('./scopeManagement');
-const { applySetPolicyMode } = require('./policyManagement');
 
 const NS = 'saps4hana.authorization';
 
@@ -31,8 +30,7 @@ const EXECUTORS = Object.freeze({
   [CHANGE_ACTION_TYPES.SET_ROLE_SCOPE]: (payload, actorInfo, deps, req) => applySetRoleScope(payload, actorInfo, deps, req),
   [CHANGE_ACTION_TYPES.REMOVE_ROLE_SCOPE]: (payload, actorInfo, deps, req) => applyRemoveRoleScope(payload, actorInfo, deps, req),
   [CHANGE_ACTION_TYPES.SET_USER_SCOPE]: (payload, actorInfo, deps, req) => applySetUserScope(payload, actorInfo, deps, req),
-  [CHANGE_ACTION_TYPES.REMOVE_USER_SCOPE]: (payload, actorInfo, deps, req) => applyRemoveUserScope(payload, actorInfo, deps, req),
-  [CHANGE_ACTION_TYPES.SET_POLICY_MODE]: (payload, actorInfo, deps) => applySetPolicyMode(payload, actorInfo, deps)
+  [CHANGE_ACTION_TYPES.REMOVE_USER_SCOPE]: (payload, actorInfo, deps, req) => applyRemoveUserScope(payload, actorInfo, deps, req)
 });
 
 function _formatCombinedActor(requestedBy, decidedBy) {

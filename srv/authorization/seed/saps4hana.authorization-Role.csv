@@ -10,6 +10,6 @@ SalesRepresentativeNoBilling,Sales inquiries / orders / returns / outbound deliv
 SapLogsReader,Read SAP system and security audit logs
 SecurityAdmin,Security and authorization governance administration
 SecurityAuditor,Read-only authorization and audit inspection
-Viewer,Read-only access to purchasing / sales / delivery / warehouse / maintenance data plus AI and dashboard (explicit grants only)
+Viewer,Read-only access to purchasing / sales / delivery / warehouse / maintenance data plus dashboard (explicit grants only)
 WarehouseClerk,Handling units / packing instructions / quarantine and MIB labels and outbound delivery creation
 WarehouseManager,Same rights as WarehouseClerk today (no distinct right) - retirement candidate

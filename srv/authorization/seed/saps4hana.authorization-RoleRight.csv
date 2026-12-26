@@ -1,5 +1,4 @@
 role_code,right_code
-Admin,AIService
 Admin,CustomerInvoiceService
 Admin,CustomerReturnService
 Admin,HandlingUnitService
@@ -30,15 +29,12 @@ Admin,wmLabels
 Admin,wmPackingInstructionCreate
 BusinessAdmin,AuthorizationService
 BusinessAdmin,AuthorizationService.delegateWrite
-MaintenanceUser,AIService
 MaintenanceUser,MaintenanceNotificationService
 MaintenanceUser,MaintenanceOrderService
 MaintenanceUser,pmCreateNotification
 MaintenanceUser,pmCreateOrder
-PurchasingManager,AIService
 PurchasingManager,mmCreatePurchaseOrder
 PurchasingManager,PurchaseOrderService
-SalesManager,AIService
 SalesManager,CustomerInvoiceService
 SalesManager,CustomerReturnService
 SalesManager,sdCreateBillingDocument
@@ -52,12 +48,10 @@ SalesManager,sdCreateCustomerReturn
 SalesManager,sdCreateSalesInquiry
 SalesManager,sdCreateSalesOrder
 SalesManager,sdReleaseInvoice
-SalesRepresentative,AIService
 SalesRepresentative,CustomerInvoiceService
 SalesRepresentative,CustomerReturnService
 SalesRepresentative,sdCreateBillingDocument
 SalesRepresentative,leCreateDelivery
-SalesRepresentativeNoBilling,AIService
 SalesRepresentativeNoBilling,CustomerInvoiceService
 SalesRepresentativeNoBilling,CustomerReturnService
 SalesRepresentativeNoBilling,leCreateDelivery
@@ -80,7 +74,6 @@ SecurityAdmin,AuthorizationService
 SecurityAdmin,AuthorizationService.delegateWrite
 SecurityAdmin,AuthorizationService.write
 SecurityAuditor,AuthorizationService
-Viewer,AIService
 Viewer,CustomerInvoiceService
 Viewer,CustomerReturnService
 Viewer,HandlingUnitService
@@ -91,7 +84,6 @@ Viewer,PackingInstructionService
 Viewer,PurchaseOrderService
 Viewer,SalesInquiryService
 Viewer,SalesOrderService
-WarehouseClerk,AIService
 WarehouseClerk,HandlingUnitService
 WarehouseClerk,leCreateDelivery
 WarehouseClerk,MibLabelService
@@ -101,7 +93,6 @@ WarehouseClerk,QuarantineLabelService
 WarehouseClerk,wmHandlingUnitWrite
 WarehouseClerk,wmLabels
 WarehouseClerk,wmPackingInstructionCreate
-WarehouseManager,AIService
 WarehouseManager,HandlingUnitService
 WarehouseManager,leCreateDelivery
 WarehouseManager,MibLabelService

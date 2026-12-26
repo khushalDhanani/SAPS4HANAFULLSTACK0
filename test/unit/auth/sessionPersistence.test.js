@@ -113,6 +113,27 @@ describe('sessionPersistence', () => {
   });
 });
 
+describe('sign-in throttle counters', () => {
+  test('expired counters are deleted before the active ones are read', async () => {
+    const row = { throttleKey: 'k', count: 2 };
+    const db = fakeDb((q) => (q.SELECT ? [row] : 1));
+    await expect(createLoginThrottlePersistence(() => db).loadAll(NOW)).resolves.toEqual([row]);
+    expect(db.queries[0].DELETE.where).toEqual([{ ref: ['expiresAt'] }, '<=', { val: NOW }]);
+    expect(db.queries[1].SELECT.where).toEqual([{ ref: ['expiresAt'] }, '>', { val: NOW }]);
+  });
+
+  test('a key is cut to the column length on save and on removal; no key sends no query', async () => {
+    const db = fakeDb(() => 1);
+    const store = createLoginThrottlePersistence(() => db);
+    await store.upsert('k'.repeat(200), 3, 10, 20);
+    await store.remove('k'.repeat(200));
+    await expect(store.remove([null, ''])).resolves.toBe(0);
+    expect(db.queries).toHaveLength(2);
+    expect(db.queries[0].UPSERT.entries).toEqual([{ throttleKey: 'k'.repeat(160), count: 3, firstAt: 10, expiresAt: 20 }]);
+    expect(JSON.stringify(db.queries[1].DELETE.where)).toContain(`"${'k'.repeat(160)}"`);
+  });
+});
+
 describe('sapSessionStore: database failures are logged, never thrown', () => {
   afterEach(async () => {
     sapSessionStore.usePersistence(null);

@@ -2,24 +2,24 @@
 
 const path = require('path');
 const cds = require('@sap/cds');
-const xsSecurity = require('../../../xs-security.json');
+const { roles: ROLE_REGISTRY } = require('../../../srv/auth/permissions.json');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const PSEUDO_ROLES = new Set(['any', 'authenticated-user', 'identified-user', 'system-user', 'internal-user']);
 
-describe('Unit: CDS roles match xs-security.json', () => {
+describe('Unit: CDS roles match the role registry (srv/auth/permissions.json)', () => {
   let definitions;
 
   beforeAll(async () => {
     ({ definitions } = await cds.load(path.join(ROOT, 'srv')));
   });
 
-  test('every @requires role is a scope that can be granted', () => {
-    const scopes = new Set(xsSecurity.scopes.map((s) => s.name.replace('$XSAPPNAME.', '')));
+  test('every @requires role is a role that can be granted', () => {
+    const granted = new Set(Object.keys(ROLE_REGISTRY));
     const undefinedRoles = [];
     const check = (name, def) => {
       for (const role of [].concat(def['@requires'] || [])) {
-        if (!PSEUDO_ROLES.has(role) && !scopes.has(role)) undefinedRoles.push(`${name}: ${role}`);
+        if (!PSEUDO_ROLES.has(role) && !granted.has(role)) undefinedRoles.push(`${name}: ${role}`);
       }
     };
     for (const [name, def] of Object.entries(definitions)) {
@@ -33,25 +33,14 @@ describe('Unit: CDS roles match xs-security.json', () => {
     expect(definitions['CustomerInvoiceService.cancelBillingDocument']['@requires']).toEqual(['SalesManager', 'Admin']);
   });
 
-  test('SalesRepresentativeNoBilling has its own scope and no SalesRepresentative scope', () => {
-    const roleTemplate = xsSecurity['role-templates'].find((role) => role.name === 'SalesRepresentativeNoBilling');
-    expect(roleTemplate['scope-references']).toEqual([
-      '$XSAPPNAME.SalesRepresentativeNoBilling'
-    ]);
-    expect(roleTemplate['scope-references']).not.toContain('$XSAPPNAME.SalesRepresentative');
-
-    const roleCollection = xsSecurity['role-collections'].find((role) => role.name === 'SAPS4HANA_SalesRepresentativeNoBilling');
-    expect(roleCollection['role-template-references']).toEqual(['$XSAPPNAME.SalesRepresentativeNoBilling']);
+  test('SalesRepresentativeNoBilling does not imply SalesRepresentative', () => {
+    expect(ROLE_REGISTRY.SalesRepresentativeNoBilling.implies).toEqual([]);
   });
 
-  test('MaintenanceUser has PM notification create, PM and AI reads only, and Viewer cannot create notifications', () => {
+  test('MaintenanceUser has PM notification create, PM reads only, and Viewer cannot create notifications', () => {
     const createRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createNotification']['@requires'];
     expect(createRoles).toContain('MaintenanceUser');
     expect(createRoles).not.toContain('Viewer');
-
-    const createPmRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createPMNotification']['@requires'];
-    expect(createPmRoles).toContain('MaintenanceUser');
-    expect(createPmRoles).not.toContain('Viewer');
 
     for (const fnName of ['getNotificationDetail', 'getValueHelps', 'searchPlants', 'searchEquipment', 'searchFunctionalLocations', 'searchUsers', 'list']) {
       expect(definitions[`saps4hana.pm.MaintenanceNotificationService.${fnName}`]['@requires']).toContain('MaintenanceUser');
@@ -59,21 +48,18 @@ describe('Unit: CDS roles match xs-security.json', () => {
 
     const otherMaintenanceUserRefs = [];
     const checkOther = (name, def) => {
-      if (name.startsWith('saps4hana.pm.MaintenanceNotificationService') || name.startsWith('saps4hana.pm.MaintenanceService')) return;
+      if (name.startsWith('saps4hana.pm.MaintenanceNotificationService')) return;
       if ([].concat(def['@requires'] || []).includes('MaintenanceUser')) otherMaintenanceUserRefs.push(name);
     };
     for (const [name, def] of Object.entries(definitions)) {
       checkOther(name, def);
       for (const [action, actionDef] of Object.entries(def.actions || {})) checkOther(`${name}/${action}`, actionDef);
     }
-    // Audit F8 (2026-12-08): MaintenanceUser also reads maintenance orders and the AI service, and nothing else.
+    // Audit F8 (2026-12-08): MaintenanceUser also reads maintenance orders, and nothing else.
     // Amended 2026-12-11 (repository owner): MaintenanceUser may also create maintenance orders (pmCreateOrder).
     // Amended 2026-12-15 (repository owner): and process orders, upload and review supplier drawings, and use their searches.
     // DashboardService only returns the figures of modules the caller may read (PM counts for this role).
     expect(otherMaintenanceUserRefs.sort()).toEqual([
-      'AIService',
-      'AIService.askAI',
-      'AIService.chat',
       'DashboardService',
       'saps4hana.pm.MaintenanceOrderService.addComponent',
       'saps4hana.pm.MaintenanceOrderService.addOperation',
@@ -102,37 +88,8 @@ describe('Unit: CDS roles match xs-security.json', () => {
     ]);
   });
 
-  test('SecurityAdmin, SecurityAuditor, and BusinessAdmin have separate XSUAA definitions and enforce AuthorizationService boundaries', () => {
-    const scopeNames = xsSecurity.scopes.map((s) => s.name);
-    expect(scopeNames).toContain('$XSAPPNAME.SecurityAdmin');
-    expect(scopeNames).toContain('$XSAPPNAME.SecurityAuditor');
-    expect(scopeNames).toContain('$XSAPPNAME.BusinessAdmin');
-
-    const adminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'Admin');
-    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
-    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAuditor');
-    expect(adminTemplate['scope-references']).not.toContain('$XSAPPNAME.BusinessAdmin');
-
-    const secAdminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'SecurityAdmin');
-    expect(secAdminTemplate['scope-references']).toEqual(['$XSAPPNAME.SecurityAdmin', '$XSAPPNAME.SecurityAuditor']);
-    expect(secAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.Admin');
-    expect(secAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.BusinessAdmin');
-
-    const secAuditorTemplate = xsSecurity['role-templates'].find((r) => r.name === 'SecurityAuditor');
-    expect(secAuditorTemplate['scope-references']).toEqual(['$XSAPPNAME.SecurityAuditor']);
-    expect(secAuditorTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
-
-    const bizAdminTemplate = xsSecurity['role-templates'].find((r) => r.name === 'BusinessAdmin');
-    expect(bizAdminTemplate['scope-references']).toEqual(['$XSAPPNAME.BusinessAdmin']);
-    expect(bizAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.SecurityAdmin');
-    expect(bizAdminTemplate['scope-references']).not.toContain('$XSAPPNAME.Admin');
-
-    const secAdminCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_SecurityAdmin');
-    expect(secAdminCollection['role-template-references']).toEqual(['$XSAPPNAME.SecurityAdmin']);
-    const secAuditorCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_SecurityAuditor');
-    expect(secAuditorCollection['role-template-references']).toEqual(['$XSAPPNAME.SecurityAuditor']);
-    const bizAdminCollection = xsSecurity['role-collections'].find((c) => c.name === 'SAPS4HANA_BusinessAdmin');
-    expect(bizAdminCollection['role-template-references']).toEqual(['$XSAPPNAME.BusinessAdmin']);
+  test('SecurityAdmin, SecurityAuditor and BusinessAdmin are separate roles and enforce AuthorizationService boundaries', () => {
+    for (const role of ['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']) expect(ROLE_REGISTRY[role].implies).toEqual([]);
 
     expect(definitions.AuthorizationService['@requires']).toEqual(['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']);
     const delegatedActions = new Set([

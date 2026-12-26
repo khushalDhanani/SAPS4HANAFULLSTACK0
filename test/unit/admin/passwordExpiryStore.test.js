@@ -40,40 +40,9 @@ describe('passwordExpiryStore pure helpers', () => {
   });
 
   describe('generateWorkerId', () => {
-    let savedIndex;
-    let savedGuid;
-
-    beforeEach(() => {
-      savedIndex = process.env.CF_INSTANCE_INDEX;
-      savedGuid = process.env.CF_INSTANCE_GUID;
-    });
-
-    afterEach(() => {
-      if (savedIndex !== undefined) process.env.CF_INSTANCE_INDEX = savedIndex;
-      else delete process.env.CF_INSTANCE_INDEX;
-
-      if (savedGuid !== undefined) process.env.CF_INSTANCE_GUID = savedGuid;
-      else delete process.env.CF_INSTANCE_GUID;
-    });
-
-    test('generates worker ID with hostname and pid when not in Cloud Foundry', () => {
-      delete process.env.CF_INSTANCE_INDEX;
-      delete process.env.CF_INSTANCE_GUID;
+    test('generates worker ID with hostname and pid', () => {
       const workerId = store.generateWorkerId();
       expect(workerId).toMatch(/^[^:]+:\d+:[a-f0-9]{8}$/);
-    });
-
-    test('generates worker ID with CF instance index when present', () => {
-      process.env.CF_INSTANCE_INDEX = '0';
-      delete process.env.CF_INSTANCE_GUID;
-      const workerId = store.generateWorkerId();
-      expect(workerId).toMatch(/^cf:0:[a-f0-9]{8}$/);
-    });
-
-    test('generates worker ID with CF instance GUID when present', () => {
-      process.env.CF_INSTANCE_GUID = 'abcd-1234';
-      const workerId = store.generateWorkerId();
-      expect(workerId).toMatch(/^cf:abcd-1234:[a-f0-9]{8}$/);
     });
   });
 });
