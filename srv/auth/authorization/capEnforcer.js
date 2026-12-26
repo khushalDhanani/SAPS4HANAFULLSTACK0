@@ -4,7 +4,7 @@
  * Active database-backed CAP authorization enforcer (Choice 1 transitional strategy).
  *
  * Enforces database RoleRight, RightResource, and Right grants (plus populated RoleScope and
- * UserScope entries) BEFORE CAP service/action handlers and streaming Express handlers run.
+ * UserScope entries) BEFORE CAP service/action handlers and Express routes outside CAP run.
  *
  * Security invariants:
  *   1. Always runs `AuthorizationEngine` in `enforce` mode — never defaults to shadow mode.

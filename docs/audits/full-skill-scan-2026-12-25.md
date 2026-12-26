@@ -1,5 +1,7 @@
 # Full project scan with every project skill, 2026-12-25
 
+> The AI feature was removed on 2026-12-26; its parts below are history.
+
 - **Scope:** the whole repository at commit `2c68a0b6` (branch `stable`), one pass per skill in `skills/`.
 - **Mode:** read-only for code. No fix, commit, push, SAP call, deployment or live AI call was made.
 - **Status:** PARTIAL. The code scan is finished. SAP, the running server and the browser were not checked (see [Coverage](#coverage)).

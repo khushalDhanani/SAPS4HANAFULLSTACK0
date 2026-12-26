@@ -44,7 +44,7 @@ describe('Unit: CDS roles match xs-security.json', () => {
     expect(roleCollection['role-template-references']).toEqual(['$XSAPPNAME.SalesRepresentativeNoBilling']);
   });
 
-  test('MaintenanceUser has PM notification create, PM and AI reads only, and Viewer cannot create notifications', () => {
+  test('MaintenanceUser has PM notification create, PM reads only, and Viewer cannot create notifications', () => {
     const createRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createNotification']['@requires'];
     expect(createRoles).toContain('MaintenanceUser');
     expect(createRoles).not.toContain('Viewer');

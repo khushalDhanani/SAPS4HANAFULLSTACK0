@@ -25,7 +25,7 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': '1e2cec6601c2125cb1f70a1d674426a7b4585a94deb250a5a0f0f43ff3e27caf',
-  'srv/auth/permissions.json': '685a58bd2c4e43616e02e3e6ac2893d69f4afeb2c6379eebe6e63dba1b696d46',
+  'srv/auth/permissions.json': '7d73100ef0a0234ea3e2e3f5edcbae4b04702150f30a42cf8f55eaa48aec1fc1',
   'srv/auth/permissions.js': '64084c2610ee1e14187059b30c3a59802779cd29a4a4b44a854a2b5f695d48f1',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
@@ -233,7 +233,7 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
       if (svcCfg.module === 'admin' && !svcCfg.read.includes('Viewer') && Array.isArray(svcCfg.write)) continue;
       for (const m of membersOf(model, serviceName)) {
         if (m.kind !== 'action' || writes.has(m.name)) continue;
-        const readOnly = /\.(askAI|chat|labels|readMibStickerData|labelRows|listDocuments|listTransferOrders)$/.test(m.name);
+        const readOnly = /\.(labels|readMibStickerData|labelRows|listDocuments|listTransferOrders)$/.test(m.name);
         if (!readOnly) offenders.push(`${m.name}: an action that is not in "actions" of srv/auth/permissions.json`);
       }
     }

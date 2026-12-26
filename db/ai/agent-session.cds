@@ -4,8 +4,7 @@ namespace saps4hana.ai;
 // owner approves dropping them: CAP refuses to drop a table, and then no later schema change is applied at startup.
 
 /**
- * Persistent conversation session for the SAP AI Agent.
- * Stores only session metadata and tool traces; S/4HANA remains the system of record.
+ * Unused. Conversation sessions of the removed agent.
  */
 entity AgentSession {
     key id        : UUID;
@@ -18,7 +17,7 @@ entity AgentSession {
 }
 
 /**
- * Individual turn or tool-execution record inside an AgentSession.
+ * Unused. Messages and tool calls of a session.
  */
 entity AgentMessage {
     key id           : UUID;
@@ -36,8 +35,7 @@ entity AgentMessage {
 }
 
 /**
- * Human-in-the-Loop write proposal created by the agent.
- * Never executed automatically; requires explicit user approval via approveProposal.
+ * Unused. Purchase order proposals of the removed agent.
  */
 entity AgentProposal {
     key id         : UUID;

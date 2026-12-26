@@ -64,7 +64,7 @@ flowchart LR
 | WM | handling unit, packing instruction, labels | 610 | HU create/pack/unpack/delete; packing instruction; label PDF (read) |
 | Enterprise admin | `AdminService`, SAP logs, password expiry, user lock | — | SAP user lock/unlock |
 | Authorization | `AuthService`, `AuthorizationService` | — | none (local DB) |
-| Cross | dashboard, AI, value help | 72 / 206 / 108 | none |
+| Cross | dashboard, AI (removed 2026-12-26), value help | 72 / 206 / 108 | none |
 
 Line counts come from the exploration at `04e80a07`; the module set did not change in `e93f328a`.
 

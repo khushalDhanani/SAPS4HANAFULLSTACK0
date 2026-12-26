@@ -93,7 +93,6 @@ EGM artifact directory: egm-reviews
 - This file is the only project policy. IDE instruction files stay short pointers to it. Skills are written once at `skills/<name>/SKILL.md`; read `skills/README.md` before adding or editing skills, discovery links or MCP server configuration.
 - Read `skills/sap-cap/SKILL.md` before CDS or CAP work and `skills/sap-ui5/SKILL.md` before UI5 work. Use cds-mcp and ui5-mcp first; if one fails, say so, use the fallback in the skill, and stop a change whose material behavior stays unverified.
 - These servers never define S/4HANA service contracts.
-- Read `skills/sap-ai-integration-privacy/SKILL.md` before changing the AI flow.
 
 ## Security and environment rules
 

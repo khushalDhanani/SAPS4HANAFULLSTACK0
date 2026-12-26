@@ -1,5 +1,7 @@
 # F4 / F8 — Decision note: role-bound scope and the default Viewer role
 
+> The AI feature was removed on 2026-12-26; its parts below are history.
+
 Date: 2026-12-08. Source findings: F4 and F8 in [rbac-security-audit-2026-12-08.md](rbac-security-audit-2026-12-08.md).
 Status: **decided 2026-12-08** (see [Decisions taken](#decisions-taken)). F8-B is implemented; F8-C and F4 are deferred.
 

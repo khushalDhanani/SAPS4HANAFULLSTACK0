@@ -23,7 +23,7 @@ Prepared 2026-12-10 13:17 IST on branch `v1-RoleRightFix`, HEAD `49d304cf`. Docu
 
 | Module | Standard processes in baseline | In project | Coverage | Highest open priority |
 | --- | --- | --- | --- | --- |
-| Enterprise / cross-application | BP, product, org structure, output, workflow, change docs, security, logging | Security/RBAC (extensive), SAP user lock/unlock, SM21/SM20 log reading, dashboard, AI | Security strong; BP/product/output/workflow not in app (read through value helps only) | P1 (G-X1, G-X2) |
+| Enterprise / cross-application | BP, product, org structure, output, workflow, change docs, security, logging | Security/RBAC (extensive), SAP user lock/unlock, SM21/SM20 log reading, dashboard, AI (removed 2026-12-26) | Security strong; BP/product/output/workflow not in app (read through value helps only) | P1 (G-X1, G-X2) |
 | PM / EAM | Notification → order → release → execution → TECO → settlement; preventive maintenance | Notification create + list + detail; order list + metrics | Partial: entry point only | P1 (G-PM1; raised by user answer A1) |
 | MM | PR → PO → release → GR → invoice → payment; PO change/delete | PO create, list, detail | Partial: one document, create only | P1 (G-MM1) |
 | FI | Billing → accounting transfer; reversal by billing cancellation; AR | Release billing to accounting; cancel billing | Touch point only | P1 (G-FI1) |

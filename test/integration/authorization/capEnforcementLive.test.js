@@ -2,7 +2,7 @@
 
 /**
  * Live CAP framework-level proof of database-enforced authorization at the CAP service,
- * action, $batch, Express streaming, and populated DB scope boundaries.
+ * action, $batch, and populated DB scope boundaries.
  *
  * Proves that revoking or modifying DB RoleRight / RightResource / RoleScope / UserScope
  * via AuthorizationService immediately overrides static CDS @requires outcomes in live HTTP calls.
