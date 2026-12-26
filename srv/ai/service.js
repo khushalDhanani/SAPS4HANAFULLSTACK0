@@ -7,6 +7,7 @@ const getLogger = require('../common/logger');
 const { readRoles } = require('../auth/permissions');
 const { authorizeExpressRequest } = require('../auth/authorization/capEnforcer');
 const { isAIChatEnabled } = require('../common/productionGuard');
+const mmAgent = require('./mmAgent');
 
 const logger = getLogger('ai-service');
 const MAX_QUESTION_LENGTH = aiClient.num('AI_MAX_QUESTION_LENGTH', 8000);
@@ -226,5 +227,75 @@ module.exports = class AIService extends cds.ApplicationService {
     }
   }
 };
+async function authorizeAgentExpress(req, res) {
+  const user = (req && req.user) || (cds.context && cds.context.user);
+  if (!isAuthenticated(user)) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return null;
+  }
+  const authResult = await authorizeExpressRequest({
+    req: { ...req, user },
+    res,
+    resource: 'AIService',
+    operation: 'read'
+  });
+  if (!authResult.allowed) return null;
+  if (!isAIChatEnabled()) {
+    res.status(503).json({ error: 'AI chat is disabled' });
+    return null;
+  }
+  return user;
+}
+
+async function agentTurnHandler(req, res) {
+  const user = await authorizeAgentExpress(req, res);
+  if (!user) return;
+  let input;
+  try {
+    input = prepareChat({ messages: [{ role: 'user', content: req.body?.message || '' }], model: req.body?.model });
+    await countRequest(user);
+  } catch (e) {
+    if (e.retryAfter) res.setHeader('Retry-After', String(e.retryAfter));
+    return res.status(e.status || 400).json({ error: e.message });
+  }
+  try {
+    const out = await mmAgent.runAgentTurn({
+      req: { ...req, user },
+      sessionId: req.body?.sessionId || null,
+      message: req.body.message,
+      model: input.model,
+      aiClient,
+      scrub
+    });
+    return res.json(out);
+  } catch (err) {
+    const status = err.status || mapError(err).status;
+    const msg = err.status ? scrub(err.message) : mapError(err).message;
+    logger.error(`agent/turn failed: ${status} ${msg}`);
+    return res.status(status).json({ error: msg });
+  }
+}
+
+async function agentProposalHandler(req, res, mode) {
+  const user = await authorizeAgentExpress(req, res);
+  if (!user) return;
+  const proposalId = req.body?.proposalId;
+  if (!proposalId) return res.status(400).json({ error: 'proposalId is required' });
+  try {
+    const out = mode === 'approve'
+      ? await mmAgent.approveProposal({ req: { ...req, user }, proposalId, scrub })
+      : await mmAgent.rejectProposal({ req: { ...req, user }, proposalId, reason: req.body?.reason, scrub });
+    return res.json(out);
+  } catch (err) {
+    const status = err.status || 502;
+    const msg = scrub(err.message || 'Proposal action failed');
+    logger.error(`agent/${mode} failed: ${status} ${msg}`);
+    return res.status(status).json({ error: msg });
+  }
+}
+
 module.exports.prepareChat = prepareChat;
 module.exports.streamHandler = streamHandler;
+module.exports.agentTurnHandler = agentTurnHandler;
+module.exports.agentApproveHandler = (req, res) => agentProposalHandler(req, res, 'approve');
+module.exports.agentRejectHandler = (req, res) => agentProposalHandler(req, res, 'reject');

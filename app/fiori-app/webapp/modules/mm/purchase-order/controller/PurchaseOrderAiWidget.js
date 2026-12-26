@@ -12,6 +12,8 @@ sap.ui.define([], function () {
                 if (this._pAIWidget) { return this._pAIWidget; }
                 oView.setModel(new JSONModel({
                     open: false,
+                    agentMode: false,
+                    sessionId: null,
                     question: "",
                     messages: [],
                     busy: false,
@@ -87,6 +89,7 @@ sap.ui.define([], function () {
             onAIClear: function () {
                 var oModel = this.getView().getModel("aiDialog");
                 oModel.setProperty("/messages", []);
+                oModel.setProperty("/sessionId", null);
                 oModel.setProperty("/question", "");
                 oModel.setProperty("/followUps", []);
                 oModel.setProperty("/loadingStep", "");

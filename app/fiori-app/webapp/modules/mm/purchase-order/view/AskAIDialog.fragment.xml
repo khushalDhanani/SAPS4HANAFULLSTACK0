@@ -22,6 +22,12 @@
             <core:Icon src="sap-icon://ai" class="aiHeaderIcon sapUiTinyMarginBegin sapUiTinyMarginEnd" />
             <Title text="{i18n>aiDialogTitle}" level="H3" class="aiHeaderTitle" />
             <ToolbarSpacer />
+            <ToggleButton
+                text="{i18n>aiAgentMode}"
+                tooltip="{i18n>aiAgentModeTooltip}"
+                pressed="{aiDialog>/agentMode}"
+                type="Transparent"
+                class="sapUiTinyMarginEnd" />
             <Button
                 icon="sap-icon://clear-all"
                 tooltip="{i18n>aiClear}"
@@ -101,6 +107,23 @@
                                 visible="{= !${aiDialog>error} }"
                                 content="{= '&lt;div class=&quot;aiMd&quot;&gt;' + (${aiDialog>html} || '') + '&lt;/div&gt;' }"
                                 sanitizeContent="false" />
+                            <!-- Human-in-the-Loop Proposal Card -->
+                            <VBox visible="{= !!${aiDialog>proposalId} }" class="sapUiTinyMarginTop">
+                                <Text text="{aiDialog>proposalStatus}" class="sapUiTinyMarginBottom" />
+                                <HBox visible="{= ${aiDialog>proposalStatus} === 'PENDING' }">
+                                    <Button
+                                        text="{i18n>aiAgentApprove}"
+                                        type="Accept"
+                                        press=".onAIAgentApproveProposal"
+                                        enabled="{= !${aiDialog>proposalBusy} }"
+                                        class="sapUiTinyMarginEnd" />
+                                    <Button
+                                        text="{i18n>aiAgentReject}"
+                                        type="Reject"
+                                        press=".onAIAgentRejectProposal"
+                                        enabled="{= !${aiDialog>proposalBusy} }" />
+                                </HBox>
+                            </VBox>
                             <!-- Structured Error State with Retry Button -->
                             <VBox visible="{= !!${aiDialog>error} }" class="aiErrorCard">
                                 <HBox alignItems="Center" class="sapUiTinyMarginBottom">

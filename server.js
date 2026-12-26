@@ -171,6 +171,10 @@ cds.on('bootstrap', (app) => {
       ? next()
       : res.status(401).json({ error: { code: '401', message: 'Unauthorized' } }));
     app.post('/ai/chat/stream', ...cds.middlewares.before, signedInOnly, express.json({ limit: '4mb' }), require('./srv/ai/service').streamHandler);
+    const aiService = require('./srv/ai/service');
+    app.post('/ai/agent/turn', ...cds.middlewares.before, signedInOnly, express.json({ limit: '1mb' }), aiService.agentTurnHandler);
+    app.post('/ai/agent/approve', ...cds.middlewares.before, signedInOnly, express.json({ limit: '256kb' }), aiService.agentApproveHandler);
+    app.post('/ai/agent/reject', ...cds.middlewares.before, signedInOnly, express.json({ limit: '256kb' }), aiService.agentRejectHandler);
     // Allow up to 15 MB JSON payloads (10 MB base64-encoded drawing) on uploadDrawing without raising the global 100 KB OData limit.
     app.post('/odata/v4/maintenance-order/uploadDrawing', ...cds.middlewares.before, signedInOnly, express.json({ limit: '15mb' }));
 

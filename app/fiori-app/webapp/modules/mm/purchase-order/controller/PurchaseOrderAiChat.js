@@ -30,6 +30,46 @@ sap.ui.define([], function () {
                 }
                 var oSignal = this._oAIAbortController ? this._oAIAbortController.signal : null;
 
+                if (oModel.getProperty("/agentMode")) {
+                    oModel.setProperty("/loadingStep", that.getText("aiAgentRunning", null, "Running MM agent..."));
+                    return this._postAgent("/ai/agent/turn", {
+                        sessionId: oModel.getProperty("/sessionId") || null,
+                        message: sQuestion
+                    }).then(function (oRes) {
+                        if (oSignal && oSignal.aborted) { return; }
+                        if (oRes && oRes.sessionId) { oModel.setProperty("/sessionId", oRes.sessionId); }
+                        var sContent = (oRes && oRes.answer) || "";
+                        var nTools = Array.isArray(oRes && oRes.toolCalls) ? oRes.toolCalls.length : 0;
+                        var sMeta = (oRes && oRes.model ? oRes.model + " · " : "") + nTools + " tool(s)";
+                        aMessages.push({
+                            role: "assistant",
+                            content: sContent,
+                            html: ControllerClass._toHtml(sContent),
+                            meta: sMeta,
+                            proposalId: (oRes && oRes.proposalId) || null,
+                            proposalStatus: (oRes && oRes.proposalStatus) || null,
+                            proposalSummary: (oRes && oRes.proposalSummary) || null,
+                            proposalBusy: false
+                        });
+                    }).catch(function (oErr) {
+                        var sMsg = (oErr && oErr.message) || String(oErr);
+                        aMessages.push({
+                            role: "assistant",
+                            error: true,
+                            content: sMsg,
+                            html: ControllerClass._toHtml(sMsg),
+                            lastQuestion: sQuestion,
+                            meta: ""
+                        });
+                    }).finally(function () {
+                        that._oAIAbortController = null;
+                        oModel.setProperty("/busy", false);
+                        oModel.setProperty("/streaming", false);
+                        oModel.setProperty("/loadingStep", "");
+                        that._refreshAIMessages(aMessages, true);
+                    });
+                }
+
                 var oAnswer = null, oScope;
                 var oPayload;
                 var oIntents = ControllerClass._detectProcurementIntents(sQuestion);
@@ -141,6 +181,67 @@ sap.ui.define([], function () {
                         }
                     }
                 });
+            },
+
+            _postAgent: function (sUrl, oBody) {
+                var mHeaders = Object.assign({ "Content-Type": "application/json" }, ODataClient.authHeaders());
+                return ODataClient.fetchCsrfToken().then(function (sToken) {
+                    if (sToken) { mHeaders["X-CSRF-Token"] = sToken; }
+                    return fetch(sUrl, {
+                        method: "POST",
+                        headers: mHeaders,
+                        body: JSON.stringify(oBody || {}),
+                        credentials: "same-origin"
+                    });
+                }).then(function (oRes) {
+                    return oRes.json().catch(function () { return {}; }).then(function (oData) {
+                        if (!oRes.ok) { throw new Error((oData && oData.error) || ("HTTP " + oRes.status)); }
+                        return oData;
+                    });
+                });
+            },
+
+            onAIAgentApproveProposal: function (oEvent) {
+                var oCtx = oEvent && oEvent.getSource().getBindingContext("aiDialog");
+                if (!oCtx) { return; }
+                var oModel = this.getView().getModel("aiDialog");
+                var sPath = oCtx.getPath();
+                var sProposalId = oCtx.getProperty("proposalId");
+                if (!sProposalId) { return; }
+                oModel.setProperty(sPath + "/proposalBusy", true);
+                return this._postAgent("/ai/agent/approve", { proposalId: sProposalId })
+                    .then(function (oRes) {
+                        oModel.setProperty(sPath + "/proposalStatus", (oRes && oRes.status) || "EXECUTED");
+                        var sMsg = (oRes && oRes.message) || "Proposal executed.";
+                        oModel.setProperty(sPath + "/content", sMsg);
+                        oModel.setProperty(sPath + "/html", ControllerClass._toHtml(sMsg));
+                    })
+                    .catch(function (oErr) {
+                        oModel.setProperty(sPath + "/proposalStatus", "FAILED");
+                        var sErr = (oErr && oErr.message) || String(oErr);
+                        oModel.setProperty(sPath + "/content", sErr);
+                        oModel.setProperty(sPath + "/html", ControllerClass._toHtml(sErr));
+                    })
+                    .finally(function () {
+                        oModel.setProperty(sPath + "/proposalBusy", false);
+                    });
+            },
+
+            onAIAgentRejectProposal: function (oEvent) {
+                var oCtx = oEvent && oEvent.getSource().getBindingContext("aiDialog");
+                if (!oCtx) { return; }
+                var oModel = this.getView().getModel("aiDialog");
+                var sPath = oCtx.getPath();
+                var sProposalId = oCtx.getProperty("proposalId");
+                if (!sProposalId) { return; }
+                oModel.setProperty(sPath + "/proposalBusy", true);
+                return this._postAgent("/ai/agent/reject", { proposalId: sProposalId })
+                    .then(function (oRes) {
+                        oModel.setProperty(sPath + "/proposalStatus", (oRes && oRes.status) || "REJECTED");
+                    })
+                    .finally(function () {
+                        oModel.setProperty(sPath + "/proposalBusy", false);
+                    });
             },
 
             _refreshAIMessages: function (aMessages, bNow) {
