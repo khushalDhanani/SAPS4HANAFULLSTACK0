@@ -14,8 +14,7 @@ if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
     dotenv.config({ path: path.resolve(__dirname, '.env') });
 }
 
-const { isBtp, assertRuntimeMode } = require('./srv/common/runtimeMode');
-assertRuntimeMode(process.env);
+require('./srv/common/runtimeMode').assertRuntimeMode(process.env);
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
@@ -23,8 +22,7 @@ const { authorizeCapRequest, registerRowScopeFilter, prepareAuthorizationDatabas
 
 
 // Fail at startup on a malformed config instead of silently granting nothing or the wrong roles.
-// Everywhere the SAP login is used, i.e. everywhere but BTP (srv/common/runtimeMode.js).
-if (!isBtp()) {
+{
     const appUsers = require('./srv/auth/appUsers');
     appUsers.parseAppUserRoles(process.env);
     appUsers.parseDefaultRoles(process.env);   // validates APP_DEFAULT_ROLES (never Admin)
@@ -59,9 +57,8 @@ if (!isBtp()) {
 
 const { registerDestination } = require('@sap-cloud-sdk/connectivity');
 
-// In local development, configure credentials and register local destination if running outside BTP
-// Without BTP (development and self-hosted production) SAP is reached through S4_DESTINATION_URL.
-if (!isBtp() && process.env.S4_DESTINATION_URL) {
+// SAP is reached through S4_DESTINATION_URL (development and self-hosted production).
+if (process.env.S4_DESTINATION_URL) {
     const s4Config = require('./srv/common/s4Config');
     const client = s4Config.getClient();
     const headers = { 'sap-client': client };
@@ -102,8 +99,7 @@ cds.on('bootstrap', (app) => {
         return loginPerfDiagnostics.runWithContext(diagnosticContext, next);
     });
 
-    // Plain "the process answers" endpoint, used by Docker, CI and the smoke test. The Cloud Foundry readiness
-    // check declared in mta.yaml uses /health/ready (srv/common/health.js). Registered before CAP mounts its
+    // Plain "the process answers" endpoint, used by Docker, CI and the smoke test. Registered before CAP mounts its
     // protocol adapters and auth middleware, so it needs no credentials and never touches S/4HANA.
     // Behind a reverse proxy the client address is in X-Forwarded-For. Trust it only for the configured number of
     // proxy hops (TRUST_PROXY_HOPS, default 0 = direct connections): otherwise a caller could forge the address
@@ -203,19 +199,16 @@ cds.on('bootstrap', (app) => {
     });
 });
 
-// Propagate verified Express users in non-production and enforce active DB authorization
+// Propagate verified Express users and enforce active DB authorization
 // (RoleRight / RightResource and populated DB scopes) at every CAP service/action boundary.
 cds.on('serving', (srv) => {
     if (!(srv instanceof cds.ApplicationService)) return;
     srv.prepend(() => {
         srv.before('*', async (req) => {
-            if (!isBtp()) {
-                const rawReq = req._?.req;
-                if (rawReq?.user && (!req.user || req.user._is_anonymous)) {
-                    req.user = rawReq.user;
-                }
-            }
             const rawReq = req._?.req;
+            if (rawReq?.user && (!req.user || req.user._is_anonymous)) {
+                req.user = rawReq.user;
+            }
             const diagnosticContext = loginPerfDiagnostics.contextFromRequest(rawReq);
             return loginPerfDiagnostics.runWithContext(diagnosticContext, () => loginPerfDiagnostics.measure(
                 'auth.cap_database_authorization',
@@ -230,8 +223,7 @@ cds.on('serving', (srv) => {
     });
 });
 
-// Seed the authorization catalogue once if the database has none (HANA included; the seed CSVs are not HDI-owned
-// .hdbtabledata, see srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
+// Seed the authorization catalogue once if the database has none (srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
 cds.on('served', async () => {
     if (!cds.db) return;
     // Self-hosted: sessions are saved without the SAP password, so a restart does not sign users out.

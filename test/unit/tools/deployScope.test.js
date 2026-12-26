@@ -93,7 +93,7 @@ describe('deployScope', () => {
       && new Function('github', 'needs', `return ${expression(job).replace('needs.deploy-scope', "needs['deploy-scope']")}`)(github, { 'deploy-scope': { outputs: { runtime } } });
 
     test('waits for all gates, the scope and the approval', () => {
-      expect(job.needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
+      expect(job.needs).toEqual(['ci', 'ui5-build', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
       expect(job.environment).toBe('sapserver-production');
       // No always() or !cancelled(): a failed gate must skip the deployment.
       expect(expression(job)).not.toMatch(/always|cancelled|failure/);

@@ -46,7 +46,7 @@ describe('srv/auth/authorization/identityResolver', () => {
     expect(res.isProduction).toBe(true);
   });
 
-  test('resolves canonical principalId from immutable XSUAA/OIDC claims or explicit mapper', () => {
+  test('resolves canonical principalId from immutable claims or explicit mapper', () => {
     const reqUuid = {
       user: {
         id: 'sap-user',
@@ -102,7 +102,7 @@ describe('srv/auth/authorization/identityResolver', () => {
     });
   });
 
-  test('resolves attr.local_principal_id only in non-production and ignores it in production', () => {
+  test('resolves attr.local_principal_id, which the SAP sign-in sets, in development and in production', () => {
     const reqLocal = {
       user: {
         id: 'naresh',
@@ -110,16 +110,12 @@ describe('srv/auth/authorization/identityResolver', () => {
       }
     };
 
-    expect(resolvePrincipal(reqLocal, { nodeEnv: 'development' })).toEqual({
-      principalId: 'NARESH',
-      principalSource: 'attr.local_principal_id',
-      principalStatus: PRINCIPAL_STATUS.RESOLVED
-    });
-
-    expect(resolvePrincipal(reqLocal, { nodeEnv: 'production' })).toEqual({
-      principalId: null,
-      principalSource: null,
-      principalStatus: PRINCIPAL_STATUS.UNRESOLVED_CANONICAL_PRINCIPAL
-    });
+    for (const nodeEnv of ['development', 'production']) {
+      expect(resolvePrincipal(reqLocal, { nodeEnv })).toEqual({
+        principalId: 'NARESH',
+        principalSource: 'attr.local_principal_id',
+        principalStatus: PRINCIPAL_STATUS.RESOLVED
+      });
+    }
   });
 });

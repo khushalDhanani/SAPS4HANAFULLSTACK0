@@ -24,14 +24,13 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  'xs-security.json': '1e2cec6601c2125cb1f70a1d674426a7b4585a94deb250a5a0f0f43ff3e27caf',
-  'srv/auth/permissions.json': '7d73100ef0a0234ea3e2e3f5edcbae4b04702150f30a42cf8f55eaa48aec1fc1',
-  'srv/auth/permissions.js': '64084c2610ee1e14187059b30c3a59802779cd29a4a4b44a854a2b5f695d48f1',
+  'srv/auth/permissions.json': 'e840c2f6ea6947a8694cd806a2abfcbd76d4a21e57660e650b13c236f4e1c01e',
+  'srv/auth/permissions.js': '63ceb32732285fe29c15f305d4cecfb6a39cfcc61e5c1d79e59cbfe4f6ace8ab',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
-  'srv/auth/appUsers.js': 'ee291de6f2a6c8ea621c647baa4c647518984d2df1940378b9195bddc43069af',
-  'srv/auth/sapRoleMapper.js': '89db246df34ab6493e462068007075ffd484d3c86bc4c867499b6ab30b2e391c',
-  'srv/auth/scope.js': '86e202147774a2f246605172feb0824c0352942d4fb830c2ca4b2b08e2cb0440',
+  'srv/auth/appUsers.js': 'ebd85701a91179640dbbebe18ff9e6f9b2fdf32355ec00e29dee119e5ccc783c',
+  'srv/auth/sapRoleMapper.js': '26c907e20a4907c3ef44b2dcc198fbd2c94a02ecbdfcad894c137f66f0ea035d',
+  'srv/auth/scope.js': '1ff4c9c4fc99ddf680e232abe23c5d560e1dd673ab3ce83148bb1147c6ed5e83',
   'srv/auth/roleScope.js': '774f8fa778d849799410aa6622d2d0e67a34d6f68c75cba6858c16bed1ba91ef'
 };
 

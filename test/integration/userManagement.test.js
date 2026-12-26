@@ -2,8 +2,8 @@
 
 /**
  * Integration: real CAP HTTP, real role gate, real UserManagementService and UserManagementAdapter.
- * Only the RFC session and its connection parameters are stubbed. BAPI names, parameters and list/detail fields follow the adapter header and
- * tools/verify-su01-bapi-contracts.js; BAPI_USER_LOCK/UNLOCK answers were never read live (RETURN shape not proven).
+ * Only the RFC session and its connection parameters are stubbed. BAPI names, parameters and list/detail fields follow the
+ * adapter header; BAPI_USER_LOCK/UNLOCK answers were never read live (RETURN shape not proven).
  */
 
 const cds = require('@sap/cds');

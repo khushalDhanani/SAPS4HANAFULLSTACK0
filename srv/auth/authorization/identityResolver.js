@@ -9,7 +9,6 @@
  */
 
 const { resolveUserIdentity } = require('../userIdentity');
-const { isBtp } = require('../../common/runtimeMode');
 
 const PRINCIPAL_STATUS = Object.freeze({
   RESOLVED: 'RESOLVED',
@@ -65,16 +64,14 @@ function resolvePrincipal(req, options = {}) {
     }
   }
 
-  // local_principal_id comes only from the app's own SAP sign-in (sessionCookie.js); on BTP the attributes come from
-  // XSUAA tokens and the claim is not trusted.
-  const onBtp = isBtp({ ...process.env, ...(options.nodeEnv ? { NODE_ENV: options.nodeEnv } : {}) });
+  // local_principal_id comes only from the app's own SAP sign-in (sessionCookie.js).
   const attr = (req.user && req.user.attr) || {};
   const claimCandidates = [
     ['attr.user_uuid', attr.user_uuid],
     ['attr.xs_user_id', attr.xs_user_id],
     ['attr.sub', attr.sub]
   ];
-  if (!onBtp && attr.local_principal_id) {
+  if (attr.local_principal_id) {
     claimCandidates.push(['attr.local_principal_id', String(attr.local_principal_id).trim().toUpperCase()]);
   }
   for (const [source, candidate] of claimCandidates) {

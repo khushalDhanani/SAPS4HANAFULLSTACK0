@@ -6,13 +6,12 @@ sap.ui.define([
     "saps4hana/fiori/modules/mm/purchase-order/service/PurchaseOrderService",
     "saps4hana/fiori/modules/sd/sales-inquiry/service/SalesInquiryService",
     "saps4hana/fiori/modules/sd/sales-order/service/SalesOrderService",
-    "saps4hana/fiori/modules/le/outbound-delivery/service/OutboundDeliveryService",
     "saps4hana/fiori/modules/sd/customer-invoice/service/CustomerInvoiceService",
     "saps4hana/fiori/service/ThemeService",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/SapPasswordPrompt",
     "sap/ui/security/Security"
-], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, OutboundDeliveryService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt, Security) {
+], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt, Security) {
     "use strict";
 
     // Defensive normalization for UI5 MessageToast dock validation issue (SAP DINC0487249)
@@ -107,10 +106,6 @@ sap.ui.define([
             var oSalesOrderModel = this.getModel("salesOrder");
             if (oSalesOrderModel && SalesOrderService && typeof SalesOrderService.setModel === "function") {
                 SalesOrderService.setModel(oSalesOrderModel);
-            }
-            var oOutboundDeliveryModel = this.getModel("outboundDelivery");
-            if (oOutboundDeliveryModel && OutboundDeliveryService && typeof OutboundDeliveryService.setModel === "function") {
-                OutboundDeliveryService.setModel(oOutboundDeliveryModel);
             }
             var oCustomerInvoiceModel = this.getModel("customerInvoice");
             if (oCustomerInvoiceModel && CustomerInvoiceService && typeof CustomerInvoiceService.setModel === "function") {
@@ -275,14 +270,14 @@ sap.ui.define([
                 return;
             }
 
-            // In deployed / XSUAA environments, probe for SSO user info before redirecting
+            // The session cookie may still be valid (page reload): ask the server before redirecting
             var that = this;
             AuthService.fetchCurrentUserInfo().then(function (oUser) {
                 if (oUser && oUser.username) {
-                    // Authenticated via SSO/XSUAA; stay on route
+                    // Still signed in; stay on route
                     return;
                 }
-                // Unauthenticated in local environment — redirect to login
+                // Not signed in — redirect to login
                 var oI18n = that.getModel("i18n");
                 var sMsg = "Authentication required. Please sign in to access SAP S/4HANA.";
                 if (oI18n) {

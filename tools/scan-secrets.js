@@ -60,7 +60,7 @@ const SECRET_RULES = [
     // Reserved example domains (RFC 2606 / 6761) and the template placeholder domain stay allowed.
     name: 'Email address in deployment configuration',
     regex: /[A-Za-z0-9._%+-]+@(?!(?:[A-Za-z0-9-]+\.)*(?:example\.(?:com|org|net)|example|test|invalid|localhost|your-company\.com)(?![A-Za-z0-9-]|\.[A-Za-z0-9]))[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/,
-    appliesTo: (relPath) => /^(?:mta\/|mta\.yaml$|config\/|xs-security\.json$|docker-compose[^/]*\.ya?ml$|compose\.ya?ml$|docker\/|app\/router\/|\.env[^/]*\.example$)/.test(relPath)
+    appliesTo: (relPath) => /^(?:config\/|docker-compose[^/]*\.ya?ml$|docker\/|\.env[^/]*\.example$)/.test(relPath)
   },
   {
     name: 'Private network address',
@@ -69,7 +69,8 @@ const SECRET_RULES = [
   }
 ];
 
-// Keys in .env.local and .env whose real values must never be in a tracked file, in any form.
+// Keys in .env.local and .env whose real values must never be in a tracked file, in any form. The app no longer uses
+// the two AI keys, but an old .env may still hold them.
 const LOCAL_SECRET_KEYS = ['S4_PASSWORD', 'LOCAL_DEV_PASSWORD', 'LOCAL_AUTH_SECRET', 'NVIDIA_API_KEY', 'AICORE_SERVICE_KEY', 'POSTGRES_PASSWORD', 'CDS_REQUIRES_DB_CREDENTIALS_PASSWORD'];
 const MIN_LOCAL_VALUE_LENGTH = 8; // shorter values match ordinary words and would only produce noise
 
@@ -80,7 +81,6 @@ const IGNORED_PATHS = [
   'dist',
   'package-lock.json',
   'test-results',
-  'docs/archive',
   'tools/scan-secrets.js'
 ];
 
@@ -119,7 +119,7 @@ function verifyGitignore(exec = execSync) {
   }
 
   // Only the explicitly permitted templates may be tracked; their contents are still scanned.
-  const allowedTemplates = ['.env.example', '.env.docker.local.example', '.env.docker.example'];
+  const allowedTemplates = ['.env.example', '.env.docker.example'];
   try {
     const rawTracked = exec('git ls-files .env .env.local .env.*', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim();
     const trackedSecrets = rawTracked
@@ -237,7 +237,7 @@ function run() {
     allFindings.forEach((f) => {
       console.error(`  - ${f.file}:${f.line} [${f.rule}]`);
     });
-    console.error('\nImmediate action required: Remove credentials from code, rotate keys, and use environment variables or BTP destinations.');
+    console.error('\nImmediate action required: Remove credentials from code, rotate keys, and use environment variables.');
     process.exit(1);
   }
 

@@ -10,7 +10,7 @@ Source rule: files in this repo only, no SAP calls. Anything not proven by a cit
 
 **From the repo alone, the current layout could not be determined.**
 - The label is drawn by the Adobe form `ZMM_AF_017` in SAP.
-- Its layout (`FPLAYOUT-LAYOUT`), context (`FPCONTEXT-CONTEXT`) and interface (`FPINTERFACE-INTERFACE`) are raw-string (RSTR) fields, which RFC_READ_TABLE cannot read (`docs/evidence/2026-10-27/zquaran-4x6/form-header-interface.json`).
+- Its layout (`FPLAYOUT-LAYOUT`), context (`FPCONTEXT-CONTEXT`) and interface (`FPINTERFACE-INTERFACE`) are raw-string (RSTR) fields, which RFC_READ_TABLE cannot read.
 - The repo has no sample PDF, screenshot or photo of the label.
 - `Z_MM_QUAR_LABEL_PDF` has never rendered one: no proof run has been done (WORKSTATUS.md, 2026-10-26).
 
@@ -18,7 +18,7 @@ Source rule: files in this repo only, no SAP calls. Anything not proven by a cit
 
 | Item | Value | Evidence |
 | --- | --- | --- |
-| Transaction → program | ZQUARAN → ZMM_R_062, screen 1000 | `docs/evidence/2026-10-26/zquaran/program-identity.json` |
+| Transaction → program | ZQUARAN → ZMM_R_062, screen 1000 | `program-identity.json` |
 | Input | material document (`P_MBLNR`, required), text (`P_TEXT`, CHAR 50, optional) | `ZMM_R_062_S01.abap:6-7` |
 | Form | `ZMM_AF_017`, interface `ZMM_FI_017`, layout type `S`, English layout present | `form-header-interface.json` |
 | Data passed to the form | table `GT_FINAL` (`ZMM_TT_026`, row `ZMM_S_013`, 22 fields) | `generated-form-contract.json`, `form-header-interface.json` |
@@ -27,7 +27,7 @@ Source rule: files in this repo only, no SAP calls. Anything not proven by a cit
 | Container counter | `CONT` = "<n> OF <total>" | `docs/abap/z_mm_quar_label.fugr.abap:214` |
 | Rows per document | one `GT_FINAL` row per transfer-order item from storage types 920/902 | `docs/abap/z_mm_quar_label.fugr.abap` (port of F01) |
 
-Fields of `ZMM_S_013` and which the report fills: see `docs/abap/zmm_af_017_4x6-spec.md`, section 1. MENGE, LIFNR, VEMNG and ERFME are never filled; MENGE's assignment is commented out (`ZMM_R_062_F01.abap:248`).
+The evidence files named above are in Git history only. In `ZMM_S_013`, MENGE, LIFNR, VEMNG and ERFME are never filled; MENGE's assignment is commented out (`ZMM_R_062_F01.abap:248`).
 
 ## Current layout — MEASURED (2026-10-27)
 

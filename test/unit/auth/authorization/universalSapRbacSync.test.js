@@ -339,7 +339,7 @@ describe('Universal SAP PFCG -> Custom Fiori RBAC Synchronization', () => {
     expect(reqObj.user.is('SalesManager')).toBe(true);
     expect(reqObj.user.is('Viewer')).toBe(false);
 
-    // Rollback toggle APP_USER_ROLE_SOURCE='mapped' takes effect immediately in production (leaves XSUAA token roles untouched)
+    // APP_USER_ROLE_SOURCE='mapped' takes effect immediately and leaves the roles of the request user untouched
     process.env.APP_USER_ROLE_SOURCE = 'mapped';
     expect(effectiveRoleSource()).toBe('mapped');
     const reqMappedObj = { user: new cds.User({ id: 'dual@corp.com', roles: { Viewer: 1 }, attr: { user_uuid: 'xsuaa-dual-uuid' } }) };

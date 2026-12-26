@@ -6,7 +6,7 @@
  * attributes PmNotificationTypes / PmNotificationTypesCheck by srv/auth/sessionCookie.js).
  *
  * - Admin: no restriction.
- * - No sign-in check (for example an XSUAA user): caller must be checked against SAP before use.
+ * - No sign-in check (for example a mocked user): caller must be checked against SAP before use.
  * - Check failed at sign-in: no type (fail closed).
  *
  * @param {object} user - cds.User

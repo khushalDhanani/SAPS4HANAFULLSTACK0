@@ -101,7 +101,7 @@ describe('per-role plant / warehouse scope (mapped mode)', () => {
     expect(plantScope(user)).toEqual([]);
   });
 
-  test('without a per-role scope (explicit role list, XSUAA) the union attributes apply unchanged', async () => {
+  test('without a per-role scope (explicit role list) the union attributes apply unchanged', async () => {
     const user = userOf({ username: 'LISTED', scope: { plants: ['1120', '1130'], warehouses: [] } });
     const huSrv = { name: 'saps4hana.wm.HandlingUnitService', operations: {} };
     expect((await authorizeCapRequest({ srv: huSrv, req: readReq(user, 'HandlingUnits'), db, cache })).allowed).toBe(true);

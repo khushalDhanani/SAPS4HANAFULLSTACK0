@@ -19,7 +19,6 @@ const METRIC_RESOURCES = Object.freeze({
   openSalesOrderCount: ['SalesOrderService'],
   totalSalesOrderCount: ['SalesOrderService'],
   warehouseCount: ['HandlingUnitService'],
-  openReservationCount: ['HandlingUnitService'],
   ordersDueCount: ['OutboundDeliveryService'],
   customerInvoiceCount: ['CustomerInvoiceService'],
   customerReturnCount: ['CustomerReturnService'],

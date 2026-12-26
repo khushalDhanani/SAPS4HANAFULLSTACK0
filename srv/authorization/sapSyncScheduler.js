@@ -7,7 +7,7 @@
  *   - Runs automatically when NODE_ENV=production (whatever the role source, so in production it also runs while
  *     the role source is 'mapped' and the synced UserRole rows do not change access), or when
  *     userRoleAssignmentsEnforced(env) is true (role source 'database' or 'hybrid', e.g. local development).
- *   - Off when SAP_SYNC_ENABLED=false, SAP_SYNC_INTERVAL_SEC <= 0, or in test profiles; only CF instance 0 runs it.
+ *   - Off when SAP_SYNC_ENABLED=false, SAP_SYNC_INTERVAL_SEC <= 0, or in test profiles.
  *   - Freshness (SapSyncState.lastSuccessAt) is reported by /health/dependencies as `sapSync`.
  *   - One sync at a time: a guard in this process, and across instances a lease in SapSyncState that is renewed while
  *     the sync runs. A manual sync needs the lease as well.
@@ -235,8 +235,7 @@ function isSyncScheduled(env = process.env) {
 function startJob({ getDb = () => cds.db, getReader = null, env = process.env } = {}) {
   if (sharedTimer) return sharedTimer;
   const everySec = syncIntervalSec(env);
-  const instance = env.CF_INSTANCE_INDEX;
-  if (!isSyncScheduled(env) || (instance !== undefined && String(instance) !== '0')) {
+  if (!isSyncScheduled(env)) {
     return null;
   }
   const timer = setInterval(() => {

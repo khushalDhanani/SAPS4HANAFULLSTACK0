@@ -2,7 +2,6 @@
 
 const cds = require('@sap/cds');
 const sapSessionStore = require('./sapSessionStore');
-const { isBtp } = require('../common/runtimeMode');
 
 const SESSION_COOKIE_NAME = 'saps4_sid';
 const LOCALHOST_NAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -139,8 +138,8 @@ function sessionRoles(session) {
  */
 function sessionAttr(session) {
   const attr = { logon_name: session.username };
-  // The SAP user is the app principal wherever sign-in is the SAP login, i.e. everywhere but BTP (XSUAA).
-  if (!isBtp() && session.username) {
+  // The SAP user is the app principal.
+  if (session.username) {
     attr.local_principal_id = String(session.username).trim().toUpperCase();
   }
   if (session.scope) {

@@ -78,7 +78,7 @@ function registerPurchaseOrderHandlers(srv) {
             return;
         }
 
-        // Step D: claim the request key, so a repeated submit can never create a second PO (M2, G-04).
+        // Step D: claim the request key, so a repeated submit can never create a second PO (ADR-0008).
         let key = null;
         try {
             key = attempts.resolveIdempotencyKey(req, { flow: 'MM_PO_CREATE', log: LOG });

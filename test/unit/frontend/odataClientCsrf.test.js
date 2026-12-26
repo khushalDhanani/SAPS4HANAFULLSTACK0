@@ -3,8 +3,8 @@ const path = require('path');
 const vm = require('vm');
 
 /**
- * ODataClient CSRF contract. The client is not the enforcement point (the approuter is, see
- * test/unit/guard/routerConfig.test.js). The client fails closed when the token request fails, and never
+ * ODataClient CSRF contract. The client is not the enforcement point (the server is, see
+ * srv/auth/csrf.js). The client fails closed when the token request fails, and never
  * re-sends a write automatically except once after the server refused it for a stale token.
  */
 

@@ -370,22 +370,6 @@ sap.ui.define([
                 return PmListState.formatDisplayDate(sVal, DateFormat);
             },
 
-            formatTimestampDate: function (sIso) {
-                if (!sIso) {
-                    return "";
-                }
-                var oDate = new Date(sIso);
-                if (isNaN(oDate.getTime())) {
-                    return this.formatter && this.formatter.formatDate ? this.formatter.formatDate(sIso) : String(sIso);
-                }
-                if (DateFormat && typeof DateFormat.getDateInstance === "function") {
-                    return DateFormat.getDateInstance({ pattern: "dd-MM-yyyy" }).format(oDate);
-                }
-                var dd = String(oDate.getDate()).padStart(2, "0");
-                var mm = String(oDate.getMonth() + 1).padStart(2, "0");
-                return dd + "-" + mm + "-" + oDate.getFullYear();
-            },
-
             onOpenCreateOrderDialog: function () {
                 this._persistState();
                 this.getOwnerComponent().getRouter().navTo("createMaintenanceOrder");

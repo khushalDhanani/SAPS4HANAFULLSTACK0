@@ -7,8 +7,6 @@ sap.ui.define([
 
     var SERVICE_BASE = "/odata/v4/customer-return";
 
-    var _oModel = null;
-
     /** Text inside OData quotes: an apostrophe is doubled, or it would end the text. */
     function _odataText(sValue) {
         return encodeURIComponent(sValue.replace(/'/g, "''"));
@@ -26,32 +24,19 @@ sap.ui.define([
      * Read entity set via OData V4 list binding or ODataClient fallback.
      */
     function _readEntitySet(oModel, sEntitySet, aFilters, mParameters) {
-        return ODataClient.readEntitySet(SERVICE_BASE, oModel || _oModel, sEntitySet, aFilters, mParameters,
+        return ODataClient.readEntitySet(SERVICE_BASE, oModel, sEntitySet, aFilters, mParameters,
             { useFilterGetters: true });
     }
 
     return {
-        setModel: function (oModel) {
-            _oModel = oModel;
-        },
-
-        getModel: function () {
-            return _oModel;
-        },
-
-        getCustomerReturns: function (oModel, aFilters, mParameters) {
-            return _readEntitySet(oModel, "/CustomerReturns", aFilters, mParameters);
-        },
-
         getCustomerReturnItems: function (sReturnNumber, oModel) {
             var aFilters = [new Filter("CustomerReturn", FilterOperator.EQ, sReturnNumber)];
             return _readEntitySet(oModel, "/CustomerReturnItems", aFilters);
         },
 
         getMetrics: function (oModel) {
-            var oTargetModel = oModel || _oModel;
-            if (oTargetModel && typeof oTargetModel.bindContext === "function") {
-                var oContextBinding = oTargetModel.bindContext("/getReturnMetrics(...)");
+            if (oModel && typeof oModel.bindContext === "function") {
+                var oContextBinding = oModel.bindContext("/getReturnMetrics(...)");
                 return oContextBinding.execute().then(function () {
                     var oCtx = oContextBinding.getBoundContext();
                     return oCtx ? oCtx.getObject() : null;
@@ -63,9 +48,8 @@ sap.ui.define([
         },
 
         getReturnReasons: function (oModel) {
-            var oTargetModel = oModel || _oModel;
-            if (oTargetModel && typeof oTargetModel.bindContext === "function") {
-                var oContextBinding = oTargetModel.bindContext("/getReturnReasons(...)");
+            if (oModel && typeof oModel.bindContext === "function") {
+                var oContextBinding = oModel.bindContext("/getReturnReasons(...)");
                 return oContextBinding.execute().then(function () {
                     var oCtx = oContextBinding.getBoundContext();
                     return _rows(oCtx && oCtx.getObject());
@@ -109,12 +93,11 @@ sap.ui.define([
         },
 
         getReferenceDocuments: function (sSearch, iTop, oModel) {
-            var oTargetModel = oModel || _oModel;
             var sSearchVal = sSearch ? String(sSearch).trim() : "";
             var iTopVal = iTop || 50;
 
-            if (oTargetModel && typeof oTargetModel.bindContext === "function") {
-                var oContextBinding = oTargetModel.bindContext("/getReferenceDocuments(...)");
+            if (oModel && typeof oModel.bindContext === "function") {
+                var oContextBinding = oModel.bindContext("/getReferenceDocuments(...)");
                 oContextBinding.setParameter("search", sSearchVal);
                 oContextBinding.setParameter("top", iTopVal);
                 return oContextBinding.execute().then(function () {

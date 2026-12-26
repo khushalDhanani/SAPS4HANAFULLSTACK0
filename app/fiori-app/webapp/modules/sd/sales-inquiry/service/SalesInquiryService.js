@@ -66,13 +66,6 @@ sap.ui.define([
         },
 
         /**
-         * Get the current OData V4 model
-         * @returns {sap.ui.model.odata.v4.ODataModel|null}
-         */
-        getModel: function () {
-            return _oModel;
-        },
-        /**
          * Sanitizes payload against CAP InquiryHeader and InquiryItem schema.
          * Strips UI-only and unmapped client-state properties such as CustomerCity.
          *

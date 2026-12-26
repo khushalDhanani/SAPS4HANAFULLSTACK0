@@ -12,10 +12,7 @@ const MONITOR = 'saps4hana.admin.PasswordExpiryMonitor';
 const MONITOR_ID = 'main';
 
 function generateWorkerId() {
-  const instance = process.env.CF_INSTANCE_INDEX ?? '';
-  const guid = process.env.CF_INSTANCE_GUID ?? '';
-  const prefix = guid || instance !== '' ? `cf:${guid || instance}` : `${os.hostname()}:${process.pid}`;
-  return `${prefix}:${crypto.randomBytes(4).toString('hex')}`;
+  return `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 }
 
 function inTx(fn) {

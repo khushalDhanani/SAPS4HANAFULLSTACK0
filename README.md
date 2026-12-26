@@ -4,8 +4,7 @@ A SAPUI5/Fiori application and SAP CAP service layer for business workflows that
 with SAP S/4HANA through adapters in `srv/integration/s4hana/`. The repository includes
 MM, WM, LE, SD, and PM service areas, automated tests, and deployment files.
 
-**Production target: self-hosted Docker. SAP BTP is frozen**, its files are kept for reference only
-([ADR-0005](docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md)).
+**Production target: self-hosted Docker** ([ADR-0005](docs/decisions/ADR-0005-self-hosted-production.md)).
 
 ## Project at a glance
 
@@ -14,10 +13,9 @@ MM, WM, LE, SD, and PM service areas, automated tests, and deployment files.
 | Fiori application | `app/fiori-app/` | SAPUI5 views, controllers, routing, and user experience |
 | CAP services | `srv/` | HTTP/OData APIs, authorization, validation, and orchestration |
 | S/4HANA integration | `srv/integration/s4hana/` | Technical clients, adapters, and SAP payload mappings |
-| Persistence | `db/` | App data: authorization store, PM notification audit, admin monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)); [PostgreSQL](docs/deployment/postgresql.md) (HANA HDI only on the frozen BTP setup) |
+| Persistence | `db/` | App data: authorization store, PM notification audit, admin monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)); [PostgreSQL](docs/deployment/postgresql.md) |
 | Deployment | `docker-compose.yml`, `Dockerfile`, `docker/` | Self-hosted Docker stack (production target) |
 | App configuration | `config/role-map.json`, `config/role-scope.json`, `config/schema/` | Viewer role overrides with their plants and warehouses, and purchase order rules; used in production |
-| BTP configuration (frozen) | `config/connectivity/`, `config/destinations/`, `mta/`, `mta.yaml`, `xs-security.json` | Destination/Connectivity templates, deployment topology, and XSUAA roles |
 | Tests | `test/` | Unit, integration, and end-to-end tests with controlled fixtures |
 
 ## Business areas
@@ -50,8 +48,6 @@ their repository boundaries. The detailed rules are in [AGENTS.md](AGENTS.md).
 - Node.js 22 or later, as declared in `package.json` and used by CI.
 - npm.
 - For the production stack: Docker with Compose; for RFC-based functions also the licensed SAP NW RFC SDK on the host.
-- Only for the frozen BTP setup: the Cloud MTA Build Tool (`mbt`) and the relevant Cloud
-  Foundry tooling and access.
 - For SAP-backed workflows: valid SAP connection settings in the local or server environment file.
 
 ## Local setup
@@ -99,11 +95,10 @@ Docker must be running: Jest and the browser tests start a throwaway PostgreSQL 
 | `npm run lint` | Root ESLint |
 | `npm --prefix app/fiori-app run lint` | UI5 lint |
 | `npm --prefix app/fiori-app run build` | UI5 production build |
-| `npm run validate:mta` | Validate the base MTA descriptor |
 
 The configured [GitHub Actions workflow](.github/workflows/ci.yml) runs root and UI5 lint,
-the Jest suite, the UI5 build, and base MTA validation. It runs on pushes to `main`,
-pull requests targeting `main`, `development` or `feature01`, and manual dispatch. Check the latest workflow
+the Jest suite, and the UI5 build. It runs on pushes to `main`,
+pull requests targeting `main` or `development`, and manual dispatch. Check the latest workflow
 run for current validation results.
 
 ## SAP integration and security
@@ -114,8 +109,6 @@ run for current validation results.
   [AGENTS.md](AGENTS.md#sap-api-discovery--non-negotiable-protocol).
 - Never commit credentials, service keys, tokens, or environment-specific connection values.
 - Self-hosted: users sign in with their SAP login; connection settings come from the server's `.env`.
-- BTP (frozen): configuration uses Destination, Connectivity, and XSUAA bindings. Environment
-  extensions are under `mta/extensions/dev/`, `test/`, and `prod/`.
 - `docs/sap-metadata-reference/creatable-services.xlsx` is generated. Follow the regeneration steps in `skills/sap-s4hana-api-discovery/SKILL.md`; do not
   edit the workbook manually.
 
@@ -123,17 +116,6 @@ run for current validation results.
 
 Self-hosted Docker (production target): follow the "Standalone stack" section of [`docs/deployment/docker.md`](docs/deployment/docker.md) for the server's
 `.env`, certificates, RFC SDK, TLS proxy and database backup. The stack is defined in `docker-compose.yml`.
-
-### BTP build (frozen)
-
-```sh
-npm run validate:mta
-npm run build:mta
-```
-
-The build uses `mta.yaml` and packages the CAP service, Fiori application, and HDI artifacts.
-Review the appropriate environment extension before preparing a deployment. MTA validation
-does not verify live SAP connectivity, destination credentials, or backend transaction support.
 
 ## Repository guide
 

@@ -283,7 +283,7 @@ class MaintenanceOrderAdapter {
         const userMap = new Map();
         try {
             const rfc = this.rfc || new RfcClient();
-            // shortcut: shared status texts (customizing, not personal) read as the connection user and cached; move to the registry's reference-data allowlist in M3 (ADR-0004).
+            // shortcut: shared status texts (customizing, not personal) read as the connection user and cached.
             const [tj02, tj30] = await Promise.all([
                 rfc.call('RFC_READ_TABLE', {
                     QUERY_TABLE: 'TJ02T',
@@ -698,7 +698,7 @@ class MaintenanceOrderAdapter {
             try {
                 const { RfcClient } = require('../../RfcClient');
                 const rfc = this.rfc || new RfcClient();
-                // shortcut: order types per plant (customizing, not personal) read as the connection user; move to the registry's reference-data allowlist in M3 (ADR-0004).
+                // shortcut: order types per plant (customizing, not personal) read as the connection user.
                 const res = await rfc.call('RFC_READ_TABLE', {
                     QUERY_TABLE: 'T399X',
                     DELIMITER: '|',
@@ -1092,7 +1092,7 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * Searches SAP Materials (READ-ONLY) as the signed-in SAP user (G-03).
+     * Searches SAP Materials (READ-ONLY) as the signed-in SAP user.
      * - When `scope === 'ORDER'` (or omitted with `maintenanceOrder`): returns existing order components/reservations
      *   (RESB) and Equipment/FL BOM items (EQST/TPST -> STPO).
      * - When `scope === 'PLANT'` (or `plant` provided without `maintenanceOrder`): returns materials extended to
@@ -1123,7 +1123,7 @@ class MaintenanceOrderAdapter {
             if (!match) return [];
             where.push(...match);
         }
-        // As the signed-in SAP user (G-03): SAP's table authorization decides what the user may see.
+        // As the signed-in SAP user: SAP's table authorization decides what the user may see.
         const rows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], where, 25);
         const unitMap = new Map();
         const matnrs = rows.map((r) => String(r.MATNR || '').trim()).filter(Boolean);
@@ -1189,7 +1189,7 @@ class MaintenanceOrderAdapter {
             if (!match) return [];
             where.push(...match);
         }
-        // As the signed-in SAP user (G-03).
+        // As the signed-in SAP user.
         const rows = await rfc.readTable('CSKT', ['KOSTL', 'KTEXT'], where, 25);
         return rows.map((row) => {
             const trimmed = row.KOSTL;

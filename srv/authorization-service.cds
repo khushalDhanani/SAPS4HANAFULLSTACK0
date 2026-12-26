@@ -19,7 +19,6 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
     @readonly entity UserRoles      as projection on auth.UserRole;
     @readonly entity RoleScopes     as projection on auth.RoleScope;
     @readonly entity UserScopes     as projection on auth.UserScope;
-    @readonly entity Policies       as projection on auth.AuthorizationPolicy;
     @readonly entity AuditLogs      as projection on auth.AuthorizationAuditLog;
     @readonly entity ChangeRequests as projection on auth.AuthorizationChangeRequest;
     @readonly entity SapUsers       as projection on auth.SapUserDirectory;
@@ -154,20 +153,6 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
         message           : String;
     }
 
-    type PolicyMutationResult {
-        code              : String;
-        mode              : String;
-        active            : Boolean;
-        version           : String;
-        description       : String;
-        updatedAt         : Timestamp;
-        updatedBy         : String;
-        pendingApproval   : Boolean;
-        approvalRequestId : UUID;
-        approvalStatus    : String;
-        message           : String;
-    }
-
     type SapSyncResult {
         ok             : Boolean;
         mode           : String;
@@ -287,9 +272,6 @@ service AuthorizationService @(path: '/odata/v4/authorization') {
         sapClient   : String,
         reason      : String
     ) returns DeleteResult;
-
-    @(requires: 'SecurityAdmin')
-    action setPolicyMode(code: String, mode: String, version: String, description: String, active: Boolean) returns PolicyMutationResult;
 
     @(requires: 'SecurityAdmin')
     action approveChangeRequest(requestId: UUID, reason: String) returns ChangeRequests;

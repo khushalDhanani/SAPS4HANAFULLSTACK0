@@ -52,7 +52,7 @@ class UserManagementAdapter {
    * @param {number} [options.listDetailConnections] - max connections for list enrichment
    */
   constructor(options = {}) {
-    this._rfc = options.rfcClient || new RfcClient(process.env, undefined, undefined, { systemCredentials: options.systemCredentials });
+    this._rfc = options.rfcClient || new RfcClient(process.env, undefined, { systemCredentials: options.systemCredentials });
     this._detailCache = new Map(); // username.toUpperCase() -> { detail, expiresAt }
     this._listCache = new Map();   // `${search}|${maxRows}` -> { data, expiresAt }
     this._detailCacheTtlMs = options.detailCacheTtlMs || 60000;
@@ -229,7 +229,7 @@ class UserManagementAdapter {
   }
 
   /**
-   * The app's own SAP connection user (local env, or the BTP destination), never the signed-in user: without
+   * The app's own SAP connection user (S4_USERNAME), never the signed-in user: without
    * allowSystemCredentials a user request resolves to the caller's SAP session. Only reads settings; no SAP call.
    */
   async getConnectionUser() {

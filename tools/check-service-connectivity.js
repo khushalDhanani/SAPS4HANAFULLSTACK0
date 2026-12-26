@@ -8,7 +8,7 @@
  * Verifies live or configured connectivity across:
  * 1. SAP S/4HANA RFC Connectivity (safe ping & T000 check)
  * 2. SAP S/4HANA OData Gateway HTTP Connectivity
- * 3. BTP Service Bindings & Security Guardrails
+ * 3. Security guardrails of the configuration
  *
  * Discipline:
  * - Strictly READ-ONLY. Zero data mutations.
@@ -30,7 +30,7 @@ async function checkServiceConnectivity(options = {}) {
   let allHealthy = true;
 
   console.log('='.repeat(72));
-  console.log('   SAP S/4HANA & BTP SERVICE CONNECTIVITY CHECK');
+  console.log('   SAP S/4HANA CONNECTIVITY CHECK');
   console.log('='.repeat(72));
   console.log(`Node Environment:  ${process.env.NODE_ENV || 'development'}`);
   console.log(`Timestamp:         ${new Date().toISOString()}`);

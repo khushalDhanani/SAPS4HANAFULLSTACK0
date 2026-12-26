@@ -7,7 +7,7 @@
  * UserScope entries) BEFORE CAP service/action handlers and Express routes outside CAP run.
  *
  * Security invariants:
- *   1. Always runs `AuthorizationEngine` in `enforce` mode — never defaults to shadow mode.
+ *   1. Always enforces the decision of `AuthorizationEngine`.
  *   2. Resolves caller identity and CAP roles strictly from verified server-side identity
  *      (`srv/auth/authorization/roleMapping.js`) and verifies mapped roles against active DB Role rows.
  *   3. Explicitly maps audited read-only/service-wide actions via allowlists; every unmapped or
@@ -33,7 +33,6 @@ const {
 } = require('./authorizationCache');
 const {
   AuthorizationEngine,
-  ENGINE_MODES,
   EVALUATION_STATUS,
   buildDecisionContract
 } = require('./authorizationEngine');
@@ -64,7 +63,7 @@ const EXTERNAL_PROXY_SERVICES = new Set([
 /**
  * Baseline transitional role source ('mapped'). Effective runtime role source:
  *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database'); self-hosted production starts only with 'database' (productionGuard.js);
- *   - self-hosted production default when unset: 'database'; BTP: 'mapped';
+ *   - self-hosted production default when unset: 'database';
  *   - test/Jest default when unset: 'mapped';
  *   - local/self-hosted development default when unset: 'database' (UserRole authoritative).
  */
@@ -76,9 +75,8 @@ function effectiveRoleSource(env = process.env) {
   if (override === 'mapped' || override === 'hybrid' || override === 'database') {
     return override;
   }
-  // Self-hosted production: the app database is the authority (ADR-0007); BTP keeps XSUAA-mapped roles until M4.
+  // Self-hosted production: the app database is the authority.
   if (runtimeMode(env) === 'selfhosted') return 'database';
-  if (env.NODE_ENV === 'production') return 'mapped';
   if (env.NODE_ENV === 'test' || env.JEST_WORKER_ID) return 'mapped';
   if (env.NODE_ENV === 'development') return 'database';
   return ROLE_SOURCE;
@@ -131,26 +129,6 @@ function _lacksLocationScope(serviceName, populated) {
   if (dims.includes('WAREHOUSE')) dims.push('PLANT');
   return dims.length > 0 && !dims.some((dim) => populated.has(dim));
 }
-
-const PLANT_SCOPED_SERVICES = new Set([
-  'PurchaseOrderService',
-  'SalesInquiryService',
-  'SalesOrderService',
-  'CustomerInvoiceService',
-  'CustomerReturnService',
-  'OutboundDeliveryService',
-  'HandlingUnitService',
-  'PackingInstructionService',
-  'QuarantineLabelService',
-  'MaintenanceOrderService',
-  'MaintenanceNotificationService'
-]);
-
-const WAREHOUSE_SCOPED_SERVICES = new Set([
-  'HandlingUnitService',
-  'PackingInstructionService',
-  'MibLabelService'
-]);
 
 const DIMENSION_FIELD_NAMES = Object.freeze({
   PLANT: new Set(['plant', 'werk', 'werks', 'productionplant', 'maintenanceplant', 'planningplant']),
@@ -683,7 +661,6 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const scopeRoles = caller.roles;
 
   const engine = new AuthorizationEngine({
-    mode: ENGINE_MODES.ENFORCE,
     roleSource,
     rightSource: 'database',
     scopeSource: 'database',
@@ -1106,28 +1083,6 @@ async function authorizeExpressRequest({
 }
 
 /**
- * Attaches active DB authorization enforcement to the front of a CAP ApplicationService handler chain.
- */
-function installCapDbAuthorization(srv, options = {}) {
-  if (!srv || typeof srv.prepend !== 'function' || typeof srv.before !== 'function') return false;
-  if (!(srv instanceof cds.ApplicationService)) return false;
-  const serviceName = _shortName(srv.name);
-  if (EXEMPT_SERVICES.has(serviceName) || EXTERNAL_PROXY_SERVICES.has(serviceName)) return false;
-
-  srv.prepend(() => {
-    srv.before('*', async (req) => {
-      await authorizeCapRequest({
-        srv,
-        req,
-        db: options.db || cds.db,
-        cache: options.cache || getSharedAuthorizationCache()
-      });
-    });
-  });
-  return true;
-}
-
-/**
  * Express / CAP pre-auth middleware: when DB UserRole enforcement is active, replaces `req.user`'s roles with the
  * principal's effective active `UserRole` rows (plus implied `SapLogsReader` for `Admin`) BEFORE CAP `@requires` runs.
  */
@@ -1257,7 +1212,6 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
 }
 
 module.exports = {
-  EXEMPT_SERVICES,
   EXTERNAL_PROXY_SERVICES,
   ROLE_SOURCE,
   effectiveRoleSource,
@@ -1266,8 +1220,6 @@ module.exports = {
   prepareAuthorizationDatabase,
   applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,
-  PLANT_SCOPED_SERVICES,
-  WAREHOUSE_SCOPED_SERVICES,
   extractScopeRequests,
   resolveCapOperation,
   authorizeCapRequest,
@@ -1275,6 +1227,5 @@ module.exports = {
   rowInWriteScope,
   registerRowScopeFilter,
   readableResources,
-  authorizeExpressRequest,
-  installCapDbAuthorization
+  authorizeExpressRequest
 };

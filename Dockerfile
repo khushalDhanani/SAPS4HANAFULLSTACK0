@@ -50,9 +50,8 @@ USER node
 COPY --chown=node:node package*.json .npmrc ./
 ARG PLATFORM=""
 ARG INSTALL_RFC_PREBUILD=false
-# Keep the default image's install-script policy. The opt-in RFC build follows
-# docker/cap/Dockerfile: build node-rfc's x64 prebuild only when an SDK is
-# mounted at runtime, and defer its load check until then.
+# Install scripts stay off by default. The opt-in RFC build installs node-rfc's x64 prebuild; the SDK is mounted at
+# runtime, so whether it loads is known only then.
 RUN if [ "$INSTALL_RFC_PREBUILD" = "true" ]; then \
       test "$PLATFORM" = "linux/amd64" || { echo "RFC prebuild requires PLATFORM=linux/amd64" >&2; exit 1; }; \
       NODE_RFC=1 npm ci --omit=dev --no-audit --no-fund; \
@@ -63,11 +62,10 @@ RUN if [ "$INSTALL_RFC_PREBUILD" = "true" ]; then \
 
 # Copy backend CAP services, server bootstrap, schemas, and configurations
 COPY --chown=node:node server.js ./
-COPY --chown=node:node xs-security.json ./
 COPY --chown=node:node srv ./srv
 COPY --chown=node:node db ./db
 COPY --chown=node:node config ./config
-# Operator CLI for unresolved SAP write attempts (runbook rollback-and-reconciliation.md §6.7); no other tools/ files.
+# Operator CLI for unresolved SAP write attempts (docs/runbooks/unresolved-sap-writes.md); no other tools/ files.
 COPY --chown=node:node tools/reconcile-tx-attempts.js ./tools/
 
 # Copy UI5 source webapp and optimized dist bundle from Stage 1

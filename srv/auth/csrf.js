@@ -12,8 +12,7 @@
  * Checked: POST, PUT, PATCH and DELETE that carry a valid session cookie (req.sapSessionId, set by
  * sessionCookie.applySessionCookie) and no verified bearer token.
  * Not checked: reads; requests without a session (e.g. the sign-in action); requests authenticated by a verified
- * bearer token, which a browser never attaches by itself. On BTP the approuter validates CSRF and there is no session
- * cookie, so this check does not apply there.
+ * bearer token, which a browser never attaches by itself.
  *
  * A refusal answers 403 with "X-CSRF-Token: Required"; the frontend (app/fiori-app/webapp/service/ODataClient.js)
  * then fetches a fresh token once and retries.

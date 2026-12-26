@@ -45,7 +45,7 @@ Why they are in memory: the app keeps each user's own SAP password for the sessi
 | SD-10 | Low | Runbook accepts "a restart signs everybody out" and has no announce-before-deploy step. | V `docs/deployment/docker.md:185-190` |
 | SD-11 | Info | The deploy also recreates the proxy (`--force-recreate --no-deps proxy`), and Caddy has no error page for the 502 gap while the backend starts. | V `tools/docker/deploy-sapserver.sh:51,78`, `docker/proxy/Caddyfile` |
 
-Not a cause here: BTP approuter sessions (BTP is frozen, ADR-0005). Not checked: the mobile app (`feature/mobile-foundation` is not on `main`).
+Not checked: the mobile app (`feature/mobile-foundation` is not on `main`).
 
 ## 3. Options
 
@@ -60,13 +60,6 @@ Not a cause here: BTP approuter sessions (BTP is frozen, ADR-0005). Not checked:
 Rejected: handing sessions over through a shared volume at shutdown (relies on volume semantics not verified; lost on a crash).
 
 ## 4. Original recommended plan (historical draft)
-
-**Phase 0: stop surprise sign-outs (no app security change; days).**
-1. `ci.yml`: deploy only when runtime files change (`srv/`, `app/`, `db/`, `config/`, `server.js`, `Dockerfile`, `docker-compose.yml`, `package*.json`, `docker/`), not for docs, tests or WORKSTATUS. Make production deploy a manual `workflow_dispatch` or require reviewers on `sapserver-production` (L: check Settings, Environments). Batch merges; deploy in an agreed window.
-2. Runbook: announce before deploy; add the step to `docs/deployment/docker.md`.
-3. Fix SD-07 (`const sapSessionStore = require(...)`; on shutdown close RFC connections and zero buffers).
-4. Caddy `handle_errors` page for 502/503 ("updating, back in a minute"); validate with the existing `caddy validate` step.
-5. Frontend: one global handler for 401 that sets `isAuthenticated=false`, tells the user the session ended, and returns to the login page keeping the target hash (SD-05). The UI5 V4 model path needs its own design; do not assume a hook exists.
 
 **Phase 1: durable session without the password (O3; medium).** **Implemented and deployed 2026-12-19 in PR #42; see the status update above and `WORKSTATUS.md`. Owner choices: keep the 2026-12-11 rule, accept one password prompt per deploy, keep 8 h / 1 h as defaults.**
 - Store behind the same narrow interface (`createSession`, `getSession`, `getCredentials`, `destroySession`, `destroySessionsForUser`, `registerRfcCleanup`, sweep). Non-test call sites: 2 for `getSession`, 1 for `getCredentials`, 1 for `createSession`, 2 for `destroySession`, 2 for `registerRfcCleanup`, 2 for `destroySessionsForUser` (via `userRoleSync.js:1516,1577`). `getSession` and `getCredentials` are synchronous today, so the call sites need a read through an async path or a per-request prefetch. Keep the in-memory store for test and development profiles.
@@ -107,52 +100,3 @@ This checklist was written before implementation. The HTTP + PostgreSQL restart 
 - Mobile client behavior; no mobile client exists in this checkout.
 - SAP Basis confirmation of `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, if enabled.
 - Docker secret, persistence, swap, and memory-limit behavior on the host, if Phase 2 is selected.
-
-## 8. Original Phase 0 agent prompt (historical)
-
-This prompt records the initial implementation request. Phase 0 and Phase 1 are already deployed; do not rerun it as an open task.
-
-This prompt is preserved for historical context only. Its scope and decision state were superseded by the implementation and owner decisions recorded above.
-
-```text
-TASK: Phase 0 of "every deployment signs all users out" — four small, independent fixes. No session-store redesign.
-
-CONTEXT (CONFIRMED by reading the code at commit 29d8b9a on main):
-- Login sessions live only in a Map in the backend process (srv/auth/sapSessionStore.js:90). Every restart signs everybody out. This is a known, accepted design for now (docs/deployment/docker.md:185-190, decision 2026-12-11: no SAP password on disk). DO NOT change it in this task.
-- The full findings and plan are in the project doc "saps4hana-session-loss-on-deploy-2026-12-19.md" (SD-01 .. SD-11).
-
-BEFORE ANY CODE (AGENTS.md workflow): read AGENTS.md and WORKSTATUS.md, run git status, search the existing implementation and tests, then give me a short plan and WAIT for my approval. Create a branch from main: fix/session-loss-phase0.
-
-SCOPE — one commit per item, each with its own WORKSTATUS.md entry:
-
-1. SD-07 shutdown hook (server.js:247-256)
-   - The hook does `const { sapSessionStore } = require('./srv/auth/sapSessionStore')`, but that module exports the store instance itself, so the value is undefined and the hook does nothing.
-   - Fix the import. On shutdown, also close per-session RFC connections and zero the password buffers (the store already has clearAll()). It must finish inside the 40 s stop_grace_period and must not throw.
-   - Extend test/unit/serverLifecycle.test.js so it fails on the old code and passes on the new.
-
-2. SD-05 open tab still looks signed in after the server forgot the session
-   - app/fiori-app/webapp/service/ODataClient.js:341-352 clears the stored user on 401 but does not set the auth model to signed-out and does not go to the login page.
-   - Add one global handling of 401 for ODataClient requests: set isAuthenticated=false in AuthService, show a clear message ("Your session ended, for example after a server update. Please sign in again."), go to the login route, and keep the target hash so the user can return. Do not trigger it for the login action itself or for the CSRF refetch.
-   - The UI5 OData V4 model requests do not go through ODataClient. INVESTIGATE how those fail on 401 and REPORT; do not assume a hook exists and do not change that path in this task.
-   - Add or extend UI5 unit tests; run the UI5 lint and ESLint.
-
-3. SD-11 no error page while the backend restarts (docker/proxy/Caddyfile)
-   - Add a Caddy handle_errors block that answers 502/503/504 with a short static "Updating, back in a minute" page (HTML, no external assets, no secrets).
-   - Validate it with the existing command from docs/deployment/docker.md ("caddy validate" in the caddy:2-alpine container). If Docker is not available, mark it NOT VERIFIED and say exactly what must be run on the server. Never apply anything to the server.
-
-4. SD-10 runbook
-   - In docs/deployment/docker.md add a short "Before you deploy" step: announce the sign-out to users, pick a quiet time, check no one is mid-task. Keep the existing sentences about sessions in memory; only add.
-
-OUT OF SCOPE — do not touch, only report if you see a problem:
-- .github/workflows/ci.yml and tools/docker/deploy-sapserver.sh (deploy policy waits for the owner's decision)
-- sapSessionStore.js design, csrf.js, loginThrottle.js, any new table, any new dependency
-- Any SAP call, server access, deployment, or push. Everything is READ-ONLY / local. No live writes of any kind.
-
-RULES:
-- Treat anything you did not read or run as INFERRED or NOT VERIFIED; do not write "PASS" without running the test.
-- Run the relevant Jest suites (auth, frontend, serverLifecycle), then the full suite, plus npm run lint and git diff --check. Show real output.
-- Do not fix unrelated issues; list them as findings.
-- Update WORKSTATUS.md as AGENTS.md requires, and make the final report match it exactly (use the final report format in AGENTS.md).
-
-DELIVERABLE: commits on fix/session-loss-phase0 (not pushed), and a report with: what changed per item, tests run and results, what is NOT VERIFIED, the V4-model 401 finding, and any open questions.
-```

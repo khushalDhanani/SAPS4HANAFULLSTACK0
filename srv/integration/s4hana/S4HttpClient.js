@@ -7,7 +7,6 @@ const SessionContext = require('./SessionContext');
 
 const {
   DESTINATION_NOT_CONFIGURED,
-  DESTINATION_LOOKUP_FAILED,
   CSRF_TOKEN_UNAVAILABLE,
   S4HttpError,
   responseOf,
@@ -21,7 +20,6 @@ const {
   joinQuery,
   withoutHeaders,
   sapClientHeader,
-  extractUserJwt,
   requestTimeoutMs,
 } = require('./S4HttpUtils');
 
@@ -34,9 +32,7 @@ const {
  * S4HttpClient
  *
  * The one HTTP client for direct calls from this application to SAP S/4HANA Gateway. Every request goes
- * through the SAP Cloud SDK (`executeHttpRequest`), which is what makes BTP destinations work end to end:
- * destination lookup, Basic / principal-propagation / OAuth credentials, and the Connectivity proxy plus
- * the headers an on-premise (Cloud Connector) destination requires. Raw `fetch` bypasses all of that.
+ * through the SAP Cloud SDK (`executeHttpRequest`): destination lookup and Basic credentials.
  *
  * Session handling is per call: a transactional POST fetches its CSRF token and SAP session cookies
  * immediately before it is sent and passes them along in the same request. No token or cookie is ever
@@ -129,10 +125,6 @@ class S4HttpClient {
     return requestTimeoutMs();
   }
 
-  static extractUserJwt(options = {}) {
-    return extractUserJwt(options);
-  }
-
   static sapClientHeader(destination) {
     return sapClientHeader(destination);
   }
@@ -190,12 +182,11 @@ class S4HttpClient {
    *
    * @param {string} csrfPath
    * @param {Object} [destination] - Already resolved destination
-   * @param {Object} [options] - Options including userJwt, executeHttpRequest
+   * @param {Object} [options] - Options including executeHttpRequest
    * @returns {Promise<SessionContext>}
    */
   async fetchCsrfSession(csrfPath, destination, options = {}) {
     const dest = destination || await this._requireDestination(options);
-    const userJwt = S4HttpClient.extractUserJwt(options);
     const executeFn = options.executeHttpRequest || this._execute;
     const requestConfig = {
       method: 'get',
@@ -210,7 +201,6 @@ class S4HttpClient {
     try {
       const res = await executeFn(dest, requestConfig, {
         fetchCsrfToken: false,
-        ...(userJwt ? { userJwt } : {}),
       });
       return SessionContext.fromResponse(res);
     } catch (err) {
@@ -273,12 +263,10 @@ class S4HttpClient {
   }
 
   async _send(destination, requestConfig, method, path, options = {}) {
-    const userJwt = S4HttpClient.extractUserJwt(options);
     const executeFn = options.executeHttpRequest || this._execute;
     try {
       return await executeFn(destination, requestConfig, {
         fetchCsrfToken: false,
-        ...(userJwt ? { userJwt } : {}),
       });
     } catch (err) {
       throw S4HttpClient.toS4HttpError(err, method, path);
@@ -293,6 +281,5 @@ module.exports = {
   serviceRootOf,
   joinQuery,
   DESTINATION_NOT_CONFIGURED,
-  DESTINATION_LOOKUP_FAILED,
   CSRF_TOKEN_UNAVAILABLE,
 };

@@ -86,7 +86,7 @@ describe('Unit: UserDetailReader.readUserDetail (BAPI_USER_GET_DETAIL)', () => {
   });
 
   it('gives the sign-in role lookup the SAP roles again when SAP adds SUID01/313', async () => {
-    const { fetchAndMapRoles } = require('../../../srv/auth/sapRoleMapper');
+    const { fetchAndMapRolesDetailed } = require('../../../srv/auth/sapRoleMapper');
     const authLog = require('../../../srv/common/logger')('auth');
     jest.spyOn(authLog, 'warn').mockImplementation(() => {});
     jest.spyOn(authLog, 'info').mockImplementation(() => {});
@@ -106,7 +106,7 @@ describe('Unit: UserDetailReader.readUserDetail (BAPI_USER_GET_DETAIL)', () => {
       readRoleOrgScopesViaRfc: async (names) => new Map(names.map((n) => [n, { plants: ['1110'], warehouses: [] }]))
     };
 
-    const roles = await fetchAndMapRoles('JSMITH', (username) => reader.readUserDetail(call, username), {}, '/fake/role-map.json', noRoleMap, capabilityReader);
+    const { roles } = await fetchAndMapRolesDetailed('JSMITH', (username) => reader.readUserDetail(call, username), {}, '/fake/role-map.json', noRoleMap, capabilityReader);
     expect(roles).toEqual(['SalesManager']);
   });
 });

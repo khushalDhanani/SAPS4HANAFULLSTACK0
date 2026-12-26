@@ -8,7 +8,7 @@
  *   node tools/reconcile-tx-attempts.js --resolve <KEY> --status <RECONCILED_FOUND|RECONCILED_NOT_FOUND|CONFIRMED|REJECTED> [--doc <DOC_NO>]
  *
  * `--resolve` is a manual database write: run it only after checking the document in SAP
- * (docs/runbooks/rollback-and-reconciliation.md §6.7). It never calls SAP and never resubmits a write.
+ * (docs/runbooks/unresolved-sap-writes.md). It never calls SAP and never resubmits a write.
  */
 
 const cds = require('@sap/cds');

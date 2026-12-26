@@ -15,7 +15,7 @@ const LOG = require('./logger')('health');
  * - Unauthenticated probes must NEVER repeatedly log on to SAP with service account credentials:
  *   doing so risks technical user account lockouts, connection pool exhaustion, and denial of service.
  * - Therefore, /health/dependencies reports local configuration and SDK readiness only:
- *   - s4Destination: CONFIGURED (destination parameters resolve locally or via BTP)
+ *   - s4Destination: CONFIGURED (the connection settings resolve)
  *   - rfcSdk:        UP (native NW RFC SDK dynamic libraries can be loaded)
  *   - sapOData:      NOT_CHECKED (intentionally unprobed on unauthenticated requests)
  *   - sapSync:       freshness of the SAP user/role sync from the app's own database (checkSapSync; no SAP call)
@@ -37,7 +37,7 @@ async function checkDatabase() {
   }
 }
 
-/** Whether a destination resolves (Destination service in BTP, env locally). It does not call SAP. */
+/** Whether a destination resolves (connection settings from the environment). It does not call SAP. */
 async function checkS4Destination() {
   try {
     const { S4HttpClient } = require('../integration/s4hana/S4HttpClient');
@@ -129,10 +129,10 @@ function registerHealth(app, {
 } = {}) {
   let cached = null;
 
-  // Say it once at startup instead of on the first RFC call: mta.yaml alone does not install the SAP NW RFC SDK.
+  // Say it once at startup instead of on the first RFC call.
   if (includePublic && startupLog && typeof checks.rfcSdk === 'function' && checks.rfcSdk() !== 'UP') {
     startupLog.warn('SAP NW RFC SDK / node-rfc is not loadable in this runtime: every RFC-based function will answer 503. '
-      + 'See docs/deployment/rfc-production-readiness.md and run `npm run check:rfc-runtime`.');
+      + 'See docs/deployment/rfc-production-readiness.md and check that the SDK directory is mounted.');
   }
 
   async function dependencies() {

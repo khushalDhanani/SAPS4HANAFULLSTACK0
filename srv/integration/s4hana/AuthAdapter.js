@@ -1,4 +1,3 @@
-const cds = require('@sap/cds');
 const LOG = require('../../common/logger')('auth');
 const { S4HttpClient } = require('./S4HttpClient');
 const s4Config = require('./s4Config');
@@ -25,18 +24,6 @@ class AuthAdapter {
    */
   async _getDestination(options = {}) {
     return this.client.resolveDestination(options);
-  }
-
-  /**
-   * Resolves the S/4HANA base URL.
-   *
-   * @param {Object} [options]
-   * @returns {Promise<string|null>} Base URL (e.g., "https://s4hana.example.corp:44300")
-   */
-  async resolveBaseUrl(options = {}) {
-    if (options.baseUrl) return options.baseUrl.replace(/\/+$/, '');
-    const dest = await this._getDestination(options);
-    return dest && dest.url ? dest.url.replace(/\/+$/, '') : null;
   }
 
   /**
@@ -102,7 +89,6 @@ class AuthAdapter {
 
     const lookupOpts = { ...options, username: sUser, password: sPass, sapClient: sClient };
     const baseDest = options.destination || (await loginPerfDiagnostics.measure('sap.http.destination_lookup', () => this._getDestination(lookupOpts)));
-    // Reuse the resolved destination: resolveBaseUrl() would call _getDestination() a second time here.
     const baseUrl = options.baseUrl || (baseDest && baseDest.url) || null;
 
     if (!baseUrl) {

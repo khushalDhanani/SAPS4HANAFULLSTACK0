@@ -1,8 +1,5 @@
 'use strict';
 
-const cds = require('@sap/cds');
-const connectivity = require('@sap-cloud-sdk/connectivity');
-
 /** Remote services whose locally configured credentials may serve as the last-resort fallback. */
 const LOCAL_CREDENTIAL_SOURCES = ['MM_PUR_PO_MAINT_V2_SRV', 'C_PURCHASEORDER_FS_SRV'];
 
@@ -58,38 +55,6 @@ function sapClientHeader(destination) {
   return client ? { 'sap-client': String(client) } : {};
 }
 
-function hasBearerAuthorization(req) {
-  const headers = req && req.headers;
-  if (!headers || typeof headers !== 'object') return false;
-  const name = Object.keys(headers).find((k) => k.toLowerCase() === 'authorization');
-  const value = name ? headers[name] : undefined;
-  const header = Array.isArray(value) ? value[0] : value;
-  return typeof header === 'string' && /^bearer\s+\S/i.test(header);
-}
-
-/**
- * Extracts caller's JWT from options or current CAP request context.
- * Enables Principal Propagation to S/4HANA via SAP Cloud Connector.
- *
- * @param {Object} [options]
- * @returns {string|undefined}
- */
-function extractUserJwt(options = {}) {
-  if (options.userJwt) return options.userJwt;
-  if (options.jwt) return options.jwt;
-  const req = cds.context?.http?.req || cds.context?.req;
-  // Only a Bearer header can carry a JWT. Cookie-session and Basic requests have none; asking the SDK anyway only
-  // logs "Authorization header not set" / "not a bearer" warnings on every SAP call and returns undefined.
-  if (req && hasBearerAuthorization(req)) {
-    const jwt = connectivity.retrieveJwt(req);
-    if (jwt) return jwt;
-  }
-  if (cds.context?.user?.token) {
-    return cds.context.user.token;
-  }
-  return undefined;
-}
-
 /**
  * Per-request timeout in ms (S4_HTTP_TIMEOUT_MS, default 30000) so a hung S/4 call fails instead of
  * blocking the CAP request forever. No automatic retry: POSTs are not idempotent (double postings).
@@ -123,6 +88,5 @@ module.exports = {
   withoutHeaders,
   sanitizeTransportOptions,
   sapClientHeader,
-  extractUserJwt,
   requestTimeoutMs,
 };

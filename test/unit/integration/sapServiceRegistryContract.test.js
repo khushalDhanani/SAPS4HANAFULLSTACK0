@@ -19,7 +19,7 @@ const SHARED = /[/\\]srv[/\\](auth|authorization|common)[/\\]|[/\\]srv[/\\]integ
 
 // The PurchaseOrderAdapter also holds the cross-module dashboard counts, called only by DashboardService.
 const DASHBOARD_COUNTS = [
-  'SD_F2370_INQY_WL_SRV', 'SD_F1873_SO_WL_SRV', 'API_WAREHOUSE', 'UI_RESERVATION_ITM_MNG_V2', 'LE_SHP_QC_DLVREF_SRV',
+  'SD_F2370_INQY_WL_SRV', 'SD_F1873_SO_WL_SRV', 'API_WAREHOUSE', 'LE_SHP_QC_DLVREF_SRV',
   'SD_CUSTOMER_INVOICES_MANAGE', 'SD_F2651_CRT_CREATE_SRV', 'API_MAINTENANCEORDER_V2', 'API_MAINTNOTIFICATION'
 ].map((k) => `odata:${k}`);
 const notIn = (list, own) => list.filter((k) => !own.includes(k));

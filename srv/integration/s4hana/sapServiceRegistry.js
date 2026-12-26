@@ -125,13 +125,6 @@ const ODATA_SERVICES = Object.freeze({
     module: 'wm',
     probePath: '/sap/opu/odata/sap/API_WAREHOUSE/Warehouse?$top=1'
   }),
-  UI_RESERVATION_ITM_MNG_V2: Object.freeze({
-    serviceName: 'UI_RESERVATION_ITM_MNG_V2',
-    gatewayServiceId: 'ZUI_RESERVATION_ITM_MNG_V2_0001',
-    basePath: '/sap/opu/odata/sap/UI_RESERVATION_ITM_MNG_V2',
-    module: 'wm',
-    probePath: '/sap/opu/odata/sap/UI_RESERVATION_ITM_MNG_V2/ReservationDocumentItem?$top=1'
-  }),
   API_HANDLING_UNIT: Object.freeze({
     serviceName: 'API_HANDLING_UNIT',
     gatewayServiceId: 'ZAPI_HANDLING_UNIT_0001',
@@ -302,7 +295,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'dashboard',
     readOData: Object.freeze([
       'C_PURCHASEORDER_FS_SRV', 'MM_PUR_PO_MAINT_V2_SRV', 'SD_F2370_INQY_WL_SRV', 'SD_F1873_SO_WL_SRV',
-      'API_WAREHOUSE', 'UI_RESERVATION_ITM_MNG_V2', 'LE_SHP_QC_DLVREF_SRV',
+      'API_WAREHOUSE', 'LE_SHP_QC_DLVREF_SRV',
       'SD_CUSTOMER_INVOICES_MANAGE', 'SD_F2651_CRT_CREATE_SRV',
       'API_MAINTENANCEORDER_V2', 'API_MAINTNOTIFICATION'
     ]),

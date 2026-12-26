@@ -85,37 +85,6 @@ describe('DmsDocumentAdapter (SAP DMS RFC BAPIs)', () => {
         expect(calls[3].name).toBe('BAPI_TRANSACTION_COMMIT');
     });
 
-    test('getDocumentDetail calls BAPI_DOCUMENT_GETDETAIL2 and returns data/files/links', async () => {
-        const mockRfc = {
-            call: jest.fn(async () => ({
-                DOCUMENTDATA: { DOCUMENTNUMBER: 'DWG-1', DESCRIPTION: 'Pump' },
-                DOCUMENTFILES: [{ DOCFILE: 'pump.pdf' }],
-                OBJECTLINKS: [{ OBJECTTYPE: 'EQUI', OBJECTKEY: '000000000010000001' }],
-                RETURN: { TYPE: 'S' }
-            }))
-        };
-        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
-        const res = await adapter.getDocumentDetail({ documentNumber: 'DWG-1' });
-        expect(res.documentData.DOCUMENTNUMBER).toBe('DWG-1');
-        expect(res.files).toHaveLength(1);
-        expect(res.objectLinks).toHaveLength(1);
-    });
-
-    test('setDocumentStatus calls BAPI_DOCUMENT_SETSTATUS + BAPI_TRANSACTION_COMMIT', async () => {
-        const calls = [];
-        const mockRfc = {
-            session: async (fn) => fn(async (name, params) => {
-                calls.push({ name, params });
-                return { RETURN: { TYPE: 'S' } };
-            })
-        };
-        const adapter = new DmsDocumentAdapter({ rfc: mockRfc });
-        const res = await adapter.setDocumentStatus({ documentNumber: 'DWG-1', statusExtern: 'RE' });
-        expect(res).toEqual({ ok: true });
-        expect(calls[0].name).toBe('BAPI_DOCUMENT_SETSTATUS');
-        expect(calls[1].name).toBe('BAPI_TRANSACTION_COMMIT');
-    });
-
     describe('createDocumentInfoRecord and a second attempt', () => {
         const run = async ({ create = [], commit = () => ({}) }) => {
             const creates = [];

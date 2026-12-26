@@ -18,7 +18,6 @@ on:
     branches:
       - main
       - development
-      - feature01
   workflow_dispatch:
     inputs:
       run_sap_validation:
@@ -238,8 +237,8 @@ jobs:
             coverage/
           if-no-files-found: ignore
 
-  ui5-and-mta:
-    name: UI5 Lint/Build & MTA Archive
+  ui5-build:
+    name: UI5 Lint & Build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -281,20 +280,6 @@ jobs:
           name: fiori-app-dist
           path: app/fiori-app/dist/
           if-no-files-found: ignore
-
-      - name: Validate MTA deployment descriptor
-        run: npm run validate:mta
-
-      - name: Build MTA archive and check its modules
-        run: |
-          npm run build:mta
-          mtar="$(ls mta_archives/*.mtar)"
-          unzip -l "$mtar" > mtar-contents.txt
-          for module in saps4hana-srv saps4hana-approuter saps4hana-app-deployer saps4hana-db-deployer; do
-            grep -q "$module/" mtar-contents.txt || { echo "MTA archive is missing module $module"; exit 1; }
-          done
-          # The HTML5 app has no module folder of its own: it ships inside the deployer's content
-          grep -q "saps4hana-app-deployer/app/data.zip" mtar-contents.txt || { echo "MTA archive is missing the HTML5 application"; exit 1; }
 
   sap-nonprod-validation:
     name: Non-Production SAP Validation (Separately Controlled)
@@ -514,7 +499,7 @@ jobs:
 
   deploy-sapserver:
     name: Deploy to sapserver (/opt/sap)
-    needs: [ci, ui5-and-mta, docker-image, browser-e2e-sap-free, deploy-scope]
+    needs: [ci, ui5-build, docker-image, browser-e2e-sap-free, deploy-scope]
     # A push deploys only while the repository is public: in a private one GitHub asks for no approval below the
     # Enterprise plan. By hand only the owner; triggering_actor also covers a re-run by somebody else.
     if: ${{ github.ref == 'refs/heads/main' && needs.deploy-scope.outputs.runtime == 'true' && ((github.event_name == 'push' && github.event.repository.private == false) || (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_to_sapserver == 'true' && github.triggering_actor == github.repository_owner)) }}

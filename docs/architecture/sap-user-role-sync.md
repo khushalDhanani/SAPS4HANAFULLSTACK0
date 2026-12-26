@@ -1,7 +1,7 @@
 # Automatic SAP S/4HANA User & Authorization Synchronization
 
 **Verified as of:** 2026-12-08  
-**Scope:** Self-hosted production (`NODE_ENV=production` with `CDS_ENV=selfhosted`, ADR-0005) and local development: roles come from the app database. BTP (frozen; `NODE_ENV=production` without that profile) stays on `'mapped'`.
+**Scope:** Self-hosted production (`NODE_ENV=production` with `CDS_ENV=selfhosted`, ADR-0005) and local development: roles come from the app database.
 
 ## 1. Audited SAP S/4HANA 2024 Private Cloud APIs
 
@@ -30,7 +30,7 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 4. **Server-Side Enforcement (`srv/auth/authorization/capEnforcer.js`):**
    On every request in `database` mode, `applyDatabaseUserRolesMiddleware` and `authorizeCapRequest`/`authorizeExpressRequest` verify `SapUserDirectory` lifecycle state (`LOCKED`/`EXPIRED`/`NON_DIALOG`/`DELETED` → fail closed `403`, and `AuthService.getUserInfo()` reports `authenticated: false` to sign out stale browser sessions), sync `req.user` roles from effective DB `UserRole` rows, and update live `Plant`/`WarehouseNumber` scopes from `RoleScope`/`UserScope` rows.
 5. **Scheduling & Operations (`srv/authorization/sapSyncScheduler.js` & `AuthorizationService.triggerSapSync`):**
-   - Single-leader timer (`CF_INSTANCE_INDEX=0`, disabled under Jest/test profile).
+   - One timer in the server process (disabled under the test profile). Production runs one instance (ADR-0005).
    - Configuration env vars:
      - `SAP_SYNC_INTERVAL_SEC` (default `120`; set `0` to disable background polling)
      - `SAP_SYNC_FULL_INTERVAL_MS` (default `300000` / 5 min full `USR02`+`AGR_USERS`+`AGR_1252` reconcile between `USH02` delta checks)
@@ -48,7 +48,7 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 
 ### Root Causes Identified & Resolved
 - **Capability discovery beyond role names:** Live Gateway `/iwfnd/USERSERVICE` exposes assigned role names/descriptions only (no `USR02.UFLAG`/`USTYP`/`GLTGV`/`GLTGB`, `AGR_AGRS`, `AGR_1251`, or `AGR_1252`), and `ZUSER_MENU` is unauthorized (`403 /IWFND/MED/170`). Automatic capability grants in production therefore require NW RFC (`RfcClient.readTable` with byte-offset/length slicing from `FIELDS`), failing closed on HTTP-only hosts (`RFC_REQUIRED_FOR_AUTO_GRANTS`).
-- **Least-privilege catalogue & PM isolation:** Stripped `$XSAPPNAME.Viewer` from business role templates in `xs-security.json`, isolated `MaintenanceOrderService` and `MaintenanceNotificationService` from cross-module PO/Sales/WM roles, reclassified `UserManagementService` lock/unlock/notify actions under `UserManagementService.write`, and enforced `/admin/diagnostics/sap` and `/health/diagnostic` via `capEnforcer`.
+- **Least-privilege catalogue & PM isolation:** Isolated `MaintenanceOrderService` and `MaintenanceNotificationService` from cross-module PO/Sales/WM roles, reclassified `UserManagementService` lock/unlock/notify actions under `UserManagementService.write`, and enforced `/admin/diagnostics/sap` and `/health/diagnostic` via `capEnforcer`.
 - **Login & lifecycle safety:** Removed legacy `login.loadRoleScope()` overwrite of synced `AGR_1252` scopes and enforced `SapUserDirectory` block/expiry checks at both sign-in and middleware execution (`AUTH_SAP_ACCOUNT_BLOCKED`).
 
 ### Capability Derivation (`srv/authorization/sapCapabilityMatrix.js`)
@@ -66,11 +66,10 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 
 - **No location, no access (2026-12-15, database mode):** a role that grants a service, but holds none of the location limits that service uses, is refused with 403 "Your role has no plant or warehouse assigned for this app". Any one of them is enough: purchasing, sales, delivery and quarantine labels need `PLANT`; handling units, packing instructions and MIB labels `PLANT` or `WAREHOUSE`; maintenance `PLANT`, `MAINT_PLANT` or `WORK_PLANT`. Admin is exempt. The fix is in SAP (PFCG org levels), or a manual scope for a manual role. A plain `/$count` request on such data is refused for these users. Known limit: the total that comes with a list (`$count=true`) is SAP's total less the rows dropped from the loaded page, so it can still count rows outside the user's limits (number only).
 
-### XSUAA Identity Reconciliation, Distributed Lease & Rollback Strategy
-- `PrincipalIdentityMap` links external XSUAA/email subjects (`(origin, externalSubject)`) to `(sapSystemId, sapClient, sapUsername)`.
+### Identity Reconciliation and Distributed Lease
+- `PrincipalIdentityMap` links external or e-mail subjects (`(origin, externalSubject)`) to `(sapSystemId, sapClient, sapUsername)`.
 - `SapSyncState` coordinates scheduled/manual runs via `claimOwner` / `claimExpiresAt` DB leases; every run logs immutable telemetry and counts in `SapSyncRun`. The audit log gets a `policy_change` entry for the run only when it changed roles, scopes or users, or failed.
 - A failed `AGR_1251`, `AGR_TCODES`, `AGR_AGRS` or `AGR_1252` read aborts the run and keeps the last verified roles. A failed `UST04` or `USER_ADDR` read is only logged: profiles and full names decide no role.
-- **Rollback Strategy (`APP_USER_ROLE_SOURCE`):** BTP only: setting `APP_USER_ROLE_SOURCE=mapped` (the BTP default when unset) immediately reverts runtime role evaluation to verified XSUAA role collections without rolling back DB schema migrations. `hybrid` or `database` enables DB-authoritative `UserRole` and `PrincipalIdentityMap` evaluation once SAP NW RFC SDK and identity mappings are verified.
 
 ## 3. Root-cause fixes (`v3`, 2026-12-08)
 
@@ -87,7 +86,7 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 
 The literal AGR_1251 org field names (`WERKS`, `EKORG`, `EKGRP`, `VKORG`, `VTWEG`, `SPART`, `VSTEL`, `LGNUM`, `SWERK`, `IWERK`, `QMART`) follow the AGR_1252 `$VARBL` names already in `SapAuthorizationReader.js`; that the tracked objects carry exactly these fields is **Not verified** against a live AGR_1251 read here.
 
-Unchanged by design: `APP_USER_ROLE_SOURCE=mapped` (BTP default) still takes roles from XSUAA / sign-in mapping; this sync drives access only in `database` / `hybrid` mode.
+Unchanged by design: `APP_USER_ROLE_SOURCE=mapped` (local development only) still takes roles from the sign-in mapping; this sync drives access only in `database` / `hybrid` mode.
 
 ### Migration
 

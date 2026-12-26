@@ -66,7 +66,6 @@ sap.ui.define([
         "openSalesOrderCount",
         "totalSalesOrderCount",
         "warehouseCount",
-        "openReservationCount",
         "ordersDueCount",
         "customerInvoiceCount",
         "customerReturnCount",

@@ -196,20 +196,6 @@ describe('Per-user SAP session isolation (Option 1)', () => {
     });
   });
 
-  test('BTP production userJwt forwarding is preserved', () => {
-    const previous = cds.context;
-    cds.context = { http: { req: { headers: {} } } };
-    try {
-      const auth = resolveSapAuth({
-        env: { NODE_ENV: 'production' },
-        userJwt: 'btp-xsuaa-jwt-token'
-      });
-      expect(auth).toEqual({ mode: 'userJwt', userJwt: 'btp-xsuaa-jwt-token' });
-    } finally {
-      cds.context = previous;
-    }
-  });
-
   test('production background calls require an explicit system-credential opt-in', () => {
     const previous = cds.context;
     cds.context = undefined;
@@ -223,22 +209,19 @@ describe('Per-user SAP session isolation (Option 1)', () => {
     }
   });
 
-  test('RfcClient preserves session credentials even when S4_RFC_DESTINATION_NAME lacks RFC properties', async () => {
+  test('RfcClient logs on with the session credentials, not the connection user', async () => {
     const sessA = sapSessionStore.createSession({ username: 'USERA', password: 'pwA', sapClient: '220' });
     cds.context = { http: { req: { sapSessionId: sessA.sessionId } }, user: { id: 'USERA', sapSessionId: sessA.sessionId } };
 
     const rfc = new RfcClient(
       {
         NODE_ENV: 'development',
-        S4_RFC_DESTINATION_NAME: 'S4HANA_DEV',
         S4_DESTINATION_URL: 'https://sap.example.com',
         S4_RFC_SYSNR: '00',
         S4_CLIENT: '220',
         S4_USERNAME: 'SAPAETHER',
         S4_PASSWORD: 'techPassword'
-      },
-      undefined,
-      async () => ({ url: 'https://sap.example.com', originalProperties: {} })
+      }
     );
 
     const params = await rfc.resolveConnectionParams();

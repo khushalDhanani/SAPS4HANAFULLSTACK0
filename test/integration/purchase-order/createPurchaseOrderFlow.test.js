@@ -1,3 +1,4 @@
+process.env.APP_USER_ROLE_SOURCE = 'mapped'; // the mocked users' roles, not database rows: this suite tests error texts
 const cds = require('@sap/cds');
 const purchaseOrderAdapter = require('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter');
 const { S4HttpClient } = require('../../../srv/integration/s4hana/S4HttpClient');
