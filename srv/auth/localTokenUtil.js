@@ -280,7 +280,7 @@ function verifyToken(token) {
  * Express / CAP middleware: signs in the request's user from a valid local dev Bearer token.
  * Does nothing when the dev token issuer is disabled, which it always is in production.
  *
- * Finding DEBT-02: Registered at both Express bootstrap (for custom non-OData routes like /ai/chat/stream)
+ * Finding DEBT-02: Registered at both Express bootstrap (for custom non-OData routes like /admin/diagnostics/sap)
  * and CAP OData middleware chain ({ before: 'auth' }). To eliminate redundant cryptographic verification
  * (HMAC SHA-256 calculation) and prevent inconsistent identities across middleware boundaries, the verified
  * user is cached on the request (`req._verifiedBearerToken`).

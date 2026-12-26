@@ -263,7 +263,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
     const expressUser = new cds.User({ id: 'clerk2', roles: ['WarehouseClerk'] });
     setDbScope(expressUser, { warehouses: ['W12'] });
     const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
-    await authorizeExpressRequest({ req: { user: expressUser }, res, resource: 'AIService', db: null });
+    await authorizeExpressRequest({ req: { user: expressUser }, res, resource: 'PurchaseOrderService', db: null });
     expect(getDbScope(expressUser)).toBeNull();
   });
 
@@ -274,7 +274,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
     const resAnon = await authorizeExpressRequest({
       req: { user: cds.User.anonymous },
       res: rAnon,
-      resource: 'AIService',
+      resource: 'PurchaseOrderService',
       db: null
     });
     expect(resAnon.statusCode).toBe(401);
@@ -284,7 +284,7 @@ describe('srv/auth/authorization/capEnforcer', () => {
     const resNoDb = await authorizeExpressRequest({
       req: { user: new cds.User({ id: 'v1', roles: ['Viewer'] }) },
       res: rNoDb,
-      resource: 'AIService',
+      resource: 'PurchaseOrderService',
       db: null
     });
     expect(resNoDb.statusCode).toBe(403);

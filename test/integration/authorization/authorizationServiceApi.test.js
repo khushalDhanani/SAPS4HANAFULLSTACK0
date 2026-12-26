@@ -359,7 +359,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       .rejects.toMatchObject({ code: 403 });
     await expect(asSec1.send('setUserScope', { principalId: 'uuid-secadmin-test', dimension: 'PLANT', code: '1120' }))
       .rejects.toMatchObject({ code: 403 });
-    await expect(asSec1.send('grantRoleRight', { roleCode: 'SecurityAdmin', rightCode: 'AIService' }))
+    await expect(asSec1.send('grantRoleRight', { roleCode: 'SecurityAdmin', rightCode: 'DashboardService' }))
       .rejects.toMatchObject({ code: 403 });
     await expect(asSec1.send('setRoleScope', { roleCode: 'SecurityAdmin', dimension: 'PLANT', code: '1120' }))
       .rejects.toMatchObject({ code: 403 });

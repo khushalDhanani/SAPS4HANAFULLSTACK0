@@ -65,7 +65,7 @@ describe('srv/sd/customer-invoice/handlers/customerInvoice.handler (edge & filte
   });
 
   test('getInvoiceMetrics error and releaseInvoiceToAccounting guards (400/403/already-released)', async () => {
-    jest.spyOn(customerInvoiceAdapter, 'getBillingDocuments').mockRejectedValueOnce(new Error('metrics down'));
+    jest.spyOn(customerInvoiceAdapter, 'getBillingDocuments').mockRejectedValue(new Error('metrics down'));
     const reqM = makeReq();
     await handlers.getInvoiceMetrics(reqM);
     expect(reqM.error).toHaveBeenCalled();

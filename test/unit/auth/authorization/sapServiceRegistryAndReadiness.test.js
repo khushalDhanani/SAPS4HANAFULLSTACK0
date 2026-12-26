@@ -18,7 +18,7 @@ const { diagnoseODataServices } = require('../../../../srv/common/ODataDiagnosti
 
 describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation capability checks', () => {
   test('every business & admin CAP service in permissions.json is registered in CAP_SERVICE_ENTITLEMENTS', () => {
-    const exempt = new Set(['AIService', 'AuthorizationService']);
+    const exempt = new Set(['AuthorizationService']);
     for (const serviceName of Object.keys(permissions.services)) {
       if (exempt.has(serviceName)) continue;
       const ent = getServiceEntitlement(serviceName);

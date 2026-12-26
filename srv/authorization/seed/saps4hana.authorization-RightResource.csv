@@ -1,5 +1,4 @@
 right_code,resource_code
-AIService,AIService
 AuthorizationService,AuthorizationService
 AuthorizationService.delegateWrite,AuthorizationService.assignUserRole
 AuthorizationService.delegateWrite,AuthorizationService.removeRoleScope

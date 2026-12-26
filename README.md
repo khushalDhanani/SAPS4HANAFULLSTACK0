@@ -2,7 +2,7 @@
 
 A SAPUI5/Fiori application and SAP CAP service layer for business workflows that integrate
 with SAP S/4HANA through adapters in `srv/integration/s4hana/`. The repository includes
-MM, WM, LE, SD, PM, and AI service areas, automated tests, and deployment files.
+MM, WM, LE, SD, and PM service areas, automated tests, and deployment files.
 
 **Production target: self-hosted Docker. SAP BTP is frozen**, its files are kept for reference only
 ([ADR-0005](docs/decisions/ADR-0005-self-hosted-production-btp-frozen.md)).
@@ -27,7 +27,6 @@ MM, WM, LE, SD, PM, and AI service areas, automated tests, and deployment files.
 - **Logistics Execution:** Outbound delivery workflows.
 - **Sales and Distribution:** Sales inquiries, sales orders, customer invoices, and returns.
 - **Financial Accounting:** no separate service; customer invoices show their accounting transfer and journal entry number (SD).
-- **AI assistance:** CAP chat actions and streaming backed by the configured AI provider.
 
 These describe application areas in the repository. They do not establish that a particular
 SAP service is active or supports a write operation. Before implementing SAP transactions,
@@ -41,7 +40,6 @@ flowchart LR
     CAP --> ADAPTER["S/4HANA adapters<br/>srv/integration/s4hana/"]
     ADAPTER -->|OData / RFC| SAP["SAP S/4HANA"]
     CAP --> DB["CAP persistence<br/>db/: authorization store, PM audit, monitoring"]
-    CAP --> AI["AI provider client<br/>SAP AI Core or configured provider"]
 ```
 
 Keep presentation, business orchestration, persistence, and S/4HANA technical calls within
@@ -141,7 +139,7 @@ does not verify live SAP connectivity, destination credentials, or backend trans
 
 | Path | Contents |
 | --- | --- |
-| `srv/mm/`, `srv/wm/`, `srv/le/`, `srv/sd/`, `srv/pm/`, `srv/ai/` | CAP domain services and handlers |
+| `srv/mm/`, `srv/wm/`, `srv/le/`, `srv/sd/`, `srv/pm/` | CAP domain services and handlers |
 | `srv/integration/s4hana/` | S/4HANA clients and adapters |
 | `db/` | CDS model of the app's own data: authorization, sessions, audit, SAP write attempts, supplier drawings, monitoring ([ADR-0002](docs/decisions/ADR-0002-application-data-classes.md)) |
 | `app/fiori-app/webapp/modules/` | Fiori business-area modules |

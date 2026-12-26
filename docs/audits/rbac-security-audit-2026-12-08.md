@@ -1,5 +1,7 @@
 # RBAC & Security Audit — SAP S/4HANA + Custom Fiori Application
 
+> The AI feature was removed on 2026-12-26; its parts below are history.
+
 **Audit date:** 2026-12-08
 **Branch / commit audited:** `v1-RoleRightFix` @ `297e570d` (working tree clean at start)
 **Scope:** SAP PFCG role mapping, SAP authorization assumptions, XSUAA, CAP `@requires`, database RBAC (roles, rights, scopes, SoD, four-eyes), session and token handling, Express routes, approuter, MTA, Docker, frontend authorization controls.

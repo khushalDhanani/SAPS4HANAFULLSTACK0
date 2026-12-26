@@ -123,7 +123,7 @@ function actionRoles() {
 }
 
 /**
- * @param {string} service - CDS service name without namespace, e.g. 'AIService'
+ * @param {string} service - CDS service name without namespace, e.g. 'PurchaseOrderService'
  * @returns {string[]}
  */
 function readRoles(service) {

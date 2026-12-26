@@ -55,7 +55,7 @@ flowchart LR
 
 | Concern | Target |
 |---|---|
-| Reverse proxy | Caddy (keep `docker/proxy/Caddyfile`). TLS with company certificates or ACME. Adds HSTS, a CSP (UI5 CDN allowlist or self-hosted UI5), `X-Frame-Options`, request-body limit, basic rate limit. Compression off for the SSE AI stream (as today). |
+| Reverse proxy | Caddy (keep `docker/proxy/Caddyfile`). TLS with company certificates or ACME. Adds HSTS, a CSP (UI5 CDN allowlist or self-hosted UI5), `X-Frame-Options`, request-body limit, basic rate limit. |
 | HTTPS | Terminated at Caddy. CAP sees the proxy only (`TRUST_PROXY_HOPS=1`). `isHttpsRequest` honours `X-Forwarded-Proto` only when trust proxy is set. |
 | CAP isolation | CAP port not published on the host. Internal network only. No approuter: the approuter is an XSUAA component, and the target uses OIDC validated in CAP. |
 | Fiori hosting | The built UI5 app (`app/fiori-app/dist`) is served as static files by CAP from the same image. The UI5 runtime comes from the CDN (today, `index.html:10`) or is vendored for offline hosts; your call. |

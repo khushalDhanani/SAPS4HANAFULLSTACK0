@@ -18,20 +18,6 @@ describe('App Router Configuration (app/router/xs-app.json)', () => {
     expect(Array.isArray(config.routes)).toBe(true);
   });
 
-  test('routes /ai/chat/stream to srv-api with xsuaa auth and CSRF protection enabled', () => {
-    const aiRoute = config.routes.find((r) => r.source === '^/ai/chat/stream$');
-    expect(aiRoute).toBeDefined();
-    expect(aiRoute.destination).toBe('srv-api');
-    expect(aiRoute.target).toBe('/ai/chat/stream');
-    expect(aiRoute.authenticationType).toBe('xsuaa');
-    expect(aiRoute.csrfProtection).toBe(true);
-
-    // Must appear before the catch-all HTML5 repo route
-    const aiIndex = config.routes.indexOf(aiRoute);
-    const catchAllIndex = config.routes.findIndex((r) => r.source === '^(.*)$');
-    expect(aiIndex).toBeLessThan(catchAllIndex);
-  });
-
   test('routes /health to srv-api without authentication or CSRF', () => {
     const healthRoute = config.routes.find((r) => r.source === '^/health(/.*)?$');
     expect(healthRoute).toBeDefined();

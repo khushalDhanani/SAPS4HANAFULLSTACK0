@@ -76,6 +76,18 @@ describe('Supplier Drawing Upload Validator', () => {
         })).toThrow(/Equipment Tag Number is required/);
     });
 
+    test.each([
+        ['maintenanceOrder', '000', 'Maintenance Order number is required.'],
+        ['revision', ' ', 'Revision is required.'],
+        ['supplier', ' ', 'Supplier name is required.'],
+        ['fileName', '', 'File name is required.'],
+        ['contentBase64', '', 'File content is required.'],
+        ['contentBase64', '====', 'Uploaded file content is empty or invalid.']
+    ])('rejects %s = %j with 400', (field, value, message) => {
+        const valid = { maintenanceOrder: '4000056006', tagNumber: 'TAG-1', revision: 'A', supplier: 'Acme', fileName: 'test.pdf', contentBase64: validBase64 };
+        expect(() => validateDrawingUpload({ ...valid, [field]: value })).toThrow(expect.objectContaining({ message, status: 400 }));
+    });
+
     test('rejects files exceeding 10 MB with 400', () => {
         const oversized = Buffer.alloc(MAX_FILE_BYTES + 1, 65).toString('base64');
         expect(() => validateDrawingUpload({

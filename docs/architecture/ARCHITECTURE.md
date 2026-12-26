@@ -8,7 +8,7 @@ Lists that already live in a tested or generated file are linked, not copied.
 A SAPUI5/Fiori application and an SAP CAP (Node.js) service layer for business workflows on SAP S/4HANA.
 Areas: MM (purchase orders), SD (inquiries, orders, invoices, returns), LE (outbound deliveries),
 WM (handling units, packing instructions, quarantine and MIB labels), PM (maintenance notifications and orders),
-Admin (users, SAP logs, roles and rights), a cross-module Dashboard (`srv/dashboard/`) and an AI assistant. Services per area: [`docs/service-map.md`](../service-map.md).
+Admin (users, SAP logs, roles and rights) and a cross-module Dashboard (`srv/dashboard/`). Services per area: [`docs/service-map.md`](../service-map.md).
 
 S/4HANA is the system of record for business documents. CAP owns orchestration, authorization enforcement and
 application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-centric-integration-facade.md)
@@ -37,13 +37,13 @@ application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-ce
 │ - CAP service: OData V4, SAP sign-in, authorization,        │
 │   validation, orchestration                                 │
 │ - app database: PostgreSQL container, same Docker network   │
-└──────┬──────────────────────────┬──────────────────────┬────┘
-       │ OData (HTTPS)            │ RFC / BAPI           │ HTTPS
-┌──────▼─────────────────┐ ┌──────▼──────────────┐ ┌─────▼────────────────┐
-│ S/4HANA Gateway        │ │ S/4HANA (node-rfc,  │ │ External AI provider │
-│ (per module, see       │ │ SAP NW RFC SDK      │ │ (SAP AI Core or      │
-│ service-map)           │ │ mounted from host)  │ │ NVIDIA, AI_PROVIDER) │
-└────────────────────────┘ └─────────────────────┘ └──────────────────────┘
+└──────┬──────────────────────────┬───────────────────────────┘
+       │ OData (HTTPS)            │ RFC / BAPI
+┌──────▼─────────────────┐ ┌──────▼──────────────┐
+│ S/4HANA Gateway        │ │ S/4HANA (node-rfc,  │
+│ (per module, see       │ │ SAP NW RFC SDK      │
+│ service-map)           │ │ mounted from host)  │
+└────────────────────────┘ └─────────────────────┘
 ```
 
 **BTP topology (frozen, kept for reference):** Application Router with XSUAA and the HTML5 repository in front of CAP, HANA HDI
@@ -126,6 +126,6 @@ No credentials in the repository. The self-hosted stack takes its S/4 settings f
 - **S/4HANA availability:** every business screen depends on the Gateway and RFC being reachable.
 - **RFC SDK:** if the SAP NW RFC SDK cannot load, every RFC-based function returns 503 (`srv/common/health.js`).
 - **App database:** without it, every service returns 403 (section 4; ADR-0002).
-- **External AI provider (Owner decision, 2026-12-17):** prompts leave the system boundary (`srv/ai/`, `srv/common/aiClient.js`). Policy: `AI_SAP_MASK_PII` defaults to `true`, server-side `redactExternalText` removes credentials, email addresses, phone numbers and IBANs before external NIM calls when `AI_EXTERNAL_MASK_PII` is on (default); it does **not** remove personal names, and only business/PO summary fields are sent (never SAP credentials or secrets). One user can send at most `AI_MAX_REQUESTS_PER_HOUR` requests (default 60) over the chat, single-question and stream entry points together; the count is kept in the memory of the app process.
+- **AI feature removed (owner decision, 2026-12-26):** the app calls no AI provider. The tables of the former agent (`db/ai/agent-session.cds`) stay in the model, unused, because CAP refuses to drop a table and then applies no later schema change. Dropping them needs the owner's approval.
 - **Writes without an answer:** when SAP does not answer a create (for example PO activation), or answers an OData write with HTTP 500 without naming a business error, SAP may still have saved it. The user is told "NOT confirmed … Check it in SAP before trying again" (`unansweredWrite`, `S4HttpErrors.js`) and the form's submit button is turned off (`blockSubmitIfNotConfirmed`). Purchase order, sales order, sales inquiry, customer return, outbound delivery (with and without reference), billing document, handling unit, packing instruction and PM order creates and drawing uploads also record each attempt that carries an `Idempotency-Key` (`srv/common/transactionAttempt.js`), so submitting the same form again cannot create a second document. PM notification creates use `NotificationAudit` for the same purpose. A request without a key is accepted unless `IDEMPOTENCY_KEY_MODE` is `enforce` (default `warn`). The key belongs to one open form: a user who reopens the form and enters the data again can still create a duplicate. Pack, unpack and adding an operation or component to a maintenance order also use this record. Their page keeps the key per object and action until the result is known (`WriteKeys.js`), and a repeat is answered with `REQUEST_ALREADY_SAVED`.
 - **Connection user over-privilege (`SAP_ALL`) — Owner: SAP Basis + Repository Owner:** The self-hosted SAP connection user (`S4_USERNAME`) still holds profile `SAP_ALL` (103 profiles, 1,007 roles, user type `A` Dialog; CONFIRMED by READ-ONLY `BAPI_USER_GET_DETAIL` on `2026-12-17`). Anyone who obtains `.env` on the host gains full SAP access. Mitigation: SAP Basis must remove `SAP_ALL` and assign a least-privilege System user (`B`) role per [f24-connection-user-minimum-role-2026-12-08.md](../audits/f24-connection-user-minimum-role-2026-12-08.md), verified in a non-production client via `STAUTHTRACE`/`SU53` first.

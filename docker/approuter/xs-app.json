@@ -3,13 +3,6 @@
   "authenticationMethod": "route",
   "routes": [
     {
-      "source": "^/ai/chat/stream$",
-      "target": "/ai/chat/stream",
-      "destination": "cap-api",
-      "authenticationType": "xsuaa",
-      "csrfProtection": true
-    },
-    {
       "source": "^/health(/.*)?$",
       "target": "/health$1",
       "destination": "cap-api",

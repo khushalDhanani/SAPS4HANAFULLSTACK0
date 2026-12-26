@@ -39,7 +39,6 @@ flowchart TB
     LE[le<br/>outbound delivery, billing doc]
     WM[wm<br/>handling unit, packing, labels]
     DASH[dashboard read-model]
-    AI[ai assistant]
   end
   Business --> AUTHZ
   PM & MM & SD & LE & WM & ADM --> TXN --> INT
@@ -64,7 +63,6 @@ flowchart TB
 | **WM** | `srv/wm/*` | `wm/*` | none | — | Executor (HU writer is the reference implementation); LE-WM licence decision (Stage 4 R3-1) |
 | **FI / CO** | none | none | none | Be invented. No FI/CO module until a real scope exists. | Touch-points stay owned by SD (billing release/cancel) and PM (settlement). This is **not** an architectural violation. |
 | **Dashboard** | `srv/dashboard/*` | none | none | Import another module's adapter | Compose module `metricsPort`s (G-19) |
-| **AI** | `srv/ai/*` | none | none | Call SAP | No change (governed by the `sap-ai-integration-privacy` skill) |
 
 ## 4. SAP business lifecycle assessment per module
 

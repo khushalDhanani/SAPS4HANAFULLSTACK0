@@ -108,7 +108,7 @@ those roles gets a business role now depends on the role's authorization values 
 | `SalesRepresentative` | `Z_SALES_GROUP_L2`, `Z_SALES_GROUP_L3` | SD: inquiry, order, return; LE: delivery, billing document |
 | `SalesRepresentativeNoBilling` | `ZSD_CREAMS` | SD: inquiry, order, return; LE: delivery; no billing document creation |
 | `WarehouseClerk` | `ZWM_WM_ALL`, `Z_SD_DISPATCH`, `Z_SD_DISPATCH_ASCL` | WM: handling units, packing instructions, labels; LE: delivery |
-| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH`, `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202`, `Z_PM_GROUP_L1_8203`, `Z_PM_GROUP_L1_ASCL`, `Z_PM_GROUP_L1_HW`, `Z_PM_GROUP_L1_PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` | PM: create maintenance notification; reads maintenance notifications, maintenance orders and the AI service (audit F8, 2026-12-08) |
+| `MaintenanceUser` | `Z_F1511A`, `Z_PLANT_MAINTENANCE_GROUP_L2`, `Z_PM_L2_MECH`, `Z_PLANT_MAINTENANCE_GROUP_L3`, `Z_PM_GROUP_L1_8202`, `Z_PM_GROUP_L1_8203`, `Z_PM_GROUP_L1_ASCL`, `Z_PM_GROUP_L1_HW`, `Z_PM_GROUP_L1_PANOLI`, `Z_PM_L1_MNG`, `ZPP_PMREQ` | PM: create maintenance notification; reads maintenance notifications and maintenance orders (audit F8, 2026-12-08) |
 | `WarehouseManager` | **none** | same as WarehouseClerk; reachable only through `APP_USER_ROLES` / `APP_USERS_FILE` |
 | `SapLogsReader` | **none** | read SM21/SM20; given automatically with Admin, otherwise only through an override entry |
 | `Admin` | never mapped | everything; only `APP_ADMIN_USERS` or an explicit override entry |
@@ -159,7 +159,7 @@ creation, which remains limited to `SalesRepresentative` and `SalesManager`.
 too, so every mapped user could read purchasing, billing, delivery, warehouse and maintenance data. By the user's
 decision the 22 entries that grant a business role no longer include `Viewer`; a mapped user reads only the services
 listed for their roles in `srv/auth/permissions.json`. `MaintenanceUser`, which read only maintenance notifications,
-also reads `MaintenanceOrderService` and `AIService` (permissions, CDS `@requires`, and the seeded `RoleRight` rows).
+also reads `MaintenanceOrderService` (permissions, CDS `@requires`, and the seeded `RoleRight` rows).
 Unchanged: the two Viewer-only entries. The `APP_DEFAULT_ROLES` fallback (decision F8-C: keep Viewer for now) was
 revisited by the role audit of 2026-12-08: the env examples now leave it empty; a running server keeps its own value
 until its environment is changed.
@@ -174,7 +174,7 @@ application service. The CDS `@requires` annotations enforce every request; `tes
 fails when any entity, function or action differs from the file, when a service is missing from it, or when a
 write action is open to Viewer. The UI holds no role list of its own: `AuthService.getPermissions()` serves the
 write actions, the UI loads them at start-up (`AuthService.loadPermissions`) and refuses every action until they
-are loaded. The AI service and the SAP log check read their roles from the same file. The file sits under `srv/`
+are loaded. The SAP log check reads its roles from the same file. The file sits under `srv/`
 because the production build (`cds build --production`) ships `srv/` but not `config/`.
 
 **Pages per role (`routes` in `srv/auth/permissions.json`, audit step 5, 2026-12-04).** Every UI5 route names the
@@ -225,7 +225,7 @@ by that module is populated (`RoleScope` or `UserScope`):
 - **WM** (`HandlingUnitService`, `PackingInstructionService`): require `PLANT` or `WAREHOUSE`; `MibLabelService` requires `WAREHOUSE` or `PLANT` (since `scope.js` derives warehouses from plants).
 - **PM** (`MaintenanceOrderService`, `MaintenanceNotificationService`, `MaintenanceService`): require `PLANT`, `MAINT_PLANT`, or `WORK_PLANT` (`PM_NOTIF_TYPE` alone is not a location scope).
   A maintenance order is checked with `WORK_PLANT` for its planning plant and `MAINT_PLANT` for its maintenance plant when the user holds both; a `PLANT` value of the same role limits further. Without both, `PLANT` alone decides (`srv/pm/maintenance-order/orderPlantScope.js`). Notification status changes read the notification's plants and type from SAP and check them the same way.
-- **Unscoped / governance services** (`AuthService`, `AuthorizationService`, `DashboardService`, `AIService`, `AdminService`, `SapLogsService`): no location dimension required.
+- **Unscoped / governance services** (`AuthService`, `AuthorizationService`, `DashboardService`, `AdminService`, `SapLogsService`): no location dimension required.
 - **Count queries (`/$count`)**: `filterCapResultByScope` rejects scalar `/$count` responses with `403` for non-`Admin` callers on any entity whose declared fields include a restricted org dimension, so out-of-scope rows are never counted.
 `config/role-scope.json` is no longer read at sign-in; it now scopes only the
 two Viewer overrides, for the SAP sync without AGR_1252 data. The paragraph and table below describe the file-based

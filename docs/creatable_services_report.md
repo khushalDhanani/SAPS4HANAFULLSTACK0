@@ -190,7 +190,6 @@ These are the SAP OData services listed as referenced in `srv/integration/s4hana
 |---|---|---|
 | `S4_DIFFERENCE_STORAGE_TYPE` value | WM owner | Pending — needed for GI differences |
 | `LOCAL_DEV_PASSWORD` in `.env.local` | Developer | Set per-session only |
-| SAP AI Core `AICORE_SERVICE_KEY` | BTP admin | Placeholder only — NVIDIA fallback active |
 
 ---
 

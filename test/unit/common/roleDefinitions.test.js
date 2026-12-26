@@ -44,7 +44,7 @@ describe('Unit: CDS roles match xs-security.json', () => {
     expect(roleCollection['role-template-references']).toEqual(['$XSAPPNAME.SalesRepresentativeNoBilling']);
   });
 
-  test('MaintenanceUser has PM notification create, PM and AI reads only, and Viewer cannot create notifications', () => {
+  test('MaintenanceUser has PM notification create, PM reads only, and Viewer cannot create notifications', () => {
     const createRoles = definitions['saps4hana.pm.MaintenanceNotificationService.createNotification']['@requires'];
     expect(createRoles).toContain('MaintenanceUser');
     expect(createRoles).not.toContain('Viewer');
@@ -66,14 +66,11 @@ describe('Unit: CDS roles match xs-security.json', () => {
       checkOther(name, def);
       for (const [action, actionDef] of Object.entries(def.actions || {})) checkOther(`${name}/${action}`, actionDef);
     }
-    // Audit F8 (2026-12-08): MaintenanceUser also reads maintenance orders and the AI service, and nothing else.
+    // Audit F8 (2026-12-08): MaintenanceUser also reads maintenance orders, and nothing else.
     // Amended 2026-12-11 (repository owner): MaintenanceUser may also create maintenance orders (pmCreateOrder).
     // Amended 2026-12-15 (repository owner): and process orders, upload and review supplier drawings, and use their searches.
     // DashboardService only returns the figures of modules the caller may read (PM counts for this role).
     expect(otherMaintenanceUserRefs.sort()).toEqual([
-      'AIService',
-      'AIService.askAI',
-      'AIService.chat',
       'DashboardService',
       'saps4hana.pm.MaintenanceOrderService.addComponent',
       'saps4hana.pm.MaintenanceOrderService.addOperation',

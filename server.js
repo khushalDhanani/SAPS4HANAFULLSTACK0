@@ -144,15 +144,9 @@ cds.on('bootstrap', (app) => {
     app.use(csp.applyPolicy);
     app.post('/csp-report', express.json({ type: ['application/csp-report', 'application/json'], limit: '8kb' }), csp.receiveReport);
 
-    // Internal sidecar tool callback: container-to-container HTTP on internal network (e.g. http://backend:4004),
-    // gated by X-Agent-Internal-Token + HMAC-signed turnToken (never browser-accessible), so mount before
-    // requireHttpsOutsideLocalhost and browser cookie/CSRF middlewares.
-    const aiService = require('./srv/ai/service');
-    app.post('/ai/agent/internal/tool', express.json({ limit: '256kb' }), aiService.agentInternalToolHandler);
-
     // Finding DEBT-02 (Boundary 1 - Express Bootstrap Layer):
     // Verifies Bearer tokens for all root Express endpoints mounted outside the CAP OData dispatcher
-    // (such as /ai/chat/stream, /admin/diagnostics/sap, and /health/diagnostic).
+    // (such as /admin/diagnostics/sap and /health/diagnostic).
     // applyBearerToken caches the verified token on req._verifiedBearerToken to eliminate duplicate
     // HMAC computations when requests later proceed into the CAP OData middleware chain.
     // Full specification: docs/architecture/authentication-middleware-ordering.md
@@ -170,16 +164,11 @@ cds.on('bootstrap', (app) => {
     app.use(['/admin/diagnostics/sap', '/health/diagnostic'], ...cds.middlewares.before);
     require('./srv/common/health').registerHealth(app, { includePublic: false });
 
-    // AI assistant streaming endpoint (SSE). Runs behind the CAP auth middlewares so cds.context.user is set.
     // The large body parsers below run only for a signed-in caller: CAP auth first, then 401 for anyone anonymous,
     // so nobody can make the server parse megabytes of JSON without signing in.
     const signedInOnly = (req, res, next) => (req.user && !req.user._is_anonymous
       ? next()
       : res.status(401).json({ error: { code: '401', message: 'Unauthorized' } }));
-    app.post('/ai/chat/stream', ...cds.middlewares.before, signedInOnly, express.json({ limit: '4mb' }), aiService.streamHandler);
-    app.post('/ai/agent/turn', ...cds.middlewares.before, signedInOnly, express.json({ limit: '1mb' }), aiService.agentTurnHandler);
-    app.post('/ai/agent/approve', ...cds.middlewares.before, signedInOnly, express.json({ limit: '256kb' }), aiService.agentApproveHandler);
-    app.post('/ai/agent/reject', ...cds.middlewares.before, signedInOnly, express.json({ limit: '256kb' }), aiService.agentRejectHandler);
     // Allow up to 15 MB JSON payloads (10 MB base64-encoded drawing) on uploadDrawing without raising the global 100 KB OData limit.
     app.post('/odata/v4/maintenance-order/uploadDrawing', ...cds.middlewares.before, signedInOnly, express.json({ limit: '15mb' }));
 

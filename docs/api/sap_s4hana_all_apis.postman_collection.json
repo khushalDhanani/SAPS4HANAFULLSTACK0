@@ -42,27 +42,6 @@
           }
         },
         {
-          "name": "AI Chat SSE Stream (Express)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "text/event-stream"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"What is the status of pending purchase orders?\"\n    }\n  ],\n  \"model\": \"gpt-4o\"\n}"
-            },
-            "url": "{{baseUrl}}/ai/chat/stream"
-          }
-        },
-        {
           "name": "UI5 Flexibility Data",
           "request": {
             "method": "GET",
@@ -110,52 +89,6 @@
               "raw": "{\n  \"username\": \"khushal\",\n  \"password\": \"\"\n}"
             },
             "url": "{{baseUrl}}/odata/v4/auth/login"
-          }
-        }
-      ]
-    },
-    {
-      "name": "02. AIService",
-      "item": [
-        {
-          "name": "GET Metadata ()",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/odata/v4/ai/$metadata"
-          }
-        },
-        {
-          "name": "POST Action: askAI",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"question\": \"How many POs need approval?\",\n  \"system\": \"You are an SAP enterprise assistant.\",\n  \"model\": \"gpt-4o\"\n}"
-            },
-            "url": "{{baseUrl}}/odata/v4/ai/askAI"
-          }
-        },
-        {
-          "name": "POST Action: chat",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"List top 5 pending orders.\"\n    }\n  ],\n  \"system\": \"You are an SAP enterprise assistant.\",\n  \"model\": \"gpt-4o\"\n}"
-            },
-            "url": "{{baseUrl}}/odata/v4/ai/chat"
           }
         }
       ]

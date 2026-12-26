@@ -33,5 +33,5 @@ using from './auth/app-session';
 // Failed sign-in throttle counters, so a restart does not reset brute-force/SAP-lock limits (SD-08)
 using from './auth/app-login-throttle';
 
-// AI Agent persistent sessions, message traces, and Human-in-the-Loop proposals
+// Unused tables of the removed AI feature; they stay because CAP cannot drop a table (see the file)
 using from './ai/agent-session';

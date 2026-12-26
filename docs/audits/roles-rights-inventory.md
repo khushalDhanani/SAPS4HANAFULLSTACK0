@@ -16,11 +16,11 @@
 
 | File | Authorization responsibility |
 |---|---|
-| [server.js](../../server.js) | Loads local environment; validates role configuration at startup; installs HTTPS enforcement, SAP-session and local-bearer identity middleware before CAP auth; adds Basic-auth throttling only in development; registers protected AI streaming and health routes. |
+| [server.js](../../server.js) | Loads local environment; validates role configuration at startup; installs HTTPS enforcement, SAP-session and local-bearer identity middleware before CAP auth; adds Basic-auth throttling only in development; registers protected diagnostics and health routes. |
 | [package.json](../../package.json) | CAP auth profiles: mocked users for local development/tests and JWT/XSUAA for production. Development/test user definitions are not production role assignments. |
 | [xs-security.json](../../xs-security.json) | Defines scopes, role templates, and role collections for Viewer, Admin, module roles, log reader, and maintenance user. Admin's template includes the other app scopes; actual BTP user-to-collection assignments are external. |
 | [mta.yaml](../../mta.yaml) | Binds XSUAA to CAP, AppRouter, and the HTML5 app deployer; forwards the auth token to CAP. |
-| [app/router/xs-app.json](../../app/router/xs-app.json) | AppRouter requires XSUAA for OData, AI streaming, and app content; only health routes use `authenticationType: none`. |
+| [app/router/xs-app.json](../../app/router/xs-app.json) | AppRouter requires XSUAA for OData and app content; only health routes use `authenticationType: none`. |
 | [srv/auth-service.cds](../../srv/auth-service.cds), [srv/auth-service.js](../../srv/auth-service.js) | `AuthService` uses `@requires: 'any'` for sign-in/session operations and permission metadata. `login` is disabled in production; `getUserInfo` returns anonymous state when no user is authenticated. |
 | [srv/auth/appUsers.js](../../srv/auth/appUsers.js) | Validates known application roles and resolves explicit-user overrides, Admin assignments, local CDS users, and default roles. `Admin` cannot come from defaults or SAP role mapping. |
 | [srv/auth/sapRoleMapper.js](../../srv/auth/sapRoleMapper.js) | Resolves dated SAP PFCG assignments and maps exact SAP role names; falls back to configured defaults on missing/failed SAP role lookup. |
@@ -60,14 +60,12 @@ All application service contracts are rooted in [srv/service.cds](../../srv/serv
 | `MaintenanceOrderService` — [maintenance-order/service.cds](../../srv/pm/maintenance-order/service.cds) | Viewer and module roles (not MaintenanceUser alone) | No write action in this contract | [service.js](../../srv/pm/maintenance-order/service.js). |
 | `MaintenanceNotificationService` — [maintenance-notification/service.cds](../../srv/pm/maintenance-notification/service.cds) | Viewer, all module roles, MaintenanceUser, Admin | `createNotification`, `createPMNotification`: MaintenanceUser, Admin | [service.js](../../srv/pm/maintenance-notification/service.js), [notificationTypeScope.js](../../srv/pm/maintenance-notification/notificationTypeScope.js); checked notification types are carried in the SAP session. |
 | `MaintenanceService` — [service.cds](../../srv/pm/maintenance-notification/service.cds) | No read members | Compatibility alias `createPMNotification`: MaintenanceUser, Admin | [service.js](../../srv/pm/maintenance-notification/service.js). |
-| `AIService` — [ai/service.cds](../../srv/ai/service.cds) | Viewer, purchasing/sales/warehouse roles, Admin | `askAI`, `chat` are operational AI actions, not SAP business writes | [service.js](../../srv/ai/service.js); custom stream handler checks identity and roles. |
 | `UserManagementService` — [admin/service.cds](../../srv/admin/service.cds) | Admin only | SAP user lock/unlock; `notifySapLock`; all user, password-expiry, monitor and diagnostic queries: Admin | [service.js](../../srv/admin/service.js), [AdminUserQueryHandler.js](../../srv/admin/AdminUserQueryHandler.js), [AdminUserLockHandler.js](../../srv/admin/AdminUserLockHandler.js), [UserManagementAdapter.js](../../srv/integration/s4hana/admin/UserManagementAdapter.js). |
 | `SapLogsService` — [sap-logs-service.cds](../../srv/admin/sap-logs-service.cds) | SapLogsReader; Admin includes this scope | Read-only SM21/SM20 queries | [sapLogsService.js](../../srv/admin/sapLogsService.js) adds a handler-level role check. |
 
 ### Additional HTTP endpoints and data scope
 
 - `/admin/diagnostics/sap` and `/health/diagnostic` require Admin in [health.js](../../srv/common/health.js). `/health`, `/health/live`, `/health/ready`, and `/health/dependencies` are unauthenticated status probes and do not probe SAP OData.
-- `/ai/chat/stream` is registered in [server.js](../../server.js), behind identity middleware and the AI handler's operational-role check. AppRouter also requires XSUAA for it.
 - Plant and warehouse restrictions use the authenticated user's attributes, not request-supplied role claims: [scope.js](../../srv/auth/scope.js) is consumed by outbound delivery, handling-unit, quarantine-label, and MIB-label services. The user's SAP-role-derived scope is built by [roleScope.js](../../srv/auth/roleScope.js) from `config/role-scope.json`.
 - No application-owned role/permission tables, migrations, or role seed data were found under `db/`. The CDS models there are [schema.cds](../../db/schema.cds), [user-lock.cds](../../db/admin/user-lock.cds), [password-expiry.cds](../../db/admin/password-expiry.cds), and [maintenance-notification.cds](../../db/pm/maintenance-notification.cds); they hold monitoring/idempotency data, not app role assignments.
 

@@ -31,7 +31,7 @@ sequenceDiagram
     autonumber
     actor Client as HTTP Client (Browser / Tool)
     participant Exp as Express Pipeline (server.js bootstrap)
-    participant Custom as Custom Routes (/ai/chat/stream, /health)
+    participant Custom as Custom Routes (/admin/diagnostics/sap, /health)
     participant CAPMid as CAP Middleware Chain (cds.middlewares)
     participant OData as CAP OData Handlers (/odata/v4/...)
 
@@ -40,7 +40,7 @@ sequenceDiagram
     Exp->>Exp: applyBearerToken() (1st execution)
     Note over Exp: Verifies token signature & attaches req.user (caches token string)
     
-    alt Custom Express Route (/ai/chat/stream, /admin/diagnostics/sap)
+    alt Custom Express Route (/admin/diagnostics/sap)
         Exp->>Custom: Handled directly by Express router
         Note over Custom: Accesses verified req.user; returns response
         Custom-->>Client: HTTP Response
@@ -66,11 +66,10 @@ Removing either registration causes critical security or functionality regressio
 - **Attachment Point**: Registered on the root Express `app` during `cds.on('bootstrap')`.
 - **Scope**: All HTTP traffic entering the Node.js server.
 - **Why Required**: Custom endpoints registered directly on Express run **outside** the CAP OData dispatcher and bypass `cds.middlewares`. Examples include:
-  * `/ai/chat/stream` (AI assistant server-sent events streaming handler).
   * `/admin/diagnostics/sap` (Separately controlled read-only integration diagnostic endpoint).
   * `/sap/bc/lrep/flex/...` (UI5 layered repository flexibility handlers).
-- **Consequence of Removal**: If Boundary 1 were removed, all custom Express endpoints would receive an unauthenticated request with `req.user = undefined`, breaking AI streaming and diagnostic authorization.
-- **Large request bodies**: the two routes with a raised JSON limit, `/ai/chat/stream` (4 MB) and `/odata/v4/maintenance-order/uploadDrawing` (15 MB), run `cds.middlewares.before` and then `signedInOnly` (HTTP 401 for an anonymous caller) **before** `express.json` in `server.js`. An anonymous caller therefore never makes the server parse a large body (`test/integration/aiStreamAuth.test.js`).
+- **Consequence of Removal**: If Boundary 1 were removed, all custom Express endpoints would receive an unauthenticated request with `req.user = undefined`, breaking diagnostic authorization.
+- **Large request bodies**: the route with a raised JSON limit, `/odata/v4/maintenance-order/uploadDrawing` (15 MB), runs `cds.middlewares.before` and then `signedInOnly` (HTTP 401 for an anonymous caller) **before** `express.json` in `server.js`. An anonymous caller therefore never makes the server parse a large body (`test/integration/uploadDrawingAuth.test.js`).
 
 ### Boundary 2: CAP Middleware Chain (`cds.middlewares.add(..., { before: 'auth' })`)
 - **Attachment Point**: Registered into CAP's internal protocol pipeline via `cds.middlewares.add` targeting `{ before: 'auth' }`.

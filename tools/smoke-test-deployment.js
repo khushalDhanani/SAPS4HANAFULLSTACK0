@@ -15,7 +15,6 @@
  * 4. Authenticated OData core metadata ($metadata for purchase-order, auth) -> 200 OK
  * 5. User info and scope resolution (/odata/v4/auth/getUserInfo()) -> 200 OK
  * 6. UI5 Layered Repository & preload endpoints (/sap/bc/lrep/flex/settings, Component-preload.js) -> 200 OK
- * 7. AI assistant streaming route presence (/ai/chat/stream) -> Not 404
  *
  * Zero data mutations. Zero credentials logged.
  */
@@ -198,23 +197,6 @@ async function executeSmokeTests(options = {}) {
         if (res.status !== 200) return `Expected 200 OK, got ${res.status}`;
         const ct = res.headers.get('content-type') || '';
         if (!ct.includes('javascript')) return `Expected javascript content-type, got '${ct}'`;
-        return null;
-      }
-    },
-    {
-      name: 'AI Streaming Route Presence (/ai/chat/stream)',
-      url: `${baseUrl}/ai/chat/stream`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeader },
-      body: JSON.stringify({}),
-      validate: (res) => {
-        // Must return 200 (if ready/streaming), 400 (if client sent empty body), or 401/403 (if auth guard triggered)
-        // Must NEVER return 404 (route missing) or 5xx (server exception / unhandled error)
-        if (res.status === 404) return 'Route /ai/chat/stream is missing (HTTP 404)';
-        if (res.status >= 500) return `Expected 200/400/401/403, got server error HTTP ${res.status}`;
-        if (![200, 400, 401, 403].includes(res.status)) {
-          return `Unexpected status code HTTP ${res.status} on /ai/chat/stream`;
-        }
         return null;
       }
     }

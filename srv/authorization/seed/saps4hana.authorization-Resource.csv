@@ -1,5 +1,4 @@
 code,module_code,kind
-AIService,ai,service
 AuthorizationService,admin,service
 AuthorizationService.approveChangeRequest,admin,action
 AuthorizationService.assignUserRole,admin,action

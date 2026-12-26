@@ -96,7 +96,8 @@ async function verifyRoleRightsScreens(options = {}) {
 
         const screen = await inspectScreen(auditorSession.page);
         if (screen.route !== 'roleRights') audProblems.push(`expected route roleRights, got ${screen.route}`);
-        const noticeVisible = await auditorSession.page.locator('[id$="--roleRightsNoticeStrip"]').isVisible();
+        const noticeVisible = await auditorSession.page.locator('[id$="--roleRightsNoticeStrip"]')
+            .waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
         if (!noticeVisible) audProblems.push('expected read-only SecurityAuditor notice strip');
 
         await auditorSession.page.click('[id$="--tabRoleRightsRoles"]');

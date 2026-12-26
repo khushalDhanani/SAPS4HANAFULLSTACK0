@@ -5,7 +5,7 @@
  * - The test-only localConfigGuard preload prevents CAP from re-importing .env/default-env.json.
  * - NODE_ENV=test, so server.js skips .env/.env.local and the cds [test] profile points every external S/4 OData
  *   service at http://127.0.0.1:1 with dummy credentials, uses a throwaway PostgreSQL database and the test mock users;
- * - every S4_* / AI / NVIDIA variable is removed from the child environment, so no OData or RFC connection can be built;
+ * - every S4_* and other SAP variable is removed from the child environment, so no OData or RFC connection can be built;
  * - assertSapUnreachable() must pass before any write is sent: a SAP-backed read has to fail without data.
  * A request that wrongly passes authorization therefore fails at the S/4 connection and never reaches SAP.
  */
@@ -18,7 +18,7 @@ const path = require('path');
 const { startServer, createDatabase, envFor } = require('../../../tools/postgres/throwaway');
 
 const ROOT = path.join(__dirname, '../../..');
-const STRIPPED = /^(S4_|SAP_|AI_|AICORE_|NVIDIA_|CDS_REQUIRES_(?!DB_)|VCAP_)/;
+const STRIPPED = /^(S4_|SAP_|CDS_REQUIRES_(?!DB_)|VCAP_)/;
 
 function freePort() {
     return new Promise((resolve, reject) => {
@@ -31,7 +31,7 @@ function freePort() {
     });
 }
 
-/** Child environment: current env minus every SAP/AI connectivity variable, forced to the test profile. */
+/** Child environment: current env minus every SAP connectivity variable, forced to the test profile. */
 function isolatedEnv(port, base = process.env) {
     const env = {};
     Object.keys(base).filter((k) => !STRIPPED.test(k)).forEach((k) => { env[k] = base[k]; });

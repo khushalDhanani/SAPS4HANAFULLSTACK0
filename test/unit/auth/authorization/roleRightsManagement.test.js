@@ -89,7 +89,7 @@ describe('srv/authorization/role-rights unit handlers', () => {
         const entity = q.SELECT.from.ref[0];
         if (entity.endsWith('.Role') && q.SELECT.where) return { code: 'CustomRole', description: 'Updated' };
         if (entity.endsWith('.Role')) return [{ code: 'Viewer', description: 'Read' }];
-        if (entity.endsWith('.RoleRight')) return [{ roleCode: 'Viewer', rightCode: 'AIService' }];
+        if (entity.endsWith('.RoleRight')) return [{ roleCode: 'Viewer', rightCode: 'PurchaseOrderService' }];
         if (entity.endsWith('.RoleScope')) return [{ roleCode: 'Viewer', dimension: 'PLANT', code: '1120' }];
       }
       return 1;
@@ -110,7 +110,7 @@ describe('srv/authorization/role-rights unit handlers', () => {
       {
         roleCode: 'Viewer',
         description: 'Read',
-        rights: ['AIService'],
+        rights: ['PurchaseOrderService'],
         scopes: [{ dimension: 'PLANT', code: '1120' }]
       }
     ]);

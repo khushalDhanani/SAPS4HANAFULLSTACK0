@@ -65,7 +65,7 @@ Full production release certification requires documented evidence across all **
 | **Local Process Smoke** | `node tools/smoke-test-deployment.js --wait=30` | `/health` and `/health/ready` return 200 on isolated test server. |
 | **MTA Descriptor Check** | `npm run validate:mta` | `mbt validate -x paths` reports 0 errors. |
 | **MTA Archive Build** | `npm run build:mta` | MTAR archive generated containing `saps4hana-srv`, `approuter`, `app-deployer`, `db-deployer`. |
-| **SAP-Free Browser E2E** | `npm run test:e2e:sap-free` | All 6 Playwright suites pass: Negative UI, Admin menu, Ask AI, Write auth, Quarantine labels, MIB labels. |
+| **SAP-Free Browser E2E** | `npm run test:e2e:sap-free` | All Playwright suites marked `sapFree` in `test/e2e/runAllE2E.js` pass: Negative UI, Admin menu, Roles & Rights, SAP password prompt, Write auth, Role matrix, Quarantine labels, MIB labels. |
 
 ---
 
@@ -82,7 +82,7 @@ Full production release certification requires documented evidence across all **
 | :--- | :--- | :--- | :--- |
 | **1. RFC Dynamic Library & Linker Check** | `npm run check:rfc-runtime` | Inspects OS platform (`linux/x64`), `LD_LIBRARY_PATH`, `libsapnwrfc.so` file existence, and Node-API module loading. | Reports `CERTIFIED` (or explains exact missing library/path). |
 | **2. SAP RFC Preflight Read** | `ALLOW_LIVE_SAP_TOOLS=1 node tools/rfc-preflight.js --allow-live-sap` | Executes read-only `RFC_READ_TABLE` on tenant table `T000`. Diagnoses exact layer: `sdk`, `config`, `auth`, `network`, `client`, or `ok`. | Reports `RFC PREFLIGHT PASS [ok]`, connected to expected client (e.g. `220`). |
-| **3. Service Connectivity Check** | `npm run check:connectivity` | Resolves BTP destinations, certificates, system labels, and AI service provider configuration without mutations. | Reports `Overall Service Connectivity Status: HEALTHY`. |
+| **3. Service Connectivity Check** | `npm run check:connectivity` | Resolves BTP destinations, certificates and system labels without mutations. | Reports `Overall Service Connectivity Status: HEALTHY`. |
 | **4. Live OData Metadata Verification** | `npm run validate:sap:sandbox` | Reads `$metadata` for all required S/4HANA OData services (`C_PURCHASEORDER_FS_SRV`, `MM_PUR_PO_MAINT_V2_SRV`, `SD_F2370_INQY_WL_SRV`, `SD_F1873_SO_WL_SRV`). | HTTP 200 OK for all metadata endpoints. |
 | **5. Read-Only System Log Audit** | `ALLOW_LIVE_SAP_TOOLS=1 node tools/check-sap-logs.js` (or unit live suite) | Tests read-only RFC function modules `RSLG_READ_SLG` (SM21) and `RSAU_API_GET_LOG_DATA` (SM20). | Returns recent log records within configured UTC window. |
 | **6. 6-Stage Integration Diagnostic (MON-01)** | `npm run check:sap-diagnostic` (or `GET /admin/diagnostics/sap`) | Separately controlled diagnostic reporting 6 distinct states: Configured, Reachable, Authenticated, Authorized, Metadata verified, Functionally verified across OData and RFC using approved technical identity. | All stages `PASSED` (Overall Status: `HEALTHY`); zero writes. Unauthenticated health probes prohibited from logging on to SAP. |

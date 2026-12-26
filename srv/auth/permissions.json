@@ -7,7 +7,7 @@
     "SecurityAuditor": { "category": "governance", "description": "Read-only authorization and audit inspection", "neverDefault": true, "sapSync": false, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_SecurityAuditor", "templateScopes": ["SecurityAuditor"] } },
     "BusinessAdmin": { "category": "governance", "description": "Delegated business-role and organizational scope administration", "neverDefault": true, "sapSync": false, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_BusinessAdmin", "templateScopes": ["BusinessAdmin"] } },
     "SapLogsReader": { "category": "privileged", "description": "Read SAP system and security audit logs", "neverDefault": false, "sapSync": false, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_LogAuditor", "roleCollectionNote": "Legacy collection name kept so existing BTP assignments stay valid; it holds exactly the SapLogsReader scope", "templateScopes": ["SapLogsReader"] } },
-    "Viewer": { "category": "read", "description": "Read-only access to purchasing / sales / delivery / warehouse / maintenance data plus AI and dashboard (explicit grants only)", "neverDefault": false, "sapSync": true, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_Viewer", "templateScopes": ["Viewer"] } },
+    "Viewer": { "category": "read", "description": "Read-only access to purchasing / sales / delivery / warehouse / maintenance data plus dashboard (explicit grants only)", "neverDefault": false, "sapSync": true, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_Viewer", "templateScopes": ["Viewer"] } },
     "PurchasingManager": { "category": "business", "description": "Read and create purchase orders", "neverDefault": false, "sapSync": true, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_PurchasingManager", "templateScopes": ["PurchasingManager"] } },
     "SalesManager": { "category": "business", "description": "Sales representative rights plus customer invoice release and cancellation", "neverDefault": false, "sapSync": true, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_SalesManager", "templateScopes": ["SalesRepresentative", "SalesManager"] } },
     "SalesRepresentative": { "category": "business", "description": "Sales inquiries / orders / returns / outbound deliveries and billing document creation", "neverDefault": false, "sapSync": true, "implies": [], "xsuaa": { "roleCollection": "SAPS4HANA_SalesRepresentative", "templateScopes": ["SalesRepresentative"] } },
@@ -47,7 +47,6 @@
     "MibLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
     "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
-    "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "DashboardService": { "module": "dashboard", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
     "AuthorizationService": {
       "module": "admin",

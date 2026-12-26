@@ -4,7 +4,7 @@
  * Active database-backed CAP authorization enforcer (Choice 1 transitional strategy).
  *
  * Enforces database RoleRight, RightResource, and Right grants (plus populated RoleScope and
- * UserScope entries) BEFORE CAP service/action handlers and streaming Express handlers run.
+ * UserScope entries) BEFORE CAP service/action handlers and Express routes outside CAP run.
  *
  * Security invariants:
  *   1. Always runs `AuthorizationEngine` in `enforce` mode — never defaults to shadow mode.
@@ -100,8 +100,6 @@ function _withImpliedRoles(roles) {
  * Every other CAP action requires an explicit `${Service}.${action}` (`execute`) grant.
  */
 const READ_ONLY_ACTION_RESOURCES = Object.freeze({
-  'AIService.askAI': Object.freeze({ resource: 'AIService', operation: 'read' }),
-  'AIService.chat': Object.freeze({ resource: 'AIService', operation: 'read' }),
   'HandlingUnitService.labels': Object.freeze({ resource: 'HandlingUnitService', operation: 'read' }),
   'QuarantineLabelService.listDocuments': Object.freeze({ resource: 'QuarantineLabelService', operation: 'read' }),
   'QuarantineLabelService.labelRows': Object.freeze({ resource: 'QuarantineLabelService', operation: 'read' }),
@@ -1052,7 +1050,7 @@ function registerRowScopeFilter(srv) {
 }
 
 /**
- * Actively enforces DB RoleRight/RightResource on Express streaming routes such as POST /ai/chat/stream.
+ * Actively enforces DB RoleRight/RightResource on Express routes outside CAP such as GET /admin/diagnostics/sap.
  */
 async function authorizeExpressRequest({
   req,

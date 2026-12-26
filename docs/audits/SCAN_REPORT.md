@@ -1,5 +1,7 @@
 # Repository Codebase Analysis & File Size Audit Report
 
+> The AI feature was removed on 2026-12-26; its parts below are history.
+
 **Repository:** `SAPS4HANAFULLSTACK0`  
 **Active Branch:** `feature01`  
 **Execution Timestamp:** 2026-11-20 15:45 IST  

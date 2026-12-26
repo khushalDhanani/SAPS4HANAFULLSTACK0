@@ -31,7 +31,7 @@ beforeAll(() => {
                 } else {
                     const members = {};
                     Controller = factory({ extend: (_sName, oMembers) => { Object.assign(members, oMembers); return function () { Object.assign(this, members); }; } },
-                        function () {}, PlainFilter, { EQ: 'EQ', NE: 'NE', Contains: 'Contains' }, function () {}, { SortOrder: {} }, {}, ValueHelpService, {}, {}, {});
+                        function () {}, PlainFilter, { EQ: 'EQ', NE: 'NE', Contains: 'Contains' }, function () {}, { SortOrder: {} }, {}, ValueHelpService, {});
                 }
             }
         }
