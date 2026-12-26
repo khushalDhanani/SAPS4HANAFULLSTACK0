@@ -4,7 +4,7 @@
  * Creates or upgrades the PostgreSQL schema at server start (the image has no `cds` command line).
  * CAP compares the model with the one it deployed last and applies only the difference; it stops with an error on a
  * change that would lose data, except that an older version may start on the schema of a newer one (going back).
- * db/postgres/indexes.sql adds what CDS cannot express. Other database kinds (HANA) deploy their schema separately.
+ * db/postgres/indexes.sql adds what CDS cannot express.
  */
 
 const fs = require('node:fs');

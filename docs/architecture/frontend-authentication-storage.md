@@ -15,40 +15,14 @@ Therefore, authentication storage is **not** an ad-hoc login implementation deta
 
 ---
 
-## 2. Dual Deployment Authentication Architecture
+## 2. Sign-in transport
 
-The application operates in two distinct runtime topologies, each with strict authentication transport boundaries:
+### 2.1 SAP sign-in (production, and local development by default)
+- The server keeps the session and sends an **`HttpOnly`**, **`Secure`**, **`SameSite`** cookie (`srv/auth/sessionCookie.js`). JavaScript cannot read it.
+- `AuthService.fetchCurrentUserInfo()` returns the user without a token. Requests use `credentials: "same-origin"`, and writes carry a CSRF token.
+- **Invariant**: in production no Bearer token exists in JavaScript memory or browser storage.
 
-```
-+-----------------------------------------------------------------------------------------+
-|                                    DEPLOYED TOPOLOGY                                    |
-|                                                                                         |
-|  [ Browser Client ] -------- HTTPS (Same-Origin) --------> [ SAP BTP Approuter ]        |
-|     (No JS Token)           Cookie: <HttpOnly, Secure>          | (XSUAA OAuth2)        |
-|                                                                 v                       |
-|                                                      [ CAP Backend Services ]           |
-|                                                                                         |
-+-----------------------------------------------------------------------------------------+
-
-+-----------------------------------------------------------------------------------------+
-|                                  STANDALONE / LOCAL DEV                                 |
-|                                                                                         |
-|  [ Browser Client ] --- Authorization: Bearer <JWT> ----> [ CAP Backend (server.js) ]  |
-|  (Volatile Session)                                      [ localTokenUtil ]             |
-|                                                                                         |
-+-----------------------------------------------------------------------------------------+
-```
-
-### 2.1 Production Mode: SAP BTP Approuter / XSUAA (Zero-Token Storage)
-In deployed Cloud Foundry environments, authentication is managed by the SAP BTP Approuter and XSUAA:
-- Authentication state is maintained via **`HttpOnly`**, **`Secure`**, **`SameSite=Lax/Strict`** session cookies issued by Approuter.
-- Frontend JavaScript does **not** have access to the session cookie (`document.cookie` cannot read `HttpOnly` cookies).
-- When `AuthService.fetchCurrentUserInfo()` queries `/odata/v4/auth/getUserInfo()`, the backend returns `{ authenticated: true, username: "...", token: null }`.
-- Transport uses standard `credentials: "same-origin"` (`fetch` in `ODataClient`).
-- **Invariant**: In production, zero Bearer tokens exist in frontend JavaScript memory or browser storage.
-
-### 2.2 Standalone / Local Development Mode (Volatile Bearer Token)
-In local development or standalone testing environments:
+### 2.2 Development token (`ENABLE_DEV_TOKEN_ISSUER=true`, never in production)
 - The developer logs in via `/odata/v4/auth/login` (`AuthService.login()`).
 - The backend generates a signed HMAC-SHA256 development JWT via `localTokenUtil`.
 - The token is transmitted in the response payload.
@@ -170,7 +144,7 @@ interface IAuthStorage {
 
 Compliance with this security architecture is enforced by dedicated unit and integration suites:
 
-1. **`test/unit/auth/authStorage.test.js`** (NEW):
+1. **`test/unit/auth/authStorage.test.js`** :
    - Direct unit testing of `AuthStorage` methods in isolation.
    - Verifies `saveSession` writes exclusively to `sessionStorage` and cleans `localStorage`.
    - Verifies `loadSession` rejects expired tokens and sanitizes legacy disk sessions.

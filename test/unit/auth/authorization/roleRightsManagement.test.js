@@ -1,12 +1,11 @@
 'use strict';
 
 const cds = require('@sap/cds');
-const AuthorizationServiceHandler = require('../../../../srv/authorization-service');
 const { upsertRole, grantRoleRight, revokeRoleRight, getRoleMatrix } = require('../../../../srv/authorization/role-rights/roleManagement');
 const { upsertRight, linkRightResource, unlinkRightResource, validateCurrentPolicy } = require('../../../../srv/authorization/role-rights/rightsManagement');
 const { assignUserRole, revokeUserRole, getPrincipalAssignments, USER_ROLE_NOT_ENFORCED_NOTICE } = require('../../../../srv/authorization/role-rights/assignmentManagement');
 const { setRoleScope, removeRoleScope, setUserScope, removeUserScope } = require('../../../../srv/authorization/role-rights/scopeManagement');
-const { approveChangeRequest, rejectChangeRequest } = require('../../../../srv/authorization/role-rights/changeApproval');
+const { rejectChangeRequest } = require('../../../../srv/authorization/role-rights/changeApproval');
 const { upsertHybridRecord } = require('../../../../srv/authorization/role-rights/hybridLifecycle');
 
 function makeReq(overrides = {}) {
@@ -185,67 +184,9 @@ describe('srv/authorization/role-rights unit handlers', () => {
       .toEqual({ deleted: false });
   });
 
-  test('AuthorizationServiceHandler stages setPolicyMode for 4-eyes approval and applies on distinct approver', async () => {
-    const handler = new AuthorizationServiceHandler();
-    const store = { reqRow: null, policy: null };
-    const deps = makeDeps(async (q) => {
-      if (q.INSERT && q.INSERT.into.ref[0].endsWith('.AuthorizationChangeRequest')) {
-        store.reqRow = q.INSERT.entries[0];
-        return 1;
-      }
-      if (q.SELECT && q.SELECT.from.ref[0].endsWith('.AuthorizationChangeRequest')) {
-        return store.reqRow;
-      }
-      if (q.UPDATE && q.UPDATE.entity.ref[0].endsWith('.AuthorizationChangeRequest')) {
-        Object.assign(store.reqRow, q.UPDATE.data);
-        return 1;
-      }
-      if (q.INSERT && q.INSERT.into.ref[0].endsWith('.AuthorizationPolicy')) {
-        store.policy = q.INSERT.entries[0];
-        return 1;
-      }
-      if (q.UPDATE && q.UPDATE.entity.ref[0].endsWith('.AuthorizationPolicy')) {
-        store.policy = { code: 'default', ...q.UPDATE.data };
-        return 1;
-      }
-      if (q.SELECT && q.SELECT.from.ref[0].endsWith('.AuthorizationPolicy')) {
-        return store.policy;
-      }
-      return [];
-    });
+  test('upserts, links and revocations work without a cache', async () => {
     const requesterReq = makeReq({ id: 'SECADMIN1', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-secadmin-1' } });
     const approverReq = makeReq({ id: 'SECADMIN2', roles: ['SecurityAdmin'], attr: { user_uuid: 'uuid-secadmin-2' } });
-
-    await expect(handler._setPolicyMode(requesterReq, { code: 'default', mode: 'invalid' }, deps))
-      .rejects.toThrow("Unsupported policy mode 'invalid'");
-    await expect(handler._setPolicyMode(
-      requesterReq,
-      { code: '__INTERNAL_AUTHZ_CACHE_VERSION__', mode: 'enforce' },
-      deps
-    )).rejects.toThrow(/reserved for internal cache coordination/);
-
-    const staged = await handler._setPolicyMode(
-      requesterReq,
-      { code: 'default', mode: 'shadow', version: '2.0.0', description: 'Shadow mode', active: true },
-      deps
-    );
-    expect(staged).toMatchObject({
-      code: 'default',
-      mode: 'shadow',
-      pendingApproval: true,
-      approvalStatus: 'PENDING_APPROVAL'
-    });
-    expect(deps.cache.bumpVersion).not.toHaveBeenCalled();
-
-    // Same SecurityAdmin cannot self-approve
-    await expect(approveChangeRequest(requesterReq, { requestId: staged.approvalRequestId }, deps))
-      .rejects.toMatchObject({ statusCode: 403 });
-
-    const approved = await approveChangeRequest(approverReq, { requestId: staged.approvalRequestId, reason: 'Peer review' }, deps);
-    expect(approved.status).toBe('APPROVED');
-    expect(store.policy).toMatchObject({ code: 'default', mode: 'shadow', version: '2.0.0', active: true });
-    expect(deps.cache.bumpVersion).toHaveBeenCalledTimes(1);
-    expect(deps.audit).toHaveBeenCalled();
 
     const noCacheDeps = { db: { run: jest.fn(async (q) => (q.SELECT ? null : 1)) } };
     await expect(upsertRole(requesterReq, { code: 'NoCacheRole', description: 123 }, noCacheDeps)).resolves.toMatchObject({

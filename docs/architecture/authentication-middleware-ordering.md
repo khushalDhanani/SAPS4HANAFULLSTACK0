@@ -10,11 +10,11 @@
 
 ## 1. Overview & Context
 
-In this enterprise SAP S/4HANA Full-Stack Cloud Application Programming (CAP) application, local development security emulates SAP BTP XSUAA authentication using signed JWT Bearer tokens carrying standard `$XSAPPNAME.<Role>` scopes (`srv/auth/localTokenUtil.js`).
+Development and test runs can sign in with a signed Bearer token (`srv/auth/localTokenUtil.js`). Production uses the session cookie (`srv/auth/sessionCookie.js`), which is registered at the same two points.
 
 During architectural audit of `server.js`, it was observed that `localTokenUtil.applyBearerToken` is registered at two distinct middleware attachment points:
-1. **Express Bootstrap Layer** (Line 96): `app.use(localTokenUtil.applyBearerToken)` inside `cds.on('bootstrap', (app) => { ... })`.
-2. **CAP Protocol Middleware Chain** (Line 148): `cds.middlewares.add(localTokenUtil.applyBearerToken, { before: 'auth' })`.
+1. **Express Bootstrap Layer** : `app.use(localTokenUtil.applyBearerToken)` inside `cds.on('bootstrap', (app) => { ... })`.
+2. **CAP Protocol Middleware Chain** : `cds.middlewares.add(localTokenUtil.applyBearerToken, { before: 'auth' })`.
 
 This document records:
 - The architectural reason both registration boundaries are required.

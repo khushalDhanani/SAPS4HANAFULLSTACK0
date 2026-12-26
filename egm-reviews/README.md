@@ -1,12 +1,8 @@
 # EGM document reviews
 
-> The AI feature was removed on 2026-12-26; what these reviews say about an AI provider is history.
+[`EGM_OPEN_FINDINGS_2026-12-15.md`](EGM_OPEN_FINDINGS_2026-12-15.md) holds the open findings of the 2026-12-15 review. Do not delete, move or archive it until every finding in it is closed (repository owner, 2026-12-15). Older stage reports, and documents its rows name that no longer exist, are in Git history.
 
-[`goldfish_review_report.md`](goldfish_review_report.md) is the current status of every finding. The stage reports in the folders are historical 2026-12-10/11 snapshots (with environment-specific SAP/host values redacted per Rule 6) and are not updated.
-
-[`EGM_OPEN_FINDINGS_2026-12-15.md`](EGM_OPEN_FINDINGS_2026-12-15.md) holds the open findings of the 2026-12-15 review. Do not delete, move or archive it until every finding in it is closed (repository owner, 2026-12-15).
-
-Rules for new reviews (repository owner, 2026-12-15; historical 2026-12-10/11 stage reports are grandfathered except for Rule 6 sanitization):
+Rules for new reviews (repository owner, 2026-12-15):
 
 1. One final report per document. Stage reports are working notes; do not commit them.
 2. One ID per finding, kept from the first stage to the last.
@@ -26,4 +22,4 @@ Rules for new reviews (repository owner, 2026-12-15; historical 2026-12-10/11 st
   - `implementation_readiness_report.md` (**Stage 9**): Execution-readiness audit for implementation plans/runbooks (`B*`, `M*`, `R*` IDs; skipped on non-implementation docs 1–3).
   - *(Stages 1–4 are pre-review intake/drafting in chat and are not stored as stage files.)*
 - **`/egm:egm-resolve` Dispositions:** `PROPOSE FIX` (valid finding, edit applied), `CONTEST` (disputed with codebase evidence), `ESCALATE` (needs user/owner decision), `DECLINE` (nit or out-of-scope).
-- **SAP Shorthand:** `MKPF`/`QALS` (material document header / inspection lot), `LTAP` (WM transfer order item), `LGNUM` (warehouse number), `MATDOC` (S/4HANA material document table), `AUSP` (batch classification values), `ZIN` (custom sales inquiry type), `IV_FORM` (ABAP form name parameter), `PFCG`/`XSUAA` (SAP role authorization / BTP auth service).
+- **SAP Shorthand:** `MKPF`/`QALS` (material document header / inspection lot), `LTAP` (WM transfer order item), `LGNUM` (warehouse number), `MATDOC` (S/4HANA material document table), `AUSP` (batch classification values), `ZIN` (custom sales inquiry type), `IV_FORM` (ABAP form name parameter), `PFCG` (SAP role maintenance).

@@ -37,7 +37,6 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
         jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({ authenticated: false, message: 'Invalid username or password.' });
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-        process.env.LOCAL_DEV_PASSWORD = 'local-password';
 
         const req1 = { data: { username: 'khushal', password: '' } };
         const res1 = await service._handleLogin(req1);
@@ -87,8 +86,6 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.S4_USERNAME = 'SAPCONN';
         process.env.S4_PASSWORD = 'made-up-connection-password';
-        process.env.LOCAL_DEV_PASSWORD = 'local-password';
-        process.env.S4_CLIENT = '220';
         const validate = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({ authenticated: true });
 
         const res = await service._handleLogin({ data: { username: 'KHUSHAL', password: 'made-up-connection-password' } });
@@ -97,16 +94,12 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
         expect(res.message).toBe('Invalid username or password.');
         expect(validate).not.toHaveBeenCalled();
 
-        const local = await service._handleLogin({ data: { username: 'TEST-CLERK-1120', password: 'local-password' } });
-        expect(local.authenticated).toBe(true);
-        expect(local.system).toBe('DEV - Client 220');
     });
 
     it.each([
         ['in no sign-in list', {}],
         ['listed in APP_USER_ROLES', { APP_USER_ROLES: '{"custom_dev_user":["Viewer"]}' }],
-        ['with APP_ALLOW_ANY_SAP_USER on', { APP_ALLOW_ANY_SAP_USER: 'true' }],
-        ['under cap-local with the local password', { APP_ROLE: 'cap-local', APP_USER_ROLES: '{"custom_dev_user":["Viewer"]}', LOCAL_DEV_PASSWORD: 'made-up-connection-password' }]
+        ['with APP_ALLOW_ANY_SAP_USER on', { APP_ALLOW_ANY_SAP_USER: 'true' }]
     ])('the SAP connection user (S4_USERNAME) can never sign in: %s', async (_case, env) => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
@@ -141,40 +134,35 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
         expect((await attempt('LISTED_USER')).authenticated).toBe(false);
         process.env.APP_ALLOW_ANY_SAP_USER = 'true';
         expect((await attempt('UNLISTED_USER')).authenticated).toBe(false);
-        process.env.APP_ROLE = 'cap-local';
-        process.env.LOCAL_DEV_PASSWORD = 'made-up-connection-password';
         expect((await attempt('LISTED_USER')).authenticated).toBe(false);
-        expect(validate).not.toHaveBeenCalled();
-
-        delete process.env.APP_ROLE;
         await attempt('LISTED_USER');
+        expect(validate).not.toHaveBeenCalled();
         expect(loginThrottle.check('LISTED_USER', '').allowed).toBe(false);
     });
 
     it('stops asking SAP after three wrong passwords for a user, and a success clears the count', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-        process.env.LOCAL_DEV_PASSWORD = 'local-password';
-        const validate = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({
-            authenticated: false, statusCode: 401, message: 'Invalid username or password.'
-        });
+        const validate = jest.spyOn(authAdapter, 'validateCredentials').mockImplementation(async (_user, password) => (
+            password === 'right-password' ? { authenticated: true } : { authenticated: false, statusCode: 401, message: 'Invalid username or password.' }
+        ));
         const attempt = (password) => service._handleLogin({ data: { username: 'test-clerk-1120', password } });
 
         await attempt('wrong-1');
         await attempt('wrong-2');
-        expect((await attempt('local-password')).authenticated).toBe(true);
+        expect((await attempt('right-password')).authenticated).toBe(true);
 
         await attempt('wrong-1');
         await attempt('wrong-2');
         await attempt('wrong-3');
-        expect(validate).toHaveBeenCalledTimes(5);
+        expect(validate).toHaveBeenCalledTimes(6);
 
         const blocked = await attempt('wrong-4');
         expect(blocked.authenticated).toBe(false);
         expect(blocked.message).toContain('Too many failed sign-in attempts');
-        expect(validate).toHaveBeenCalledTimes(5);
+        expect(validate).toHaveBeenCalledTimes(6);
 
-        expect((await attempt('local-password')).authenticated).toBe(false);
+        expect((await attempt('right-password')).authenticated).toBe(false);
     });
 
     it('does not count an unreachable SAP system as a failed attempt', async () => {
@@ -192,7 +180,6 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
     it('refuses khushal with a wrong password and asks SAP, instead of accepting any password', async () => {
         process.env.ENABLE_DEV_TOKEN_ISSUER = 'true';
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
-        process.env.LOCAL_DEV_PASSWORD = 'mock-password';
         process.env.S4_PASSWORD = 'real-password';
         const validate = jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({
             authenticated: false,
@@ -234,12 +221,12 @@ describe('Unit: AuthService (CAP Authentication Handler) - Connection Security &
         process.env.LOCAL_AUTH_SECRET = 'secret1234567890-padded-to-32-characters';
         process.env.S4_SYSTEM_NAME = 'S4HANA_DEV';
         process.env.S4_CLIENT = '300';
-        process.env.LOCAL_DEV_PASSWORD = 'local-password';
 
         const req = {
             data: { username: 'test-clerk-1120', password: 'local-password' }
         };
 
+        jest.spyOn(authAdapter, 'validateCredentials').mockResolvedValue({ authenticated: true });
         const res = await service._handleLogin(req);
         expect(res.system).toBe('S4HANA_DEV - Client 300');
 

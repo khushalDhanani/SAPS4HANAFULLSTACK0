@@ -4,48 +4,24 @@ const path = require('node:path');
 const cds = require('@sap/cds');
 const { connectEmptyDatabase } = require('../../support/database');
 const attempts = require('../../../srv/common/transactionAttempt');
-const compareCli = require('../../../tools/compare-rbac-roles');
 const reconcileCli = require('../../../tools/reconcile-tx-attempts');
 
 const ROOT = path.resolve(__dirname, '../../..');
 
-describe('M2 & M4 operator CLIs (tools/compare-rbac-roles.js & tools/reconcile-tx-attempts.js)', () => {
+describe('operator CLI tools/reconcile-tx-attempts.js', () => {
   let db;
 
   beforeAll(async () => {
-    const model = cds.linked(await cds.load([
-      path.join(ROOT, 'db/auth/authorization-schema.cds'),
-      path.join(ROOT, 'db/tx/transaction-attempt.cds')
-    ]));
+    const model = cds.linked(await cds.load(path.join(ROOT, 'db/tx/transaction-attempt.cds')));
     db = await connectEmptyDatabase(model);
-    await db.run(cds.ql.INSERT.into('saps4hana.authorization.Role').entries([
-      { code: 'Viewer', name: 'Viewer', description: 'Read', isSystem: false, status: 'ACTIVE' }
-    ]));
   });
 
   beforeEach(async () => {
-    await db.run(cds.ql.DELETE.from('saps4hana.authorization.UserRole'));
-    await db.run(cds.ql.DELETE.from('saps4hana.authorization.SapUserDirectory'));
     await db.run(cds.ql.DELETE.from(attempts.ENTITY));
   });
 
   afterAll(async () => {
     if (db) await db.disconnect();
-  });
-
-  test('compare-rbac-roles CLI parses flags and returns exitCode 2 when --fail-on-diff sees diffs', async () => {
-    expect(compareCli.parseArgs(['--include-matches', '--fail-on-diff'])).toEqual({
-      includeMatches: true,
-      failOnDiff: true
-    });
-
-    await db.run(cds.ql.INSERT.into('saps4hana.authorization.SapUserDirectory').entries({
-      principalId: 'U1', username: 'U1', existsInSap: true, directoryStatus: 'ACTIVE', capabilitiesSummary: 'Viewer'
-    }));
-
-    const res = await compareCli.runComparison({ includeMatches: false, failOnDiff: true }, { db });
-    expect(res.exitCode).toBe(2);
-    expect(res.report.diffCount).toBe(1);
   });
 
   test('reconcile-tx-attempts CLI lists unresolved rows and resolves a key manually', async () => {

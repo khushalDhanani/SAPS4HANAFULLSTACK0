@@ -18,8 +18,6 @@ const soValueHelpConfig = [
             'SalesOrganizationVH',
             'DistributionChannelVH',
             'DivisionVH',
-            'SalesOfficeVH',
-            'SalesGroupVH',
             'SoldToPartyVH',
             'CustomerVH',
             'CurrencyVH'

@@ -1,6 +1,6 @@
 namespace saps4hana.authorization;
 
-/** Application role catalog; this model does not replace XSUAA role assignment. */
+/** Application role catalog; assignments are in UserRole. */
 entity Role {
     key code    : String(80);
     description : String(255);
@@ -98,7 +98,7 @@ entity AuthorizationPolicy {
 
 /**
  * Four-eyes approval request queue for security-sensitive authorization changes
- * (privileged roles, security rights/resources, and authorization policy mode).
+ * (privileged roles, security rights/resources).
  */
 entity AuthorizationChangeRequest {
     key id               : UUID;
@@ -121,11 +121,11 @@ entity AuthorizationChangeRequest {
     decisionReason       : String(255);
 }
 
-/** Append-only sanitized audit log for shadow-mode comparisons and admin policy events. */
+/** Append-only sanitized audit log for authorization decisions and administrator changes. */
 entity AuthorizationAuditLog {
     key id         : UUID;
     occurredAt     : Timestamp;
-    channel        : String(30);   // shadow | admin | engine
+    channel        : String(30);   // admin | engine
     eventType      : String(40);   // decision | mismatch | role_change | policy_change | approval_requested | approval_decision | sod_denied
     principalId    : String(255);
     actor          : String(255);
@@ -183,7 +183,7 @@ entity SapUserDirectory {
 }
 
 /**
- * Reconciles external IdP / XSUAA canonical subjects (user_uuid / xs_user_id / sub / verified email)
+ * Reconciles external sign-in system subjects (user_uuid / xs_user_id / sub / verified email)
  * with SAP S/4HANA master usernames (BNAME) and clients.
  */
 entity PrincipalIdentityMap {

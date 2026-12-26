@@ -16,12 +16,10 @@ const ALLOWED_ROOT_EXACT = new Set([
   'eslint.config.js',
   'healthcheck.sh',
   'jest.config.js',
-  'mta.yaml',
   'opencode.json',
   'package-lock.json',
   'package.json',
-  'server.js',
-  'xs-security.json'
+  'server.js'
 ]);
 
 const ALLOWED_ROOT_PATTERNS = [

@@ -302,7 +302,7 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
             expect(url).toBe('http://s4.example.test:8000');
         });
 
-        it('should resolve base URL from BTP Destination Service when env is unset', async () => {
+        it('should resolve base URL from the registered destination when env is unset', async () => {
             delete process.env.S4_DESTINATION_URL;
             authAdapter.client.destinationName = 'S4HANA_DEST';
             jest.spyOn(connectivity, 'getDestination').mockResolvedValueOnce({
@@ -313,7 +313,7 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
             expect(url).toBe('https://my-btp-destination.corp:443/');
         });
 
-        it('should prioritize BTP Destination Service over local environment variables', async () => {
+        it('should prioritize the registered destination over local environment variables', async () => {
             process.env.S4_DESTINATION_URL = 'http://local-env:8000';
             authAdapter.client.destinationName = 'S4HANA_DEST';
             jest.spyOn(connectivity, 'getDestination').mockResolvedValueOnce({

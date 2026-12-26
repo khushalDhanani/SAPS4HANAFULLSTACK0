@@ -3,8 +3,6 @@
 const cds = require('@sap/cds');
 const sapSessionStore = require('../../auth/sapSessionStore');
 const { extractSessionId } = require('../../auth/sessionCookie');
-const { extractUserJwt } = require('./S4HttpUtils');
-const { isBtp } = require('../../common/runtimeMode');
 
 function _unauthorized(message = 'Authentication required. Please sign in with your SAP credentials.') {
   const err = new Error(message);
@@ -61,12 +59,12 @@ function currentCacheScope(options = {}) {
 /**
  * Shared SAP credential resolver for all OData and RFC/BAPI calls.
  *
- * - User HTTP requests MUST have an active per-user SAP session (or a userJwt on BTP).
+ * - User HTTP requests MUST have an active per-user SAP session.
  * - Missing or expired sessions reject with HTTP 401; never falls back to S4_USERNAME / S4_PASSWORD.
  * - Background jobs / health / CLI (no HTTP request, or allowSystemCredentials: true) may use system credentials.
  *
  * @param {object} [options]
- * @returns {{ mode: 'system'|'explicit'|'userJwt'|'session', username?: string, password?: string, sapClient?: string, sessionId?: string, userJwt?: string, destination?: object }}
+ * @returns {{ mode: 'system'|'explicit'|'session', username?: string, password?: string, sapClient?: string, sessionId?: string, destination?: object }}
  */
 function resolveSapAuth(options = {}) {
   const env = options.env || process.env;
@@ -77,8 +75,7 @@ function resolveSapAuth(options = {}) {
     return { mode: 'system' };
   }
 
-  // In production, every non-HTTP call must explicitly opt in before selecting
-  // credentials, including a user JWT passed from a background context.
+  // In production, every non-HTTP call must explicitly opt in before selecting credentials.
   if (isProd && !hasHttpRequest) {
     const err = new Error('A production SAP call without an HTTP request context must explicitly set allowSystemCredentials: true.');
     err.status = 403;
@@ -95,13 +92,6 @@ function resolveSapAuth(options = {}) {
       password: options.password,
       sapClient: options.sapClient
     };
-  }
-
-  // Only BTP verifies (XSUAA) and forwards the caller's JWT. Self-hosted production never does: an unverified Bearer
-  // header must not replace the user's SAP session, because the connection user would then make the call.
-  const userJwt = extractUserJwt(options);
-  if (userJwt && isBtp(env)) {
-    return { mode: 'userJwt', userJwt };
   }
 
   const sid = getCurrentSessionId(options);
@@ -127,9 +117,6 @@ function resolveSapAuth(options = {}) {
   }
 
   // Non-HTTP background jobs / CLI / isolated unit tests
-  if (userJwt) {
-    return { mode: 'userJwt', userJwt };
-  }
   return { mode: 'system' };
 }
 

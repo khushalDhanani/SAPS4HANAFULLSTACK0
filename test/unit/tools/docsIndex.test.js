@@ -2,14 +2,13 @@
 
 /**
  * docs/INDEX.md lists every document under docs/ with a status and a "read when", and relative links in the
- * living documentation resolve. docs/archive/ is verbatim history, so its links are not checked. Anchors are not checked.
+ * documentation resolve. Anchors are not checked.
  */
 
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '../../..');
-const COLLECTIONS = ['docs/archive', 'docs/evidence'];
 
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
@@ -35,11 +34,10 @@ const indexText = read(INDEX);
 const indexTargets = linkTargets(INDEX, indexText);
 
 describe('documentation index', () => {
-    it('lists every document outside the collections, and the collections themselves', () => {
-        const documents = markdownFiles('docs')
-            .filter((file) => file !== INDEX && !COLLECTIONS.some((dir) => file.startsWith(`${dir}/`)));
+    it('lists every document', () => {
+        const documents = markdownFiles('docs').filter((file) => file !== INDEX);
         expect(documents.length).toBeGreaterThan(0);
-        expect([...documents, ...COLLECTIONS].filter((file) => !indexTargets.includes(file))).toEqual([]);
+        expect(documents.filter((file) => !indexTargets.includes(file))).toEqual([]);
     });
 
     it('gives every listed document a status and a "read when"', () => {
@@ -59,8 +57,7 @@ describe('documentation index', () => {
 });
 
 describe('relative links', () => {
-    const files = ['AGENTS.md', 'README.md', ...['docs', 'skills', 'egm-reviews'].flatMap(markdownFiles)]
-        .filter((file) => !file.startsWith('docs/archive/'));
+    const files = ['AGENTS.md', 'README.md', ...['docs', 'skills', 'egm-reviews'].flatMap(markdownFiles)];
 
     it('resolve in AGENTS.md, README.md, docs/, skills/ and egm-reviews/', () => {
         const broken = files.flatMap((file) => linkTargets(file, read(file))

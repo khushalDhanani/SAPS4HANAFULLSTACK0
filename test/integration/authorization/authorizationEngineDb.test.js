@@ -174,7 +174,6 @@ describe('Integration: authorization engine with seeded catalogue', () => {
     const permissions = loadPermissions();
     const readers = makeDbReaders(cds.db);
     const engine = new AuthorizationEngine({
-      mode: 'shadow',
       roleSource: 'database',
       rightSource: 'database',
       scopeSource: 'database',
@@ -228,7 +227,6 @@ describe('Integration: authorization engine with seeded catalogue', () => {
     );
 
     const engine = new AuthorizationEngine({
-      mode: 'shadow',
       roleSource: 'database',
       rightSource: 'database',
       scopeSource: 'database',
@@ -259,7 +257,7 @@ describe('Integration: authorization engine with seeded catalogue', () => {
 
     const auditRes = await recordAuditEvent(
       {
-        channel: 'shadow',
+        channel: 'engine',
         eventType: 'mismatch',
         principalId: denied.identity.principalId,
         actor: denied.identity.runtimeIdentity,

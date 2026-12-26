@@ -144,28 +144,6 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         expect(String(err.code)).not.toMatch(/^SAP_/);
     });
 
-    test('createPMNotification, the second name of createNotification, delegates and returns requestId', async () => {
-        mockCreate.mockResolvedValueOnce({
-            success: true,
-            notificationNumber: '000010000555',
-            notificationType: 'M1',
-            status: 'CREATED',
-            message: 'Notification 000010000555 created and verified in SAP S/4HANA',
-            sapMessages: []
-        });
-
-        const res = await srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
-            .send('createPMNotification', {
-                requestId: 'req-maint-555',
-                notificationType: 'M1',
-                description: 'Alias endpoint test',
-                plant: '1120'
-            });
-        expect(res.notificationNumber).toBe('000010000555');
-        expect(res.requestId).toBe('req-maint-555');
-        expect(res.status).toBe('CREATED');
-    });
-
     test('isolates concurrent requests with distinct requestKeys and rejects concurrent PENDING duplicate', async () => {
         let releaseFirst;
         const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
@@ -196,14 +174,13 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         expect(r2.notificationNumber).toBe('000010002222');
     });
 
-    test('MaintenanceViewer reads PM value helps but is refused every notification create path', async () => {
+    test('MaintenanceViewer reads PM value helps but is refused the notification create action', async () => {
         const viewer = new cds.User({ id: 'pmviewer', roles: ['MaintenanceViewer'] });
         const vh = await srv.tx({ user: viewer }).send('getValueHelps');
         expect(vh.notificationTypes[0].code).toBe('M1');
 
         const data = { requestKey: 'req-pmviewer-1', notificationType: 'M1', description: 'Viewer must not create' };
         await expect(srv.tx({ user: viewer }).send('createNotification', data)).rejects.toMatchObject({ code: 403 });
-        await expect(srv.tx({ user: viewer }).send('createPMNotification', data)).rejects.toMatchObject({ code: 403 });
         expect(mockCreate).not.toHaveBeenCalled();
     });
 
@@ -247,7 +224,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             sapMessages: []
         });
         const res2 = await srv.tx({ user: standaloneMaintUser })
-            .send('createPMNotification', { requestKey: 'req-mu-2', notificationType: 'M1', description: 'Valve leak', plant: '1120' });
+            .send('createNotification', { requestKey: 'req-mu-2', notificationType: 'M1', description: 'Valve leak', plant: '1120' });
         expect(res2.notificationNumber).toBe('000010001000');
 
         const poSrv = await cds.connect.to('PurchaseOrderService');
@@ -294,7 +271,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             expect(failed.notificationTypesCheck).toBe('CHECK_FAILED');
         });
 
-        test('Admin is unrestricted and XSUAA without sign-in attributes is checked against SAP', async () => {
+        test('Admin is unrestricted and a user without sign-in attributes is checked against SAP', async () => {
             mockGetValueHelps.mockReturnValueOnce(helps);
             const admin = await srv.tx({ user: pmUser({ PmNotificationTypesCheck: 'FAILED' }, ['Admin']) }).send('getValueHelps');
             expect(admin.notificationTypes).toHaveLength(3);
@@ -329,27 +306,12 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
             expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ reportedBy: 'PMUSER' }), expect.any(Object));
         });
 
-        test('an XSUAA SAP check failure denies notification creation', async () => {
+        test('a failed SAP check denies notification creation', async () => {
             mockGetAuthorizedNotificationTypes.mockRejectedValueOnce(new Error('SAP authorization unavailable'));
             await expect(srv.tx({ user: new cds.User({ id: 'pmuser', roles: ['Viewer', 'MaintenanceUser'], attr: {} }) })
-                .send('createNotification', { requestKey: 'req-type-xsuaa-fail', notificationType: 'BD', description: 'Check failed', plant: '1120' }))
+                .send('createNotification', { requestKey: 'req-type-check-fail', notificationType: 'BD', description: 'Check failed', plant: '1120' }))
                 .rejects.toMatchObject({ code: 403, message: expect.stringContaining('could not be checked in SAP') });
             expect(mockCreate).not.toHaveBeenCalled();
-        });
-
-        test('the alias endpoint applies the same type limit: createPMNotification', async () => {
-            const allowedBd = pmUser({ PmNotificationTypesCheck: 'OK', PmNotificationTypes: ['BD'] });
-            await expect(srv.tx({ user: allowedBd })
-                .send('createPMNotification', { requestKey: 'req-type-alias-1', notificationType: 'M1', description: 'Not allowed', plant: '1120' }))
-                .rejects.toMatchObject({ code: 403, message: expect.stringContaining('do not allow creating notification type M1') });
-            expect(mockCreate).not.toHaveBeenCalled();
-
-            mockCreate.mockResolvedValueOnce({
-                success: true, notificationNumber: '000010002001', notificationType: 'BD', status: 'CREATED', message: 'created', sapMessages: []
-            });
-            const ok = await srv.tx({ user: allowedBd })
-                .send('createPMNotification', { requestKey: 'req-type-alias-3', notificationType: 'BD', description: 'Pump breakdown', plant: '1120' });
-            expect(ok.notificationNumber).toBe('000010002001');
         });
     });
 });

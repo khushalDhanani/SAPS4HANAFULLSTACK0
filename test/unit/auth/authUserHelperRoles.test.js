@@ -33,7 +33,7 @@ describe('AuthUserHelper role evaluation', () => {
     expect(helper.canCreateDelivery(user())).toBe(false);
   });
 
-  test('matches a role by exact name or as the last part of an XSUAA scope', () => {
+  test('matches a role by exact name or as the last part of a $XSAPPNAME scope', () => {
     expect(helper.hasAnyRole(user('WarehouseClerk'), ['WarehouseClerk'])).toBe(true);
     expect(helper.hasAnyRole(user('saps4hana!t123.WarehouseClerk'), ['WarehouseClerk'])).toBe(true);
   });

@@ -21,26 +21,20 @@
     "test:smoke": "node tools/smoke-test-deployment.js",
     "test:monitoring": "jest test/unit/monitoring --runInBand",
     "check:connectivity": "node tools/check-service-connectivity.js",
-    "check:rfc-runtime": "node tools/verify-cf-rfc-runtime.js",
     "check:sap-diagnostic": "node tools/check-sap-integration-diagnostic.js",
     "preflight:rfc": "node tools/rfc-preflight.js",
     "scan:secrets": "node tools/scan-secrets.js",
     "scan:dependencies": "node tools/scan-dependencies.js",
     "validate:sap:sandbox": "node tools/validate-sap-sandbox.js",
     "lint": "eslint .",
-    "generate:rules": "node tools/generate-po-rules.js",
-    "check:mbt": "mbt --version | grep -q . || { echo 'mbt binary is missing: its install script did not run or its download failed. Nothing was validated or built.' >&2; exit 1; }",
-    "validate:mta": "npm run -s check:mbt && mbt validate -x paths",
-    "build:mta": "npm run -s check:mbt && mbt build"
+    "generate:rules": "node tools/generate-po-rules.js"
   },
   "license": "ISC",
   "dependencies": {
-    "@cap-js/hana": "^3",
     "@cap-js/postgres": "^3.1.3",
     "@sap-cloud-sdk/connectivity": "^4",
     "@sap-cloud-sdk/http-client": "^4",
     "@sap/cds": "^10.0.6",
-    "@sap/xssec": "^4.15.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.6",
@@ -56,7 +50,6 @@
     "eslint": "^10.10.0",
     "globals": "^17.12.0",
     "jest": "^30.5.1",
-    "mbt": "^1.2.49",
     "playwright": "^1.57.0"
   },
   "overrides": {
@@ -99,9 +92,6 @@
             "max": 30,
             "acquireTimeoutMillis": 30000
           }
-        },
-        "[production]": {
-          "kind": "hana"
         },
         "[selfhosted]": {
           "kind": "postgres",
@@ -158,12 +148,6 @@
             "*": false
           }
         },
-        "[production]": {
-          "kind": "jwt",
-          "vcap": {
-            "label": "xsuaa"
-          }
-        },
         "[selfhosted]": {
           "kind": "custom",
           "impl": "srv/auth/selfHostedAuth.js"
@@ -179,12 +163,6 @@
             "username": "JEST_ONLY",
             "password": "JEST_ONLY"
           }
-        },
-        "[production]": {
-          "credentials": {
-            "destination": "S4HANA_PO_API",
-            "path": "/sap/opu/odata/sap/C_PURCHASEORDER_FS_SRV"
-          }
         }
       },
       "MM_PUR_PO_MAINT_V2_SRV": {
@@ -196,12 +174,6 @@
             "authentication": "BasicAuthentication",
             "username": "JEST_ONLY",
             "password": "JEST_ONLY"
-          }
-        },
-        "[production]": {
-          "credentials": {
-            "destination": "S4HANA_PO_API",
-            "path": "/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV"
           }
         }
       },
@@ -215,12 +187,6 @@
             "username": "JEST_ONLY",
             "password": "JEST_ONLY"
           }
-        },
-        "[production]": {
-          "credentials": {
-            "destination": "S4HANA_PO_API",
-            "path": "/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV"
-          }
         }
       },
       "SD_F2369_INQY_FS_SRV": {
@@ -233,12 +199,6 @@
             "username": "JEST_ONLY",
             "password": "JEST_ONLY"
           }
-        },
-        "[production]": {
-          "credentials": {
-            "destination": "S4HANA_PO_API",
-            "path": "/sap/opu/odata/sap/SD_F2369_INQY_FS_SRV"
-          }
         }
       },
       "SD_F1873_SO_WL_SRV": {
@@ -250,12 +210,6 @@
             "authentication": "BasicAuthentication",
             "username": "JEST_ONLY",
             "password": "JEST_ONLY"
-          }
-        },
-        "[production]": {
-          "credentials": {
-            "destination": "S4HANA_PO_API",
-            "path": "/sap/opu/odata/sap/SD_F1873_SO_WL_SRV"
           }
         }
       }

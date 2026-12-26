@@ -7,7 +7,7 @@
  * UserScope entries) BEFORE CAP service/action handlers and Express routes outside CAP run.
  *
  * Security invariants:
- *   1. Always runs `AuthorizationEngine` in `enforce` mode — never defaults to shadow mode.
+ *   1. Always enforces the decision of `AuthorizationEngine`.
  *   2. Resolves caller identity and CAP roles strictly from verified server-side identity
  *      (`srv/auth/authorization/roleMapping.js`) and verifies mapped roles against active DB Role rows.
  *   3. Explicitly maps audited read-only/service-wide actions via allowlists; every unmapped or
@@ -33,7 +33,6 @@ const {
 } = require('./authorizationCache');
 const {
   AuthorizationEngine,
-  ENGINE_MODES,
   EVALUATION_STATUS,
   buildDecisionContract
 } = require('./authorizationEngine');
@@ -64,7 +63,7 @@ const EXTERNAL_PROXY_SERVICES = new Set([
 /**
  * Baseline transitional role source ('mapped'). Effective runtime role source:
  *   - explicit APP_USER_ROLE_SOURCE ('mapped'|'hybrid'|'database'); self-hosted production starts only with 'database' (productionGuard.js);
- *   - self-hosted production default when unset: 'database'; BTP: 'mapped';
+ *   - self-hosted production default when unset: 'database';
  *   - test/Jest default when unset: 'mapped';
  *   - local/self-hosted development default when unset: 'database' (UserRole authoritative).
  */
@@ -76,9 +75,8 @@ function effectiveRoleSource(env = process.env) {
   if (override === 'mapped' || override === 'hybrid' || override === 'database') {
     return override;
   }
-  // Self-hosted production: the app database is the authority (ADR-0007); BTP keeps XSUAA-mapped roles until M4.
+  // Self-hosted production: the app database is the authority.
   if (runtimeMode(env) === 'selfhosted') return 'database';
-  if (env.NODE_ENV === 'production') return 'mapped';
   if (env.NODE_ENV === 'test' || env.JEST_WORKER_ID) return 'mapped';
   if (env.NODE_ENV === 'development') return 'database';
   return ROLE_SOURCE;
@@ -663,7 +661,6 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
   const scopeRoles = caller.roles;
 
   const engine = new AuthorizationEngine({
-    mode: ENGINE_MODES.ENFORCE,
     roleSource,
     rightSource: 'database',
     scopeSource: 'database',

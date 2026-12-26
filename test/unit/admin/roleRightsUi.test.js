@@ -64,7 +64,6 @@ describe('app/fiori-app RoleRights UI modules', () => {
     await svc.getRoleScopes();
     await svc.getUserScopes();
     await svc.getUserRoles();
-    await svc.getPolicies();
     await svc.getAuditLogs(50);
     await svc.getRoleMatrix();
     await svc.validateCurrentPolicy();
@@ -85,14 +84,13 @@ describe('app/fiori-app RoleRights UI modules', () => {
     await svc.removeRoleScope({ roleCode: 'Custom', dimension: 'PLANT', code: '1120' });
     await svc.setUserScope({ principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' });
     await svc.removeUserScope({ principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' });
-    await svc.setPolicyMode({ code: 'default', mode: 'shadow' });
     await svc.getChangeRequests(25);
     await svc.approveChangeRequest({ requestId: 'req-1', reason: 'Approved' });
     await svc.rejectChangeRequest({ requestId: 'req-2', reason: 'Rejected' });
     await svc.getSapUsers();
     await svc.getSapSyncStates();
     await svc.triggerSapSync({ mode: 'full' });
-    expect(client.post).toHaveBeenCalledTimes(16);
+    expect(client.post).toHaveBeenCalledTimes(15);
   });
 
   test('RoleRightsController loads initial state, handles all 7 section helpers, and validates inputs', async () => {
@@ -105,8 +103,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
       getRoleScopes: jest.fn().mockResolvedValue([{ role_code: 'WarehouseClerk', dimension: 'PLANT', code: '1120' }]),
       getUserScopes: jest.fn().mockResolvedValue([{ principalId: 'uuid-1', dimension: 'WAREHOUSE', code: 'W01' }]),
       getUserRoles: jest.fn().mockResolvedValue([{ principalId: 'uuid-1', role_code: 'Viewer' }]),
-      getPolicies: jest.fn().mockResolvedValue([{ code: 'default', mode: 'legacy', version: '1.0.0', active: true }]),
-      getChangeRequests: jest.fn().mockResolvedValue([{ id: 'chg-1', actionType: 'SET_POLICY_MODE', status: 'PENDING_APPROVAL', targetPolicyCode: 'default', requestedBy: 'SEC1' }]),
+      getChangeRequests: jest.fn().mockResolvedValue([{ id: 'chg-1', actionType: 'UPSERT_ROLE', status: 'PENDING_APPROVAL', targetRoleCode: 'Admin', requestedBy: 'SEC1' }]),
       getAuditLogs: jest.fn().mockResolvedValue([{ channel: 'admin', actor: 'ADMIN1', resource: 'Role', decision: 'ALLOW', matched: true }]),
       getRoleMatrix: jest.fn().mockResolvedValue([{ roleCode: 'Admin', description: 'Full', rights: ['PurchaseOrderService'], scopes: [{ dimension: 'PLANT', code: '*' }] }]),
       getPrincipalAssignments: jest.fn().mockResolvedValue({ principalId: 'uuid-1', roles: ['Viewer'], scopes: [] }),
@@ -123,7 +120,6 @@ describe('app/fiori-app RoleRights UI modules', () => {
       removeRoleScope: jest.fn().mockResolvedValue({ deleted: true }),
       setUserScope: jest.fn().mockResolvedValue({}),
       removeUserScope: jest.fn().mockResolvedValue({ deleted: true }),
-      setPolicyMode: jest.fn().mockResolvedValue({}),
       approveChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'APPROVED' }),
       rejectChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'REJECTED' }),
       getSapUsers: jest.fn().mockResolvedValue([
@@ -140,7 +136,6 @@ describe('app/fiori-app RoleRights UI modules', () => {
     const MatrixSection = loadUi5Module('matrix/MatrixSection.js');
     const ScopesSection = loadUi5Module('scopes/ScopesSection.js');
     const AuditSection = loadUi5Module('audit/AuditSection.js');
-    const PoliciesSection = loadUi5Module('policies/PoliciesSection.js');
     const ApprovalsSection = loadUi5Module('approvals/ApprovalsSection.js');
 
     let routeMatchedCb;
@@ -165,7 +160,6 @@ describe('app/fiori-app RoleRights UI modules', () => {
       'saps4hana/fiori/modules/admin/role-rights/matrix/MatrixSection': MatrixSection,
       'saps4hana/fiori/modules/admin/role-rights/scopes/ScopesSection': ScopesSection,
       'saps4hana/fiori/modules/admin/role-rights/audit/AuditSection': AuditSection,
-      'saps4hana/fiori/modules/admin/role-rights/policies/PoliciesSection': PoliciesSection,
       'saps4hana/fiori/modules/admin/role-rights/approvals/ApprovalsSection': ApprovalsSection
     });
 
@@ -243,11 +237,9 @@ describe('app/fiori-app RoleRights UI modules', () => {
     expect(await ctrl.onSetUserScope()).toBe(true);
     expect(await ctrl.onRemoveUserScope()).toBe(true);
 
-    expect(await ctrl.onSavePolicyMode()).toBe(true);
     expect(ctrl.formatAuditState('ALLOW')).toBe('Success');
     expect(ctrl.formatAuditState('DENY')).toBe('Error');
     expect(ctrl.formatAuditMatchedText(false)).toBe('Mismatch');
-    expect(ctrl.formatPolicyModeState('shadow')).toBe('Warning');
     expect(ctrl.formatAssignmentStatusState('ACTIVE')).toBe('Success');
     expect(ctrl.formatAssignmentStatusState('REVOKED')).toBe('Error');
     expect(ctrl.formatAssignmentStatusState('EXPIRED')).toBe('Warning');

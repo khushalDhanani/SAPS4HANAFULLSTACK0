@@ -112,11 +112,10 @@ describe('lockNotifier edge cases', () => {
 
     jest.useFakeTimers();
     expect(lockNotifier.startJob(() => ({}), { NODE_ENV: 'test', LOCK_POLL_INTERVAL_SEC: '60' })).toBeNull();
-    expect(lockNotifier.startJob(() => ({}), { NODE_ENV: 'production', CF_INSTANCE_INDEX: '1', LOCK_POLL_INTERVAL_SEC: '60' })).toBeNull();
 
     const timer = lockNotifier.startJob(
       () => ({ readLockFlags: jest.fn().mockResolvedValue([]) }),
-      { NODE_ENV: 'production', CF_INSTANCE_INDEX: '0', LOCK_POLL_INTERVAL_SEC: '10' }
+      { NODE_ENV: 'production', LOCK_POLL_INTERVAL_SEC: '10' }
     );
     expect(timer).not.toBeNull();
     expect(lockNotifier.startJob(() => ({}), { NODE_ENV: 'production', LOCK_POLL_INTERVAL_SEC: '10' })).toBe(timer);
@@ -152,18 +151,13 @@ describe('passwordExpiryNotifier edge cases', () => {
     await p1;
   });
 
-  test('startJob handles interval=0, CF_INSTANCE_INDEX != 0, and scheduled timeout callback', async () => {
+  test('startJob handles interval=0 and scheduled timeout callback', async () => {
     process.env.NODE_ENV = 'production';
     process.env.PWD_POLL_INTERVAL_SEC = '0';
     pwdNotifier.startJob(() => ({}));
     expect(pwdNotifier.monitorStatus()).toBeNull();
 
     process.env.PWD_POLL_INTERVAL_SEC = '60';
-    process.env.CF_INSTANCE_INDEX = '1';
-    pwdNotifier.startJob(() => ({}));
-    expect(pwdNotifier.monitorStatus()).toBeNull();
-
-    process.env.CF_INSTANCE_INDEX = '0';
     process.env.PWD_NOTIFY_HOUR = '10';
     process.env.PWD_NOTIFY_TZ = 'America/New_York';
     jest.useFakeTimers();
@@ -183,7 +177,6 @@ describe('passwordExpiryNotifier edge cases', () => {
   test('a failed daily run is tried again every 15 minutes, at most 4 times; a good run waits for the next day', async () => {
     process.env.NODE_ENV = 'production';
     process.env.PWD_POLL_INTERVAL_SEC = '60';
-    process.env.CF_INSTANCE_INDEX = '0';
     process.env.PWD_NOTIFY_HOUR = '10';
     process.env.PWD_NOTIFY_TZ = 'Asia/Kolkata';
     jest.useFakeTimers();

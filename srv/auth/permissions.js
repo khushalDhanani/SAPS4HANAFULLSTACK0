@@ -133,30 +133,6 @@ function readRoles(service) {
 }
 
 /**
- * @param {string} service - CDS service name without namespace, e.g. 'AuthorizationService'
- * @returns {string[]}
- */
-function writeRoles(service) {
-  const entry = permissions().services[service];
-  if (!entry) throw new Error(`srv/auth/permissions.json: no entry for service ${service}`);
-  return (Array.isArray(entry.write) ? entry.write : entry.read).slice();
-}
-
-/**
- * @param {string} service - CDS service name without namespace, e.g. 'AuthorizationService'
- * @returns {{ roles: string[], actions: string[] }|null}
- */
-function delegatedWriteConfig(service) {
-  const entry = permissions().services[service];
-  if (!entry) throw new Error(`srv/auth/permissions.json: no entry for service ${service}`);
-  if (!entry.delegatedWrite) return null;
-  return {
-    roles: entry.delegatedWrite.roles.slice(),
-    actions: entry.delegatedWrite.actions.slice()
-  };
-}
-
-/**
  * @returns {Array<{route: string, section: string, roles: string[]}>} every UI route with the app roles that may open
  *   it; roles is empty for an open route (any signed-in user) and section is empty for it
  */
@@ -194,4 +170,4 @@ function withImpliedRoles(roles) {
   return out;
 }
 
-module.exports = { DEFAULT_PATH, loadPermissions, actionRoles, readRoles, writeRoles, delegatedWriteConfig, routeAccess, roleRegistry, withImpliedRoles };
+module.exports = { DEFAULT_PATH, loadPermissions, actionRoles, readRoles, routeAccess, roleRegistry, withImpliedRoles };

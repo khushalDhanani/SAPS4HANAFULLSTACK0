@@ -11,13 +11,6 @@ const FS_VALUE_HELP_ENTITIES = [
     'UnitOfMeasureVH',
     'DocumentTypeVH',
     'TaxCodeVH',
-    'GLAccountVH',
-    'CostCenterVH',
-    'ProfitCenterVH',
-    'FixedAssetVH',
-    'WBSElementVH',
-    'InternalOrderVH',
-    'PurchaseContractVH',
     'ItemCategoryVH',
     'AcctAssignmentCategoryVH'
 ];

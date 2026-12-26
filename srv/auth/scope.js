@@ -6,15 +6,12 @@
  *
  * The scope comes from the authenticated user, never from the browser: Admin is unrestricted; a SAP sign-in user
  * gets the Plant and WarehouseNumber attributes derived at sign-in from the SAP authorization data of their roles
- * (srv/auth/sapRoleMapper.js, srv/auth/sessionCookie.js), a mock or XSUAA user from its own attributes. "*" means every plant or warehouse, as
+ * (srv/auth/sapRoleMapper.js, srv/auth/sessionCookie.js), a mocked user from its own attributes. "*" means every plant or warehouse, as
  * SAP's own "*" authorization value. MM, SD and PM have no plant scope in the app; they rely on SAP's own checks.
  *
  * Database RoleScope / UserScope rows (srv/auth/dbScopeContext.js, recorded by capEnforcer before each handler)
  * narrow both scopes further: the result is the intersection, and a "*" attribute becomes the DB list. With no DB
  * rows for a dimension the attribute scope applies unchanged (scan finding #5, 2026-12-08).
- *
- * Until 2026-12-04 this lived in srv/wm/handling-unit/plantScope.js, srv/wm/readScope.js and
- * srv/wm/mib-label/warehouseScope.js, with copies in the LE outbound delivery code.
  */
 
 const { httpError } = require('../integration/s4hana/sapKey');

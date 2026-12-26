@@ -103,20 +103,19 @@ describe('Docker Configuration Integrity', () => {
     expect(fs.readFileSync(script, 'utf8')).toMatch(/S4_DESTINATION_URL=https:\/\/s4\.example\.invalid/);
   });
 
-  test.each(['Dockerfile', 'Dockerfile.dev', 'docker/cap/Dockerfile'])('%s installs with the npm settings the lockfile was made with', (file) => {
+  test.each(['Dockerfile', 'Dockerfile.dev'])('%s installs with the npm settings the lockfile was made with', (file) => {
     // without legacy-peer-deps, npm ci refuses the lockfile
     expect(fs.readFileSync(path.join(rootDir, '.npmrc'), 'utf8')).toMatch(/^legacy-peer-deps=true$/m);
     expect(fs.readFileSync(path.join(rootDir, file), 'utf8')).toMatch(/^COPY .*package.*\.json \.npmrc \.\/$/m);
   });
 
-  test('every profile uses PostgreSQL, except frozen BTP production on HANA', () => {
+  test('every profile uses PostgreSQL', () => {
     const probe = "const e = require('@sap/cds').env.requires; console.log(JSON.stringify([e.db.kind, e.db.credentials?.host]))";
     const db = (NODE_ENV, CDS_ENV) => {
       const env = { ...process.env, NODE_ENV, CDS_ENV };
       delete env.CDS_REQUIRES_DB_CREDENTIALS_HOST;
       return JSON.parse(spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env }).stdout.trim().split('\n').pop());
     };
-    expect(db('production', '')[0]).toBe('hana');
     expect(db('production', 'selfhosted')).toEqual(['postgres', 'postgres']);
     expect(db('development', '')).toEqual(['postgres', '127.0.0.1']);
     expect(db('test', '')).toEqual(['postgres', '127.0.0.1']);
@@ -162,11 +161,16 @@ describe('Docker Configuration Integrity', () => {
 
   test.each(['.env.example', '.env.docker.example'])('%s says when LOCAL_DEV_PASSWORD works and that the example secret is refused', (file) => {
     const text = fs.readFileSync(path.join(rootDir, file), 'utf8');
-    expect(text).toContain('only when APP_ROLE=cap-local (the isolated Docker dev profile), and never for a user who holds Admin');
-    expect(text).not.toContain('only when NODE_ENV=development or APP_ROLE=cap-local'); // the login action accepts it for cap-local only (audit S-7)
-    expect(text).toContain('refuses');
+    expect(text).toMatch(/only when NODE_ENV=development[\s\S]*The login screen never accepts\s*\n# it/);
+    expect(text).toMatch(/the server refuses\s*\n?# to start with the value below|the server refuses to start with the value below/);
     expect(text).toMatch(/^LOCAL_DEV_PASSWORD=$/m);
   });
+  test('the development override can switch sign-in on, which docker-compose.yml switches off', () => {
+    const dev = fs.readFileSync(path.join(rootDir, 'docker-compose.dev.yml'), 'utf8');
+    expect(dev).toContain('- ENABLE_DEV_TOKEN_ISSUER=${ENABLE_DEV_TOKEN_ISSUER:-}');
+    expect(dev).toContain('- LOCAL_AUTH_SECRET=${LOCAL_AUTH_SECRET:-}');
+  });
+
   test('the standalone backend drops all Linux capabilities and cannot gain privileges (audit S-6)', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
     const backend = compose.split(/^ {2}proxy:/m)[0];
@@ -202,16 +206,14 @@ describe('Docker Configuration Integrity', () => {
     expect(text).toMatch(/^APP_USER_ROLES=$/m);
     expect(text).toMatch(/^APP_USERS_FILE=$/m);
     expect(text).not.toMatch(/JDOE|ASMITH|JSMITH|MADMIN|KHUSHAL/);
-    expect(text).toContain("a role change in SAP applies at the user's next sign-in");
+    expect(text).toContain('A role added in SAP applies with the next SAP sync (SAP_SYNC_INTERVAL_SEC)');
   });
 
-  test('standalone Docker config leaves S4_RFC_DESTINATION_NAME blank while preserving S4_DESTINATION_NAME', () => {
+  test('Docker config names the S/4 destination', () => {
     const compose = fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8');
-    expect(compose).toContain('- S4_RFC_DESTINATION_NAME=${S4_RFC_DESTINATION_NAME:-}');
     expect(compose).toContain('- S4_DESTINATION_NAME=${S4_DESTINATION_NAME:-S4HANA_PO_API}');
 
     const envDockerExample = fs.readFileSync(path.join(rootDir, '.env.docker.example'), 'utf8');
-    expect(envDockerExample).toMatch(/^S4_RFC_DESTINATION_NAME=$/m);
     expect(envDockerExample).toMatch(/^S4_DESTINATION_NAME=S4HANA_PO_API$/m);
   });
 

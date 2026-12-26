@@ -1,25 +1,24 @@
 'use strict';
 
 /**
- * Trusted CAP-role to database-role mapping boundary (Choice 1 transitional strategy).
+ * Trusted CAP-role to database-role mapping boundary.
  *
  * Role-name equality alone is NEVER trusted as authorization proof:
  *   1. Requests must present a server-authenticated CAP identity (non-anonymous, non-privileged
- *      pseudo-user, created through CAP/XSUAA/SAP-session/local-token authentication middleware).
+ *      pseudo-user, created through CAP/SAP-session/local-token authentication middleware).
  *   2. Claims read from HTTP headers, query parameters, or request payloads are ignored.
  *   3. Only allowlisted CAP roles confirmed via `req.user.is(capRole)` are mapped, and only
  *      mapped DB roles that exist in `saps4hana.authorization.Role` are accepted.
  *   4. This mapper never derives one role from another: business `Admin` never implies `SecurityAdmin`,
  *      `SecurityAuditor`, or `BusinessAdmin`, and `SapLogsReader` is mapped only when `req.user.is('SapLogsReader')`.
- *      Note: every Admin sign-in path grants `SapLogsReader` on purpose before this mapper runs (XSUAA `Admin`
- *      role template in xs-security.json, srv/auth/localTokenUtil.js, srv/auth/sessionCookie.js sessionRoles), so an
- *      Admin does read SM21/SM20 logs; test/unit/auth/adminImpliesSapLogsReader.test.js keeps those paths aligned.
+ *      Note: every Admin sign-in path grants `SapLogsReader` on purpose before this mapper runs
+ *      (srv/auth/localTokenUtil.js, srv/auth/sessionCookie.js sessionRoles), so an Admin does read SM21/SM20 logs;
+ *      test/unit/auth/adminImpliesSapLogsReader.test.js keeps those paths aligned.
  */
 
 const cds = require('@sap/cds');
 
 const TRUSTED_AUTH_SOURCES = Object.freeze({
-  XSUAA_JWT: 'xsuaa_jwt',
   SAP_SESSION: 'sap_session',
   LOCAL_TOKEN: 'local_token',
   CAP_AUTH: 'cap_auth'
@@ -69,7 +68,7 @@ function _hasTrustedUserPrototype(user) {
   let proto = Object.getPrototypeOf(user);
   while (proto && proto !== Object.prototype) {
     const ctorName = proto.constructor && proto.constructor.name;
-    if (ctorName === 'User' || ctorName === 'XsuaaUser' || ctorName === 'JwtUser') {
+    if (ctorName === 'User') {
       return !Object.prototype.hasOwnProperty.call(user, 'is');
     }
     proto = Object.getPrototypeOf(proto);
@@ -78,9 +77,6 @@ function _hasTrustedUserPrototype(user) {
 }
 
 function _detectAuthSource(req, user) {
-  if (user && (user.authInfo || user.tokenInfo)) {
-    return TRUSTED_AUTH_SOURCES.XSUAA_JWT;
-  }
   const attr = (user && user.attr) || {};
   if (typeof attr.sapSessionId === 'string' && attr.sapSessionId.trim()) {
     return TRUSTED_AUTH_SOURCES.SAP_SESSION;

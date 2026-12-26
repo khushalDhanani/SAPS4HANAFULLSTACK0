@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Idempotency for SAP writes (ADR-0008, M2): claim a request key in TransactionAttempt before SAP is called,
+ * Idempotency for SAP writes (ADR-0008): claim a request key in TransactionAttempt before SAP is called,
  * record the outcome after. The insert on the primary key is the claim, so two requests with the same key can
  * never both reach SAP.
  *

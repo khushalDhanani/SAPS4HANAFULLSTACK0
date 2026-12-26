@@ -5,11 +5,11 @@ const {
   loadRoleMap,
   mapRoles,
   parseAdminUsers,
-  fetchAndMapRoles,
   fetchAndMapRolesDetailed,
   isSapDatePast,
   isRoleAssignmentValidToday,
 } = mapper;
+const fetchAndMapRoles = async (...args) => (await fetchAndMapRolesDetailed(...args)).roles;
 const { deriveUserCapabilities } = require('../../../srv/authorization/sapCapabilityMatrix');
 
 describe('Unit: sapRoleMapper (app roles derived from SAP authorization data; role-map.json = Viewer overrides)', () => {
@@ -152,7 +152,7 @@ describe('Unit: sapRoleMapper (app roles derived from SAP authorization data; ro
     });
   });
 
-  describe('fetchAndMapRoles / fetchAndMapRolesDetailed (sign-in derivation)', () => {
+  describe('fetchAndMapRolesDetailed (sign-in derivation)', () => {
     // Test fixtures, not real SAP data: SAP authorization data per SAP role in the shape SapAuthorizationReader returns.
     const SALES_MANAGER_DATA = {
       entries: [

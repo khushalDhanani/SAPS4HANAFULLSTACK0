@@ -422,18 +422,18 @@ describe('Frontend Authentication Storage Security (AuthService & ODataClient)',
             expect(AuthService.getToken()).toBeNull();
         });
 
-        test('handles BTP XSUAA SSO sessions where token is null (cookie-based Approuter auth)', async () => {
+        test('handles cookie sessions, where the token is null', async () => {
             mockODataClient.get.mockResolvedValue({
                 authenticated: true,
-                username: 'XSUAA_USER',
-                token: null, // XSUAA Approuter uses HTTP-only session cookies
-                system: 'S/4HANA (XSUAA SSO)',
+                username: 'COOKIE_USER',
+                token: null, // the session cookie is HTTP-only
+                system: 'S/4HANA',
                 scopes: ['PurchasingClerk']
             });
 
             const user = await AuthService.fetchCurrentUserInfo();
             expect(user).not.toBeNull();
-            expect(user.username).toBe('XSUAA_USER');
+            expect(user.username).toBe('COOKIE_USER');
             expect(user.token).toBeNull();
             expect(AuthService.isAuthenticated()).toBe(true);
             expect(AuthService.getToken()).toBeNull();

@@ -156,18 +156,4 @@ describe('lockEventStore queue', () => {
     await expect(store.readHistoryCursor()).resolves.toBeNull();
     expect(await store.readMonitor()).toMatchObject({ id: 'lock-monitor', lastStatus: 'ok' });
   });
-
-  test('generateWorkerId names the Cloud Foundry instance when there is one', () => {
-    const saved = { guid: process.env.CF_INSTANCE_GUID, idx: process.env.CF_INSTANCE_INDEX };
-    try {
-      process.env.CF_INSTANCE_GUID = 'abc-guid';
-      expect(store.generateWorkerId()).toMatch(/^cf:abc-guid:[0-9a-f]{8}$/);
-      delete process.env.CF_INSTANCE_GUID;
-      delete process.env.CF_INSTANCE_INDEX;
-      expect(store.generateWorkerId()).not.toMatch(/^cf:/);
-    } finally {
-      if (saved.guid === undefined) delete process.env.CF_INSTANCE_GUID; else process.env.CF_INSTANCE_GUID = saved.guid;
-      if (saved.idx === undefined) delete process.env.CF_INSTANCE_INDEX; else process.env.CF_INSTANCE_INDEX = saved.idx;
-    }
-  });
 });

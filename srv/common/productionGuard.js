@@ -8,17 +8,17 @@
  *
  * Checked flags:
  *   ENABLE_DEV_TOKEN_ISSUER  – local JWT issuer, must be absent / 'false' in prod
- *   LOCAL_AUTH_SECRET        – must be absent on BTP; required and strength-checked in self-hosted production, where
- *                              it keys the server-side SAP sessions (srv/auth/sapSessionStore.js)
+ *   LOCAL_AUTH_SECRET        – optional; strength-checked when set (assertLocalAuthSecret). It keys the server-side SAP
+ *                              sessions (srv/auth/sapSessionStore.js)
  *   S4_ALLOW_INSECURE_HTTP   – lets a non-production profile send SAP passwords over plain http (see assertS4ConnectionConfig)
- *   APP_USER_ROLE_SOURCE, CAP_SCOPE_ROW_MODE – self-hosted only: a value that weakens roles or plant limits
+ *   APP_USER_ROLE_SOURCE, CAP_SCOPE_ROW_MODE – a value that weakens roles or plant limits
  *   auth.kind                – mocked/dummy/basic authentication (dev profile) must not reach production
  */
 
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { runtimeMode, isBtp } = require('./runtimeMode');
+const { runtimeMode } = require('./runtimeMode');
 
 const MIN_LOCAL_AUTH_SECRET_BYTES = 32;
 // Files in Git whose values everybody with the repository knows.
@@ -48,53 +48,39 @@ function assertDevFlagsOff(env = process.env, auth) {
 
   const violations = [];
 
-  // Mocked users (with their Plant attributes) live under the [development] profile only; XSUAA is the production source.
+  // Mocked users (with their Plant attributes) live under the [development] profile only.
   const authKind = String((auth && auth.kind) || '').trim().toLowerCase();
   if (authKind === 'mocked' || authKind === 'dummy' || authKind === 'basic') {
     violations.push(
       `Authentication kind '${authKind}' is not allowed in production. ` +
-      'Mocked users and their Plant attributes are a [development] profile convenience; bind XSUAA in deployed environments.'
+      'Mocked users and their Plant attributes are a [development] profile convenience; production signs users in with their SAP user.'
     );
   }
 
   if (String(env.ENABLE_DEV_TOKEN_ISSUER || '').trim().toLowerCase() === 'true') {
     violations.push(
       'ENABLE_DEV_TOKEN_ISSUER=true is not allowed in production. ' +
-      'Remove it or set it to false. Use XSUAA for authentication in deployed environments.'
-    );
-  }
-
-  if (isBtp(env) && env.LOCAL_AUTH_SECRET && env.LOCAL_AUTH_SECRET.trim() !== '') {
-    violations.push(
-      'LOCAL_AUTH_SECRET must not be set in production. ' +
-      'It is a local dev JWT signing secret. Use XSUAA service bindings in deployed environments.'
+      'Remove it or set it to false: the SAP login needs no dev token issuer.'
     );
   }
 
   if (String(env.S4_ALLOW_INSECURE_HTTP || '').trim().toLowerCase() === 'true') {
     violations.push(
       'S4_ALLOW_INSECURE_HTTP=true is not allowed in production. ' +
-      'It lets user passwords travel to SAP over plain http; production reaches SAP through BTP destinations.'
+      'It lets user passwords travel to SAP over plain http.'
     );
   }
 
-  if (runtimeMode(env) === 'selfhosted') {
-    // Left over from a migration or a test, these would silently weaken access control (ADR-0007; EGM finding M8).
-    for (const [name, required] of [['APP_USER_ROLE_SOURCE', 'database'], ['CAP_SCOPE_ROW_MODE', 'enforce']]) {
-      const value = String(env[name] || '').trim().toLowerCase();
-      if (value && value !== required) violations.push(`${name} must be '${required}' or unset in self-hosted production.`);
-    }
+  // Left over from a migration or a test, these would silently weaken access control.
+  for (const [name, required] of [['APP_USER_ROLE_SOURCE', 'database'], ['CAP_SCOPE_ROW_MODE', 'enforce']]) {
+    const value = String(env[name] || '').trim().toLowerCase();
+    if (value && value !== required) violations.push(`${name} must be '${required}' or unset in self-hosted production.`);
   }
 
   if (violations.length > 0) {
-    // Self-hosted production (no BTP) runs NODE_ENV=production with CDS_ENV=selfhosted (srv/common/runtimeMode.js).
-    const standaloneHint = violations.some((v) => v.startsWith('ENABLE_DEV_TOKEN_ISSUER') || v.startsWith('LOCAL_AUTH_SECRET'))
-      ? '\nSelf-hosted Docker without BTP: set CDS_ENV=selfhosted (with NODE_ENV=production) and remove ' +
-        'ENABLE_DEV_TOKEN_ISSUER; the SAP login needs no dev token issuer there.'
-      : '';
     throw new ProductionGuardError(
       `Production startup check failed — dev flags detected:\n` +
-      violations.map((v, i) => `  ${i + 1}. ${v}`).join('\n') + standaloneHint
+      violations.map((v, i) => `  ${i + 1}. ${v}`).join('\n')
     );
   }
 }
@@ -124,10 +110,8 @@ function s4UrlProblem(env) {
 
 /**
  * Asserts that the S/4HANA connection is configured for the current profile, at startup:
- *   production  – Destination service binding (VCAP_SERVICES) + S4_DESTINATION_NAME + S4_RFC_DESTINATION_NAME;
- *                 no credentials, URL or client in environment variables (they come from the destinations)
- *   development – S4_DESTINATION_URL (https, see s4UrlProblem) and S4_CLIENT (local .env.local)
- *   test        – not checked (tests mock SAP)
+ *   production, development – S4_DESTINATION_URL (https, see s4UrlProblem) and S4_CLIENT
+ *   test                    – not checked (tests mock SAP)
  *
  * @param {NodeJS.ProcessEnv} [env]
  * @throws {ProductionGuardError}
@@ -135,27 +119,13 @@ function s4UrlProblem(env) {
 function assertS4ConnectionConfig(env = process.env) {
   const nodeEnv = String(env.NODE_ENV || '').trim().toLowerCase();
   if (nodeEnv === 'test') return;
-  const missing = [];
-  const forbidden = [];
-  const insecure = [];
-  // BTP takes SAP from its destinations; self-hosted production uses the local connection settings like development.
-  if (isBtp(env)) {
-    let hasDestinationBinding = false;
-    try { hasDestinationBinding = Boolean(JSON.parse(env.VCAP_SERVICES || '{}').destination); } catch (_) { hasDestinationBinding = false; }
-    if (!hasDestinationBinding) missing.push('Destination service binding (VCAP_SERVICES.destination)');
-    for (const k of ['S4_DESTINATION_NAME', 'S4_RFC_DESTINATION_NAME']) if (!String(env[k] || '').trim()) missing.push(k);
-    for (const k of ['S4_DESTINATION_URL', 'S4_CLIENT', 'S4_USERNAME', 'S4_PASSWORD', 'S4_RFC_SYSNR']) if (String(env[k] || '').trim()) forbidden.push(k);
-  } else {
-    for (const k of ['S4_DESTINATION_URL', 'S4_CLIENT']) if (!String(env[k] || '').trim()) missing.push(k);
-    const problem = s4UrlProblem(env);
-    if (problem) insecure.push(problem);
-  }
-  if (missing.length || forbidden.length || insecure.length) {
+  const missing = ['S4_DESTINATION_URL', 'S4_CLIENT'].filter((k) => !String(env[k] || '').trim());
+  const problem = s4UrlProblem(env);
+  if (missing.length || problem) {
     throw new ProductionGuardError(
       `S/4HANA connection configuration check failed (NODE_ENV=${nodeEnv || '(unset)'}):` +
       (missing.length ? `\n  missing: ${missing.join(', ')}` : '') +
-      (forbidden.length ? `\n  not allowed in production (use the BTP destinations instead): ${forbidden.join(', ')}` : '') +
-      (insecure.length ? `\n  ${insecure.join('\n  ')}` : '')
+      (problem ? `\n  ${problem}` : '')
     );
   }
 }
@@ -181,7 +151,7 @@ function exampleEnvValues(rootDir, fsImpl) {
  *
  * Refused: a LOCAL_AUTH_SECRET under 32 bytes, and one equal to a value in .env.example or .env.docker.example.
  * Checked when the secret is set or ENABLE_DEV_TOKEN_ISSUER=true. Not checked under NODE_ENV=test (tests use
- * fixed secrets) or on BTP, where assertDevFlagsOff() refuses any LOCAL_AUTH_SECRET.
+ * fixed secrets).
  * The message never contains the secret.
  *
  * @param {NodeJS.ProcessEnv} [env]
@@ -189,8 +159,7 @@ function exampleEnvValues(rootDir, fsImpl) {
  * @throws {ProductionGuardError}
  */
 function assertLocalAuthSecret(env = process.env, { rootDir = path.resolve(__dirname, '../..'), fsImpl = fs } = {}) {
-  const mode = runtimeMode(env);
-  if (mode === 'test' || mode === 'btp') return;
+  if (runtimeMode(env) === 'test') return;
 
   const secret = String(env.LOCAL_AUTH_SECRET || '').trim();
   const issuerOn = String(env.ENABLE_DEV_TOKEN_ISSUER || '').trim().toLowerCase() === 'true';

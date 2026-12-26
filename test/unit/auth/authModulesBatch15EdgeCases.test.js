@@ -57,7 +57,7 @@ describe('Batch 15 auth modules edge cases', () => {
   });
 
   test('roleMapping covers prototype chain walk, missing authenticated-user claim, and array roles', () => {
-    class JwtUser {
+    class User {
       constructor(id, roles, isAuth) {
         this.id = id;
         this.roles = roles;
@@ -69,13 +69,13 @@ describe('Batch 15 auth modules edge cases', () => {
       }
     }
 
-    const notAuth = new JwtUser('U1', ['Viewer'], false);
+    const notAuth = new User('U1', ['Viewer'], false);
     expect(verifyAuthenticatedPrincipal({ user: notAuth })).toMatchObject({
       trusted: false,
       reason: 'MISSING_AUTHENTICATED_USER_CLAIM'
     });
 
-    const okUser = new JwtUser('U1', ['Viewer', ' '], true);
+    const okUser = new User('U1', ['Viewer', ' '], true);
     expect(verifyAuthenticatedPrincipal({ user: okUser })).toMatchObject({ trusted: true, userId: 'U1' });
 
     const mapped = mapCapRolesToDbRoles({ user: okUser }, { activeDbRoles: ['Viewer'] });

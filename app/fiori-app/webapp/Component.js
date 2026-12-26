@@ -270,14 +270,14 @@ sap.ui.define([
                 return;
             }
 
-            // In deployed / XSUAA environments, probe for SSO user info before redirecting
+            // The session cookie may still be valid (page reload): ask the server before redirecting
             var that = this;
             AuthService.fetchCurrentUserInfo().then(function (oUser) {
                 if (oUser && oUser.username) {
-                    // Authenticated via SSO/XSUAA; stay on route
+                    // Still signed in; stay on route
                     return;
                 }
-                // Unauthenticated in local environment — redirect to login
+                // Not signed in — redirect to login
                 var oI18n = that.getModel("i18n");
                 var sMsg = "Authentication required. Please sign in to access SAP S/4HANA.";
                 if (oI18n) {

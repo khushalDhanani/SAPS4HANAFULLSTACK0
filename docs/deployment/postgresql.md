@@ -1,13 +1,12 @@
 # PostgreSQL
 
-The application's own data (roles, scopes, sync state, notifications, drawings) is in PostgreSQL 18. SQLite was removed on
-branch `pilot/postgresql` (`2026-12-17`), and the `sapserver` production cutover to PostgreSQL 18 was completed on `2026-12-17`. The frozen BTP setup stays on HANA.
+The application's own data (roles, scopes, sync state, notifications, drawings) is in PostgreSQL 18, on `sapserver`
+since 2026-12-17.
 
 | Where | Database |
 | --- | --- |
 | Self-hosted production | service `postgres` in `docker-compose.yml`, volume `postgres-data` |
 | Local development | the same service on `127.0.0.1:5434`: `docker compose -f docker-compose.yml up -d postgres` |
-| Isolated local stack (`compose.yaml`, profile `dev`) | `postgres-dev`, in memory |
 | Tests and browser tests | a throwaway container, one database per test file; Docker must be running |
 
 The app creates and upgrades its schema at start (`srv/common/databaseDeploy.js`). CAP applies only differences and stops on
@@ -16,36 +15,9 @@ a change that would lose data. `db/postgres/indexes.sql` adds the unique indexes
 `POSTGRES_PASSWORD` in `.env` is required. The database keeps the password it was created with: to change it, run
 `ALTER USER` in the database as well.
 
-## Completed server cutover (2026-12-17, archived reference)
-
-> **Status:** Completed on `sapserver` (`/opt/sap`) on `2026-12-17` (`Copied and verified.` across all 22 non-empty tables). `tools/postgres/copy-from-sqlite.js` was retired after cutover and remains in Git history at `32aa21d2` if ever needed again.
-
-Needs a quiet time: the app is down from step 1 to step 6. `data/db.sqlite` is only read, so it stays as the way back.
-
-1. Stop the app and save the old database. The last command must print `ok`:
-
-   ```sh
-   cd /opt/sap
-   docker compose -f docker-compose.yml stop backend
-   mkdir -p backups && sqlite3 data/db.sqlite ".backup backups/db-last.sqlite" && chmod 600 backups/db-last.sqlite
-   sqlite3 "file:backups/db-last.sqlite?immutable=1" "PRAGMA integrity_check"
-   ```
-
-2. Keep the old image and settings: `docker tag saps4hana-fullstack:latest saps4hana-fullstack:sqlite` and
-   `cp -p .env backups/env-before-postgres`. Note the commit that is checked out.
-3. Put the new version on the server and add `POSTGRES_PASSWORD` to `.env` (`openssl rand -hex 24`).
-4. Build the image: `docker compose -f docker-compose.yml build backend`
-5. Copy the data **before the app starts for the first time**, because the app fills an empty role catalogue (using `tools/postgres/copy-from-sqlite.js` from commit `32aa21d2`).
-6. Start and check as in [`docker.md`](docker.md), "Updating the stack on the server", steps 5 and 6.
-7. Run `backup.sh` and the restore drill. Backups are now `db-<date>.dump.age`. `backup.sh` deletes `*.age` files older than 14 days
-   in `backups/`; other files there, such as `db-last.sqlite`, stay until someone deletes them.
-
-**Going back:** stop the stack, check out the old commit, restore `.env`, tag `saps4hana-fullstack:sqlite` as `latest` and
-start. `data/db.sqlite` is unchanged; everything written since the move is lost (role changes, notifications, drawings).
-
 ## What several instances broke, and the fix
 
-SQLite's single connection hid these. Each has a test in `test/postgres/concurrency.test.js`.
+Each has a test in `test/postgres/concurrency.test.js`.
 
 | Problem | Fix |
 | --- | --- |

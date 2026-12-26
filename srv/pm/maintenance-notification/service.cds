@@ -165,39 +165,6 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         partners                  : array of NotificationPartnerInput
     ) returns CreateNotificationResult;
 
-    @(requires: ['MaintenanceUser', 'Admin'])
-    action createPMNotification(
-        requestKey                : String(100),
-        requestId                 : String(100),
-        notificationType          : String(4),
-        description               : String(40),
-        equipment                 : String(18),
-        functionalLocation        : String(30),
-        priority                  : String(1),
-        plant                     : String(4),
-        planningPlant             : String(4),
-        maintenancePlant          : String(4),
-        plannerGroup              : String(3),
-        workCenter                : String(8),
-        reportedBy                : String(12),
-        orderId                   : String(12),
-        externalNumber            : String(12),
-        malfunctionStartDate      : String(10),
-        malfunctionStartTime      : String(8),
-        breakdown                 : Boolean,
-        breakdownIndicator        : Boolean,
-        longText                  : String,
-        taskDetermination         : Boolean,
-        dontCheckMandatoryPartner : Boolean,
-        sender                    : String(10),
-        failOnWarning             : Boolean,
-        items                     : array of NotificationItemInput,
-        causes                    : array of NotificationCauseInput,
-        activities                : array of NotificationActivityInput,
-        tasks                     : array of NotificationTaskInput,
-        partners                  : array of NotificationPartnerInput
-    ) returns CreateNotificationResult;
-
     @(requires: ['Viewer', 'Admin', 'MaintenanceUser', 'MaintenanceViewer'])
     function getNotificationDetail(notificationNumber: String(12)) returns NotificationDetail;
 

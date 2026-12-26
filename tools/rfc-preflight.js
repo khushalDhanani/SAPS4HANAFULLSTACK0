@@ -5,7 +5,7 @@
  * RFC preflight: one READ-ONLY T000 read that says, before any live SAP test or tool runs, which layer of the RFC
  * environment is broken. Stages, in check order:
  *   sdk      node-rfc / SAP NW RFC SDK not loadable
- *   config   connection parameters missing (.env.local keys or the BTP RFC destination)
+ *   config   connection parameters missing (.env.local keys)
  *   auth     SAP rejected the logon (RFC_LOGON_FAILURE, "Name or password is incorrect")
  *   network  host not reachable (RFC_COMMUNICATION_FAILURE, ECONNREFUSED, timeout)
  *   client   connected, but S4_CLIENT is not in T000
@@ -18,7 +18,7 @@ const { RfcClient } = require('../srv/integration/s4hana/RfcClient');
 
 const STAGE_PATTERNS = [
   ['sdk', /node-rfc is not available/i],
-  ['config', /RFC connection not configured|RFC destination|S4_RFC_DESTINATION_NAME/i],
+  ['config', /RFC connection not configured/i],
   ['auth', /RFC_LOGON_FAILURE|name or password|logon|password logon no longer possible|user .* locked/i],
   ['network', /RFC_COMMUNICATION_FAILURE|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|not reached|connection refused|timed out/i]
 ];

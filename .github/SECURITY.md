@@ -38,9 +38,6 @@ and do not try it. Report it even if it is only in an old commit or another bran
 If you found the problem in another version, check whether the latest `main` has it too. If it does, or you cannot
 tell, report it.
 
-The SAP BTP setup (`mta.yaml`, `mta/`, `xs-security.json`, `app/router/`) is frozen and kept for reference only. You
-can still report a problem in it.
-
 ## What to report here
 
 Report problems in the code and configuration of this repository, for example:

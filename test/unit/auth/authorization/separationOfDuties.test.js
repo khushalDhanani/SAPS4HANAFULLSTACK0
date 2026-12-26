@@ -27,7 +27,6 @@ const { upsertRole, grantRoleRight, revokeRoleRight } = require('../../../../srv
 const { upsertRight, linkRightResource, unlinkRightResource } = require('../../../../srv/authorization/role-rights/rightsManagement');
 const { assignUserRole, revokeUserRole } = require('../../../../srv/authorization/role-rights/assignmentManagement');
 const { setRoleScope, removeRoleScope, setUserScope, removeUserScope } = require('../../../../srv/authorization/role-rights/scopeManagement');
-const { setPolicyMode } = require('../../../../srv/authorization/role-rights/policyManagement');
 const { approveChangeRequest, rejectChangeRequest } = require('../../../../srv/authorization/role-rights/changeApproval');
 
 function rejector() {
@@ -159,7 +158,6 @@ describe('srv/auth/authorization/separationOfDuties & handler SoD enforcement', 
       await expect(removeRoleScope(r, { roleCode: 'Viewer', dimension: 'PLANT', code: '1120' }, deps)).rejects.toMatchObject({ statusCode: 403 });
       await expect(setUserScope(r, { principalId: 'uuid-2', dimension: 'PLANT', code: '1120' }, deps)).rejects.toMatchObject({ statusCode: 403 });
       await expect(removeUserScope(r, { principalId: 'uuid-2', dimension: 'PLANT', code: '1120' }, deps)).rejects.toMatchObject({ statusCode: 403 });
-      await expect(setPolicyMode(r, { code: 'default', mode: 'shadow' }, deps)).rejects.toMatchObject({ statusCode: 403 });
     }
 
     // BusinessAdmin cannot invoke governance actions, assign privileged roles, or target self
@@ -230,7 +228,7 @@ describe('srv/auth/authorization/separationOfDuties & handler SoD enforcement', 
       requestedPrincipalId: 'uuid-sec1'
     }, caller2Distinct)).toMatchObject({ allowed: false, reason: 'SELF_ROLE_MUTATION_FORBIDDEN' });
 
-    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.SET_POLICY_MODE }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: 'NO_SUCH_ACTION' }).requiresApproval).toBe(true);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE, roleCode: 'Admin' }).requiresApproval).toBe(true);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE, roleCode: 'Viewer' }).requiresApproval).toBe(false);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT, roleCode: 'Admin', rightCode: 'PurchaseOrderService' }).requiresApproval).toBe(true);
@@ -344,8 +342,8 @@ describe('srv/auth/authorization/separationOfDuties & handler SoD enforcement', 
     await expect(approveChangeRequest(req2, { requestId: s1.approvalRequestId }, deps)).rejects.toMatchObject({ statusCode: 409 });
 
     // Rejection flow
-    const pReject = await setPolicyMode(req1, { code: 'default', mode: 'legacy' }, deps);
-    const rejected = await rejectChangeRequest(req2, { requestId: pReject.approvalRequestId, reason: 'Keep enforce' }, deps);
+    const pReject = await assignUserRole(req1, { principalId: 'uuid-target-2', roleCode: 'Admin' }, deps);
+    const rejected = await rejectChangeRequest(req2, { requestId: pReject.approvalRequestId, reason: 'Not needed' }, deps);
     expect(rejected.status).toBe('REJECTED');
 
     // Unsupported actionType & corrupted JSON payload handling

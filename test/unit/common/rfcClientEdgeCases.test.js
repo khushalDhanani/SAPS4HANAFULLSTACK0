@@ -17,11 +17,11 @@ describe('RfcClient edge cases', () => {
 
   test('isAvailable and loader failure throw 503 with MODULE_NOT_FOUND vs generic error', async () => {
     const errMod = Object.assign(new Error('Cannot find module node-rfc'), { code: 'MODULE_NOT_FOUND' });
-    const c1 = new RfcClient({ ...baseEnv }, () => { throw errMod; }, undefined, { systemCredentials: true });
+    const c1 = new RfcClient({ ...baseEnv }, () => { throw errMod; }, { systemCredentials: true });
     expect(c1.isAvailable()).toBe(false);
     await expect(c1.session(async () => {})).rejects.toMatchObject({ status: 503, message: expect.stringContaining('not installed') });
 
-    const c2 = new RfcClient({ ...baseEnv }, () => { throw new Error('SDK symbol error\nstack'); }, undefined, { systemCredentials: true });
+    const c2 = new RfcClient({ ...baseEnv }, () => { throw new Error('SDK symbol error\nstack'); }, { systemCredentials: true });
     await expect(c2.session(async () => {})).rejects.toMatchObject({ status: 503, message: expect.stringContaining('SDK symbol error') });
 
     const c3 = new RfcClient({ ...baseEnv }, () => ({ Client: jest.fn() }));
@@ -77,7 +77,7 @@ describe('RfcClient edge cases', () => {
         };
       }
     });
-    const c = new RfcClient({ ...baseEnv, S4_RFC_POOL_ENABLED: 'true', S4_RFC_TIMEOUT_MS: '20' }, poolLoader, undefined, { systemCredentials: true });
+    const c = new RfcClient({ ...baseEnv, S4_RFC_POOL_ENABLED: 'true', S4_RFC_TIMEOUT_MS: '20' }, poolLoader, { systemCredentials: true });
     await expect(c.session(async (call) => call('SLOW_FM'))).rejects.toMatchObject({ status: 504 });
     resolveCall({});
     await new Promise((r) => setTimeout(r, 20));

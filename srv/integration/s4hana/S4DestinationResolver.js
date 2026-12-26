@@ -4,34 +4,25 @@ const {
   LOCAL_CREDENTIAL_SOURCES,
   stripTrailingSlashes,
   originOf,
-  extractUserJwt,
 } = require('./S4HttpUtils');
-const { S4HttpError, DESTINATION_NOT_CONFIGURED, DESTINATION_LOOKUP_FAILED } = require('./S4HttpErrors');
+const { S4HttpError, DESTINATION_NOT_CONFIGURED } = require('./S4HttpErrors');
 const { resolveSapAuth } = require('./SapRequestContext');
-const { isBtp } = require('../../common/runtimeMode');
 const LOG = require('../../common/logger')('s4-client');
 
 /**
  * Resolves the S/4HANA destination (see resolution order in S4HttpClient).
- * Passes userJwt to support Principal Propagation destinations.
- *
- * In production only the BTP destination counts: a failed lookup is an error (DESTINATION_LOOKUP_FAILED,
- * 503) and local Basic credentials are never substituted, so the caller's identity cannot be swapped for
- * a shared technical user. Outside production a failed lookup is logged and local configuration is used.
+ * server.js registers the destination from S4_DESTINATION_URL. A failed lookup is logged and the same settings are
+ * used directly. The signed-in user's SAP credentials replace the connection user's in both cases.
  *
  * @param {object} client - S4HttpClient instance
  * @param {object} [options]
  * @returns {Promise<object|null>} Cloud SDK destination, or null when nothing is configured
- * @throws {S4HttpError} DESTINATION_LOOKUP_FAILED in production when the lookup itself fails
  */
 async function resolveDestination(client, options = {}) {
   if (options.destination) return options.destination;
 
   const env = client._env;
   const sapAuth = resolveSapAuth({ ...options, env });
-  const userJwt = sapAuth.mode === 'userJwt' ? sapAuth.userJwt : extractUserJwt(options);
-  // Only BTP refuses the local configuration: self-hosted production has no Destination service.
-  const onBtp = isBtp(env);
 
   const applySessionCredentials = (dest) => {
     if (!dest) return null;
@@ -50,22 +41,11 @@ async function resolveDestination(client, options = {}) {
   try {
     const dest = client.destinationName ? await client._getDestination({
       destinationName: client.destinationName,
-      ...(userJwt ? { userJwt } : {}),
     }) : null;
     if (dest && dest.url) return applySessionCredentials(dest);
   } catch (err) {
-    if (onBtp) {
-      LOG.error(`Lookup of S/4HANA destination '${client.destinationName}' failed: ${err.message}`);
-      throw new S4HttpError(`S/4HANA destination '${client.destinationName}' could not be looked up; the request was not sent to SAP.`, {
-        status: 503,
-        code: DESTINATION_LOOKUP_FAILED,
-        cause: err,
-      });
-    }
-    // Local development without a Destination service binding: use local configuration.
     LOG.warn(`Lookup of S/4HANA destination '${client.destinationName}' failed (${err.message}); using local configuration.`);
   }
-  if (onBtp) return null;
 
   if (env.S4_DESTINATION_URL) {
     return applySessionCredentials({

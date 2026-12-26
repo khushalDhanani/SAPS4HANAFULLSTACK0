@@ -3,10 +3,7 @@
 /**
  * Authorization evaluation engine coordinating identity, roles, rights, scopes, and caching.
  *
- * Defaults to active enforcement ('enforce') so callers using `new AuthorizationEngine()` never
- * accidentally treat shadow diagnostics as enforcement. Explicit `mode: 'shadow'` may still be
- * supplied strictly for diagnostic comparisons, which never block
- * or enforce requests on their own.
+ * Every evaluation is a decision to enforce; there is no diagnostic mode.
  */
 
 const { PRINCIPAL_STATUS, resolveIdentityContext } = require('./identityResolver');
@@ -15,11 +12,6 @@ const { mapCapRolesToDbRoles } = require('./roleMapping');
 const { evaluateRightAccess, normalizeOperation } = require('./rightResolver');
 const { resolveRuntimeScope, resolveDbScope, evaluateScopeAccess } = require('./scopeResolver');
 const { AuthorizationCache } = require('./authorizationCache');
-
-const ENGINE_MODES = Object.freeze({
-  SHADOW: 'shadow',
-  ENFORCE: 'enforce'
-});
 
 const EVALUATION_STATUS = Object.freeze({
   EVALUATED: 'EVALUATED',
@@ -89,7 +81,6 @@ function buildDecisionContract({
 class AuthorizationEngine {
   /**
    * @param {object} [options]
-   * @param {'shadow'|'enforce'} [options.mode='enforce']
    * @param {'runtime'|'database'|'hybrid'|'mapped'} [options.roleSource='database']
    * @param {'static'|'database'} [options.rightSource='static']
    * @param {'runtime'|'database'} [options.scopeSource='runtime']
@@ -103,7 +94,6 @@ class AuthorizationEngine {
    * @param {AuthorizationCache} [options.cache]
    */
   constructor(options = {}) {
-    this.mode = options.mode === ENGINE_MODES.SHADOW ? ENGINE_MODES.SHADOW : ENGINE_MODES.ENFORCE;
     this.roleSource = options.roleSource || 'database';
     this.rightSource = options.rightSource || 'static';
     this.scopeSource = options.scopeSource || 'runtime';
@@ -184,7 +174,6 @@ class AuthorizationEngine {
         detailReason: overrides.reason
       });
       return {
-        mode: this.mode,
         ...decision,
         legacyAllowed: hasLegacy ? legacyAllowed : null,
         matched,
@@ -382,7 +371,6 @@ class AuthorizationEngine {
 }
 
 module.exports = {
-  ENGINE_MODES,
   EVALUATION_STATUS,
   DECISION_REASONS,
   normalizeDecisionReason,

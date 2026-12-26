@@ -12,13 +12,13 @@ const { USER_ROLE_NOT_ENFORCED_NOTICE } = require('../../../../srv/authorization
 const ROOT = path.resolve(__dirname, '../../../..');
 
 describe('UserRole enforcement notice (scan finding #2 + local database cutover)', () => {
-  test('enforces UserRole in local development while keeping production/default test profile mapped', () => {
+  test('enforces UserRole in development and production; the test profile stays mapped', () => {
     expect(ROLE_SOURCE).toBe('mapped');
     expect(effectiveRoleSource({ NODE_ENV: 'development' })).toBe('database');
     expect(userRoleAssignmentsEnforced({ NODE_ENV: 'development' })).toBe(true);
 
-    expect(effectiveRoleSource({ NODE_ENV: 'production' })).toBe('mapped');
-    expect(userRoleAssignmentsEnforced({ NODE_ENV: 'production' })).toBe(false);
+    expect(effectiveRoleSource({ NODE_ENV: 'production' })).toBe('database');
+    expect(userRoleAssignmentsEnforced({ NODE_ENV: 'production' })).toBe(true);
 
     expect(effectiveRoleSource({ NODE_ENV: 'test' })).toBe('mapped');
     expect(userRoleAssignmentsEnforced({ NODE_ENV: 'test' })).toBe(false);

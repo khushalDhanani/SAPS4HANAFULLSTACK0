@@ -3,7 +3,9 @@
 // Loads the real server.js. Every case throws on the guard lines at its top, before any server is created.
 jest.mock('dotenv', () => ({ config: jest.fn() }));
 
-const KEYS = ['NODE_ENV', 'SAP_SYSTEM_TYPE', 'ENABLE_DEV_TOKEN_ISSUER', 'LOCAL_AUTH_SECRET', 'S4_CLIENT', 'VCAP_SERVICES'];
+const KEYS = ['NODE_ENV', 'CDS_ENV', 'SAP_SYSTEM_TYPE', 'ENABLE_DEV_TOKEN_ISSUER', 'LOCAL_AUTH_SECRET', 'S4_DESTINATION_URL', 'S4_CLIENT'];
+
+const SELF_HOSTED = { NODE_ENV: 'production', CDS_ENV: 'selfhosted' };
 
 /** Loads server.js in a fresh module registry with the given auth kind in the CAP environment. */
 function loadServer(authKind) {
@@ -29,13 +31,13 @@ describe('server.js startup guards', () => {
     });
 
     it('refuses to load in production with mocked authentication', () => {
-        process.env.NODE_ENV = 'production';
+        Object.assign(process.env, SELF_HOSTED);
         expect(() => loadServer('mocked')).toThrow("Authentication kind 'mocked' is not allowed in production");
     });
 
     it('refuses to load in production with the dev token issuer on', () => {
-        Object.assign(process.env, { NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' });
-        expect(() => loadServer('xsuaa')).toThrow('ENABLE_DEV_TOKEN_ISSUER=true is not allowed in production');
+        Object.assign(process.env, { ...SELF_HOSTED, ENABLE_DEV_TOKEN_ISSUER: 'true' });
+        expect(() => loadServer('selfhosted')).toThrow('ENABLE_DEV_TOKEN_ISSUER=true is not allowed in production');
     });
 
     it('refuses to load outside the test profile with the signing secret of the example files', () => {
@@ -60,8 +62,10 @@ describe('server.js startup guards', () => {
         });
     });
 
-    it('refuses to load in production without the Destination service binding', () => {
-        process.env.NODE_ENV = 'production';
-        expect(() => loadServer('xsuaa')).toThrow('missing: Destination service binding (VCAP_SERVICES.destination)');
+    it('refuses to load in production without the SAP connection settings, or without the selfhosted profile', () => {
+        Object.assign(process.env, SELF_HOSTED);
+        expect(() => loadServer('selfhosted')).toThrow('missing: S4_DESTINATION_URL, S4_CLIENT');
+        delete process.env.CDS_ENV;
+        expect(() => loadServer('selfhosted')).toThrow('NODE_ENV=production needs CDS_ENV=selfhosted');
     });
 });

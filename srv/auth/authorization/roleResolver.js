@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Role resolution helper for shadow evaluation and future authorization cutover.
+ * Role resolution helper for the authorization engine.
  *
- * Keeps runtime CAP/XSUAA roles cleanly separated from database UserRole assignments so an empty
+ * Keeps runtime CAP roles cleanly separated from database UserRole assignments so an empty
  * UserRole table or unresolved canonical principal is never confused with a verified DB assignment.
  */
 

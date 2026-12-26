@@ -2,13 +2,11 @@
 
 ## Status
 **Accepted** (2026-12-11, repository owner). Supersedes the data-storage parts of
-[ADR-0001](ADR-0001-s4-centric-integration-facade.md) ("zero local database persistence", the "no HDI container"
-cost and topology arguments, and its addenda) and the database-removal goal of
-[`sap-only-persistence-migration.md`](sap-only-persistence-migration.md).
+[ADR-0001](ADR-0001-s4-centric-integration-facade.md) ("zero local database persistence" and the
+cost and topology arguments) and the earlier goal to remove the app database.
 
 ## Context
-ADR-0001 decided that the app stores nothing locally. Since then the app has an HDI container (`saps4hana-db`,
-`mta.yaml`) and a CAP model ([`db/schema.cds`](../../db/schema.cds)) that holds the authorization store, the PM
+ADR-0001 decided that the app stores nothing locally. Since then the app has a database and a CAP model ([`db/schema.cds`](../../db/schema.cds)) that holds the authorization store, the PM
 notification audit and admin monitoring state. Authorization reads that store on every request, so "zero local
 persistence" no longer describes the system, and removing the database would lock every user out.
 
@@ -20,7 +18,7 @@ The app database is a permanent, required part of the application (user decision
 2. **Operational data owned by the app:** the authorization catalogue and assignments, the four-eyes change queue,
    the authorization audit log, the signed-in sessions (`AppSession`) and the failed sign-in counters
    (`AppLoginThrottle`) (all `db/auth/`), the PM notification audit (`db/pm/`), admin monitoring (`db/admin/`)
-   and, since [ADR-0008](../architecture/transformation/ARCHITECTURAL_DECISION_RECORDS.md) (accepted 2026-12-17), the SAP write attempts (`db/tx/`, `TransactionAttempt`): request key, user, hash of the request, outcome
+   and, since [ADR-0008](ADR-0008-sap-write-attempts.md) (accepted 2026-12-17), the SAP write attempts (`db/tx/`, `TransactionAttempt`): request key, user, hash of the request, outcome
    and SAP document number, not the document itself.
    Also the supplier drawings of maintenance orders (`db/pm/supplier-drawing.cds`): file content, review status and audit.
    **Exception to class 1:** the file is checked in to SAP DMS at upload, and the app keeps its own copy, which preview and
@@ -65,19 +63,19 @@ The app database is a permanent, required part of the application (user decision
     sync timer (`srv/authorization/sapSyncScheduler.js` `runRetentionIfDue`) at most once an hour, whatever the sync
     result: an SAP outage, backoff or delta sync no longer stops them. With the automatic sync off
     (`SAP_SYNC_ENABLED=false`, or not production and role source `mapped`) they do not run.
-- **Removed Goods Receipt table:** the old attempt table stays in containers that have it; its cleanup is in
-  [`goods-receipt-database-cleanup-plan.md`](goods-receipt-database-cleanup-plan.md).
+- **Removed Goods Receipt table:** the old attempt table stays in a database that has it. Export and review its rows, and get the
+  repository owner's written approval, before anyone drops it.
 - **Where the database lives:** the self-hosted Docker stack, the production target since
-  [ADR-0005](ADR-0005-self-hosted-production-btp-frozen.md), uses PostgreSQL 18 (volume `postgres-data`; cutover from SQLite on `sapserver` completed `2026-12-17`). It holds the authorization store, so losing it locks every user out: it must be backed up
-  ([`docker.md`](../deployment/docker.md)). Local development and tests also use PostgreSQL 18. The HANA HDI container belongs to the frozen BTP setup.
+  [ADR-0005](ADR-0005-self-hosted-production.md), uses PostgreSQL 18 (volume `postgres-data`). It holds the authorization store, so losing it locks every user out: it must be backed up
+  ([`docker.md`](../deployment/docker.md)). Local development and tests also use PostgreSQL 18.
 - **Backup & recovery policy (H5, repository owner, 2026-12-18):**
   - **Owner:** Repository Owner + IT / Server Admin (shared).
   - **Recovery targets:** **RPO = 24 hours** (daily encrypted `backup.sh` run), **RTO = 2 hours**.
   - **Off-server copy (`N5`):** IT copies `/opt/sap/backups/*.age` off-server daily (safe to copy, encrypted with `age`; private key kept off-server).
-  - **Failure alerting:** `healthcheck.sh` checks that `db-*.dump.age` is fresher than `26` hours (`-mmin -1560`), and root cron `MAILTO` alerts on any `backup.sh` or `healthcheck.sh` failure output.
+  - **Failure alerting:** `healthcheck.sh` checks that `db-*.dump.age` is fresher than `26` hours (`-mmin -1560`), and `tools/docker/run-with-alert.sh` sends a mail on any `backup.sh` or `healthcheck.sh` failure output.
 
 ## Alternatives
-- **Authorization from live SAP PFCG data and XSUAA only, with no local store:** not chosen because it cannot express
+- **Authorization from live SAP PFCG data only, with no local store:** not chosen because it cannot express
   the app's row scope by plant and warehouse number or its four-eyes approval of authorization changes (repository owner, 2026-12-11).
 - **Storing the app's data in SAP custom (Z) tables:** the reason it was not chosen is not known (repository owner, 2026-12-15).
 

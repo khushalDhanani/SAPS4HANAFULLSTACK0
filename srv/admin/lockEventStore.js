@@ -13,16 +13,13 @@ const MONITOR = 'saps4hana.admin.UserLockMonitor';
 const MONITOR_ID = 'lock-monitor';
 
 function generateWorkerId() {
-  const instance = process.env.CF_INSTANCE_INDEX ?? '';
-  const guid = process.env.CF_INSTANCE_GUID ?? '';
-  const prefix = guid || instance !== '' ? `cf:${guid || instance}` : `${os.hostname()}:${process.pid}`;
-  return `${prefix}:${crypto.randomBytes(4).toString('hex')}`;
+  return `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 }
 
 /**
  * Every call commits on its own, never in the calling request's transaction: a request that ends in
  * req.reject rolls back, and these rows must survive it. There is no memory fallback, because a restart must
- * not lose them and production's 2 instances would not share it.
+ * not lose them.
  */
 function inTx(fn) {
   return cds.db.tx({ user: cds.User.privileged }, fn);

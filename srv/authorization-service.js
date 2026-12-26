@@ -26,7 +26,6 @@ const {
   setUserScope,
   removeUserScope
 } = require('./authorization/role-rights/scopeManagement');
-const { setPolicyMode } = require('./authorization/role-rights/policyManagement');
 const { approveChangeRequest, rejectChangeRequest } = require('./authorization/role-rights/changeApproval');
 const { runSyncCycle } = require('./authorization/sapSyncScheduler');
 
@@ -56,7 +55,6 @@ module.exports = class AuthorizationServiceHandler extends cds.ApplicationServic
     this.on('setUserScope', (req) => setUserScope(req, req.data, deps()));
     this.on('removeUserScope', (req) => removeUserScope(req, req.data, deps()));
 
-    this.on('setPolicyMode', (req) => this._setPolicyMode(req, req.data, deps()));
     this.on('approveChangeRequest', (req) => approveChangeRequest(req, req.data, deps()));
     this.on('rejectChangeRequest', (req) => rejectChangeRequest(req, req.data, deps()));
     this.on('triggerSapSync', (req) => this._triggerSapSync(req, deps()));
@@ -180,9 +178,5 @@ module.exports = class AuthorizationServiceHandler extends cds.ApplicationServic
       deps.cache.invalidatePrincipal(existing.sapUsername);
     }
     return { deleted: true, message: `Identity mapping revoked (${existing.externalSubject} -> ${existing.sapUsername})` };
-  }
-
-  async _setPolicyMode(req, data = {}, deps = {}) {
-    return setPolicyMode(req, data, deps);
   }
 };

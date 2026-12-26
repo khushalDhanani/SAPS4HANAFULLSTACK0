@@ -25,7 +25,7 @@ const DASHBOARD_METRIC_KEYS = [
 
 /**
  * Adapter class to encapsulate all communication with S/4HANA services
- * using SAP Cloud SDK and BTP Destination management via S4HttpClient.
+ * using the SAP Cloud SDK via S4HttpClient.
  *
  * Designed to be completely stateless to guarantee thread-safe concurrent execution
  * without CSRF token or session cookie collisions between parallel requests.
@@ -122,8 +122,6 @@ class PurchaseOrderAdapter {
 
   /**
    * Resolve destination for S/4HANA communication using the shared S4HttpClient.
-   * Resolves destination via BTP Destination Service (or registered local destination).
-   * Propagates caller userJwt for Principal Propagation when available.
    *
    * @param {Object} [options]
    */
@@ -264,7 +262,7 @@ class PurchaseOrderAdapter {
       ? new Set(options.metricKeys.filter((k) => DASHBOARD_METRIC_KEYS.includes(k)))
       : null;
     // TtlCache already isolates entries per user session; the key adds the permitted metric set.
-    const cacheKey = `${rootUrl}:${dest.url || ''}:${options.userJwt || 'default'}:${allowedKeys ? [...allowedKeys].sort().join(',') : '*'}`;
+    const cacheKey = `${rootUrl}:${dest.url || ''}:${allowedKeys ? [...allowedKeys].sort().join(',') : '*'}`;
 
     if (options.forceRefresh) {
       this.metricsCache.delete(cacheKey);

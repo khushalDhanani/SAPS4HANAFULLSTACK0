@@ -1,7 +1,7 @@
 ---
 name: sap-test-validation
 description: >
-  Select and report validation for changes in this SAP CAP, SAPUI5, S/4HANA, and BTP
+  Select and report validation for changes in this SAP CAP, SAPUI5, and S/4HANA
   project. Use when planning tests, diagnosing CI failures, preparing a change review,
   or updating WORKSTATUS.md with commands actually run. Holds the per-area required
   validation table, the full Business E2E coverage rules, and the dead-code review checklist
@@ -37,7 +37,7 @@ its result was inspected. Follow `AGENTS.md` and maintain `WORKSTATUS.md`.
 ## Result language
 
 The status words are defined in `AGENTS.md` › "Non-negotiable workflow". For a single command, **PASS** means
-it completed successfully and its result was checked; use **NOT RUN** with the reason when it was unavailable or inapplicable. Keep live SAP, BTP, build, and test evidence distinct; one does
+it completed successfully and its result was checked; use **NOT RUN** with the reason when it was unavailable or inapplicable. Keep live SAP, build, and test evidence distinct; one does
 not prove another.
 
 ## Required validation per change area (moved from AGENTS.md)
@@ -50,9 +50,8 @@ Run applicable commands after each meaningful layer and again before completion.
 | CAP model/service/handlers | `cds --version`, CDS compile/serve/test commands defined by the project, CAP unit and integration tests |
 | UI5/Fiori | `npm --prefix app/fiori-app ci`, configured UI5 lint/test/build commands, relevant UI5 unit/integration tests, the affected Playwright E2E flow (`npm run test:e2e`) and its row in `docs/e2e-coverage-matrix.md` |
 | S/4 integration | Safe connectivity/authentication/metadata checks, adapter and service integration tests with controlled inputs |
-| MTA or BTP resources | `mbt validate`, validate module/resource references and the relevant environment extension |
 | Dependencies | lockfile consistency, package compatibility, build and affected tests |
-| Deployment/CI | configured build, test, MTA validation, and dry-run-safe deployment checks |
+| Deployment/CI | configured build, test, and dry-run-safe deployment checks |
 
 The current project may not yet define every command or provision every service. In that case, validate everything that exists, identify the missing command or prerequisite precisely, and do not mark the related layer validated.
 

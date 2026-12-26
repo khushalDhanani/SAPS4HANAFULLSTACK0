@@ -46,18 +46,6 @@ describe('srv/auth/authorization/roleMapping', () => {
   });
 
   test('detects trusted provenance sources for verified CAP User instances', () => {
-    const xsuaaUser = new cds.User({
-      id: 'xsuaa-1',
-      roles: ['SecurityAdmin'],
-      authInfo: { checkLocalScope: () => true }
-    });
-    expect(verifyAuthenticatedPrincipal({ user: xsuaaUser })).toMatchObject({
-      trusted: true,
-      authenticated: true,
-      authSource: TRUSTED_AUTH_SOURCES.XSUAA_JWT,
-      userId: 'xsuaa-1'
-    });
-
     const sapSessionUser = new cds.User({
       id: 'SAPUSER1',
       roles: ['PurchasingManager'],

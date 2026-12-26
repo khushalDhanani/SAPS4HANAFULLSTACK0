@@ -70,8 +70,7 @@ const CHANGE_ACTION_TYPES = Object.freeze({
   SET_ROLE_SCOPE: 'SET_ROLE_SCOPE',
   REMOVE_ROLE_SCOPE: 'REMOVE_ROLE_SCOPE',
   SET_USER_SCOPE: 'SET_USER_SCOPE',
-  REMOVE_USER_SCOPE: 'REMOVE_USER_SCOPE',
-  SET_POLICY_MODE: 'SET_POLICY_MODE'
+  REMOVE_USER_SCOPE: 'REMOVE_USER_SCOPE'
 });
 
 function _norm(value) {
@@ -244,7 +243,7 @@ function evaluateDelegatedBoundary(caller, {
     actionType === CHANGE_ACTION_TYPES.REMOVE_USER_SCOPE
   ) {
     // Fail closed: without verifiable roles for the target (no active UserRole rows until the UserRole cutover),
-    // the target may hold privileged BTP/SAP roles that this server cannot see.
+    // the target may hold privileged SAP roles that this server cannot see.
     if (!targetPrincipalRolesVerified) {
       return {
         allowed: false,
@@ -283,11 +282,6 @@ function classifyFourEyesRequirement({
   targetPrincipalRolesVerified = true
 } = {}) {
   switch (actionType) {
-    case CHANGE_ACTION_TYPES.SET_POLICY_MODE:
-      return {
-        requiresApproval: true,
-        reason: 'Policy mode changes require second-SecurityAdmin approval'
-      };
     case CHANGE_ACTION_TYPES.UPSERT_ROLE:
       if (isPrivilegedRole(roleCode)) {
         return {
