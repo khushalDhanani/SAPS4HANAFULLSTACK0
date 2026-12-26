@@ -17,7 +17,7 @@ describe('Post-Deployment Smoke Test Suite', () => {
   beforeAll(async () => { server = await startIsolatedServer(); }, 90000);
   afterAll(() => server && server.stop());
 
-  it('executes smoke tests against the running server and validates all 9 endpoints pass', async () => {
+  it('executes smoke tests against the running server and validates all 8 endpoints pass', async () => {
     const summary = await executeSmokeTests({
       baseUrl: server.baseUrl,
       authUser: 'khushal:'
@@ -25,8 +25,8 @@ describe('Post-Deployment Smoke Test Suite', () => {
 
     expect(summary.isSuccess).toBe(true);
     expect(summary.failed).toBe(0);
-    expect(summary.passed).toBe(9);
-    expect(summary.results.length).toBe(9);
+    expect(summary.passed).toBe(8);
+    expect(summary.results.length).toBe(8);
 
     for (const endpoint of ['/health)', '/health/ready)']) {
       const healthResult = summary.results.find(r => r.name.includes(endpoint));
@@ -37,10 +37,6 @@ describe('Post-Deployment Smoke Test Suite', () => {
     const authResult = summary.results.find(r => r.name.includes('Auth Service Metadata'));
     expect(authResult).toBeDefined();
     expect(authResult.status).toBe('PASSED');
-
-    const aiResult = summary.results.find(r => r.name.includes('/ai/chat/stream'));
-    expect(aiResult).toBeDefined();
-    expect(aiResult.status).toBe('PASSED');
   });
 
   it('fails gracefully when targeting an unreachable port or invalid host', async () => {
@@ -50,7 +46,7 @@ describe('Post-Deployment Smoke Test Suite', () => {
     });
 
     expect(summary.isSuccess).toBe(false);
-    expect(summary.failed).toBe(9);
+    expect(summary.failed).toBe(8);
     expect(summary.passed).toBe(0);
     expect(summary.results[0].status).toBe('ERROR');
   });

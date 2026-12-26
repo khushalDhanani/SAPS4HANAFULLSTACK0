@@ -5,7 +5,7 @@
  *
  * Every browser request is classified before it leaves the page. Reads pass: GET/HEAD/OPTIONS, and OData
  * `$batch` POSTs whose inner requests are all GET (UI5 OData V4 models send reads this way). Everything else
- * (action POSTs, PATCH/PUT/DELETE/MERGE, `$batch` containing a change, the AI stream) is aborted and recorded.
+ * (action POSTs, PATCH/PUT/DELETE/MERGE, `$batch` containing a change, a POST outside OData) is aborted and recorded.
  * A suite that needs a live SAP write must not use this guard and needs the user's written go per call (AGENTS.md).
  */
 

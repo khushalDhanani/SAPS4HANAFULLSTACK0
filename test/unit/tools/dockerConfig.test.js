@@ -184,7 +184,7 @@ describe('Docker Configuration Integrity', () => {
     const caddyfile = fs.readFileSync(path.join(rootDir, 'docker/proxy/Caddyfile'), 'utf8');
     expect(caddyfile).toMatch(/@health path \/health \/health\/\*/);
     expect(caddyfile).toMatch(/handle @health \{\s*respond 404\s*\}/);
-    expect(caddyfile).toMatch(/handle \{\s*reverse_proxy backend:4004 \{\s*flush_interval -1\s*\}\s*\}/);
+    expect(caddyfile).toMatch(/handle \{\s*reverse_proxy backend:4004\s*\}/);
   });
 
   test('docker-compose.yml lets the app trust one proxy by default, so the sign-in limit sees the client address behind the tls proxy', () => {

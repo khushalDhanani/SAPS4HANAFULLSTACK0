@@ -49,11 +49,6 @@ function assertDevFlagsOff(env = process.env, auth) {
 
   const violations = [];
 
-  const aiEnabled = String(env.AI_ENABLED || '').trim().toLowerCase();
-  if (aiEnabled && aiEnabled !== 'true' && aiEnabled !== 'false') {
-    violations.push('AI_ENABLED must be either true or false when set. AI chat defaults to disabled in production.');
-  }
-
   // Mocked users (with their Plant attributes) live under the [development] profile only; XSUAA is the production source.
   const authKind = String((auth && auth.kind) || '').trim().toLowerCase();
   if (authKind === 'mocked' || authKind === 'dummy' || authKind === 'basic') {
@@ -103,20 +98,6 @@ function assertDevFlagsOff(env = process.env, auth) {
       violations.map((v, i) => `  ${i + 1}. ${v}`).join('\n') + standaloneHint
     );
   }
-}
-
-/** AI chat is opt-in in production; non-production profiles keep the existing default-on behavior. */
-function isAIChatEnabled(env = process.env) {
-  const nodeEnv = String(env.NODE_ENV || '').trim().toLowerCase();
-  const setting = String(env.AI_ENABLED || '').trim().toLowerCase();
-  if (setting === 'false') return false;
-  if (nodeEnv === 'production') return setting === 'true';
-  return true;
-}
-
-/** The AI agent (tools and order proposals) is opt-in in every profile, and never runs while AI chat is off. */
-function isAIAgentEnabled(env = process.env) {
-  return isAIChatEnabled(env) && String(env.AI_AGENT_ENABLED || '').trim().toLowerCase() === 'true';
 }
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -237,8 +218,6 @@ module.exports = {
   assertDevFlagsOff,
   assertS4ConnectionConfig,
   assertLocalAuthSecret,
-  isAIChatEnabled,
-  isAIAgentEnabled,
   ProductionGuardError,
   EXAMPLE_ENV_FILES,
   EXAMPLE_SECRET_DIGESTS

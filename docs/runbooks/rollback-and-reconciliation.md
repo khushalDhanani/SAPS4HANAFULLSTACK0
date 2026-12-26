@@ -50,7 +50,6 @@ node tools/smoke-test-deployment.js --url=https://<saps4hana-srv-route>
 4. **Core OData Metadata Availability**: Authenticated reads of `$metadata` for `purchase-order`, `tr-to`, and `auth` return valid EDMX XML schemas.
 5. **Session & Scope Resolution (`GET /odata/v4/auth/getUserInfo()`)**: Resolves caller principal, role collections, and system identifier without errors.
 6. **UI5 Flexibility & Preload Assets**: Confirms `/sap/bc/lrep/flex/settings` and `/Component-preload.js` respond with `HTTP 200`.
-7. **AI Assistant Streaming Route**: Validates `/ai/chat/stream` is mounted and responsive.
 
 ### 2.2 Service Connectivity & Security Guard Verification (`tools/check-service-connectivity.js`)
 

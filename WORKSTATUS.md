@@ -18,6 +18,8 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **AI feature removed (`2026-12-26 14:12 IST`) — PARTIAL (branch `chore/remove-ai`, uncommitted, not pushed, not deployed):** the Ask AI chat, the agent, their server routes, rights, settings and packages are gone. The three agent tables stay in the data model. This replaces the AI lines below. Details in the Changes Log.
+
 - **AI agent platform, Phase 0 (`2026-12-26 13:58 IST`) — PARTIAL (local, uncommitted, not deployed):** the agent is off unless `AI_AGENT_ENABLED=true`, and the Python sidecar is removed; this replaces the sidecar line below. Phase 1 is not started, so the ten defects in `egm-reviews/ai-agent-platform/concepts_brief.md` are still open: keep the agent off with live SAP. Details in the Changes Log.
 
 - **Option B Python LangGraph sidecar (`2026-12-26 13:43 IST`) — PARTIAL (local, ready to commit/push on `stable`; `pytest` 4/4 PASS, Jest `test/unit/ai/` 5/5 50/50 PASS, ESLint 0 errors, secret scan PASS, Docker Compose `agent` + `backend` build & healthcheck PASS; final browser read-only turn after `req.user = user` fix pending password re-entry; live SAP writes NOT RUN):** added `agent/` (`pyproject.toml`, `Dockerfile`, `app/__init__.py`, `app/graph.py`, `app/main.py`, `tests/test_graph.py`), `srv/ai/langgraphClient.js`, `/ai/agent/internal/tool` bridge in `srv/ai/service.js` and `server.js`, `agent` profile in `docker-compose.yml`, `.env.example` keys, and `test/unit/ai/langgraphClient.test.js`. Fixed during live testing: (1) moved `POST /ai/agent/internal/tool` before `requireHttpsOutsideLocalhost`/CSRF in `server.js`; (2) kept live `{ user, headers, http }` in an in-memory `jti`-keyed map in `srv/ai/langgraphClient.js` and passed `http` context in `srv/ai/mmTools.js`; (3) replaced `{ ...req, user }` spread in `srv/ai/service.js` with `req.user = user` so `req.headers` stays intact; (4) parsed first valid JSON object via `JSONDecoder().raw_decode` in `agent/app/graph.py`.
@@ -110,6 +112,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **AI removal (`2026-12-26 14:12 IST`):** (1) owner approves the commit on `chore/remove-ai`; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) after the rollout a SecurityAdmin revokes the nine `AIService` role grants in the app, on each database; (4) owner decides whether the three agent tables are dropped later (needs a backup and a written approval); (5) owner removes the unused AI keys from the local and server `.env`; (6) owner approves the clean-up of old AI texts in `AGENTS.md` and `skills/`. This closes the AI agent platform step and the A1 limit step below.
 - **AI agent platform (`2026-12-26 13:58 IST`):** (1) owner approves the commit of Phase 0; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) remove the unused keys `AI_AGENT_RUNTIME`, `AGENT_SIDECAR_URL` and `AGENT_INTERNAL_TOKEN` from the local `.env`, if present; (4) owner approves Phase 1 (drafts open in the create form).
 - **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
 - **S3 / R1-1, customer returns (`2026-12-25 16:23 IST`):** (1) written "go" for one live create in development through the BAPI route, then read it back; (2) after that proof make the BAPI route the only one: remove the Lean Order create, `CUSTOMER_RETURN_ROUTE` and the "not sent" list of the old route; (3) owner decides whether a return without a reference document stays allowed (it has no price) and whether freight must be copied (38 of 178 referenced invoices have freight or another manual price part); (4) before switching production, SAP Basis confirms that users may read `VBRK`, `VBRP` and `PRCD_ELEMENTS`.
@@ -282,6 +285,25 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-26 14:12 IST — AI feature removed (Ask AI chat, agent and backend) — PARTIAL (branch `chore/remove-ai`, uncommitted, not deployed)
+
+- **WHY:** The owner asked to remove the AI feature and approved the plan ("Approve plan").
+- **REMOVED:** `srv/ai/`, `srv/common/aiClient.js`, the `/ai/*` routes in `server.js`, the AI switches in `productionGuard.js`, six `PurchaseOrderAi*.js` files, `AskAIDialog.fragment.xml`, the Ask AI button, its styles and 31 texts per language file, `AIService` in `permissions.json`, `capEnforcer.js` and the seed files, the AI routes of three router files, the AI block of `.env.example`, `openai` and `@sap-ai-sdk/orchestration` (seven packages in the lock file), and the AI-only tests.
+- **MOVED:** the Status filter of the purchase order list was in an AI file. It is now in `PurchaseOrderTableFilter.js`, same behaviour.
+- **EDITED:** `srv/service.cds`, `docker/proxy/Caddyfile` (no stream setting), CI group list, connectivity and smoke tools, the E2E runner, current documents, the Postman collection, two links in `egm-reviews/egm_lite_checklist.md`. `aiStreamAuth.test.js` is now `uploadDrawingAuth.test.js` and keeps the upload cases.
+- **KEPT ON PURPOSE:** `db/ai/agent-session.cds` and its indexes. Without them the app starts, but CAP refuses to drop a table, so the next release with any schema change stops at startup (tried on a throwaway database). The secret-scan patterns for leaked AI keys stay too.
+- **DATA:** no row or table changed. The local database holds nine `AIService` role grants, one right, one resource, one link and the module `ai` (read only). They grant nothing now, because the service does not exist. Other databases were not checked.
+- **ROLLBACK:** revert the commit. No backup is needed, because the schema does not change.
+- **TEST DECISION:** TEST UPDATED — shared tests that used `AIService` as a sample. TEST ADDED — cases in `supplierDrawing.test.js` and `sessionPersistence.test.js`, because the removal took unit line coverage to 97.99%, below the gate.
+- **VALIDATION, `npm test`: exit code 1, although all 464 suites passed (5,961 passed, 13 skipped, 0 failed).** `test/unit/sd/sdHandlersBatch5.test.js` fails one of four invoice counts and leaves the other three requests running; Jest then sets exit code 1 in a single-process run. The same happens with the code before this change (`6475eba2`). Not fixed: outside this task.
+- **VALIDATION, other suites:** `npm run test:coverage` exit 0, 5,958 passed, 13 skipped. Unit only: 411 suites, 5,336 passed, lines 98.03%, statements 96.36%, branches 84.47%, functions 95.12%.
+- **VALIDATION, lint and scan:** ESLint 0 errors, 1 older warning; UI5 lint no findings; secret scan passed; `git diff --check` clean.
+- **VALIDATION, database:** a throwaway database filled by the old version starts with the new version; nine `AIService` grants, 124 role grants, one agent session and 62 tables before and after.
+- **VALIDATION, browser without SAP (installed Chrome, because the Playwright browser is missing here):** all SAP-free suites passed. Roles & Rights failed once ("expected read-only SecurityAuditor notice strip") while `npm test` and other browser runs used the machine, and passed when repeated; the cause is not proven. The Purchase Order list and create screens open without page errors, the Ask AI button is gone, and the Status filter sends the right filter for `04` and `Deleted`. `/ai/chat/stream`, `/ai/agent/approve` and `/odata/v4/ai` answer 404.
+- **NOT RUN:** SAP calls, purchase order list and create with real SAP data, router and Caddy containers, deployment, CI.
+- **STALE, not changed because the owner excluded them:** `AGENTS.md` (AI skill line), `skills/README.md`, `skills/bank-integration/`, `skills/sap-ai-integration-privacy/`, `egm-reviews/ai-agent-platform/`, `docs/archive/`. Dated reports in `docs/audits/` also keep their AI text.
+- **NEXT:** the owner approves the commit; then rebuild the local `backend` container.
 
 ### 2026-12-26 13:58 IST — AI agent Phase 0: off switch added, Python sidecar removed — PARTIAL (local, uncommitted, not deployed)
 

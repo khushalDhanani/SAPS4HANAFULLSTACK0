@@ -25,8 +25,8 @@ const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
   'xs-security.json': '1e2cec6601c2125cb1f70a1d674426a7b4585a94deb250a5a0f0f43ff3e27caf',
-  'srv/auth/permissions.json': 'c5d008f53487057dfbc3d79462793880adada054713d0c9c20d55ea5618b7800',
-  'srv/auth/permissions.js': '2f4e8f7b6f23500a0c334a3381413f4f1c3f29b9c028d28d55fd8c8543100940',
+  'srv/auth/permissions.json': '685a58bd2c4e43616e02e3e6ac2893d69f4afeb2c6379eebe6e63dba1b696d46',
+  'srv/auth/permissions.js': '64084c2610ee1e14187059b30c3a59802779cd29a4a4b44a854a2b5f695d48f1',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
   'srv/auth/appUsers.js': 'ee291de6f2a6c8ea621c647baa4c647518984d2df1940378b9195bddc43069af',
@@ -36,7 +36,6 @@ const SECURITY_BASELINE_DIGESTS = {
 };
 
 const SERVICE_REQUIRES_BASELINE = {
-  AIService: ['Admin', 'MaintenanceUser', 'PurchasingManager', 'SalesManager', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'Viewer', 'WarehouseClerk', 'WarehouseManager'],
   AuthorizationService: ['BusinessAdmin', 'SecurityAdmin', 'SecurityAuditor'],
   AuthService: ['any'],
   CustomerInvoiceService: ['authenticated-user'],
@@ -157,12 +156,12 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
     expect(changed).toEqual([]);
   });
 
-  test('MaintenanceUser reads maintenance orders, notifications and AI, and no other business module (audit F8, 2026-12-08)', () => {
+  test('MaintenanceUser reads maintenance orders, notifications and the dashboard, and no other business module (audit F8, 2026-12-08)', () => {
     const readable = Object.entries(PERMISSIONS.services)
       .filter(([, entry]) => (entry.read || []).includes('MaintenanceUser'))
       .map(([service]) => service)
       .sort();
-    expect(readable).toEqual(['AIService', 'DashboardService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
+    expect(readable).toEqual(['DashboardService', 'MaintenanceNotificationService', 'MaintenanceOrderService']);
   });
 
   test('MaintenanceViewer reads maintenance orders, notifications and the dashboard, and holds no action (PM access fix 1, 2026-12-08)', () => {

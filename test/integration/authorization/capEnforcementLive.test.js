@@ -12,7 +12,6 @@ const path = require('path');
 const cds = require('@sap/cds');
 const connectivity = require('@sap-cloud-sdk/connectivity');
 const httpClient = require('@sap-cloud-sdk/http-client');
-const aiClient = require('../../../srv/common/aiClient');
 const { resetSharedAuthorizationCache } = require('../../../srv/auth/authorization/authorizationCache');
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -163,37 +162,6 @@ describe('Integration: active DB authorization enforcement at CAP boundary', () 
 
     const authInfo = await axios.get('/odata/v4/auth/getUserInfo()', VIEWER_1120);
     expect(authInfo.status).toBe(200);
-  });
-
-  test('enforces DB AIService right on POST /ai/chat/stream Express SSE endpoint', async () => {
-    jest.spyOn(aiClient, 'chatStream').mockImplementation(async function* () {
-      yield 'hello';
-      return { model: 'test-model', finishReason: 'stop' };
-    });
-
-    const beforeRevoke = await axios.post(
-      '/ai/chat/stream',
-      { messages: [{ role: 'user', content: 'hi' }] },
-      VIEWER_1120
-    );
-    expect(beforeRevoke.status).toBe(200);
-
-    await axios.post(
-      '/odata/v4/authorization/revokeRoleRight',
-      { roleCode: 'Viewer', rightCode: 'AIService' },
-      SEC_ADMIN
-    );
-    revokedGrants.push(['Viewer', 'AIService']);
-
-    const streamSpy = jest.spyOn(aiClient, 'chatStream');
-    streamSpy.mockClear();
-    const afterRevoke = await axios.post(
-      '/ai/chat/stream',
-      { messages: [{ role: 'user', content: 'hi' }] },
-      VIEWER_1120
-    );
-    expect(afterRevoke.status).toBe(403);
-    expect(streamSpy).not.toHaveBeenCalled();
   });
 
   test('enforces populated DB RoleScope and UserScope boundaries before service handlers run', async () => {

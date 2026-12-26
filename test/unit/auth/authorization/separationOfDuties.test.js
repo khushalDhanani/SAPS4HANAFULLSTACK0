@@ -148,8 +148,8 @@ describe('srv/auth/authorization/separationOfDuties & handler SoD enforcement', 
 
     for (const r of [adminReq, auditorReq, forgedReq]) {
       await expect(upsertRole(r, { code: 'R1', description: 'X' }, deps)).rejects.toMatchObject({ statusCode: 403 });
-      await expect(grantRoleRight(r, { roleCode: 'Viewer', rightCode: 'AIService' }, deps)).rejects.toMatchObject({ statusCode: 403 });
-      await expect(revokeRoleRight(r, { roleCode: 'Viewer', rightCode: 'AIService' }, deps)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(grantRoleRight(r, { roleCode: 'Viewer', rightCode: 'PurchaseOrderService' }, deps)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(revokeRoleRight(r, { roleCode: 'Viewer', rightCode: 'PurchaseOrderService' }, deps)).rejects.toMatchObject({ statusCode: 403 });
       await expect(upsertRight(r, { code: 'X', operation: 'read', moduleCode: 'mm' }, deps)).rejects.toMatchObject({ statusCode: 403 });
       await expect(linkRightResource(r, { rightCode: 'X', resourceCode: 'Y' }, deps)).rejects.toMatchObject({ statusCode: 403 });
       await expect(unlinkRightResource(r, { rightCode: 'X', resourceCode: 'Y' }, deps)).rejects.toMatchObject({ statusCode: 403 });
@@ -233,9 +233,9 @@ describe('srv/auth/authorization/separationOfDuties & handler SoD enforcement', 
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.SET_POLICY_MODE }).requiresApproval).toBe(true);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE, roleCode: 'Admin' }).requiresApproval).toBe(true);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_ROLE, roleCode: 'Viewer' }).requiresApproval).toBe(false);
-    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT, roleCode: 'Admin', rightCode: 'AIService' }).requiresApproval).toBe(true);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT, roleCode: 'Admin', rightCode: 'PurchaseOrderService' }).requiresApproval).toBe(true);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.REVOKE_ROLE_RIGHT, roleCode: 'Viewer', rightCode: 'SapLogsService', rightModuleCode: 'admin' }).requiresApproval).toBe(true);
-    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT, roleCode: 'Viewer', rightCode: 'AIService', rightModuleCode: 'ai' }).requiresApproval).toBe(false);
+    expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.GRANT_ROLE_RIGHT, roleCode: 'Viewer', rightCode: 'PurchaseOrderService', rightModuleCode: 'mm' }).requiresApproval).toBe(false);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_RIGHT, rightCode: 'AuthorizationService.write', rightModuleCode: 'admin' }).requiresApproval).toBe(true);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.UPSERT_RIGHT, rightCode: 'customRead', rightModuleCode: 'mm' }).requiresApproval).toBe(false);
     expect(classifyFourEyesRequirement({ actionType: CHANGE_ACTION_TYPES.LINK_RIGHT_RESOURCE, rightCode: 'SapLogsService', resourceCode: 'SapLogsService' }).requiresApproval).toBe(true);

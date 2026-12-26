@@ -106,19 +106,19 @@ describe('srv/authorization/catalogueSeed', () => {
     for (const seed of CATALOGUE_SEEDS) fs.copyFileSync(seedFilePath(ROOT, seed.csvFile), seedFilePath(seedDir, seed.csvFile));
     const roleRightCsv = seedFilePath(seedDir, 'saps4hana.authorization-RoleRight.csv');
     const original = fs.readFileSync(roleRightCsv, 'utf8');
-    fs.writeFileSync(roleRightCsv, original.replace('MaintenanceUser,AIService\n', ''));
+    fs.writeFileSync(roleRightCsv, original.replace('MaintenanceUser,DashboardService\n', ''));
     await ensureAuthorizationCatalogueSeeded({ db, rootDir: seedDir, logger: null });
-    const where = { role_code: 'MaintenanceUser', right_code: 'AIService' };
+    const where = { role_code: 'MaintenanceUser', right_code: 'DashboardService' };
     expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(where))).toBeFalsy();
 
     fs.writeFileSync(roleRightCsv, original); // the next release ships the grant
     const logger = { info: jest.fn(), warn: jest.fn() };
     const result = await ensureAuthorizationCatalogueSeeded({ db, rootDir: seedDir, logger });
-    expect(result.reconciled).toEqual({ RoleRight: ['MaintenanceUser|AIService'] });
+    expect(result.reconciled).toEqual({ RoleRight: ['MaintenanceUser|DashboardService'] });
     expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(where))).toBeTruthy();
     const audit = await db.run(cds.ql.SELECT.from(`${NS}.AuthorizationAuditLog`).where({ reason: 'CATALOGUE_SEED_RECONCILED' }));
     expect(audit).toHaveLength(1);
-    expect(JSON.parse(audit[0].details)).toEqual({ RoleRight: ['MaintenanceUser|AIService'] });
+    expect(JSON.parse(audit[0].details)).toEqual({ RoleRight: ['MaintenanceUser|DashboardService'] });
 
     // Applied once: a later removal by any path is not undone on the next start.
     await db.run(cds.ql.DELETE.from(`${NS}.RoleRight`).where(where));
@@ -149,7 +149,7 @@ describe('srv/authorization/catalogueSeed', () => {
     await db.run(cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`)); // simulate a pre-ledger database
     await db.run(cds.ql.DELETE.from(LEDGER_ENTITY));
     const revoked = { role_code: 'Viewer', right_code: 'PurchaseOrderService' };
-    const shipped = { role_code: 'MaintenanceUser', right_code: 'AIService' };
+    const shipped = { role_code: 'MaintenanceUser', right_code: 'DashboardService' };
     await db.run(cds.ql.DELETE.from(`${NS}.RoleRight`).where(revoked));
     await db.run(cds.ql.DELETE.from(`${NS}.RoleRight`).where(shipped));
     await db.run(cds.ql.INSERT.into(`${NS}.AuthorizationAuditLog`).entries({
@@ -159,12 +159,12 @@ describe('srv/authorization/catalogueSeed', () => {
 
     const result = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
 
-    expect(result.reconciled).toEqual({ RoleRight: ['MaintenanceUser|AIService'] });
+    expect(result.reconciled).toEqual({ RoleRight: ['MaintenanceUser|DashboardService'] });
     expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(revoked))).toBeFalsy();
     expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(shipped))).toBeTruthy();
     const ledger = (await db.run(cds.ql.SELECT.from(`${NS}.AuthorizationAuditLog`).where({ reason: LEDGER_REASON }))).map((r) => JSON.parse(r.details));
     expect(ledger).toContainEqual({ entity: `${NS}.RoleRight`, key: 'Viewer|PurchaseOrderService', action: 'skipped_deliberately_removed' });
-    expect(ledger).toContainEqual({ entity: `${NS}.RoleRight`, key: 'Viewer|AIService', action: 'present_at_bootstrap' });
+    expect(ledger).toContainEqual({ entity: `${NS}.RoleRight`, key: 'Viewer|DashboardService', action: 'present_at_bootstrap' });
 
     const again = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
     expect(again.reconciled).toEqual({});
@@ -196,19 +196,19 @@ describe('srv/authorization/catalogueSeed', () => {
     await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
     // Make this the state before the ledger table existed: no table rows; one pair not yet applied, revoked by an admin and audited.
     await db.run(cds.ql.DELETE.from(LEDGER_ENTITY));
-    const pair = { role_code: 'MaintenanceUser', right_code: 'AIService' };
+    const pair = { role_code: 'MaintenanceUser', right_code: 'DashboardService' };
     await db.run(cds.ql.DELETE.from(`${NS}.RoleRight`).where(pair));
-    await db.run(cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ reason: LEDGER_REASON, details: { like: '%"key":"MaintenanceUser|AIService"%' } }));
+    await db.run(cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`).where({ reason: LEDGER_REASON, details: { like: '%"key":"MaintenanceUser|DashboardService"%' } }));
     await db.run(cds.ql.INSERT.into(`${NS}.AuthorizationAuditLog`).entries({
       id: 'a0000000-0000-4000-8000-000000000002', occurredAt: new Date().toISOString(), channel: 'admin', eventType: 'role_change',
-      reason: 'ROLE_RIGHT_REVOKED', details: JSON.stringify({ roleCode: 'MaintenanceUser', rightCode: 'AIService' })
+      reason: 'ROLE_RIGHT_REVOKED', details: JSON.stringify({ roleCode: 'MaintenanceUser', rightCode: 'DashboardService' })
     }));
 
     const first = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
     expect(first.reconciled).toEqual({});
     const stored = await db.run(cds.ql.SELECT.from(LEDGER_ENTITY));
     expect(stored.length).toBeGreaterThan(100);
-    expect(stored).toContainEqual(expect.objectContaining({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|AIService', removedByAdmin: true }));
+    expect(stored).toContainEqual(expect.objectContaining({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|DashboardService', removedByAdmin: true }));
 
     await db.run(cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`));
     const second = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
@@ -218,20 +218,20 @@ describe('srv/authorization/catalogueSeed', () => {
 
   test('revoking a role right through the admin API leaves a removal marker, before the delete and whatever happens to the audit log (audit F-18)', async () => {
     await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
-    const pair = { role_code: 'MaintenanceUser', right_code: 'AIService' };
+    const pair = { role_code: 'MaintenanceUser', right_code: 'DashboardService' };
     // As if a later release were the first to ship this pair: the ledger has never seen it.
-    await db.run(cds.ql.DELETE.from(LEDGER_ENTITY).where({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|AIService' }));
+    await db.run(cds.ql.DELETE.from(LEDGER_ENTITY).where({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|DashboardService' }));
 
-    const out = await applyRevokeRoleRight({ roleCode: 'MaintenanceUser', rightCode: 'AIService' }, { actor: 'ADMIN1' }, { db, audit: jest.fn() });
+    const out = await applyRevokeRoleRight({ roleCode: 'MaintenanceUser', rightCode: 'DashboardService' }, { actor: 'ADMIN1' }, { db, audit: jest.fn() });
     expect(out).toEqual({ deleted: true });
-    const marker = await db.run(cds.ql.SELECT.one.from(LEDGER_ENTITY).where({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|AIService' }));
+    const marker = await db.run(cds.ql.SELECT.one.from(LEDGER_ENTITY).where({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|DashboardService' }));
     expect(marker).toMatchObject({ action: 'removed_by_admin', removedByAdmin: true });
 
     await db.run(cds.ql.DELETE.from(`${NS}.AuthorizationAuditLog`)); // the audit rows (here a mock) are not needed
     const result = await ensureAuthorizationCatalogueSeeded({ db, rootDir: ROOT, logger: null });
     expect(result.reconciled).toEqual({});
     expect(await db.run(cds.ql.SELECT.one.from(`${NS}.RoleRight`).where(pair))).toBeFalsy();
-    const after = await db.run(cds.ql.SELECT.one.from(LEDGER_ENTITY).where({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|AIService' }));
+    const after = await db.run(cds.ql.SELECT.one.from(LEDGER_ENTITY).where({ entity: `${NS}.RoleRight`, seedKey: 'MaintenanceUser|DashboardService' }));
     expect(after).toMatchObject({ action: 'skipped_deliberately_removed', removedByAdmin: true });
   });
 

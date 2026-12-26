@@ -47,7 +47,6 @@
     "MibLabelService": { "module": "wm", "read": ["WarehouseClerk", "WarehouseManager", "Admin"] },
     "MaintenanceOrderService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
     "MaintenanceNotificationService": { "module": "pm", "read": ["Viewer", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
-    "AIService": { "module": "ai", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser"] },
     "DashboardService": { "module": "dashboard", "read": ["Viewer", "PurchasingManager", "SalesRepresentative", "SalesRepresentativeNoBilling", "SalesManager", "WarehouseClerk", "WarehouseManager", "Admin", "MaintenanceUser", "MaintenanceViewer"] },
     "AuthorizationService": {
       "module": "admin",

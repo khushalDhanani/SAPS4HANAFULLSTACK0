@@ -108,7 +108,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
       getPolicies: jest.fn().mockResolvedValue([{ code: 'default', mode: 'legacy', version: '1.0.0', active: true }]),
       getChangeRequests: jest.fn().mockResolvedValue([{ id: 'chg-1', actionType: 'SET_POLICY_MODE', status: 'PENDING_APPROVAL', targetPolicyCode: 'default', requestedBy: 'SEC1' }]),
       getAuditLogs: jest.fn().mockResolvedValue([{ channel: 'admin', actor: 'ADMIN1', resource: 'Role', decision: 'ALLOW', matched: true }]),
-      getRoleMatrix: jest.fn().mockResolvedValue([{ roleCode: 'Admin', description: 'Full', rights: ['AIService'], scopes: [{ dimension: 'PLANT', code: '*' }] }]),
+      getRoleMatrix: jest.fn().mockResolvedValue([{ roleCode: 'Admin', description: 'Full', rights: ['PurchaseOrderService'], scopes: [{ dimension: 'PLANT', code: '*' }] }]),
       getPrincipalAssignments: jest.fn().mockResolvedValue({ principalId: 'uuid-1', roles: ['Viewer'], scopes: [] }),
       assignUserRole: jest.fn().mockResolvedValue({}),
       revokeUserRole: jest.fn().mockResolvedValue({ deleted: true }),
