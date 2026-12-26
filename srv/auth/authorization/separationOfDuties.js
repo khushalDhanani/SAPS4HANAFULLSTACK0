@@ -23,8 +23,6 @@ const PRIVILEGED_ROLES = new Set([
   'SapLogsReader'
 ]);
 
-const SECURITY_GOVERNANCE_ROLES = new Set(['SecurityAdmin', 'SecurityAuditor']);
-
 const DELEGATED_BUSINESS_ROLES = new Set([
   'Viewer',
   'PurchasingManager',
@@ -415,7 +413,6 @@ function verifyFourEyesApprover(requestRecord, approverCaller) {
 
 module.exports = {
   PRIVILEGED_ROLES,
-  SECURITY_GOVERNANCE_ROLES,
   DELEGATED_BUSINESS_ROLES,
   SENSITIVE_ADMIN_RIGHTS,
   SENSITIVE_RESOURCE_PREFIXES,

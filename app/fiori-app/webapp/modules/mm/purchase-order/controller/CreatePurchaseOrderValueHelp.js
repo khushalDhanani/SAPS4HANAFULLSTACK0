@@ -2,7 +2,6 @@ sap.ui.define([], function () {
     function createCreatePurchaseOrderValueHelp(deps) {
         deps = deps || {};
         var PurchaseOrderModel = deps.PurchaseOrderModel;
-        var PurchaseOrderService = deps.PurchaseOrderService;
         var ValueHelpService = deps.ValueHelpService;
 
         return {

@@ -162,7 +162,7 @@ The self-hosted connection user holds `SAP_ALL` (`docs/audits/f24-connection-use
 - **Org scope:** 12 dimensions, checked on the way in and filtered on the way out. `$count` is not filtered (a `shortcut:` comment in `capEnforcer.js`).
 - **Cache:** 250 ms in-process, plus a shared version stamp in `AuthorizationPolicy`.
 - **Governance:**
-  - SoD and four-eyes (`srv/authorization/role-rights/separationOfDuties.js`, `sodGuard.js`, `changeApproval.js`).
+  - SoD and four-eyes (`srv/auth/authorization/separationOfDuties.js`, `srv/authorization/role-rights/sodGuard.js`, `srv/authorization/role-rights/changeApproval.js`).
   - **Approval applies the change first, then sets APPROVED with a `PENDING` guard, outside one transaction** (`changeApproval.js:98-110`).
   - SoD-denial and approval audit writes are best-effort (`sodGuard.js:38-45`).
   - Identity-mapping actions require SecurityAdmin but **not four-eyes approval** (`authorization-service.js:102-201`).

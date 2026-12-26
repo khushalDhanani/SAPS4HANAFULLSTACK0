@@ -30,25 +30,10 @@ function _buildStaticIndex(permissionsData) {
   const data = permissionsData || loadPermissions();
   const actionMap = new Map();
   const delegatedMap = new Map();
-  const roleRights = new Map();
-
-  const addRoleRight = (role, right) => {
-    if (!roleRights.has(role)) roleRights.set(role, new Set());
-    roleRights.get(role).add(right);
-  };
 
   for (const [service, entry] of Object.entries(data.services || {})) {
-    for (const role of entry.read || []) {
-      addRoleRight(role, service);
-    }
-    for (const role of entry.write || []) {
-      addRoleRight(role, `${service}.write`);
-    }
     if (entry.delegatedWrite && Array.isArray(entry.delegatedWrite.roles) && Array.isArray(entry.delegatedWrite.actions)) {
       const sortedDelegated = [...entry.delegatedWrite.roles].sort();
-      for (const role of sortedDelegated) {
-        addRoleRight(role, `${service}.delegateWrite`);
-      }
       for (const act of entry.delegatedWrite.actions) {
         delegatedMap.set(`${service}.${act}`, {
           rightCode: `${service}.delegateWrite`,
@@ -61,15 +46,12 @@ function _buildStaticIndex(permissionsData) {
 
   for (const [actionCode, entry] of Object.entries(data.actions || {})) {
     const rolesWithAdmin = [...new Set([...(entry.roles || []), 'Admin'])].sort();
-    for (const role of rolesWithAdmin) {
-      addRoleRight(role, actionCode);
-    }
     for (const backendTarget of entry.backend || []) {
       actionMap.set(backendTarget, { rightCode: actionCode, roles: rolesWithAdmin, module: entry.module });
     }
   }
 
-  return { data, actionMap, delegatedMap, roleRights };
+  return { data, actionMap, delegatedMap };
 }
 
 /**
@@ -139,37 +121,6 @@ function resolveStaticRequirement(resource, operation = OPERATIONS.READ, permiss
   }
 
   return { found: false, rightCode: null, requiredRoles: [], operation: normalizedOp };
-}
-
-/**
- * Resolves all right codes held by the given roles from static policy or injected DB links.
- *
- * @param {string[]} roles
- * @param {object} [options]
- * @param {object} [options.permissionsData]
- * @param {(roles: string[]) => Promise<Array<{ roleCode: string, rightCode: string, resourceCode?: string, operation?: string }>>} [options.readRoleRights]
- * @returns {Promise<{ rights: string[], resources: string[], source: 'database'|'static' }>}
- */
-async function resolveRightsForRoles(roles, options = {}) {
-  const cleanRoles = [...new Set((roles || []).map((r) => String(r).trim()).filter(Boolean))];
-  if (cleanRoles.length === 0) {
-    return { rights: [], resources: [], source: typeof options.readRoleRights === 'function' ? 'database' : 'static' };
-  }
-
-  if (typeof options.readRoleRights === 'function') {
-    const rows = (await options.readRoleRights(cleanRoles)) || [];
-    const rights = [...new Set(rows.map((row) => row.rightCode).filter(Boolean))].sort();
-    const resources = [...new Set(rows.map((row) => row.resourceCode).filter(Boolean))].sort();
-    return { rights, resources, source: 'database' };
-  }
-
-  const { roleRights } = _buildStaticIndex(options.permissionsData);
-  const rights = new Set();
-  for (const role of cleanRoles) {
-    const set = roleRights.get(role);
-    if (set) set.forEach((right) => rights.add(right));
-  }
-  return { rights: [...rights].sort(), resources: [], source: 'static' };
 }
 
 /**
@@ -255,6 +206,5 @@ module.exports = {
   OPERATIONS,
   normalizeOperation,
   resolveStaticRequirement,
-  resolveRightsForRoles,
   evaluateRightAccess
 };

@@ -3,7 +3,7 @@
 // Loads the real server.js. Every case throws on the guard lines at its top, before any server is created.
 jest.mock('dotenv', () => ({ config: jest.fn() }));
 
-const KEYS = ['NODE_ENV', 'WM_ALLOW_MISMATCHED_TR', 'SAP_SYSTEM_TYPE', 'ENABLE_DEV_TOKEN_ISSUER', 'LOCAL_AUTH_SECRET', 'S4_CLIENT', 'VCAP_SERVICES'];
+const KEYS = ['NODE_ENV', 'SAP_SYSTEM_TYPE', 'ENABLE_DEV_TOKEN_ISSUER', 'LOCAL_AUTH_SECRET', 'S4_CLIENT', 'VCAP_SERVICES'];
 
 /** Loads server.js in a fresh module registry with the given auth kind in the CAP environment. */
 function loadServer(authKind) {

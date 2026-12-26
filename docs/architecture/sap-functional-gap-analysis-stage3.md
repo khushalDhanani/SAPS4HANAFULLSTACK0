@@ -296,7 +296,7 @@ Each entry is behavior that contradicts the SAP standard or the app's own declar
 
 | # | Duplicate | Evidence | Recommendation |
 | --- | --- | --- | --- |
-| D1 | `MaintenanceService.createPMNotification` (`/odata/v4/maintenance`) only forwards to `MaintenanceNotificationService`; the UI does not use it. `createNotification` and `createPMNotification` share one handler | `maintenance-service.js:10-13`; `pm/maintenance-notification/service.js:171-172` | Confirm no external caller, then remove one |
+| D1 | (`MaintenanceService` is removed since; the shared handler remains.) `MaintenanceService.createPMNotification` (`/odata/v4/maintenance`) only forwards to `MaintenanceNotificationService`; the UI does not use it. `createNotification` and `createPMNotification` share one handler | `maintenance-service.js:10-13`; `pm/maintenance-notification/service.js:171-172` | Confirm no external caller, then remove one |
 | D2 | Two `getSalesOrderMetrics` (sales order service and inquiry service; the latter is wrong, I3) | `salesInquiry.handler.js:133`; `salesOrder.handler.js:109` | Remove from the inquiry service |
 | D3 | Two customer-return create routes (Lean Order and BAPI), switched by an environment variable | `customerReturn.handler.js:239-243` | One route (G-SD4) |
 | D4 | Two inquiry create routes (Lean Order and BAPI) | `SalesInquiryAdapter.js:136-150` | One route after G-SD5 is resolved |

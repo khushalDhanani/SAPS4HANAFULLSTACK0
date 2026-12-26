@@ -148,15 +148,6 @@ describe('lockEventStore queue', () => {
       expect((await store.failedEvents()).map((e) => e.username)).toEqual(['B']);
     });
 
-    test('updateEvents clears the lease for sent and pending, and keeps a pending back-off', async () => {
-      await seed([claimedRow, { ...claimedRow, username: 'B' }]);
-      await store.updateEvents([claimedRow], { status: 'sent', sentAt: at(0) });
-      await store.updateEvents([{ ...claimedRow, username: 'B' }], () => ({ status: 'pending', nextRetryAt: at(10) }));
-      expect(await row('A', '1')).toMatchObject({ status: 'sent', claimOwner: null, nextRetryAt: null });
-      expect(await row('B', '1')).toMatchObject({ status: 'pending', claimOwner: null });
-      expect(Date.parse((await row('B', '1')).nextRetryAt)).toBe(Date.parse(at(10)));
-      expect((await store.pendingEvents({ includeProcessing: false })).map((e) => e.username)).toEqual(['B']);
-    });
   });
 
   test('monitor and history cursor helpers', async () => {

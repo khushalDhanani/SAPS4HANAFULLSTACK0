@@ -295,10 +295,10 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
         });
     });
 
-    describe('resolveBaseUrl & Destination Resolution', () => {
+    describe('Destination Resolution', () => {
         it('should resolve base URL from process.env.S4_DESTINATION_URL and trim trailing slashes', async () => {
             process.env.S4_DESTINATION_URL = 'http://s4.example.test:8000///';
-            const url = await authAdapter.resolveBaseUrl();
+            const { url } = await authAdapter._getDestination();
             expect(url).toBe('http://s4.example.test:8000');
         });
 
@@ -309,8 +309,8 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
                 url: 'https://my-btp-destination.corp:443/'
             });
 
-            const url = await authAdapter.resolveBaseUrl();
-            expect(url).toBe('https://my-btp-destination.corp:443');
+            const { url } = await authAdapter._getDestination();
+            expect(url).toBe('https://my-btp-destination.corp:443/');
         });
 
         it('should prioritize BTP Destination Service over local environment variables', async () => {
@@ -320,8 +320,8 @@ describe('Unit: AuthAdapter (S/4HANA Credential Validation)', () => {
                 url: 'https://btp-managed-destination.corp:443/'
             });
 
-            const url = await authAdapter.resolveBaseUrl();
-            expect(url).toBe('https://btp-managed-destination.corp:443');
+            const { url } = await authAdapter._getDestination();
+            expect(url).toBe('https://btp-managed-destination.corp:443/');
         });
     });
 });

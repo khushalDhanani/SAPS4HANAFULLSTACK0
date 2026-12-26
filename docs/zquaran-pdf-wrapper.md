@@ -48,8 +48,8 @@ no `COMMIT`, no printer dispatch.
 | `MSEG-MJAHR` | CONFIRMED (selected by the report) | `ZMM_R_062_F01.abap:6` |
 | `ZMM_AF_017` → interface `ZMM_FI_017` → `/1BCDWB/SM00000137`: `GT_FINAL TYPE ZMM_TT_026`, `/1BCDWB/DOCPARAMS TYPE SFPDOCPARAMS` (optional), `/1BCDWB/FORMOUTPUT TYPE FPFORMOUTPUT`, exceptions `USAGE_ERROR/SYSTEM_ERROR/INTERNAL_ERROR` | CONFIRMED | `form-contract.json`, `generated-form-contract.json` |
 | `FP_JOB_OPEN`, `FP_FUNCTION_MODULE_NAME`, `FP_JOB_CLOSE` exist; their exceptions | CONFIRMED | `form-rfc-metadata.json`, report calls, `fp-function-source.abap` |
-| `MATDOC` fields `MBLNR, MJAHR, WERKS` | CONFIRMED (read live by working adapter) | `srv/integration/s4hana/wm/TrToAdapter.js:1458` |
-| `M_MSEG_WMB` fields `ACTVT, WERKS` ("Material Documents: Plant") | CONFIRMED | `docs/evidence/2026-10-26/261-auth-objects.raw.json` (TOBJ) |
+| `MATDOC` fields `MBLNR, MJAHR, WERKS` | CONFIRMED (read live by working adapter) | `srv/integration/s4hana/wm/TrToAdapter.js:1458` (file since removed with the transfer order feature) |
+| `M_MSEG_WMB` fields `ACTVT, WERKS` ("Material Documents: Plant") | CONFIRMED | `docs/evidence/2026-10-26/261-auth-objects.raw.json` (TOBJ; file no longer in the repository) |
 | `ACTVT = '03'` (display) permitted for `M_MSEG_WMB` | CONFIRMED (permitted: 01, 02, 03, 04, 06, 69, F4) | `dictionary-sfp-fpformoutput-tactz.json` (TACTZ) |
 | `SFPOUTPUTPARAMS-NODIALOG`, `-GETPDF` (both `CHAR1`) | CONFIRMED | `dictionary-sfp-fpformoutput-tactz.json` (DD03L, 58 fields) |
 | `FPFORMOUTPUT-PDF` (`RSTR`, returned as `XSTRING`) | CONFIRMED | `dictionary-sfp-fpformoutput-tactz.json` (DD03L: PDL, XML, PDF, PAGES, LANGU) |

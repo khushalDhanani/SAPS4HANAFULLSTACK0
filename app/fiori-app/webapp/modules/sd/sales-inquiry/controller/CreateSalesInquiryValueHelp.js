@@ -2,7 +2,6 @@ sap.ui.define([], function () {
     function createCreateSalesInquiryValueHelp(deps) {
         deps = deps || {};
         var SalesInquiryModel = deps.SalesInquiryModel;
-        var SalesInquiryService = deps.SalesInquiryService;
         var ValueHelpService = deps.ValueHelpService;
         var Filter = deps.Filter;
         var FilterOperator = deps.FilterOperator;

@@ -132,26 +132,6 @@ function _lacksLocationScope(serviceName, populated) {
   return dims.length > 0 && !dims.some((dim) => populated.has(dim));
 }
 
-const PLANT_SCOPED_SERVICES = new Set([
-  'PurchaseOrderService',
-  'SalesInquiryService',
-  'SalesOrderService',
-  'CustomerInvoiceService',
-  'CustomerReturnService',
-  'OutboundDeliveryService',
-  'HandlingUnitService',
-  'PackingInstructionService',
-  'QuarantineLabelService',
-  'MaintenanceOrderService',
-  'MaintenanceNotificationService'
-]);
-
-const WAREHOUSE_SCOPED_SERVICES = new Set([
-  'HandlingUnitService',
-  'PackingInstructionService',
-  'MibLabelService'
-]);
-
 const DIMENSION_FIELD_NAMES = Object.freeze({
   PLANT: new Set(['plant', 'werk', 'werks', 'productionplant', 'maintenanceplant', 'planningplant']),
   WAREHOUSE: new Set(['warehouse', 'warehousenumber', 'lgnum']),
@@ -1106,28 +1086,6 @@ async function authorizeExpressRequest({
 }
 
 /**
- * Attaches active DB authorization enforcement to the front of a CAP ApplicationService handler chain.
- */
-function installCapDbAuthorization(srv, options = {}) {
-  if (!srv || typeof srv.prepend !== 'function' || typeof srv.before !== 'function') return false;
-  if (!(srv instanceof cds.ApplicationService)) return false;
-  const serviceName = _shortName(srv.name);
-  if (EXEMPT_SERVICES.has(serviceName) || EXTERNAL_PROXY_SERVICES.has(serviceName)) return false;
-
-  srv.prepend(() => {
-    srv.before('*', async (req) => {
-      await authorizeCapRequest({
-        srv,
-        req,
-        db: options.db || cds.db,
-        cache: options.cache || getSharedAuthorizationCache()
-      });
-    });
-  });
-  return true;
-}
-
-/**
  * Express / CAP pre-auth middleware: when DB UserRole enforcement is active, replaces `req.user`'s roles with the
  * principal's effective active `UserRole` rows (plus implied `SapLogsReader` for `Admin`) BEFORE CAP `@requires` runs.
  */
@@ -1257,7 +1215,6 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
 }
 
 module.exports = {
-  EXEMPT_SERVICES,
   EXTERNAL_PROXY_SERVICES,
   ROLE_SOURCE,
   effectiveRoleSource,
@@ -1266,8 +1223,6 @@ module.exports = {
   prepareAuthorizationDatabase,
   applyDatabaseUserRolesMiddleware,
   READ_ONLY_ACTION_RESOURCES,
-  PLANT_SCOPED_SERVICES,
-  WAREHOUSE_SCOPED_SERVICES,
   extractScopeRequests,
   resolveCapOperation,
   authorizeCapRequest,
@@ -1275,6 +1230,5 @@ module.exports = {
   rowInWriteScope,
   registerRowScopeFilter,
   readableResources,
-  authorizeExpressRequest,
-  installCapDbAuthorization
+  authorizeExpressRequest
 };

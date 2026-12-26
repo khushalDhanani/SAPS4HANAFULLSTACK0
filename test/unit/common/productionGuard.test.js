@@ -91,8 +91,7 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
       expect(() => assertDevFlagsOff({
         NODE_ENV: 'development',
         ENABLE_DEV_TOKEN_ISSUER: 'true',
-        LOCAL_AUTH_SECRET: 'some-secret',
-        WM_ALLOW_MISMATCHED_TR: 'true'
+        LOCAL_AUTH_SECRET: 'some-secret'
       })).not.toThrow();
     });
 
@@ -133,13 +132,6 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
       expect(() => assertDevFlagsOff({
         NODE_ENV: 'production',
         LOCAL_AUTH_SECRET: ''
-      })).not.toThrow();
-    });
-
-    test('does not throw when WM_ALLOW_MISMATCHED_TR=false', () => {
-      expect(() => assertDevFlagsOff({
-        NODE_ENV: 'production',
-        WM_ALLOW_MISMATCHED_TR: 'false'
       })).not.toThrow();
     });
   });

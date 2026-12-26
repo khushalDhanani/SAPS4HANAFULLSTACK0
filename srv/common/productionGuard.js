@@ -10,7 +10,6 @@
  *   ENABLE_DEV_TOKEN_ISSUER  – local JWT issuer, must be absent / 'false' in prod
  *   LOCAL_AUTH_SECRET        – must be absent on BTP; required and strength-checked in self-hosted production, where
  *                              it keys the server-side SAP sessions (srv/auth/sapSessionStore.js)
- *   WM_ALLOW_MISMATCHED_TR   – sandbox-only WM override (also checked in wmMismatchOverrideGuard)
  *   S4_ALLOW_INSECURE_HTTP   – lets a non-production profile send SAP passwords over plain http (see assertS4ConnectionConfig)
  *   APP_USER_ROLE_SOURCE, CAP_SCOPE_ROW_MODE – self-hosted only: a value that weakens roles or plant limits
  *   auth.kind                – mocked/dummy/basic authentication (dev profile) must not reach production

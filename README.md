@@ -103,7 +103,7 @@ Docker must be running: Jest and the browser tests start a throwaway PostgreSQL 
 
 The configured [GitHub Actions workflow](.github/workflows/ci.yml) runs root and UI5 lint,
 the Jest suite, the UI5 build, and base MTA validation. It runs on pushes to `main`,
-pull requests targeting `main`, `development` or `feature01`, and manual dispatch. Check the latest workflow
+pull requests targeting `main` or `development`, and manual dispatch. Check the latest workflow
 run for current validation results.
 
 ## SAP integration and security

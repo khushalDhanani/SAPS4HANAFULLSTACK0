@@ -309,25 +309,6 @@ async function pendingEvents({ includeProcessing = true } = {}) {
   return inTx((tx) => tx.run(SELECT.from(EVENT).where({ status: { in: statuses } }).orderBy('detectedAt', 'username')));
 }
 
-async function updateEvents(events, fieldsOf) {
-  await inTx(async (tx) => {
-    for (const event of events) {
-      const fields = typeof fieldsOf === 'function' ? fieldsOf(event) : fieldsOf;
-      if (fields.status === 'sent') {
-        fields.claimOwner = null;
-        fields.claimExpiresAt = null;
-        fields.claimedAt = null;
-        fields.nextRetryAt = null;
-      } else if (fields.status === 'pending') {
-        fields.claimOwner = null;
-        fields.claimExpiresAt = null;
-        fields.claimedAt = null;
-      }
-      await tx.run(UPDATE(EVENT).set(fields).where({ username: event.username, lockedAt: event.lockedAt }));
-    }
-  });
-}
-
 async function eventsOfRun(bulkRunId) {
   return inTx((tx) => tx.run(SELECT.from(EVENT).columns('status', 'attempts').where({ bulkRunId })));
 }
@@ -360,5 +341,5 @@ async function readHistoryCursor() {
 module.exports = {
   generateWorkerId, inTx, readSnapshots, readContexts, writeContext, setContextHistoryKey, discardContext,
   recordAppLockEvent, lastLockedAt, commitCycle, claimPendingEvents, completeEvents, releaseOrFailEvents,
-  pendingEvents, failedEvents, lastDispatchedAt, updateEvents, eventsOfRun, saveMonitor, readMonitor, readHistoryCursor,
+  pendingEvents, failedEvents, lastDispatchedAt, eventsOfRun, saveMonitor, readMonitor, readHistoryCursor,
 };

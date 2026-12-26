@@ -1,8 +1,8 @@
 # Reservation / WM process status codes
 
-Single value set shared by the JS layer (`srv/common/wmStatus.js`)
-and the ABAP mirror (`docs/abap/zcl_res_process.clas.abap` constants `gc_status_*`, domain `ZRES_STATUS` in `docs/abap/zres_track.ddl`).
-The JS adapter layer owns the process logic; the ABAP class mirrors it and is not called by the app.
+Historical: the JS layer (`srv/common/wmStatus.js`) was removed with the reservation screens. It shared this value set
+with the ABAP mirror (`docs/abap/zcl_res_process.clas.abap` constants `gc_status_*`, domain `ZRES_STATUS` in `docs/abap/zres_track.ddl`).
+The JS layer owned the process logic; the ABAP class mirrored it and is not called by the app.
 
 | Code | Meaning | Step | Error? | Retry from here |
 |---|---|---|---|---|

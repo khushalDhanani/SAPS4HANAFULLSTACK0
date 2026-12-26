@@ -89,7 +89,7 @@ Under this security architecture:
 
 ### 4.3 Threat 3: Legacy Token Migration & Disk Sanitization
 - **Attack Scenario**: A user previously logged in using an older release that stored session tokens in `localStorage`.
-- **Mitigation**: `AuthStorage.loadSession()` and `AuthStorage.sanitizeLocalStorage()` implement an automatic migration and immediate purge guard:
+- **Mitigation**: `AuthStorage.loadSession()` implements an automatic migration and immediate purge guard:
   ```javascript
   if (oLocalStorage.getItem(STORAGE_KEY)) {
       if (!sRawSession) {
@@ -161,9 +161,6 @@ interface IAuthStorage {
     saveRememberUsername(username: string): void;
     getRememberUsername(): string;
     clearRememberUsername(): void;
-
-    // Disk Sanitization
-    sanitizeLocalStorage(): boolean;
 }
 ```
 

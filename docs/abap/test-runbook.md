@@ -82,7 +82,7 @@ This runbook is a numbered checklist for the WM consultant to witness and record
 ---
 
 ### Step 3: Create Transfer Order
-- **Action:** Create TO referencing TR via CAP endpoint `/odata/v4/tr-to/createTOFromTR` (`autoConfirm: false`) or SAP GUI `LT04`.
+- **Action:** Create TO referencing TR in SAP GUI `LT04` (the app's `/odata/v4/tr-to` service was removed).
 - **Snapshot & Diff:**
   ```bash
   node tools/snapshot.js --mat 8000009754 --plant 1120 --wh W01 --tr <TBNUM> --to <TANUM> --out docs/abap/raw/snap_3_to.json
@@ -102,7 +102,7 @@ This runbook is a numbered checklist for the WM consultant to witness and record
 ---
 
 ### Step 4: Confirm Transfer Order
-- **Action:** Confirm TO via CAP endpoint or SAP GUI `LT12`.
+- **Action:** Confirm TO in SAP GUI `LT12`.
 - **Snapshot & Diff:**
   ```bash
   node tools/snapshot.js --mat 8000009754 --plant 1120 --wh W01 --tr <TBNUM> --to <TANUM> --out docs/abap/raw/snap_4_confirm.json
@@ -121,7 +121,7 @@ This runbook is a numbered checklist for the WM consultant to witness and record
 ---
 
 ### Step 5: Post Goods Movement (MIGO Goods Issue)
-- **Action:** Post GI referencing Reservation via CAP endpoint `/odata/v4/tr-to/postMigoGoodsMovement` or SAP GUI `MIGO`.
+- **Action:** Post GI referencing Reservation in SAP GUI `MIGO`.
 - **Snapshot & Diff:**
   ```bash
   node tools/snapshot.js --mat 8000009754 --plant 1120 --wh W01 --tr <TBNUM> --to <TANUM> --mblnr <MBLNR> --out docs/abap/raw/snap_5_migo.json

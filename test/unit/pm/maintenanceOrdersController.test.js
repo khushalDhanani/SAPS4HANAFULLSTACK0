@@ -229,13 +229,11 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(mockMessageToast.show).toHaveBeenCalledWith('Gateway unavailable');
     });
 
-    test('formatCount and formatTimestampDate handle valid and empty inputs', () => {
+    test('formatCount handles valid and empty inputs', () => {
         const { controller } = createController();
         expect(controller.formatCount(null)).toBe('');
         expect(controller.formatCount(undefined)).toBe('');
         expect(controller.formatCount(54391)).toBe(Number(54391).toLocaleString());
-        expect(controller.formatTimestampDate('')).toBe('');
-        expect(controller.formatTimestampDate('2026-11-26T22:07:55.000Z')).toBe('26-11-2026');
     });
 
     test.each([['REL LKD', 'Error'], ['TECO DLFL', 'Error'], ['TECO', 'Success'], ['REL', 'Information'], ['CRTD', 'Warning'], ['', 'None']])(

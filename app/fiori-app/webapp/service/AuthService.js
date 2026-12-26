@@ -292,10 +292,6 @@ sap.ui.define([
             return this._oModel;
         },
 
-        _isTokenExpired: function (sToken) {
-            return _isJwtExpired(sToken);
-        },
-
         _restoreSession: function () {
             var sSavedUser = _storage.getRemembered();
             this._oModel.setProperty("/savedUsername", sSavedUser || "");
@@ -307,10 +303,6 @@ sap.ui.define([
                 return true;
             }
             return false;
-        },
-
-        _fallbackLoadSession: function () {
-            return _storage.load();
         },
 
         login: function (sUsername, sPassword, bRememberMe) {

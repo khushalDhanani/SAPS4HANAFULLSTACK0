@@ -20,7 +20,7 @@ docker compose -f docker-compose.yml ps
 ## Development with live reload
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up      # or: npm run docker:dev
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
 `./srv`, `./app` and `./db` are mounted into the container. For development on your own machine only.

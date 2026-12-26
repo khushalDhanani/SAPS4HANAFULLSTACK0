@@ -144,7 +144,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         expect(String(err.code)).not.toMatch(/^SAP_/);
     });
 
-    test('MaintenanceService.createPMNotification delegates and returns requestId', async () => {
+    test('createPMNotification, the second name of createNotification, delegates and returns requestId', async () => {
         mockCreate.mockResolvedValueOnce({
             success: true,
             notificationNumber: '000010000555',

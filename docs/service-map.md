@@ -33,7 +33,7 @@ service catalog alone. Where a fact was not measured, the cell says so.
 |`SD_F1873_SO_WL_SRV`|V2|Purchase Order, Sales Inquiry|200|`C_SalesOrderWl_F1873`| C_SalesOrderWl_F1873: 883 |
 |`SD_F2369_INQY_FS_SRV`|V2|shared / core|200|— (no entity set in code)| not measured |
 |`SD_F2370_INQY_WL_SRV`|V2|Purchase Order|200|`C_InquiryWL_F2370`, `I_Customer_VH`| I_Customer_VH: 891, C_InquiryWL_F2370: 629 |
-|`UI_RESERVATION_ITM_MNG_V2`|V2|Goods Issue / Receipt, Purchase Order|200|`ReservationDocumentItem`| ReservationDocumentItem: 14730 |
+|`UI_RESERVATION_ITM_MNG_V2`|V2|Not called any more since 2026-12-26 (dashboard count removed)|200|`ReservationDocumentItem`| ReservationDocumentItem: 14730 |
 |`ZAPI_GETBUPA_SRV`|V2|Purchase Order|200|`BusinessPartnerSet`| BusinessPartnerSet: 6677 |
 |`PACK_OUTBDLV_SRV`|V2|Goods Issue / Receipt|200|— (no entity set in code)| not measured |
 |`PICKCART_SRV`|V2|Warehouse Cockpit|200|`LogonRSRC`, `WarehouseTaskSet`| **0 rows** (filtered query confirms empty) |
@@ -62,15 +62,9 @@ though re-testing can also confirm the zero, as it did for `MMIM_MATERIAL_DATA_S
 text and no storage types. Storage bins, inbound deliveries, outbound deliveries, warehouse
 orders, warehouse resources and every `PICKCART_SRV` set return **0 rows**.
 
-The services respond; there is nothing behind them. The warehouse cockpit therefore cannot
-be validated against real data, and field mappings in `EwmMapper.js` are unverifiable by
-execution. AIL's live warehouse process is IM / Stock Room Management — movement reservations
+The services respond; there is nothing behind them. The warehouse cockpit therefore could not
+be validated against real data, and it was removed from the app. AIL's live warehouse process is IM / Stock Room Management — movement reservations
 at plant 1120, storage location CS01 — which is a different component.
-
-## Declared but not called
-
-`srv/external/` holds `.csn`/`.edmx` for `LORD_ODATA_ORDER_SRV`, which is no longer in
-`cds.requires`; it is reached through raw `S4HttpClient` calls, so the local model is unused.
 
 ## How to re-verify
 

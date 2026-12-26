@@ -47,7 +47,6 @@ function parseCsv(csv) {
 const FLOW_REQUIRED_FIELDS = Object.freeze({
   'delivery-no-ref': Object.freeze(['salesOrganization', 'distributionChannel', 'division']),
   'delivery':        Object.freeze(['salesOrganization', 'distributionChannel', 'division']),
-  'scan-to':         Object.freeze(['warehouseNumber', 'plant']),
   'sd':              Object.freeze([
     'salesOrganization', 'distributionChannel', 'division', 'currency',
     'orderType', 'inquiryType', 'conditionType',

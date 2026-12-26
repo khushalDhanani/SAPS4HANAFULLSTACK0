@@ -7,21 +7,9 @@ sap.ui.define([
 
     var _oModel = null;
 
-    /**
-     * Read entity set via OData V4 list binding or ODataClient fallback.
-     */
-    function _readEntitySet(oModel, sEntitySet, aFilters, mParameters) {
-        return ODataClient.readEntitySet(SERVICE_BASE, oModel || _oModel, sEntitySet, aFilters, mParameters,
-            { useFilterGetters: true });
-    }
-
     return {
         setModel: function (oModel) {
             _oModel = oModel;
-        },
-
-        getModel: function () {
-            return _oModel;
         },
 
         getMetrics: function (oModel) {

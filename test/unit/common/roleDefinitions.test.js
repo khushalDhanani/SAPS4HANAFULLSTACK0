@@ -59,7 +59,7 @@ describe('Unit: CDS roles match xs-security.json', () => {
 
     const otherMaintenanceUserRefs = [];
     const checkOther = (name, def) => {
-      if (name.startsWith('saps4hana.pm.MaintenanceNotificationService') || name.startsWith('saps4hana.pm.MaintenanceService')) return;
+      if (name.startsWith('saps4hana.pm.MaintenanceNotificationService')) return;
       if ([].concat(def['@requires'] || []).includes('MaintenanceUser')) otherMaintenanceUserRefs.push(name);
     };
     for (const [name, def] of Object.entries(definitions)) {

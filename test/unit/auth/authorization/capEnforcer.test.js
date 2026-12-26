@@ -7,10 +7,9 @@ const {
   extractScopeRequests,
   authorizeCapRequest,
   authorizeExpressRequest,
-  installCapDbAuthorization,
   buildAuthorizationDbReaders
 } = require('../../../../srv/auth/authorization/capEnforcer');
-const { EXEMPT_SERVICES, EXTERNAL_PROXY_SERVICES } = require('../../../../srv/auth/authorization/capEnforcer');
+const { EXTERNAL_PROXY_SERVICES } = require('../../../../srv/auth/authorization/capEnforcer');
 const { resetSharedAuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
 const { AuthorizationCache } = require('../../../../srv/auth/authorization/authorizationCache');
 
@@ -117,24 +116,17 @@ describe('srv/auth/authorization/capEnforcer', () => {
   test('every CDS application service is protected or explicitly exempt, and every remote service is allow-listed', async () => {
     const model = await cds.load(path.resolve(__dirname, '../../../../srv'));
     const services = Object.entries(model.definitions).filter(([, def]) => def.kind === 'service').map(([name]) => name);
-    const shortName = (name) => name.split('.').pop();
-    const unprotected = services.filter((name) => {
-      const short = shortName(name);
-      if (EXEMPT_SERVICES.has(short) || EXTERNAL_PROXY_SERVICES.has(short)) return false;
-      const srv = Object.assign(Object.create(cds.ApplicationService.prototype), {
-        name,
-        prepend: jest.fn(),
-        before: jest.fn()
-      });
-      return !installCapDbAuthorization(srv);
-    });
-    expect(unprotected).toEqual([]);
+    const exempt = services
+      .filter((name) => resolveCapOperation({ name }, { event: 'READ' }).exempt)
+      .map((name) => name.split('.').pop());
 
     const configuredRemoteServices = Object.entries(cds.env.requires || {})
       .filter(([, def]) => def && /^odata-v[24]$/i.test(def.kind || ''))
       .map(([name]) => name)
       .sort();
     expect([...EXTERNAL_PROXY_SERVICES].sort()).toEqual(configuredRemoteServices);
+    // Written out on purpose: a newly exempted service must fail here until it is reviewed.
+    expect(exempt.sort()).toEqual(['AuthService', ...configuredRemoteServices].sort());
   });
 
   test('extracts PLANT and WAREHOUSE scope requests from data payloads and CQN WHERE predicates', () => {
@@ -289,11 +281,6 @@ describe('srv/auth/authorization/capEnforcer', () => {
     });
     expect(resNoDb.statusCode).toBe(403);
     expect(rNoDb.status).toHaveBeenCalledWith(403);
-  });
-
-  test('installCapDbAuthorization skips non-ApplicationService and AuthService cleanly', () => {
-    expect(installCapDbAuthorization({ name: 'AuthService' })).toBe(false);
-    expect(installCapDbAuthorization({ name: 'C_PURCHASEORDER_FS_SRV' })).toBe(false);
   });
 
   test('rowInWriteScope checks a key-only write target by its own org fields and fails closed on an empty one', () => {

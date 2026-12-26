@@ -7,7 +7,7 @@
 > **Never run `cds deploy` from section 5.2 on the server's database:** it drops and recreates the tables.
 > **Exception:** section 6.7 (unresolved SAP write attempts) applies to the self-hosted server.
 
-> **Decommission note (2026-11-21):** the Goods Receipt feature (movement 101) was removed from this application on branch `feature01`. Passages below that describe Goods Receipt screens, the `/odata/v4/goods-receipt` service, `GoodsReceipt*` code or the posting-attempt store are historical: that code no longer exists. See `WORKSTATUS.md` (entry "Goods Receipt feature removal").
+> **Decommission note (2026-11-21):** the Goods Receipt feature (movement 101) was removed from this application on branch `feature01`. Passages below that describe Goods Receipt screens, the `/odata/v4/goods-receipt` service, `GoodsReceipt*` code or the posting-attempt store are historical: that code no longer exists. See `WORKSTATUS.md` (entry "Goods Receipt feature removal"). The `/odata/v4/tr-to` calls and the `TrToAdapter.js` behaviour in sections 6.2 to 6.5 are historical too: that service no longer exists. The SAP GUI steps in those sections do not depend on it.
 
 **Document ID:** RUNBOOK-PROD-004  
 **Classification:** Enterprise Production Assurance  
@@ -47,7 +47,7 @@ node tools/smoke-test-deployment.js --url=https://<saps4hana-srv-route>
 1. **Process liveness (`GET /health`)**: Returns `HTTP 200 OK`, `{"status":"UP"}`, and `Cache-Control: no-store`; this endpoint does not check dependencies.
 2. **Database readiness (`GET /health/ready`)**: Returns `HTTP 200 OK`, `{"status":"UP"}`, and `Cache-Control: no-store` when the database responds; returns 503 when it does not. This is the Cloud Foundry readiness endpoint configured in `mta.yaml`; its dependency result is cached for up to 15 seconds.
 3. **Unauthenticated Security Gating**: Accessing `/odata/v4/purchase-order/$metadata` without credentials returns `HTTP 401/403`.
-4. **Core OData Metadata Availability**: Authenticated reads of `$metadata` for `purchase-order`, `tr-to`, and `auth` return valid EDMX XML schemas.
+4. **Core OData Metadata Availability**: Authenticated reads of `$metadata` for `purchase-order` and `auth` return valid EDMX XML schemas.
 5. **Session & Scope Resolution (`GET /odata/v4/auth/getUserInfo()`)**: Resolves caller principal, role collections, and system identifier without errors.
 6. **UI5 Flexibility & Preload Assets**: Confirms `/sap/bc/lrep/flex/settings` and `/Component-preload.js` respond with `HTTP 200`.
 

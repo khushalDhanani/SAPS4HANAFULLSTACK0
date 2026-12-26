@@ -66,14 +66,6 @@ sap.ui.define([
         },
 
         /**
-         * Get the current OData V4 model
-         * @returns {sap.ui.model.odata.v4.ODataModel|null}
-         */
-        getModel: function () {
-            return _oModel;
-        },
-
-        /**
          * Sanitizes payload against CAP OrderHeader and OrderItem schema.
          * Strips UI-only and unmapped client-state properties.
          *
@@ -186,54 +178,6 @@ sap.ui.define([
                 if (!result) return "";
                 return result.value || result.SalesOrder || result;
             });
-        },
-
-        /**
-         * Queries Sales Orders list from CAP OData service.
-         *
-         * @param {sap.ui.model.odata.v4.ODataModel|string} [oModelOrQuery]
-         * @param {string} [sQuery] Optional OData query string (e.g. "?$top=10")
-         * @returns {Promise<Array<Object>>}
-         */
-        getSalesOrders: function (oModelOrQuery, sQuery) {
-            var oModel = _isModel(oModelOrQuery) ? oModelOrQuery : _oModel;
-            var sQueryVal = _isModel(oModelOrQuery) ? sQuery : oModelOrQuery;
-            if (oModel) {
-                return _readEntitySet(oModel, "/SalesOrders");
-            }
-            var sUrl = SERVICE_BASE + "/SalesOrders" + (sQueryVal || "");
-            return ODataClient.get(sUrl).then(function (result) {
-                if (!result) return [];
-                return result.value || (result.d && result.d.results) || [];
-            });
-        },
-
-        /**
-         * Fetches full Sales Order details.
-         *
-         * @param {sap.ui.model.odata.v4.ODataModel|string} [oModelOrOrder]
-         * @param {string|boolean} [sOrderNumber]
-         * @param {boolean} [bForceRefresh]
-         * @returns {Promise<Object>}
-         */
-        getSalesOrder: function (oModelOrOrder, sOrderNumber, bForceRefresh) {
-            var oModel = _isModel(oModelOrOrder) ? oModelOrOrder : _oModel;
-            var sOrderVal = _isModel(oModelOrOrder) ? sOrderNumber : oModelOrOrder;
-            var bForce = typeof sOrderNumber === "boolean" ? sOrderNumber : !!bForceRefresh;
-            if (oModel && typeof oModel.bindContext === "function") {
-                var oContextBinding = oModel.bindContext("/SalesOrders(" + ODataText(sOrderVal) + ")", undefined, {
-                    $expand: "to_SalesDocumentItemWl"
-                });
-                if (bForce && typeof oContextBinding.refresh === "function") {
-                    oContextBinding.refresh();
-                }
-                return oContextBinding.requestObject();
-            }
-            var sUrl = SERVICE_BASE + "/SalesOrders(" + ODataText(sOrderVal) + ")?$expand=to_SalesDocumentItemWl";
-            if (bForce) {
-                sUrl += "&_t=" + Date.now();
-            }
-            return ODataClient.get(sUrl);
         },
 
         /**

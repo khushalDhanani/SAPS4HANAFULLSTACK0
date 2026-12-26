@@ -40,15 +40,6 @@ function step(name) {
   };
 }
 
-// Redact any value that looks like a credential key from an RFC result object
-function _redact(obj) {
-  if (!obj || typeof obj !== 'object') return obj;
-  const CRED = /PASSWD|PASSWORD|SECRET|TOKEN|HOST|ASHOST|SYSNR/i;
-  return Object.fromEntries(
-    Object.entries(obj).map(([k, v]) => [k, CRED.test(k) ? '***' : (typeof v === 'object' ? _redact(v) : v)])
-  );
-}
-
 // ──────────────────────────────────────────────────────────────────────────────
 // Step 1 — RFC connectivity preflight
 // ──────────────────────────────────────────────────────────────────────────────

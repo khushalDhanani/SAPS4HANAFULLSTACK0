@@ -33,14 +33,6 @@ describe('Frontend CustomerInvoiceService Unit Tests', () => {
         CustomerInvoiceService.setModel(null);
     });
 
-    it('supports setModel and getModel', () => {
-        const dummyModel = { bindList: jest.fn() };
-        CustomerInvoiceService.setModel(dummyModel);
-        expect(CustomerInvoiceService.getModel()).toBe(dummyModel);
-        CustomerInvoiceService.setModel(null);
-        expect(CustomerInvoiceService.getModel()).toBeNull();
-    });
-
     describe('releaseInvoiceToAccounting', () => {
         it('with a V4 model, executes the bound action with the document and returns the bound result', async () => {
             const mockAction = {

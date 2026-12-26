@@ -5,7 +5,7 @@
  *
  * Defaults to active enforcement ('enforce') so callers using `new AuthorizationEngine()` never
  * accidentally treat shadow diagnostics as enforcement. Explicit `mode: 'shadow'` may still be
- * supplied strictly for diagnostic comparisons (`authorizationMiddleware.js`), which never block
+ * supplied strictly for diagnostic comparisons, which never block
  * or enforce requests on their own.
  */
 

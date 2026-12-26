@@ -1,6 +1,5 @@
 'use strict';
 
-const cds = require('@sap/cds');
 const { CustomerInvoiceAdapter } = require('../../../srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
 const {
   getSalesOrders,

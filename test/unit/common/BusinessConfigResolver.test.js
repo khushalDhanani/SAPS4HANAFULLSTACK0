@@ -330,7 +330,7 @@ describe('Unit: BusinessConfigResolver (Hardened)', () => {
 
   // ─── Flow-Specific Required Fields ─────────────────────────────────────────
 
-  describe('Flow-specific required fields (delivery-no-ref, scan-to)', () => {
+  describe('Flow-specific required fields (delivery-no-ref)', () => {
     test('delivery-no-ref flow requires only salesOrganization, distributionChannel, division', async () => {
       const resolver = new BusinessConfigResolver({
         sapCustomizing: async () => ({ salesOrganization: '1000', distributionChannel: '14', division: '00' })
@@ -341,15 +341,6 @@ describe('Unit: BusinessConfigResolver (Hardened)', () => {
       expect(res.salesOrganization).toBe('1000');
       expect(res.distributionChannel).toBe('14');
       expect(res.division).toBe('00');
-    });
-
-    test('scan-to flow requires only warehouseNumber and plant', async () => {
-      const resolver = new BusinessConfigResolver();
-
-      const res = await resolver.resolve({ plant: '1120', warehouse: 'W01', flow: 'scan-to' });
-
-      expect(res.plant).toBe('1120');
-      expect(res.warehouseNumber).toBe('W01');
     });
   });
 

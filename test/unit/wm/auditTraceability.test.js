@@ -239,8 +239,7 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
           assertDevFlagsOff({
             NODE_ENV: 'production',
             ENABLE_DEV_TOKEN_ISSUER: 'false',
-            LOCAL_AUTH_SECRET: '',
-            WM_ALLOW_MISMATCHED_TR: 'false'
+            LOCAL_AUTH_SECRET: ''
           }, { kind: 'xsuaa' });
         }).not.toThrow();
       });
@@ -250,8 +249,7 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
           assertDevFlagsOff({
             NODE_ENV: 'development',
             ENABLE_DEV_TOKEN_ISSUER: 'true',
-            LOCAL_AUTH_SECRET: 'secret',
-            WM_ALLOW_MISMATCHED_TR: 'true'
+            LOCAL_AUTH_SECRET: 'secret'
           }, { kind: 'mocked' });
         }).not.toThrow();
       });
