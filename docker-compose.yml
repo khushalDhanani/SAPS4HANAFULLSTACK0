@@ -149,6 +149,56 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # ----------------------------------------------------------------------------
+  # Python LangGraph AI Agent sidecar (Option B; internal network only)
+  # Activated via: docker compose --profile agent up -d (with AI_AGENT_RUNTIME=langgraph)
+  # ----------------------------------------------------------------------------
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    image: saps4hana-mm-agent:latest
+    container_name: saps4hana-agent
+    restart: unless-stopped
+    profiles:
+      - agent
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
+    environment:
+      - CAP_INTERNAL_URL=http://backend:4004
+      - AGENT_INTERNAL_TOKEN=${AGENT_INTERNAL_TOKEN:-}
+      - AI_PROVIDER=${AI_PROVIDER:-}
+      - AI_SAP_MODEL=${AI_SAP_MODEL:-gpt-4o}
+      - AICORE_SERVICE_KEY=${AICORE_SERVICE_KEY:-}
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY:-}
+      - NVIDIA_BASE_URL=${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
+      - NVIDIA_MODEL=${NVIDIA_MODEL:-meta/llama-3.2-11b-vision-instruct}
+      - AI_TIMEOUT_MS=${AI_TIMEOUT_MS:-60000}
+      - LANGGRAPH_POSTGRES_URI=${LANGGRAPH_POSTGRES_URI:-}
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8001/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   postgres-data:
   proxy-data:

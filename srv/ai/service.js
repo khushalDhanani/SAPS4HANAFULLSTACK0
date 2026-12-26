@@ -8,6 +8,8 @@ const { readRoles } = require('../auth/permissions');
 const { authorizeExpressRequest } = require('../auth/authorization/capEnforcer');
 const { isAIChatEnabled } = require('../common/productionGuard');
 const mmAgent = require('./mmAgent');
+const mmTools = require('./mmTools');
+const langgraphClient = require('./langgraphClient');
 
 const logger = getLogger('ai-service');
 const MAX_QUESTION_LENGTH = aiClient.num('AI_MAX_QUESTION_LENGTH', 8000);
@@ -258,15 +260,19 @@ async function agentTurnHandler(req, res) {
     if (e.retryAfter) res.setHeader('Retry-After', String(e.retryAfter));
     return res.status(e.status || 400).json({ error: e.message });
   }
+  req.user = user;
   try {
-    const out = await mmAgent.runAgentTurn({
-      req: { ...req, user },
+    const turnParams = {
+      req,
       sessionId: req.body?.sessionId || null,
       message: req.body.message,
       model: input.model,
       aiClient,
       scrub
-    });
+    };
+    const out = langgraphClient.getAgentRuntime() === 'langgraph'
+      ? await langgraphClient.runSidecarTurn(turnParams)
+      : await mmAgent.runAgentTurn(turnParams);
     return res.json(out);
   } catch (err) {
     const status = err.status || mapError(err).status;
@@ -281,10 +287,11 @@ async function agentProposalHandler(req, res, mode) {
   if (!user) return;
   const proposalId = req.body?.proposalId;
   if (!proposalId) return res.status(400).json({ error: 'proposalId is required' });
+  req.user = user;
   try {
     const out = mode === 'approve'
-      ? await mmAgent.approveProposal({ req: { ...req, user }, proposalId, scrub })
-      : await mmAgent.rejectProposal({ req: { ...req, user }, proposalId, reason: req.body?.reason, scrub });
+      ? await mmAgent.approveProposal({ req, proposalId, scrub })
+      : await mmAgent.rejectProposal({ req, proposalId, reason: req.body?.reason, scrub });
     return res.json(out);
   } catch (err) {
     const status = err.status || 502;
@@ -294,8 +301,36 @@ async function agentProposalHandler(req, res, mode) {
   }
 }
 
+async function agentInternalToolHandler(req, res) {
+  let expectedToken;
+  try {
+    expectedToken = langgraphClient.getInternalToken();
+  } catch (err) {
+    return res.status(err.status || 503).json({ error: err.message });
+  }
+  const provided = req.get?.('x-agent-internal-token') || req.headers?.['x-agent-internal-token'];
+  if (!langgraphClient.timingSafeMatch(provided, expectedToken)) {
+    return res.status(401).json({ error: 'Unauthorized internal agent request' });
+  }
+  let turnContext;
+  try {
+    turnContext = langgraphClient.verifyTurnContext(req.body?.turnToken);
+  } catch (err) {
+    return res.status(err.status || 401).json({ error: scrub(err.message) });
+  }
+  const tool = req.body?.tool;
+  if (!tool) return res.status(400).json({ error: 'tool is required' });
+  try {
+    const result = await mmTools.executeMmTool(tool, req.body?.args || {}, turnContext);
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({ error: scrub(err.message || 'Tool execution failed') });
+  }
+}
+
 module.exports.prepareChat = prepareChat;
 module.exports.streamHandler = streamHandler;
 module.exports.agentTurnHandler = agentTurnHandler;
 module.exports.agentApproveHandler = (req, res) => agentProposalHandler(req, res, 'approve');
 module.exports.agentRejectHandler = (req, res) => agentProposalHandler(req, res, 'reject');
+module.exports.agentInternalToolHandler = agentInternalToolHandler;

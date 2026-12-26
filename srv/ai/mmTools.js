@@ -31,7 +31,11 @@ async function getPurchaseOrderService() {
 
 function runInUserContext(poSrv, req, work) {
   if (typeof poSrv.tx === 'function') {
-    return poSrv.tx({ user: req.user, headers: req.headers || {} }, work);
+    const ctx = { user: req.user, headers: req.headers || {} };
+    if (req.http || req.sapSessionId) {
+      ctx.http = req.http || { req };
+    }
+    return poSrv.tx(ctx, work);
   }
   return work(poSrv);
 }

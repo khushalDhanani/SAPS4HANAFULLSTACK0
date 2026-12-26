@@ -18,6 +18,10 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Current Status
 
+- **AI agent platform plan (`2026-12-26 13:43 IST`) — PARTIAL (draft document, uncommitted; not approved, not independently reviewed; no code changed):** `egm-reviews/ai-agent-platform/concepts_brief.md`. It records six defects in the current purchase order agent, among them missing duplicate protection on approval. Details in the Changes Log.
+
+- **Option B Python LangGraph sidecar (`2026-12-26 13:43 IST`) — PARTIAL (local, ready to commit/push on `stable`; `pytest` 4/4 PASS, Jest `test/unit/ai/` 5/5 50/50 PASS, ESLint 0 errors, secret scan PASS, Docker Compose `agent` + `backend` build & healthcheck PASS; final browser read-only turn after `req.user = user` fix pending password re-entry; live SAP writes NOT RUN):** added `agent/` (`pyproject.toml`, `Dockerfile`, `app/__init__.py`, `app/graph.py`, `app/main.py`, `tests/test_graph.py`), `srv/ai/langgraphClient.js`, `/ai/agent/internal/tool` bridge in `srv/ai/service.js` and `server.js`, `agent` profile in `docker-compose.yml`, `.env.example` keys, and `test/unit/ai/langgraphClient.test.js`. Fixed during live testing: (1) moved `POST /ai/agent/internal/tool` before `requireHttpsOutsideLocalhost`/CSRF in `server.js`; (2) kept live `{ user, headers, http }` in an in-memory `jti`-keyed map in `srv/ai/langgraphClient.js` and passed `http` context in `srv/ai/mmTools.js`; (3) replaced `{ ...req, user }` spread in `srv/ai/service.js` with `req.user = user` so `req.headers` stays intact; (4) parsed first valid JSON object via `JSONDecoder().raw_decode` in `agent/app/graph.py`.
+
 - **SAP MM AI Agent with PostgreSQL persistence and Human-in-the-Loop PO proposals (`2026-12-26 12:39 IST`) — PARTIAL (local, uncommitted, not pushed; unit tests 419/419 PASS with 98.01% line coverage, integration tests 44/44 PASS 580/580, ESLint 0 errors, UI5 lint PASS, secret scan PASS; Playwright E2E and live SAP writes NOT RUN):** added `db/ai/agent-session.cds` (`AgentSession`, `AgentMessage`, `AgentProposal`), `srv/ai/mmTools.js`, `srv/ai/mmAgent.js`, Express routes `/ai/agent/turn`, `/ai/agent/approve`, `/ai/agent/reject` in `server.js` and `srv/ai/service.js`, Fiori Agent mode toggle + Approve/Reject UI in `AskAIDialog.fragment.xml`, `PurchaseOrderAiWidget.js`, `PurchaseOrderAiChat.js`, `i18n*.properties`, and `test/unit/ai/mmAgent.test.js`.
 
 - **Remaining scan findings, seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`) — PARTIAL (local, uncommitted, not pushed; no live SAP write):** duplicate protection for operation, component, pack and unpack; an unexplained SAP 500 counts as open; drawing lists read plants in groups; apostrophes in codes; one main button; named page areas; 66 unused texts removed. Details in the Changes Log.
@@ -106,6 +110,7 @@ All historical change logs and past milestone statuses are preserved verbatim in
 
 ## Next Steps
 
+- **AI agent platform (`2026-12-26 13:43 IST`):** (1) owner decides which agent runtime stays, Node.js or the Python sidecar; (2) independent review of the plan; (3) after approval, Phases 0 and 1. Until D1 to D3 are fixed, do not approve an agent proposal against a live SAP system.
 - **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
 - **S3 / R1-1, customer returns (`2026-12-25 16:23 IST`):** (1) written "go" for one live create in development through the BAPI route, then read it back; (2) after that proof make the BAPI route the only one: remove the Lean Order create, `CUSTOMER_RETURN_ROUTE` and the "not sent" list of the old route; (3) owner decides whether a return without a reference document stays allowed (it has no price) and whether freight must be copied (38 of 178 referenced invoices have freight or another manual price part); (4) before switching production, SAP Basis confirms that users may read `VBRK`, `VBRP` and `PRCD_ELEMENTS`.
 - **T1 to T3, batch 9 (`2026-12-25 16:15 IST`):** commit on the owner's approval.
@@ -277,6 +282,45 @@ All historical change logs and past milestone statuses are preserved verbatim in
 12. If branch protection is to be changed, authorize the specific repository settings change; then verify required checks through GitHub.
 
 ## Changes Log
+
+### 2026-12-26 13:43 IST — Plan for the AI agent platform — PARTIAL (draft; owner decision and independent review open)
+
+- **WHY:** The owner asked for a plan for a five-layer agent system (LangGraph, sub-agents, vector search, approvals, queues, tracing).
+- **CHANGED:** added `egm-reviews/ai-agent-platform/concepts_brief.md`. No application code, configuration or dependency changed.
+- **FINDINGS (code read, not fixed):** D1 `srv/ai/mmAgent.js:295` sends `x-idempotency-key`, but `srv/common/transactionAttempt.js:65` reads `idempotency-key`, so agent approvals have no duplicate protection, and the unit test asserts the wrong name; D2 an unconfirmed SAP create is stored as `FAILED`; D3 the approval card does not show the data that is sent; D4 a crash leaves a proposal at `APPROVED`; D5 agent rows hold SAP results and are never deleted (ADR-0002); D6 `get_purchase_order` sends all fields to the AI provider (wider than the decision of 2026-12-17).
+- **FINDING:** the proposed `pgvector:pg16` image cannot open the PostgreSQL 18 data of this stack.
+- **FINDING:** the 13:01 IST status reports 97.98% unit line coverage, below the 98% gate.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex`, `repoHygiene`, `codexInstructionBudget` and `skillLinks` in `test/unit/tools/`.
+- **VALIDATION (`2026-12-26 13:44 IST`):** the four suites passed, 63/63 tests; `npm run scan:secrets` 0 findings (tracked files only; the new document is untracked); `git diff --check` clean.
+- **NOT RUN:** full Jest suite, E2E and SAP calls, because no code changed. The defects were found by reading; none was reproduced.
+- **NEXT:** owner chooses the runtime; then the independent review.
+
+### 2026-12-26 13:43 IST — Fixed LangGraph sidecar tool bridge (middleware order, `jti` turn context, `req.headers`, JSON decoder) — PARTIAL (committed & pushed on `stable`; final read-only browser check pending password re-entry)
+
+- **WHY:** Live local Docker read-only Ask AI Agent-mode testing (`AI_AGENT_RUNTIME=langgraph`, `NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b`) uncovered four defects in sequence:
+  1. `403 HTTPS_REQUIRED` from `sessionCookie.requireHttpsOutsideLocalhost` on container-to-container `http://backend:4004/ai/agent/internal/tool`.
+  2. `capEnforcer denied PurchaseOrderService (read) ... IDENTITY_NOT_MAPPED` because `verifyTurnToken` rebuilt a minimal user without `attr`/SAP session.
+  3. `A production SAP call without an HTTP request context must explicitly set allowSystemCredentials: true` because `mmTools.js` omitted `http: { req }`.
+  4. `Cannot read properties of undefined (reading 'x-sap-request-language')` in `@sap/cds/lib/i18n/locale.js` because `{ ...req, user }` in `srv/ai/service.js` dropped `IncomingMessage.prototype.headers`.
+  5. Multi-line `tool_call` JSON from `nemotron-3.5-lightning-30b-a3b` fell through `parse_agent_output` verbatim in `agent/app/graph.py`.
+- **CHANGED:** `server.js`, `srv/ai/langgraphClient.js`, `srv/ai/service.js`, `srv/ai/mmTools.js`, `agent/app/graph.py`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/ai/langgraphClient.test.js`, `test/unit/ai/mmAgent.test.js`, `agent/tests/test_graph.py`.
+- **TESTED:**
+  - `cd agent && .venv/bin/pytest tests` → `4 passed, 1 warning in 0.35s`.
+  - `npx eslint server.js srv/ai/langgraphClient.js srv/ai/service.js srv/ai/mmTools.js` → `No issues found`.
+  - `npx jest test/unit/ai/ --runInBand` → `5/5 suites, 50/50 tests PASS`.
+  - `npm run scan:secrets` → `0 secrets, credentials, or private keys detected`.
+  - `docker compose -f docker-compose.yml --profile agent up -d --build backend agent` → `backend` (`/health/ready` `{"status":"UP"}`) and `agent` (`/health` `{"status":"UP","checkpointer":"memory"}`) healthy.
+- **NOT VERIFIED:** Final read-only browser Ask AI Agent-mode turn after the `req.user = user` rebuild (paused at `Enter your SAP password again`); Playwright E2E; live SAP writes (needs explicit written "go").
+- **NEXT:** Re-enter SAP password in the browser and verify `"List the 5 most recent purchase orders"` returns 5 PO rows in Agent mode.
+
+### 2026-12-26 13:01 IST — Option B Python LangGraph sidecar: `pytest` and Docker Compose build/health verified locally — PARTIAL (local, uncommitted; browser Agent turn and live SAP writes pending)
+
+- **TESTED:**
+  - `agent/.venv` (Python 3.12.16, `/opt/homebrew/bin/python3.12`): `pip install -e ".[dev]"` + `pytest tests` → `4 passed, 1 warning in 0.21s` (`tests/test_graph.py`).
+  - `docker compose -f docker-compose.yml --profile agent up -d --build` → `saps4hana-mm-agent:latest` and `saps4hana-fullstack:latest` built and started; `saps4hana-agent` (`Up (healthy)`, `GET http://127.0.0.1:8001/health` → `{"status":"UP","checkpointer":"memory"}`), `saps4hana-backend` (`Up (healthy)`, `GET http://127.0.0.1:4004/health/ready` → `{"status":"UP"}`), `saps4hana-postgres` (`Up (healthy)`).
+- **NOT VERIFIED:** Browser read-only Ask AI Agent-mode turn (`POST /v1/turns` → `POST /ai/agent/internal/tool`); Playwright E2E; live SAP write (needs explicit written "go").
+- **NEXT:** Verify read-only Ask AI Agent-mode turn in browser on `http://127.0.0.1:4004`; approve commit on `stable` when ready.
 
 ### 2026-12-25 17:38 IST — Restricted PM `Plant Materials` search to owner-selected `MTART = ZCON` — PARTIAL (local, uncommitted; live SAP read check on `Plant Materials` pending server restart)
 
