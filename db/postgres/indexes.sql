@@ -20,3 +20,8 @@ CREATE INDEX IF NOT EXISTS ix_appsession_expires ON saps4hana_auth_AppSession (e
 
 -- Failed sign-in throttle counters: swept by expiry.
 CREATE INDEX IF NOT EXISTS ix_apploginthrottle_expires ON saps4hana_auth_AppLoginThrottle (expiresAt);
+
+-- Unused tables of the removed AI feature (db/ai/agent-session.cds).
+CREATE INDEX IF NOT EXISTS ix_agentsession_user_updated ON saps4hana_ai_AgentSession (userId, updatedAt);
+CREATE INDEX IF NOT EXISTS ix_agentmessage_session_seq ON saps4hana_ai_AgentMessage (session_id, seq);
+CREATE INDEX IF NOT EXISTS ix_agentproposal_user_status ON saps4hana_ai_AgentProposal (userId, status);

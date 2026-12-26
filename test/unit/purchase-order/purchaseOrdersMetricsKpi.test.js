@@ -107,7 +107,7 @@ describe('PurchaseOrders Controller - Authentic Procurement KPI Metrics & Wiring
             expect(oTable.attachEventOnce).not.toHaveBeenCalled();
         });
 
-        it('401 guidance names the BTP destination as well as .env.local in both bundles and the fallback', () => {
+        it('401 guidance names the server settings in both bundles and the fallback', () => {
             const webapp = path.join(__dirname, '../../../app/fiori-app/webapp');
             const sources = [
                 fs.readFileSync(path.join(webapp, 'i18n/i18n.properties'), 'utf8').split('\n').find((l) => l.startsWith('poAuthErrorMsg=')),
@@ -115,8 +115,7 @@ describe('PurchaseOrders Controller - Authentic Procurement KPI Metrics & Wiring
                 fs.readFileSync(path.join(webapp, 'modules/mm/purchase-order/controller/PurchaseOrders.controller.js'), 'utf8').split('\n').find((l) => l.includes('"poAuthErrorMsg"'))
             ];
             sources.forEach((text) => {
-                expect(text).toContain('BTP destination in a deployed system');
-                expect(text).toContain('.env.local in local development');
+                expect(text).toContain('S4_USERNAME and S4_PASSWORD in the server settings');
             });
         });
     });

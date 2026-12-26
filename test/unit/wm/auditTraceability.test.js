@@ -12,8 +12,6 @@
  *     - S4HttpClient.toS4HttpError normalizes Gateway errors without exposing system secrets.
  *  3. Production Startup & Environment Security Guards:
  *     - productionGuard.assertDevFlagsOff forbids dev JWT issuer, local signing secrets, and dummy auth in production.
- *     - productionGuard.assertS4ConnectionConfig forbids environment credentials in production and enforces BTP Destination bindings.
- *     - RfcClient.resolveConnectionParams enforces BTP RFC destination in production and forbids raw environment passwords.
  *
  * [mock only, not SAP verification]
  */
@@ -23,8 +21,7 @@
 const cds = require('@sap/cds');
 const logger = require('../../../srv/common/logger');
 const { S4HttpClient, S4HttpError } = require('../../../srv/integration/s4hana/S4HttpClient');
-const { RfcClient } = require('../../../srv/integration/s4hana/RfcClient');
-const { assertDevFlagsOff, assertS4ConnectionConfig, ProductionGuardError } = require('../../../srv/common/productionGuard');
+const { assertDevFlagsOff, ProductionGuardError } = require('../../../srv/common/productionGuard');
 
 describe('Phase 3: Observability, Correlation Tracking & Security Gating', () => {
 
@@ -210,13 +207,7 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
     describe('productionGuard.assertDevFlagsOff', () => {
       test('throws ProductionGuardError in production if ENABLE_DEV_TOKEN_ISSUER=true', () => {
         expect(() => {
-          assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' }, { kind: 'xsuaa' });
-        }).toThrow(ProductionGuardError);
-      });
-
-      test('throws ProductionGuardError in production if LOCAL_AUTH_SECRET is set', () => {
-        expect(() => {
-          assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: 'dev-jwt-secret-xyz' }, { kind: 'xsuaa' });
+          assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' }, { kind: 'selfhosted' });
         }).toThrow(ProductionGuardError);
       });
 
@@ -234,14 +225,13 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
         }).toThrow(ProductionGuardError);
       });
 
-      test('passes cleanly in production when all dev flags are off and auth is XSUAA', () => {
+      test('passes cleanly in production when all dev flags are off and the SAP sign-in is on', () => {
         expect(() => {
           assertDevFlagsOff({
             NODE_ENV: 'production',
             ENABLE_DEV_TOKEN_ISSUER: 'false',
-            LOCAL_AUTH_SECRET: '',
-            WM_ALLOW_MISMATCHED_TR: 'false'
-          }, { kind: 'xsuaa' });
+            LOCAL_AUTH_SECRET: ''
+          }, { kind: 'selfhosted' });
         }).not.toThrow();
       });
 
@@ -250,92 +240,16 @@ describe('Phase 3: Observability, Correlation Tracking & Security Gating', () =>
           assertDevFlagsOff({
             NODE_ENV: 'development',
             ENABLE_DEV_TOKEN_ISSUER: 'true',
-            LOCAL_AUTH_SECRET: 'secret',
-            WM_ALLOW_MISMATCHED_TR: 'true'
+            LOCAL_AUTH_SECRET: 'secret'
           }, { kind: 'mocked' });
         }).not.toThrow();
       });
     });
 
     describe('productionGuard.assertS4ConnectionConfig', () => {
-      test('throws ProductionGuardError in production if raw credentials/passwords exist in env vars', () => {
-        expect(() => {
-          assertS4ConnectionConfig({
-            NODE_ENV: 'production',
-            VCAP_SERVICES: JSON.stringify({ destination: [{ name: 'dest-svc' }] }),
-            S4_DESTINATION_NAME: 'S4_HTTP',
-            S4_RFC_DESTINATION_NAME: 'S4_RFC',
-            S4_PASSWORD: 'plain-text-sap-password' // Forbidden!
-          });
-        }).toThrow(ProductionGuardError);
-      });
-
-      test('throws ProductionGuardError in production if Destination service binding is missing', () => {
-        expect(() => {
-          assertS4ConnectionConfig({
-            NODE_ENV: 'production',
-            VCAP_SERVICES: '{}',
-            S4_DESTINATION_NAME: 'S4_HTTP',
-            S4_RFC_DESTINATION_NAME: 'S4_RFC'
-          });
-        }).toThrow(ProductionGuardError);
-      });
-
-      test('passes cleanly in production with BTP destination bindings and zero env secrets', () => {
-        expect(() => {
-          assertS4ConnectionConfig({
-            NODE_ENV: 'production',
-            VCAP_SERVICES: JSON.stringify({ destination: [{ name: 'dest-svc' }] }),
-            S4_DESTINATION_NAME: 'S4_HTTP',
-            S4_RFC_DESTINATION_NAME: 'S4_RFC'
-          });
-        }).not.toThrow();
-      });
     });
 
     describe('RfcClient.resolveConnectionParams', () => {
-      test('enforces BTP RFC destination in production and forbids raw env credentials', async () => {
-        const client = new RfcClient({
-          NODE_ENV: 'production',
-          S4_DESTINATION_URL: 's4app01.internal',
-          S4_RFC_SYSNR: '00',
-          S4_CLIENT: '100',
-          S4_USERNAME: 'BATCH_USER',
-          S4_PASSWORD: 'SecretPassword'
-        });
-
-        // Background call: production requires the explicit system-credentials opt-in before anything else is checked.
-        await expect(client.resolveConnectionParams({ allowSystemCredentials: true })).rejects.toMatchObject({
-          status: 503,
-          message: expect.stringMatching(/must come from a BTP RFC destination/i)
-        });
-      });
-
-      test('resolves parameters cleanly from BTP RFC destination in production', async () => {
-        const mockGetDestination = jest.fn().mockResolvedValue({
-          originalProperties: {
-            'jco.client.ashost': 's4prod01.corp.internal',
-            'jco.client.sysnr': '01',
-            'jco.client.client': '100',
-            'jco.client.user': 'RFC_TECH_USER',
-            'jco.client.passwd': 'VaultManagedPassword'
-          }
-        });
-
-        const client = new RfcClient({
-          NODE_ENV: 'production',
-          S4_RFC_DESTINATION_NAME: 'PRD_RFC_DEST'
-        }, undefined, mockGetDestination);
-
-        const params = await client.resolveConnectionParams({ allowSystemCredentials: true });
-
-        expect(params).toMatchObject({
-          ashost: 's4prod01.corp.internal',
-          sysnr: '01',
-          client: '100',
-          user: 'RFC_TECH_USER'
-        });
-      });
     });
   });
 });

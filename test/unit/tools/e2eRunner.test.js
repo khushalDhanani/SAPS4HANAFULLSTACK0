@@ -41,7 +41,7 @@ describe('SAP-free browser E2E PR gate', () => {
     const sapFreeFiles = () => RUNNERS[0].split('\n').filter((l) => l.includes('sapFree: true')).map((l) => l.match(/file: '([^']+)'/)[1]);
 
     it('marks exactly the suites that pass without SAP', () => {
-        expect(sapFreeFiles()).toEqual(['negative/verifyNegativeUi.e2e.js', 'negative/verifyAdministrationMenu.e2e.js', 'admin/verifyRoleRightsScreens.e2e.js', 'negative/verifyPurchaseOrderAskAI.e2e.js', 'shell/verifySapPasswordPrompt.e2e.js', 'negative/verifyWriteAuthorization.e2e.js', 'negative/verifyRoleMatrix.e2e.js', 'wm/verifyQuarantineLabels.e2e.js', 'wm/verifyMibLabels.e2e.js']);
+        expect(sapFreeFiles()).toEqual(['negative/verifyNegativeUi.e2e.js', 'negative/verifyAdministrationMenu.e2e.js', 'admin/verifyRoleRightsScreens.e2e.js', 'shell/verifySapPasswordPrompt.e2e.js', 'negative/verifyWriteAuthorization.e2e.js', 'negative/verifyRoleMatrix.e2e.js', 'wm/verifyQuarantineLabels.e2e.js', 'wm/verifyMibLabels.e2e.js']);
     });
 
     it('uses Node 24 actions while retaining Node 22 application tests and a pinned runner', () => {
@@ -92,9 +92,9 @@ describe('SAP-free browser E2E PR gate', () => {
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        for (const name of ['jest-shard', 'checks', 'ui5-and-mta', 'docker-image', 'e2e-shard', 'deploy-scope']) expect(ci.jobs[name].needs).toBeUndefined();
+        for (const name of ['jest-shard', 'checks', 'ui5-build', 'docker-image', 'e2e-shard', 'deploy-scope']) expect(ci.jobs[name].needs).toBeUndefined();
         // deploy-scope: a push deploys only when runtime files changed (test/unit/tools/deployScope.test.js).
-        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-and-mta', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-build', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
         const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
         const checks = ci.jobs.checks.steps.map((s) => s.run || '');

@@ -2,7 +2,7 @@
  * Shared User Identity Resolution for CAP Services
  *
  * Resolves the authenticated user identity according to the following precedence:
- *   1. XSUAA user attributes (e.g. logon_name, email)
+ *   1. User attributes (logon_name, email)
  *   2. CAP authenticated user ID (req.user.id !== 'anonymous')
  *   3. CAP user name (req.user.name !== 'anonymous')
  *   4. Configured environment fallback (S4_USER || 'SYSTEM') (non-production only)
@@ -22,7 +22,7 @@ function resolveUserIdentity(req) {
         return process.env.S4_USER || 'SYSTEM';
     }
 
-    // 1. XSUAA user attributes (e.g. logon_name, email)
+    // 1. User attributes
     if (req.user?.attr?.logon_name) {
         return String(req.user.attr.logon_name).trim();
     }

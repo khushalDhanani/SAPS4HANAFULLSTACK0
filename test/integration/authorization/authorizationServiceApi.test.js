@@ -61,9 +61,6 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     await expect(asAuditor.send('upsertRole', { code: 'AuditWrite', description: 'Blocked' })).rejects.toMatchObject({
       code: 403
     });
-    await expect(asAuditor.send('setPolicyMode', { code: 'default', mode: 'shadow' })).rejects.toMatchObject({
-      code: 403
-    });
   });
 
   test('rejects empty action payloads with HTTP 400 for SecurityAdmin without mutating DB', async () => {
@@ -80,8 +77,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       'setRoleScope',
       'removeRoleScope',
       'setUserScope',
-      'removeUserScope',
-      'setPolicyMode'
+      'removeUserScope'
     ];
 
     for (const action of actions) {
@@ -89,7 +85,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     }
   });
 
-  test('executes full role, right, assignment, scope, policy, and audit lifecycle cleanly', async () => {
+  test('executes full role, right, assignment, scope, approval, and audit lifecycle cleanly', async () => {
     const asAdmin = service.tx({ user: securityAdminUser });
 
     const role = await asAdmin.send('upsertRole', { code: 'PhaseCRole', description: 'Phase C Test Role' });
@@ -153,42 +149,21 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
     await asAdmin.send('setUserScope', { principalId: 'uuid-test-principal', dimension: 'WAREHOUSE', code: 'W01' });
 
     const asSecAdmin2 = service.tx({ user: securityAdminUser2 });
-    const policyStaged = await asAdmin.send('setPolicyMode', {
-      code: 'phaseCPolicy',
-      mode: 'shadow',
-      version: '1.1.0',
-      description: 'Phase C shadow policy',
-      active: true
-    });
-    expect(policyStaged).toMatchObject({
-      code: 'phaseCPolicy',
-      mode: 'shadow',
-      pendingApproval: true,
-      approvalStatus: 'PENDING_APPROVAL'
-    });
-    expect(await cds.db.run(cds.ql.SELECT.one.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }))).toBeFalsy();
+    const staged = await asAdmin.send('assignUserRole', { principalId: 'uuid-approval-target', roleCode: 'Admin' });
+    expect(staged).toMatchObject({ pendingApproval: true, approvalStatus: 'PENDING_APPROVAL' });
+    const adminRow = () => cds.db.run(cds.ql.SELECT.one.from(`${NS}.UserRole`).where({ principalId: 'uuid-approval-target' }));
+    expect(await adminRow()).toBeFalsy();
 
-    // Requester cannot approve their own sensitive policy change
-    await expect(asAdmin.send('approveChangeRequest', { requestId: policyStaged.approvalRequestId }))
+    // Requester cannot approve their own sensitive change
+    await expect(asAdmin.send('approveChangeRequest', { requestId: staged.approvalRequestId }))
       .rejects.toMatchObject({ code: 403 });
 
-    const approvedPolicyReq = await asSecAdmin2.send('approveChangeRequest', {
-      requestId: policyStaged.approvalRequestId,
+    const approved = await asSecAdmin2.send('approveChangeRequest', {
+      requestId: staged.approvalRequestId,
       reason: 'Second SecurityAdmin approved'
     });
-    expect(approvedPolicyReq.status).toBe('APPROVED');
-    const policyRow = await cds.db.run(cds.ql.SELECT.one.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }));
-    expect(policyRow).toMatchObject({ code: 'phaseCPolicy', mode: 'shadow', version: '1.1.0', active: true });
-
-    const policyUpdateStaged = await asAdmin.send('setPolicyMode', {
-      code: 'phaseCPolicy',
-      mode: 'legacy',
-      active: false
-    });
-    expect(policyUpdateStaged.pendingApproval).toBe(true);
-    await asSecAdmin2.send('approveChangeRequest', { requestId: policyUpdateStaged.approvalRequestId });
-    const policyUpdatedRow = await cds.db.run(cds.ql.SELECT.one.from(`${NS}.AuthorizationPolicy`).where({ code: 'phaseCPolicy' }));
-    expect(policyUpdatedRow).toMatchObject({ code: 'phaseCPolicy', mode: 'legacy', active: false });
+    expect(approved.status).toBe('APPROVED');
+    expect(await adminRow()).toMatchObject({ principalId: 'uuid-approval-target', role_code: 'Admin' });
 
     const matrix = await asAdmin.send('getRoleMatrix');
     const createdEntry = matrix.find((entry) => entry.roleCode === 'PhaseCRole');
@@ -359,7 +334,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       .rejects.toMatchObject({ code: 403 });
     await expect(asSec1.send('setUserScope', { principalId: 'uuid-secadmin-test', dimension: 'PLANT', code: '1120' }))
       .rejects.toMatchObject({ code: 403 });
-    await expect(asSec1.send('grantRoleRight', { roleCode: 'SecurityAdmin', rightCode: 'AIService' }))
+    await expect(asSec1.send('grantRoleRight', { roleCode: 'SecurityAdmin', rightCode: 'DashboardService' }))
       .rejects.toMatchObject({ code: 403 });
     await expect(asSec1.send('setRoleScope', { roleCode: 'SecurityAdmin', dimension: 'PLANT', code: '1120' }))
       .rejects.toMatchObject({ code: 403 });

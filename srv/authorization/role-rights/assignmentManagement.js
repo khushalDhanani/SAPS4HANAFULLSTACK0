@@ -28,7 +28,7 @@ const NS = 'saps4hana.authorization';
 // Audit F-02 (2026-12-09): says plainly that, while the role source is 'mapped', an assignment changes nothing.
 const USER_ROLE_NOT_ENFORCED_NOTICE =
   'The role source is "mapped", so this assignment is recorded and audited but does not change what the user can ' +
-  'access. Access comes from BTP role collections and SAP (PFCG) roles; change those to grant or remove access. ' +
+  'access. Access comes from SAP (PFCG) roles; change those to grant or remove access. ' +
   'Assignments here change access only when the role source is "database" or "hybrid".';
 
 /**

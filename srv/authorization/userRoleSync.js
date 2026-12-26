@@ -833,7 +833,7 @@ async function _syncRolesInRunner(runner, db, {
 }
 
 /**
- * Synchronizes non-privileged SAP PFCG roles (`SAP_SYNC`) into `UserRole` for a signing-in SAP user,
+ * Synchronizes non-privileged SAP PFCG roles (`SAP_SYNC`) into `UserRole` for one SAP user,
  * preserving manual `ACTIVE` assignments and manual revocations (`revokedBy !== 'SAP_SYNC'`).
  */
 async function syncSapRolesToUserRoles({
@@ -1158,7 +1158,7 @@ async function syncAllSapUsersAndRoles({
 
   let roleMap = {};
   try {
-    roleMap = loadRoleMap(env.ROLE_MAP_PATH || env.APP_ROLE_MAP_FILE || undefined) || {};
+    roleMap = loadRoleMap(env.APP_ROLE_MAP_FILE || undefined) || {};
   } catch {
     roleMap = {};
   }

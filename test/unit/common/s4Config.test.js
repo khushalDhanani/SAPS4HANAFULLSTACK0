@@ -33,7 +33,7 @@ describe('Unit: S/4HANA Configuration Module (s4Config)', () => {
       }
     });
 
-    test('package.json cds.s4 carries no client placeholder (client comes from env locally or from the BTP destination)', () => {
+    test('package.json cds.s4 carries no client placeholder (the client comes from the environment)', () => {
       expect(pkg.cds.s4).not.toHaveProperty('client');
     });
   });

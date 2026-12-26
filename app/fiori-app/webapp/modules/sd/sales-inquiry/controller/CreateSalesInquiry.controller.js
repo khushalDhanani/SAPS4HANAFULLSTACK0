@@ -65,7 +65,6 @@ sap.ui.define([
 
     var mValueHelp = ValueHelp.createCreateSalesInquiryValueHelp ? ValueHelp.createCreateSalesInquiryValueHelp({
         SalesInquiryModel: SalesInquiryModel,
-        SalesInquiryService: SalesInquiryService,
         ValueHelpService: ValueHelpService,
         Filter: Filter,
         FilterOperator: FilterOperator

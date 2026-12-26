@@ -50,20 +50,20 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
   });
 
   it('accepts only the explicitly allowed environment templates', () => {
-    expect(verifyGitignore(() => '.env.example\n.env.docker.local.example\n.env.docker.example\n')).toEqual({ ok: true });
+    expect(verifyGitignore(() => '.env.example\n.env.docker.example\n')).toEqual({ ok: true });
   });
 
   it.each(['.env', '.env.local', '.env.docker.local', '.env.production', '.env.other.example', '.env.docker.local.example.bak'])(
     'rejects tracked environment file %s alongside allowed templates', (file) => {
-      const result = verifyGitignore(() => `.env.example\n.env.docker.local.example\n.env.docker.example\n${file}\n`);
+      const result = verifyGitignore(() => `.env.example\n.env.docker.example\n${file}\n`);
       expect(result.ok).toBe(false);
       expect(result.message).toBe(`FATAL: Sensitive environment file(s) are tracked in git: ${file}`);
     }
   );
 
   it('keeps allowed templates in the content scan and detects credentials inside them', () => {
-    const files = getTrackedFiles(() => '.env.example\n.env.docker.local.example\n.env.docker.example\n');
-    expect(files).toEqual(['.env.example', '.env.docker.local.example', '.env.docker.example']);
+    const files = getTrackedFiles(() => '.env.example\n.env.docker.example\n');
+    expect(files).toEqual(['.env.example', '.env.docker.example']);
     const read = jest.spyOn(require('fs'), 'readFileSync').mockReturnValue(Buffer.from('S4_PASSWORD="scanner-test-value"\n'));
     try {
       for (const file of files) {
@@ -132,12 +132,11 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
     ['LOCK_NOTIFY_TO=', 'security-alerts@example.com', 'a@example.test', 'b@sub.example.org', 'c@host.invalid', 'd@your-company.com', 'no address here']
       .forEach((v) => expect(rule.regex.test(v)).toBe(false));
 
-    ['mta/extensions/prod/prod.mtaext', 'mta.yaml', 'config/role-map.json', 'xs-security.json', 'docker-compose.yml', 'compose.yaml',
-      '.env.example', '.env.docker.example', 'app/router/xs-app.json'].forEach((f) => expect(rule.appliesTo(f)).toBe(true));
+    ['config/role-map.json', 'docker-compose.yml', 'docker-compose.dev.yml', 'docker/proxy/Caddyfile', '.env.example', '.env.docker.example'].forEach((f) => expect(rule.appliesTo(f)).toBe(true));
     ['srv/admin/lockNotifier.js', 'docs/deployment/docker.md', 'test/integration/lockNotificationHelper.js', 'WORKSTATUS.md']
       .forEach((f) => expect(rule.appliesTo(f)).toBe(false));
 
-    for (const file of ['mta/extensions/prod/prod.mtaext', '.env.example']) {
+    for (const file of ['docker-compose.yml', '.env.example']) {
       expect(scanFile(file).filter((x) => x.rule === rule.name)).toEqual([]);
     }
   });

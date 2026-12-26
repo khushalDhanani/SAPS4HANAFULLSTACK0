@@ -173,7 +173,7 @@ describe('Security & Authorization: Purchase Order RBAC', () => {
         });
     });
 
-    describe('Local Development Bearer Token Authorization (JWT with XSUAA Claims)', () => {
+    describe('Local Development Bearer Token Authorization (JWT)', () => {
         it('should allow PurchasingManager Bearer token to invoke createPurchaseOrder', async () => {
             const token = localTokenUtil.issueToken('KHUSHAL', ['PurchasingManager', 'Viewer']).token;
             const { status, data } = await POST('/odata/v4/purchase-order/createPurchaseOrder', validPayload, {

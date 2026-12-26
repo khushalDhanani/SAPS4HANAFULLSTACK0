@@ -28,5 +28,5 @@ EXPOSE 4004
 
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
-# Run in watch mode excluding runtime data directory
+# Run in watch mode
 CMD ["npm", "run", "watch"]

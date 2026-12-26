@@ -2,8 +2,6 @@
 
 const cds = require('@sap/cds');
 
-const fs = require('fs');
-const path = require('path');
 const businessConfigResolver = require('../../../srv/common/BusinessConfigResolver');
 const { BusinessConfigResolver, BusinessConfigError } = businessConfigResolver;
 
@@ -330,7 +328,7 @@ describe('Unit: BusinessConfigResolver (Hardened)', () => {
 
   // ─── Flow-Specific Required Fields ─────────────────────────────────────────
 
-  describe('Flow-specific required fields (delivery-no-ref, scan-to)', () => {
+  describe('Flow-specific required fields (delivery-no-ref)', () => {
     test('delivery-no-ref flow requires only salesOrganization, distributionChannel, division', async () => {
       const resolver = new BusinessConfigResolver({
         sapCustomizing: async () => ({ salesOrganization: '1000', distributionChannel: '14', division: '00' })
@@ -342,42 +340,5 @@ describe('Unit: BusinessConfigResolver (Hardened)', () => {
       expect(res.distributionChannel).toBe('14');
       expect(res.division).toBe('00');
     });
-
-    test('scan-to flow requires only warehouseNumber and plant', async () => {
-      const resolver = new BusinessConfigResolver();
-
-      const res = await resolver.resolve({ plant: '1120', warehouse: 'W01', flow: 'scan-to' });
-
-      expect(res.plant).toBe('1120');
-      expect(res.warehouseNumber).toBe('W01');
-    });
   });
-
-  // ─── Security Profile Alignment: WarehouseManager and Admin in xs-security.json ─
-
-  describe('Security profile alignment: WarehouseManager and Admin in xs-security.json', () => {
-    test('confirms WarehouseManager and Admin exist in xs-security.json and WMAdmin does not', () => {
-      const secPath = path.join(__dirname, '../../../xs-security.json');
-      expect(fs.existsSync(secPath)).toBe(true);
-      const sec = JSON.parse(fs.readFileSync(secPath, 'utf8'));
-
-      const scopes = (sec.scopes || []).map(s => s.name);
-      const roleTemplates = (sec['role-templates'] || []).map(r => r.name);
-      const roleCollections = (sec['role-collections'] || []).map(c => c.name);
-
-      // Factual check: WMAdmin does NOT exist in xs-security.json
-      expect(scopes.some(s => s.includes('WMAdmin'))).toBe(false);
-      expect(roleTemplates.includes('WMAdmin')).toBe(false);
-      expect(roleCollections.includes('SAPS4HANA_WMAdmin')).toBe(false);
-
-      // Actual warehouse and admin roles defined in xs-security.json granted write access:
-      expect(roleTemplates).toContain('Admin');
-      expect(roleTemplates).toContain('WarehouseManager');
-      expect(scopes).toContain('$XSAPPNAME.Admin');
-      expect(scopes).toContain('$XSAPPNAME.WarehouseManager');
-      expect(roleCollections).toContain('SAPS4HANA_Admin');
-      expect(roleCollections).toContain('SAPS4HANA_WarehouseManager');
-    });
-  });
-
 });

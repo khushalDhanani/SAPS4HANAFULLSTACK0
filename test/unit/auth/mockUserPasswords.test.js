@@ -68,8 +68,7 @@ describe('Mocked users get a password outside the test profile', () => {
     ['staging', { NODE_ENV: 'staging' }],
     ['production', { NODE_ENV: 'production' }],
     ['Development (not the exact value)', { NODE_ENV: 'Development' }],
-    ['test with SAP connectivity', { NODE_ENV: 'test', S4_DESTINATION_URL: 'https://sap.example.test:44300' }],
-    ['test in the Docker cap-local role', { NODE_ENV: 'test', APP_ROLE: 'cap-local' }]
+    ['test with SAP connectivity', { NODE_ENV: 'test', S4_DESTINATION_URL: 'https://sap.example.test:44300' }]
   ])('outside NODE_ENV=development (%s) LOCAL_DEV_PASSWORD is not a Basic password', (_name, env) => {
     const auth = devAuth();
     const result = protectMockUsers({ ...env, LOCAL_DEV_PASSWORD: 'local-pass' }, auth);
@@ -88,13 +87,9 @@ describe('Mocked users get a password outside the test profile', () => {
     }
   });
 
-  test.each([
-    ['S4_DESTINATION_URL is set', { S4_DESTINATION_URL: 'https://sap.example.test:44300' }],
-    ['a service binding is present', { VCAP_SERVICES: '{"destination":[{}]}' }],
-    ['it is the Docker cap-local role', { APP_ROLE: 'cap-local' }]
-  ])('a test-profile server is protected when %s', (_name, extra) => {
+  test('a test-profile server is protected when S4_DESTINATION_URL is set', () => {
     const auth = devAuth();
-    expect(protectMockUsers({ NODE_ENV: 'test', ...extra }, auth)).toMatchObject({ applied: true, source: 'random', users: 1 });
+    expect(protectMockUsers({ NODE_ENV: 'test', S4_DESTINATION_URL: 'https://sap.example.test:44300' }, auth)).toMatchObject({ applied: true, source: 'random', users: 1 });
     expect(mockedUsers(auth).verify('khushal', '').failed).toMatch(/Wrong password/);
   });
 

@@ -66,7 +66,7 @@ function buildAuditRecord(event = {}) {
   return {
     id: event.id || crypto.randomUUID(),
     occurredAt: event.occurredAt || new Date().toISOString(),
-    channel: _truncate(event.channel || 'shadow', 30),
+    channel: _truncate(event.channel || 'admin', 30),
     eventType: _truncate(event.eventType || 'decision', 40),
     principalId: _truncate(event.principalId, 255),
     actor: _truncate(event.actor, 255),

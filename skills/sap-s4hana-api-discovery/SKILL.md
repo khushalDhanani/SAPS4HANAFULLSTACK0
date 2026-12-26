@@ -31,7 +31,7 @@ summary. Both apply; where one is more specific, follow the stricter rule.
    evidence. Record service URL and SAP client only in approved project documentation,
    never credentials or service keys.
 4. **Verify authorization and connectivity.** Check the connection settings, authentication and SAP
-   authorizations of the target (Destination, Connectivity and XSUAA only on frozen BTP). Prefer a safe,
+   authorizations of the target. Prefer a safe,
    read-only live request. Never bypass authorization, CSRF, certificate, or destination
    controls.
 5. **Prove transactional capability before implementation.** Metadata or implementation
@@ -160,6 +160,7 @@ If the agent cannot prove the SAP backend capability, STOP implementation and re
 `docs/sap-metadata-reference/creatable-services.xlsx` is the single reference for which SAP OData services are creatable (Summary, All, one sheet per module).
 It is generated — never hand-edit it. Whenever service/creatable findings change:
 
-1. `ALLOW_LIVE_SAP_TOOLS=1 python3 tools/find-creatable.py --allow-live-sap` — explicitly opt in to re-scan live `$metadata` (GET only) → `catalog-creatable.csv`
-2. `python3 tools/build-creatable-xlsx.py` — rebuild the workbook
-3. Wrong module for a service → add it to `OVERRIDES` (or adjust `RULES`) in `tools/build-creatable-xlsx.py`, then rebuild.
+1. If there is no current `catalog-audit.csv`: `tools/refresh-catalog.sh`, then `tools/audit-catalog.sh` (both READ-ONLY, both need `ALLOW_LIVE_SAP_TOOLS=1`)
+2. `ALLOW_LIVE_SAP_TOOLS=1 python3 tools/find-creatable.py --allow-live-sap` — explicitly opt in to re-scan live `$metadata` (GET only) → `catalog-creatable.csv`
+3. `python3 tools/build-creatable-xlsx.py` — rebuild the workbook
+4. Wrong module for a service → add it to `OVERRIDES` (or adjust `RULES`) in `tools/build-creatable-xlsx.py`, then rebuild.

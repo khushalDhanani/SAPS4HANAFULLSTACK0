@@ -78,7 +78,6 @@ test('orders due and quarantine labels: a plant pattern is never pre-filled, and
 });
 
 test.each([
-  ['sales order', 'modules/sd/sales-order/service/SalesOrderService.js', (s) => s.getSalesOrder("5'1"), "SalesOrders('5''1')"],
   ['sales order customer', 'modules/sd/sales-order/service/SalesOrderService.js', (s) => s.getCustomerDefaults("O'B", "1'0", "2'0", "3'0"), "(Customer='O''B',SalesOrganization='1''0',DistributionChannel='2''0',Division='3''0')"],
   ['inquiry', 'modules/sd/sales-inquiry/service/SalesInquiryService.js', (s) => s.getSalesInquiry("1'2"), "SalesInquiries('1''2')"],
   ['inquiry customer', 'modules/sd/sales-inquiry/service/SalesInquiryService.js', (s) => s.getCustomerDefaults("O'B"), "(Customer='O''B')"],

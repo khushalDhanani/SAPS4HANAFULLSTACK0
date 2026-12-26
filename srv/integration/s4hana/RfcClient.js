@@ -5,7 +5,7 @@
  * Note: node-rfc is marked unsupported by SAP (github.com/SAP/node-rfc/issues/329);
  * swap this file for an OData client once the ABAP side publishes a service.
  * Supports single-connection session LUWs (BAPI + commit) and connection pooling (noderfc.Pool),
- * with concurrency throttling, timeout safety, and real BTP RFC destination property resolution.
+ * with concurrency throttling and timeout safety.
  * A session is one SAP LUW: a BAPI and its BAPI_TRANSACTION_COMMIT must run inside the same session().
  */
 const REQUIRED_ENV = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT', 'S4_USERNAME', 'S4_PASSWORD'];
@@ -13,7 +13,6 @@ const crypto = require('node:crypto');
 const LOG = require('./logger')('rfc-client');
 const { resolveSapAuth } = require('./SapRequestContext');
 const sapSessionStore = require('../../auth/sapSessionStore');
-const { isBtp } = require('../../common/runtimeMode');
 const loginPerfDiagnostics = require('../../common/loginPerfDiagnostics');
 
 const unavailable = (msg) => Object.assign(new Error(msg), { status: 503 });
@@ -61,7 +60,6 @@ function poolsFor(env) {
   if (!POOLS.has(env)) POOLS.set(env, new Map());
   return POOLS.get(env);
 }
-const DESTINATION_PARAMS_TTL_MS = 5 * 60 * 1000;
 
 function withTimeout(promise, timeoutMs, operationName, makeError = unavailable) {
   if (!promise || typeof promise.then !== 'function') {
@@ -85,16 +83,6 @@ function withTimeout(promise, timeoutMs, operationName, makeError = unavailable)
   ]);
 }
 
-function getProp(props, ...keys) {
-  for (const k of keys) {
-    const v = props[k];
-    if (v !== undefined && v !== null && String(v).trim() !== '') {
-      return String(v).trim();
-    }
-  }
-  return undefined;
-}
-
 const defaultLoader = () => {
   if (process.env.ALLOW_LIVE_SAP_TOOLS === '1') {
     try {
@@ -110,16 +98,13 @@ class RfcClient {
   /**
    * @param {object} [env] - process.env
    * @param {Function} [loader] - node-rfc loader (tests)
-   * @param {Function} [getDestination] - Cloud SDK destination lookup (tests); used when S4_RFC_DESTINATION_NAME is set
    * @param {{systemCredentials?: boolean}} [clientOptions] - systemCredentials: every call runs as the SAP connection user.
    *   Only for background jobs that never serve a user request (lock and password-expiry monitors).
    */
-  constructor(env = process.env, loader = defaultLoader, getDestination, { systemCredentials = false } = {}) {
+  constructor(env = process.env, loader = defaultLoader, { systemCredentials = false } = {}) {
     this.env = env;
     this.systemCredentials = systemCredentials === true;
     this.loader = loader;
-    this._getDestination = getDestination;
-    this._destinationParams = null;
     this.timeoutMs = parseInt(this.env.S4_RFC_TIMEOUT_MS, 10) || DEFAULT_RFC_TIMEOUT_MS;
     this.maxConcurrent = parseInt(this.env.S4_RFC_MAX_CONCURRENT, 10) || DEFAULT_MAX_CONCURRENT;
     this.poolEnabled = String(this.env.S4_RFC_POOL_ENABLED || '').toLowerCase() === 'true';
@@ -127,17 +112,8 @@ class RfcClient {
     this._pools = poolsFor(env);
   }
 
-  /** Check whether all local environment connection variables are present. */
-  hasLocalConnectionParams(override = {}) {
-    const baseKeys = ['S4_DESTINATION_URL', 'S4_RFC_SYSNR', 'S4_CLIENT'];
-    const hasBase = baseKeys.every((k) => Boolean(this.env[k]));
-    if (override.username && override.password) return hasBase;
-    return REQUIRED_ENV.every((k) => Boolean(this.env[k]));
-  }
-
   /**
-   * Connection parameters from the BTP RFC destination named by S4_RFC_DESTINATION_NAME (deployed environments),
-   * otherwise from the local environment (development only; refused in production).
+   * Connection parameters from the environment (S4_DESTINATION_URL, S4_RFC_SYSNR, S4_CLIENT).
    * Enforces per-user SAP session credentials via SapRequestContext for user HTTP requests.
    */
   async resolveConnectionParams(options = {}) {
@@ -146,113 +122,7 @@ class RfcClient {
       ? { username: sapAuth.username, password: sapAuth.password, sapClient: sapAuth.sapClient, sessionId: sapAuth.sessionId }
       : null;
 
-    const applySession = (params) => {
-      if (!sessionOverride) return params;
-      return {
-        ...params,
-        user: sessionOverride.username,
-        passwd: sessionOverride.password,
-        ...(sessionOverride.sapClient ? { client: sessionOverride.sapClient } : {}),
-        ...(sessionOverride.sessionId ? { _sessionId: sessionOverride.sessionId } : {})
-      };
-    };
-
-    const destinationName = String(this.env.S4_RFC_DESTINATION_NAME || '').trim();
-    // On BTP the connection comes from an RFC destination; self-hosted production uses the local settings.
-    const onBtp = isBtp(this.env);
-    if (!destinationName) {
-      if (onBtp && !sessionOverride) {
-        throw unavailable('RFC connection in production must come from a BTP RFC destination: set S4_RFC_DESTINATION_NAME (credentials in environment variables are not allowed)');
-      }
-      return this.connectionParams(sessionOverride || {});
-    }
-    const cached = this._destinationParams;
-    if (cached && cached.expiresAt > Date.now()) return applySession(cached.params);
-    const getDestination = this._getDestination || require('@sap-cloud-sdk/connectivity').getDestination;
-    let dest;
-    try {
-      dest = await getDestination({ destinationName });
-    } catch (e) {
-      if (!onBtp && this.hasLocalConnectionParams(sessionOverride || {})) {
-        LOG.warn(`RFC destination '${destinationName}' could not be read (${e.message}); falling back to local environment connection parameters.`);
-        return this.connectionParams(sessionOverride || {});
-      }
-      throw unavailable(`RFC destination '${destinationName}' could not be read from the Destination service: ${e.message}`);
-    }
-    if (!dest) {
-      if (!onBtp && this.hasLocalConnectionParams(sessionOverride || {})) {
-        LOG.warn(`RFC destination '${destinationName}' not found; falling back to local environment connection parameters.`);
-        return this.connectionParams(sessionOverride || {});
-      }
-      throw unavailable(`RFC destination '${destinationName}' not found in the Destination service`);
-    }
-
-    const props = dest.originalProperties || {};
-    const params = {};
-    const missing = [];
-
-    const isMessageServer = Boolean(getProp(props, 'jco.client.mshost', 'mshost'));
-
-    if (isMessageServer) {
-      const mshost = getProp(props, 'jco.client.mshost', 'mshost');
-      const r3name = getProp(props, 'jco.client.r3name', 'r3name');
-      const group = getProp(props, 'jco.client.group', 'group');
-      const msserv = getProp(props, 'jco.client.msserv', 'msserv');
-
-      if (!mshost) missing.push('jco.client.mshost');
-      if (!r3name) missing.push('jco.client.r3name');
-      if (!group) missing.push('jco.client.group');
-
-      if (mshost) params.mshost = mshost;
-      if (r3name) params.r3name = r3name;
-      if (group) params.group = group;
-      if (msserv) params.msserv = msserv;
-    } else {
-      const ashost = getProp(props, 'jco.client.ashost', 'ashost');
-      const sysnr = getProp(props, 'jco.client.sysnr', 'sysnr');
-
-      if (!ashost) missing.push('jco.client.ashost');
-      if (!sysnr) missing.push('jco.client.sysnr');
-
-      if (ashost) params.ashost = ashost;
-      if (sysnr) params.sysnr = sysnr;
-    }
-
-    const client = getProp(props, 'jco.client.client', 'client');
-    const user = getProp(props, 'jco.client.user', 'user', 'username');
-    const passwd = getProp(props, 'jco.client.passwd', 'passwd', 'password');
-
-    if (!client) missing.push('jco.client.client');
-    if (!user) missing.push('jco.client.user');
-    if (!passwd) missing.push('jco.client.passwd');
-
-    if (client) params.client = client;
-    if (user) params.user = user;
-    if (passwd) params.passwd = passwd;
-
-    if (missing.length) {
-      if (!onBtp && this.hasLocalConnectionParams(sessionOverride || {})) {
-        LOG.warn(`RFC destination '${destinationName}' lacks RFC properties (${missing.join(', ')}); falling back to local environment connection parameters.`);
-        return this.connectionParams(sessionOverride || {});
-      }
-      throw unavailable(`RFC destination '${destinationName}' lacks ${missing.join(', ')} (properties present: ${Object.keys(props).filter((k) => !/passwd|password/i.test(k)).join(', ') || 'none'})`);
-    }
-
-    const gwhost = getProp(props, 'jco.client.gwhost', 'gwhost');
-    const gwserv = getProp(props, 'jco.client.gwserv', 'gwserv');
-    if (gwhost) params.gwhost = gwhost;
-    if (gwserv) params.gwserv = gwserv;
-
-    const poolCapacity = getProp(props, 'jco.destination.pool_capacity', 'pool_capacity');
-    const peakLimit = getProp(props, 'jco.destination.peak_limit', 'peak_limit');
-    if (poolCapacity) params.pool_capacity = poolCapacity;
-    if (peakLimit) params.peak_limit = peakLimit;
-
-    params.lang = getProp(props, 'jco.client.lang', 'lang') || 'EN';
-    params.trace = getProp(props, 'jco.client.trace', 'trace') || this.env.S4_RFC_TRACE || '0';
-
-    this._destinationParams = { params, expiresAt: Date.now() + DESTINATION_PARAMS_TTL_MS };
-    return applySession(params);
+    return this.connectionParams(sessionOverride || {});
   }
 
   /** Check if the native node-rfc module is available and can be loaded. */

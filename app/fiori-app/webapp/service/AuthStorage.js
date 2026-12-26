@@ -201,20 +201,6 @@ sap.ui.define([
             try {
                 oLocalStorage.removeItem(REMEMBER_KEY);
             } catch (e) {}
-        },
-
-        sanitizeLocalStorage: function () {
-            var oLocalStorage = this.getLocalStorage();
-            if (!oLocalStorage) {
-                return false;
-            }
-            try {
-                if (oLocalStorage.getItem(STORAGE_KEY)) {
-                    oLocalStorage.removeItem(STORAGE_KEY);
-                    return true;
-                }
-            } catch (e) {}
-            return false;
         }
     };
 

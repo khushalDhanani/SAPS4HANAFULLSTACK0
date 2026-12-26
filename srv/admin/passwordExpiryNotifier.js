@@ -54,8 +54,6 @@ function notifyTimeZone(env = process.env) {
   }
 }
 
-const isWorker = () => (process.env.CF_INSTANCE_INDEX ?? '0') === '0';
-
 function formatCycleDate(date) {
   const y = date.getUTCFullYear();
   const m = String(date.getUTCMonth() + 1).padStart(2, '0');
@@ -322,13 +320,7 @@ function getZonedParts(date, timeZone) {
         return;
       }
 
-      if (!isWorker()) {
-        LOG.info('Password expiry monitor disabled on secondary Cloud Foundry instance (CF_INSTANCE_INDEX != 0)');
-        return;
-      }
-
-      // The local Docker dev profile runs NODE_ENV=test; PASSWORD_EXPIRY_MONITOR_IN_TEST=1 lets the monitor run there.
-      if (process.env.NODE_ENV === 'test' && String(process.env.PASSWORD_EXPIRY_MONITOR_IN_TEST || '').trim() !== '1') {
+      if (process.env.NODE_ENV === 'test') {
         LOG.info('Password expiry monitor daemon skipped in test environment');
         return;
       }
@@ -395,6 +387,5 @@ function getZonedParts(date, timeZone) {
       notifyHour,
       notifyTimeZone,
       msUntilNextRun,
-      isWorker,
       formatCycleDate
     };

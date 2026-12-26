@@ -32,7 +32,7 @@ services:
     ports:
       - "127.0.0.1:${PORT:-4004}:4004"
     environment:
-      # Self-hosted production (ADR-0005, gap G-01). Fixed here, so .env cannot switch it to development:
+      # Self-hosted production (ADR-0005). Fixed here, so .env cannot switch it to development:
       # values under environment win over env_file. Development: docker-compose.dev.yml.
       - NODE_ENV=production
       - CDS_ENV=selfhosted
@@ -60,9 +60,6 @@ services:
       - TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS:-1}
       # SAP NW RFC SDK (licensed, never in the image): mounted read-only from the host. While the host directory is
       # empty the RFC-based functions answer 503; /health/dependencies shows rfcSdk DOWN.
-      # Standalone Docker has no BTP Destination service binding: keep S4_RFC_DESTINATION_NAME blank to use
-      # local RFC parameters directly without triggering Cloud SDK destination binding warnings.
-      - S4_RFC_DESTINATION_NAME=${S4_RFC_DESTINATION_NAME:-}
       - S4_RFC_SYSNR=${S4_RFC_SYSNR:-}
       - CDS_REQUIRES_DB_CREDENTIALS_HOST=postgres
       - CDS_REQUIRES_DB_CREDENTIALS_PORT=5432

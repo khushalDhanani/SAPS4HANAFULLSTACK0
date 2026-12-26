@@ -138,7 +138,7 @@ function mapRoles(username, agrNames, roleMap = null) {
   if (adminClaims.length) {
     LOG.warn(
       `SAP role(s) [${adminClaims.join(', ')}] of '${String(username || '').toLowerCase()}' do not grant Admin/SecurityAdmin/SecurityAuditor/BusinessAdmin: ` +
-      'Admin is given only to users named in APP_ADMIN_USERS or explicit overrides, and security governance/delegated roles require explicit XSUAA or override grants'
+      'Admin is given only to users named in APP_ADMIN_USERS or explicit overrides, and security governance/delegated roles require explicit override grants'
     );
   }
 
@@ -281,7 +281,7 @@ async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env
   const fallback = () => ({ roles: applyAdminRule(username, parseDefaultRoles(env), env), validUntil: null, scope: { plants: [], warehouses: [] } });
   let roleMap = null;
   try {
-    const effectivePath = mapPath || env.ROLE_MAP_PATH || env.APP_ROLE_MAP_FILE || DEFAULT_ROLE_MAP_PATH;
+    const effectivePath = mapPath || env.APP_ROLE_MAP_FILE || DEFAULT_ROLE_MAP_PATH;
     roleMap = module.exports.loadRoleMap(effectivePath, fsImpl);
   } catch (e) {
     LOG.warn(`role-map.json could not be loaded: ${e.message}; no Viewer override applies`);
@@ -357,14 +357,6 @@ async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env
 }
 
 /**
- * The roles only (see fetchAndMapRolesDetailed). Resolves with the derived roles, or APP_DEFAULT_ROLES when nothing
- * is derived (empty when APP_DEFAULT_ROLES is unset).
- */
-async function fetchAndMapRoles(username, fetchDetail, env = process.env, mapPath, fsImpl, capabilityReader = null) {
-  return (await fetchAndMapRolesDetailed(username, fetchDetail, env, mapPath, fsImpl, capabilityReader)).roles;
-}
-
-/**
  * Creates the production fetchDetail function backed by RfcClient + readUserDetail.
  * Returns null when RFC is not available (node-rfc not installed or env vars missing),
  * so the caller can skip the BAPI path and fall straight to defaults.
@@ -404,7 +396,6 @@ module.exports = {
   loadRoleMap,
   mapRoles,
   parseAdminUsers,
-  fetchAndMapRoles,
   fetchAndMapRolesDetailed,
   isSapDatePast,
   createRfcFetchDetail,

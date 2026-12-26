@@ -13,8 +13,8 @@ const crypto = require('crypto');
  * (srv/auth/basicAuthThrottle.js). Sign-in through the login action (srv/auth-service.js) checks
  * its own credentials and is not affected. A '*' wildcard user is switched off.
  *
- * A test-profile server keeps passwordless users only while it cannot reach SAP: no S4_DESTINATION_URL, no
- * VCAP_SERVICES and not the Docker `cap-local` role. That covers Jest (test/setupEnv.js removes those variables)
+ * A test-profile server keeps passwordless users only while it cannot reach SAP: no S4_DESTINATION_URL.
+ * That covers Jest (test/setupEnv.js removes that variable)
  * and the isolated E2E server; a test-profile container with SAP connectivity is protected like development.
  *
  * @param {NodeJS.ProcessEnv} [env]
@@ -23,8 +23,7 @@ const crypto = require('crypto');
  */
 function isIsolatedTestProfile(env) {
   if (String(env.NODE_ENV || '').trim().toLowerCase() !== 'test') return false;
-  const has = (key) => String(env[key] || '').trim() !== '';
-  return !has('S4_DESTINATION_URL') && !has('VCAP_SERVICES') && String(env.APP_ROLE || '').trim() !== 'cap-local';
+  return String(env.S4_DESTINATION_URL || '').trim() === '';
 }
 
 function protectMockUsers(env = process.env, auth) {

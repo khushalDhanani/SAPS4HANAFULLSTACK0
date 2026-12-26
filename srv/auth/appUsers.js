@@ -350,7 +350,7 @@ function getExplicitAppUserRoles(username, env = process.env, fsImpl = fs) {
 /**
  * Whether a user is set up as an administrator anywhere: named in APP_ADMIN_USERS, or listed with Admin in
  * APP_USER_ROLES, APP_USERS_FILE or cds.requires.auth.users (even though such an entry no longer grants Admin).
- * The login action uses it to keep the shared LOCAL_DEV_PASSWORD away from every such user.
+ * The login action uses it when SAP accepted the password but the roles could not be read.
  *
  * @param {string} username
  * @param {{users?: object}} [auth]

@@ -33,7 +33,7 @@ async function resolveTypeScope(adapter, user) {
     const scope = notificationTypeScope(user);
     if (!scope || scope.status !== 'CHECK_REQUIRED') return scope;
 
-    // XSUAA users do not pass through the SAP credential sign-in flow. CAP's
+    // This user carries no result of the SAP check that runs at sign-in. CAP's
     // authenticated principal is checked directly by the existing READ-ONLY SAP
     // authority probe; an unmappable identity or SAP failure denies by default.
     const attr = (user && user.attr) || {};
@@ -189,7 +189,6 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
         };
 
         this.on('createNotification', handleCreate);
-        this.on('createPMNotification', handleCreate);
 
         this.on('getNotificationDetail', async (req) => {
             try {

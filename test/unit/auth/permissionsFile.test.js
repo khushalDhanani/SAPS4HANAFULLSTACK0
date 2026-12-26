@@ -7,7 +7,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { loadPermissions, actionRoles, readRoles, writeRoles, delegatedWriteConfig, routeAccess } = require('../../../srv/auth/permissions');
+const { loadPermissions, actionRoles, readRoles, routeAccess } = require('../../../srv/auth/permissions');
 
 function fileWith(content) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'permissions-'));
@@ -59,15 +59,7 @@ describe('srv/auth/permissions.json validation', () => {
     expect(actionRoles().sdCancelInvoice).toEqual(['SalesManager']);
     expect(readRoles('SapLogsService')).toEqual(['SapLogsReader']);
     expect(readRoles('AuthorizationService')).toEqual(['SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin']);
-    expect(writeRoles('AuthorizationService')).toEqual(['SecurityAdmin']);
-    expect(delegatedWriteConfig('AuthorizationService')).toEqual({
-      roles: ['SecurityAdmin', 'BusinessAdmin'],
-      actions: ['assignUserRole', 'revokeUserRole', 'setRoleScope', 'removeRoleScope', 'setUserScope', 'removeUserScope']
-    });
-    expect(delegatedWriteConfig('SapLogsService')).toBeNull();
     expect(() => readRoles('NoSuchService')).toThrow(/no entry/);
-    expect(() => writeRoles('NoSuchService')).toThrow(/no entry/);
-    expect(() => delegatedWriteConfig('NoSuchService')).toThrow(/no entry/);
   });
 
   test('routeAccess(): a read page takes its service read roles, a create page only the roles of its action (+ Admin), an open page none', () => {

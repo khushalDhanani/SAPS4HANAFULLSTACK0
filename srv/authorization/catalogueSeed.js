@@ -1,13 +1,10 @@
 'use strict';
 
 /**
- * One-time seed of the authorization catalogue (Module, Role, Resource, Right, RightResource, RoleRight) for every
- * database kind (PostgreSQL, HANA).
+ * One-time seed of the authorization catalogue (Module, Role, Resource, Right, RightResource, RoleRight).
  *
- * The seed CSVs live in srv/authorization/seed/ (shipped with the CAP server module), NOT in db/data/: CAP turns db/data CSVs into HANA .hdbtabledata, and
- * HDI then owns those tables and resets them on every deployment, undoing grant/revoke/upsert changes made through
- * AuthorizationService (https://cap.cloud.sap/docs/guides/databases/hana#csv-data-gets-overridden). Instead the
- * catalogue is inserted in full only while it is completely uninitialized (all six tables empty). Once it exists,
+ * The seed CSVs live in srv/authorization/seed/ NOT in db/data/: CAP loads db/data CSVs on a deployment, which would
+ * overwrite grant/revoke/upsert changes made through AuthorizationService. Instead the catalogue is inserted in full only while it is completely uninitialized (all six tables empty). Once it exists,
  * the database is the source of truth: a seed row is added only if it was never applied before (seed ledger in the
  * CatalogueSeedLedger table) and never deliberately removed by an admin (revoke/unlink), so a right revoked at
  * runtime by any path stays revoked across restarts and redeployments while newly shipped grants still reach

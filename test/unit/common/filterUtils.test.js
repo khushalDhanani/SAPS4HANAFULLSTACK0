@@ -1,4 +1,4 @@
-const { extractFilterParam, extractFilterParams, extractKeyLookup, odataString, applyWhere } = require('../../../srv/common/filterUtils');
+const { extractFilterParam, extractKeyLookup, odataString, applyWhere } = require('../../../srv/common/filterUtils');
 
 describe('Unit: filterUtils', () => {
   describe('extractFilterParam', () => {
@@ -106,31 +106,6 @@ describe('Unit: filterUtils', () => {
       expect(extractKeyLookup(reqOf(...eq('SalesOrder', '1'), 'and', ...eq('SoldToParty', '3')), 'SalesOrder')).toBeNull();
       expect(extractKeyLookup(reqOf('not', { xpr: eq('SalesOrder', '1') }), 'SalesOrder')).toBeNull();
       expect(extractKeyLookup({}, 'SalesOrder')).toBeNull();
-    });
-  });
-
-  describe('extractFilterParams', () => {
-    it('should extract multiple parameters into an object', () => {
-      const req = {
-        query: {
-          SELECT: {
-            where: [
-              { ref: ['Material'] }, '=', { val: 'MAT01' },
-              'and',
-              { ref: ['Plant'] }, '=', { val: '1120' },
-              'and',
-              { ref: ['StorageLocation'] }, '=', { val: 'CS01' }
-            ]
-          }
-        }
-      };
-      const params = extractFilterParams(req, ['Material', 'Plant', 'StorageLocation', 'Batch']);
-      expect(params).toEqual({
-        Material: 'MAT01',
-        Plant: '1120',
-        StorageLocation: 'CS01',
-        Batch: ''
-      });
     });
   });
 

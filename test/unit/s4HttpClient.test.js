@@ -64,7 +64,7 @@ describe('Unit: S4HttpClient (shared SAP Cloud SDK client for S/4HANA)', () => {
             await expect(client.resolveDestination({ destination: customDest })).resolves.toBe(customDest);
             expect(getDestination).not.toHaveBeenCalled();
         });
-        it('prefers the destination returned by the SDK (BTP Destination service or registered destination)', async () => {
+        it('prefers the destination returned by the SDK (the registered destination)', async () => {
             const { client, getDestination } = makeClient({ env: { S4_DESTINATION_URL: 'https://ignored' } });
             await expect(client.resolveDestination()).resolves.toBe(DEST);
             expect(getDestination).toHaveBeenCalledWith({ destinationName: 'S4HANA_PO_API' });
@@ -345,32 +345,6 @@ describe('Unit: S4HttpClient (shared SAP Cloud SDK client for S/4HANA)', () => {
             expect(executeHttpRequest.mock.calls[1][1].headers).toMatchObject({ 'x-csrf-token': 'TOKEN-1', Cookie: 'SAP_SESSIONID_DS4_220=abc; sap-usercontext=sap-client=220' });
             expect(executeHttpRequest.mock.calls[3][1].headers).toMatchObject({ 'x-csrf-token': 'TOKEN-2', Cookie: 'SAP_SESSIONID_DS4_220=xyz' });
             expect(Object.keys(client)).not.toEqual(expect.arrayContaining(['cookie', 'csrfToken', '_csrfToken']));
-        });
-
-        it('propagates caller userJwt to getDestination and executeHttpRequest for principal propagation', async () => {
-            const executeHttpRequest = jest.fn()
-                .mockResolvedValueOnce(csrfResponse)
-                .mockResolvedValueOnce({ status: 200, data: { ok: true }, headers: {} });
-            const getDestination = jest.fn().mockResolvedValue(DEST);
-            const { client } = makeClient({ executeHttpRequest, getDestination });
-
-            await client.post('/sap/opu/odata/sap/API_X_SRV/Set', {
-                data: { test: 1 },
-                userJwt: 'caller.jwt.token'
-            });
-
-            expect(getDestination).toHaveBeenCalledWith({
-                destinationName: 'S4HANA_PO_API',
-                userJwt: 'caller.jwt.token'
-            });
-            expect(executeHttpRequest.mock.calls[0][2]).toMatchObject({
-                fetchCsrfToken: false,
-                userJwt: 'caller.jwt.token'
-            });
-            expect(executeHttpRequest.mock.calls[1][2]).toMatchObject({
-                fetchCsrfToken: false,
-                userJwt: 'caller.jwt.token'
-            });
         });
     });
 

@@ -148,15 +148,6 @@ describe('lockEventStore queue', () => {
       expect((await store.failedEvents()).map((e) => e.username)).toEqual(['B']);
     });
 
-    test('updateEvents clears the lease for sent and pending, and keeps a pending back-off', async () => {
-      await seed([claimedRow, { ...claimedRow, username: 'B' }]);
-      await store.updateEvents([claimedRow], { status: 'sent', sentAt: at(0) });
-      await store.updateEvents([{ ...claimedRow, username: 'B' }], () => ({ status: 'pending', nextRetryAt: at(10) }));
-      expect(await row('A', '1')).toMatchObject({ status: 'sent', claimOwner: null, nextRetryAt: null });
-      expect(await row('B', '1')).toMatchObject({ status: 'pending', claimOwner: null });
-      expect(Date.parse((await row('B', '1')).nextRetryAt)).toBe(Date.parse(at(10)));
-      expect((await store.pendingEvents({ includeProcessing: false })).map((e) => e.username)).toEqual(['B']);
-    });
   });
 
   test('monitor and history cursor helpers', async () => {
@@ -164,19 +155,5 @@ describe('lockEventStore queue', () => {
     await store.saveMonitor({ lastStatus: 'ok', ush02At: '20261218100000' });
     await expect(store.readHistoryCursor()).resolves.toBeNull();
     expect(await store.readMonitor()).toMatchObject({ id: 'lock-monitor', lastStatus: 'ok' });
-  });
-
-  test('generateWorkerId names the Cloud Foundry instance when there is one', () => {
-    const saved = { guid: process.env.CF_INSTANCE_GUID, idx: process.env.CF_INSTANCE_INDEX };
-    try {
-      process.env.CF_INSTANCE_GUID = 'abc-guid';
-      expect(store.generateWorkerId()).toMatch(/^cf:abc-guid:[0-9a-f]{8}$/);
-      delete process.env.CF_INSTANCE_GUID;
-      delete process.env.CF_INSTANCE_INDEX;
-      expect(store.generateWorkerId()).not.toMatch(/^cf:/);
-    } finally {
-      if (saved.guid === undefined) delete process.env.CF_INSTANCE_GUID; else process.env.CF_INSTANCE_GUID = saved.guid;
-      if (saved.idx === undefined) delete process.env.CF_INSTANCE_INDEX; else process.env.CF_INSTANCE_INDEX = saved.idx;
-    }
   });
 });

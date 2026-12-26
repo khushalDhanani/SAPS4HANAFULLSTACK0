@@ -1,7 +1,7 @@
 // CAP Authentication Service
 @(requires: 'any')
 service AuthService {
-    // Returns session information for the current user (XSUAA in deployed environments, dev user in local dev)
+    // Returns session information for the current user (the SAP session, or the mocked user in local development)
     function getUserInfo() returns {
         authenticated : Boolean;
         message       : String;
@@ -31,8 +31,8 @@ service AuthService {
         roles   : array of String;
     };
 
-    // Custom login action — strictly gated to local development when dev issuer is opted-in.
-    // Disabled in deployed environments (HTTP 403) where XSUAA is enforced.
+    // Sign-in with the user's own SAP user name and password. Always on in self-hosted production; elsewhere only when
+    // the dev token issuer is opted in (HTTP 403 otherwise).
     action login(username : String, password : String) returns {
         authenticated : Boolean;
         message       : String;

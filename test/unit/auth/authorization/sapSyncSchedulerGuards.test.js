@@ -37,9 +37,7 @@ describe('sapSyncScheduler guards', () => {
       [{ NODE_ENV: 'production', SAP_SYNC_ENABLED: ' FALSE ' }, false],
       [{ NODE_ENV: 'production', SAP_SYNC_INTERVAL_SEC: '0' }, false],
       [{ NODE_ENV: 'production', SAP_SYNC_INTERVAL_SEC: '-5' }, false],
-      [{ NODE_ENV: 'test', APP_USER_ROLE_SOURCE: 'database' }, false],
-      [{ NODE_ENV: 'test', LOCK_MONITOR_IN_TEST: '1', APP_USER_ROLE_SOURCE: 'database' }, true],
-      [{ NODE_ENV: 'test', LOCK_MONITOR_IN_TEST: '1', APP_USER_ROLE_SOURCE: 'mapped' }, false]
+      [{ NODE_ENV: 'test', APP_USER_ROLE_SOURCE: 'database' }, false]
     ])('%j scheduled: %s', (env, expected) => {
       expect(isSyncScheduled(env)).toBe(expected);
     });
@@ -48,15 +46,12 @@ describe('sapSyncScheduler guards', () => {
   describe('startJob / stopJob', () => {
     afterEach(() => stopJob());
 
-    test.each([
-      [{ NODE_ENV: 'production', CF_INSTANCE_INDEX: '1' }],
-      [{ NODE_ENV: 'production', SAP_SYNC_ENABLED: 'false' }]
-    ])('does not start for %j', (env) => {
-      expect(startJob({ env })).toBeNull();
+    test('does not start when switched off', () => {
+      expect(startJob({ env: { NODE_ENV: 'production', SAP_SYNC_ENABLED: 'false' } })).toBeNull();
     });
 
-    test('starts once on instance 0 and stops', () => {
-      const env = { NODE_ENV: 'production', CF_INSTANCE_INDEX: '0', SAP_SYNC_INTERVAL_SEC: '3600' };
+    test('starts once and stops', () => {
+      const env = { NODE_ENV: 'production', SAP_SYNC_INTERVAL_SEC: '3600' };
       const timer = startJob({ env });
       expect(timer).not.toBeNull();
       expect(startJob({ env })).toBe(timer);

@@ -19,6 +19,8 @@ const TECH_OBJECT_SERVICE = '/sap/opu/odata/sap/EAM_OBJPG_TECHNICALOBJECT_SRV/C_
 const NOTIF_VH_URL = '/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification';
 const FL_BATCH_SIZE = 15;
 const DEFAULT_TOP = 25;
+// Owner-selected material types for PM Plant Materials value help (live T134T 2026-12-25: ZCON = Consumable Materials).
+const PM_PLANT_MATERIAL_TYPES = Object.freeze(['ZCON']);
 
 /**
  * RFC_READ_TABLE WHERE lines for "query contained in any of these fields", or null when no field can hold it.
@@ -281,7 +283,7 @@ class MaintenanceOrderAdapter {
         const userMap = new Map();
         try {
             const rfc = this.rfc || new RfcClient();
-            // shortcut: shared status texts (customizing, not personal) read as the connection user and cached; move to the registry's reference-data allowlist in M3 (ADR-0004).
+            // shortcut: shared status texts (customizing, not personal) read as the connection user and cached.
             const [tj02, tj30] = await Promise.all([
                 rfc.call('RFC_READ_TABLE', {
                     QUERY_TABLE: 'TJ02T',
@@ -696,7 +698,7 @@ class MaintenanceOrderAdapter {
             try {
                 const { RfcClient } = require('../../RfcClient');
                 const rfc = this.rfc || new RfcClient();
-                // shortcut: order types per plant (customizing, not personal) read as the connection user; move to the registry's reference-data allowlist in M3 (ADR-0004).
+                // shortcut: order types per plant (customizing, not personal) read as the connection user.
                 const res = await rfc.call('RFC_READ_TABLE', {
                     QUERY_TABLE: 'T399X',
                     DELIMITER: '|',
@@ -998,12 +1000,37 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * Searches materials assigned to a specific plant (MARC, LVORM blank) intersected with MAKT (SPRAS = 'E').
+     * Filters candidate 18-char MATNR codes to PM_PLANT_MATERIAL_TYPES via MARA and captures their base unit (MEINS).
+     */
+    async _filterAllowedPlantTypes(rfc, matnrs) {
+        const allowed = [];
+        const unitMap = new Map();
+        const typeSet = new Set(PM_PLANT_MATERIAL_TYPES);
+        for (let i = 0; i < matnrs.length && allowed.length < 25; i += 25) {
+            const chunk = matnrs.slice(i, i + 25);
+            const maraRows = await rfc.readTable('MARA', ['MATNR', 'MEINS', 'MTART'], this._matnrInWhere(chunk), chunk.length);
+            for (const mr of maraRows) {
+                const key = String(mr.MATNR || '').trim();
+                const mtart = String(mr.MTART || '').trim().toUpperCase();
+                if (!key || !typeSet.has(mtart) || allowed.includes(key)) continue;
+                allowed.push(key);
+                const meins = String(mr.MEINS || '').trim();
+                if (meins) unitMap.set(key, meins);
+                if (allowed.length >= 25) break;
+            }
+        }
+        return { allowed, unitMap };
+    }
+
+    /**
+     * Searches materials assigned to a specific plant (MARC, LVORM blank) with MTART in PM_PLANT_MATERIAL_TYPES,
+     * intersected with MAKT (SPRAS = 'E').
      */
     async _searchPlantMaterials(rfc, q, plant) {
         const plantWhere = [`WERKS = '${plant}'`];
         let matchedMatnrs = [];
         const existingTextMap = new Map();
+        let unitMap = new Map();
 
         if (q) {
             const match = containsWhere(q, [['MATNR', 40], ['MAKTG', 40]]);
@@ -1015,29 +1042,46 @@ class MaintenanceOrderAdapter {
                 const key = String(r.MATNR || '').trim();
                 if (key) existingTextMap.set(key, String(r.MAKTX || '').trim());
             }
-            for (let i = 0; i < candidates.length && matchedMatnrs.length < 25; i += 20) {
+            const plantActive = [];
+            for (let i = 0; i < candidates.length; i += 20) {
                 const chunk = candidates.slice(i, i + 20);
                 const inLines = this._matnrInWhere(chunk);
                 const marcRows = await rfc.readTable('MARC', ['MATNR', 'LVORM'], [...plantWhere, 'AND ' + inLines[0], ...inLines.slice(1)], chunk.length);
                 for (const mr of marcRows) {
                     if (String(mr.LVORM || '').trim()) continue;
                     const key = String(mr.MATNR || '').trim();
-                    if (key && !matchedMatnrs.includes(key)) matchedMatnrs.push(key);
+                    if (key && !plantActive.includes(key)) plantActive.push(key);
                 }
             }
-            matchedMatnrs = matchedMatnrs.slice(0, 25);
+            if (!plantActive.length) return [];
+            ({ allowed: matchedMatnrs, unitMap } = await this._filterAllowedPlantTypes(rfc, plantActive));
         } else {
-            const marcRows = await rfc.readTable('MARC', ['MATNR', 'LVORM'], plantWhere, 100);
-            matchedMatnrs = [...new Set(
+            const marcRows = await rfc.readTable('MARC', ['MATNR', 'LVORM'], plantWhere, 300);
+            const active = [...new Set(
                 marcRows
                     .filter((r) => !String(r.LVORM || '').trim())
                     .map((r) => String(r.MATNR || '').trim())
                     .filter(Boolean)
-            )].slice(0, 25);
+            )];
+            if (!active.length) return [];
+            ({ allowed: matchedMatnrs, unitMap } = await this._filterAllowedPlantTypes(rfc, active));
         }
 
         if (!matchedMatnrs.length) return [];
-        const { textMap, unitMap } = await this._enrichMaterials(rfc, matchedMatnrs, existingTextMap);
+        const missingText = matchedMatnrs.filter((m) => !existingTextMap.has(m));
+        const textMap = new Map(existingTextMap);
+        if (missingText.length) {
+            try {
+                const inLines = this._matnrInWhere(missingText);
+                const maktRows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], ["SPRAS = 'E'", 'AND ' + inLines[0], ...inLines.slice(1)], missingText.length);
+                for (const r of maktRows) {
+                    const key = String(r.MATNR || '').trim();
+                    if (key && r.MAKTX) textMap.set(key, String(r.MAKTX).trim());
+                }
+            } catch (err) {
+                LOG.warn(`searchMaterials MAKT lookup skipped: ${err?.message || err}`);
+            }
+        }
         return matchedMatnrs.map((matnr) => {
             const code = /^\d+$/.test(matnr) ? matnr.replace(/^0+/, '') : matnr;
             const item = { code, name: textMap.get(matnr) || '', plant, source: `Plant ${plant}` };
@@ -1048,7 +1092,7 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * Searches SAP Materials (READ-ONLY) as the signed-in SAP user (G-03).
+     * Searches SAP Materials (READ-ONLY) as the signed-in SAP user.
      * - When `scope === 'ORDER'` (or omitted with `maintenanceOrder`): returns existing order components/reservations
      *   (RESB) and Equipment/FL BOM items (EQST/TPST -> STPO).
      * - When `scope === 'PLANT'` (or `plant` provided without `maintenanceOrder`): returns materials extended to
@@ -1079,7 +1123,7 @@ class MaintenanceOrderAdapter {
             if (!match) return [];
             where.push(...match);
         }
-        // As the signed-in SAP user (G-03): SAP's table authorization decides what the user may see.
+        // As the signed-in SAP user: SAP's table authorization decides what the user may see.
         const rows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], where, 25);
         const unitMap = new Map();
         const matnrs = rows.map((r) => String(r.MATNR || '').trim()).filter(Boolean);
@@ -1145,7 +1189,7 @@ class MaintenanceOrderAdapter {
             if (!match) return [];
             where.push(...match);
         }
-        // As the signed-in SAP user (G-03).
+        // As the signed-in SAP user.
         const rows = await rfc.readTable('CSKT', ['KOSTL', 'KTEXT'], where, 25);
         return rows.map((row) => {
             const trimmed = row.KOSTL;

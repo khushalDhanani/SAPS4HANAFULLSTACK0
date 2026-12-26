@@ -200,23 +200,6 @@ function extractFilterParam(req, fieldName) {
 }
 
 /**
- * Extracts multiple filter parameters from a CAP request in a single call.
- *
- * @param {import('@sap/cds').Request} req - The CAP request object
- * @param {string[]} fieldNames - List of parameter names to extract
- * @returns {Record<string, string>} An object mapping each fieldName to its extracted string value (or empty string if not found)
- */
-function extractFilterParams(req, fieldNames) {
-  const result = {};
-  if (!Array.isArray(fieldNames)) return result;
-
-  for (const field of fieldNames) {
-    result[field] = extractFilterParam(req, field) || '';
-  }
-  return result;
-}
-
-/**
  * Extracts If-Match or ETag concurrency tokens from a CAP request or options object.
  *
  * Checks in order:
@@ -372,7 +355,6 @@ module.exports = {
   pagingOf,
   withCount,
   extractFilterParam,
-  extractFilterParams,
   extractKeyLookup,
   assertFilterSupported,
   applyOrderBy,

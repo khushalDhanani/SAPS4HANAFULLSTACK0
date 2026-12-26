@@ -8,8 +8,7 @@
  * Verifies live or configured connectivity across:
  * 1. SAP S/4HANA RFC Connectivity (safe ping & T000 check)
  * 2. SAP S/4HANA OData Gateway HTTP Connectivity
- * 3. BTP Service Bindings & Security Guardrails
- * 4. AI Service Provider Configuration & Readiness
+ * 3. Security guardrails of the configuration
  *
  * Discipline:
  * - Strictly READ-ONLY. Zero data mutations.
@@ -23,7 +22,6 @@ require('dotenv').config({ path: '.env' });
 const productionGuard = require('../srv/common/productionGuard');
 const s4Config = require('../srv/common/s4Config');
 const { RfcClient } = require('../srv/integration/s4hana/RfcClient');
-const aiClient = require('../srv/common/aiClient');
 const { rfcPreflight } = require('./rfc-preflight');
 
 async function checkServiceConnectivity(options = {}) {
@@ -32,7 +30,7 @@ async function checkServiceConnectivity(options = {}) {
   let allHealthy = true;
 
   console.log('='.repeat(72));
-  console.log('   SAP S/4HANA & BTP SERVICE CONNECTIVITY CHECK');
+  console.log('   SAP S/4HANA CONNECTIVITY CHECK');
   console.log('='.repeat(72));
   console.log(`Node Environment:  ${process.env.NODE_ENV || 'development'}`);
   console.log(`Timestamp:         ${new Date().toISOString()}`);
@@ -64,30 +62,7 @@ async function checkServiceConnectivity(options = {}) {
     results.push({ check: 'S/4HANA Config Resolution', status: 'FAILED', error: err.message });
   }
 
-  // 3. AI Service Configuration
-  try {
-    const provider = aiClient.getProvider();
-    const model = aiClient.getDefaultModel();
-    let isConfigured = false;
-    if (provider === 'sap') {
-      try {
-        const k = JSON.parse(process.env.AICORE_SERVICE_KEY || '');
-        isConfigured = Boolean(k.url && k.clientid);
-      } catch (_) {
-        isConfigured = false;
-      }
-    } else if (provider === 'nvidia') {
-      isConfigured = Boolean(process.env.NVIDIA_API_KEY && !process.env.NVIDIA_API_KEY.includes('xxxxx'));
-    }
-
-    console.log(`  [PASS] AI Service Integration: Provider="${provider}", Model="${model}", Configured=${isConfigured}.`);
-    results.push({ check: 'AI Service Config', status: 'PASSED', details: { provider, model, isConfigured } });
-  } catch (err) {
-    console.log(`  [WARN] AI Service Integration: ${err.message}`);
-    results.push({ check: 'AI Service Config', status: 'WARNING', error: err.message });
-  }
-
-  // 4. Live SAP S/4HANA RFC & Table Probe
+  // 3. Live SAP S/4HANA RFC & Table Probe
   if (allowLive) {
     console.log('\n  [INFO] Executing safe READ-ONLY live SAP RFC connectivity check...');
     const pre = await rfcPreflight({ rfcClient: options.rfcClient || new RfcClient(), client });

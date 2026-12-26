@@ -52,10 +52,6 @@ sap.ui.define([
             return this.getClient().get(BASE_URL + "/UserRoles?$orderby=principalId&$top=1000").then(unwrap);
         },
 
-        getPolicies: function () {
-            return this.getClient().get(BASE_URL + "/Policies?$orderby=code").then(unwrap);
-        },
-
         getAuditLogs: function (iTop) {
             var nTop = Number(iTop) > 0 ? Number(iTop) : 100;
             return this.getClient().get(BASE_URL + "/AuditLogs?$orderby=occurredAt%20desc&$top=" + nTop).then(unwrap);
@@ -124,10 +120,6 @@ sap.ui.define([
 
         removeUserScope: function (oPayload) {
             return this.getClient().post(BASE_URL + "/removeUserScope", oPayload);
-        },
-
-        setPolicyMode: function (oPayload) {
-            return this.getClient().post(BASE_URL + "/setPolicyMode", oPayload);
         },
 
         approveChangeRequest: function (oPayload) {

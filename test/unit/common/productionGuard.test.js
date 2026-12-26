@@ -2,7 +2,7 @@
 
 const {
   assertDevFlagsOff, assertS4ConnectionConfig, assertLocalAuthSecret, ProductionGuardError,
-  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS, isAIChatEnabled
+  EXAMPLE_ENV_FILES, EXAMPLE_SECRET_DIGESTS
 } = require('../../../srv/common/productionGuard');
 
 describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of the local token issuer)', () => {
@@ -50,22 +50,15 @@ describe('Unit: productionGuard — assertLocalAuthSecret() (signing secret of t
     expect(() => assertLocalAuthSecret({ LOCAL_AUTH_SECRET: 'short' })).toThrow(/at least 32 bytes/);
   });
 
-  test('is not applied without a secret and issuer, under NODE_ENV=test, or in production', () => {
+  test('is not applied without a secret and issuer, or under NODE_ENV=test', () => {
     expect(() => assertLocalAuthSecret({ NODE_ENV: 'development' })).not.toThrow();
     expect(() => assertLocalAuthSecret({ NODE_ENV: 'test', ENABLE_DEV_TOKEN_ISSUER: 'true', LOCAL_AUTH_SECRET: 'short' })).not.toThrow();
     expect(() => assertLocalAuthSecret({ NODE_ENV: 'test', LOCAL_AUTH_SECRET: exampleSecret('.env.example') })).not.toThrow();
-    // production: assertDevFlagsOff refuses any LOCAL_AUTH_SECRET; this check adds nothing there
     expect(() => assertLocalAuthSecret({ NODE_ENV: 'production' })).not.toThrow();
-    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: GOOD })).toThrow(/LOCAL_AUTH_SECRET must not be set in production/);
   });
 });
 
 describe('Unit: productionGuard — assertDevFlagsOff()', () => {
-  it('points a self-hosted Docker .env to the selfhosted profile, and only then', () => {
-    const hint = /Self-hosted Docker without BTP: set CDS_ENV=selfhosted \(with NODE_ENV=production\)/;
-    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' })).toThrow(hint);
-    expect(() => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: 'x'.repeat(40) })).toThrow(hint);
-  });
 
 
   // ─── Non-production: guard is a no-op ───────────────────────────────────
@@ -81,7 +74,6 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     test('the safe values, unset values and other run modes pass', () => {
       expect(() => assertDevFlagsOff(env({}))).not.toThrow();
       expect(() => assertDevFlagsOff(env({ APP_USER_ROLE_SOURCE: ' Database ', CAP_SCOPE_ROW_MODE: 'enforce' }))).not.toThrow();
-      expect(() => assertDevFlagsOff({ NODE_ENV: 'production', APP_USER_ROLE_SOURCE: 'mapped' })).not.toThrow(); // BTP takes roles from XSUAA
       expect(() => assertDevFlagsOff({ NODE_ENV: 'development', CAP_SCOPE_ROW_MODE: 'shadow' })).not.toThrow();
     });
   });
@@ -91,8 +83,7 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
       expect(() => assertDevFlagsOff({
         NODE_ENV: 'development',
         ENABLE_DEV_TOKEN_ISSUER: 'true',
-        LOCAL_AUTH_SECRET: 'some-secret',
-        WM_ALLOW_MISMATCHED_TR: 'true'
+        LOCAL_AUTH_SECRET: 'some-secret'
       })).not.toThrow();
     });
 
@@ -109,8 +100,8 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     test.each(['mocked', 'dummy', 'basic'])('throws when NODE_ENV=production and auth.kind=%s', (kind) => {
       expect(() => assertDevFlagsOff({ NODE_ENV: 'production' }, { kind })).toThrow(/Authentication kind '.*' is not allowed in production/);
     });
-    test('passes with xsuaa in production and ignores mocked auth outside production', () => {
-      expect(() => assertDevFlagsOff({ NODE_ENV: 'production' }, { kind: 'xsuaa' })).not.toThrow();
+    test('passes with the SAP sign-in in production and ignores mocked auth outside production', () => {
+      expect(() => assertDevFlagsOff({ NODE_ENV: 'production' }, { kind: 'selfhosted' })).not.toThrow();
       expect(() => assertDevFlagsOff({ NODE_ENV: 'development' }, { kind: 'mocked' })).not.toThrow();
     });
   });
@@ -120,13 +111,6 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
   describe('Production with clean env — passes', () => {
     test('does not throw when all dev flags are absent', () => {
       expect(() => assertDevFlagsOff({ NODE_ENV: 'production' })).not.toThrow();
-      expect(isAIChatEnabled({ NODE_ENV: 'production' })).toBe(false);
-      expect(isAIChatEnabled({ NODE_ENV: 'production', AI_ENABLED: 'true' })).toBe(true);
-    });
-
-    test('rejects malformed AI_ENABLED values in production', () => {
-      expect(() => assertDevFlagsOff({ NODE_ENV: 'production', AI_ENABLED: 'yes' })).toThrow(/AI_ENABLED must be either true or false/);
-      expect(isAIChatEnabled({ NODE_ENV: 'production', AI_ENABLED: 'yes' })).toBe(false);
     });
 
     test('does not throw when ENABLE_DEV_TOKEN_ISSUER=false', () => {
@@ -140,13 +124,6 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
       expect(() => assertDevFlagsOff({
         NODE_ENV: 'production',
         LOCAL_AUTH_SECRET: ''
-      })).not.toThrow();
-    });
-
-    test('does not throw when WM_ALLOW_MISMATCHED_TR=false', () => {
-      expect(() => assertDevFlagsOff({
-        NODE_ENV: 'production',
-        WM_ALLOW_MISMATCHED_TR: 'false'
       })).not.toThrow();
     });
   });
@@ -164,25 +141,13 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     test('error message names the flag and the remediation', () => {
       const run = () => assertDevFlagsOff({ NODE_ENV: 'production', ENABLE_DEV_TOKEN_ISSUER: 'true' });
       expect(run).toThrow(/ENABLE_DEV_TOKEN_ISSUER/);
-      expect(run).toThrow(/XSUAA/);
+      expect(run).toThrow(/Remove it or set it to false/);
     });
   });
 
   // ─── LOCAL_AUTH_SECRET set in production ────────────────────────────────
 
-  describe('LOCAL_AUTH_SECRET set in production', () => {
-    test('throws ProductionGuardError when the secret is a non-empty string', () => {
-      expect(() => assertDevFlagsOff({
-        NODE_ENV: 'production',
-        LOCAL_AUTH_SECRET: 'my-super-secret-key'
-      })).toThrow(ProductionGuardError);
-    });
-
-    test('error message names LOCAL_AUTH_SECRET and the remediation', () => {
-      const run = () => assertDevFlagsOff({ NODE_ENV: 'production', LOCAL_AUTH_SECRET: 'x' });
-      expect(run).toThrow(/LOCAL_AUTH_SECRET/);
-      expect(run).toThrow(/XSUAA/);
-    });
+  describe('LOCAL_AUTH_SECRET in production', () => {
 
     test('does not throw when LOCAL_AUTH_SECRET is whitespace only', () => {
       // whitespace-only is treated as "not set" by the guard
@@ -214,13 +179,13 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
       const run = () => assertDevFlagsOff({
         NODE_ENV: 'production',
         ENABLE_DEV_TOKEN_ISSUER: 'true',
-        LOCAL_AUTH_SECRET: 'secret',
+        APP_USER_ROLE_SOURCE: 'mapped',
         S4_ALLOW_INSECURE_HTTP: 'true'
       });
       expect(run).toThrow(ProductionGuardError);
       try { run(); } catch (e) {
         expect(e.message).toMatch(/ENABLE_DEV_TOKEN_ISSUER/);
-        expect(e.message).toMatch(/LOCAL_AUTH_SECRET/);
+        expect(e.message).toMatch(/APP_USER_ROLE_SOURCE/);
         expect(e.message).toMatch(/S4_ALLOW_INSECURE_HTTP/);
         // All three numbered items should be present
         expect(e.message).toMatch(/1\./);
@@ -230,25 +195,13 @@ describe('Unit: productionGuard — assertDevFlagsOff()', () => {
     });
   });
 
-  describe('assertS4ConnectionConfig — S/4 connection comes from BTP destinations in production, from .env.local in development', () => {
-    const vcapWithDestination = JSON.stringify({ destination: [{ name: 'dest', credentials: {} }] });
+  describe('assertS4ConnectionConfig — S/4 connection comes from the environment', () => {
     test('test profile is not checked', () => {
       expect(() => assertS4ConnectionConfig({ NODE_ENV: 'test' })).not.toThrow();
     });
-    test('production passes with a Destination binding and both destination names', () => {
-      expect(() => assertS4ConnectionConfig({ NODE_ENV: 'production', VCAP_SERVICES: vcapWithDestination, S4_DESTINATION_NAME: 'S4', S4_RFC_DESTINATION_NAME: 'S4_RFC' })).not.toThrow();
-    });
-    test('production fails at startup without the binding or a destination name', () => {
-      expect(() => assertS4ConnectionConfig({ NODE_ENV: 'production', S4_DESTINATION_NAME: 'S4', S4_RFC_DESTINATION_NAME: 'S4_RFC' })).toThrow(/VCAP_SERVICES\.destination/);
-      expect(() => assertS4ConnectionConfig({ NODE_ENV: 'production', VCAP_SERVICES: vcapWithDestination, S4_DESTINATION_NAME: 'S4' })).toThrow(/S4_RFC_DESTINATION_NAME/);
-    });
-    test('production refuses credentials, URL or client in environment variables', () => {
-      expect(() => assertS4ConnectionConfig({ NODE_ENV: 'production', VCAP_SERVICES: vcapWithDestination, S4_DESTINATION_NAME: 'S4', S4_RFC_DESTINATION_NAME: 'S4_RFC', S4_PASSWORD: 'x', S4_CLIENT: '220' }))
-        .toThrow(/not allowed in production.*S4_CLIENT, S4_PASSWORD/s);
-    });
-    test('development requires S4_DESTINATION_URL and S4_CLIENT', () => {
-      expect(() => assertS4ConnectionConfig({ NODE_ENV: 'development', S4_DESTINATION_URL: 'https://h:443', S4_CLIENT: '100' })).not.toThrow();
-      expect(() => assertS4ConnectionConfig({ NODE_ENV: 'development', S4_DESTINATION_URL: 'https://h:443' })).toThrow(/missing: S4_CLIENT/);
+    test.each(['development', 'production'])('%s requires S4_DESTINATION_URL and S4_CLIENT', (NODE_ENV) => {
+      expect(() => assertS4ConnectionConfig({ NODE_ENV, S4_DESTINATION_URL: 'https://h:443', S4_CLIENT: '100' })).not.toThrow();
+      expect(() => assertS4ConnectionConfig({ NODE_ENV, S4_DESTINATION_URL: 'https://h:443' })).toThrow(/missing: S4_CLIENT/);
       expect(() => assertS4ConnectionConfig({})).toThrow(/missing: S4_DESTINATION_URL, S4_CLIENT/);
     });
     describe('S4_DESTINATION_URL scheme: user passwords go to this host with every call', () => {

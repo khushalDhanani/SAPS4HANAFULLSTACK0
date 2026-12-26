@@ -283,29 +283,6 @@ describe('passwordExpiryNotifier pollOnce', () => {
     expect(notifier.monitorStatus()).toBeNull();
   });
 
-  test('PASSWORD_EXPIRY_MONITOR_IN_TEST=1 starts the daemon under the test profile; any other value does not', () => {
-    jest.useFakeTimers();
-    const timeout = jest.spyOn(global, 'setTimeout');
-    try {
-      for (const value of [undefined, '', 'true', '0']) {
-        if (value === undefined) delete process.env.PASSWORD_EXPIRY_MONITOR_IN_TEST;
-        else process.env.PASSWORD_EXPIRY_MONITOR_IN_TEST = value;
-        notifier.startJob(() => mockAdapter);
-      }
-      expect(timeout).not.toHaveBeenCalled();
-
-      process.env.PASSWORD_EXPIRY_MONITOR_IN_TEST = '1';
-      notifier.startJob(() => mockAdapter);
-      expect(timeout).toHaveBeenCalledTimes(1);
-    } finally {
-      notifier.stopJob();
-      delete process.env.PASSWORD_EXPIRY_MONITOR_IN_TEST;
-      jest.clearAllTimers();
-      timeout.mockRestore();
-      jest.useRealTimers();
-    }
-  });
-
   test('one email reports every affected user of the cycle, not the first 100', async () => {
     process.env.PWD_NOTIFY_TO = 'admin@example.com';
     mockAdapter.readPasswordExpiryData.mockResolvedValue(Array.from({ length: 214 }, (_, i) => (

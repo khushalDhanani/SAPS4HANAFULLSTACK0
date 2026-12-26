@@ -2,7 +2,7 @@
 
 /**
  * Role audit 2026-12-08: srv/auth/permissions.json "roles" is the one role registry. Every hand-written role list in
- * the code, the database seed and the BTP security descriptor must agree with it exactly, so one role code has one
+ * the code and the database seed must agree with it exactly, so one role code has one
  * meaning everywhere and no role is inherited unless the registry declares it.
  */
 
@@ -18,17 +18,10 @@ const ROOT = path.resolve(__dirname, '../../..');
 const REGISTRY = roleRegistry();
 const CODES = Object.keys(REGISTRY).sort();
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
-const XS = JSON.parse(fs.readFileSync(path.join(ROOT, 'xs-security.json'), 'utf8'));
-const strip = (scope) => String(scope).replace('$XSAPPNAME.', '');
 
 function seedRows(file) {
   const [headers, ...rows] = cds.parse.csv(fs.readFileSync(path.join(ROOT, 'srv/authorization/seed', file), 'utf8'));
   return rows.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i]])));
-}
-
-/** Rights of a role from the database seed (RoleRight.csv). */
-function rightsOf(role) {
-  return new Set(seedRows('saps4hana.authorization-RoleRight.csv').filter((r) => r.role_code === role).map((r) => r.right_code));
 }
 
 describe('Unit: role registry is the one role identity', () => {
@@ -66,37 +59,6 @@ describe('Unit: role registry is the one role identity', () => {
       [...(s.read || []), ...(s.write || []), ...((s.delegatedWrite && s.delegatedWrite.roles) || [])].forEach((r) => used.add(r));
     }
     expect([...used].filter((r) => !REGISTRY[r])).toEqual([]);
-  });
-
-  test('xs-security.json has one scope, one role template and the declared role collection per registry role', () => {
-    expect(XS.scopes.map((s) => strip(s.name)).sort()).toEqual(CODES);
-    expect(XS['role-templates'].map((t) => t.name).sort()).toEqual(CODES);
-    for (const code of CODES) {
-      const collection = XS['role-collections'].find((c) => c.name === REGISTRY[code].xsuaa.roleCollection);
-      expect(collection).toBeDefined();
-      expect(collection['role-template-references']).toEqual([`$XSAPPNAME.${code}`]);
-    }
-    expect(XS['role-collections']).toHaveLength(CODES.length);
-  });
-
-  test('each XSUAA role template carries exactly the scopes the registry declares', () => {
-    for (const code of CODES) {
-      const template = XS['role-templates'].find((t) => t.name === code);
-      expect([code, template['scope-references'].map(strip).sort()]).toEqual([code, [...REGISTRY[code].xsuaa.templateScopes].sort()]);
-      expect(REGISTRY[code].xsuaa.templateScopes).toContain(code);
-    }
-  });
-
-  test('an XSUAA template that bundles another role never widens access: it holds every right of the bundled role', () => {
-    const widening = [];
-    for (const code of CODES) {
-      const own = new Set([...rightsOf(code), ...withImpliedRoles([code]).flatMap((r) => [...rightsOf(r)])]);
-      for (const bundled of REGISTRY[code].xsuaa.templateScopes) {
-        if (bundled === code || REGISTRY[code].implies.includes(bundled)) continue;
-        for (const right of rightsOf(bundled)) if (!own.has(right)) widening.push(`${code} bundles ${bundled}: ${right}`);
-      }
-    }
-    expect(widening).toEqual([]);
   });
 
   test('role inheritance is only what the registry declares: Admin implies SapLogsReader and nothing else implies a role', () => {

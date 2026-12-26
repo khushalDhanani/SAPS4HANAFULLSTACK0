@@ -17,8 +17,7 @@ const STALE_AFTER_INTERVALS = 3;
 const MAX_CURSOR_STALL_CYCLES = 5;
 const CURSOR_STALL_ERROR = `USH02 cursor did not advance for ${MAX_CURSOR_STALL_CYCLES} consecutive polls`;
 
-// The local Docker dev profile runs NODE_ENV=test; LOCK_MONITOR_IN_TEST=1 lets the monitor run there like a real server.
-const isTestProfile = (env = process.env) => env.NODE_ENV === 'test' && String(env.LOCK_MONITOR_IN_TEST || '').trim() !== '1';
+const isTestProfile = (env = process.env) => env.NODE_ENV === 'test';
 const defaultRetryDelays = () => (isTestProfile() ? [0, 0, 0] : RETRY_DELAYS_MS);
 
 const recipients = (env = process.env) => String(env.LOCK_NOTIFY_TO || '').split(',').map((s) => s.trim()).filter(Boolean);

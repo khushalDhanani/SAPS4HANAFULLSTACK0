@@ -68,7 +68,6 @@ sap.ui.define([
 
     var mValueHelp = ValueHelp.createCreateSalesOrderValueHelp ? ValueHelp.createCreateSalesOrderValueHelp({
         SalesOrderModel: SalesOrderModel,
-        SalesOrderService: SalesOrderService,
         ValueHelpService: ValueHelpService,
         Filter: Filter,
         FilterOperator: FilterOperator

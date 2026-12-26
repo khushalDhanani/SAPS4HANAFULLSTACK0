@@ -4,7 +4,6 @@ const { AuthorizationCache, AUTHORIZATION_CACHE_TTL_MS } = require('../../../../
 const { SHARED_VERSION_POLICY_CODE } = require('../../../../srv/auth/authorization/authorizationCache');
 const { recordAuditEvent } = require('../../../../srv/authorization/audit/authorizationAudit');
 const {
-  ENGINE_MODES,
   EVALUATION_STATUS,
   DECISION_REASONS,
   buildDecisionContract,
@@ -75,7 +74,6 @@ describe('srv/auth/authorization/authorizationCache', () => {
     expect(db.run.mock.calls[0][0].UPSERT.into.ref).toEqual(['saps4hana.authorization.AuthorizationPolicy']);
     expect(db.run.mock.calls[0][0].UPSERT.entries[0]).toMatchObject({
       code: SHARED_VERSION_POLICY_CODE,
-      mode: 'enforce',
       active: true,
       updatedBy: 'synthetic-admin'
     });
@@ -131,7 +129,6 @@ describe('srv/auth/authorization/authorizationEngine', () => {
 
   test('fails closed on unauthenticated users, unresolved canonical principals, and empty DB assignments', async () => {
     const engine = new AuthorizationEngine({
-      mode: ENGINE_MODES.SHADOW,
       roleSource: 'database',
       readUserRoles: jest.fn().mockResolvedValue([])
     });
@@ -178,9 +175,8 @@ describe('srv/auth/authorization/authorizationEngine', () => {
     });
   });
 
-  test('evaluates database roles, DB rights, and DB scopes accurately in shadow and enforce modes', async () => {
+  test('evaluates database roles, DB rights, and DB scopes accurately', async () => {
     const engine = new AuthorizationEngine({
-      mode: ENGINE_MODES.ENFORCE,
       roleSource: 'database',
       rightSource: 'database',
       scopeSource: 'database',
@@ -205,7 +201,6 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       legacyAllowed: true
     });
     expect(allowed).toMatchObject({
-      mode: 'enforce',
       allowed: true,
       matched: true,
       evaluationStatus: EVALUATION_STATUS.EVALUATED,
@@ -245,9 +240,8 @@ describe('srv/auth/authorization/authorizationEngine', () => {
     });
   });
 
-  test('supports runtime role and runtime scope parity shadow checks', async () => {
+  test('supports runtime role and runtime scope', async () => {
     const engine = new AuthorizationEngine({
-      mode: ENGINE_MODES.SHADOW,
       roleSource: 'runtime',
       rightSource: 'static',
       scopeSource: 'runtime'
@@ -274,11 +268,8 @@ describe('srv/auth/authorization/authorizationEngine', () => {
     });
   });
 
-  test('defaults AuthorizationEngine mode to enforce and enforces mapped CAP roles against DB grants', async () => {
+  test('enforces mapped CAP roles against DB grants', async () => {
     const cds = require('@sap/cds');
-    const defaultEngine = new AuthorizationEngine();
-    expect(defaultEngine.mode).toBe(ENGINE_MODES.ENFORCE);
-
     const mappedEngine = new AuthorizationEngine({
       roleSource: 'mapped',
       rightSource: 'database',
@@ -301,7 +292,6 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       operation: 'execute'
     });
     expect(forged).toMatchObject({
-      mode: ENGINE_MODES.ENFORCE,
       allowed: false,
       evaluationStatus: EVALUATION_STATUS.UNTRUSTED_PRINCIPAL
     });
@@ -312,7 +302,6 @@ describe('srv/auth/authorization/authorizationEngine', () => {
       operation: 'execute'
     });
     expect(authentic).toMatchObject({
-      mode: ENGINE_MODES.ENFORCE,
       allowed: true,
       evaluationStatus: EVALUATION_STATUS.EVALUATED,
       effectiveRoles: ['PurchasingManager']

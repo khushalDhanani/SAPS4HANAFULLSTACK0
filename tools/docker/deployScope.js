@@ -15,7 +15,7 @@ const { execFileSync } = require('child_process');
 
 const RUNTIME_FILES = new Set([
   'Dockerfile', '.dockerignore', 'docker-compose.yml', 'package.json', 'package-lock.json', '.npmrc',
-  'server.js', 'xs-security.json', 'tools/reconcile-tx-attempts.js',
+  'server.js', 'tools/reconcile-tx-attempts.js',
   'app/fiori-app/package.json', 'app/fiori-app/package-lock.json', 'app/fiori-app/ui5.yaml'
 ]);
 const RUNTIME_DIRS = ['srv/', 'db/', 'config/', 'docker/', 'app/fiori-app/webapp/'];

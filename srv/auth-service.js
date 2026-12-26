@@ -3,7 +3,7 @@ const authAdapter = require("./integration/s4hana/AuthAdapter");
 const localTokenUtil = require("./auth/localTokenUtil");
 const { resolveUserIdentity } = require("./auth/userIdentity");
 const s4Config = require("./common/s4Config");
-const { runtimeMode, isBtp } = require("./common/runtimeMode");
+const { runtimeMode } = require("./common/runtimeMode");
 const loginThrottle = require("./auth/loginThrottle");
 const {
   resolveAppUser, isAllowAnySapUser, getExplicitAppUserRoles, holdsConfiguredAdmin,
@@ -33,10 +33,8 @@ const SIGN_IN_UNAVAILABLE = "Sign-in is temporarily unavailable. Please try agai
 /**
  * CAP Authentication Service Handler
  *
- * In deployed environments, authentication is managed exclusively via SAP BTP XSUAA SSO,
- * and user identity is read via getUserInfo().
- * Custom username/password login is strictly gated to local development when the dev issuer
- * is explicitly enabled via ENABLE_DEV_TOKEN_ISSUER=true and LOCAL_AUTH_SECRET.
+ * SAP checks every sign-in with the user's own SAP password. Self-hosted production always offers it; any other mode
+ * only when the dev issuer is explicitly enabled (ENABLE_DEV_TOKEN_ISSUER=true and LOCAL_AUTH_SECRET).
  */
 module.exports = class AuthServiceHandler extends cds.ApplicationService {
   /**
@@ -153,12 +151,12 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       aRoles = Object.keys(user.roles);
     }
 
-    const sSystem = isBtp() ? "S/4HANA (XSUAA SSO)" : s4Config.getSystemLabel();
+    const sSystem = s4Config.getSystemLabel();
     const sid = user.sapSessionId || null;
 
     return {
       authenticated: true,
-      message: "Authenticated via XSUAA / SSO.",
+      message: "Authenticated.",
       username: sUser,
       avatarInitials: sInitials,
       system: sSystem,
@@ -246,15 +244,11 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
   }
 
   async _signIn(req, attempt) {
-    // The SAP login is the sign-in of self-hosted production (srv/common/runtimeMode.js). It is disabled on BTP (XSUAA),
-    // and elsewhere unless the dev token issuer or the cap-local stack is on.
-    const mode = runtimeMode();
-    const loginEnabled = mode === "selfhosted" ||
-      (mode !== "btp" && (localTokenUtil.isDevTokenIssuerEnabled() || process.env.APP_ROLE === "cap-local"));
-    if (!loginEnabled) {
+    // Always on in self-hosted production (srv/common/runtimeMode.js), elsewhere only with the dev token issuer.
+    if (runtimeMode() !== "selfhosted" && !localTokenUtil.isDevTokenIssuerEnabled()) {
       return req.error(
         403,
-        "Custom username/password authentication is disabled in deployed environments. Authentication is enforced via SAP BTP XSUAA Single Sign-On."
+        "Sign-in is disabled on this server: set ENABLE_DEV_TOKEN_ISSUER=true and LOCAL_AUTH_SECRET for local development."
       );
     }
 
@@ -268,9 +262,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     }
 
     const isTestProfile = process.env.NODE_ENV === "test" || Boolean(process.env.JEST_WORKER_ID);
-    const isCapLocal = process.env.APP_ROLE === "cap-local";
     let sUser = sRawUser;
-    if (!isTestProfile && !isCapLocal) {
+    if (!isTestProfile) {
       try {
         sUser = sapSessionStore.normalizeSapUsername(sRawUser);
       } catch (e) {
@@ -282,7 +275,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     }
     const sUserLower = sUser.toLowerCase();
     // The password goes to SAP exactly as typed: SAP may accept leading or trailing spaces, so it is never trimmed.
-    // Only an empty or all-blank password is refused here. The trimmed copy serves the two comparisons below only.
+    // Only an empty or all-blank password is refused here. The trimmed copy serves the comparison below only.
     const sPass = String(password || "");
     const sPassTrimmed = sPass.trim();
 
@@ -293,11 +286,6 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       };
     }
 
-    // LOCAL_DEV_PASSWORD bypasses SAP only in isolated cap-local or Jest unit tests (never in live SAP dev/QA).
-    const bLocalPasswordAllowed = isCapLocal || (process.env.NODE_ENV === "development" && Boolean(process.env.JEST_WORKER_ID));
-    const sLocalDevPass = bLocalPasswordAllowed ? (process.env.LOCAL_DEV_PASSWORD || "").trim() : "";
-    const bIsLocalDevPass = Boolean(sLocalDevPass) && localTokenUtil.timingSafeEqual(sPassTrimmed, sLocalDevPass);
-    const bConfiguredAdmin = holdsConfiguredAdmin(sUser, cds.env?.requires?.auth);
     const oHttpReq = req.http?.req || req._?.req;
     const oHttpRes = req.http?.res || req._?.res;
     const sClientIp = oHttpReq?.ip || "";
@@ -359,93 +347,67 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         }
       : null;
 
-    if (process.env.APP_ROLE === "cap-local") {
-      // The isolated Docker profile has no SAP connectivity or SAP credentials.
-      devRoles = resolveAppUser(sUser, cds.env?.requires?.auth);
-      if (!devRoles || !bIsLocalDevPass || bConfiguredAdmin) {
-        if (devRoles && bIsLocalDevPass) LOG.warn(`login refused for ${sUserLower}: LOCAL_DEV_PASSWORD is not accepted for a user holding Admin`);
-        return failed("Invalid local credentials. Use a whitelisted user without the Admin role and the configured LOCAL_DEV_PASSWORD.");
-      }
-      authResult = {
-        authenticated: true,
-        message: "Authentication successful (local development).",
-        system: s4Config.getSystemLabel()
-      };
-    } else {
-      // Role resolution once SAP has accepted the user's own password (docs/architecture/sign-in-and-roles.md):
-      //   1. Admin only for a user named in APP_ADMIN_USERS;
-      //   2. an override entry in APP_USER_ROLES / APP_USERS_FILE, when there is one;
-      //   3. otherwise the app roles derived from the SAP authorization data of the user's SAP roles
-      //      (sapCapabilityMatrix, the same derivation as the SAP sync; 'mapped' mode only — database/hybrid mode
-      //      replaces these roles with the SAP_SYNC rows below);
-      //   4. otherwise, or when SAP cannot be asked, APP_DEFAULT_ROLES.
-      // A known user (any list, APP_ADMIN_USERS) may sign in whatever APP_ALLOW_ANY_SAP_USER says.
-      devRoles = resolveAppUser(sUser, cds.env?.requires?.auth);
+    // Role resolution once SAP has accepted the user's own password (docs/architecture/sign-in-and-roles.md):
+    //   1. Admin only for a user named in APP_ADMIN_USERS;
+    //   2. an override entry in APP_USER_ROLES / APP_USERS_FILE, when there is one;
+    //   3. otherwise the app roles derived from the SAP authorization data of the user's SAP roles
+    //      (sapCapabilityMatrix, the same derivation as the SAP sync; 'mapped' mode only — database/hybrid mode
+    //      replaces these roles with the SAP_SYNC rows below);
+    //   4. otherwise, or when SAP cannot be asked, APP_DEFAULT_ROLES.
+    // A known user (any list, APP_ADMIN_USERS) may sign in whatever APP_ALLOW_ANY_SAP_USER says.
+    devRoles = resolveAppUser(sUser, cds.env?.requires?.auth);
 
-      if (!devRoles) {
-        // When APP_ALLOW_ANY_SAP_USER=true, let SAP decide — read SAP roles or default
-        if (!isAllowAnySapUser(process.env)) {
-          return failed("Invalid username or password.");
-        }
-        // Validate against SAP first; if that fails, the user is simply refused.
-        authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(sUser, password), {
-          outcome: (result) => result && result.authenticated ? 'success' : 'failure'
-        });
-        if (!authResult.authenticated) {
-          const status = authResult.statusCode;
-          if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
-          return { authenticated: false, message: authResult.message || "Invalid username or password." };
-        }
-        // SAP accepted the user; derive roles from the SAP authorization data of their SAP roles, or fall back to default
-        sapRoleDerivationAttempted = true;
-        ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await loginPerfDiagnostics.measure('auth.sap_role_derivation', () => fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader), {
-          outcome: () => sapLookupSucceeded ? 'success' : 'failure',
-          eventError: () => sapLookupSucceeded ? null : Object.assign(new Error('SAP role lookup unavailable'), { code: 'RFC_ROLE_LOOKUP_UNAVAILABLE' })
-        }));
-        roleSource = localTokenUtil.ROLE_SOURCE_SAP;
-        LOG.info(`login: ${sUserLower} not in explicit user source; roles assigned via SAP mapping / defaults`);
-      } else if (bIsLocalDevPass) {
-        // A whitelisted user authenticated by LOCAL_DEV_PASSWORD (bypasses SAP for dev convenience).
-        if (bConfiguredAdmin) {
-          // Not forwarded to SAP either: the shared password is not this user's SAP password.
-          LOG.warn(`login refused for ${sUserLower}: LOCAL_DEV_PASSWORD is not accepted for a user holding Admin`);
-          return failed("Invalid username or password.");
-        }
-        authResult = {
-          authenticated: true,
-          message: "Authentication successful (local development).",
-          system: s4Config.getSystemLabel()
-        };
-      } else {
-        // SAP checks the password. The connection password (S4_PASSWORD) was refused above.
-        authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(sUser, password), {
-          outcome: (result) => result && result.authenticated ? 'success' : 'failure'
-        });
-        if (authResult.authenticated) {
-          // Explicit entries in APP_USER_ROLES / APP_USERS_FILE still override.
-          const explicit = getExplicitAppUserRoles(sUser, process.env);
-          if (explicit && explicit.length) {
-            devRoles = explicit;
-            // When DB UserRole enforcement is active, also read SAP PFCG roles once to sync non-privileged SAP_SYNC rows.
-            if (userRoleAssignmentsEnforced() && capturingFetchDetail) {
-              sapRoleDerivationAttempted = true;
-              const sapMapped = await loginPerfDiagnostics.measure('auth.sap_role_derivation', () => fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader), {
-                outcome: () => sapLookupSucceeded ? 'success' : 'failure',
-                eventError: () => sapLookupSucceeded ? null : Object.assign(new Error('SAP role lookup unavailable'), { code: 'RFC_ROLE_LOOKUP_UNAVAILABLE' })
-              });
-              if (sapMapped && sapMapped.roles) {
-                devRoles = [...new Set([...explicit, ...sapMapped.roles])];
-              }
-            }
-          } else {
-            // Listed user without explicit APP_USER_ROLES / APP_USERS_FILE override: map from SAP!
+    if (!devRoles) {
+      // When APP_ALLOW_ANY_SAP_USER=true, let SAP decide — read SAP roles or default
+      if (!isAllowAnySapUser(process.env)) {
+        return failed("Invalid username or password.");
+      }
+      // Validate against SAP first; if that fails, the user is simply refused.
+      authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(sUser, password), {
+        outcome: (result) => result && result.authenticated ? 'success' : 'failure'
+      });
+      if (!authResult.authenticated) {
+        const status = authResult.statusCode;
+        if (!status || status === 401 || status === 403) await loginThrottle.recordFailure(sUser, sClientIp);
+        return { authenticated: false, message: authResult.message || "Invalid username or password." };
+      }
+      // SAP accepted the user; derive roles from the SAP authorization data of their SAP roles, or fall back to default
+      sapRoleDerivationAttempted = true;
+      ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await loginPerfDiagnostics.measure('auth.sap_role_derivation', () => fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader), {
+        outcome: () => sapLookupSucceeded ? 'success' : 'failure',
+        eventError: () => sapLookupSucceeded ? null : Object.assign(new Error('SAP role lookup unavailable'), { code: 'RFC_ROLE_LOOKUP_UNAVAILABLE' })
+      }));
+      roleSource = localTokenUtil.ROLE_SOURCE_SAP;
+      LOG.info(`login: ${sUserLower} not in explicit user source; roles assigned via SAP mapping / defaults`);
+    } else {
+      // SAP checks the password. The connection password (S4_PASSWORD) was refused above.
+      authResult = await loginPerfDiagnostics.measure('sap.http.credential_validation', () => authAdapter.validateCredentials(sUser, password), {
+        outcome: (result) => result && result.authenticated ? 'success' : 'failure'
+      });
+      if (authResult.authenticated) {
+        // Explicit entries in APP_USER_ROLES / APP_USERS_FILE still override.
+        const explicit = getExplicitAppUserRoles(sUser, process.env);
+        if (explicit && explicit.length) {
+          devRoles = explicit;
+          // When DB UserRole enforcement is active, also read SAP PFCG roles once to sync non-privileged SAP_SYNC rows.
+          if (userRoleAssignmentsEnforced() && capturingFetchDetail) {
             sapRoleDerivationAttempted = true;
-            ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await loginPerfDiagnostics.measure('auth.sap_role_derivation', () => fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader), {
+            const sapMapped = await loginPerfDiagnostics.measure('auth.sap_role_derivation', () => fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader), {
               outcome: () => sapLookupSucceeded ? 'success' : 'failure',
               eventError: () => sapLookupSucceeded ? null : Object.assign(new Error('SAP role lookup unavailable'), { code: 'RFC_ROLE_LOOKUP_UNAVAILABLE' })
-            }));
-            roleSource = localTokenUtil.ROLE_SOURCE_SAP;
+            });
+            if (sapMapped && sapMapped.roles) {
+              devRoles = [...new Set([...explicit, ...sapMapped.roles])];
+            }
           }
+        } else {
+          // Listed user without explicit APP_USER_ROLES / APP_USERS_FILE override: map from SAP!
+          sapRoleDerivationAttempted = true;
+          ({ roles: devRoles, validUntil: sRolesValidUntil, scope: oScope } = await loginPerfDiagnostics.measure('auth.sap_role_derivation', () => fetchAndMapRolesDetailed(sUser, capturingFetchDetail, process.env, undefined, undefined, this._capabilityReader), {
+            outcome: () => sapLookupSucceeded ? 'success' : 'failure',
+            eventError: () => sapLookupSucceeded ? null : Object.assign(new Error('SAP role lookup unavailable'), { code: 'RFC_ROLE_LOOKUP_UNAVAILABLE' })
+          }));
+          roleSource = localTokenUtil.ROLE_SOURCE_SAP;
         }
       }
     }
@@ -474,38 +436,36 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       await loginPerfDiagnostics.measure('db.authorization.prepare', () => prepareAuthorizationDatabase(db));
       const principalId = normalizePrincipalId(sUser);
       const cache = getSharedAuthorizationCache();
-      if (!isCapLocal && !bIsLocalDevPass) {
-        // One source of truth: grants come only from the capability-driven SAP sync (AGR_1251/AGR_TCODES/AGR_1252).
-        // Sign-in never maps roles by SAP role name; it only revokes SAP_SYNC roles whose source SAP role is gone.
-        if (sapLookupSucceeded) {
-          const validSapEntries = ((sapDetail && sapDetail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
-          await loginPerfDiagnostics.measure('db.role_reconciliation', () => reconcileSapRolesAtSignIn({
-            db,
-            principalId,
-            validEntries: validSapEntries,
-            sapSystemId: process.env.S4_SYSTEM_NAME || "",
-            sapClient: authResult.client || process.env.S4_CLIENT || "",
-            cache
-          }));
-        }
-        // Do NOT overwrite live SAP AGR_1252 / capability-derived UserScope rows at login with static role-scope.json.
-        // Background / on-demand SAP sync (SapAuthorizationReader -> AGR_1252) owns SAP_SYNC UserScope rows.
-        // Only check SapUserDirectory lifecycle blocking if a directory entry already exists.
-        const { readSapUserDirectoryEntry, isSapUserLifecycleBlocked } = require("./authorization/userRoleSync");
-        const existingDir = await loginPerfDiagnostics.measure('db.directory_status_lookup', () => readSapUserDirectoryEntry(db, principalId));
-        if (isSapUserLifecycleBlocked(existingDir)) {
-          return { authenticated: false, message: "Your SAP user account is locked, expired, non-dialog, or deleted." };
-        }
+      // One source of truth: grants come only from the capability-driven SAP sync (AGR_1251/AGR_TCODES/AGR_1252).
+      // Sign-in never maps roles by SAP role name; it only revokes SAP_SYNC roles whose source SAP role is gone.
+      if (sapLookupSucceeded) {
+        const validSapEntries = ((sapDetail && sapDetail.roles) || []).filter((r) => isRoleAssignmentValidToday(r));
+        await loginPerfDiagnostics.measure('db.role_reconciliation', () => reconcileSapRolesAtSignIn({
+          db,
+          principalId,
+          validEntries: validSapEntries,
+          sapSystemId: process.env.S4_SYSTEM_NAME || "",
+          sapClient: authResult.client || process.env.S4_CLIENT || "",
+          cache
+        }));
+      }
+      // Do NOT overwrite live SAP AGR_1252 / capability-derived UserScope rows at login with static role-scope.json.
+      // Background / on-demand SAP sync (SapAuthorizationReader -> AGR_1252) owns SAP_SYNC UserScope rows.
+      // Only check SapUserDirectory lifecycle blocking if a directory entry already exists.
+      const { readSapUserDirectoryEntry, isSapUserLifecycleBlocked } = require("./authorization/userRoleSync");
+      const existingDir = await loginPerfDiagnostics.measure('db.directory_status_lookup', () => readSapUserDirectoryEntry(db, principalId));
+      if (isSapUserLifecycleBlocked(existingDir)) {
+        return { authenticated: false, message: "Your SAP user account is locked, expired, non-dialog, or deleted." };
       }
       const dbRoles = await loginPerfDiagnostics.measure('db.effective_roles_lookup', () => readEffectiveUserRoles(
         db, principalId, cache, new Date(),
-        sapRoleDerivationAttempted && !sapLookupSucceeded && !isCapLocal && !bIsLocalDevPass ? { excludeSources: ['SAP_SYNC'] } : {}
+        sapRoleDerivationAttempted && !sapLookupSucceeded ? { excludeSources: ['SAP_SYNC'] } : {}
       ));
       // Implied roles (Admin -> SapLogsReader) come from the role registry only (srv/auth/permissions.json "roles").
       aRoles = withImpliedRoles([...dbRoles]);
     }
     const explicitAppRoles = getExplicitAppUserRoles(sUser, process.env);
-    if (sapRoleDerivationAttempted && !isCapLocal && !bIsLocalDevPass && !sapLookupSucceeded && !(explicitAppRoles && explicitAppRoles.length > 0)) {
+    if (sapRoleDerivationAttempted && !sapLookupSucceeded && !(explicitAppRoles && explicitAppRoles.length > 0)) {
       // SAP authentication succeeded, but role evidence did not. Never turn APP_DEFAULT_ROLES
       // into an authorization grant while SAP role lookup is unavailable; configured Admin
       // remains governed by the existing explicit allowlist rule.
@@ -515,58 +475,43 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     const aScopes = aRoles.map(r => r.startsWith("$XSAPPNAME.") ? r : `$XSAPPNAME.${r}`);
 
     // Create encrypted server-side SAP session and set HttpOnly cookie (never expose password to browser)
-    if (!isCapLocal) {
-      const sapClient = authResult.client || (process.env.S4_CLIENT && process.env.S4_CLIENT.trim()) || "";
-      const canCreateSapSession = !isTestProfile || (sUser.length <= 12 && /^[A-Za-z0-9_./-]+$/.test(sUser));
-      if (canCreateSapSession) {
-        const pmNotificationTypes = await loginPerfDiagnostics.measure('sap.pm_notification_types', () => this._checkNotificationTypes(sUser, aRoles), {
-          outcome: (result) => !result || result.ok ? 'success' : 'failure'
-        });
-        const session = sapSessionStore.createSession({
-          username: sUser,
-          password: sPass,
-          sapClient,
-          roles: aRoles,
-          roleSource: roleSource || "",
-          rolesValidUntil: sRolesValidUntil,
-          scope: oScope,
-          pmNotificationTypes,
-          sapRoleLookupUnavailable: sapRoleDerivationAttempted && !isCapLocal && !bIsLocalDevPass && !sapLookupSucceeded
-        });
-        try {
-          await sapSessionStore.persist(session.sessionId);
-        } catch (err) {
-          LOG.warn(`login refused for ${sUserLower}: the session could not be saved: ${err.message}`);
-          await sapSessionStore.destroySession(session.sessionId);
-          return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
-        }
-        if (oHttpRes) {
-          const maxAgeSec = Math.floor((session.expiresAt - Date.now()) / 1000);
-          sessionCookie.setSessionCookie(oHttpReq, oHttpRes, session.sessionId, maxAgeSec);
-        }
+    const sapClient = authResult.client || (process.env.S4_CLIENT && process.env.S4_CLIENT.trim()) || "";
+    const canCreateSapSession = !isTestProfile || (sUser.length <= 12 && /^[A-Za-z0-9_./-]+$/.test(sUser));
+    if (canCreateSapSession) {
+      const pmNotificationTypes = await loginPerfDiagnostics.measure('sap.pm_notification_types', () => this._checkNotificationTypes(sUser, aRoles), {
+        outcome: (result) => !result || result.ok ? 'success' : 'failure'
+      });
+      const session = sapSessionStore.createSession({
+        username: sUser,
+        password: sPass,
+        sapClient,
+        roles: aRoles,
+        roleSource: roleSource || "",
+        rolesValidUntil: sRolesValidUntil,
+        scope: oScope,
+        pmNotificationTypes,
+        sapRoleLookupUnavailable: sapRoleDerivationAttempted && !sapLookupSucceeded
+      });
+      try {
+        await sapSessionStore.persist(session.sessionId);
+      } catch (err) {
+        LOG.warn(`login refused for ${sUserLower}: the session could not be saved: ${err.message}`);
+        await sapSessionStore.destroySession(session.sessionId);
+        return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
       }
-      // Same rule verifyToken accepts tokens by (localTokenUtil.tokensIssuedAtSignIn, audit F13).
-      const tokenObj = localTokenUtil.tokensIssuedAtSignIn()
-        ? localTokenUtil.issueToken(sUser, aRoles, roleSource ? { roleSource } : {})
-        : { token: null, scopes: aScopes };
-      return {
-        authenticated: true,
-        message: authResult.message || "Authentication successful.",
-        username: isTestProfile ? sUser : sUser.toUpperCase(),
-        avatarInitials: sInitials,
-        system: authResult.system || s4Config.getSystemLabel(),
-        loginTimestamp: sTimestamp,
-        token: tokenObj.token,
-        scopes: tokenObj.scopes,
-      };
+      if (oHttpRes) {
+        const maxAgeSec = Math.floor((session.expiresAt - Date.now()) / 1000);
+        sessionCookie.setSessionCookie(oHttpReq, oHttpRes, session.sessionId, maxAgeSec);
+      }
     }
-
-    const tokenObj = localTokenUtil.issueToken(sUser, aRoles, roleSource ? { roleSource } : {});
-
+    // Same rule verifyToken accepts tokens by (localTokenUtil.tokensIssuedAtSignIn, audit F13).
+    const tokenObj = localTokenUtil.tokensIssuedAtSignIn()
+      ? localTokenUtil.issueToken(sUser, aRoles, roleSource ? { roleSource } : {})
+      : { token: null, scopes: aScopes };
     return {
       authenticated: true,
       message: authResult.message || "Authentication successful.",
-      username: sUser,
+      username: isTestProfile ? sUser : sUser.toUpperCase(),
       avatarInitials: sInitials,
       system: authResult.system || s4Config.getSystemLabel(),
       loginTimestamp: sTimestamp,

@@ -250,7 +250,7 @@ sap.ui.define([
                     var oUserSession = {
                         username: oResult.username,
                         avatarInitials: oResult.avatarInitials || (oResult.username ? oResult.username.substring(0, 2).toUpperCase() : "US"),
-                        system: oResult.system || "S/4HANA (XSUAA SSO)",
+                        system: oResult.system || "S/4HANA",
                         loginTimestamp: oResult.loginTimestamp || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                         token: oResult.token || (bSyncRestored && oPrevUser && oPrevUser.token) || null,
                         scopes: oResult.scopes || []
@@ -273,7 +273,7 @@ sap.ui.define([
                 }
                 return null;
             }).catch(function (err) {
-                if (Log && typeof Log.info === "function") Log.info("AuthService: No active XSUAA/SSO session found (" + (err && err.message) + ")");
+                if (Log && typeof Log.info === "function") Log.info("AuthService: No active session found (" + (err && err.message) + ")");
                 return null;
             });
         },
@@ -292,10 +292,6 @@ sap.ui.define([
             return this._oModel;
         },
 
-        _isTokenExpired: function (sToken) {
-            return _isJwtExpired(sToken);
-        },
-
         _restoreSession: function () {
             var sSavedUser = _storage.getRemembered();
             this._oModel.setProperty("/savedUsername", sSavedUser || "");
@@ -307,10 +303,6 @@ sap.ui.define([
                 return true;
             }
             return false;
-        },
-
-        _fallbackLoadSession: function () {
-            return _storage.load();
         },
 
         login: function (sUsername, sPassword, bRememberMe) {

@@ -23,7 +23,7 @@ describe('E2E write guard', () => {
         ['a $batch with a PATCH', { method: 'POST', url: `${BASE}/odata/v4/sales-order/$batch`, postData: batch('PATCH SalesOrders(1)') }],
         ['a $batch with no readable lines', { method: 'POST', url: `${BASE}/odata/v4/sales-order/$batch`, postData: 'garbage' }],
         ['a $batch with no body', { method: 'POST', url: `${BASE}/odata/v4/sales-order/$batch` }],
-        ['the AI stream', { method: 'POST', url: `${BASE}/ai/chat/stream` }],
+        ['a POST outside OData', { method: 'POST', url: `${BASE}/some/other/path` }],
         ['a POST to a path merely containing $batch', { method: 'POST', url: `${BASE}/odata/v4/x/$batchX`, postData: batch('GET A') }]
     ])('blocks %s', (_label, req) => {
         expect(classifyRequest(req).allow).toBe(false);

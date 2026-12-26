@@ -5,6 +5,7 @@
  * generic message unless the error opts out. Real CAP HTTP, roles and handlers; only SAP is doubled.
  */
 
+process.env.APP_USER_ROLE_SOURCE = 'mapped'; // the mocked users' roles, not database rows: this suite tests error texts
 const cds = require('@sap/cds');
 
 const { axios } = cds.test(__dirname + '/../../');

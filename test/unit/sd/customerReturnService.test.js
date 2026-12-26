@@ -3,9 +3,15 @@
 /** The service must hand controllers arrays for `returns array of` functions (OData V4 wraps them in { value }). */
 describe('Frontend CustomerReturnService collection functions', () => {
     let Service;
+    const client = { get: jest.fn() };
     beforeAll(() => {
+        // the real shared reader, with only the transport mocked
+        require('vm').runInNewContext(require('fs').readFileSync(
+            require('path').resolve(__dirname, '../../../app/fiori-app/webapp/service/ODataClient.js'), 'utf8'), {
+            sap: { ui: { define: (_deps, factory) => { client.readEntitySet = factory({}).readEntitySet; } } }
+        });
         const origSap = global.sap;
-        global.sap = { ui: { define: (deps, factory) => { Service = factory({ get: jest.fn() }, function Filter() {}, {}, {}); } } };
+        global.sap = { ui: { define: (deps, factory) => { Service = factory(client, function Filter(sPath, sOperator, oValue1) { Object.assign(this, { sPath, sOperator, oValue1 }); }, { EQ: 'EQ' }, {}); } } };
         require('../../../app/fiori-app/webapp/modules/sd/customer-return/service/CustomerReturnService');
         global.sap = origSap;
     });
@@ -35,5 +41,19 @@ describe('Frontend CustomerReturnService collection functions', () => {
         [[{ Reason: '101' }], [{ Reason: '101' }]]
     ])('for a function result of %p returns %p', async (result, expected) => {
         await expect(Service.getReturnReasons(modelReturning(result))).resolves.toEqual(expected);
+    });
+
+    it('getCustomerReturnItems asks the model only for the items of that return', async () => {
+        const row = { CustomerReturnItem: '10' };
+        const model = { bindList: jest.fn(() => ({ requestContexts: async () => [{ getObject: () => row }] })) };
+        await expect(Service.getCustomerReturnItems('60000001', model)).resolves.toEqual([row]);
+        expect(model.bindList.mock.calls[0][0]).toBe('/CustomerReturnItems');
+        expect(model.bindList.mock.calls[0][3]).toEqual([{ sPath: 'CustomerReturn', sOperator: 'EQ', oValue1: '60000001' }]);
+    });
+
+    it('getCustomerReturnItems keeps the filter in the HTTP request when there is no model', async () => {
+        client.get.mockResolvedValueOnce({ value: [] });
+        await Service.getCustomerReturnItems('60000001');
+        expect(client.get).toHaveBeenCalledWith("/odata/v4/customer-return/CustomerReturnItems?$filter=CustomerReturn eq '60000001'");
     });
 });

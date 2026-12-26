@@ -6,7 +6,6 @@ const {
   OPERATIONS,
   normalizeOperation,
   resolveStaticRequirement,
-  resolveRightsForRoles,
   evaluateRightAccess
 } = require('../../../../srv/auth/authorization/rightResolver');
 
@@ -159,26 +158,7 @@ describe('srv/auth/authorization/rightResolver', () => {
     expect(resolveStaticRequirement('UnknownService', 'read').found).toBe(false);
   });
 
-  test('resolves rights per role and evaluates static and database-backed grants', async () => {
-    const emptyRights = await resolveRightsForRoles([]);
-    expect(emptyRights).toEqual({ rights: [], resources: [], source: 'static' });
-
-    const pmRights = await resolveRightsForRoles(['PurchasingManager']);
-    expect(pmRights.rights).toContain('PurchaseOrderService');
-    expect(pmRights.rights).toContain('mmCreatePurchaseOrder');
-    expect(pmRights.rights).not.toContain('sdCreateSalesOrder');
-
-    const dbRights = await resolveRightsForRoles(['PurchasingManager'], {
-      readRoleRights: async () => [
-        { roleCode: 'PurchasingManager', rightCode: 'mmCreatePurchaseOrder', resourceCode: 'PurchaseOrderService.createPurchaseOrder' }
-      ]
-    });
-    expect(dbRights).toEqual({
-      rights: ['mmCreatePurchaseOrder'],
-      resources: ['PurchaseOrderService.createPurchaseOrder'],
-      source: 'database'
-    });
-
+  test('evaluates static and database-backed grants', async () => {
     const viewerDenied = await evaluateRightAccess({
       roles: ['Viewer'],
       resource: 'PurchaseOrderService.createPurchaseOrder',

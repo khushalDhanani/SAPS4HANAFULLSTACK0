@@ -36,16 +36,16 @@ describe('capEnforcer express guard and readableResources', () => {
   afterEach(() => resetSharedAuthorizationCache());
   afterAll(async () => { if (db) await db.disconnect(); });
 
-  test('Admin may read the AI service: decision returned, no response written', async () => {
+  test('Admin may read a service: decision returned, no response written', async () => {
     const r = res();
-    const out = await authorizeExpressRequest({ req: { user: user('ALICE', ['Admin']) }, res: r, resource: 'AIService', operation: 'read', db });
+    const out = await authorizeExpressRequest({ req: { user: user('ALICE', ['Admin']) }, res: r, resource: 'PurchaseOrderService', operation: 'read', db });
     expect(out.allowed).toBe(true);
     expect(r.code).toBe(0);
   });
 
   test('a user without any app role is refused with a 403 body', async () => {
     const r = res();
-    const out = await authorizeExpressRequest({ req: { user: user('BOB', []) }, res: r, resource: 'AIService', operation: 'read', db });
+    const out = await authorizeExpressRequest({ req: { user: user('BOB', []) }, res: r, resource: 'PurchaseOrderService', operation: 'read', db });
     expect(out).toMatchObject({ allowed: false, statusCode: 403 });
     expect(r).toMatchObject({ code: 403, body: { error: 'Forbidden' } });
   });
@@ -53,14 +53,14 @@ describe('capEnforcer express guard and readableResources', () => {
   test('an evaluation that throws fails closed with 403', async () => {
     const broken = { run: jest.fn(async () => { throw new Error('connection lost'); }), model: db.model };
     const r = res();
-    const out = await authorizeExpressRequest({ req: { user: user('ALICE', ['Admin']) }, res: r, resource: 'AIService', db: broken });
+    const out = await authorizeExpressRequest({ req: { user: user('ALICE', ['Admin']) }, res: r, resource: 'PurchaseOrderService', db: broken });
     expect(out).toMatchObject({ allowed: false, statusCode: 403 });
     expect(r.code).toBe(403);
   });
 
   test('without a database the guard refuses with 403 AUTH_DB_UNAVAILABLE', async () => {
     const r = res();
-    await expect(authorizeExpressRequest({ req: { user: user('ALICE', ['Admin']) }, res: r, resource: 'AIService', db: { run: 'x' } }))
+    await expect(authorizeExpressRequest({ req: { user: user('ALICE', ['Admin']) }, res: r, resource: 'PurchaseOrderService', db: { run: 'x' } }))
       .resolves.toMatchObject({ allowed: false, statusCode: 403, reason: 'AUTH_DB_UNAVAILABLE' });
   });
 

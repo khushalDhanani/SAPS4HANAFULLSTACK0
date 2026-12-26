@@ -45,15 +45,14 @@ function isDevTokenIssuerEnabled() {
 
 /**
  * Whether sign-in hands out bearer tokens in this process, and so whether verifyToken may accept one (audit F13,
- * 2026-12-08). Only the test profile and the cap-local dev stack (APP_ROLE=cap-local, whose approuter forwards the
- * token) issue them. Self-hosted SAP mode signs users in with the session cookie only and returns no token, so a bearer
+ * 2026-12-08). Only the test profile issues them. Self-hosted SAP mode signs users in with the session cookie only and returns no token, so a bearer
  * token there could only be forged with LOCAL_AUTH_SECRET and is refused.
  *
  * @returns {boolean}
  */
 function tokensIssuedAtSignIn() {
     const isTestProfile = process.env.NODE_ENV === 'test' || Boolean(process.env.JEST_WORKER_ID);
-    return isDevTokenIssuerEnabled() && (isTestProfile || process.env.APP_ROLE === 'cap-local');
+    return isDevTokenIssuerEnabled() && isTestProfile;
 }
 
 /**
@@ -92,7 +91,7 @@ function base64UrlDecode(str) {
 }
 
 /**
- * Issues a signed local development JWT containing standard XSUAA/BTP claims.
+ * Issues a signed local development JWT with the claims applyBearerToken reads.
  * Gated behind ENABLE_DEV_TOKEN_ISSUER=true and LOCAL_AUTH_SECRET.
  *
  * @param {string} username - Logon user ID
@@ -249,7 +248,7 @@ function verifyToken(token) {
     if (typeof payload.iat !== 'number' || payload.iat > now + CLOCK_SKEW_SECONDS) return null;
     if (typeof payload.nbf !== 'number' || payload.nbf > now + CLOCK_SKEW_SECONDS) return null;
 
-    // Map XSUAA scopes ($XSAPPNAME.<Role>) to CAP roles (<Role>)
+    // Map scopes ($XSAPPNAME.<Role>) to CAP roles (<Role>)
     const aScopes = Array.isArray(payload.scope) ? payload.scope : [];
     let aRoles = aScopes.map(s => s.replace(/^\$XSAPPNAME\./, ''));
 
@@ -280,7 +279,7 @@ function verifyToken(token) {
  * Express / CAP middleware: signs in the request's user from a valid local dev Bearer token.
  * Does nothing when the dev token issuer is disabled, which it always is in production.
  *
- * Finding DEBT-02: Registered at both Express bootstrap (for custom non-OData routes like /ai/chat/stream)
+ * Finding DEBT-02: Registered at both Express bootstrap (for custom non-OData routes like /admin/diagnostics/sap)
  * and CAP OData middleware chain ({ before: 'auth' }). To eliminate redundant cryptographic verification
  * (HMAC SHA-256 calculation) and prevent inconsistent identities across middleware boundaries, the verified
  * user is cached on the request (`req._verifiedBearerToken`).

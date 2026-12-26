@@ -5,8 +5,6 @@ const cds = require('@sap/cds');
 
 const ROOT = path.resolve(__dirname, '../..');
 const permissions = require(path.join(ROOT, 'srv/auth/permissions.json'));
-const xsSecurity = require(path.join(ROOT, 'xs-security.json'));
-const dbOnlyRoles = [];
 
 cds.test(ROOT);
 
@@ -116,11 +114,7 @@ describe('authorization catalogue seeds', () => {
       loadServiceWriteTargets()
     ]);
 
-    const roleCodes = [
-      ...xsSecurity['role-templates'].map((role) => role.name),
-      ...dbOnlyRoles
-    ].sort();
-    expect(roles.map((role) => role.code).sort()).toEqual(roleCodes);
+    expect(roles.map((role) => role.code).sort()).toEqual(Object.keys(permissions.roles).sort());
 
     const expectedModules = new Set([
       ...Object.values(permissions.services).map((policy) => policy.module),

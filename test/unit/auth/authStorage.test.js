@@ -246,21 +246,6 @@ describe('Unit: AuthStorage (Frontend Authentication Storage Security)', () => {
         });
     });
 
-    describe('sanitizeLocalStorage', () => {
-        test('detects and purges legacy tokens on disk, returning true', () => {
-            mockLocalStorage.setItem(STORAGE_KEY, 'stale-token');
-            const sanitized = AuthStorage.sanitizeLocalStorage();
-
-            expect(sanitized).toBe(true);
-            expect(mockLocalStorage.removeItem).toHaveBeenCalledWith(STORAGE_KEY);
-            expect(mockLocalStorage.getItem(STORAGE_KEY)).toBeNull();
-        });
-
-        test('returns false when localStorage has no legacy tokens', () => {
-            expect(AuthStorage.sanitizeLocalStorage()).toBe(false);
-        });
-    });
-
     describe('Private Browsing & Blocked Storage Resilience', () => {
         test('methods execute gracefully without throwing when storage access throws exceptions', () => {
             const throwingStorage = {
@@ -284,7 +269,6 @@ describe('Unit: AuthStorage (Frontend Authentication Storage Security)', () => {
             expect(() => AuthStorage.saveRememberUsername('U1')).not.toThrow();
             expect(AuthStorage.getRememberUsername()).toBe('');
             expect(() => AuthStorage.clearRememberUsername()).not.toThrow();
-            expect(() => AuthStorage.sanitizeLocalStorage()).not.toThrow();
         });
     });
 });

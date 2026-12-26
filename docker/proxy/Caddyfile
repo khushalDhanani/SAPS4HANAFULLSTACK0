@@ -35,11 +35,8 @@
 		redir * /fiori-app/webapp/index.html
 	}
 
-	# flush_interval -1: the AI chat answer is streamed (Server-Sent Events) and must not be buffered.
 	handle {
-		reverse_proxy backend:4004 {
-			flush_interval -1
-		}
+		reverse_proxy backend:4004
 	}
 	# The backend is restarting (a deployment) or down: a short page instead of an empty 502 (SD-11). No external
 	# assets. The app's own requests retry reads on 502/503/504 (ODataClient); writes are never re-sent.

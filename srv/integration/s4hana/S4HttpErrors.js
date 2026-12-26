@@ -2,8 +2,6 @@
 
 /** Error code used when no destination could be resolved at all. */
 const DESTINATION_NOT_CONFIGURED = 'S4_DESTINATION_NOT_CONFIGURED';
-/** Error code used when a configured destination exists but its lookup failed (service outage, token exchange). */
-const DESTINATION_LOOKUP_FAILED = 'S4_DESTINATION_LOOKUP_FAILED';
 /** Error code used when a write was not sent because no CSRF token could be obtained. */
 const CSRF_TOKEN_UNAVAILABLE = 'S4_CSRF_TOKEN_UNAVAILABLE';
 
@@ -116,7 +114,7 @@ function toS4HttpError(err, method, path) {
 }
 
 /** Codes of failures that happen before S/4HANA is reached (no destination): not an answer from SAP. */
-const NOT_FROM_SAP_CODES = new Set([DESTINATION_NOT_CONFIGURED, DESTINATION_LOOKUP_FAILED]);
+const NOT_FROM_SAP_CODES = new Set([DESTINATION_NOT_CONFIGURED]);
 
 /**
  * True when the error (or an error in its cause chain) is S/4HANA's own answer or the failure to reach it:
@@ -189,7 +187,6 @@ function preserveSapError(err, message, { fallbackStatus = 502, keepAuthStatus =
 
 module.exports = {
   DESTINATION_NOT_CONFIGURED,
-  DESTINATION_LOOKUP_FAILED,
   CSRF_TOKEN_UNAVAILABLE,
   S4HttpError,
   responseOf,
