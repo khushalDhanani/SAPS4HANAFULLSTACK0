@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
 - **SAP connection fixes deployed (`2026-12-28 10:51 IST`) — PARTIAL (`5ee58703`):** the `SAP_ALL` check works with SAP; the closing of late connections is proven by unit test only. Details in the Changes Log.
 
 - **Final clean-up: SAP BTP setup, archives and unused code removed (`2026-12-26 15:44 IST`) — PARTIAL (deployed 2026-12-26 16:10 with PR 111, no screen tried with SAP):** production is self-hosted Docker only. GitHub CI passed on `5c8021da` (`2026-12-26 16:08 IST`). Details in the Changes Log.
@@ -101,7 +102,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **After the server check (`2026-12-28 10:51 IST`):** (1) SAP security team: review the 31 users with `SAP_ALL`; (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) one SAP connection per role sync: committed on `stable`; pull requests and deployment need the owner's approval.
+- **After the server check (`2026-12-28 10:51 IST`):** (1) SAP security team: review the 31 users with `SAP_ALL`; (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`); about 20 environment variables that the code reads but no template names (for example `S4_HTTP_TIMEOUT_MS`, `APP_URL`, `CUSTOMER_RETURN_ROUTE`).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
@@ -195,6 +196,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 11:08 IST — One SAP connection per role sync: deployed and checked on the server — PASS (`fc874f2d`, PR 115 and 116)
+
+- **WHY:** The owner approved the merges and the deployment.
+- **CHANGE:** none in code; this entry and the status lines only.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — CI passed on both pull requests and on `main`.
+- **VALIDATION (read-only):** backend restarted 11:05:44 and is healthy. The first full role sync on the new version (11:07:54) took 13.6 s; the three before took 37.5 to 39.8 s. Same result: status `ok`, 283 users, 329 capabilities, no role or scope changed, 31 users flagged with `SAP_ALL`. No warning or timeout in the log.
+- **NOT VERIFIED:** the number of connections on the server was not counted (293 against 1 was measured from the development Mac); behaviour in a real network drop (unit test only). No new backup was made before this deployment; the newest is from 10:44 the same day.
+- **ROLLBACK:** revert PR 116 and deploy again; no data affected.
+- **NEXT:** see "After the server check" under Next Steps.
 
 ### 2026-12-28 10:55 IST — Role sync reads SAP over one connection — PARTIAL (committed on `stable`, not deployed)
 
