@@ -91,6 +91,17 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
         unrestricted : Boolean;
     };
 
+    // Unused and not served; nothing reads or writes its empty table. Keep it in the model until the owner approves
+    // dropping the table: CAP refuses to drop a table, and then no later schema change is applied at startup.
+    @cds.api.ignore
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
+    entity DeliveryWithoutRefTypes {
+        key DeliveryDocumentType         : String(4);
+            DeliveryDocumentTypeName     : String(20);
+            SDDocumentCategory           : String(4);
+            PrecedingDocumentRequirement : String(1);
+    };
+
     @readonly
     @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     entity DeliveryWithoutRefShipToParties {
