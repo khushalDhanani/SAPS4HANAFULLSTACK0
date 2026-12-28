@@ -178,7 +178,7 @@
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>colDocType}">
                                                 <f:fields>
-                                                    <Text text="{path: 'PurchaseOrderType', formatter: '.formatter.docTypeDisplay'}" />
+                                                    <Text text="{parts: ['PurchaseOrderType', 'PurchaseOrderType_Text'], formatter: '.formatter.docTypeDisplay'}" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>colCreationDate}">
@@ -233,7 +233,7 @@
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelPaymentTerms}">
                                                 <f:fields>
-                                                    <Text text="{PaymentTerms} {= ${PaymentTermsDescription} ? '(' + ${PaymentTermsDescription} + ')' : '' }" />
+                                                    <Text text="{PaymentTerms} {= ${PaymentTerms_Text} ? '(' + ${PaymentTerms_Text} + ')' : '' }" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelIncoterms}">

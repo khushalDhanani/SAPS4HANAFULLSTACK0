@@ -82,6 +82,7 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
     type NotificationListItem {
         notificationNumber     : String(12);
         notificationType       : String(4);
+        notificationTypeName   : String(40);
         description            : String(40);
         equipment              : String(40);
         functionalLocation     : String(40);

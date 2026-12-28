@@ -106,7 +106,7 @@ describe('SecurityAuditLogAdapter.readAuditLog — input validation', () => {
     const mockRfc = makeMockRfc();
     const adapter = new SecurityAuditLogAdapter({ rfcClient: mockRfc, tzOffsetMinutes: 330 });
     const from = new Date('2024-01-15T07:30:00.000Z');
-    const to   = new Date('2024-01-15T08:30:00.000Z');
+    const to   = new Date('2024-01-15T07:40:00.000Z');
     await adapter.readAuditLog({ fromUtc: from, toUtc: to });
 
     expect(mockRfc.call).toHaveBeenCalledWith(
@@ -116,7 +116,7 @@ describe('SecurityAuditLogAdapter.readAuditLog — input validation', () => {
           DAT_FROM: '20240115',
           DAT_TO:   '20240115',
           TIM_FROM: '130000', // shifted +330m to server local
-          TIM_TO:   '140000',
+          TIM_TO:   '131000',
         },
         ID_FILE_SEL_SIMPLE: 'X',
       })
@@ -314,4 +314,48 @@ test('the row cap keeps the newest audit log entries, newest first', async () =>
   });
   expect(entries.map((e) => e.utcTimestamp.slice(11, 16))).toEqual(['13:20', '13:10']);
   expect(truncated).toBe(true);
+});
+
+describe('SecurityAuditLogAdapter.readAuditLog — window read in slices from its end', () => {
+  // One row a minute; the fake answers like SAP: both ends of the interval included, oldest row first.
+  const all = Array.from({ length: 301 }, (_, i) => {
+    const t = new Date(Date.UTC(2024, 0, 15, 7, i)).toISOString().replace(/\D/g, '').slice(0, 14);
+    return { ...fakeRow, SAL_DATE: t.slice(0, 8), SAL_TIME: t.slice(8), LOG_TSTMP: t };
+  });
+  const sap = () => makeMockRfc({
+    call: jest.fn(async (_fn, { IS_INTERVAL: i }) => {
+      const rows = all.filter((r) => r.LOG_TSTMP >= i.DAT_FROM + i.TIM_FROM && r.LOG_TSTMP <= i.DAT_TO + i.TIM_TO);
+      return { ET_LOG: rows, ET_LOG_UTC: [], ET_RETURN: [{ TYPE: 'I', MESSAGE: `${rows.length} log records found for selection` }] };
+    }),
+  });
+  const read = (rfcClient, extra) => new SecurityAuditLogAdapter({ rfcClient, tzOffsetMinutes: 0, includeUser: true, rejectOnFallback: false })
+    .readAuditLog({ fromUtc: new Date('2024-01-15T07:00:00Z'), toUtc: new Date('2024-01-15T12:00:00Z'), ...extra });
+
+  test('stops as soon as the cap is filled and still says that there is more', async () => {
+    const rfc = sap();
+    const r = await read(rfc, { maxRows: 10 });
+    expect(rfc.call).toHaveBeenCalledTimes(1);
+    expect(r).toMatchObject({ count: 10, truncated: true });
+    expect(r.entries[0].time).toBe('120000');
+    expect(r.entries[9].time).toBe('115100');
+  });
+
+  test('reads the whole window when the cap is not filled: no row missing, none twice', async () => {
+    const rfc = sap();
+    const r = await read(rfc, { maxRows: 500 });
+    expect(rfc.call.mock.calls.length).toBeGreaterThan(1);
+    expect(r).toMatchObject({ count: 301, truncated: false, warnings: [] });
+    expect(new Set(r.entries.map((e) => e.utcTimestamp)).size).toBe(301);
+  });
+
+  test('exactly as many rows as the cap is not reported as cut off', async () => {
+    expect(await read(sap(), { maxRows: 301 })).toMatchObject({ count: 301, truncated: false });
+  });
+
+  test('the log of one user is read in one call, with SAP\'s information texts', async () => {
+    const rfc = sap();
+    const r = await read(rfc, { maxRows: 500, userFilter: 'USER1' });
+    expect(rfc.call).toHaveBeenCalledTimes(1);
+    expect(r.warnings).toEqual(['301 log records found for selection']);
+  });
 });

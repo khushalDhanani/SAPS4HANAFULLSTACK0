@@ -31,10 +31,10 @@
                                     <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/notificationNumber} || '—' }" /></f:fields>
                                 </f:FormElement>
                                 <f:FormElement label="{i18n>maintNotifsColType}">
-                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/notificationType} || '—' }" /></f:fields>
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/notificationType} ? ${pmMaintNotifsView>/selectedNotification/notificationType} + (${pmMaintNotifsView>/selectedNotification/notificationTypeName} ? ' — ' + ${pmMaintNotifsView>/selectedNotification/notificationTypeName} : '') : '—' }" /></f:fields>
                                 </f:FormElement>
                                 <f:FormElement label="{i18n>maintNotifUiPlant}">
-                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/plant} || '—' }" /></f:fields>
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/plant} ? ${pmMaintNotifsView>/selectedNotification/plant} + (${pmMaintNotifsView>/selectedNotification/plantName} ? ' — ' + ${pmMaintNotifsView>/selectedNotification/plantName} : '') : '—' }" /></f:fields>
                                 </f:FormElement>
                                 <f:FormElement label="{i18n>pmColEquipment}">
                                     <f:fields>

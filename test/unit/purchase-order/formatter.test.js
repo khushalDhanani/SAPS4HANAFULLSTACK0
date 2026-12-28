@@ -160,6 +160,7 @@ describe('Strict Platform Date Formatter (DD-MM-YYYY)', () => {
 
         it('should format supplier, company, purchasing org, and created by display helpers', () => {
             expect(mmFormatter.docTypeDisplay("ZDOM")).toBe("ZDOM");
+            expect(mmFormatter.docTypeDisplay("ZDOM", "Domestic")).toBe("ZDOM - Domestic");
             expect(mmFormatter.docTypeDisplay("")).toBe("-");
 
             expect(mmFormatter.supplierDisplay("Vendor Corp", "10001")).toBe("Vendor Corp (10001)");

@@ -34,39 +34,27 @@ class HandlingUnitDetailReader {
     const key = `HandlingUnitExternalID='${hu}',Warehouse='${warehouse}'`;
 
     const notFound = () => httpError(404, `Handling unit ${hu} was not found in SAP (it may have been deleted)`);
-    const h = await this.results(`${DETAIL}(${key})`, { $format: 'json' }, `Read handling unit ${hu}`)
-      .catch((e) => { if (e.status === 404) throw notFound(); throw e; });
-    if (!h.HandlingUnitExternalID) throw notFound();
-
-    let itemRows = [];
-    try {
-      const monItems = await this.results(`${MONITOR}(${key})/to_HandlingUnitItem`, {
+    // The three reads do not depend on each other: one after the other they took up to 5.6 s.
+    const [h, monItems, monitor] = await Promise.all([
+      this.results(`${DETAIL}(${key})`, { $format: 'json' }, `Read handling unit ${hu}`)
+        .catch((e) => { if (e.status === 404) throw notFound(); throw e; }),
+      this.results(`${MONITOR}(${key})/to_HandlingUnitItem`, {
         $select: DETAIL_ITEM_SELECT,
         $format: 'json'
-      }, `Read monitor items of handling unit ${hu}`);
-      if (Array.isArray(monItems.results) && monItems.results.length) {
-        itemRows = monItems.results;
-      }
-    } catch {
-      // Fallback below
-    }
-
-    if (!itemRows.length) {
-      const apiItems = await this.results(`${DETAIL}(${key})/to_HandlingUnitItem`, { $format: 'json' }, `Read items of handling unit ${hu}`);
-      itemRows = apiItems.results || [];
-    }
-
-    let monitor = {};
-    try {
-      const m = await this.results(MONITOR, {
+      }, `Read monitor items of handling unit ${hu}`).catch(() => ({})), // fallback below
+      this.results(MONITOR, {
         $filter: `HandlingUnitExternalID eq '${hu}'`,
         $select: DETAIL_MONITOR_SELECT,
         $top: 1,
         $format: 'json'
-      }, `Resolve metadata of handling unit ${hu}`);
-      monitor = (m.results || [])[0] || {};
-    } catch {
-      // Keep monitor as {} if query fails
+      }, `Resolve metadata of handling unit ${hu}`).then((m) => (m.results || [])[0] || {}, () => ({}))
+    ]);
+    if (!h.HandlingUnitExternalID) throw notFound();
+
+    let itemRows = Array.isArray(monItems.results) ? monItems.results : [];
+    if (!itemRows.length) {
+      const apiItems = await this.results(`${DETAIL}(${key})/to_HandlingUnitItem`, { $format: 'json' }, `Read items of handling unit ${hu}`);
+      itemRows = apiItems.results || [];
     }
 
     const huPlant = h.Plant || monitor.Plant || (itemRows[0] && itemRows[0].Plant) || '';

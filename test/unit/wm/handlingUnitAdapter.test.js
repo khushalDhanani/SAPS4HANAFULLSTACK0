@@ -106,6 +106,19 @@ describe('HandlingUnitAdapter.detail', () => {
     expect(calls.some((c) => c.path.includes('C_HANDLINGUNITMONITOR_CDS') && c.query.includes("HandlingUnitExternalID eq '1000000000'"))).toBe(true);
   });
 
+  it('starts the three SAP reads together', async () => {
+    let running = 0;
+    let most = 0;
+    const client = { get: async (path) => {
+      most = Math.max(most, running += 1);
+      await new Promise((resolve) => setImmediate(resolve));
+      running -= 1;
+      return { data: { d: detailRoutes.find(([match]) => path.includes(match))[1] } };
+    } };
+    await new HandlingUnitAdapter({ client }).detail({ handlingUnitExternalID: '1000000000' });
+    expect(most).toBe(3);
+  });
+
   it('404 when the handling unit is not found', async () => {
     const { a } = adapter([['API_HANDLING_UNIT', {}]]);
     await expect(a.detail({ handlingUnitExternalID: '9999999999' })).rejects.toMatchObject({ status: 404 });

@@ -8,6 +8,7 @@ service PurchaseOrderService {
     entity PurchaseOrders as projection on external.C_PurchaseOrderFs {
         key PurchaseOrder,
         PurchaseOrderType,
+        PurchaseOrderType_Text,
         CompanyCode,
         CompanyCodeName,
         PurchasingOrganization,

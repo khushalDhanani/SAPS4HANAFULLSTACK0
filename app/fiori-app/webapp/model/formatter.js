@@ -169,8 +169,8 @@ sap.ui.define([
             return "";
         },
 
-        docTypeDisplay: function (sDocType) {
-            return sDocType || "-";
+        docTypeDisplay: function (sDocType, sName) {
+            return sDocType ? sDocType + (sName ? " - " + sName : "") : "-";
         },
 
         supplierDisplay: function (sName, sId) {

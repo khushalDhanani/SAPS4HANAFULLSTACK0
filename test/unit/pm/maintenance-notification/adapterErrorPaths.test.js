@@ -170,3 +170,20 @@ describe('MaintenanceNotificationAdapter — error and mapping paths', () => {
         });
     });
 });
+
+describe('names of the notification types in the list', () => {
+    const httpClient = { get: async () => ({ data: { d: { __count: '1', results: [{ MaintenanceNotification: '1', NotificationType: 'BD' }] } } }) };
+    const read = async (rfcClient) => (await new MaintenanceNotificationAdapter({ httpClient, rfcClient }).listNotifications({})).items[0];
+
+    test('come from SAP and are read once', async () => {
+        const readTable = jest.fn().mockResolvedValue([{ QMART: 'BD', QMARTX: 'Breakdown' }]);
+        const adapter = new MaintenanceNotificationAdapter({ httpClient, rfcClient: { readTable } });
+        await adapter.listNotifications({});
+        expect((await adapter.listNotifications({})).items[0]).toMatchObject({ notificationType: 'BD', notificationTypeName: 'Breakdown' });
+        expect(readTable).toHaveBeenCalledTimes(1);
+    });
+
+    test('the list still loads when SAP refuses them, with the app\'s own names', async () => {
+        expect(await read({ readTable: jest.fn().mockRejectedValue(new Error('no authorization')) })).toMatchObject({ notificationNumber: '1', notificationTypeName: 'Breakdown Notification' });
+    });
+});

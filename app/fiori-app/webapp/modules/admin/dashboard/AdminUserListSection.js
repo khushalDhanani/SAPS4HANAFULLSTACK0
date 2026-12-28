@@ -206,7 +206,7 @@ sap.ui.define([], function () {
                     { label: fnLabel("adminColFullName", "Full Name"), value: function (o) { return o.fullName; } },
                     { label: fnLabel("adminColLockStatus", "Lock Status"), value: function (o) { return that._lockStatusText(o); } },
                     { label: fnLabel("adminColPwdStatus", "Password Status"), value: function (o) { return that.formatAdminPwdStatusText(o.pwdStatus, o.pwdDaysRemaining); } },
-                    { label: fnLabel("adminColUserType", "User Type"), value: function (o) { return o.userType; } },
+                    { label: fnLabel("adminColUserType", "User Type"), value: function (o) { return that.formatAdminUserType(o.userType); } },
                     { label: fnLabel("adminColLastChanged", "Last Changed"), value: function (o) { return that.formatAdminDate(o.lastChanged); } },
                     { label: fnLabel("adminDetailLastChangedBy", "Changed By"), value: function (o) { return o.lastChangedBy; } }
                 ]);

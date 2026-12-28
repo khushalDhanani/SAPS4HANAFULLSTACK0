@@ -132,7 +132,7 @@
                                 <Label text="{i18n>salesInquiryLabelInquiryNumber}" />
                                 <Text text="{detail>/header/SalesInquiry}" />
                                 <Label text="{i18n>salesInquiryLabelInquiryType}" />
-                                <Text text="{detail>/header/SalesInquiryType}" />
+                                <Text text="{= (${detail>/header/SalesInquiryType} || '') + (${detail>/header/SalesInquiryTypeName} ? ' - ' + ${detail>/header/SalesInquiryTypeName} : '') }" />
                                 <Label text="{i18n>salesInquiryLabelDescription}" />
                                 <Text text="{detail>/header/PurchaseOrderByCustomer}" />
                                 <Label text="{i18n>salesInquiryLabelDocDate}" />
@@ -144,11 +144,11 @@
 
                                 <core:Title text="{i18n>salesInquiryGroupOrgStructure}" />
                                 <Label text="{i18n>salesInquiryLabelSalesOrg}" />
-                                <Text text="{detail>/header/SalesOrganization}" />
+                                <Text text="{= (${detail>/header/SalesOrganization} || '') + (${detail>/header/SalesOrganizationName} ? ' - ' + ${detail>/header/SalesOrganizationName} : '') }" />
                                 <Label text="{i18n>salesInquiryLabelDistChannel}" />
-                                <Text text="{detail>/header/DistributionChannel}" />
+                                <Text text="{= (${detail>/header/DistributionChannel} || '') + (${detail>/header/DistributionChannelName} ? ' - ' + ${detail>/header/DistributionChannelName} : '') }" />
                                 <Label text="{i18n>salesInquiryLabelDivision}" />
-                                <Text text="{detail>/header/OrganizationDivision}" />
+                                <Text text="{= (${detail>/header/OrganizationDivision} || '') + (${detail>/header/OrganizationDivisionName} ? ' - ' + ${detail>/header/OrganizationDivisionName} : '') }" />
                                 <Label text="{i18n>salesInquiryLabelSalesOffice}" />
                                 <Text text="{= (${detail>/header/SalesOffice} ? (${detail>/header/SalesOffice} + (${detail>/header/SalesOfficeName} ? ' - ' + ${detail>/header/SalesOfficeName} : '')) : (${detail>/header/SalesOfficeName} || '-')) }" />
                                 <Label text="{i18n>salesInquiryLabelSalesGroup}" />

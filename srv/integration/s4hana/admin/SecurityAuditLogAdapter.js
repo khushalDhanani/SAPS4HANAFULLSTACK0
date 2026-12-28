@@ -12,7 +12,8 @@
  *                              ET_LOG (38 fields, local-time rows; confirmed LOG_TSTMP is UTC decimal timestamp),
  *                              ET_LOG_UTC (UTC rows; empty on this system when audit log is local-file based).
  *                              ET_RETURN: array of BAPIRET2-style messages.
- *                              No max-rows IMPORTING param — row cap applied post-fetch.
+ *                              No max-rows IMPORTING param — row cap applied post-fetch, and the window is read in
+ *                              slices from its end (about 8,000 rows an hour; four hours at once took 5.5 s).
  *   - Server Timezone: IST (+330 minutes).
  *
  * Fallback behavior (ET_LOG_UTC empty):
@@ -34,6 +35,9 @@ const { RfcClient }       = require('../RfcClient');
 const { preserveSapError } = require('../S4HttpErrors');
 const { sanitizeMessage } = require('./SystemLogAdapter');
 const LOG = require('../../../common/logger')('security-audit-log-adapter');
+
+/** Length of the newest slice of a window; each further slice is four times as long. */
+const FIRST_SLICE_MS = 15 * 60 * 1000;
 
 /** Default server-local UTC offset in minutes for SM20 (IST = UTC+05:30). */
 const DEFAULT_SM20_TZ_OFFSET_MINUTES = 330;
@@ -252,21 +256,7 @@ class SecurityAuditLogAdapter {
     const offset         = typeof tzOffsetMinutes === 'number'   ? tzOffsetMinutes  : this.tzOffsetMinutes;
     const withUser       = typeof includeUser === 'boolean'      ? includeUser      : this.includeUser;
 
-    // IS_INTERVAL: Build DATS/TIMS filter strings in server-local time for file selection
-    const fromLocal = new Date(fromDate.getTime() + offset * 60 * 1000);
-    const toLocal   = new Date(toDate.getTime()   + offset * 60 * 1000);
-
-    const isInterval = {
-      DAT_FROM: toDateStr(fromLocal),
-      DAT_TO:   toDateStr(toLocal),
-      TIM_FROM: toTimeStr(fromLocal),
-      TIM_TO:   toTimeStr(toLocal),
-    };
-
-    const rfcParams = {
-      IS_INTERVAL:        isInterval,
-      ID_FILE_SEL_SIMPLE: 'X',
-    };
+    const rfcParams = { ID_FILE_SEL_SIMPLE: 'X' };
     if (userFilter) {
       const u = String(userFilter).trim();
       if (u.length > 12 || !/^[A-Za-z0-9_.\-@]+$/.test(u) || /[*%?]/.test(u)) {
@@ -279,32 +269,28 @@ class SecurityAuditLogAdapter {
       rfcParams.IT_R_USER = [{ SIGN: 'I', OPTION: 'EQ', LOW: u.toUpperCase(), HIGH: '' }];
     }
 
-    LOG.debug('RSAU_API_GET_LOG_DATA', { from: isInterval.DAT_FROM + isInterval.TIM_FROM, to: isInterval.DAT_TO + isInterval.TIM_TO });
-
-    let res;
-    try {
-      res = await this._rfc.call('RSAU_API_GET_LOG_DATA', rfcParams);
-    } catch (err) {
-      LOG.error('RSAU_API_GET_LOG_DATA failed', { message: err.message });
-      throw preserveSapError(err, `RSAU_API_GET_LOG_DATA failed: ${err.message}`, { fallbackStatus: 503 });
+    // Newest slice first, until there are more rows than the cap shows. One user has few rows: read at once.
+    let utcRows = [];
+    let localRows = [];
+    const warnings = [];
+    let sliceMs = userFilter ? Infinity : FIRST_SLICE_MS;
+    let end = toDate.getTime();
+    let slices = 0;
+    let infos = [];
+    for (let start; start !== fromDate.getTime(); end = start - 1000, sliceMs *= 4) {
+      // SAP counts whole seconds and includes both ends, so the next slice ends one second earlier.
+      start = end - sliceMs > fromDate.getTime() + 1000 ? end - sliceMs : fromDate.getTime();
+      const slice = await this._readSlice(rfcParams, new Date(start + offset * 60 * 1000), new Date(end + offset * 60 * 1000));
+      // Both tables of SAP are oldest first: an older slice goes in front.
+      utcRows = slice.utcRows.concat(utcRows);
+      localRows = slice.localRows.concat(localRows);
+      warnings.push(...slice.warnings);
+      infos = slice.infos;
+      slices += 1;
+      if (Math.max(utcRows.length, localRows.length) > cap) break;
     }
-
-    const returnMsgs = Array.isArray(res.ET_RETURN) ? res.ET_RETURN : [];
-    const warnings   = [];
-    for (const msg of returnMsgs) {
-      const type = String(msg.TYPE || '').toUpperCase();
-      const text = String(msg.MESSAGE || msg.MSG_TEXT || '').trim();
-      if (type === 'E' || type === 'A') {
-        LOG.error('RSAU_API_GET_LOG_DATA returned error', { type, text });
-        throw Object.assign(new Error(`SAP security audit log error: ${text}`), { status: 502 });
-      }
-      if (type === 'W' || type === 'I') {
-        warnings.push(text);
-      }
-    }
-
-    const utcRows   = Array.isArray(res.ET_LOG_UTC) ? res.ET_LOG_UTC : [];
-    const localRows = Array.isArray(res.ET_LOG)     ? res.ET_LOG     : [];
+    // SAP's information texts name the interval and the row count of one call: wrong for a window read in several.
+    if (slices === 1) warnings.push(...infos);
 
     let isUtcTable = true;
     let rawRows = utcRows;
@@ -341,6 +327,44 @@ class SecurityAuditLogAdapter {
     const entries   = truncated ? allEntries.slice(0, cap) : allEntries;
 
     return { entries, count: entries.length, truncated, warnings };
+  }
+
+  /** One call to SAP for the server-local interval [fromLocal, toLocal]. */
+  async _readSlice(rfcParams, fromLocal, toLocal) {
+    const isInterval = {
+      DAT_FROM: toDateStr(fromLocal),
+      DAT_TO:   toDateStr(toLocal),
+      TIM_FROM: toTimeStr(fromLocal),
+      TIM_TO:   toTimeStr(toLocal),
+    };
+    LOG.debug('RSAU_API_GET_LOG_DATA', { from: isInterval.DAT_FROM + isInterval.TIM_FROM, to: isInterval.DAT_TO + isInterval.TIM_TO });
+
+    let res;
+    try {
+      res = await this._rfc.call('RSAU_API_GET_LOG_DATA', { ...rfcParams, IS_INTERVAL: isInterval });
+    } catch (err) {
+      LOG.error('RSAU_API_GET_LOG_DATA failed', { message: err.message });
+      throw preserveSapError(err, `RSAU_API_GET_LOG_DATA failed: ${err.message}`, { fallbackStatus: 503 });
+    }
+
+    const warnings = [];
+    const infos = [];
+    for (const msg of Array.isArray(res.ET_RETURN) ? res.ET_RETURN : []) {
+      const type = String(msg.TYPE || '').toUpperCase();
+      const text = String(msg.MESSAGE || msg.MSG_TEXT || '').trim();
+      if (type === 'E' || type === 'A') {
+        LOG.error('RSAU_API_GET_LOG_DATA returned error', { type, text });
+        throw Object.assign(new Error(`SAP security audit log error: ${text}`), { status: 502 });
+      }
+      if (type === 'W') warnings.push(text);
+      if (type === 'I') infos.push(text);
+    }
+    return {
+      utcRows:   Array.isArray(res.ET_LOG_UTC) ? res.ET_LOG_UTC : [],
+      localRows: Array.isArray(res.ET_LOG)     ? res.ET_LOG     : [],
+      warnings,
+      infos,
+    };
   }
 }
 

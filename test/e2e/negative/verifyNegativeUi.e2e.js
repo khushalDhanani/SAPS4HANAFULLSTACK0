@@ -12,7 +12,8 @@
  * code, and the reference search of a return asks for the chosen kind of document (answers mocked); B8 a cancelled invoice
  * is shown as cancelled and the title of the returns list follows the tab (answers mocked); B9 Cancel on a create screen
  * asks before the input is thrown away; B10 a sent purchase order is shown as released and complete, and dates, amounts
- * and numbers have one format on every screen (answers mocked).
+ * and numbers have one format on every screen (answers mocked); B11 purchase order, inquiry and notification show the SAP
+ * name beside each code (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -301,21 +302,24 @@ async function b9CancelAsks(baseUrl) {
     }
 }
 
+/** Opens a page and waits up to five seconds until all texts are on it. */
+async function shownErrors(session, hash, texts) {
+    if (hash) await openHash(session, hash);
+    let shown = '';
+    for (let i = 0; i < 25; i++) {
+        shown = await session.page.evaluate(() => document.body.innerText);
+        if (texts.every((t) => shown.includes(t))) return [];
+        await session.page.waitForTimeout(200);
+    }
+    return [`${hash || 'dialog'}: not shown: ${texts.filter((t) => !shown.includes(t)).join(', ')}`];
+}
+
 async function b10OneFormat(baseUrl) {
     const session = await openSession({ baseUrl });
     try {
         const { page } = session;
         const errors = [];
-        const expectShown = async (hash, texts) => {
-            await openHash(session, hash);
-            let shown = '';
-            for (let i = 0; i < 25; i++) {
-                shown = await page.evaluate(() => document.body.innerText);
-                if (texts.every((t) => shown.includes(t))) return;
-                await page.waitForTimeout(200);
-            }
-            errors.push(`${hash}: not shown: ${texts.filter((t) => !shown.includes(t)).join(', ')}`);
-        };
+        const expectShown = (hash, texts) => shownErrors(session, hash, texts).then((e) => errors.push(...e));
         await mockBatch(page, 'purchase-order', (url) => (url.startsWith('PurchaseOrders(') ? {
             PurchaseOrder: '4500000001', PurchaseOrderType: 'ZDOM', PurchasingDocumentStatus: '04', PurchasingDocumentStatusName: 'Sent',
             ReleaseIsNotCompleted: false, PurchasingCompletenessStatus: false, PurgHasFlxblWorkflowApproval: false,
@@ -339,6 +343,43 @@ async function b10OneFormat(baseUrl) {
     }
 }
 
+async function b11NamesBesideCodes(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        await mockBatch(page, 'purchase-order', (url) => {
+            const order = { PurchaseOrder: '4500000001', PurchaseOrderType: 'ZDOM', PurchaseOrderType_Text: 'Domestic', PaymentTerms: 'AT01', PaymentTerms_Text: '' };
+            if (url.startsWith('PurchaseOrders(')) return order;
+            return url.startsWith('PurchaseOrders') ? { '@odata.count': 1, value: [order] } : { '@odata.count': 0, value: [] };
+        });
+        errors.push(...await shownErrors(session, 'mm/purchase-orders', ['ZDOM - Domestic']));
+        errors.push(...await shownErrors(session, 'mm/purchase-orders/4500000001', ['ZDOM - Domestic', 'AT01']));
+        const inquiry = {
+            SalesInquiry: '1000001', SalesInquiryType: 'ZIN', SalesInquiryTypeName: 'Inquiry', SalesOrganization: '1000', SalesOrganizationName: 'AIL',
+            DistributionChannel: '10', DistributionChannelName: 'Domestic', OrganizationDivision: '52', OrganizationDivisionName: '', to_Items: []
+        };
+        await mockBatch(page, 'sales-inquiry', (url) => (url.startsWith('SalesInquiries(') ? inquiry : { '@odata.count': 0, value: [] }));
+        await page.route('**/odata/v4/sales-inquiry/SalesInquiries(*', (route) => route.fulfill({ json: inquiry }));
+        errors.push(...await shownErrors(session, 'sd/sales-inquiries/1000001', ['ZIN - Inquiry', '1000 - AIL', '10 - Domestic', '52']));
+        if (await page.evaluate(() => document.body.innerText.includes('52 -'))) errors.push('a division without a name is shown with a dash');
+        await page.route('**/odata/v4/notification/list(*', (route) => route.fulfill({ json: { totalCount: 1, items: [{
+            notificationNumber: '10000001', notificationType: 'CN', notificationTypeName: 'Calibration', plant: '1110', plantName: 'Catalyst', status: '1'
+        }] } }));
+        errors.push(...await shownErrors(session, 'pm/maintenance-notifications', ['10000001']));
+        await page.locator('.pmTableRow:visible').first().click();
+        errors.push(...await shownErrors(session, '', ['CN — Calibration', '1110 — Catalyst']));
+        await page.route('**/odata/v4/user-management/listUsers*', (route) => route.fulfill({ json: { value: [
+            { username: 'USER1', fullName: 'Test User', detailsAvailable: true, isLocked: false, userType: 'A' }
+        ] } }));
+        await page.keyboard.press('Escape');
+        errors.push(...await shownErrors(session, 'dashboard/user-master', ['USER1', 'Dialog']));
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -351,7 +392,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B7 Chosen status and document kind reach the server', run: () => b7ChosenFilters(baseUrl) }])
         .concat([{ name: 'B8 Cancelled invoice and returns title', run: () => b8InvoiceStatusAndReturnsTitle(baseUrl) }])
         .concat([{ name: 'B9 Cancel on a create screen asks first', run: () => b9CancelAsks(baseUrl) }])
-        .concat([{ name: 'B10 Purchase order release status, one format for dates and amounts', run: () => b10OneFormat(baseUrl) }]);
+        .concat([{ name: 'B10 Purchase order release status, one format for dates and amounts', run: () => b10OneFormat(baseUrl) }])
+        .concat([{ name: 'B11 Names beside the codes on display pages', run: () => b11NamesBesideCodes(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

@@ -5,6 +5,28 @@ const { runRemoteService } = require('../../SapRequestContext');
 const LOG = require('../../../../common/logger')('sales-inquiry-detail-reader');
 const { preserveSapError, sapAuthFailureStatus } = require('../../S4HttpErrors');
 
+/** Adds the names of the organisation codes and of the inquiry type. A failed read only costs that name. */
+async function addNames(adapter, header) {
+  const WL = 'SD_F2370_INQY_WL_SRV';
+  const { SalesOrganization, DistributionChannel, OrganizationDivision: Division, SalesInquiryType: SalesDocumentType } = header;
+  const names = [
+    ['SalesOrganizationName', adapter.s4hanaWL, `${WL}.I_SalesOrganization`, { SalesOrganization }, 'SalesOrganization_Text'],
+    ['DistributionChannelName', adapter.s4hanaWL, `${WL}.C_Dischannelvaluehelp`, { DistributionChannel, SalesOrganization }, 'DistributionChannelName'],
+    ['OrganizationDivisionName', adapter.s4hanaWL, `${WL}.C_OrgDivisionValueHelp`, { Division, SalesOrganization, DistributionChannel }, 'DivisionName'],
+    ['SalesInquiryTypeName', adapter.s4hanaFS, 'SD_F2369_INQY_FS_SRV.I_SalesDocumentType', { SalesDocumentType }, 'SalesDocumentType_Text']
+  ];
+  await Promise.all(names.map(async ([field, service, entity, where, column]) => {
+    header[field] = '';
+    if (!service || Object.values(where).some((v) => !v)) return;
+    try {
+      header[field] = await adapter.masterDataCache.getOrSet(`${field}:${Object.values(where).join('/')}`, async () =>
+        (await runRemoteService(service, cds.ql.SELECT.one.from(entity).where(where)))?.[column] || '');
+    } catch (e) {
+      LOG.warn(`${field} of the inquiry could not be read:`, e.message);
+    }
+  }));
+}
+
 /**
  * Retrieves single Sales Inquiry details by ID directly from S/4HANA.
  * Runs independent worklist header, factsheet header, and factsheet items in parallel.
@@ -156,6 +178,7 @@ async function getInquiry(adapter, sId) {
   if (header) {
     header.ShipToParty = header.ShipToParty || '';
     header.ShipToPartyName = header.ShipToPartyName || '';
+    const namesAdded = addNames(adapter, header);
 
     // 4. Resolve descriptions (names) for authentic SalesOffice and SalesGroup present on the SAP document
     if (adapter.s4hanaWL) {
@@ -191,6 +214,7 @@ async function getInquiry(adapter, sId) {
       }
     }
 
+    await namesAdded;
     header.SalesOffice = header.SalesOffice || '';
     header.SalesOfficeName = header.SalesOfficeName || '';
     header.SalesGroup = header.SalesGroup || '';
