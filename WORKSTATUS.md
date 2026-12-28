@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **SAP connection fixes deployed (`2026-12-28 10:51 IST`) — PARTIAL (`5ee58703`):** the `SAP_ALL` check works with SAP; the closing of late connections is proven by unit test only. Details in the Changes Log.
+
 - **Final clean-up: SAP BTP setup, archives and unused code removed (`2026-12-26 15:44 IST`) — PARTIAL (deployed 2026-12-26 16:10 with PR 111, no screen tried with SAP):** production is self-hosted Docker only. GitHub CI passed on `5c8021da` (`2026-12-26 16:08 IST`). Details in the Changes Log.
 
 - **Repository clean-up, two rounds (`2026-12-26 15:04 IST`) — PARTIAL (committed on `chore/repo-cleanup`, not merged, not deployed, not tried with SAP):** unused code, a reservation count that still called SAP, an ignored switch and stale references are removed. Details in the Changes Log.
@@ -99,6 +101,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **After the server check (`2026-12-28 10:51 IST`):** (1) SAP security team: review the 31 users with `SAP_ALL`; (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) owner decides: one SAP connection per role sync instead of about 234.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`); about 20 environment variables that the code reads but no template names (for example `S4_HTTP_TIMEOUT_MS`, `APP_URL`, `CUSTOMER_RETURN_ROUTE`).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
@@ -192,6 +195,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 10:51 IST — SAP connection fixes deployed and checked on the server — PARTIAL (`5ee58703`, PR 112, 113 and 114)
+
+- **WHY:** The owner approved the merges and the deployment of the two fixes from the server check of 2026-12-26.
+- **CHANGE:** none in code; this entry and the status lines only. Backup before the deployment: `db-2026-12-28-1044.dump.age` and `config-2026-12-28-1044.tgz.age`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — CI passed on every pull request and on `main`.
+- **VALIDATION (read-only):** backend restarted 10:46:30 and is healthy. The first full role sync on the new version (10:50:39) read 283 users with status `ok`, without a `UST04` warning, and changed no role or scope. 31 users now carry the `SAP_ALL` warning, so the `UST04-PROFILE` fix works with SAP. No connection timeout since the restart.
+- **NOT VERIFIED:** the closing of late connections on the server (it needs a network drop; proven by unit test only); no screen was opened with SAP.
+- **ROLLBACK:** revert PR 114 and deploy again; no data affected.
+- **NEXT:** the SAP security team reviews the 31 users with the profile `SAP_ALL`; the network team looks for the cause of the packet loss of 2026-12-26; decide on one connection per role sync instead of about 234.
 
 ### 2026-12-26 17:23 IST — Server check: network loss to SAP, late RFC connections, wrong UST04 field — PARTIAL (committed on `chore/repo-cleanup`, not deployed)
 
