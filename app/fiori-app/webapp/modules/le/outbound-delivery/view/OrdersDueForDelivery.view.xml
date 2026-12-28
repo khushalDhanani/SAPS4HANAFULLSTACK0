@@ -183,7 +183,6 @@
                                 id="searchOrdersDue"
                                 width="16rem"
                                 search=".onSearch"
-                                liveChange=".onSearch"
                                 placeholder="{i18n>ordersDueSearchPlaceholder}">
                                 <layoutData>
                                     <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="8rem" />

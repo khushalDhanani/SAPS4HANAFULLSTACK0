@@ -10,12 +10,13 @@
  * password unchanged to a mocked auth endpoint; B6 no invoice column is cut off at any window width (the page does not
  * scroll sideways, so a cut-off column cannot be reached); B7 the handling unit status is picked by name and sent as SAP's
  * code, and the reference search of a return asks for the chosen kind of document (answers mocked); B8 a cancelled invoice
- * is shown as cancelled and the title of the returns list follows the tab (answers mocked); B9 Cancel on a create screen
+ * is shown as cancelled and the title of the returns list follows the tab, and its tile shows a long amount in full (answers mocked); B9 Cancel on a create screen
  * asks before the input is thrown away; B10 a sent purchase order is shown as released and complete, and dates, amounts
  * and numbers have one format on every screen (answers mocked); B11 purchase order, inquiry and notification show the SAP
  * name beside each code (answers mocked); B12 the three create screens read and show the name of a code, and the inquiry
  * hides the fields this app cannot send (answers mocked); B13 a return takes over the lines of its reference document and
- * shows names beside its codes, and a handling unit filter has a selection dialog (answers mocked).
+ * shows names beside its codes, and a handling unit filter has a selection dialog (answers mocked); B14 typing in a list search
+ * sends nothing, Enter and the clear button send one request each (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -267,8 +268,10 @@ async function b8InvoiceStatusAndReturnsTitle(baseUrl) {
             const count = url.includes("'101'") ? 1 : 2;
             return { '@odata.count': count, value: Array.from({ length: count }, (_, i) => ({ CustomerReturn: `6000000${i}` })) };
         });
+        await page.route('**/customer-return/getReturnMetrics*', (route) => route.fulfill({ json: { totalReturns: 2, netValueByCurrency: [{ currency: 'INR', amount: 114343901.19 }] } }));
         await openHash(session, 'sd/returns');
         await expectText('[id$="--tableTitle"]:visible', '(2)');
+        await expectText('[id*="--kpiNetValueTiles"]', '114,343,901.19');
         await page.click('[id$="--itfQuality"]');
         await expectText('[id$="--tableTitle"]:visible', '(1)');
         return errors;
@@ -455,6 +458,52 @@ async function b13TakeOverAndFilterDialog(baseUrl) {
     }
 }
 
+const SEARCH_LISTS = [
+    { hash: 'mm/purchase-orders', service: 'purchase-order', set: 'PurchaseOrders', field: 'searchField' },
+    { hash: 'sd/sales-orders', service: 'sales-order', set: 'SalesOrders', field: 'searchOrders' },
+    { hash: 'sd/sales-inquiries', service: 'sales-inquiry', set: 'SalesInquiries', field: 'searchInquiries' },
+    { hash: 'sd/invoices', service: 'customer-invoice', set: 'CustomerInvoices', field: 'searchInvoices' },
+    { hash: 'sd/returns', service: 'customer-return', set: 'CustomerReturns', field: 'searchCustomerReturns' },
+    { hash: 'le/orders-due', service: 'outbound-delivery', set: 'OrdersDueForDelivery', field: 'searchOrdersDue', plant: 'inputPlant' }
+];
+
+async function b14OneRequestPerSearch(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        for (const list of SEARCH_LISTS) {
+            let sent = [];
+            await mockBatch(page, list.service, (url) => {
+                if (url.startsWith(list.set)) sent.push(url);
+                return { '@odata.count': 0, value: [] };
+            });
+            await openHash(session, list.hash);
+            if (list.plant) {
+                await page.fill(`[id$="--${list.plant}-inner"]`, '1130');
+                await page.press(`[id$="--${list.plant}-inner"]`, 'Enter');
+                await session.settle();
+            }
+            const input = page.locator(`[id$="--${list.field}-I"]:visible`);
+            const expectSent = async (step, count, withText) => {
+                await session.settle();
+                if (sent.length !== count || sent.some((u) => u.includes('Pharma') !== withText)) errors.push(`${list.hash}, ${step}: ${sent.length} request(s), expected ${count}`);
+                sent = [];
+            };
+            sent = [];
+            await input.pressSequentially('Pharma', { delay: 30 });
+            await expectSent('typing', 0, false);
+            await input.press('Enter');
+            await expectSent('Enter', 1, true);
+            await page.locator(`[id$="--${list.field}-reset"]:visible`).click();
+            await expectSent('clear button', 1, false);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -470,7 +519,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B10 Purchase order release status, one format for dates and amounts', run: () => b10OneFormat(baseUrl) }])
         .concat([{ name: 'B11 Names beside the codes on display pages', run: () => b11NamesBesideCodes(baseUrl) }])
         .concat(CODE_NAME_FORMS.map((f) => ({ name: `B12 Names beside the codes: ${f.hash}`, run: () => b12NamesOnCreateForms(baseUrl, f) })))
-        .concat([{ name: 'B13 Return takes over its reference; filter dialog of handling units', run: () => b13TakeOverAndFilterDialog(baseUrl) }]);
+        .concat([{ name: 'B13 Return takes over its reference; filter dialog of handling units', run: () => b13TakeOverAndFilterDialog(baseUrl) }])
+        .concat([{ name: 'B14 A list search sends one request, not one per letter', run: () => b14OneRequestPerSearch(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

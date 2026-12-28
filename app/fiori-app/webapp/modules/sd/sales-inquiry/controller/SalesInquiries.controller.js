@@ -147,7 +147,7 @@ sap.ui.define([
         },
 
         onSearch: function (oEvent) {
-            var sQuery = oEvent.getParameter("query") || oEvent.getParameter("newValue");
+            var sQuery = oEvent.getParameter("query");
             var oTable = this.byId("salesInquiriesTable");
             var oBinding = oTable ? oTable.getBinding("items") : null;
             if (!oBinding) return;

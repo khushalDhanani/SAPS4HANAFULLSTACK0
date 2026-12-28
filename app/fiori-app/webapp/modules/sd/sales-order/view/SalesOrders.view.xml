@@ -112,7 +112,6 @@
                                 id="searchOrders"
                                 width="18rem"
                                 search=".onSearch"
-                                liveChange=".onSearch"
                                 placeholder="{i18n>salesOrdersSearchPlaceholder}">
                                 <layoutData>
                                     <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="8rem" />

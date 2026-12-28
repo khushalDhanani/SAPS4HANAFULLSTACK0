@@ -8,6 +8,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Faults BC-28 and BC-29 fixed (`2026-12-28 17:51 IST`) — PARTIAL (committed on `stable`, not deployed):** net value tiles on customer returns show the full amount; the search of six lists sends one request on Enter instead of one per letter. Details in the Changes Log.
+- **Changed screens tried on the server (`2026-12-28 17:44 IST`) — PARTIAL (read-only, `fbc0a5f8`):** the fixes that were tried work; BC-17 is closed (customer defaults 0.3 to 0.5 s). Four new faults, two of them High: wrong net value tiles on customer returns (BC-28), slow customer name search (BC-29). This replaces "not tried" in the lines below. Details in the Changes Log.
+- **All browser check fixes up to `392469cd` are deployed (`2026-12-28 17:34 IST`) — PARTIAL (runs on the server as `fbc0a5f8`; not tried there with real data):** the owner merged PR #133 and #134; CI and deployment passed. This replaces "not deployed" in the lines of 2026-12-28 below. Still open: BC-12, BC-26 and parts of BC-17 and BC-24.
 - **Faults BC-10 and BC-13, second part, fixed (`2026-12-28 17:17 IST`) — PARTIAL (committed on `stable`, not deployed):** a customer return takes over the lines of its invoice or order; sales area, unit and storage location have value helps with names; the handling unit filters have selection dialogs. Open from the browser check: BC-12, BC-26 and parts of BC-17 and BC-24. Details in the Changes Log.
 - **Fault BC-15 fixed (`2026-12-28 17:07 IST`) — PARTIAL (committed on `stable`, not deployed):** the three create screens show the SAP name beside each code; Customer Group 2 has a value help; the tax code list shows only the Indian codes with their right names. Open from the browser check: BC-12, BC-26 and parts of BC-10, BC-13, BC-17 and BC-24. Details in the Changes Log.
 - **Fault BC-23 fixed, BC-17 in part (`2026-12-28 16:52 IST`) — PARTIAL (committed on `stable`, not deployed):** audit log, handling unit detail and customer defaults read SAP faster; purchase orders, inquiries, users and notifications show the SAP name beside each code. Open from the browser check: BC-12, BC-15, BC-26 and parts of BC-10, BC-13, BC-17 and BC-24. Details in the Changes Log.
@@ -114,6 +117,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Browser check, next step (`2026-12-28 17:51 IST`):** deploy the fixes of BC-28 and BC-29 (pull requests need the owner's approval), then measure a customer name search on the server. BC-26, BC-30 and BC-31 stay open. This replaces the order in the next line.
+- **Browser check, next step (`2026-12-28 17:44 IST`):** fix BC-28 and BC-29, then BC-26, BC-30 and BC-31. Not tried yet on the server: BC-05, BC-07, BC-09, BC-16. This replaces the next line.
+- **Browser check, next step (`2026-12-28 17:34 IST`):** everything named "deploy" in the next line is deployed: try the changed screens on the server READ-ONLY and measure the customer defaults (BC-17).
 - **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed. BC-18, BC-19, BC-20 and BC-24 (in part) are fixed on `stable` (2026-12-28 16:42 IST): deploy and try them. Owner decision: hide the SAP sample plants 0001 and 0003 or not. BC-26 needs the window size and a picture. BC-23 and BC-17 (in part) are fixed on `stable` (2026-12-28 16:52 IST): deploy, measure the customer defaults again. BC-15 is fixed on `stable` (2026-12-28 17:07 IST): deploy and try it. The rest of BC-10 and BC-13 is fixed on `stable` (2026-12-28 17:17 IST): deploy and try it.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
@@ -209,6 +215,41 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 17:51 IST — BC-29: a list search sends one request, not one per letter — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** `liveChange` filtered the list on every letter. Each filter is a request to SAP, and one batch runs them one after the other: 13.6 to 18.3 s for a customer name in the sales orders.
+- **CHANGE:** the search starts with Enter, the magnifier or the clear button. Changed in all six lists that search in SAP: purchase orders, sales orders, inquiries, invoices, returns, orders due. `onLiveSearch` and the reads of `newValue` in these lists are removed. Searches in rows that are already loaded stay live.
+- **USER IMPACT:** the list no longer changes while typing.
+- **FILES:** six list views, `SalesOrderTableManager.js`, `SalesInquiries.controller.js`, `CustomerReturnTableManager.js`, `CustomerInvoiceFilterManager.js`, `verifyNegativeUi.e2e.js` (B14), `docs/e2e-coverage-matrix.md`.
+- **LIVE (READ-ONLY):** the SAP reads of one name search take about 2 s together.
+- **TEST DECISION:** TEST ADDED (B14: typing sends 0 requests, Enter 1, clear button 1, in all six lists). **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **VALIDATION (both entries of this time):** complete suite with all coverage limits: 462 suites, 5,867 passed, 13 skipped, exit 0 (lines 98.63%, statements 97.27%, branches 85.82%, functions 98.25%). Unit only: 409 suites, 5,245 passed, lines 98.12%, statements 96.50%, branches 84.65%, functions 95.34%. That run ended with exit code 1, because the folder limits were left on (`srv/authorization` functions 88.59%, not touched here); the unit gate itself is met. Browser suite "Negative UI paths" 22 of 22; ESLint, UI5 lint, secret scan and `git diff --check` clean. `ui5-mcp` could not load the API reference; the behavior was proven in the browser instead.
+- **NOT VERIFIED:** the time on the server. **NEXT:** owner's approval for the pull request into `development`.
+
+### 2026-12-28 17:51 IST — BC-28: net value tiles on customer returns show the full amount — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** UI5 shows only four characters of a number unless told otherwise: 114,343,901.19 became 114.
+- **CHANGE:** `truncateValueTo` is set and the tile is twice as wide. The icon is removed, because UI5 does not show it in this tile size. The other number tiles hold counts below 10,000 or already have the setting.
+- **FILES:** `CustomerReturns.view.xml`, `verifyNegativeUi.e2e.js` (B8).
+- **TEST DECISION:** TEST UPDATED (B8 reads 114,343,901.19 from the tile). Seen at 1,440 and 390 pixels; on a phone the right edge of the tile is outside the screen, the amount is not. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **NOT VERIFIED:** the tile on the server. **NEXT:** as above.
+
+### 2026-12-28 17:44 IST — Changed screens tried on the server — PARTIAL (read-only; four faults not tried, four new faults)
+
+- **DONE:** the screens changed by the seven deployed commits were opened in the owner's Chrome on `fbc0a5f8`. READ-ONLY: a guard in the page blocked every write and never had to act; unsaved test input was discarded.
+- **WORKS:** BC-06 (4.6 s), BC-08, BC-10, BC-11, BC-13, BC-14, BC-15, BC-17, BC-18, BC-20, BC-21, BC-22, BC-25, BC-27; BC-19, BC-23 and BC-24 where seen. READ-ONLY SAP (`KNVV`): the four customers tried have no payment terms or Incoterms, so the empty fields are right.
+- **NEW FAULTS:** BC-28 (High): net value tiles on customer returns show 114 INR instead of 114,343,901.19, because UI5 cuts after four characters. BC-29 (High): a customer name search in the sales orders takes 13.6 to 18.3 s, because each typed letter sends its own request and a batch runs them one after the other (server log: 25 and 15 requests). BC-30 and BC-31 (Low). BC-26 is now reproduced.
+- **FILES:** `egm-reviews/BROWSER_CHECK_2026-12-28.md`, `WORKSTATUS.md`. No code changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex`, `repoHygiene`. **ASSUMPTIONS:** none.
+- **NOT VERIFIED:** BC-05, BC-07, BC-09, BC-16; saving on any screen; other users' rights. **NEXT:** the owner decides on fixing BC-28 and BC-29.
+
+### 2026-12-28 17:34 IST — Deployment of the seven browser check commits, server checked — PARTIAL (deployed; not tried with real data)
+
+- **DONE BY THE OWNER:** PR #133 (`stable` into `development`) and PR #134 (`development` into `main`, `fbc0a5f8`) merged. They carry `eb3736ae`, `7da6ba28`, `620c4338`, `1d0bc03d`, `85eb26d1`, `ad245eab` and `392469cd`.
+- **CI:** run 52290190780 on `main`: all jobs passed, the deployment finished at 17:33 IST. Two separately controlled jobs were skipped as always: the full browser suite and the SAP validation.
+- **VERIFIED (read-only):** the server's checkout is `fbc0a5f8`; the backend is healthy with no restart; the start page answers 200; the delivered app bundle holds the new code; the log since the start shows only the known CAP warnings about action names. A backup was written at 17:31 IST, before the restart. Disk use 8 %.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — no code changed. **ASSUMPTIONS:** none. **NOT VERIFIED:** the changed screens with real data on the server; saving. **ROLLBACK:** deploy `c26d5fd1` again.
 
 ### 2026-12-28 17:17 IST — BC-10, second part: a customer return takes over the lines of its reference, value helps with names — PARTIAL (committed on `stable`, not deployed)
 

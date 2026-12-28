@@ -16,7 +16,30 @@ BC-18, BC-19 and BC-20 are **fixed in the code (2026-12-28 16:42 IST); on `stabl
 BC-23 is **fixed in the code (2026-12-28 16:52 IST); on `stable`, not deployed**, BC-17 in part. The slow customer defaults could not be reproduced; measure them on the server again.
 BC-15 is **fixed in the code (2026-12-28 17:07 IST); on `stable`, not deployed**.
 The rest of BC-10 and BC-13 is **fixed in the code (2026-12-28 17:17 IST); on `stable`, not deployed**.
+All fixes named above are **deployed since 2026-12-28 17:33 IST (`fbc0a5f8`)**; the second check below (2026-12-28 17:44) tried them there.
 Every other finding has the status `open`. Owner of all fixes: repository owner, unless the row names someone else.
+
+## Second check on the server, 2026-12-28 17:44 IST
+
+READ-ONLY, version `fbc0a5f8`, owner's Chrome and sign-in, window 1,920 pixels wide. Nothing was saved.
+
+| Faults | Result on the server |
+| --- | --- |
+| BC-06, 08, 10, 11, 13, 14, 15, 18, 20, 21, 22, 25, 27 | Work in the steps tried. BC-08 finds the right orders, but slowly: see BC-29 |
+| BC-17 | Works: customer defaults 0.3 to 0.5 s (was 5.6 s), audit log 2.6 s (was 6.6 s), handling unit detail under 0.5 s for each of its three reads |
+| BC-19, 23, 24 | Work where seen: inquiry header, purchase order, tax codes, Customer Group 2, user type. Not opened: inquiry items, notification detail, labels |
+| BC-05, 07, 09, 16 | Not tried: no label was requested, the window was not narrowed, the system log held only 350 entries |
+| BC-26 | Now reproduced: after a page change the keyboard focus lands on the menu entry "Overview", and its label covers the page title |
+| BC-12 | Open as before (SAP Basis or ABAP) |
+
+New faults. BC-28 and BC-29 are **fixed in the code (2026-12-28 17:51 IST); on `stable`, not deployed**:
+
+| ID | Severity | Screen | Actual | Cause |
+| --- | --- | --- | --- | --- |
+| BC-28 | High | Customer returns | The tile "Net Value INR" shows 114; the true value is 114,343,901.19. "Net Value USD" shows 876 instead of 876,144.45 | Confirmed: UI5 cuts the number after four characters (`CustomerReturns.view.xml:63`, no `truncateValueTo`) |
+| BC-29 | High | Sales orders; purchase orders and inquiries in a milder form | Searching for a customer name takes 13.6 to 18.3 s (purchase orders 7.9 s, inquiries 2.8 s) | Confirmed: `liveChange` sends one request for each typed letter, and one batch runs them one after the other. The server log shows 25 and 15 requests for one search |
+| BC-30 | Low | Sales orders, purchase orders, inquiries | After a search the tile "Total" shows the number found, the tiles beside it still show all | Seen; the code was not read |
+| BC-31 | Low | Create purchase order | Once in three openings the suggestion list of "Type" was open and covered the fields below | Seen once; cause not known |
 
 ## High
 

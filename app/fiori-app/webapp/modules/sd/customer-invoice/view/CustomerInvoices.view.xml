@@ -176,8 +176,7 @@
                                 id="searchInvoices"
                                 width="16rem"
                                 placeholder="{i18n>searchInvoicesPlaceholder}"
-                                search=".onSearch"
-                                liveChange=".onLiveSearch">
+                                search=".onSearch">
                                 <layoutData>
                                     <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="8rem" />
                                 </layoutData>

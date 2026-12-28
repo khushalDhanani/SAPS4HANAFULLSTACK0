@@ -115,7 +115,6 @@
                                 id="searchInquiries"
                                 width="18rem"
                                 search=".onSearch"
-                                liveChange=".onSearch"
                                 placeholder="{i18n>salesInquiriesSearchPlaceholder}">
                                 <layoutData>
                                     <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="8rem" />
