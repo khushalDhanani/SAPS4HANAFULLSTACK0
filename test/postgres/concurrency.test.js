@@ -6,7 +6,8 @@
  */
 
 const cds = require('@sap/cds');
-const { syncAllSapUsersAndRoles, ...assignments } = require('../../srv/authorization/userRoleSync');
+const assignments = require('../../srv/authorization/userRoleSync');
+const { syncAllSapUsersAndRoles } = assignments;
 const { lockAssignments } = require('../../srv/authorization/assignmentLock');
 const attempts = require('../../srv/common/transactionAttempt');
 
@@ -114,8 +115,7 @@ describe('role changes', () => {
 
   test.each([
     ['reconcileSapRolesAtSignIn', { validEntries: [] }],
-    ['syncSapRolesToUserRoles', { validEntries: [] }],
-    ['syncSapScopesToUserScopes', { validEntries: [] }],
+    ['syncAllSapUsersAndRoles', { reader: sapReader(), env: { S4_CLIENT: '220', S4_SYSTEM_NAME: 'DS4' }, mode: 'full' }],
     ['seedConfiguredLocalUserRoles', { env: {} }]
   ])('%s waits for another writer of assignments', async (name, options) => {
     let done = false;

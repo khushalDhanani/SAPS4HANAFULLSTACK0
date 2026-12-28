@@ -8,7 +8,8 @@ const { connectEmptyDatabase } = require('../../../support/database');
 const { ensureAuthorizationCatalogueSeeded } = require('../../../../srv/authorization/catalogueSeed');
 const {
   seedConfiguredLocalUserRoles,
-  syncSapRolesToUserRoles,
+  syncAllSapUsersAndRoles,
+  reconcileSapRolesAtSignIn,
   readEffectiveUserRoles
 } = require('../../../../srv/authorization/userRoleSync');
 
@@ -186,90 +187,68 @@ describe('srv/authorization/userRoleSync', () => {
     expect(history).toEqual([{ status: 'REVOKED', revokedBy: 'LOCAL_CONFIG_SEED' }]);
   });
 
-  test('syncSapRolesToUserRoles grants non-privileged SAP_SYNC roles, respects manual revocations, and revokes removed SAP roles', async () => {
-    const roleMap = {
-      Z_PURCHASE_GROUP_L1: ['PurchasingManager'],
-      Z_SALES_GROUP_L1: ['SalesManager']
-    };
+  // Test fixture (not real SAP data): authorization data that justifies one app role per SAP role.
+  const CAPABILITIES = {
+    Z_PURCHASE: { entries: [{ object: 'M_BEST_WRK', auth: 'A1', field: 'ACTVT', low: '01' }], tcodes: ['ME21N'] },
+    Z_DISPATCH: {
+      entries: [{ object: 'L_LGNUM', auth: 'A1', field: 'LGNUM', low: 'W01' }, { object: 'V_LIKP_VST', auth: 'A2', field: 'ACTVT', low: '01' }],
+      tcodes: ['HU02']
+    }
+  };
+  const syncUser = (username, sapRoles, audit = jest.fn()) => syncAllSapUsersAndRoles({
+    db,
+    env: { S4_SYSTEM_NAME: 'DS4', S4_CLIENT: '220' },
+    mode: 'full',
+    audit,
+    reader: {
+      isRfcAvailable: () => true,
+      readUserMasterDeltaViaRfc: async () => [],
+      readAllUsersViaRfc: async () => [{ username, userType: 'A', uflag: 0, isLocked: false, validFrom: '', validTo: '', lifecycleVerified: true }],
+      readUserRolesViaRfc: async () => new Map([[username, sapRoles.map((name) => ({ name, validFrom: '20260101', validTo: '99991231' }))]]),
+      readRoleCapabilitiesViaRfc: async (names) => new Map(names.map((n) => [n, CAPABILITIES[n]])),
+      readRoleOrgScopesViaRfc: async () => new Map([
+        ['Z_PURCHASE', { dimensions: { PLANT: ['1120'], PURCH_ORG: ['1000'], COMPANY_CODE: ['1000'] } }],
+        ['Z_DISPATCH', { dimensions: { PLANT: ['1120'], WAREHOUSE: ['W01'] } }]
+      ])
+    }
+  });
+  const activeScopes = async (principalId) => (await db.run(
+    `SELECT dimension, code FROM saps4hana_authorization_UserScope WHERE principalId = '${principalId}' AND status = 'ACTIVE' ORDER BY dimension, code`
+  )).map((r) => `${r.dimension}:${r.code}`);
 
-    // Initial SAP sign-in with PurchasingManager + ignored privileged claim Admin
-    const first = await syncSapRolesToUserRoles({
-      db,
-      principalId: 'JSMITH',
-      validEntries: [{ name: 'Z_PURCHASE_GROUP_L1', FROM_DAT: '20260101', TO_DAT: '20261231' }],
-      roleMap,
-      mappedRoles: ['PurchasingManager', 'Admin', 'SecurityAdmin'],
-      sapSystemId: 'DS4',
-      sapClient: '220',
-      sapLookupSucceeded: true,
-      audit: jest.fn()
-    });
-    expect(first.granted).toEqual(['PurchasingManager']);
+  test('the sync grants roles and scopes, keeps a manual revocation, and revokes what SAP removed', async () => {
+    await syncUser('JSMITH', ['Z_PURCHASE']);
     expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual(['PurchasingManager']);
 
-    // Admin manually revokes PurchasingManager in UI -> subsequent SAP sign-in must NOT re-grant it
+    // An administrator revokes the role by hand: the next sync must not grant it again
     await db.run(
       "UPDATE saps4hana_authorization_UserRole SET status = 'REVOKED', revokedBy = 'KHUSHAL' WHERE principalId = 'JSMITH' AND role_code = 'PurchasingManager'"
     );
-    const second = await syncSapRolesToUserRoles({
-      db,
-      principalId: 'JSMITH',
-      validEntries: [
-        { name: 'Z_PURCHASE_GROUP_L1', FROM_DAT: '20260101', TO_DAT: '20261231' },
-        { name: 'Z_SALES_GROUP_L1', FROM_DAT: '20260101', TO_DAT: '20261231' }
-      ],
-      roleMap,
-      mappedRoles: ['PurchasingManager', 'SalesManager'],
-      sapSystemId: 'DS4',
-      sapClient: '220',
-      sapLookupSucceeded: true,
-      audit: jest.fn()
-    });
-    expect(second.granted).toEqual(['SalesManager']);
-    expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual(['SalesManager']);
+    await syncUser('JSMITH', ['Z_PURCHASE', 'Z_DISPATCH']);
+    expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual(['WarehouseClerk']);
+    expect(await activeScopes('JSMITH')).toEqual(expect.arrayContaining(['PLANT:1120', 'WAREHOUSE:W01']));
 
-    // Temporary RFC failure preserves existing SAP_SYNC roles
-    const rfcDown = await syncSapRolesToUserRoles({
-      db,
-      principalId: 'JSMITH',
-      mappedRoles: ['Viewer'],
-      sapLookupSucceeded: false,
-      audit: jest.fn()
-    });
-    expect(rfcDown.revoked).toEqual([]);
-    expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual(['SalesManager']);
-
-    // SAP PFCG removes SalesManager -> SAP_SYNC revokes it cleanly
-    const removed = await syncSapRolesToUserRoles({
-      db,
-      principalId: 'JSMITH',
-      validEntries: [],
-      roleMap,
-      mappedRoles: [],
-      defaultRoles: [],
-      sapSystemId: 'DS4',
-      sapClient: '220',
-      sapLookupSucceeded: true,
-      audit: jest.fn()
-    });
-    expect(removed.revoked).toEqual(['SalesManager']);
+    await syncUser('JSMITH', []);
     expect(await readEffectiveUserRoles(db, 'JSMITH')).toEqual([]);
+    expect(await activeScopes('JSMITH')).toEqual([]);
+  });
+
+  test('sign-in revokes a privileged role that claims to come from SAP, although its SAP role is still assigned', async () => {
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserRole (id, principalId, role_code, externalRoleName, source, sapSystemId, sapClient, status, grantedBy) VALUES " +
+      "('sync-admin', 'FAKEADMIN', 'Admin', 'Z_BASIS', 'SAP_SYNC', 'DS4', '220', 'ACTIVE', 'SAP_SYNC'), " +
+      "('sync-clerk', 'FAKEADMIN', 'WarehouseClerk', 'Z_DISPATCH', 'SAP_SYNC', 'DS4', '220', 'ACTIVE', 'SAP_SYNC')"
+    );
+    const result = await reconcileSapRolesAtSignIn({
+      db, principalId: 'FAKEADMIN', validEntries: [{ name: 'Z_BASIS' }, { name: 'Z_DISPATCH' }], sapSystemId: 'DS4', sapClient: '220', audit: jest.fn()
+    });
+    expect(result.revoked).toEqual(['Admin']);
+    expect(await readEffectiveUserRoles(db, 'FAKEADMIN')).toEqual(['WarehouseClerk']);
   });
 
   test('rolls back SAP role grants when the required successful-change audit fails', async () => {
-    const audit = jest.fn().mockRejectedValue(new Error('audit store unavailable'));
-    await expect(syncSapRolesToUserRoles({
-      db,
-      principalId: 'AUDIT_FAILURE_USER',
-      validEntries: [{ name: 'Z_PURCHASE_GROUP_L1', FROM_DAT: '20260101', TO_DAT: '20261231' }],
-      roleMap: { Z_PURCHASE_GROUP_L1: ['PurchasingManager'] },
-      mappedRoles: ['PurchasingManager'],
-      sapSystemId: 'DS4',
-      sapClient: '220',
-      sapLookupSucceeded: true,
-      audit
-    })).rejects.toThrow('audit store unavailable');
-
+    const audit = jest.fn(async (event) => { if (event.reason === 'SAP_PFCG_USER_ROLE_SYNC') throw new Error('audit store unavailable'); });
+    await expect(syncUser('AUDIT_FAILURE_USER', ['Z_PURCHASE'], audit)).rejects.toThrow('audit store unavailable');
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({
       eventType: 'role_change',
       decision: 'ALLOW',
