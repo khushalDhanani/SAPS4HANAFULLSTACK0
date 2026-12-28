@@ -56,7 +56,7 @@ describe('srv/authorization/catalogueSeed', () => {
     expect(right.description.length).toBeLessThanOrEqual(255);
   });
 
-  test('seed CSVs are kept out of db/data so HANA never owns the catalogue as .hdbtabledata', () => {
+  test('seed CSVs are kept out of db/data, so a deployment never overwrites the changes of administrators', () => {
     for (const seed of CATALOGUE_SEEDS) {
       expect(fs.existsSync(path.join(ROOT, 'db', 'data', seed.csvFile))).toBe(false);
       expect(fs.existsSync(seedFilePath(ROOT, seed.csvFile))).toBe(true);
