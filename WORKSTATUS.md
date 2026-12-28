@@ -8,8 +8,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Faults BC-01 to BC-04 of the browser check fixed (`2026-12-28 15:43 IST`) — PARTIAL (committed on `stable`, not deployed):** long searches, label preview, plant filter of handling units, changed reference document of a return. Proven with tests and read-only SAP calls, not yet on the screens with real data. 23 faults stay open. Details in the Changes Log.
-- **Check of every screen in a real browser (`2026-12-28 15:29 IST`) — PARTIAL (read-only, version `01edcf96`):** 26 of 28 screens open with real data; 27 faults found (7 High, 11 Medium, 9 Low); BC-01 to BC-04 are fixed on `stable`, see above. Report: [BROWSER_CHECK_2026-12-28.md](egm-reviews/BROWSER_CHECK_2026-12-28.md).
+- **Faults BC-06 and BC-07 fixed (`2026-12-28 16:10 IST`) — PARTIAL (committed on `stable`, not deployed):** status buttons of maintenance orders in about 5 instead of 29 seconds; no cut-off invoice columns. 21 faults stay open. Details in the Changes Log.
+- **Faults BC-01 to BC-04 of the browser check fixed (`2026-12-28 15:43 IST`) — PASS for display (deployed with `c26d5fd1` on 2026-12-28 15:58 IST and tried on the server):** long searches, label preview, plant filter of handling units, changed reference document of a return. Saving a return is not tried. Details in the Changes Log.
+- **Check of every screen in a real browser (`2026-12-28 15:29 IST`) — PARTIAL (read-only, version `01edcf96`):** 26 of 28 screens open with real data; 27 faults found (7 High, 11 Medium, 9 Low); BC-01 to BC-04 are fixed and deployed, see above. Report: [BROWSER_CHECK_2026-12-28.md](egm-reviews/BROWSER_CHECK_2026-12-28.md).
 - **Database audit and schema protection (`2026-12-28 13:49 IST`) — deployed with `01edcf96` on 2026-12-28 14:30 IST:** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
 - **Code scanning alert 19 (`2026-12-28 13:03 IST`) — PASS (in `main`, `aa645e5d`):** closed by GitHub's scan of `main`; no code scanning alert is open. Details in the Changes Log.
 - **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
@@ -107,7 +108,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **Browser check (`2026-12-28 15:29 IST`):** (1) BC-01 to BC-04 are fixed on `stable`: deploy and try them on the server; the owner decides which faults come next; recommended: BC-06 and BC-07; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
+- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
@@ -202,6 +203,52 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 16:10 IST — BC-06: the status buttons of maintenance orders answer in about 5 seconds — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** SAP cannot filter orders by status, so all 57,732 orders are read. SAP spends about 6 of 7 seconds per page on computing the status texts.
+- **CHANGE:** the status now comes from SAP table `JEST`; from the order service only the order numbers are read. For Created, the few orders that are no longer Created are read, because nearly all orders are. Sorting, other filters, paging and the check for an incomplete read are unchanged.
+- **FALLBACK:** a user whose SAP rights do not allow table `JEST` gets the same list the old, slow way; the server log says so.
+- **FILES:** `srv/integration/s4hana/pm/maintenance-order/orderStatusTable.js` (new), `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js`; test `maintenanceOrderStatusTable.test.js` (new).
+- **SAP CONTRACT (READ-ONLY, live):** `RFC_READ_TABLE` on `JEST` as the signed-in user; `API_MAINTENANCEORDER;v=2` GET with `$select=MaintenanceOrder`. The field `MaintOrdProcessPhaseCode` could be filtered but is empty on all orders.
+- **LIVE PROOF (READ-ONLY):** `JEST` and the status texts name the same orders for Created (57,538), Released (101), Completed (89), Closed (4), Locked (1) and Deletion Flag (0). With the changed code: Created 5.0 s, Released 4.4 s, Completed 4.4 s, Closed 4.2 s, Released in plant 1120 2.9 s; before about 29 s. The rows of each first page have the status.
+- **TEST DECISION:** TEST ADDED. Checks: see the BC-07 entry.
+- **ASSUMPTIONS:** no user status has the same code as one of these six system statuses (true for all orders on 2026-12-28). **ROLLBACK:** revert.
+- **NOT VERIFIED:** the buttons in a browser; which maintenance users may read `JEST` (SAP Basis: `S_TABU_NAM`, `ACTVT = 03`, `TABLE = JEST`).
+
+### 2026-12-28 16:10 IST — BC-07: no invoice column is cut off in a narrow window — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** all columns showed from 1,024 pixels, but their fixed widths need about 1,260 pixels, and the page does not scroll sideways.
+- **CHANGE:** columns move under their row earlier: tax and accounting document below 1,400 px, type and net amount below 1,200 px, status below 850 px, actions below 700 px. The customer name always has at least 100 px.
+- **FILES:** `CustomerInvoices.view.xml`, `test/e2e/negative/verifyNegativeUi.e2e.js`, `docs/e2e-coverage-matrix.md`.
+- **TEST DECISION:** TEST ADDED (browser case B6, 16 widths from 360 to 1,920 px, runs in CI without SAP).
+- **TESTED:** `node test/e2e/runAllE2E.js --sap-free --only="Negative UI"`: all cases pass. Control run with the old view: B6 fails, with 217 px cut off at 1,024 px as on the server. The file was restored after it.
+- **CHECKS FOR BC-06 AND BC-07:** `npm run test:coverage`: 458 suites, 5,809 passed, 13 skipped, exit 0; lines 98.6, statements 97.24, branches 85.76, functions 98.23. Unit tests only: lines 98.09, statements 96.46, branches 84.58, functions 95.28. ESLint first reported an undeclared `window` in the new browser case; corrected, now no findings. UI5 lint, secret scan and `git diff --check`: no findings.
+- **NOT VERIFIED:** the page with real invoices; the check used an empty table. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **NEXT:** after a deployment try both on the server.
+
+### 2026-12-28 16:03 IST — BC-01 to BC-04 and orders due for delivery tried on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, owner's Chrome and sign-in, about 16:00 to 16:03 IST, version `c26d5fd1`):** nothing was saved, printed or downloaded.
+- **BC-01:** long searches answer in all seven lists. Purchase orders 159, inquiries 49, invoices 60, maintenance orders 759, notifications 758, installed equipment 1. Sales orders: only searches without a match were tried; they give an empty list. Texts longer than every field give an empty list everywhere.
+- **BC-02:** the label PDF appears on the MIB page and on the quarantine page (200 pages).
+- **BC-03:** plant 1110: 4,074 units, the newest from today; location `CS02`: 1,703; both together: 2; no filter: 18,323. A filtered list takes about 2.3 seconds.
+- **BC-04:** the line follows a typed, a chosen and a cleared reference document; a line with its own document keeps it. The form was left without saving.
+- **ORDERS DUE FOR DELIVERY (`8ec18c6f`):** plant 1110 shows 90 ready lines with ship-to names and the whole "Create Delivery" button. The text for the empty table is set to "Enter a plant ..."; the empty table itself was not looked at.
+- **SEEN, NOT CHANGED:** when the plant is cleared there, the field turns red but the old rows stay.
+- **ROLE SYNC AFTER THE RESTART:** two short runs, both `ok`; a full run had not been due yet. No error in the server log.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the tests named in the entries of the four fixes.
+- **NOT VERIFIED:** saving a return (needs a written "go"), a user limited to plants, the drawing preview, printing, phones.
+- **ASSUMPTIONS:** none. **ROLLBACK:** deploy `01edcf96`. **NEXT:** the owner decides which of the 23 open faults come next; recommended: BC-06 and BC-07.
+
+### 2026-12-28 15:59 IST — BC-01 to BC-04 and the orders due for delivery fixes deployed — PARTIAL (server checks passed; the fixed screens are not tried yet)
+
+- **CHANGE:** pull requests 131 (`907c58f7`) and 132 (`c26d5fd1`) merged with all required CI checks green; `c26d5fd1` deployed to `sapserver` (CI run 52275304510, approved by the owner). It contains `43f5ec14` and `8ec18c6f`.
+- **VERIFIED (read-only, 15:58 IST):** version `c26d5fd1`; backend healthy; no error in its log.
+- **BACKUP:** `db-2026-12-28-1556.dump.age` and `config-2026-12-28-1556.tgz.age` were written before the start. The content was not decrypted.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the CI suites of both pull requests.
+- **NOT VERIFIED:** BC-01 to BC-04 and the orders due for delivery page on the server. After the restart SAP asks the owner for the password again.
+- **ROLLBACK:** deploy `01edcf96`; the database structure is unchanged. **ASSUMPTIONS:** none. **NEXT:** try the four fixes on the server without saving.
 
 ### 2026-12-28 15:43 IST — BC-01: a longer search text no longer fails in seven lists — PARTIAL (committed on `stable`, not deployed)
 

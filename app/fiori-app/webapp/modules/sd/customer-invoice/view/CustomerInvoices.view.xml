@@ -178,11 +178,12 @@
                         </OverflowToolbar>
                     </headerToolbar>
 
+                    <!-- A column moves under its row before the fixed widths no longer fit; the page itself does not scroll sideways. -->
                     <columns>
                         <Column id="colBillingDocument" width="8rem">
                             <Text text="{i18n>colBillingDocument}" />
                         </Column>
-                        <Column id="colType" width="6rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
+                        <Column id="colType" width="6rem" minScreenWidth="1200px" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>colBillingType}" />
                         </Column>
                         <Column id="colCustomer" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
@@ -191,22 +192,22 @@
                         <Column id="colDate" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" width="7rem">
                             <Text text="{i18n>colBillingDate}" />
                         </Column>
-                        <Column id="colNetAmount" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" hAlign="End" width="8rem">
+                        <Column id="colNetAmount" minScreenWidth="1200px" demandPopin="true" popinDisplay="Inline" hAlign="End" width="8rem">
                             <Text text="{i18n>colNetAmount}" />
                         </Column>
-                        <Column id="colTaxAmount" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" hAlign="End" width="7rem">
+                        <Column id="colTaxAmount" minScreenWidth="1400px" demandPopin="true" popinDisplay="Inline" hAlign="End" width="7rem">
                             <Text text="{i18n>colTaxAmount}" />
                         </Column>
                         <Column id="colGrossAmount" hAlign="End" width="8rem">
                             <Text text="{i18n>colGrossAmount}" />
                         </Column>
-                        <Column id="colAccountingStatus" width="10rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
+                        <Column id="colAccountingStatus" width="10rem" minScreenWidth="850px" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>colAccountingStatus}" />
                         </Column>
-                        <Column id="colAccountingDocument" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" width="9rem">
+                        <Column id="colAccountingDocument" minScreenWidth="1400px" demandPopin="true" popinDisplay="Inline" width="9rem">
                             <Text text="{i18n>colAccountingDocument}" />
                         </Column>
-                        <Column id="colActions" width="6rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
+                        <Column id="colActions" width="6rem" hAlign="Center" minScreenWidth="700px" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>colActions}" />
                         </Column>
                     </columns>

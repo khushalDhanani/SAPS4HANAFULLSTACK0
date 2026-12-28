@@ -6,6 +6,7 @@ const { RfcClient } = require('../../RfcClient');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { odataString } = require('../../../../common/filterUtils');
 const { searchFilter } = require('../../searchTerm');
+const { orderStatusMatcher } = require('./orderStatusTable');
 const TtlCache = require('../../../../common/TtlCache');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
@@ -519,7 +520,7 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * SAP cannot filter on the status texts, so the statuses of all orders matching the other filters are read and
+     * SAP cannot filter orders by status, so the numbers of all orders matching the other filters are read and
      * compared here. The matching numbers are kept for the next pages; the first page always reads them again.
      */
     async _listByStatus({ filter, status, top, skip }) {
@@ -541,8 +542,10 @@ class MaintenanceOrderAdapter {
 
     /** Numbers of all orders with the status, newest first. An incomplete read is an error, not a shorter list. */
     async _scanStatus(filter, status) {
+        const matches = await orderStatusMatcher(this.rfc || new RfcClient(), status);
         const read = (skip) => this._readOrders([
-            '$select=MaintenanceOrder,SystemStatusText,UserStatusText',
+            // SAP needs about 6 of 7 seconds per page for the status texts (live 2026-12-28).
+            `$select=MaintenanceOrder${matches ? '' : ',SystemStatusText,UserStatusText'}`,
             `$orderby=${encodeURIComponent('MaintOrderCreationDateTime desc,MaintenanceOrder desc')}`,
             `$top=${STATUS_SCAN_PAGE}`,
             `$skip=${skip}`,
@@ -565,7 +568,9 @@ class MaintenanceOrderAdapter {
             throw Object.assign(new Error('SAP did not return all maintenance orders for this status. Try again.'), { status: 502, $sanitize: false });
         }
         return [...new Set(rows
-            .filter((row) => _splitStatusCodes(`${row.SystemStatusText || ''} ${row.UserStatusText || ''}`).includes(status))
+            .filter((row) => (matches
+                ? matches(row.MaintenanceOrder)
+                : _splitStatusCodes(`${row.SystemStatusText || ''} ${row.UserStatusText || ''}`).includes(status)))
             .map((row) => row.MaintenanceOrder))];
     }
 

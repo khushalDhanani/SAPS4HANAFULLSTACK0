@@ -1,5 +1,5 @@
 'use strict';
-/* global document */
+/* global document, window */
 
 /**
  * Tier B negative-path E2E, all behind the write guard (no SAP write possible):
@@ -7,7 +7,8 @@
  * no write request attempted; B3 simulated list read failure (mocked HTTP 500, not SAP) → load-error text, no crash;
  * B4 PM notification create when the user's SAP check at sign-in allowed no type or failed (value help mocked) →
  * warning strip and Create disabled; with allowed types → no strip, Create enabled; B5 login sends the typed
- * password unchanged to a mocked auth endpoint.
+ * password unchanged to a mocked auth endpoint; B6 no invoice column is cut off at any window width (the page does not
+ * scroll sideways, so a cut-off column cannot be reached).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -156,6 +157,32 @@ async function b5PasswordWhitespace(baseUrl) {
     }
 }
 
+async function b6InvoiceColumns(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const errors = [];
+        await openHash(session, 'sd/invoices');
+        // Each width where a column moves under the row, just below it, and usual window sizes.
+        for (const width of [1920, 1440, 1400, 1399, 1200, 1199, 1024, 1023, 850, 849, 768, 700, 699, 600, 599, 360]) {
+            await session.page.setViewportSize({ width, height: 900 });
+            await session.page.waitForTimeout(400);
+            const seen = await session.page.evaluate(() => {
+                const table = window.sap.ui.require('sap/ui/core/Element').registry.filter((e) => e.getId().endsWith('--tblCustomerInvoices'))[0].getDomRef();
+                const name = table.querySelector('th[id$="--colCustomer"]');
+                return {
+                    cut: Math.round(table.querySelector('table').getBoundingClientRect().right - Math.min(table.getBoundingClientRect().right, window.innerWidth)),
+                    name: name ? name.offsetWidth : null
+                };
+            });
+            if (seen.cut > 0) errors.push(`${width} px: columns are cut off by ${seen.cut} px`);
+            if (seen.name !== null && seen.name < 100) errors.push(`${width} px: only ${seen.name} px for the customer name`);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -163,7 +190,8 @@ async function verifyNegativeUi(options = {}) {
         .concat(CREATE_SCREENS.map((s) => ({ name: `B2 ${s.name}: empty double submit`, run: () => b2EmptySubmit(baseUrl, s) })))
         .concat(FAILING_LISTS.map((l) => ({ name: `B3 ${l.name}`, run: () => b3ListFailure(baseUrl, l) })))
         .concat(PM_TYPE_CASES.map((c) => ({ name: `B4 PM notification create, ${c.name}`, run: () => b4PmNotificationTypes(baseUrl, c) })))
-        .concat([{ name: 'B5 Login preserves password whitespace', run: () => b5PasswordWhitespace(baseUrl) }]);
+        .concat([{ name: 'B5 Login preserves password whitespace', run: () => b5PasswordWhitespace(baseUrl) }])
+        .concat([{ name: 'B6 Invoice columns at every window width', run: () => b6InvoiceColumns(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {
