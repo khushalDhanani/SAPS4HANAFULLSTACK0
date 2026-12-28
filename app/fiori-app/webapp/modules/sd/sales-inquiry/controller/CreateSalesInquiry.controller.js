@@ -80,6 +80,7 @@ sap.ui.define([
 
     var oMembers = {
         onInit: function () {
+            this.initCodeNames();
             this._resetModel(false);
             var oRouter = this.getOwnerComponent().getRouter();
             oRouter.getRoute("createSalesInquiry").attachPatternMatched(this._onRouteMatched, this);

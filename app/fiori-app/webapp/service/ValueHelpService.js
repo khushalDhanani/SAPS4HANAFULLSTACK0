@@ -38,6 +38,7 @@ sap.ui.define([
         "/SoldToPartyVH": { title: "Select Sold-to Party", key: "Customer", desc: "CustomerName" },
         "/CustomerVH": { title: "Select Customer", key: "Customer", desc: "CustomerName" },
         "/ContactPersonVH": { title: "Select Contact Person", key: "ContactPerson", desc: "FullName", descAlt: "LastName", info: "Customer" },
+        "/CustomerGroup2VH": { title: "Select Customer Group 2", key: "CustomerGroup2", desc: "CustomerGroup2Name" },
         "/OrderTypeVH": { title: "Select Order Type", key: "OrderType", desc: "OrderTypeName", info: "OrderCategory" }
     };
 

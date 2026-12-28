@@ -67,7 +67,9 @@
                             singleContainerFullSize="false">
                             <f:content>
                                 <Label text="{i18n>salesOrderLabelOrderType}" required="true" />
-                                <Input id="inOrderType" value="{newOrder>/header/SalesOrderType}" placeholder="{i18n>salesOrderPlaceholderOrderType}" maxLength="4"
+                                <Input id="inOrderType"
+                                    description="{parts: [{path: 'newOrder>/header/SalesOrderType'}, {path: 'names>/'}, {value: 'salesOrder>/SalesOrderTypeVH'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/SalesOrderType}" placeholder="{i18n>salesOrderPlaceholderOrderType}" maxLength="4"
                                     valueState="{newOrder>/errors/SalesOrderType/state}"
                                     valueStateText="{newOrder>/errors/SalesOrderType/text}"
                                     change=".onOrderTypeChange" suggestionItemSelected=".onOrderTypeSelect"
@@ -78,7 +80,9 @@
                                 </Input>
 
                                 <Label text="{i18n>salesOrderLabelSalesOrg}" required="true" />
-                                <Input id="inSalesOrg" value="{newOrder>/header/SalesOrganization}" placeholder="{i18n>salesOrderPlaceholderSalesOrg}" maxLength="4"
+                                <Input id="inSalesOrg"
+                                    description="{parts: [{path: 'newOrder>/header/SalesOrganization'}, {path: 'names>/'}, {value: 'salesOrder>/SalesOrganizationVH'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/SalesOrganization}" placeholder="{i18n>salesOrderPlaceholderSalesOrg}" maxLength="4"
                                     valueState="{newOrder>/errors/SalesOrganization/state}"
                                     valueStateText="{newOrder>/errors/SalesOrganization/text}"
                                     change=".onSalesOrgChange" suggestionItemSelected=".onSalesOrgSelect"
@@ -89,7 +93,9 @@
                                 </Input>
 
                                 <Label text="{i18n>salesOrderLabelDistChannel}" required="true" />
-                                <Input id="inDistChannel" value="{newOrder>/header/DistributionChannel}" placeholder="{i18n>salesOrderPlaceholderDistChannel}" maxLength="2"
+                                <Input id="inDistChannel"
+                                    description="{parts: [{path: 'newOrder>/header/DistributionChannel'}, {path: 'names>/'}, {value: 'salesOrder>/DistributionChannelVH'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/DistributionChannel}" placeholder="{i18n>salesOrderPlaceholderDistChannel}" maxLength="2"
                                     valueState="{newOrder>/errors/DistributionChannel/state}"
                                     valueStateText="{newOrder>/errors/DistributionChannel/text}"
                                     change=".onDistChannelChange" suggestionItemSelected=".onDistChannelSelect"
@@ -100,7 +106,9 @@
                                 </Input>
 
                                 <Label text="{i18n>salesOrderLabelDivision}" required="true" />
-                                <Input id="inDivision" value="{newOrder>/header/OrganizationDivision}" placeholder="{i18n>salesOrderPlaceholderDivision}" maxLength="2"
+                                <Input id="inDivision"
+                                    description="{parts: [{path: 'newOrder>/header/OrganizationDivision'}, {path: 'names>/'}, {value: 'salesOrder>/DivisionVH'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/OrganizationDivision}" placeholder="{i18n>salesOrderPlaceholderDivision}" maxLength="2"
                                     valueState="{newOrder>/errors/OrganizationDivision/state}"
                                     valueStateText="{newOrder>/errors/OrganizationDivision/text}"
                                     change=".onDivisionChange" suggestionItemSelected=".onDivisionSelect"
@@ -183,7 +191,9 @@
                                     change=".onHeaderFieldChange" />
 
                                 <Label text="{i18n>labelCurrency}" required="true" />
-                                <Input id="inCurrency" value="{newOrder>/header/TransactionCurrency}" editable="{= !${newOrder>/customerCurrency} }" placeholder="{i18n>salesOrderPlaceholderCurrency}" maxLength="3"
+                                <Input id="inCurrency"
+                                    description="{parts: [{path: 'newOrder>/header/TransactionCurrency'}, {path: 'names>/'}, {value: 'salesOrder>/CurrencyVH'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/TransactionCurrency}" editable="{= !${newOrder>/customerCurrency} }" placeholder="{i18n>salesOrderPlaceholderCurrency}" maxLength="3"
                                     valueState="{newOrder>/errors/TransactionCurrency/state}"
                                     valueStateText="{newOrder>/errors/TransactionCurrency/text}"
                                     change=".onCurrencyChange" suggestionItemSelected=".onCurrencySelect"
@@ -194,7 +204,9 @@
                                 </Input>
 
                                 <Label text="{i18n>salesOrderLabelPaymentTerms}" required="true" />
-                                <Input id="inPaymentTerms" value="{newOrder>/header/PaymentTerms}" placeholder="{i18n>salesOrderPlaceholderPaymentTerms}" maxLength="4" required="true"
+                                <Input id="inPaymentTerms"
+                                    description="{parts: [{path: 'newOrder>/header/PaymentTerms'}, {path: 'names>/'}, {value: 'salesOrder>/PaymentTermsVH'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/PaymentTerms}" placeholder="{i18n>salesOrderPlaceholderPaymentTerms}" maxLength="4" required="true"
                                     valueState="{newOrder>/errors/PaymentTerms/state}"
                                     valueStateText="{newOrder>/errors/PaymentTerms/text}"
                                     tooltip="{i18n>salesOrderTooltipPaymentTerms}"
@@ -206,7 +218,9 @@
                                 </Input>
 
                                 <Label text="{i18n>salesOrderLabelIncoterms}" />
-                                <Input id="inIncoterms" value="{newOrder>/header/Incoterms}" placeholder="{i18n>salesOrderPlaceholderIncoterms}" maxLength="3"
+                                <Input id="inIncoterms"
+                                    description="{parts: [{path: 'newOrder>/header/Incoterms'}, {path: 'names>/'}, {value: 'salesOrder>/IncotermsClassificationVH'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/Incoterms}" placeholder="{i18n>salesOrderPlaceholderIncoterms}" maxLength="3"
                                     tooltip="{i18n>salesOrderTooltipIncoterms}"
                                     change=".onHeaderFieldChange" suggestionItemSelected=".onIncotermsSelect"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesOrder>/IncotermsClassificationVH', templateShareable: false}">
@@ -230,7 +244,9 @@
                                 <Input id="inPortOfDischarge" value="{newOrder>/header/PortOfDischarge}" placeholder="{i18n>salesOrderPlaceholderPortDischarge}" maxLength="50" tooltip="{i18n>salesOrderTooltipExtensionField}" change=".onHeaderFieldChange" visible="false" />
 
                                 <Label text="{i18n>salesOrderContactPerson}" required="true" />
-                                <Input id="inContactPerson" value="{newOrder>/header/ContactPerson}" placeholder="{i18n>salesOrderPlaceholderContactPerson}" maxLength="10" required="true"
+                                <Input id="inContactPerson"
+                                    description="{parts: [{path: 'newOrder>/header/ContactPerson'}, {path: 'names>/'}, {value: 'salesOrder>/ContactPersonVH'}, {value: 'Customer'}, {path: 'newOrder>/header/SoldToParty'}], formatter: '.codeName'}"
+                                    value="{newOrder>/header/ContactPerson}" placeholder="{i18n>salesOrderPlaceholderContactPerson}" maxLength="10" required="true"
                                     valueState="{newOrder>/errors/ContactPerson/state}"
                                     valueStateText="{newOrder>/errors/ContactPerson/text}"
                                     tooltip="{i18n>salesOrderTooltipExtensionField}"
@@ -249,6 +265,9 @@
                 </layout:Grid>
 
                 <!-- Section 3: Order Line Items -->
+                <core:InvisibleText id="itemMaterialName" text="{i18n>salesOrderColMaterialProduct}" />
+                <core:InvisibleText id="itemOrderQuantityUnitName" text="{i18n>salesOrderColUnit}" />
+                <core:InvisibleText id="itemPlantName" text="{i18n>salesOrderColPlant}" />
                 <Panel id="panelOrderItems">
                     <headerToolbar>
                         <Toolbar>
@@ -278,59 +297,68 @@
                             <ColumnListItem>
                                 <cells>
                                     <Text text="{newOrder>SalesOrderItem}" />
-                                    <Input value="{newOrder>Material}" placeholder="{i18n>salesOrderPlaceholderMaterial}" required="true"
-                                        valueState="{newOrder>errors/Material/state}"
-                                        valueStateText="{newOrder>errors/Material/text}"
-                                        change=".onItemMaterialChange" liveChange=".onItemMaterialLiveChange" suggestionItemSelected=".onItemMaterialSelect"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest"
-                                        maxSuggestionWidth="32rem"
-                                        suggestionRows="{path: 'salesOrder>/MaterialVH', templateShareable: false}">
-                                        <suggestionColumns>
-                                            <Column width="8rem"><Label text="{i18n>salesOrderColMaterial}" /></Column>
-                                            <Column minScreenWidth="Tablet" demandPopin="true"><Label text="{i18n>salesOrderColDescription}" /></Column>
-                                            <Column width="5rem"><Label text="{i18n>salesOrderColType}" /></Column>
-                                            <Column width="4rem"><Label text="{i18n>salesOrderColUnit}" /></Column>
-                                        </suggestionColumns>
-                                        <suggestionRows>
-                                            <ColumnListItem>
-                                                <cells>
-                                                    <Label text="{salesOrder>Material}" design="Bold" />
-                                                    <Text text="{salesOrder>MaterialName}" />
-                                                    <ObjectStatus text="{salesOrder>MaterialType}" state="Success" />
-                                                    <Text text="{salesOrder>MaterialBaseUnit}" />
-                                                </cells>
-                                            </ColumnListItem>
-                                        </suggestionRows>
-                                    </Input>
+                                    <VBox>
+                                        <Input value="{newOrder>Material}" ariaLabelledBy="itemMaterialName" placeholder="{i18n>salesOrderPlaceholderMaterial}" required="true"
+                                            valueState="{newOrder>errors/Material/state}"
+                                            valueStateText="{newOrder>errors/Material/text}"
+                                            change=".onItemMaterialChange" liveChange=".onItemMaterialLiveChange" suggestionItemSelected=".onItemMaterialSelect"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest"
+                                            maxSuggestionWidth="32rem"
+                                            suggestionRows="{path: 'salesOrder>/MaterialVH', templateShareable: false}">
+                                            <suggestionColumns>
+                                                <Column width="8rem"><Label text="{i18n>salesOrderColMaterial}" /></Column>
+                                                <Column minScreenWidth="Tablet" demandPopin="true"><Label text="{i18n>salesOrderColDescription}" /></Column>
+                                                <Column width="5rem"><Label text="{i18n>salesOrderColType}" /></Column>
+                                                <Column width="4rem"><Label text="{i18n>salesOrderColUnit}" /></Column>
+                                            </suggestionColumns>
+                                            <suggestionRows>
+                                                <ColumnListItem>
+                                                    <cells>
+                                                        <Label text="{salesOrder>Material}" design="Bold" />
+                                                        <Text text="{salesOrder>MaterialName}" />
+                                                        <ObjectStatus text="{salesOrder>MaterialType}" state="Success" />
+                                                        <Text text="{salesOrder>MaterialBaseUnit}" />
+                                                    </cells>
+                                                </ColumnListItem>
+                                            </suggestionRows>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newOrder>Material'}, {path: 'names>/'}, {value: 'salesOrder>/MaterialVH'}], formatter: '.codeName'}" />
+                                    </VBox>
                                     <Input value="{newOrder>SalesOrderItemText}" placeholder="{i18n>salesOrderPlaceholderItemDesc}" change=".onItemFieldChange" visible="false" />
                                     <Input value="{newOrder>OrderQuantity}" type="Number" required="true" textAlign="End"
                                         valueState="{newOrder>errors/OrderQuantity/state}"
                                         valueStateText="{newOrder>errors/OrderQuantity/text}"
                                         change=".onItemCalculationChange" liveChange=".onItemCalculationChange" />
-                                    <Input value="{newOrder>OrderQuantityUnit}" placeholder="{i18n>salesOrderPlaceholderUnit}" maxLength="3" required="true"
-                                        valueState="{newOrder>errors/OrderQuantityUnit/state}"
-                                        valueStateText="{newOrder>errors/OrderQuantityUnit/text}"
-                                        change=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false"
-                                        suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemUnitSelect"
-                                        suggestionItems="{path: 'salesOrder>/UnitOfMeasureVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{salesOrder>UnitOfMeasure}" text="{salesOrder>UnitOfMeasure}" additionalText="{salesOrder>UnitOfMeasure_Text}" />
-                                        </suggestionItems>
-                                    </Input>
-                                    <Input value="{newOrder>Plant}" placeholder="{i18n>salesOrderPlaceholderPlant}" maxLength="4" required="true"
-                                        tooltip="{i18n>salesOrderTooltipPlant}"
-                                        valueState="{newOrder>errors/Plant/state}"
-                                        valueStateText="{newOrder>errors/Plant/text}"
-                                        change=".onItemPlantChange"
-                                        liveChange=".onItemPlantLiveChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false"
-                                        suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemPlantSelect"
-                                        suggestionItems="{path: 'salesOrder>/PlantVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{salesOrder>Plant}" text="{salesOrder>Plant}" additionalText="{salesOrder>PlantName}" />
-                                        </suggestionItems>
-                                    </Input>
+                                    <VBox>
+                                        <Input value="{newOrder>OrderQuantityUnit}" ariaLabelledBy="itemOrderQuantityUnitName" placeholder="{i18n>salesOrderPlaceholderUnit}" maxLength="3" required="true"
+                                            valueState="{newOrder>errors/OrderQuantityUnit/state}"
+                                            valueStateText="{newOrder>errors/OrderQuantityUnit/text}"
+                                            change=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false"
+                                            suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemUnitSelect"
+                                            suggestionItems="{path: 'salesOrder>/UnitOfMeasureVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{salesOrder>UnitOfMeasure}" text="{salesOrder>UnitOfMeasure}" additionalText="{salesOrder>UnitOfMeasure_Text}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newOrder>OrderQuantityUnit'}, {path: 'names>/'}, {value: 'salesOrder>/UnitOfMeasureVH'}], formatter: '.codeName'}" />
+                                    </VBox>
+                                    <VBox>
+                                        <Input value="{newOrder>Plant}" ariaLabelledBy="itemPlantName" placeholder="{i18n>salesOrderPlaceholderPlant}" maxLength="4" required="true"
+                                            tooltip="{i18n>salesOrderTooltipPlant}"
+                                            valueState="{newOrder>errors/Plant/state}"
+                                            valueStateText="{newOrder>errors/Plant/text}"
+                                            change=".onItemPlantChange"
+                                            liveChange=".onItemPlantLiveChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false"
+                                            suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemPlantSelect"
+                                            suggestionItems="{path: 'salesOrder>/PlantVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{salesOrder>Plant}" text="{salesOrder>Plant}" additionalText="{salesOrder>PlantName}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newOrder>Plant'}, {path: 'names>/'}, {value: 'salesOrder>/PlantVH'}], formatter: '.codeName'}" />
+                                    </VBox>
                                 </cells>
                             </ColumnListItem>
                         </items>

@@ -113,6 +113,12 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         FullName : String(80);
         PhoneNumber : String(30);
     };
+    // Read from SAP only: no table of its own in the app's database.
+    @cds.persistence.skip
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity CustomerGroup2VH {
+        key CustomerGroup2 : String(3);
+        CustomerGroup2Name : String(20);
+    };
 
     type InquiryItem {
         SalesInquiryItem: String;

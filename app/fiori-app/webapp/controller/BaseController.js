@@ -6,7 +6,11 @@ sap.ui.define([
     "sap/ui/core/routing/History",
     "sap/ui/core/UIComponent",
     "saps4hana/fiori/service/AuthService",
-    "saps4hana/fiori/model/formatter"
+    "saps4hana/fiori/model/formatter",
+    "saps4hana/fiori/service/ValueHelpService",
+    "sap/ui/model/Filter",
+    "sap/ui/model/FilterOperator",
+    "sap/ui/model/json/JSONModel"
 ], function (
     Controller,
     Fragment,
@@ -15,7 +19,11 @@ sap.ui.define([
     History,
     UIComponent,
     AuthService,
-    formatter
+    formatter,
+    ValueHelpService,
+    Filter,
+    FilterOperator,
+    JSONModel
 ) {
     "use strict";
 
@@ -265,6 +273,58 @@ sap.ui.define([
          *
          * @param {string} sFallbackRoute The route name to fallback to
          */
+        /** Prepares codeName(): call it in onInit of a form that shows names beside its codes. */
+        initCodeNames: function () {
+            this.getView().setModel(new JSONModel({}), "names");
+        },
+
+        /**
+         * Formatter: the SAP name of a code typed, picked or filled in by the app. The name is read once from the value
+         * help of the field; the text appears when SAP has answered. Empty when SAP has no such code or no name for it.
+         *
+         * @param {string} vCode the code
+         * @param {object} mNames the names read so far (binding to "names>/", which updates the text)
+         * @param {string} sValueHelp value help of the code, for example "salesOrder>/PlantVH"
+         * @param {string} [sField] second key field, where the code alone is not unique (storage location: Plant)
+         * @param {string} [vValue] its value
+         * @returns {string} the name
+         */
+        codeName: function (vCode, mNames, sValueHelp, sField, vValue) {
+            var sCode = String(vCode || "").trim();
+            var sValue = String(vValue || "").trim();
+            if (!sCode || !mNames || (sField && !sValue)) return "";
+            var sKey = [sValueHelp, sValue, sCode].join("|");
+            if (mNames[sKey] === undefined) this._readCodeName(sKey, sCode, sValueHelp, sField, sValue);
+            return mNames[sKey] || "";
+        },
+
+        _readCodeName: function (sKey, sCode, sValueHelp, sField, sValue) {
+            this._mCodeNamesAsked = this._mCodeNamesAsked || {};
+            if (this._mCodeNamesAsked[sKey]) return;
+            this._mCodeNamesAsked[sKey] = true;
+
+            var aParts = sValueHelp.split(">");
+            var sPath = aParts.pop();
+            var oConf = ValueHelpService.getConfig(sPath);
+            var aFilters = [new Filter(oConf.key, FilterOperator.EQ, sCode)];
+            if (sField) aFilters.push(new Filter(sField, FilterOperator.EQ, sValue));
+            var that = this;
+            // A group of its own per value help: one refused read must not take the other names with it.
+            this.getOwnerComponent().getModel(aParts[0]).bindList(sPath, undefined, undefined, aFilters, {
+                $select: [oConf.key, oConf.desc].concat(oConf.descAlt || []),
+                $$groupId: "$auto." + sPath.slice(1)
+            }).requestContexts(0, 1).then(function (aContexts) {
+                var oRow = aContexts[0] ? aContexts[0].getObject() : {};
+                var oNames = that.getView().getModel("names");
+                var mNew = {};
+                mNew[sKey] = oRow[oConf.desc] || oRow[oConf.descAlt] || "";
+                oNames.setData(Object.assign({}, oNames.getData(), mNew));
+            }).catch(function (oError) {
+                delete that._mCodeNamesAsked[sKey];
+                console.warn("[BaseController] The name of " + sPath + " " + sCode + " could not be read:", oError);
+            });
+        },
+
         /** Asks before the input of a create screen is thrown away; fnLeave runs only after the user agreed. */
         confirmDiscard: function (fnLeave) {
             MessageBox.confirm(this.getText("discardConfirmMsg"), {

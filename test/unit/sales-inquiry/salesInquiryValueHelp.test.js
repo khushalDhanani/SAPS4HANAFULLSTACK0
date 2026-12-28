@@ -39,6 +39,21 @@ describe('Unit: Sales Inquiry Value Help readers', () => {
         expect(rows[0].ContactPerson).toBe('25799');
     });
 
+    test('CustomerGroup2VH reads the names from TVV2T once and passes on a refused read', async () => {
+        const readTable = jest.fn().mockResolvedValue([{ KVGR2: 'ROD', BEZEI: 'By Road ' }]);
+        salesInquiryAdapter.rfc = { readTable };
+        const cfg = configOf('CustomerGroup2VH');
+
+        expect(await cfg.read({ SELECT: {} })).toEqual([{ CustomerGroup2: 'ROD', CustomerGroup2Name: 'By Road' }]);
+        await cfg.read({ SELECT: {} });
+        expect(readTable.mock.calls).toEqual([['TVV2T', ['KVGR2', 'BEZEI'], ["SPRAS = 'E'"], 0]]);
+        expect(cfg.filterInMemory).toBe(true);
+
+        salesInquiryAdapter.clearCache();
+        readTable.mockRejectedValue(new Error('no connection'));
+        await expect(cfg.read({ SELECT: {} })).rejects.toThrow('TVV2T');
+    });
+
     test('ContactPersonVH is filtered in memory and deduplicated by ContactPerson', () => {
         const cfg = configOf('ContactPersonVH');
         expect(cfg.filterInMemory).toBe(true);
@@ -88,6 +103,18 @@ describe('Unit: Sales Inquiry Value Help readers', () => {
         expect(services.wl.run).not.toHaveBeenCalled();
         expect(rows[0].SalesDocumentType).toBe('ZIN');
         expect(rows[0].SalesDocumentTypeName).toBe('Inquiry');
+    });
+
+    test('SalesInquiryTypeVH answers a question for one type with that type', async () => {
+        services.fs.run.mockResolvedValue([{ SalesDocumentType: 'IN', SalesDocumentType_Text: 'Inquiry' }, { SalesDocumentType: 'ZIN', SalesDocumentType_Text: 'Inquiry AIL' }]);
+        const handlers = {};
+        const srv = { on: (_event, entities, handler) => entities.forEach((e) => { handlers[e] = handler; }) };
+        require('../../../srv/handlers/valueHelp.handler')(srv, sdValueHelpConfig);
+        const query = { SELECT: { where: [{ ref: ['SalesDocumentType'] }, '=', { val: 'ZIN' }], limit: { rows: { val: 1 } } } };
+
+        const rows = await handlers.SalesInquiryTypeVH({ target: { name: 'SalesInquiryService.SalesInquiryTypeVH' }, query });
+
+        expect(rows.map((r) => r.SalesDocumentTypeName)).toEqual(['Inquiry AIL']);
     });
 
     test('SalesInquiryTypeVH is deduplicated by SalesDocumentType', () => {

@@ -58,6 +58,20 @@ module.exports = {
   },
 
   /**
+   * Customer Group 2 (at this company the way of transport) with English texts from SAP table TVV2T, cached for 5 minutes.
+   *
+   * @returns {Promise<Array<{ CustomerGroup2: string, CustomerGroup2Name: string }>>}
+   */
+  async getCustomerGroups2() {
+    const cached = this.masterDataCache.get('customerGroups2');
+    if (cached) return cached;
+    const rows = await this._readTableOrFail('TVV2T', ['KVGR2', 'BEZEI'], ["SPRAS = 'E'"]);
+    const groups = rows.map((r) => ({ CustomerGroup2: r.KVGR2.trim(), CustomerGroup2Name: r.BEZEI.trim() }));
+    this.masterDataCache.set('customerGroups2', groups);
+    return groups;
+  },
+
+  /**
    * Contact persons from SAP table KNVK, cached for 5 minutes per customer. A `Customer eq` filter is
    * pushed to SAP; any other filter (name search) is applied in memory by the value-help handler.
    * `Customer` is returned without leading zeros, as the rest of the application shows customers.

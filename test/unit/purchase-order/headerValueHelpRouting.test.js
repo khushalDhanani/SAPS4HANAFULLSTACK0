@@ -196,8 +196,15 @@ describe('Unit: CreatePurchaseOrder Controller Field Resolution, Routing & Rende
             await Promise.resolve();
             await Promise.resolve();
 
-            expect(cellFocusSpy).toHaveBeenCalled();
+            expect(cellFocusSpy).toHaveBeenCalledTimes(1);
             expect(cellScrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+
+            // A code field stands in a box with its name: the field gets the focus, not the box.
+            mockRow.getCells = () => [{ getItems: () => [mockCell, {}] }];
+            controller._navigateToErrorTarget({ controlId: 'poItemsTable', itemIndex: 0, cellIndex: 0 });
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(cellFocusSpy).toHaveBeenCalledTimes(2);
         });
     });
 });

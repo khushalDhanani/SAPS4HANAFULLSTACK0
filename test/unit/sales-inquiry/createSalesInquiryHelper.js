@@ -94,6 +94,7 @@ const MockBaseController = {
     extend: (name, proto) => {
         function Controller() {
             this.onNavBack = jest.fn();
+            this.initCodeNames = jest.fn();
             this.getText = (_key, _args, fallback) => fallback;
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
             this.newIdempotencyKey = require('../helpers/realBlockSubmit').realNewIdempotencyKey();

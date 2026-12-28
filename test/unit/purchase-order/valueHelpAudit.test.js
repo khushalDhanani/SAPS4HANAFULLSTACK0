@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const registerValueHelpHandlers = require('../../../srv/handlers/valueHelp.handler');
 const { poValueHelpConfig } = require('../../../srv/mm/purchase-order/handlers/valueHelp.config');
 const { sdValueHelpConfig } = require('../../../srv/sd/sales-inquiry/handlers/valueHelp.config');
@@ -46,6 +48,11 @@ afterAll(() => {
 describe('Unit: Value Help Deduplication and Context Scoping', () => {
     // MockFilter keeps a filter group's { filters, and } config in sPath
     const innerFilters = (oGroup) => oGroup.aFilters || (oGroup.sPath && oGroup.sPath.filters) || [];
+
+    it('TaxCodeVH lists only the tax codes of India: other countries use the same codes with another meaning', () => {
+        const cds = fs.readFileSync(path.join(__dirname, '../../../srv/mm/purchase-order/service.cds'), 'utf8');
+        expect(cds).toMatch(/entity TaxCodeVH as projection on external\.I_TaxCode where TaxCalculationProcedure = 'ZTAXIN';/);
+    });
 
     describe('1. Backend Entity-Specific Deduplication (valueHelp.handler.js)', () => {
         it('should deduplicate results by entity-specific key when entityDeduplicateBy is configured', async () => {

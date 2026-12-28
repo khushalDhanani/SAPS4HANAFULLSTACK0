@@ -13,10 +13,12 @@
  * is shown as cancelled and the title of the returns list follows the tab (answers mocked); B9 Cancel on a create screen
  * asks before the input is thrown away; B10 a sent purchase order is shown as released and complete, and dates, amounts
  * and numbers have one format on every screen (answers mocked); B11 purchase order, inquiry and notification show the SAP
- * name beside each code (answers mocked).
+ * name beside each code (answers mocked); B12 the three create screens read and show the name of a code, and the inquiry
+ * hides the fields this app cannot send (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
+const { formUi } = require('../support/roundTrip');
 
 const CREATE_SCREENS = [
     { name: 'Purchase order create', hash: 'mm/purchase-orders/create', route: 'createPurchaseOrder', button: 'btnSave' },
@@ -380,6 +382,34 @@ async function b11NamesBesideCodes(baseUrl) {
     }
 }
 
+const CODE_NAME_FORMS = [
+    { hash: 'mm/purchase-orders/create', service: 'purchase-order', table: 'poItemsTable', field: 'inCompanyCode', code: '1000', name: 'Company 1000' },
+    { hash: 'sd/sales-orders/create', service: 'sales-order', table: 'orderItemsTable', field: 'inSalesOrg', code: '1000', name: 'Company 1000' },
+    { hash: 'sd/sales-inquiries/create', service: 'sales-inquiry', table: 'inquiryItemsTable', field: 'inCustomerGroup2', code: 'ROD', name: 'By Road' }
+];
+
+async function b12NamesOnCreateForms(baseUrl, form) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        await mockBatch(page, form.service, (url) => ({ value: url.includes("Plant eq '1110'") ? [{ Plant: '1110', PlantName: 'Catalyst' }] : url.includes(` eq '${form.code}'`)
+            ? [{ CompanyCode: '1000', CompanyCodeName: form.name, SalesOrganization: '1000', SalesOrganization_Text: form.name, CustomerGroup2: 'ROD', CustomerGroup2Name: form.name }] : [] }));
+        await openHash(session, form.hash);
+        const field = page.locator(`[id$="--${form.field}-inner"]`).first();
+        await field.fill(form.code);
+        await field.press('Tab');
+        await formUi(session).enterItem(form.table, 0, 'Plant', '1110');
+        const errors = await shownErrors(session, '', [form.name, 'Catalyst']);
+        const nameless = await page.evaluate(() => [...document.querySelectorAll('.sapMListTbl input')].filter((e) => e.getClientRects().length > 0
+            && !(e.getAttribute('aria-labelledby') || '').split(' ').some((id) => (document.getElementById(id) || {}).textContent)).length);
+        if (nameless) errors.push(`${nameless} item field(s) without a name for screen readers`);
+        if (await page.locator('[id$="--inPortOfLoading"]:visible').count()) errors.push('a field this app cannot send is shown');
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -393,7 +423,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B8 Cancelled invoice and returns title', run: () => b8InvoiceStatusAndReturnsTitle(baseUrl) }])
         .concat([{ name: 'B9 Cancel on a create screen asks first', run: () => b9CancelAsks(baseUrl) }])
         .concat([{ name: 'B10 Purchase order release status, one format for dates and amounts', run: () => b10OneFormat(baseUrl) }])
-        .concat([{ name: 'B11 Names beside the codes on display pages', run: () => b11NamesBesideCodes(baseUrl) }]);
+        .concat([{ name: 'B11 Names beside the codes on display pages', run: () => b11NamesBesideCodes(baseUrl) }])
+        .concat(CODE_NAME_FORMS.map((f) => ({ name: `B12 Names beside the codes: ${f.hash}`, run: () => b12NamesOnCreateForms(baseUrl, f) })));
     const errors = [];
     const details = [];
     for (const c of cases) {

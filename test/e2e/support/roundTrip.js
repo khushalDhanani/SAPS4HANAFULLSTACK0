@@ -57,7 +57,8 @@ function formUi(session, modelName) {
                 const Element = window.sap.ui.require('sap/ui/core/Element');
                 const table = Element.registry.filter((c) => c.getId().endsWith('--' + t))[0];
                 const item = table && table.getItems()[r];
-                const input = item && item.getCells().find((c) => c.isA('sap.m.InputBase') && c.getBinding('value') && c.getBinding('value').getPath() === p);
+                // A code field stands in a box together with its name.
+                const input = item && item.getCells().flatMap((c) => (c.isA('sap.m.VBox') ? c.getItems() : [c])).find((c) => c.isA('sap.m.InputBase') && c.getBinding('value') && c.getBinding('value').getPath() === p);
                 return input ? input.getId() + '-inner' : null;
             }, [tableId, row, path]);
             if (!domId) throw new Error(`item input ${tableId}[${row}].${path} not found`);
