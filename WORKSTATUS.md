@@ -197,6 +197,16 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
+### 2026-12-28 11:27 IST — Password validity on the server set to SAP's 60 days — PASS (server setting, no code change)
+
+- **WHY:** The app assumed 90 days, because `SAP_PASSWORD_EXPIRATION_DAYS` was not set. SAP uses 60 (`login/password_expiration_time`, read with `SPFL_PARAMETER_GET_VALUE`, READ-ONLY; no user has a security policy of their own). Expiry dates were 30 days late, and the warning came after the password had already expired.
+- **CHANGE (approved by the owner):** `SAP_PASSWORD_EXPIRATION_DAYS=60` and one comment line added to `/opt/sap/.env`; only the backend container recreated, with the same image (`fc874f2d`).
+- **BACKUP / ROLLBACK:** copy `/opt/sap/.env.bak-20261228-1124` (mode 600). To undo: remove the line, then `docker compose up -d --no-build --no-deps backend` in `/opt/sap`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — no code changed; the unit tests of `UserPasswordExpiryUtil` cover the calculation.
+- **VALIDATION (read-only):** container healthy 11:25:06 after a restart at 11:24:47; the app's own calculation now gives 173 expired, 15 expiring soon and 35 valid of 223 active dialog users (before: 162, 5, 56). Start page answers 200 through the proxy; first full role sync after the restart (11:27:01) `ok`, 283 users, 13.3 s; no warning in the log.
+- **NOT VERIFIED:** the daily email with the new number (next run 2026-12-29 10:00) and the password expiry page in the browser.
+- **NEXT:** if SAP Basis changes `login/password_expiration_time`, change this setting too: the app does not read it from SAP.
+
 ### 2026-12-28 11:17 IST — 31 users with `SAP_ALL`: accepted by the owner — PASS (decision recorded)
 
 - **DECISION (owner):** the organization gave these rights on purpose; no review is needed.
