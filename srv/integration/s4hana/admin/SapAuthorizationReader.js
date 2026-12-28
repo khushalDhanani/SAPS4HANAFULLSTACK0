@@ -75,6 +75,7 @@ function isTransientError(err) {
     'EAI_AGAIN',
     'RFC_TIMEOUT',
     'RFC_COMMUNICATION_FAILURE',
+    'RFC_CLOSED', // SAP closed the shared connection between two reads (sapnwrfc.h)
     'RFC_ABAP_RUNTIME_FAILURE'
   ].includes(code)) {
     return true;
@@ -214,6 +215,15 @@ class SapAuthorizationReader {
     this._pageSize = pageSize;
     this._httpConcurrency = httpConcurrency;
     this._retryDelays = retryDelays;
+  }
+
+  /** Runs `fn(reader)` with a reader whose RFC reads share one SAP connection. */
+  async withSharedConnection(fn) {
+    return this._rfc.withSharedConnection((rfc) => {
+      const reader = Object.create(this);
+      reader._rfc = rfc;
+      return fn(reader);
+    }, { allowSystemCredentials: true });
   }
 
   isRfcAvailable() {

@@ -89,6 +89,7 @@ Which role the technical user actually has was not read. Nothing was changed in 
 ### Connection Lifecycle & SAP LUW Isolation
 - **Single Calls (`call`)**: A connection is acquired, the function module is executed, and the connection is returned to the pool or closed.
 - **Sessions / SAP LUW (`session`)**: SAP LUWs require that chained calls (such as `BAPI_HU_CREATE` followed by `BAPI_TRANSACTION_COMMIT`) execute on the **exact same ABAP work process and connection**. The session wrapper guarantees that the BAPI and its commit/rollback execute sequentially on the same connection.
+- **Shared connection (`withSharedConnection`)**: The role sync sends all its table reads over one connection, one after the other. After a failed or timed-out read the connection is given up, and the next read opens a new one. For READ-ONLY jobs only.
 - **Faulted State Isolation**: If any call inside a session throws an error, times out, or fails, no further call is sent on that connection. A direct connection is closed. A pooled one goes back through `pool.release()`, which resets the ABAP session (uncommitted work and locks are dropped) and discards a broken connection; after a timeout this waits until the running call has ended in SAP. `close()` is not possible on pooled connections: node-rfc refuses it and the connection would leak.
 
 ### Connection Pooling (`noderfc.Pool`)

@@ -203,9 +203,9 @@ async function runSyncCycle({
     try {
       await seedConfiguredLocalUserRoles({ db: targetDb, env, cache, now: refDate });
       const activeReader = reader || new SapAuthorizationReader();
-      return await syncAllSapUsersAndRoles({
+      const sync = (syncReader) => syncAllSapUsersAndRoles({
         db: targetDb,
-        reader: activeReader,
+        reader: syncReader,
         env,
         cache,
         sessionStore,
@@ -213,6 +213,9 @@ async function runSyncCycle({
         actor,
         now: refDate
       });
+      return typeof activeReader.withSharedConnection === 'function'
+        ? await activeReader.withSharedConnection(sync)
+        : await sync(activeReader);
     } finally {
       stopRenewing();
     }
