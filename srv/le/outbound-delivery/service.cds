@@ -16,6 +16,7 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
             ForwardingAgent             : String(10);
             GoodsIssueDate              : Date;
             ShipToParty                 : String(10);
+            virtual ShipToPartyName     : String(80);
             DelivBlockReasonForSchedLine: String(2);
             SalesDocApprovalStatus      : String(10);
             IsDeliverable               : Boolean;

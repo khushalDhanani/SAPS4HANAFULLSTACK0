@@ -73,9 +73,9 @@ describe('CustomerReturnValueHelp edges', () => {
   });
 
   test.each([
-    ['getCustomers', "substringof('O''Brien', Customer) or substringof('O''Brien', OrganizationBPName1)"],
-    ['getMaterials', "substringof('O''Brien', Material) or substringof('O''Brien', Material_Text)"],
-    ['getReferenceDocuments', "substringof('O''Brien', ReferenceSDDocument) or substringof('O''Brien', SoldToParty)"]
+    ['getCustomers', "(substringof('O''Brien',Customer) or substringof('O''Brien',OrganizationBPName1))"],
+    ['getMaterials', "(substringof('O''Brien',Material) or substringof('O''Brien',Material_Text))"],
+    ['getReferenceDocuments', "(substringof('O''Brien',ReferenceSDDocument) or substringof('O''Brien',SoldToParty))"]
   ])('%s escapes a quote in the trimmed search text', async (method, filter) => {
     client.get.mockResolvedValueOnce(rows([]));
     await vh[method]({ search: "  O'Brien " });

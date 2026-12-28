@@ -11,6 +11,8 @@ const { plantScope, ownPlants, isPlantAllowed } = require('../../../../auth/scop
 const { isPattern } = require('../../../../auth/roleScope');
 
 const APPROVAL_PAGE_SIZE = 1000;
+// Customers per name request: keeps the URL short.
+const NAMES_PER_REQUEST = 50;
 
 class OutboundDeliveryOrdersDue {
   constructor(adapter) {
@@ -236,6 +238,26 @@ class OutboundDeliveryOrdersDue {
       }
       return null;
     }
+  }
+
+  /**
+   * Sets ShipToPartyName on the given rows from I_Customer_VH of the same SAP service. A failed read leaves the names
+   * empty: the worklist stays usable with the customer numbers.
+   */
+  async addShipToNames(rows, options = {}) {
+    const customers = [...new Set(rows.map((r) => r.ShipToParty).filter(Boolean))];
+    const names = new Map();
+    try {
+      for (let i = 0; i < customers.length; i += NAMES_PER_REQUEST) {
+        const filter = customers.slice(i, i + NAMES_PER_REQUEST).map((c) => `Customer eq ${odataString(c)}`).join(' or ');
+        const res = await this.client.get(`${this.servicePath}/I_Customer_VH?$select=Customer,CustomerName&$filter=${filter}`, options);
+        (res.data?.d?.results || []).forEach((c) => names.set(c.Customer, c.CustomerName));
+      }
+    } catch (err) {
+      LOG.warn(`Could not read ship-to party names: ${err.message}`);
+    }
+    rows.forEach((r) => { r.ShipToPartyName = names.get(r.ShipToParty) || ''; });
+    return rows;
   }
 
   /**

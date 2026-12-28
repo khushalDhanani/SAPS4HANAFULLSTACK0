@@ -11,7 +11,6 @@ describe('HandlingUnitAdapter.list', () => {
       HandlingUnitExternalID: '1000000000', HandlingUnitIDChar32: '005056B40AF61FE08DD83C72B2D7F7F0',
       PackagingMaterial: '2000000042', GrossWeight: 209.2, NetWeight: 200, WeightUnit: 'KG', CreatedByUser: 'SAP_USER_01'
     });
-    expect(calls[0].query).toContain("$filter=Plant eq '1010'");
     expect(calls[0].query).toContain('$inlinecount=allpages');
   });
 
@@ -53,7 +52,10 @@ describe('HandlingUnitAdapter.list', () => {
   it('builds every filter and rejects an unsafe value with 400 before any SAP call', async () => {
     const { a, calls } = adapter([['C_HANDLINGUNITMONITOR_CDS', { __count: '0', results: [] }]]);
     await a.list({ plant: '1010', storageLocation: 'ST01', warehouse: 'W1', packagingMaterial: '2000000042', handlingUnitExternalID: '1000000000' });
-    expect(calls[0].query).toContain("Plant eq '1010' and StorageLocation eq 'ST01' and Warehouse eq 'W1' and PackagingMaterial eq '2000000042' and HandlingUnitExternalID eq '1000000000'");
+    expect(calls[0].query).toContain("$filter=Warehouse eq 'W1' and PackagingMaterial eq '2000000042' and HandlingUnitExternalID eq '1000000000'");
+    expect(calls[1].query).toContain("$filter=((Plant eq '1010') or StorageLocation eq 'ST01') and HandlingUnitExternalID eq '1000000000'");
+    await a.list({ handlingUnitExternalID: '1000000000' });
+    expect(calls[2].query).toContain("$filter=HandlingUnitExternalID eq '1000000000'");
     await expect(a.list({ plant: "1010' or '1'='1" })).rejects.toMatchObject({ status: 400 });
   });
 });

@@ -8,7 +8,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Database audit and schema protection (`2026-12-28 13:49 IST`) — PARTIAL (committed on `stable`, not deployed):** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
+- **Faults BC-01 to BC-04 of the browser check fixed (`2026-12-28 15:43 IST`) — PARTIAL (committed on `stable`, not deployed):** long searches, label preview, plant filter of handling units, changed reference document of a return. Proven with tests and read-only SAP calls, not yet on the screens with real data. 23 faults stay open. Details in the Changes Log.
+- **Check of every screen in a real browser (`2026-12-28 15:29 IST`) — PARTIAL (read-only, version `01edcf96`):** 26 of 28 screens open with real data; 27 faults found (7 High, 11 Medium, 9 Low); BC-01 to BC-04 are fixed on `stable`, see above. Report: [BROWSER_CHECK_2026-12-28.md](egm-reviews/BROWSER_CHECK_2026-12-28.md).
+- **Database audit and schema protection (`2026-12-28 13:49 IST`) — deployed with `01edcf96` on 2026-12-28 14:30 IST:** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
 - **Code scanning alert 19 (`2026-12-28 13:03 IST`) — PASS (in `main`, `aa645e5d`):** closed by GitHub's scan of `main`; no code scanning alert is open. Details in the Changes Log.
 - **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
 - **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
@@ -105,6 +107,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Browser check (`2026-12-28 15:29 IST`):** (1) BC-01 to BC-04 are fixed on `stable`: deploy and try them on the server; the owner decides which faults come next; recommended: BC-06 and BC-07; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
@@ -199,6 +202,95 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 15:43 IST — BC-01: a longer search text no longer fails in seven lists — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** SAP refuses a whole read (HTTP 400 "Reduce search term length") when the search text is longer than one of the searched fields.
+- **CHANGE:** the server compares a text only with fields that are long enough. When no field is long enough, SAP is asked for an empty key and answers with no rows. One new shared file, `srv/integration/s4hana/searchTerm.js`, serves all lists. The value helps of maintenance and customer returns had the same fault and are fixed too. The special case for the order type in the sales order screen is removed, because the server now covers it.
+- **FILES:** `searchTerm.js` (new), `SapRequestContext.js`, `salesOrderReader.js`, `CustomerInvoiceAdapter.js`, `CustomerReturnValueHelp.js`, `MaintenanceOrderAdapter.js`, `MaintenanceNotificationAdapter.js`, `SalesOrderTableManager.js`; tests `searchTerm.test.js` (new) and five changed ones.
+- **SAP CONTRACT (READ-ONLY, live):** field lengths from `$metadata` of each service; for the CAP lists from the imported CDS model. Entity sets, authentication, paging and error handling are unchanged. No write.
+- **LIVE PROOF (READ-ONLY, changed code):** purchase orders by a full supplier name 159 rows; inquiries and invoices by a 20-character part of a customer name 49 and 60; maintenance orders by a 24-character text 759; notifications by a 14-character text 758; texts longer than every field: 0 rows and no error, also for sales orders and equipment.
+- **TEST DECISION:** TEST ADDED. Checks: see the BC-04 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert; no data is involved.
+- **NOT VERIFIED:** the seven screens in a browser with a signed-in SAP user.
+
+### 2026-12-28 15:43 IST — BC-02: the label preview shows the PDF — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** UI5 shows a PDF only from an accepted address. `blob:` addresses, which the app creates for labels, are not accepted by default, and UI5 gives no error.
+- **CHANGE:** `Component.js` accepts `blob:` and names UI5's default protocols (`http`, `https`, `ftp`) again, because the first entry replaces the default list.
+- **WHY THE TESTS MISSED IT:** they checked only that an address was set. `verifyMibLabels.e2e.js` and `verifyQuarantineLabels.e2e.js` now also check that UI5 accepts it.
+- **TEST DECISION:** TEST ADDED (`componentAuthGate.test.js`), TEST UPDATED (`themeService.test.js`, both browser suites).
+- **TESTED:** `node test/e2e/runAllE2E.js --sap-free --only=labels,password,"Negative UI"`: 4 of 4 suites pass. Control run with the old `Component.js`: both label suites fail in five cases ("PDF not shown"). The file was restored after it.
+- **NOT VERIFIED:** a real label on the server; the drawing preview, which uses the same control. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+
+### 2026-12-28 15:43 IST — BC-03: handling units are found by the plant and storage location of their items — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** SAP leaves the plant empty on 17,345 of 18,323 unit headers and keeps it on the items. The filter looked at the header only.
+- **CHANGE:** with a plant, a storage location or a user limited to plants, the server reads the unit keys and the matching items and compares them; a value on the header wins, as on the detail page. Only the shown units are read in full. An incomplete SAP answer is an error, not a shorter list. The status tiles of users limited to plants had the same fault and use the same code.
+- **FILES:** `srv/integration/s4hana/wm/handlingUnitPlantFilter.js` (new), `HandlingUnitListReader.js`, `HandlingUnitHierarchyKpiReader.js`; tests `handlingUnitPlantFilter.test.js` (new), `handlingUnitAdapter.test.js`, `handlingUnitAdapterPlantAuth.test.js`.
+- **SAP CONTRACT (READ-ONLY, live):** `C_HANDLINGUNITMONITOR_CDS`, sets `HandlingUnit` and `I_HandlingUnitItemCombined`, GET only, pages of 5,000. SAP cannot filter headers by item.
+- **LIVE PROOF (READ-ONLY, changed code):** plant 1110: 4,074 units instead of 259, the newest from today; location `CS02`: 1,703 instead of 0; tiles for a user limited to 1110: 4,074 in total.
+- **AUTHORIZATION EFFECT:** users limited to plants now see the units of their plants that were hidden before. A unit of another plant stays hidden.
+- **SPEED:** a plant or location filter takes 2 to 6 seconds; without one 0.6 seconds. The time grows with the number of units.
+- **TEST DECISION:** TEST ADDED. **ASSUMPTIONS:** a unit has items of one plant only (true for all units on 2026-12-28). **ROLLBACK:** revert.
+- **NOT VERIFIED:** the screen in a browser with a signed-in SAP user, also one limited to plants.
+
+### 2026-12-28 15:43 IST — BC-04: the lines of a customer return follow a changed reference document — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** only empty lines were filled, so a second choice left the first document on the line, and the line's value is sent to SAP.
+- **CHANGE:** a changed or cleared document in the header is taken over by every line that had the old one. A line where the user entered another document keeps it. The item number of the reference is not changed.
+- **FILES:** `CreateCustomerReturnItemManager.js`, `CreateCustomerReturnReferenceDoc.js`, `CreateCustomerReturn.controller.js`; test `createCustomerReturnController.test.js`.
+- **TEST DECISION:** TEST ADDED.
+- **CHECKS FOR BC-01 TO BC-04:** `npm run test:coverage`: 457 suites, 5,803 passed, 13 skipped, exit 0; lines 98.6, statements 97.24, branches 85.76, functions 98.23. Unit tests only (before the last one-line reset in `CreateCustomerReturn.controller.js`): lines 98.09, statements 96.46, branches 84.58, functions 95.27. ESLint, UI5 lint, secret scan and `git diff --check`: no findings.
+- **NOT VERIFIED:** the screen with real documents, and saving a return (needs a written "go"). The SAP dry run `roundTripCustomerReturn.e2e.js` was not run.
+- **NOTE:** the `ui5-mcp` API reference failed (its version file for 1.136.5 does not exist); SAP's own source of the installed UI5 version was read instead. The Playwright browser of the installed version is missing on this Mac; an installed newer one was used.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** after a deployment try the four faults on the server.
+
+### 2026-12-28 15:29 IST — Every screen checked in a real browser on the server — PARTIAL (27 faults open, nothing fixed)
+
+- **WHY:** the owner reported that many things do not work in real use. Automatic browser tests cannot see real SAP data.
+- **CHECKED (READ-ONLY, owner's Chrome and sign-in, 14:57 to 15:28 IST, version `01edcf96`):** 26 of 28 screens open with real data. `login` and `roleRights` were not checked.
+- **RESULT:** 7 High, 11 Medium, 9 Low, with cause and place in [BROWSER_CHECK_2026-12-28.md](egm-reviews/BROWSER_CHECK_2026-12-28.md). The most serious: a longer search text fails in seven lists (BC-01); label PDFs stay empty (BC-02); the plant filter of handling units leaves out most units (BC-03); a changed reference document of a return is not taken over (BC-04).
+- **PROOF FOR BC-02:** with `blob:` addresses allowed in the checker's own tab only, the quarantine label PDF appeared. The tab is closed; the app is unchanged.
+- **FILES:** `egm-reviews/BROWSER_CHECK_2026-12-28.md` (new), `egm-reviews/egm_lite_checklist.md` (new), `docs/INDEX.md`, `WORKSTATUS.md`. No application code.
+- **SIDE EFFECT:** the searches that reproduce BC-01 left SAP 400 and 502 errors in the server log of that time. Nothing was saved, printed or downloaded.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex` and `repoHygiene`.
+- **TESTED:** `npx jest test/unit/tools/docsIndex test/unit/tools/repoHygiene --silent --coverage=false`: 2 suites, 7 tests passed. `git diff --check`: no findings.
+- **NOT VERIFIED:** saving on every screen, users with fewer rights, printing, phones; the full list is in the report.
+- **ASSUMPTIONS:** causes marked "assumed" in the report. **ROLLBACK:** not needed. **NEXT:** the owner decides which faults are fixed first. Nothing is committed.
+
+### 2026-12-28 14:53 IST — Orders Due for Delivery: plant hint, ship-to names, action button — PARTIAL (`8ec18c6f`, not pushed, not deployed)
+
+- **CHANGE:** (1) without a plant the empty table says "Enter a plant to load the orders due for delivery." instead of "No orders due for delivery found in SAP Gateway"; (2) the ship-to party shows its name with the number below, as in the sales order list; (3) the action column is wider, so "Create Delivery" is not cut off (13 px before). So that the name has room, item, shipping point (below 1,200 px), delivery block and approval status (below 1,000 px) move under the row.
+- **REASON:** owner's request "Fix all three", after the check on the server.
+- **SAP CONTRACT (READ-ONLY, verified live):** `LE_SHP_QC_DLVREF_SRV` `$metadata`: `C_SalesOrderDueForDeliveryVH` has no name; `I_Customer_VH` of the same service has `Customer` and `CustomerName`. The names are read for the customers of the shown page only. If that read fails, the list still shows the numbers.
+- **DATABASE:** no change. `ShipToPartyName` is a `virtual` element.
+- **FILES:** `srv/le/outbound-delivery/service.cds`, `srv/le/outbound-delivery/handlers/outboundDelivery.handler.js`, `srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryOrdersDue.js`, `OutboundDeliveryAdapter.js`, `OrdersDueForDelivery.view.xml`, `test/unit/le/ordersDueShipToNames.test.js` (new), `test/unit/le/outboundDeliveryHandler.test.js`, `test/e2e/le/verifyLeScreens.e2e.js`, `docs/e2e-coverage-matrix.md`.
+- **TEST DECISION:** TEST ADDED.
+- **TESTED:** live read through the changed adapter: 116 rows of shipping point 1104, all with a name, 142 ms. `node test/e2e/le/verifyLeScreens.e2e.js` on a separate local server with sample answers in place of SAP: all six checks pass, exit 0; the new check passes at 1440, 1200, 1190, 1024, 990 and 768 px and fails with the old view.
+- **FULL CHECKS:** `npm run test:coverage`: 455 suites, 5,784 passed, 13 skipped, exit 0; lines 98.59, statements 97.22, branches 85.71, functions 98.21. Unit tests only: lines 98.08, statements 96.44, branches 84.52, functions 95.23. ESLint, UI5 lint, secret scan and `git diff --check`: no findings.
+- **NOT VERIFIED:** the page with a signed-in SAP user and real data; test users cannot read SAP. Widths between 600 and 767 px and phones.
+- **NOTE:** `ui5-mcp` API reference failed (its version file for 1.136.5 does not exist); the existing sales order view was the pattern. The Playwright browser of the installed version is missing on this Mac; an installed newer one was used.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert the commit; no data is involved. **COMMIT:** `8ec18c6f` was made at 14:53 outside this session, before these results were entered. **NEXT:** commit this correction, then push after the owner's approval.
+
+### 2026-12-28 14:44 IST — Screens checked on the server after the deployment of `01edcf96` — PASS (display only)
+
+- **CHECKED (READ-ONLY, in Chrome, signed in by the owner):** the sales order list shows 993 orders. "Orders Due for Delivery" loads 90 lines ready to deliver for plant 1110. The dialog "Create Outbound Delivery (No Reference)" opens with its four delivery types and the shipping points from SAP; it was closed with "Cancel".
+- **RESULT:** every request listed for these pages answered 200, no error in the browser console or the server log. Nothing was created or saved.
+- **NOT VERIFIED:** creating a sales order or a delivery (needs a separate "go" for a SAP write); other users and roles.
+- **FINDINGS, not changed:** (1) without a plant the list says "No orders due for delivery found in SAP Gateway", although the page is only waiting for a plant; (2) the ship-to party column showed only numbers, no names; (3) the action button is cut off on the right at a window width of about 1,570 pixels.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** the owner decides on the three findings; check the expiry email on 2026-12-29 after 10:00.
+
+### 2026-12-28 14:32 IST — Removal of two unused functions and schema protection deployed — PASS (server checks; screens not opened)
+
+- **CHANGE:** pull requests 129 and 130 merged with all CI checks green; `01edcf96` deployed to `sapserver` (CI run 52261262117, approved by the owner). `stable` contains `development` and `main` again (`a4b45d76`).
+- **VERIFIED (read-only, 14:31 IST):** version `01edcf96`; backend healthy, `/health/ready` answers 200; no error and no "schema is newer" warning in the log; 46 tables and 369 user roles; the stored model no longer contains `checkATP`; the unused table is kept.
+- **BACKUP:** the first deployment with its own backup: `db-2026-12-28-1430.dump.age` and `config-2026-12-28-1430.tgz.age` were written at 14:30:02, the backend started at 14:30:50. The content was not decrypted.
+- **ROLE SYNC AFTER THE RESTART:** the first one ran from 14:33:00 to 14:33:20 with status `ok`; no error in the log.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/integration/retainedTables.test.js` and the CI suites.
+- **NOT VERIFIED:** the screens in a browser on the server, and calls from programs outside this repository.
+- **ROLLBACK:** deploy `36af3cbc`; its start on the same database structure was tested in a throwaway database.
+- **ASSUMPTIONS:** none. **NEXT:** check the expiry email on 2026-12-29 after 10:00.
 
 ### 2026-12-28 14:21 IST — Five old SQLite files deleted on the server — PASS
 

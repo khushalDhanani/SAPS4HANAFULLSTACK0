@@ -134,7 +134,8 @@ describe('Theme lists stay in sync', () => {
       'saps4hana/fiori/service/ThemeService': { restoreTheme: () => calls.push('restore theme') },
       'saps4hana/fiori/service/ODataClient': { setPasswordRequiredHandler: () => {}, setSessionEndedHandler: () => {} },
       'saps4hana/fiori/service/SapPasswordPrompt': { init: () => {}, ask: () => Promise.resolve(false) },
-      'sap/ui/security/Security': { setSecurityTokenHandlers: () => {} }
+      'sap/ui/security/Security': { setSecurityTokenHandlers: () => {} },
+      'sap/base/security/URLListValidator': { add: () => {} }
     };
     let Component;
     new Function('sap', read('Component.js'))({

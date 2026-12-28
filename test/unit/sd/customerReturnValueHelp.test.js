@@ -81,7 +81,7 @@ describe('Unit: CustomerReturnAdapter — value helps', () => {
 
       const params = requestedParams();
       expect(params.get('$top')).toBe('10');
-      expect(params.get('$filter')).toBe("substringof('Bajaj', Customer) or substringof('Bajaj', OrganizationBPName1)");
+      expect(params.get('$filter')).toBe("(substringof('Bajaj',Customer) or substringof('Bajaj',OrganizationBPName1))");
     });
   });
 
@@ -113,7 +113,7 @@ describe('Unit: CustomerReturnAdapter — value helps', () => {
 
       const params = requestedParams();
       expect(params.get('$top')).toBe('5');
-      expect(params.get('$filter')).toBe("substringof('40000', Material) or substringof('40000', Material_Text)");
+      expect(params.get('$filter')).toBe("(substringof('40000',Material) or substringof('40000',Material_Text))");
     });
   });
 
@@ -173,7 +173,7 @@ describe('Unit: CustomerReturnAdapter — value helps', () => {
       const params = requestedParams();
       expect(params.get('$top')).toBe('5');
       expect(params.get('$orderby')).toBe('DocumentDate desc');
-      expect(params.get('$filter')).toBe("substringof('31000007', ReferenceSDDocument) or substringof('31000007', SoldToParty)");
+      expect(params.get('$filter')).toBe("(substringof('31000007',ReferenceSDDocument) or substringof('31000007',SoldToParty))");
     });
 
     test('maps the eligible reference documents', async () => {

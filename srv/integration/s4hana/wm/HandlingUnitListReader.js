@@ -1,7 +1,9 @@
 'use strict';
 
 const { formatDateToYMD } = require('../../../common/dateUtils');
-const { strip, num, inPlantScope, plantClause, clean, RE } = require('./handlingUnitUtils');
+const { odataString } = require('../../../common/filterUtils');
+const { strip, num, inPlantScope, clean, RE } = require('./handlingUnitUtils');
+const { findByPlant, inParallel } = require('./handlingUnitPlantFilter');
 
 const MONITOR = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/HandlingUnit';
 const ITEM_COMBINED = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/I_HandlingUnitItemCombined';
@@ -36,43 +38,31 @@ class HandlingUnitListReader {
 
     // Plant authorization: intersect the (untrusted) browser plant with the user's allowed plants.
     const allowed = input.allowedPlants;
-    let plantFilter = '';
+    let plants = null;
     if (Array.isArray(allowed)) {
-      const eff = plant ? (inPlantScope(allowed, plant) ? [plant] : []) : allowed;
-      if (!eff.length) return { TotalCount: 0, SapCount: 0, Truncated: false, Items: [] };
-      plantFilter = plantClause(eff);
+      plants = plant ? (inPlantScope(allowed, plant) ? [plant] : []) : allowed;
+      if (!plants.length) return { TotalCount: 0, SapCount: 0, Truncated: false, Items: [] };
     } else if (plant) {
-      plantFilter = `Plant eq '${plant}'`;
+      plants = [plant];
     }
 
     const filter = [];
-    if (plantFilter) filter.push(plantFilter);
-    if (storageLocation) filter.push(`StorageLocation eq '${storageLocation}'`);
     if (warehouse) filter.push(`Warehouse eq '${warehouse}'`);
     if (material) filter.push(`PackagingMaterial eq '${material}'`);
-    if (hu) filter.push(`HandlingUnitExternalID eq '${hu}'`);
     if (status) filter.push(`HandlingUnitProcessStatus eq '${status}'`);
     if (shippingPoint) filter.push(`ShippingPoint eq '${shippingPoint}'`);
 
-    const params = {
-      $orderby: 'CreationDateTime desc,HandlingUnitExternalID desc',
-      $top: PAGE,
-      $inlinecount: 'allpages',
-      $select: LIST_SELECT,
-      $format: 'json'
-    };
-    if (filter.length) params.$filter = filter.join(' and ');
-
     const cap = Math.min(MAX_LIST, Math.max(1, Math.floor(Number(input.limit)) || MAX_LIST));
-    const rows = [];
-    let sapCount = 0;
-    do {
-      const top = Math.min(PAGE, cap - rows.length);
-      const d = await this.results(MONITOR, { ...params, $top: top, $skip: rows.length }, 'Read handling units');
-      sapCount = Number(d.__count || 0);
-      if (!(d.results || []).length) break;
-      rows.push(...d.results);
-    } while (rows.length < sapCount && rows.length < cap);
+    let rows;
+    let sapCount;
+    if (plants || storageLocation) {
+      const found = await findByPlant(this.results, { plants, storageLocation, handlingUnit: hu, filter });
+      sapCount = found.length;
+      rows = await this._rowsOf(found.slice(0, cap));
+    } else {
+      if (hu) filter.push(`HandlingUnitExternalID eq '${hu}'`);
+      ({ rows, sapCount } = await this._newestRows(filter, cap));
+    }
 
     const Items = rows.map((r) => ({
       HandlingUnitExternalID: strip(r.HandlingUnitExternalID),
@@ -114,6 +104,44 @@ class HandlingUnitListReader {
     }
 
     return { TotalCount: Items.length, SapCount: sapCount, Truncated: rows.length < sapCount, Items };
+  }
+
+  /** The newest rows for a header filter, `cap` at most, and how many SAP has. */
+  async _newestRows(filter, cap) {
+    const params = {
+      $orderby: 'CreationDateTime desc,HandlingUnitExternalID desc',
+      $top: PAGE,
+      $inlinecount: 'allpages',
+      $select: LIST_SELECT,
+      $format: 'json'
+    };
+    if (filter.length) params.$filter = filter.join(' and ');
+    const rows = [];
+    let sapCount = 0;
+    do {
+      const top = Math.min(PAGE, cap - rows.length);
+      const d = await this.results(MONITOR, { ...params, $top: top, $skip: rows.length }, 'Read handling units');
+      sapCount = Number(d.__count || 0);
+      if (!(d.results || []).length) break;
+      rows.push(...d.results);
+    } while (rows.length < sapCount && rows.length < cap);
+    return { rows, sapCount };
+  }
+
+  /** The full rows of the found keys, in their order, with the plant and storage location they were found by. */
+  async _rowsOf(found) {
+    const chunks = [];
+    for (let i = 0; i < found.length; i += LABEL_HU_CHUNK) chunks.push(found.slice(i, i + LABEL_HU_CHUNK));
+    const answers = await inParallel(chunks, (chunk) => this.results(MONITOR, {
+      $filter: chunk.map((h) => `HandlingUnitExternalID eq ${odataString(h.HandlingUnitExternalID)}`).join(' or '),
+      $select: LIST_SELECT,
+      $top: PAGE,
+      $format: 'json'
+    }, 'Read handling units'));
+    const keyOf = (r) => `${r.HandlingUnitExternalID}|${r.Warehouse || ''}`;
+    const byKey = new Map(answers.flatMap((d) => d.results || []).map((r) => [keyOf(r), r]));
+    return found.filter((h) => byKey.has(keyOf(h)))
+      .map((h) => ({ ...byKey.get(keyOf(h)), Plant: h.Plant, StorageLocation: h.StorageLocation }));
   }
 
   /**

@@ -108,6 +108,30 @@ describe('CreateCustomerReturn Controller — lifecycle & form', () => {
             expect(createModel.getProperty("/Items")[0].ReferenceSDDocument).toBe("31000007");
         });
 
+        test("a changed reference document replaces the old one on the items, by typing, value help or clearing", () => {
+            controller.onInit();
+            const createModel = models["createReturnModel"];
+            const type = (value) => controller.onReferenceDocChange({ getParameter: () => value });
+            const refs = () => createModel.getProperty("/Items").map((it) => it.ReferenceSDDocument);
+
+            type("31000108");
+            createModel.setProperty("/ReferenceSDDocument", "31000108");
+            controller.onAddReturnItem();
+            createModel.getProperty("/Items").push({ ReferenceSDDocument: "77" }); // entered on the item by the user
+            expect(refs()).toEqual(["31000108", "31000108", "77"]);
+
+            controller._onSelectReferenceDoc("5000446", []);
+            expect(refs()).toEqual(["5000446", "5000446", "77"]);
+            type("");
+            expect(refs()).toEqual(["", "", "77"]);
+
+            type("5000446");
+            controller._resetModel();
+            createModel.setProperty("/Items/0/ReferenceSDDocument", "5000446");
+            type("31000108");
+            expect(refs()).toEqual(["5000446"]); // entered by the user in the new form
+        });
+
         test("onHeaderReasonChange updates ReturnReason on items", () => {
             controller.onInit();
             const createModel = models["createReturnModel"];
