@@ -1,5 +1,4 @@
 jest.mock('../../../srv/integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter', () => ({
-  getDeliveryTypes: jest.fn(),
   getShipToParties: jest.fn(),
   createDeliveryWithoutRef: jest.fn(),
   getDeliveryWithoutRef: jest.fn()
@@ -43,37 +42,6 @@ describe('Unit: OutboundDeliveryService DeliveryWithoutRef Handlers', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-  });
-
-  describe('READ DeliveryWithoutRefTypes', () => {
-    test('delegates to adapter and applies paging', async () => {
-      const mockTypes = [
-        { DeliveryDocumentType: 'LO2', DeliveryDocumentTypeName: 'Delivery w/o ref.' },
-        { DeliveryDocumentType: 'LO', DeliveryDocumentTypeName: 'Delivery w/o ref.' }
-      ];
-      deliveryNoRefAdapter.getDeliveryTypes.mockResolvedValue(mockTypes);
-
-      const req = {
-        query: { SELECT: { limit: { rows: { val: 1 } } } },
-        error: jest.fn()
-      };
-
-      const result = await handlers['READ_DeliveryWithoutRefTypes'](req);
-      expect(deliveryNoRefAdapter.getDeliveryTypes).toHaveBeenCalled();
-      expect(result).toHaveLength(1);
-      expect(result[0].DeliveryDocumentType).toBe('LO2');
-      expect(req.error).not.toHaveBeenCalled();
-    });
-
-    test('handles adapter errors via req.error', async () => {
-      const err = new Error('Gateway error');
-      err.status = 502;
-      deliveryNoRefAdapter.getDeliveryTypes.mockRejectedValue(err);
-
-      const req = { query: {}, error: jest.fn() };
-      await handlers['READ_DeliveryWithoutRefTypes'](req);
-      expect(req.error).toHaveBeenCalledWith(502, 'Gateway error');
-    });
   });
 
   describe('READ DeliveryWithoutRefShipToParties', () => {

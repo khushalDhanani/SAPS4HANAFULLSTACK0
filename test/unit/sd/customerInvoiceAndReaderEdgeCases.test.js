@@ -3,8 +3,7 @@
 const { CustomerInvoiceAdapter } = require('../../../srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
 const {
   getSalesOrders,
-  getSalesOrder,
-  checkATP
+  getSalesOrder
 } = require('../../../srv/integration/s4hana/sd/sales-inquiry/salesOrderReader');
 
 jest.mock('../../../srv/integration/s4hana/SapRequestContext', () => ({
@@ -194,20 +193,5 @@ describe('salesOrderReader', () => {
 
     runRemoteService.mockRejectedValueOnce(new Error('e1')).mockRejectedValueOnce(new Error('e2'));
     await expect(getSalesOrder(adapter, '5001')).rejects.toThrow(/Sales order 5001 cannot be read/);
-  });
-
-  test('checkATP covers destination failure, success parsing, and SAP error', async () => {
-    const noDestAdapter = { _getDestination: jest.fn().mockRejectedValue(new Error('no dest')) };
-    await expect(checkATP(noDestAdapter, '5001', '10')).rejects.toMatchObject({ status: 503 });
-
-    const executeFn = jest.fn()
-      .mockResolvedValueOnce({ data: { d: { CheckATP: { RequestedQty: '10', ConfirmedQty: '8', ReqDlvDate: '2026-12-20', CnfDlvDate: '2026-12-21', SalesUnit: 'EA' } } } })
-      .mockRejectedValueOnce({ message: 'err', response: { data: { error: { message: { value: 'ATP locked' } } } } });
-    const adapter = { _getDestination: jest.fn().mockResolvedValue({}), client: { _execute: executeFn } };
-
-    const res = await checkATP(adapter, '5001', '10');
-    expect(res).toEqual({ RequestedQty: 10, ConfirmedQty: 8, ReqDlvDate: '2026-12-20', CnfDlvDate: '2026-12-21', SalesUnit: 'EA' });
-
-    await expect(checkATP(adapter, '5001', '10')).rejects.toThrow(/ATP locked/);
   });
 });

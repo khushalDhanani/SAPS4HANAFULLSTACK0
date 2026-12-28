@@ -282,24 +282,6 @@ describe('Unit: DeliveryNoRefAdapter', () => {
   });
 
   describe('Value Helps', () => {
-    test('getDeliveryTypes reads C_DelivTypeNoRefVH', async () => {
-      mockClient.get.mockResolvedValue({
-        status: 200,
-        data: {
-          d: {
-            results: [
-              { DeliveryDocumentType: 'LO', DeliveryDocumentTypeName: 'Delivery w/o Ref.', SDDocumentCategory: 'J', PrecedingDocumentRequirement: '' },
-              { DeliveryDocumentType: 'LO2', DeliveryDocumentTypeName: 'Delivery w/o Ref.', SDDocumentCategory: 'J', PrecedingDocumentRequirement: '' }
-            ]
-          }
-        }
-      });
-
-      const types = await adapter.getDeliveryTypes();
-      expect(mockClient.get.mock.calls[0][0]).toBe('/sap/opu/odata/sap/LE_SHP_QC_DLVNOREF_SRV/C_DelivTypeNoRefVH');
-      expect(types.map((t) => t.DeliveryDocumentType)).toEqual(['LO', 'LO2']);
-    });
-
     test('getShippingPoints reads C_ShippingPointVH', async () => {
       mockClient.get.mockResolvedValue({
         status: 200,

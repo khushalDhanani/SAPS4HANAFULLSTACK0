@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Database audit and schema protection (`2026-12-28 13:49 IST`) — PARTIAL (committed on `stable`, not deployed):** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
 - **Code scanning alert 19 (`2026-12-28 13:03 IST`) — PASS (in `main`, `aa645e5d`):** closed by GitHub's scan of `main`; no code scanning alert is open. Details in the Changes Log.
 - **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
 - **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
@@ -106,7 +107,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
-- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls. The undocumented environment variables and the undeclared packages are done (2026-12-28).
+- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
 - **AI removal (`2026-12-26 14:27 IST`):** (1) done: merged into `stable` with PR 108; `main` and `development` still hold the older chat; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) after the rollout a SecurityAdmin revokes the nine `AIService` role grants in the app, on each database, and corrects the Viewer description where it still names AI; (4) owner decides whether the three agent tables are dropped (needs a backup and a written approval per database); (5) owner removes the AI keys from every `.env` and `.env.backup` and revokes them at the providers; (6) owner decides on the unused Docker image `saps4hana-mm-agent:latest`.
 - **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
@@ -198,6 +199,65 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 14:21 IST — Five old SQLite files deleted on the server — PASS
+
+- **WHY:** leftovers from before PostgreSQL with unencrypted user data; nothing used them.
+- **CHANGE (approved by the owner, 2026-12-28):** deleted `/opt/sap/db.sqlite`, `/opt/sap/db.sqlite-shm`, `/opt/sap/db.sqlite-wal`, `/home/cis/db-last.sqlite` and `/home/cis/db-backups/db.sqlite.bak-20261203-1807`. The empty folder `/home/cis/db-backups` stays.
+- **CHECKED BEFORE:** checksums equal to the audited files, no visible open handle, no container mount. The audit had found every record in PostgreSQL by key.
+- **VERIFIED AFTER:** the five files are gone; the backend is healthy without a restart and without an error in its log; PostgreSQL still has 46 tables, 369 user roles and 3,649 audit log rows.
+- **TEST DECISION:** TEST NOT POSSIBLE — a file deletion on the server without a code change.
+- **ROLLBACK:** none, the files cannot be restored; older values that were updated later are gone.
+- **ASSUMPTIONS:** none. **NEXT:** release `stable` when the owner decides; check the expiry email on 2026-12-29 after 10:00.
+
+### 2026-12-28 14:20 IST — Four old settings files deleted on the server — PASS
+
+- **WHY:** `/opt/sap` held four old copies of `.env` with passwords and keys, most of them still valid. No script, document or cron job used them.
+- **CHANGE (approved by the owner, 2026-12-28):** deleted `.env.bak-20261123`, `.env.bak-20261130`, `.env.bak-20261130-0638` and `.env.bak-20261228-1124`. Nothing else was changed.
+- **VERIFIED:** the four files are gone; `.env` has the same checksum as before; the three containers run and the backend is healthy, without a restart. No value was displayed or recorded.
+- **TEST DECISION:** TEST NOT POSSIBLE — a file deletion on the server without a code change.
+- **ROLLBACK:** none, the files cannot be restored. The current `.env` is part of every encrypted configuration backup.
+- **OPEN:** the file of 2026-11-23 held an older SAP user and password. If that user still exists with this password, SAP Basis should lock it or change the password.
+- **ASSUMPTIONS:** none. **NEXT:** the owner decides on the five old SQLite files.
+
+### 2026-12-28 13:33 IST — Second database audit; every table and column protected by a test — PARTIAL (committed on `stable`; CI has not run)
+
+- **CORRECTION of the SQLite entry below:** it named only `/opt/sap/db.sqlite`. Two more old databases are on the server: `/home/cis/db-last.sqlite` (2026-12-17, the last one before PostgreSQL) and `/home/cis/db-backups/db.sqlite.bak-20261203-1807`. PostgreSQL has 46 tables: 45 of the app and `cds_model`.
+- **AUDIT (read-only; searched by file content):** `integrity_check` `ok` and `foreign_key_check` without problems in all three databases. Every record is in PostgreSQL by key; the values were compared only for `/opt/sap/db.sqlite`. No mount, cron job or visible open handle uses them. They hold unencrypted user data, and `/opt/sap/db.sqlite` still marks 430 sent emails as pending.
+- **SCHEMA PROOF:** the live structure without user data was loaded into a throwaway database. Live, upgraded and new databases have the same structure (0 differences). Upgrade, going back to `36af3cbc`, going forward again, and a later version with a new table all work.
+- **CHANGE:** `docs/deployment/postgresql.md` states that no entity or column may leave the model. `test/integration/retainedTables.test.js` compares the whole model with the new `test/integration/deployedSchema.json` (45 tables, 491 columns, equal to the live server). A test title in `catalogueSeed.test.js` no longer names HANA.
+- **TEST DECISION:** TEST UPDATED — `test/integration/retainedTables.test.js`; it also proves that it notices a removed table, a removed column and a new column with a reserved name.
+- **VALIDATION (after the review fixes):** complete suite with all coverage limits: 454 suites, 5,778 passed, 13 skipped, exit 0 (lines 98.59%, statements 97.22%, branches 85.71%, functions 98.21%). The changed tests take 5 s instead of about 240 s. ESLint, CAP production build and secret scan pass. Unit-only coverage was not measured again: no file under `srv/` changed.
+- **NOT VERIFIED:** 555 files in `/opt/sap` and `/tmp` were not readable, and Docker's own storage was not searched; the content of the encrypted backup; the local PostgreSQL database on the Mac.
+- **REVIEW (independent, all six findings fixed):** the test missed new columns with a reserved name (`"user"`) and compiled the model 491 times; the new rule was too broad and left out a silent case; this file was incomplete. Older error found on the way: `postgresql.md` called longer texts always safe, but the start stops when a view uses the column (15 of the 45 tables have a view; proven in a throwaway database).
+- **ALSO NOTICED:** four old copies of the settings file (`.env.bak-*`) are in `/opt/sap` on the server; their content was not read.
+- **OWNER DECIDES:** deleting the five old SQLite files (recommended), the `AIService` rows and the four empty tables (recommended: keep the tables).
+- **ROLLBACK:** revert the commit; no data is affected. **ASSUMPTIONS:** none.
+
+### 2026-12-28 13:26 IST — SQLite and schema clean-up; schema upgrade repaired — PARTIAL (committed on `stable`, not deployed)
+
+- **CORRECTION of the 13:20 entry (`3786e2b4`, on `stable`, not pushed):** removing the entity `DeliveryWithoutRefTypes` from the model was wrong. Its table exists on the server and CAP refuses to drop a table. Proven in a throwaway PostgreSQL database with the server's version `36af3cbc`: `3786e2b4` starts only as "newer schema", and a later version with one new table fails at start ("Dropping tables is not supported"). The complete suite did not show it, because it starts with new databases.
+- **FIX:** the entity is back in `srv/le/outbound-delivery/service.cds` with `@cds.api.ignore`: the table stays in the schema, and the API answers 404. Its handler and SAP call stay removed. `$metadata` still names the entity. The same upgrade test now passes, also with a new table.
+- **SQLITE AUDIT (read-only):** no SQLite file in the repository folder, no SQLite package, setting or code; the app uses PostgreSQL only. The bundled `@sap/cds-dk` brings its own `@cap-js/sqlite`, which the app does not use.
+- **CHANGE:** `.gitignore` has two patterns instead of eight (`*.sqlite*`, `*.db`) and still ignores all old names; `docs/deployment/docker.md` no longer describes `db-*.sqlite` backups, because none is left.
+- **SERVER (read-only, nothing changed):** `/opt/sap/db.sqlite` (2026-12-09, with `-shm` and an empty `-wal`) is a leftover: not mounted, not in `.env` or cron, no open handle seen. Its integrity check is `ok`; every key of its six filled tables is also in PostgreSQL (the values were not compared). PostgreSQL: no orphaned roles, rights or scopes, no duplicates, no invalid index, no checksum failure.
+- **OWNER DECIDES:** delete the three `db.sqlite*` files on the server; delete the 12 rows of the right `AIService` (one resource, one right, nine role rights, one link) and the later `sdCheckAvailability` rows; drop four empty unused tables (three AI tables, `DeliveryWithoutRefTypes`), which needs a small migration because CAP cannot drop them.
+- **TEST DECISION:** TEST ADDED — `test/integration/retainedTables.test.js`: the four unused tables stay in the schema and the unused entity is not served.
+- **VALIDATION:** complete suite with all coverage limits: 454 suites, 5,776 passed, 13 skipped, exit 0 (lines 98.59%, statements 97.22%, branches 85.71%, functions 98.21%). Unit only: lines 98.08%, statements 96.43%, branches 84.52%, functions 95.22%. ESLint, CAP production build and secret scan pass. Every column of the app's own tables is named in the code; every table has a use there except the four unused ones.
+- **NOT VERIFIED:** the browser suites and the image build (CI), the start on the server's database, and the content of the encrypted backup of 2026-12-28 13:18 (only its owner can decrypt it).
+- **ROLLBACK:** revert the commit; no data is affected. **ASSUMPTIONS:** none.
+
+### 2026-12-28 13:20 IST — `checkATP` and `DeliveryWithoutRefTypes` removed — PARTIAL (local, not committed, not deployed)
+
+- **WHY:** no screen and no other app code called them (owner's decision, 2026-12-28). `checkATP` sent a POST to SAP `LORD_ODATA_ORDER_SRV/CheckATP`, whose effect on the order was never verified. `runIntegrationDiagnostics` stays.
+- **CHANGE:** the action and the entity are gone from `srv/sd/sales-order/service.cds` and `srv/le/outbound-delivery/service.cds`, with their handlers, adapter methods and SAP calls. Also gone: the right `sdCheckAvailability` (`srv/auth/permissions.json`, four seed files) and the option `"ui": false` (`srv/auth/permissions.js`), which only this right used. `docs/architecture/sign-in-and-roles.md` and `docs/e2e-coverage-matrix.md` are updated.
+- **SECURITY BASELINE:** the checksums of `srv/auth/permissions.json` and `srv/auth/permissions.js` in `permissionsMatchCds.test.js` are updated on purpose. No role gains a right.
+- **DATABASE:** nothing is deleted. The rows of `sdCheckAvailability` stay in the server database without effect, like the row `AIService` after the AI removal; deleting them needs the owner's written approval.
+- **TEST DECISION:** TEST UPDATED — tests of the removed code are removed; `permissionsMatchCds.test.js` proves that CDS model, rights file and seeds agree.
+- **VALIDATION:** `cds compile srv/` exit 0; ESLint, secret scan and the CAP production build pass. Complete suite with all coverage limits: 453 suites, 5,774 passed, 13 skipped, exit 0 (lines 98.59%, statements 97.22%, branches 85.71%, functions 98.21%); seven tests fewer, all of the removed code. Unit only: 401 suites, 5,156 passed, lines 98.08%, statements 96.43%, branches 84.52%, functions 95.22%. The cds-mcp server could not compile the model, so the project files were used.
+- **NOT VERIFIED:** the browser suites and the image build (CI of the pull request), the start on the server's database, and whether a program outside this repository called them: the server log of 2026-12-28 from 12:26 names neither. No call to SAP was made.
+- **ROLLBACK:** revert the commit; no data is affected.
+- **ASSUMPTIONS:** none. **NEXT:** the owner decides on commit and push.
 
 ### 2026-12-28 13:03 IST — Code scanning alert 19 closed — PASS (in `main`, `aa645e5d`)
 
