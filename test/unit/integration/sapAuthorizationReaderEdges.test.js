@@ -24,7 +24,7 @@ function rfcFake(tables = {}) {
     reads,
     isAvailable: () => true,
     readTable: jest.fn(async (table, fields, where, rowCount, rowSkips, getSorted, opts) => {
-      reads.push({ table, where, rowCount, rowSkips, getSorted, opts });
+      reads.push({ table, fields, where, rowCount, rowSkips, getSorted, opts });
       const t = tables[table];
       const rows = typeof t === 'function' ? t(where, rowCount, rowSkips) : (t || []);
       return rowCount > 0 ? rows.slice(rowSkips, rowSkips + rowCount) : rows;
@@ -185,13 +185,15 @@ describe('SapAuthorizationReader — edges and failure paths', () => {
       const rfc = rfcFake({
         USR02: (where) => usr02.filter((r) => where.some((l) => l.includes(`'${r.BNAME}'`))),
         USER_ADDR: () => { throw Object.assign(new Error('view not readable'), { status: 403 }); },
-        UST04: [{ BNAME: 'U0', PROFN: 'z_prof' }, { BNAME: 'U0', PROFN: 'Z_PROF' }, { BNAME: 'U0', PROFN: '' }]
+        UST04: [{ BNAME: 'U0', PROFILE: 'z_prof' }, { BNAME: 'U0', PROFILE: 'Z_PROF' }, { BNAME: 'U0', PROFILE: '' }]
       });
       const users = await reader(rfc).readAllUsersViaRfc({ usernames: usr02.map((r) => r.BNAME.toLowerCase()) });
       expect(users).toHaveLength(26);
       expect(users[0]).toMatchObject({ username: 'U0', fullName: '', userType: 'A', uflag: 64, isLocked: true, profiles: ['Z_PROF'], lifecycleVerified: true });
       expect(users[1]).toMatchObject({ username: 'U1', isLocked: false, profiles: [] });
       expect(rfc.reads.filter((r) => r.table === 'USR02')).toHaveLength(2);
+      // Field names read from SAP 2026-12-26 (READ-ONLY): UST04 has MANDT, BNAME, PROFILE.
+      expect(rfc.reads.find((r) => r.table === 'UST04').fields).toEqual(['BNAME', 'PROFILE']);
     });
 
     test('a USR02 failure is passed on (no partial user list)', async () => {

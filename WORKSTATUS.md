@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Final clean-up: SAP BTP setup, archives and unused code removed (`2026-12-26 15:44 IST`) — PARTIAL (committed on `chore/repo-cleanup`, not deployed, not tried with SAP):** production is self-hosted Docker only. Details in the Changes Log.
+- **Final clean-up: SAP BTP setup, archives and unused code removed (`2026-12-26 15:44 IST`) — PARTIAL (deployed 2026-12-26 16:10 with PR 111, no screen tried with SAP):** production is self-hosted Docker only. GitHub CI passed on `5c8021da` (`2026-12-26 16:08 IST`). Details in the Changes Log.
 
 - **Repository clean-up, two rounds (`2026-12-26 15:04 IST`) — PARTIAL (committed on `chore/repo-cleanup`, not merged, not deployed, not tried with SAP):** unused code, a reservation count that still called SAP, an ignored switch and stale references are removed. Details in the Changes Log.
 
@@ -99,7 +99,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) check the GitHub branch rules: the CI job `UI5 Lint/Build & MTA Archive` is now `UI5 Lint & Build`; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
+- **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`); about 20 environment variables that the code reads but no template names (for example `S4_HTTP_TIMEOUT_MS`, `APP_URL`, `CUSTOMER_RETURN_ROUTE`).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
 - **AI removal (`2026-12-26 14:27 IST`):** (1) done: merged into `stable` with PR 108; `main` and `development` still hold the older chat; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) after the rollout a SecurityAdmin revokes the nine `AIService` role grants in the app, on each database, and corrects the Viewer description where it still names AI; (4) owner decides whether the three agent tables are dropped (needs a backup and a written approval per database); (5) owner removes the AI keys from every `.env` and `.env.backup` and revokes them at the providers; (6) owner decides on the unused Docker image `saps4hana-mm-agent:latest`.
@@ -192,6 +192,29 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-26 17:23 IST — Server check: network loss to SAP, late RFC connections, wrong UST04 field — PARTIAL (committed on `chore/repo-cleanup`, not deployed)
+
+- **WHY:** The owner asked to fix the issues on sapserver. The inspection was read-only; nothing on the server was changed.
+- **DEPLOYED STATE:** the server runs `b172cfea` (PR 109, 110, 111), so the final clean-up is deployed since 2026-12-26 16:10. The app and the database are healthy, `ROLE_MAP_PATH` is not in `.env`, and the nightly backups work.
+- **ROOT CAUSE 1, not in the app:** the network between sapserver and the SAP host drops out for one to several minutes at a time. Measured 17:21 to 17:22: 90% packet loss to the SAP host, on the gateway, dispatcher and web port alike, with 0% loss to the local router and to the internet. At 17:22:30 it recovered by itself. During such a window the lock check and the role sync fail with `connection open timed out after 30000ms` (22 times in two hours); they keep the last verified data and try again.
+- **FIX 2:** `RfcClient.js`: without the pool, a connection that opened after the 30 s limit was never closed. It is closed now.
+- **FIX 3:** `SapAuthorizationReader.js` read `UST04-PROFN`; the field is `PROFILE` (field list read from SAP, READ-ONLY, no rows). The read failed at every sync (AD 718), so holders of `SAP_ALL` were never flagged. Profiles still decide no role.
+- **TEST DECISION:** TEST ADDED (`rfcClientTimeout.test.js`, failed before the fix) and TEST UPDATED (`sapAuthorizationReaderEdges.test.js`).
+- **VALIDATION:** unit 399 suites, 5,150 passed, 13 skipped; integration, accessibility and smoke 45 of 45 suites; unit-only line coverage 98.08% (gate: above 98%); CAP production build, ESLint, secret scan and `git diff --check` pass. Not run again: UI5 build (no UI change), image build, browser suites.
+- **FOLLOW-UP (2026-12-28 10:30 IST, read-only):** no connection timeout on the server since the evening of 2026-12-26; the server still runs `b172cfea`.
+- **OPEN, not fixed:** one role sync opens about 234 SAP connections in 30 seconds, one per table read. SAP answered normally during that burst (at most 67 ms), so it does not cause the outages.
+- **NOT VERIFIED:** both fixes against SAP; the cause of the packet loss.
+- **ROLLBACK:** `git revert`; no data affected.
+- **NEXT:** the owner approved commit and push; pull requests and deployment need a separate approval; the network team checks the link between the router of sapserver and the SAP host.
+
+### 2026-12-26 16:08 IST — GitHub CI run by hand on the final clean-up — PASS for CI (commit `5c8021da`, pushed to `chore/repo-cleanup`; not deployed, not tried with SAP)
+
+- **WHY:** CI starts only for pull requests into `development` or `main` and pushes to `main`, so it had never run on the clean-up. The owner asked for the run.
+- **CHANGE:** none in code; this entry and the status lines only.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the CI workflow itself.
+- **VALIDATION:** run `51935410469`: all 12 jobs that ran passed (five Jest shards, static checks, coverage and validation, UI5 build, image build with smoke test, SAP-free browser suites). Skipped as intended: SAP validation, full browser suite, deployment. No branch rule requires the renamed UI5 job.
+- **NEXT:** a pull request into `stable` needs the owner's approval; check the server's `.env` for `ROLE_MAP_PATH` before a deployment.
 
 ### 2026-12-26 15:44 IST — Final clean-up: SAP BTP setup, archives, one-off tools and unused code removed — PARTIAL (committed on `chore/repo-cleanup`, not deployed, not tried with SAP)
 
