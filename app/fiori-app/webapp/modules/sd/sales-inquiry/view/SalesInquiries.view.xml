@@ -149,8 +149,8 @@
                                     title="{= ${salesInquiry>OrganizationBPName1} || ${salesInquiry>SoldToParty} || '' }"
                                     text="{= ${salesInquiry>OrganizationBPName1} ? ${salesInquiry>SoldToParty} : '' }" />
                                 <Text text="{= (${salesInquiry>SalesOrganization} || '') + ' / ' + (${salesInquiry>DistributionChannel} || '') + ' / ' + (${salesInquiry>OrganizationDivision} || '') }" />
-                                <Text text="{salesInquiry>SalesInquiryDate}" />
-                                <ObjectNumber number="{salesInquiry>TotalNetAmount}" unit="{salesInquiry>TransactionCurrency}" state="Success" />
+                                <Text core:require="{fmt: 'saps4hana/fiori/model/formatter'}" text="{path: 'salesInquiry>SalesInquiryDate', targetType: 'any', formatter: 'fmt.formatDate'}" />
+                                <ObjectNumber core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'salesInquiry>TotalNetAmount', targetType: 'any', formatter: 'fmt.formatAmount'}" unit="{salesInquiry>TransactionCurrency}" state="Success" />
                                 <ObjectStatus
                                     text="{path: 'salesInquiry>OverallSDProcessStatus', formatter: '.formatter.statusText'}"
                                     state="{path: 'salesInquiry>OverallSDProcessStatus', formatter: '.formatter.statusState'}" />

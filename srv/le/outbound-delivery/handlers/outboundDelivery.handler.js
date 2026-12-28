@@ -26,7 +26,7 @@ const assertDeliveryReadable = (req, deliveryDocument) => assertPlantsInScope(
 );
 
 // Fields of the computed worklist rows a text search may match (OrdersDueForDelivery has no SoldToParty/Material).
-const SEARCH_FIELDS = ['SalesOrder', 'ShipToParty', 'ShippingPoint'];
+const SEARCH_FIELDS = ['SalesOrder', 'ShipToParty', 'ShipToPartyName', 'ShippingPoint'];
 
 const ORDERS_DUE_FILTERS = ['Plant', 'ShippingPoint', 'SalesOrder', 'IsDeliverable', 'SalesDocApprovalStatus', 'SalesOrderItem', 'ScheduleLine'];
 
@@ -76,6 +76,7 @@ function registerOutboundDeliveryHandlers(srv) {
       // The rows are computed here, so CAP does not apply $filter to them: apply the text search ourselves
       const terms = searchTerms(req.query && req.query.SELECT && req.query.SELECT.where);
       if (terms.length) {
+        if (terms.some(({ field }) => field === 'ShipToPartyName')) await outboundDeliveryAdapter.addShipToNames(filtered);
         filtered = filtered.filter(o => terms.some(({ field, term }) => String(o[field] || '').toUpperCase().includes(term)));
       }
 

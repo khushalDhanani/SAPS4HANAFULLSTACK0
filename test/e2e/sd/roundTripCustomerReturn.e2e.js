@@ -68,6 +68,9 @@ async function deriveData(get) {
  */
 async function pickReferenceDocument(session, doc) {
     const { page } = session;
+    // The form starts with invoices; deriveData read the orders.
+    await page.click('[id$="--selRefDocCategory"]');
+    await page.locator('.sapMSelectListItem:visible').nth(1).click();
     await page.click('[id$="--inputRefSDDoc-vhi"]');
     await session.settle();
     const dialog = page.locator('.sapMDialog, .sapMSelectDialog').last();
@@ -106,7 +109,7 @@ async function fill(session, v) {
         const table = Element.registry.filter((c) => c.getId().endsWith('--tblCreateReturnItems'))[0];
         const item = table && table.getItems()[0];
         const byPath = {};
-        (item ? item.getCells() : []).forEach((c) => {
+        (item ? item.getCells() : []).map((c) => (c.isA('sap.m.VBox') ? c.getItems()[0] : c)).forEach((c) => {
             const b = c.getBinding('value') || c.getBinding('selectedKey');
             if (b) byPath[b.getPath()] = { id: c.getId(), select: c.isA('sap.m.Select') };
         });

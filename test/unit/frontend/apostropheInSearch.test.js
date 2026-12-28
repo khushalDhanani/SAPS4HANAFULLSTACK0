@@ -31,11 +31,11 @@ test('customer return: customer, material and reference document search', async 
   const service = load('modules/sd/customer-return/service/CustomerReturnService.js', { ODataClient });
   await service.getCustomers(" O'Brien ", 5);
   await service.getMaterials("5' pipe", 5);
-  await service.getReferenceDocuments("O'Brien", 5);
+  await service.getReferenceDocuments("O'Brien", 5, null, "M");
   expect(sent(ODataClient.get)).toEqual([
     expect.stringMatching(/getCustomers\(search='O''Brien',top=5\)$/),
     expect.stringMatching(/getMaterials\(search='5'' pipe',top=5\)$/),
-    expect.stringMatching(/getReferenceDocuments\(search='O''Brien',top=5\)$/)
+    expect.stringMatching(/getReferenceDocuments\(search='O''Brien',top=5,category='M'\)$/)
   ]);
 });
 

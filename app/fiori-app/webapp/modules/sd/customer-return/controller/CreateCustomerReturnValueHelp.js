@@ -10,6 +10,23 @@
         var Text = deps.Text;
         var JSONModel = deps.JSONModel;
         var CustomerReturnService = deps.CustomerReturnService;
+        var ValueHelpService = deps.ValueHelpService;
+        var Filter = deps.Filter;
+        var FilterOperator = deps.FilterOperator;
+
+        /** Entries that fit what is already entered: channels of the sales organization, storage locations of the plant. */
+        function contextFilters(oInput) {
+            var oHeader = oInput.getModel("createReturnModel").getData();
+            var oContext = oInput.getBindingContext("createReturnModel");
+            var mValues = {
+                "/DistributionChannelVH": { SalesOrganization: oHeader.SalesOrganization },
+                "/DivisionVH": { SalesOrganization: oHeader.SalesOrganization, DistributionChannel: oHeader.DistributionChannel },
+                "/StorageLocationVH": { Plant: oContext && oContext.getProperty("ProductionPlant") }
+            }[oInput.getBinding("suggestionItems").getPath()] || {};
+            return Object.keys(mValues).filter(function (sField) { return mValues[sField]; }).map(function (sField) {
+                return new Filter(sField, FilterOperator.EQ, mValues[sField]);
+            });
+        }
 
         function readCellKey(oSelectedItem) {
             var aCells = oSelectedItem && typeof oSelectedItem.getCells === "function" ? oSelectedItem.getCells() : [];
@@ -31,6 +48,16 @@
         }
 
         return {
+            onSuggest: function (oEvent) {
+                var oInput = oEvent.getSource();
+                ValueHelpService.applySuggestionFilter(oInput, oEvent.getParameter("suggestValue"), contextFilters(oInput));
+            },
+
+            onValueHelpRequest: function (oEvent) {
+                var oInput = oEvent.getSource();
+                ValueHelpService.openValueHelp(this.getView(), oInput, null, contextFilters(oInput));
+            },
+
             onCustomerValueHelp: function () {
                 var that = this;
                 if (!this._oCustomerSelectDialog) {

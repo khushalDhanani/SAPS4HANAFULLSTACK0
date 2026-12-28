@@ -50,10 +50,10 @@
                 <items>
                     <ColumnListItem id="cliReturnItem" vAlign="Middle">
                         <cells>
-                            <Text text="{customerReturnsView>CustomerReturnItem}" />
+                            <Text text="{path: 'customerReturnsView>CustomerReturnItem', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
                             <ObjectIdentifier
                                 title="{customerReturnsView>Material_Text}"
-                                text="{customerReturnsView>Material}" />
+                                text="{path: 'customerReturnsView>Material', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
                             <ObjectNumber
                                 number="{path: 'customerReturnsView>OrderQuantity', formatter: '.formatQuantity'}"
                                 unit="{customerReturnsView>OrderQuantityUnit}" />

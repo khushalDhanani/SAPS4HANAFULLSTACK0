@@ -259,6 +259,12 @@ describe('QuarantineLabels controller: goods-receipt list', () => {
         await s.onListGo();
         expect(Service.listDocuments).toHaveBeenCalledWith({ plant: 'DM01', dateFrom: '', dateTo: '', materialDocument: '5000000001', year: '2026' });
     });
+    it('empties the list of the previous plant when the new input is refused', () => {
+        const { s, d } = listSubject({ dateFrom: new Date(2026, 8, 1), documents: [DOC1], listed: true, more: true, selectedCount: 1 });
+        s.onListGo();
+        expect(d.message).toBe('qlListRangeTooLong');
+        expect([d.documents, d.listed, d.more, d.selectedCount]).toEqual([[], false, false, 0]);
+    });
     it('says when the list is incomplete', async () => {
         Service.listDocuments.mockResolvedValue({ More: true, Documents: [DOC1] });
         const { s, d } = listSubject();

@@ -6,6 +6,7 @@ service PackingInstructionService @(path: '/odata/v4/packing-instruction') {
     type PackingInstructionComponent {
         Item           : String(6);
         Material       : String(40);
+        MaterialName   : String(40);
         TargetQuantity : Decimal(15, 3);
         Unit           : String(3);
     };
@@ -41,7 +42,7 @@ service PackingInstructionService @(path: '/odata/v4/packing-instruction') {
         Items      : array of PackingInstruction;
     };
 
-    // Read-only: list packing instruction headers (optional external-name contains filter).
+    // Read-only: list packing instruction headers (optional: externalName is searched in the number and the external name).
     @(requires: ['Viewer', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     function list(externalName : String(20)) returns PackingInstructionListResult;
 

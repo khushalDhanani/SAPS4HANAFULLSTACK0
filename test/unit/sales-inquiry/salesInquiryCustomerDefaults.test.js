@@ -64,4 +64,18 @@ describe('Unit: salesInquiryCustomerDefaults', () => {
         expect(result.Incoterms).toBe('FOB');
         expect(result.validForSalesArea).toBe(true);
     });
+
+    test('the sales data read starts before the other reads have answered', async () => {
+        let answer;
+        const get = jest.fn().mockResolvedValue({ data: { d: { results: [] } } });
+        const pending = customerDefaultsReader.getCustomerDefaults({
+            init: async () => {}, client: { get }, s4hanaWL: { run: async () => [] },
+            customerMasterCache: { getOrSet: () => new Promise((resolve) => { answer = resolve; }) },
+            customerSalesAreaCache: { getOrSet: async () => [] }
+        }, '100001', '1000', '10', '52');
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(get).toHaveBeenCalledWith(expect.stringContaining('A_CustomerSalesArea'));
+        answer({ Name: 'Acme Corp' });
+        expect((await pending).CustomerName).toBe('Acme Corp');
+    });
 });

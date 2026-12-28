@@ -92,7 +92,7 @@ sap.ui.define([
             });
         },
 
-        getReferenceDocuments: function (sSearch, iTop, oModel) {
+        getReferenceDocuments: function (sSearch, iTop, oModel, sCategory) {
             var sSearchVal = sSearch ? String(sSearch).trim() : "";
             var iTopVal = iTop || 50;
 
@@ -100,16 +100,23 @@ sap.ui.define([
                 var oContextBinding = oModel.bindContext("/getReferenceDocuments(...)");
                 oContextBinding.setParameter("search", sSearchVal);
                 oContextBinding.setParameter("top", iTopVal);
+                oContextBinding.setParameter("category", sCategory || "");
                 return oContextBinding.execute().then(function () {
                     var oCtx = oContextBinding.getBoundContext();
                     return _rows(oCtx && oCtx.getObject());
                 });
             }
 
-            var sUrl = SERVICE_BASE + "/getReferenceDocuments(search='" + _odataText(sSearchVal) + "',top=" + iTopVal + ")";
+            var sUrl = SERVICE_BASE + "/getReferenceDocuments(search='" + _odataText(sSearchVal) + "',top=" + iTopVal + ",category='" + _odataText(sCategory || "") + "')";
             return ODataClient.get(sUrl).then(function (res) {
                 return (res && res.value) || res || [];
             });
+        },
+
+        /** Lines of an invoice or sales order, to fill the items of a new return. */
+        getReferenceItems: function (sDocument, sCategory) {
+            return ODataClient.get(SERVICE_BASE + "/getReferenceItems(document='" + _odataText(String(sDocument || "").trim()) +
+                "',category='" + _odataText(sCategory || "") + "')").then(_rows);
         },
 
         /** Sent directly, not through the model: only a direct request can carry the key that stops a second return. */

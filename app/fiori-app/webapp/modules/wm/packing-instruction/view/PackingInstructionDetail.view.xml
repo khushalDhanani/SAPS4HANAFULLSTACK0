@@ -23,7 +23,7 @@
                     <attributes>
                         <ObjectAttribute title="{i18n>piColExternalName}" text="{= ${piDetail>/header/PackingInstructionExternalName} || '-' }" />
                         <ObjectAttribute title="{i18n>piColHuType}" text="{= ${piDetail>/header/HandlingUnitType} || '-' }" />
-                        <ObjectAttribute title="{i18n>huCreatedBy}" text="{= (${piDetail>/header/CreatedByUser} || '-') + (${piDetail>/header/CreationDate} ? ' · ' + ${piDetail>/header/CreationDate} : '') }" />
+                        <ObjectAttribute title="{i18n>huCreatedBy}" text="{= (${piDetail>/header/CreatedByUser} || '-') + (${piDetail>/header/CreationDate} ? ' · ' + ${path: 'piDetail>/header/CreationDate', targetType: 'any', formatter: '.formatter.formatDate'} : '') }" />
                     </attributes>
                     <statuses>
                         <ObjectStatus title="{i18n>piColDimensions}" text="{= ${piDetail>/header/PackingInstructionNumber} ? (${piDetail>/header/Length} + ' × ' + ${piDetail>/header/Width} + ' × ' + ${piDetail>/header/Height} + ' ' + (${piDetail>/header/DimensionUnit} || '')) : '-' }" />
@@ -44,7 +44,7 @@
                             <ColumnListItem>
                                 <cells>
                                     <Text text="{piDetail>Item}" />
-                                    <Text text="{piDetail>Material}" />
+                                    <ObjectIdentifier title="{piDetail>Material}" text="{piDetail>MaterialName}" />
                                     <ObjectNumber number="{piDetail>TargetQuantity}" unit="{piDetail>Unit}" emphasized="false" />
                                 </cells>
                             </ColumnListItem>

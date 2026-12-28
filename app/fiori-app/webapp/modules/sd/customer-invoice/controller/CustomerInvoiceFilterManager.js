@@ -32,6 +32,7 @@ sap.ui.define([], function () {
                         oViewModel.setProperty("/pendingAccountingCount", m.pendingAccountingCount || 0);
                         oViewModel.setProperty("/transferredCount", m.transferredCount || 0);
                         oViewModel.setProperty("/cancelledCount", m.cancelledCount || 0);
+                        oViewModel.setProperty("/notRelevantCount", m.notRelevantCount || 0);
 
                         var sSearch = (oViewModel.getProperty("/searchQuery") || "").trim();
                         if (!sSearch) {

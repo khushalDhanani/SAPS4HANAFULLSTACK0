@@ -116,7 +116,8 @@ async function createSalesOrderDocument(adapter, effectiveDocType, header, items
   }
 
   if (header.ContactPerson && String(header.ContactPerson).trim() !== '') {
-    const sContactPerson = String(header.ContactPerson).trim();
+    // SAP's contact person number (KNVK-PARNR) has 10 digits; the app shows it without the zeros.
+    const sContactPerson = String(header.ContactPerson).trim().replace(/^\d+$/, (n) => n.padStart(10, '0'));
     const fields = await adapter._getLeanOrderFields(destination, executeFn);
     if (fields.header.has('ContactPerson')) {
       headerPayload.ContactPerson = sContactPerson;

@@ -69,6 +69,19 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
   let sMaintainedSalesAreasSummary = '';
 
   await adapter.init();
+  // Customer master, sales data (KNVV), through API_BUSINESS_PARTNER: most sales users may not read the table itself.
+  // Started here, used below: it does not depend on the other reads.
+  let pSalesData = null;
+  if (adapter.client && typeof adapter.client.get === 'function') {
+    pSalesData = (async () => {
+      const sKunnr = sapKey(sCust, 'kunnr').replace(/^0+(?=\d+$)/, '');
+      return adapter.client.get('/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_CustomerSalesArea'
+        + '?$select=SalesOrganization,DistributionChannel,Division,Currency,CustomerPaymentTerms,IncotermsClassification,'
+        + 'IncotermsTransferLocation,SalesOffice,SalesGroup,DeletionIndicator'
+        + `&$filter=${encodeURIComponent(`Customer eq ${odataString(sKunnr)}`)}`);
+    })();
+    pSalesData.catch(() => {}); // reported where it is awaited
+  }
   if (adapter.s4hanaWL) {
     try {
       // Parallel fetch: Customer master data (cached) + Customer historical inquiries + Customer sales areas (cached)
@@ -202,14 +215,9 @@ async function getCustomerDefaults(adapter, sCustomer, _sOrg, _sChannel, _sDivis
     }
   }
 
-  // Customer master, sales data (KNVV), through API_BUSINESS_PARTNER: most sales users may not read the table itself.
-  if (adapter.client && typeof adapter.client.get === 'function') {
+  if (pSalesData) {
     try {
-      const sKunnr = sapKey(sCust, 'kunnr').replace(/^0+(?=\d+$)/, '');
-      const res = await adapter.client.get('/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_CustomerSalesArea'
-        + '?$select=SalesOrganization,DistributionChannel,Division,Currency,CustomerPaymentTerms,IncotermsClassification,'
-        + 'IncotermsTransferLocation,SalesOffice,SalesGroup,DeletionIndicator'
-        + `&$filter=${encodeURIComponent(`Customer eq ${odataString(sKunnr)}`)}`);
+      const res = await pSalesData;
       const allAreas = (res?.data?.d?.results || []).filter(r => !r.DeletionIndicator);
       const fitting = allAreas.filter(r =>
         (!sOrg || r.SalesOrganization === sOrg) &&

@@ -77,8 +77,9 @@ function _mapEntry(row, instanceName, offsetMinutes, includeUser, enableMessageT
   return entry;
 }
 
-function _compareByTimestamp(a, b) {
-  return (a.timestamp || '').localeCompare(b.timestamp || '');
+/** Newest first, so that a row cap cuts off the oldest entries. */
+function _newestFirst(a, b) {
+  return (b.timestamp || '').localeCompare(a.timestamp || '');
 }
 
 class SystemLogAdapter {
@@ -135,7 +136,7 @@ class SystemLogAdapter {
    * @param {Date|string} params.fromUtc     - Window start (UTC). Required.
    * @param {Date|string} params.toUtc       - Window end (UTC). Required.
    * @param {string}      [params.instance]  - Instance name. If omitted, queries all instances sequentially.
-   * @param {number}      [params.maxRows=500] - Row cap (applied post-fetch).
+   * @param {number}      [params.maxRows=500] - Row cap (applied post-fetch); the newest entries are kept.
    * @param {number}      [params.tzOffsetMinutes] - Timezone offset override.
    * @param {boolean}     [params.includeUser] - Return user ID if true.
    * @param {boolean}     [params.enableMessageText] - Enable message text resolution if true.
@@ -193,7 +194,7 @@ class SystemLogAdapter {
       }
     }
 
-    allEntries.sort(_compareByTimestamp);
+    allEntries.reverse().sort(_newestFirst);
 
     const truncated = allEntries.length > cap;
     const entries   = truncated ? allEntries.slice(0, cap) : allEntries;

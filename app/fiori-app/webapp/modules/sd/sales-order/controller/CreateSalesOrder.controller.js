@@ -98,6 +98,7 @@ sap.ui.define([
             if (AuthService && typeof AuthService.syncModelHeaders === "function") {
                 AuthService.syncModelHeaders(this.getOwnerComponent(), true);
             }
+            this.initCodeNames();
             this._resetModel(false);
             var oRouter = this.getOwnerComponent().getRouter();
             if (oRouter && oRouter.getRoute("createSalesOrder")) {

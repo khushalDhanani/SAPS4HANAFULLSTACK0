@@ -17,7 +17,8 @@ sap.ui.define([
     "saps4hana/fiori/modules/wm/handling-unit/controller/HandlingUnitLabelReader",
     "saps4hana/fiori/modules/wm/handling-unit/controller/HandlingUnitLabelActions",
     "saps4hana/fiori/modules/wm/handling-unit/controller/HandlingUnitQrManager",
-    "saps4hana/fiori/modules/wm/handling-unit/controller/HandlingUnitCreateManager"
+    "saps4hana/fiori/modules/wm/handling-unit/controller/HandlingUnitCreateManager",
+    "saps4hana/fiori/modules/pm/PmValueHelp"
 ], function (
     BaseController,
     JSONModel,
@@ -37,7 +38,8 @@ sap.ui.define([
     HandlingUnitLabelReader,
     HandlingUnitLabelActions,
     HandlingUnitQrManager,
-    HandlingUnitCreateManager
+    HandlingUnitCreateManager,
+    PmValueHelp
 ) {
     "use strict";
 
@@ -49,6 +51,12 @@ sap.ui.define([
         status: "/vhStatus",
         shippingpoint: "/vhShippingPoint",
         storagelocation: "/vhStorageLocation"
+    };
+    var VALUE_HELP_TITLES = {
+        "/vhPlant": "huPlant",
+        "/vhPackaging": "huPackagingMaterial",
+        "/vhShippingPoint": "huShippingPoint",
+        "/vhStorageLocation": "huStorageLocation"
     };
     var EXPORT_COLUMNS = [
         ["huColHandlingUnit", "HandlingUnitExternalID"],
@@ -134,7 +142,7 @@ sap.ui.define([
                 canLoadMore: false,
                 vhPlant: [],
                 vhPackaging: [],
-                vhStatus: [],
+                vhStatus: [{ key: "", text: this.getText("huStatusAll") }],
                 vhShippingPoint: [],
                 vhStorageLocation: [],
                 kpiTotal: 0,
@@ -172,10 +180,22 @@ sap.ui.define([
             var oModel = this.getModel("huView");
             Object.keys(VALUE_HELPS).forEach(function (sKind) {
                 ODataClient.get(BASE_PATH + "/valueHelp(kind='" + sKind + "')").then(function (oResult) {
-                    oModel.setProperty(VALUE_HELPS[sKind], (oResult && oResult.Items) || []);
+                    var aItems = (oResult && oResult.Items) || [];
+                    // The status is a selection list: its first entry stands for "no filter".
+                    oModel.setProperty(VALUE_HELPS[sKind], sKind === "status" ? oModel.getProperty("/vhStatus").concat(aItems) : aItems);
                 }).catch(function () {
                     // A value-help failure must not break the filter bar; the input stays a plain text field.
                 });
+            });
+        },
+
+        /** Selection dialog of a filter or create field: the same entries as its suggestions. */
+        onValueHelpRequest: function (oEvent) {
+            var oInput = oEvent.getSource();
+            var sPath = oInput.getBinding("suggestionItems").getPath();
+            var aEntries = this.getModel("huView").getProperty(sPath).map(function (o) { return { code: o.key, name: o.text }; });
+            PmValueHelp.openTableSelectDialog(this.getView(), this.getText(VALUE_HELP_TITLES[sPath]), aEntries, function (oRow) {
+                oInput.setValue(oRow.code); // on the field: a change through its binding does not reach the screen
             });
         },
 

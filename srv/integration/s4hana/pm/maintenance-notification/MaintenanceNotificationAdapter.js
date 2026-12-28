@@ -506,6 +506,20 @@ class MaintenanceNotificationAdapter {
         return filtered.slice(0, 20);
     }
 
+    /** Name of every notification type (TQ80_T, English). A failed read only costs the names, never the list. */
+    async _notificationTypeNames() {
+        if (typeof this._rfc?.readTable !== 'function') return PM_NOTIFICATION_TYPES;
+        try {
+            return await this._vhCache.getOrSet('notificationTypeNames', async () => {
+                const rows = await this._rfc.readTable('TQ80_T', ['QMART', 'QMARTX'], ["SPRAS = 'E'"]);
+                return Object.fromEntries((rows || []).map((r) => [String(r.QMART || '').trim(), String(r.QMARTX || '').trim()]));
+            });
+        } catch (err) {
+            LOG.warn('Names of the notification types could not be read:', err.message);
+            return PM_NOTIFICATION_TYPES;
+        }
+    }
+
     /**
      * Lists PM notifications from SAP S/4HANA API_MAINTNOTIFICATION (READ-ONLY).
      *
@@ -545,7 +559,7 @@ class MaintenanceNotificationAdapter {
             qsParts.push(`$filter=${encodeURIComponent(clauses.join(' and '))}`);
         }
 
-        const res = await this._http.get(`${NOTIF_LIST_URL}?${qsParts.join('&')}`);
+        const [res, typeNames] = await Promise.all([this._http.get(`${NOTIF_LIST_URL}?${qsParts.join('&')}`), this._notificationTypeNames()]);
         const d = res?.data?.d || {};
         const totalCount = d.__count !== undefined ? parseInt(d.__count, 10) : (d.results || []).length;
         const items = (d.results || []).map((row) => {
@@ -555,6 +569,7 @@ class MaintenanceNotificationAdapter {
             return {
                 notificationNumber: String(row.MaintenanceNotification || '').trim(),
                 notificationType: String(row.NotificationType || '').trim(),
+                notificationTypeName: typeNames[String(row.NotificationType || '').trim()] || '',
                 description: String(row.NotificationText || '').trim(),
                 equipment: equip,
                 functionalLocation: fl,

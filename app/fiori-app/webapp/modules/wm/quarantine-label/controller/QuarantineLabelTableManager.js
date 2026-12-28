@@ -54,6 +54,11 @@
                 var oList = this.getModel("qlList");
                 var sError = validateList(oList.getData());
                 if (sError) {
+                    // The rows of the previous search do not belong to the new input.
+                    oList.setProperty("/documents", []);
+                    oList.setProperty("/listed", false);
+                    oList.setProperty("/more", false);
+                    oList.setProperty("/selectedCount", 0);
                     oVm.setProperty("/message", this.getText(sError));
                     oVm.setProperty("/messageType", "Error");
                     return;

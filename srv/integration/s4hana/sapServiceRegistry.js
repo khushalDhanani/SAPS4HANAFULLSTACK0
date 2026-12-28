@@ -232,7 +232,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
   }),
   CustomerReturnService: Object.freeze({
     module: 'sd',
-    readOData: Object.freeze(['SD_F2651_CRT_CREATE_SRV']),
+    readOData: Object.freeze(['SD_F2651_CRT_CREATE_SRV', 'SD_CUSTOMER_INVOICES_MANAGE']),
     writeOData: Object.freeze(['LORD_ODATA_ORDER_SRV']),
     rfcFunctions: Object.freeze(['BAPI_CUSTOMERRETURN_CREATE', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE']),
     tables: Object.freeze(['T001W', 'VBAK', 'VBAP', 'VBRK', 'VBRP', 'PRCD_ELEMENTS', 'KNVV'])
@@ -255,6 +255,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'wm',
     readOData: Object.freeze(['API_PACKINGINSTRUCTION']),
     writeOData: Object.freeze(['API_PACKINGINSTRUCTION']),
+    optionalOData: Object.freeze(['SD_F2369_INQY_FS_SRV']), // component material names
     rfcFunctions: Object.freeze([]),
     tables: Object.freeze([])
   }),
@@ -282,7 +283,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
       // Supplier drawing upload: original into DMS, attachment on the order (DmsDocumentAdapter)
       'CVAPI_DOC_CHECKIN', 'SO_FOLDER_ROOT_ID_GET', 'SO_DOCUMENT_INSERT_API1', 'BINARY_RELATION_CREATE_COMMIT'
     ]),
-    tables: Object.freeze(['TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT'])
+    tables: Object.freeze(['JEST', 'TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT'])
   }),
   MaintenanceNotificationService: Object.freeze({
     module: 'pm',

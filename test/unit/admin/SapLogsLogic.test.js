@@ -159,9 +159,9 @@ describe('SapLogsLogic Unit Tests', () => {
             expect(SapLogsLogic.formatSeverityState('mQ04')).toBe('Warning');
             expect(SapLogsLogic.formatSeverityState('sPM2')).toBe('Information');
 
-            expect(SapLogsLogic.formatSeverityState('', 3)).toBe('Error');
-            expect(SapLogsLogic.formatSeverityState('', 2)).toBe('Warning');
-            expect(SapLogsLogic.formatSeverityState('', 1)).toBe('Information');
+            expect(SapLogsLogic.formatSeverityState('AU2', 9)).toBe('Error'); // refused sign-in
+            expect(SapLogsLogic.formatSeverityState('AU1', 5)).toBe('Warning'); // successful sign-in
+            expect(SapLogsLogic.formatSeverityState('AUC', 2)).toBe('Information');
         });
 
         test('formatSeverityIcon maps states to sap-icons', () => {

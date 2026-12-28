@@ -106,9 +106,9 @@
                         <items>
                             <ColumnListItem>
                                 <cells>
-                                    <Text text="{mibList>TransferOrderNumber}" />
-                                    <Text text="{= ${mibList>TransferDate} || '-' }" />
-                                    <ObjectIdentifier title="{= ${mibList>MaterialDescription} || '-' }" text="{= ${mibList>Material} || '-' }" />
+                                    <Text text="{path: 'mibList>TransferOrderNumber', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
+                                    <Text text="{= ${path: 'mibList>TransferDate', targetType: 'any', formatter: '.formatter.formatDate'} || '-' }" />
+                                    <ObjectIdentifier title="{= ${mibList>MaterialDescription} || '-' }" text="{= ${path: 'mibList>Material', targetType: 'any', formatter: '.formatter.withoutZeros'} || '-' }" />
                                     <Text text="{= ${mibList>Batch} || '-' }" />
                                     <Text text="{= ${mibList>TransferRequirement} ? (${mibList>TransferRequirement} + (${mibList>RequirementNumber} ? ' / ' + ${mibList>RequirementNumber} : '')) : '-' }" />
                                     <Text text="{= ${mibList>QuantityWithUom} || '-' }" />

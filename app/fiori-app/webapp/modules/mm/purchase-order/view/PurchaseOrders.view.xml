@@ -304,7 +304,7 @@
                                 <ObjectIdentifier
                                     id="poId"
                                     title="{PurchaseOrder}"
-                                    text="{PurchaseOrderType}" />
+                                    text="{parts: ['PurchaseOrderType', 'PurchaseOrderType_Text'], formatter: '.formatter.docTypeDisplay'}" />
                                 <ObjectIdentifier
                                     id="poSupplier"
                                     title="{SupplierName}"
@@ -319,6 +319,7 @@
                                     id="poDate"
                                     text="{
                                         path: 'CreationDate',
+                                        targetType: 'any',
                                         formatter: '.formatter.formatDate'
                                     }" />
                                 <ObjectIdentifier

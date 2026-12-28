@@ -132,7 +132,9 @@ sap.ui.define([], function () {
                             var aCells = typeof oRow.getCells === "function" ? oRow.getCells() : [];
                             var iCellIndex = oError.cellIndex !== undefined ? oError.cellIndex : 1;
                             var oTargetCell = aCells[iCellIndex] || oRow;
-                            that._focusAndScrollIntoView(oTargetCell);
+                            // A code field stands in a box together with its name.
+                            var aBox = typeof oTargetCell.getItems === "function" ? oTargetCell.getItems() : [];
+                            that._focusAndScrollIntoView(aBox[0] || oTargetCell);
                         }
                     });
                 }

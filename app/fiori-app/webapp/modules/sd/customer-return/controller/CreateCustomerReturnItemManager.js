@@ -6,6 +6,15 @@
         var CustomerReturnService = deps.CustomerReturnService;
         var MessageToast = deps.MessageToast;
 
+        /** SAP item number of the row, 10, 20, ...: a guess for rows the user adds, the server looks the line up by material. */
+        function itemNumber(iIndex) {
+            return ("0000" + (iIndex * 10)).slice(-6);
+        }
+
+        function enteredByUser(oItem) {
+            return !!oItem.Material && !oItem.FromReference;
+        }
+
         return {
             onCategoryChange: function (oEvent) {
                 var oSelectedItem = oEvent.getParameter("selectedItem");
@@ -37,6 +46,47 @@
                 });
                 oModel.setProperty("/Items", aItems);
                 this._sItemsReferenceDoc = sDoc;
+                this._takeOverReferenceItems(sDoc);
+            },
+
+            _newItem: function (iIndex) {
+                var oModel = this.getView().getModel("createReturnModel");
+                return {
+                    ItemIndex: iIndex,
+                    Material: "",
+                    OrderQuantity: "",
+                    OrderQuantityUnit: "",
+                    ProductionPlant: "",
+                    StorageLocation: "",
+                    ReturnReason: oModel.getProperty("/ReturnsOrderReason") || "",
+                    ReferenceSDDocument: this._sItemsReferenceDoc || "",
+                    ReferenceSDDocumentItem: itemNumber(iIndex)
+                };
+            },
+
+            /** Fills the items from the lines of the reference document, unless the user has entered an item. */
+            _takeOverReferenceItems: function (sDoc) {
+                var that = this;
+                var oModel = this.getView().getModel("createReturnModel");
+                if (!String(sDoc || "").trim() || oModel.getProperty("/Items").some(enteredByUser)) return Promise.resolve();
+
+                // Lines of the previous document must not stay under the new number.
+                if (oModel.getProperty("/Items").some(function (it) { return it.FromReference; })) {
+                    oModel.setProperty("/Items", [this._newItem(1)]);
+                }
+                return CustomerReturnService.getReferenceItems(sDoc, oModel.getProperty("/ReferenceSDDocumentCategory")).then(function (aLines) {
+                    // A late answer: another document was chosen, or the user started to enter items.
+                    if (that._sItemsReferenceDoc !== sDoc || oModel.getProperty("/Items").some(enteredByUser)) return;
+                    if (!aLines.length) {
+                        MessageToast.show(that.getText("msgReturnNoReferenceItems", [sDoc]));
+                        return;
+                    }
+                    oModel.setProperty("/Items", aLines.map(function (oLine, i) {
+                        return Object.assign(that._newItem(i + 1), oLine, { OrderQuantity: Number(oLine.OrderQuantity), FromReference: true });
+                    }));
+                }).catch(function (oError) {
+                    MessageToast.show(that.getText("msgReturnReferenceItemsFailed", [(oError && oError.message) || ""]));
+                });
             },
 
             onReferenceDocChange: function (oEvent) {
@@ -80,32 +130,20 @@
                 if (!oModel) return;
 
                 var aItems = (oModel.getProperty("/Items") || []).slice();
-                var iNextIndex = aItems.length + 1;
-                var sRefDoc = oModel.getProperty("/ReferenceSDDocument") || "";
-                var sReason = oModel.getProperty("/ReturnsOrderReason") || "";
-
-                aItems.push({
-                    ItemIndex: iNextIndex,
-                    Material: "",
-                    OrderQuantity: "",
-                    OrderQuantityUnit: "",
-                    ProductionPlant: "",
-                    StorageLocation: "",
-                    ReturnReason: sReason,
-                    ReferenceSDDocument: sRefDoc,
-                    ReferenceSDDocumentItem: ("0000" + (iNextIndex * 10)).slice(-6)
-                });
+                aItems.push(this._newItem(aItems.length + 1));
                 oModel.setProperty("/Items", aItems);
                 oModel.refresh(true);
             },
 
-            onDeleteReturnItem: function () {
+            onDeleteReturnItem: function (oEvent) {
                 var oModel = this.getView().getModel("createReturnModel");
                 if (!oModel) return;
 
                 var aItems = (oModel.getProperty("/Items") || []).slice();
                 if (aItems.length > 1) {
-                    aItems.pop();
+                    var oContext = oEvent.getParameter("listItem").getBindingContext("createReturnModel");
+                    aItems.splice(Number(oContext.getPath().split("/").pop()), 1);
+                    aItems.forEach(function (it, i) { it.ItemIndex = i + 1; });
                     oModel.setProperty("/Items", aItems);
                     oModel.refresh(true);
                 } else {

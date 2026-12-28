@@ -117,4 +117,22 @@ describe('Unit: salesInquiryDetailReader', () => {
         expect(result.itemsUnavailableReason).toBe('Item service timeout');
         expect(result.items).toEqual([]);
     });
+
+    test('adds the names of the organisation codes and the inquiry type; a failed read costs only that name', async () => {
+        const run = (q) => {
+            const entity = String(q.SELECT.from.ref[0]);
+            if (entity.endsWith('C_InquiryWL_F2370')) return Promise.resolve({ SalesInquiry: '1', SalesInquiryType: 'ZIN', SalesOrganization: '1000', DistributionChannel: '10', OrganizationDivision: '52' });
+            if (entity.endsWith('I_SalesOrganization')) return Promise.resolve({ SalesOrganization_Text: 'AIL' });
+            if (entity.endsWith('C_Dischannelvaluehelp')) return Promise.resolve({ DistributionChannelName: 'Domestic' });
+            if (entity.endsWith('C_OrgDivisionValueHelp')) return Promise.reject(new Error('503'));
+            if (entity.endsWith('I_SalesDocumentType')) return Promise.resolve({ SalesDocumentType_Text: 'Inquiry' });
+            return Promise.resolve(null);
+        };
+        const { header } = await detailReader.getInquiry({
+            init: async () => {}, s4hanaWL: { run }, s4hanaFS: { run }, masterDataCache: { getOrSet: (_key, read) => read() }
+        }, '1');
+        expect(header).toMatchObject({
+            SalesOrganizationName: 'AIL', DistributionChannelName: 'Domestic', OrganizationDivisionName: '', SalesInquiryTypeName: 'Inquiry'
+        });
+    });
 });

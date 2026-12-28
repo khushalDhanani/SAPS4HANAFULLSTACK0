@@ -55,6 +55,7 @@ sap.ui.define([
     var CreatePurchaseOrderController = BaseController.extend("saps4hana.fiori.modules.mm.purchase-order.controller.CreatePurchaseOrder", {
         onInit: function () {
             PurchaseOrderModel.setTextResolver(this.getText.bind(this));
+            this.initCodeNames();
             this._resetModel(false);
             var oRouter = this.getOwnerComponent().getRouter();
             oRouter.getRoute("createPurchaseOrder").attachPatternMatched(this._onRouteMatched, this);
@@ -113,7 +114,7 @@ sap.ui.define([
         },
 
         onCancelPress: function () {
-            this.onNavBack();
+            this.confirmDiscard(this.onNavBack.bind(this));
         },
 
         onCreatePress: function () {

@@ -138,6 +138,8 @@ sap.ui.define([], function () {
                             oModel.setProperty("/header/ShipToPartyName", oData.CustomerName);
                         }
                         if (typeof that.onHeaderFieldChange === "function") that.onHeaderFieldChange();
+                    } else if (sId.indexOf("inCustomerGroup2") !== -1) {
+                        if (typeof that.onHeaderFieldChange === "function") that.onHeaderFieldChange();
                     } else if (sId.indexOf("inCurrency") !== -1) {
                         if (typeof that.onCurrencyChange === "function") that.onCurrencyChange();
                     } else if (sId.indexOf("inContactPerson") !== -1) {

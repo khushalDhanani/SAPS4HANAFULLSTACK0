@@ -43,6 +43,14 @@ describe('Frontend CustomerReturnService collection functions', () => {
         await expect(Service.getReturnReasons(modelReturning(result))).resolves.toEqual(expected);
     });
 
+    it('getReferenceItems asks for one document and unwraps the rows', async () => {
+        client.get.mockResolvedValueOnce({ value: [{ Material: 'M1' }] });
+        await expect(Service.getReferenceItems(' 31000108 ', 'M')).resolves.toEqual([{ Material: 'M1' }]);
+        expect(client.get).toHaveBeenLastCalledWith("/odata/v4/customer-return/getReferenceItems(document='31000108',category='M')");
+        client.get.mockResolvedValueOnce({ value: [] });
+        await expect(Service.getReferenceItems()).resolves.toEqual([]);
+    });
+
     it('getCustomerReturnItems asks the model only for the items of that return', async () => {
         const row = { CustomerReturnItem: '10' };
         const model = { bindList: jest.fn(() => ({ requestContexts: async () => [{ getObject: () => row }] })) };

@@ -152,10 +152,23 @@ describe('Unit: CustomerReturnService Handlers', () => {
       const refDocs = [{ ReferenceSDDocument: '31000007', SoldToParty: '10082' }];
       customerReturnAdapter.getReferenceDocuments.mockResolvedValueOnce(refDocs);
 
-      const req = { data: { search: '31000007', top: 5 }, error: jest.fn() };
+      const req = { data: { search: '31000007', top: 5, category: 'M' }, error: jest.fn() };
       const res = await handlers['getReferenceDocuments'](req);
-      expect(customerReturnAdapter.getReferenceDocuments).toHaveBeenCalledWith({ search: '31000007', top: 5 });
+      expect(customerReturnAdapter.getReferenceDocuments).toHaveBeenCalledWith({ search: '31000007', top: 5, category: 'M' });
       expect(res).toBe(refDocs);
+    });
+  });
+
+  describe('getReferenceItems', () => {
+    test('hands document and category to the adapter; a failed read is an error, not an empty list', async () => {
+      const data = { document: '31000108', category: 'M' };
+      customerReturnAdapter.getReferenceItems.mockResolvedValueOnce([{ Material: 'M1' }]).mockRejectedValueOnce(Object.assign(new Error('no right'), { status: 403 }));
+      await expect(handlers['getReferenceItems']({ data })).resolves.toEqual([{ Material: 'M1' }]);
+      expect(customerReturnAdapter.getReferenceItems).toHaveBeenCalledWith(data);
+
+      const req = { data, reject: jest.fn(), error: jest.fn() };
+      await handlers['getReferenceItems'](req);
+      expect([...req.reject.mock.calls, ...req.error.mock.calls]).toHaveLength(1);
     });
   });
 

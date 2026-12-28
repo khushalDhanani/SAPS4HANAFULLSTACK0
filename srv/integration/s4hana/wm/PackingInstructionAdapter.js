@@ -3,6 +3,7 @@
 const LOG = require('../logger')('packing-instruction-adapter');
 const { S4HttpClient } = require('../S4HttpClient');
 const { preserveSapError } = require('../S4HttpErrors');
+const { odataString } = require('../../../common/filterUtils');
 
 /**
  * Packing instructions via API_PACKINGINSTRUCTION (OData V2). Live-verified contract (client 220, 2026-10-06):
@@ -15,6 +16,7 @@ const { preserveSapError } = require('../S4HttpErrors');
  */
 const API = '/sap/opu/odata/sap/API_PACKINGINSTRUCTION';
 const HEADER = `${API}/PackingInstructionHeader`;
+const MATERIAL = '/sap/opu/odata/sap/SD_F2369_INQY_FS_SRV/I_Material';
 const PAGE = 200;
 const MAX_LIST = 1000;
 
@@ -83,11 +85,15 @@ class PackingInstructionAdapter {
     }
   }
 
-  /** List of packing instruction headers. Read-only. */
+  /** List of packing instruction headers; externalName is searched in the number and the external name. Read-only. */
   async list(input = {}) {
     const name = clean(input.externalName, 'External name', RE.extName);
     const filter = [];
-    if (name) filter.push(`substringof('${name.replace(/'/g, "''")}',PackingInstructionExternalName)`);
+    // SAP compares capitals here, and every number and name is stored in capitals.
+    if (name) {
+      const term = odataString(name.toUpperCase());
+      filter.push(`(substringof(${term},PackingInstructionNumber) or substringof(${term},PackingInstructionExternalName))`);
+    }
 
     const params = { $orderby: 'PackingInstructionNumber asc', $top: PAGE, $inlinecount: 'allpages', $select: HEADER_SELECT, $format: 'json' };
     if (filter.length) params.$filter = filter.join(' and ');
@@ -104,6 +110,20 @@ class PackingInstructionAdapter {
     return { TotalCount: rows.length, SapCount: sapCount, Truncated: rows.length < sapCount, Items: rows.map(mapHeader) };
   }
 
+  /** Material number: name. A failed read leaves the names empty: the document stays readable with its numbers. */
+  async _materialNames(materials) {
+    const distinct = [...new Set(materials.filter(Boolean))];
+    if (!distinct.length) return new Map();
+    try {
+      const d = await this._results(MATERIAL, {
+        $filter: distinct.map((m) => `Material eq ${odataString(m)}`).join(' or '), $select: 'Material,Material_Text', $format: 'json'
+      }, 'Read component material names');
+      return new Map((d.results || []).map((r) => [r.Material, r.Material_Text || '']));
+    } catch {
+      return new Map(); // logged in _results
+    }
+  }
+
   /** One packing instruction header with its components and texts. Read-only. */
   async get(input = {}) {
     const uuid = clean(input.systemUUID, 'Packing instruction id', RE.uuid, true);
@@ -112,10 +132,12 @@ class PackingInstructionAdapter {
     if (!h.PackingInstructionSystemUUID) throw httpError(404, `Packing instruction ${uuid} not found`);
     const c = await this._results(`${API}/${key}/to_PackingInstructionComponent`, { $format: 'json' }, `Read components of ${uuid}`);
     const t = await this._results(`${API}/${key}/to_PackingInstructionText`, { $format: 'json' }, `Read texts of ${uuid}`);
+    const names = await this._materialNames((c.results || []).map((r) => r.Material));
 
     return Object.assign(mapHeader(h), {
       Components: (c.results || []).map((r) => ({
         Item: strip(r.PackingInstructionItem), Material: strip(r.Material),
+        MaterialName: names.get(r.Material) || '',
         TargetQuantity: num(r.PackingInstructionItmTargetQty), Unit: r.BaseUnitofMeasure || ''
       })),
       Texts: (t.results || []).map((r) => ({ Language: r.Language || '', Text: r.PackingInstructionText || r.Text || '' }))

@@ -12,6 +12,39 @@ const {
   _cqnWhereToODataFilter
 } = require('./salesInquiryODataHelper');
 
+// SAP refuses a longer address (HTTP 414); 200 customer numbers were read without one on 2026-12-28.
+const MAX_NAME_MATCHES = 200;
+
+/** The contains(SoldToPartyName, ...) terms anywhere in a CQN where. */
+const nameTerms = (where) => (where || []).flatMap((token) => {
+  if (Array.isArray(token?.xpr)) return nameTerms(token.xpr);
+  return token?.func === 'contains' && token.args?.[0]?.ref?.at(-1) === 'SoldToPartyName' ? [String(token.args[1]?.val ?? '')] : [];
+});
+
+/**
+ * SAP refuses every filter on SoldToPartyName (HTTP 501). The customers that have orders are read instead, their names
+ * are compared here, and the name condition becomes a list of customer numbers.
+ */
+async function searchByCustomerName(adapter, query, options) {
+  // shortcut: customers of the newest 10,000 orders (993 exist on 2026-12-28); read page by page when SAP holds more.
+  const orders = await getSalesOrders(adapter, {
+    SELECT: { columns: [{ ref: ['SalesOrder'] }, { ref: ['SoldToParty'] }, { ref: ['SoldToPartyName'] }], limit: { rows: { val: 10000 } } }
+  }, options);
+
+  const replace = (token) => {
+    if (Array.isArray(token?.xpr)) return { ...token, xpr: token.xpr.map(replace) };
+    if (!nameTerms([token]).length) return token;
+    const term = String(token.args[1]?.val ?? '').toLowerCase();
+    const customers = [...new Set(orders.filter((o) => String(o.SoldToPartyName || '').toLowerCase().includes(term)).map((o) => o.SoldToParty))];
+    if (customers.length > MAX_NAME_MATCHES) {
+      throw Object.assign(new Error('Too many customers match this search. Enter more of the customer name.'), { status: 400 });
+    }
+    if (!customers.length) return { xpr: [{ ref: ['SalesOrder'] }, '=', { val: '' }] };
+    return { xpr: customers.flatMap((c, i) => [...(i ? ['or'] : []), { ref: ['SoldToParty'] }, '=', { val: c }]) };
+  };
+  return { ...query, SELECT: { ...query.SELECT, where: query.SELECT.where.map(replace) } };
+}
+
 /**
  * Retrieves Sales Orders list from S/4HANA worklist service (SD_F1873_SO_WL_SRV).
  *
@@ -21,7 +54,9 @@ const {
  * @returns {Promise<Array<Object>>}
  */
 async function getSalesOrders(adapter, rawQuery, options = {}) {
-  const query = fitSearchTerms(rawQuery);
+  const fitted = fitSearchTerms(rawQuery);
+  // Only a rewritten query is awaited: awaiting a CAP query itself would run it.
+  const query = nameTerms(fitted?.SELECT?.where).length ? await searchByCustomerName(adapter, fitted, options) : fitted;
   await adapter.init();
   if (adapter.s4hanaSO) {
     try {

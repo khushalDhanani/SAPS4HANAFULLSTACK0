@@ -111,8 +111,9 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
 
     @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getReferenceDocuments(
-        search : String,
-        top    : Integer
+        search   : String,
+        top      : Integer,
+        category : String(4) // 'M' = invoices; otherwise the orders SAP offers as a reference
     ) returns array of {
         ReferenceSDDocument    : String(10);
         SDDocumentCategory     : String(4);
@@ -122,6 +123,18 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
         DistributionChannel    : String(2);
         Division               : String(2);
         DocumentDate           : Date;
+    };
+
+    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
+    function getReferenceItems(
+        document : String(10),
+        category : String(4) // 'M' = invoice, 'C' = sales order; the other kind is tried when SAP has no such document
+    ) returns array of {
+        ReferenceSDDocumentItem : String(6);
+        Material                : String(40);
+        OrderQuantity           : Decimal(15, 3);
+        OrderQuantityUnit       : String(3);
+        ProductionPlant         : String(4);
     };
 
     @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])

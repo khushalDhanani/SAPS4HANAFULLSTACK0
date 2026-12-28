@@ -36,7 +36,7 @@ function _formatInvoiceRow(row) {
     SDDocumentCategory: row.SDDocumentCategory || DEFAULT_SD_CATEGORY,
     AccountingTransferStatus: row.AccountingTransferStatus || '',
     AccountingDocument: row.AccountingDocument || '',
-    FiscalYear: row.FiscalYear || '',
+    FiscalYear: row.FiscalYear === '0000' ? '' : (row.FiscalYear || ''), // SAP's empty year
     CompanyCode: row.CompanyCode || '',
     SalesOrganization: row.SalesOrganization || '',
     DistributionChannel: row.DistributionChannel || '',
@@ -86,6 +86,7 @@ function _cleanOptions(options = {}) {
 const NOT_CANCELLED = "BillingDocumentIsCancelled eq false and AccountingTransferStatus ne 'E' and SDDocumentCategory ne 'N'";
 const CANCELLED = "(BillingDocumentIsCancelled eq true or AccountingTransferStatus eq 'E' or SDDocumentCategory eq 'N')";
 const OPEN = `${NOT_CANCELLED} and AccountingTransferStatus ne 'C' and AccountingTransferStatus ne 'H' and AccountingTransferStatus ne 'D'`;
+const NOT_RELEVANT = `${NOT_CANCELLED} and AccountingTransferStatus eq 'D'`;
 const TRANSFERRED = `${NOT_CANCELLED} and (AccountingTransferStatus eq 'C' or AccountingTransferStatus eq 'H')`;
 // SAP substringof ignores case here; tolower() is refused (HTTP 400).
 const TEXT_FIELDS = { BillingDocument: 10, SoldToParty: 10, SoldToPartyFullName: 80, BillingDocumentType: 4 };
@@ -97,7 +98,8 @@ const textMatch = (term) => searchFilter(term, TEXT_FIELDS);
  * @param {Object} [criteria]
  * @param {string} [criteria.billingDocument] - exact number (SAP converts leading zeros)
  * @param {string} [criteria.accountingTransferStatus] - exact status
- * @param {'open'|'transferred'} [criteria.status] - open: not cancelled and not posted; transferred: posted, not cancelled
+ * @param {'open'|'transferred'|'notRelevant'} [criteria.status] - open: not cancelled and not posted; transferred: posted,
+ *   not cancelled; notRelevant: never posted (pro forma), not cancelled
  * @param {boolean} [criteria.cancelled]
  * @param {string[]} [criteria.anyText] - a row matches when one term is in one text field
  * @param {string[]} [criteria.allText] - a row matches when every term is in some text field
@@ -108,6 +110,7 @@ function invoiceFilter(criteria = {}) {
   if (criteria.billingDocument) parts.push(`BillingDocument eq ${odataString(criteria.billingDocument)}`);
   if (criteria.status === 'open') parts.push(OPEN);
   if (criteria.status === 'transferred') parts.push(TRANSFERRED);
+  if (criteria.status === 'notRelevant') parts.push(NOT_RELEVANT);
   if (criteria.accountingTransferStatus) parts.push(`AccountingTransferStatus eq ${odataString(String(criteria.accountingTransferStatus).toUpperCase())}`);
   if (criteria.cancelled === true) parts.push(CANCELLED);
   if (criteria.cancelled === false) parts.push(NOT_CANCELLED);

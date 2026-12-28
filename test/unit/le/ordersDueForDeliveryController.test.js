@@ -73,7 +73,6 @@ describe('OrdersDueForDelivery Controller - Table Management & Plant Scoping', (
         expect(viewModel.getProperty('/distinctOrdersCount')).toBe(38);
         expect(viewModel.getProperty('/readyOrdersCount')).toBe(29);
         expect(viewModel.getProperty('/inApprovalOrdersCount')).toBe(8);
-        expect(viewModel.getProperty('/displayCount')).toBe(42);
     });
 
     test('a failed metrics reload replaces the loaded figures with \'-\' (never stale, never 0)', async () => {
@@ -97,7 +96,6 @@ describe('OrdersDueForDelivery Controller - Table Management & Plant Scoping', (
         expect(viewModel.getProperty('/distinctOrdersCount')).toBe('-');
         expect(viewModel.getProperty('/readyOrdersCount')).toBe('-');
         expect(viewModel.getProperty('/inApprovalOrdersCount')).toBe('-');
-        expect(viewModel.getProperty('/displayCount')).toBe('-');
     });
 
     test('onTabSelect filters the ready tab on the plant and IsDeliverable', async () => {
@@ -131,20 +129,19 @@ describe('OrdersDueForDelivery Controller - Table Management & Plant Scoping', (
         expect(mockBinding.filter).toHaveBeenCalledWith([PLANT_1120], MockFilterType.Application);
     });
 
-    test.each([['ready', 42], ['inApproval', 12], ['all', 57]])('onTabSelect shows the %s figure (%s) as displayCount', async (key, expected) => {
-        MockOutboundDeliveryService.getOrdersDueMetrics.mockResolvedValueOnce({
-            scheduleLineCount: 57, readyToDeliverCount: 42, inApprovalCount: 12, shippingPointCount: 3
-        });
+    test('the title shows the number of rows the table found, whatever the tab or the search', async () => {
         controller.onInit();
         await flush();
         const viewModel = mockView.getModel('ordersDueView');
-        viewModel.setProperty('/displayCount', 'stale');
-        selectTab(key);
-        expect(viewModel.getProperty('/selectedTab')).toBe(key);
-        expect(viewModel.getProperty('/displayCount')).toBe(expected);
+        selectTab('inApproval');
+        controller.onOrdersDueUpdateFinished({ getParameter: () => 7 });
+        controller._loadServerMetrics();
+        await flush();
+        expect(viewModel.getProperty('/selectedTab')).toBe('inApproval');
+        expect(viewModel.getProperty('/displayCount')).toBe(7);
     });
 
-    test('onSearch adds an OR group over SalesOrder, ShipToParty and ShippingPoint to the tab filter', async () => {
+    test('onSearch adds an OR group over SalesOrder, ship-to number and name, and ShippingPoint to the tab filter', async () => {
         controller.onInit();
         await flush();
         mockBinding.filter.mockClear();
@@ -162,6 +159,7 @@ describe('OrdersDueForDelivery Controller - Table Management & Plant Scoping', (
                         filters: [
                             { config: 'SalesOrder', operator: 'Contains', value: '5000' },
                             { config: 'ShipToParty', operator: 'Contains', value: '5000' },
+                            { config: 'ShipToPartyName', operator: 'Contains', value: '5000' },
                             { config: 'ShippingPoint', operator: 'Contains', value: '5000' }
                         ],
                         and: false

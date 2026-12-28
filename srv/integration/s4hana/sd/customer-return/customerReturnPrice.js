@@ -11,25 +11,53 @@ const PRICE_CONDITION = 'ZPR1';
 const FREIGHT_CONDITION = 'ZFRT';
 
 const SOURCES = Object.freeze({
-    M: { header: 'VBRK', item: 'VBRP', customer: 'KUNAG' },
-    C: { header: 'VBAK', item: 'VBAP', customer: 'KUNNR' }
+    M: { header: 'VBRK', item: 'VBRP', customer: 'KUNAG', quantity: 'FKIMG' },
+    C: { header: 'VBAK', item: 'VBAP', customer: 'KUNNR', quantity: 'KWMENG' }
 });
 
-async function readReference(rfc, number, category, soldTo) {
+/** The document as an invoice or a sales order, the stated kind first; null when SAP has neither. */
+async function findReference(rfc, number, category) {
     const vbeln = sapKey(documentNumber(number), 'vbeln', 'Reference document');
     for (const key of category === 'C' ? ['C', 'M'] : ['M', 'C']) {
         const source = SOURCES[key];
         const [head] = await rfc.readTable(source.header, ['VBELN', source.customer, 'VBTYP', 'KNUMV'], [`VBELN = '${vbeln}'`], 1) || [];
-        if (!head || head.VBTYP !== key) continue;
-        if (head[source.customer] !== partnerNumber(soldTo)) {
-            throw failure(`Reference document ${number} belongs to another customer in SAP; nothing was created`, 400);
-        }
-        const items = await rfc.readTable(source.item, ['POSNR', 'MATNR'], [`VBELN = '${vbeln}'`]) || [];
-        const conditions = await rfc.readTable('PRCD_ELEMENTS', ['KPOSN', 'KSCHL', 'KBETR', 'WAERS', 'KPEIN', 'KMEIN', 'KHERK', 'KSTAT', 'KINAK'],
-            [`KNUMV = '${sapKey(head.KNUMV, 'vbeln', 'Condition number')}' AND KAPPL = 'V'`]) || [];
-        return { category: key, items, conditions: conditions.filter((c) => !c.KSTAT && !c.KINAK && Number(c.KBETR)) };
+        if (head && head.VBTYP === key) return { key, source, head, vbeln };
     }
-    throw failure(`Reference document ${number} was not found in SAP as an invoice or a sales order; nothing was created`, 400);
+    return null;
+}
+
+async function readReference(rfc, number, category, soldTo) {
+    const found = await findReference(rfc, number, category);
+    if (!found) throw failure(`Reference document ${number} was not found in SAP as an invoice or a sales order; nothing was created`, 400);
+    const { key, source, head, vbeln } = found;
+    if (head[source.customer] !== partnerNumber(soldTo)) {
+        throw failure(`Reference document ${number} belongs to another customer in SAP; nothing was created`, 400);
+    }
+    const items = await rfc.readTable(source.item, ['POSNR', 'MATNR'], [`VBELN = '${vbeln}'`]) || [];
+    const conditions = await rfc.readTable('PRCD_ELEMENTS', ['KPOSN', 'KSCHL', 'KBETR', 'WAERS', 'KPEIN', 'KMEIN', 'KHERK', 'KSTAT', 'KINAK'],
+        [`KNUMV = '${sapKey(head.KNUMV, 'vbeln', 'Condition number')}' AND KAPPL = 'V'`]) || [];
+    return { category: key, items, conditions: conditions.filter((c) => !c.KSTAT && !c.KINAK && Number(c.KBETR)) };
+}
+
+/**
+ * The lines of an invoice or sales order that can become items of a return: those with a material and a quantity.
+ * The storage location is left out: where returned goods go is the user's decision.
+ * shortcut: the unit is SAP's internal code, the same as the displayed one for the units in use (KG, NOS); convert it
+ * with T006A when documents use a unit whose two codes differ.
+ */
+async function readReferenceItems(rfc, number, category) {
+    if (!clean(number)) return [];
+    const found = await findReference(rfc, clean(number), clean(category));
+    if (!found) return [];
+    const { source, vbeln } = found;
+    const rows = await rfc.readTable(source.item, ['POSNR', 'MATNR', source.quantity, 'VRKME', 'WERKS'], [`VBELN = '${vbeln}'`]) || [];
+    return rows.filter((r) => clean(r.MATNR) && Number(r[source.quantity]) > 0).map((r) => ({
+        ReferenceSDDocumentItem: r.POSNR,
+        Material: clean(r.MATNR).replace(/^0+(?=\d+$)/, ''),
+        OrderQuantity: Number(r[source.quantity]),
+        OrderQuantityUnit: clean(r.VRKME),
+        ProductionPlant: clean(r.WERKS)
+    }));
 }
 
 /**
@@ -77,4 +105,4 @@ async function priceFromReference(rfc, payload) {
 const priceStored = (rows, posnr, price) => (rows || []).some((c) => c.KPOSN === posnr && c.KSCHL === price.COND_TYPE && !c.KINAK
     && Number(c.KBETR) === Number(price.COND_VALUE) && c.WAERS === price.CURRENCY && Number(c.KPEIN) === Number(price.COND_P_UNT) && c.KMEIN === price.COND_UNIT);
 
-module.exports = { priceFromReference, priceStored, PRICE_CONDITION };
+module.exports = { readReferenceItems, priceFromReference, priceStored, PRICE_CONDITION };

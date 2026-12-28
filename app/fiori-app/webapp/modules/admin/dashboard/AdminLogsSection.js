@@ -78,8 +78,9 @@ sap.ui.define([], function () {
                 return SapLogsLogic && typeof SapLogsLogic.formatSeverityIcon === "function" ? SapLogsLogic.formatSeverityIcon(sEntryType, iSeverity) : "";
             },
 
-            formatSapLogsUtc: function (sIso) {
-                return SapLogsLogic && typeof SapLogsLogic.formatUtcTimestamp === "function" ? SapLogsLogic.formatUtcTimestamp(sIso) : "";
+            /** System log entries carry timestamp, audit log entries utcTimestamp; the detail dialog shows both kinds. */
+            formatSapLogsUtc: function (sIso, sAuditIso) {
+                return SapLogsLogic && typeof SapLogsLogic.formatUtcTimestamp === "function" ? SapLogsLogic.formatUtcTimestamp(sIso || sAuditIso) : "";
             }
         };
     }

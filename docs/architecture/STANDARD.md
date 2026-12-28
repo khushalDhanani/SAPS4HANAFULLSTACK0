@@ -30,13 +30,14 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 ## 4. Display Names Alongside SAP Codes in Forms
 
 - **Never show a bare SAP code alone in a form.** Whenever an SAP code/key is selected, typed, or pre-filled (Plant, Equipment, Functional Location, Notification Type, Order Type, Priority, Work Center, Material, Cost Center, etc.), the form **MUST** display its verified SAP name/description (for example via an `<ObjectStatus state="Information">` below the `<Input>`, e.g., `1120 — Plant Name`, `10002347 — 011RT042`).
+- **Shared way for forms:** `BaseController.codeName` reads the name of a typed, picked or pre-filled code from its value help. Call `initCodeNames()` in `onInit`; bind it to `description` of an `Input` in a form, or to a `Text` below the `Input` in a table row (see `CreatePurchaseOrder.view.xml`).
 - **Pre-fill handoffs** (e.g., from Installed Equipment → Create Notification or Notification → Create Order) must carry both the SAP code and its display name/description so the target form shows the full context immediately.
 
 ## 4a. Names for Screen Readers
 
 - Every input field, table, list and content image has a name. `test/unit/frontend/namesForScreenReaders.test.js` checks all views and fragments.
 - UI5 names a field itself in a form, in a filter bar and in a table row (from the column header). Do not add `ariaLabelledBy` there: the name would be read twice.
-- In a toolbar, connect the label with `labelFor`. For a field inside an `HBox` or `VBox` of a form, use `ariaLabelledBy` with a `core:InvisibleText`.
+- In a toolbar, connect the label with `labelFor`. For a field inside an `HBox` or `VBox` of a form or a table row, use `ariaLabelledBy` with a `core:InvisibleText`.
 - UI5 takes the `Title` in a table's own `headerToolbar` as the table name. Otherwise use `ariaLabelledBy`.
 - Set `initialFocus` on a dialog when its first field is read-only or its first button starts an action.
 

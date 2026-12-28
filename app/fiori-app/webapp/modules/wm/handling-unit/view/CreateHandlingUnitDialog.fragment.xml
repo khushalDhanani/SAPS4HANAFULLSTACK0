@@ -9,15 +9,15 @@
                 <form:SimpleForm id="huCreateForm" editable="true" layout="ResponsiveGridLayout" columnsM="1" columnsL="1" labelSpanL="4">
                     <form:content>
                         <Label text="{i18n>huPackagingMaterial}" required="true" />
-                        <Input id="huCreatePkgMat" value="{huCreate>/packagingMaterial}" maxLength="40" showSuggestion="true" suggestionItems="{huView>/vhPackaging}">
+                        <Input id="huCreatePkgMat" value="{huCreate>/packagingMaterial}" maxLength="40" showValueHelp="true" valueHelpRequest=".onValueHelpRequest" showSuggestion="true" suggestionItems="{huView>/vhPackaging}">
                             <suggestionItems><core:ListItem text="{huView>key}" additionalText="{huView>text}" /></suggestionItems>
                         </Input>
                         <Label text="{i18n>huPlant}" required="true" />
-                        <Input id="huCreatePlant" value="{huCreate>/plant}" maxLength="4" showSuggestion="true" suggestionItems="{huView>/vhPlant}">
+                        <Input id="huCreatePlant" value="{huCreate>/plant}" maxLength="4" showValueHelp="true" valueHelpRequest=".onValueHelpRequest" showSuggestion="true" suggestionItems="{huView>/vhPlant}">
                             <suggestionItems><core:ListItem text="{huView>key}" additionalText="{huView>text}" /></suggestionItems>
                         </Input>
                         <Label text="{i18n>huStorageLocation}" required="true" />
-                        <Input id="huCreateSloc" value="{huCreate>/storageLocation}" maxLength="4" showSuggestion="true" suggestionItems="{huView>/vhStorageLocation}">
+                        <Input id="huCreateSloc" value="{huCreate>/storageLocation}" maxLength="4" showValueHelp="true" valueHelpRequest=".onValueHelpRequest" showSuggestion="true" suggestionItems="{huView>/vhStorageLocation}">
                             <suggestionItems><core:ListItem text="{huView>key}" additionalText="{huView>text}" /></suggestionItems>
                         </Input>
                         <Label text="{i18n>huCreateContent}" />

@@ -759,7 +759,7 @@
                                                                     text="{parts: ['adminView>pwdStatus', 'adminView>pwdDaysRemaining'], formatter: '.formatAdminPwdStatusText'}"
                                                                     state="{path: 'adminView>pwdStatus', formatter: '.formatAdminPwdStatusState'}"
                                                                     icon="{path: 'adminView>pwdStatus', formatter: '.formatAdminPwdStatusIcon'}" />
-                                                                <Text text="{= ${adminView>userType} || '-' }" />
+                                                                <Text text="{path: 'adminView>userType', formatter: '.formatAdminUserType'}" />
                                                                 <Text text="{path: 'adminView>lastChanged', formatter: '.formatAdminDate'}" />
                                                                 <Text text="{= ${adminView>lastChangedBy} || '-' }" />
                                                                 <HBox wrap="Wrap" justifyContent="End">
