@@ -161,22 +161,47 @@
 
                             <core:Title id="titleSalesAreaGroup" text="{i18n>lblSalesArea}" />
                             <Label id="lblSalesOrg" text="{i18n>lblSalesOrg}" />
-                            <Input id="inputSalesOrg" value="{createReturnModel>/SalesOrganization}" />
+                            <Input id="inputSalesOrg" value="{createReturnModel>/SalesOrganization}"
+                                description="{parts: [{path: 'createReturnModel>/SalesOrganization'}, {path: 'names>/'}, {value: 'salesOrder>/SalesOrganizationVH'}], formatter: '.codeName'}"
+                                showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest"
+                                suggestionItems="{path: 'salesOrder>/SalesOrganizationVH', templateShareable: false}">
+                                <suggestionItems>
+                                    <core:ListItem key="{salesOrder>SalesOrganization}" text="{salesOrder>SalesOrganization}" additionalText="{salesOrder>SalesOrganization_Text}" />
+                                </suggestionItems>
+                            </Input>
 
                             <Label id="lblDistChannel" text="{i18n>lblDistChannel}" />
-                            <Input id="inputDistChannel" value="{createReturnModel>/DistributionChannel}" />
+                            <Input id="inputDistChannel" value="{createReturnModel>/DistributionChannel}"
+                                description="{parts: [{path: 'createReturnModel>/DistributionChannel'}, {path: 'names>/'}, {value: 'salesOrder>/DistributionChannelVH'}], formatter: '.codeName'}"
+                                showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest"
+                                suggestionItems="{path: 'salesOrder>/DistributionChannelVH', templateShareable: false}">
+                                <suggestionItems>
+                                    <core:ListItem key="{salesOrder>DistributionChannel}" text="{salesOrder>DistributionChannel}" additionalText="{salesOrder>DistributionChannelName}" />
+                                </suggestionItems>
+                            </Input>
 
                             <Label id="lblDivision" text="{i18n>lblDivision}" />
-                            <Input id="inputDivision" value="{createReturnModel>/OrganizationDivision}" />
+                            <Input id="inputDivision" value="{createReturnModel>/OrganizationDivision}"
+                                description="{parts: [{path: 'createReturnModel>/OrganizationDivision'}, {path: 'names>/'}, {value: 'salesOrder>/DivisionVH'}], formatter: '.codeName'}"
+                                showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest"
+                                suggestionItems="{path: 'salesOrder>/DivisionVH', templateShareable: false}">
+                                <suggestionItems>
+                                    <core:ListItem key="{salesOrder>Division}" text="{salesOrder>Division}" additionalText="{salesOrder>DivisionName}" />
+                                </suggestionItems>
+                            </Input>
                         </f:content>
                     </f:SimpleForm>
                 </Panel>
 
                 <!-- Section 3: Return Line Items Table -->
+                <core:InvisibleText id="itemUnitName" text="{i18n>colUnit}" />
+                <core:InvisibleText id="itemStorageLocationName" text="{i18n>colReturnStorageLocation}" />
                 <Panel id="pnlReturnItems" headerText="{i18n>returnItemsSectionTitle}" expandable="true" expanded="true">
                     <Table
                         id="tblCreateReturnItems"
                         items="{createReturnModel>/Items}"
+                        mode="Delete"
+                        delete=".onDeleteReturnItem"
                         noDataText="{i18n>noItemsAddedYet}">
                         <headerToolbar>
                             <OverflowToolbar id="tbCreateReturnItems">
@@ -187,12 +212,6 @@
                                     text="{i18n>btnAddItem}"
                                     icon="sap-icon://add"
                                     press=".onAddReturnItem" />
-                                <Button
-                                    id="btnDeleteReturnItem"
-                                    text="{i18n>btnDeleteItem}"
-                                    icon="sap-icon://delete"
-                                    type="Reject"
-                                    press=".onDeleteReturnItem" />
                             </OverflowToolbar>
                         </headerToolbar>
                         <columns>
@@ -205,13 +224,13 @@
                             <Column id="colNewItemQty" width="6rem">
                                 <Text text="{i18n>colReturnQuantity}" />
                             </Column>
-                            <Column id="colNewItemUnit" width="5rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
+                            <Column id="colNewItemUnit" width="7rem" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline">
                                 <Text text="{i18n>colUnit}" />
                             </Column>
                             <Column id="colNewItemPlant" width="7rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
                                 <Text text="{i18n>colReturnPlant}" />
                             </Column>
-                            <Column id="colNewItemStorage" width="7rem" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline">
+                            <Column id="colNewItemStorage" width="8rem" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline">
                                 <Text text="{i18n>colReturnStorageLocation}" />
                             </Column>
                             <Column id="colNewItemReason" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
@@ -231,14 +250,32 @@
                                         showValueHelp="true"
                                         valueHelpRequest=".onMaterialValueHelp" />
                                     <Input value="{createReturnModel>OrderQuantity}" type="Number" />
-                                    <Input value="{createReturnModel>OrderQuantityUnit}" />
+                                    <VBox>
+                                        <Input value="{createReturnModel>OrderQuantityUnit}" ariaLabelledBy="itemUnitName"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest"
+                                            suggestionItems="{path: 'salesOrder>/UnitOfMeasureVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{salesOrder>UnitOfMeasure}" text="{salesOrder>UnitOfMeasure}" additionalText="{salesOrder>UnitOfMeasure_Text}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'createReturnModel>OrderQuantityUnit'}, {path: 'names>/'}, {value: 'salesOrder>/UnitOfMeasureVH'}], formatter: '.codeName'}" />
+                                    </VBox>
                                     <Select
                                         selectedKey="{createReturnModel>ProductionPlant}" forceSelection="false"
                                         items="{path: 'plants>/', templateShareable: false}"
                                         width="100%">
                                         <core:Item key="{plants>Plant}" text="{plants>Plant} - {plants>PlantName}" />
                                     </Select>
-                                    <Input value="{createReturnModel>StorageLocation}" />
+                                    <VBox>
+                                        <Input value="{createReturnModel>StorageLocation}" ariaLabelledBy="itemStorageLocationName"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest"
+                                            suggestionItems="{path: 'salesOrder>/StorageLocationVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{salesOrder>StorageLocation}" text="{salesOrder>StorageLocation}" additionalText="{salesOrder>StorageLocationName}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'createReturnModel>StorageLocation'}, {path: 'names>/'}, {value: 'salesOrder>/StorageLocationVH'}, {value: 'Plant'}, {path: 'createReturnModel>ProductionPlant'}], formatter: '.codeName'}" />
+                                    </VBox>
                                     <Select
                                         selectedKey="{createReturnModel>ReturnReason}" forceSelection="false"
                                         items="{path: 'returnReasons>/', templateShareable: false}"

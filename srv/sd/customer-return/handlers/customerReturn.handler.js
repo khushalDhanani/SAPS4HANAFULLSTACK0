@@ -207,6 +207,16 @@ function registerCustomerReturnHandlers(srv) {
     }
   });
 
+  // 10. getReferenceItems
+  srv.on('getReferenceItems', async (req) => {
+    try {
+      return await customerReturnAdapter.getReferenceItems(req.data);
+    } catch (err) {
+      LOG.error('Failed to retrieve the items of a reference document', err);
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve the items of the reference document' });
+    }
+  });
+
   // 6. createCustomerReturn
   srv.on('createCustomerReturn', async (req) => {
     try {

@@ -14,7 +14,8 @@
  * asks before the input is thrown away; B10 a sent purchase order is shown as released and complete, and dates, amounts
  * and numbers have one format on every screen (answers mocked); B11 purchase order, inquiry and notification show the SAP
  * name beside each code (answers mocked); B12 the three create screens read and show the name of a code, and the inquiry
- * hides the fields this app cannot send (answers mocked).
+ * hides the fields this app cannot send (answers mocked); B13 a return takes over the lines of its reference document and
+ * shows names beside its codes, and a handling unit filter has a selection dialog (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -410,6 +411,50 @@ async function b12NamesOnCreateForms(baseUrl, form) {
     }
 }
 
+async function b13TakeOverAndFilterDialog(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const answer = (path, rows) => page.route(path, (route) => route.fulfill({ json: rows }));
+        await answer('**/customer-return/getReferenceItems*', { value: [
+            { ReferenceSDDocumentItem: '000010', Material: 'MAT-A', OrderQuantity: 150, OrderQuantityUnit: 'KG', ProductionPlant: '1130' },
+            { ReferenceSDDocumentItem: '000020', Material: 'MAT-B', OrderQuantity: 20, OrderQuantityUnit: 'KG', ProductionPlant: '1130' }] });
+        await answer('**/customer-return/getPlants*', { value: [{ Plant: '1130', PlantName: 'Plant 1130' }] });
+        await answer('**/handling-unit/valueHelp*', { Items: [{ key: 'ZZ01', text: 'Mocked entry' }] });
+        await mockBatch(page, 'sales-order', (url) => ({ value: url.includes("Plant eq '1130'") ? [{ Plant: '1130', StorageLocation: 'FG01', StorageLocationName: 'Finished Storage' }]
+            : url.includes(" eq '1000'") ? [{ SalesOrganization: '1000', SalesOrganization_Text: 'Company 1000' }]
+                : url.includes(" eq 'KG'") ? [{ UnitOfMeasure: 'KG', UnitOfMeasure_Text: 'Kilogram' }] : [] }));
+        await openHash(session, 'sd/returns/create');
+        const type = async (id, value) => {
+            await page.fill(`[id$="--${id}-inner"]`, value);
+            await page.press(`[id$="--${id}-inner"]`, 'Tab');
+            await session.settle();
+        };
+        await type('inputSalesOrg', '1000');
+        await type('inputRefSDDoc', '31000118');
+        await formUi(session).enterItem('tblCreateReturnItems', 1, 'StorageLocation', 'FG01');
+        const errors = await shownErrors(session, '', ['Company 1000', 'Kilogram', 'Finished Storage']);
+        const materials = () => page.locator('[id$="--tblCreateReturnItems"] input').evaluateAll((all) => all.map((e) => e.value).filter((v) => v.startsWith('MAT-')).join());
+        if (await materials() !== 'MAT-A,MAT-B') errors.push(`items taken over: "${await materials()}"`);
+        await page.locator('[id$="--tblCreateReturnItems"] .sapMLIBIconDel').first().click();
+        await session.settle();
+        if (await materials() !== 'MAT-B') errors.push(`after deleting the first row: "${await materials()}"`);
+
+        await openHash(session, 'wm/handling-unit');
+        await page.click('[id$="--huSloc-vhi"]');
+        await page.locator('.sapMDialog .sapMLIB', { hasText: 'Mocked entry' }).first().click();
+        await session.settle();
+        const chosen = await page.inputValue('[id$="--huSloc-inner"]');
+        if (chosen !== 'ZZ01') errors.push(`storage location filter holds "${chosen}" after the choice in the dialog`);
+        const sent = page.waitForRequest((r) => r.url().includes("storageLocation='ZZ01'"), { timeout: 10000 }).then(() => true, () => false);
+        await page.click('[id$="--huGo"]');
+        if (!await sent) errors.push('the chosen storage location is not sent with the search');
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -424,7 +469,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B9 Cancel on a create screen asks first', run: () => b9CancelAsks(baseUrl) }])
         .concat([{ name: 'B10 Purchase order release status, one format for dates and amounts', run: () => b10OneFormat(baseUrl) }])
         .concat([{ name: 'B11 Names beside the codes on display pages', run: () => b11NamesBesideCodes(baseUrl) }])
-        .concat(CODE_NAME_FORMS.map((f) => ({ name: `B12 Names beside the codes: ${f.hash}`, run: () => b12NamesOnCreateForms(baseUrl, f) })));
+        .concat(CODE_NAME_FORMS.map((f) => ({ name: `B12 Names beside the codes: ${f.hash}`, run: () => b12NamesOnCreateForms(baseUrl, f) })))
+        .concat([{ name: 'B13 Return takes over its reference; filter dialog of handling units', run: () => b13TakeOverAndFilterDialog(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

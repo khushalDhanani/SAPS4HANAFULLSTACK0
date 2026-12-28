@@ -119,6 +119,7 @@ const MockCustomerReturnService = {
             Division: "52"
         }
     ]),
+    getReferenceItems: jest.fn().mockResolvedValue([]),
     createCustomerReturn: jest.fn().mockResolvedValue({
         CustomerReturn: "4500099",
         CustomerReturnType: "ZRET",
@@ -130,11 +131,21 @@ const MockCustomerReturnService = {
     })
 };
 
+const MockFilter = function (path, operator, value) {
+    Object.assign(this, { path, operator, value });
+};
+
+const MockValueHelpService = {
+    applySuggestionFilter: jest.fn(),
+    openValueHelp: jest.fn()
+};
+
 const MockBaseController = {
     extend: function (name, proto) {
         function Controller() {
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
             this.newIdempotencyKey = require('../helpers/realBlockSubmit').realNewIdempotencyKey();
+            this.initCodeNames = jest.fn();
             Object.assign(this, proto);
         }
         Controller.prototype = proto;
@@ -159,7 +170,11 @@ beforeAll(() => {
                     MockCustomData,
                     MockBusyIndicator,
                     MockCustomerReturnService,
-                    MockAuthService
+                    MockAuthService,
+                    undefined, undefined, undefined, undefined, // the four parts of the controller, loaded for real
+                    MockFilter,
+                    { EQ: "EQ" },
+                    MockValueHelpService
                 );
             }
         }
@@ -222,5 +237,6 @@ module.exports = {
     MockBusyIndicator,
     MockCustomData,
     MockCustomerReturnService,
+    MockValueHelpService,
     createControllerContext
 };

@@ -8,7 +8,7 @@ const { preserveSapError } = require('../S4HttpErrors');
 const MONITOR = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/HandlingUnit';
 const HIERNODE = '/sap/opu/odata/sap/UI_HANDLINGUNITHIERNODE/C_HandlingUnitHierarchyNode';
 const VH_BASE = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS';
-const VH_TOP = 500;
+const VH_TOP = 2000; // SAP holds 719 storage locations (READ-ONLY 2026-12-28); the screen shows at most 2,000 rows
 
 const VALUE_HELP = {
   plant: { set: 'C_PlantVH', key: 'Plant', text: 'PlantName' },

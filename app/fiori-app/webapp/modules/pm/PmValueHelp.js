@@ -15,6 +15,7 @@ sap.ui.define([
     function openTableSelectDialog(oView, sTitle, aItems, fnOnConfirm, fnSearch) {
         var aInitial = Array.isArray(aItems) ? aItems : [];
         var oDlgModel = new JSONModel({ items: aInitial });
+        oDlgModel.setSizeLimit(5000); // a JSON model shows only 100 rows by default
         var oDialog = new TableSelectDialog({
             title: sTitle,
             contentWidth: "44rem",

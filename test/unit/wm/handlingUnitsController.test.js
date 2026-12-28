@@ -22,13 +22,15 @@ const HuBatchReader = { read: jest.fn(() => Promise.resolve([])) };
 const MessageToast = { show: jest.fn() };
 const MBox = { Action: { OK: 'OK', CANCEL: 'CANCEL' }, confirm: jest.fn(), warning: jest.fn(), error: jest.fn() };
 const BusyDialog = function () { return { open() {}, close() {}, setText() {}, destroy() {} }; };
+const PmValueHelp = { openTableSelectDialog: jest.fn() };
 const HuLabelSizeDialog = { open: jest.fn(() => Promise.resolve('B')) }; // default: user picks B
 
 // Load the controller, capturing the methods object from BaseController.extend(name, obj).
 let ctrl;
 const BaseController = { extend: (name, obj) => { ctrl = obj; return obj; } };
 global.sap.ui.define = (deps, f) => {
-    f(BaseController, function () {}, ODataClient, {}, MessageToast, MBox, BusyDialog, Printer, HuLabelPdf, HuBatchReader, Layout, HuLabelSizeDialog);
+    f(BaseController, function () {}, ODataClient, {}, MessageToast, MBox, BusyDialog, Printer, HuLabelPdf, HuBatchReader, Layout, HuLabelSizeDialog,
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, PmValueHelp);
 };
 require('../../../app/fiori-app/webapp/modules/wm/handling-unit/controller/HandlingUnits.controller.js');
 
@@ -278,4 +280,15 @@ test('the status filter is a list that starts with "no filter"', async () => {
     await new Promise(setImmediate);
     expect(s._model.getProperty('/vhStatus')).toEqual([{ key: '', text: 'huStatusAll' }, { key: 'A', text: 'Active' }]);
     expect(s._model.getProperty('/vhPlant')).toEqual([{ key: '1110', text: 'Plant' }]);
+});
+
+test('the value help of a filter lists its suggestions and puts the chosen code into the field', () => {
+    const s = subject({ getView: () => 'view' });
+    s._model.setProperty('/vhPlant', [{ key: '1110', text: 'Catalyst' }]);
+    const setValue = jest.fn();
+    s.onValueHelpRequest({ getSource: () => ({ setValue, getBinding: () => ({ getPath: () => '/vhPlant' }) }) });
+    const [view, title, entries, choose] = PmValueHelp.openTableSelectDialog.mock.calls[0];
+    expect([view, title, entries]).toEqual(['view', 'huPlant', [{ code: '1110', name: 'Catalyst' }]]);
+    choose({ code: '1110' });
+    expect(setValue).toHaveBeenCalledWith('1110');
 });

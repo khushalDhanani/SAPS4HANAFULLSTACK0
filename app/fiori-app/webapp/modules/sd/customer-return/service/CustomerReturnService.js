@@ -113,6 +113,12 @@ sap.ui.define([
             });
         },
 
+        /** Lines of an invoice or sales order, to fill the items of a new return. */
+        getReferenceItems: function (sDocument, sCategory) {
+            return ODataClient.get(SERVICE_BASE + "/getReferenceItems(document='" + _odataText(String(sDocument || "").trim()) +
+                "',category='" + _odataText(sCategory || "") + "')").then(_rows);
+        },
+
         /** Sent directly, not through the model: only a direct request can carry the key that stops a second return. */
         createCustomerReturn: function (oPayload, sIdempotencyKey) {
             var mHeaders = sIdempotencyKey ? { "Idempotency-Key": String(sIdempotencyKey) } : undefined;

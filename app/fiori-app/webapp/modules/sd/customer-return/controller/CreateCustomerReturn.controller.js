@@ -15,7 +15,10 @@ sap.ui.define([
     "saps4hana/fiori/modules/sd/customer-return/controller/CreateCustomerReturnReferenceDoc",
     "saps4hana/fiori/modules/sd/customer-return/controller/CreateCustomerReturnValueHelp",
     "saps4hana/fiori/modules/sd/customer-return/controller/CreateCustomerReturnItemManager",
-    "saps4hana/fiori/modules/sd/customer-return/controller/CreateCustomerReturnSubmitter"
+    "saps4hana/fiori/modules/sd/customer-return/controller/CreateCustomerReturnSubmitter",
+    "sap/ui/model/Filter",
+    "sap/ui/model/FilterOperator",
+    "saps4hana/fiori/service/ValueHelpService"
 ], function (
     BaseController,
     JSONModel,
@@ -33,7 +36,10 @@ sap.ui.define([
     CreateCustomerReturnReferenceDoc,
     CreateCustomerReturnValueHelp,
     CreateCustomerReturnItemManager,
-    CreateCustomerReturnSubmitter
+    CreateCustomerReturnSubmitter,
+    Filter,
+    FilterOperator,
+    ValueHelpService
 ) {
     "use strict";
 
@@ -75,6 +81,9 @@ sap.ui.define([
         ObjectIdentifier: ObjectIdentifier,
         Text: Text,
         JSONModel: JSONModel,
+        Filter: Filter,
+        FilterOperator: FilterOperator,
+        ValueHelpService: ValueHelpService,
         CustomerReturnService: CustomerReturnService
     }) : {};
 
@@ -112,6 +121,7 @@ sap.ui.define([
             // 4. Plants Model, filled from SAP
             var oPlantsModel = new JSONModel([]);
             this.getView().setModel(oPlantsModel, "plants");
+            this.initCodeNames();
 
             // Router hook
             var oRouter = this.getRouter();

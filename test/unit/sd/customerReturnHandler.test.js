@@ -159,6 +159,19 @@ describe('Unit: CustomerReturnService Handlers', () => {
     });
   });
 
+  describe('getReferenceItems', () => {
+    test('hands document and category to the adapter; a failed read is an error, not an empty list', async () => {
+      const data = { document: '31000108', category: 'M' };
+      customerReturnAdapter.getReferenceItems.mockResolvedValueOnce([{ Material: 'M1' }]).mockRejectedValueOnce(Object.assign(new Error('no right'), { status: 403 }));
+      await expect(handlers['getReferenceItems']({ data })).resolves.toEqual([{ Material: 'M1' }]);
+      expect(customerReturnAdapter.getReferenceItems).toHaveBeenCalledWith(data);
+
+      const req = { data, reject: jest.fn(), error: jest.fn() };
+      await handlers['getReferenceItems'](req);
+      expect([...req.reject.mock.calls, ...req.error.mock.calls]).toHaveLength(1);
+    });
+  });
+
   describe('getCustomers', () => {
     test('delegates to adapter with search and top params', async () => {
       const custs = [{ Customer: '10082', OrganizationBPName1: 'Bajaj Healthcare Limited' }];

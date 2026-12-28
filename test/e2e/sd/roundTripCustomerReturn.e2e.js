@@ -109,7 +109,7 @@ async function fill(session, v) {
         const table = Element.registry.filter((c) => c.getId().endsWith('--tblCreateReturnItems'))[0];
         const item = table && table.getItems()[0];
         const byPath = {};
-        (item ? item.getCells() : []).forEach((c) => {
+        (item ? item.getCells() : []).map((c) => (c.isA('sap.m.VBox') ? c.getItems()[0] : c)).forEach((c) => {
             const b = c.getBinding('value') || c.getBinding('selectedKey');
             if (b) byPath[b.getPath()] = { id: c.getId(), select: c.isA('sap.m.Select') };
         });
