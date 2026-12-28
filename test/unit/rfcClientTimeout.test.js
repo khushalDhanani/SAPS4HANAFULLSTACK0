@@ -166,6 +166,17 @@ describe('RfcClient: connection pool after a failure', () => {
     expect(client.call).not.toHaveBeenCalled();
   });
 
+  test('without a pool, a connection that opens after the timeout is closed', async () => {
+    const client = { open: jest.fn(() => later(60)), close: jest.fn(async () => {}), call: jest.fn() };
+
+    await expect(direct(client).call('BAPI_X')).rejects.toMatchObject({ status: 503 });
+    expect(client.close).not.toHaveBeenCalled();
+    await later(60);
+
+    expect(client.close).toHaveBeenCalledTimes(1);
+    expect(client.call).not.toHaveBeenCalled();
+  });
+
   test('the next call after a timeout gets a different connection and works', async () => {
     const stuck = managed(never);
     const healthy = managed(async () => ({ OK: true }));

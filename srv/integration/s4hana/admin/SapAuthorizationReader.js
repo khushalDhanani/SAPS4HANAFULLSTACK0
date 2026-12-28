@@ -255,7 +255,7 @@ class SapAuthorizationReader {
         }),
         readPagedTable(this._rfc, {
           table: 'UST04',
-          fields: ['BNAME', 'PROFN'],
+          fields: ['BNAME', 'PROFILE'],
           where,
           pageSize: this._pageSize,
           getSorted: true,
@@ -279,7 +279,7 @@ class SapAuthorizationReader {
     const profileMap = new Map();
     for (const row of profileRows) {
       const bname = String(row.BNAME || '').trim().toUpperCase();
-      const profn = String(row.PROFN || '').trim().toUpperCase();
+      const profn = String(row.PROFILE || '').trim().toUpperCase();
       if (!bname || !profn) continue;
       if (!profileMap.has(bname)) profileMap.set(bname, new Set());
       profileMap.get(bname).add(profn);
