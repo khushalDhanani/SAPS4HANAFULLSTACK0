@@ -200,7 +200,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
-### 2026-12-28 14:53 IST — Orders Due for Delivery: plant hint, ship-to names, action button — PARTIAL (not committed, not deployed)
+### 2026-12-28 14:53 IST — Orders Due for Delivery: plant hint, ship-to names, action button — PARTIAL (`8ec18c6f`, not pushed, not deployed)
 
 - **CHANGE:** (1) without a plant the empty table says "Enter a plant to load the orders due for delivery." instead of "No orders due for delivery found in SAP Gateway"; (2) the ship-to party shows its name with the number below, as in the sales order list; (3) the action column is wider, so "Create Delivery" is not cut off (13 px before). So that the name has room, item, shipping point (below 1,200 px), delivery block and approval status (below 1,000 px) move under the row.
 - **REASON:** owner's request "Fix all three", after the check on the server.
@@ -208,11 +208,11 @@ Entries that are not in this file any more are in Git history (last commit with 
 - **DATABASE:** no change. `ShipToPartyName` is a `virtual` element.
 - **FILES:** `srv/le/outbound-delivery/service.cds`, `srv/le/outbound-delivery/handlers/outboundDelivery.handler.js`, `srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryOrdersDue.js`, `OutboundDeliveryAdapter.js`, `OrdersDueForDelivery.view.xml`, `test/unit/le/ordersDueShipToNames.test.js` (new), `test/unit/le/outboundDeliveryHandler.test.js`, `test/e2e/le/verifyLeScreens.e2e.js`, `docs/e2e-coverage-matrix.md`.
 - **TEST DECISION:** TEST ADDED.
-- **TESTED:** live read through the changed adapter: 116 rows of shipping point 1104, all with a name, 142 ms. `node test/e2e/le/verifyLeScreens.e2e.js` on a separate local server with sample answers in place of SAP: the five existing checks passed before the last view change; the new check passes at 1440, 1200, 1190, 1024, 990 and 768 px and fails with the old view.
-- @@RESULTS@@
+- **TESTED:** live read through the changed adapter: 116 rows of shipping point 1104, all with a name, 142 ms. `node test/e2e/le/verifyLeScreens.e2e.js` on a separate local server with sample answers in place of SAP: all six checks pass, exit 0; the new check passes at 1440, 1200, 1190, 1024, 990 and 768 px and fails with the old view.
+- **FULL CHECKS:** `npm run test:coverage`: 455 suites, 5,784 passed, 13 skipped, exit 0; lines 98.59, statements 97.22, branches 85.71, functions 98.21. Unit tests only: lines 98.08, statements 96.44, branches 84.52, functions 95.23. ESLint, UI5 lint, secret scan and `git diff --check`: no findings.
 - **NOT VERIFIED:** the page with a signed-in SAP user and real data; test users cannot read SAP. Widths between 600 and 767 px and phones.
 - **NOTE:** `ui5-mcp` API reference failed (its version file for 1.136.5 does not exist); the existing sales order view was the pattern. The Playwright browser of the installed version is missing on this Mac; an installed newer one was used.
-- **ASSUMPTIONS:** none. **ROLLBACK:** revert the commit; no data is involved. **NEXT:** owner's approval to commit.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert the commit; no data is involved. **COMMIT:** `8ec18c6f` was made at 14:53 outside this session, before these results were entered. **NEXT:** commit this correction, then push after the owner's approval.
 
 ### 2026-12-28 14:44 IST — Screens checked on the server after the deployment of `01edcf96` — PASS (display only)
 
