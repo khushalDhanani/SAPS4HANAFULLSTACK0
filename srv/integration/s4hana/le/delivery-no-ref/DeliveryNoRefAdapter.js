@@ -245,29 +245,6 @@ class DeliveryNoRefAdapter {
   }
 
   /**
-   * Reads supported Delivery Document Types without reference from C_DelivTypeNoRefVH.
-   *
-   * @param {Object} [options]
-   * @returns {Promise<Array<Object>>}
-   */
-  async getDeliveryTypes(options = {}) {
-    try {
-      const res = await this.client.get(`${this.servicePath}/C_DelivTypeNoRefVH`, options);
-      const list = res.data?.d?.results || res.data?.results || [];
-      return list.map(dt => ({
-        DeliveryDocumentType: dt.DeliveryDocumentType,
-        DeliveryDocumentTypeName: dt.DeliveryDocumentTypeName,
-        SDDocumentCategory: dt.SDDocumentCategory,
-        PrecedingDocumentRequirement: dt.PrecedingDocumentRequirement
-      }));
-    } catch (err) {
-      const mapped = mapS4Error(err, 'getDeliveryTypes');
-      LOG.error(`Failed to get delivery document types: ${mapped.message}`);
-      throw _toError(mapped);
-    }
-  }
-
-  /**
    * Reads Shipping Points from C_ShippingPointVH.
    *
    * @param {Object} [options]

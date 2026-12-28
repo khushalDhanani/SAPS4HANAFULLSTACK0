@@ -56,7 +56,6 @@ QuarantineLabelService.generateLabels,wm,action
 SalesInquiryService,sd,service
 SalesInquiryService.createSalesInquiry,sd,action
 SalesOrderService,sd,service
-SalesOrderService.checkATP,sd,action
 SalesOrderService.createSalesOrder,sd,action
 SapLogsService,admin,service
 UserManagementService,admin,service

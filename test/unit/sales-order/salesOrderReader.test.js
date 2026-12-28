@@ -29,32 +29,4 @@ describe('Unit: salesOrderReader', () => {
         expect(result[0].SalesOrder).toBe('500001');
         expect(result.$count).toBe(1);
     });
-
-    test('checkATP calls FunctionImport in LORD_ODATA_ORDER_SRV', async () => {
-        const mockExecute = jest.fn().mockResolvedValue({
-            data: {
-                d: {
-                    CheckATP: {
-                        RequestedQty: '100.000',
-                        ConfirmedQty: '80.000',
-                        ReqDlvDate: '2026-12-01',
-                        CnfDlvDate: '2026-12-05',
-                        SalesUnit: 'PC'
-                    }
-                }
-            }
-        });
-
-        const mockAdapter = {
-            _getDestination: jest.fn().mockResolvedValue({ name: 'S4_TEST' }),
-            client: { _execute: mockExecute }
-        };
-
-        const atp = await salesOrderReader.checkATP(mockAdapter, '5000461', '10');
-        expect(atp.RequestedQty).toBe(100);
-        expect(atp.ConfirmedQty).toBe(80);
-        expect(atp.ReqDlvDate).toBe('2026-12-01');
-        expect(atp.CnfDlvDate).toBe('2026-12-05');
-        expect(atp.SalesUnit).toBe('PC');
-    });
 });

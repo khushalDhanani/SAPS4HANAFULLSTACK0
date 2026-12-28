@@ -182,13 +182,6 @@ class SalesInquiryAdapter {
   async getInquiryMetrics(options = {}) {
     return worklistReader.getInquiryMetrics(this, options);
   }
-
-  /**
-   * Executes CheckATP FunctionImport in LORD_ODATA_ORDER_SRV for a given document and item (delegated to salesOrderReader).
-   */
-  async checkATP(salesOrderID, itemID, options = {}) {
-    return salesOrderReader.checkATP(this, salesOrderID, itemID, options);
-  }
 }
 
 

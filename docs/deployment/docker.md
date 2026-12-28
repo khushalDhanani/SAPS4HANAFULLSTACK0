@@ -113,8 +113,7 @@ echo 'age1...' > /opt/sap/backup-recipients.txt   # the public key only
 ```
 
 `BACKUP_ROOT` (default `/opt/sap`) and `BACKUP_AGE_RECIPIENTS` (default `backup-recipients.txt` there) change the
-paths. Backups written by an earlier `backup.sh` (`db-*.sqlite`, `config-*.tgz`) are not encrypted: delete them
-once the first encrypted backups exist.
+paths.
 
 Restore drill, at least once after setup and then regularly, on the admin workstation (never decrypt on the server):
 

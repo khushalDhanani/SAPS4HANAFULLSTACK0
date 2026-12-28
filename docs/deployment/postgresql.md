@@ -44,7 +44,15 @@ schema deployment at start.
 
 An older version must be able to start on the newer schema, or there is no way back:
 
-- Add columns and tables, or make texts longer. Do not change a column's type or a key in the same release.
+- Add columns and tables. Do not change a column's type or a key in the same release.
+- Make a text longer only in a table without a view on it. PostgreSQL refuses it for a column that a view uses, and the
+  app stops at start; such a change needs a migration of its own. Try it on a copy of the live structure first.
+- Never remove an entity that has a table, or one of its columns, from the model, also not an unused entity inside a
+  service. CAP refuses to drop it: the app still starts, but the next release with a new table or column stops at start,
+  and one that only makes a text longer starts without applying it. Keep the entity, and hide an unused service entity
+  with `@cds.api.ignore`. Dropping a table for good needs the owner's approval and a migration of its own. Entities with
+  `@cds.persistence.skip` have no table and may be removed.
+- Add each new table or column to `test/integration/deployedSchema.json`; `retainedTables.test.js` compares the model with it.
 - Give a new required column a default. Otherwise the older version starts but cannot save to that table; it logs which.
 
 ## Known limits

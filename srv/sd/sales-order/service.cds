@@ -172,15 +172,4 @@ service SalesOrderService @(path: '/odata/v4/sales-order') {
         openOrdersCount: Integer;
         totalOrdersCount: Integer;
     };
-
-    // Sales roles only (audit 2026-12-04, L1): POSTs SAP LORD_ODATA_ORDER_SRV/CheckATP, whose effect on the order in
-    // SAP is Not verified, so Viewer may not call it. No screen uses it (srv/auth/permissions.json "ui": false).
-    @(requires: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
-    action checkATP(SalesOrderID: String, ItemID: String) returns {
-        RequestedQty: Decimal;
-        ConfirmedQty: Decimal;
-        ReqDlvDate: Date;
-        CnfDlvDate: Date;
-        SalesUnit: String;
-    };
 }

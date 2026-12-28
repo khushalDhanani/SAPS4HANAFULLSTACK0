@@ -24,8 +24,8 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  'srv/auth/permissions.json': 'e840c2f6ea6947a8694cd806a2abfcbd76d4a21e57660e650b13c236f4e1c01e',
-  'srv/auth/permissions.js': '63ceb32732285fe29c15f305d4cecfb6a39cfcc61e5c1d79e59cbfe4f6ace8ab',
+  'srv/auth/permissions.json': '5bb1995c97a706a0472439971f1127bad488d46095452bed6d47073ccd5e20a5',
+  'srv/auth/permissions.js': 'a26c614c880d0939cea1ff432135ab0f336ca400ecb8dcc4f2dadaaf0b7240e8',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
   'srv/auth/appUsers.js': 'ebd85701a91179640dbbebe18ff9e6f9b2fdf32355ec00e29dee119e5ccc783c',
@@ -173,11 +173,6 @@ describe('srv/auth/permissions.json matches the CDS @requires of every applicati
       .filter(([, entry]) => (entry.roles || []).includes('MaintenanceViewer'))
       .map(([action]) => action);
     expect(actions).toEqual([]);
-  });
-
-  test('checkATP is not open to Viewer (audit 2026-12-04, L1)', () => {
-    expect(PERMISSIONS.actions.sdCheckAvailability).toMatchObject({ backend: ['SalesOrderService.checkATP'], ui: false });
-    expect(PERMISSIONS.actions.sdCheckAvailability.roles).not.toContain('Viewer');
   });
 
   test('SalesRepresentativeNoBilling keeps sales actions but is excluded from billing creation', () => {
@@ -346,7 +341,6 @@ describe('the UI takes the write roles from the backend', () => {
     for (const action of Object.keys(PERMISSIONS.actions)) {
       if (action === 'pmCreateNotification') continue; // PM views use their own canCreate model, fed by the same helper
       if (action === 'leCreateBillingDocument') continue; // Compatibility alias; the SD action owns the single UI control.
-      if (PERMISSIONS.actions[action].ui === false) continue; // no screen uses it (e.g. sdCheckAvailability)
       expect({ action, bound: xml.includes(`\${auth>/perm/${action}} === true`) }).toEqual({ action, bound: true });
       expect({ action, message: new RegExp(`^noPerm_${action}=.+`, 'm').test(i18n) }).toEqual({ action, message: true });
     }

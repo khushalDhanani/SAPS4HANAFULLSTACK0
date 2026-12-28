@@ -32,9 +32,8 @@ _out/
 *._cds
 *.csn.backup
 
-# Local Database Persistence
-*.sqlite
-*.sqlite3
+# Database files of the former SQLite setup, their copies and backups: they hold user and audit data, never commit them
+*.sqlite*
 *.db
 *.db-shm
 *.db-wal
@@ -118,13 +117,7 @@ ehthumbs.db
 
 # Agent skill eval / scratch workspaces (see skills/README.md)
 *-workspace/
-db.sqlite-*
-# Standalone Docker: the mounted database directory (docker-compose.yml, audit S-5)
+# Database directory of the former SQLite setup
 /data/
-# Hand-made database copies next to the live file (db.sqlite.bak-YYYYMMDD-HHMM etc.):
-# they hold user, role and audit data and must never be committed. Keep them outside the repo.
-db.sqlite.*
-*.sqlite.bak*
-*.sqlite.old*
 # Age public-key recipients file created on sapserver
 backup-recipients.txt

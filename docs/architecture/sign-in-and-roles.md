@@ -112,9 +112,7 @@ from the file or a dashboard tile is not bound to its page permission, and the r
 Invoice cancel has its own UI action (`sdCancelInvoice`, SalesManager) since 2026-12-04; the Release and Cancel
 buttons of the invoice list, toolbar and rows, are disabled with a permission message for any other role.
 
-**Audit phase 1 (2026-12-04).** `SalesOrderService.checkATP` POSTs SAP `LORD_ODATA_ORDER_SRV/CheckATP`, whose effect on
-the order is **Not verified**, so it is now limited to SalesRepresentative, SalesRepresentativeNoBilling, SalesManager and Admin (action
-`sdCheckAvailability` in `srv/auth/permissions.json`, `"ui": false` because no screen uses it). The SAP integration
+**Audit phase 1 (2026-12-04).** The SAP integration
 diagnostics (`/admin/diagnostics/sap`, `/health/diagnostic`) accept Admin only; a `TechnicalUser` role that no role
 source defines no longer opens them. Both routes together answer 10 requests per minute per user (anonymous requests:
 per address), then HTTP 429 (`srv/common/health.js`).
