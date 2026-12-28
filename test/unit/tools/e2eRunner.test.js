@@ -34,7 +34,7 @@ describe('E2E suite registration', () => {
 });
 
 describe('SAP-free browser E2E PR gate', () => {
-    const yaml = require('yaml'); // shortcut: transitive via @sap/cds, add as devDependency if cds ever drops it
+    const yaml = require('yaml');
     const ci = yaml.parse(fs.readFileSync(path.join(__dirname, '../../../.github/workflows/ci.yml'), 'utf8'));
     const job = ci.jobs['e2e-shard'];
     const gate = ci.jobs['browser-e2e-sap-free'];
