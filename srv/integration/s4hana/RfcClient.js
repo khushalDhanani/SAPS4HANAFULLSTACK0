@@ -236,7 +236,14 @@ class RfcClient {
     const cleanParams = { ...params };
     delete cleanParams._sessionId;
     const client = new noderfc.Client(cleanParams);
-    await withTimeout(client.open(), this.timeoutMs, 'connection open');
+    const opening = client.open();
+    try {
+      await withTimeout(opening, this.timeoutMs, 'connection open');
+    } catch (err) {
+      // A connection that opens after the timeout has no user: close it, or its SAP session stays logged on.
+      Promise.resolve(opening).then(() => client.close()).catch(() => {});
+      throw err;
+    }
     return { client, pool: null };
   }
 
