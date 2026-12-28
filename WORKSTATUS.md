@@ -197,6 +197,17 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
+### 2026-12-28 11:41 IST — Unencrypted old database and backups deleted, one backup copied off the server — PASS (server and owner's Mac, no code change)
+
+- **WHY:** `/opt/sap/data/db.sqlite` (2026-12-17, before PostgreSQL) was still on the server, unencrypted. The owner's Mac held three unencrypted backup files of 2026-12-01, one of them with the server's `.env` and TLS key.
+- **CHANGE (each deletion approved by the owner):** deleted `/opt/sap/data/db.sqlite` on the server, and `config-2026-12-01-1137.tgz`, `db-2026-12-01-1137.sqlite` and `db.sqlite.2026-12-01-1134` in `~/sap-backups` on the Mac. Copied `db-2026-12-28-1044.dump.age` and `config-2026-12-28-1044.tgz.age` to that folder; checksums equal the server's.
+- **CHECK BEFORE DELETING (read-only):** no container mounts the file and no process had it open. The keys of 19 tables were compared: every record exists in PostgreSQL. Three tables with one status row each were not compared.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — no code changed; `test/unit/tools/docsIndex`, `repoHygiene`.
+- **VALIDATION:** after the deletion the app is ready, all three containers run, and the role sync of 11:41 is `ok`.
+- **ROLLBACK:** none; the deletions are final. The data is in PostgreSQL and its nightly encrypted backup.
+- **NOT VERIFIED:** where the private key for the backups is kept; the copied files were not decrypted.
+- **NEXT:** IT copies `/opt/sap/backups` off the server every day (H5/N5 stay open; the copy on the Mac is made once only); the owner confirms the private key is safe outside the server and turns on FileVault on the Mac.
+
 ### 2026-12-28 11:28 IST — Correction: 45 users hold `SAP_ALL`, not 31 — PASS (documentation)
 
 - **CORRECTION:** earlier entries of 2026-12-28 name 31 users. That is only the number with the app's warning, which the sync sets for active personal users alone (`srv/authorization/userRoleSync.js`, blocked users are skipped). The profiles stored by the last sync show 45: 31 active and 7 locked personal users (type A), 5 of type B and 2 of type S. The SAP connection user is one of the type B users.
