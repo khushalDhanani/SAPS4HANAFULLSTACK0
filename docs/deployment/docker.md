@@ -236,14 +236,14 @@ Pull requests into `development` and `main` and pushes to `main` run the full CI
 To deploy, the repository owner does this:
 
 1. Merge the release into `main`. When it changes runtime files, GitHub asks for the approval after the gates pass.
-2. Follow "Before you deploy" and run `/opt/sap/backup.sh` on the server.
+2. Follow "Before you deploy". The deployment itself runs `backup.sh` first; when the backup fails, it stops and the running app stays as it is.
 3. In the run open **Review deployments** and approve `sapserver-production`. To deploy later, leave it waiting; do not merge into `main` meanwhile, because newer runs wait behind it and can replace each other.
 
 **Manual start**, for a release that was rejected, failed or missed: `deploy-scope` compares only with the previous `main`, so a later merge does not catch up on it. In GitHub open Actions > CI Pipeline > Run workflow, choose the branch `main`, tick `deploy_to_sapserver` and start it, then approve as above. It deploys the newest state of `main`. Other users, other branches and a run without the tick do not deploy.
 
 **Private repository:** GitHub offers the approval there only on the Enterprise plan. A push to `main` therefore does not deploy while the repository is private; the manual start by the owner still works, without a second approval.
 
-Then the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).
+Then the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (making a backup, fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).
 
 **CI run times.** The number of shards stands only in the matrix of `jest-shard` in `ci.yml`. `node tools/ci/ci-timings.js <run id>...` needs a signed-in `gh`, only reads from GitHub, and shows the whole time, queue, installation and run time per job, machine time and billed minutes. Use at least three runs per version: equal runs differ by up to 25 percent. Start a new run instead of a re-run, because a re-run can delete the results of the first attempt.
 

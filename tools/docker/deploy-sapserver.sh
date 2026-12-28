@@ -18,6 +18,13 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   exit 1
 fi
 
+# Before anything changes: a new version may upgrade the database schema when it starts.
+echo "Backing up $DEPLOY_DIR..."
+if ! BACKUP_ROOT="$PWD" ./backup.sh; then
+  echo "ERROR: backup failed; nothing was deployed" >&2
+  exit 1
+fi
+
 PREV_SHA="$(git rev-parse HEAD)"
 PREV_BRANCH="$(git rev-parse --abbrev-ref HEAD || true)"
 PREV_HEALTH="$(docker inspect --format '{{.State.Health.Status}}' saps4hana-backend 2>/dev/null || echo 'unknown')"
