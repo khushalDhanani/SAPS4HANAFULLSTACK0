@@ -176,6 +176,25 @@ describe('Unit: CustomerReturnAdapter — value helps', () => {
       expect(params.get('$filter')).toBe("(substringof('31000007',ReferenceSDDocument) or substringof('31000007',SoldToParty))");
     });
 
+    test('category M searches the invoices that are not cancelled', async () => {
+      mockHttpClient.get.mockResolvedValueOnce({ data: { d: { results: [{
+        BillingDocument: '90000001', BillingDocumentTypeName: 'Domestic Billing', SDDocumentCategory: 'M', SoldToParty: '10082',
+        SalesOrganization: '1000', DistributionChannel: '10', Division: '52', BillingDocumentDate: '/Date(1753833600000)/'
+      }] } } });
+
+      const res = await adapter.getReferenceDocuments({ search: '9000', top: 5, category: 'M' });
+
+      const url = decodeURIComponent(mockHttpClient.get.mock.calls.at(-1)[0]);
+      expect(url).toContain('/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$top=5');
+      expect(url).toContain('BillingDocumentIsCancelled eq false');
+      expect(url).toContain("SDDocumentCategory eq 'M'");
+      expect(url).toContain("substringof('9000',BillingDocument)");
+      expect(res).toEqual([{
+        ReferenceSDDocument: '90000001', SDDocumentCategory: 'M', SDDocumentCategoryName: 'Domestic Billing', SoldToParty: '10082',
+        SalesOrganization: '1000', DistributionChannel: '10', Division: '52', DocumentDate: '2025-07-30'
+      }]);
+    });
+
     test('maps the eligible reference documents', async () => {
       mockHttpClient.get.mockResolvedValueOnce({
         data: {

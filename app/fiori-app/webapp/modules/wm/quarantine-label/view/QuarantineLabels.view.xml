@@ -101,8 +101,8 @@
                                 <cells>
                                     <Text text="{qlList>MaterialDocument}" />
                                     <Text text="{qlList>MaterialDocumentYear}" />
-                                    <Text text="{= ${qlList>PostingDate} || '-' }" />
-                                    <ObjectIdentifier title="{= ${qlList>MaterialDescription} || '-' }" text="{= ${qlList>Material} || '-' }" />
+                                    <Text text="{= ${path: 'qlList>PostingDate', targetType: 'any', formatter: '.formatter.formatDate'} || '-' }" />
+                                    <ObjectIdentifier title="{= ${qlList>MaterialDescription} || '-' }" text="{= ${path: 'qlList>Material', targetType: 'any', formatter: '.formatter.withoutZeros'} || '-' }" />
                                     <Text text="{= ${qlList>Batch} || '-' }" />
                                     <Text text="{= ${qlList>SupplierName} || '-' }" />
                                     <HBox justifyContent="End">

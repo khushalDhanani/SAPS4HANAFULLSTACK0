@@ -32,11 +32,11 @@ function parse(xml) {
     return elements;
 }
 
-/** A form names only the fields placed directly in it, not those grouped in a box. */
-function inBoxInForm(e) {
+/** A form or table row names only the fields placed directly in it, not those grouped in a box. */
+function inNamelessBox(e) {
     const names = e.parents.map((p) => p.name);
-    const form = names.lastIndexOf('SimpleForm');
-    return form >= 0 && !names.includes('cells') && names.slice(form).some((n) => n === 'HBox' || n === 'VBox');
+    const owner = Math.max(names.lastIndexOf('SimpleForm'), names.lastIndexOf('cells'));
+    return owner >= 0 && names.slice(owner).some((n) => n === 'HBox' || n === 'VBox');
 }
 
 function problems(xml) {
@@ -51,10 +51,10 @@ function problems(xml) {
             if (!ids.has(id)) report(e, `refers to the unknown id ${id}`);
         }
         if (FIELDS.has(e.name)) {
-            const byParent = e.parents.some((p) => NAMED_BY_PARENT.has(p.name)) && !inBoxInForm(e);
+            const byParent = e.parents.some((p) => NAMED_BY_PARENT.has(p.name)) && !inNamelessBox(e);
             const afterLabel = e.previous && e.previous.name === 'Label';
             if (byParent && a.ariaLabelledBy) report(e, 'would be read with two names');
-            if (!byParent && !a.ariaLabelledBy && !labelled.has(a.id) && (afterLabel || inBoxInForm(e) || !(a.placeholder || a.tooltip || a.text))) report(e, 'has no name');
+            if (!byParent && !a.ariaLabelledBy && !labelled.has(a.id) && (afterLabel || inNamelessBox(e) || !(a.placeholder || a.tooltip || a.text))) report(e, 'has no name');
         }
         if (TABLES.has(e.name) && !a.ariaLabelledBy && !a.headerText) {
             // UI5 takes the Title of the table's own toolbar as the name.
@@ -74,6 +74,7 @@ test('the check itself finds a missing name and a wrong reference', () => {
     expect(problems('<V><Label text="a"/><Input id="i" placeholder="p"/></V>')).toEqual(['Input i: has no name']);
     expect(problems('<V><Label id="l"/><cells><Input ariaLabelledBy="l"/></cells></V>')).toEqual(['Input : would be read with two names']);
     expect(problems('<V><SimpleForm><Label text="a"/><Input/><HBox><Input id="i" placeholder="p"/></HBox></SimpleForm></V>')).toEqual(['Input i: has no name']);
+    expect(problems('<V><cells><VBox><Input id="i" placeholder="p"/></VBox></cells></V>')).toEqual(['Input i: has no name']);
     expect(problems('<V><Input ariaLabelledBy="gone"/></V>')).toEqual(['Input : refers to the unknown id gone']);
     expect(problems('<V><!-- <Select/> it\'s "off" --><Image src="{y}"/></V>')).toEqual(['Image : has no alternative text']);
     expect(problems('<V><Label text="a" labelFor="i"/><Input id="i"/><Table><headerToolbar><Title text="a"/></headerToolbar></Table></V>')).toEqual([]);

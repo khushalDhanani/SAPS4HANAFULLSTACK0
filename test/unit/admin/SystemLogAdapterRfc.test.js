@@ -144,7 +144,7 @@ describe('SystemLogAdapter.readSyslog', () => {
     expect(truncated).toBe(true);
   });
 
-  test('multi-instance merges and sorts results ascending by timestamp', async () => {
+  test('multi-instance merges and sorts results newest first', async () => {
     const mockRfc = makeMockRfc({
       call: jest.fn(async (fn, params) => {
         if (fn === 'TH_SERVER_LIST') {
@@ -161,8 +161,20 @@ describe('SystemLogAdapter.readSyslog', () => {
       fromUtc: new Date('2024-01-15T07:00:00Z'),
       toUtc:   new Date('2024-01-15T10:00:00Z'),
     });
-    expect(entries[0].timestamp).toContain('07:30:00');
-    expect(entries[1].timestamp).toContain('08:30:00');
+    expect(entries[0].timestamp).toContain('08:30:00');
+    expect(entries[1].timestamp).toContain('07:30:00');
+  });
+
+  test('the row cap keeps the newest entries', async () => {
+    const times = ['2024011513000000', '2024011513100000', '2024011513200000'];
+    const mockRfc = makeMockRfc({
+      call: jest.fn(async () => ({ T_SYSLOG_ENTRIES: times.map((SLGDATTIM) => ({ ...fakeRow, SLGDATTIM })) })),
+    });
+    const { entries, truncated } = await new SystemLogAdapter({ rfcClient: mockRfc }).readSyslog({
+      fromUtc: new Date('2024-01-15T07:00:00Z'), toUtc: new Date('2024-01-15T10:00:00Z'), instance: 'INST_A', maxRows: 2,
+    });
+    expect(entries.map((e) => e.timestamp.slice(11, 16))).toEqual(['07:50', '07:40']);
+    expect(truncated).toBe(true);
   });
 
   test('returns messageText as null by default when enableMessageText is false', async () => {

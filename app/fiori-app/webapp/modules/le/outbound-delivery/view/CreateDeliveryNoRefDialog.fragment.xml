@@ -69,7 +69,7 @@
                             id="dpNoRefGIDate"
                             value="{deliveryNoRefDialog>/plannedGoodsIssueDate}"
                             valueFormat="yyyy-MM-dd"
-                            displayFormat="medium"
+                            displayFormat="dd-MM-yyyy"
                             width="100%" />
 
                         <core:Title text="{i18n>dlvNoRefPlantSalesAreaData}" />

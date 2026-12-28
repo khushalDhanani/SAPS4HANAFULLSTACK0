@@ -21,7 +21,9 @@ const sdValueHelpConfig = [
     },
     {
         entities: ['SalesInquiryTypeVH'],
-        read: (query) => salesInquiryAdapter.getInquiryTypes(query),
+        // The whole list: the reader would pass on the limit but not the filter, and ZIN got the name of the first type.
+        read: () => salesInquiryAdapter.getInquiryTypes(),
+        filterInMemory: true,
         entityDeduplicateBy: {
             SalesInquiryTypeVH: 'SalesDocumentType'
         }
@@ -55,6 +57,11 @@ const sdValueHelpConfig = [
         entityDeduplicateBy: {
             ContactPersonVH: 'ContactPerson'
         }
+    },
+    {
+        entities: ['CustomerGroup2VH'],
+        read: () => salesInquiryAdapter.getCustomerGroups2(),
+        filterInMemory: true
     }
 ];
 

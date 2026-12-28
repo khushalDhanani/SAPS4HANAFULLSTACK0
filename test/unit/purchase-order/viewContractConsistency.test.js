@@ -21,8 +21,9 @@ function itemCellFields() {
     const fields = [];
     let depth = 0;
     for (const [tag] of block.matchAll(/<\/?[A-Za-z:]+(?:"[^"]*"|[^>"])*?>/g)) {
+        if (/^<\/?VBox>/.test(tag)) continue; // a code field stands in a box with its name
         if (tag.startsWith('</')) { depth--; continue; }
-        if (depth === 0) {
+        if (depth === 0 && !tag.includes('.codeName')) {
             const m = tag.match(/(?:value|text)="\{newPO>(\w+)/);
             fields.push(m ? m[1] : null);
         }

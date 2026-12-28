@@ -5,7 +5,7 @@ jest.mock('../../../srv/integration/s4hana/sd/customerSalesArea', () => ({
     resolveCustomerSalesArea: jest.fn().mockResolvedValue({ salesOrganization: '1000', distributionChannel: '10', division: '52' })
 }));
 
-const { priceFromReference, priceStored } = require('../../../srv/integration/s4hana/sd/customer-return/customerReturnPrice');
+const { priceFromReference, priceStored, readReferenceItems } = require('../../../srv/integration/s4hana/sd/customer-return/customerReturnPrice');
 const { BAPI } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnRfcCreator');
 const CustomerReturnWriter = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnWriter');
 
@@ -39,6 +39,36 @@ const payload = (item = {}, over = {}) => ({
     ReferenceSDDocument: '31000108', ReferenceSDDocumentCategory: 'M',
     Items: [{ Material: '4000000181', OrderQuantity: 10, OrderQuantityUnit: 'KG', ProductionPlant: '1130', ReferenceSDDocumentItem: '000010', ...item }],
     ...over
+});
+
+describe('readReferenceItems', () => {
+    const line = (POSNR, over = {}) => ({ VBELN: '0031000108', POSNR, MATNR: MAT, FKIMG: '150.000', VRKME: 'KG', WERKS: '1130', ...over });
+
+    it('gives the lines with a material and a quantity, in the form the screen shows', async () => {
+        const rfc = sap({ VBRP: [line('000010'), line('000020', { MATNR: '' }), line('000030', { FKIMG: '0.000' }), line('000040', { MATNR: 'AB-01' })] });
+        await expect(readReferenceItems(rfc, '31000108', 'M')).resolves.toEqual([
+            { ReferenceSDDocumentItem: '000010', Material: '4000000181', OrderQuantity: 150, OrderQuantityUnit: 'KG', ProductionPlant: '1130' },
+            { ReferenceSDDocumentItem: '000040', Material: 'AB-01', OrderQuantity: 150, OrderQuantityUnit: 'KG', ProductionPlant: '1130' }
+        ]);
+    });
+
+    it('finds an order although the form says invoice', async () => {
+        const rfc = sap({ VBAP: [{ VBELN: '0005000446', POSNR: '000010', MATNR: MAT, KWMENG: '7.000', VRKME: 'KG', WERKS: '1120' }] });
+        await expect(readReferenceItems(rfc, '5000446', 'M')).resolves.toMatchObject([{ OrderQuantity: 7, ProductionPlant: '1120' }]);
+    });
+
+    it('gives nothing for an empty or unknown number and refuses one that is not a number', async () => {
+        await expect(readReferenceItems(sap(), ' ', 'M')).resolves.toEqual([]);
+        await expect(readReferenceItems(sap(), '99', undefined)).resolves.toEqual([]);
+        await expect(readReferenceItems(sap(), "1' OR", 'M')).rejects.toThrow(/Reference document is missing or invalid/);
+    });
+
+    it('is offered by the adapter through its RFC client', async () => {
+        const { CustomerReturnAdapter } = jest.requireActual('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnAdapter');
+        const adapter = new CustomerReturnAdapter({ client: {}, rfcClient: sap({ VBRP: [line('000010')] }) });
+        await expect(adapter.getReferenceItems({ document: '31000108', category: 'M' })).resolves.toHaveLength(1);
+        await expect(adapter.getReferenceItems()).resolves.toEqual([]);
+    });
 });
 
 describe('priceFromReference', () => {

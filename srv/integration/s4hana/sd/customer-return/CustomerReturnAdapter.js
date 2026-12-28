@@ -3,6 +3,7 @@ const { RfcClient } = require('../../RfcClient');
 const CustomerReturnReader = require('./CustomerReturnReader');
 const CustomerReturnValueHelp = require('./CustomerReturnValueHelp');
 const CustomerReturnWriter = require('./CustomerReturnWriter');
+const { readReferenceItems } = require('./customerReturnPrice');
 const {
   _cleanOptions,
   _parseODataV2Date,
@@ -53,6 +54,11 @@ class CustomerReturnAdapter {
 
   async getReferenceDocuments(options = {}) {
     return (this.valueHelp || new CustomerReturnValueHelp(this)).getReferenceDocuments(options);
+  }
+
+  /** Lines of an invoice or sales order, for the items of a new return. */
+  async getReferenceItems({ document, category } = {}) {
+    return readReferenceItems(this.rfc, document, category);
   }
 
   async createCustomerReturn(payload = {}, options = {}) {

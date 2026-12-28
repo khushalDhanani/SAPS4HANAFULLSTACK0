@@ -199,10 +199,21 @@ function registerCustomerReturnHandlers(srv) {
     try {
       const search = req.data?.search;
       const top = req.data?.top;
-      return await customerReturnAdapter.getReferenceDocuments({ search, top });
+      const category = req.data?.category;
+      return await customerReturnAdapter.getReferenceDocuments({ search, top, category });
     } catch (err) {
       LOG.error('Failed to retrieve reference documents', err);
       return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve reference documents' });
+    }
+  });
+
+  // 10. getReferenceItems
+  srv.on('getReferenceItems', async (req) => {
+    try {
+      return await customerReturnAdapter.getReferenceItems(req.data);
+    } catch (err) {
+      LOG.error('Failed to retrieve the items of a reference document', err);
+      return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve the items of the reference document' });
     }
   });
 

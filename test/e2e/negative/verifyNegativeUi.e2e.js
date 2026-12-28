@@ -1,5 +1,5 @@
 'use strict';
-/* global document */
+/* global document, window */
 
 /**
  * Tier B negative-path E2E, all behind the write guard (no SAP write possible):
@@ -7,10 +7,19 @@
  * no write request attempted; B3 simulated list read failure (mocked HTTP 500, not SAP) → load-error text, no crash;
  * B4 PM notification create when the user's SAP check at sign-in allowed no type or failed (value help mocked) →
  * warning strip and Create disabled; with allowed types → no strip, Create enabled; B5 login sends the typed
- * password unchanged to a mocked auth endpoint.
+ * password unchanged to a mocked auth endpoint; B6 no invoice column is cut off at any window width (the page does not
+ * scroll sideways, so a cut-off column cannot be reached); B7 the handling unit status is picked by name and sent as SAP's
+ * code, and the reference search of a return asks for the chosen kind of document (answers mocked); B8 a cancelled invoice
+ * is shown as cancelled and the title of the returns list follows the tab (answers mocked); B9 Cancel on a create screen
+ * asks before the input is thrown away; B10 a sent purchase order is shown as released and complete, and dates, amounts
+ * and numbers have one format on every screen (answers mocked); B11 purchase order, inquiry and notification show the SAP
+ * name beside each code (answers mocked); B12 the three create screens read and show the name of a code, and the inquiry
+ * hides the fields this app cannot send (answers mocked); B13 a return takes over the lines of its reference document and
+ * shows names beside its codes, and a handling unit filter has a selection dialog (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
+const { formUi } = require('../support/roundTrip');
 
 const CREATE_SCREENS = [
     { name: 'Purchase order create', hash: 'mm/purchase-orders/create', route: 'createPurchaseOrder', button: 'btnSave' },
@@ -18,6 +27,8 @@ const CREATE_SCREENS = [
     { name: 'Sales order create', hash: 'sd/sales-orders/create', route: 'createSalesOrder', button: 'btnSaveOrder' },
     { name: 'Customer return create', hash: 'sd/returns/create', route: 'createCustomerReturn', button: 'btnFooterCreateInSAP' },
 ];
+
+const OPEN_ONLY = ['sd/sales-inquiries/1000001', 'sd/sales-inquiries/create', 'le/orders-due', 'wm/handling-unit', 'wm/handling-unit/1000001', 'wm/packing-instruction', 'wm/packing-instruction/00000000-0000-0000-0000-000000000001', 'wm/quarantine-labels', 'wm/mib-label', 'pm/maintenance-orders/4000001'];
 
 const FAILING_LISTS = [
     { name: 'Purchase order list read fails', hash: 'mm/purchase-orders', route: 'purchaseOrders', service: '/odata/v4/purchase-order/' },
@@ -156,6 +167,294 @@ async function b5PasswordWhitespace(baseUrl) {
     }
 }
 
+async function b6InvoiceColumns(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const errors = [];
+        await openHash(session, 'sd/invoices');
+        // Each width where a column moves under the row, just below it, and usual window sizes.
+        for (const width of [1920, 1440, 1400, 1399, 1200, 1199, 1024, 1023, 850, 849, 768, 700, 699, 600, 599, 360]) {
+            await session.page.setViewportSize({ width, height: 900 });
+            await session.page.waitForTimeout(400);
+            const seen = await session.page.evaluate(() => {
+                const table = window.sap.ui.require('sap/ui/core/Element').registry.filter((e) => e.getId().endsWith('--tblCustomerInvoices'))[0].getDomRef();
+                const name = table.querySelector('th[id$="--colCustomer"]');
+                return {
+                    cut: Math.round(table.querySelector('table').getBoundingClientRect().right - Math.min(table.getBoundingClientRect().right, window.innerWidth)),
+                    name: name ? name.offsetWidth : null
+                };
+            });
+            if (seen.cut > 0) errors.push(`${width} px: columns are cut off by ${seen.cut} px`);
+            if (seen.name !== null && seen.name < 100) errors.push(`${width} px: only ${seen.name} px for the customer name`);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+async function b7ChosenFilters(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const sent = [];
+        page.on('request', (r) => sent.push(decodeURIComponent(`${r.url()} ${r.postData() || ''}`)));
+        const pick = async (select, index) => {
+            await page.click(`[id$="--${select}"]`);
+            await page.locator('.sapMSelectListItem:visible').nth(index).click();
+        };
+        const expectSent = async (text) => {
+            for (let i = 0; i < 20 && !sent.some((s) => s.includes(text)); i++) await page.waitForTimeout(200);
+            if (!sent.some((s) => s.includes(text))) errors.push(`no request with ${text}`);
+        };
+
+        await page.route(/handling-unit\/valueHelp\(kind='status'\)/, (route) => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ Items: [{ key: 'A', text: 'Planned' }, { key: 'B', text: 'Active' }] })
+        }));
+        await openHash(session, 'wm/handling-unit');
+        await pick('huStatus', 2);
+        await page.click('[id$="--huGo"]');
+        await expectSent("status='B'");
+
+        await openHash(session, 'sd/returns/create');
+        for (const [index, category] of [[0, 'M'], [1, 'C']]) {
+            await pick('selRefDocCategory', index);
+            await page.click('[id$="--inputRefSDDoc-vhi"]');
+            await expectSent(`category='${category}'`);
+            await page.waitForTimeout(500);
+            await page.evaluate(() => {
+                const { registry } = window.sap.ui.require('sap/ui/core/Element');
+                registry.filter((e) => e.isA('sap.m.Dialog') && e.isOpen()).forEach((d) => d.close());
+            });
+            await page.waitForTimeout(500);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+/** Answers every GET inside an OData $batch with answer(url), as the server would. */
+async function mockBatch(page, service, answer) {
+    await page.route(`**/odata/v4/${service}/$batch*`, (route) => {
+        const parts = [...route.request().postData().matchAll(/^GET (\S+) HTTP/gm)].map(([, url]) =>
+            `--mock\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/json\r\nOData-Version: 4.0\r\n\r\n${JSON.stringify(answer(decodeURIComponent(url)))}\r\n`);
+        return route.fulfill({ status: 200, headers: { 'Content-Type': 'multipart/mixed; boundary=mock', 'OData-Version': '4.0' }, body: `${parts.join('')}--mock--\r\n` });
+    });
+}
+
+async function b8InvoiceStatusAndReturnsTitle(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const expectText = async (selector, text) => {
+            const target = page.locator(selector).first();
+            for (let i = 0; i < 25 && !((await target.count()) && (await target.innerText()).includes(text)); i++) await page.waitForTimeout(200);
+            const shown = (await target.count()) ? await target.innerText() : '(missing)';
+            if (!shown.includes(text)) errors.push(`${selector}: expected "${text}", got "${shown}"`);
+        };
+        await mockBatch(page, 'customer-invoice', (url) => (url.startsWith('CustomerInvoices') ? {
+            '@odata.count': 1,
+            value: [{ BillingDocument: '90000001', BillingDocumentIsCancelled: true, AccountingTransferStatus: 'C', SDDocumentCategory: 'M', FiscalYear: '', BillingDocumentDate: '2026-12-01' }]
+        } : {}));
+        await openHash(session, 'sd/invoices');
+        await expectText('[id*="--statusAccounting-"]', 'Cancelled');
+
+        await mockBatch(page, 'customer-return', (url) => {
+            if (!url.startsWith('CustomerReturns')) return {};
+            const count = url.includes("'101'") ? 1 : 2;
+            return { '@odata.count': count, value: Array.from({ length: count }, (_, i) => ({ CustomerReturn: `6000000${i}` })) };
+        });
+        await openHash(session, 'sd/returns');
+        await expectText('[id$="--tableTitle"]:visible', '(2)');
+        await page.click('[id$="--itfQuality"]');
+        await expectText('[id$="--tableTitle"]:visible', '(1)');
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+async function b9CancelAsks(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        for (const [hash, route, button] of [
+            ['mm/purchase-orders/create', 'createPurchaseOrder', 'btnCancel'],
+            ['sd/returns/create', 'createCustomerReturn', 'btnFooterCancel']
+        ]) {
+            await openHash(session, hash);
+            const press = async (index) => {
+                await page.click(`[id$="--${button}"]`);
+                await page.locator('.sapMMessageBox button:visible').nth(index).click();
+                await session.settle();
+            };
+            await press(1);
+            let shown = (await inspectScreen(page)).route;
+            if (shown !== route) errors.push(`${hash}: "Cancel" in the question left the screen (${shown})`);
+            await press(0);
+            shown = (await inspectScreen(page)).route;
+            if (shown === route) errors.push(`${hash}: "OK" in the question did not leave the screen`);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+/** Opens a page and waits up to five seconds until all texts are on it. */
+async function shownErrors(session, hash, texts) {
+    if (hash) await openHash(session, hash);
+    let shown = '';
+    for (let i = 0; i < 25; i++) {
+        shown = await session.page.evaluate(() => document.body.innerText);
+        if (texts.every((t) => shown.includes(t))) return [];
+        await session.page.waitForTimeout(200);
+    }
+    return [`${hash || 'dialog'}: not shown: ${texts.filter((t) => !shown.includes(t)).join(', ')}`];
+}
+
+async function b10OneFormat(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const expectShown = (hash, texts) => shownErrors(session, hash, texts).then((e) => errors.push(...e));
+        await mockBatch(page, 'purchase-order', (url) => (url.startsWith('PurchaseOrders(') ? {
+            PurchaseOrder: '4500000001', PurchaseOrderType: 'ZDOM', PurchasingDocumentStatus: '04', PurchasingDocumentStatusName: 'Sent',
+            ReleaseIsNotCompleted: false, PurchasingCompletenessStatus: false, PurgHasFlxblWorkflowApproval: false,
+            PurchaseOrderNetAmount: '1234567.500', DocumentCurrency: 'INR', CreationDate: '2026-12-11', PurchaseOrderDate: '2026-12-11'
+        } : { '@odata.count': 0, value: [] }));
+        await expectShown('mm/purchase-orders/4500000001', ['Release Completed (Approved)', 'Classic Release Strategy', '1,234,567.50', '11-12-2026']);
+        await mockBatch(page, 'sales-order', (url) => (url.startsWith('SalesOrders') ? { '@odata.count': 1, value: [{ SalesOrder: '5000001', CreationDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'USD' }] } : {}));
+        await expectShown('sd/sales-orders', ['11-12-2026', '1,234,567.50']);
+        await mockBatch(page, 'sales-inquiry', (url) => (url.startsWith('SalesInquiries') ? { '@odata.count': 1, value: [{ SalesInquiry: '1000001', SalesInquiryDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'USD' }] } : {}));
+        await expectShown('sd/sales-inquiries', ['11-12-2026', '1,234,567.50']);
+        await mockBatch(page, 'customer-return', (url) => (url.startsWith('CustomerReturns') ? { '@odata.count': 1, value: [{ CustomerReturn: '60000001', CustomerReturnDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'INR' }] } : {}));
+        await expectShown('sd/returns', ['11-12-2026', '1,234,567.50']);
+        await mockBatch(page, 'customer-invoice', (url) => (url.startsWith('CustomerInvoices') ? { '@odata.count': 1, value: [{ BillingDocument: '90000001', BillingDocumentDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'INR' }] } : {}));
+        await expectShown('sd/invoices', ['11-12-2026', '1,234,567.50']);
+        // The other screens with these formats are opened only: UI5 logs a formatter it cannot find.
+        for (const hash of OPEN_ONLY) await openHash(session, hash);
+        session.consoleErrors.filter((e) => e.startsWith('PAGEERROR') || /formatter function/.test(e)).forEach((e) => errors.push(`page error or missing formatter: ${e}`));
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+async function b11NamesBesideCodes(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        await mockBatch(page, 'purchase-order', (url) => {
+            const order = { PurchaseOrder: '4500000001', PurchaseOrderType: 'ZDOM', PurchaseOrderType_Text: 'Domestic', PaymentTerms: 'AT01', PaymentTerms_Text: '' };
+            if (url.startsWith('PurchaseOrders(')) return order;
+            return url.startsWith('PurchaseOrders') ? { '@odata.count': 1, value: [order] } : { '@odata.count': 0, value: [] };
+        });
+        errors.push(...await shownErrors(session, 'mm/purchase-orders', ['ZDOM - Domestic']));
+        errors.push(...await shownErrors(session, 'mm/purchase-orders/4500000001', ['ZDOM - Domestic', 'AT01']));
+        const inquiry = {
+            SalesInquiry: '1000001', SalesInquiryType: 'ZIN', SalesInquiryTypeName: 'Inquiry', SalesOrganization: '1000', SalesOrganizationName: 'AIL',
+            DistributionChannel: '10', DistributionChannelName: 'Domestic', OrganizationDivision: '52', OrganizationDivisionName: '', to_Items: []
+        };
+        await mockBatch(page, 'sales-inquiry', (url) => (url.startsWith('SalesInquiries(') ? inquiry : { '@odata.count': 0, value: [] }));
+        await page.route('**/odata/v4/sales-inquiry/SalesInquiries(*', (route) => route.fulfill({ json: inquiry }));
+        errors.push(...await shownErrors(session, 'sd/sales-inquiries/1000001', ['ZIN - Inquiry', '1000 - AIL', '10 - Domestic', '52']));
+        if (await page.evaluate(() => document.body.innerText.includes('52 -'))) errors.push('a division without a name is shown with a dash');
+        await page.route('**/odata/v4/notification/list(*', (route) => route.fulfill({ json: { totalCount: 1, items: [{
+            notificationNumber: '10000001', notificationType: 'CN', notificationTypeName: 'Calibration', plant: '1110', plantName: 'Catalyst', status: '1'
+        }] } }));
+        errors.push(...await shownErrors(session, 'pm/maintenance-notifications', ['10000001']));
+        await page.locator('.pmTableRow:visible').first().click();
+        errors.push(...await shownErrors(session, '', ['CN — Calibration', '1110 — Catalyst']));
+        await page.route('**/odata/v4/user-management/listUsers*', (route) => route.fulfill({ json: { value: [
+            { username: 'USER1', fullName: 'Test User', detailsAvailable: true, isLocked: false, userType: 'A' }
+        ] } }));
+        await page.keyboard.press('Escape');
+        errors.push(...await shownErrors(session, 'dashboard/user-master', ['USER1', 'Dialog']));
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+const CODE_NAME_FORMS = [
+    { hash: 'mm/purchase-orders/create', service: 'purchase-order', table: 'poItemsTable', field: 'inCompanyCode', code: '1000', name: 'Company 1000' },
+    { hash: 'sd/sales-orders/create', service: 'sales-order', table: 'orderItemsTable', field: 'inSalesOrg', code: '1000', name: 'Company 1000' },
+    { hash: 'sd/sales-inquiries/create', service: 'sales-inquiry', table: 'inquiryItemsTable', field: 'inCustomerGroup2', code: 'ROD', name: 'By Road' }
+];
+
+async function b12NamesOnCreateForms(baseUrl, form) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        await mockBatch(page, form.service, (url) => ({ value: url.includes("Plant eq '1110'") ? [{ Plant: '1110', PlantName: 'Catalyst' }] : url.includes(` eq '${form.code}'`)
+            ? [{ CompanyCode: '1000', CompanyCodeName: form.name, SalesOrganization: '1000', SalesOrganization_Text: form.name, CustomerGroup2: 'ROD', CustomerGroup2Name: form.name }] : [] }));
+        await openHash(session, form.hash);
+        const field = page.locator(`[id$="--${form.field}-inner"]`).first();
+        await field.fill(form.code);
+        await field.press('Tab');
+        await formUi(session).enterItem(form.table, 0, 'Plant', '1110');
+        const errors = await shownErrors(session, '', [form.name, 'Catalyst']);
+        const nameless = await page.evaluate(() => [...document.querySelectorAll('.sapMListTbl input')].filter((e) => e.getClientRects().length > 0
+            && !(e.getAttribute('aria-labelledby') || '').split(' ').some((id) => (document.getElementById(id) || {}).textContent)).length);
+        if (nameless) errors.push(`${nameless} item field(s) without a name for screen readers`);
+        if (await page.locator('[id$="--inPortOfLoading"]:visible').count()) errors.push('a field this app cannot send is shown');
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+async function b13TakeOverAndFilterDialog(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const answer = (path, rows) => page.route(path, (route) => route.fulfill({ json: rows }));
+        await answer('**/customer-return/getReferenceItems*', { value: [
+            { ReferenceSDDocumentItem: '000010', Material: 'MAT-A', OrderQuantity: 150, OrderQuantityUnit: 'KG', ProductionPlant: '1130' },
+            { ReferenceSDDocumentItem: '000020', Material: 'MAT-B', OrderQuantity: 20, OrderQuantityUnit: 'KG', ProductionPlant: '1130' }] });
+        await answer('**/customer-return/getPlants*', { value: [{ Plant: '1130', PlantName: 'Plant 1130' }] });
+        await answer('**/handling-unit/valueHelp*', { Items: [{ key: 'ZZ01', text: 'Mocked entry' }] });
+        await mockBatch(page, 'sales-order', (url) => ({ value: url.includes("Plant eq '1130'") ? [{ Plant: '1130', StorageLocation: 'FG01', StorageLocationName: 'Finished Storage' }]
+            : url.includes(" eq '1000'") ? [{ SalesOrganization: '1000', SalesOrganization_Text: 'Company 1000' }]
+                : url.includes(" eq 'KG'") ? [{ UnitOfMeasure: 'KG', UnitOfMeasure_Text: 'Kilogram' }] : [] }));
+        await openHash(session, 'sd/returns/create');
+        const type = async (id, value) => {
+            await page.fill(`[id$="--${id}-inner"]`, value);
+            await page.press(`[id$="--${id}-inner"]`, 'Tab');
+            await session.settle();
+        };
+        await type('inputSalesOrg', '1000');
+        await type('inputRefSDDoc', '31000118');
+        await formUi(session).enterItem('tblCreateReturnItems', 1, 'StorageLocation', 'FG01');
+        const errors = await shownErrors(session, '', ['Company 1000', 'Kilogram', 'Finished Storage']);
+        const materials = () => page.locator('[id$="--tblCreateReturnItems"] input').evaluateAll((all) => all.map((e) => e.value).filter((v) => v.startsWith('MAT-')).join());
+        if (await materials() !== 'MAT-A,MAT-B') errors.push(`items taken over: "${await materials()}"`);
+        await page.locator('[id$="--tblCreateReturnItems"] .sapMLIBIconDel').first().click();
+        await session.settle();
+        if (await materials() !== 'MAT-B') errors.push(`after deleting the first row: "${await materials()}"`);
+
+        await openHash(session, 'wm/handling-unit');
+        await page.click('[id$="--huSloc-vhi"]');
+        await page.locator('.sapMDialog .sapMLIB', { hasText: 'Mocked entry' }).first().click();
+        await session.settle();
+        const chosen = await page.inputValue('[id$="--huSloc-inner"]');
+        if (chosen !== 'ZZ01') errors.push(`storage location filter holds "${chosen}" after the choice in the dialog`);
+        const sent = page.waitForRequest((r) => r.url().includes("storageLocation='ZZ01'"), { timeout: 10000 }).then(() => true, () => false);
+        await page.click('[id$="--huGo"]');
+        if (!await sent) errors.push('the chosen storage location is not sent with the search');
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -163,7 +462,15 @@ async function verifyNegativeUi(options = {}) {
         .concat(CREATE_SCREENS.map((s) => ({ name: `B2 ${s.name}: empty double submit`, run: () => b2EmptySubmit(baseUrl, s) })))
         .concat(FAILING_LISTS.map((l) => ({ name: `B3 ${l.name}`, run: () => b3ListFailure(baseUrl, l) })))
         .concat(PM_TYPE_CASES.map((c) => ({ name: `B4 PM notification create, ${c.name}`, run: () => b4PmNotificationTypes(baseUrl, c) })))
-        .concat([{ name: 'B5 Login preserves password whitespace', run: () => b5PasswordWhitespace(baseUrl) }]);
+        .concat([{ name: 'B5 Login preserves password whitespace', run: () => b5PasswordWhitespace(baseUrl) }])
+        .concat([{ name: 'B6 Invoice columns at every window width', run: () => b6InvoiceColumns(baseUrl) }])
+        .concat([{ name: 'B7 Chosen status and document kind reach the server', run: () => b7ChosenFilters(baseUrl) }])
+        .concat([{ name: 'B8 Cancelled invoice and returns title', run: () => b8InvoiceStatusAndReturnsTitle(baseUrl) }])
+        .concat([{ name: 'B9 Cancel on a create screen asks first', run: () => b9CancelAsks(baseUrl) }])
+        .concat([{ name: 'B10 Purchase order release status, one format for dates and amounts', run: () => b10OneFormat(baseUrl) }])
+        .concat([{ name: 'B11 Names beside the codes on display pages', run: () => b11NamesBesideCodes(baseUrl) }])
+        .concat(CODE_NAME_FORMS.map((f) => ({ name: `B12 Names beside the codes: ${f.hash}`, run: () => b12NamesOnCreateForms(baseUrl, f) })))
+        .concat([{ name: 'B13 Return takes over its reference; filter dialog of handling units', run: () => b13TakeOverAndFilterDialog(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

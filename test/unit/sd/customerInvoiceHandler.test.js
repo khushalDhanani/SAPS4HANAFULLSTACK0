@@ -42,7 +42,7 @@ describe('Unit: CustomerInvoiceService Handlers', () => {
       customerInvoiceAdapter.getBillingDocuments.mockResolvedValue({ results: rows, count: 525 });
 
       const res = await read({ query: { SELECT: { limit: { rows: { val: 2 }, offset: { val: 4 } }, count: true } } });
-      expect(sent()).toEqual({ criteria: { anyText: [], allText: [] }, top: 2, skip: 4 });
+      expect(sent()).toEqual({ criteria: { anyText: [], allText: [] }, top: 2, skip: 4, orderby: 'BillingDocumentDate desc,BillingDocument desc' });
       expect(res.map(i => i.BillingDocument)).toEqual(['31000111', '31000112']);
       expect(res.$count).toBe(525);
     });
@@ -84,12 +84,12 @@ describe('Unit: CustomerInvoiceService Handlers', () => {
   });
 
   describe('getInvoiceMetrics', () => {
-    test('returns four SAP counts', async () => {
-      const counts = { '{}': 525, '{"status":"open"}': 56, '{"status":"transferred"}': 287, '{"cancelled":true}': 112 };
+    test('returns five SAP counts; the four groups add up to the total', async () => {
+      const counts = { '{}': 525, '{"status":"open"}': 56, '{"status":"transferred"}': 287, '{"cancelled":true}': 112, '{"status":"notRelevant"}': 70 };
       customerInvoiceAdapter.countBillingDocuments.mockImplementation(async (c) => counts[JSON.stringify(c)]);
 
       const metrics = await handlers['getInvoiceMetrics']({ error: jest.fn() });
-      expect(metrics).toEqual({ totalInvoices: 525, pendingAccountingCount: 56, transferredCount: 287, cancelledCount: 112 });
+      expect(metrics).toEqual({ totalInvoices: 525, pendingAccountingCount: 56, transferredCount: 287, cancelledCount: 112, notRelevantCount: 70 });
       expect(customerInvoiceAdapter.getBillingDocuments).not.toHaveBeenCalled();
     });
   });

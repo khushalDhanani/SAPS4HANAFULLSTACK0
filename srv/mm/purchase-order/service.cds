@@ -8,6 +8,7 @@ service PurchaseOrderService {
     entity PurchaseOrders as projection on external.C_PurchaseOrderFs {
         key PurchaseOrder,
         PurchaseOrderType,
+        PurchaseOrderType_Text,
         CompanyCode,
         CompanyCodeName,
         PurchasingOrganization,
@@ -81,15 +82,17 @@ service PurchaseOrderService {
         ProductTypeName
     };
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity PlantVH as projection on maint.C_MM_PlantValueHelp;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity StorageLocationVH as projection on maint.C_MM_StorLocValueHelp;
+    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity StorageLocationVH as projection on maint.C_MM_StorLocValueHelp where StorageLocation <> '';
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity MaterialGroupVH as projection on maint.C_MM_MaterialGroupValueHelp;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity IncotermsClassificationVH as projection on maint.C_MM_IncotermValueHelp;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity PaymentTermsVH as projection on maint.C_MM_PaymentTermValueHelp;
     
     // Generic VH Entities from FS service
+    // Tax codes: SAP lists those of every country, and the same code has another meaning there. ZTAXIN is the procedure of
+    // India, the country of both company codes (T001, T005).
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity CurrencyVH as projection on external.I_CurrencyStdVH;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity UnitOfMeasureVH as projection on external.I_UnitOfMeasure;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity TaxCodeVH as projection on external.I_TaxCode;
+    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity TaxCodeVH as projection on external.I_TaxCode where TaxCalculationProcedure = 'ZTAXIN';
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity ItemCategoryVH as projection on external.I_PurgDocumentItemCategoryText where Language = 'EN';
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity AcctAssignmentCategoryVH as projection on external.I_AcctAssignmentCategoryText where Language = 'EN';
 

@@ -290,8 +290,8 @@ describe("SalesOrders Controller", () => {
 
     test.each([
         "10135", "ZDOM"
-    ])("onSearch '%s' searches only fields SAP can filter (no SoldToPartyName)", (query) => {
-        const fields = ["SalesOrder", "SoldToParty", "PurchaseOrderByCustomer", "SalesOrderType"];
+    ])("onSearch '%s' searches the order, the customer number and name, the reference and the type", (query) => {
+        const fields = ["SalesOrder", "SoldToParty", "SoldToPartyName", "PurchaseOrderByCustomer", "SalesOrderType"];
         controller.byId = jest.fn((id) => (id === "salesOrdersTable" ? mockTable : null));
         controller.onSearch({ getParameter: (p) => (p === "query" ? query : "") });
         const aFilters = mockBinding.filter.mock.calls.slice(-1)[0][0];

@@ -327,7 +327,7 @@ describe('Unit: OutboundDeliveryService Handlers', () => {
         outboundDeliveryAdapter.readDeliveryPlants.mockRejectedValueOnce(new Error('RFC down'));
         const down = { data: { DeliveryDocument: '13000515' }, user: clerk1120, error: jest.fn() };
         await handlers[fn](down);
-        expect(down.error).toHaveBeenCalledWith(503, 'The plant of delivery 13000515 could not be read from SAP. Try again.');
+        expect(down.error).toHaveBeenCalledWith({ status: 503, message: 'The plant of delivery 13000515 could not be read from SAP. Try again.', $sanitize: false });
         expect(outboundDeliveryAdapter[adapterRead]).not.toHaveBeenCalled();
       });
 
@@ -417,6 +417,17 @@ describe('Unit: OutboundDeliveryService Handlers', () => {
       ]);
       const result = await handlers['READ_OrdersDueForDelivery']({ query: { SELECT: { where: [contains('ShippingPoint', term)] } } });
       expect(result.map(r => r.SalesOrder)).toEqual(['5000287']);
+    });
+
+    test('a name search reads the names of all rows first, not only of the page', async () => {
+      outboundDeliveryAdapter.getOrdersDueForDelivery.mockResolvedValue(rows.map(r => ({ ...r })));
+      outboundDeliveryAdapter.addShipToNames.mockImplementation(async (list) => {
+        list.forEach(r => { r.ShipToPartyName = r.ShipToParty === '20077' ? 'Beta Pharma' : 'Alpha'; });
+        return list;
+      });
+      const result = await handlers['READ_OrdersDueForDelivery']({ query: { SELECT: { where: [contains('ShipToPartyName', 'pharma')] } } });
+      expect(outboundDeliveryAdapter.addShipToNames.mock.calls[0][0]).toHaveLength(2);
+      expect(result.map(r => r.SalesOrder)).toEqual(['6000028']);
     });
 
     test('matches the sales order number', async () => {

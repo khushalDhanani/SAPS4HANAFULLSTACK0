@@ -98,7 +98,7 @@ describe('Unit: Sales Order Adapter - Metadata & Material Resolver', () => {
 
             const post = mockExecute.mock.calls.map((c) => c[1]).find((r) => r.method === 'post');
             expect(post.data.ContactPerson).toBeUndefined();
-            expect(post.data.HeaderPartnerSet).toEqual([{ PartnerFunctionCode: 'ZP', CustomerID: '24789' }]);
+            expect(post.data.HeaderPartnerSet).toEqual([{ PartnerFunctionCode: 'ZP', CustomerID: '0000024789' }]);
         });
     });
 

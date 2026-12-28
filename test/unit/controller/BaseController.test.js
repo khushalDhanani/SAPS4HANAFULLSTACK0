@@ -5,6 +5,8 @@
 
 let BaseControllerClass;
 
+const mockMessageBox = { confirm: jest.fn(), Action: { OK: 'OK', CANCEL: 'CANCEL' } };
+
 // Mock sap.ui.core.routing.History
 const mockHistoryInstance = {
     getPreviousHash: jest.fn()
@@ -33,9 +35,7 @@ global.sap = {
                 load: jest.fn()
             };
 
-            const MockMessageBox = {
-                confirm: jest.fn()
-            };
+            const MockMessageBox = mockMessageBox;
 
             const MockMessageToast = {
                 show: jest.fn()
@@ -96,6 +96,17 @@ describe('BaseController Unit Tests', () => {
         };
         
         controller.getOwnerComponent = jest.fn(() => mockOwnerComponent);
+    });
+
+    it.each([['OK', 1], ['CANCEL', 0], [null, 0]])('confirmDiscard asks first; answer %s leaves %i time(s)', (answer, times) => {
+        const leave = jest.fn();
+        controller.getText = (key) => key;
+        controller.confirmDiscard(leave);
+        const [message, options] = mockMessageBox.confirm.mock.calls[0];
+        expect([message, options.title]).toEqual(['discardConfirmMsg', 'discardConfirmTitle']);
+        expect(leave).not.toHaveBeenCalled();
+        options.onClose(answer);
+        expect(leave).toHaveBeenCalledTimes(times);
     });
 
     describe('Navigation (onNavBack)', () => {

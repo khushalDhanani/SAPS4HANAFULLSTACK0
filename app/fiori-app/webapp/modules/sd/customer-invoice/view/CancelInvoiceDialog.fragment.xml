@@ -41,7 +41,7 @@
 
                         <Label text="{i18n>colGrossAmount}" />
                         <ObjectNumber
-                            number="{cancelInvoiceModel>/TotalGrossAmount}"
+                            core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'cancelInvoiceModel>/TotalGrossAmount', targetType: 'any', formatter: 'fmt.formatAmount'}"
                             unit="{cancelInvoiceModel>/TransactionCurrency}" />
                     </f:content>
                 </f:SimpleForm>

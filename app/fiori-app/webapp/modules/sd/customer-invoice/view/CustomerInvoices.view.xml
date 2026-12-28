@@ -75,6 +75,20 @@
                     </GenericTile>
 
                     <GenericTile
+                        id="kpiNotRelevantInvoices"
+                        class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+                        header="{i18n>statusNotRelevantForAccounting}"
+                        subheader="{i18n>kpiNotRelevantSub}">
+                        <TileContent>
+                            <NumericContent
+                                id="kpiNotRelevantVal"
+                                value="{customerInvoicesView>/notRelevantCount}"
+                                icon="sap-icon://document-text"
+                                valueColor="Neutral" />
+                        </TileContent>
+                    </GenericTile>
+
+                    <GenericTile
                         id="kpiCancelledInvoices"
                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
                         header="{i18n>kpiCancelledTitle}"
@@ -178,11 +192,12 @@
                         </OverflowToolbar>
                     </headerToolbar>
 
+                    <!-- A column moves under its row before the fixed widths no longer fit; the page itself does not scroll sideways. -->
                     <columns>
                         <Column id="colBillingDocument" width="8rem">
                             <Text text="{i18n>colBillingDocument}" />
                         </Column>
-                        <Column id="colType" width="6rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
+                        <Column id="colType" width="6rem" minScreenWidth="1200px" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>colBillingType}" />
                         </Column>
                         <Column id="colCustomer" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
@@ -191,22 +206,22 @@
                         <Column id="colDate" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" width="7rem">
                             <Text text="{i18n>colBillingDate}" />
                         </Column>
-                        <Column id="colNetAmount" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" hAlign="End" width="8rem">
+                        <Column id="colNetAmount" minScreenWidth="1200px" demandPopin="true" popinDisplay="Inline" hAlign="End" width="8rem">
                             <Text text="{i18n>colNetAmount}" />
                         </Column>
-                        <Column id="colTaxAmount" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" hAlign="End" width="7rem">
+                        <Column id="colTaxAmount" minScreenWidth="1400px" demandPopin="true" popinDisplay="Inline" hAlign="End" width="7rem">
                             <Text text="{i18n>colTaxAmount}" />
                         </Column>
                         <Column id="colGrossAmount" hAlign="End" width="8rem">
                             <Text text="{i18n>colGrossAmount}" />
                         </Column>
-                        <Column id="colAccountingStatus" width="10rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
+                        <Column id="colAccountingStatus" width="10rem" minScreenWidth="850px" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>colAccountingStatus}" />
                         </Column>
-                        <Column id="colAccountingDocument" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" width="9rem">
+                        <Column id="colAccountingDocument" minScreenWidth="1400px" demandPopin="true" popinDisplay="Inline" width="9rem">
                             <Text text="{i18n>colAccountingDocument}" />
                         </Column>
-                        <Column id="colActions" width="6rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline">
+                        <Column id="colActions" width="6rem" hAlign="Center" minScreenWidth="700px" demandPopin="true" popinDisplay="Inline">
                             <Text text="{i18n>colActions}" />
                         </Column>
                     </columns>
@@ -239,24 +254,24 @@
                                 <!-- Date -->
                                 <Text
                                     id="txtInvoiceDate"
-                                    text="{customerInvoice>BillingDocumentDate}" />
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" text="{path: 'customerInvoice>BillingDocumentDate', targetType: 'any', formatter: 'fmt.formatDate'}" />
 
                                 <!-- Net Amount -->
                                 <ObjectNumber
                                     id="numNetAmount"
-                                    number="{customerInvoice>TotalNetAmount}"
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'customerInvoice>TotalNetAmount', targetType: 'any', formatter: 'fmt.formatAmount'}"
                                     unit="{customerInvoice>TransactionCurrency}" />
 
                                 <!-- Tax Amount -->
                                 <ObjectNumber
                                     id="numTaxAmount"
-                                    number="{customerInvoice>TaxAmount}"
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'customerInvoice>TaxAmount', targetType: 'any', formatter: 'fmt.formatAmount'}"
                                     unit="{customerInvoice>TransactionCurrency}" />
 
                                 <!-- Gross Amount -->
                                 <ObjectNumber
                                     id="numGrossAmount"
-                                    number="{customerInvoice>TotalGrossAmount}"
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'customerInvoice>TotalGrossAmount', targetType: 'any', formatter: 'fmt.formatAmount'}"
                                     unit="{customerInvoice>TransactionCurrency}"
                                     state="Success" />
 
@@ -265,7 +280,7 @@
                                     id="statusAccounting"
                                     text="{
                                         parts: [
-                                            { path: 'customerInvoice>BillingDocumentIsCancelled' },
+                                            { path: 'customerInvoice>BillingDocumentIsCancelled', targetType: 'any' },
                                             { path: 'customerInvoice>AccountingTransferStatus' },
                                             { path: 'customerInvoice>SDDocumentCategory' }
                                         ],
@@ -273,7 +288,7 @@
                                     }"
                                     state="{
                                         parts: [
-                                            { path: 'customerInvoice>BillingDocumentIsCancelled' },
+                                            { path: 'customerInvoice>BillingDocumentIsCancelled', targetType: 'any' },
                                             { path: 'customerInvoice>AccountingTransferStatus' },
                                             { path: 'customerInvoice>SDDocumentCategory' }
                                         ],
@@ -281,7 +296,7 @@
                                     }"
                                     icon="{
                                         parts: [
-                                            { path: 'customerInvoice>BillingDocumentIsCancelled' },
+                                            { path: 'customerInvoice>BillingDocumentIsCancelled', targetType: 'any' },
                                             { path: 'customerInvoice>AccountingTransferStatus' },
                                             { path: 'customerInvoice>SDDocumentCategory' }
                                         ],

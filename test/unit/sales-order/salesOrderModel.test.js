@@ -436,3 +436,26 @@ describe("SalesOrderModel - Validation and Payload Generation", () => {
         expect(oModel.getProperty("/errors/IncotermsLocation1/text")).toBe("Incoterms Location cannot exceed 70 characters");
     });
 });
+
+describe("SalesOrderModel - status of a new order", () => {
+    const FILLED = {
+        SalesOrderType: "ZDOM", SalesOrganization: "1000", DistributionChannel: "10", OrganizationDivision: "52",
+        SoldToParty: "10082", TransactionCurrency: "INR", PaymentTerms: "Z030", ContactPerson: "123"
+    };
+    const ITEM = { Material: "4000000001", OrderQuantity: "5", OrderQuantityUnit: "KG", Plant: "1110" };
+    const statusOf = (header, items) => {
+        const oModel = SalesOrderModel.createInitialModel("john");
+        Object.keys(header).forEach((k) => oModel.setProperty("/header/" + k, header[k]));
+        oModel.setProperty("/items", items);
+        SalesOrderModel.updateStatus(oModel);
+        return oModel.getProperty("/header/StatusText");
+    };
+
+    test("is ready only when every required field is filled", () => {
+        expect(statusOf(FILLED, [ITEM])).toBe("Ready to Submit");
+        const missing = "Draft (Required Fields Missing)";
+        expect(statusOf({ ...FILLED, PaymentTerms: "" }, [ITEM])).toBe(missing);
+        expect(statusOf(FILLED, [])).toBe(missing);
+        ["Material", "OrderQuantity", "OrderQuantityUnit", "Plant"].forEach((f) => expect(statusOf(FILLED, [ITEM, { ...ITEM, [f]: "" }])).toBe(missing));
+    });
+});

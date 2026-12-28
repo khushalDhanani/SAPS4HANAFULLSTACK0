@@ -77,7 +77,9 @@
                             singleContainerFullSize="false">
                             <f:content>
                                 <Label text="{i18n>salesInquiryLabelInquiryType}" required="true" />
-                                <Input id="inInquiryType" value="{newInquiry>/header/SalesInquiryType}" placeholder="{i18n>salesInquiryPlaceholderInquiryType}" maxLength="4"
+                                <Input id="inInquiryType"
+                                    description="{parts: [{path: 'newInquiry>/header/SalesInquiryType'}, {path: 'names>/'}, {value: 'salesInquiry>/SalesInquiryTypeVH'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/SalesInquiryType}" placeholder="{i18n>salesInquiryPlaceholderInquiryType}" maxLength="4"
                                     valueState="{newInquiry>/errors/SalesInquiryType/state}"
                                     valueStateText="{newInquiry>/errors/SalesInquiryType/text}"
                                     change=".onInquiryTypeChange" liveChange=".onInquiryTypeChange" suggestionItemSelected=".onInquiryTypeSelect"
@@ -88,7 +90,9 @@
                                 </Input>
 
                                 <Label text="{i18n>salesInquiryLabelSalesOrg}" required="true" />
-                                <Input id="inSalesOrg" value="{newInquiry>/header/SalesOrganization}" placeholder="{i18n>salesInquiryPlaceholderSalesOrg}" maxLength="4"
+                                <Input id="inSalesOrg"
+                                    description="{parts: [{path: 'newInquiry>/header/SalesOrganization'}, {path: 'names>/'}, {value: 'salesInquiry>/SalesOrganizationVH'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/SalesOrganization}" placeholder="{i18n>salesInquiryPlaceholderSalesOrg}" maxLength="4"
                                     valueState="{newInquiry>/errors/SalesOrganization/state}"
                                     valueStateText="{newInquiry>/errors/SalesOrganization/text}"
                                     change=".onSalesOrgChange" liveChange=".onSalesOrgChange" suggestionItemSelected=".onSalesOrgSelect"
@@ -99,24 +103,28 @@
                                 </Input>
 
                                 <Label text="{i18n>salesInquiryLabelDistChannel}" required="true" />
-                                <Input id="inDistChannel" value="{newInquiry>/header/DistributionChannel}" placeholder="{i18n>salesInquiryPlaceholderDistChannel}" maxLength="2"
+                                <Input id="inDistChannel"
+                                    description="{parts: [{path: 'newInquiry>/header/DistributionChannel'}, {path: 'names>/'}, {value: 'salesInquiry>/DistributionChannelVH'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/DistributionChannel}" placeholder="{i18n>salesInquiryPlaceholderDistChannel}" maxLength="2"
                                     valueState="{newInquiry>/errors/DistributionChannel/state}"
                                     valueStateText="{newInquiry>/errors/DistributionChannel/text}"
                                     change=".onDistChannelChange" liveChange=".onDistChannelChange" suggestionItemSelected=".onDistChannelSelect"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesInquiry>/DistributionChannelVH', templateShareable: false}">
                                     <suggestionItems>
-                                        <core:ListItem key="{salesInquiry>DistributionChannel}" text="{salesInquiry>DistributionChannel}" additionalText="{salesInquiry>DistributionChannelName}" />
+                                        <core:ListItem key="{salesInquiry>DistributionChannel}" text="{salesInquiry>DistributionChannel}" additionalText="{salesInquiry>DistributionChannelName} ({salesInquiry>SalesOrganization})" />
                                     </suggestionItems>
                                 </Input>
 
                                 <Label text="{i18n>salesInquiryLabelDivision}" required="true" />
-                                <Input id="inDivision" value="{newInquiry>/header/OrganizationDivision}" placeholder="{i18n>salesInquiryPlaceholderDivision}" maxLength="2"
+                                <Input id="inDivision"
+                                    description="{parts: [{path: 'newInquiry>/header/OrganizationDivision'}, {path: 'names>/'}, {value: 'salesInquiry>/DivisionVH'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/OrganizationDivision}" placeholder="{i18n>salesInquiryPlaceholderDivision}" maxLength="2"
                                     valueState="{newInquiry>/errors/OrganizationDivision/state}"
                                     valueStateText="{newInquiry>/errors/OrganizationDivision/text}"
                                     change=".onDivisionChange" liveChange=".onDivisionChange" suggestionItemSelected=".onDivisionSelect"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesInquiry>/DivisionVH', templateShareable: false}">
                                     <suggestionItems>
-                                        <core:ListItem key="{salesInquiry>Division}" text="{salesInquiry>Division}" additionalText="{salesInquiry>DivisionName}" />
+                                        <core:ListItem key="{salesInquiry>Division}" text="{salesInquiry>Division}" additionalText="{salesInquiry>DivisionName} ({salesInquiry>SalesOrganization} / {salesInquiry>DistributionChannel})" />
                                     </suggestionItems>
                                 </Input>
                             </f:content>
@@ -165,7 +173,9 @@
                                 <Text id="txtCustomerName" text="{= ${newInquiry>/header/CustomerName} ? (${newInquiry>/header/CustomerName} + (${newInquiry>/header/CustomerCity} ? ' (' + ${newInquiry>/header/CustomerCity} + (${newInquiry>/header/CustomerCountry} ? ', ' + ${newInquiry>/header/CustomerCountry} : '') + ')' : (${newInquiry>/header/CustomerCountry} ? ' (' + ${newInquiry>/header/CustomerCountry} + ')' : ''))) : 'No customer selected'}" class="textMuted" />
 
                                 <Label text="{i18n>salesInquiryLabelShipToParty}" />
-                                <Input id="inShipToParty" value="{newInquiry>/header/ShipToParty}" placeholder="{i18n>salesInquiryPlaceholderCustomer}" maxLength="10"
+                                <Input id="inShipToParty"
+                                    description="{parts: [{path: 'newInquiry>/header/ShipToParty'}, {path: 'names>/'}, {value: 'salesInquiry>/CustomerVH'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/ShipToParty}" placeholder="{i18n>salesInquiryPlaceholderCustomer}" maxLength="10"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onShipToPartySelect" suggestionItems="{path: 'salesInquiry>/CustomerVH', templateShareable: false}">
                                     <suggestionItems>
                                         <core:ListItem key="{salesInquiry>Customer}" text="{salesInquiry>Customer}" additionalText="{salesInquiry>CustomerName}" />
@@ -173,29 +183,38 @@
                                 </Input>
 
                                 <Label text="{i18n>salesInquiryCustomerGroup2}" required="{newInquiry>/capabilities/CustomerGroup2}" />
-                                <Input id="inCustomerGroup2" value="{newInquiry>/header/CustomerGroup2}" placeholder="{i18n>salesInquiryPlaceholderCustomerGroup2}" maxLength="3"
+                                <Input id="inCustomerGroup2"
+                                    description="{parts: [{path: 'newInquiry>/header/CustomerGroup2'}, {path: 'names>/'}, {value: 'salesInquiry>/CustomerGroup2VH'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/CustomerGroup2}" placeholder="{i18n>salesInquiryPlaceholderCustomerGroup2}" maxLength="3"
                                     enabled="{newInquiry>/capabilities/CustomerGroup2}"
                                     tooltip="{i18n>salesInquiryTooltipCustomerGroup2}"
                                     valueState="{newInquiry>/errors/CustomerGroup2/state}" valueStateText="{newInquiry>/errors/CustomerGroup2/text}"
-                                    change=".onHeaderFieldChange" />
+                                    change=".onHeaderFieldChange"
+                                    showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesInquiry>/CustomerGroup2VH', templateShareable: false}">
+                                    <suggestionItems>
+                                        <core:ListItem key="{salesInquiry>CustomerGroup2}" text="{salesInquiry>CustomerGroup2}" additionalText="{salesInquiry>CustomerGroup2Name}" />
+                                    </suggestionItems>
+                                </Input>
 
-                                <Label text="{i18n>salesInquiryPortOfLoading}" required="{newInquiry>/capabilities/PortOfLoading}" />
+                                <Label text="{i18n>salesInquiryPortOfLoading}" required="true" visible="{newInquiry>/capabilities/PortOfLoading}" />
                                 <Input id="inPortOfLoading" value="{newInquiry>/header/PortOfLoading}" placeholder="{i18n>salesInquiryPlaceholderPortLoading}" maxLength="50"
-                                    enabled="{newInquiry>/capabilities/PortOfLoading}"
+                                    visible="{newInquiry>/capabilities/PortOfLoading}"
                                     tooltip="{i18n>salesInquiryTooltipPortLoading}"
                                     valueState="{newInquiry>/errors/PortOfLoading/state}" valueStateText="{newInquiry>/errors/PortOfLoading/text}"
                                     change=".onHeaderFieldChange" />
 
-                                <Label text="{i18n>salesInquiryPortOfDischarge}" required="{newInquiry>/capabilities/PortOfDischarge}" />
+                                <Label text="{i18n>salesInquiryPortOfDischarge}" required="true" visible="{newInquiry>/capabilities/PortOfDischarge}" />
                                 <Input id="inPortOfDischarge" value="{newInquiry>/header/PortOfDischarge}" placeholder="{i18n>salesInquiryPlaceholderPortDischarge}" maxLength="50"
-                                    enabled="{newInquiry>/capabilities/PortOfDischarge}"
+                                    visible="{newInquiry>/capabilities/PortOfDischarge}"
                                     tooltip="{i18n>salesInquiryTooltipPortDischarge}"
                                     valueState="{newInquiry>/errors/PortOfDischarge/state}" valueStateText="{newInquiry>/errors/PortOfDischarge/text}"
                                     change=".onHeaderFieldChange" />
 
-                                <Label text="{i18n>salesInquiryContactPerson}" required="{newInquiry>/capabilities/ContactPerson}" />
-                                <Input id="inContactPerson" value="{newInquiry>/header/ContactPerson}" placeholder="{i18n>salesInquiryPlaceholderContactPerson}" maxLength="10"
-                                    enabled="{newInquiry>/capabilities/ContactPerson}"
+                                <Label text="{i18n>salesInquiryContactPerson}" required="true" visible="{newInquiry>/capabilities/ContactPerson}" />
+                                <Input id="inContactPerson"
+                                    description="{parts: [{path: 'newInquiry>/header/ContactPerson'}, {path: 'names>/'}, {value: 'salesInquiry>/ContactPersonVH'}, {value: 'Customer'}, {path: 'newInquiry>/header/SoldToParty'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/ContactPerson}" placeholder="{i18n>salesInquiryPlaceholderContactPerson}" maxLength="10"
+                                    visible="{newInquiry>/capabilities/ContactPerson}"
                                     tooltip="{i18n>salesInquiryTooltipContactPerson}"
                                     valueState="{newInquiry>/errors/ContactPerson/state}" valueStateText="{newInquiry>/errors/ContactPerson/text}"
                                     change=".onHeaderFieldChange" suggestionItemSelected=".onContactPersonSelect"
@@ -224,7 +243,9 @@
                                 </HBox>
 
                                 <Label text="{i18n>labelCurrency}" required="true" />
-                                <Input id="inCurrency" value="{newInquiry>/header/TransactionCurrency}" placeholder="{i18n>salesInquiryPlaceholderCurrency}" maxLength="3"
+                                <Input id="inCurrency"
+                                    description="{parts: [{path: 'newInquiry>/header/TransactionCurrency'}, {path: 'names>/'}, {value: 'salesInquiry>/CurrencyVH'}], formatter: '.codeName'}"
+                                    value="{newInquiry>/header/TransactionCurrency}" placeholder="{i18n>salesInquiryPlaceholderCurrency}" maxLength="3"
                                     valueState="{newInquiry>/errors/TransactionCurrency/state}"
                                     valueStateText="{newInquiry>/errors/TransactionCurrency/text}"
                                     change=".onCurrencyChange" liveChange=".onCurrencyChange" suggestionItemSelected=".onCurrencySelect"
@@ -239,6 +260,8 @@
                 </layout:Grid>
 
                 <!-- Section 3: Inquiry Line Items -->
+                <core:InvisibleText id="itemOrderQuantityUnitName" text="{i18n>salesInquiryColUnit}" />
+                <core:InvisibleText id="itemPlantName" text="{i18n>salesInquiryColPlant}" />
                 <Panel id="panelInquiryItems">
                     <headerToolbar>
                         <Toolbar>
@@ -269,7 +292,7 @@
                         <items>
                             <ColumnListItem>
                                 <cells>
-                                    <Text text="{newInquiry>SalesInquiryItem}" />
+                                    <Text text="{path: 'newInquiry>SalesInquiryItem', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
                                     <Input value="{newInquiry>Material}" placeholder="{i18n>salesInquiryPlaceholderMaterial}" required="true"
                                         valueState="{newInquiry>errors/Material/state}"
                                         valueStateText="{newInquiry>errors/Material/text}"
@@ -299,33 +322,39 @@
                                         valueState="{newInquiry>errors/OrderQuantity/state}"
                                         valueStateText="{newInquiry>errors/OrderQuantity/text}"
                                         change=".onItemCalculationChange" liveChange=".onItemCalculationChange" />
-                                    <Input value="{newInquiry>OrderQuantityUnit}" placeholder="{i18n>salesInquiryPlaceholderUnit}" maxLength="3" required="true"
-                                        valueState="{newInquiry>errors/OrderQuantityUnit/state}"
-                                        valueStateText="{newInquiry>errors/OrderQuantityUnit/text}"
-                                        change=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false"
-                                        suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemUnitSelect"
-                                        suggestionItems="{path: 'salesInquiry>/UnitOfMeasureVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{salesInquiry>UnitOfMeasure}" text="{salesInquiry>UnitOfMeasure}" additionalText="{salesInquiry>UnitOfMeasure_Text}" />
-                                        </suggestionItems>
-                                    </Input>
-                                    <Input value="{newInquiry>Plant}" placeholder="{i18n>salesInquiryPlaceholderPlant}" maxLength="4" required="true"
-                                        enabled="{newInquiry>/capabilities/Plant}"
-                                        tooltip="{i18n>salesInquiryTooltipPlant}"
-                                        valueState="{newInquiry>errors/Plant/state}"
-                                        valueStateText="{newInquiry>errors/Plant/text}"
-                                        change=".onItemPlantChange"
-                                        liveChange=".onItemPlantLiveChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false"
-                                        suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemPlantSelect"
-                                        suggestionItems="{path: 'salesInquiry>/PlantVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{salesInquiry>Plant}" text="{salesInquiry>Plant}" additionalText="{salesInquiry>PlantName}" />
-                                        </suggestionItems>
-                                    </Input>
+                                    <VBox>
+                                        <Input value="{newInquiry>OrderQuantityUnit}" ariaLabelledBy="itemOrderQuantityUnitName" placeholder="{i18n>salesInquiryPlaceholderUnit}" maxLength="3" required="true"
+                                            valueState="{newInquiry>errors/OrderQuantityUnit/state}"
+                                            valueStateText="{newInquiry>errors/OrderQuantityUnit/text}"
+                                            change=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false"
+                                            suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemUnitSelect"
+                                            suggestionItems="{path: 'salesInquiry>/UnitOfMeasureVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{salesInquiry>UnitOfMeasure}" text="{salesInquiry>UnitOfMeasure}" additionalText="{salesInquiry>UnitOfMeasure_Text}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newInquiry>OrderQuantityUnit'}, {path: 'names>/'}, {value: 'salesInquiry>/UnitOfMeasureVH'}], formatter: '.codeName'}" />
+                                    </VBox>
+                                    <VBox>
+                                        <Input value="{newInquiry>Plant}" ariaLabelledBy="itemPlantName" placeholder="{i18n>salesInquiryPlaceholderPlant}" maxLength="4" required="true"
+                                            enabled="{newInquiry>/capabilities/Plant}"
+                                            tooltip="{i18n>salesInquiryTooltipPlant}"
+                                            valueState="{newInquiry>errors/Plant/state}"
+                                            valueStateText="{newInquiry>errors/Plant/text}"
+                                            change=".onItemPlantChange"
+                                            liveChange=".onItemPlantLiveChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false"
+                                            suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItemSelected=".onItemPlantSelect"
+                                            suggestionItems="{path: 'salesInquiry>/PlantVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{salesInquiry>Plant}" text="{salesInquiry>Plant}" additionalText="{salesInquiry>PlantName}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newInquiry>Plant'}, {path: 'names>/'}, {value: 'salesInquiry>/PlantVH'}], formatter: '.codeName'}" />
+                                    </VBox>
                                     <Input value="{newInquiry>NetPriceAmount}" type="Number" placeholder="0.00" textAlign="End" change=".onItemCalculationChange" liveChange=".onItemCalculationChange" />
-                                    <ObjectNumber number="{newInquiry>NetAmount}" unit="{newInquiry>/header/TransactionCurrency}" state="Success" />
+                                    <ObjectNumber number="{path: 'newInquiry>NetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}" unit="{newInquiry>/header/TransactionCurrency}" state="Success" />
                                 </cells>
                             </ColumnListItem>
                         </items>
@@ -347,7 +376,7 @@
                 <ToolbarSpacer />
                 <HBox alignItems="Center" class="sapUiMediumMarginEnd">
                     <Label text="{i18n>salesInquiryTotalNetAmountLabel}" class="sapUiTinyMarginEnd" />
-                    <ObjectNumber number="{newInquiry>/header/TotalNetAmount}" unit="{newInquiry>/header/TransactionCurrency}" emphasized="true" state="Success" />
+                    <ObjectNumber number="{path: 'newInquiry>/header/TotalNetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}" unit="{newInquiry>/header/TransactionCurrency}" emphasized="true" state="Success" />
                 </HBox>
                 <Button id="btnCheckIncompletion" text="{i18n>salesInquiryBtnCheckIncompletion}" icon="sap-icon://survey" press=".onCheckIncompletion" type="Default" />
                 <Button id="btnCancelInquiry" text="{i18n>btnCancel}" press=".onCancel" type="Transparent" />

@@ -14,6 +14,9 @@ sap.ui.define([], function () {
                 if (oBinding && typeof oBinding.getLength === "function") {
                     var iCount = oBinding.getLength();
                     var oViewModel = this.getView().getModel("customerReturnsView");
+                    if (oViewModel) {
+                        oViewModel.setProperty("/displayCount", iCount);
+                    }
                     var sTab = oViewModel ? oViewModel.getProperty("/selectedTab") : "ALL";
                     if (sTab === "ALL" && oViewModel && (oViewModel.getProperty("/totalReturns") === "-" || !oViewModel.getProperty("/totalReturns"))) {
                         oViewModel.setProperty("/totalReturns", iCount);

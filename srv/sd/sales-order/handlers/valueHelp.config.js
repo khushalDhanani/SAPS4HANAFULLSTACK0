@@ -43,7 +43,7 @@ const soValueHelpConfig = [
         }
     },
     {
-        entities: ['PlantVH', 'IncotermsClassificationVH'],
+        entities: ['PlantVH', 'StorageLocationVH', 'IncotermsClassificationVH'],
         read: (query) => purchaseOrderAdapter.readMaintData(query),
         entityDeduplicateBy: {
             PlantVH: 'Plant',

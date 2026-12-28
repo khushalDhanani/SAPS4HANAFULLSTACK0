@@ -8,7 +8,14 @@ Plan and safety rules: [egm_lite_checklist.md](egm_lite_checklist.md).
 seven points of the checklist, so none is marked "works". 27 faults were found: 7 High, 11 Medium, 9 Low.
 
 Cause: **confirmed** = seen in the code or proven in the browser; **assumed** = likely, not proven.
-BC-01 to BC-04 are **fixed in the code (2026-12-28 15:43 IST); on `stable`, not deployed**; the server still shows them.
+BC-01 to BC-04 are **fixed and deployed (`c26d5fd1`, 2026-12-28 15:58 IST)**; tried on the server the same day without saving, they work.
+BC-06 and BC-07 are **fixed in the code (2026-12-28 16:10 IST); on `stable`, not deployed**; the server still shows them.
+BC-05, BC-09, BC-11 and BC-16 are **fixed in the code (2026-12-28 16:21 IST); on `stable`, not deployed**. BC-10 (invoice search) and BC-13 (status filter) were fixed in part at that time.
+BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are **fixed in the code (2026-12-28 16:31 IST); on `stable`, not deployed**.
+BC-18, BC-19 and BC-20 are **fixed in the code (2026-12-28 16:42 IST); on `stable`, not deployed**. BC-24 is fixed in part; the sample plants stay visible. BC-26 could not be reproduced at 1,440 pixels and stays open.
+BC-23 is **fixed in the code (2026-12-28 16:52 IST); on `stable`, not deployed**, BC-17 in part. The slow customer defaults could not be reproduced; measure them on the server again.
+BC-15 is **fixed in the code (2026-12-28 17:07 IST); on `stable`, not deployed**.
+The rest of BC-10 and BC-13 is **fixed in the code (2026-12-28 17:17 IST); on `stable`, not deployed**.
 Every other finding has the status `open`. Owner of all fixes: repository owner, unless the row names someone else.
 
 ## High
@@ -36,8 +43,8 @@ Every other finding has the status `open`. Owner of all fixes: repository owner,
 | BC-14 | Packing instructions | Search finds only the mostly empty external name, not the visible number or name. Component materials have no names | Assumed |
 | BC-15 | Create purchase order, sales order and inquiry | Many codes have no name beside them (STANDARD.md, section 4). Inquiry: "Customer Group 2" is required but has no value help; three fields are offered that the app itself says it cannot send | Assumed |
 | BC-16 | Quarantine labels | After an error for a date range over 31 days, the old plant's list stays under the new plant | Assumed |
-| BC-17 | Several | Slow: handling unit detail 4 to 5.6 s, customer defaults in the sales order 5.6 s, audit log 6.6 s | Not analysed |
-| BC-18 | Purchase order detail | "Release Completed: Pending Release (Approval Required)" stands beside the status "Sent" and "Complete" | Not analysed; it may be the true SAP state |
+| BC-17 | Several | Slow: handling unit detail 4 to 5.6 s, customer defaults in the sales order 5.6 s, audit log 6.6 s | Confirmed for the audit log (all rows of the window are fetched) and handling units (three reads one after the other); customer defaults not reproduced |
+| BC-18 | Purchase order detail | "Release Completed: Pending Release (Approval Required)" stands beside the status "Sent" and "Complete" | Confirmed. UI5 passes the flag as the text "No", which counts as true; SAP says the release is complete for all sent orders |
 
 ## Low
 

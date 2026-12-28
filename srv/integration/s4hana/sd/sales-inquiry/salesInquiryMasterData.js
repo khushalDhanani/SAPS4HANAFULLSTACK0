@@ -51,10 +51,24 @@ module.exports = {
     const rows = await this._readTableOrFail('T052U', ['ZTERM', 'TEXT1'], ["SPRAS = 'E'"]);
     const terms = rows.map((r) => ({
       PaymentTerms: r.ZTERM ? r.ZTERM.trim() : '',
-      PaymentTermsName: r.TEXT1 ? r.TEXT1.trim() : (r.ZTERM ? r.ZTERM.trim() : '')
+      PaymentTermsName: r.TEXT1 ? r.TEXT1.trim() : ''
     })).filter((r) => r.PaymentTerms);
     this.masterDataCache.set('paymentTerms', terms);
     return terms;
+  },
+
+  /**
+   * Customer Group 2 (at this company the way of transport) with English texts from SAP table TVV2T, cached for 5 minutes.
+   *
+   * @returns {Promise<Array<{ CustomerGroup2: string, CustomerGroup2Name: string }>>}
+   */
+  async getCustomerGroups2() {
+    const cached = this.masterDataCache.get('customerGroups2');
+    if (cached) return cached;
+    const rows = await this._readTableOrFail('TVV2T', ['KVGR2', 'BEZEI'], ["SPRAS = 'E'"]);
+    const groups = rows.map((r) => ({ CustomerGroup2: r.KVGR2.trim(), CustomerGroup2Name: r.BEZEI.trim() }));
+    this.masterDataCache.set('customerGroups2', groups);
+    return groups;
   },
 
   /**
@@ -91,7 +105,7 @@ module.exports = {
       const first = r.NAMEV ? r.NAMEV.trim() : '';
       const last = r.NAME1 ? r.NAME1.trim() : '';
       return {
-        ContactPerson: r.PARNR ? r.PARNR.trim() : '',
+        ContactPerson: noZeros(r.PARNR),
         Customer: noZeros(r.KUNNR),
         FirstName: first,
         LastName: last,

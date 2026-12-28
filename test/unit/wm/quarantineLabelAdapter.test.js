@@ -32,7 +32,7 @@ describe('QuarantineLabelAdapter', () => {
             else process.env.QUAR_LABEL_SAP_PDF_ENABLED = value;
             const rfc = rfcFake();
             await expect(new QuarantineLabelAdapter(rfc).generate({ ...input, allowedPlants: null }))
-                .rejects.toMatchObject({ status: 503, message: expect.stringMatching(/switched off/) });
+                .rejects.toMatchObject({ status: 503, $sanitize: false, message: expect.stringMatching(/switched off/) });
             expect(rfc.readTable).not.toHaveBeenCalled();
             expect(rfc.call).not.toHaveBeenCalled();
         });

@@ -79,10 +79,10 @@ sap.ui.define([], function () {
                 var aFilters = [];
                 if (sQuery && sQuery.trim() !== "") {
                     var sTrimmed = sQuery.trim();
-                    // SAP rejects any filter on SoldToPartyName (HTTP 501), which would fail the whole OR, so it is not sent.
                     var aSearch = [
                         new Filter("SalesOrder", FilterOperator.Contains, sTrimmed),
                         new Filter("SoldToParty", FilterOperator.Contains, sTrimmed),
+                        new Filter("SoldToPartyName", FilterOperator.Contains, sTrimmed),
                         new Filter("PurchaseOrderByCustomer", FilterOperator.Contains, sTrimmed),
                         new Filter("SalesOrderType", FilterOperator.Contains, sTrimmed)
                     ];

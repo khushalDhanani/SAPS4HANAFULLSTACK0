@@ -73,7 +73,8 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
 
             expect(controller._oRefDocSelectDialog).toBeDefined();
             expect(controller._oRefDocSelectDialog.open).toHaveBeenCalled();
-            expect(MockCustomerReturnService.getReferenceDocuments).toHaveBeenCalled();
+            // The form starts with the category "Invoice".
+            expect(MockCustomerReturnService.getReferenceDocuments.mock.calls[0][3]).toBe("M");
 
             const createModel = models["createReturnModel"];
             const mockCustomData = new MockCustomData({
@@ -130,11 +131,15 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
             expect(createModel.getProperty("/Items").length).toBe(2);
             expect(createModel.getProperty("/Items")[1]).toMatchObject({ ItemIndex: 2, OrderQuantity: "", OrderQuantityUnit: "", ProductionPlant: "", StorageLocation: "" });
 
-            controller.onDeleteReturnItem();
-            expect(createModel.getProperty("/Items").length).toBe(1);
+            createModel.setProperty("/Items/1/Material", "M2");
+            const deleteRow = (index) => controller.onDeleteReturnItem({
+                getParameter: () => ({ getBindingContext: () => ({ getPath: () => "/Items/" + index }) })
+            });
+            deleteRow(0);
+            expect(createModel.getProperty("/Items")).toMatchObject([{ ItemIndex: 1, Material: "M2" }]);
 
             // Cannot delete last remaining item
-            controller.onDeleteReturnItem();
+            deleteRow(0);
             expect(createModel.getProperty("/Items").length).toBe(1);
             expect(MockMessageToast.show).toHaveBeenCalled();
         });

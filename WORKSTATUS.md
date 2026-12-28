@@ -8,8 +8,15 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Faults BC-01 to BC-04 of the browser check fixed (`2026-12-28 15:43 IST`) — PARTIAL (committed on `stable`, not deployed):** long searches, label preview, plant filter of handling units, changed reference document of a return. Proven with tests and read-only SAP calls, not yet on the screens with real data. 23 faults stay open. Details in the Changes Log.
-- **Check of every screen in a real browser (`2026-12-28 15:29 IST`) — PARTIAL (read-only, version `01edcf96`):** 26 of 28 screens open with real data; 27 faults found (7 High, 11 Medium, 9 Low); BC-01 to BC-04 are fixed on `stable`, see above. Report: [BROWSER_CHECK_2026-12-28.md](egm-reviews/BROWSER_CHECK_2026-12-28.md).
+- **Faults BC-10 and BC-13, second part, fixed (`2026-12-28 17:17 IST`) — PARTIAL (committed on `stable`, not deployed):** a customer return takes over the lines of its invoice or order; sales area, unit and storage location have value helps with names; the handling unit filters have selection dialogs. Open from the browser check: BC-12, BC-26 and parts of BC-17 and BC-24. Details in the Changes Log.
+- **Fault BC-15 fixed (`2026-12-28 17:07 IST`) — PARTIAL (committed on `stable`, not deployed):** the three create screens show the SAP name beside each code; Customer Group 2 has a value help; the tax code list shows only the Indian codes with their right names. Open from the browser check: BC-12, BC-26 and parts of BC-10, BC-13, BC-17 and BC-24. Details in the Changes Log.
+- **Fault BC-23 fixed, BC-17 in part (`2026-12-28 16:52 IST`) — PARTIAL (committed on `stable`, not deployed):** audit log, handling unit detail and customer defaults read SAP faster; purchase orders, inquiries, users and notifications show the SAP name beside each code. Open from the browser check: BC-12, BC-15, BC-26 and parts of BC-10, BC-13, BC-17 and BC-24. Details in the Changes Log.
+- **Faults BC-18, BC-19 and BC-20 fixed, BC-24 in part (`2026-12-28 16:42 IST`) — PARTIAL (committed on `stable`, not deployed):** true release status of purchase orders, no leading zeros, one format for dates and amounts, clearer value helps. BC-26 could not be reproduced and stays open. Details in the Changes Log.
+- **Faults BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 fixed (`2026-12-28 16:31 IST`) — PARTIAL (committed on `stable`, not deployed):** search by customer name and packing instruction number, correct counts, audit log grades, invoice list, question before Cancel. Details in the Changes Log.
+- **Faults BC-05, BC-09, BC-11 and BC-16 fixed, BC-10 and BC-13 in part (`2026-12-28 16:21 IST`) — PARTIAL (committed on `stable`, not deployed):** reason for the switched-off label preview, newest log entries, invoice search on returns, order status, status list of handling units. Details in the Changes Log.
+- **Faults BC-06 and BC-07 fixed (`2026-12-28 16:10 IST`) — PARTIAL (committed on `stable`, not deployed):** status buttons of maintenance orders in about 5 instead of 29 seconds; no cut-off invoice columns. 21 faults stay open. Details in the Changes Log.
+- **Faults BC-01 to BC-04 of the browser check fixed (`2026-12-28 15:43 IST`) — PASS for display (deployed with `c26d5fd1` on 2026-12-28 15:58 IST and tried on the server):** long searches, label preview, plant filter of handling units, changed reference document of a return. Saving a return is not tried. Details in the Changes Log.
+- **Check of every screen in a real browser (`2026-12-28 15:29 IST`) — PARTIAL (read-only, version `01edcf96`):** 26 of 28 screens open with real data; 27 faults found (7 High, 11 Medium, 9 Low); BC-01 to BC-04 are fixed and deployed, see above. Report: [BROWSER_CHECK_2026-12-28.md](egm-reviews/BROWSER_CHECK_2026-12-28.md).
 - **Database audit and schema protection (`2026-12-28 13:49 IST`) — deployed with `01edcf96` on 2026-12-28 14:30 IST:** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
 - **Code scanning alert 19 (`2026-12-28 13:03 IST`) — PASS (in `main`, `aa645e5d`):** closed by GitHub's scan of `main`; no code scanning alert is open. Details in the Changes Log.
 - **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
@@ -107,7 +114,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **Browser check (`2026-12-28 15:29 IST`):** (1) BC-01 to BC-04 are fixed on `stable`: deploy and try them on the server; the owner decides which faults come next; recommended: BC-06 and BC-07; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
+- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed. BC-18, BC-19, BC-20 and BC-24 (in part) are fixed on `stable` (2026-12-28 16:42 IST): deploy and try them. Owner decision: hide the SAP sample plants 0001 and 0003 or not. BC-26 needs the window size and a picture. BC-23 and BC-17 (in part) are fixed on `stable` (2026-12-28 16:52 IST): deploy, measure the customer defaults again. BC-15 is fixed on `stable` (2026-12-28 17:07 IST): deploy and try it. The rest of BC-10 and BC-13 is fixed on `stable` (2026-12-28 17:17 IST): deploy and try it.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
@@ -202,6 +209,239 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 17:17 IST — BC-10, second part: a customer return takes over the lines of its reference, value helps with names — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** (1) When an invoice or sales order is chosen or typed on "Create customer return", its lines become the items: material, quantity, unit, plant and SAP item number. Lines without a material or a quantity are left out. Items the user has entered are never replaced; another reference replaces only lines taken over before. If SAP has no lines, or the read fails, a message says so. (2) Sales organization, distribution channel, division, unit and storage location have suggestions, a value help and the SAP name; storage locations are those of the plant of the row. (3) Each row has its own delete button. The old button could delete only the last row, which is not enough when several lines are taken over.
+- **HOW:** new read `getReferenceItems` in the return service. It uses the document search the price copy already had (`customerReturnPrice.js`), so both find the same document. The storage locations are a new value help of the sales order service, because sales roles may not read the purchasing service.
+- **FILES:** `srv/sd/customer-return/` (`service.cds`, handler), `srv/sd/sales-order/` (`service.cds`, `valueHelp.config.js`), `CustomerReturnAdapter.js`, `customerReturnPrice.js`, view, controller, item manager, value help and service of the return screen, both `i18n` files, `roundTripCustomerReturn.e2e.js`.
+- **SAP (READ-ONLY):** one invoice and one order gave their line with the right material, quantity, unit and plant in 0.2 to 0.7 s, also when the wrong kind was stated; an unknown number gave no lines. Storage locations of one plant: 0.3 to 0.4 s, with names.
+- **ASSUMPTIONS:** the storage location is not taken over, because where returned goods go is the user's decision. The full quantity of the line is filled in; the user lowers it for a part return. Quantities already returned are not subtracted, and rejected order lines are taken over too.
+- **LIMIT:** the unit is SAP's internal code. It equals the displayed code for `KG` and `NOS`, the units found in invoices; 93 other units have two different codes (marked with `shortcut:` in the code). In a window of 700 pixels long material numbers are cut off in the field.
+- **DATABASE:** no change.
+- **TEST DECISION:** TEST ADDED (`createCustomerReturnTakeOver.test.js`, new cases in `customerReturnPrice.test.js`, `customerReturnHandler.test.js`, `customerReturnService.test.js`, browser case B13) and TEST UPDATED (`createCustomerReturnValueHelp.test.js`, its helper).
+- **TESTED:** `npm run test:coverage`: 462 suites, 5,867 passed, 13 skipped, lines 98.6 %. Unit tests only: 409 suites, 5,245 passed, 13 skipped, lines 98.1 %. After the last small fix (see BC-13) the warehouse and frontend unit tests ran again: 769 passed. ESLint, UI5 lint and secret scan are clean. Browser suite without SAP: Negative UI B1 to B13, 21 of 21 pass. Layout looked at in pictures at 1,440 and 700 pixels.
+- **ROLLBACK:** revert. **NOT VERIFIED:** the screen with real data in the browser and on the server; whether every sales user may read the invoice and order tables and the storage locations in SAP; saving a return (needs a written "go"); `roundTripCustomerReturn.e2e.js` was adapted but not run.
+
+### 2026-12-28 17:17 IST — BC-13, second part: selection dialogs for the handling unit filters — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** plant, storage location, packaging material and shipping point have a selection dialog with search, also in the "Create" dialog of handling units (same fields, same cause).
+- **FAULTS FOUND AND FIXED ON THE WAY:** (1) The lists were cut at 500 rows, but SAP holds 719 storage locations; the limit is now 2,000. (2) The shared dialog (`PmValueHelp.js`, also used by maintenance) showed at most 100 entries; the limit is now 5,000.
+- **FILES:** `HandlingUnits.controller.js`, `HandlingUnits.view.xml`, `CreateHandlingUnitDialog.fragment.xml`, `PmValueHelp.js`, `HandlingUnitHierarchyKpiReader.js`.
+- **SAP (READ-ONLY):** 30 plant rows, 221 packaging materials, 60 shipping points, 719 storage location rows.
+- **LIMIT:** a storage location code that exists in several plants is listed once, with the name from the first plant, as in the suggestions before.
+- **TEST DECISION:** TEST ADDED (`handlingUnitsController.test.js`, browser case B13). The first run of B13 failed: the chosen code reached the search but was not shown in the field; fixed, then passed. Full checks: see the BC-10 entry.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the dialogs with real data on the server; the value helps of the "Create" dialog in a browser.
+
+### 2026-12-28 17:07 IST — BC-15: SAP names beside the codes on the three create screens — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** Create purchase order, sales order and sales inquiry show the SAP name beside every code, whether it is typed, picked or filled in by the app. In the item tables the name stands below the field. "Customer Group 2" of the inquiry has a value help. The inquiry hides port of loading, port of discharge and contact person, because this app cannot send them; the notice at the top of the page still names them.
+- **HOW:** one shared function, `BaseController.codeName`, reads the name once per code from the value help the field already has. If SAP refuses one name, the others still appear. A code unknown to SAP, or without a name there, shows no name.
+- **FAULTS FOUND AND FIXED ON THE WAY:** (1) The tax code list held the codes of all countries. For 14 of the 64 Indian codes, for example `EA`, `EB` and `T1`, it showed the name from another country. It now lists only the codes of procedure `ZTAXIN`. (2) The inquiry type value help ignored the search text and the filter; a question for `ZIN` was answered with `IN`.
+- **FILES:** `BaseController.js`, `ValueHelpService.js`, the views and controllers of the three screens, `CreatePurchaseOrderMessages.js`, `CreateSalesInquiryValueHelp.js`, `srv/mm/purchase-order/service.cds`, `srv/sd/sales-inquiry/service.cds`, its `valueHelp.config.js`, `salesInquiryMasterData.js`, `STANDARD.md`, test helper `roundTrip.js`.
+- **DATABASE:** no change. The new value help is marked `@cds.persistence.skip`; without it the next start would have created a table (found by `retainedTables.test.js`).
+- **SAP (READ-ONLY):** every value help used was read with the app's own code in 0.04 to 0.7 s. Customer Group 2 comes from table `TVV2T` (9 entries). Both company codes are in India (`T001`), and India uses `ZTAXIN` (`T005`).
+- **TEST DECISION:** TEST ADDED (`codeNames.test.js`, new cases in `salesInquiryValueHelp.test.js`, `valueHelpAudit.test.js`, `headerValueHelpRouting.test.js`, browser case B12) and TEST UPDATED (`namesForScreenReaders.test.js` now also checks fields in a box of a table row; `viewContractConsistency.test.js`; two controller stubs).
+- **TESTED:** first full run: 3 tests failed (the unwanted table, a test file of 501 lines); both causes fixed. Second run, `npm run test:coverage`: 461 suites, 5,851 passed, 13 skipped, lines 98.6 %. Unit tests only: 408 suites, 5,229 passed, 13 skipped, lines 98.1 %. ESLint, UI5 lint and secret scan are clean. Browser suite without SAP: Negative UI B1 to B12, 20 of 20 pass. Layout looked at in pictures at 1,440 and 700 pixels.
+- **LIMIT:** in a narrow window (700 pixels) long names in the form are cut off with "...".
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the screens with real data in the browser and on the server; whether every purchasing and sales user may read the names and table `TVV2T` in SAP; saving; the round trip suites for the three screens were not rerun, only their field helper (in B12).
+
+### 2026-12-28 16:52 IST — BC-17 in part: slow pages read SAP faster — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** (1) Audit log: SAP has no row limit for this function, so the app fetched every row of the time window to show the newest 500. It now reads the newest 15 minutes first and goes further back only while rows are missing. (2) Handling unit detail: the three SAP reads start together instead of one after the other. (3) Customer defaults of sales orders and inquiries: the customer's sales data is read at the same time as the other values.
+- **FILES:** `SecurityAuditLogAdapter.js`, `HandlingUnitDetailReader.js`, `salesInquiryCustomerDefaults.js`.
+- **BEHAVIOR:** the rows, their order and the "more rows" hint are the same as before. SAP's information texts ("n log records found") are left out when the window was read in several calls, because they would name only a part of it. With a user filter the log is still read in one call.
+- **SAP (READ-ONLY):** audit log, four hours: 33,365 rows in one call took 3.4 to 5.5 s; the new way took 2.0 s including the sign-in and gave the same first row, last row and count. Fifteen minutes alone take 0.3 s. Half an hour read completely: 4,247 rows both ways. Handling unit: first call one after the other 3.3 s (0.1 + 2.1 + 1.0), four other units with the new code 0.2 to 0.3 s each; SAP's own buffer makes later calls faster, so the expected gain on the first call is about a third (calculated, not measured). Customer defaults, six customers: 0.27 to 0.65 s before, 0.14 to 0.48 s after, same values.
+- **LIMIT:** the 5.6 s for customer defaults seen in the browser could not be reproduced from here; the reason on the server is **UNKNOWN**. Measure again after a deployment.
+- **TEST DECISION:** TEST ADDED (`SecurityAuditLogAdapter.test.js`, `handlingUnitAdapter.test.js`, `salesInquiryCustomerDefaults.test.js`), one UPDATED. Full checks: see the BC-23 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages on the server.
+
+### 2026-12-28 16:52 IST — BC-23: SAP names beside the codes on display pages — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** Purchase order list and detail show the name of the document type. Inquiry detail shows the names of inquiry type, sales organisation, distribution channel and division. The user list and its export show the user type as a word instead of a letter. The notification dialog shows the names of the notification type and the plant.
+- **PAYMENT TERMS:** SAP has no name for several terms, for example `AT01`. The page showed the code twice for them; it now shows the code once.
+- **FILES:** `srv/mm/purchase-order/service.cds`, `srv/sd/sales-inquiry/service.cds`, `srv/pm/maintenance-notification/service.cds` (added fields only), `salesInquiryDetailReader.js`, `MaintenanceNotificationAdapter.js`, `formatter.js`, `AdminUserListSection.js` and the views of these pages.
+- **BEHAVIOR:** the names are read beside the document and kept for five minutes. If SAP refuses them, the page still opens and shows the code; notification types then use the names stored in the app.
+- **SAP (READ-ONLY):** the names of all four inquiry fields and of the notification types were read with the new code. SAP cuts the notification type names at 20 characters ("Calibration Notifica").
+- **FINDING, NOT CHANGED:** `CreateSalesOrderPartnerManager.js:58` shows two real customers as an example in a fixed error text.
+- **TEST DECISION:** TEST ADDED (`salesInquiryDetailReader.test.js`, `adapterErrorPaths.test.js`, `formatter.test.js`, browser case B11).
+- **TESTED:** `npm run test:coverage`: 460 suites, 5,841 passed, 13 skipped, lines 98.6 %. Unit tests only: 407 suites, 5,219 passed, 13 skipped, lines 98.1 %. ESLint, UI5 lint and secret scan are clean. Browser suite without SAP: Negative UI B1 to B11 pass, run again after the user list was added to B11.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server; whether every sales and maintenance user may read the names in SAP.
+
+### 2026-12-28 16:42 IST — BC-18: a released purchase order is shown as released — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** The detail page of a purchase order now shows "Release Completed (Approved)" when SAP says so, and "Classic Release Strategy" when no flexible workflow is used. The completeness was reversed as well: SAP's flag means "Purchase order not yet complete" (label in `C_PURCHASEORDER_FS_SRV.edmx`), but the page showed "Complete" for it.
+- **FILES:** `PurchaseOrderDetail.view.xml`.
+- **REASON:** UI5 hands a true/false value to a text binding as "Yes" or "No"; the text "No" counts as true. So every order showed "Pending Release".
+- **SAP (READ-ONLY):** 2,000 orders read: release is open for the 104 "In Approval" and 9 "Rejected" orders, and complete for all 1,202 "Sent" and 662 "Follow-On Documents" orders. The "incomplete" flag is set on the 23 drafts only.
+- **TEST DECISION:** TEST ADDED: browser case B10. Full checks: see the BC-24 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
+
+### 2026-12-28 16:42 IST — BC-19: numbers are shown without leading zeros — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** Items, materials, schedule lines, transfer orders and contact persons are shown without leading zeros on purchase orders, sales inquiries, returns, orders due, MIB labels and quarantine labels. One shared function `withoutZeros` in `model/formatter.js`; requests to the server keep the original number.
+- **FILES:** `model/formatter.js`, the views of these screens, `salesInquiryMasterData.js`, `SalesOrderDocumentCreator.js`.
+- **SAP CONTRACT:** the contact person list now gives the short number. When a sales order is created, the number is filled up to 10 digits again (`KNVK-PARNR`), so SAP gets the same value as before for a person chosen from the list. A number typed without zeros is now filled up too. No live create was run.
+- **TEST DECISION:** TEST ADDED (`formatter.test.js`), four UPDATED. Full checks: see the BC-24 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
+
+### 2026-12-28 16:42 IST — BC-20: one format for dates and amounts — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** Dates are shown as `dd-MM-yyyy` in every list, detail page and date field; amounts have thousands separators and two decimals. Shared functions `formatDate` and `formatAmount` in `model/formatter.js`.
+- **FILES:** `model/formatter.js`, `CustomerReturnFormatters.js` and the views of purchase orders, inquiries, sales orders, invoices, returns, orders due, maintenance orders, notifications, handling units, packing instructions, MIB and quarantine labels.
+- **REASON:** Each screen had its own format, or UI5's format for the browser language.
+- **LIMIT:** two decimals for every currency; wrong for currencies without decimals such as JPY (noted in the code). Quantities keep SAP's three decimals.
+- **TEST DECISION:** TEST ADDED (`formatter.test.js`, browser case B10), one UPDATED. Full checks: see the BC-24 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
+
+### 2026-12-28 16:42 IST — BC-24: value help rows can be told apart — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** The lists for distribution channel and division show the sales area beside each row, because SAP has one row per sales area. Payment terms without a name in SAP show an empty name instead of the code twice (5 of 83). The empty first storage location is gone. The account assignment list says "This document type allows no account assignment." when the rules of the document type allow none.
+- **FILES:** `ValueHelpService.js`, `CreateSalesOrder.view.xml`, `CreateSalesInquiry.view.xml`, `srv/mm/purchase-order/service.cds`, `salesInquiryMasterData.js`.
+- **OPEN:** the plants 0001 and 0003 are real entries in SAP. The app does not hide them; whether they may be hidden is the owner's decision.
+- **BC-26 not reproduced:** in a test browser of 1,440 pixels every tile has its icon, no subtitle is cut off and nothing covers the title. It stays open; the window size and a picture are needed.
+- **SAP (READ-ONLY):** SAP accepts the filter for the storage locations: 718 rows, the empty one is gone.
+- **TEST DECISION:** TEST ADDED (`valueHelpRows.test.js`), one UPDATED.
+- **TESTED:** `npm run test:coverage`: 460 suites, 5,832 passed, 13 skipped, lines 98.6 %. Unit tests only: 98.1 %, run again on the final code. ESLint, UI5 lint, secret scan and `git diff --check` are clean. Browser suites without SAP: Negative UI B1 to B10, quarantine labels and MIB labels pass. The first run of B10 failed on the invoice list, because that controller is not based on `BaseController`; fixed, and B10 now fails on any missing formatter. Live READ-ONLY: 83 payment terms, none repeats its code; 3,024 contact persons, none with leading zeros.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
+
+### 2026-12-28 16:31 IST — BC-08: sales orders and orders due are found by customer name — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** SAP refuses every filter on the customer name of sales orders (HTTP 501), so the name was not searched. The search of orders due compared only numbers.
+- **CHANGE:** the server reads the customers that have orders, compares the names itself and asks SAP for their numbers. More than 200 matching customers give a message that asks for a longer search, because SAP refuses a longer address (HTTP 414). For orders due the names of all rows are read before the comparison.
+- **LIMIT:** the newest 10,000 sales orders are read for the names; SAP holds 993 today.
+- **FILES:** `salesOrderReader.js`, `SalesOrderTableManager.js`, `outboundDelivery.handler.js`, `OrdersDueTableManager.js`, both `i18n` files.
+- **LIVE PROOF (READ-ONLY):** `SD_F1873_SO_WL_SRV`: "limited" 315 orders, "pharma" 94, an unknown word 0, each in about 2 seconds. Orders due of one plant: 3 of 291 rows by name, all correct.
+- **TEST DECISION:** TEST ADDED, two UPDATED. Full checks: see the BC-27 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages on the server.
+
+### 2026-12-28 16:31 IST — BC-14: packing instructions are found by number, components show names — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** only the external name was searched; SAP fills it in 6 of 109 packing instructions.
+- **CHANGE:** the search covers the number and the external name, in small or capital letters. The detail page shows the material name under the number. If SAP refuses the names, the page still opens with the numbers.
+- **SAP CONTRACT (READ-ONLY, live):** GET `API_PACKINGINSTRUCTION/PackingInstructionHeader` with `substringof` on `PackingInstructionNumber`; GET `SD_F2369_INQY_FS_SRV/I_Material` (`Material`, `Material_Text`), entered as optional in `sapServiceRegistry.js`. "box" finds 13; both components of the document read have a name.
+- **FILES:** `PackingInstructionAdapter.js`, `service.cds`, `sapServiceRegistry.js`, two views, both `i18n` files.
+- **TEST DECISION:** TEST ADDED, two UPDATED. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** whether warehouse users may read the material names in SAP.
+
+### 2026-12-28 16:31 IST — BC-21: the number in the title follows the search and the tab — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** returns always showed the total; orders due showed the figure of the tab and ignored the search.
+- **CHANGE:** both titles show the number of rows the table found.
+- **FILES:** `CustomerReturns.view.xml`, `CustomerReturns.controller.js`, `CustomerReturnTableManager.js`, `OrdersDueForDelivery.view.xml`, `OrdersDueTableManager.js`.
+- **TEST DECISION:** TEST UPDATED (unit) and ADDED (browser case B8 for returns; answers simulated). **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** orders due in a browser.
+
+### 2026-12-28 16:31 IST — BC-22: readable time and SAP's own grade in the audit log — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the app showed every grade from 3 up as an error. SAP uses 2 low, 5 medium and 9 high; a successful sign-in (`AU1`) is 5. The time was SAP's raw text.
+- **CHANGE:** high is red, medium is orange, low is blue, and SAP's grade stands beside the event. Time as `2026-12-28 10:53:36 UTC`, in the detail window too.
+- **EFFECT:** successful sign-ins are orange, not neutral, because SAP grades them medium. RFC calls (`CUZ`) stay red, because SAP grades them high.
+- **FILES:** `SapLogsLogic.js`, `AdminLogsSection.js`, `SapLogs.fragment.xml`, `SapLogsDetailDialog.fragment.xml`.
+- **LIVE PROOF (READ-ONLY):** grades of 9,325 events of one hour read from SAP. **TEST DECISION:** TEST UPDATED. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page in a browser.
+
+### 2026-12-28 16:31 IST — BC-25: invoices newest first, cancelled ones say so, tiles add up — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** (1) no order was sent to SAP; (2) UI5 handed the "cancelled" mark to the status text as "Yes" instead of true; (3) SAP writes "0000" for "no year"; (4) 70 invoices that are never posted, for example pro forma, were in no tile.
+- **CHANGE:** newest first; the mark arrives unchanged; no year is shown when there is none; new tile "Not Relevant for G/L".
+- **FILES:** `CustomerInvoiceAdapter.js`, `customerInvoice.handler.js`, `service.cds`, `CustomerInvoices.view.xml`, `CustomerInvoiceFilterManager.js`, both `i18n` files.
+- **LIVE PROOF (READ-ONLY):** 56 + 287 + 112 + 70 = 525; first page from 2026-12-10 back to 2026-09-11.
+- **TEST DECISION:** TEST ADDED (browser case B8), one UPDATED. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page on the server.
+
+### 2026-12-28 16:31 IST — BC-27: Cancel on a create screen asks first — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** Cancel left the purchase order form at once. Customer return, maintenance order and notification had the same fault.
+- **CHANGE:** one shared question in `BaseController.js` for all four, as on sales orders and inquiries. After a successful save there is no question.
+- **LIMIT:** the browser's own Back button still leaves without a question, on every create screen.
+- **FILES:** `BaseController.js`, four create controllers, three views, both `i18n` files.
+- **TEST DECISION:** TEST ADDED (unit for four screens; browser case B9 for purchase order and return).
+- **CHECKS FOR ALL SIX ENTRIES:** `npm run test:coverage`: 459 suites, 5,826 passed, 13 skipped; lines 98.6. Unit tests only: lines 98.1. Browser suite "Negative UI" (B1 to B9) passes; with the old invoice view B8 fails and shows "Transferred". ESLint, UI5 lint, secret scan and `git diff --check`: no findings.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** after a deployment try all six on the server.
+
+### 2026-12-28 16:21 IST — BC-05 and BC-16: quarantine labels give the reason and never show another plant's list — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE (BC-05):** "Preview Labels" is switched off on purpose, but in production CAP replaces the text of every 5xx answer with "Service Unavailable". **(BC-16):** a refused input left the rows of the previous search in place.
+- **CHANGE:** an error that is marked as safe to show keeps its text (`rejectWithSapError`); the switched-off and "not available" answers have the mark. All other 5xx texts stay hidden. A refused input empties the list.
+- **SIDE EFFECT:** other services that already set this mark for a 5xx error now also show their text, for example "The plant of delivery ... could not be read from SAP. Try again."
+- **FILES:** `srv/common/sapRequestError.js`, `QuarantineLabelAdapter.js`, `QuarantineLabelTableManager.js`.
+- **TEST DECISION:** TEST ADDED. A small CAP service in production mode returned the marked text and still hid an unmarked one. Browser suite "Quarantine labels (mocked)": 7 of 7 cases pass. Full checks: see the BC-11 entry.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page on the server.
+
+### 2026-12-28 16:21 IST — BC-09: both SAP logs show the newest entries — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** entries were sorted oldest first and then cut at 500. The security audit log had the same fault: SAP returned 9,658 entries for one hour, oldest first.
+- **CHANGE:** both logs are sorted newest first before the cut. Further pages go back in time.
+- **FILES:** `SystemLogAdapter.js`, `SecurityAuditLogAdapter.js`, comment in `sap-logs-service.cds`.
+- **LIVE PROOF (READ-ONLY):** `RSAU_API_GET_LOG_DATA` for one hour: 500 entries, the newest less than a second old. `RSLG_READ_SLG`: 356 entries, newest first; not above 500 at that time, so its cut is proven by unit test only.
+- **TEST DECISION:** TEST ADDED, one UPDATED (it expected oldest first). **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page on the server.
+
+### 2026-12-28 16:21 IST — BC-10, first part: invoices can be found as the reference of a return — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the chosen category was not sent, and SAP's value help `C_ReturnsReferenceDocVH` holds only orders (1,146, no invoice).
+- **CHANGE:** for "Invoice" the search reads the invoices that are not cancelled, newest first, through the existing invoice adapter. A refused read now shows a message instead of an empty list.
+- **SAP CONTRACT (READ-ONLY, live):** GET `SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797`, `SDDocumentCategory eq 'M'`, as the signed-in user; 282 invoices match; search by number finds the one invoice. No write changed.
+- **ACCESS:** the invoice list is already open to every role that may open this form. SAP checks its own rights in addition.
+- **FILES:** `CustomerReturnValueHelp.js`, `customerReturn.handler.js`, `service.cds`, `sapServiceRegistry.js`, `CustomerReturnService.js` (UI), `CreateCustomerReturnReferenceDoc.js`, `CreateCustomerReturn.controller.js`, `test/e2e/sd/roundTripCustomerReturn.e2e.js` (now chooses "Sales Order" first; not rerun).
+- **TEST DECISION:** TEST ADDED (unit; browser case B7). **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **OPEN IN BC-10:** no value help for sales area, unit and storage location; items are not taken over. **NOT VERIFIED:** saving a return with an invoice (needs a written "go").
+
+### 2026-12-28 16:21 IST — BC-13, first part: the status of handling units is a selection list — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the field took one character, SAP's status code. "Active" is `B`; the first letter `A` means "Planned".
+- **CHANGE:** a list with the names SAP delivers, starting with "All".
+- **FILES:** `HandlingUnits.view.xml`, `HandlingUnits.controller.js`, both `i18n` files.
+- **LIVE PROOF (READ-ONLY):** SAP delivers Planned, Active, Shipped, Deleted and In Transit.
+- **TEST DECISION:** TEST ADDED (unit; browser case B7: choosing "Active" sends `B`). **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **OPEN IN BC-13:** the other filters have suggestions but no value help dialog.
+
+### 2026-12-28 16:21 IST — BC-11: a new sales order is "Ready to Submit" only when it is complete — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the status looked only at the customer and at errors of an earlier check.
+- **CHANGE:** the status also needs every required field, the same list the check on saving uses, and complete items. Otherwise it says "Draft (Required Fields Missing)".
+- **DECISION:** the requested delivery date does not count, because the form does not require it.
+- **FILES:** `SalesOrderValidator.js`. The inquiry form already works this way.
+- **TEST DECISION:** TEST ADDED (unit).
+- **CHECKS FOR ALL FIVE ENTRIES:** `npm run test:coverage`: 458 suites, 5,816 passed, 13 skipped; lines 98.6. Unit tests only: lines 98.09. Browser suites "Negative UI" and "Quarantine labels" pass. B7 failed at first because of a wrong selector in the test; corrected. ESLint, UI5 lint, secret scan and `git diff --check`: no findings.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** after a deployment try all six on the server.
+
+### 2026-12-28 16:10 IST — BC-06: the status buttons of maintenance orders answer in about 5 seconds — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** SAP cannot filter orders by status, so all 57,732 orders are read. SAP spends about 6 of 7 seconds per page on computing the status texts.
+- **CHANGE:** the status now comes from SAP table `JEST`; from the order service only the order numbers are read. For Created, the few orders that are no longer Created are read, because nearly all orders are. Sorting, other filters, paging and the check for an incomplete read are unchanged.
+- **FALLBACK:** a user whose SAP rights do not allow table `JEST` gets the same list the old, slow way; the server log says so.
+- **FILES:** `srv/integration/s4hana/pm/maintenance-order/orderStatusTable.js` (new), `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js`; test `maintenanceOrderStatusTable.test.js` (new).
+- **SAP CONTRACT (READ-ONLY, live):** `RFC_READ_TABLE` on `JEST` as the signed-in user; `API_MAINTENANCEORDER;v=2` GET with `$select=MaintenanceOrder`. The field `MaintOrdProcessPhaseCode` could be filtered but is empty on all orders.
+- **LIVE PROOF (READ-ONLY):** `JEST` and the status texts name the same orders for Created (57,538), Released (101), Completed (89), Closed (4), Locked (1) and Deletion Flag (0). With the changed code: Created 5.0 s, Released 4.4 s, Completed 4.4 s, Closed 4.2 s, Released in plant 1120 2.9 s; before about 29 s. The rows of each first page have the status.
+- **TEST DECISION:** TEST ADDED. Checks: see the BC-07 entry.
+- **ASSUMPTIONS:** no user status has the same code as one of these six system statuses (true for all orders on 2026-12-28). **ROLLBACK:** revert.
+- **NOT VERIFIED:** the buttons in a browser; which maintenance users may read `JEST` (SAP Basis: `S_TABU_NAM`, `ACTVT = 03`, `TABLE = JEST`).
+
+### 2026-12-28 16:10 IST — BC-07: no invoice column is cut off in a narrow window — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** all columns showed from 1,024 pixels, but their fixed widths need about 1,260 pixels, and the page does not scroll sideways.
+- **CHANGE:** columns move under their row earlier: tax and accounting document below 1,400 px, type and net amount below 1,200 px, status below 850 px, actions below 700 px. The customer name always has at least 100 px.
+- **FILES:** `CustomerInvoices.view.xml`, `test/e2e/negative/verifyNegativeUi.e2e.js`, `docs/e2e-coverage-matrix.md`.
+- **TEST DECISION:** TEST ADDED (browser case B6, 16 widths from 360 to 1,920 px, runs in CI without SAP).
+- **TESTED:** `node test/e2e/runAllE2E.js --sap-free --only="Negative UI"`: all cases pass. Control run with the old view: B6 fails, with 217 px cut off at 1,024 px as on the server. The file was restored after it.
+- **CHECKS FOR BC-06 AND BC-07:** `npm run test:coverage`: 458 suites, 5,809 passed, 13 skipped, exit 0; lines 98.6, statements 97.24, branches 85.76, functions 98.23. Unit tests only: lines 98.09, statements 96.46, branches 84.58, functions 95.28. ESLint first reported an undeclared `window` in the new browser case; corrected, now no findings. UI5 lint, secret scan and `git diff --check`: no findings.
+- **NOT VERIFIED:** the page with real invoices; the check used an empty table. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **NEXT:** after a deployment try both on the server.
+
+### 2026-12-28 16:03 IST — BC-01 to BC-04 and orders due for delivery tried on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, owner's Chrome and sign-in, about 16:00 to 16:03 IST, version `c26d5fd1`):** nothing was saved, printed or downloaded.
+- **BC-01:** long searches answer in all seven lists. Purchase orders 159, inquiries 49, invoices 60, maintenance orders 759, notifications 758, installed equipment 1. Sales orders: only searches without a match were tried; they give an empty list. Texts longer than every field give an empty list everywhere.
+- **BC-02:** the label PDF appears on the MIB page and on the quarantine page (200 pages).
+- **BC-03:** plant 1110: 4,074 units, the newest from today; location `CS02`: 1,703; both together: 2; no filter: 18,323. A filtered list takes about 2.3 seconds.
+- **BC-04:** the line follows a typed, a chosen and a cleared reference document; a line with its own document keeps it. The form was left without saving.
+- **ORDERS DUE FOR DELIVERY (`8ec18c6f`):** plant 1110 shows 90 ready lines with ship-to names and the whole "Create Delivery" button. The text for the empty table is set to "Enter a plant ..."; the empty table itself was not looked at.
+- **SEEN, NOT CHANGED:** when the plant is cleared there, the field turns red but the old rows stay.
+- **ROLE SYNC AFTER THE RESTART:** two short runs, both `ok`; a full run had not been due yet. No error in the server log.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the tests named in the entries of the four fixes.
+- **NOT VERIFIED:** saving a return (needs a written "go"), a user limited to plants, the drawing preview, printing, phones.
+- **ASSUMPTIONS:** none. **ROLLBACK:** deploy `01edcf96`. **NEXT:** the owner decides which of the 23 open faults come next; recommended: BC-06 and BC-07.
+
+### 2026-12-28 15:59 IST — BC-01 to BC-04 and the orders due for delivery fixes deployed — PARTIAL (server checks passed; the fixed screens are not tried yet)
+
+- **CHANGE:** pull requests 131 (`907c58f7`) and 132 (`c26d5fd1`) merged with all required CI checks green; `c26d5fd1` deployed to `sapserver` (CI run 52275304510, approved by the owner). It contains `43f5ec14` and `8ec18c6f`.
+- **VERIFIED (read-only, 15:58 IST):** version `c26d5fd1`; backend healthy; no error in its log.
+- **BACKUP:** `db-2026-12-28-1556.dump.age` and `config-2026-12-28-1556.tgz.age` were written before the start. The content was not decrypted.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the CI suites of both pull requests.
+- **NOT VERIFIED:** BC-01 to BC-04 and the orders due for delivery page on the server. After the restart SAP asks the owner for the password again.
+- **ROLLBACK:** deploy `01edcf96`; the database structure is unchanged. **ASSUMPTIONS:** none. **NEXT:** try the four fixes on the server without saving.
 
 ### 2026-12-28 15:43 IST — BC-01: a longer search text no longer fails in seven lists — PARTIAL (committed on `stable`, not deployed)
 

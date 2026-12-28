@@ -93,7 +93,9 @@
                                     change=".onDocDateChange" />
 
                                 <Label text="{i18n>colCompany}" required="true" />
-                                <Input id="inCompanyCode" app:field="CompanyCode" value="{newPO>/header/CompanyCode}" placeholder="{i18n>poPlaceholderCompanyCode}" maxLength="4"
+                                <Input id="inCompanyCode"
+                                    description="{parts: [{path: 'newPO>/header/CompanyCode'}, {path: 'names>/'}, {value: '/CompanyCodeVH'}], formatter: '.codeName'}"
+                                    app:field="CompanyCode" value="{newPO>/header/CompanyCode}" placeholder="{i18n>poPlaceholderCompanyCode}" maxLength="4"
                                     valueState="{newPO>/errors/CompanyCode/state}"
                                     valueStateText="{newPO>/errors/CompanyCode/text}"
                                     change=".onCompanyCodeChange" liveChange=".onCompanyCodeChange" suggestionItemSelected=".onCompanyCodeSelect"
@@ -104,7 +106,9 @@
                                 </Input>
 
                                 <Label text="{i18n>colPurchasingOrg}" required="true" />
-                                <Input id="inPurchOrg" app:field="PurchasingOrganization" value="{newPO>/header/PurchasingOrganization}" placeholder="{i18n>poPlaceholderPurchasingOrg}" maxLength="4"
+                                <Input id="inPurchOrg"
+                                    description="{parts: [{path: 'newPO>/header/PurchasingOrganization'}, {path: 'names>/'}, {value: '/PurchasingOrgVH'}], formatter: '.codeName'}"
+                                    app:field="PurchasingOrganization" value="{newPO>/header/PurchasingOrganization}" placeholder="{i18n>poPlaceholderPurchasingOrg}" maxLength="4"
                                     valueState="{newPO>/errors/PurchasingOrganization/state}"
                                     valueStateText="{newPO>/errors/PurchasingOrganization/text}"
                                     change=".onPurchOrgChange" liveChange=".onPurchOrgChange" suggestionItemSelected=".onPurchOrgSelect"
@@ -115,7 +119,9 @@
                                 </Input>
 
                                 <Label text="{i18n>colPurchasingGroup}" required="true" />
-                                <Input id="inPurchGrp" app:field="PurchasingGroup" value="{newPO>/header/PurchasingGroup}" placeholder="{i18n>poPlaceholderPurchasingGroup}" maxLength="3"
+                                <Input id="inPurchGrp"
+                                    description="{parts: [{path: 'newPO>/header/PurchasingGroup'}, {path: 'names>/'}, {value: '/PurchasingGroupVH'}], formatter: '.codeName'}"
+                                    app:field="PurchasingGroup" value="{newPO>/header/PurchasingGroup}" placeholder="{i18n>poPlaceholderPurchasingGroup}" maxLength="3"
                                     valueState="{newPO>/errors/PurchasingGroup/state}"
                                     valueStateText="{newPO>/errors/PurchasingGroup/text}"
                                     change=".onPurchGrpChange" liveChange=".onPurchGrpChange" suggestionItemSelected=".onPurchGrpSelect"
@@ -163,7 +169,9 @@
                             singleContainerFullSize="false">
                             <f:content>
                                 <Label text="{i18n>colSupplier}" required="true" />
-                                <Input id="inSupplier" app:field="Supplier" value="{newPO>/header/Supplier}" placeholder="{i18n>poPlaceholderSupplier}" maxLength="10"
+                                <Input id="inSupplier"
+                                    description="{parts: [{path: 'newPO>/header/Supplier'}, {path: 'names>/'}, {value: '/SupplierVH'}], formatter: '.codeName'}"
+                                    app:field="Supplier" value="{newPO>/header/Supplier}" placeholder="{i18n>poPlaceholderSupplier}" maxLength="10"
                                     valueState="{newPO>/errors/Supplier/state}"
                                     valueStateText="{newPO>/errors/Supplier/text}"
                                     change=".onSupplierChange" liveChange=".onSupplierLiveChange" suggestionItemSelected=".onSupplierSelect"
@@ -174,7 +182,9 @@
                                 </Input>
 
                                 <Label text="{= ${newPO>/configDerived/Currency} ? ${i18n>labelCurrency} + ' (' + ${i18n>labelFromLastPo} + ')' : ${i18n>labelCurrency} }" required="true" />
-                                <Input id="inCurrency" app:field="Currency" value="{newPO>/header/Currency}" placeholder="{i18n>poPlaceholderCurrency}" maxLength="5"
+                                <Input id="inCurrency"
+                                    description="{parts: [{path: 'newPO>/header/Currency'}, {path: 'names>/'}, {value: '/CurrencyVH'}], formatter: '.codeName'}"
+                                    app:field="Currency" value="{newPO>/header/Currency}" placeholder="{i18n>poPlaceholderCurrency}" maxLength="5"
                                     valueState="{newPO>/errors/Currency/state}"
                                     valueStateText="{newPO>/errors/Currency/text}"
                                     change=".onCurrencyChange" liveChange=".onCurrencyChange" suggestionItemSelected=".onCurrencySelect"
@@ -185,7 +195,9 @@
                                 </Input>
 
                                 <Label text="{= ${newPO>/configDerived/PaymentTerms} ? ${i18n>labelPaymentTerms} + ' (' + ${i18n>labelFromLastPo} + ')' : ${i18n>labelPaymentTerms} }" />
-                                <Input id="inPaymentTerms" app:field="PaymentTerms" value="{newPO>/header/PaymentTerms}" placeholder="{i18n>poPlaceholderPaymentTerms}" maxLength="4"
+                                <Input id="inPaymentTerms"
+                                    description="{parts: [{path: 'newPO>/header/PaymentTerms'}, {path: 'names>/'}, {value: '/PaymentTermsVH'}], formatter: '.codeName'}"
+                                    app:field="PaymentTerms" value="{newPO>/header/PaymentTerms}" placeholder="{i18n>poPlaceholderPaymentTerms}" maxLength="4"
                                     valueState="{newPO>/errors/PaymentTerms/state}"
                                     valueStateText="{newPO>/errors/PaymentTerms/text}"
                                     change=".onPaymentTermsChange" liveChange=".onPaymentTermsChange" suggestionItemSelected=".onPaymentTermsSelect"
@@ -196,7 +208,9 @@
                                 </Input>
 
                                 <Label text="{= ${newPO>/configDerived/IncotermsClassification} ? ${i18n>labelIncoterms} + ' (' + ${i18n>labelFromLastPo} + ')' : ${i18n>labelIncoterms} }" />
-                                <Input id="inIncoterms" app:field="IncotermsClassification" value="{newPO>/header/IncotermsClassification}" placeholder="{i18n>poPlaceholderIncoterms}" maxLength="3"
+                                <Input id="inIncoterms"
+                                    description="{parts: [{path: 'newPO>/header/IncotermsClassification'}, {path: 'names>/'}, {value: '/IncotermsClassificationVH'}], formatter: '.codeName'}"
+                                    app:field="IncotermsClassification" value="{newPO>/header/IncotermsClassification}" placeholder="{i18n>poPlaceholderIncoterms}" maxLength="3"
                                     valueState="{newPO>/errors/IncotermsClassification/state}"
                                     valueStateText="{newPO>/errors/IncotermsClassification/text}"
                                     change=".onIncotermsChange" liveChange=".onIncotermsChange" suggestionItemSelected=".onIncotermsSelect"
@@ -217,6 +231,12 @@
 
                 </layout:Grid>
 
+                <core:InvisibleText id="itemPurchaseOrderItemCategoryName" text="{i18n>poColItemCategory}" />
+                <core:InvisibleText id="itemAccountAssignmentCategoryName" text="{i18n>poColAccountAssignmentCategory}" />
+                <core:InvisibleText id="itemPlantName" text="{i18n>poColPlant}" />
+                <core:InvisibleText id="itemStorageLocationName" text="{i18n>poColStorageLocation}" />
+                <core:InvisibleText id="itemUnitOfMeasureName" text="{i18n>poColUnit}" />
+                <core:InvisibleText id="itemTaxCodeName" text="{i18n>poColTaxCode}" />
                 <Panel id="panelPOItems">
                     <headerToolbar>
                         <Toolbar>
@@ -250,42 +270,54 @@
                             <ColumnListItem>
                                 <cells>
                                     <Text text="{newPO>PurchaseOrderItem}" />
-                                    <Input app:field="PurchaseOrderItemCategory" value="{newPO>PurchaseOrderItemCategory}" placeholder="{i18n>poPlaceholderItemCat}" maxLength="1"
-                                        valueState="{newPO>errors/PurchaseOrderItemCategory/state}"
-                                        valueStateText="{newPO>errors/PurchaseOrderItemCategory/text}"
-                                        change=".onItemFieldChange" liveChange=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/ItemCategoryVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{PurchasingDocumentItemCategory}" text="{PurchasingDocumentItemCategory}" additionalText="{PurgDocItemCategoryName}" />
-                                        </suggestionItems>
-                                    </Input>
-                                    <Input app:field="AccountAssignmentCategory" value="{newPO>AccountAssignmentCategory}" placeholder="{i18n>poPlaceholderAcctAssgt}" maxLength="1"
-                                        valueState="{newPO>errors/AccountAssignmentCategory/state}"
-                                        valueStateText="{newPO>errors/AccountAssignmentCategory/text}"
-                                        change=".onItemFieldChange" liveChange=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/AcctAssignmentCategoryVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{AccountAssignmentCategory}" text="{AccountAssignmentCategory}" additionalText="{AcctAssignmentCategoryName}" />
-                                        </suggestionItems>
-                                    </Input>
-                                    <Input app:field="Plant" value="{newPO>Plant}" placeholder="{i18n>poPlaceholderPlant}" required="true"
-                                        valueState="{newPO>errors/Plant/state}"
-                                        valueStateText="{newPO>errors/Plant/text}"
-                                        change=".onItemFieldChange" liveChange=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/PlantVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{Plant}" text="{Plant}" additionalText="{= ${PlantName} + (${PurchasingOrganization} ? ' (' + ${PurchasingOrganization} + ')' : '') }" />
-                                        </suggestionItems>
-                                    </Input>
-                                    <Input app:field="StorageLocation" value="{newPO>StorageLocation}" placeholder="{i18n>poPlaceholderStorageLocation}" required="{= ${newPO>/uiRules/storageLocationRequired} !== false }"
-                                        valueState="{newPO>errors/StorageLocation/state}"
-                                        valueStateText="{newPO>errors/StorageLocation/text}"
-                                        change=".onItemFieldChange" liveChange=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/StorageLocationVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{StorageLocation}" text="{StorageLocation}" additionalText="{= ${StorageLocationName} + (${Plant} ? ' (' + ${Plant} + ')' : '') }" />
-                                        </suggestionItems>
-                                    </Input>
+                                    <VBox>
+                                        <Input app:field="PurchaseOrderItemCategory" value="{newPO>PurchaseOrderItemCategory}" ariaLabelledBy="itemPurchaseOrderItemCategoryName" placeholder="{i18n>poPlaceholderItemCat}" maxLength="1"
+                                            valueState="{newPO>errors/PurchaseOrderItemCategory/state}"
+                                            valueStateText="{newPO>errors/PurchaseOrderItemCategory/text}"
+                                            change=".onItemFieldChange" liveChange=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/ItemCategoryVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{PurchasingDocumentItemCategory}" text="{PurchasingDocumentItemCategory}" additionalText="{PurgDocItemCategoryName}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newPO>PurchaseOrderItemCategory'}, {path: 'names>/'}, {value: '/ItemCategoryVH'}], formatter: '.codeName'}" />
+                                    </VBox>
+                                    <VBox>
+                                        <Input app:field="AccountAssignmentCategory" value="{newPO>AccountAssignmentCategory}" ariaLabelledBy="itemAccountAssignmentCategoryName" placeholder="{i18n>poPlaceholderAcctAssgt}" maxLength="1"
+                                            valueState="{newPO>errors/AccountAssignmentCategory/state}"
+                                            valueStateText="{newPO>errors/AccountAssignmentCategory/text}"
+                                            change=".onItemFieldChange" liveChange=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/AcctAssignmentCategoryVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{AccountAssignmentCategory}" text="{AccountAssignmentCategory}" additionalText="{AcctAssignmentCategoryName}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newPO>AccountAssignmentCategory'}, {path: 'names>/'}, {value: '/AcctAssignmentCategoryVH'}], formatter: '.codeName'}" />
+                                    </VBox>
+                                    <VBox>
+                                        <Input app:field="Plant" value="{newPO>Plant}" ariaLabelledBy="itemPlantName" placeholder="{i18n>poPlaceholderPlant}" required="true"
+                                            valueState="{newPO>errors/Plant/state}"
+                                            valueStateText="{newPO>errors/Plant/text}"
+                                            change=".onItemFieldChange" liveChange=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/PlantVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{Plant}" text="{Plant}" additionalText="{= ${PlantName} + (${PurchasingOrganization} ? ' (' + ${PurchasingOrganization} + ')' : '') }" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newPO>Plant'}, {path: 'names>/'}, {value: '/PlantVH'}], formatter: '.codeName'}" />
+                                    </VBox>
+                                    <VBox>
+                                        <Input app:field="StorageLocation" value="{newPO>StorageLocation}" ariaLabelledBy="itemStorageLocationName" placeholder="{i18n>poPlaceholderStorageLocation}" required="{= ${newPO>/uiRules/storageLocationRequired} !== false }"
+                                            valueState="{newPO>errors/StorageLocation/state}"
+                                            valueStateText="{newPO>errors/StorageLocation/text}"
+                                            change=".onItemFieldChange" liveChange=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/StorageLocationVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{StorageLocation}" text="{StorageLocation}" additionalText="{= ${StorageLocationName} + (${Plant} ? ' (' + ${Plant} + ')' : '') }" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newPO>StorageLocation'}, {path: 'names>/'}, {value: '/StorageLocationVH'}, {value: 'Plant'}, {path: 'newPO>Plant'}], formatter: '.codeName'}" />
+                                    </VBox>
                                     <Input app:field="Material" value="{newPO>Material}" placeholder="{i18n>poPlaceholderMaterial}" required="{= ${newPO>/uiRules/materialRequired} !== false }"
                                         valueState="{newPO>errors/Material/state}"
                                         valueStateText="{newPO>errors/Material/text}"
@@ -304,28 +336,34 @@
                                         valueState="{newPO>errors/OrderQuantity/state}"
                                         valueStateText="{newPO>errors/OrderQuantity/text}"
                                         change=".onCalculateNetAmount" liveChange=".onCalculateNetAmount" />
-                                    <Input app:field="UnitOfMeasure" value="{newPO>UnitOfMeasure}" placeholder="{i18n>poPlaceholderUnit}" required="true"
-                                        valueState="{newPO>errors/UnitOfMeasure/state}"
-                                        valueStateText="{newPO>errors/UnitOfMeasure/text}"
-                                        change=".onItemFieldChange" liveChange=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/UnitOfMeasureVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{UnitOfMeasure}" text="{UnitOfMeasure}" additionalText="{UnitOfMeasure_Text}" />
-                                        </suggestionItems>
-                                    </Input>
+                                    <VBox>
+                                        <Input app:field="UnitOfMeasure" value="{newPO>UnitOfMeasure}" ariaLabelledBy="itemUnitOfMeasureName" placeholder="{i18n>poPlaceholderUnit}" required="true"
+                                            valueState="{newPO>errors/UnitOfMeasure/state}"
+                                            valueStateText="{newPO>errors/UnitOfMeasure/text}"
+                                            change=".onItemFieldChange" liveChange=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/UnitOfMeasureVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{UnitOfMeasure}" text="{UnitOfMeasure}" additionalText="{UnitOfMeasure_Text}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newPO>UnitOfMeasure'}, {path: 'names>/'}, {value: '/UnitOfMeasureVH'}], formatter: '.codeName'}" />
+                                    </VBox>
                                     <Input value="{newPO>NetPriceAmount}" type="Number" placeholder="0.00" textAlign="End"
                                         valueState="{newPO>errors/NetPriceAmount/state}"
                                         valueStateText="{newPO>errors/NetPriceAmount/text}"
                                         change=".onCalculateNetAmount" liveChange=".onCalculateNetAmount" />
-                                    <Input app:field="TaxCode" value="{newPO>TaxCode}" placeholder="{i18n>poPlaceholderTaxCode}" maxLength="2"
-                                        valueState="{newPO>errors/TaxCode/state}"
-                                        valueStateText="{newPO>errors/TaxCode/text}"
-                                        change=".onItemFieldChange" liveChange=".onItemFieldChange"
-                                        showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/TaxCodeVH', templateShareable: false}">
-                                        <suggestionItems>
-                                            <core:ListItem key="{TaxCode}" text="{TaxCode}" additionalText="{TaxCode_Text}" />
-                                        </suggestionItems>
-                                    </Input>
+                                    <VBox>
+                                        <Input app:field="TaxCode" value="{newPO>TaxCode}" ariaLabelledBy="itemTaxCodeName" placeholder="{i18n>poPlaceholderTaxCode}" maxLength="2"
+                                            valueState="{newPO>errors/TaxCode/state}"
+                                            valueStateText="{newPO>errors/TaxCode/text}"
+                                            change=".onItemFieldChange" liveChange=".onItemFieldChange"
+                                            showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/TaxCodeVH', templateShareable: false}">
+                                            <suggestionItems>
+                                                <core:ListItem key="{TaxCode}" text="{TaxCode}" additionalText="{TaxCode_Text}" />
+                                            </suggestionItems>
+                                        </Input>
+                                        <Text text="{parts: [{path: 'newPO>TaxCode'}, {path: 'names>/'}, {value: '/TaxCodeVH'}], formatter: '.codeName'}" />
+                                    </VBox>
                                     <Input value="{newPO>NetAmount}" type="Number" placeholder="0.00" textAlign="End" editable="false" tooltip="{i18n>poTooltipNetAmountEst}" />
                                  </cells>
                             </ColumnListItem>

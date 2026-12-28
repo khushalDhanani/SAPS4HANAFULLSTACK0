@@ -40,10 +40,8 @@ sap.ui.define([], function () {
                     d = new Date(sDate);
                 }
                 if (!d || isNaN(d.getTime())) return sDate;
-                // Format as DD MMM YYYY (e.g. 07 Jul 2025)
-                var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-                var day = String(d.getUTCDate()).padStart(2, "0");
-                return day + " " + months[d.getUTCMonth()] + " " + d.getUTCFullYear();
+                // dd-MM-yyyy, as on every other screen
+                return [String(d.getUTCDate()).padStart(2, "0"), String(d.getUTCMonth() + 1).padStart(2, "0"), d.getUTCFullYear()].join("-");
             },
 
             formatAmount: function (vAmount) {

@@ -36,6 +36,10 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         null as SalesGroupName : String(20),
         SalesOffice,
         null as SalesOfficeName : String(20),
+        null as SalesInquiryTypeName : String(40),
+        null as SalesOrganizationName : String(40),
+        null as DistributionChannelName : String(40),
+        null as OrganizationDivisionName : String(40),
         CreatedByUser,
         LastChangedByUser,
         OrganizationBPName1,
@@ -108,6 +112,12 @@ service SalesInquiryService @(path: '/odata/v4/sales-inquiry') {
         LastName : String(35);
         FullName : String(80);
         PhoneNumber : String(30);
+    };
+    // Read from SAP only: no table of its own in the app's database.
+    @cds.persistence.skip
+    @readonly @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']) entity CustomerGroup2VH {
+        key CustomerGroup2 : String(3);
+        CustomerGroup2Name : String(20);
     };
 
     type InquiryItem {

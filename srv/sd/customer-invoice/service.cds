@@ -34,6 +34,7 @@ service CustomerInvoiceService @(path: '/odata/v4/customer-invoice') {
         pendingAccountingCount : Integer;
         transferredCount       : Integer;
         cancelledCount         : Integer;
+        notRelevantCount       : Integer;
     };
 
     @(requires: ['SalesManager', 'Admin'])
