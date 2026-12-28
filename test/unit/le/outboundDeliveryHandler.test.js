@@ -1,5 +1,6 @@
 jest.mock('../../../srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryAdapter', () => ({
   getOrdersDueForDelivery: jest.fn(),
+  addShipToNames: jest.fn(async (rows) => rows),
   getShippingPoints: jest.fn(),
   createDeliveryFromOrder: jest.fn(),
   getDeliveryStatus: jest.fn(),
@@ -108,6 +109,19 @@ describe('Unit: OutboundDeliveryService Handlers', () => {
 
       expect(req.error).toHaveBeenCalledWith(502, 'Gateway timeout');
     });
+  });
+
+  test('READ OrdersDueForDelivery reads the ship-to names only for the rows of the page', async () => {
+    outboundDeliveryAdapter.getOrdersDueForDelivery.mockResolvedValue([
+      { SalesOrder: '1', ShipToParty: '10082' }, { SalesOrder: '2', ShipToParty: '10142' }
+    ]);
+    outboundDeliveryAdapter.addShipToNames.mockImplementationOnce(async (rows) => {
+      rows.forEach((r) => { r.ShipToPartyName = `Name ${r.ShipToParty}`; });
+      return rows;
+    });
+    const result = await handlers['READ_OrdersDueForDelivery']({ query: { SELECT: { count: true, limit: { rows: { val: 1 } } } } });
+    expect(result.map((r) => r.ShipToPartyName)).toEqual(['Name 10082']);
+    expect(result.$count).toBe(2);
   });
 
   describe('READ ShippingPointVH', () => {

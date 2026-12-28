@@ -79,7 +79,8 @@ function registerOutboundDeliveryHandlers(srv) {
         filtered = filtered.filter(o => terms.some(({ field, term }) => String(o[field] || '').toUpperCase().includes(term)));
       }
 
-      return applyPaging(applyOrderBy(filtered, req), req);
+      // Names only for the rows of this page
+      return await outboundDeliveryAdapter.addShipToNames(applyPaging(applyOrderBy(filtered, req), req));
     } catch (err) {
       LOG.error(`Failed to read due orders: ${err.message}`);
       throwIfTextMustShow(err);

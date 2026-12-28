@@ -200,6 +200,29 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
+### 2026-12-28 14:53 IST — Orders Due for Delivery: plant hint, ship-to names, action button — PARTIAL (not committed, not deployed)
+
+- **CHANGE:** (1) without a plant the empty table says "Enter a plant to load the orders due for delivery." instead of "No orders due for delivery found in SAP Gateway"; (2) the ship-to party shows its name with the number below, as in the sales order list; (3) the action column is wider, so "Create Delivery" is not cut off (13 px before). So that the name has room, item, shipping point (below 1,200 px), delivery block and approval status (below 1,000 px) move under the row.
+- **REASON:** owner's request "Fix all three", after the check on the server.
+- **SAP CONTRACT (READ-ONLY, verified live):** `LE_SHP_QC_DLVREF_SRV` `$metadata`: `C_SalesOrderDueForDeliveryVH` has no name; `I_Customer_VH` of the same service has `Customer` and `CustomerName`. The names are read for the customers of the shown page only. If that read fails, the list still shows the numbers.
+- **DATABASE:** no change. `ShipToPartyName` is a `virtual` element.
+- **FILES:** `srv/le/outbound-delivery/service.cds`, `srv/le/outbound-delivery/handlers/outboundDelivery.handler.js`, `srv/integration/s4hana/le/outbound-delivery/OutboundDeliveryOrdersDue.js`, `OutboundDeliveryAdapter.js`, `OrdersDueForDelivery.view.xml`, `test/unit/le/ordersDueShipToNames.test.js` (new), `test/unit/le/outboundDeliveryHandler.test.js`, `test/e2e/le/verifyLeScreens.e2e.js`, `docs/e2e-coverage-matrix.md`.
+- **TEST DECISION:** TEST ADDED.
+- **TESTED:** live read through the changed adapter: 116 rows of shipping point 1104, all with a name, 142 ms. `node test/e2e/le/verifyLeScreens.e2e.js` on a separate local server with sample answers in place of SAP: the five existing checks passed before the last view change; the new check passes at 1440, 1200, 1190, 1024, 990 and 768 px and fails with the old view.
+- @@RESULTS@@
+- **NOT VERIFIED:** the page with a signed-in SAP user and real data; test users cannot read SAP. Widths between 600 and 767 px and phones.
+- **NOTE:** `ui5-mcp` API reference failed (its version file for 1.136.5 does not exist); the existing sales order view was the pattern. The Playwright browser of the installed version is missing on this Mac; an installed newer one was used.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert the commit; no data is involved. **NEXT:** owner's approval to commit.
+
+### 2026-12-28 14:44 IST — Screens checked on the server after the deployment of `01edcf96` — PASS (display only)
+
+- **CHECKED (READ-ONLY, in Chrome, signed in by the owner):** the sales order list shows 993 orders. "Orders Due for Delivery" loads 90 lines ready to deliver for plant 1110. The dialog "Create Outbound Delivery (No Reference)" opens with its four delivery types and the shipping points from SAP; it was closed with "Cancel".
+- **RESULT:** every request listed for these pages answered 200, no error in the browser console or the server log. Nothing was created or saved.
+- **NOT VERIFIED:** creating a sales order or a delivery (needs a separate "go" for a SAP write); other users and roles.
+- **FINDINGS, not changed:** (1) without a plant the list says "No orders due for delivery found in SAP Gateway", although the page is only waiting for a plant; (2) the ship-to party column showed only numbers, no names; (3) the action button is cut off on the right at a window width of about 1,570 pixels.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** the owner decides on the three findings; check the expiry email on 2026-12-29 after 10:00.
+
 ### 2026-12-28 14:32 IST — Removal of two unused functions and schema protection deployed — PASS (server checks; screens not opened)
 
 - **CHANGE:** pull requests 129 and 130 merged with all CI checks green; `01edcf96` deployed to `sapserver` (CI run 52261262117, approved by the owner). `stable` contains `development` and `main` again (`a4b45d76`).

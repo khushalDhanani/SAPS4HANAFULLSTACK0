@@ -71,6 +71,10 @@ class OutboundDeliveryAdapter {
     return this.ordersDue.getOrdersDueForDelivery(query, options);
   }
 
+  async addShipToNames(rows, options = {}) {
+    return this.ordersDue.addShipToNames(rows, options);
+  }
+
   async _fetchApprovalStatusMap(so, options = {}) {
     return this.ordersDue._fetchApprovalStatusMap(so, options);
   }
