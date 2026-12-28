@@ -198,6 +198,17 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
+### 2026-12-28 12:37 IST — Every deployment makes a backup first — PARTIAL (committed on `stable`, not used by a deployment yet)
+
+- **WHY:** the backup before a deployment depended on a person; the deployment of 2026-12-28 12:26 ran without a new one.
+- **CHANGE:** `tools/docker/deploy-sapserver.sh` runs `backup.sh` of the deployed version before it changes anything. When the backup fails, it stops with "backup failed; nothing was deployed"; the running app, the code and the images stay as they are. `docs/deployment/docker.md` and the description of the manual start in `.github/workflows/ci.yml` say so.
+- **TEST DECISION:** TEST ADDED — `test/unit/tools/deploySapserver.test.js`: the backup runs on the old version before any Docker call; a failed backup deploys nothing. Both tests fail without the new step.
+- **VERIFIED ON THE SERVER (read-only):** the GitHub runner works as `cis`, the account that owns `/opt/sap/backups` and makes the nightly backup.
+- **VALIDATION:** `test/unit/tools` 33 suites, 368 passed; ESLint on `tools` and `test/unit/tools` and the secret scan pass; complete suite in three parts: 453 suites, 5,781 passed, 13 skipped (two more than before: the new tests).
+- **NOT VERIFIED:** a real deployment with it. This change alone starts none, because the script is not a runtime file.
+- **RISK:** while the backup cannot run (for example the database is down or the disk is full), GitHub cannot deploy; then follow the manual update steps in `docs/deployment/docker.md`.
+- **ASSUMPTIONS:** none. **NEXT:** goes to `main` with the next release; check the new backup files after that deployment.
+
 ### 2026-12-28 12:33 IST — Five declared development packages deployed — PASS
 
 - **CHANGE:** pull request 121 merged into `development` (`15a63a4e`), pull request 122 into `main` (`8d740164`); the owner approved the deployment. No app code, database, configuration or `.env` change.
