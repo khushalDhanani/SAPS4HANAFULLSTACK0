@@ -101,7 +101,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **After the server check (`2026-12-28 10:51 IST`):** (1) SAP security team: review the 31 users with `SAP_ALL`; (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) owner decides: one SAP connection per role sync instead of about 234.
+- **After the server check (`2026-12-28 10:51 IST`):** (1) SAP security team: review the 31 users with `SAP_ALL`; (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) one SAP connection per role sync: committed on `stable`; pull requests and deployment need the owner's approval.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`); about 20 environment variables that the code reads but no template names (for example `S4_HTTP_TIMEOUT_MS`, `APP_URL`, `CUSTOMER_RETURN_ROUTE`).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
@@ -195,6 +195,17 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 10:55 IST — Role sync reads SAP over one connection — PARTIAL (committed on `stable`, not deployed)
+
+- **WHY:** The owner decided it. A full role sync opened a new SAP connection for each table read, 234 to 293 per run, every six minutes.
+- **CHANGE:** `RfcClient.withSharedConnection` (new) sends all calls of a READ-ONLY job over one connection, one after the other. A failed or timed-out call gives the connection up; the existing retry then uses a new one. `SapAuthorizationReader.withSharedConnection` and `sapSyncScheduler.js` use it for the whole sync. A connection that SAP closed in between (`RFC_CLOSED`) counts as a temporary error and is retried. Writes, sign-in and the lock check are unchanged.
+- **SAP CONTRACT:** unchanged: `RFC_READ_TABLE` on the same tables and fields, as the SAP connection user, with the same timeout and retries.
+- **TEST DECISION:** TEST ADDED (`test/unit/rfcClientSharedConnection.test.js`, one case in `sapSyncSchedulerGuards.test.js`).
+- **VALIDATION:** unit 400 suites, 5,161 passed, 13 skipped; unit-only line coverage 98.08%; integration, accessibility and smoke 45 suites, 581 passed; ESLint (`srv`, `test/unit`), secret scan, `git diff --check` and CAP production build pass. READ-ONLY comparison with SAP from the development Mac through the sync's reader: 1 connection and 12.3 s instead of 293 connections and 39.8 s; users (283), roles (904), authorizations and scopes identical.
+- **NOT VERIFIED:** the sync on the server with this change; behaviour in a real network drop (unit test only); browser suites and image build.
+- **ROLLBACK:** `git revert`; no data or setting affected.
+- **NEXT:** the owner approved commit and push; pull requests and deployment need a separate approval; then check one full sync on the server.
 
 ### 2026-12-28 10:51 IST — SAP connection fixes deployed and checked on the server — PARTIAL (`5ee58703`, PR 112, 113 and 114)
 

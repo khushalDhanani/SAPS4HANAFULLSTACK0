@@ -270,19 +270,22 @@ class RfcClient {
     }
   }
 
+  _loadNodeRfc() {
+    try {
+      return this.loader();
+    } catch (e) {
+      const why = e.code === 'MODULE_NOT_FOUND' ? 'not installed' : e.message.split('\n')[0];
+      throw unavailable(`node-rfc is not available (${why}). Install the SAP NW RFC SDK, then run: npm install node-rfc`);
+    }
+  }
+
   /**
    * Acquire a connection (pooled or direct) under concurrency and timeout guards, run `fn(client)`,
    * and release (pooled) or close (direct) the connection on completion or error. `lease.track(promise)` registers a
    * call sent on the connection; `lease.ended` is true once the connection was given up.
    */
   async _withConnection(fn, options = {}) {
-    let noderfc;
-    try {
-      noderfc = this.loader();
-    } catch (e) {
-      const why = e.code === 'MODULE_NOT_FOUND' ? 'not installed' : e.message.split('\n')[0];
-      throw unavailable(`node-rfc is not available (${why}). Install the SAP NW RFC SDK, then run: npm install node-rfc`);
-    }
+    const noderfc = this._loadNodeRfc();
 
     const params = await loginPerfDiagnostics.measure('sap.rfc.destination_resolution', () => this.resolveConnectionParams(options));
     const sid = params && params._sessionId;
@@ -344,6 +347,50 @@ class RfcClient {
       }
       return await sessionPromise;
     }, options);
+  }
+
+  /**
+   * Runs `fn(rfc)` with a client whose call() and readTable() share one SAP connection, one call after the other. For
+   * long READ-ONLY jobs with many table reads (the role sync); a BAPI with its commit belongs in session().
+   * The connection opens with the first call. After a failed or timed-out call it is given up, and the next call opens
+   * a new one. Each call has the usual timeout and takes a concurrency slot only while it runs.
+   * @param {(rfc: RfcClient) => Promise<any>} fn
+   * @param {object} [options] - whose SAP user, for every call (see resolveConnectionParams)
+   */
+  async withSharedConnection(fn, options = {}) {
+    let connection = null;
+    let ended = false;
+    let last = Promise.resolve();
+    const giveUp = async (inFlight = new Set()) => {
+      const { client, pool } = connection || {};
+      connection = null;
+      await this._releaseConnection(client, pool, inFlight);
+    };
+    const run = (fm, params) => this._withConcurrency(async () => {
+      if (ended) throw unavailable(`RFC call to ${fm} not sent: the shared connection has already ended`);
+      if (!connection) connection = await this._acquireConnection(this._loadNodeRfc(), await this.resolveConnectionParams(options));
+      const calling = Promise.resolve(connection.client.call(fm, params));
+      try {
+        return await withTimeout(calling, this.timeoutMs, fm, timedOut);
+      } catch (err) {
+        await giveUp(err.timedOut ? new Set([calling]) : undefined);
+        throw err;
+      }
+    });
+
+    const shared = Object.create(this);
+    shared.call = (fm, params = {}) => {
+      const result = last.then(() => run(fm, params));
+      last = result.catch(() => {});
+      return result;
+    };
+    try {
+      return await fn(shared);
+    } finally {
+      ended = true;
+      await last; // a call that still runs may hold the connection
+      await giveUp();
+    }
   }
 
   /** Verify gateway reachability and session authentication via native client.ping() (or RFC_PING fallback). */
