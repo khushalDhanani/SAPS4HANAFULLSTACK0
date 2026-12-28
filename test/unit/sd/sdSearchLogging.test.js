@@ -45,9 +45,16 @@ describe('SD adapters log no search term', () => {
     expectTermOnlySentToSap(http);
   });
 
-  test.each(['getCustomers', 'getMaterials', 'getReferenceDocuments'])('returns value help %s', async (method) => {
+  test.each(['getCustomers', 'getMaterials'])('returns value help %s', async (method) => {
     const http = client();
     await new CustomerReturnAdapter({ client: http, rfcClient: { readTable: jest.fn() } })[method]({ search: TERM });
     expectTermOnlySentToSap(http);
+  });
+
+  test('returns value help getReferenceDocuments: a term longer than its number fields is not sent at all', async () => {
+    const http = client();
+    await new CustomerReturnAdapter({ client: http, rfcClient: { readTable: jest.fn() } }).getReferenceDocuments({ search: TERM });
+    expect(new URL(http.get.mock.calls[0][0], 'https://sap.example.invalid').searchParams.get('$filter')).toBe("ReferenceSDDocument eq ''");
+    expect(logged.join('\n')).not.toMatch(/Divi/);
   });
 });

@@ -21,20 +21,27 @@
                         it.ReferenceSDDocument = "";
                     });
                     oModel.setProperty("/Items", aItems);
+                    this._sItemsReferenceDoc = "";
                 }
             },
 
-            onReferenceDocChange: function (oEvent) {
-                var sVal = oEvent.getParameter("value");
+            /** The items follow the reference document of the header, except those the user gave another one. */
+            _applyReferenceDocToItems: function (sDoc) {
                 var oModel = this.getView().getModel("createReturnModel");
-                if (sVal && oModel) {
-                    var aItems = oModel.getProperty("/Items") || [];
-                    aItems.forEach(function (it) {
-                        if (!it.ReferenceSDDocument) {
-                            it.ReferenceSDDocument = sVal;
-                        }
-                    });
-                    oModel.setProperty("/Items", aItems);
+                var sPrevious = this._sItemsReferenceDoc;
+                var aItems = oModel.getProperty("/Items") || [];
+                aItems.forEach(function (it) {
+                    if (!it.ReferenceSDDocument || it.ReferenceSDDocument === sPrevious) {
+                        it.ReferenceSDDocument = sDoc;
+                    }
+                });
+                oModel.setProperty("/Items", aItems);
+                this._sItemsReferenceDoc = sDoc;
+            },
+
+            onReferenceDocChange: function (oEvent) {
+                if (this.getView().getModel("createReturnModel")) {
+                    this._applyReferenceDocToItems(oEvent.getParameter("value") || "");
                 }
             },
 

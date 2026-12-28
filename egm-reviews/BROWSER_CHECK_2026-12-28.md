@@ -1,0 +1,100 @@
+# Browser check of every app screen, 2026-12-28
+
+READ-ONLY check in the owner's Chrome with the owner's own sign-in, 14:57 to 15:28 IST. Server version `01edcf96`;
+code references are to commit `ab0043ef`. Nothing was created, changed, printed or downloaded in SAP or in the app.
+Plan and safety rules: [egm_lite_checklist.md](egm_lite_checklist.md).
+
+**Result:** 26 of the 28 screens open and show real data. Two were not checked (`login`, `roleRights`). No screen passed all
+seven points of the checklist, so none is marked "works". 27 faults were found: 7 High, 11 Medium, 9 Low.
+
+Cause: **confirmed** = seen in the code or proven in the browser; **assumed** = likely, not proven.
+BC-01 to BC-04 are **fixed in the code (2026-12-28 15:43 IST); on `stable`, not deployed**; the server still shows them.
+Every other finding has the status `open`. Owner of all fixes: repository owner, unless the row names someone else.
+
+## High
+
+| ID | Screen | Steps | Expected | Actual | Cause |
+| --- | --- | --- | --- | --- | --- |
+| BC-01 | Purchase orders, sales orders, sales inquiries, invoices, maintenance orders, notifications, installed equipment | Search for a longer text, for example a full supplier or customer name | Matching rows, or "nothing found" | SAP refuses with "Reduce search term length". Purchase orders: "Bad Gateway". Inquiries: all 701 old rows stay and no message appears. Invoices: old rows stay. Notifications and equipment show the technical SAP address. Limit: over 10 characters in sales; 12 worked and 14 failed in notifications | Confirmed. The full text is also compared with short number fields: `PurchaseOrderTableFilter.js:158`, `SalesOrderTableManager.js:84`, `SalesInquiries.controller.js:160`, `CustomerInvoiceFilterManager.js:127`, `MaintenanceOrderAdapter.js:181`, `MaintenanceNotificationAdapter.js:538`; for equipment the exact lines are assumed |
+| BC-02 | Quarantine labels, MIB labels | Press "4x6 Labels" or "Preview Sticker" | The label PDF appears | A success message, but the preview area stays empty | Confirmed. UI5 rejects `blob:` addresses until the app allows them; the app never does. Allowed for a test in the checker's own tab, the PDF appeared (quarantine). The drawing preview uses the same control (assumed) |
+| BC-03 | Handling units | Filter by plant or storage location | All units of that plant | Most are missing: plant 1110 gives 259, the newest from March, although newer ones exist; location `CS02` gives 0 | Confirmed. `HandlingUnitListReader.js:45` filters on the header, which is often empty; the list fills the shown value from the first item (line 104) |
+| BC-04 | Create customer return | Choose a reference document, then choose another | The line uses the new document | The line keeps the old document. The code sends the line's value first, so SAP would get the wrong reference (not tried) | Confirmed. `CreateCustomerReturnItemManager.js` `onReferenceDocChange` fills only empty lines; `CustomerReturnRfcCreator.js:76` |
+| BC-05 | Quarantine labels | Press "Preview Labels" | A PDF, or a clear reason | Always "Service Unavailable" | Confirmed. The function is switched off on purpose (`srv/wm/quarantine-label/service.js:18`); the user does not see the reason |
+| BC-06 | Maintenance orders | Press Created, Released, Completed or Closed | An answer in about 5 seconds | About 29 seconds, every time | Confirmed. SAP cannot filter by status text, so all 57,732 orders are read (`MaintenanceOrderAdapter.js:541`); a first page never uses the kept result |
+| BC-07 | Invoices | Use a window 1,024 pixels wide | All columns reachable | The columns right of "G/L Status", including the actions, are cut off and cannot be scrolled to | Confirmed in the browser: table 217 pixels wider than its area, page overflow hidden |
+
+## Medium
+
+| ID | Screen | Actual result | Cause |
+| --- | --- | --- | --- |
+| BC-08 | Sales orders, orders due | Searching by customer name finds nothing, although the name is in the list. No hint | Sales orders confirmed: SAP cannot search it (`SalesOrderTableManager.js:82`). Orders due: assumed |
+| BC-09 | SAP system log | With more than 500 entries the oldest 500 are shown and the newest are missing | Confirmed: `SystemLogAdapter.js:196`. The audit log also cuts at 500 (`SecurityAuditLogAdapter.js:337`); its order is not checked |
+| BC-10 | Create customer return | Category "Invoice" still offers only sales orders; existing invoices are not found. Sales area, unit and storage location have no value help; items are not taken over from the reference | First part confirmed: `CustomerReturnValueHelp.js:183` ignores the category |
+| BC-11 | Create sales order | "Ready to Submit" appears although date, payment terms and quantity are empty | Confirmed: `SalesOrderValidator.js:236` |
+| BC-12 | MIB labels | The SAP label is not available: `Z_MM_MIB_LABEL_PDF` is not installed. The app uses its own label instead | Confirmed by the server log. Owner: SAP Basis or ABAP |
+| BC-13 | Handling units | Typing "Active" in the status filter gives a technical type error. The filters have suggestions but no value help | Assumed: the text is sent as the one-character code |
+| BC-14 | Packing instructions | Search finds only the mostly empty external name, not the visible number or name. Component materials have no names | Assumed |
+| BC-15 | Create purchase order, sales order and inquiry | Many codes have no name beside them (STANDARD.md, section 4). Inquiry: "Customer Group 2" is required but has no value help; three fields are offered that the app itself says it cannot send | Assumed |
+| BC-16 | Quarantine labels | After an error for a date range over 31 days, the old plant's list stays under the new plant | Assumed |
+| BC-17 | Several | Slow: handling unit detail 4 to 5.6 s, customer defaults in the sales order 5.6 s, audit log 6.6 s | Not analysed |
+| BC-18 | Purchase order detail | "Release Completed: Pending Release (Approval Required)" stands beside the status "Sent" and "Complete" | Not analysed; it may be the true SAP state |
+
+## Low
+
+| ID | Screen | Actual result |
+| --- | --- | --- |
+| BC-19 | Inquiry, delivery, MIB, quarantine | Leading zeros: items `000010`, materials, transfer orders and contact persons |
+| BC-20 | All | Four date formats (`2026-12-11`, `11 Dec 2026`, `28-12-2026`, `2 Sept 2025`); amounts with and without separators; three decimals for INR and USD |
+| BC-21 | Returns, orders due | The number in the title does not follow search or tab |
+| BC-22 | SAP audit log | Raw time stamp; successful sign-ins are shown as red errors |
+| BC-23 | Purchase order, inquiry, users, notification detail | Codes without a name: document type, payment terms, organisation, user type, notification type, plant |
+| BC-24 | Value helps | Duplicate rows for channel and division; "0001 0001" for payment terms; SAP sample entries (plants 0001 and 0003); an empty first row for storage location; "No data" without a reason for account assignment |
+| BC-25 | Invoices | Oldest first; cancelled ones show "Transferred" and year "0000"; the three status tiles add up to 455 of 525 |
+| BC-26 | Dashboard, menu | One tile without icon and figure, subtitles cut off. After a fresh start the menu label "Overview" covers the page title |
+| BC-27 | Create purchase order | "Cancel" throws the input away without asking |
+
+## Screens
+
+| Screen | Result | Faults | Not checked |
+| --- | --- | --- | --- |
+| `login` | not checked | | Needs a sign-out |
+| `default`, `dashboard` | faulty | BC-26 | Every tile's target |
+| `dashboard` › users | faulty | BC-23 | Export |
+| `dashboard` › SAP logs | faulty | BC-09, 17, 22 | |
+| `roleRights` | not checked | | The owner's user lacks the role; the app refuses with a clear message |
+| `purchaseOrders` | faulty | BC-01 | |
+| `purchaseOrderDetail` | faulty | BC-18, 23 | |
+| `createPurchaseOrder` | faulty | BC-15, 24, 27 | Saving |
+| `salesInquiries`, `salesInquiryDetail` | faulty | BC-01, 19, 23 | |
+| `createSalesInquiry` | faulty | BC-15, 19 | Saving |
+| `salesOrders` | faulty | BC-01, 08 | Creating a delivery |
+| `createSalesOrder` | faulty | BC-11, 15, 17, 24 | Saving |
+| `customerInvoices` | faulty | BC-01, 07, 25 | Cancel dialog, release |
+| `customerReturns` | faulty | BC-21 | |
+| `createCustomerReturn` | faulty | BC-04, 10 | Saving |
+| `ordersDueForDelivery` | faulty | BC-08, 19, 21 | Width of 1,024 pixels; three older faults are fixed in `8ec18c6f`, not deployed |
+| `wmHandlingUnits`, `wmHandlingUnitDetail` | faulty | BC-03, 13, 17 | Label preview (it only prints or downloads) |
+| `wmPackingInstructions`, `wmPackingInstructionDetail` | faulty | BC-14 | Saving |
+| `wmQuarantineLabels` | faulty | BC-02, 05, 16, 19 | Printing |
+| `wmMibLabel` | faulty | BC-02, 12, 19 | Printing |
+| `maintenanceOrders` | faulty | BC-01, 06 | Applying the filter dialog |
+| `maintenanceOrderDetail` | faulty | BC-20 | Drawing preview (the order has none), value helps in the add dialogs, saving |
+| `createMaintenanceOrder` | faulty | BC-24 | Saving; everything else tried worked |
+| `maintenanceNotifications` | faulty | BC-01, 23 | Applying the priority filter |
+| `createMaintenanceNotification` | faulty | BC-24 | Saving; the start from an equipment row fills plant, equipment and location correctly |
+| `installedEquipment` | faulty | BC-01 | |
+
+## Not checked
+
+| ID | What | Owner | Next step |
+| --- | --- | --- | --- |
+| NC-1 | Saving, releasing and changing on every screen | Repository owner | Give a written "go" for each write, naming system and data |
+| NC-2 | `roleRights` and users with fewer rights | Repository owner | Sign in with a user who has the role, and one with fewer rights |
+| NC-3 | `login` page, printing, downloads, phones | Repository owner | Decide whether a second round is needed |
+| NC-4 | Real clicks for list, detail and "Back": done for purchase orders only (they work, and sorting is kept). Sorting: purchase orders only. Direct address: not opened for each screen | Repository owner | Repeat while the faults are being fixed |
+| NC-5 | Width of 1,024 pixels: measured on 20 screens in an embedded frame, not by eye on each | Repository owner | Look at the fixed screens at that width |
+
+## Server log
+
+The log of the 45 minutes before about 15:20 was read. All its 4xx and 5xx errors belong to BC-01, BC-05 and BC-12. BC-02 leaves no trace
+there, because it happens in the browser. The minutes after that were not read.

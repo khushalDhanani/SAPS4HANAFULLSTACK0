@@ -10,8 +10,9 @@ sap.ui.define([
     "saps4hana/fiori/service/ThemeService",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/SapPasswordPrompt",
-    "sap/ui/security/Security"
-], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt, Security) {
+    "sap/ui/security/Security",
+    "sap/base/security/URLListValidator"
+], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt, Security, URLListValidator) {
     "use strict";
 
     // Defensive normalization for UI5 MessageToast dock validation issue (SAP DINC0487249)
@@ -61,6 +62,12 @@ sap.ui.define([
     }
     // At module load: the component's constructor creates the manifest models, before init() runs.
     registerCsrfTokenHandler();
+
+    // sap.m.PDFViewer shows a PDF only if UI5 accepts its address, and "blob:" (labels and drawings made in the browser)
+    // is not accepted by default. The first entry replaces UI5's default list, so its protocols are named again.
+    ["http", "https", "ftp", "blob"].forEach(function (sProtocol) {
+        URLListValidator.add(sProtocol);
+    });
 
     return UIComponent.extend("saps4hana.fiori.Component", {
         metadata: {

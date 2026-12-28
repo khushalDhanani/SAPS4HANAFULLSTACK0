@@ -3,6 +3,7 @@
 const cds = require('@sap/cds');
 const sapSessionStore = require('../../auth/sapSessionStore');
 const { extractSessionId } = require('../../auth/sessionCookie');
+const { fitSearchTerms } = require('./searchTerm');
 
 function _unauthorized(message = 'Authentication required. Please sign in with your SAP credentials.') {
   const err = new Error(message);
@@ -120,8 +121,9 @@ function resolveSapAuth(options = {}) {
   return { mode: 'system' };
 }
 
-async function runRemoteService(service, query, options = {}) {
+async function runRemoteService(service, rawQuery, options = {}) {
   const sapAuth = resolveSapAuth(options);
+  const query = fitSearchTerms(rawQuery);
   if (sapAuth.mode === 'session' || (sapAuth.mode === 'explicit' && sapAuth.username && sapAuth.password)) {
     const authHeader = 'Basic ' + Buffer.from(`${sapAuth.username}:${sapAuth.password}`).toString('base64');
     if (typeof service.send === 'function') {

@@ -3,10 +3,12 @@
 const { HandlingUnitAdapter, listRow, adapter } = require('./handlingUnitAdapterHelper');
 
 describe('HandlingUnitAdapter plant authorization (all read paths)', () => {
-  it('list: scopes the monitor $filter to the user plants', async () => {
-    const { a, calls } = adapter([['C_HANDLINGUNITMONITOR_CDS', { __count: '1', results: [listRow] }]]);
-    await a.list({ allowedPlants: ['1010', '1120'] });
-    expect(calls[0].query).toContain("(Plant eq '1010' or Plant eq '1120')");
+  it('list: scopes the units to the user plants', async () => {
+    const other = { ...listRow, HandlingUnitExternalID: '1000000001', Plant: '1130' };
+    const { a, calls } = adapter([['I_HandlingUnitItemCombined', { results: [] }], ['C_HANDLINGUNITMONITOR_CDS', { __count: '2', results: [listRow, other] }]]);
+    const r = await a.list({ allowedPlants: ['1010', '1120'] });
+    expect(calls[1].query).toContain("(Plant eq '1010' or Plant eq '1120')");
+    expect(r.Items.map((i) => i.HandlingUnitExternalID)).toEqual(['1000000000']);
   });
   it('list: empty plant scope returns nothing and makes no SAP call', async () => {
     const { a, calls } = adapter([['C_HANDLINGUNITMONITOR_CDS', { results: [listRow] }]]);

@@ -3,6 +3,7 @@ const { S4HttpClient } = require('../../S4HttpClient');
 const { sanitizeTransportOptions } = require('../../S4HttpUtils');
 const { odataString, withoutLiterals } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
+const { searchFilter } = require('../../searchTerm');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE';
 const ENTITY_SET = 'C_BillingDocument_F0797';
@@ -87,8 +88,8 @@ const CANCELLED = "(BillingDocumentIsCancelled eq true or AccountingTransferStat
 const OPEN = `${NOT_CANCELLED} and AccountingTransferStatus ne 'C' and AccountingTransferStatus ne 'H' and AccountingTransferStatus ne 'D'`;
 const TRANSFERRED = `${NOT_CANCELLED} and (AccountingTransferStatus eq 'C' or AccountingTransferStatus eq 'H')`;
 // SAP substringof ignores case here; tolower() is refused (HTTP 400).
-const TEXT_FIELDS = ['BillingDocument', 'SoldToParty', 'SoldToPartyFullName', 'BillingDocumentType'];
-const textMatch = (term) => `(${TEXT_FIELDS.map((f) => `substringof(${odataString(term)},${f})`).join(' or ')})`;
+const TEXT_FIELDS = { BillingDocument: 10, SoldToParty: 10, SoldToPartyFullName: 80, BillingDocumentType: 4 };
+const textMatch = (term) => searchFilter(term, TEXT_FIELDS);
 
 /**
  * Builds the C_BillingDocument_F0797 $filter for a list query; '' when nothing narrows it.

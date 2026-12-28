@@ -32,6 +32,7 @@ function setup({ authResult, hash, sapPasswordRequired = false }) {
   };
   const ODataClient = { setPasswordRequiredHandler: jest.fn(), setSessionEndedHandler: jest.fn(), fetchCsrfToken: jest.fn(() => Promise.resolve('session-token')) };
   const Security = { setSecurityTokenHandlers: jest.fn() };
+  const URLListValidator = { add: jest.fn() };
   const SapPasswordPrompt = { init: jest.fn(), ask: jest.fn(() => Promise.resolve(true)) };
   global.window = { location: { hash, replace: jest.fn() } };
   global.document = undefined;
@@ -45,11 +46,12 @@ function setup({ authResult, hash, sapPasswordRequired = false }) {
     'saps4hana/fiori/service/ThemeService': { restoreTheme: jest.fn() },
     'saps4hana/fiori/service/ODataClient': ODataClient,
     'saps4hana/fiori/service/SapPasswordPrompt': SapPasswordPrompt,
-    'sap/ui/security/Security': Security
+    'sap/ui/security/Security': Security,
+    'sap/base/security/URLListValidator': URLListValidator
   });
   const router = { initialize, attachRouteMatched: jest.fn(), attachBypassed: jest.fn(), navTo: jest.fn(), getHashChanger: () => ({ attachEvent: jest.fn() }) };
   const self = Object.assign(Object.create(Component), { getModel: () => null, setModel: jest.fn(), getRouter: () => router });
-  return { Component, self, initialize, AuthService, ODataClient, SapPasswordPrompt, Security, toast, router };
+  return { Component, self, initialize, AuthService, ODataClient, SapPasswordPrompt, Security, URLListValidator, toast, router };
 }
 
 afterEach(() => { delete global.window; delete global.document; });
@@ -202,4 +204,9 @@ test('an unknown address opens the dashboard route, so its figures load', () => 
   const [handler, listener] = router.attachBypassed.mock.calls[0];
   handler.call(listener);
   expect(router.navTo).toHaveBeenCalledWith('dashboard', {}, true);
+});
+
+test('label PDFs: UI5 accepts blob: addresses, and still accepts its default protocols', () => {
+  const { URLListValidator } = setup({ authResult: Promise.resolve(true), hash: '' });
+  expect(URLListValidator.add.mock.calls).toEqual([['http'], ['https'], ['ftp'], ['blob']]);
 });

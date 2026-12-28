@@ -1,6 +1,7 @@
 const LOG = require('../../../../common/logger')('customer-return-adapter');
-const { odataString, withoutLiterals } = require('../../../../common/filterUtils');
+const { withoutLiterals } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
+const { searchFilter } = require('../../searchTerm');
 const {
   SERVICE_PATH,
   REASON_VH_SET,
@@ -60,8 +61,7 @@ class CustomerReturnValueHelp {
     queryParams.set('$orderby', 'Customer asc');
 
     if (cleanOpts.search) {
-      const safe = odataString(String(cleanOpts.search).trim());
-      queryParams.set('$filter', `substringof(${safe}, Customer) or substringof(${safe}, OrganizationBPName1)`);
+      queryParams.set('$filter', searchFilter(String(cleanOpts.search).trim(), { Customer: 10, OrganizationBPName1: 35 }));
     }
 
     const endpoint = `${SERVICE_PATH}/${SOLD_TO_VH_SET}?${queryParams.toString()}`;
@@ -96,8 +96,7 @@ class CustomerReturnValueHelp {
     queryParams.set('$orderby', 'Material asc');
 
     if (cleanOpts.search) {
-      const safe = odataString(String(cleanOpts.search).trim());
-      queryParams.set('$filter', `substringof(${safe}, Material) or substringof(${safe}, Material_Text)`);
+      queryParams.set('$filter', searchFilter(String(cleanOpts.search).trim(), { Material: 40, Material_Text: 40 }));
     }
 
     const endpoint = `${SERVICE_PATH}/${MATERIAL_VH_SET}?${queryParams.toString()}`;
@@ -189,8 +188,7 @@ class CustomerReturnValueHelp {
     queryParams.set('$orderby', 'DocumentDate desc');
 
     if (cleanOpts.search) {
-      const safeSearch = odataString(String(cleanOpts.search).trim());
-      queryParams.set('$filter', `substringof(${safeSearch}, ReferenceSDDocument) or substringof(${safeSearch}, SoldToParty)`);
+      queryParams.set('$filter', searchFilter(String(cleanOpts.search).trim(), { ReferenceSDDocument: 10, SoldToParty: 10 }));
     }
 
     const endpoint = `${SERVICE_PATH}/${REF_DOC_VH_SET}?${queryParams.toString()}`;

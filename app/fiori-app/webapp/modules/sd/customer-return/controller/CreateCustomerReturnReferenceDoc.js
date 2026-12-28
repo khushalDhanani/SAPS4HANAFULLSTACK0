@@ -133,13 +133,7 @@
                     }
                 }
 
-                var aItems = oModel.getProperty("/Items") || [];
-                aItems.forEach(function (it) {
-                    if (!it.ReferenceSDDocument) {
-                        it.ReferenceSDDocument = sDoc;
-                    }
-                });
-                oModel.setProperty("/Items", aItems);
+                this._applyReferenceDocToItems(sDoc);
             }
         };
     }

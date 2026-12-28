@@ -6,6 +6,7 @@ const LOG = require('../../../../common/logger')('sales-order-reader');
 const { fixedOrderCurrency } = require('../../../../common/fixedOrderCurrency');
 const { todayYMD } = require('../../../../common/dateUtils');
 const { preserveSapError } = require('../../S4HttpErrors');
+const { fitSearchTerms } = require('../../searchTerm');
 const {
   _cqnOrderByToOData,
   _cqnWhereToODataFilter
@@ -19,7 +20,8 @@ const {
  * @param {Object} [options]
  * @returns {Promise<Array<Object>>}
  */
-async function getSalesOrders(adapter, query, options = {}) {
+async function getSalesOrders(adapter, rawQuery, options = {}) {
+  const query = fitSearchTerms(rawQuery);
   await adapter.init();
   if (adapter.s4hanaSO) {
     try {
