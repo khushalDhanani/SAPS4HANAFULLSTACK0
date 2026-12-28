@@ -397,18 +397,6 @@ function getODataServiceDefinition(key) {
   ) || null;
 }
 
-function findODataServiceByPath(odataPath) {
-  const raw = String(odataPath || '').trim();
-  if (!raw) return null;
-  const cleanPath = raw.split('?')[0].toLowerCase();
-  return listAllODataServices().find((s) => cleanPath.startsWith(s.basePath.toLowerCase())) || null;
-}
-
-function getServiceEntitlement(capServiceName) {
-  const shortName = String(capServiceName || '').split('.').pop();
-  return CAP_SERVICE_ENTITLEMENTS[shortName] || null;
-}
-
 function getRoleEntitlements(roleCode) {
   const ent = ROLE_SAP_ENTITLEMENTS[roleCode];
   if (!ent) return null;
@@ -498,8 +486,6 @@ module.exports = {
   ROLE_SAP_ENTITLEMENTS,
   listAllODataServices,
   getODataServiceDefinition,
-  findODataServiceByPath,
-  getServiceEntitlement,
   getRoleEntitlements,
   hasGatewayServiceAuth,
   evaluateUserSapReadiness

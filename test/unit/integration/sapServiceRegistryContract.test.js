@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const cds = require('@sap/cds');
-const { CAP_SERVICE_ENTITLEMENTS, ODATA_SERVICES, findODataServiceByPath } = require('../../../srv/integration/s4hana/sapServiceRegistry');
+const { CAP_SERVICE_ENTITLEMENTS, ODATA_SERVICES } = require('../../../srv/integration/s4hana/sapServiceRegistry');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const SRV = path.join(ROOT, 'srv') + path.sep;
@@ -64,6 +64,7 @@ function reachableFiles(start) {
   return [...seen];
 }
 
+const findODataServiceByPath = (p) => Object.values(ODATA_SERVICES).find((s) => p.toLowerCase().startsWith(s.basePath.toLowerCase()));
 const odataKey = (def) => Object.keys(ODATA_SERVICES).find((k) => ODATA_SERVICES[k] === def);
 
 function sapUsage(files) {

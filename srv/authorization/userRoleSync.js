@@ -630,6 +630,10 @@ function _serviceBlockedRevokeReason(missingServices) {
   return full.length <= 255 ? full : `${full.slice(0, 252)}...`;
 }
 
+/**
+ * Synchronizes non-privileged SAP PFCG roles (`SAP_SYNC`) into `UserRole` for one SAP user,
+ * preserving manual `ACTIVE` assignments and manual revocations (`revokedBy !== 'SAP_SYNC'`).
+ */
 async function _syncRolesInRunner(runner, db, {
   cleanPrincipal,
   validEntries = [],
@@ -832,49 +836,6 @@ async function _syncRolesInRunner(runner, db, {
   return { granted, revoked, keptManual };
 }
 
-/**
- * Synchronizes non-privileged SAP PFCG roles (`SAP_SYNC`) into `UserRole` for one SAP user,
- * preserving manual `ACTIVE` assignments and manual revocations (`revokedBy !== 'SAP_SYNC'`).
- */
-async function syncSapRolesToUserRoles({
-  db = cds.db,
-  principalId,
-  validEntries = [],
-  roleMap = {},
-  mappedRoles = [],
-  defaultRoles = [],
-  sapSystemId = '',
-  sapClient = '',
-  sapLookupSucceeded = false,
-  accountBlocked = false,
-  blockReason = '',
-  cache = null,
-  audit = recordAuditEvent,
-  now = new Date()
-} = {}) {
-  const cleanPrincipal = normalizePrincipalId(principalId);
-  if (!db || typeof db.run !== 'function' || !cleanPrincipal) {
-    return { granted: [], revoked: [], keptManual: [] };
-  }
-  return _runAssignmentChange(db, (runner) =>
-    _syncRolesInRunner(runner, db, {
-      cleanPrincipal,
-      validEntries,
-      roleMap,
-      mappedRoles,
-      defaultRoles,
-      sapSystemId,
-      sapClient,
-      sapLookupSucceeded,
-      accountBlocked,
-      blockReason,
-      cache,
-      audit,
-      now
-    })
-  );
-}
-
 async function _syncScopesInRunner(runner, db, {
   cleanPrincipal,
   desiredScopes = [],
@@ -1053,43 +1014,6 @@ async function _syncScopesInRunner(runner, db, {
   }
 
   return { granted, revoked };
-}
-
-async function syncSapScopesToUserScopes({
-  db = cds.db,
-  principalId,
-  validEntries = [],
-  roleMap = {},
-  agrScopeMap = null,
-  snapshotScopes = {},
-  sapSystemId = '',
-  sapClient = '',
-  scopeLookupSucceeded = false,
-  accountBlocked = false,
-  blockReason = '',
-  cache = null,
-  audit = recordAuditEvent,
-  now = new Date()
-} = {}) {
-  const cleanPrincipal = normalizePrincipalId(principalId);
-  if (!db || typeof db.run !== 'function' || !cleanPrincipal) {
-    return { granted: [], revoked: [] };
-  }
-  const desiredScopes = _deriveDesiredSapScopes({ validEntries, roleMap, agrScopeMap, snapshotScopes }, now);
-  return _runAssignmentChange(db, (runner) =>
-    _syncScopesInRunner(runner, db, {
-      cleanPrincipal,
-      desiredScopes,
-      sapSystemId,
-      sapClient,
-      scopeLookupSucceeded,
-      accountBlocked,
-      blockReason,
-      cache,
-      audit,
-      now
-    })
-  );
 }
 
 async function _readSyncState(runner) {
@@ -1820,11 +1744,9 @@ module.exports = {
   evaluateDirectoryStatus,
   isSapUserLifecycleBlocked,
   seedConfiguredLocalUserRoles,
-  syncSapRolesToUserRoles,
   reconcileSapRolesAtSignIn,
   retainedSyncRoles,
   HTTP_UNVERIFIED_GRANT_REASON,
-  syncSapScopesToUserScopes,
   syncAllSapUsersAndRoles,
   purgeExpiredRecords,
   readSapUserDirectoryEntry,
