@@ -277,8 +277,9 @@ sap.ui.define([
          */
         formatSeverityState: function (sEntryType, iSeverity) {
             if (typeof iSeverity === "number") {
-                if (iSeverity >= 3) return "Error";
-                if (iSeverity === 2) return "Warning";
+                // SAP's own grades: 2 low, 5 medium, 9 high
+                if (iSeverity >= 9) return "Error";
+                if (iSeverity >= 5) return "Warning";
                 return "Information";
             }
             if (!sEntryType) return "None";

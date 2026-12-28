@@ -113,7 +113,7 @@ sap.ui.define([
         },
 
         onCancelPress: function () {
-            this.onNavBack();
+            this.confirmDiscard(this.onNavBack.bind(this));
         },
 
         onCreatePress: function () {

@@ -75,6 +75,20 @@
                     </GenericTile>
 
                     <GenericTile
+                        id="kpiNotRelevantInvoices"
+                        class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
+                        header="{i18n>statusNotRelevantForAccounting}"
+                        subheader="{i18n>kpiNotRelevantSub}">
+                        <TileContent>
+                            <NumericContent
+                                id="kpiNotRelevantVal"
+                                value="{customerInvoicesView>/notRelevantCount}"
+                                icon="sap-icon://document-text"
+                                valueColor="Neutral" />
+                        </TileContent>
+                    </GenericTile>
+
+                    <GenericTile
                         id="kpiCancelledInvoices"
                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
                         header="{i18n>kpiCancelledTitle}"
@@ -266,7 +280,7 @@
                                     id="statusAccounting"
                                     text="{
                                         parts: [
-                                            { path: 'customerInvoice>BillingDocumentIsCancelled' },
+                                            { path: 'customerInvoice>BillingDocumentIsCancelled', targetType: 'any' },
                                             { path: 'customerInvoice>AccountingTransferStatus' },
                                             { path: 'customerInvoice>SDDocumentCategory' }
                                         ],
@@ -274,7 +288,7 @@
                                     }"
                                     state="{
                                         parts: [
-                                            { path: 'customerInvoice>BillingDocumentIsCancelled' },
+                                            { path: 'customerInvoice>BillingDocumentIsCancelled', targetType: 'any' },
                                             { path: 'customerInvoice>AccountingTransferStatus' },
                                             { path: 'customerInvoice>SDDocumentCategory' }
                                         ],
@@ -282,7 +296,7 @@
                                     }"
                                     icon="{
                                         parts: [
-                                            { path: 'customerInvoice>BillingDocumentIsCancelled' },
+                                            { path: 'customerInvoice>BillingDocumentIsCancelled', targetType: 'any' },
                                             { path: 'customerInvoice>AccountingTransferStatus' },
                                             { path: 'customerInvoice>SDDocumentCategory' }
                                         ],

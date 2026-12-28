@@ -137,13 +137,14 @@
                     growing="true"
                     growingThreshold="25"
                     growingScrollToLoad="false"
+                    updateFinished=".onOrdersDueUpdateFinished"
                     noDataText="{= ${ordersDueView>/plant} ? ${i18n>ordersDueNoDataText} : ${i18n>ordersDuePlantRequired} }"
                     sticky="ColumnHeaders,HeaderToolbar">
                     <headerToolbar>
                         <OverflowToolbar id="tableToolbar">
                             <Title
                                 id="tableTitle"
-                                text="{= 'Orders Due for Delivery (' + (${ordersDueView>/displayCount} || ${ordersDueView>/readyCount} || '0') + ')' }"
+                                text="{= 'Orders Due for Delivery (' + (${ordersDueView>/displayCount} || '0') + ')' }"
                                 level="H4" />
                             <ToolbarSpacer />
                             <SegmentedButton id="segApprovalStatus" selectedKey="{ordersDueView>/selectedTab}" selectionChange=".onTabSelect">

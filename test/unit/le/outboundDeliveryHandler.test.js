@@ -419,6 +419,17 @@ describe('Unit: OutboundDeliveryService Handlers', () => {
       expect(result.map(r => r.SalesOrder)).toEqual(['5000287']);
     });
 
+    test('a name search reads the names of all rows first, not only of the page', async () => {
+      outboundDeliveryAdapter.getOrdersDueForDelivery.mockResolvedValue(rows.map(r => ({ ...r })));
+      outboundDeliveryAdapter.addShipToNames.mockImplementation(async (list) => {
+        list.forEach(r => { r.ShipToPartyName = r.ShipToParty === '20077' ? 'Beta Pharma' : 'Alpha'; });
+        return list;
+      });
+      const result = await handlers['READ_OrdersDueForDelivery']({ query: { SELECT: { where: [contains('ShipToPartyName', 'pharma')] } } });
+      expect(outboundDeliveryAdapter.addShipToNames.mock.calls[0][0]).toHaveLength(2);
+      expect(result.map(r => r.SalesOrder)).toEqual(['6000028']);
+    });
+
     test('matches the sales order number', async () => {
       outboundDeliveryAdapter.getOrdersDueForDelivery.mockResolvedValue(rows);
       const result = await handlers['READ_OrdersDueForDelivery']({ query: { SELECT: { where: [contains('SalesOrder', '6000028')] } } });

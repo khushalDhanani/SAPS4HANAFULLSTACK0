@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Faults BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 fixed (`2026-12-28 16:31 IST`) — PARTIAL (committed on `stable`, not deployed):** search by customer name and packing instruction number, correct counts, audit log grades, invoice list, question before Cancel. Details in the Changes Log.
 - **Faults BC-05, BC-09, BC-11 and BC-16 fixed, BC-10 and BC-13 in part (`2026-12-28 16:21 IST`) — PARTIAL (committed on `stable`, not deployed):** reason for the switched-off label preview, newest log entries, invoice search on returns, order status, status list of handling units. Details in the Changes Log.
 - **Faults BC-06 and BC-07 fixed (`2026-12-28 16:10 IST`) — PARTIAL (committed on `stable`, not deployed):** status buttons of maintenance orders in about 5 instead of 29 seconds; no cut-off invoice columns. 21 faults stay open. Details in the Changes Log.
 - **Faults BC-01 to BC-04 of the browser check fixed (`2026-12-28 15:43 IST`) — PASS for display (deployed with `c26d5fd1` on 2026-12-28 15:58 IST and tried on the server):** long searches, label preview, plant filter of handling units, changed reference document of a return. Saving a return is not tried. Details in the Changes Log.
@@ -109,7 +110,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
+- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
@@ -204,6 +205,56 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 16:31 IST — BC-08: sales orders and orders due are found by customer name — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** SAP refuses every filter on the customer name of sales orders (HTTP 501), so the name was not searched. The search of orders due compared only numbers.
+- **CHANGE:** the server reads the customers that have orders, compares the names itself and asks SAP for their numbers. More than 200 matching customers give a message that asks for a longer search, because SAP refuses a longer address (HTTP 414). For orders due the names of all rows are read before the comparison.
+- **LIMIT:** the newest 10,000 sales orders are read for the names; SAP holds 993 today.
+- **FILES:** `salesOrderReader.js`, `SalesOrderTableManager.js`, `outboundDelivery.handler.js`, `OrdersDueTableManager.js`, both `i18n` files.
+- **LIVE PROOF (READ-ONLY):** `SD_F1873_SO_WL_SRV`: "limited" 315 orders, "pharma" 94, an unknown word 0, each in about 2 seconds. Orders due of one plant: 3 of 291 rows by name, all correct.
+- **TEST DECISION:** TEST ADDED, two UPDATED. Full checks: see the BC-27 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages on the server.
+
+### 2026-12-28 16:31 IST — BC-14: packing instructions are found by number, components show names — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** only the external name was searched; SAP fills it in 6 of 109 packing instructions.
+- **CHANGE:** the search covers the number and the external name, in small or capital letters. The detail page shows the material name under the number. If SAP refuses the names, the page still opens with the numbers.
+- **SAP CONTRACT (READ-ONLY, live):** GET `API_PACKINGINSTRUCTION/PackingInstructionHeader` with `substringof` on `PackingInstructionNumber`; GET `SD_F2369_INQY_FS_SRV/I_Material` (`Material`, `Material_Text`), entered as optional in `sapServiceRegistry.js`. "box" finds 13; both components of the document read have a name.
+- **FILES:** `PackingInstructionAdapter.js`, `service.cds`, `sapServiceRegistry.js`, two views, both `i18n` files.
+- **TEST DECISION:** TEST ADDED, two UPDATED. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** whether warehouse users may read the material names in SAP.
+
+### 2026-12-28 16:31 IST — BC-21: the number in the title follows the search and the tab — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** returns always showed the total; orders due showed the figure of the tab and ignored the search.
+- **CHANGE:** both titles show the number of rows the table found.
+- **FILES:** `CustomerReturns.view.xml`, `CustomerReturns.controller.js`, `CustomerReturnTableManager.js`, `OrdersDueForDelivery.view.xml`, `OrdersDueTableManager.js`.
+- **TEST DECISION:** TEST UPDATED (unit) and ADDED (browser case B8 for returns; answers simulated). **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** orders due in a browser.
+
+### 2026-12-28 16:31 IST — BC-22: readable time and SAP's own grade in the audit log — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the app showed every grade from 3 up as an error. SAP uses 2 low, 5 medium and 9 high; a successful sign-in (`AU1`) is 5. The time was SAP's raw text.
+- **CHANGE:** high is red, medium is orange, low is blue, and SAP's grade stands beside the event. Time as `2026-12-28 10:53:36 UTC`, in the detail window too.
+- **EFFECT:** successful sign-ins are orange, not neutral, because SAP grades them medium. RFC calls (`CUZ`) stay red, because SAP grades them high.
+- **FILES:** `SapLogsLogic.js`, `AdminLogsSection.js`, `SapLogs.fragment.xml`, `SapLogsDetailDialog.fragment.xml`.
+- **LIVE PROOF (READ-ONLY):** grades of 9,325 events of one hour read from SAP. **TEST DECISION:** TEST UPDATED. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page in a browser.
+
+### 2026-12-28 16:31 IST — BC-25: invoices newest first, cancelled ones say so, tiles add up — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** (1) no order was sent to SAP; (2) UI5 handed the "cancelled" mark to the status text as "Yes" instead of true; (3) SAP writes "0000" for "no year"; (4) 70 invoices that are never posted, for example pro forma, were in no tile.
+- **CHANGE:** newest first; the mark arrives unchanged; no year is shown when there is none; new tile "Not Relevant for G/L".
+- **FILES:** `CustomerInvoiceAdapter.js`, `customerInvoice.handler.js`, `service.cds`, `CustomerInvoices.view.xml`, `CustomerInvoiceFilterManager.js`, both `i18n` files.
+- **LIVE PROOF (READ-ONLY):** 56 + 287 + 112 + 70 = 525; first page from 2026-12-10 back to 2026-09-11.
+- **TEST DECISION:** TEST ADDED (browser case B8), one UPDATED. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page on the server.
+
+### 2026-12-28 16:31 IST — BC-27: Cancel on a create screen asks first — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** Cancel left the purchase order form at once. Customer return, maintenance order and notification had the same fault.
+- **CHANGE:** one shared question in `BaseController.js` for all four, as on sales orders and inquiries. After a successful save there is no question.
+- **LIMIT:** the browser's own Back button still leaves without a question, on every create screen.
+- **FILES:** `BaseController.js`, four create controllers, three views, both `i18n` files.
+- **TEST DECISION:** TEST ADDED (unit for four screens; browser case B9 for purchase order and return).
+- **CHECKS FOR ALL SIX ENTRIES:** `npm run test:coverage`: 459 suites, 5,826 passed, 13 skipped; lines 98.6. Unit tests only: lines 98.1. Browser suite "Negative UI" (B1 to B9) passes; with the old invoice view B8 fails and shows "Transferred". ESLint, UI5 lint, secret scan and `git diff --check`: no findings.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** after a deployment try all six on the server.
 
 ### 2026-12-28 16:21 IST — BC-05 and BC-16: quarantine labels give the reason and never show another plant's list — PARTIAL (committed on `stable`, not deployed)
 

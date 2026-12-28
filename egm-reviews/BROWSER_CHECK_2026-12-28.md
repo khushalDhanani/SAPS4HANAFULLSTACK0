@@ -11,6 +11,7 @@ Cause: **confirmed** = seen in the code or proven in the browser; **assumed** = 
 BC-01 to BC-04 are **fixed and deployed (`c26d5fd1`, 2026-12-28 15:58 IST)**; tried on the server the same day without saving, they work.
 BC-06 and BC-07 are **fixed in the code (2026-12-28 16:10 IST); on `stable`, not deployed**; the server still shows them.
 BC-05, BC-09, BC-11 and BC-16 are **fixed in the code (2026-12-28 16:21 IST); on `stable`, not deployed**. BC-10 (invoice search) and BC-13 (status filter) are fixed in part; the missing value helps and the takeover of items stay open.
+BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are **fixed in the code (2026-12-28 16:31 IST); on `stable`, not deployed**.
 Every other finding has the status `open`. Owner of all fixes: repository owner, unless the row names someone else.
 
 ## High

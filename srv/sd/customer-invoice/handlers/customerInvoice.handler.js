@@ -48,7 +48,9 @@ function registerCustomerInvoiceHandlers(srv) {
       });
 
       const { top, skip } = pagingOf(req);
-      const { results, count } = await customerInvoiceAdapter.getBillingDocuments({ criteria, top, skip });
+      const { results, count } = await customerInvoiceAdapter.getBillingDocuments({
+        criteria, top, skip, orderby: 'BillingDocumentDate desc,BillingDocument desc'
+      });
       return withCount(results, count, req);
     } catch (err) {
       LOG.error(`Failed to read customer invoices: ${err.message}`);
@@ -56,21 +58,23 @@ function registerCustomerInvoiceHandlers(srv) {
     }
   });
 
-  // 2. Function getInvoiceMetrics: four SAP counts, no rows transferred.
+  // 2. Function getInvoiceMetrics: five SAP counts, no rows transferred.
   srv.on('getInvoiceMetrics', async (req) => {
     try {
-      const [totalInvoices, pendingAccountingCount, transferredCount, cancelledCount] = await Promise.all([
+      const [totalInvoices, pendingAccountingCount, transferredCount, cancelledCount, notRelevantCount] = await Promise.all([
         customerInvoiceAdapter.countBillingDocuments({}),
         customerInvoiceAdapter.countBillingDocuments({ status: 'open' }),
         customerInvoiceAdapter.countBillingDocuments({ status: 'transferred' }),
-        customerInvoiceAdapter.countBillingDocuments({ cancelled: true })
+        customerInvoiceAdapter.countBillingDocuments({ cancelled: true }),
+        customerInvoiceAdapter.countBillingDocuments({ status: 'notRelevant' })
       ]);
 
       return {
         totalInvoices,
         pendingAccountingCount,
         transferredCount,
-        cancelledCount
+        cancelledCount,
+        notRelevantCount
       };
     } catch (err) {
       LOG.error(`Failed to get invoice metrics: ${err.message}`);

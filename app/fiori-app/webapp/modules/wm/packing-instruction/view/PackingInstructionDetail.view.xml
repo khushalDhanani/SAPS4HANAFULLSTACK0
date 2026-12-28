@@ -44,7 +44,7 @@
                             <ColumnListItem>
                                 <cells>
                                     <Text text="{piDetail>Item}" />
-                                    <Text text="{piDetail>Material}" />
+                                    <ObjectIdentifier title="{piDetail>Material}" text="{piDetail>MaterialName}" />
                                     <ObjectNumber number="{piDetail>TargetQuantity}" unit="{piDetail>Unit}" emphasized="false" />
                                 </cells>
                             </ColumnListItem>

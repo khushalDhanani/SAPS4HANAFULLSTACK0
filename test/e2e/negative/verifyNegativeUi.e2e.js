@@ -9,7 +9,9 @@
  * warning strip and Create disabled; with allowed types → no strip, Create enabled; B5 login sends the typed
  * password unchanged to a mocked auth endpoint; B6 no invoice column is cut off at any window width (the page does not
  * scroll sideways, so a cut-off column cannot be reached); B7 the handling unit status is picked by name and sent as SAP's
- * code, and the reference search of a return asks for the chosen kind of document (answers mocked).
+ * code, and the reference search of a return asks for the chosen kind of document (answers mocked); B8 a cancelled invoice
+ * is shown as cancelled and the title of the returns list follows the tab (answers mocked); B9 Cancel on a create screen
+ * asks before the input is thrown away.
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -226,6 +228,76 @@ async function b7ChosenFilters(baseUrl) {
     }
 }
 
+/** Answers every GET inside an OData $batch with answer(url), as the server would. */
+async function mockBatch(page, service, answer) {
+    await page.route(`**/odata/v4/${service}/$batch*`, (route) => {
+        const parts = [...route.request().postData().matchAll(/^GET (\S+) HTTP/gm)].map(([, url]) =>
+            `--mock\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/json\r\nOData-Version: 4.0\r\n\r\n${JSON.stringify(answer(decodeURIComponent(url)))}\r\n`);
+        return route.fulfill({ status: 200, headers: { 'Content-Type': 'multipart/mixed; boundary=mock', 'OData-Version': '4.0' }, body: `${parts.join('')}--mock--\r\n` });
+    });
+}
+
+async function b8InvoiceStatusAndReturnsTitle(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const expectText = async (selector, text) => {
+            const target = page.locator(selector).first();
+            for (let i = 0; i < 25 && !((await target.count()) && (await target.innerText()).includes(text)); i++) await page.waitForTimeout(200);
+            const shown = (await target.count()) ? await target.innerText() : '(missing)';
+            if (!shown.includes(text)) errors.push(`${selector}: expected "${text}", got "${shown}"`);
+        };
+        await mockBatch(page, 'customer-invoice', (url) => (url.startsWith('CustomerInvoices') ? {
+            '@odata.count': 1,
+            value: [{ BillingDocument: '90000001', BillingDocumentIsCancelled: true, AccountingTransferStatus: 'C', SDDocumentCategory: 'M', FiscalYear: '', BillingDocumentDate: '2026-12-01' }]
+        } : {}));
+        await openHash(session, 'sd/invoices');
+        await expectText('[id*="--statusAccounting-"]', 'Cancelled');
+
+        await mockBatch(page, 'customer-return', (url) => {
+            if (!url.startsWith('CustomerReturns')) return {};
+            const count = url.includes("'101'") ? 1 : 2;
+            return { '@odata.count': count, value: Array.from({ length: count }, (_, i) => ({ CustomerReturn: `6000000${i}` })) };
+        });
+        await openHash(session, 'sd/returns');
+        await expectText('[id$="--tableTitle"]:visible', '(2)');
+        await page.click('[id$="--itfQuality"]');
+        await expectText('[id$="--tableTitle"]:visible', '(1)');
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+async function b9CancelAsks(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        for (const [hash, route, button] of [
+            ['mm/purchase-orders/create', 'createPurchaseOrder', 'btnCancel'],
+            ['sd/returns/create', 'createCustomerReturn', 'btnFooterCancel']
+        ]) {
+            await openHash(session, hash);
+            const press = async (index) => {
+                await page.click(`[id$="--${button}"]`);
+                await page.locator('.sapMMessageBox button:visible').nth(index).click();
+                await session.settle();
+            };
+            await press(1);
+            let shown = (await inspectScreen(page)).route;
+            if (shown !== route) errors.push(`${hash}: "Cancel" in the question left the screen (${shown})`);
+            await press(0);
+            shown = (await inspectScreen(page)).route;
+            if (shown === route) errors.push(`${hash}: "OK" in the question did not leave the screen`);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -235,7 +307,9 @@ async function verifyNegativeUi(options = {}) {
         .concat(PM_TYPE_CASES.map((c) => ({ name: `B4 PM notification create, ${c.name}`, run: () => b4PmNotificationTypes(baseUrl, c) })))
         .concat([{ name: 'B5 Login preserves password whitespace', run: () => b5PasswordWhitespace(baseUrl) }])
         .concat([{ name: 'B6 Invoice columns at every window width', run: () => b6InvoiceColumns(baseUrl) }])
-        .concat([{ name: 'B7 Chosen status and document kind reach the server', run: () => b7ChosenFilters(baseUrl) }]);
+        .concat([{ name: 'B7 Chosen status and document kind reach the server', run: () => b7ChosenFilters(baseUrl) }])
+        .concat([{ name: 'B8 Cancelled invoice and returns title', run: () => b8InvoiceStatusAndReturnsTitle(baseUrl) }])
+        .concat([{ name: 'B9 Cancel on a create screen asks first', run: () => b9CancelAsks(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

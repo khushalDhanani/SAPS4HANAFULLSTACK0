@@ -36,10 +36,10 @@ describe('PackingInstructionAdapter.list', () => {
     expect(calls.get[0].query).toContain('$inlinecount=allpages');
   });
 
-  it('builds a contains filter and rejects an unsafe external name with 400', async () => {
+  it('searches the number and the external name in capitals, and rejects an unsafe external name with 400', async () => {
     const { a, calls } = adapter([['PackingInstructionHeader', { __count: '0', results: [] }]]);
     await a.list({ externalName: 'Pallet' });
-    expect(calls.get[0].query).toContain("substringof('Pallet',PackingInstructionExternalName)");
+    expect(calls.get[0].query).toContain("(substringof('PALLET',PackingInstructionNumber) or substringof('PALLET',PackingInstructionExternalName))");
     await expect(a.list({ externalName: "x' or '1'='1" })).rejects.toMatchObject({ status: 400 });
   });
 });
@@ -48,14 +48,26 @@ describe('PackingInstructionAdapter.get', () => {
   const routes = [
     ['to_PackingInstructionComponent', { results: [componentRow] }],
     ['to_PackingInstructionText', { results: [{ Language: 'E', PackingInstructionText: 'Standard' }] }],
+    ['I_Material', { results: [{ Material: componentRow.Material, Material_Text: 'Carton' }] }],
     ['PackingInstructionHeader(guid', headerRow]
   ];
   it('reads header, components and texts', async () => {
     const { a } = adapter(routes);
     const r = await a.get({ systemUUID: '005056b4-0af6-1fe0-8dc1-fa4bb9c857ee' });
     expect(r).toMatchObject({ PackingInstructionNumber: 'PI-2000000041', HandlingUnitType: '0001' });
-    expect(r.Components).toEqual([{ Item: '1', Material: '4000000002', TargetQuantity: 50, Unit: 'EA' }]);
+    expect(r.Components).toEqual([{ Item: '1', Material: '4000000002', MaterialName: 'Carton', TargetQuantity: 50, Unit: 'EA' }]);
     expect(r.Texts).toEqual([{ Language: 'E', Text: 'Standard' }]);
+  });
+
+  it('a failed read of the material names keeps the document readable', async () => {
+    const { a } = adapter(routes);
+    const get = a.client.get;
+    a.client.get = async (path, opts) => {
+      if (path.includes('I_Material')) throw Object.assign(new Error('no authorization'), { status: 403 });
+      return get(path, opts);
+    };
+    const r = await a.get({ systemUUID: '005056b4-0af6-1fe0-8dc1-fa4bb9c857ee' });
+    expect(r.Components[0]).toMatchObject({ Material: '4000000002', MaterialName: '' });
   });
 
   it('404 when not found, 400 on a malformed id', async () => {

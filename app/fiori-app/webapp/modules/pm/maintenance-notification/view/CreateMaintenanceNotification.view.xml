@@ -339,7 +339,7 @@
                     id="btnMaintNotifBack"
                     text="{i18n>maintOrderUiCancel}"
                     type="Transparent"
-                    press=".onNavBack" />
+                    press=".onCancelPress" />
                 <ToolbarSpacer />
                 <Button
                     id="btnMaintNotifReset"

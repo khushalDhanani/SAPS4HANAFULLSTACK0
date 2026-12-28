@@ -265,6 +265,18 @@ sap.ui.define([
          *
          * @param {string} sFallbackRoute The route name to fallback to
          */
+        /** Asks before the input of a create screen is thrown away; fnLeave runs only after the user agreed. */
+        confirmDiscard: function (fnLeave) {
+            MessageBox.confirm(this.getText("discardConfirmMsg"), {
+                title: this.getText("discardConfirmTitle"),
+                onClose: function (sAction) {
+                    if (sAction === MessageBox.Action.OK) {
+                        fnLeave();
+                    }
+                }
+            });
+        },
+
         onNavBack: function (sFallbackRoute) {
             var oHistory = History.getInstance();
             var sPreviousHash = oHistory.getPreviousHash();

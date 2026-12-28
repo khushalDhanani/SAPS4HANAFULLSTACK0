@@ -117,10 +117,6 @@
                         oViewModel.setProperty("/distinctOrdersCount", nOrdersTotal);
                         oViewModel.setProperty("/readyOrdersCount", nOrdersReady);
                         oViewModel.setProperty("/inApprovalOrdersCount", nOrdersApproval);
-
-                        var sTab = oViewModel.getProperty("/selectedTab") || "ready";
-                        var sDisplay = sTab === "ready" ? nReady : (sTab === "inApproval" ? nApproval : nTotal);
-                        oViewModel.setProperty("/displayCount", sDisplay);
                     })
                     .catch(function () {
                         oViewModel.setProperty("/totalCount", "-");
@@ -130,7 +126,6 @@
                         oViewModel.setProperty("/distinctOrdersCount", "-");
                         oViewModel.setProperty("/readyOrdersCount", "-");
                         oViewModel.setProperty("/inApprovalOrdersCount", "-");
-                        oViewModel.setProperty("/displayCount", "-");
                     });
             },
 
@@ -147,12 +142,13 @@
                 var oViewModel = this.getView && typeof this.getView().getModel === "function" ? this.getView().getModel("ordersDueView") : null;
                 if (oViewModel) {
                     oViewModel.setProperty("/selectedTab", sKey);
-                    var sDisplay = sKey === "ready"
-                        ? oViewModel.getProperty("/readyCount")
-                        : (sKey === "inApproval" ? oViewModel.getProperty("/inApprovalCount") : oViewModel.getProperty("/totalCount"));
-                    oViewModel.setProperty("/displayCount", sDisplay);
                 }
                 this._applyCombinedFilters();
+            },
+
+            /** The number in the title is what the table holds for the current tab, filter and search. */
+            onOrdersDueUpdateFinished: function (oEvent) {
+                this.getView().getModel("ordersDueView").setProperty("/displayCount", oEvent.getParameter("total"));
             },
 
             onSearch: function () {
@@ -200,6 +196,7 @@
                         filters: [
                             new Filter("SalesOrder", FilterOperator.Contains, q),
                             new Filter("ShipToParty", FilterOperator.Contains, q),
+                            new Filter("ShipToPartyName", FilterOperator.Contains, q),
                             new Filter("ShippingPoint", FilterOperator.Contains, q)
                         ],
                         and: false

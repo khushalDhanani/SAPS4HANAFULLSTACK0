@@ -462,6 +462,10 @@ sap.ui.define([
             oModel.setProperty("/selectedPriorityInfo/summaryText", "");
         },
 
+        onCancelPress: function () {
+            this.confirmDiscard(this.onNavBack.bind(this));
+        },
+
         onNavBack: function () {
             this.getOwnerComponent().getRouter().navTo("maintenanceOrders");
         },

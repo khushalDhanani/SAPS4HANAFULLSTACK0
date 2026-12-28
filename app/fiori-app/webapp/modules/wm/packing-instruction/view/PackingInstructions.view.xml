@@ -16,7 +16,7 @@
                 <form:SimpleForm id="piFilterForm" editable="true" layout="ResponsiveGridLayout" columnsM="2" columnsL="2" columnsXL="2">
                     <form:content>
                         <core:Title text="{i18n>piFilters}" />
-                        <Label text="{i18n>piExternalName}" labelFor="piExtName" />
+                        <Label text="{i18n>piSearch}" labelFor="piExtName" />
                         <Input id="piExtName" value="{piView>/externalName}" maxLength="20" submit=".onGo" />
                         <Label />
                         <Button id="piGo" text="{i18n>piGo}" type="Emphasized" icon="sap-icon://search" press=".onGo" enabled="{= !${piView>/busy} }" />

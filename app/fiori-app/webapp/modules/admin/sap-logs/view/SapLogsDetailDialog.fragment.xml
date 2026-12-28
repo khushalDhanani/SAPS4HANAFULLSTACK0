@@ -18,7 +18,7 @@
                             <form:formElements>
                                 <form:FormElement label="{i18n>sapLogsColTime}">
                                     <form:fields>
-                                        <Text text="{path: 'sapLogsView>/selectedEntry/timestamp', formatter: '.formatSapLogsUtc'}" />
+                                        <Text text="{parts: ['sapLogsView>/selectedEntry/timestamp', 'sapLogsView>/selectedEntry/utcTimestamp'], formatter: '.formatSapLogsUtc'}" />
                                     </form:fields>
                                 </form:FormElement>
                                 <form:FormElement label="{i18n>sapLogsDetailServerTime}">

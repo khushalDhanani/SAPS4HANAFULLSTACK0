@@ -737,6 +737,10 @@ sap.ui.define([
             });
         },
 
+        onCancelPress: function () {
+            this.confirmDiscard(this.onNavBack.bind(this));
+        },
+
         onNavBack: function () {
             this.getOwnerComponent().getRouter().navTo("maintenanceNotifications");
         },

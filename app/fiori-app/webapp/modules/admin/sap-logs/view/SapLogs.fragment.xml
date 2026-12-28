@@ -256,9 +256,9 @@
                             <items>
                                 <ColumnListItem>
                                     <cells>
-                                        <Text text="{= ${sapLogsView>date} + ' ' + ${sapLogsView>time} + ' UTC' }" />
+                                        <Text text="{path: 'sapLogsView>utcTimestamp', formatter: '.formatSapLogsUtc'}" />
                                         <ObjectStatus
-                                            text="{= ${sapLogsView>eventId} || ${sapLogsView>eventText} || '-' }"
+                                            text="{= (${sapLogsView>eventId} || ${sapLogsView>eventText} || '-') + (${sapLogsView>severityText} ? ' (' + ${sapLogsView>severityText} + ')' : '') }"
                                             state="{parts: ['sapLogsView>eventId', 'sapLogsView>severity'], formatter: '.formatSapLogsSeverityState'}"
                                             icon="{parts: ['sapLogsView>eventId', 'sapLogsView>severity'], formatter: '.formatSapLogsSeverityIcon'}" />
                                         <Text text="{= ${sapLogsView>user} || ${i18n>sapLogsUserRedacted} }" />

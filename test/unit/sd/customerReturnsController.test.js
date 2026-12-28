@@ -365,6 +365,7 @@ describe("CustomerReturns Controller", () => {
             controller.onUpdateFinished(oEvent);
             const viewModel = models["customerReturnsView"];
             expect(viewModel.getProperty("/totalReturns")).toBe(179);
+            expect(viewModel.getProperty("/displayCount")).toBe(179);
         });
     });
 

@@ -24,7 +24,7 @@
                             id="btnBackToReturns"
                             icon="sap-icon://nav-back"
                             type="Transparent"
-                            press=".onNavBack"
+                            press=".onCancelPress"
                             tooltip="{i18n>btnCancel}"
                             class="sapUiTinyMarginEnd" />
                         <VBox>
@@ -45,7 +45,7 @@
                             id="btnHeaderCancel"
                             text="{i18n>btnCancel}"
                             type="Transparent"
-                            press=".onNavBack" />
+                            press=".onCancelPress" />
                     </HBox>
                 </HBox>
 
@@ -265,7 +265,7 @@
                 <Button
                     id="btnFooterCancel"
                     text="{i18n>btnCancel}"
-                    press=".onNavBack" />
+                    press=".onCancelPress" />
             </OverflowToolbar>
         </footer>
     </Page>

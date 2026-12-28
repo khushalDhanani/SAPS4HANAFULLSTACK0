@@ -255,6 +255,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'wm',
     readOData: Object.freeze(['API_PACKINGINSTRUCTION']),
     writeOData: Object.freeze(['API_PACKINGINSTRUCTION']),
+    optionalOData: Object.freeze(['SD_F2369_INQY_FS_SRV']), // component material names
     rfcFunctions: Object.freeze([]),
     tables: Object.freeze([])
   }),

@@ -205,6 +205,10 @@ sap.ui.define([
             });
         },
 
+        onCancelPress: function () {
+            this.confirmDiscard(this.onNavBack.bind(this));
+        },
+
         onNavBack: function () {
             var oRouter = this.getRouter();
             if (oRouter) {
