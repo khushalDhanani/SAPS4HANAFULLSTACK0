@@ -92,7 +92,7 @@ sap.ui.define([
             });
         },
 
-        getReferenceDocuments: function (sSearch, iTop, oModel) {
+        getReferenceDocuments: function (sSearch, iTop, oModel, sCategory) {
             var sSearchVal = sSearch ? String(sSearch).trim() : "";
             var iTopVal = iTop || 50;
 
@@ -100,13 +100,14 @@ sap.ui.define([
                 var oContextBinding = oModel.bindContext("/getReferenceDocuments(...)");
                 oContextBinding.setParameter("search", sSearchVal);
                 oContextBinding.setParameter("top", iTopVal);
+                oContextBinding.setParameter("category", sCategory || "");
                 return oContextBinding.execute().then(function () {
                     var oCtx = oContextBinding.getBoundContext();
                     return _rows(oCtx && oCtx.getObject());
                 });
             }
 
-            var sUrl = SERVICE_BASE + "/getReferenceDocuments(search='" + _odataText(sSearchVal) + "',top=" + iTopVal + ")";
+            var sUrl = SERVICE_BASE + "/getReferenceDocuments(search='" + _odataText(sSearchVal) + "',top=" + iTopVal + ",category='" + _odataText(sCategory || "") + "')";
             return ODataClient.get(sUrl).then(function (res) {
                 return (res && res.value) || res || [];
             });

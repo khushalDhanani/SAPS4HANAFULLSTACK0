@@ -44,9 +44,9 @@
                             <suggestionItems><core:ListItem text="{huView>key}" additionalText="{huView>text}" /></suggestionItems>
                         </Input>
                         <Label text="{i18n>huStatus}" labelFor="huStatus" />
-                        <Input id="huStatus" value="{huView>/status}" maxLength="1" submit=".onGo" showSuggestion="true" suggestionItems="{huView>/vhStatus}">
-                            <suggestionItems><core:ListItem text="{huView>key}" additionalText="{huView>text}" /></suggestionItems>
-                        </Input>
+                        <Select id="huStatus" selectedKey="{huView>/status}" items="{huView>/vhStatus}" width="100%">
+                            <core:Item key="{huView>key}" text="{huView>text}" />
+                        </Select>
 
                         <core:Title text="{i18n>huOptions}" />
                         <Label text="{i18n>huPackagingMaterial}" labelFor="huPkgMat" />

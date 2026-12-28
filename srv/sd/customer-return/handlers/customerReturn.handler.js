@@ -199,7 +199,8 @@ function registerCustomerReturnHandlers(srv) {
     try {
       const search = req.data?.search;
       const top = req.data?.top;
-      return await customerReturnAdapter.getReferenceDocuments({ search, top });
+      const category = req.data?.category;
+      return await customerReturnAdapter.getReferenceDocuments({ search, top, category });
     } catch (err) {
       LOG.error('Failed to retrieve reference documents', err);
       return rejectWithSapError(req, err, { fallbackStatus: 500, fallbackMessage: 'Failed to retrieve reference documents' });

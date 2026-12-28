@@ -327,7 +327,7 @@ describe('Unit: OutboundDeliveryService Handlers', () => {
         outboundDeliveryAdapter.readDeliveryPlants.mockRejectedValueOnce(new Error('RFC down'));
         const down = { data: { DeliveryDocument: '13000515' }, user: clerk1120, error: jest.fn() };
         await handlers[fn](down);
-        expect(down.error).toHaveBeenCalledWith(503, 'The plant of delivery 13000515 could not be read from SAP. Try again.');
+        expect(down.error).toHaveBeenCalledWith({ status: 503, message: 'The plant of delivery 13000515 could not be read from SAP. Try again.', $sanitize: false });
         expect(outboundDeliveryAdapter[adapterRead]).not.toHaveBeenCalled();
       });
 

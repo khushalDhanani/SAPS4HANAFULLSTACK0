@@ -11,6 +11,7 @@
         var CustomData = deps.CustomData;
         var JSONModel = deps.JSONModel;
         var CustomerReturnService = deps.CustomerReturnService;
+        var MessageBox = deps.MessageBox;
 
         function readCellKey(oSelectedItem) {
             var aCells = oSelectedItem && typeof oSelectedItem.getCells === "function" ? oSelectedItem.getCells() : [];
@@ -81,7 +82,8 @@
                 if (this._oRefDocSelectDialog.setBusy) {
                     this._oRefDocSelectDialog.setBusy(true);
                 }
-                CustomerReturnService.getReferenceDocuments(sSearch, 50, this.getView().getModel("customerReturn"))
+                var sCategory = this.getView().getModel("createReturnModel").getProperty("/ReferenceSDDocumentCategory");
+                CustomerReturnService.getReferenceDocuments(sSearch, 50, this.getView().getModel("customerReturn"), sCategory)
                     .then(function (aDocs) {
                         if (that._oRefDocSelectDialog.setBusy) {
                             that._oRefDocSelectDialog.setBusy(false);
@@ -91,10 +93,12 @@
                             oModel.setData(Array.isArray(aDocs) ? aDocs : []);
                         }
                     })
-                    .catch(function () {
+                    .catch(function (oError) {
                         if (that._oRefDocSelectDialog.setBusy) {
                             that._oRefDocSelectDialog.setBusy(false);
                         }
+                        // Without this a refused read looks like "no documents".
+                        MessageBox.error(that.getText("listLoadError", [(oError && oError.message) || ""]));
                         var oModel = that._oRefDocSelectDialog.getModel("refDocs");
                         if (oModel) {
                             oModel.setData([]);

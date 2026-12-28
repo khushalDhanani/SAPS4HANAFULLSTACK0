@@ -2,6 +2,7 @@ const LOG = require('../../../../common/logger')('customer-return-adapter');
 const { withoutLiterals } = require('../../../../common/filterUtils');
 const { mapS4Error } = require('../../S4ErrorMapper');
 const { searchFilter } = require('../../searchTerm');
+const { CustomerInvoiceAdapter, invoiceFilter } = require('../customer-invoice/CustomerInvoiceAdapter');
 const {
   SERVICE_PATH,
   REASON_VH_SET,
@@ -174,12 +175,36 @@ class CustomerReturnValueHelp {
   }
 
   /**
+   * Invoices that are not cancelled, newest first. SAP's own value help for reference documents holds only orders
+   * (READ-ONLY 2026-12-28: 1,146 orders, no invoice).
+   */
+  async _getInvoices({ search, top }) {
+    const criteria = { cancelled: false, allText: [String(search || '').trim()] };
+    const { results } = await new CustomerInvoiceAdapter({ client: this.client }).getBillingDocuments({
+      top: top || 50,
+      orderby: 'BillingDocumentDate desc',
+      filter: `${invoiceFilter(criteria)} and SDDocumentCategory eq 'M'`
+    });
+    return results.map((r) => ({
+      ReferenceSDDocument: r.BillingDocument,
+      SDDocumentCategory: r.SDDocumentCategory,
+      SDDocumentCategoryName: r.BillingDocumentTypeName,
+      SoldToParty: r.SoldToParty,
+      SalesOrganization: r.SalesOrganization,
+      DistributionChannel: r.DistributionChannel,
+      Division: r.Division,
+      DocumentDate: r.BillingDocumentDate
+    }));
+  }
+
+  /**
    * Fetches eligible Reference Documents (Invoices/Orders) for Customer Returns.
    *
    * @param {Object} [options={}]
    * @returns {Promise<Array>}
    */
   async getReferenceDocuments(options = {}) {
+    if (options.category === 'M') return this._getInvoices(options);
     const cleanOpts = _cleanOptions(options);
     const queryParams = new URLSearchParams();
 

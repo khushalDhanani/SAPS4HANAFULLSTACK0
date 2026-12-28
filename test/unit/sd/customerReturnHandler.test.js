@@ -152,9 +152,9 @@ describe('Unit: CustomerReturnService Handlers', () => {
       const refDocs = [{ ReferenceSDDocument: '31000007', SoldToParty: '10082' }];
       customerReturnAdapter.getReferenceDocuments.mockResolvedValueOnce(refDocs);
 
-      const req = { data: { search: '31000007', top: 5 }, error: jest.fn() };
+      const req = { data: { search: '31000007', top: 5, category: 'M' }, error: jest.fn() };
       const res = await handlers['getReferenceDocuments'](req);
-      expect(customerReturnAdapter.getReferenceDocuments).toHaveBeenCalledWith({ search: '31000007', top: 5 });
+      expect(customerReturnAdapter.getReferenceDocuments).toHaveBeenCalledWith({ search: '31000007', top: 5, category: 'M' });
       expect(res).toBe(refDocs);
     });
   });

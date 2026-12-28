@@ -269,3 +269,13 @@ describe('onSubmitCreate after a not-confirmed answer', () => {
         expect(ODataClient.post.mock.calls[0][2]).toEqual({ 'Idempotency-Key': 'wm-hu-test1' });
     });
 });
+
+test('the status filter is a list that starts with "no filter"', async () => {
+    ODataClient.get.mockImplementation((url) => Promise.resolve({ Items: url.includes("'status'") ? [{ key: 'A', text: 'Active' }] : [{ key: '1110', text: 'Plant' }] }));
+    const s = subject();
+    s._model.setProperty('/vhStatus', [{ key: '', text: 'huStatusAll' }]);
+    s._loadValueHelps();
+    await new Promise(setImmediate);
+    expect(s._model.getProperty('/vhStatus')).toEqual([{ key: '', text: 'huStatusAll' }, { key: 'A', text: 'Active' }]);
+    expect(s._model.getProperty('/vhPlant')).toEqual([{ key: '1110', text: 'Plant' }]);
+});

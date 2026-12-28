@@ -12,6 +12,21 @@
         { field: "ContactPerson", label: "Contact Person" }
     ];
 
+    var REQUIRED_HEADER_FIELDS = [
+        "SalesOrderType",
+        "SalesOrganization",
+        "DistributionChannel",
+        "OrganizationDivision",
+        "SoldToParty",
+        "TransactionCurrency",
+        "PaymentTerms",
+        "ContactPerson"
+    ];
+
+    var isFilled = function (vValue) {
+        return String(vValue || "").trim() !== "";
+    };
+
     var oValidator = {
         CURRENCY_REGEX: CURRENCY_REGEX,
         CONTACT_PERSON_REGEX: CONTACT_PERSON_REGEX,
@@ -137,19 +152,8 @@
             var aItems = oModel.getProperty("/items") || [];
             var aErrors = [];
 
-            var aRequiredHeaderFields = [
-                "SalesOrderType",
-                "SalesOrganization",
-                "DistributionChannel",
-                "OrganizationDivision",
-                "SoldToParty",
-                "TransactionCurrency",
-                "PaymentTerms",
-                "ContactPerson"
-            ];
-
             var that = this;
-            aRequiredHeaderFields.forEach(function (sField) {
+            REQUIRED_HEADER_FIELDS.forEach(function (sField) {
                 var bValid = that.validateSingleField(oModel, sField);
                 if (!bValid) {
                     var sText = oModel.getProperty("/errors/" + sField + "/text");
@@ -237,6 +241,12 @@
             if (!oModel) return;
             var iErrors = oModel.getProperty("/errorCount") || 0;
             var oHeader = oModel.getProperty("/header") || {};
+            var aItems = oModel.getProperty("/items") || [];
+            var bComplete = REQUIRED_HEADER_FIELDS.every(function (sField) {
+                return isFilled(oHeader[sField]);
+            }) && aItems.length > 0 && aItems.every(function (oItem) {
+                return isFilled(oItem.Material) && parseFloat(oItem.OrderQuantity) > 0 && isFilled(oItem.OrderQuantityUnit) && isFilled(oItem.Plant);
+            });
 
             if (iErrors > 0) {
                 oModel.setProperty("/header/StatusText", "Incomplete (" + iErrors + " issues)");
@@ -244,6 +254,10 @@
                 oModel.setProperty("/header/StatusIcon", "sap-icon://error");
             } else if (!oHeader.SoldToParty) {
                 oModel.setProperty("/header/StatusText", "Draft (No Customer)");
+                oModel.setProperty("/header/StatusState", "Warning");
+                oModel.setProperty("/header/StatusIcon", "sap-icon://in-progress");
+            } else if (!bComplete) {
+                oModel.setProperty("/header/StatusText", "Draft (Required Fields Missing)");
                 oModel.setProperty("/header/StatusState", "Warning");
                 oModel.setProperty("/header/StatusIcon", "sap-icon://in-progress");
             } else {

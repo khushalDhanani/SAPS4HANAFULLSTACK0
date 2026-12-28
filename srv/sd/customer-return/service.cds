@@ -111,8 +111,9 @@ service CustomerReturnService @(path: '/odata/v4/customer-return') {
 
     @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin'])
     function getReferenceDocuments(
-        search : String,
-        top    : Integer
+        search   : String,
+        top      : Integer,
+        category : String(4) // 'M' = invoices; otherwise the orders SAP offers as a reference
     ) returns array of {
         ReferenceSDDocument    : String(10);
         SDDocumentCategory     : String(4);

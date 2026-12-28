@@ -334,6 +334,9 @@ class SecurityAuditLogAdapter {
       LOG.info('RSAU_API_GET_LOG_DATA: LOG_TSTMP missing, converted ET_LOG local timestamps to UTC using offset', { offset });
     }
 
+    // SAP returns the oldest entry first; the row cap must keep the newest.
+    allEntries.reverse().sort((a, b) => (b.utcTimestamp || '').localeCompare(a.utcTimestamp || ''));
+
     const truncated = allEntries.length > cap;
     const entries   = truncated ? allEntries.slice(0, cap) : allEntries;
 

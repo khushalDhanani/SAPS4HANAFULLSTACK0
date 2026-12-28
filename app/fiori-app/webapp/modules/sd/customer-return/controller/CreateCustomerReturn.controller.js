@@ -64,6 +64,7 @@ sap.ui.define([
         Text: Text,
         CustomData: CustomData,
         JSONModel: JSONModel,
+        MessageBox: MessageBox,
         CustomerReturnService: CustomerReturnService
     }) : {};
 

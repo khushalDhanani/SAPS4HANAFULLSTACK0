@@ -136,3 +136,11 @@ describe('rejectWithSapError', () => {
     expect(req.error).toHaveBeenCalledWith(422, 'Enter plant');
   });
 });
+
+describe('texts that are safe to show', () => {
+  it('keeps the mark of a 5xx error, because CAP hides every other 5xx text in production', () => {
+    const [arg] = rejectWithSapError(mockReq(), Object.assign(appError(503, 'Switched off'), { $sanitize: false }));
+    expect(arg).toEqual({ status: 503, message: 'Switched off', $sanitize: false });
+    expect(rejectWithSapError(mockReq(), appError(503, 'Internal detail'))).toEqual([503, 'Internal detail']);
+  });
+});

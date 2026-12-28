@@ -134,7 +134,7 @@ sap.ui.define([
                 canLoadMore: false,
                 vhPlant: [],
                 vhPackaging: [],
-                vhStatus: [],
+                vhStatus: [{ key: "", text: this.getText("huStatusAll") }],
                 vhShippingPoint: [],
                 vhStorageLocation: [],
                 kpiTotal: 0,
@@ -172,7 +172,9 @@ sap.ui.define([
             var oModel = this.getModel("huView");
             Object.keys(VALUE_HELPS).forEach(function (sKind) {
                 ODataClient.get(BASE_PATH + "/valueHelp(kind='" + sKind + "')").then(function (oResult) {
-                    oModel.setProperty(VALUE_HELPS[sKind], (oResult && oResult.Items) || []);
+                    var aItems = (oResult && oResult.Items) || [];
+                    // The status is a selection list: its first entry stands for "no filter".
+                    oModel.setProperty(VALUE_HELPS[sKind], sKind === "status" ? oModel.getProperty("/vhStatus").concat(aItems) : aItems);
                 }).catch(function () {
                     // A value-help failure must not break the filter bar; the input stays a plain text field.
                 });

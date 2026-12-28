@@ -8,7 +8,8 @@
  * B4 PM notification create when the user's SAP check at sign-in allowed no type or failed (value help mocked) →
  * warning strip and Create disabled; with allowed types → no strip, Create enabled; B5 login sends the typed
  * password unchanged to a mocked auth endpoint; B6 no invoice column is cut off at any window width (the page does not
- * scroll sideways, so a cut-off column cannot be reached).
+ * scroll sideways, so a cut-off column cannot be reached); B7 the handling unit status is picked by name and sent as SAP's
+ * code, and the reference search of a return asks for the chosen kind of document (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -183,6 +184,48 @@ async function b6InvoiceColumns(baseUrl) {
     }
 }
 
+async function b7ChosenFilters(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const sent = [];
+        page.on('request', (r) => sent.push(decodeURIComponent(`${r.url()} ${r.postData() || ''}`)));
+        const pick = async (select, index) => {
+            await page.click(`[id$="--${select}"]`);
+            await page.locator('.sapMSelectListItem:visible').nth(index).click();
+        };
+        const expectSent = async (text) => {
+            for (let i = 0; i < 20 && !sent.some((s) => s.includes(text)); i++) await page.waitForTimeout(200);
+            if (!sent.some((s) => s.includes(text))) errors.push(`no request with ${text}`);
+        };
+
+        await page.route(/handling-unit\/valueHelp\(kind='status'\)/, (route) => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ Items: [{ key: 'A', text: 'Planned' }, { key: 'B', text: 'Active' }] })
+        }));
+        await openHash(session, 'wm/handling-unit');
+        await pick('huStatus', 2);
+        await page.click('[id$="--huGo"]');
+        await expectSent("status='B'");
+
+        await openHash(session, 'sd/returns/create');
+        for (const [index, category] of [[0, 'M'], [1, 'C']]) {
+            await pick('selRefDocCategory', index);
+            await page.click('[id$="--inputRefSDDoc-vhi"]');
+            await expectSent(`category='${category}'`);
+            await page.waitForTimeout(500);
+            await page.evaluate(() => {
+                const { registry } = window.sap.ui.require('sap/ui/core/Element');
+                registry.filter((e) => e.isA('sap.m.Dialog') && e.isOpen()).forEach((d) => d.close());
+            });
+            await page.waitForTimeout(500);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -191,7 +234,8 @@ async function verifyNegativeUi(options = {}) {
         .concat(FAILING_LISTS.map((l) => ({ name: `B3 ${l.name}`, run: () => b3ListFailure(baseUrl, l) })))
         .concat(PM_TYPE_CASES.map((c) => ({ name: `B4 PM notification create, ${c.name}`, run: () => b4PmNotificationTypes(baseUrl, c) })))
         .concat([{ name: 'B5 Login preserves password whitespace', run: () => b5PasswordWhitespace(baseUrl) }])
-        .concat([{ name: 'B6 Invoice columns at every window width', run: () => b6InvoiceColumns(baseUrl) }]);
+        .concat([{ name: 'B6 Invoice columns at every window width', run: () => b6InvoiceColumns(baseUrl) }])
+        .concat([{ name: 'B7 Chosen status and document kind reach the server', run: () => b7ChosenFilters(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

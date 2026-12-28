@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Faults BC-05, BC-09, BC-11 and BC-16 fixed, BC-10 and BC-13 in part (`2026-12-28 16:21 IST`) — PARTIAL (committed on `stable`, not deployed):** reason for the switched-off label preview, newest log entries, invoice search on returns, order status, status list of handling units. Details in the Changes Log.
 - **Faults BC-06 and BC-07 fixed (`2026-12-28 16:10 IST`) — PARTIAL (committed on `stable`, not deployed):** status buttons of maintenance orders in about 5 instead of 29 seconds; no cut-off invoice columns. 21 faults stay open. Details in the Changes Log.
 - **Faults BC-01 to BC-04 of the browser check fixed (`2026-12-28 15:43 IST`) — PASS for display (deployed with `c26d5fd1` on 2026-12-28 15:58 IST and tried on the server):** long searches, label preview, plant filter of handling units, changed reference document of a return. Saving a return is not tried. Details in the Changes Log.
 - **Check of every screen in a real browser (`2026-12-28 15:29 IST`) — PARTIAL (read-only, version `01edcf96`):** 26 of 28 screens open with real data; 27 faults found (7 High, 11 Medium, 9 Low); BC-01 to BC-04 are fixed and deployed, see above. Report: [BROWSER_CHECK_2026-12-28.md](egm-reviews/BROWSER_CHECK_2026-12-28.md).
@@ -108,7 +109,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
+- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
@@ -203,6 +204,52 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 16:21 IST — BC-05 and BC-16: quarantine labels give the reason and never show another plant's list — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE (BC-05):** "Preview Labels" is switched off on purpose, but in production CAP replaces the text of every 5xx answer with "Service Unavailable". **(BC-16):** a refused input left the rows of the previous search in place.
+- **CHANGE:** an error that is marked as safe to show keeps its text (`rejectWithSapError`); the switched-off and "not available" answers have the mark. All other 5xx texts stay hidden. A refused input empties the list.
+- **SIDE EFFECT:** other services that already set this mark for a 5xx error now also show their text, for example "The plant of delivery ... could not be read from SAP. Try again."
+- **FILES:** `srv/common/sapRequestError.js`, `QuarantineLabelAdapter.js`, `QuarantineLabelTableManager.js`.
+- **TEST DECISION:** TEST ADDED. A small CAP service in production mode returned the marked text and still hid an unmarked one. Browser suite "Quarantine labels (mocked)": 7 of 7 cases pass. Full checks: see the BC-11 entry.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page on the server.
+
+### 2026-12-28 16:21 IST — BC-09: both SAP logs show the newest entries — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** entries were sorted oldest first and then cut at 500. The security audit log had the same fault: SAP returned 9,658 entries for one hour, oldest first.
+- **CHANGE:** both logs are sorted newest first before the cut. Further pages go back in time.
+- **FILES:** `SystemLogAdapter.js`, `SecurityAuditLogAdapter.js`, comment in `sap-logs-service.cds`.
+- **LIVE PROOF (READ-ONLY):** `RSAU_API_GET_LOG_DATA` for one hour: 500 entries, the newest less than a second old. `RSLG_READ_SLG`: 356 entries, newest first; not above 500 at that time, so its cut is proven by unit test only.
+- **TEST DECISION:** TEST ADDED, one UPDATED (it expected oldest first). **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the page on the server.
+
+### 2026-12-28 16:21 IST — BC-10, first part: invoices can be found as the reference of a return — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the chosen category was not sent, and SAP's value help `C_ReturnsReferenceDocVH` holds only orders (1,146, no invoice).
+- **CHANGE:** for "Invoice" the search reads the invoices that are not cancelled, newest first, through the existing invoice adapter. A refused read now shows a message instead of an empty list.
+- **SAP CONTRACT (READ-ONLY, live):** GET `SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797`, `SDDocumentCategory eq 'M'`, as the signed-in user; 282 invoices match; search by number finds the one invoice. No write changed.
+- **ACCESS:** the invoice list is already open to every role that may open this form. SAP checks its own rights in addition.
+- **FILES:** `CustomerReturnValueHelp.js`, `customerReturn.handler.js`, `service.cds`, `sapServiceRegistry.js`, `CustomerReturnService.js` (UI), `CreateCustomerReturnReferenceDoc.js`, `CreateCustomerReturn.controller.js`, `test/e2e/sd/roundTripCustomerReturn.e2e.js` (now chooses "Sales Order" first; not rerun).
+- **TEST DECISION:** TEST ADDED (unit; browser case B7). **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **OPEN IN BC-10:** no value help for sales area, unit and storage location; items are not taken over. **NOT VERIFIED:** saving a return with an invoice (needs a written "go").
+
+### 2026-12-28 16:21 IST — BC-13, first part: the status of handling units is a selection list — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the field took one character, SAP's status code. "Active" is `B`; the first letter `A` means "Planned".
+- **CHANGE:** a list with the names SAP delivers, starting with "All".
+- **FILES:** `HandlingUnits.view.xml`, `HandlingUnits.controller.js`, both `i18n` files.
+- **LIVE PROOF (READ-ONLY):** SAP delivers Planned, Active, Shipped, Deleted and In Transit.
+- **TEST DECISION:** TEST ADDED (unit; browser case B7: choosing "Active" sends `B`). **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **OPEN IN BC-13:** the other filters have suggestions but no value help dialog.
+
+### 2026-12-28 16:21 IST — BC-11: a new sales order is "Ready to Submit" only when it is complete — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the status looked only at the customer and at errors of an earlier check.
+- **CHANGE:** the status also needs every required field, the same list the check on saving uses, and complete items. Otherwise it says "Draft (Required Fields Missing)".
+- **DECISION:** the requested delivery date does not count, because the form does not require it.
+- **FILES:** `SalesOrderValidator.js`. The inquiry form already works this way.
+- **TEST DECISION:** TEST ADDED (unit).
+- **CHECKS FOR ALL FIVE ENTRIES:** `npm run test:coverage`: 458 suites, 5,816 passed, 13 skipped; lines 98.6. Unit tests only: lines 98.09. Browser suites "Negative UI" and "Quarantine labels" pass. B7 failed at first because of a wrong selector in the test; corrected. ESLint, UI5 lint, secret scan and `git diff --check`: no findings.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** after a deployment try all six on the server.
 
 ### 2026-12-28 16:10 IST — BC-06: the status buttons of maintenance orders answer in about 5 seconds — PARTIAL (committed on `stable`, not deployed)
 

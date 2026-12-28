@@ -45,8 +45,10 @@ function rejectWithSapError(req, err, options = {}) {
   const message = prefix ? `${prefix}${text}` : text;
   const code = err instanceof AttemptConflict ? err.code : sapErrorCode(err, status);
   const reply = typeof req.error === 'function' ? req.error.bind(req) : req.reject.bind(req);
-  if (!code) return reply(status, message);
-  return reply({ status, code, message });
+  // CAP replaces the text of every 5xx answer in production, except of an error marked as safe to show.
+  const shown = status >= 500 && err?.$sanitize === false ? { $sanitize: false } : null;
+  if (!code && !shown) return reply(status, message);
+  return reply({ status, ...(code && { code }), message, ...shown });
 }
 
 module.exports = { SAP_ERROR_CODES, sapErrorCode, rejectWithSapError };

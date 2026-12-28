@@ -305,3 +305,13 @@ describe('SecurityAuditLogAdapter.readAuditLog — allow-list and errors', () =>
     ).rejects.toMatchObject({ status: 503 });
   });
 });
+
+test('the row cap keeps the newest audit log entries, newest first', async () => {
+  const rows = ['20240115130000', '20240115131000', '20240115132000'].map((LOG_TSTMP) => ({ ...fakeRow, LOG_TSTMP }));
+  const rfcClient = makeMockRfc({ call: jest.fn(async () => ({ ET_LOG: [], ET_LOG_UTC: rows, ET_RETURN: [] })) });
+  const { entries, truncated } = await new SecurityAuditLogAdapter({ rfcClient }).readAuditLog({
+    fromUtc: new Date('2024-01-15T07:00:00Z'), toUtc: new Date('2024-01-15T14:00:00Z'), maxRows: 2,
+  });
+  expect(entries.map((e) => e.utcTimestamp.slice(11, 16))).toEqual(['13:20', '13:10']);
+  expect(truncated).toBe(true);
+});

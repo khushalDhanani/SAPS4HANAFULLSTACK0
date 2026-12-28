@@ -68,6 +68,9 @@ async function deriveData(get) {
  */
 async function pickReferenceDocument(session, doc) {
     const { page } = session;
+    // The form starts with invoices; deriveData read the orders.
+    await page.click('[id$="--selRefDocCategory"]');
+    await page.locator('.sapMSelectListItem:visible').nth(1).click();
     await page.click('[id$="--inputRefSDDoc-vhi"]');
     await session.settle();
     const dialog = page.locator('.sapMDialog, .sapMSelectDialog').last();

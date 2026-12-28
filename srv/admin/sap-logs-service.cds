@@ -42,7 +42,7 @@ service SapLogsService @(path: '/odata/v4/sap-logs', impl: './sapLogsService.js'
      *   skip     — Optional. Row offset for pagination (0+, default 0).
      *
      * Returns:
-     *   entries   — Allow-listed, sanitized log rows.
+     *   entries   — Allow-listed, sanitized log rows, newest first.
      *   count     — Number of entries returned.
      *   truncated — true when the RFC result was larger than the row cap.
      *   nextSkip  — skip value to use in the next page request.
@@ -85,7 +85,7 @@ service SapLogsService @(path: '/odata/v4/sap-logs', impl: './sapLogsService.js'
      *   user     — Optional. Filter by SAP username.
      *
      * Returns:
-     *   entries   — Allow-listed, sanitized log rows.
+     *   entries   — Allow-listed, sanitized log rows, newest first.
      *   count     — Number of entries returned.
      *   truncated — true when the RFC result was larger than the row cap.
      *   nextSkip  — skip value to use in the next page request.

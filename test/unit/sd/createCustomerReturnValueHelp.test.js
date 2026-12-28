@@ -73,7 +73,8 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
 
             expect(controller._oRefDocSelectDialog).toBeDefined();
             expect(controller._oRefDocSelectDialog.open).toHaveBeenCalled();
-            expect(MockCustomerReturnService.getReferenceDocuments).toHaveBeenCalled();
+            // The form starts with the category "Invoice".
+            expect(MockCustomerReturnService.getReferenceDocuments.mock.calls[0][3]).toBe("M");
 
             const createModel = models["createReturnModel"];
             const mockCustomData = new MockCustomData({
