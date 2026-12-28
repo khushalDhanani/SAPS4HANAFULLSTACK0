@@ -102,7 +102,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **After the server check (`2026-12-28 10:51 IST`):** (1) SAP security team: review the 31 users with `SAP_ALL`; (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
+- **After the server check (`2026-12-28 10:51 IST`):** (1) closed by the owner's decision, 2026-12-28: the 31 users keep `SAP_ALL` (the connection user, H4, stays open); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`). The undocumented environment variables are done (2026-12-28).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
@@ -196,6 +196,15 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 11:17 IST — 31 users with `SAP_ALL`: accepted by the owner — PASS (decision recorded)
+
+- **DECISION (owner):** the organization gave these rights on purpose; no review is needed.
+- **CHANGE:** the open point under "After the server check" in Next Steps is closed. Nothing changed in the app or in SAP.
+- **REMAINING RISK:** `SAP_ALL` applies in SAP itself, not only in this app, so one stolen password of these users opens all of SAP. The app keeps showing its warning for them.
+- **STILL OPEN:** H4, `SAP_ALL` of the SAP connection user (`S4_USERNAME`), is a separate point and is not covered by this decision.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/docsIndex`, `repoHygiene`.
+- **NEXT:** nothing for these users; H4 waits for SAP Basis.
 
 ### 2026-12-28 11:11 IST — Missing settings documented in the example files — PASS (documentation, committed on `stable`)
 
