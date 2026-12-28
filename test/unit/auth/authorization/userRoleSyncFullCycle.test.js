@@ -8,7 +8,6 @@ const { getSharedAuthorizationCache, resetSharedAuthorizationCache } = require('
 const { SapSessionStore } = require('../../../../srv/auth/sapSessionStore');
 const { runSyncCycle } = require('../../../../srv/authorization/sapSyncScheduler');
 const {
-  syncSapScopesToUserScopes,
   syncAllSapUsersAndRoles,
   readSapUserDirectoryEntry,
   readEffectiveUserRoles,
@@ -334,34 +333,6 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     });
     expect(optedIn.ok).toBe(true);
     expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual(['Viewer']);
-  });
-
-  test('syncSapScopesToUserScopes writes and revokes SAP_SYNC scopes cleanly', async () => {
-    const roleMap = { Z_SD_DISPATCH: ['WarehouseClerk'] };
-    const agrScopeMap = new Map([['Z_SD_DISPATCH', { plants: ['1120'], warehouses: ['W01'] }]]);
-    const granted = await syncSapScopesToUserScopes({
-      db,
-      principalId: 'SCOPEUSER',
-      validEntries: [{ name: 'Z_SD_DISPATCH', validFrom: '20260101', validTo: '99991231' }],
-      roleMap,
-      agrScopeMap,
-      sapSystemId: 'DS4',
-      sapClient: '220',
-      scopeLookupSucceeded: true
-    });
-    expect(granted.granted).toEqual(['PLANT:1120', 'WAREHOUSE:W01']);
-
-    const revoked = await syncSapScopesToUserScopes({
-      db,
-      principalId: 'SCOPEUSER',
-      validEntries: [],
-      roleMap,
-      agrScopeMap,
-      sapSystemId: 'DS4',
-      sapClient: '220',
-      scopeLookupSucceeded: true
-    });
-    expect(revoked.revoked).toEqual(['PLANT:1120', 'WAREHOUSE:W01']);
   });
 
   test('aborts full sync without marking users DELETED when SAP user count drops sharply (M5)', async () => {

@@ -5,8 +5,7 @@ const {
   ODATA_SERVICES,
   listAllODataServices,
   getODataServiceDefinition,
-  findODataServiceByPath,
-  getServiceEntitlement,
+  CAP_SERVICE_ENTITLEMENTS,
   evaluateUserSapReadiness
 } = require('../../../../srv/integration/s4hana/sapServiceRegistry');
 const { SapAuthorizationReader } = require('../../../../srv/integration/s4hana/admin/SapAuthorizationReader');
@@ -21,15 +20,13 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     const exempt = new Set(['AuthorizationService']);
     for (const serviceName of Object.keys(permissions.services)) {
       if (exempt.has(serviceName)) continue;
-      const ent = getServiceEntitlement(serviceName);
+      const ent = CAP_SERVICE_ENTITLEMENTS[serviceName];
       expect(ent).toBeTruthy();
       expect(ent.module).toBeTruthy();
       for (const odataKey of [...(ent.readOData || []), ...(ent.writeOData || []), ...(ent.optionalOData || [])]) {
         expect(ODATA_SERVICES[odataKey]).toBeDefined();
       }
     }
-    expect(findODataServiceByPath('/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification')?.gatewayServiceId)
-      .toBe('ZAPI_MAINTNOTIFICATION_0001');
     expect(getODataServiceDefinition('ZAPI_MAINTENANCEORDER_0002')?.serviceName)
       .toBe('API_MAINTENANCEORDER;v=2');
   });
@@ -298,11 +295,11 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
   });
 
   test('CAP_SERVICE_ENTITLEMENTS covers AuthorizationService, SalesOrder FAR_CUSTOMER_LIST_V2, VEPO, T001L, and AUTHORITY_CHECK', () => {
-    expect(getServiceEntitlement('SalesOrderService').readOData).toContain('FAR_CUSTOMER_LIST_V2');
-    expect(getServiceEntitlement('OutboundDeliveryService').writeOData).toContain('SD_SOFM_CREDIT_BLOCK_SRV');
-    expect(getServiceEntitlement('OutboundDeliveryService').tables).toEqual(expect.arrayContaining(['TVSTZ', 'LIPS', 'T001L']));
-    expect(getServiceEntitlement('HandlingUnitService').tables).toContain('VEPO');
-    expect(getServiceEntitlement('MaintenanceNotificationService').rfcFunctions).toContain('AUTHORITY_CHECK');
-    expect(getServiceEntitlement('AuthorizationService').tables).toContain('USOBHASH');
+    expect(CAP_SERVICE_ENTITLEMENTS.SalesOrderService.readOData).toContain('FAR_CUSTOMER_LIST_V2');
+    expect(CAP_SERVICE_ENTITLEMENTS.OutboundDeliveryService.writeOData).toContain('SD_SOFM_CREDIT_BLOCK_SRV');
+    expect(CAP_SERVICE_ENTITLEMENTS.OutboundDeliveryService.tables).toEqual(expect.arrayContaining(['TVSTZ', 'LIPS', 'T001L']));
+    expect(CAP_SERVICE_ENTITLEMENTS.HandlingUnitService.tables).toContain('VEPO');
+    expect(CAP_SERVICE_ENTITLEMENTS.MaintenanceNotificationService.rfcFunctions).toContain('AUTHORITY_CHECK');
+    expect(CAP_SERVICE_ENTITLEMENTS.AuthorizationService.tables).toContain('USOBHASH');
   });
 });

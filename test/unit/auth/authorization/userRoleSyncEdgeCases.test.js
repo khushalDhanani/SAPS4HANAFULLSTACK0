@@ -8,7 +8,7 @@ const {
   reconcileSapRolesAtSignIn,
   syncAllSapUsersAndRoles,
   readSapUserDirectoryEntry,
-  syncSapRolesToUserRoles
+  _resolveDefaultSyncRoles
 } = require('../../../../srv/authorization/userRoleSync');
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -119,23 +119,9 @@ describe('srv/authorization/userRoleSync edge cases', () => {
     expect(kept.revoked).toEqual([]);
   });
 
-  test('syncSapRolesToUserRoles tolerates invalid APP_DEFAULT_ROLES when APP_STRICT_SAP_ROLES=false', async () => {
-    const origStrict = process.env.APP_STRICT_SAP_ROLES;
-    const origDef = process.env.APP_DEFAULT_ROLES;
-    process.env.APP_STRICT_SAP_ROLES = 'false';
-    process.env.APP_DEFAULT_ROLES = 'UNKNOWN_ROLE_XYZ';
-    try {
-      const res = await syncSapRolesToUserRoles({
-        db,
-        principalId: 'STRICT_OFF_1',
-        validEntries: []
-      });
-      expect(res.granted).toEqual([]);
-    } finally {
-      if (origStrict === undefined) delete process.env.APP_STRICT_SAP_ROLES;
-      else process.env.APP_STRICT_SAP_ROLES = origStrict;
-      if (origDef === undefined) delete process.env.APP_DEFAULT_ROLES;
-      else process.env.APP_DEFAULT_ROLES = origDef;
-    }
+  test('APP_DEFAULT_ROLES counts in the sync only with APP_STRICT_SAP_ROLES=false, and an invalid value gives no role', () => {
+    expect(_resolveDefaultSyncRoles({ APP_DEFAULT_ROLES: 'Viewer' })).toEqual([]);
+    expect(_resolveDefaultSyncRoles({ APP_STRICT_SAP_ROLES: 'false', APP_DEFAULT_ROLES: 'Viewer' })).toEqual(['Viewer']);
+    expect(_resolveDefaultSyncRoles({ APP_STRICT_SAP_ROLES: 'false', APP_DEFAULT_ROLES: 'UNKNOWN_ROLE_XYZ' })).toEqual([]);
   });
 });
