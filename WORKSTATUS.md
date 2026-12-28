@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`, the version on the server):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
 - **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
 - **SAP connection fixes deployed (`2026-12-28 10:51 IST`) — PARTIAL (`5ee58703`):** the `SAP_ALL` check works with SAP; the closing of late connections is proven by unit test only. Details in the Changes Log.
 
@@ -196,6 +197,15 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 12:02 IST — Removal of the four test-only functions deployed — PASS
+
+- **CHANGE:** pull request 119 merged into `development` (`fac41fac`), pull request 120 into `main` (`3be163a4`). The owner made a server backup at 11:57 (`db-2026-12-28-1157.dump.age`, `config-2026-12-28-1157.tgz.age`) and approved the deployment. No database, configuration or `.env` change.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — CI on both pull requests and on `main` passed, including the browser suites and the image build.
+- **VERIFIED (read-only):** the server runs `3be163a4`; backend started 11:59:56, healthy, no restarts, 0 errors in the log. First full SAP role sync on the new version at 12:02:07: status `ok`, 283 users, 329 capabilities, 0 users revoked, 13.5 s; the last full sync on the old version (11:57:01) read the same numbers in 12.9 s.
+- **NOT VERIFIED:** a sign-in and the screens on the new version; a test restore of the 11:57 backup.
+- **ROLLBACK:** revert the merge on `main` and deploy again; no data is affected.
+- **ASSUMPTIONS:** none. **NEXT:** check the expiry email on 2026-12-29 after 10:00.
 
 ### 2026-12-28 11:49 IST — Four functions that only tests used are removed — PASS (committed on `stable`, not deployed)
 
