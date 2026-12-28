@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
 - **SAP connection fixes deployed (`2026-12-28 10:51 IST`) — PARTIAL (`5ee58703`):** the `SAP_ALL` check works with SAP; the closing of late connections is proven by unit test only. Details in the Changes Log.
 
 - **Final clean-up: SAP BTP setup, archives and unused code removed (`2026-12-26 15:44 IST`) — PARTIAL (deployed 2026-12-26 16:10 with PR 111, no screen tried with SAP):** production is self-hosted Docker only. GitHub CI passed on `5c8021da` (`2026-12-26 16:08 IST`). Details in the Changes Log.
@@ -101,9 +102,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **After the server check (`2026-12-28 10:51 IST`):** (1) SAP security team: review the 31 users with `SAP_ALL`; (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) one SAP connection per role sync: committed on `stable`; pull requests and deployment need the owner's approval.
+- **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
-- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`); about 20 environment variables that the code reads but no template names (for example `S4_HTTP_TIMEOUT_MS`, `APP_URL`, `CUSTOMER_RETURN_ROUTE`).
+- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`). The undocumented environment variables are done (2026-12-28).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
 - **AI removal (`2026-12-26 14:27 IST`):** (1) done: merged into `stable` with PR 108; `main` and `development` still hold the older chat; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) after the rollout a SecurityAdmin revokes the nine `AIService` role grants in the app, on each database, and corrects the Viewer description where it still names AI; (4) owner decides whether the three agent tables are dropped (needs a backup and a written approval per database); (5) owner removes the AI keys from every `.env` and `.env.backup` and revokes them at the providers; (6) owner decides on the unused Docker image `saps4hana-mm-agent:latest`.
 - **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
@@ -195,6 +196,55 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 11:28 IST — Correction: 45 users hold `SAP_ALL`, not 31 — PASS (documentation)
+
+- **CORRECTION:** earlier entries of 2026-12-28 name 31 users. That is only the number with the app's warning, which the sync sets for active personal users alone (`srv/authorization/userRoleSync.js`, blocked users are skipped). The profiles stored by the last sync show 45: 31 active and 7 locked personal users (type A), 5 of type B and 2 of type S. The SAP connection user is one of the type B users.
+- **DECISION SCOPE:** the owner's decision to accept `SAP_ALL` covers the 31 active personal users. The other 14 are open again under Next Steps.
+- **CHANGE:** this entry and the Next Steps line. Nothing changed in the app, on the server or in SAP.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/docsIndex`, `repoHygiene`.
+- **VALIDATION:** counted read-only in the application database on the server, 2026-12-28.
+- **NEXT:** the owner decides on the 7 locked users; SAP Basis explains the 6 technical users and handles H4.
+
+### 2026-12-28 11:27 IST — Password validity on the server set to SAP's 60 days — PASS (server setting, no code change)
+
+- **WHY:** The app assumed 90 days, because `SAP_PASSWORD_EXPIRATION_DAYS` was not set. SAP uses 60 (`login/password_expiration_time`, read with `SPFL_PARAMETER_GET_VALUE`, READ-ONLY; no user has a security policy of their own). Expiry dates were 30 days late, and the warning came after the password had already expired.
+- **CHANGE (approved by the owner):** `SAP_PASSWORD_EXPIRATION_DAYS=60` and one comment line added to `/opt/sap/.env`; only the backend container recreated, with the same image (`fc874f2d`).
+- **BACKUP / ROLLBACK:** copy `/opt/sap/.env.bak-20261228-1124` (mode 600). To undo: remove the line, then `docker compose up -d --no-build --no-deps backend` in `/opt/sap`.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — no code changed; the unit tests of `UserPasswordExpiryUtil` cover the calculation.
+- **VALIDATION (read-only):** container healthy 11:25:06 after a restart at 11:24:47; the app's own calculation now gives 173 expired, 15 expiring soon and 35 valid of 223 active dialog users (before: 162, 5, 56). Start page answers 200 through the proxy; first full role sync after the restart (11:27:01) `ok`, 283 users, 13.3 s; no warning in the log.
+- **NOT VERIFIED:** the daily email with the new number (next run 2026-12-29 10:00) and the password expiry page in the browser.
+- **NEXT:** if SAP Basis changes `login/password_expiration_time`, change this setting too: the app does not read it from SAP.
+
+### 2026-12-28 11:17 IST — 31 users with `SAP_ALL`: accepted by the owner — PASS (decision recorded)
+
+- **DECISION (owner):** the organization gave these rights on purpose; no review is needed.
+- **CHANGE:** the open point under "After the server check" in Next Steps is closed. Nothing changed in the app or in SAP.
+- **REMAINING RISK:** `SAP_ALL` applies in SAP itself, not only in this app, so one stolen password of these users opens all of SAP. The app keeps showing its warning for them.
+- **STILL OPEN:** H4, `SAP_ALL` of the SAP connection user (`S4_USERNAME`), is a separate point and is not covered by this decision.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/docsIndex`, `repoHygiene`.
+- **NEXT:** nothing for these users; H4 waits for SAP Basis.
+
+### 2026-12-28 11:11 IST — Missing settings documented in the example files — PASS (documentation, committed on `stable`)
+
+- **WHY:** The code reads settings that no template named. The owner asked to document them.
+- **CHANGE:** `.env.example` and `.env.docker.example` have a new "Optional settings" part: SAP timeouts, call limits and connection pool, role sync, password expiry, SAP logs, customer return route, notification fields, sign-in diagnostics. All lines are commented out and show the default read from the code. `.env.docker.example` also gets the mail, lock monitor, drawing and label settings that only `.env.example` had, with the same values. Four development-only settings are in `.env.example` alone.
+- **LEFT OUT ON PURPOSE:** `JEST_WORKER_ID` and `ALLOW_LIVE_SAP_TOOLS` (set by tests and tools), `S4_USER` (fallback name outside production), `S4_SYSTEM_LABEL` (only read when the SAP configuration cannot be read).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/dockerConfig.test.js`, `scanSecrets.test.js`.
+- **VALIDATION:** a script compared both files with every `env.` read in `srv/` and `server.js`: only the settings above are missing, none is listed twice, none is unknown to the code. `test/unit/tools` 32 suites, 366 passed; secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the settings were not switched on one by one; the texts come from reading the code.
+- **ASSUMPTIONS:** none. **BLOCKED:** nothing. No code, `.env` file or server was changed.
+- **NEXT:** goes to `development` and `main` with the next release, which needs the owner's approval.
+
+### 2026-12-28 11:08 IST — One SAP connection per role sync: deployed and checked on the server — PASS (`fc874f2d`, PR 115 and 116)
+
+- **WHY:** The owner approved the merges and the deployment.
+- **CHANGE:** none in code; this entry and the status lines only.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — CI passed on both pull requests and on `main`.
+- **VALIDATION (read-only):** backend restarted 11:05:44 and is healthy. The first full role sync on the new version (11:07:54) took 13.6 s; the three before took 37.5 to 39.8 s. Same result: status `ok`, 283 users, 329 capabilities, no role or scope changed, 31 users flagged with `SAP_ALL`. No warning or timeout in the log.
+- **NOT VERIFIED:** the number of connections on the server was not counted (293 against 1 was measured from the development Mac); behaviour in a real network drop (unit test only). No new backup was made before this deployment; the newest is from 10:44 the same day.
+- **ROLLBACK:** revert PR 116 and deploy again; no data affected.
+- **NEXT:** see "After the server check" under Next Steps.
 
 ### 2026-12-28 10:55 IST — Role sync reads SAP over one connection — PARTIAL (committed on `stable`, not deployed)
 
