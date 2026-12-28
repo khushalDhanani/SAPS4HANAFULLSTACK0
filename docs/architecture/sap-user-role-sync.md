@@ -69,6 +69,7 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
 ### Identity Reconciliation and Distributed Lease
 - `PrincipalIdentityMap` links external or e-mail subjects (`(origin, externalSubject)`) to `(sapSystemId, sapClient, sapUsername)`.
 - `SapSyncState` coordinates scheduled/manual runs via `claimOwner` / `claimExpiresAt` DB leases; every run logs immutable telemetry and counts in `SapSyncRun`. The audit log gets a `policy_change` entry for the run only when it changed roles, scopes or users, or failed.
+- One sync run reads SAP over one RFC connection (`withSharedConnection` in `RfcClient.js`); a failed read is repeated on a new connection.
 - A failed `AGR_1251`, `AGR_TCODES`, `AGR_AGRS` or `AGR_1252` read aborts the run and keeps the last verified roles. A failed `UST04` or `USER_ADDR` read is only logged: profiles and full names decide no role.
 
 ## 3. Root-cause fixes (`v3`, 2026-12-08)

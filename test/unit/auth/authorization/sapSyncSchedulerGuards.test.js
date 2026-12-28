@@ -97,6 +97,14 @@ describe('sapSyncScheduler guards', () => {
       expect(Date.parse(state.claimExpiresAt)).toBeGreaterThan(NOW.getTime());
     });
 
+    test('reads SAP with the reader that shares one connection', async () => {
+      const sharing = { shared: true };
+      const reader = { withSharedConnection: jest.fn((run) => run(sharing)) };
+      await expect(cycle(db, { reader })).resolves.toMatchObject({ ok: true, usersScanned: 2 });
+      expect(reader.withSharedConnection).toHaveBeenCalledTimes(1);
+      expect(syncAllSapUsersAndRoles.mock.calls[0][0].reader).toBe(sharing);
+    });
+
     test('skips while another instance holds an unexpired lease, also for a manual sync', async () => {
       await db.run(cds.ql.INSERT.into(STATE).entries({ id: SYNC_STATE_ID, claimOwner: 'other-host:1:abc', claimExpiresAt: later(30000) }));
       for (const respectBackoff of [true, false]) {
