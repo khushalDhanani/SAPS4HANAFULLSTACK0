@@ -198,6 +198,15 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
+### 2026-12-28 12:12 IST — Correction: `axios` is not declared after all — PASS (committed on `stable`, not deployed)
+
+- **ERROR:** the entry of 12:04 below says PASS, but CI of pull request 121 failed (`capEnforcementLive.test.js`, "enforces DB rights inside OData $batch"). Only the tests that load the six packages had been run, not the complete suite.
+- **ROOT CAUSE:** `@cap-js/cds-test` (`lib/xaxios.js`) reads our `package.json`. If `axios` is listed there, every `cds.test` suite uses real `axios` instead of the built-in client. Real `axios` asks for JSON, so the `$batch` answer has another format. The app is not affected.
+- **CHANGE:** `axios` is removed from `devDependencies`; its only direct use, `test/integration/integrationDiagnosticsEndpoint.test.js`, uses Node's `fetch`. The other five packages stay declared. Do not add `axios` to `package.json` without adapting the `cds.test` suites.
+- **TEST DECISION:** TEST UPDATED — `test/integration/integrationDiagnosticsEndpoint.test.js`; the failing test itself is unchanged.
+- **VALIDATION:** complete suite in three parts: 452 suites, 5,779 passed, 13 skipped, the same numbers as before the package change; ESLint passes; `npm ci --dry-run` exit 0; no installed package changed its version. Not verified: CI on the corrected commit.
+- **ASSUMPTIONS:** none. **NEXT:** pull request 121 into `development` once its CI is green.
+
 ### 2026-12-28 12:04 IST — Six packages that tests and tools use are declared — PASS (committed on `stable`, not deployed)
 
 - **WHY:** `axios`, `pg`, `yaml`, `istanbul-lib-coverage`, `istanbul-lib-report` and `istanbul-reports` were installed only because other packages need them. An update that drops one would break tests or CI.

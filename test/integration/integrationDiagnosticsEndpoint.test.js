@@ -8,8 +8,12 @@
  */
 
 const express = require('express');
-const axios = require('axios');
 const { registerHealth } = require('../../srv/common/health');
+
+const getJson = async (url, headers = {}) => {
+  const res = await fetch(url, { headers });
+  return { status: res.status, headers: Object.fromEntries(res.headers), data: await res.json() };
+};
 
 const mockSignIn = (req, _res, next) => {
   const auth = req.headers.authorization || '';
@@ -84,10 +88,7 @@ describe('Integration: Separately Controlled SAP Integration Diagnostics (/admin
     server.close(done);
   });
 
-  const get = (path, headers = {}) => axios.get(`${baseUrl}${path}`, {
-    headers,
-    validateStatus: () => true
-  });
+  const get = (path, headers) => getJson(`${baseUrl}${path}`, headers);
 
   describe('Unauthenticated Protection & Lockout Prevention', () => {
     it('rejects unauthenticated calls to /admin/diagnostics/sap with HTTP 401 AUTHENTICATION_REQUIRED', async () => {
@@ -205,10 +206,10 @@ describe('Integration: Separately Controlled SAP Integration Diagnostics (/admin
       const limitedServer = await new Promise((resolve) => {
         const srv = limitedApp.listen(0, '127.0.0.1', () => resolve(srv));
       });
-      const call = (path, token) => axios.get(`http://127.0.0.1:${limitedServer.address().port}${path}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        validateStatus: () => true
-      });
+      const call = (path, token) => getJson(
+        `http://127.0.0.1:${limitedServer.address().port}${path}`,
+        token ? { Authorization: `Bearer ${token}` } : {}
+      );
 
       try {
         for (let i = 0; i < 10; i++) {
