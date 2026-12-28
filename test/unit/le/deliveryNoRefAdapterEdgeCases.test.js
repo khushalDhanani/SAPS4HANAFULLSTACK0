@@ -51,12 +51,11 @@ describe('srv/integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter (edge &
     await expect(postErr.createDeliveryWithoutRef(basePayload)).rejects.toMatchObject({ status: 400 });
   });
 
-  test('getDeliveryWithoutRef, getDeliveryTypes, getShippingPoints, getShipToParties, and getMaterials handle success and errors', async () => {
+  test('getDeliveryWithoutRef, getShippingPoints, getShipToParties, and getMaterials handle success and errors', async () => {
     const adapter = makeAdapter({
       get: jest.fn()
         .mockResolvedValueOnce({ data: { d: { OutboundDelivery: '8001', ShippingPoint: '1104' } } })
         .mockResolvedValueOnce({ data: { d: { results: [{ OutboundDelivery: '8001', DeliveryDocumentItem: '000010', Material: 'M1' }] } } })
-        .mockResolvedValueOnce({ data: { d: { results: [{ DeliveryDocumentType: 'LO2', DeliveryDocumentTypeName: 'Outb' }] } } })
         .mockResolvedValueOnce({ data: { d: { results: [{ ShippingPoint: '1104', ShippingPoint_Text: 'Main' }] } } })
         .mockResolvedValueOnce({ data: { d: { results: [{ Customer: '10135', BusinessPartnerName1: 'Cust' }] } } })
         .mockResolvedValueOnce({ data: { d: { results: [{ Material: 'M1', Material_Text: 'Mat1' }] } } })
@@ -64,14 +63,12 @@ describe('srv/integration/s4hana/le/delivery-no-ref/DeliveryNoRefAdapter (edge &
 
     await expect(adapter.getDeliveryWithoutRef('')).rejects.toMatchObject({ status: 400 });
     expect((await adapter.getDeliveryWithoutRef('8001')).Items).toHaveLength(1);
-    expect(await adapter.getDeliveryTypes()).toHaveLength(1);
     expect(await adapter.getShippingPoints()).toEqual([{ ShippingPoint: '1104', ShippingPointName: 'Main', ActiveDepartureCountry: undefined }]);
     expect(await adapter.getShipToParties()).toEqual([{ Customer: '10135', CustomerName: 'Cust', CityName: undefined, Country: undefined }]);
     expect(await adapter.getMaterials()).toEqual([{ Material: 'M1', MaterialName: 'Mat1', MaterialType: undefined, MaterialBaseUnit: undefined }]);
 
     const errAdapter = makeAdapter({ get: jest.fn().mockRejectedValue(Object.assign(new Error('S4 500'), { status: 500 })) });
     await expect(errAdapter.getDeliveryWithoutRef('8001')).rejects.toBeInstanceOf(Error);
-    await expect(errAdapter.getDeliveryTypes()).rejects.toBeInstanceOf(Error);
     await expect(errAdapter.getShippingPoints()).rejects.toBeInstanceOf(Error);
     await expect(errAdapter.getShipToParties()).rejects.toBeInstanceOf(Error);
     await expect(errAdapter.getMaterials()).rejects.toBeInstanceOf(Error);

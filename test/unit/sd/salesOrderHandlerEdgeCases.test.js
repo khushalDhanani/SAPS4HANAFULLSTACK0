@@ -75,7 +75,7 @@ describe('srv/sd/sales-order/handlers/salesOrder.handler (edge & error paths)', 
     }));
   });
 
-  test('getCustomerDefaults, getSalesOrderDefaults, getSalesOrderMetrics, and checkATP handle success and errors', async () => {
+  test('getCustomerDefaults, getSalesOrderDefaults, and getSalesOrderMetrics handle success and errors', async () => {
     jest.spyOn(salesInquiryAdapter, 'getCustomerDefaults').mockRejectedValueOnce(new Error('cust err'));
     const reqCust = makeReq({ Customer: '1' });
     await handlers.getCustomerDefaults(reqCust);
@@ -90,14 +90,5 @@ describe('srv/sd/sales-order/handlers/salesOrder.handler (edge & error paths)', 
     expect(reqMetrics.error).toHaveBeenCalled();
     jest.spyOn(salesInquiryAdapter, 'getSalesMetrics').mockRejectedValueOnce(new Error('raw err'));
     await expect(handlers.getSalesOrderMetrics(null)).rejects.toThrow('raw err');
-
-    const reqAtpBad = makeReq({});
-    await handlers.checkATP(reqAtpBad);
-    expect(reqAtpBad.error).toHaveBeenCalledWith(400, expect.stringContaining('SalesOrderID'));
-
-    jest.spyOn(salesInquiryAdapter, 'checkATP').mockRejectedValueOnce(new Error('atp err'));
-    const reqAtpErr = makeReq({ SalesOrderID: '123' });
-    await handlers.checkATP(reqAtpErr);
-    expect(reqAtpErr.error).toHaveBeenCalled();
   });
 });

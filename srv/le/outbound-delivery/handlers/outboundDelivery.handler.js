@@ -241,16 +241,6 @@ function registerOutboundDeliveryHandlers(srv) {
   });
 
   // 7. Delivery Without Reference (LE_SHP_QC_DLVNOREF_SRV) Handlers
-  srv.on('READ', 'DeliveryWithoutRefTypes', async (req) => {
-    try {
-      const types = await deliveryNoRefAdapter.getDeliveryTypes();
-      return wholeListResult(types, req);
-    } catch (err) {
-      LOG.error(`Failed to read delivery types without ref: ${err.message}`);
-      return rejectWithSapError(req, err, { fallbackStatus: 500 });
-    }
-  });
-
   srv.on('READ', 'DeliveryWithoutRefShipToParties', async (req) => {
     try {
       const parties = await deliveryNoRefAdapter.getShipToParties();

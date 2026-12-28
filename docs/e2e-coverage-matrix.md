@@ -20,7 +20,7 @@ From each `srv/**/*.cds`; `test/unit/tools/e2eCoverageMatrix.test.js` fails when
 | --- | --- |
 | `/odata/v4/purchase-order` | `createPurchaseOrder` (plus functions) |
 | `/odata/v4/sales-inquiry` | `createSalesInquiry` |
-| `/odata/v4/sales-order` | `createSalesOrder`, `checkATP` |
+| `/odata/v4/sales-order` | `createSalesOrder` |
 | `/odata/v4/outbound-delivery` | `createOutboundDelivery`, `createBillingDocument`, `createDeliveryWithoutRef` |
 | `/odata/v4/customer-invoice` | `releaseInvoiceToAccounting`, `cancelBillingDocument` |
 | `/odata/v4/customer-return` | `createCustomerReturn` |

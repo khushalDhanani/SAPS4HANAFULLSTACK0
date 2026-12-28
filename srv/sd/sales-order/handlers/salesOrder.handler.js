@@ -138,21 +138,6 @@ function registerSalesOrderHandlers(srv) {
             throw error;
         }
     });
-
-    // 7. Action checkATP
-    srv.on('checkATP', async (req) => {
-        const { SalesOrderID, ItemID } = req.data || {};
-        if (!SalesOrderID || String(SalesOrderID).trim() === '') {
-            req.error(400, 'Sales document number (SalesOrderID) is required to check ATP availability');
-            return;
-        }
-        try {
-            return await salesInquiryAdapter.checkATP(SalesOrderID, ItemID);
-        } catch (error) {
-            LOG.error('ATP check error:', error.message);
-            rejectWithSapError(req, error, { fallbackStatus: 500 });
-        }
-    });
 }
 
 module.exports = registerSalesOrderHandlers;

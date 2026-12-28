@@ -17,7 +17,6 @@ Admin,QuarantineLabelService
 Admin,SalesInquiryService
 Admin,SalesOrderService
 Admin,sdCancelInvoice
-Admin,sdCheckAvailability
 Admin,sdCreateCustomerReturn
 Admin,sdCreateSalesInquiry
 Admin,sdCreateSalesOrder
@@ -43,7 +42,6 @@ SalesManager,OutboundDeliveryService
 SalesManager,SalesInquiryService
 SalesManager,SalesOrderService
 SalesManager,sdCancelInvoice
-SalesManager,sdCheckAvailability
 SalesManager,sdCreateCustomerReturn
 SalesManager,sdCreateSalesInquiry
 SalesManager,sdCreateSalesOrder
@@ -58,14 +56,12 @@ SalesRepresentativeNoBilling,leCreateDelivery
 SalesRepresentativeNoBilling,OutboundDeliveryService
 SalesRepresentativeNoBilling,SalesInquiryService
 SalesRepresentativeNoBilling,SalesOrderService
-SalesRepresentativeNoBilling,sdCheckAvailability
 SalesRepresentativeNoBilling,sdCreateCustomerReturn
 SalesRepresentativeNoBilling,sdCreateSalesInquiry
 SalesRepresentativeNoBilling,sdCreateSalesOrder
 SalesRepresentative,OutboundDeliveryService
 SalesRepresentative,SalesInquiryService
 SalesRepresentative,SalesOrderService
-SalesRepresentative,sdCheckAvailability
 SalesRepresentative,sdCreateCustomerReturn
 SalesRepresentative,sdCreateSalesInquiry
 SalesRepresentative,sdCreateSalesOrder

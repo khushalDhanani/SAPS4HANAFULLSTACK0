@@ -93,15 +93,6 @@ service OutboundDeliveryService @(path: '/odata/v4/outbound-delivery') {
 
     @readonly
     @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
-    entity DeliveryWithoutRefTypes {
-        key DeliveryDocumentType         : String(4);
-            DeliveryDocumentTypeName     : String(20);
-            SDDocumentCategory           : String(4);
-            PrecedingDocumentRequirement : String(1);
-    };
-
-    @readonly
-    @(requires: ['Viewer', 'SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin'])
     entity DeliveryWithoutRefShipToParties {
         key Customer     : String(10);
             CustomerName : String(80);

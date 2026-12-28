@@ -205,63 +205,8 @@ async function getSalesOrderDefaults() {
   };
 }
 
-/**
- * Executes CheckATP FunctionImport in LORD_ODATA_ORDER_SRV for a given document and item.
- *
- * @param {Object} adapter - SalesInquiryAdapter instance
- * @param {string} salesOrderID - Sales document number (10 chars, e.g. "0005000461")
- * @param {string} itemID - Item number (6 chars, e.g. "000010")
- * @param {Object} [options] - Destination / execution overrides
- * @returns {Promise<{ RequestedQty: number, ConfirmedQty: number, ReqDlvDate: string|null, CnfDlvDate: string|null, SalesUnit: string }>}
- */
-async function checkATP(adapter, salesOrderID, itemID, options = {}) {
-  let dest;
-  try {
-    dest = options.destination || await adapter._getDestination(options);
-  } catch (e) {
-    const err = new Error(`ATP check is not available: ${e.message}`);
-    err.status = 503;
-    throw err;
-  }
-
-  const servicePath = '/sap/opu/odata/sap/LORD_ODATA_ORDER_SRV';
-  const executeFn = options.executeHttpRequest || adapter.client._execute;
-
-  const sDocId = String(salesOrderID || '').padStart(10, '0');
-  const sItemId = String(itemID || '10').padStart(6, '0');
-  const url = `${servicePath}/CheckATP?SalesOrderID='${encodeURIComponent(sDocId)}'&ItemID='${encodeURIComponent(sItemId)}'`;
-
-  let res;
-  try {
-    res = await executeFn(dest, {
-      method: 'post',
-      url,
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
-      }
-    }, { fetchCsrfToken: options.fetchCsrfToken !== undefined ? options.fetchCsrfToken : true });
-  } catch (err) {
-    const sapMsg = err.response?.data?.error?.message?.value ||
-      err.response?.data?.error?.innererror?.errordetails?.[0]?.message ||
-      err.message;
-    throw preserveSapError(err, `ATP check failed for document ${sDocId} item ${sItemId}: ${sapMsg}`, { fallbackStatus: 502 });
-  }
-
-  const data = (res?.data?.d?.CheckATP || res?.data?.d || res?.data) || {};
-  return {
-    RequestedQty: parseFloat(data.RequestedQty) || 0,
-    ConfirmedQty: parseFloat(data.ConfirmedQty) || 0,
-    ReqDlvDate: data.ReqDlvDate || null,
-    CnfDlvDate: data.CnfDlvDate || null,
-    SalesUnit: data.SalesUnit || ''
-  };
-}
-
 module.exports = {
   getSalesOrders,
   getSalesOrder,
-  getSalesOrderDefaults,
-  checkATP
+  getSalesOrderDefaults
 };
