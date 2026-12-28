@@ -36,7 +36,7 @@ on:
         type: string
         default: 'ubuntu-24.04'
       deploy_to_sapserver:
-        description: 'PRODUCTION: deploy main to sapserver after all checks passed. Only from branch main, only the repository owner. Run /opt/sap/backup.sh first'
+        description: 'PRODUCTION: deploy main to sapserver after all checks passed. Only from branch main, only the repository owner. Makes a backup first'
         required: false
         type: boolean
         default: false
