@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`, the version on the server):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
+- **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
 - **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
 - **SAP connection fixes deployed (`2026-12-28 10:51 IST`) — PARTIAL (`5ee58703`):** the `SAP_ALL` check works with SAP; the closing of late connections is proven by unit test only. Details in the Changes Log.
 
@@ -197,6 +197,15 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 12:33 IST — Five declared development packages deployed — PASS
+
+- **CHANGE:** pull request 121 merged into `development` (`15a63a4e`), pull request 122 into `main` (`8d740164`); the owner approved the deployment. No app code, database, configuration or `.env` change.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — CI on both pull requests and on `main` passed.
+- **VERIFIED (read-only):** the server runs `8d740164`; backend started 12:26:25, healthy, no restarts, 0 errors in the log. First full SAP role sync on it at 12:32:34: status `ok`, 283 users, 329 capabilities, 0 users revoked, 12.9 s, the same result as before.
+- **NOT DONE:** no server backup right before this deployment; the newest is from 11:57.
+- **NOT VERIFIED:** a sign-in and the screens on the new version.
+- **ASSUMPTIONS:** none. **NEXT:** check the expiry email on 2026-12-29 after 10:00.
 
 ### 2026-12-28 12:12 IST — Correction: `axios` is not declared after all — PASS (committed on `stable`, not deployed)
 
