@@ -20,7 +20,8 @@ function parse(xml) {
     const elements = [];
     const open = [];
     const last = [null];
-    for (const [, close, tag, rest] of xml.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(\/?)([\w:.]+)((?:[^"'>]|"[^"]*"|'[^']*')*)>/g)) {
+    for (const [, close, tag, rest] of xml.matchAll(/<!--[\s\S]*?-->|<(\/?)([\w:.]+)((?:[^"'>]|"[^"]*"|'[^']*')*)>/g)) {
+        if (!tag) continue; // a comment
         if (close) { open.pop(); last.pop(); continue; }
         const attributes = Object.fromEntries([...rest.matchAll(/([\w:.]+)\s*=\s*"([^"]*)"/g)].map(([, key, value]) => [key, value]));
         const element = { name: tag.split(':').pop(), attributes, parents: [...open], previous: last[last.length - 1] };
@@ -74,6 +75,7 @@ test('the check itself finds a missing name and a wrong reference', () => {
     expect(problems('<V><Label id="l"/><cells><Input ariaLabelledBy="l"/></cells></V>')).toEqual(['Input : would be read with two names']);
     expect(problems('<V><SimpleForm><Label text="a"/><Input/><HBox><Input id="i" placeholder="p"/></HBox></SimpleForm></V>')).toEqual(['Input i: has no name']);
     expect(problems('<V><Input ariaLabelledBy="gone"/></V>')).toEqual(['Input : refers to the unknown id gone']);
+    expect(problems('<V><!-- <Select/> it\'s "off" --><Image src="{y}"/></V>')).toEqual(['Image : has no alternative text']);
     expect(problems('<V><Label text="a" labelFor="i"/><Input id="i"/><Table><headerToolbar><Title text="a"/></headerToolbar></Table></V>')).toEqual([]);
 });
 

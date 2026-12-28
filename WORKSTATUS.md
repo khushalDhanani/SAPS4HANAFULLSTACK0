@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Code scanning alert 19 (`2026-12-28 12:49 IST`) — PARTIAL (committed on `stable`, not in `main`):** a test skips XML comments instead of removing them first. The alert closes only when `main` is scanned again. Details in the Changes Log.
 - **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
 - **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
 - **SAP connection fixes deployed (`2026-12-28 10:51 IST`) — PARTIAL (`5ee58703`):** the `SAP_ALL` check works with SAP; the closing of late connections is proven by unit test only. Details in the Changes Log.
@@ -103,6 +104,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Code scanning alert 19 (`2026-12-28 12:49 IST`):** goes to `main` with the next release; then check on GitHub that the alert is closed.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls. The undocumented environment variables and the undeclared packages are done (2026-12-28).
@@ -197,6 +199,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 12:49 IST — Code scanning alert 19: comments in a test's XML reader — PARTIAL (committed on `stable`, not in `main`)
+
+- **WHY:** CodeQL reports `js/incomplete-multi-character-sanitization` (high) in `test/unit/frontend/namesForScreenReaders.test.js:23`: comments were removed in one pass, so a `<!--` could remain. Not exploitable: the test reads only the views and fragments of this repository and its own fixed strings.
+- **CHANGE:** `parse` in that file matches comments together with the elements and skips them, as `test/a11y/fioriAccessibility.test.js` does. No application code changed.
+- **TEST DECISION:** TEST UPDATED — `test/unit/frontend/namesForScreenReaders.test.js`: an element inside a comment is ignored, the element after it is still checked.
+- **CHECKED BEFORE THE CHANGE:** old and new reading give the same 6,466 tags in all 64 views and fragments, 23 of them with comments.
+- **VALIDATION:** the changed suite passes (97 tests); complete suite with the coverage thresholds: 453 suites, 5,781 passed, 13 skipped; ESLint, secret scan and `git diff --check` pass. Unit-only coverage: lines 98.08%, statements 96.44%, functions 95.19%, branches 84.47% (the last three are below 98%).
+- **NOT VERIFIED:** CodeQL on the change.
+- **ASSUMPTIONS:** none. **NEXT:** goes to `main` with the next release; then check on GitHub that the alert is closed.
 
 ### 2026-12-28 12:37 IST — Every deployment makes a backup first — PARTIAL (committed on `stable`, not used by a deployment yet)
 
