@@ -105,7 +105,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
-- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`). The undocumented environment variables are done (2026-12-28).
+- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls. The undocumented environment variables and the undeclared packages are done (2026-12-28).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
 - **AI removal (`2026-12-26 14:27 IST`):** (1) done: merged into `stable` with PR 108; `main` and `development` still hold the older chat; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) after the rollout a SecurityAdmin revokes the nine `AIService` role grants in the app, on each database, and corrects the Viewer description where it still names AI; (4) owner decides whether the three agent tables are dropped (needs a backup and a written approval per database); (5) owner removes the AI keys from every `.env` and `.env.backup` and revokes them at the providers; (6) owner decides on the unused Docker image `saps4hana-mm-agent:latest`.
 - **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
@@ -197,6 +197,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 12:04 IST — Six packages that tests and tools use are declared — PASS (committed on `stable`, not deployed)
+
+- **WHY:** `axios`, `pg`, `yaml`, `istanbul-lib-coverage`, `istanbul-lib-report` and `istanbul-reports` were installed only because other packages need them. An update that drops one would break tests or CI.
+- **CHANGE:** added to `devDependencies` in `package.json` and `package-lock.json`, in the installed versions. The outdated `shortcut:` comment about `yaml` in `test/unit/tools/e2eRunner.test.js` is removed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools` (`checkCoverage`, `deployScope`, `dockerConfig`, `e2eRunner`), `test/postgres/queryQueue.test.js` and `test/integration/integrationDiagnosticsEndpoint.test.js` load these packages.
+- **VALIDATION:** `test/unit/tools` 32 suites, 366 passed; the other two suites 11 passed; ESLint on `tools` and `test/unit/tools` and the dependency scan pass (0 findings); `npm ci --dry-run` exit 0. No installed package changed its version; the list of 369 production packages is identical before and after.
+- **ERROR ON THE WAY:** npm first raised `axios` to 1.23.0, which production uses too through the SAP Cloud SDK; the lockfile was restored and 1.22.0 kept.
+- **NOT VERIFIED:** complete suite and image build (CI of the next pull request).
+- **ASSUMPTIONS:** none. **NEXT:** goes into `development` and `main` with the next release.
 
 ### 2026-12-28 12:02 IST — Removal of the four test-only functions deployed — PASS
 
