@@ -56,7 +56,7 @@
                                 <Text text="{= ${piView>HandlingUnitType} || '-' }" />
                                 <Text text="{= ${piView>Length} + ' × ' + ${piView>Width} + ' × ' + ${piView>Height} + ' ' + (${piView>DimensionUnit} || '') }" />
                                 <ObjectNumber number="{piView>GrossWeight}" unit="{piView>WeightUnit}" emphasized="false" />
-                                <Text text="{= ${piView>CreatedByUser} + ' · ' + ${piView>CreationDate} }" />
+                                <Text text="{= ${piView>CreatedByUser} + ' · ' + ${path: 'piView>CreationDate', targetType: 'any', formatter: '.formatter.formatDate'} }" />
                             </cells>
                         </ColumnListItem>
                     </items>

@@ -12,6 +12,7 @@ BC-01 to BC-04 are **fixed and deployed (`c26d5fd1`, 2026-12-28 15:58 IST)**; tr
 BC-06 and BC-07 are **fixed in the code (2026-12-28 16:10 IST); on `stable`, not deployed**; the server still shows them.
 BC-05, BC-09, BC-11 and BC-16 are **fixed in the code (2026-12-28 16:21 IST); on `stable`, not deployed**. BC-10 (invoice search) and BC-13 (status filter) are fixed in part; the missing value helps and the takeover of items stay open.
 BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are **fixed in the code (2026-12-28 16:31 IST); on `stable`, not deployed**.
+BC-18, BC-19 and BC-20 are **fixed in the code (2026-12-28 16:42 IST); on `stable`, not deployed**. BC-24 is fixed in part; the sample plants stay visible. BC-26 could not be reproduced at 1,440 pixels and stays open.
 Every other finding has the status `open`. Owner of all fixes: repository owner, unless the row names someone else.
 
 ## High
@@ -40,7 +41,7 @@ Every other finding has the status `open`. Owner of all fixes: repository owner,
 | BC-15 | Create purchase order, sales order and inquiry | Many codes have no name beside them (STANDARD.md, section 4). Inquiry: "Customer Group 2" is required but has no value help; three fields are offered that the app itself says it cannot send | Assumed |
 | BC-16 | Quarantine labels | After an error for a date range over 31 days, the old plant's list stays under the new plant | Assumed |
 | BC-17 | Several | Slow: handling unit detail 4 to 5.6 s, customer defaults in the sales order 5.6 s, audit log 6.6 s | Not analysed |
-| BC-18 | Purchase order detail | "Release Completed: Pending Release (Approval Required)" stands beside the status "Sent" and "Complete" | Not analysed; it may be the true SAP state |
+| BC-18 | Purchase order detail | "Release Completed: Pending Release (Approval Required)" stands beside the status "Sent" and "Complete" | Confirmed. UI5 passes the flag as the text "No", which counts as true; SAP says the release is complete for all sent orders |
 
 ## Low
 

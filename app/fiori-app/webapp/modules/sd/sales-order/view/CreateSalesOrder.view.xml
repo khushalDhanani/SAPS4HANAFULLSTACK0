@@ -95,7 +95,7 @@
                                     change=".onDistChannelChange" suggestionItemSelected=".onDistChannelSelect"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesOrder>/DistributionChannelVH', templateShareable: false}">
                                     <suggestionItems>
-                                        <core:ListItem key="{salesOrder>DistributionChannel}" text="{salesOrder>DistributionChannel}" additionalText="{salesOrder>DistributionChannelName}" />
+                                        <core:ListItem key="{salesOrder>DistributionChannel}" text="{salesOrder>DistributionChannel}" additionalText="{salesOrder>DistributionChannelName} ({salesOrder>SalesOrganization})" />
                                     </suggestionItems>
                                 </Input>
 
@@ -106,7 +106,7 @@
                                     change=".onDivisionChange" suggestionItemSelected=".onDivisionSelect"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesOrder>/DivisionVH', templateShareable: false}">
                                     <suggestionItems>
-                                        <core:ListItem key="{salesOrder>Division}" text="{salesOrder>Division}" additionalText="{salesOrder>DivisionName}" />
+                                        <core:ListItem key="{salesOrder>Division}" text="{salesOrder>Division}" additionalText="{salesOrder>DivisionName} ({salesOrder>SalesOrganization} / {salesOrder>DistributionChannel})" />
                                     </suggestionItems>
                                 </Input>
                             </f:content>

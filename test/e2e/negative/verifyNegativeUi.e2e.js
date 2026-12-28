@@ -11,7 +11,8 @@
  * scroll sideways, so a cut-off column cannot be reached); B7 the handling unit status is picked by name and sent as SAP's
  * code, and the reference search of a return asks for the chosen kind of document (answers mocked); B8 a cancelled invoice
  * is shown as cancelled and the title of the returns list follows the tab (answers mocked); B9 Cancel on a create screen
- * asks before the input is thrown away.
+ * asks before the input is thrown away; B10 a sent purchase order is shown as released and complete, and dates, amounts
+ * and numbers have one format on every screen (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -22,6 +23,8 @@ const CREATE_SCREENS = [
     { name: 'Sales order create', hash: 'sd/sales-orders/create', route: 'createSalesOrder', button: 'btnSaveOrder' },
     { name: 'Customer return create', hash: 'sd/returns/create', route: 'createCustomerReturn', button: 'btnFooterCreateInSAP' },
 ];
+
+const OPEN_ONLY = ['sd/sales-inquiries/1000001', 'sd/sales-inquiries/create', 'le/orders-due', 'wm/handling-unit', 'wm/handling-unit/1000001', 'wm/packing-instruction', 'wm/packing-instruction/00000000-0000-0000-0000-000000000001', 'wm/quarantine-labels', 'wm/mib-label', 'pm/maintenance-orders/4000001'];
 
 const FAILING_LISTS = [
     { name: 'Purchase order list read fails', hash: 'mm/purchase-orders', route: 'purchaseOrders', service: '/odata/v4/purchase-order/' },
@@ -298,6 +301,44 @@ async function b9CancelAsks(baseUrl) {
     }
 }
 
+async function b10OneFormat(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const expectShown = async (hash, texts) => {
+            await openHash(session, hash);
+            let shown = '';
+            for (let i = 0; i < 25; i++) {
+                shown = await page.evaluate(() => document.body.innerText);
+                if (texts.every((t) => shown.includes(t))) return;
+                await page.waitForTimeout(200);
+            }
+            errors.push(`${hash}: not shown: ${texts.filter((t) => !shown.includes(t)).join(', ')}`);
+        };
+        await mockBatch(page, 'purchase-order', (url) => (url.startsWith('PurchaseOrders(') ? {
+            PurchaseOrder: '4500000001', PurchaseOrderType: 'ZDOM', PurchasingDocumentStatus: '04', PurchasingDocumentStatusName: 'Sent',
+            ReleaseIsNotCompleted: false, PurchasingCompletenessStatus: false, PurgHasFlxblWorkflowApproval: false,
+            PurchaseOrderNetAmount: '1234567.500', DocumentCurrency: 'INR', CreationDate: '2026-12-11', PurchaseOrderDate: '2026-12-11'
+        } : { '@odata.count': 0, value: [] }));
+        await expectShown('mm/purchase-orders/4500000001', ['Release Completed (Approved)', 'Classic Release Strategy', '1,234,567.50', '11-12-2026']);
+        await mockBatch(page, 'sales-order', (url) => (url.startsWith('SalesOrders') ? { '@odata.count': 1, value: [{ SalesOrder: '5000001', CreationDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'USD' }] } : {}));
+        await expectShown('sd/sales-orders', ['11-12-2026', '1,234,567.50']);
+        await mockBatch(page, 'sales-inquiry', (url) => (url.startsWith('SalesInquiries') ? { '@odata.count': 1, value: [{ SalesInquiry: '1000001', SalesInquiryDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'USD' }] } : {}));
+        await expectShown('sd/sales-inquiries', ['11-12-2026', '1,234,567.50']);
+        await mockBatch(page, 'customer-return', (url) => (url.startsWith('CustomerReturns') ? { '@odata.count': 1, value: [{ CustomerReturn: '60000001', CustomerReturnDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'INR' }] } : {}));
+        await expectShown('sd/returns', ['11-12-2026', '1,234,567.50']);
+        await mockBatch(page, 'customer-invoice', (url) => (url.startsWith('CustomerInvoices') ? { '@odata.count': 1, value: [{ BillingDocument: '90000001', BillingDocumentDate: '2026-12-11', TotalNetAmount: '1234567.500', TransactionCurrency: 'INR' }] } : {}));
+        await expectShown('sd/invoices', ['11-12-2026', '1,234,567.50']);
+        // The other screens with these formats are opened only: UI5 logs a formatter it cannot find.
+        for (const hash of OPEN_ONLY) await openHash(session, hash);
+        session.consoleErrors.filter((e) => e.startsWith('PAGEERROR') || /formatter function/.test(e)).forEach((e) => errors.push(`page error or missing formatter: ${e}`));
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -309,7 +350,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B6 Invoice columns at every window width', run: () => b6InvoiceColumns(baseUrl) }])
         .concat([{ name: 'B7 Chosen status and document kind reach the server', run: () => b7ChosenFilters(baseUrl) }])
         .concat([{ name: 'B8 Cancelled invoice and returns title', run: () => b8InvoiceStatusAndReturnsTitle(baseUrl) }])
-        .concat([{ name: 'B9 Cancel on a create screen asks first', run: () => b9CancelAsks(baseUrl) }]);
+        .concat([{ name: 'B9 Cancel on a create screen asks first', run: () => b9CancelAsks(baseUrl) }])
+        .concat([{ name: 'B10 Purchase order release status, one format for dates and amounts', run: () => b10OneFormat(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

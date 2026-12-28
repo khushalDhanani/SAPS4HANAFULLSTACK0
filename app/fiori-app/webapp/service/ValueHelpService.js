@@ -33,8 +33,8 @@ sap.ui.define([
         "/SalesInquiryTypeVH": { title: "Select Inquiry Type", key: "SalesDocumentType", desc: "SalesDocumentTypeName", descAlt: "SalesDocumentType_Text" },
         "/SalesOrderTypeVH": { title: "Select Order Type", key: "SalesOrderType", desc: "SalesOrderTypeName" },
         "/SalesOrganizationVH": { title: "Select Sales Organization", key: "SalesOrganization", desc: "SalesOrganization_Text" },
-        "/DistributionChannelVH": { title: "Select Distribution Channel", key: "DistributionChannel", desc: "DistributionChannelName" },
-        "/DivisionVH": { title: "Select Division", key: "Division", desc: "DivisionName" },
+        "/DistributionChannelVH": { title: "Select Distribution Channel", key: "DistributionChannel", desc: "DistributionChannelName", info: "SalesOrganization", searchInfo: false },
+        "/DivisionVH": { title: "Select Division", key: "Division", desc: "DivisionName", info: "SalesOrganization", searchInfo: false },
         "/SoldToPartyVH": { title: "Select Sold-to Party", key: "Customer", desc: "CustomerName" },
         "/CustomerVH": { title: "Select Customer", key: "Customer", desc: "CustomerName" },
         "/ContactPersonVH": { title: "Select Contact Person", key: "ContactPerson", desc: "FullName", descAlt: "LastName", info: "Customer" },
@@ -96,6 +96,9 @@ sap.ui.define([
         "/CompanyCodeVH": "{= ${CompanyCode} === '1000' ? 'Domestic (AIL)' : (${CompanyCode} === '2000' ? 'Domestic (ASCL)' : '') }",
         "/PlantVH": "{= ${PurchasingOrganization} ? 'PurchOrg ' + ${PurchasingOrganization} : '' }",
         "/StorageLocationVH": "{= ${Plant} ? 'Plant ' + ${Plant} : '' }",
+        // The same channel or division exists once per sales area: the area tells the rows apart.
+        "/DistributionChannelVH": "{= ${SalesOrganization} ? 'Sales Org ' + ${SalesOrganization} : '' }",
+        "/DivisionVH": "{= ${SalesOrganization} ? 'Sales Org ' + ${SalesOrganization} + ' • Channel ' + ${DistributionChannel} : '' }",
         "/PurchasingGroupVH": "{= ${FaxNumber} ? ${FaxNumber} : '' }",
         "/OrderTypeVH": "{= ${OrderCategory} ? 'Cat ' + ${OrderCategory} : '' }"
     };
@@ -244,6 +247,11 @@ sap.ui.define([
                     oSelectDialog.destroy();
                 }
             });
+
+            // The rules of some document types allow no account assignment: the filter is then the empty category.
+            if (sCleanPath === "/AcctAssignmentCategoryVH" && aActiveContextFilters.length === 1 && aActiveContextFilters[0].oValue1 === "") {
+                oSelectDialog.setNoDataText("This document type allows no account assignment.");
+            }
 
             if (oModel) {
                 oSelectDialog.setModel(oModel);

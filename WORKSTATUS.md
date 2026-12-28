@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Faults BC-18, BC-19 and BC-20 fixed, BC-24 in part (`2026-12-28 16:42 IST`) — PARTIAL (committed on `stable`, not deployed):** true release status of purchase orders, no leading zeros, one format for dates and amounts, clearer value helps. BC-26 could not be reproduced and stays open. Details in the Changes Log.
 - **Faults BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 fixed (`2026-12-28 16:31 IST`) — PARTIAL (committed on `stable`, not deployed):** search by customer name and packing instruction number, correct counts, audit log grades, invoice list, question before Cancel. Details in the Changes Log.
 - **Faults BC-05, BC-09, BC-11 and BC-16 fixed, BC-10 and BC-13 in part (`2026-12-28 16:21 IST`) — PARTIAL (committed on `stable`, not deployed):** reason for the switched-off label preview, newest log entries, invoice search on returns, order status, status list of handling units. Details in the Changes Log.
 - **Faults BC-06 and BC-07 fixed (`2026-12-28 16:10 IST`) — PARTIAL (committed on `stable`, not deployed):** status buttons of maintenance orders in about 5 instead of 29 seconds; no cut-off invoice columns. 21 faults stay open. Details in the Changes Log.
@@ -110,7 +111,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed.
+- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed. BC-18, BC-19, BC-20 and BC-24 (in part) are fixed on `stable` (2026-12-28 16:42 IST): deploy and try them. Owner decision: hide the SAP sample plants 0001 and 0003 or not. BC-26 needs the window size and a picture.
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
@@ -205,6 +206,40 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 16:42 IST — BC-18: a released purchase order is shown as released — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** The detail page of a purchase order now shows "Release Completed (Approved)" when SAP says so, and "Classic Release Strategy" when no flexible workflow is used. The completeness was reversed as well: SAP's flag means "Purchase order not yet complete" (label in `C_PURCHASEORDER_FS_SRV.edmx`), but the page showed "Complete" for it.
+- **FILES:** `PurchaseOrderDetail.view.xml`.
+- **REASON:** UI5 hands a true/false value to a text binding as "Yes" or "No"; the text "No" counts as true. So every order showed "Pending Release".
+- **SAP (READ-ONLY):** 2,000 orders read: release is open for the 104 "In Approval" and 9 "Rejected" orders, and complete for all 1,202 "Sent" and 662 "Follow-On Documents" orders. The "incomplete" flag is set on the 23 drafts only.
+- **TEST DECISION:** TEST ADDED: browser case B10. Full checks: see the BC-24 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
+
+### 2026-12-28 16:42 IST — BC-19: numbers are shown without leading zeros — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** Items, materials, schedule lines, transfer orders and contact persons are shown without leading zeros on purchase orders, sales inquiries, returns, orders due, MIB labels and quarantine labels. One shared function `withoutZeros` in `model/formatter.js`; requests to the server keep the original number.
+- **FILES:** `model/formatter.js`, the views of these screens, `salesInquiryMasterData.js`, `SalesOrderDocumentCreator.js`.
+- **SAP CONTRACT:** the contact person list now gives the short number. When a sales order is created, the number is filled up to 10 digits again (`KNVK-PARNR`), so SAP gets the same value as before for a person chosen from the list. A number typed without zeros is now filled up too. No live create was run.
+- **TEST DECISION:** TEST ADDED (`formatter.test.js`), four UPDATED. Full checks: see the BC-24 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
+
+### 2026-12-28 16:42 IST — BC-20: one format for dates and amounts — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** Dates are shown as `dd-MM-yyyy` in every list, detail page and date field; amounts have thousands separators and two decimals. Shared functions `formatDate` and `formatAmount` in `model/formatter.js`.
+- **FILES:** `model/formatter.js`, `CustomerReturnFormatters.js` and the views of purchase orders, inquiries, sales orders, invoices, returns, orders due, maintenance orders, notifications, handling units, packing instructions, MIB and quarantine labels.
+- **REASON:** Each screen had its own format, or UI5's format for the browser language.
+- **LIMIT:** two decimals for every currency; wrong for currencies without decimals such as JPY (noted in the code). Quantities keep SAP's three decimals.
+- **TEST DECISION:** TEST ADDED (`formatter.test.js`, browser case B10), one UPDATED. Full checks: see the BC-24 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
+
+### 2026-12-28 16:42 IST — BC-24: value help rows can be told apart — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGED:** The lists for distribution channel and division show the sales area beside each row, because SAP has one row per sales area. Payment terms without a name in SAP show an empty name instead of the code twice (5 of 83). The empty first storage location is gone. The account assignment list says "This document type allows no account assignment." when the rules of the document type allow none.
+- **FILES:** `ValueHelpService.js`, `CreateSalesOrder.view.xml`, `CreateSalesInquiry.view.xml`, `srv/mm/purchase-order/service.cds`, `salesInquiryMasterData.js`.
+- **OPEN:** the plants 0001 and 0003 are real entries in SAP. The app does not hide them; whether they may be hidden is the owner's decision.
+- **BC-26 not reproduced:** in a test browser of 1,440 pixels every tile has its icon, no subtitle is cut off and nothing covers the title. It stays open; the window size and a picture are needed.
+- **SAP (READ-ONLY):** SAP accepts the filter for the storage locations: 718 rows, the empty one is gone.
+- **TEST DECISION:** TEST ADDED (`valueHelpRows.test.js`), one UPDATED.
+- **TESTED:** `npm run test:coverage`: 460 suites, 5,832 passed, 13 skipped, lines 98.6 %. Unit tests only: 98.1 %, run again on the final code. ESLint, UI5 lint, secret scan and `git diff --check` are clean. Browser suites without SAP: Negative UI B1 to B10, quarantine labels and MIB labels pass. The first run of B10 failed on the invoice list, because that controller is not based on `BaseController`; fixed, and B10 now fails on any missing formatter. Live READ-ONLY: 83 payment terms, none repeats its code; 3,024 contact persons, none with leading zeros.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NOT VERIFIED:** the pages with real data and on the server.
 
 ### 2026-12-28 16:31 IST — BC-08: sales orders and orders due are found by customer name — PARTIAL (committed on `stable`, not deployed)
 

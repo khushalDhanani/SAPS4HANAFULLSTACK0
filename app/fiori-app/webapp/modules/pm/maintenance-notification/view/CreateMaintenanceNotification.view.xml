@@ -290,7 +290,7 @@
                                                 id="dpMaintNotifMalfDate"
                                                 value="{pmCreateNotifView>/form/malfunctionStartDate}"
                                                 valueFormat="yyyy-MM-dd"
-                                                displayFormat="medium"
+                                                displayFormat="dd-MM-yyyy"
                                                 placeholder="{i18n>createMaintNotifMalfDatePlaceholder}" />
                                         </f:fields>
                                     </f:FormElement>

@@ -54,7 +54,7 @@
                     <HBox alignItems="Center">
                         <Label text="{i18n>salesInquiryLabelTotalNetValue}:" class="sapUiTinyMarginEnd" />
                         <ObjectNumber
-                            number="{detail>/header/TotalNetAmount}"
+                            number="{path: 'detail>/header/TotalNetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}"
                             unit="{detail>/header/TransactionCurrency}"
                             state="Success"
                             emphasized="true" />
@@ -101,14 +101,14 @@
                 <!-- Document Date & Validity -->
                 <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
                     <Label text="{i18n>salesInquiryLabelValidityPeriod}" design="Bold" />
-                    <Text text="{= (${detail>/header/BindingPeriodValidityStartDate} &amp;&amp; ${detail>/header/BindingPeriodValidityEndDate}) ? (${detail>/header/BindingPeriodValidityStartDate} + ' to ' + ${detail>/header/BindingPeriodValidityEndDate}) : (${detail>/header/BindingPeriodValidityStartDate} || ${detail>/header/BindingPeriodValidityEndDate} || '-') }" />
+                    <Text text="{= (${detail>/header/BindingPeriodValidityStartDate} &amp;&amp; ${detail>/header/BindingPeriodValidityEndDate}) ? (${path: 'detail>/header/BindingPeriodValidityStartDate', targetType: 'any', formatter: '.formatter.formatDate'} + ' to ' + ${path: 'detail>/header/BindingPeriodValidityEndDate', targetType: 'any', formatter: '.formatter.formatDate'}) : (${path: 'detail>/header/BindingPeriodValidityStartDate', targetType: 'any', formatter: '.formatter.formatDate'} || ${path: 'detail>/header/BindingPeriodValidityEndDate', targetType: 'any', formatter: '.formatter.formatDate'} || '-') }" />
                 </VBox>
 
                 <!-- Net Value -->
                 <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
                     <Label text="{i18n>salesInquiryLabelTotalNetValue}" design="Bold" />
                     <ObjectNumber
-                        number="{detail>/header/TotalNetAmount}"
+                        number="{path: 'detail>/header/TotalNetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}"
                         unit="{detail>/header/TransactionCurrency}"
                         state="Success"
                         emphasized="true" />
@@ -136,9 +136,9 @@
                                 <Label text="{i18n>salesInquiryLabelDescription}" />
                                 <Text text="{detail>/header/PurchaseOrderByCustomer}" />
                                 <Label text="{i18n>salesInquiryLabelDocDate}" />
-                                <Text text="{detail>/header/SalesInquiryDate}" />
+                                <Text text="{path: 'detail>/header/SalesInquiryDate', targetType: 'any', formatter: '.formatter.formatDate'}" />
                                 <Label text="{i18n>salesInquiryLabelCreatedOn}" />
-                                <Text text="{detail>/header/CreationDate}" />
+                                <Text text="{path: 'detail>/header/CreationDate', targetType: 'any', formatter: '.formatter.formatDate'}" />
                                 <Label text="{i18n>salesInquiryLabelCreatedBy}" />
                                 <Text text="{detail>/header/CreatedByUser}" />
 
@@ -173,7 +173,7 @@
                                 <Label text="{i18n>salesInquiryLabelCustRef}" />
                                 <Text text="{detail>/header/PurchaseOrderByCustomer}" />
                                 <Label text="{i18n>salesInquiryLabelCustPODate}" />
-                                <Text text="{detail>/header/CustomerPurchaseOrderDate}" />
+                                <Text text="{path: 'detail>/header/CustomerPurchaseOrderDate', targetType: 'any', formatter: '.formatter.formatDate'}" />
                                 <Label text="{i18n>salesInquiryLabelDocCurrency}" />
                                 <Text text="{detail>/header/TransactionCurrency}" />
 
@@ -225,14 +225,14 @@
                                     <items>
                                         <ColumnListItem>
                                             <cells>
-                                                <Text text="{detail>SalesInquiryItem}" />
-                                                <Text text="{detail>Material}" />
+                                                <Text text="{path: 'detail>SalesInquiryItem', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
+                                                <Text text="{path: 'detail>Material', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
                                                 <Text text="{= ${detail>MaterialName} || ${detail>SalesInquiryItemText} }" />
                                                 <Text text="{detail>OrderQuantity}" />
                                                 <Text text="{detail>OrderQuantityUnit}" />
-                                                <Text text="{detail>NetPriceAmount}" />
+                                                <Text text="{path: 'detail>NetPriceAmount', targetType: 'any', formatter: '.formatter.formatAmount'}" />
                                                 <ObjectNumber
-                                                    number="{detail>NetAmount}"
+                                                    number="{path: 'detail>NetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}"
                                                     unit="{detail>/header/TransactionCurrency}"
                                                     state="Success" />
                                             </cells>

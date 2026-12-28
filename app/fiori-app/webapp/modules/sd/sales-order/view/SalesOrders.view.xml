@@ -148,8 +148,8 @@
                                     text="{= ${salesOrder>SoldToPartyName} ? ${salesOrder>SoldToParty} : '' }" />
                                 <Text text="{salesOrder>PurchaseOrderByCustomer}" />
                                 <Text text="{= (${salesOrder>SalesOrganization} || '') + ' / ' + (${salesOrder>DistributionChannel} || '') + ' / ' + (${salesOrder>OrganizationDivision} || '') }" />
-                                <Text text="{salesOrder>CreationDate}" />
-                                <ObjectNumber number="{salesOrder>TotalNetAmount}" unit="{salesOrder>TransactionCurrency}" state="Success" />
+                                <Text core:require="{fmt: 'saps4hana/fiori/model/formatter'}" text="{path: 'salesOrder>CreationDate', targetType: 'any', formatter: 'fmt.formatDate'}" />
+                                <ObjectNumber core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'salesOrder>TotalNetAmount', targetType: 'any', formatter: 'fmt.formatAmount'}" unit="{salesOrder>TransactionCurrency}" state="Success" />
                                 <ObjectStatus
                                     text="{path: 'salesOrder>OverallSDProcessStatus', formatter: '.formatter.statusText'}"
                                     state="{path: 'salesOrder>OverallSDProcessStatus', formatter: '.formatter.statusState'}" />

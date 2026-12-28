@@ -105,7 +105,7 @@
                                     change=".onDistChannelChange" liveChange=".onDistChannelChange" suggestionItemSelected=".onDistChannelSelect"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesInquiry>/DistributionChannelVH', templateShareable: false}">
                                     <suggestionItems>
-                                        <core:ListItem key="{salesInquiry>DistributionChannel}" text="{salesInquiry>DistributionChannel}" additionalText="{salesInquiry>DistributionChannelName}" />
+                                        <core:ListItem key="{salesInquiry>DistributionChannel}" text="{salesInquiry>DistributionChannel}" additionalText="{salesInquiry>DistributionChannelName} ({salesInquiry>SalesOrganization})" />
                                     </suggestionItems>
                                 </Input>
 
@@ -116,7 +116,7 @@
                                     change=".onDivisionChange" liveChange=".onDivisionChange" suggestionItemSelected=".onDivisionSelect"
                                     showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesInquiry>/DivisionVH', templateShareable: false}">
                                     <suggestionItems>
-                                        <core:ListItem key="{salesInquiry>Division}" text="{salesInquiry>Division}" additionalText="{salesInquiry>DivisionName}" />
+                                        <core:ListItem key="{salesInquiry>Division}" text="{salesInquiry>Division}" additionalText="{salesInquiry>DivisionName} ({salesInquiry>SalesOrganization} / {salesInquiry>DistributionChannel})" />
                                     </suggestionItems>
                                 </Input>
                             </f:content>
@@ -269,7 +269,7 @@
                         <items>
                             <ColumnListItem>
                                 <cells>
-                                    <Text text="{newInquiry>SalesInquiryItem}" />
+                                    <Text text="{path: 'newInquiry>SalesInquiryItem', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
                                     <Input value="{newInquiry>Material}" placeholder="{i18n>salesInquiryPlaceholderMaterial}" required="true"
                                         valueState="{newInquiry>errors/Material/state}"
                                         valueStateText="{newInquiry>errors/Material/text}"
@@ -325,7 +325,7 @@
                                         </suggestionItems>
                                     </Input>
                                     <Input value="{newInquiry>NetPriceAmount}" type="Number" placeholder="0.00" textAlign="End" change=".onItemCalculationChange" liveChange=".onItemCalculationChange" />
-                                    <ObjectNumber number="{newInquiry>NetAmount}" unit="{newInquiry>/header/TransactionCurrency}" state="Success" />
+                                    <ObjectNumber number="{path: 'newInquiry>NetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}" unit="{newInquiry>/header/TransactionCurrency}" state="Success" />
                                 </cells>
                             </ColumnListItem>
                         </items>
@@ -347,7 +347,7 @@
                 <ToolbarSpacer />
                 <HBox alignItems="Center" class="sapUiMediumMarginEnd">
                     <Label text="{i18n>salesInquiryTotalNetAmountLabel}" class="sapUiTinyMarginEnd" />
-                    <ObjectNumber number="{newInquiry>/header/TotalNetAmount}" unit="{newInquiry>/header/TransactionCurrency}" emphasized="true" state="Success" />
+                    <ObjectNumber number="{path: 'newInquiry>/header/TotalNetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}" unit="{newInquiry>/header/TransactionCurrency}" emphasized="true" state="Success" />
                 </HBox>
                 <Button id="btnCheckIncompletion" text="{i18n>salesInquiryBtnCheckIncompletion}" icon="sap-icon://survey" press=".onCheckIncompletion" type="Default" />
                 <Button id="btnCancelInquiry" text="{i18n>btnCancel}" press=".onCancel" type="Transparent" />

@@ -71,6 +71,10 @@ sap.ui.define([
                 if (aParts) {
                     return aParts[3] + "-" + aParts[2] + "-" + aParts[1];
                 }
+                // Already in the app's format: new Date() would read the day as the month.
+                if (/^\d{2}-\d{2}-\d{4}$/.test(sDate)) {
+                    return sDate;
+                }
                 var mODataV2 = sDate.match(/\/Date\((\d+)\)\//);
                 if (mODataV2) {
                     sDate = parseInt(mODataV2[1], 10);
@@ -84,6 +88,24 @@ sap.ui.define([
                 pattern: "dd-MM-yyyy"
             });
             return oDateFormat.format(oDate);
+        },
+
+        /**
+         * Amount with thousands separators and two decimals. Bind with targetType 'any': UI5 otherwise hands over a
+         * text that already has separators.
+         * shortcut: two decimals for every currency, wrong for currencies without decimals (JPY); pass the currency when one is used.
+         */
+        formatAmount: function (vAmount) {
+            if (vAmount === null || vAmount === undefined || vAmount === "" || isNaN(vAmount)) {
+                return vAmount ? String(vAmount) : "";
+            }
+            return Number(vAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+
+        /** An SAP number without its leading zeros, for display only; anything that is not purely digits stays as it is. */
+        withoutZeros: function (vNumber) {
+            var sNumber = vNumber === null || vNumber === undefined ? "" : String(vNumber).trim();
+            return /^\d+$/.test(sNumber) ? sNumber.replace(/^0+(?=\d)/, "") : sNumber;
         },
 
         /**

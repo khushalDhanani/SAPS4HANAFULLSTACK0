@@ -59,7 +59,7 @@
                             id="datePickerDeliveryDate"
                             value="{deliveryDialog>/deliveryDate}"
                             valueFormat="yyyy-MM-dd"
-                            displayFormat="medium"
+                            displayFormat="dd-MM-yyyy"
                             placeholder="{i18n>dlgDeliveryDatePlaceholder}"
                             width="100%" />
                     </form:content>

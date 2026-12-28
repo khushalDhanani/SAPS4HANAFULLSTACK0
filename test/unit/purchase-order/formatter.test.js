@@ -61,6 +61,25 @@ describe('Strict Platform Date Formatter (DD-MM-YYYY)', () => {
             expect(mmFormatter.formatDate("not-a-date")).toBe("not-a-date");
         });
 
+        it('leaves a date alone that already has the app format (day and month are not swapped)', () => {
+            expect(mmFormatter.formatDate("11-12-2026")).toBe("11-12-2026");
+        });
+
+        it('formatAmount shows separators and two decimals', () => {
+            expect(mmFormatter.formatAmount("1234567.500")).toBe("1,234,567.50");
+            expect(mmFormatter.formatAmount(0)).toBe("0.00");
+            expect(mmFormatter.formatAmount(null)).toBe("");
+            expect(mmFormatter.formatAmount("")).toBe("");
+            expect(mmFormatter.formatAmount("n/a")).toBe("n/a");
+        });
+
+        it('withoutZeros strips leading zeros of pure numbers only', () => {
+            expect(mmFormatter.withoutZeros("000010")).toBe("10");
+            expect(mmFormatter.withoutZeros("0000")).toBe("0");
+            expect(mmFormatter.withoutZeros("00AB-1")).toBe("00AB-1");
+            expect(mmFormatter.withoutZeros(undefined)).toBe("");
+        });
+
         it('should correctly format authentic Display Status, state, and icon across S/4HANA status fields', () => {
             // 1. Rejected (Status 38 or name Rejected)
             expect(mmFormatter.displayStatus("38", "Rejected", true, "", false)).toBe("Rejected");

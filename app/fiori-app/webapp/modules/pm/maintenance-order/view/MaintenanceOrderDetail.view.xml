@@ -170,10 +170,10 @@
                                                     <f:fields><Text text="{= ${pmOrderDetail>/order/functionalLocationLabel} || ${pmOrderDetail>/order/functionalLocation} || '—' }" /></f:fields>
                                                 </f:FormElement>
                                                 <f:FormElement label="{i18n>maintOrderUiBasicStartDate}">
-                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicStartDate} || '—' }" /></f:fields>
+                                                    <f:fields><Text text="{= ${path: 'pmOrderDetail>/order/maintOrdBasicStartDate', targetType: 'any', formatter: '.formatter.formatDate'} || '—' }" /></f:fields>
                                                 </f:FormElement>
                                                 <f:FormElement label="{i18n>maintOrderUiBasicEndDate}">
-                                                    <f:fields><Text text="{= ${pmOrderDetail>/order/maintOrdBasicEndDate} || '—' }" /></f:fields>
+                                                    <f:fields><Text text="{= ${path: 'pmOrderDetail>/order/maintOrdBasicEndDate', targetType: 'any', formatter: '.formatter.formatDate'} || '—' }" /></f:fields>
                                                 </f:FormElement>
                                             </f:formElements>
                                         </f:FormContainer>

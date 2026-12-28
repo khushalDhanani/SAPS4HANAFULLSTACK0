@@ -319,6 +319,7 @@
                                     id="poDate"
                                     text="{
                                         path: 'CreationDate',
+                                        targetType: 'any',
                                         formatter: '.formatter.formatDate'
                                     }" />
                                 <ObjectIdentifier

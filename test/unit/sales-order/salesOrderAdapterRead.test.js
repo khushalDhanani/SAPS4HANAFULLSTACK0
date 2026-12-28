@@ -241,12 +241,13 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
         test('getPaymentTerms returns valid payment terms via RFC readTable', async () => {
             adapter.rfc = {
                 readTable: jest.fn().mockResolvedValue([
-                    { ZTERM: '0001', TEXT1: 'Payable immediately' }, { ZTERM: 'AD03', TEXT1: '100% Advance' }
+                    { ZTERM: '0001', TEXT1: 'Payable immediately' }, { ZTERM: 'AD03', TEXT1: '100% Advance' }, { ZTERM: 'NT01', TEXT1: '' }
                 ])
             };
 
             const terms = await adapter.getPaymentTerms();
-            expect(terms).toHaveLength(2);
+            expect(terms).toHaveLength(3);
+            expect(terms[2].PaymentTermsName).toBe('');
             expect(terms[0].PaymentTerms).toBe('0001');
             expect(terms[0].PaymentTermsName).toBe('Payable immediately');
             expect(adapter.rfc.readTable).toHaveBeenCalledWith('T052U', ['ZTERM', 'TEXT1'], ["SPRAS = 'E'"], 0);
@@ -280,7 +281,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
             const query = { SELECT: { where: [{ ref: ['Customer'] }, '=', { val: '10514' }] } };
             const contacts = await adapter.getContactPersons(query);
             expect(contacts).toHaveLength(1);
-            expect(contacts[0].ContactPerson).toBe('0000025799');
+            expect(contacts[0].ContactPerson).toBe('25799');
             expect(contacts[0].FullName).toBe('Pradip Suthar');
             expect(adapter.rfc.readTable).toHaveBeenCalledWith(
                 'KNVK', ['PARNR', 'KUNNR', 'NAME1', 'NAMEV', 'TELF1'], ["KUNNR = '0000010514'"], 0

@@ -81,7 +81,7 @@ service PurchaseOrderService {
         ProductTypeName
     };
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity PlantVH as projection on maint.C_MM_PlantValueHelp;
-    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity StorageLocationVH as projection on maint.C_MM_StorLocValueHelp;
+    @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity StorageLocationVH as projection on maint.C_MM_StorLocValueHelp where StorageLocation <> '';
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity MaterialGroupVH as projection on maint.C_MM_MaterialGroupValueHelp;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity IncotermsClassificationVH as projection on maint.C_MM_IncotermValueHelp;
     @readonly @(requires: ['Viewer', 'PurchasingManager', 'Admin']) entity PaymentTermsVH as projection on maint.C_MM_PaymentTermValueHelp;

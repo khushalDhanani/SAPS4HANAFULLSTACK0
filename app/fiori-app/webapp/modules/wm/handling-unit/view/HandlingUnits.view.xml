@@ -122,7 +122,7 @@
                                 <ObjectNumber number="{huView>GrossWeight}" unit="{huView>WeightUnit}" emphasized="false" />
                                 <Text text="{huView>StatusText}" />
                                 <Text text="{huView>ReferenceDocument}" />
-                                <Text text="{= ${huView>CreatedByUser} + ' · ' + ${huView>CreationDateTime} }" />
+                                <Text text="{= ${huView>CreatedByUser} + ' · ' + ${path: 'huView>CreationDateTime', targetType: 'any', formatter: '.formatter.formatDate'} }" />
                                 <HBox justifyContent="Center" renderType="Bare">
                                     <Button icon="sap-icon://print" type="Transparent" tooltip="{i18n>huRowPrintTip}" press=".onRowPrint" enabled="{= !${huView>/printing} }" class="sapUiTinyMarginEnd" />
                                     <Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>huRowDownloadTip}" press=".onRowDownload" enabled="{= !${huView>/printing} }" class="sapUiTinyMarginEnd" />

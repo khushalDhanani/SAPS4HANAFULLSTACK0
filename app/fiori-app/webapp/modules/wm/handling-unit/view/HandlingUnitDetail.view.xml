@@ -36,7 +36,7 @@
                         <ObjectAttribute title="{i18n>huPackagingMaterial}" text="{= (${huDetail>/header/PackagingMaterial} || '-') + (${huDetail>/header/PackagingMaterialName} ? ' (' + ${huDetail>/header/PackagingMaterialName} + ')' : '') + (${huDetail>/header/PackagingMaterialTypeName} ? ' · ' + ${huDetail>/header/PackagingMaterialTypeName} : (${huDetail>/header/PackagingMaterialType} ? ' · ' + ${huDetail>/header/PackagingMaterialType} : '')) }" />
                         <ObjectAttribute title="{i18n>huColPlantSloc}" text="{= (${huDetail>/header/Plant} || '-') + ' / ' + (${huDetail>/header/StorageLocation} || '-') }" />
                         <ObjectAttribute title="{i18n>huColReference}" text="{= (${huDetail>/header/ReferenceDocument} || '-') + (${huDetail>/header/ReferenceDocumentType} ? ' (' + ${huDetail>/header/ReferenceDocumentType} + ')' : '') }" />
-                        <ObjectAttribute title="{i18n>huCreatedBy}" text="{= (${huDetail>/header/CreatedByUser} || '-') + (${huDetail>/header/CreationDateTime} ? ' · ' + ${huDetail>/header/CreationDateTime} : '') }" />
+                        <ObjectAttribute title="{i18n>huCreatedBy}" text="{= (${huDetail>/header/CreatedByUser} || '-') + (${huDetail>/header/CreationDateTime} ? ' · ' + ${path: 'huDetail>/header/CreationDateTime', targetType: 'any', formatter: '.formatter.formatDate'} : '') }" />
                     </attributes>
                     <statuses>
                         <ObjectStatus title="{i18n>huColGrossWeight}" text="{= ${huDetail>/header/HandlingUnitExternalID} ? (${huDetail>/header/GrossWeight} + ' ' + (${huDetail>/header/WeightUnit} || '')) : '-' }" />
@@ -89,8 +89,8 @@
                                     <Text text="{= ${huDetail>Batch} || '-' }" />
                                     <ObjectNumber number="{huDetail>Quantity}" unit="{huDetail>Unit}" emphasized="false" />
                                     <Text text="{= ${huDetail>ReferenceDocument} ? (${huDetail>ReferenceDocument} + (${huDetail>ReferenceDocumentItem} ? ' / ' + ${huDetail>ReferenceDocumentItem} : '')) : '-' }" />
-                                    <Text text="{= ${huDetail>GoodsReceiptDate} || '-' }" />
-                                    <Text text="{= ${huDetail>ShelfLifeExpirationDate} || '-' }" />
+                                    <Text text="{= ${path: 'huDetail>GoodsReceiptDate', targetType: 'any', formatter: '.formatter.formatDate'} || '-' }" />
+                                    <Text text="{= ${path: 'huDetail>ShelfLifeExpirationDate', targetType: 'any', formatter: '.formatter.formatDate'} || '-' }" />
                                     <Button icon="sap-icon://decline" type="Transparent" tooltip="{= ${auth>/perm/wmHandlingUnitWrite} === true ? ${i18n>huUnpack} : ${i18n>noPerm_wmHandlingUnitWrite} }" press=".onUnpack" enabled="{= ${auth>/perm/wmHandlingUnitWrite} === true &amp;&amp; (!${huDetail>/busy}) }" />
                                 </cells>
                             </ColumnListItem>

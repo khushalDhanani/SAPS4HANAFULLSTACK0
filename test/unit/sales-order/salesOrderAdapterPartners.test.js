@@ -102,7 +102,7 @@ describe('Unit: Sales Order Adapter - Partners & Inquiry Guard', () => {
             const callConfig = mockExecute.mock.calls[0][1];
             expect(callConfig.data.ContactPerson).toBeUndefined();
             expect(callConfig.data.HeaderPartnerSet).toEqual([
-                { PartnerFunctionCode: 'ZP', CustomerID: '24789' }
+                { PartnerFunctionCode: 'ZP', CustomerID: '0000024789' }
             ]);
         });
 
@@ -134,7 +134,7 @@ describe('Unit: Sales Order Adapter - Partners & Inquiry Guard', () => {
             const callConfig = mockExecute.mock.calls[0][1];
             expect(callConfig.data.HeaderPartnerSet).toEqual([
                 { PartnerFunctionCode: 'SH', CustomerID: '1000000001' },
-                { PartnerFunctionCode: 'ZP', CustomerID: '24789' }
+                { PartnerFunctionCode: 'ZP', CustomerID: '0000024789' }
             ]);
         });
 
@@ -163,7 +163,7 @@ describe('Unit: Sales Order Adapter - Partners & Inquiry Guard', () => {
 
             expect(result.SalesOrder).toBe('5000470');
             const callConfig = mockExecute.mock.calls[0][1];
-            expect(callConfig.data.ContactPerson).toBe('24789');
+            expect(callConfig.data.ContactPerson).toBe('0000024789');
         });
 
         test('read-back succeeds when Contact Person matches in HeaderPartnerSet with leading zero differences', async () => {

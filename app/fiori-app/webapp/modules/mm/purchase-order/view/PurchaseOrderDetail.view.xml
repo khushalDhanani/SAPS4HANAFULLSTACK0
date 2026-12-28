@@ -86,7 +86,7 @@
                     <HBox alignItems="Center">
                         <Label text="{i18n>labelPoNetAmount}:" class="sapUiTinyMarginEnd" />
                         <ObjectNumber
-                            number="{PurchaseOrderNetAmount}"
+                            number="{path: 'PurchaseOrderNetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}"
                             unit="{DocumentCurrency}"
                             state="Success"
                             emphasized="true" />
@@ -111,7 +111,7 @@
                 <Label text="{i18n>labelPoNetAmount}" design="Bold" />
                 <ObjectNumber
                     id="headerNetAmount"
-                    number="{PurchaseOrderNetAmount}"
+                    number="{path: 'PurchaseOrderNetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}"
                     unit="{DocumentCurrency}"
                     state="Success"
                     emphasized="true"
@@ -183,12 +183,12 @@
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>colCreationDate}">
                                                 <f:fields>
-                                                    <Text text="{path: 'CreationDate', formatter: '.formatter.formatDate'}" />
+                                                    <Text text="{path: 'CreationDate', targetType: 'any', formatter: '.formatter.formatDate'}" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelPoDate}">
                                                 <f:fields>
-                                                    <Text text="{path: 'PurchaseOrderDate', formatter: '.formatter.formatDate'}" />
+                                                    <Text text="{path: 'PurchaseOrderDate', targetType: 'any', formatter: '.formatter.formatDate'}" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>colCreatedBy}">
@@ -228,7 +228,7 @@
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelPoNetAmount}">
                                                 <f:fields>
-                                                    <Text text="{PurchaseOrderNetAmount} {DocumentCurrency}" />
+                                                    <Text text="{path: 'PurchaseOrderNetAmount', targetType: 'any', formatter: '.formatter.formatAmount'} {DocumentCurrency}" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelPaymentTerms}">
@@ -284,20 +284,20 @@
                                             <f:FormElement label="{i18n>labelCompleteness}">
                                                 <f:fields>
                                                     <ObjectStatus
-                                                        text="{= ${PurchasingCompletenessStatus} ? 'Complete' : 'Incomplete / Draft' }"
-                                                        state="{= ${PurchasingCompletenessStatus} ? 'Success' : 'Information' }" />
+                                                        text="{= %{PurchasingCompletenessStatus} ? 'Incomplete / Draft' : 'Complete' }"
+                                                        state="{= %{PurchasingCompletenessStatus} ? 'Information' : 'Success' }" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelReleaseStatus}">
                                                 <f:fields>
                                                     <ObjectStatus
-                                                        text="{= ${ReleaseIsNotCompleted} ? 'Pending Release (Approval Required)' : 'Release Completed (Approved)' }"
-                                                        state="{= ${ReleaseIsNotCompleted} ? 'Warning' : 'Success' }" />
+                                                        text="{= %{ReleaseIsNotCompleted} ? 'Pending Release (Approval Required)' : 'Release Completed (Approved)' }"
+                                                        state="{= %{ReleaseIsNotCompleted} ? 'Warning' : 'Success' }" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelWorkflow}">
                                                 <f:fields>
-                                                    <Text text="{= ${PurgHasFlxblWorkflowApproval} ? 'Flexible Workflow Active' : 'Classic Release Strategy' }" />
+                                                    <Text text="{= %{PurgHasFlxblWorkflowApproval} ? 'Flexible Workflow Active' : 'Classic Release Strategy' }" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelDeletionIndicator}">
@@ -411,7 +411,7 @@
                                 <items>
                                     <ColumnListItem id="itemRow">
                                         <cells>
-                                            <Text text="{PurchaseOrderItem}" />
+                                            <Text text="{path: 'PurchaseOrderItem', targetType: 'any', formatter: '.formatter.withoutZeros'}" />
                                             <ObjectIdentifier
                                                 title="{= ${PurchaseOrderItemText} || ${Material} || '-' }"
                                                 text="{= ${PurchaseOrderItemText} ? ${Material} : '' }" />
@@ -421,14 +421,14 @@
                                                 number="{OrderQuantity}"
                                                 unit="{PurchaseOrderQuantityUnit}" />
                                             <ObjectNumber
-                                                number="{NetPriceAmount}"
+                                                number="{path: 'NetPriceAmount', targetType: 'any', formatter: '.formatter.formatAmount'}"
                                                 unit="{DocumentCurrency}" />
                                             <ObjectNumber
-                                                number="{NetAmount}"
+                                                number="{path: 'NetAmount', targetType: 'any', formatter: '.formatter.formatAmount'}"
                                                 unit="{DocumentCurrency}"
                                                 state="Success"
                                                 emphasized="true" />
-                                            <Text text="{path: 'FirstDeliveryDate', formatter: '.formatter.formatDate'}" />
+                                            <Text text="{path: 'FirstDeliveryDate', targetType: 'any', formatter: '.formatter.formatDate'}" />
                                             <ObjectStatus
                                                 text="{= ${PurchaseOrderItemStatus} ? ${PurchaseOrderItemStatus} : 'Active' }"
                                                 state="{= ${PurchaseOrderItemStatus} === 'Marked for Deletion' ? 'Error' : 'None' }" />

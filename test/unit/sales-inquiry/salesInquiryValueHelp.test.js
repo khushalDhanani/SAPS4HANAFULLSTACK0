@@ -36,7 +36,7 @@ describe('Unit: Sales Inquiry Value Help readers', () => {
         const rows = await configOf('ContactPersonVH').read(query);
 
         expect(calls).toEqual([{ table: 'KNVK', where: ["KUNNR = '0000010514'"] }]);
-        expect(rows[0].ContactPerson).toBe('0000025799');
+        expect(rows[0].ContactPerson).toBe('25799');
     });
 
     test('ContactPersonVH is filtered in memory and deduplicated by ContactPerson', () => {

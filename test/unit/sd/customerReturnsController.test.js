@@ -258,11 +258,11 @@ describe("CustomerReturns Controller", () => {
             expect(controller.formatReason("", "Poor quality")).toBe("Poor quality");
         });
 
-        test("formatDate parses ISO date string to DD MMM YYYY", () => {
+        test("formatDate shows dates as dd-MM-yyyy", () => {
             expect(controller.formatDate(null)).toBe("-");
             expect(controller.formatDate("")).toBe("-");
-            expect(controller.formatDate("2025-07-07")).toBe("07 Jul 2025");
-            expect(controller.formatDate("/Date(1751846400000)/")).toBe("07 Jul 2025");
+            expect(controller.formatDate("2025-07-07")).toBe("07-07-2025");
+            expect(controller.formatDate("/Date(1751846400000)/")).toBe("07-07-2025");
         });
 
         test("formatAmountState returns 'None' for zero/null, 'Success' otherwise", () => {

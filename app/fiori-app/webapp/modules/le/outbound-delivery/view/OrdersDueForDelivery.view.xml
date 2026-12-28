@@ -112,7 +112,7 @@
                         </VBox>
                         <VBox class="sapUiTinyMarginEnd">
                             <Label text="{i18n>dlvFollowUpBillingDate}" labelFor="dpBillingDate" />
-                            <DatePicker id="dpBillingDate" value="{deliveryFollowUp>/billingDate}" valueFormat="yyyy-MM-dd" displayFormat="yyyy-MM-dd" width="10rem" placeholder="{i18n>dlvFollowUpBillingDatePlaceholder}" />
+                            <DatePicker id="dpBillingDate" value="{deliveryFollowUp>/billingDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" width="10rem" placeholder="{i18n>dlvFollowUpBillingDatePlaceholder}" />
                         </VBox>
                         <Button id="btnCreateBillingDocument" text="{i18n>btnCreateBillingDocument}" icon="sap-icon://sales-document" press=".onCreateBillingDocument" tooltip="{= ${auth>/perm/sdCreateBillingDocument} === true ? '' : ${i18n>noPerm_sdCreateBillingDocument} }" enabled="{= ${auth>/perm/sdCreateBillingDocument} === true &amp;&amp; ${deliveryFollowUp>/canBill} &amp;&amp; !${deliveryFollowUp>/submitBlocked} }" />
                     </HBox>
@@ -211,12 +211,12 @@
                         <ColumnListItem type="Inactive">
                             <cells>
                                 <ObjectIdentifier title="{outboundDelivery>SalesOrder}" />
-                                <Text text="{= (${outboundDelivery>SalesOrderItem} || '') + ' / ' + (${outboundDelivery>ScheduleLine} || '') }" />
+                                <Text text="{= (${path: 'outboundDelivery>SalesOrderItem', targetType: 'any', formatter: '.formatter.withoutZeros'} || '') + ' / ' + (${path: 'outboundDelivery>ScheduleLine', targetType: 'any', formatter: '.formatter.withoutZeros'} || '') }" />
                                 <ObjectIdentifier
                                     title="{= ${outboundDelivery>ShipToPartyName} || ${outboundDelivery>ShipToParty} }"
                                     text="{= ${outboundDelivery>ShipToPartyName} ? ${outboundDelivery>ShipToParty} : '' }" />
                                 <ObjectStatus text="{outboundDelivery>ShippingPoint}" state="Information" />
-                                <Text text="{outboundDelivery>GoodsIssueDate}" />
+                                <Text text="{path: 'outboundDelivery>GoodsIssueDate', targetType: 'any', formatter: '.formatter.formatDate'}" />
                                 <ObjectStatus
                                     text="{= ${outboundDelivery>DelivBlockReasonForSchedLine} ? ${outboundDelivery>DelivBlockReasonForSchedLine} : 'None' }"
                                     state="{= %{outboundDelivery>DelivBlockReasonForSchedLine} ? 'Error' : 'None' }" />

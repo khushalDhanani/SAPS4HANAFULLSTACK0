@@ -157,7 +157,7 @@
                                 id="dpReturnDate"
                                 value="{createReturnModel>/CustomerReturnDate}"
                                 valueFormat="yyyy-MM-dd"
-                                displayFormat="yyyy-MM-dd" />
+                                displayFormat="dd-MM-yyyy" />
 
                             <core:Title id="titleSalesAreaGroup" text="{i18n>lblSalesArea}" />
                             <Label id="lblSalesOrg" text="{i18n>lblSalesOrg}" />

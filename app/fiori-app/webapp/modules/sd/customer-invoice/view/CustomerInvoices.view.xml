@@ -254,24 +254,24 @@
                                 <!-- Date -->
                                 <Text
                                     id="txtInvoiceDate"
-                                    text="{customerInvoice>BillingDocumentDate}" />
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" text="{path: 'customerInvoice>BillingDocumentDate', targetType: 'any', formatter: 'fmt.formatDate'}" />
 
                                 <!-- Net Amount -->
                                 <ObjectNumber
                                     id="numNetAmount"
-                                    number="{customerInvoice>TotalNetAmount}"
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'customerInvoice>TotalNetAmount', targetType: 'any', formatter: 'fmt.formatAmount'}"
                                     unit="{customerInvoice>TransactionCurrency}" />
 
                                 <!-- Tax Amount -->
                                 <ObjectNumber
                                     id="numTaxAmount"
-                                    number="{customerInvoice>TaxAmount}"
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'customerInvoice>TaxAmount', targetType: 'any', formatter: 'fmt.formatAmount'}"
                                     unit="{customerInvoice>TransactionCurrency}" />
 
                                 <!-- Gross Amount -->
                                 <ObjectNumber
                                     id="numGrossAmount"
-                                    number="{customerInvoice>TotalGrossAmount}"
+                                    core:require="{fmt: 'saps4hana/fiori/model/formatter'}" number="{path: 'customerInvoice>TotalGrossAmount', targetType: 'any', formatter: 'fmt.formatAmount'}"
                                     unit="{customerInvoice>TransactionCurrency}"
                                     state="Success" />
 
