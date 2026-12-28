@@ -4,6 +4,7 @@ const LOG = require('../../../../common/logger')('maintenance-notification-adapt
 const { RfcClient } = require('../../RfcClient');
 const { S4HttpClient } = require('../../S4HttpClient');
 const { odataString } = require('../../../../common/filterUtils');
+const { searchFilter } = require('../../searchTerm');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 const TtlCache = require('../../../../common/TtlCache');
 const { PM_NOTIFICATION_TYPES, PM_PRIORITIES } = require('./constants');
@@ -349,8 +350,7 @@ class MaintenanceNotificationAdapter {
 
         const parts = ['$select=Plant,PlantName', '$top=20', '$format=json'];
         if (q) {
-            const safe = odataString(q);
-            parts.push(`$filter=${encodeURIComponent(`substringof(${safe},Plant) or substringof(${safe},PlantName)`)}`);
+            parts.push(`$filter=${encodeURIComponent(searchFilter(q, { Plant: 4, PlantName: 30 }))}`);
         }
         const res = await this._http.get(`${PLANT_VH_URL}?${parts.join('&')}`);
         const rows = (res?.data?.d?.results || []).map((r) => ({
@@ -382,8 +382,7 @@ class MaintenanceNotificationAdapter {
             filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
         }
         if (q) {
-            const safe = odataString(q);
-            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},Equipment) or substringof(${safe},TechnicalObjectDescription))`;
+            filter += ` and ${searchFilter(q, { TechnicalObjectLabel: 40, Equipment: 18, TechnicalObjectDescription: 40 })}`;
         }
         const select = [
             'Equipment', 'TechnicalObjectLabel', 'TechnicalObjectDescription',
@@ -426,8 +425,7 @@ class MaintenanceNotificationAdapter {
             filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
         }
         if (q) {
-            const safe = odataString(q);
-            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},TechnicalObject))`;
+            filter += ` and ${searchFilter(q, { TechnicalObjectLabel: 40, TechnicalObjectDescription: 40, TechnicalObject: 40 })}`;
         }
         const url = `${TECH_OBJECT_VH_URL}?$filter=${encodeURIComponent(filter)}&$select=TechnicalObject,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant&$top=20&$format=json`;
         const res = await this._http.get(url);
@@ -457,8 +455,7 @@ class MaintenanceNotificationAdapter {
             filter += ` and (MaintenancePlant eq ${safePlant} or MaintenancePlanningPlant eq ${safePlant})`;
         }
         if (q) {
-            const safe = odataString(q);
-            filter += ` and (substringof(${safe},TechnicalObjectLabel) or substringof(${safe},Equipment) or substringof(${safe},TechnicalObjectDescription) or substringof(${safe},SuperiorTechnicalObjectLabel))`;
+            filter += ` and ${searchFilter(q, { TechnicalObjectLabel: 40, Equipment: 18, TechnicalObjectDescription: 40, SuperiorTechnicalObjectLabel: 40 })}`;
         }
         const select = [
             'Equipment', 'TechnicalObjectLabel', 'TechnicalObjectDescription',
@@ -533,10 +530,7 @@ class MaintenanceNotificationAdapter {
 
         const q = String(params.searchQuery || '').trim();
         if (q) {
-            const safe = odataString(q);
-            clauses.push(
-                `(substringof(${safe},MaintenanceNotification) or substringof(${safe},NotificationText) or substringof(${safe},TechnicalObjectLabel) or substringof(${safe},FunctionalLocationLabelName) or substringof(${safe},CreatedByUser))`
-            );
+            clauses.push(searchFilter(q, { MaintenanceNotification: 12, NotificationText: 40, TechnicalObjectLabel: 40, FunctionalLocationLabelName: 40, CreatedByUser: 12 }));
         }
 
         const qsParts = [

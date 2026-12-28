@@ -137,7 +137,7 @@
                     growing="true"
                     growingThreshold="25"
                     growingScrollToLoad="false"
-                    noDataText="{i18n>ordersDueNoDataText}"
+                    noDataText="{= ${ordersDueView>/plant} ? ${i18n>ordersDueNoDataText} : ${i18n>ordersDuePlantRequired} }"
                     sticky="ColumnHeaders,HeaderToolbar">
                     <headerToolbar>
                         <OverflowToolbar id="tableToolbar">
@@ -195,22 +195,25 @@
                                 press=".onRefresh" />
                         </OverflowToolbar>
                     </headerToolbar>
+                    <!-- The px widths keep room for the ship-to name: below them these columns move under the row. -->
                     <columns>
                         <Column width="8rem"><Text text="{i18n>ordersDueColSalesOrder}" /></Column>
-                        <Column width="5.5rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColItemSchedLine}" /></Column>
+                        <Column width="5.5rem" minScreenWidth="1200px" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColItemSchedLine}" /></Column>
                         <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColShipTo}" /></Column>
-                        <Column width="7.5rem" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColShippingPoint}" /></Column>
+                        <Column width="7.5rem" minScreenWidth="1200px" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColShippingPoint}" /></Column>
                         <Column width="8rem" hAlign="End"><Text text="{i18n>ordersDueColGoodsIssueDate}" /></Column>
-                        <Column width="7.5rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColDeliveryBlock}" /></Column>
-                        <Column width="7.5rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColApprovalStatus}" /></Column>
-                        <Column width="8rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColAction}" /></Column>
+                        <Column width="7.5rem" hAlign="Center" minScreenWidth="1000px" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColDeliveryBlock}" /></Column>
+                        <Column width="7.5rem" hAlign="Center" minScreenWidth="1000px" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColApprovalStatus}" /></Column>
+                        <Column width="10rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>ordersDueColAction}" /></Column>
                     </columns>
                     <items>
                         <ColumnListItem type="Inactive">
                             <cells>
                                 <ObjectIdentifier title="{outboundDelivery>SalesOrder}" />
                                 <Text text="{= (${outboundDelivery>SalesOrderItem} || '') + ' / ' + (${outboundDelivery>ScheduleLine} || '') }" />
-                                <ObjectIdentifier title="{outboundDelivery>ShipToParty}" />
+                                <ObjectIdentifier
+                                    title="{= ${outboundDelivery>ShipToPartyName} || ${outboundDelivery>ShipToParty} }"
+                                    text="{= ${outboundDelivery>ShipToPartyName} ? ${outboundDelivery>ShipToParty} : '' }" />
                                 <ObjectStatus text="{outboundDelivery>ShippingPoint}" state="Information" />
                                 <Text text="{outboundDelivery>GoodsIssueDate}" />
                                 <ObjectStatus

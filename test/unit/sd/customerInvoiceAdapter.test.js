@@ -120,7 +120,10 @@ describe('Unit: CustomerInvoiceAdapter', () => {
       [{ cancelled: false }, NOT_CANCELLED],
       [{ anyText: ['a', 'b'] }, `(${text('a')} or ${text('b')})`],
       [{ allText: ['a', 'b'], anyText: [] }, `${text('a')} and ${text('b')}`],
-      [{ anyText: ["Divi's"] }, `(${text("Divi''s")})`]
+      // A term longer than a field is not compared with it: SAP would refuse the whole read (HTTP 400).
+      [{ anyText: ["Divi's"] }, "((substringof('Divi''s',BillingDocument) or substringof('Divi''s',SoldToParty) or substringof('Divi''s',SoldToPartyFullName)))"],
+      [{ allText: ['Laboratories Limited'] }, "(substringof('Laboratories Limited',SoldToPartyFullName))"],
+      [{ allText: ['x'.repeat(81)] }, "BillingDocument eq ''"]
     ])('%j', (criteria, expected) => {
       expect(invoiceFilter(criteria)).toBe(expected);
     });

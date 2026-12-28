@@ -79,16 +79,13 @@ sap.ui.define([], function () {
                 var aFilters = [];
                 if (sQuery && sQuery.trim() !== "") {
                     var sTrimmed = sQuery.trim();
-                    // SAP rejects any filter on SoldToPartyName (HTTP 501) and contains() longer than the 4-character
-                    // SalesOrderType (HTTP 400); either would fail the whole OR, so neither is sent.
+                    // SAP rejects any filter on SoldToPartyName (HTTP 501), which would fail the whole OR, so it is not sent.
                     var aSearch = [
                         new Filter("SalesOrder", FilterOperator.Contains, sTrimmed),
                         new Filter("SoldToParty", FilterOperator.Contains, sTrimmed),
-                        new Filter("PurchaseOrderByCustomer", FilterOperator.Contains, sTrimmed)
+                        new Filter("PurchaseOrderByCustomer", FilterOperator.Contains, sTrimmed),
+                        new Filter("SalesOrderType", FilterOperator.Contains, sTrimmed)
                     ];
-                    if (sTrimmed.length <= 4) {
-                        aSearch.push(new Filter("SalesOrderType", FilterOperator.Contains, sTrimmed));
-                    }
                     aFilters.push(new Filter({ filters: aSearch, and: false }));
                 }
 

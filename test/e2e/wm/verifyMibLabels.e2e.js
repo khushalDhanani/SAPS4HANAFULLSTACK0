@@ -38,7 +38,9 @@ function state(page) {
     return {
       message: strip && strip.getVisible() ? strip.getText() : '',
       messageType: strip ? strip.getType() : '',
-      pdfShown: !!viewer && viewer.getVisible() && /^blob:/.test(viewer.getSource()),
+      // UI5 shows no PDF, and no error, when it does not accept the address.
+      pdfShown: !!viewer && viewer.getVisible() && /^blob:/.test(viewer.getSource())
+        && window.sap.ui.require('sap/base/security/URLListValidator').validate(viewer.getSource()),
       printEnabled: printBtn ? printBtn.getEnabled() : false,
       downloadEnabled: downloadBtn ? downloadBtn.getEnabled() : false,
       rowCount: toTable ? toTable.getItems().length : 0,

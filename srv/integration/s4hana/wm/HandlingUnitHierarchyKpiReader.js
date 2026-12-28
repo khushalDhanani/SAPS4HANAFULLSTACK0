@@ -1,7 +1,8 @@
 'use strict';
 
 const LOG = require('../logger')('handling-unit-adapter');
-const { strip, num, httpError, inPlantScope, plantClause, clean, RE } = require('./handlingUnitUtils');
+const { strip, num, httpError, inPlantScope, clean, RE } = require('./handlingUnitUtils');
+const { findByPlant } = require('./handlingUnitPlantFilter');
 const { preserveSapError } = require('../S4HttpErrors');
 
 const MONITOR = '/sap/opu/odata/sap/C_HANDLINGUNITMONITOR_CDS/HandlingUnit';
@@ -102,13 +103,18 @@ class HandlingUnitHierarchyKpiReader {
     const cacheKey = `statusKpis_${JSON.stringify(input.allowedPlants || null)}`;
     const fnFetch = async () => {
       const { Items: statuses } = await this.valueHelp({ kind: 'status', allowedPlants: input.allowedPlants });
-      const sPlant = plantClause(input.allowedPlants);
-      const withPlant = (f) => [sPlant, f].filter(Boolean).join(' and ');
+      const plants = input.allowedPlants;
+      // With a plant limit the units are read and counted here: SAP cannot count headers by the plant of their items.
+      const found = !Array.isArray(plants) ? null : (plants.length ? await findByPlant(this.results, { plants }) : []);
+      const count = (code) => {
+        if (found) return found.filter((h) => !code || h.HandlingUnitProcessStatus === code).length;
+        return this._count(code ? `HandlingUnitProcessStatus eq '${code}'` : '');
+      };
       const [Total, ...counts] = await Promise.all([
-        this._count(withPlant('')),
+        count(''),
         ...statuses.map((s) => {
           const code = clean(s.key, 'Status', RE.status);
-          return code ? this._count(withPlant(`HandlingUnitProcessStatus eq '${code}'`)) : Promise.resolve(0);
+          return code ? count(code) : 0;
         })
       ]);
       const Items = [];

@@ -64,13 +64,58 @@ async function verifyScrollBeforePlant(baseUrl) {
     return { errors, details: [{ step: name, status: errors.length ? 'FAIL' : 'PASS' }, loadMore] };
 }
 
+/** Before a plant is set the table asks for one; after it the ship-to party has a name and the action button is not cut off. */
+async function verifyDisplay(baseUrl) {
+    const name = 'Orders due: asks for a plant, shows ship-to names, action button not cut off';
+    const session = await openSession({ baseUrl });
+    const errors = [];
+    try {
+        const { page } = session;
+        await openHash(session, 'le/orders-due');
+        const emptyText = page.locator('[id$="--ordersDueTable-nodata-text"]');
+        await emptyText.waitFor({ timeout: 30000 });
+        const text = (await emptyText.innerText()).trim();
+        if (text !== 'Enter a plant to load the orders due for delivery.') errors.push(`no plant yet, but the empty table says "${text}"`);
+        await page.fill('[id$="--inputPlant-inner"]', '1120');
+        await page.press('[id$="--inputPlant-inner"]', 'Enter');
+        await page.waitForFunction(TABLE_ROWS, null, { timeout: 60000 });
+        for (const width of [1440, 1200, 1190, 1024, 990, 768]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(800);
+            const seen = await page.evaluate(() => {
+                const table = window.sap.ui.require('sap/ui/core/Element').registry.filter((e) => e.getId().endsWith('--ordersDueTable'))[0];
+                const edge = table.getDomRef().getBoundingClientRect().right;
+                return table.getItems().map((item) => {
+                    const cells = item.getCells();
+                    const button = cells[cells.length - 1].getDomRef().getBoundingClientRect();
+                    const cell = cells[cells.length - 1].getDomRef().parentElement.getBoundingClientRect();
+                    return { named: Boolean(cells[2].getText()) && cells[2].getTitle() !== cells[2].getText(), nameWidth: cells[2].getDomRef().parentElement.clientWidth, cut: Math.round(Math.max(button.right - Math.min(edge, cell.right), cell.left - button.left)) };
+                });
+            });
+            if (!seen.some((r) => r.named)) errors.push(`${width} px: no ship-to party has a name`);
+            const nameWidth = Math.min(...seen.map((r) => r.nameWidth));
+            if (nameWidth < 100) errors.push(`${width} px: only ${nameWidth} px for the ship-to name`);
+            const cut = Math.max(...seen.map((r) => r.cut));
+            if (cut > 0) errors.push(`${width} px: the action button is cut off by ${cut} px`);
+        }
+    } catch (e) {
+        errors.push(e.message);
+    } finally {
+        await session.close();
+    }
+    console.log(`  [${errors.length ? 'FAIL' : 'PASS'}] ${name}`);
+    errors.forEach((e) => console.log(`      - ${e}`));
+    return { errors: errors.map((e) => `${name}: ${e}`), details: [{ step: name, status: errors.length ? 'FAIL' : 'PASS' }] };
+}
+
 async function verifyLeScreens(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     const a = await runScreens({ baseUrl, title: 'LE screens (Admin without plant)', steps: NO_PLANT_USER });
     const b = await runScreens({ baseUrl, user: 'test-viewer-1120', title: 'LE screens (plant-scoped user)', steps: PLANT_USER });
     const c = await verifyScrollBeforePlant(baseUrl);
-    const errors = a.errors.concat(b.errors, c.errors);
-    return { status: errors.length ? 'FAIL' : 'PASS', errors, details: a.details.concat(b.details, c.details) };
+    const d = await verifyDisplay(baseUrl);
+    const errors = a.errors.concat(b.errors, c.errors, d.errors);
+    return { status: errors.length ? 'FAIL' : 'PASS', errors, details: a.details.concat(b.details, c.details, d.details) };
 }
 
 if (require.main === module) {

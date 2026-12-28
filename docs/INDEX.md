@@ -68,6 +68,7 @@ Superseded documents are deleted, not archived: Git history keeps them.
 | --- | --- | --- |
 | [EGM reviews](../egm-reviews/README.md) | Current | You start or resolve a document review |
 | [EGM_OPEN_FINDINGS_2026-12-15.md](../egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md) | Open | You close one of its findings |
+| [BROWSER_CHECK_2026-12-28.md](../egm-reviews/BROWSER_CHECK_2026-12-28.md) | Open | You fix a fault from the screen check on the server |
 
 ## Where new files go
 

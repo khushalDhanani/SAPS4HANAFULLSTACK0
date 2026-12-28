@@ -131,6 +131,7 @@ sap.ui.define([
             var oModel = this.getView().getModel("createReturnModel");
             if (oModel) {
                 oModel.setData(this._createInitialData());
+                this._sItemsReferenceDoc = "";
             }
         },
 
