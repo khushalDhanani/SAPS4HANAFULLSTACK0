@@ -102,7 +102,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **After the server check (`2026-12-28 10:51 IST`):** (1) closed by the owner's decision, 2026-12-28: the 31 users keep `SAP_ALL` (the connection user, H4, stays open); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
+- **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
 - **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `checkATP` (effect in SAP unknown), `runIntegrationDiagnostics` and `DeliveryWithoutRefTypes`, which no screen calls; `syncSapRolesToUserRoles`, `syncSapScopesToUserScopes`, `getServiceEntitlement` and `findODataServiceByPath`, which only tests call; packages that tests and tools use without declaring them (`axios`, `pg`, `yaml`, `istanbul-*`). The undocumented environment variables are done (2026-12-28).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
@@ -196,6 +196,15 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 11:28 IST — Correction: 45 users hold `SAP_ALL`, not 31 — PASS (documentation)
+
+- **CORRECTION:** earlier entries of 2026-12-28 name 31 users. That is only the number with the app's warning, which the sync sets for active personal users alone (`srv/authorization/userRoleSync.js`, blocked users are skipped). The profiles stored by the last sync show 45: 31 active and 7 locked personal users (type A), 5 of type B and 2 of type S. The SAP connection user is one of the type B users.
+- **DECISION SCOPE:** the owner's decision to accept `SAP_ALL` covers the 31 active personal users. The other 14 are open again under Next Steps.
+- **CHANGE:** this entry and the Next Steps line. Nothing changed in the app, on the server or in SAP.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/unit/tools/docsIndex`, `repoHygiene`.
+- **VALIDATION:** counted read-only in the application database on the server, 2026-12-28.
+- **NEXT:** the owner decides on the 7 locked users; SAP Basis explains the 6 technical users and handles H4.
 
 ### 2026-12-28 11:27 IST — Password validity on the server set to SAP's 60 days — PASS (server setting, no code change)
 
