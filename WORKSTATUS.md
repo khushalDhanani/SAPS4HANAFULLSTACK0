@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Database audit and schema protection (`2026-12-28 13:49 IST`) — PARTIAL (committed on `stable`, not deployed):** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. Five old SQLite files on the server wait for the owner's decision. Details in the Changes Log.
+- **Database audit and schema protection (`2026-12-28 13:49 IST`) — PARTIAL (committed on `stable`, not deployed):** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
 - **Code scanning alert 19 (`2026-12-28 13:03 IST`) — PASS (in `main`, `aa645e5d`):** closed by GitHub's scan of `main`; no code scanning alert is open. Details in the Changes Log.
 - **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
 - **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
@@ -107,7 +107,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 - **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
 - **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
-- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: five old SQLite files on the server (`/opt/sap/db.sqlite` with `-shm` and `-wal`, `/home/cis/db-last.sqlite`, `/home/cis/db-backups/db.sqlite.bak-20261203-1807`) and the 12 unused `AIService` rows. The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
+- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
 - **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
 - **AI removal (`2026-12-26 14:27 IST`):** (1) done: merged into `stable` with PR 108; `main` and `development` still hold the older chat; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) after the rollout a SecurityAdmin revokes the nine `AIService` role grants in the app, on each database, and corrects the Viewer description where it still names AI; (4) owner decides whether the three agent tables are dropped (needs a backup and a written approval per database); (5) owner removes the AI keys from every `.env` and `.env.backup` and revokes them at the providers; (6) owner decides on the unused Docker image `saps4hana-mm-agent:latest`.
 - **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
@@ -199,6 +199,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 14:21 IST — Five old SQLite files deleted on the server — PASS
+
+- **WHY:** leftovers from before PostgreSQL with unencrypted user data; nothing used them.
+- **CHANGE (approved by the owner, 2026-12-28):** deleted `/opt/sap/db.sqlite`, `/opt/sap/db.sqlite-shm`, `/opt/sap/db.sqlite-wal`, `/home/cis/db-last.sqlite` and `/home/cis/db-backups/db.sqlite.bak-20261203-1807`. The empty folder `/home/cis/db-backups` stays.
+- **CHECKED BEFORE:** checksums equal to the audited files, no visible open handle, no container mount. The audit had found every record in PostgreSQL by key.
+- **VERIFIED AFTER:** the five files are gone; the backend is healthy without a restart and without an error in its log; PostgreSQL still has 46 tables, 369 user roles and 3,649 audit log rows.
+- **TEST DECISION:** TEST NOT POSSIBLE — a file deletion on the server without a code change.
+- **ROLLBACK:** none, the files cannot be restored; older values that were updated later are gone.
+- **ASSUMPTIONS:** none. **NEXT:** release `stable` when the owner decides; check the expiry email on 2026-12-29 after 10:00.
 
 ### 2026-12-28 14:20 IST — Four old settings files deleted on the server — PASS
 
