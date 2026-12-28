@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Database audit and schema protection (`2026-12-28 13:49 IST`) — PARTIAL (committed on `stable`, not deployed):** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
+- **Database audit and schema protection (`2026-12-28 13:49 IST`) — deployed with `01edcf96` on 2026-12-28 14:30 IST:** the app uses PostgreSQL only; the live structure equals the model. A test protects every table and column. The five old SQLite files on the server are deleted (2026-12-28 14:21 IST). Details in the Changes Log.
 - **Code scanning alert 19 (`2026-12-28 13:03 IST`) — PASS (in `main`, `aa645e5d`):** closed by GitHub's scan of `main`; no code scanning alert is open. Details in the Changes Log.
 - **Four test-only functions removed, deployed (`2026-12-28 12:00 IST`) — PASS (`3be163a4`; since 12:26 the server runs `8d740164`, which has the same app code):** first full SAP role sync `ok`, 283 users, 329 capabilities, as before. Details in the Changes Log.
 - **One SAP connection per role sync, deployed (`2026-12-28 11:08 IST`) — PASS (`fc874f2d`):** a full sync takes 13.6 s instead of about 39 s, with the same result. Details in the Changes Log.
@@ -199,6 +199,17 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-28 14:32 IST — Removal of two unused functions and schema protection deployed — PASS (server checks; screens not opened)
+
+- **CHANGE:** pull requests 129 and 130 merged with all CI checks green; `01edcf96` deployed to `sapserver` (CI run 52261262117, approved by the owner). `stable` contains `development` and `main` again (`a4b45d76`).
+- **VERIFIED (read-only, 14:31 IST):** version `01edcf96`; backend healthy, `/health/ready` answers 200; no error and no "schema is newer" warning in the log; 46 tables and 369 user roles; the stored model no longer contains `checkATP`; the unused table is kept.
+- **BACKUP:** the first deployment with its own backup: `db-2026-12-28-1430.dump.age` and `config-2026-12-28-1430.tgz.age` were written at 14:30:02, the backend started at 14:30:50. The content was not decrypted.
+- **ROLE SYNC AFTER THE RESTART:** the first one ran from 14:33:00 to 14:33:20 with status `ok`; no error in the log.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `test/integration/retainedTables.test.js` and the CI suites.
+- **NOT VERIFIED:** the screens in a browser on the server, and calls from programs outside this repository.
+- **ROLLBACK:** deploy `36af3cbc`; its start on the same database structure was tested in a throwaway database.
+- **ASSUMPTIONS:** none. **NEXT:** check the expiry email on 2026-12-29 after 10:00.
 
 ### 2026-12-28 14:21 IST — Five old SQLite files deleted on the server — PASS
 
