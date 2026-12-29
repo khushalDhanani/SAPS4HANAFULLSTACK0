@@ -38,6 +38,7 @@ function MockJSONModel(data) {
 const mockBaseController = {
     extend: function (name, def) {
         return Object.assign({
+            trackInput: () => {},
             getText: function (sKey, aArgs, sFallback) {
                 if (sFallback !== undefined) {
                     let res = sFallback;

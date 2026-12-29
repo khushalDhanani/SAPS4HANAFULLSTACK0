@@ -95,6 +95,7 @@ const MockBaseController = {
         function Controller() {
             this.onNavBack = jest.fn();
             this.initCodeNames = jest.fn();
+            this.trackInput = jest.fn();
             this.getText = (_key, _args, fallback) => fallback;
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
             this.newIdempotencyKey = require('../helpers/realBlockSubmit').realNewIdempotencyKey();
@@ -198,6 +199,7 @@ function createTestContext() {
     controller.getView = () => mockView;
     controller.byId = (id) => mockControls[id] || null;
     controller.getOwnerComponent = () => ({
+        setUnsavedInput: jest.fn(),
         getRouter: () => mockRouter,
         getModel: () => null
     });

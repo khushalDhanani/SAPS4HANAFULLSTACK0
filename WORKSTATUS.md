@@ -9,6 +9,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 ## Current Status
 
 - **CI of PR #136 repaired (`2026-12-29 09:57 IST`) — PARTIAL (CI result pending at the time of writing):** `node-forge` 1.4.5 to 1.5.0. Details in the Changes Log.
+- **Leaving a create screen asks before input is lost (`2026-12-29 09:52 IST`) — PARTIAL (not committed, not deployed):** purchase order, inquiry, sales order and customer return ask on browser Back, on the menu and when the tab is closed. The sales order form lists its missing entries again. Details in the Changes Log.
 - **Faults BC-26, BC-30 and BC-31 fixed (`2026-12-29 09:34 IST`) — PARTIAL (all tests pass; committed on `stable`, not deployed):** no menu label over the page title, total tiles keep their number during a search, type lists stay closed until the user types. Details in the Changes Log.
 - **Faults BC-28 and BC-29 fixed (`2026-12-28 17:51 IST`) — PARTIAL (committed on `stable`, not deployed):** net value tiles on customer returns show the full amount; the search of six lists sends one request on Enter instead of one per letter. Details in the Changes Log.
 - **Changed screens tried on the server (`2026-12-28 17:44 IST`) — PARTIAL (read-only, `fbc0a5f8`):** the fixes that were tried work; BC-17 is closed (customer defaults 0.3 to 0.5 s). Four new faults, two of them High: wrong net value tiles on customer returns (BC-28), slow customer name search (BC-29). This replaces "not tried" in the lines below. Details in the Changes Log.
@@ -119,6 +120,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Create screens, next step (`2026-12-29 09:52 IST`):** commit and push (owner's approval), then deploy with BC-26 and BC-28 to BC-31 by pull request (owner's approval) and check on the server.
 - **Browser check, next step (`2026-12-29 09:34 IST`):** deploy the fixes of BC-26, BC-30 and BC-31 with BC-28 and BC-29 by pull request (owner's approval) and check the screens on the server. This replaces "BC-26, BC-30 and BC-31 stay open" in the next line.
 - **Browser check, next step (`2026-12-28 17:51 IST`):** deploy the fixes of BC-28 and BC-29 (pull requests need the owner's approval), then measure a customer name search on the server. BC-26, BC-30 and BC-31 stay open. This replaces the order in the next line.
 - **Browser check, next step (`2026-12-28 17:44 IST`):** fix BC-28 and BC-29, then BC-26, BC-30 and BC-31. Not tried yet on the server: BC-05, BC-07, BC-09, BC-16. This replaces the next line.
@@ -227,6 +229,25 @@ Entries that are not in this file any more are in Git history (last commit with 
 - **VALIDATION:** `npm run scan:dependencies` passes for both packages, no high finding. `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped; it ran with a not yet committed change of the create screens in the working copy.
 - **NOT VERIFIED:** CI on the pushed commit; a live SAP connection with the new version. PR #135 targets `main`, which its own check refuses; it is not needed once this change reaches `main`.
 - **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** read the CI result of PR #136.
+
+### 2026-12-29 09:52 IST — Leaving a create screen asks before input is lost — PARTIAL (not committed, not deployed)
+
+- **CAUSE:** only the Cancel button asked. Browser Back, the menu and every other link left the form at once, and the form starts empty when it is opened again.
+- **CHANGE:** one guard in `Component.js` for all ways out. Navigation inside the app waits for the answer. On browser Back the address is put back first and the page stays; "OK" then goes back. When the tab is closed or reloaded, the browser itself asks. Login is never held back. `BaseController.trackInput` takes the form content at the user's first click or key and compares it on leaving; defaults from SAP, messages and status texts do not count.
+- **SCOPE:** purchase order, sales inquiry, sales order, customer return. The two maintenance create screens keep their input between visits, so Back loses nothing there; they are not changed.
+- **FILES:** `Component.js`, `BaseController.js`, the four create controllers, `CreateCustomerReturnSubmitter.js`, `unsavedInputGuard.test.js` (new), `BaseController.test.js` and test helpers, `verifyNegativeUi.e2e.js` (B17; B13 and B16 now leave their filled form by loading an empty page).
+- **TEST DECISION:** TEST ADDED (6 tests of the guard, 4 of the tracking, B17 for each of the four forms).
+- **VALIDATION (both entries of this time):** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %, statements 97.27 %, branches 85.82 %, functions 98.25 %). Unit tests only: 410 suites, 5,257 passed, lines 98.12 % (limit 98 %). Browser suite "Negative UI": 28 of 28. ESLint, UI5 lint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the screens on the server; the browser's own question on closing the tab (only the event handler is tested); the suites that need SAP. In a closing question (about 0.3 seconds) a second Back stays on the form without a new question.
+- **LIMIT:** if defaults from SAP arrive after the user's first click, the question can appear without own input. After "Cancel" in a question opened from the menu, the menu can still mark the other entry (INFERRED, not tested).
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** owner's approval to commit.
+
+### 2026-12-29 09:52 IST — Sales order form: missing entries are listed again, and the form resets — PARTIAL (not committed, not deployed)
+
+- **FAULT (found by B17, also in the committed code):** "Create" with missing entries threw `Invalid path: /` instead of opening the message list. Opened again, the form threw the same error and did not reset or load its defaults.
+- **CAUSE:** the message list was attached to the page before it had its own model, so it used the page's OData model, where "/" is no valid path.
+- **CHANGE:** one line in `CreateSalesOrderMessages.js`: the list gets its own model first. Inquiry and purchase order use a named model and do not have the fault.
+- **TEST DECISION:** TEST ADDED (B17 submits the empty form, opens it again and fails on any uncaught page error). Validation, open checks and next step: see the entry above. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
 
 ### 2026-12-29 09:34 IST — Complete test run for BC-26, BC-30 and BC-31 — PARTIAL (committed on `stable`, not deployed)
 

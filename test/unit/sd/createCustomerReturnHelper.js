@@ -146,6 +146,7 @@ const MockBaseController = {
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
             this.newIdempotencyKey = require('../helpers/realBlockSubmit').realNewIdempotencyKey();
             this.initCodeNames = jest.fn();
+            this.trackInput = jest.fn();
             Object.assign(this, proto);
         }
         Controller.prototype = proto;
@@ -224,6 +225,7 @@ function createControllerContext() {
     controller.getText = (key, args) => mockResourceBundle.getText(key, args);
     controller.getRouter = () => mockRouter;
     controller.getOwnerComponent = () => ({
+        setUnsavedInput: jest.fn(),
         getRouter: () => mockRouter
     });
     return { controller, mockView, mockRouter, mockRoute, models };

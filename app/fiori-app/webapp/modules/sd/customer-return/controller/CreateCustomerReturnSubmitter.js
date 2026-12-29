@@ -75,6 +75,7 @@
                 CustomerReturnService.createCustomerReturn(oPayload, oCreateData.idempotencyKey)
                     .then(function (oResult) {
                         BusyIndicator.hide();
+                        that.getOwnerComponent().setUnsavedInput(null);
                         var sDocNum = oResult && (oResult.CustomerReturn || (oResult.d && oResult.d.CustomerReturn));
                         var aNotSent = ((oResult && oResult.NotSentToSap) || []).map(function (sField) {
                             return NOT_SENT_LABELS[sField] ? that.getText(NOT_SENT_LABELS[sField]) : sField;

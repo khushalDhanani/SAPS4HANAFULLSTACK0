@@ -121,7 +121,7 @@ const MockBaseController = {
         function Controller() {
             this.getText = (_key, _args, fallback) => fallback;
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
-            this.onNavBack = this.initCodeNames = jest.fn();
+            this.onNavBack = this.initCodeNames = this.trackInput = jest.fn();
             if (proto) {
                 Object.assign(this, proto);
             }
@@ -186,7 +186,7 @@ describe("CreateSalesOrder Controller", () => {
 
         controller.getView = jest.fn().mockReturnValue(mockView);
         controller.getOwnerComponent = jest.fn().mockReturnValue({
-            getRouter: () => mockRouter,
+            getRouter: () => mockRouter, setUnsavedInput: jest.fn(),
             getModel: (name) => {
                 if (name === "auth") {
                     return new MockJSONModel({ user: { username: "sales_rep" } });

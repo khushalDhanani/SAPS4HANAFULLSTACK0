@@ -18,7 +18,8 @@
  * shows names beside its codes, and a handling unit filter has a selection dialog (answers mocked); B14 typing in a list search
  * sends nothing, Enter and the clear button send one request each, and the total tile keeps its number (answers mocked);
  * B15 after a section change of the dashboard the focus stays in the page, so no menu label covers the title; B16 a
- * prefilled type field does not open its list by itself, but does when the user types (answers mocked).
+ * prefilled type field does not open its list by itself, but does when the user types (answers mocked); B17 browser Back and the menu ask before unsaved input
+ * of a create screen is lost, and an untouched form is left without a question.
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -445,6 +446,7 @@ async function b13TakeOverAndFilterDialog(baseUrl) {
         await session.settle();
         if (await materials() !== 'MAT-B') errors.push(`after deleting the first row: "${await materials()}"`);
 
+        await page.goto('about:blank'); // leaves the filled form; a change of the address alone would ask first
         await openHash(session, 'wm/handling-unit');
         await page.click('[id$="--huSloc-vhi"]');
         await page.locator('.sapMDialog .sapMLIB', { hasText: 'Mocked entry' }).first().click();
@@ -554,8 +556,68 @@ async function b16TypeListStaysClosed(baseUrl) {
             await input.press('Backspace');
             await page.waitForTimeout(2500);
             if (!await list.count()) errors.push(`${form.hash}: no list after typing`);
-            await page.keyboard.press('Escape');
+            await page.goto('about:blank'); // leaves the filled form; a change of the address alone would ask first
         }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+const LEAVE_FORMS = [
+    { list: 'mm/purchase-orders', hash: 'mm/purchase-orders/create', button: 'btnSave' },
+    { list: 'sd/sales-inquiries', hash: 'sd/sales-inquiries/create', button: 'btnSaveInquiry' },
+    { list: 'sd/sales-orders', hash: 'sd/sales-orders/create', button: 'btnSaveOrder' },
+    { list: 'sd/returns', hash: 'sd/returns/create', button: 'btnFooterCreateInSAP' }
+];
+
+async function b17BackAsksBeforeInputIsLost(baseUrl, form) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const question = page.locator('.sapMMessageBox:visible', { hasText: 'discard your changes' });
+        const at = async (step, hash, asked) => {
+            await session.settle();
+            await page.waitForTimeout(500);
+            const now = new URL(page.url()).hash.replace(/^#\/?/, '');
+            if (now !== hash) errors.push(`${step}: the address is ${now}, not ${hash}`);
+            if ((await question.count() > 0) !== asked) errors.push(`${step}: ${asked ? 'no question' : 'an unexpected question'}`);
+        };
+        const answer = (text) => question.locator('button', { hasText: text }).click({ timeout: 5000 })
+            .then(() => question.waitFor({ state: 'hidden' }))
+            .catch(() => errors.push(`the question has no button "${text}"`));
+
+        await openHash(session, form.list);
+        await openHash(session, form.hash);
+        await page.goBack();
+        await at('Back from the untouched form', form.list, false);
+
+        // Messages about missing entries are not the user's input.
+        await openHash(session, form.hash);
+        await page.locator(`[id$="--${form.button}"]`).first().click();
+        await session.settle();
+        await page.keyboard.press('Escape');
+        await page.goBack();
+        await at('Back after an empty submit', form.list, false);
+
+        await openHash(session, form.hash);
+        const input = page.locator('.sapUiView:visible input.sapMInputBaseInner:visible:not([readonly]):not([disabled]):not([type=number])').last();
+        await input.fill('E2E1');
+        await input.press('Tab');
+        const typed = await input.inputValue();
+        await page.goBack();
+        await at('Back after typing', form.hash, true);
+        await answer('Cancel');
+        if (!typed || await input.inputValue() !== typed) errors.push('the input is lost after "Cancel"');
+        await page.locator('[id$="--sideNavOverview-a"]').click();
+        await at('Menu after typing', form.hash, true);
+        await answer('Cancel');
+        await page.goBack();
+        await at('Back once more', form.hash, true);
+        await answer('OK');
+        await at('Back after "OK"', form.list, false);
+        session.consoleErrors.filter((e) => e.startsWith('PAGEERROR')).forEach((e) => errors.push(`uncaught page error: ${e}`));
         return errors;
     } finally {
         await session.close();
@@ -580,7 +642,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B13 Return takes over its reference; filter dialog of handling units', run: () => b13TakeOverAndFilterDialog(baseUrl) }])
         .concat([{ name: 'B14 A list search sends one request, not one per letter', run: () => b14OneRequestPerSearch(baseUrl) }])
         .concat([{ name: 'B15 The focus stays in the dashboard after a section change', run: () => b15FocusStaysInDashboard(baseUrl) }])
-        .concat([{ name: 'B16 A prefilled type field does not open its list by itself', run: () => b16TypeListStaysClosed(baseUrl) }]);
+        .concat([{ name: 'B16 A prefilled type field does not open its list by itself', run: () => b16TypeListStaysClosed(baseUrl) }])
+        .concat(LEAVE_FORMS.map((form) => ({ name: `B17 Back asks before input is lost: ${form.hash}`, run: () => b17BackAsksBeforeInputIsLost(baseUrl, form) })));
     const errors = [];
     const details = [];
     for (const c of cases) {
