@@ -489,7 +489,7 @@ sap.ui.define([
                 var s = String(sStatus || "").toUpperCase();
                 if (/DLT|DLFL|LKD/.test(s)) { return "Error"; }
                 if (s.indexOf("TECO") !== -1 || s.indexOf("CLSD") !== -1) { return "Success"; }
-                if (s.indexOf("REL") !== -1) { return "Information"; }
+                if (/\bREL\b/.test(s)) { return "Information"; }
                 if (s.indexOf("CRTD") !== -1) { return "Warning"; }
                 return "None";
             }

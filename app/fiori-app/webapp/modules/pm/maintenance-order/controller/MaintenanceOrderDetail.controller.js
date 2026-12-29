@@ -61,14 +61,15 @@ sap.ui.define([
                 workCenterSuggestions: [],
                 materialSuggestions: [],
                 materialVhItems: [],
-                materialVhScope: "ORDER",
+                materialVhScope: "PLANT",
+                materialVhError: "",
+                materialError: "",
                 selectedMaterialName: "",
                 storageLocationSuggestions: [],
                 costCenterSuggestions: [],
                 order: {
                     operations: [],
-                    components: [],
-                    partners: []
+                    components: []
                 }
             }), "pmOrderDetail");
 
@@ -84,7 +85,7 @@ sap.ui.define([
             if (sOrderId !== this._orderId) {
                 // Never show the previous order while, or because, this one cannot be read: the buttons act on this one.
                 var oModel = this.getView().getModel("pmOrderDetail");
-                oModel.setProperty("/order", { operations: [], components: [], partners: [] });
+                oModel.setProperty("/order", { operations: [], components: [] });
                 oModel.setProperty("/drawings", []);
             }
             this._orderId = sOrderId;
@@ -105,7 +106,7 @@ sap.ui.define([
                 .then(function (oData) {
                     if (sOrderId !== this._orderId) { return false; } // another order was opened meanwhile
                     oModel.setProperty("/busy", false);
-                    oModel.setProperty("/order", oData || { operations: [], components: [], partners: [] });
+                    oModel.setProperty("/order", oData || { operations: [], components: [] });
                     this._loadDrawings();
                     return true;
                 }.bind(this))
@@ -362,6 +363,13 @@ sap.ui.define([
             }.bind(this));
         },
 
+        /** Why "Add Component" is off on an order that is neither completed nor closed. */
+        formatAddComponentReason: function (sStatusText, sStatusState, sStatusLabel) {
+            if (!sStatusText) { return this.getText("maintOrderUiStatusNotRead", null, "The order status could not be read"); }
+            if (sStatusState === "Error") { return sStatusLabel; }
+            return this.getText("maintOrderUiReleaseFirst", null, "Release the order first");
+        },
+
         onOpenAddComponent: function () {
             return this.openUnlocked(this._oWriteKeys, this._orderId + "|component", this._loadDetail.bind(this), this._openAddComponent.bind(this));
         },
@@ -373,9 +381,9 @@ sap.ui.define([
             oModel.setProperty("/compBusy", false);
             oModel.setProperty("/compError", "");
             oModel.setProperty("/selectedMaterialName", "");
-            oModel.setProperty("/materialSuggestions", []);
+            this._resetMaterialSearch();
             oModel.setProperty("/materialVhItems", []);
-            oModel.setProperty("/materialVhScope", "ORDER");
+            oModel.setProperty("/materialVhScope", "PLANT");
             oModel.setProperty("/compForm", {
                 operation: (aOps[0] && aOps[0].operation) || "",
                 product: "",
@@ -441,7 +449,8 @@ sap.ui.define([
             }.bind(this));
         },
 
-        _debouncedSuggest: function (sKey, fnFetch, sTargetProp) {
+        /** @param {function(string)} [fnShowError] gets the reason of a failed search, and "" after a good one */
+        _debouncedSuggest: function (sKey, fnFetch, sTargetProp, fnShowError) {
             clearTimeout(this._suggestTimers[sKey]);
             var iSeq = (this._suggestSeq[sKey] || 0) + 1;
             this._suggestSeq[sKey] = iSeq;
@@ -450,8 +459,14 @@ sap.ui.define([
                     if (this._suggestSeq[sKey] === iSeq) {
                         var aList = Array.isArray(aItems) ? aItems : (aItems && aItems.value ? aItems.value : []);
                         this.getView().getModel("pmOrderDetail").setProperty(sTargetProp, aList);
+                        if (fnShowError) { fnShowError(""); }
                     }
-                }.bind(this)).catch(function () {});
+                }.bind(this)).catch(function (oErr) {
+                    if (fnShowError && this._suggestSeq[sKey] === iSeq) {
+                        this.getView().getModel("pmOrderDetail").setProperty(sTargetProp, []);
+                        fnShowError(this._materialSearchError(oErr));
+                    }
+                }.bind(this));
             }.bind(this), 200);
         },
 
@@ -514,14 +529,19 @@ sap.ui.define([
 
         onSelectCompPlant: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
-            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oItem.getKey()); }
+            if (oItem) {
+                this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oItem.getKey());
+                this._resetMaterialSearch();
+            }
         },
+        onChangeCompPlant: function () { this._resetMaterialSearch(); },
         onValueHelpCompPlant: function () {
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog(this.getText("maintOrderUiSelectPlant", null, "Select Plant"), aList, function (oSel) {
                     this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oSel.code);
+                    this._resetMaterialSearch();
                 }.bind(this), fnSearch);
             }.bind(this));
         },
@@ -539,11 +559,29 @@ sap.ui.define([
             }.bind(this));
         },
 
+        _materialSearchError: function (oErr) {
+            return (oErr && oErr.message) || this.getText("maintOrderUiMaterialSearchFailed", null, "The materials could not be read from SAP.");
+        },
+        /** Drops the suggestions, a waiting or running search for them, and the message at the material field. */
+        _resetMaterialSearch: function (sError) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            clearTimeout(this._suggestTimers.mat);
+            this._suggestSeq.mat = (this._suggestSeq.mat || 0) + 1;
+            oModel.setProperty("/materialSuggestions", []);
+            oModel.setProperty("/materialError", sError || "");
+        },
+        /** "Plant Materials" needs a plant: asks for it at the material field and returns true when it is missing. */
+        _isMaterialPlantMissing: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            if (oModel.getProperty("/materialVhScope") === "ORDER" || oModel.getProperty("/compForm/plant")) { return false; }
+            this._resetMaterialSearch(this.getText("maintOrderUiSelectPlantFirst", null, "Select a plant first"));
+            return true;
+        },
         onMaterialScopeChange: function (oEvent) {
             var oModel = this.getView().getModel("pmOrderDetail");
-            var sKey = (oEvent && oEvent.getParameter("item") && oEvent.getParameter("item").getKey()) || oModel.getProperty("/materialVhScope") || "ORDER";
+            var sKey = (oEvent && oEvent.getParameter("item") && oEvent.getParameter("item").getKey()) || oModel.getProperty("/materialVhScope") || "PLANT";
             oModel.setProperty("/materialVhScope", sKey);
-            oModel.setProperty("/materialSuggestions", []);
+            this._resetMaterialSearch();
             oModel.setProperty("/materialVhItems", []);
         },
         onSuggestMaterial: function (oEvent) {
@@ -551,7 +589,13 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var sPlant = oModel.getProperty("/compForm/plant") || "";
             var sOrder = this._orderId || "";
-            var sScope = oModel.getProperty("/materialVhScope") || "ORDER";
+            var sScope = oModel.getProperty("/materialVhScope") || "PLANT";
+            if (this._isMaterialPlantMissing()) { return; }
+            // Each search in "Plant Materials" reads whole lists from SAP.
+            if (sScope === "PLANT" && sVal.trim().length < 3) {
+                this._resetMaterialSearch();
+                return;
+            }
             this._debouncedSuggest("mat", function () {
                 return ODataClient.get(
                     BASE_PATH + "/searchMaterials(query=" + encodeODataString(sVal) +
@@ -559,7 +603,11 @@ sap.ui.define([
                     ",maintenanceOrder=" + encodeODataString(sOrder) +
                     ",scope=" + encodeODataString(sScope) + ")"
                 );
-            }, "/materialSuggestions");
+            }, "/materialSuggestions", function (sError) { oModel.setProperty("/materialError", sError); });
+        },
+        /** The field starts no search for an empty text, so an earlier one is dropped here. */
+        onLiveChangeMaterial: function (oEvent) {
+            if (!oEvent.getParameter("value")) { this._resetMaterialSearch(); }
         },
         onSelectMaterial: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
@@ -574,13 +622,14 @@ sap.ui.define([
                 if (oMatch && oMatch.unit) {
                     oModel.setProperty("/compForm/unit", oMatch.unit);
                 }
+                this._resetMaterialSearch();
             }
         },
         _loadMaterialVh: function (sQuery, oDialog) {
             var oModel = this.getView().getModel("pmOrderDetail");
             var sPlant = oModel.getProperty("/compForm/plant") || "";
             var sOrder = this._orderId || "";
-            var sScope = oModel.getProperty("/materialVhScope") || "ORDER";
+            var sScope = oModel.getProperty("/materialVhScope") || "PLANT";
             var iSeq = this._iMaterialVhSeq = (this._iMaterialVhSeq || 0) + 1;
             if (oDialog) { oDialog.setBusy(true); }
             ODataClient.get(
@@ -593,10 +642,12 @@ sap.ui.define([
                     if (iSeq !== this._iMaterialVhSeq) { return; }
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     oModel.setProperty("/materialVhItems", aList);
+                    oModel.setProperty("/materialVhError", "");
                 }.bind(this))
-                .catch(function () {
+                .catch(function (oErr) {
                     if (iSeq !== this._iMaterialVhSeq) { return; }
                     oModel.setProperty("/materialVhItems", []);
+                    oModel.setProperty("/materialVhError", this._materialSearchError(oErr));
                 }.bind(this))
                 .finally(function () {
                     if (oDialog && iSeq === this._iMaterialVhSeq) { oDialog.setBusy(false); }
@@ -604,7 +655,10 @@ sap.ui.define([
         },
         onValueHelpMaterial: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
+            if (this._isMaterialPlantMissing()) { return; }
+            this._resetMaterialSearch();
             oModel.setProperty("/materialVhItems", []);
+            oModel.setProperty("/materialVhError", "");
             if (!this._oMaterialVhDialog) {
                 Fragment.load({
                     id: this.getView().getId(),
@@ -631,6 +685,7 @@ sap.ui.define([
             if (oRow) {
                 var oModel = this.getView().getModel("pmOrderDetail");
                 oModel.setProperty("/compForm/product", oRow.code);
+                oModel.setProperty("/materialError", "");
                 oModel.setProperty("/selectedMaterialName", oRow.name ? (oRow.code + " — " + oRow.name) : "");
                 if (oRow.unit) {
                     oModel.setProperty("/compForm/unit", oRow.unit);
@@ -706,10 +761,7 @@ sap.ui.define([
         onOpenUploadDrawing: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
-            var aPartners = Array.isArray(oOrder.partners) ? oOrder.partners : [];
-            var oFirstPartner = aPartners[0] || null;
             var sDefaultTag = oOrder.functionalLocationLabel || oOrder.functionalLocation || oOrder.equipment || (oOrder.maintenanceOrder ? ("TAG-" + oOrder.maintenanceOrder) : "");
-            var sDefaultSupplier = oFirstPartner ? (oFirstPartner.name || oFirstPartner.partner || "") : (oOrder.createdByUser || "");
             oModel.setProperty("/submitBlocked", false);
             this._sDrawingKey = this.newIdempotencyKey("pm-drw-");
             oModel.setProperty("/drawingForm", {
@@ -718,7 +770,7 @@ sap.ui.define([
                 tagNumber: sDefaultTag,
                 documentNumber: "",
                 revision: "A",
-                supplier: sDefaultSupplier,
+                supplier: "",
                 description: oOrder.maintenanceOrderDesc || "",
                 fileName: "",
                 mimeType: "",

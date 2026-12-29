@@ -97,12 +97,6 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         price             : String(24);
     };
 
-    type MaintenanceOrderPartnerItem {
-        partnerFunction : String(8);
-        partner         : String(12);
-        name            : String(80);
-    };
-
     type MaintenanceOrderDetail {
         maintenanceOrder           : String(12);
         maintenanceOrderType       : String(4);
@@ -126,6 +120,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         statusLabel                : String(80);
         statusState                : String(20);
         statusTooltip              : String(500);
+        isReleased                 : Boolean; // the system status holds the code REL
+        componentsAllowed          : Boolean; // released, and not completed, closed, locked or flagged for deletion
         maintOrdBasicStartDate     : String(10);
         maintOrdBasicEndDate       : String(10);
         maintOrderCreationDate     : String(10);
@@ -135,10 +131,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         controllingArea            : String(4);
         operations                 : array of MaintenanceOrderOperationItem;
         components                 : array of MaintenanceOrderComponentItem;
-        partners                   : array of MaintenanceOrderPartnerItem;
     };
 
-    // Read-only: full detail of a single maintenance order (header + operations + partners).
+    // Read-only: full detail of a single maintenance order (header + operations + components).
     @(requires: [
         'Viewer',
         'Admin',

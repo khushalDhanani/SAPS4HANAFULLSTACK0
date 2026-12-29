@@ -40,8 +40,8 @@
                         selectedKey="{pmOrderDetail>/materialVhScope}"
                         selectionChange=".onMaterialScopeChange">
                         <items>
-                            <SegmentedButtonItem key="ORDER" text="{i18n>maintOrderUiOrderAndBom}" />
                             <SegmentedButtonItem key="PLANT" text="{i18n>maintOrderUiPlantMaterials}" />
+                            <SegmentedButtonItem key="ORDER" text="{i18n>maintOrderUiOrderAndBom}" />
                         </items>
                     </SegmentedButton>
 
@@ -49,6 +49,8 @@
                     <Input
                         id="pmAddCompMaterial"
                         value="{pmOrderDetail>/compForm/product}"
+                        valueState="{= ${pmOrderDetail>/materialError} ? 'Error' : 'None' }"
+                        valueStateText="{pmOrderDetail>/materialError}"
                         placeholder="{i18n>maintOrderUiSearchMaterialNumberOrDescription}"
                         maxLength="18"
                         showValueHelp="true"
@@ -56,6 +58,7 @@
                         showSuggestion="true"
                         filterSuggests="false"
                         startSuggestion="1"
+                        liveChange=".onLiveChangeMaterial"
                         suggest=".onSuggestMaterial"
                         suggestionItemSelected=".onSelectMaterial"
                         suggestionItems="{pmOrderDetail>/materialSuggestions}">
@@ -96,6 +99,7 @@
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpCompPlant"
+                        change=".onChangeCompPlant"
                         showSuggestion="true"
                         filterSuggests="false"
                         startSuggestion="0"
