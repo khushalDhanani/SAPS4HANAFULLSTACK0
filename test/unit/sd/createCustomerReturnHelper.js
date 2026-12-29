@@ -103,7 +103,7 @@ const MockCustomerReturnService = {
         { Plant: "1110", PlantName: "Ascend Plant" }
     ]),
     getCustomers: jest.fn().mockResolvedValue([
-        { Customer: "10082", OrganizationBPName1: "Bajaj Healthcare Limited", CityName: "Mumbai" }
+        { Customer: "10082", OrganizationBPName1: "Sample Healthcare Limited", CityName: "Mumbai" }
     ]),
     getMaterials: jest.fn().mockResolvedValue([
         { Material: "4000000001", Material_Text: "X-265 Active Substance" }

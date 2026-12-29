@@ -342,12 +342,12 @@ describe("SalesInquiryModel - Incompletion Log Validation (V.02)", () => {
             oModel.setProperty("/header/OrganizationDivision", "52");
             oModel.setProperty("/header/SoldToParty", "10135");
             SalesInquiryModel.deriveCustomerDefaults(oModel, "10135", {
-                CustomerName: "Divi's Laboratories Limited",
+                CustomerName: "Sample's Laboratories Limited",
                 City: "Hyderabad",
                 Country: "IN",
                 Currency: "INR",
                 ShipToParty: "10135",
-                ShipToPartyName: "Divi's Laboratories Limited",
+                ShipToPartyName: "Sample's Laboratories Limited",
                 derived: true
             });
 
@@ -373,7 +373,7 @@ describe("SalesInquiryModel - Incompletion Log Validation (V.02)", () => {
             expect(payload.header.DistributionChannel).toBe("10");
             expect(payload.header.OrganizationDivision).toBe("52");
             expect(payload.header.SoldToParty).toBe("10135");
-            expect(payload.header.CustomerName).toBe("Divi's Laboratories Limited");
+            expect(payload.header.CustomerName).toBe("Sample's Laboratories Limited");
             expect(payload.header.ShipToParty).toBe("10135");
             expect(payload.header.TransactionCurrency).toBe("INR");
         });

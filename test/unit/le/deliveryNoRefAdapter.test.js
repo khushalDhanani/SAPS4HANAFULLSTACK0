@@ -243,7 +243,7 @@ describe('Unit: DeliveryNoRefAdapter', () => {
                 DeliveryDocumentType: 'LO2',
                 DeliveryDocumentTypeName: 'Delivery w/o Ref.',
                 ShipToParty: '10135',
-                CustomerName: "Divi's Laboratories Limited",
+                CustomerName: "Sample's Laboratories Limited",
                 Plant: '1110',
                 StorageLocation: 'FG01'
               }
@@ -275,7 +275,7 @@ describe('Unit: DeliveryNoRefAdapter', () => {
       const res = await adapter.getDeliveryWithoutRef('80000059');
       expect(res.OutboundDelivery).toBe('80000059');
       expect(res.ShippingPoint).toBe('1104');
-      expect(res.CustomerName).toBe("Divi's Laboratories Limited");
+      expect(res.CustomerName).toBe("Sample's Laboratories Limited");
       expect(res.Items).toHaveLength(1);
       expect(res.Items[0].Material).toBe('4000000186');
     });
@@ -315,7 +315,7 @@ describe('Unit: DeliveryNoRefAdapter', () => {
         data: {
           d: {
             results: [
-              { Customer: '10135', CustomerName: "Divi's Laboratories Limited", CityName: 'Hyderabad', Country: 'IN' }
+              { Customer: '10135', CustomerName: "Sample's Laboratories Limited", CityName: 'Hyderabad', Country: 'IN' }
             ]
           }
         }
@@ -323,17 +323,17 @@ describe('Unit: DeliveryNoRefAdapter', () => {
 
       const parties = await adapter.getShipToParties(10);
       expect(mockClient.get.mock.calls[0][0]).toBe('/sap/opu/odata/sap/LE_SHP_QC_DLVNOREF_SRV/C_DeliveryShipToPartyVH?$top=10');
-      expect(parties).toEqual([{ Customer: '10135', CustomerName: "Divi's Laboratories Limited", CityName: 'Hyderabad', Country: 'IN' }]);
+      expect(parties).toEqual([{ Customer: '10135', CustomerName: "Sample's Laboratories Limited", CityName: 'Hyderabad', Country: 'IN' }]);
     });
 
     test('getShipToParties names a party from BusinessPartnerName1 when SAP sends no CustomerName', async () => {
       mockClient.get.mockResolvedValue({
         status: 200,
-        data: { d: { results: [{ Customer: '10135', BusinessPartnerName1: "Divi's Laboratories Limited" }] } }
+        data: { d: { results: [{ Customer: '10135', BusinessPartnerName1: "Sample's Laboratories Limited" }] } }
       });
 
       const parties = await adapter.getShipToParties(10);
-      expect(parties[0].CustomerName).toBe("Divi's Laboratories Limited");
+      expect(parties[0].CustomerName).toBe("Sample's Laboratories Limited");
     });
 
     test('getMaterials reads C_Materialvaluehelp', async () => {

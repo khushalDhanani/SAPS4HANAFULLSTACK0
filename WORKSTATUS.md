@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Real names out of the test data (`2026-12-29 10:22 IST`) — PARTIAL (committed on `stable`; Git history is open):** company and person names in tests and one code comment are replaced with invented ones, and the SAP users in `docs/abap/system-metadata.md` with neutral labels. Details in the Changes Log.
 - **Tile subtitles are no longer cut off (`2026-12-29 10:12 IST`) — PARTIAL (committed on `stable`, not deployed):** they wrap to a second line on the dashboard and the list screens. This closes BC-26 in the code. Details in the Changes Log.
 - **Password expiry email with 60 days checked (`2026-12-29 10:08 IST`) — PASS (read-only):** the first daily email after the change went out on 2026-12-29 at 10:00 for 236 users, without an error. Details in the Changes Log.
 - **Count tiles show every digit, the dashboard has no empty cell (`2026-12-29 10:01 IST`) — PARTIAL (committed on `stable`, not deployed):** tiles cut every count above 9,999 to four digits (24810 showed as 2481). Two real customer names are out of two message texts. Details in the Changes Log.
@@ -124,6 +125,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Real names, next step (`2026-12-29 10:22 IST`):** pull requests into `development` and `main` (owner's approval); the owner decides whether to make the public repository private, because the Git history keeps the old names.
 - **Tile subtitles, next step (`2026-12-29 10:12 IST`):** they go out with the tile fix and the create screen fixes by pull request (owner's approval); then check the tiles on the server.
 - **Password expiry email (`2026-12-29 10:08 IST`):** the check planned for 2026-12-29 after 10:00 is done; nothing is left to do.
 - **Tiles and create screens, next step (`2026-12-29 10:01 IST`):** open a new pull request from `stable` into `development` (owner's approval), deploy, then check on the server. This replaces the next line.
@@ -227,6 +229,24 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 10:23 IST — SAP users in the metadata document replaced with neutral labels — PARTIAL (committed on `stable`; Git history is open)
+
+- **CHANGE:** in section A6 of `docs/abap/system-metadata.md`, 177 users now have the labels `SAP_USER_30` to `SAP_USER_206`, the same kind as in the change of 2026-11-02. Types, dates and profiles are unchanged. The summary sentence below no longer names examples. The mapping is not stored anywhere. This closes the open finding of the next entry for the current files.
+- **OPEN:** older commits in the public Git history still contain the IDs. Rewriting the history needs a force push and is not done; making the repository private is the owner's decision.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — document tests and secret scan.
+- **VALIDATION:** each of the 177 IDs was searched for in the whole repository after the change. Left are only the ordinary word "DEEP" and the SAP standard user TMSADM in general SAP documentation and a profile name. The user column of the reservation tables in the same document holds only neutral labels. Document tests 83 passed, secret scan and `git diff --check` clean.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:22 IST — Real names replaced in test data; tile check covers more dashboard sections — PARTIAL (committed on `stable`)
+
+- **WHY:** tests used names of customers, a supplier, contact persons and SAP users as sample data, and one code comment named a user. The repository is public. This continues the owner's change of 2026-11-02 (`a90e6dcb`), which replaced user names with neutral labels.
+- **CHANGE:** invented names in 33 test files, and the name removed from a comment in `UserManagementAdapter.js`. No program logic changed. Names with an apostrophe stay names with an apostrophe, because the search tests need it. Customer numbers are unchanged.
+- **B18:** also checks the subtitles in the dashboard sections Procurement, Warehouse and Maintenance at 1,280 and 375 pixels; this closes most of the open check of the subtitle entry. The Administration tiles have no subtitle.
+- **OPEN FINDING, not changed:** section A6 of `docs/abap/system-metadata.md` still lists SAP users by their real ID. The change of 2026-11-02 replaced only some of them. Replaced names also remain in the Git history.
+- **TEST DECISION:** TEST UPDATED (sample data and B18).
+- **VALIDATION:** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 29 of 29, run before the last replacements in unit and integration tests. ESLint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** names that do not look like names were not searched for; the list of user IDs in the document was compared with tests and code, and no match of a real ID is left. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 10:12 IST — Tile subtitles wrap instead of being cut off (last part of BC-26) — PARTIAL (committed on `stable`, not deployed)
 

@@ -642,7 +642,7 @@ async function b18DashboardTiles(baseUrl) {
             const empty = await page.locator('.dashboardTileContainer:visible > .sapMFlexItem:visible').evaluateAll((cells) => cells.filter((cell) => !cell.querySelector('.sapMGT')).length);
             if (empty) errors.push(`#/${hash}: ${empty} empty cell(s) between the tiles`);
         }
-        for (const hash of ['dashboard', 'dashboard/sd', 'mm/purchase-orders', 'sd/sales-orders', 'sd/sales-inquiries', 'sd/invoices', 'sd/returns', 'le/orders-due']) {
+        for (const hash of ['dashboard', 'dashboard/mm', 'dashboard/sd', 'dashboard/ewm', 'dashboard/pm', 'mm/purchase-orders', 'sd/sales-orders', 'sd/sales-inquiries', 'sd/invoices', 'sd/returns', 'le/orders-due']) {
             for (const width of [1280, 375]) {
                 await page.setViewportSize({ width, height: 900 });
                 await openHash(session, hash);

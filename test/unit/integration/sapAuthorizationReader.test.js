@@ -105,13 +105,13 @@ describe('srv/integration/s4hana/admin/SapAuthorizationReader', () => {
             data: {
               d: {
                 results: [
-                  { username: 'KISHANSHIYAL', fullname: 'Kishan Shiyal', firstname: 'Kishan', lastname: 'Shiyal' }
+                  { username: 'CAROLWHITE', fullname: 'Carol White', firstname: 'Carol', lastname: 'White' }
                 ]
               }
             }
           };
         }
-        if (reqPath.includes("/UserCollection('KISHANSHIYAL')/roles")) {
+        if (reqPath.includes("/UserCollection('CAROLWHITE')/roles")) {
           roleAttempt += 1;
           if (roleAttempt === 1) {
             const err = new Error('HTTP 503');
@@ -143,8 +143,8 @@ describe('srv/integration/s4hana/admin/SapAuthorizationReader', () => {
     const { users, rolesByUser } = await reader.readAllUsersAndRolesViaHttp();
     expect(roleAttempt).toBe(2);
     expect(users).toHaveLength(1);
-    expect(users[0]).toMatchObject({ username: 'KISHANSHIYAL', fullName: 'Kishan Shiyal', lifecycleVerified: false });
-    expect(rolesByUser.get('KISHANSHIYAL')).toEqual([
+    expect(users[0]).toMatchObject({ username: 'CAROLWHITE', fullName: 'Carol White', lifecycleVerified: false });
+    expect(rolesByUser.get('CAROLWHITE')).toEqual([
       { name: 'ZPP_MANAGER_1130', description: 'PP Manager', validFrom: '20250613', validTo: '99991231' }
     ]);
   });

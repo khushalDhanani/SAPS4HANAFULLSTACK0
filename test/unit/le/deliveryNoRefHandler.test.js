@@ -47,7 +47,7 @@ describe('Unit: OutboundDeliveryService DeliveryWithoutRef Handlers', () => {
   describe('READ DeliveryWithoutRefShipToParties', () => {
     test('delegates to adapter and applies paging', async () => {
       const mockParties = [
-        { Customer: '10135', CustomerName: 'Divis Lab' },
+        { Customer: '10135', CustomerName: 'Sample Lab' },
         { Customer: '100001', CustomerName: 'Aether Cust' }
       ];
       deliveryNoRefAdapter.getShipToParties.mockResolvedValue(mockParties);

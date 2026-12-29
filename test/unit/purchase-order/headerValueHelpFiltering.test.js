@@ -134,7 +134,7 @@ describe('Unit: CreatePurchaseOrder Controller DocType Rules & Supplier/Company 
         it('should capture SupplierAccountGroup from oData when supplier is selected from Value Help', () => {
             const mockSource = { getId: () => 'inSupplier', getBindingContext: () => null, getBindingPath: () => 'Supplier' };
             const mockData = {
-                Supplier: '100002', SupplierName: 'New A V Sons Super Store Pvt Ltd',
+                Supplier: '100002', SupplierName: 'Example Super Store Pvt Ltd',
                 CompanyCode: '1000', SupplierAccountGroup: 'ZDOM'
             };
 

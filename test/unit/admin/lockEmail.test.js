@@ -68,11 +68,11 @@ describe('buildLockEmail', () => {
 
   test('subject counts distinct usernames when a user has multiple lock events', () => {
     const mail = buildLockEmail([
-      event('DIPEN', { lockedAt: '20261105165702' }),
-      event('dipen', { lockedAt: '20261105165704' }),
+      event('CAROL', { lockedAt: '20261105165702' }),
+      event('carol', { lockedAt: '20261105165704' }),
     ]);
 
-    expect(mail.subject).toBe('[SAP Alert] User DIPEN locked');
+    expect(mail.subject).toBe('[SAP Alert] User CAROL locked');
     expect(mail.text.match(/Username: /g)).toHaveLength(2);
   });
 

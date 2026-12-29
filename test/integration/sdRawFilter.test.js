@@ -53,8 +53,8 @@ describe('Integration: SD list $filter read from the request', () => {
     });
 
     test('returns $search reaches the handler as CAP\'s parsed search', async () => {
-        returns.mockResolvedValueOnce({ results: [{ CustomerReturn: '1', SoldToPartyName: 'Bajaj Healthcare' }, { CustomerReturn: '2', SoldToPartyName: 'R L Fine Chem' }], count: 2 });
-        const res = await axios.get('/odata/v4/customer-return/CustomerReturns?$search=Bajaj', AUTH);
+        returns.mockResolvedValueOnce({ results: [{ CustomerReturn: '1', SoldToPartyName: 'Sample Healthcare' }, { CustomerReturn: '2', SoldToPartyName: 'Example Fine Chem' }], count: 2 });
+        const res = await axios.get('/odata/v4/customer-return/CustomerReturns?$search=Sample', AUTH);
         expect(res.status).toBe(200);
         expect(res.data.value.map((r) => r.CustomerReturn)).toEqual(['1']);
     });
@@ -156,8 +156,8 @@ describe('Integration: SD list $filter read from the request', () => {
         expect(res.data['@odata.count']).toBe(2);
     });
 
-    test.each([['with a search', '$search=Bajaj&'], ['without a search', '']])('returns %s follow $orderby before the page is cut', async (_name, search) => {
-        const row = (CustomerReturn, CustomerReturnDate) => ({ CustomerReturn, CustomerReturnDate, SoldToPartyName: 'Bajaj' });
+    test.each([['with a search', '$search=Sample&'], ['without a search', '']])('returns %s follow $orderby before the page is cut', async (_name, search) => {
+        const row = (CustomerReturn, CustomerReturnDate) => ({ CustomerReturn, CustomerReturnDate, SoldToPartyName: 'Sample' });
         returns.mockResolvedValue({ results: [row('3', '2026-01-01'), row('2', '2026-02-01'), row('1', '2026-02-01')], count: 3 });
         const res = await axios.get(`/odata/v4/customer-return/CustomerReturns?${search}$count=true&$top=2&$orderby=${encodeURIComponent('CustomerReturnDate desc,CustomerReturn desc')}`, AUTH);
         expect(res.status).toBe(200);

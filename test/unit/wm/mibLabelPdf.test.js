@@ -111,14 +111,14 @@ describe('MibLabelPdf', () => {
             QuantityWithUom: '15.000 KG',
             StorageUnit: '1000058465',
             WeightedBy: 'CHIRAGJOSHI',
-            CheckedBy: 'KEVINDESAI'
+            CheckedBy: 'TESTUSER'
         };
 
         const mockMeta = {
             warehouseNumber: 'W01',
             transferOrderNumber: '0001001874',
             weightedBy: 'CHIRAGJOSHI',
-            checkedBy: 'KEVINDESAI'
+            checkedBy: 'TESTUSER'
         };
 
         it('prints no made-up number on the standard sticker when SAP gave none', () => {

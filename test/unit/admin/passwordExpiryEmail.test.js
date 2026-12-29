@@ -71,13 +71,13 @@ describe('buildPasswordExpiryEmail', () => {
   });
 
   test('single user expiring soon: subject, metrics banner, row, and CTA button', () => {
-    const user = sampleUser('DIPEN', { pwdDaysRemaining: 14, pwdStatus: 'expiring_soon' });
+    const user = sampleUser('CAROL', { pwdDaysRemaining: 14, pwdStatus: 'expiring_soon' });
     const email = buildPasswordExpiryEmail([user], { appUrl: 'https://app.test/index.html', policyDays: 90 });
 
     expect(email.subject).toBe('[SAP Security Alert] 1 User Passwords Expiring Soon');
     expect(email.html).toContain('Password Expiry Alert (Internal)');
-    expect(email.html).toContain('DIPEN');
-    expect(email.html).toContain('DIPEN Full Name');
+    expect(email.html).toContain('CAROL');
+    expect(email.html).toContain('CAROL Full Name');
     expect(email.html).toContain('2026-08-22');
     expect(email.html).toContain('2026-11-20');
     expect(email.html).toContain('14');
@@ -87,7 +87,7 @@ describe('buildPasswordExpiryEmail', () => {
     expect(email.html).toContain('https://app.test/index.html#/dashboard/user-master?filter=expiring');
 
     expect(email.text).toContain('SAP Security Advisory: Password Expiry Monitoring');
-    expect(email.text).toContain('User: DIPEN (DIPEN Full Name)');
+    expect(email.text).toContain('User: CAROL (CAROL Full Name)');
     expect(email.text).toContain('Days Remaining: 14');
     expect(email.text).toContain('Review in Sub-User Master: https://app.test/index.html#/dashboard/user-master?filter=expiring');
   });

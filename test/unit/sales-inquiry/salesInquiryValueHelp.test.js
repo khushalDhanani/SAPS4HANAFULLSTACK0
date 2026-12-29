@@ -28,7 +28,7 @@ describe('Unit: Sales Inquiry Value Help readers', () => {
         salesInquiryAdapter.rfc = {
             readTable: async (table, fields, where) => {
                 calls.push({ table, where });
-                return [{ PARNR: '0000025799', KUNNR: '0000010514', NAME1: 'Suthar', NAMEV: 'Pradip', TELF1: '' }];
+                return [{ PARNR: '0000025799', KUNNR: '0000010514', NAME1: 'Contact', NAMEV: 'Test', TELF1: '' }];
             }
         };
         const query = { SELECT: { where: [{ ref: ['Customer'] }, '=', { val: '10514' }] } };

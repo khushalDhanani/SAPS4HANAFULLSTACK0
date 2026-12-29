@@ -455,7 +455,7 @@ describe("CreateSalesOrder Controller", () => {
 
         mockSalesOrderService.getCustomerDefaults.mockResolvedValueOnce({
             Customer: "10629",
-            CustomerName: "SUN PHARMACEUTICAL INDUSTRIES LTD.",
+            CustomerName: "EXAMPLE PHARMACEUTICAL INDUSTRIES LTD.",
             validForSalesArea: false,
             maintainedSalesAreasSummary: "1000 10 00",
             salesAreaError: "Sold-to party 10629 not maintained for sales area 1000 10 52"
@@ -484,7 +484,7 @@ describe("CreateSalesOrder Controller", () => {
 
         mockSalesOrderService.getCustomerDefaults.mockResolvedValueOnce({
             Customer: "10135",
-            CustomerName: "Divis Laboratories Limited",
+            CustomerName: "Sample Laboratories Limited",
             validForSalesArea: true,
             PaymentTerms: "PT01"
         });

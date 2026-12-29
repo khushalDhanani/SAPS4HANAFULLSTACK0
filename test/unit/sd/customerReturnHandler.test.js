@@ -73,20 +73,20 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
     test('a text search fetches the filtered rows without a page and searches them here (SoldToPartyName is not filterable in SAP)', async () => {
       const mockReturns = [
-        { CustomerReturn: '4500001', SoldToParty: '10082', SoldToPartyName: 'Bajaj Healthcare' },
-        { CustomerReturn: '4500002', SoldToParty: '10358', SoldToPartyName: 'R L Fine Chem' }
+        { CustomerReturn: '4500001', SoldToParty: '10082', SoldToPartyName: 'Sample Healthcare' },
+        { CustomerReturn: '4500002', SoldToParty: '10358', SoldToPartyName: 'Example Fine Chem' }
       ];
       customerReturnAdapter.getCustomerReturns.mockResolvedValueOnce({ results: mockReturns, count: 2 });
 
       const req = {
-        query: { SELECT: { search: [{ val: 'Bajaj' }] } }, // $search, as CAP parses it
+        query: { SELECT: { search: [{ val: 'Sample' }] } }, // $search, as CAP parses it
         error: jest.fn()
       };
 
       const res = await handlers['READ:CustomerReturns'](req);
       expect(customerReturnAdapter.getCustomerReturns.mock.calls[0][0]).not.toHaveProperty('top');
       expect(res.length).toBe(1);
-      expect(res[0].SoldToPartyName).toContain('Bajaj');
+      expect(res[0].SoldToPartyName).toContain('Sample');
     });
   });
 
@@ -174,12 +174,12 @@ describe('Unit: CustomerReturnService Handlers', () => {
 
   describe('getCustomers', () => {
     test('delegates to adapter with search and top params', async () => {
-      const custs = [{ Customer: '10082', OrganizationBPName1: 'Bajaj Healthcare Limited' }];
+      const custs = [{ Customer: '10082', OrganizationBPName1: 'Sample Healthcare Limited' }];
       customerReturnAdapter.getCustomers.mockResolvedValueOnce(custs);
 
-      const req = { data: { search: 'Bajaj', top: 10 }, error: jest.fn() };
+      const req = { data: { search: 'Sample', top: 10 }, error: jest.fn() };
       const res = await handlers['getCustomers'](req);
-      expect(customerReturnAdapter.getCustomers).toHaveBeenCalledWith({ search: 'Bajaj', top: 10 });
+      expect(customerReturnAdapter.getCustomers).toHaveBeenCalledWith({ search: 'Sample', top: 10 });
       expect(res).toBe(custs);
     });
   });

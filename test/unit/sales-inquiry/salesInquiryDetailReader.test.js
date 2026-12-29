@@ -33,7 +33,7 @@ describe('Unit: salesInquiryDetailReader', () => {
                             SalesInquiry: '100005',
                             CustomerPurchaseOrderDate: '2026-11-20',
                             to_SDDocumentPartnerCard: [
-                                { PartnerFunction: 'WE', Customer: '10083', FullName: 'Bajaj Healthcare' },
+                                { PartnerFunction: 'WE', Customer: '10083', FullName: 'Sample Healthcare' },
                                 { PartnerFunction: 'ZP', Personnel: '5001', FullName: 'John Doe' },
                                 { PartnerFunction: 'ZE', Personnel: '9001', FullName: 'Jane Rep' }
                             ]
@@ -61,7 +61,7 @@ describe('Unit: salesInquiryDetailReader', () => {
         expect(fsHeaderCalled).toBe(true);
         expect(fsItemsCalled).toBe(true);
         expect(result.header.ShipToParty).toBe('10083');
-        expect(result.header.ShipToPartyName).toBe('Bajaj Healthcare');
+        expect(result.header.ShipToPartyName).toBe('Sample Healthcare');
         expect(result.header.ContactPersonName).toBe('John Doe');
         expect(result.header.SalesEmployeeName).toBe('Jane Rep');
         expect(result.header.SalesOfficeName).toBe('Surat Office');
