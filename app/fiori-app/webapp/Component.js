@@ -281,6 +281,8 @@ sap.ui.define([
                     if (sAction === MessageBox.Action.OK) {
                         that.setUnsavedInput(null);
                         fnLeave();
+                    } else {
+                        that.fireEvent("leaveCancelled");
                     }
                 }
             });

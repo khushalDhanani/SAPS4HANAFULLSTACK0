@@ -69,6 +69,12 @@ describe('MaintenanceOrderAdapter.getDetail', () => {
         const down = setup();
         down.client.get.mockRejectedValue(Object.assign(new Error('no route'), { status: 503 }));
         await expect(down.adapter.getDetail(ORDER)).rejects.toMatchObject({ status: 503 });
+
+        // The texts SAP Gateway sends with 404: an unknown key, and a service that is not active.
+        down.client.get.mockRejectedValue(Object.assign(new Error("Resource not found for segment 'MaintenanceOrderType'"), { status: 404 }));
+        await expect(down.adapter.getDetail(ORDER)).rejects.toMatchObject({ status: 404, message: `Maintenance Order ${ORDER} not found.` });
+        down.client.get.mockRejectedValue(Object.assign(new Error('No service found for namespace'), { status: 404 }));
+        await expect(down.adapter.getDetail(ORDER)).rejects.toMatchObject({ status: 404, message: expect.stringContaining('No service found') });
     });
 });
 

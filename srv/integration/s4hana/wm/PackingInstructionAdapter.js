@@ -128,8 +128,11 @@ class PackingInstructionAdapter {
   async get(input = {}) {
     const uuid = clean(input.systemUUID, 'Packing instruction id', RE.uuid, true);
     const key = `PackingInstructionHeader(guid'${uuid}')`;
-    const h = await this._results(`${API}/${key}`, { $format: 'json' }, `Read packing instruction ${uuid}`);
-    if (!h.PackingInstructionSystemUUID) throw httpError(404, `Packing instruction ${uuid} not found`);
+    const notFound = () => httpError(404, 'This packing instruction was not found in SAP (it may have been deleted)');
+    const h = await this._results(`${API}/${key}`, { $format: 'json' }, `Read packing instruction ${uuid}`)
+      // SAP also answers 404 when the service itself is not active; that text must stay.
+      .catch((e) => { throw e.status === 404 && /resource not found/i.test(e.message) ? notFound() : e; });
+    if (!h.PackingInstructionSystemUUID) throw notFound();
     const c = await this._results(`${API}/${key}/to_PackingInstructionComponent`, { $format: 'json' }, `Read components of ${uuid}`);
     const t = await this._results(`${API}/${key}/to_PackingInstructionText`, { $format: 'json' }, `Read texts of ${uuid}`);
     const names = await this._materialNames((c.results || []).map((r) => r.Material));

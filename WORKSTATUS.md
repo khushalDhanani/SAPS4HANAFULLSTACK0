@@ -8,6 +8,13 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Faults BC-32, BC-33 and BC-34 fixed (`2026-12-29 11:02 IST`) — PARTIAL (committed on `stable`, not deployed):** a document that does not exist gives one clear message; no purchase order without data is shown as approved. Details in the Changes Log.
+- **Third browser check on the server (`2026-12-29 10:54 IST`) — PARTIAL (display only, `9f5c1f68`):** lists, details and "Back" work on six more screens. Three new faults, open: BC-32 (High), BC-33 and BC-34 (Low), all for documents that do not exist. Details in `egm-reviews/BROWSER_CHECK_2026-12-28.md`.
+- **Release `9f5c1f68` runs on the server (`2026-12-29 10:48 IST`) — PASS (display only):** deployed 2026-12-29 10:45 IST; question on leaving a create screen, count tiles and subtitles checked there. Only the menu fix (`b5bfb90f`) is not deployed. Details in the Changes Log.
+- **Fixes BC-05, BC-07 and BC-16 work on the server (`2026-12-29 10:42 IST`) — PASS (display only, `871d3364`).** Details in the Changes Log.
+- **Fixes BC-26 and BC-28 to BC-31 work on the server (`2026-12-29 10:40 IST`) — PASS (display only, `871d3364`):** `node-forge` 1.5.0 is deployed and SAP reads work with it. Details in the Changes Log.
+- **Second release of the day (`2026-12-29 10:40 IST`) — PARTIAL (merged, deployment not confirmed):** PR #138 and #139 are merged by the owner; `main` is `9f5c1f68` with the create screen, tile, subtitle, name and secret scan changes. This replaces "not deployed" for them once the deployment has run. The menu fix below is not in it.
+- **Menu marks the right entry after "Cancel" in the leave question (`2026-12-29 10:31 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
 - **Secret scan finds SAP user names in tables (`2026-12-29 10:25 IST`) — PARTIAL (committed on `stable`; CI pending):** `npm run scan:secrets`, which CI also runs, now reads the user columns of Markdown tables. Details in the Changes Log.
 - **Real names out of the test data (`2026-12-29 10:22 IST`) — PARTIAL (committed on `stable`; Git history is open):** company and person names in tests and one code comment are replaced with invented ones, and the SAP users in `docs/abap/system-metadata.md` with neutral labels. Details in the Changes Log.
 - **Tile subtitles are no longer cut off (`2026-12-29 10:12 IST`) — PARTIAL (committed on `stable`, not deployed):** they wrap to a second line on the dashboard and the list screens. This closes BC-26 in the code. Details in the Changes Log.
@@ -126,6 +133,11 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Missing documents, next step (`2026-12-29 11:02 IST`):** pull request into `development` together with the menu fix (owner's approval), then repeat the check on the server. This replaces the next line.
+- **Browser check, next step (`2026-12-29 10:54 IST`):** the owner decides on fixing BC-32, BC-33 and BC-34.
+- **Server, next step (`2026-12-29 10:48 IST`):** the check of `9f5c1f68` is done. Open: pull request with the menu fix into `development` (owner's approval). This replaces the server line below.
+- **Server, next step (`2026-12-29 10:40 IST`):** after the deployment of `9f5c1f68`, check the tiles, the subtitles and the question on leaving a create screen on the server (display only).
+- **Menu mark, next step (`2026-12-29 10:31 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Secret scan, next step (`2026-12-29 10:25 IST`):** pull request into `development` (owner's approval); CI then runs the new check.
 - **Real names, next step (`2026-12-29 10:22 IST`):** pull requests into `development` and `main` (owner's approval); the owner decides whether to make the public repository private, because the Git history keeps the old names.
 - **Tile subtitles, next step (`2026-12-29 10:12 IST`):** they go out with the tile fix and the create screen fixes by pull request (owner's approval); then check the tiles on the server.
@@ -231,6 +243,60 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:02 IST — BC-32, BC-33 and BC-34: a document that does not exist gives one clear message — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** BC-32: SAP answers 200 with an empty purchase order for an unknown number; the app passed it on, and the page showed the missing flags as "Complete" and "Release Completed (Approved)". An existing test assumed that SAP answers with nothing. BC-33: the text of SAP's 404 was passed on. BC-34: the page had no data after the failed read, so the warning strip showed its default text; data of an inquiry opened before could also stay.
+- **CHANGE:** `purchaseOrder.handler.js` answers 404 for an empty single order. `PurchaseOrderDetail.controller.js` then says "Purchase Order not found." and leaves the page; both status texts show only when an order is there, so also not when SAP cannot be reached. `MaintenanceOrderAdapter.js` and `PackingInstructionAdapter.js` give their own "not found" text for "Resource not found"; the text of any other 404, for example a service that is not active, stays. `SalesInquiryDetail.controller.js` empties the page before another inquiry is read.
+- **S/4 CHECK (five points):** service, address, sign-in and settings are unchanged; only the handling of the 404 and of the empty answer changes. The SAP answers were seen READ-ONLY on the server on 2026-12-29 (check above). No write path is touched.
+- **TEST DECISION:** TEST ADDED (`s4Read.test.js` through the real service, five unit test files, browser case B19) and matrix rows updated.
+- **VALIDATION:** the three new service tests and B19 fail on the old code and pass on the new. `npm run test:coverage` exit 0: 463 suites, 5,884 tests passed, 13 skipped (lines 98.63 %); the three service tests were added after that run and pass on their own (7 of 7). Unit tests only: 5,262 passed, lines 98.12 % (limit 98 %). Browser suite "Negative UI": 30 of 30. ESLint, UI5 lint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the four pages on the server with real SAP answers. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:54 IST — Third browser check: list, detail and "Back" on six more screens — PARTIAL (committed on `stable`)
+
+- **CHECKED (READ-ONLY, version `9f5c1f68`, the owner's Chrome and sign-in; nothing saved):** inquiries, maintenance orders, notifications, handling units, packing instructions and returns; kept searches; addresses of documents that do not exist.
+- **RESULT:** all six open the right document, and "Back" returns to the same place. A purchase order that does not exist is shown as complete and approved (BC-32, High): the server answers with an empty purchase order. Two details show a technical SAP text (BC-33), and the inquiry detail adds a misleading line (BC-34).
+- **FILES:** `egm-reviews/BROWSER_CHECK_2026-12-28.md` (third check, three faults). No code was changed.
+- **NOT VERIFIED:** sorting on other lists than purchase orders; the filter dialogs of maintenance orders and notifications; the user list; clicks were sent by script, not by hand.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** the owner decides on the fixes.
+
+### 2026-12-29 10:48 IST — Deployment of `9f5c1f68` checked on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, server log and the owner's Chrome and sign-in; nothing saved):** the deployment job ended with success at 10:45 IST, the backend is healthy, backups are of 10:44.
+- **RESULT:** Leaving a filled purchase order form asks first, from the menu and with browser Back. "Cancel" keeps the input, "OK" leaves, and the form is empty when opened again. The sales order form opened twice without the error `Invalid path: /`; an untouched form closes without a question. Invoices, returns and plant maintenance show all digits and no cut-off subtitle at 1,280 and 375 pixels.
+- **CONFIRMED FAULT:** after "Cancel" the menu marks "Overview" although the form is open. The fix `b5bfb90f` is on `stable` and not in this release.
+- **LOG:** two purchase order reads at 10:45 IST were refused with the request to enter the SAP password again. This is the intended behaviour after a restart; no other error.
+- **NOT VERIFIED:** the question on the sales inquiry, sales order and customer return forms with input on the server (tested locally by B17); the message list of the sales order after "Create" with missing entries; the browser's own question on closing the tab.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** pull request with the menu fix into `development` (owner's approval).
+
+### 2026-12-29 10:42 IST — BC-05, BC-07 and BC-16 checked on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, version `871d3364`, the owner's Chrome and sign-in; nothing saved, no label PDF requested from SAP):** the three fixes the previous entry names as not verified.
+- **RESULT:** BC-05: "Preview Labels" shows "The SAP label PDF is switched off on this server until it has been proven. Use the 4x6 labels instead." `QUAR_LABEL_SAP_PDF_ENABLED` is not set on the server, so the request stops before SAP. BC-07: in a frame 1,024 pixels wide the invoice table ends at 992 pixels; the remaining columns move below the row and the action buttons are visible. BC-16: a list of 86 documents disappears when another plant is entered with a period over 31 days; the message names the limit.
+- **NOT VERIFIED:** the second release `9f5c1f68`; its CI was still running at 10:42 IST and the server still had `871d3364`.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** check the server after the deployment of `9f5c1f68` (display only).
+
+### 2026-12-29 10:40 IST — Deployment of `871d3364` checked on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, server log and the owner's Chrome and sign-in; nothing saved):** the backend runs since 10:11 IST, healthy, with backups of 10:10. `node-forge` 1.5.0 is installed. The log of the last 30 minutes shows no error.
+- **RESULT:** SAP figures and lists load, so the SAP connection works with the new package. BC-26: after opening a dashboard section no menu label covers the title. BC-28: "Net Value INR" shows 114,343,901.19 and "Net Value USD" 876,144.45. BC-29: a customer name search in the sales orders sends no request while typing and one on Enter; it took 1.4 s (before: 13.6 to 18.3 s). BC-30: the total stays 993 during that search. BC-31: the forms purchase order and sales order were opened four times each; no list opened by itself.
+- **ALSO:** the SAP system log shows the newest entries first (BC-09). It had 144 entries, so the case of more than 500 is not proven on the server.
+- **NOT VERIFIED:** BC-05, BC-07 and BC-16 on the server; the invoice table fits at 1,920 pixels, narrower windows were not tried.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** repeat the display check after the deployment of `9f5c1f68`.
+
+### 2026-12-29 10:31 IST — Menu marks the right entry when the user stays on a create screen — PARTIAL (committed on `stable`, not deployed)
+
+- **FAULT:** named as "INFERRED, not tested" in the entry of 2026-12-29 09:52 IST; now reproduced. After a press on "Overview" and "Cancel" in the question about lost input, the purchase order form stayed open, but the menu marked "Overview".
+- **CAUSE:** the menu control marks the pressed entry itself, before the question is answered. The shell corrects the mark only when a page opens, and here none opens.
+- **CHANGE:** `Component.js` reports that the user stays (`leaveCancelled`); `App.controller.js` then marks the entry of the page that is shown.
+- **TEST DECISION:** TEST ADDED (one test in `AppController.test.js`) and TEST UPDATED (`unsavedInputGuard.test.js`; B17 checks the mark on all four forms).
+- **VALIDATION:** the fault was reproduced in the browser before the change and is gone after it; the new check in B17 itself was not run on the old code. `npm run test:coverage` exit 0: 463 suites, 5,881 tests passed, 13 skipped. Unit tests only: 5,259 passed, lines 98.12 % (limit 98 %). Browser suite "Negative UI": 29 of 29. ESLint, UI5 lint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the screens on the server. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 10:25 IST — Secret scan finds SAP user names in Markdown tables — PARTIAL (committed on `stable`; CI pending)
 

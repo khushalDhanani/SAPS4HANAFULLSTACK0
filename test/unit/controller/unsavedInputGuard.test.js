@@ -33,7 +33,7 @@ beforeEach(() => {
   parse = jest.fn();
   navTo = jest.fn();
   router = { parse, navTo };
-  component = Object.assign(Object.create(loadComponent()), { getModel: () => ({ getResourceBundle: () => ({ getText: (key) => key }) }) });
+  component = Object.assign(Object.create(loadComponent()), { getModel: () => ({ getResourceBundle: () => ({ getText: (key) => key }) }), fireEvent: jest.fn() });
   component._guardUnsavedInput(router);
   router.parse(CREATE);
 });
@@ -68,6 +68,7 @@ test('Cancel stays, and the next attempt asks again; a second attempt while aski
   router.parse('dashboard');
   expect(confirm).toHaveBeenCalledTimes(1);
   answer('CANCEL');
+  expect(component.fireEvent).toHaveBeenCalledWith('leaveCancelled');
   expect(global.window.history.go).not.toHaveBeenCalled();
   router.parse('sd/sales-orders');
   expect(confirm).toHaveBeenCalledTimes(2);
@@ -79,6 +80,7 @@ test('navigation inside the app waits for the answer', () => {
   expect(navTo).not.toHaveBeenCalled();
   answer('OK');
   expect(navTo).toHaveBeenCalledWith('dashboard', { section: 'sd' });
+  expect(component.fireEvent).not.toHaveBeenCalled();
 });
 
 test('login is never held back and ends the tracking', () => {

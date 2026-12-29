@@ -76,6 +76,17 @@ describe('PackingInstructionAdapter.get', () => {
     const bad = adapter([]);
     await expect(bad.a.get({ systemUUID: 'not-a-guid' })).rejects.toMatchObject({ status: 400 });
   });
+
+  it('an unknown id gives a clear text; a 404 for a service that is not active keeps its own', async () => {
+    const read = (message) => {
+      const { a } = adapter([]);
+      a.client.get = async () => { throw Object.assign(new Error(message), { status: 404 }); };
+      return a.get({ systemUUID: '005056b4-0af6-1fe0-8dc1-fa4bb9c857ee' });
+    };
+    await expect(read("Resource not found for segment 'PackingInstructionHeaderType'"))
+      .rejects.toMatchObject({ status: 404, message: 'This packing instruction was not found in SAP (it may have been deleted)' });
+    await expect(read('No service found for namespace')).rejects.toMatchObject({ status: 404, message: expect.stringContaining('No service found') });
+  });
 });
 
 describe('PackingInstructionAdapter.create (deep insert)', () => {

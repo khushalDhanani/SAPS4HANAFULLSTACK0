@@ -54,4 +54,13 @@ describe('Integration: PurchaseOrders read through CAP to the remote S/4 service
     it('should answer 404 when the remote service has no purchase order for the key', async () => {
         await expect(GET("/odata/v4/purchase-order/PurchaseOrders('9999999999')")).rejects.toMatchObject({ response: { status: 404 } });
     });
+
+    // Seen on the server on 2026-12-29: SAP answers 200 with an empty order for a number it does not hold.
+    it.each(['', '?$expand=to_PurchaseOrderItem', '?$select=Supplier'])('should answer 404 when SAP sends an empty purchase order (%s)', async (options) => {
+        purchaseOrderAdapter.s4hana.run = async () => ({ PurchaseOrder: '', Supplier: '', to_PurchaseOrderItem: [] });
+
+        await expect(GET(`/odata/v4/purchase-order/PurchaseOrders('9999999999')${options}`)).rejects.toMatchObject({
+            response: { status: 404, data: { error: { message: 'This Purchase Order was not found in SAP.' } } }
+        });
+    });
 });

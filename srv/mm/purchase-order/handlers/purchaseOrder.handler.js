@@ -30,12 +30,19 @@ function notConfirmed(poNumber) {
 function registerPurchaseOrderHandlers(srv) {
     // 1. READ PurchaseOrders
     srv.on('READ', 'PurchaseOrders', async (req) => {
+        let result;
         try {
-            return await purchaseOrderAdapter.readFsData(req.query);
+            result = await purchaseOrderAdapter.readFsData(req.query);
         } catch (err) {
             throwIfTextMustShow(err);
             return rejectWithSapError(req, err, { fallbackStatus: 502, fallbackMessage: 'Failed to read Purchase Orders from SAP S/4HANA' });
         }
+        // SAP answers 200 with an empty order for a number it does not hold; shown as is, it looked approved.
+        const order = Array.isArray(result) ? result[0] : result;
+        if (req.query.SELECT?.one && order?.PurchaseOrder === '') {
+            return req.reject(404, 'This Purchase Order was not found in SAP.');
+        }
+        return result;
     });
 
     // 2. READ PurchaseOrderItems

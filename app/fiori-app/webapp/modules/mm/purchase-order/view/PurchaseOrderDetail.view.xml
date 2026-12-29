@@ -283,14 +283,14 @@
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelCompleteness}">
                                                 <f:fields>
-                                                    <ObjectStatus
+                                                    <ObjectStatus visible="{= !!%{PurchaseOrder} }"
                                                         text="{= %{PurchasingCompletenessStatus} ? 'Incomplete / Draft' : 'Complete' }"
                                                         state="{= %{PurchasingCompletenessStatus} ? 'Information' : 'Success' }" />
                                                 </f:fields>
                                             </f:FormElement>
                                             <f:FormElement label="{i18n>labelReleaseStatus}">
                                                 <f:fields>
-                                                    <ObjectStatus
+                                                    <ObjectStatus visible="{= !!%{PurchaseOrder} }"
                                                         text="{= %{ReleaseIsNotCompleted} ? 'Pending Release (Approval Required)' : 'Release Completed (Approved)' }"
                                                         state="{= %{ReleaseIsNotCompleted} ? 'Warning' : 'Success' }" />
                                                 </f:fields>
