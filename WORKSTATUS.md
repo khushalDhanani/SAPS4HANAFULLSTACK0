@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Release `d85c7b6a` runs on the server (`2026-12-29 12:36 IST`) — PASS (display only):** BC-38 and BC-40 work there; the code of BC-37 and BC-39 is there, its unclear SAP answer was not provoked. Details in the Changes Log.
 - **Audit finished; a created notification could be sent a second time, BC-40, and unclear notification changes, BC-39, fixed (`2026-12-29 12:18 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 of 14 new browser cases pass with simulated answers. The field lengths work on the server (release `5d1514a7`). Details in the Changes Log.
 - **BC-37 and BC-38 on the maintenance order page fixed, with a new browser test (`2026-12-29 12:04 IST`) — PARTIAL (committed on `stable`, not deployed):** 16 of 16 cases pass with simulated answers. Nothing was sent to SAP.
 - **List of open points cleaned (`2026-12-29 11:53 IST`) — PASS (documentation; committed on `stable`):** Next Steps went from 117 lines to the points that are really open, in six groups. Details in the Changes Log.
@@ -147,7 +148,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Pull request from `stable` into `development`, then `main`: the fixes of BC-37 to BC-40. BC-40 is High: until then, a user who opens "Create notification" again after a success can create a second notification. After the deployment check them on the server (display only).
+- Nothing in the code waits for a release: `d85c7b6a` runs on the server (2026-12-29).
 
 **2. Owner decides**
 
@@ -196,6 +197,16 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 12:36 IST — Release `d85c7b6a` deployed and checked on the server — PASS (display only)
+
+- **WHAT:** PR #147 (`stable` into `development`) and PR #148 (`development` into `main`), both merged after green CI. The owner approved the deployment; it ended at 12:34 IST. It holds BC-37 to BC-40.
+- **SERVER (READ-ONLY):** `/opt/sap` is at `d85c7b6a`, the app is healthy without a restart, backup of 12:33 IST present, database container untouched, no error in the log since the start (only the known CAP name warnings).
+- **BC-40, PASS:** with the lock set by hand in the check's own browser tab, Create is off; opening the page again and Reset give an empty form without old names, and Create is on. No notification was created.
+- **BC-38, PASS:** a completed order offers no "Add operation" and "Add component"; a released order offers both.
+- **BC-37 and BC-39:** the new code is delivered to the browser. How it behaves was proven only with simulated answers, because an unclear SAP answer cannot be produced without a save.
+- **CORRECTION:** `docs/deployment/docker.md`, "Branch flow", says GitHub blocks the next release as out of date when `development` lacks the merge commits of `main`. PR #148 showed "behind" while CI ran and could be merged normally after it. A direct update of `development` is refused by the repository rule. The document was not changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `verifyNotificationActions`, `verifyMaintenanceActions` (documentation only). **NOT VERIFIED:** a real save in SAP. **ASSUMPTIONS:** none. **NEXT:** none for this release (entry committed on `stable`).
 
 ### 2026-12-29 12:18 IST — Notifications: no second notification (BC-40), unclear changes (BC-39), and the rest of the audit — PARTIAL (committed on `stable`, not deployed)
 

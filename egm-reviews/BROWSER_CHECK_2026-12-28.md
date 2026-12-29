@@ -104,6 +104,11 @@ New, **fixed in the code (2026-12-29 11:30 IST); committed on `stable`, not depl
 | BC-39 | Medium | Notification list | SAP gives no clear answer to "Set in process" or "Complete" (no answer in time, connection lost): the page keeps the old status and shows the reason only in a short toast and a strip | Confirmed with simulated answers: `_runNotifLifecycleByNumber` treats every failure as a refusal. Fixed in the code on 2026-12-29, not on the server yet |
 | BC-40 | High | Create notification | After a notification was created the form stays filled and "Create" is active. Opening the page again and pressing it once creates a second notification. The same after "NOT confirmed" | Confirmed with simulated answers: two requests with two different keys, so the server cannot recognise the second. Fixed in the code on 2026-12-29, not on the server yet |
 
+## Seventh check on the server, 2026-12-29 12:36 IST
+
+READ-ONLY, release `d85c7b6a`, owner's Chrome and sign-in. Nothing was saved. BC-38 and BC-40 are fixed on the server. The code of BC-37 and
+BC-39 is there; an unclear SAP answer was not provoked. The field lengths of the create forms work too (checked on `5d1514a7`). No new fault.
+
 ## Sixth check on the server, 2026-12-29 11:47 IST
 
 READ-ONLY, release `6ca03f27`, owner's Chrome and sign-in. Nothing was saved. BC-35 and BC-36 are fixed on the server. No new fault.
