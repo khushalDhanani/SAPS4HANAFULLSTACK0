@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **BC-37 and BC-38 on the maintenance order page fixed, with a new browser test (`2026-12-29 12:04 IST`) — PARTIAL (committed on `stable`, not deployed):** 16 of 16 cases pass with simulated answers. Nothing was sent to SAP.
 - **List of open points cleaned (`2026-12-29 11:53 IST`) — PASS (documentation; committed on `stable`):** Next Steps went from 117 lines to the points that are really open, in six groups. Details in the Changes Log.
 - **Release `6ca03f27` runs on the server (`2026-12-29 11:47 IST`) — PASS (display only):** the logo (BC-35) and the inquiry label (BC-36) are fixed there, and both dark themes are readable. Not deployed: the field lengths (`6e7c7f64`). Details in the Changes Log.
 - **Text fields of the create forms stop at the length SAP takes (`2026-12-29 11:36 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 fields on returns, delivery without reference, purchase order and sales order. Details in the Changes Log.
@@ -145,7 +146,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Pull request from `stable` into `development`, then `main`: field lengths (`6e7c7f64`). After the deployment check them on the server (display only).
+- Pull request from `stable` into `development`, then `main`: the fix of BC-37 and BC-38. The field lengths (`6e7c7f64`) are in `development` (PR #145) and still need the pull request into `main`. After the deployment check both on the server (display only).
 
 **2. Owner decides**
 
@@ -188,13 +189,29 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **6. Code, Low**
 
-- Maintenance order actions have no browser test with simulated answers.
 - Control keys, units and item categories are fixed in `MaintenanceOrderDetail.controller.js:41-57`, not read from SAP.
 - Small, not checked again: large files (A:1154); PM texts not in i18n and the inquiry create address (A:2162, 2199); display transaction for reconciliation (A:1192); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, H-E (A:1209); parallel `USOBHASH` reads; effect of the 30 s timeout on slow reads; emphasis of Create on the purchase order list.
 - When there are thousands of returns: let SAP sort them. When `pacote` and `@sap/cds-dk` use `tar` 8: update them.
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 12:04 IST — Maintenance order page: unclear save (BC-37) and adding to a completed order (BC-38) — PARTIAL (committed on `stable`, not deployed)
+
+- **REASON:** both faults were found by the new browser test (entry below); the owner asked to fix both.
+- **CHANGE BC-37:** `MaintenanceOrderDetail.controller.js`, `_runLifecycleAction`: only a 4xx answer counts as a refusal and stays as before. After any other failure (saved but not read back, SAP not reachable, connection lost) a message box shows the reason and the order is read again, unless another order was opened meanwhile.
+- **CHANGE BC-38:** `MaintenanceOrderDetail.view.xml`: "Add operation" and "Add component" are hidden on a completed (TECO) or closed (CLSD) order, with the same condition as the buttons in the header. Drawings can still be uploaded there.
+- **TEST DECISION:** TEST UPDATED: 4 unit cases in `maintenanceOrderDetailController.test.js`; the two failing browser cases now pass. **VALIDATION:** full unit and integration suite with coverage 463 suites, 5,893 passed, 13 skipped, lines 98.63 %; `verifyMaintenanceActions` 16 of 16; Negative UI, Roles & Rights, quarantine and MIB label suites pass; ESLint, UI5 lint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** real SAP answers, the server, and what SAP does with a new operation on a completed order. The role matrix, write authorization, administration menu and password prompt browser suites were not run here; CI runs them. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` when the owner asks for it.
+
+### 2026-12-29 12:00 IST — Browser test for changes on the maintenance order page — FAIL, 14 of 16 cases (fixed in the entry above, committed together)
+
+- **REASON:** the page can release, schedule and complete an order, set its cost center, add operations and components, and take drawings. No browser test pressed these buttons.
+- **CHANGE:** new suite `test/e2e/pm/verifyMaintenanceActions.e2e.js`, 16 cases. Every answer is simulated and the write guard is on, so nothing reaches SAP. Registered in `test/e2e/runAllE2E.js` (runs without SAP), in the CI group `other` (`.github/workflows/ci.yml`) and in `test/unit/tools/e2eRunner.test.js`. `docs/e2e-coverage-matrix.md` and `egm-reviews/BROWSER_CHECK_2026-12-28.md` updated. The app code is unchanged.
+- **FOUND:** BC-37 (Medium): when SAP saved a release, schedule or completion but the order cannot be read back, the page keeps the old status and offers the button again. BC-38 (Low): a completed or closed order still offers "Add operation" and "Add component".
+- **WORKS:** the question before each action and Cancel, one request per action with the right content, refusals by SAP, the lock after a cost center or operation that SAP did not confirm, the number as a number, drawing upload, approve and reject.
+- **TEST DECISION:** TEST ADDED. **VALIDATION:** new suite 14 of 16, the two failures are BC-37 and BC-38; `e2eRunner.test.js` 19 of 19; ESLint clean on the three changed files.
+- **NOT VERIFIED:** the full unit suite, the other browser suites, and what SAP does with a new operation on a completed order. **ASSUMPTIONS:** none. **ROLLBACK:** remove the suite and its three registrations. **NEXT:** the owner decides on the fix of BC-37 and BC-38.
 
 ### 2026-12-29 11:53 IST — Next Steps checked point by point and shortened — PASS (documentation; committed on `stable`)
 

@@ -151,6 +151,12 @@ sap.ui.define([
                         .catch(function (oErr) {
                             oModel.setProperty("/busy", false);
                             var sMsg = (oErr && oErr.message) ? oErr.message : that.getText("maintOrderUiActionFailed", null, "Action failed.");
+                            // Only a 4xx is a refusal. After anything else SAP may have saved the change, so show what SAP has now.
+                            if (!(oErr && oErr.status >= 400 && oErr.status < 500)) {
+                                MessageBox.error(sMsg);
+                                if (sOrderId === that._orderId) { that._loadDetail(); }
+                                return;
+                            }
                             oModel.setProperty("/errorText", sMsg);
                             MessageToast.show(sMsg);
                         });

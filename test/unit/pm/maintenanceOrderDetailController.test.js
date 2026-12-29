@@ -47,6 +47,35 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(c._loadDetail).toHaveBeenCalledTimes(1);
     });
 
+    test.each([
+        ['saved but not read back', { status: 502, code: 'SAP_READBACK_UNCONFIRMED' }, true],
+        ['connection lost', {}, true],
+        ['refused by SAP', { status: 400 }, false]
+    ])('release, schedule, completion, %s: message box and fresh order only when unclear', async (_name, more, unclear) => {
+        const { c, data } = open();
+        box.confirm = (_text, options) => options.onClose('OK');
+        box.Action.OK = 'OK';
+        client.post.mockRejectedValue(Object.assign(new Error('E2E reason'), more));
+        c.onReleaseOrder();
+        await settle();
+        expect(data['/busy']).toBe(false);
+        expect(box.error.mock.calls).toEqual(unclear ? [['E2E reason']] : []);
+        expect(c._loadDetail).toHaveBeenCalledTimes(unclear ? 1 : 0);
+        expect(data['/errorText']).toBe(unclear ? '' : 'E2E reason');
+    });
+
+    test('an unclear answer for an order that was left does not reload the order now shown', async () => {
+        const { c } = open();
+        box.confirm = (_text, options) => options.onClose('OK');
+        box.Action.OK = 'OK';
+        client.post.mockRejectedValue(new Error('E2E reason'));
+        c.onReleaseOrder();
+        c._orderId = '4000002';
+        await settle();
+        expect(box.error).toHaveBeenCalledTimes(1);
+        expect(c._loadDetail).not.toHaveBeenCalled();
+    });
+
     describe.each([
         ['operation', 'onOpenAddOperation', 'onSubmitAddOperation', '_oAddOpDlg'],
         ['component', 'onOpenAddComponent', 'onSubmitAddComponent', '_oAddCompDlg']

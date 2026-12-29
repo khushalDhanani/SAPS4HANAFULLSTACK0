@@ -99,6 +99,8 @@ New, **fixed in the code (2026-12-29 11:30 IST); committed on `stable`, not depl
 | ID | Severity | Screen | Actual | Cause |
 | --- | --- | --- | --- | --- |
 | BC-36 | Low | Inquiry detail | An inquiry that does not exist shows the label "Open" beside the title | Confirmed: every status except B and C becomes "Open", also a missing one (`SalesInquiryDetail.view.xml:41`) |
+| BC-37 | Medium | Maintenance order detail | SAP saved a release, schedule or completion, but the order could not be read back: the page keeps the old status and offers the button again. The text says so only in a short toast and a strip further down | Confirmed with simulated answers: `_runLifecycleAction` in `MaintenanceOrderDetail.controller.js` does not read the order again; cost center, operation and component do. Fixed in the code on 2026-12-29, not on the server yet |
+| BC-38 | Low | Maintenance order detail | A completed (TECO) or closed order still offers "Add operation" and "Add component" | Confirmed with simulated answers: the four buttons in the header check the status, these two do not. What SAP answers to such a request: Not verified. Fixed in the code on 2026-12-29, not on the server yet |
 
 ## Sixth check on the server, 2026-12-29 11:47 IST
 

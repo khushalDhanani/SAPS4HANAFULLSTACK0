@@ -345,7 +345,7 @@ jobs:
           - group: negative-ui
             only: negative/verifyNegativeUi
           - group: other
-            only: negative/verifyAdministrationMenu,admin/verifyRoleRightsScreens,shell/verifySapPasswordPrompt,negative/verifyWriteAuthorization,wm/verifyQuarantineLabels,wm/verifyMibLabels
+            only: negative/verifyAdministrationMenu,admin/verifyRoleRightsScreens,shell/verifySapPasswordPrompt,negative/verifyWriteAuthorization,wm/verifyQuarantineLabels,wm/verifyMibLabels,pm/verifyMaintenanceActions
     steps:
       # 740 MB that the tests need later: loaded beside the installation. If this fails, `docker run` loads it itself.
       - name: Load the PostgreSQL image in the background
