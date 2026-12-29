@@ -10,7 +10,7 @@ concurrency:
 
 on:
   # Other branches are checked by their pull_request run; a push run as well would test the same commit twice. That
-  # includes development: only up-to-date pull requests get in, and the pull request into main tests it again.
+  # includes development: only up-to-date pull requests get in. Files that already passed are not tested again (`tested`).
   push:
     branches:
       - main
@@ -42,10 +42,44 @@ on:
         default: false
 
 jobs:
+  tested:
+    # A release passes the same files through three runs: pull request into development, pull request into main, push to
+    # main. The first run that passes every gate leaves a marker with the hash of the file tree (`mark-tested`); a run
+    # with the same hash skips the tests. Any changed file, a missing marker or a GitHub error means a full run.
+    name: Already tested?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tree: ${{ steps.find.outputs.tree }}
+      skip: ${{ steps.find.outputs.skip }}
+    steps:
+      # A manual start always tests. Only markers from this repository count: a fork could upload one of its own.
+      - name: Look for a passed run with the same files
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          skip=false
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha) || tree=
+          if [ -n "$tree" ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-passed-$tree" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id][0] // empty') || run=
+            if [ -n "$run" ]; then
+              skip=true
+              echo "Tests skipped: run $run passed with the same files (tree $tree)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   jest-shard:
     # Jest in parallel shards. The matrix is the only place with the
     # number of shards. Coverage thresholds are checked on the merged map in `ci` below.
     name: Jest shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -117,6 +151,8 @@ jobs:
   checks:
     # The checks that need no Jest shard. `ci` below fails when one of them fails.
     name: Static checks, performance & smoke tests
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -179,14 +215,14 @@ jobs:
     # Keeps the name the branch ruleset requires. A job whose needs failed is skipped, and a skipped required check
     # counts as passed, so this job always runs (unless cancelled) and fails itself when any shard or `checks` did not pass.
     name: Build, Test & Validate
-    needs: [jest-shard, checks]
+    needs: [tested, jest-shard, checks]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
       - name: Fail unless every Jest shard and the static checks passed
-        if: needs.jest-shard.result != 'success' || needs.checks.result != 'success'
+        if: needs.tested.outputs.skip != 'true' && (needs.jest-shard.result != 'success' || needs.checks.result != 'success')
         run: |
           echo "Jest shards result: ${{ needs.jest-shard.result }}; checks result: ${{ needs.checks.result }}"
           exit 1
@@ -199,24 +235,29 @@ jobs:
           exit 1
 
       - name: Checkout repository
+        if: needs.tested.outputs.skip != 'true'
         uses: actions/checkout@v5
 
       - name: Setup Node.js 22
+        if: needs.tested.outputs.skip != 'true'
         uses: actions/setup-node@v5
         with:
           node-version: 22
 
       # Only the coverage packages, in the versions of the root lockfile (test/unit/tools/checkCoverage.test.js).
       - name: Install coverage check dependencies
+        if: needs.tested.outputs.skip != 'true'
         run: npm ci --prefix tools/ci
 
       - name: Download shard coverage, test results and the list of test files
+        if: needs.tested.outputs.skip != 'true'
         uses: actions/download-artifact@v8
         with:
           pattern: jest-*
           path: shards
 
       - name: Check that every shard delivered, every test file ran once, and the merged coverage meets the thresholds
+        if: needs.tested.outputs.skip != 'true'
         env:
           SHARDS: ${{ needs.jest-shard.outputs.total }}
         run: |
@@ -228,7 +269,7 @@ jobs:
           cp shards/jest-shard-*/test-results/jest-results-*.json test-results/
 
       - name: Publish test results & coverage artifacts
-        if: always()
+        if: always() && needs.tested.outputs.skip != 'true'
         uses: actions/upload-artifact@v6
         with:
           name: test-results
@@ -239,6 +280,8 @@ jobs:
 
   ui5-build:
     name: UI5 Lint & Build
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -317,6 +360,8 @@ jobs:
     # PR gate: builds the self-hosted production image (ADR-0005) and smoke-tests it. No secrets, no SAP: the image is
     # started with a reserved .invalid S/4 host (tools/docker/smoke-selfhosted.sh).
     name: Self-hosted image build and smoke test (PR gate)
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -330,9 +375,11 @@ jobs:
         run: tools/docker/smoke-selfhosted.sh saps4hana-fullstack:ci
 
   e2e-shard:
-    # Runs on every push/PR. No environment, no secrets, no SAP; the E2E script starts its own test-profile server.
+    # Runs on every push/PR with untested files. No environment, no secrets, no SAP; the E2E script starts its own test-profile server.
     # Every sapFree suite belongs to exactly one group (test/unit/tools/e2eRunner.test.js).
     name: Browser E2E ${{ matrix.group }}
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     # Pin the image supported by installed Playwright; review deliberately before upgrading.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -391,13 +438,13 @@ jobs:
     # PR gate: keeps the name the branch ruleset requires. A skipped required check counts as passed, so this job runs
     # even when a group failed or was cancelled.
     name: Browser E2E, SAP-free suites (PR gate)
-    needs: e2e-shard
+    needs: [tested, e2e-shard]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Fail unless every browser E2E group passed
-        if: needs.e2e-shard.result != 'success'
+        if: needs.tested.outputs.skip != 'true' && needs.e2e-shard.result != 'success'
         run: |
           echo "Browser E2E groups result: ${{ needs.e2e-shard.result }}"
           exit 1
@@ -476,6 +523,26 @@ jobs:
             test-results/cap-server.log
           if-no-files-found: warn
 
+  mark-tested:
+    # Runs only when no job before it failed or was skipped. One day, so that the dependency audit stays fresh.
+    name: Remember the tested files
+    needs: [tested, ci, ui5-build, docker-image, browser-e2e-sap-free]
+    if: needs.tested.outputs.tree != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Write the marker
+        run: echo "$GITHUB_SHA" > tested-commit.txt
+
+      - name: Publish the marker
+        uses: actions/upload-artifact@v6
+        with:
+          name: ci-passed-${{ needs.tested.outputs.tree }}
+          path: tested-commit.txt
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+
   deploy-scope:
     # A deployment restarts the backend: only a push that changes what runs on sapserver deploys (SD-02).
     # Runtime files are listed in tools/docker/deployScope.js; docs, tests and WORKSTATUS.md alone do not deploy.
@@ -501,10 +568,12 @@ jobs:
 
   deploy-sapserver:
     name: Deploy to sapserver (/opt/sap)
-    needs: [ci, ui5-build, docker-image, browser-e2e-sap-free, deploy-scope]
+    needs: [tested, ci, ui5-build, docker-image, browser-e2e-sap-free, deploy-scope]
     # A push deploys only while the repository is public: in a private one GitHub asks for no approval below the
     # Enterprise plan. By hand only the owner; triggering_actor also covers a re-run by somebody else.
-    if: ${{ github.ref == 'refs/heads/main' && needs.deploy-scope.outputs.runtime == 'true' && ((github.event_name == 'push' && github.event.repository.private == false) || (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_to_sapserver == 'true' && github.triggering_actor == github.repository_owner)) }}
+    # !cancelled() is needed because GitHub skips a job after any skipped one, so every gate is named here. ui5-build and
+    # docker-image may be skipped only when a run with the same files passed them.
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.browser-e2e-sap-free.result == 'success' && (needs.tested.outputs.skip == 'true' || (needs.ui5-build.result == 'success' && needs.docker-image.result == 'success')) && github.ref == 'refs/heads/main' && needs.deploy-scope.outputs.runtime == 'true' && ((github.event_name == 'push' && github.event.repository.private == false) || (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_to_sapserver == 'true' && github.triggering_actor == github.repository_owner)) }}
     runs-on: [self-hosted, linux, x64, sapserver]
     # Production approval: the job waits for the "Required reviewers" of this environment (GitHub Settings >
     # Environments; docs/deployment/docker.md, "Before you deploy").
