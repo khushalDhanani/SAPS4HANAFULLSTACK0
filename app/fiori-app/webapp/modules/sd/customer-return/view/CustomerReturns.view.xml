@@ -45,7 +45,7 @@
                         header="{i18n>kpiTotalReturns}"
                         subheader="{i18n>kpiTotalReturnsSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiTotalReturnsVal"
                                 value="{customerReturnsView>/totalReturns}"
                                 icon="sap-icon://customer-financial-fact-sheet"
@@ -76,7 +76,7 @@
                         header="{i18n>kpiReasonQuality}"
                         subheader="{i18n>kpiReasonQualitySub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiReasonQualityVal"
                                 value="{customerReturnsView>/poorQualityCount}"
                                 icon="sap-icon://quality-issue"
@@ -90,7 +90,7 @@
                         header="{i18n>kpiReasonTransit}"
                         subheader="{i18n>kpiReasonTransitSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiReasonTransitVal"
                                 value="{customerReturnsView>/damagedTransitCount}"
                                 icon="sap-icon://shipping-status"

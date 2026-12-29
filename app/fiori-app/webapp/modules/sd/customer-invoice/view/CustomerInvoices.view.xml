@@ -38,7 +38,7 @@
                         header="{i18n>kpiTotalInvoicesTitle}"
                         subheader="{i18n>kpiTotalInvoicesSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiTotalInvoicesVal"
                                 value="{customerInvoicesView>/totalInvoices}"
                                 icon="sap-icon://sales-order-item"
@@ -52,7 +52,7 @@
                         header="{i18n>kpiPendingAccountingTitle}"
                         subheader="{i18n>kpiPendingAccountingSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiPendingAccountingVal"
                                 value="{customerInvoicesView>/pendingAccountingCount}"
                                 icon="sap-icon://pending"
@@ -66,7 +66,7 @@
                         header="{i18n>kpiTransferredTitle}"
                         subheader="{i18n>kpiTransferredSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiTransferredVal"
                                 value="{customerInvoicesView>/transferredCount}"
                                 icon="sap-icon://accept"
@@ -80,7 +80,7 @@
                         header="{i18n>statusNotRelevantForAccounting}"
                         subheader="{i18n>kpiNotRelevantSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiNotRelevantVal"
                                 value="{customerInvoicesView>/notRelevantCount}"
                                 icon="sap-icon://document-text"
@@ -94,7 +94,7 @@
                         header="{i18n>kpiCancelledTitle}"
                         subheader="{i18n>kpiCancelledSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiCancelledVal"
                                 value="{customerInvoicesView>/cancelledCount}"
                                 icon="sap-icon://sys-cancel"

@@ -19,7 +19,8 @@
  * sends nothing, Enter and the clear button send one request each, and the total tile keeps its number (answers mocked);
  * B15 after a section change of the dashboard the focus stays in the page, so no menu label covers the title; B16 a
  * prefilled type field does not open its list by itself, but does when the user types (answers mocked); B17 browser Back and the menu ask before unsaved input
- * of a create screen is lost, and an untouched form is left without a question.
+ * of a create screen is lost, and an untouched form is left without a question;
+ * B18 dashboard tiles show all digits of a count, and a hidden tile leaves no empty cell (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -624,6 +625,28 @@ async function b17BackAsksBeforeInputIsLost(baseUrl, form) {
     }
 }
 
+async function b18DashboardTiles(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const counts = { totalCount: 24810, supplierCount: 24810, openSalesOrderCount: 24810, totalSalesOrderCount: 24810, customerCount: 24810, salesInquiryCount: 24810,
+            warehouseCount: 24810, ordersDueCount: 24810, customerInvoiceCount: 24810, customerReturnCount: 24810 };
+        await page.route('**/dashboard/getDashboardMetrics*', (route) => route.fulfill({ json: { value: JSON.stringify(counts) } }));
+        for (const [hash, expected] of [['dashboard', 7], ['dashboard/sd', 7]]) {
+            await openHash(session, hash);
+            const shown = await page.locator('.dashboardTileContainer:visible .sapMNC:visible').allInnerTexts();
+            const full = shown.filter((text) => text.replace(/\D/g, '') === '24810').length;
+            if (full !== expected) errors.push(`#/${hash}: ${full} of ${expected} tiles show 24810: ${JSON.stringify(shown)}`);
+            const empty = await page.locator('.dashboardTileContainer:visible > .sapMFlexItem:visible').evaluateAll((cells) => cells.filter((cell) => !cell.querySelector('.sapMGT')).length);
+            if (empty) errors.push(`#/${hash}: ${empty} empty cell(s) between the tiles`);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -643,7 +666,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B14 A list search sends one request, not one per letter', run: () => b14OneRequestPerSearch(baseUrl) }])
         .concat([{ name: 'B15 The focus stays in the dashboard after a section change', run: () => b15FocusStaysInDashboard(baseUrl) }])
         .concat([{ name: 'B16 A prefilled type field does not open its list by itself', run: () => b16TypeListStaysClosed(baseUrl) }])
-        .concat(LEAVE_FORMS.map((form) => ({ name: `B17 Back asks before input is lost: ${form.hash}`, run: () => b17BackAsksBeforeInputIsLost(baseUrl, form) })));
+        .concat(LEAVE_FORMS.map((form) => ({ name: `B17 Back asks before input is lost: ${form.hash}`, run: () => b17BackAsksBeforeInputIsLost(baseUrl, form) })))
+        .concat([{ name: 'B18 Dashboard tiles: all digits, no empty cell', run: () => b18DashboardTiles(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

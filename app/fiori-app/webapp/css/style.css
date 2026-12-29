@@ -88,6 +88,11 @@
     display: flex !important;
 }
 
+/* A hidden tile (no permission, not offered) takes no cell. */
+.dashboardTileContainer > .sapMFlexItem:has(> .sapUiHiddenPlaceholder) {
+    display: none !important;
+}
+
 /* Tile styling within responsive grid */
 .dashboardTileContainer .sapMGT {
     width: 100% !important;

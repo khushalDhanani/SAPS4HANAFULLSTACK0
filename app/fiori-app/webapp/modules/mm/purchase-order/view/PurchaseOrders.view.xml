@@ -23,7 +23,7 @@
                             header="{i18n>kpiTotalOrders}"
                             subheader="{i18n>kpiTotalOrdersDesc}">
                             <TileContent>
-                                <NumericContent
+                                <NumericContent truncateValueTo="10"
                                     id="kpiTotalOrdersVal"
                                     value="{viewModel>/totalCount}"
                                     icon="sap-icon://sales-order"
@@ -37,7 +37,7 @@
                             header="{i18n>kpiSuppliers}"
                             subheader="{i18n>kpiSuppliersDesc}">
                             <TileContent>
-                                <NumericContent
+                                <NumericContent truncateValueTo="10"
                                     id="kpiSuppliersVal"
                                     value="{viewModel>/supplierCount}"
                                     icon="sap-icon://supplier"

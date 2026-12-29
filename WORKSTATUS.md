@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Count tiles show every digit, the dashboard has no empty cell (`2026-12-29 10:01 IST`) — PARTIAL (committed on `stable`, not deployed):** tiles cut every count above 9,999 to four digits (24810 showed as 2481). Two real customer names are out of two message texts. Details in the Changes Log.
+- **State of the create screen fixes (`2026-12-29 10:01 IST`):** committed by the owner on `stable` as `3b1611e4`, pushed with the tile fix. PR #136 was merged into `development` without them; its CI passed on `69bb2e72`. This replaces "not committed" and "CI result pending" in the two lines below.
 - **CI of PR #136 repaired (`2026-12-29 09:57 IST`) — PARTIAL (CI result pending at the time of writing):** `node-forge` 1.4.5 to 1.5.0. Details in the Changes Log.
 - **Leaving a create screen asks before input is lost (`2026-12-29 09:52 IST`) — PARTIAL (not committed, not deployed):** purchase order, inquiry, sales order and customer return ask on browser Back, on the menu and when the tab is closed. The sales order form lists its missing entries again. Details in the Changes Log.
 - **Faults BC-26, BC-30 and BC-31 fixed (`2026-12-29 09:34 IST`) — PARTIAL (all tests pass; committed on `stable`, not deployed):** no menu label over the page title, total tiles keep their number during a search, type lists stay closed until the user types. Details in the Changes Log.
@@ -120,6 +122,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Tiles and create screens, next step (`2026-12-29 10:01 IST`):** open a new pull request from `stable` into `development` (owner's approval), deploy, then check on the server. This replaces the next line.
 - **Create screens, next step (`2026-12-29 09:52 IST`):** commit and push (owner's approval), then deploy with BC-26 and BC-28 to BC-31 by pull request (owner's approval) and check on the server.
 - **Browser check, next step (`2026-12-29 09:34 IST`):** deploy the fixes of BC-26, BC-30 and BC-31 with BC-28 and BC-29 by pull request (owner's approval) and check the screens on the server. This replaces "BC-26, BC-30 and BC-31 stay open" in the next line.
 - **Browser check, next step (`2026-12-28 17:51 IST`):** deploy the fixes of BC-28 and BC-29 (pull requests need the owner's approval), then measure a customer name search on the server. BC-26, BC-30 and BC-31 stay open. This replaces the order in the next line.
@@ -220,6 +223,21 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 10:01 IST — Count tiles cut large numbers, empty cell on the dashboard (rest of BC-26) — PARTIAL (committed on `stable`, not deployed)
+
+- **FAULT:** every count tile without a limit of its own showed only the first four digits: 24810 appeared as 2481, without any sign that a digit is missing. Same cause as BC-28, which was fixed for the net value tiles only. Measured before the change on the dashboard and six list screens.
+- **CHANGE:** `truncateValueTo="10"` on the 43 number tiles that lacked it, in seven views. One CSS rule in `style.css`: a hidden tile takes no cell in the dashboard grid. The hidden tile "Create Inquiry" left a gap in the section Sales.
+- **BC-26:** the gap is probably the "tile without icon and figure" of the browser check (INFERRED). No tile on the dashboard lacks its icon, and no subtitle is cut off there at 1,280, 1,440 and 1,920 pixels. On the list screens some subtitles are cut off, for example "Posting errors or blo…" on customer invoices; not changed.
+- **TEST DECISION:** TEST ADDED (browser case B18 with simulated counts: all digits on the overview and in Sales, no empty cell).
+- **VALIDATION:** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 29 of 29. The same measurement after the change shows 24810 on every measured tile, inside the tile at 1,280 pixels. ESLint, UI5 lint, secret scan and `git diff --check` clean. B18 was not run against the old code; the measurement before the change shows the fault. The unit-only coverage was not measured again: only two message texts changed in JavaScript.
+- **NOT VERIFIED:** the screens on the server with real counts. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:01 IST — Two real customer names removed from message texts — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGE:** the warning "Customer Sales Area Mismatch" of the sales order and inquiry forms named two real customers as examples, whether or not they fit the chosen sales area. The examples are gone; the rest of the text is unchanged. Files: `CreateSalesOrderPartnerManager.js`, `CreateSalesInquiryCustomerManager.js`.
+- **OPEN:** seven test files still use the same names as sample data; not changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the sales order and inquiry unit suites; no test asserts the example text. Validation and next step: see the entry above. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
 
 ### 2026-12-29 09:57 IST — CI of PR #136: node-forge 1.5.0 closes new security advisories — PARTIAL (CI result pending)
 

@@ -51,7 +51,7 @@
                                             state="{path: 'dashboardView>/totalCount', formatter: '.formatTileState'}"
                                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                             <TileContent unit="{i18n>dashboardKpiActivePOs}">
-                                                <NumericContent nullifyValue="false" id="kpiTotalPOsVal" value="{path: 'dashboardView>/totalCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" id="kpiTotalPOsVal" value="{path: 'dashboardView>/totalCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
                                             </TileContent>
                                         </GenericTile>
 
@@ -63,7 +63,7 @@
                                             state="{path: 'dashboardView>/supplierCount', formatter: '.formatTileState'}"
                                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                             <TileContent unit="{i18n>dashSuppliers}">
-                                                <NumericContent nullifyValue="false" id="kpiSuppliersVal" value="{path: 'dashboardView>/supplierCount', formatter: '.formatMetricValue'}" icon="sap-icon://supplier" valueColor="Neutral" />
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" id="kpiSuppliersVal" value="{path: 'dashboardView>/supplierCount', formatter: '.formatMetricValue'}" icon="sap-icon://supplier" valueColor="Neutral" />
                                             </TileContent>
                                         </GenericTile>
 
@@ -75,7 +75,7 @@
                                             state="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatTileState'}"
                                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                             <TileContent unit="{i18n>dashOpenOrders}">
-                                                <NumericContent nullifyValue="false" value="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
                                             </TileContent>
                                         </GenericTile>
 
@@ -98,7 +98,7 @@
                                             state="{path: 'dashboardView>/warehouseCount', formatter: '.formatTileState'}"
                                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                             <TileContent unit="{i18n>dashWarehouses}">
-                                                <NumericContent nullifyValue="false" value="{path: 'dashboardView>/warehouseCount', formatter: '.formatMetricValue'}" icon="sap-icon://inventory" valueColor="Neutral" />
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/warehouseCount', formatter: '.formatMetricValue'}" icon="sap-icon://inventory" valueColor="Neutral" />
                                             </TileContent>
                                         </GenericTile>
 
@@ -110,7 +110,7 @@
                                             state="{path: 'dashboardView>/ordersDueCount', formatter: '.formatTileState'}"
                                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                             <TileContent unit="{i18n>tileOrdersDueForDeliveryUnit}">
-                                                <NumericContent nullifyValue="false" value="{path: 'dashboardView>/ordersDueCount', formatter: '.formatMetricValue'}" icon="sap-icon://shipping-status" valueColor="Neutral" />
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/ordersDueCount', formatter: '.formatMetricValue'}" icon="sap-icon://shipping-status" valueColor="Neutral" />
                                             </TileContent>
                                         </GenericTile>
 
@@ -122,7 +122,7 @@
                                             state="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatTileState'}"
                                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                             <TileContent unit="{i18n>tileCustomerInvoicesUnit}">
-                                                <NumericContent nullifyValue="false" value="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer-financial-fact-sheet" valueColor="Neutral" />
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer-financial-fact-sheet" valueColor="Neutral" />
                                             </TileContent>
                                         </GenericTile>
 
@@ -134,7 +134,7 @@
                                             state="{path: 'dashboardView>/customerReturnCount', formatter: '.formatTileState'}"
                                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                             <TileContent unit="{i18n>tileCustomerReturnsUnit}">
-                                                <NumericContent nullifyValue="false" value="{path: 'dashboardView>/customerReturnCount', formatter: '.formatMetricValue'}" icon="sap-icon://undo" valueColor="Neutral" />
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerReturnCount', formatter: '.formatMetricValue'}" icon="sap-icon://undo" valueColor="Neutral" />
                                             </TileContent>
                                         </GenericTile>
                                     </HBox>
@@ -160,12 +160,12 @@
                                 <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
                                     <GenericTile id="tileMMActivePOs" visible="{auth>/route/purchaseOrders}" header="{i18n>dashboardModuleMM}" subheader="{i18n>dashboardModuleMMSub}" press=".onNavigateToPurchaseOrders" state="{path: 'dashboardView>/totalCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashboardKpiActivePOs}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/totalCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/totalCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile id="tileMMSuppliers" visible="{auth>/route/purchaseOrders}" header="{i18n>dashboardKpiSuppliers}" subheader="{i18n>dashboardKpiSuppliersDesc}" press=".onNavigateToPurchaseOrders" state="{path: 'dashboardView>/supplierCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashSuppliers}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/supplierCount', formatter: '.formatMetricValue'}" icon="sap-icon://supplier" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/supplierCount', formatter: '.formatMetricValue'}" icon="sap-icon://supplier" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                 </HBox>
@@ -183,12 +183,12 @@
                                 <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
                                     <GenericTile id="tileSDOpenOrders" visible="{auth>/route/salesOrders}" header="{i18n>dashOpenSalesOrders}" subheader="{i18n>dashNotFullyProcessed}" press=".onNavigateToSalesOrders" state="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashOrders}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/openSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-order" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile id="tileSDTotalOrders" visible="{auth>/route/salesOrders}" header="{i18n>dashAllSalesOrders}" subheader="{i18n>dashSalesOrderWorklist}" press=".onNavigateToSalesOrders" state="{path: 'dashboardView>/totalSalesOrderCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashOrders}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/totalSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-document" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/totalSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-document" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile id="tileSDCreateOrder" state="{= ${auth>/route/createSalesOrder} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }" header="{i18n>dashCreateSalesOrder}" subheader="{i18n>dashNewSalesOrderVA01}" press=".onNavigateToCreateSalesOrder" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
@@ -198,7 +198,7 @@
                                     </GenericTile>
                                     <GenericTile id="tileSDInquiries" visible="{auth>/route/salesInquiries}" header="{i18n>dashSalesInquiries}" subheader="{i18n>dashManageSalesInquiries}" press=".onNavigateToSalesInquiries" state="{path: 'dashboardView>/salesInquiryCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashInquiries}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/salesInquiryCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer-and-supplier" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/salesInquiryCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer-and-supplier" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <!-- Hidden until SAP accepts inquiries from the app: no inquiry type is proven to be creatable -->
@@ -209,22 +209,22 @@
                                     </GenericTile>
                                     <GenericTile id="tileSDCustomers" visible="{auth>/route/salesOrders}" header="{i18n>dashCustomers}" subheader="{i18n>dashSalesCustomers}" state="{path: 'dashboardView>/customerCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashCustomers}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/customerCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile id="tileSDOrdersDueForDelivery" visible="{auth>/route/ordersDueForDelivery}" header="{i18n>tileOrdersDueForDeliveryTitle}" subheader="{i18n>tileOrdersDueForDeliverySub}" press=".onNavigateToOrdersDueForDelivery" state="{path: 'dashboardView>/ordersDueCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileOrdersDueForDeliveryUnit}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/ordersDueCount', formatter: '.formatMetricValue'}" icon="sap-icon://shipping-status" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/ordersDueCount', formatter: '.formatMetricValue'}" icon="sap-icon://shipping-status" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile id="tileSDCustomerInvoices" visible="{auth>/route/customerInvoices}" header="{i18n>tileCustomerInvoicesTitle}" subheader="{i18n>tileCustomerInvoicesSub}" press=".onNavigateToCustomerInvoices" state="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileCustomerInvoicesUnit}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatMetricValue'}" icon="sap-icon://money-bills" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatMetricValue'}" icon="sap-icon://money-bills" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                     <GenericTile id="tileSDCustomerReturns" visible="{auth>/route/customerReturns}" header="{i18n>tileCustomerReturnsTitle}" subheader="{i18n>tileCustomerReturnsSub}" press=".onNavigateToCustomerReturns" state="{path: 'dashboardView>/customerReturnCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileCustomerReturnsUnit}">
-                                            <NumericContent nullifyValue="false" value="{path: 'dashboardView>/customerReturnCount', formatter: '.formatMetricValue'}" icon="sap-icon://undo" valueColor="Neutral" />
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerReturnCount', formatter: '.formatMetricValue'}" icon="sap-icon://undo" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                 </HBox>
@@ -390,7 +390,7 @@
                                                         press=".onKpiPress"
                                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                                         <TileContent>
-                                                            <NumericContent nullifyValue="false" value="{path: 'adminView>/kpis/total', formatter: '.formatMetricValue'}" valueColor="Neutral" withMargin="false" />
+                                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'adminView>/kpis/total', formatter: '.formatMetricValue'}" valueColor="Neutral" withMargin="false" />
                                                         </TileContent>
                                                         <customData>
                                                             <core:CustomData key="kpi" value="total" />
@@ -405,7 +405,7 @@
                                                         press=".onKpiPress"
                                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                                         <TileContent>
-                                                            <NumericContent nullifyValue="false" value="{path: 'adminView>/kpis/active', formatter: '.formatMetricValue'}" valueColor="Good" withMargin="false" />
+                                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'adminView>/kpis/active', formatter: '.formatMetricValue'}" valueColor="Good" withMargin="false" />
                                                         </TileContent>
                                                         <customData>
                                                             <core:CustomData key="kpi" value="active" />
@@ -420,7 +420,7 @@
                                                         press=".onKpiPress"
                                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                                         <TileContent>
-                                                            <NumericContent nullifyValue="false" value="{path: 'adminView>/kpis/locked', formatter: '.formatMetricValue'}" valueColor="Error" withMargin="false" />
+                                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'adminView>/kpis/locked', formatter: '.formatMetricValue'}" valueColor="Error" withMargin="false" />
                                                         </TileContent>
                                                         <customData>
                                                             <core:CustomData key="kpi" value="locked" />
@@ -435,7 +435,7 @@
                                                         press=".onKpiPress"
                                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                                         <TileContent>
-                                                            <NumericContent nullifyValue="false" value="{path: 'adminView>/kpis/expiringSoon', formatter: '.formatMetricValue'}" valueColor="Critical" withMargin="false" />
+                                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'adminView>/kpis/expiringSoon', formatter: '.formatMetricValue'}" valueColor="Critical" withMargin="false" />
                                                         </TileContent>
                                                         <customData>
                                                             <core:CustomData key="kpi" value="expiringSoon" />
@@ -450,7 +450,7 @@
                                                         press=".onKpiPress"
                                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                                         <TileContent>
-                                                            <NumericContent nullifyValue="false" value="{path: 'adminView>/kpis/expired', formatter: '.formatMetricValue'}" valueColor="Error" withMargin="false" />
+                                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'adminView>/kpis/expired', formatter: '.formatMetricValue'}" valueColor="Error" withMargin="false" />
                                                         </TileContent>
                                                         <customData>
                                                             <core:CustomData key="kpi" value="expired" />
@@ -465,7 +465,7 @@
                                                         press=".onKpiPress"
                                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                                         <TileContent>
-                                                            <NumericContent nullifyValue="false" value="{path: 'adminView>/kpis/changedToday', formatter: '.formatMetricValue'}" valueColor="Neutral" withMargin="false" />
+                                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'adminView>/kpis/changedToday', formatter: '.formatMetricValue'}" valueColor="Neutral" withMargin="false" />
                                                         </TileContent>
                                                         <customData>
                                                             <core:CustomData key="kpi" value="changedToday" />
@@ -480,7 +480,7 @@
                                                         press=".onKpiPress"
                                                         class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                                         <TileContent>
-                                                            <NumericContent nullifyValue="false" value="{path: 'adminView>/kpis/changedLast7', formatter: '.formatMetricValue'}" valueColor="Neutral" withMargin="false" />
+                                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'adminView>/kpis/changedLast7', formatter: '.formatMetricValue'}" valueColor="Neutral" withMargin="false" />
                                                         </TileContent>
                                                         <customData>
                                                             <core:CustomData key="kpi" value="changedLast7" />
