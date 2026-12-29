@@ -27,10 +27,12 @@ const HU = { packagingMaterial: '2000000041', plant: '1120', storageLocation: 'F
 const PI = { externalName: 'BOX1', weightUnit: 'KG', components: [{ item: '10', category: 'P', material: '2000000041', targetQty: 1, unit: 'NOS' }], texts: [] };
 const DRW = { input: { maintenanceOrder: '4000001', equipment: '', tagNumber: 'TAG-1', documentNumber: '', revision: 'A', supplier: 'Acme', fileName: 'pump.pdf', contentBase64: CONTENT } };
 
+const GATE = { input: { maintenanceOrder: '4000001', sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'FB01', items: ['0001'] } };
 const FLOWS = [
   { name: 'hu', flow: 'WM_HU_CREATE', url: '/odata/v4/handling-unit/create', body: HU, proto: HandlingUnitAdapter.prototype, method: 'create', result: { HandlingUnitExternalID: '2000020166', Items: [] }, field: 'HandlingUnitExternalID', number: '2000020166', corrected: { ...HU, storageLocation: 'FG02' } },
   { name: 'pi', flow: 'WM_PI_CREATE', url: '/odata/v4/packing-instruction/create', body: PI, proto: PackingInstructionAdapter.prototype, method: 'create', result: { PackingInstructionNumber: '55', PackingInstructionSystemUUID: UUID }, field: 'PackingInstructionNumber', number: '55', corrected: { ...PI, externalName: 'BOX2' } },
-  { name: 'drawing', flow: 'PM_DRW_UPLOAD', url: `${PM}/uploadDrawing`, body: DRW, proto: DmsAdapter.prototype, method: 'createDocumentInfoRecord', result: { documentType: 'ZPM', documentNumber: DOC, documentPart: '000', documentVersion: 'A' }, field: 'documentNumber', number: DOC, corrected: { input: { ...DRW.input, documentNumber: 'DOC-2' } } }
+  { name: 'drawing', flow: 'PM_DRW_UPLOAD', url: `${PM}/uploadDrawing`, body: DRW, proto: DmsAdapter.prototype, method: 'createDocumentInfoRecord', result: { documentType: 'ZPM', documentNumber: DOC, documentPart: '000', documentVersion: 'A' }, field: 'documentNumber', number: DOC, corrected: { input: { ...DRW.input, documentNumber: 'DOC-2' } } },
+  { name: 'gatepass', flow: 'PM_ORD_GATE_PASS', url: `${PM}/requestGatePass`, body: GATE, proto: MaintenanceOrderAdapter.prototype, method: 'createGatePass', result: { reservation: '536300' }, field: 'reservation', number: '536300', corrected: { input: { ...GATE.input, storageLocation: 'MT01' } } }
 ].map((f) => [f.name, f]);
 
 const attempt = (idempotencyKey) => cds.db.run(cds.ql.SELECT.one.from(ATTEMPT).where({ idempotencyKey }));
@@ -43,6 +45,7 @@ let piList;
 let piGet;
 beforeEach(async () => {
   checkIn = jest.spyOn(DmsAdapter.prototype, 'checkInOriginalFile').mockResolvedValue({ ok: true });
+  jest.spyOn(DmsAdapter.prototype, 'isLinkedToOrder').mockResolvedValue(false);
   piList = jest.spyOn(PackingInstructionAdapter.prototype, 'list').mockResolvedValue({ Items: [{ PackingInstructionNumber: '55', PackingInstructionSystemUUID: UUID }] });
   piGet = jest.spyOn(PackingInstructionAdapter.prototype, 'get').mockResolvedValue({ PackingInstructionNumber: '55', PackingInstructionSystemUUID: UUID });
   await cds.db.run(cds.ql.DELETE.from(DRAWING));
@@ -52,6 +55,12 @@ afterEach(() => jest.restoreAllMocks());
 
 describe.each(FLOWS)('%s', (name, { flow, url, body, proto, method, result, field, number, corrected }) => {
   const key = (suffix) => `test-dup-${name}-${suffix}`;
+  if (name === 'gatepass') {
+    beforeEach(() => {
+      jest.spyOn(MaintenanceOrderAdapter.prototype, 'getDetail').mockResolvedValue({ systemStatusText: 'REL', componentsAllowed: true });
+      jest.spyOn(MaintenanceOrderAdapter.prototype, 'readGatePass').mockResolvedValue({ reservation: '', items: [] });
+    });
+  }
 
   test('created: the same key answers with the same number and does not reach SAP again', async () => {
     const create = jest.spyOn(proto, method).mockResolvedValue(result);

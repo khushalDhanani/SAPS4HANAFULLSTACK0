@@ -35,6 +35,7 @@ MaintenanceOrderService,pm,service
 MaintenanceOrderService.createOrder,pm,action
 MaintenanceOrderService.addOperation,pm,action
 MaintenanceOrderService.addComponent,pm,action
+MaintenanceOrderService.requestGatePass,pm,action
 MaintenanceOrderService.releaseOrder,pm,action
 MaintenanceOrderService.scheduleOrder,pm,action
 MaintenanceOrderService.tecoOrder,pm,action

@@ -162,12 +162,58 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     action   createOrder(input: CreateMaintenanceOrderInput)                                    returns MaintenanceOrderItem;
 
     type AddOperationInput {
-        maintenanceOrder : String(12);
-        operation        : String(4);
-        controlKey       : String(4);
-        workCenter       : String(8);
-        plant            : String(4);
-        description      : String(40);
+        maintenanceOrder       : String(12);
+        operation              : String(4);
+        controlKey             : String(4);
+        workCenter             : String(8);
+        plant                  : String(4);
+        description            : String(40);
+        // Only for an external operation (PM02); price and currency are optional.
+        materialGroup          : String(9);
+        purchasingGroup        : String(3);
+        purchasingOrganization : String(4);
+        costElement            : String(10);
+        quantity               : Decimal(13, 3);
+        unit                   : String(3);
+        price                  : Decimal(11, 2);
+        currency               : String(5);
+    };
+
+    type GatePassItem {
+        item            : String(4);
+        material        : String(40);
+        description     : String(40);
+        quantity        : Decimal(13, 3);
+        unit            : String(3);
+        plant           : String(4);
+        storageLocation : String(4);
+        // Why it cannot be sent: PLANT (not used in the receiving plant), CATEGORY (no stock item), DONE (nothing open); else empty.
+        reason          : String(8);
+    };
+
+    type GatePassRequest {
+        // The open 301 reservation of this order, if there is one.
+        reservation     : String(10);
+        receivingPlant  : String(4);
+        // Proposals the user can change.
+        sendingPlant           : String(4);
+        sendingStorageLocation : String(4);
+        storageLocation        : String(4);
+        items           : many GatePassItem;
+    };
+
+    type GatePassInput {
+        maintenanceOrder       : String(12);
+        sendingPlant           : String(4);
+        sendingStorageLocation : String(4);
+        // Receiving storage location in plant 1520.
+        storageLocation        : String(4);
+        // Item numbers of the chosen components.
+        items                  : many String(4);
+    };
+
+    type GatePassResult {
+        reservation : String(10);
     };
 
     type AddComponentInput {
@@ -192,6 +238,22 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         'MaintenanceUser'
     ])
     action   addComponent(input: AddComponentInput)                                             returns MaintenanceOrderDetail;
+
+    // Read-only: the components a gate pass request can send to plant 1520.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getGatePass(maintenanceOrder: String(12))                                          returns GatePassRequest;
+
+    // One 301 reservation from the sending plant to plant 1520 for the chosen components.
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   requestGatePass(input: GatePassInput)                                              returns GatePassResult;
 
     @(requires: [
         'Admin',
@@ -255,6 +317,15 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         'MaintenanceViewer'
     ])
     function searchWorkCenters(query: String(40), plant: String(4))                             returns array of ValueHelpOption;
+
+    // Read-only: codes and names for materialGroup, purchasingGroup, purchasingOrganization or costElement.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchPurchasing(field: String(30), query: String(40))                             returns array of ValueHelpOption;
 
     @(requires: [
         'Viewer',
@@ -342,6 +413,21 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         orderAttached      : Boolean; // uploadDrawing only: false = the file is in DMS, but not on the order
     };
 
+    /** A document kept in SAP and linked there to the order or its equipment; not an upload of this app for the order. */
+    type SapDrawing {
+        documentType   : String(3);
+        documentNumber : String(25);
+        documentPart   : String(3);
+        revision       : String(2);
+        linkedTo       : String(10); // ORDER | EQUIPMENT
+        equipment      : String(18);
+        description    : String(40);
+        status         : String(2);
+        fileName       : String(255); // empty: the document has no file
+        fileId         : String(32); // empty: nothing to open
+        uploadedBy     : String(12);
+    };
+
     type SupplierDrawingContent {
         ID            : UUID;
         fileName      : String(255);
@@ -386,6 +472,27 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
                           tagNumber: String(40),
                           status: String(20),
                           searchQuery: String(100))                                             returns array of SupplierDrawingSummary;
+
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function listSapDrawings(maintenanceOrder: String(12))                                      returns array of SapDrawing;
+
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getSapDrawingContent(maintenanceOrder: String(12),
+                                  documentNumber: String(25),
+                                  documentPart: String(3),
+                                  revision: String(2),
+                                  fileId: String(32),
+                                  mode: String(16))                                             returns SupplierDrawingContent;
 
     @(requires: [
         'Viewer',

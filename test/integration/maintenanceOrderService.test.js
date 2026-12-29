@@ -9,9 +9,9 @@ const DmsAdapter = require('../../srv/integration/s4hana/pm/maintenance-order/Dm
 
 const METHODS = ['list', 'getMetrics', 'getDetail', 'create', 'addOperation', 'addComponent', 'releaseOrder', 'scheduleOrder', 'tecoOrder',
     'maintainAccountAssignment', 'getValueHelps', 'searchPlants', 'searchWorkCenters', 'searchEquipment', 'searchFunctionalLocations',
-    'searchNotifications', 'searchMaterials', 'searchStorageLocations', 'searchCostCenters'];
+    'searchNotifications', 'searchMaterials', 'searchStorageLocations', 'searchCostCenters', 'searchPurchasing'];
 const mockOrder = Object.fromEntries(METHODS.map((m) => [m, jest.fn()]));
-const mockDms = { createDocumentInfoRecord: jest.fn(), checkInOriginalFile: jest.fn(), attachToMaintenanceOrderGos: jest.fn() };
+const mockDms = { createDocumentInfoRecord: jest.fn(), checkInOriginalFile: jest.fn(), attachToMaintenanceOrderGos: jest.fn(), isLinkedToOrder: jest.fn(), listOrderDocuments: jest.fn(), readOrderDocumentFile: jest.fn() };
 OrderAdapter.mockImplementation(() => mockOrder);
 DmsAdapter.mockImplementation(() => mockDms);
 
@@ -32,6 +32,8 @@ describe('Integration: MaintenanceOrderService', () => {
         mockDms.createDocumentInfoRecord.mockReset().mockResolvedValue({ documentType: 'ZPM', documentNumber: 'DOC-9', documentPart: '000', documentVersion: '00' });
         mockDms.checkInOriginalFile.mockReset().mockResolvedValue({ ok: true });
         mockDms.attachToMaintenanceOrderGos.mockReset().mockResolvedValue({ ok: true });
+        mockDms.isLinkedToOrder.mockReset().mockResolvedValue(false);
+        mockDms.listOrderDocuments.mockReset().mockResolvedValue([]);
         await cds.db.run(cds.ql.DELETE.from(DRAWING));
         await cds.db.run(cds.ql.DELETE.from(AUDIT));
     });
@@ -50,7 +52,8 @@ describe('Integration: MaintenanceOrderService', () => {
         ['searchNotifications', { query: 'a' }, 'searchNotifications', ['a']],
         ['searchMaterials', { query: 'a', plant: '1120', maintenanceOrder: '4000057846', scope: 'ORDER' }, 'searchMaterials', ['a', '1120', '4000057846', 'ORDER']],
         ['searchStorageLocations', { query: 'a', plant: '1120' }, 'searchStorageLocations', ['a', '1120']],
-        ['searchCostCenters', { query: 'a', controllingArea: '1000' }, 'searchCostCenters', ['a', '1000']]
+        ['searchCostCenters', { query: 'a', controllingArea: '1000' }, 'searchCostCenters', ['a', '1000']],
+        ['searchPurchasing', { field: 'materialGroup', query: 'a' }, 'searchPurchasing', ['materialGroup', 'a']]
     ])('%s hands its input to the SAP adapter', async (event, data, method, args) => {
         await send(event, data);
         expect(mockOrder[method]).toHaveBeenCalledTimes(1);
@@ -141,6 +144,61 @@ describe('Integration: MaintenanceOrderService', () => {
         test('without PM_DMS_GOS_ATTACH_ENABLED the attachment to the order is not attempted', async () => {
             expect(await send('uploadDrawing', { input })).toMatchObject({ orderAttached: false, documentNumber: 'DOC-9' });
             expect(mockDms.attachToMaintenanceOrderGos).not.toHaveBeenCalled();
+        });
+
+        test('a document SAP linked to the order counts as attached, and no second attachment is made', async () => {
+            process.env.PM_DMS_GOS_ATTACH_ENABLED = 'true';
+            mockDms.isLinkedToOrder.mockResolvedValue(true);
+            expect((await send('uploadDrawing', { input })).orderAttached).toBe(true);
+            expect(mockDms.createDocumentInfoRecord).toHaveBeenCalledWith(expect.objectContaining({ maintenanceOrder: '4000001' }));
+            expect(mockDms.isLinkedToOrder).toHaveBeenCalledWith({ documentType: 'ZPM', documentNumber: 'DOC-9', documentPart: '000', documentVersion: '00', maintenanceOrder: '4000001' });
+            expect(mockDms.attachToMaintenanceOrderGos).not.toHaveBeenCalled();
+        });
+
+        test('a link that cannot be read back is not reported as attached; the upload itself is kept', async () => {
+            mockDms.isLinkedToOrder.mockRejectedValue(new Error('no answer'));
+            expect(await send('uploadDrawing', { input })).toMatchObject({ orderAttached: false, status: 'PENDING' });
+        });
+
+        describe('listSapDrawings', () => {
+            const linked = (documentNumber, linkedTo = 'EQUIPMENT') => ({ documentType: 'ZPM', documentNumber, documentPart: '000', revision: '00', linkedTo, fileName: 'a.pdf' });
+            const read = (user, maintenanceOrder = '004000001') => send('listSapDrawings', { maintenanceOrder }, user);
+
+            test('asks SAP for the order and its equipment and leaves out what listDrawings already shows', async () => {
+                mockOrder.getDetail.mockResolvedValue({ maintenanceOrder: '4000001', equipment: '10000001' });
+                await send('uploadDrawing', { input });
+                mockDms.listOrderDocuments.mockResolvedValue([linked('DOC-9'), linked('7'), linked('8', 'ORDER')]);
+                expect((await read()).map((d) => [d.documentNumber, d.equipment])).toEqual([['7', '10000001'], ['8', '']]);
+                expect(mockDms.listOrderDocuments).toHaveBeenCalledWith({ maintenanceOrder: '4000001', equipment: '10000001' });
+            });
+
+            test('refuses an order of another plant before SAP documents are read, and a missing number', async () => {
+                mockOrder.getDetail.mockResolvedValue({ maintenanceOrder: '4000001', maintenancePlanningPlant: '1130', maintenancePlant: '1130' });
+                await expect(read(maint)).rejects.toMatchObject({ status: 403 });
+                await expect(read(admin, '')).rejects.toMatchObject({ status: 400 });
+                expect(mockDms.listOrderDocuments).not.toHaveBeenCalled();
+            });
+
+            test('getSapDrawingContent returns the file, records who opened it, and refuses an order of another plant', async () => {
+                mockOrder.getDetail.mockResolvedValue({ maintenanceOrder: '4000001', equipment: '10000001', maintenancePlanningPlant: '1130', maintenancePlant: '1130' });
+                mockDms.readOrderDocumentFile.mockReset().mockResolvedValue({ fileName: 'pump.jpg', content: Buffer.from('abc') });
+                const key = { documentNumber: '7', documentPart: '000', revision: '00', fileId: 'F1' };
+                const open = (mode, user) => send('getSapDrawingContent', { maintenanceOrder: '004000001', ...key, mode }, user);
+                await expect(open('PREVIEW')).resolves.toMatchObject({ fileName: 'pump.jpg', mimeType: 'image/jpeg', fileExtension: 'JPG', contentBase64: 'YWJj' });
+                expect(mockDms.readOrderDocumentFile).toHaveBeenCalledWith({ maintenanceOrder: '4000001', equipment: '10000001' }, key);
+                mockDms.readOrderDocumentFile.mockResolvedValue({ fileName: 'page.html', content: Buffer.from('<p>') });
+                await expect(open('DOWNLOAD')).resolves.toMatchObject({ mimeType: 'application/octet-stream' });
+                const log = await send('getDrawingAuditLog', { maintenanceOrder: '4000001', documentNumber: '7' });
+                expect(log.map((r) => [r.action, r.actor, r.comment]).sort()).toEqual([['DOWNLOADED', 'khushal', 'Downloaded page.html'], ['PREVIEWED', 'khushal', 'Previewed pump.jpg']]);
+                expect(new Set(log.map((r) => r.drawingId)).size).toBe(1);
+                await expect(open('PREVIEW', maint)).rejects.toMatchObject({ status: 403 });
+                expect(mockDms.readOrderDocumentFile).toHaveBeenCalledTimes(2);
+            });
+
+            test('a failed SAP read is an error, not an empty list', async () => {
+                mockDms.listOrderDocuments.mockRejectedValue(Object.assign(new Error('Your SAP user is not authorized to read SAP table DRAD'), { status: 403 }));
+                await expect(read()).rejects.toThrow('not authorized to read SAP table DRAD');
+            });
         });
 
         test('nothing is stored locally when SAP refuses the document or the file', async () => {

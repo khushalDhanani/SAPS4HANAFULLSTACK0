@@ -279,6 +279,13 @@
                                             visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
                                             enabled="{= ${pmOrderDetail>/order/componentsAllowed} === true }"
                                             press=".onOpenAddComponent" />
+                                        <Button
+                                            id="pmGatePassBtn"
+                                            text="{i18n>maintOrderUiRequestGatePass}"
+                                            icon="sap-icon://shipping-status"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                                            enabled="{= ${pmOrderDetail>/order/componentsAllowed} === true &amp;&amp; (${pmOrderDetail>/order/components} || []).length > 0 }"
+                                            press=".onOpenGatePass" />
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>
@@ -317,79 +324,88 @@
                 </uxap:subSections>
             </uxap:ObjectPageSection>
 
-            <uxap:ObjectPageSection id="pmOrderDrawingsSection" title="{i18n>pmSectionDrawings} ({= (${pmOrderDetail>/drawings} || []).length })" titleUppercase="false">
+            <uxap:ObjectPageSection id="pmOrderDrawingsSection" title="{i18n>pmSectionDrawings}{= ${pmOrderDetail>/drawingsBusy} || ${pmOrderDetail>/drawingsError} ? '' : ' (' + (${pmOrderDetail>/drawings} || []).length + ')' }" titleUppercase="false">
                 <uxap:subSections>
                     <uxap:ObjectPageSubSection id="pmOrderDrawingsSubSection">
                         <uxap:blocks>
-                            <Table
-                                id="pmOrderDrawingsTable"
-                                items="{pmOrderDetail>/drawings}"
-                                noDataText="{i18n>maintOrderUiNoSupplierDrawingsUploadedForThis}">
-                                <headerToolbar>
-                                    <OverflowToolbar>
-                                        <Title text="{i18n>maintOrderUiSupplierDrawingsTagNumbers}" level="H5" />
-                                        <ToolbarSpacer />
-                                        <Input
-                                            id="pmDrawingTagFilter"
-                                            width="11rem"
-                                            value="{pmOrderDetail>/drawingFilters/tagNumber}"
-                                            placeholder="{i18n>maintOrderUiFilterByTagNumber}"
-                                            change=".onFilterDrawings" />
-                                        <SearchField
-                                            id="pmDrawingSearch"
-                                            width="14rem"
-                                            value="{pmOrderDetail>/drawingFilters/searchQuery}"
-                                            placeholder="{i18n>maintOrderUiSearchDocSupplier}"
-                                            search=".onFilterDrawings" />
-                                        <Button
-                                            id="pmUploadDrawingBtn"
-                                            text="{i18n>maintOrderUiUploadDrawing}"
-                                            icon="sap-icon://upload"
-                                            visible="{= ${auth>/perm/pmCreateOrder} === true }"
-                                            enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
-                                            press=".onOpenUploadDrawing" />
-                                    </OverflowToolbar>
-                                </headerToolbar>
-                                <columns>
-                                    <Column importance="High"><Text text="{i18n>maintOrderUiDocumentRev}" /></Column>
-                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
-                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiSupplier}" /></Column>
-                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiFile}" /></Column>
-                                    <Column hAlign="End" importance="High"><Text text="{i18n>maintOrderUiStatus}" /></Column>
-                                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiActions}" /></Column>
-                                </columns>
-                                <items>
-                                    <ColumnListItem>
-                                        <cells>
-                                            <ObjectIdentifier title="{pmOrderDetail>documentNumber} ({i18n>maintOrderUiRev} {pmOrderDetail>revision})" text="{pmOrderDetail>description}" />
-                                            <ObjectIdentifier title="{pmOrderDetail>tagNumber}" text="{pmOrderDetail>equipment}" />
-                                            <Text text="{pmOrderDetail>supplier}" />
-                                            <ObjectIdentifier title="{pmOrderDetail>fileName}" text="{pmOrderDetail>uploadedBy}" />
-                                            <ObjectStatus
-                                                text="{pmOrderDetail>status}"
-                                                tooltip="{pmOrderDetail>reviewComment}"
-                                                state="{= ${pmOrderDetail>status} === 'APPROVED' ? 'Success' : (${pmOrderDetail>status} === 'REJECTED' ? 'Error' : 'Warning') }" />
-                                            <HBox wrap="Wrap">
-                                                <Button icon="sap-icon://show" tooltip="{i18n>maintOrderUiPreview}" type="Transparent" press=".onPreviewDrawing" />
-                                                <Button icon="sap-icon://download" tooltip="{i18n>maintOrderUiDownload}" type="Transparent" press=".onDownloadDrawing" />
-                                                <Button
-                                                    icon="sap-icon://accept"
-                                                    tooltip="{i18n>maintOrderUiApprove}"
-                                                    type="Transparent"
-                                                    visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
-                                                    press=".onApproveDrawing" />
-                                                <Button
-                                                    icon="sap-icon://decline"
-                                                    tooltip="{i18n>maintOrderUiReject}"
-                                                    type="Transparent"
-                                                    visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
-                                                    press=".onRejectDrawing" />
-                                                <Button icon="sap-icon://history" tooltip="{i18n>maintOrderUiAuditHistory}" type="Transparent" press=".onOpenDrawingAudit" />
-                                            </HBox>
-                                        </cells>
-                                    </ColumnListItem>
-                                </items>
-                            </Table>
+                            <VBox>
+                                <MessageStrip
+                                    id="pmOrderDrawingsError"
+                                    text="{i18n>maintOrderDrawingsIncomplete} {pmOrderDetail>/drawingsError}"
+                                    type="Error"
+                                    showIcon="true"
+                                    visible="{= !!${pmOrderDetail>/drawingsError} }" />
+                                <Table
+                                    id="pmOrderDrawingsTable"
+                                    busy="{pmOrderDetail>/drawingsBusy}"
+                                    items="{pmOrderDetail>/drawings}"
+                                    noDataText="{= ${pmOrderDetail>/drawingsError} ? ${i18n>maintOrderDrawingsNotRead} : ${i18n>maintOrderUiNoSupplierDrawingsUploadedForThis} }">
+                                    <headerToolbar>
+                                        <OverflowToolbar>
+                                            <Title text="{i18n>maintOrderUiSupplierDrawingsTagNumbers}" level="H5" />
+                                            <ToolbarSpacer />
+                                            <Input
+                                                id="pmDrawingTagFilter"
+                                                width="11rem"
+                                                value="{pmOrderDetail>/drawingFilters/tagNumber}"
+                                                placeholder="{i18n>maintOrderUiFilterByTagNumber}"
+                                                change=".onFilterDrawings" />
+                                            <SearchField
+                                                id="pmDrawingSearch"
+                                                width="14rem"
+                                                value="{pmOrderDetail>/drawingFilters/searchQuery}"
+                                                placeholder="{i18n>maintOrderUiSearchDocSupplier}"
+                                                search=".onFilterDrawings" />
+                                            <Button
+                                                id="pmUploadDrawingBtn"
+                                                text="{i18n>maintOrderUiUploadDrawing}"
+                                                icon="sap-icon://upload"
+                                                visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                                enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
+                                                press=".onOpenUploadDrawing" />
+                                        </OverflowToolbar>
+                                    </headerToolbar>
+                                    <columns>
+                                        <Column importance="High"><Text text="{i18n>maintOrderUiDocumentRev}" /></Column>
+                                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiTagNumber}" /></Column>
+                                        <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiSupplier}" /></Column>
+                                        <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiFile}" /></Column>
+                                        <Column hAlign="End" importance="High"><Text text="{i18n>maintOrderUiStatus}" /></Column>
+                                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiActions}" /></Column>
+                                    </columns>
+                                    <items>
+                                        <ColumnListItem>
+                                            <cells>
+                                                <ObjectIdentifier title="{pmOrderDetail>documentNumber} ({i18n>maintOrderUiRev} {pmOrderDetail>revision})" text="{pmOrderDetail>description}" />
+                                                <ObjectIdentifier title="{pmOrderDetail>tagNumber}" text="{pmOrderDetail>equipment}" />
+                                                <Text text="{= ${pmOrderDetail>linkedTo} === 'ORDER' ? ${i18n>maintOrderDrawingFromSapOrder} : (${pmOrderDetail>linkedTo} ? ${i18n>maintOrderDrawingFromSapEquipment} : ${pmOrderDetail>supplier}) }" />
+                                                <ObjectIdentifier title="{pmOrderDetail>fileName}" text="{pmOrderDetail>uploadedBy}" />
+                                                <ObjectStatus
+                                                    text="{pmOrderDetail>status}"
+                                                    tooltip="{pmOrderDetail>reviewComment}"
+                                                    state="{= ${pmOrderDetail>linkedTo} ? 'None' : ${pmOrderDetail>status} === 'APPROVED' ? 'Success' : (${pmOrderDetail>status} === 'REJECTED' ? 'Error' : 'Warning') }" />
+                                                <HBox wrap="Wrap" visible="{= !!${pmOrderDetail>ID} || !!${pmOrderDetail>fileId} }">
+                                                    <Button icon="sap-icon://show" tooltip="{i18n>maintOrderUiPreview}" type="Transparent" press=".onPreviewDrawing" />
+                                                    <Button icon="sap-icon://download" tooltip="{i18n>maintOrderUiDownload}" type="Transparent" press=".onDownloadDrawing" />
+                                                    <Button
+                                                        icon="sap-icon://accept"
+                                                        tooltip="{i18n>maintOrderUiApprove}"
+                                                        type="Transparent"
+                                                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
+                                                        press=".onApproveDrawing" />
+                                                    <Button
+                                                        icon="sap-icon://decline"
+                                                        tooltip="{i18n>maintOrderUiReject}"
+                                                        type="Transparent"
+                                                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>status} === 'PENDING' }"
+                                                        press=".onRejectDrawing" />
+                                                    <Button icon="sap-icon://history" tooltip="{i18n>maintOrderUiAuditHistory}" type="Transparent" press=".onOpenDrawingAudit" />
+                                                </HBox>
+                                            </cells>
+                                        </ColumnListItem>
+                                    </items>
+                                </Table>
+                            </VBox>
                         </uxap:blocks>
                     </uxap:ObjectPageSubSection>
                 </uxap:subSections>

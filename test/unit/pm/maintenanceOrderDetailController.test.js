@@ -15,8 +15,10 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         box = { error: jest.fn(), warning: jest.fn(), Action: { YES: 'YES', NO: 'NO' } };
         client = { get: jest.fn(), post: jest.fn() };
         const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
-        const define = (_deps, factory) => { Controller = factory(Base, class {}, toast, box, {}, {}, client); };
-        global.sap = { ui: { define } };
+        let external;
+        global.sap = { ui: { define: (_deps, factory) => { external = factory(toast, {}, client); } } };
+        require('../../../app/fiori-app/webapp/modules/pm/maintenance-order/controller/ExternalOperation.js');
+        global.sap.ui.define = (_deps, factory) => { Controller = factory(Base, class {}, toast, box, {}, {}, client, undefined, external); };
         require('../../../app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js');
     });
     afterAll(() => { delete global.sap; });

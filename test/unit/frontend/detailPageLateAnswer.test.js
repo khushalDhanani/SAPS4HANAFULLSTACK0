@@ -53,11 +53,14 @@ describe('maintenance order', () => {
         c._onRouteMatched(route({ orderId: '1' }));
         await client.answers[0]({ maintenanceOrder: '1' });
         expect(shown()).toBe('1');
-        await client.answers[1]([{ documentNumber: 'D1' }]);
+        await client.answers[2]([{ documentNumber: 'D1' }]); // 1: the documents in SAP, 2: the uploads
         expect(model.getProperty('/drawings')).toHaveLength(1);
+        expect(model.getProperty('/drawingsBusy')).toBe(true);
         c._onRouteMatched(route({ orderId: '2' }));
         expect(shown()).toBeUndefined();
-        await client.answers[2](new Error('SAP down'));
+        await client.answers[1]([{ documentNumber: 'D2' }]); // SAP is slow: the answer for order 1 arrives now
+        expect(model.getProperty('/drawingsBusy')).toBe(false);
+        await client.answers[3](new Error('SAP down'));
         expect(shown()).toBeUndefined();
         expect(model.getProperty('/drawings')).toEqual([]);
         expect(model.getProperty('/errorText')).toBe('SAP down');
@@ -65,23 +68,26 @@ describe('maintenance order', () => {
 
     test('late answers for the previous order are ignored: data, error, drawings and a changed order', async () => {
         c._onRouteMatched(route({ orderId: '1' }));
-        await client.answers[0]({ maintenanceOrder: '1' }); // its drawings are request 1
+        await client.answers[0]({ maintenanceOrder: '1' }); // its drawings are requests 1 and 2
         let changed;
         client.post.mockReturnValue(new Promise((resolve) => { changed = resolve; }));
         c._runLifecycleAction('releaseOrder', '', '');
         c.onRefresh();
         c.onRefresh();
         c._onRouteMatched(route({ orderId: '2' }));
-        await client.answers[4]({ maintenanceOrder: '2' });
-        await client.answers[5]([]);
+        await client.answers[5]({ maintenanceOrder: '2' });
+        await client.answers[6]([]);
+        await client.answers[7]([]);
         await client.answers[1]([{ documentNumber: 'D1' }]);
-        await client.answers[2]({ maintenanceOrder: '1' });
-        await client.answers[3](new Error('late'));
+        await client.answers[2](new Error('late'));
+        await client.answers[3]({ maintenanceOrder: '1' });
+        await client.answers[4](new Error('late'));
         changed({ maintenanceOrder: '1' });
         await settle();
         expect(shown()).toBe('2');
         expect(model.getProperty('/drawings')).toEqual([]);
         expect(model.getProperty('/errorText')).toBe('');
+        expect(model.getProperty('/drawingsError')).toBe('');
     });
 });
 

@@ -5,7 +5,7 @@
  * Changes on the maintenance order page (pm/maintenance-orders/{orderId}), write guard on. Every answer of
  * /odata/v4/maintenance-order is MOCKED, so this proves the screen only, never SAP:
  * release, schedule and technical completion (question, one request, result, refusal, not read back), cost center,
- * operation, component, drawing upload and review, a completed order that offers no change, and the create form with a late answer.
+ * operation, component, drawings from SAP, drawing upload and review, a completed order that offers no change, and the create form with a late answer.
  */
 
 const { openHash } = require('../support/screenCheck');
@@ -167,6 +167,42 @@ const CASES = [
         }
     },
     {
+        name: 'External operation: PM02 shows the purchasing fields with proposals and names, and sends them once; PM03 is refused here',
+        answers: { addOperation: order('CRTD', { operations: [...order().operations, { ...operation20, controlKey: 'PM02' }] }) },
+        run: async (s, net) => {
+            const errs = [];
+            const key = async (value) => { await input(s, 'pmAddOpCtrlKey').fill(value); await input(s, 'pmAddOpCtrlKey').press('Tab'); await s.settle(); };
+            await click(s, 'pmAddOperationBtn');
+            same(errs, 'purchasing group with PM01', await shown(s, 'pmAddOpPurchGroup'), false);
+            await input(s, 'pmAddOpDesc').fill('New seal');
+            await key('PM03');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests with PM03', net.writes.length, 0);
+            await key('PM02');
+            same(errs, 'proposals', await Promise.all(['MaterialGroup', 'PurchGroup', 'PurchOrg', 'CostElement', 'Qty', 'Unit', 'Price'].map((f) => input(s, `pmAddOp${f}`).inputValue())),
+                ['SERV', '', 'AE01', '609000', '1', '', '']);
+            if (!/Services/.test(await ui(s, 'pmAddOpMaterialGroup').innerText())) errs.push('the name of the material group is not shown');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests without a purchasing group', net.writes.length, 0);
+            await input(s, 'pmAddOpPurchGroup').pressSequentially('13');
+            await s.page.locator('.sapMSuggestionsPopover, .sapMPopover').getByText('Buyer A').first().click({ timeout: 5000 });
+            same(errs, 'purchasing group chosen', await input(s, 'pmAddOpPurchGroup').inputValue(), '131');
+            await input(s, 'pmAddOpUnit').fill('H');
+            await input(s, 'pmAddOpUnit').press('Tab');
+            await input(s, 'pmAddOpPrice').fill('99.5');
+            await input(s, 'pmAddOpPrice').press('Tab');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests', net.writes.map((w) => w.body), [{ input: {
+                maintenanceOrder: ORDER, operation: '0020', controlKey: 'PM02', workCenter: 'MECH', plant: '1120', description: 'New seal',
+                quantity: 1, unit: 'H', materialGroup: 'SERV', purchasingGroup: '131', purchasingOrganization: 'AE01', costElement: '609000', price: 99.5, currency: 'INR'
+            } }]);
+            if (await shown(s, 'pmAddOperationDialog')) errs.push('the dialog is still open');
+            await click(s, 'pmAddOperationBtn');
+            same(errs, 'purchasing group in a new dialog', await shown(s, 'pmAddOpPurchGroup'), false);
+            return errs;
+        }
+    },
+    {
         name: 'Operation refused by SAP: the input stays, and sending again uses the same key',
         answers: { addOperation: REFUSED },
         run: async (s, net) => {
@@ -237,6 +273,54 @@ const CASES = [
             same(errs, 'requests', net.writes.length, 1);
             if (!/order is locked/.test(await ui(s, 'pmAddComponentDialog').innerText())) errs.push('the reason is not in the dialog');
             same(errs, 'material kept', await input(s, 'pmAddCompMaterial').inputValue(), 'E2E-MAT');
+            return errs;
+        }
+    },
+    {
+        name: 'Gate pass: proposes plant and locations, sends the selected parts once and shows the reservation',
+        order: order('REL', { components: [component10] }),
+        gatePass: { reservation: '', receivingPlant: '1520', sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'FB01', items: [
+            { item: '0001', material: 'E2E-MAT', description: 'Bearing', quantity: 2.5, unit: 'KG', plant: '1520', storageLocation: 'FB01', reason: '' },
+            { item: '0002', material: 'E2E-STOCK', description: 'Bolt', quantity: 4, unit: 'EA', plant: '1520', storageLocation: 'FB01', reason: '' },
+            { item: '0003', material: 'E2E-ELSE', description: 'Plate', quantity: 1, unit: 'EA', plant: '1130', storageLocation: '', reason: 'PLANT' }
+        ] },
+        answers: { requestGatePass: { reservation: '536300' } },
+        run: async (s, net) => {
+            const errs = [];
+            await click(s, 'pmGatePassBtn');
+            const text = await ui(s, 'pmGatePassDialog').innerText();
+            [/E2E-MAT/, /2\.5 KG/, /not used in plant 1520/, /already in stock there/, /Fabrication/, /Main plant/].filter((r) => !r.test(text)).forEach((r) => errs.push(`the dialog does not show ${r}`));
+            const boxes = ui(s, 'pmGatePassTable').locator('tbody [role="checkbox"]');
+            same(errs, 'selected parts', await boxes.evaluateAll((l) => l.map((b) => [b.getAttribute('aria-checked'), b.getAttribute('aria-disabled') === 'true'])), [['true', false], ['true', false], ['false', true]]);
+            await boxes.nth(1).click();
+            await input(s, 'pmGatePassLocation').fill('');
+            await click(s, 'pmGatePassSubmitBtn');
+            same(errs, 'requests without a location', net.writes.length, 0);
+            await input(s, 'pmGatePassLocation').fill('MT01');
+            await input(s, 'pmGatePassLocation').press('Tab');
+            await click(s, 'pmGatePassSubmitBtn');
+            same(errs, 'requests', net.writes.map((w) => [w.action, w.body]), [['requestGatePass', { input: { maintenanceOrder: ORDER, sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'MT01', items: ['0001'] } }]]);
+            if (net.writes[0] && !net.writes[0].key) errs.push('no Idempotency-Key');
+            if (!/536300/.test(await s.page.locator('.sapMMessageBox').last().innerText())) errs.push('the reservation number is not shown');
+            return errs;
+        }
+    },
+    {
+        name: 'Gate pass: an open request is named and nothing can be sent; the button is off before the release',
+        order: order('REL', { components: [component10] }),
+        gatePass: { reservation: '536299', receivingPlant: '1520', storageLocation: 'FB01', items: [{ item: '0001', material: 'E2E-MAT', quantity: 1, unit: 'KG', plant: '1120', reason: '' }] },
+        run: async (s, net) => {
+            const errs = [];
+            await click(s, 'pmGatePassBtn');
+            if (!/536299/.test(await ui(s, 'pmGatePassOpenRequest').innerText())) errs.push('the open reservation is not named');
+            same(errs, 'Request', await ui(s, 'pmGatePassSubmitBtn').isEnabled(), false);
+            await click(s, 'pmGatePassCancelBtn');
+            net.order = order('CRTD', { components: [component10] });
+            await s.page.reload();
+            await ui(s, 'pmGatePassBtn').waitFor({ state: 'visible', timeout: 15000 });
+            await s.settle();
+            same(errs, 'button before the release', await ui(s, 'pmGatePassBtn').isEnabled(), false);
+            same(errs, 'requests', net.writes.length, 0);
             return errs;
         }
     },
@@ -375,6 +459,42 @@ const CASES = [
             return errs;
         }
     },
+    {
+        name: 'Drawings: documents in SAP are listed and counted with the uploads; all can be opened, only uploads reviewed',
+        drawings: [drawing('PENDING')],
+        sapDrawings: { value: [{ documentNumber: '5000000007', revision: '00', linkedTo: 'EQUIPMENT', equipment: '10000001', description: 'E2E pump GA', status: 'WR', documentPart: '000', fileName: 'pump.png', fileId: 'F1' }] },
+        sapContent: { fileName: 'pump.png', mimeType: 'image/png', fileExtension: 'PNG', contentBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' },
+        run: async (s, net) => {
+            const errs = [];
+            const table = ui(s, 'pmOrderDrawingsTable');
+            await table.getByText('5000000007').waitFor({ timeout: 5000 });
+            const text = await table.innerText();
+            ['DOC-1', 'E2E pump GA', 'pump.png', 'In SAP, linked to the equipment'].filter((t) => !text.includes(t)).forEach((t) => errs.push(`not shown: ${t}`));
+            same(errs, 'Approve buttons', await table.getByRole('button', { name: 'Approve', exact: true }).count(), 1);
+            if (!(await s.page.locator('body').innerText()).includes('Drawings (2)')) errs.push('the section does not count both');
+            if (await shown(s, 'pmOrderDrawingsError')) errs.push('an error is shown');
+            const row = table.locator('tr', { hasText: '5000000007' });
+            const [file] = await Promise.all([s.page.waitForEvent('download', { timeout: 5000 }), row.getByRole('button', { name: 'Download', exact: true }).click()]);
+            same(errs, 'downloaded file', file.suggestedFilename(), 'pump.png');
+            await row.getByRole('button', { name: 'Preview', exact: true }).click();
+            await s.page.locator('.sapMDialog img[src^="blob:"], .sapMDialog [style*="blob:"]').first().waitFor({ state: 'attached', timeout: 5000 });
+            same(errs, 'files read from SAP', net.reads.getSapDrawingContent, 2);
+            return errs;
+        }
+    },
+    {
+        name: 'Drawings: SAP cannot be read: the reason and the uploads are shown, and no number',
+        drawings: [drawing('PENDING')],
+        sapDrawings: { failed: { status: 403, code: 'SAP_TABLE_NOT_AUTHORIZED', message: 'E2E simulated: not authorized to read SAP table DRAD' } },
+        run: async (s) => {
+            const errs = [];
+            await ui(s, 'pmOrderDrawingsError').waitFor({ timeout: 5000 });
+            if (!(await ui(s, 'pmOrderDrawingsError').innerText()).includes('table DRAD')) errs.push('the reason is missing');
+            if (!(await ui(s, 'pmOrderDrawingsTable').innerText()).includes('DOC-1')) errs.push('the upload is not shown');
+            if (/Drawings \(\d+\)/.test(await s.page.locator('body').innerText())) errs.push('a number is shown although the list is not complete');
+            return errs;
+        }
+    },
     ...[['Approve', 'APPROVED'], ['Reject', 'REJECTED']].map(([button, decision]) => ({
         name: `Drawing: ${button} sends one decision and the list is read again`,
         drawings: [drawing('PENDING')],
@@ -432,6 +552,12 @@ const CASES = [
 const read = (name, c, net) => {
     if (name === 'getDetail') return net.order;
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
+    if (name === 'getGatePass') return c.gatePass;
+    if (name === 'getSapDrawingContent') return c.sapContent;
+    if (name === 'listSapDrawings') return c.sapDrawings || { value: [] };
+    if (name === 'searchPlants' && c.gatePass) return { value: [{ code: '1120', name: 'Main plant' }] };
+    if (name === 'searchStorageLocations') return { value: [{ code: 'FB01', name: 'Fabrication' }, { code: 'MT01', name: 'Maintenance' }] };
+    if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }] };
     return { value: name === 'listDrawings' ? c.drawings || [] : [] };
 };
 
