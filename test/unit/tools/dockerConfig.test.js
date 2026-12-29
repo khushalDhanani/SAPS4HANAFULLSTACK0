@@ -93,7 +93,8 @@ describe('Docker Configuration Integrity', () => {
     // same parser as e2eRunner.test.js (yaml, transitive via @sap/cds)
     const job = require('yaml').parse(fs.readFileSync(path.join(rootDir, '.github/workflows/ci.yml'), 'utf8')).jobs['docker-image'];
     expect(job).toBeDefined();
-    expect(job.if).toBeUndefined(); // runs on every push and PR, not only on demand
+    expect(job.needs).toBe('tested');
+    expect(job.if).toBe("needs.tested.outputs.skip != 'true'"); // skipped only when a run with the same files already passed
     const runs = job.steps.map((s) => s.run || '').join('\n');
     expect(runs).toMatch(/docker build -t saps4hana-fullstack:ci \./);
     expect(runs).toMatch(/tools\/docker\/smoke-selfhosted\.sh saps4hana-fullstack:ci/);

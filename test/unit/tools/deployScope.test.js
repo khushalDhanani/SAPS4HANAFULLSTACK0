@@ -88,15 +88,35 @@ describe('deployScope', () => {
     const push = { event_name: 'push', ref: 'refs/heads/main', triggering_actor: 'owner', repository_owner: 'owner', event: { inputs: {}, repository: { private: false } } };
     const manual = { ...push, event_name: 'workflow_dispatch', event: { inputs: { deploy_to_sapserver: 'true' }, repository: { private: false } } };
     const scopeRuns = (github) => new Function('github', `return ${expression(scope)}`)(github);
+    const defaultNeeds = (runtime = 'true', skip = 'false') => ({
+      tested: { outputs: { skip } },
+      ci: { result: 'success' },
+      'browser-e2e-sap-free': { result: 'success' },
+      'ui5-build': { result: skip === 'true' ? 'skipped' : 'success' },
+      'docker-image': { result: skip === 'true' ? 'skipped' : 'success' },
+      'deploy-scope': { outputs: { runtime } }
+    });
+    const evalDeploy = (github, needs) => {
+      const expr = expression(job)
+        .replaceAll('needs.deploy-scope', "needs['deploy-scope']")
+        .replaceAll('needs.browser-e2e-sap-free', "needs['browser-e2e-sap-free']")
+        .replaceAll('needs.ui5-build', "needs['ui5-build']")
+        .replaceAll('needs.docker-image', "needs['docker-image']");
+      return new Function('github', 'cancelled', 'needs', `return ${expr}`)(github, () => false, needs);
+    };
     // A skipped deploy-scope skips the deployment as well.
-    const deploys = (github, runtime = 'true') => scopeRuns(github)
-      && new Function('github', 'needs', `return ${expression(job).replace('needs.deploy-scope', "needs['deploy-scope']")}`)(github, { 'deploy-scope': { outputs: { runtime } } });
+    const deploys = (github, runtime = 'true') => scopeRuns(github) && evalDeploy(github, defaultNeeds(runtime));
 
     test('waits for all gates, the scope and the approval', () => {
-      expect(job.needs).toEqual(['ci', 'ui5-build', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
+      expect(job.needs).toEqual(['tested', 'ci', 'ui5-build', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
       expect(job.environment).toBe('sapserver-production');
-      // No always() or !cancelled(): a failed gate must skip the deployment.
-      expect(expression(job)).not.toMatch(/always|cancelled|failure/);
+      // !cancelled() is required because ui5-build and docker-image may be skipped when `tested` matched a passed tree.
+      expect(expression(job)).not.toMatch(/always|failure/);
+      expect(evalDeploy(push, defaultNeeds('true', 'true'))).toBe(true);
+      expect(evalDeploy(push, { ...defaultNeeds('true', 'false'), 'ui5-build': { result: 'skipped' } })).toBe(false);
+      expect(evalDeploy(push, { ...defaultNeeds('true', 'false'), 'docker-image': { result: 'failure' } })).toBe(false);
+      expect(evalDeploy(push, { ...defaultNeeds('true', 'true'), ci: { result: 'failure' } })).toBe(false);
+      expect(evalDeploy(push, { ...defaultNeeds('true', 'true'), 'browser-e2e-sap-free': { result: 'failure' } })).toBe(false);
       expect(scope.outputs.runtime).toBe('${{ steps.scope.outputs.runtime }}');
       expect(scope.steps.find((s) => s.id === 'scope').run).toContain('tools/docker/deployScope.js');
       expect(scope.steps[0].with['fetch-depth']).toBe(0);
