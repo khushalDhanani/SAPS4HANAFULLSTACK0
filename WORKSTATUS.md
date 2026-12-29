@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **CI split of the browser tests measured on GitHub (`2026-12-29 11:34 IST`) — PASS (one run):** pull request run 143 s, before 243 to 298 s. This replaces "not tried on GitHub" below. Details in the Changes Log.
 - **Unknown inquiry without the label "Open", BC-36 (`2026-12-29 11:30 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
 - **Release `44d3c001` runs on the server (`2026-12-29 11:29 IST`) — PASS (display only):** the menu fix and the fixes BC-32 and BC-33 work there. One small rest of BC-34 is open as BC-36 (Low). Not deployed: logo (BC-35) and the CI split. Details in the Changes Log.
 - **Browser tests in CI split into three groups (`2026-12-29 11:18 IST`) — PARTIAL (committed on `stable`, not tried on GitHub):** the suite "Negative UI paths" runs in four parallel parts in its own job. Details in the Changes Log.
@@ -137,6 +138,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **CI browser tests (`2026-12-29 11:34 IST`):** job times compared; nothing left to do. This replaces the line of 11:18 below.
 - **BC-36, next step (`2026-12-29 11:30 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Server, next step (`2026-12-29 11:29 IST`):** the check of `44d3c001` is done. The owner decides on fixing BC-36; then pull request into `development` with the logo and the CI split. This replaces the lines below on missing documents and the menu fix.
 - **CI browser tests, next step (`2026-12-29 11:18 IST`):** pull request into `development` (owner's approval), then compare the job times on GitHub.
@@ -251,6 +253,13 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:34 IST — CI split of the browser tests measured on GitHub — PASS (one run)
+
+- **CHECKED (read-only):** run `52459996389` (pull request #142, `7ac1ca40`), the first with three browser groups: all jobs green, 143 s from start to end. The four pull request runs before it took 243, 245, 294 and 298 s.
+- **JOBS:** `negative-ui` 114 s, `role-matrix` 104 s, `other` 76 s. Before the split `other` took 236 to 288 s in these runs. The longest job is now a Jest shard (116 s).
+- **CHANGE:** none, this entry only. **TEST DECISION:** EXISTING TEST SUFFICIENT: the document, hygiene and coverage-matrix unit suites.
+- **NOT VERIFIED:** stability over more runs; a run on `main` with the split. **ASSUMPTIONS:** none. **NEXT:** nothing for this item.
 
 ### 2026-12-29 11:30 IST — BC-36: an inquiry that does not exist no longer shows the label "Open" — PARTIAL (committed on `stable`, not deployed)
 
