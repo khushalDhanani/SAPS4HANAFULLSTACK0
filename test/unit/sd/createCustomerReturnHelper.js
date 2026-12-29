@@ -103,7 +103,7 @@ const MockCustomerReturnService = {
         { Plant: "1110", PlantName: "Ascend Plant" }
     ]),
     getCustomers: jest.fn().mockResolvedValue([
-        { Customer: "10082", OrganizationBPName1: "Bajaj Healthcare Limited", CityName: "Mumbai" }
+        { Customer: "10082", OrganizationBPName1: "Sample Healthcare Limited", CityName: "Mumbai" }
     ]),
     getMaterials: jest.fn().mockResolvedValue([
         { Material: "4000000001", Material_Text: "X-265 Active Substance" }
@@ -146,6 +146,7 @@ const MockBaseController = {
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
             this.newIdempotencyKey = require('../helpers/realBlockSubmit').realNewIdempotencyKey();
             this.initCodeNames = jest.fn();
+            this.trackInput = jest.fn();
             Object.assign(this, proto);
         }
         Controller.prototype = proto;
@@ -224,6 +225,7 @@ function createControllerContext() {
     controller.getText = (key, args) => mockResourceBundle.getText(key, args);
     controller.getRouter = () => mockRouter;
     controller.getOwnerComponent = () => ({
+        setUnsavedInput: jest.fn(),
         getRouter: () => mockRouter
     });
     return { controller, mockView, mockRouter, mockRoute, models };

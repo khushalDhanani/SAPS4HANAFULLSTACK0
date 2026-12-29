@@ -300,7 +300,7 @@ describe("SalesInquiries.controller", () => {
     describe("Search and Refresh", () => {
         it("onSearch ORs a Contains filter on the five searchable fields with the trimmed query", () => {
             const oEvent = {
-                getParameter: () => " Bajaj "
+                getParameter: () => " Sample "
             };
             controller.onSearch(oEvent);
 
@@ -309,11 +309,11 @@ describe("SalesInquiries.controller", () => {
             expect(aFilters).toHaveLength(1);
             expect(aFilters[0].config.and).toBe(false);
             expect(aFilters[0].config.filters.map((f) => [f.config, f.operator, f.value])).toEqual([
-                ["SalesInquiry", "Contains", "Bajaj"],
-                ["SoldToParty", "Contains", "Bajaj"],
-                ["OrganizationBPName1", "Contains", "Bajaj"],
-                ["PurchaseOrderByCustomer", "Contains", "Bajaj"],
-                ["SalesInquiryType", "Contains", "Bajaj"]
+                ["SalesInquiry", "Contains", "Sample"],
+                ["SoldToParty", "Contains", "Sample"],
+                ["OrganizationBPName1", "Contains", "Sample"],
+                ["PurchaseOrderByCustomer", "Contains", "Sample"],
+                ["SalesInquiryType", "Contains", "Sample"]
             ]);
         });
 

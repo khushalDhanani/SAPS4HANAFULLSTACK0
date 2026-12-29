@@ -178,7 +178,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
                 run: jest.fn().mockImplementation((q) => {
                     const sFrom = q?.SELECT?.from?.ref?.[0] || '';
                     return Promise.resolve(sFrom.includes('I_Customer_VH')
-                        ? [{ Customer: '10629', CustomerName: 'SUN PHARMACEUTICAL INDUSTRIES LTD.', CityName: 'Vadodara', Country: 'IN' }]
+                        ? [{ Customer: '10629', CustomerName: 'EXAMPLE PHARMACEUTICAL INDUSTRIES LTD.', CityName: 'Vadodara', Country: 'IN' }]
                         : []);
                 })
             };
@@ -188,7 +188,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
                     data: {
                         d: {
                             results: [{
-                                Customer: '10629', CustomerName: 'SUN PHARMACEUTICAL INDUSTRIES LTD.',
+                                Customer: '10629', CustomerName: 'EXAMPLE PHARMACEUTICAL INDUSTRIES LTD.',
                                 CompanyCode: '1000', SalesOrganization: '1000', DistributionChannel: '10',
                                 Division: '00', SalesOffice: 'SO10', SalesGroup: '100', CustomerPaymentTerms: 'PT11'
                             }]
@@ -199,7 +199,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
 
             const result = await adapter.getCustomerDefaults('10629', '1000', '10', '52');
             expect(result.Customer).toBe('10629');
-            expect(result.CustomerName).toBe('SUN PHARMACEUTICAL INDUSTRIES LTD.');
+            expect(result.CustomerName).toBe('EXAMPLE PHARMACEUTICAL INDUSTRIES LTD.');
             expect(result.validForSalesArea).toBe(false);
             expect(result.salesAreaError).toContain('Sold-to party 10629 not maintained for sales area 1000 10 52');
             expect(result.maintainedSalesAreasSummary).toBe('1000 10 00');
@@ -210,7 +210,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
                 run: jest.fn().mockImplementation((q) => {
                     const sFrom = q?.SELECT?.from?.ref?.[0] || '';
                     return Promise.resolve(sFrom.includes('I_Customer_VH')
-                        ? [{ Customer: '10135', CustomerName: "Divi's Laboratories Limited", CityName: 'Hyderabad', Country: 'IN' }]
+                        ? [{ Customer: '10135', CustomerName: "Sample's Laboratories Limited", CityName: 'Hyderabad', Country: 'IN' }]
                         : []);
                 })
             };
@@ -220,7 +220,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
                     data: {
                         d: {
                             results: [{
-                                Customer: '10135', CustomerName: "Divi's Laboratories Limited",
+                                Customer: '10135', CustomerName: "Sample's Laboratories Limited",
                                 CompanyCode: '1000', SalesOrganization: '1000', DistributionChannel: '10',
                                 Division: '52', SalesOffice: 'SO10', SalesGroup: '100', CustomerPaymentTerms: 'PT01'
                             }]
@@ -274,7 +274,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
         test('getContactPersons filters by Customer and formats FullName', async () => {
             adapter.rfc = {
                 readTable: jest.fn().mockResolvedValue([
-                    { PARNR: '0000025799', KUNNR: '0000010514', NAME1: 'Suthar', NAMEV: 'Pradip', TELF1: '' }
+                    { PARNR: '0000025799', KUNNR: '0000010514', NAME1: 'Contact', NAMEV: 'Test', TELF1: '' }
                 ])
             };
 
@@ -282,7 +282,7 @@ describe('Unit: Sales Order Adapter - Query, Read & Value Helps', () => {
             const contacts = await adapter.getContactPersons(query);
             expect(contacts).toHaveLength(1);
             expect(contacts[0].ContactPerson).toBe('25799');
-            expect(contacts[0].FullName).toBe('Pradip Suthar');
+            expect(contacts[0].FullName).toBe('Test Contact');
             expect(adapter.rfc.readTable).toHaveBeenCalledWith(
                 'KNVK', ['PARNR', 'KUNNR', 'NAME1', 'NAMEV', 'TELF1'], ["KUNNR = '0000010514'"], 0
             );

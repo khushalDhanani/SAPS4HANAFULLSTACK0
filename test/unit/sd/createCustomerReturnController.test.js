@@ -158,7 +158,7 @@ describe('CreateCustomerReturn Controller — lifecycle & form', () => {
             await Promise.resolve();
 
             expect(MockCustomerReturnService.getCustomers).toHaveBeenCalledWith("10082", 1);
-            expect(createModel.getProperty("/SoldToPartyName")).toBe("Bajaj Healthcare Limited");
+            expect(createModel.getProperty("/SoldToPartyName")).toBe("Sample Healthcare Limited");
         });
 
         test("onCustomerChange never leaves the previous customer's name, nor takes a late answer for it", async () => {
@@ -176,7 +176,7 @@ describe('CreateCustomerReturn Controller — lifecycle & form', () => {
         test("onCustomerChange clears SoldToPartyName when empty", () => {
             controller.onInit();
             const createModel = models["createReturnModel"];
-            createModel.setProperty("/SoldToPartyName", "Bajaj");
+            createModel.setProperty("/SoldToPartyName", "Sample");
 
             const oEvent = {
                 getParameter: jest.fn().mockReturnValue("")

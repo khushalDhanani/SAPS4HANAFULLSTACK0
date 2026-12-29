@@ -103,7 +103,7 @@ describe('sapServiceRegistry, USOBHASH S_SERVICE resolution & anti-escalation ca
     }).map((g) => g.roleCode)).toEqual(['PurchasingManager']);
   });
 
-  test('KISHANSHIYAL pattern: PM role without ZAPI_MAINTNOTIFICATION_0001 emits readiness warning in warn mode and blocks in enforce mode', () => {
+  test('CAROLWHITE pattern: PM role without ZAPI_MAINTNOTIFICATION_0001 emits readiness warning in warn mode and blocks in enforce mode', () => {
     const validEntries = [
       { name: 'Z_F1511A', validFrom: '20260101', validTo: '99991231' },
       { name: 'Z_PLANT_MAINTENANCE_GROUP_L3', validFrom: '20260101', validTo: '99991231' }

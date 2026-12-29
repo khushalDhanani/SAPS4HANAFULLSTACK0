@@ -34,7 +34,7 @@ function setup({ authResult, hash, sapPasswordRequired = false }) {
   const Security = { setSecurityTokenHandlers: jest.fn() };
   const URLListValidator = { add: jest.fn() };
   const SapPasswordPrompt = { init: jest.fn(), ask: jest.fn(() => Promise.resolve(true)) };
-  global.window = { location: { hash, replace: jest.fn() } };
+  global.window = { location: { hash, replace: jest.fn() }, addEventListener: jest.fn() };
   global.document = undefined;
   const toast = jest.fn();
   const MessageToast = { show: toast };
@@ -200,10 +200,11 @@ describe('CSRF token for the OData V4 models', () => {
 
 test('an unknown address opens the dashboard route, so its figures load', () => {
   const { Component, self, router } = setup({ authResult: Promise.resolve(true), hash: '#/no/such/page' });
+  const navTo = router.navTo; // init wraps it
   Component.init.call(self);
   const [handler, listener] = router.attachBypassed.mock.calls[0];
   handler.call(listener);
-  expect(router.navTo).toHaveBeenCalledWith('dashboard', {}, true);
+  expect(navTo).toHaveBeenCalledWith('dashboard', {}, true);
 });
 
 test('label PDFs: UI5 accepts blob: addresses, and still accepts its default protocols', () => {

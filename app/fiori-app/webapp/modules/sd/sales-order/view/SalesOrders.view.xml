@@ -45,7 +45,7 @@
                         header="{i18n>salesOrdersKpiTotal}"
                         subheader="{i18n>salesOrdersKpiTotalSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiTotalOrdersVal"
                                 value="{salesOrdersView>/totalCount}"
                                 icon="sap-icon://sales-order"
@@ -59,7 +59,7 @@
                         header="{i18n>salesOrdersKpiOpen}"
                         subheader="{i18n>salesOrdersKpiOpenSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiOpenOrdersVal"
                                 value="{salesOrdersView>/openCount}"
                                 icon="sap-icon://document"
@@ -73,7 +73,7 @@
                         header="{i18n>salesOrdersKpiActiveCustomers}"
                         subheader="{i18n>salesOrdersKpiActiveCustomersSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiActiveCustomersVal"
                                 value="{salesOrdersView>/customerCount}"
                                 icon="sap-icon://customer"

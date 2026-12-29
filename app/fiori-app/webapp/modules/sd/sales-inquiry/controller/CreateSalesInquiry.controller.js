@@ -91,6 +91,7 @@ sap.ui.define([
             var oModel = SalesInquiryModel.createInitialModel(sUser);
             oModel.setProperty("/idempotencyKey", this.newIdempotencyKey("sd-inq-"));
             this.getView().setModel(oModel, "newInquiry");
+            this.trackInput(oModel);
             SalesInquiryModel.updateStatus(oModel);
             if (this._oCapabilities) {
                 SalesInquiryModel.applyCapabilities(oModel, this._oCapabilities);
@@ -192,6 +193,7 @@ sap.ui.define([
 
             SalesInquiryService.createSalesInquiry(oPayload, oModel.getProperty("/idempotencyKey")).then(function (sInquiryId) {
                 BusyIndicator.hide();
+                that.getOwnerComponent().setUnsavedInput(null);
                 MessageBox.success("Sales Inquiry " + sInquiryId + " has been successfully created.", {
                     title: "Sales Inquiry Created",
                     actions: ["Display Inquiry", "Create Another", "Close"],

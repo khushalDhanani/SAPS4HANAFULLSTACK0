@@ -203,20 +203,20 @@ describe('UserManagementAdapter.readPasswordExpiryData', () => {
   test('applies single username filter safely when provided', async () => {
     const mockRfc = {
       readTable: jest.fn().mockImplementation(async (table) => {
-        if (table === 'USR02') return [{ BNAME: 'DIPEN', USTYP: 'A', UFLAG: '0', PWDCHGDATE: '20261105' }];
-        return [{ BNAME: 'DIPEN', NAME_TEXTC: 'Dipen Asoriya' }];
+        if (table === 'USR02') return [{ BNAME: 'CAROL', USTYP: 'A', UFLAG: '0', PWDCHGDATE: '20261105' }];
+        return [{ BNAME: 'CAROL', NAME_TEXTC: 'Carol White' }];
       }),
     };
 
     const adapter = new UserManagementAdapter({ rfcClient: mockRfc });
-    const results = await adapter.readPasswordExpiryData({ username: "dipen's", referenceDate: '20261106' });
+    const results = await adapter.readPasswordExpiryData({ username: "carol's", referenceDate: '20261106' });
 
     expect(mockRfc.readTable).toHaveBeenCalledWith(
       'USR02',
       expect.any(Array),
-      ["BNAME = 'DIPEN''S'"],
+      ["BNAME = 'CAROL''S'"],
     );
-    expect(results[0].fullName).toBe('Dipen Asoriya');
+    expect(results[0].fullName).toBe('Carol White');
   });
 
   test('continues gracefully without full names if USER_ADDR read fails', async () => {

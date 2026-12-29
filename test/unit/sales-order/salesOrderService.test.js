@@ -272,7 +272,7 @@ describe('Unit: SalesOrderService Handler', () => {
 
     describe('functions: Defaults & Metrics', () => {
         test('getCustomerDefaults delegates to adapter', async () => {
-            const mockDefaults = { Customer: '10135', CustomerName: 'Divi', Currency: 'INR' };
+            const mockDefaults = { Customer: '10135', CustomerName: 'Sample', Currency: 'INR' };
             salesInquiryAdapter.getCustomerDefaults.mockResolvedValue(mockDefaults);
 
             const req = {

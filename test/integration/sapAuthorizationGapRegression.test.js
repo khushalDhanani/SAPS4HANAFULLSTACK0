@@ -18,7 +18,7 @@ describe('Integration: Project-wide SAP_FORBIDDEN propagation (CAP RBAC passes -
 
     try {
       await expect(
-        srv.tx({ user: new cds.User({ id: 'KISHANSHIYAL', roles: ['MaintenanceUser'] }) })
+        srv.tx({ user: new cds.User({ id: 'CAROLWHITE', roles: ['MaintenanceUser'] }) })
           .send('list', {})
       ).rejects.toMatchObject({ status: 403, code: 'SAP_FORBIDDEN' });
     } finally {

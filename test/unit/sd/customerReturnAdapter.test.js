@@ -55,7 +55,7 @@ describe('Unit: CustomerReturnAdapter', () => {
         CustomerReturnType: 'ZRET',
         CustomerReturnType_Text: 'Sales Return order',
         SoldToParty: '10082',
-        SoldToPartyName: 'Bajaj Healthcare Limited',
+        SoldToPartyName: 'Sample Healthcare Limited',
         ReturnsOrderReason: '004',
         SDDocumentReasonText: 'Customer recommendation',
         ReferenceSDDocument: '31000007',
@@ -69,7 +69,7 @@ describe('Unit: CustomerReturnAdapter', () => {
       expect(res.CustomerReturn).toBe('4500009');
       expect(res.CustomerReturnType).toBe('ZRET');
       expect(res.SoldToParty).toBe('10082');
-      expect(res.SoldToPartyName).toBe('Bajaj Healthcare Limited');
+      expect(res.SoldToPartyName).toBe('Sample Healthcare Limited');
       expect(res.ReferenceSDDocument).toBe('31000007');
       expect(res.ReferenceSDDocumentCategory).toBe('M');
       expect(res.TotalNetAmount).toBe(232100.00);

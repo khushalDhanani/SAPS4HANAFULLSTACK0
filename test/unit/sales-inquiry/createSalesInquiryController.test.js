@@ -121,7 +121,7 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
         it("onSoldToPartySelect updates SoldToParty, derives customer data, and populates name", async () => {
             mockSalesInquiryService.getCustomerDefaults.mockResolvedValue({
                 derived: true,
-                CustomerName: "Tata Chemicals Limited",
+                CustomerName: "Example Chemicals Limited",
                 City: "Mumbai",
                 Country: "IN",
                 ShipToParty: "10135",
@@ -132,7 +132,7 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
                 getParameter: (param) => param === "selectedItem" ? {
                     getKey: () => "10135",
                     getText: () => "10135",
-                    getAdditionalText: () => "Tata Chemicals Limited"
+                    getAdditionalText: () => "Example Chemicals Limited"
                 } : null
             };
 
@@ -143,7 +143,7 @@ describe("Create Sales Inquiry Controller - Initialization & Setup", () => {
             await Promise.resolve();
             await Promise.resolve();
 
-            expect(ctx.mockModel.getProperty("/header/CustomerName")).toBe("Tata Chemicals Limited");
+            expect(ctx.mockModel.getProperty("/header/CustomerName")).toBe("Example Chemicals Limited");
             expect(ctx.mockModel.getProperty("/header/CustomerCity")).toBe("Mumbai");
         });
 

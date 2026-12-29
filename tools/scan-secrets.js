@@ -166,6 +166,29 @@ function findLocalValues(relPath, content, values) {
   return findings;
 }
 
+const USER_COLUMNS = new Set(['USNAM', 'ERNAM', 'AENAM', 'BNAME', 'UNAME']);
+const NEUTRAL_USER = /^(?:SAP_USER_\d+|KHUSHAL|TESTUSER|IP\d{10}|[^A-Za-z]*)$/;
+
+/** Real names in the user column of a Markdown table: the rule for "BNAME: 'name'" does not see those. */
+function findUserNamesInTables(relPath, content) {
+  if (!relPath.endsWith('.md')) return [];
+  const cells = (line) => (line.trim().startsWith('|') ? line.split('|').slice(1, -1).map((c) => c.trim().replace(/`/g, '')) : null);
+  const lines = content.split('\n');
+  const findings = [];
+  let userColumns = [];
+  lines.forEach((line, idx) => {
+    const row = cells(line);
+    if (!row) {
+      userColumns = [];
+    } else if (/^\s*\|[\s:|-]+$/.test(lines[idx + 1] || '')) {
+      userColumns = row.flatMap((name, i) => (USER_COLUMNS.has(name) ? [i] : []));
+    } else if (userColumns.some((i) => !NEUTRAL_USER.test(row[i] || ''))) {
+      findings.push({ file: relPath, line: idx + 1, rule: 'Real name in an SAP user table', snippet: '' });
+    }
+  });
+  return findings;
+}
+
 function scanFile(relPath, localValues = []) {
   const fullPath = path.join(PROJECT_ROOT, relPath);
   if (!fs.existsSync(fullPath)) return [];
@@ -183,7 +206,7 @@ function scanFile(relPath, localValues = []) {
 
   const content = buffer.toString('utf8');
   const lines = content.split('\n');
-  const findings = findLocalValues(relPath, content, localValues);
+  const findings = [...findLocalValues(relPath, content, localValues), ...findUserNamesInTables(relPath, content)];
   const isTest = relPath.startsWith('test/') || relPath.includes('.test.') || relPath.includes('fixtures/');
 
   lines.forEach((line, idx) => {
@@ -249,4 +272,4 @@ if (require.main === module) {
   run();
 }
 
-module.exports = { scanFile, verifyGitignore, getTrackedFiles, SECRET_RULES, localSecretValues, findLocalValues };
+module.exports = { scanFile, verifyGitignore, getTrackedFiles, SECRET_RULES, localSecretValues, findLocalValues, findUserNamesInTables };

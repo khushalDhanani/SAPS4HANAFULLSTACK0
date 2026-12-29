@@ -247,11 +247,11 @@ describe('Unit: filterUtils', () => {
 
     it('combines an or-group with an and-ed equality (contact search within one customer)', () => {
       const contacts = [
-        { ContactPerson: '25158', Customer: '10135', FullName: 'Babu Rao' },
-        { ContactPerson: '25160', Customer: '10135', FullName: 'MN Rao' },
-        { ContactPerson: '25799', Customer: '10514', FullName: 'Pradip Rao' }
+        { ContactPerson: '25158', Customer: '10135', FullName: 'Ann Lee' },
+        { ContactPerson: '25160', Customer: '10135', FullName: 'Bo Lee' },
+        { ContactPerson: '25799', Customer: '10514', FullName: 'Test Contact' }
       ];
-      const where = [{ xpr: [contains('ContactPerson', 'rao'), 'or', contains('FullName', 'rao')] }, 'and', { ref: ['Customer'] }, '=', { val: '10135' }];
+      const where = [{ xpr: [contains('ContactPerson', 'lee'), 'or', contains('FullName', 'lee')] }, 'and', { ref: ['Customer'] }, '=', { val: '10135' }];
       expect(applyWhere(contacts, where).map((r) => r.ContactPerson)).toEqual(['25158', '25160']);
       expect(applyWhere(contacts, [{ ref: ['Customer'] }, '=', { val: '10514' }])).toHaveLength(1);
       expect(applyWhere(contacts, [{ ref: ['Customer'] }, '!=', { val: '10514' }])).toHaveLength(2);

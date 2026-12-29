@@ -174,9 +174,9 @@ describe('Unit: Sales Inquiry Mapping', () => {
             const raw = {
                 header: {
                     SoldToParty: '10135',
-                    CustomerName: "Divi's Laboratories Limited",
+                    CustomerName: "Sample's Laboratories Limited",
                     ShipToParty: '10135',
-                    ShipToPartyName: "Divi's Laboratories Limited",
+                    ShipToPartyName: "Sample's Laboratories Limited",
                     PurchaseOrderByCustomer: '' // Empty description
                 },
                 items: [
@@ -191,8 +191,8 @@ describe('Unit: Sales Inquiry Mapping', () => {
             };
 
             const result = normalizeSalesInquiryData(raw);
-            expect(result.header.CustomerName).toBe("Divi's Laboratories Limited");
-            expect(result.header.ShipToPartyName).toBe("Divi's Laboratories Limited");
+            expect(result.header.CustomerName).toBe("Sample's Laboratories Limited");
+            expect(result.header.ShipToPartyName).toBe("Sample's Laboratories Limited");
             expect(result.header.PurchaseOrderByCustomer).toBe('');
             expect(result.header.PurchaseOrderNumber).toBe('');
         });
@@ -209,15 +209,15 @@ describe('Unit: Sales Inquiry Mapping', () => {
                 OrganizationDivision: '52',
                 TransactionCurrency: 'INR',
                 SoldToParty: '10135',
-                CustomerName: "Divi's Laboratories Limited",
+                CustomerName: "Sample's Laboratories Limited",
                 ShipToParty: '10135',
-                ShipToPartyName: "Divi's Laboratories Limited",
+                ShipToPartyName: "Sample's Laboratories Limited",
                 PurchaseOrderByCustomer: 'Chemical Inquiry',
                 TotalNetAmount: 1500
             };
             const s4 = mapToS4InquiryPayload(header, []);
-            expect(s4.header.CustomerName).toBe("Divi's Laboratories Limited");
-            expect(s4.header.ShipToPartyName).toBe("Divi's Laboratories Limited");
+            expect(s4.header.CustomerName).toBe("Sample's Laboratories Limited");
+            expect(s4.header.ShipToPartyName).toBe("Sample's Laboratories Limited");
             expect(s4.header.TotalNetAmount).toBe('1500');
         });
 

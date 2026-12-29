@@ -325,12 +325,42 @@ sap.ui.define([
             });
         },
 
+        /**
+         * Called when a create screen opens with an empty form: from now on the app asks before the user's input is lost.
+         * Defaults from SAP arrive after opening, so the content is taken at the user's first click or key and compared
+         * when the user leaves. This covers typing, dialogs, lists and lines; messages and status texts do not count.
+         *
+         * @param {sap.ui.model.json.JSONModel} oModel the form model
+         */
+        trackInput: function (oModel) {
+            var that = this;
+            var fnContent = function () {
+                var oData = oModel.getData();
+                return JSON.stringify(oData.header ? [oData.header, oData.items] : oData, function (sKey, vValue) {
+                    return /^errors$|Status/.test(sKey) ? undefined : vValue;
+                });
+            };
+            this._fnFirstAction = function () { that._sInputBefore = that._sInputBefore === null ? fnContent() : that._sInputBefore; };
+            this._sInputBefore = null;
+            if (!this._bInputTracked) {
+                this._bInputTracked = true;
+                this.getView().attachBrowserEvent("pointerdown keydown", function () { that._fnFirstAction(); });
+                // Typed text reaches the model only when the field is left, so typing itself counts as input.
+                this.getView().attachBrowserEvent("input", function () { that._sInputBefore = ""; });
+            }
+            this.getOwnerComponent().setUnsavedInput(function () {
+                return that._sInputBefore !== null && that._sInputBefore !== fnContent();
+            });
+        },
+
         /** Asks before the input of a create screen is thrown away; fnLeave runs only after the user agreed. */
         confirmDiscard: function (fnLeave) {
+            var oComponent = this.getOwnerComponent();
             MessageBox.confirm(this.getText("discardConfirmMsg"), {
                 title: this.getText("discardConfirmTitle"),
                 onClose: function (sAction) {
                     if (sAction === MessageBox.Action.OK) {
+                        oComponent.setUnsavedInput(null);
                         fnLeave();
                     }
                 }

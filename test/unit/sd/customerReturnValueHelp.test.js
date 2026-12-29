@@ -58,30 +58,30 @@ describe('Unit: CustomerReturnAdapter — value helps', () => {
         data: {
           d: {
             results: [
-              { Customer: '10082', OrganizationBPName1: 'Bajaj Healthcare Limited', CityName: 'Mumbai' }
+              { Customer: '10082', OrganizationBPName1: 'Sample Healthcare Limited', CityName: 'Mumbai' }
             ]
           }
         }
       });
 
-      const res = await adapter.getCustomers({ search: 'Bajaj', top: 10 });
+      const res = await adapter.getCustomers({ search: 'Sample', top: 10 });
       expect(mockHttpClient.get).toHaveBeenCalledWith(
         expect.stringContaining('C_SoldToValueHelp'),
         expect.anything()
       );
       expect(res.length).toBe(1);
       expect(res[0].Customer).toBe('10082');
-      expect(res[0].OrganizationBPName1).toBe('Bajaj Healthcare Limited');
+      expect(res[0].OrganizationBPName1).toBe('Sample Healthcare Limited');
     });
 
     test('searches number and name with the given top', async () => {
       mockHttpClient.get.mockResolvedValueOnce({ data: { d: { results: [] } } });
 
-      await adapter.getCustomers({ search: ' Bajaj ', top: 10 });
+      await adapter.getCustomers({ search: ' Sample ', top: 10 });
 
       const params = requestedParams();
       expect(params.get('$top')).toBe('10');
-      expect(params.get('$filter')).toBe("(substringof('Bajaj',Customer) or substringof('Bajaj',OrganizationBPName1))");
+      expect(params.get('$filter')).toBe("(substringof('Sample',Customer) or substringof('Sample',OrganizationBPName1))");
     });
   });
 
