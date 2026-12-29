@@ -122,14 +122,20 @@ describe('File of a document kept in SAP', () => {
 describe('Link of a new document to the maintenance order', () => {
     const create = async (options) => {
         const { adapter, calls } = sap(options);
-        await adapter.createDocumentInfoRecord({ equipment: '10000001', maintenanceOrder: '4000056007' });
+        await adapter.createDocumentInfoRecord({ equipment: '10000001', maintenanceOrder: '4000056007', linkEquipment: options.linkEquipment });
         return calls[0].params.OBJECTLINKS;
     };
+    const ORDER = { OBJECTTYPE: 'PMAUFK', OBJECTKEY: '004000056007' };
     const EQUIPMENT = { OBJECTTYPE: 'EQUI', OBJECTKEY: '000000000010000001' };
 
-    test('is sent only when SAP allows it for ZPM (TDWO)', async () => {
-        await expect(create({ allowed: true })).resolves.toEqual([EQUIPMENT, { OBJECTTYPE: 'PMAUFK', OBJECTKEY: '004000056007' }]);
+    test('is the only link, unless the equipment is asked for too', async () => {
+        await expect(create({ allowed: true })).resolves.toEqual([ORDER]);
+        await expect(create({ allowed: true, linkEquipment: true })).resolves.toEqual([ORDER, EQUIPMENT]);
+    });
+
+    test('is not sent when SAP does not allow it for ZPM (TDWO): the equipment is linked instead', async () => {
         await expect(create({ allowed: false })).resolves.toEqual([EQUIPMENT]);
+        await expect(create({ allowed: false, linkEquipment: true })).resolves.toEqual([EQUIPMENT]);
     });
 
     test('is left out when the setting cannot be read, but a refused sign-in stops before the create', async () => {
@@ -147,7 +153,7 @@ describe('Link of a new document to the maintenance order', () => {
     });
 });
 
-describe('Drawings section of the order page', () => {
+describe('Documents section of the order page', () => {
     let Controller;
     const client = { get: jest.fn() };
     beforeAll(() => {
@@ -213,6 +219,6 @@ describe('Drawings section of the order page', () => {
         expect(failed.sapReads()).toBe(2);
         const other = await open({ app: new Error(''), sap: SAP });
         expect(other.numbers()).toHaveLength(2);
-        expect(other.data['/drawingsError']).toBe('The drawings could not be read.');
+        expect(other.data['/drawingsError']).toBe('The documents could not be read.');
     });
 });

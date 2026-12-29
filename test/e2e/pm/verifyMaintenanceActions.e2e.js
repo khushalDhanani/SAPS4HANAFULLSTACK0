@@ -436,22 +436,35 @@ const CASES = [
         }
     })),
     {
-        name: 'Drawing upload: no file is refused here, a file is sent once with a key, an unattached one gives a warning',
+        name: 'Document upload: no file is refused here, a file is sent once with a key, an unattached one gives a warning',
         answers: { uploadDrawing: { ...drawing('PENDING'), orderAttached: false } },
         run: async (s, net) => {
             const errs = [];
             await click(s, 'pmUploadDrawingBtn');
             const upload = s.page.locator('.sapMDialog').last().getByRole('button', { name: 'Upload', exact: true });
+            const alsoEquipment = s.page.getByRole('checkbox', { name: 'Also show on other orders for this equipment' });
+            same(errs, 'equipment link without equipment', await alsoEquipment.isEnabled(), false);
+            const equipment = s.page.locator('.sapMDialog').last().locator('input[maxlength="18"]');
+            await equipment.fill('10000001');
+            await equipment.press('Tab');
+            same(errs, 'equipment link proposed', await alsoEquipment.isChecked(), false);
+            await alsoEquipment.click();
             await upload.click();
             same(errs, 'requests without a file', net.writes.length, 0);
             await s.page.locator('input[type=file]').setInputFiles({ name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e') });
-            await s.page.locator('.sapMDialog').last().locator('input[maxlength="80"]').fill('E2E supplier');
+            await s.page.locator('.sapMDialog').last().locator('input[maxlength="80"]').fill('acme');
+            await s.page.locator('.sapMDialog').last().locator('input[maxlength="80"]').press('F4');
+            await s.page.getByText('E2E Acme Pumps, Surat').last().click();
+            await s.settle();
+            if (!(await s.page.locator('.sapMDialog').last().innerText()).includes('E2E Acme Pumps, Surat')) errs.push('the name of the picked supplier is not shown');
             await s.settle();
             await upload.click();
             await s.settle();
             same(errs, 'requests', net.writes.length, 1);
             const sent = ((net.writes[0] || {}).body || {}).input || {};
             same(errs, 'file name sent', sent.fileName, 'a.pdf');
+            same(errs, 'equipment link sent', sent.linkEquipment, true);
+            same(errs, 'supplier sent', sent.supplier, '10300001 E2E Acme Pumps, Surat');
             if (!/^data:application\/pdf;base64,/.test(sent.contentBase64 || '')) errs.push('the file content is missing');
             if (net.writes[0] && !net.writes[0].key) errs.push('no Idempotency-Key');
             const box = await resultBox(s.page, 5000);
@@ -460,7 +473,7 @@ const CASES = [
         }
     },
     {
-        name: 'Drawings: documents in SAP are listed and counted with the uploads; all can be opened, only uploads reviewed',
+        name: 'Documents: files in SAP are listed and counted with the uploads; all can be opened, only uploads reviewed',
         drawings: [drawing('PENDING')],
         sapDrawings: { value: [{ documentNumber: '5000000007', revision: '00', linkedTo: 'EQUIPMENT', equipment: '10000001', description: 'E2E pump GA', status: 'WR', documentPart: '000', fileName: 'pump.png', fileId: 'F1' }] },
         sapContent: { fileName: 'pump.png', mimeType: 'image/png', fileExtension: 'PNG', contentBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' },
@@ -471,7 +484,7 @@ const CASES = [
             const text = await table.innerText();
             ['DOC-1', 'E2E pump GA', 'pump.png', 'In SAP, linked to the equipment'].filter((t) => !text.includes(t)).forEach((t) => errs.push(`not shown: ${t}`));
             same(errs, 'Approve buttons', await table.getByRole('button', { name: 'Approve', exact: true }).count(), 1);
-            if (!(await s.page.locator('body').innerText()).includes('Drawings (2)')) errs.push('the section does not count both');
+            if (!(await s.page.locator('body').innerText()).includes('Documents (2)')) errs.push('the section does not count both');
             if (await shown(s, 'pmOrderDrawingsError')) errs.push('an error is shown');
             const row = table.locator('tr', { hasText: '5000000007' });
             const [file] = await Promise.all([s.page.waitForEvent('download', { timeout: 5000 }), row.getByRole('button', { name: 'Download', exact: true }).click()]);
@@ -483,7 +496,7 @@ const CASES = [
         }
     },
     {
-        name: 'Drawings: SAP cannot be read: the reason and the uploads are shown, and no number',
+        name: 'Documents: SAP cannot be read: the reason and the uploads are shown, and no number',
         drawings: [drawing('PENDING')],
         sapDrawings: { failed: { status: 403, code: 'SAP_TABLE_NOT_AUTHORIZED', message: 'E2E simulated: not authorized to read SAP table DRAD' } },
         run: async (s) => {
@@ -491,7 +504,7 @@ const CASES = [
             await ui(s, 'pmOrderDrawingsError').waitFor({ timeout: 5000 });
             if (!(await ui(s, 'pmOrderDrawingsError').innerText()).includes('table DRAD')) errs.push('the reason is missing');
             if (!(await ui(s, 'pmOrderDrawingsTable').innerText()).includes('DOC-1')) errs.push('the upload is not shown');
-            if (/Drawings \(\d+\)/.test(await s.page.locator('body').innerText())) errs.push('a number is shown although the list is not complete');
+            if (/Documents \(\d+\)/.test(await s.page.locator('body').innerText())) errs.push('a number is shown although the list is not complete');
             return errs;
         }
     },
@@ -557,7 +570,7 @@ const read = (name, c, net) => {
     if (name === 'listSapDrawings') return c.sapDrawings || { value: [] };
     if (name === 'searchPlants' && c.gatePass) return { value: [{ code: '1120', name: 'Main plant' }] };
     if (name === 'searchStorageLocations') return { value: [{ code: 'FB01', name: 'Fabrication' }, { code: 'MT01', name: 'Maintenance' }] };
-    if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }] };
+    if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }, { code: '10300001', name: 'E2E Acme Pumps, Surat' }] };
     return { value: name === 'listDrawings' ? c.drawings || [] : [] };
 };
 

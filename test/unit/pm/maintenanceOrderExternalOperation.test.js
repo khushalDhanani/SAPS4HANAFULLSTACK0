@@ -71,6 +71,20 @@ describe('MaintenanceOrderAdapter: external operation (PM02)', () => {
         expect(url).toContain(`substringof('er',${code}) or substringof('er',${name})`);
     });
 
+    test('searches suppliers by number, name and city in the usual ways of writing, each supplier once', async () => {
+        const row = (Supplier, SupplierName, CityName) => ({ Supplier, SupplierName, CityName });
+        const { adapter, client } = setup([row('0010300001', 'Acme Pumps', 'Surat'), row('0010300001', 'Acme Pumps', 'Surat'), row('ZX1', 'Acme Pumps', ''), {}]);
+        await expect(adapter.searchPurchasing('supplier', ' acme pumps co ')).resolves.toEqual([{ code: '10300001', name: 'Acme Pumps, Surat' }, { code: 'ZX1', name: 'Acme Pumps' }]);
+        const url = decodeURIComponent(client.get.mock.calls[0][0]);
+        expect(url).toContain('/MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp?$select=Supplier,SupplierName,CityName&$top=100');
+        ['acme pumps co', 'ACME PUMPS CO', 'Acme Pumps Co'].forEach((t) => expect(url).toContain(`substringof('${t}',SupplierName) or substringof('${t}',CityName)`));
+        expect(url).not.toContain(',Supplier)'); // longer than the number can be: SAP would refuse the search
+        await adapter.searchPurchasing('supplier', "10300'");
+        expect(decodeURIComponent(client.get.mock.calls[1][0]).split("substringof('10300''',Supplier)")).toHaveLength(2);
+        await adapter.searchPurchasing('supplier');
+        expect(client.get.mock.calls[2][0]).not.toContain('$filter');
+    });
+
     test('an empty search has no filter; an unknown list is refused', async () => {
         const { adapter, client } = setup();
         await adapter.searchPurchasing('materialGroup');

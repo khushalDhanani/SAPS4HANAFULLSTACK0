@@ -786,7 +786,7 @@ sap.ui.define([
             var aErrors = [];
             var fnRead = function (iPart, pList) {
                 return pList.then(function (aList) { aParts[iPart] = aList; }, function (oErr) {
-                    aErrors.push((oErr && oErr.message) || this.getText("maintOrderDrawingsNotRead", null, "The drawings could not be read."));
+                    aErrors.push((oErr && oErr.message) || this.getText("maintOrderDrawingsNotRead", null, "The documents could not be read."));
                     if (iPart === 1 && this._pSapDrawings === pSap) { this._pSapDrawings = null; }
                 }.bind(this)).then(function () {
                     if (iRequest !== this._iDrawingsRequest) { return; } // answer for another order or filter
@@ -815,9 +815,12 @@ sap.ui.define([
             var sDefaultTag = oOrder.functionalLocationLabel || oOrder.functionalLocation || oOrder.equipment || (oOrder.maintenanceOrder ? ("TAG-" + oOrder.maintenanceOrder) : "");
             oModel.setProperty("/submitBlocked", false);
             this._sDrawingKey = this.newIdempotencyKey("pm-drw-");
+            this._setDocumentSupplier("", "");
+            oModel.setProperty("/drawingSupplierSuggestions", []);
             oModel.setProperty("/drawingForm", {
                 maintenanceOrder: oOrder.maintenanceOrder || this._orderId,
                 equipment: oOrder.equipment || "",
+                linkEquipment: false,
                 tagNumber: sDefaultTag,
                 documentNumber: "",
                 revision: "A",
@@ -840,6 +843,34 @@ sap.ui.define([
             } else {
                 this._oUploadDrawingDialog.open();
             }
+        },
+
+        _searchDocumentSupplier: function (sQuery) {
+            return ODataClient.get(BASE_PATH + "/searchPurchasing(field='supplier',query=" + encodeODataString(String(sQuery || "").trim().slice(0, 40)) + ")");
+        },
+        _setDocumentSupplier: function (sCode, sName) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            oModel.setProperty("/drawingForm/supplier", sCode);
+            oModel.setProperty("/drawingSupplierName", sName);
+        },
+        onLiveChangeDocumentSupplier: function () {
+            this.getView().getModel("pmOrderDetail").setProperty("/drawingSupplierName", ""); // the name belongs to the picked number
+        },
+        onSuggestDocumentSupplier: function (oEvent) {
+            var sVal = oEvent.getParameter("suggestValue");
+            this._debouncedSuggest("documentSupplier", this._searchDocumentSupplier.bind(this, sVal), "/drawingSupplierSuggestions");
+        },
+        onSelectDocumentSupplier: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this._setDocumentSupplier(oItem.getKey(), oItem.getAdditionalText()); }
+        },
+        onValueHelpDocumentSupplier: function () {
+            this._searchDocumentSupplier("").then(function (vRes) {
+                var aList = Array.isArray(vRes) ? vRes : (vRes && vRes.value) || [];
+                this._openSelectDialog(this.getText("maintOrderUiSelectSupplier", null, "Select Supplier"), aList, function (oSel) {
+                    this._setDocumentSupplier(oSel.code, oSel.name);
+                }.bind(this), this._searchDocumentSupplier.bind(this));
+            }.bind(this)).catch(function (oErr) { MessageToast.show(oErr.message); });
         },
 
         onDrawingFileSelected: function (oEvent) {
@@ -867,22 +898,24 @@ sap.ui.define([
                 MessageToast.show(this.getText("maintOrderUiTagNumberRevisionSupplierAndFileAreRequired", null, "Tag Number, Revision, Supplier, and File are required."));
                 return;
             }
+            var sName = oModel.getProperty("/drawingSupplierName"); // the list shows the stored text, so the name goes with the number
+            var oInput = Object.assign({}, oForm, sName ? { supplier: (oForm.supplier + " " + sName).slice(0, 80) } : {});
             oModel.setProperty("/drawingBusy", true);
-            ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oForm }, { "Idempotency-Key": this._sDrawingKey })
+            ODataClient.post(BASE_PATH + "/uploadDrawing", { input: oInput }, { "Idempotency-Key": this._sDrawingKey })
                 .then(function (oDrawing) {
                     oModel.setProperty("/drawingBusy", false);
                     if (this._oUploadDrawingDialog) { this._oUploadDrawingDialog.close(); }
                     if (oDrawing && oDrawing.orderAttached === false) {
                         MessageBox.warning(this.getText("maintOrderDrawingNotAttached", [oDrawing.documentNumber],
-                            "The drawing was saved in SAP as document " + oDrawing.documentNumber + ", but the attachment to the maintenance order is not confirmed."));
+                            "The file was saved in SAP as document " + oDrawing.documentNumber + ", but its link to this order is not confirmed. Do not upload it again."));
                     } else {
-                        MessageToast.show(this.getText("maintOrderUiDrawingUploadedSuccessfully", null, "Drawing uploaded successfully."));
+                        MessageToast.show(this.getText("maintOrderUiDrawingUploadedSuccessfully", null, "Document uploaded successfully."));
                     }
                     this._loadDrawings();
                 }.bind(this))
                 .catch(function (oErr) {
                     oModel.setProperty("/drawingBusy", false);
-                    var sMsg = (oErr && oErr.message) || this.getText("maintOrderUiFailedToUploadDrawing", null, "Failed to upload drawing.");
+                    var sMsg = (oErr && oErr.message) || this.getText("maintOrderUiFailedToUploadDrawing", null, "Failed to upload document.");
                     MessageBox.error(this.blockSubmitIfNotConfirmed(oModel, sMsg) || sMsg);
                 }.bind(this));
         },
@@ -958,7 +991,7 @@ sap.ui.define([
             if (!oPrev.url) { return; }
             var oLink = document.createElement("a");
             oLink.href = oPrev.url;
-            oLink.download = oPrev.fileName || "drawing";
+            oLink.download = oPrev.fileName || "document";
             document.body.appendChild(oLink);
             oLink.click();
             document.body.removeChild(oLink);
@@ -981,7 +1014,7 @@ sap.ui.define([
             this._fetchDrawingBlob(oDrawing, "DOWNLOAD").then(function (oFile) {
                 var oLink = document.createElement("a");
                 oLink.href = oFile.url;
-                oLink.download = oFile.fileName || "drawing";
+                oLink.download = oFile.fileName || "document";
                 document.body.appendChild(oLink);
                 oLink.click();
                 document.body.removeChild(oLink);
@@ -997,8 +1030,8 @@ sap.ui.define([
                 comment: sComment || ""
             }).then(function () {
                 MessageToast.show(sDecision === "APPROVED"
-                    ? this.getText("maintOrderUiDrawingApproved", null, "Drawing approved.")
-                    : this.getText("maintOrderUiDrawingRejected", null, "Drawing rejected."));
+                    ? this.getText("maintOrderUiDrawingApproved", null, "Document approved.")
+                    : this.getText("maintOrderUiDrawingRejected", null, "Document rejected."));
                 this._loadDrawings(true);
             }.bind(this)).catch(function (oErr) {
                 MessageToast.show((oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiReviewFailed", null, "Review failed."));

@@ -155,6 +155,13 @@ describe('Integration: MaintenanceOrderService', () => {
             expect(mockDms.attachToMaintenanceOrderGos).not.toHaveBeenCalled();
         });
 
+        test('the choice to link the equipment reaches SAP; without it only the order is meant', async () => {
+            const equipment = '10000001';
+            await send('uploadDrawing', { input: { ...input, equipment } });
+            await send('uploadDrawing', { input: { ...input, equipment, linkEquipment: true } });
+            expect(mockDms.createDocumentInfoRecord.mock.calls.slice(-2).map(([d]) => [d.equipment, d.linkEquipment])).toEqual([[equipment, false], [equipment, true]]);
+        });
+
         test('a link that cannot be read back is not reported as attached; the upload itself is kept', async () => {
             mockDms.isLinkedToOrder.mockRejectedValue(new Error('no answer'));
             expect(await send('uploadDrawing', { input })).toMatchObject({ orderAttached: false, status: 'PENDING' });
