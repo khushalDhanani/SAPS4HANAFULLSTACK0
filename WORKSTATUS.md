@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Browser tests in CI split into three groups (`2026-12-29 11:18 IST`) — PARTIAL (not committed, not tried on GitHub):** the suite "Negative UI paths" runs in four parallel parts in its own job. Details in the Changes Log.
+- **Browser tests in CI split into three groups (`2026-12-29 11:18 IST`) — PARTIAL (committed on `stable`, not tried on GitHub):** the suite "Negative UI paths" runs in four parallel parts in its own job. Details in the Changes Log.
 - **Logo readable in the dark themes, BC-35 (`2026-12-29 11:09 IST`) — PARTIAL (committed on `stable`, not deployed);** sorting, filter windows and user list checked on the server without a fault. Details in the Changes Log.
 - **Faults BC-32, BC-33 and BC-34 fixed (`2026-12-29 11:02 IST`) — PARTIAL (committed on `stable`, not deployed):** a document that does not exist gives one clear message; no purchase order without data is shown as approved. Details in the Changes Log.
 - **Third browser check on the server (`2026-12-29 10:54 IST`) — PARTIAL (display only, `9f5c1f68`):** lists, details and "Back" work on six more screens. Three new faults, open: BC-32 (High), BC-33 and BC-34 (Low), all for documents that do not exist. Details in `egm-reviews/BROWSER_CHECK_2026-12-28.md`.
@@ -248,7 +248,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
-### 2026-12-29 11:18 IST — CI: "Negative UI paths" runs in four parallel parts in its own job — PARTIAL (not committed, not tried on GitHub)
+### 2026-12-29 11:18 IST — CI: "Negative UI paths" runs in four parallel parts in its own job — PARTIAL (committed on `stable`, not tried on GitHub)
 
 - **REQUEST:** the owner asked for a shorter `Browser E2E other` job and approved the plan.
 - **CAUSE (four GitHub runs of 2026-12-29, `52458196853`, `52457402655`, `52454209493`, `52453570622`):** the job took 236 to 288 s. "Negative UI paths" ran its cases one after another for 200 to 245 s; every other suite of the job ended after 49 to 66 s. On 2026-12-22 the job took 85 s; the browser check cases came after that.
