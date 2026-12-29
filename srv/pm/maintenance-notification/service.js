@@ -2,7 +2,7 @@
 
 const cds = require('@sap/cds');
 const { throwIfTextMustShow } = require('../../common/visibleError');
-const { runInOwnTx } = require('../../common/transactionAttempt');
+const { runInOwnTx, alreadySaved } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-notification-service');
 const MaintenanceNotificationAdapter = require('../../integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
 const { notificationTypeScope, allowsType } = require('./notificationTypeScope');
@@ -28,6 +28,10 @@ async function claimRequestKey(row) {
         return taken === 1 ? null : { ...existing, status: 'PENDING' };
     }
 }
+
+/** Whether a repeated key carries the notification it was first used for. The record holds these fields only, not the long text. */
+const sameNotification = (row, existing) => ['notificationType', 'description', 'plant', 'equipment', 'functionalLocation']
+    .every((field) => String(existing[field] || '') === row[field]);
 
 async function resolveTypeScope(adapter, user) {
     const scope = notificationTypeScope(user);
@@ -79,7 +83,7 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
             try {
                 if (requestKey && cds.db) {
                     const now = new Date().toISOString();
-                    const existing = await claimRequestKey({
+                    const row = {
                         requestKey,
                         requestId: responseRequestId,
                         notificationType: String(data.notificationType || '').trim().toUpperCase().slice(0, 4),
@@ -96,9 +100,12 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                         createdAt: now,
                         completedAt: null,
                         updatedAt: now
-                    });
+                    };
+                    const existing = await claimRequestKey(row);
                     if (existing) {
+                        const number = String(existing.notificationNumber || '').replace(/^0+/, '');
                         if (existing.status === 'CREATED' && existing.notificationNumber) {
+                            if (!sameNotification(row, existing)) return req.error(alreadySaved(number));
                             return {
                                 success: true,
                                 notificationNumber: existing.notificationNumber,
@@ -111,10 +118,13 @@ module.exports = class MaintenanceNotificationService extends cds.ApplicationSer
                         }
                         if (existing.status === 'UNCERTAIN_TIMEOUT') {
                             const reconciled = await this._reconcileUncertain(adapter, existing, responseRequestId);
-                            if (reconciled) return reconciled;
-                            return req.error(409, 'Previous commit timed out and outcome in SAP is uncertain; verify in SAP before retrying with a new requestKey');
+                            if (reconciled) return sameNotification(row, existing) ? reconciled : req.error(alreadySaved(number));
+                            return req.error({
+                                status: 409, code: 'SAP_WRITE_NOT_CONFIRMED',
+                                message: `The earlier send of this request is NOT confirmed${number ? ` (notification ${number})` : ''}: it may have been saved. Check it in SAP before trying again.`
+                            });
                         }
-                        return req.error(409, 'Notification creation for this requestKey is already in progress');
+                        return req.error({ status: 409, code: 'REQUEST_IN_PROGRESS', message: 'This request is still being processed. Check it in SAP before trying again.' });
                     }
                 }
 

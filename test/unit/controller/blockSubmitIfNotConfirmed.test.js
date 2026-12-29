@@ -21,6 +21,8 @@ describe('BaseController.blockSubmitIfNotConfirmed', () => {
     ['an unconfirmed order change', 'SAP did not confirm saving the change to maintenance order 4000001, so it is NOT confirmed. Check it in SAP before trying again.'],
     ['a saved order change that could not be reloaded', 'SAP saved the change to maintenance order 4000001, but the order could not be reloaded. Check it in SAP before making the change again.'],
     ['a notification', 'SAP may have saved notification 10000001, but it is NOT confirmed. Check it in SAP before creating it again.'],
+    ['a repeat whose first send is unclear', 'The earlier send of this request is NOT confirmed (notification 10000001): it may have been saved. Check it in SAP before trying again.'],
+    ['a repeat while the first send is running', 'This request is still being processed. Check it in SAP before trying again.'],
     ['a failed commit', 'SAP created inquiry 0001500200 but the commit failed: Update terminated. Check it in SAP before creating it again.'],
     ['a partly created inquiry', 'Sales Inquiry 1000529 was created in SAP S/4HANA, but adding item 000010 failed: blocked. Do not retry: check or complete it in SAP.']
   ])('turns submit off and adds the note after %s', (_name, message) => {

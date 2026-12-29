@@ -1,10 +1,11 @@
 'use strict';
+/* global window */
 
 /**
  * Changes on the maintenance order page (pm/maintenance-orders/{orderId}), write guard on. Every answer of
  * /odata/v4/maintenance-order is MOCKED, so this proves the screen only, never SAP:
  * release, schedule and technical completion (question, one request, result, refusal, not read back), cost center,
- * operation, component, drawing upload and review, and a completed order that offers no change.
+ * operation, component, drawing upload and review, a completed order that offers no change, and the create form with a late answer.
  */
 
 const { openHash } = require('../support/screenCheck');
@@ -62,6 +63,15 @@ const lifecycle = (name, button, action, after, question) => ({
         return errs;
     }
 });
+
+const CREATE = 'pm/maintenance-orders/create';
+async function fillCreate(s, text, plant = '1120') {
+    const values = { Type: 'ZBDN', Desc: text, Priority: '1', PlanPlant: plant, WorkCenter: 'MECH' };
+    for (const [field, value] of Object.entries(values)) {
+        await input(s, `inpMaintOrder${field}`).fill(value);
+        await input(s, `inpMaintOrder${field}`).press('Tab');
+    }
+}
 
 const CASES = [
     lifecycle('Release asks, sends once and shows the released order', 'pmOrderReleaseBtn', 'releaseOrder', 'REL', [ORDER]),
@@ -270,7 +280,45 @@ const CASES = [
             same(errs, 'reads of the list after it', net.reads.listDrawings - reads, 1);
             return errs;
         }
-    }))
+    })),
+    {
+        name: 'Create: SAP answers after the next order was started: empty form, new input stays, new key',
+        hash: CREATE,
+        answers: { createOrder: (net) => net.gate.then(() => ({ maintenanceOrder: ORDER, maintenanceNotification: '' })) },
+        run: async (s, net) => {
+            const errs = [];
+            let answer;
+            net.gate = new Promise((resolve) => { answer = resolve; });
+            await fillCreate(s, 'E2E first');
+            await s.page.locator('[id$="--pmCreateOrderPage"] .sapMPanelExpandable [role="button"]').first().click(); // the optional fields
+            await input(s, 'inpMaintOrderEquip').fill('E2E-EQ');
+            await input(s, 'inpMaintOrderEquip').press('Tab');
+            await ui(s, 'btnMaintOrderSubmit').click();
+            // What "Create order" on a notification hands over; no wait for open requests, as SAP is slow here.
+            await s.page.evaluate(() => { window.location.hash = '#/pm/maintenance-orders'; });
+            await ui(s, 'btnMaintOrderSubmit').waitFor({ state: 'hidden', timeout: 15000 });
+            await s.page.evaluate((hash) => new Promise((resolve) => {
+                window.sap.ui.require(['sap/ui/core/Component', 'sap/ui/model/json/JSONModel'], (Component, JSONModel) => {
+                    Component.registry.forEach((c) => c.setModel(new JSONModel({ code: '10000002', name: 'E2E second', plant: '1130' }), 'pmPrefillOrderNotif'));
+                    window.location.hash = `#/${hash}`;
+                    resolve();
+                });
+            }), CREATE);
+            await ui(s, 'btnMaintOrderSubmit').waitFor({ state: 'visible', timeout: 15000 });
+            answer();
+            await s.page.getByText(ORDER).first().waitFor({ timeout: 5000 });
+            await s.settle();
+            same(errs, 'text and equipment after the late answer',
+                [await input(s, 'inpMaintOrderDesc').inputValue(), await input(s, 'inpMaintOrderEquip').inputValue()], ['E2E second', '']);
+            if (await shown(s, 'pmCreateOrderSuccessStrip')) errs.push('the first order is shown as the result of the second');
+            await fillCreate(s, 'E2E second', '1130');
+            await ui(s, 'btnMaintOrderSubmit').click();
+            await s.settle();
+            same(errs, 'notifications sent', net.writes.map((w) => w.body.input.maintenanceNotification), ['', '10000002']);
+            same(errs, 'different keys', new Set(net.writes.map((w) => w.key)).size, 2);
+            return errs;
+        }
+    }
 ];
 
 const read = (name, c, net) => {
@@ -281,7 +329,8 @@ const read = (name, c, net) => {
 const verifyMaintenanceActions = (options) => runMockedCases({
     title: 'Changes on the maintenance order page', service: SERVICE, cases: CASES, read,
     prepare: (c, net) => { net.order = c.order || order(); },
-    open: async (s) => {
+    open: async (s, c) => {
+        if (c.hash) return openHash(s, c.hash);
         await openHash(s, `pm/maintenance-orders/${ORDER}`);
         await ui(s, 'pmOrderDetailStatus').waitFor({ state: 'visible', timeout: 15000 });
     }
