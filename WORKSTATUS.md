@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Logo readable in the dark themes, BC-35 (`2026-12-29 11:09 IST`) — PARTIAL (committed on `stable`, not deployed);** sorting, filter windows and user list checked on the server without a fault. Details in the Changes Log.
 - **Faults BC-32, BC-33 and BC-34 fixed (`2026-12-29 11:02 IST`) — PARTIAL (committed on `stable`, not deployed):** a document that does not exist gives one clear message; no purchase order without data is shown as approved. Details in the Changes Log.
 - **Third browser check on the server (`2026-12-29 10:54 IST`) — PARTIAL (display only, `9f5c1f68`):** lists, details and "Back" work on six more screens. Three new faults, open: BC-32 (High), BC-33 and BC-34 (Low), all for documents that do not exist. Details in `egm-reviews/BROWSER_CHECK_2026-12-28.md`.
 - **Release `9f5c1f68` runs on the server (`2026-12-29 10:48 IST`) — PASS (display only):** deployed 2026-12-29 10:45 IST; question on leaving a create screen, count tiles and subtitles checked there. Only the menu fix (`b5bfb90f`) is not deployed. Details in the Changes Log.
@@ -133,6 +134,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Logo, next step (`2026-12-29 11:09 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Missing documents, next step (`2026-12-29 11:02 IST`):** pull request into `development` together with the menu fix (owner's approval), then repeat the check on the server. This replaces the next line.
 - **Browser check, next step (`2026-12-29 10:54 IST`):** the owner decides on fixing BC-32, BC-33 and BC-34.
 - **Server, next step (`2026-12-29 10:48 IST`):** the check of `9f5c1f68` is done. Open: pull request with the menu fix into `development` (owner's approval). This replaces the server line below.
@@ -243,6 +245,15 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:09 IST — Fourth browser check, and BC-35: the logo is readable in the dark themes — PARTIAL (committed on `stable`, not deployed)
+
+- **CHECKED (READ-ONLY, version `9f5c1f68`, the owner's Chrome and sign-in; nothing saved, locked or exported):** filter windows of maintenance orders, notifications and installed equipment; sorting, search and clearing of the user list; contrast of texts on 18 screens in `sap_fiori_3_dark`. All work.
+- **FAULT:** BC-35: in both dark themes the logo is black on dark. **CAUSE:** the field behind it took the theme's colour.
+- **CHANGE:** `style.css`: the field stays white. The logo file is not changed.
+- **TEST DECISION:** TEST ADDED (browser case B20, all four themes).
+- **VALIDATION:** B20 fails on the old style in both dark themes and passes on the new. `npm run test:coverage` exit 0: 463 suites, 5,887 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 31 of 31. ESLint, UI5 lint, secret scan and `git diff --check` clean. Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **NOT VERIFIED:** the logo on the server; contrast in `sap_horizon_dark` except the logo. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 11:02 IST — BC-32, BC-33 and BC-34: a document that does not exist gives one clear message — PARTIAL (committed on `stable`, not deployed)
 

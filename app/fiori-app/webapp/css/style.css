@@ -35,7 +35,7 @@
     width: auto !important;
     max-width: 6.5rem !important;
     object-fit: contain !important;
-    background-color: var(--sapBaseColor, #ffffff) !important;
+    background-color: #ffffff !important; /* not the theme's colour: the logo has black letters */
     padding: 3px 8px !important;
     border-radius: 4px !important;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18) !important;

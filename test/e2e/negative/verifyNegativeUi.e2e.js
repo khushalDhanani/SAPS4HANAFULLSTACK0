@@ -23,7 +23,8 @@
  * B18 dashboard tiles show all digits of a count, a hidden tile leaves no empty cell (answers mocked),
  *     and no tile subtitle is cut off on the dashboard and the six list screens, at desktop and phone width;
  * B19 a purchase order or inquiry that does not exist gives one clear message, never a status or a text about the
- *     items service (404 answers mocked).
+ *     items service (404 answers mocked);
+ * B20 the logo has black letters, so its field stays light in every theme.
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -702,6 +703,31 @@ async function b19MissingDocument(baseUrl) {
     }
 }
 
+async function b20LogoReadable(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        await openHash(session, 'dashboard');
+        for (const theme of ['sap_horizon', 'sap_horizon_dark', 'sap_fiori_3', 'sap_fiori_3_dark']) {
+            const field = await page.evaluate(async (name) => {
+                const Theming = window.sap.ui.require('sap/ui/core/Theming');
+                await new Promise((resolve) => {
+                    const applied = () => { Theming.detachApplied(applied); resolve(); };
+                    Theming.setTheme(name);
+                    Theming.attachApplied(applied);
+                });
+                await new Promise((resolve) => setTimeout(resolve, 600)); // the field fades to its colour in 0.2 s
+                return window.getComputedStyle(document.querySelector('.sapFShellBarHomeIcon')).backgroundColor;
+            }, theme);
+            if (field !== 'rgb(255, 255, 255)') errors.push(`${theme}: the field behind the black logo is ${field}`);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -723,7 +749,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B16 A prefilled type field does not open its list by itself', run: () => b16TypeListStaysClosed(baseUrl) }])
         .concat(LEAVE_FORMS.map((form) => ({ name: `B17 Back asks before input is lost: ${form.hash}`, run: () => b17BackAsksBeforeInputIsLost(baseUrl, form) })))
         .concat([{ name: 'B18 Tiles: all digits, no empty cell, whole subtitles', run: () => b18DashboardTiles(baseUrl) }])
-        .concat([{ name: 'B19 A document that does not exist gives one clear message', run: () => b19MissingDocument(baseUrl) }]);
+        .concat([{ name: 'B19 A document that does not exist gives one clear message', run: () => b19MissingDocument(baseUrl) }])
+        .concat([{ name: 'B20 The logo is readable in every theme', run: () => b20LogoReadable(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {
