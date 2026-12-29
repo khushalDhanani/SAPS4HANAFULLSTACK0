@@ -24,6 +24,8 @@ const { verifySubmitFailures, SHARDS: SUBMIT_SHARDS } = require('./negative/veri
 const { verifyQuarantineLabels } = require('./wm/verifyQuarantineLabels.e2e');
 const { verifyMibLabels } = require('./wm/verifyMibLabels.e2e');
 const { verifyPmScreens } = require('./pm/verifyPmScreens.e2e');
+const { verifyMaintenanceActions } = require('./pm/verifyMaintenanceActions.e2e');
+const { verifyNotificationActions } = require('./pm/verifyNotificationActions.e2e');
 const { verifyActionFailures, SHARDS: ACTION_SHARDS } = require('./negative/verifyActionFailures.e2e');
 const { verifyA11yScreens } = require('./a11y/verifyA11yScreens.e2e');
 const { verifyScreenPerformance } = require('./performance/verifyScreenPerformance.e2e');
@@ -150,6 +152,9 @@ async function runSuitesAndSummarize(options) {
     { name: 'Quarantine labels (mocked)', file: 'wm/verifyQuarantineLabels.e2e.js', fn: verifyQuarantineLabels, sapFree: true },
     // MIB labels screen; the label action is mocked in every case (SAP wrapper not yet activated)
     { name: 'MIB labels (mocked)', file: 'wm/verifyMibLabels.e2e.js', fn: verifyMibLabels, sapFree: true },
+    // Changes on the maintenance order page and the notification screens; every answer is mocked
+    { name: 'Maintenance order actions (mocked)', file: 'pm/verifyMaintenanceActions.e2e.js', fn: verifyMaintenanceActions, sapFree: true },
+    { name: 'Maintenance notification actions (mocked)', file: 'pm/verifyNotificationActions.e2e.js', fn: verifyNotificationActions, sapFree: true },
     // PM screens: Maintenance Orders read-only list (requires SAP connectivity)
     { name: 'PM screens', file: 'pm/verifyPmScreens.e2e.js', fn: verifyPmScreens },
     // Submit failures on action-style write screens (customer invoice so far); action MOCKED per case

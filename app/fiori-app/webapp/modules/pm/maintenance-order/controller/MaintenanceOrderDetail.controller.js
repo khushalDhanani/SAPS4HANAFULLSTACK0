@@ -151,6 +151,12 @@ sap.ui.define([
                         .catch(function (oErr) {
                             oModel.setProperty("/busy", false);
                             var sMsg = (oErr && oErr.message) ? oErr.message : that.getText("maintOrderUiActionFailed", null, "Action failed.");
+                            // Only a 4xx is a refusal. After anything else SAP may have saved the change, so show what SAP has now.
+                            if (!(oErr && oErr.status >= 400 && oErr.status < 500)) {
+                                MessageBox.error(sMsg);
+                                if (sOrderId === that._orderId) { that._loadDetail(); }
+                                return;
+                            }
                             oModel.setProperty("/errorText", sMsg);
                             MessageToast.show(sMsg);
                         });
@@ -326,7 +332,7 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var oForm = oModel.getProperty("/opForm") || {};
             if (!oForm.operation || !oForm.controlKey || !oForm.workCenter || !oForm.plant || !oForm.description) {
-                MessageToast.show("Operation, Control Key, Work Center, Plant, and Description are required.");
+                MessageToast.show(this.getText("maintOrderUiOperationFieldsAreRequired", null, "Operation, Control Key, Work Center, Plant, and Description are required."));
                 return;
             }
             var sOrderId = this._orderId;
@@ -401,7 +407,7 @@ sap.ui.define([
             var oForm = oModel.getProperty("/compForm") || {};
             var fQty = Number(oForm.requiredQuantity);
             if (!oForm.operation || !oForm.product || !Number.isFinite(fQty) || fQty <= 0 || !oForm.unit || !oForm.plant || !oForm.itemCategory) {
-                MessageToast.show("Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.");
+                MessageToast.show(this.getText("maintOrderUiComponentFieldsAreRequired", null, "Operation, Material, positive Quantity, Unit, Plant, and Item Category are required."));
                 return;
             }
             var sOrderId = this._orderId;

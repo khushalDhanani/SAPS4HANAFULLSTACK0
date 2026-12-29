@@ -438,6 +438,12 @@ sap.ui.define([
                             .catch(function (oErr) {
                                 oModel.setProperty("/busy", false);
                                 var sMsg = (oErr && oErr.message) ? oErr.message : this.getText("maintNotifUiActionFailed", null, "Action failed.");
+                                // Only a 4xx is a refusal. After anything else SAP may have saved the change, so show what SAP has now.
+                                if (!(oErr && oErr.status >= 400 && oErr.status < 500)) {
+                                    MessageBox.error(sMsg);
+                                    this._loadData({ skip: 0, append: false });
+                                    return;
+                                }
                                 oModel.setProperty("/errorMessage", sMsg);
                                 MessageToast.show(sMsg);
                             }.bind(this));
