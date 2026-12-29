@@ -220,7 +220,7 @@ describe('drawing upload', () => {
     expect((await cdsTest.GET(`${PM}/getDrawingContent(drawingId=${again.data.ID},mode='')`)).data.contentBase64).toBe(CONTENT);
   });
 
-  test.each([['another revision', { revision: 'B' }], ['another order', { maintenanceOrder: '4000002' }], ['a number of its own', { documentNumber: 'DOC-2' }]])('after a refused file, %s needs a document of its own', async (label, change) => {
+  test.each([['another revision', { revision: 'B' }], ['another order', { maintenanceOrder: '4000002' }], ['a number of its own', { documentNumber: 'DOC-2' }], ['another choice of links', { equipment: '10000001', linkEquipment: true }]])('after a refused file, %s needs a document of its own', async (label, change) => {
     refuseOnce();
     const key = `test-dup-drw-${label.replace(/ /g, '-')}`;
     await post(url, DRW, key);

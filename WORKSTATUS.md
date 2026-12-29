@@ -10,6 +10,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 - **HTTP fallback sync no longer postpones the RFC full sync (`2026-12-29 16:09 IST`) — PARTIAL (committed on `stable`, not deployed):** a user unlocked in SAP could stay blocked in the app. Details in the Changes Log.
 
+- **Maintenance order: "Documents" instead of "Drawings", uploads for one order only, supplier search (`2026-12-29 17:16 IST`) — PARTIAL (committed on `stable`, not deployed):** IW32 shows no uploaded document yet, because SAP does not allow `PMAUFK` for `ZPM` (BLOCKED, SAP administrator). The supplier search is not tried with real SAP. Details in the Changes Log.
+
 - **Drawings on the maintenance order come from SAP too (`2026-12-29 16:37 IST`) — PARTIAL (committed on `stable`, not deployed, reading proven with SAP, the page with real SAP not):** `ZPM` documents of the equipment are listed. A link to the order itself waits for the SAP administrator. Details in the Changes Log.
 
 - **"Request Gate Pass" on the maintenance order (`2026-12-29 16:12 IST`) — PARTIAL (first version committed on `stable`, correction committed on `stable`; not deployed; one reservation proven in the SAP test system):** one 301 reservation to plant `1520` for the chosen parts from one sending plant. Do not release `794668f5` without the correction. The dialog is proven with simulated SAP answers only. Details in the Changes Log.
@@ -210,6 +212,44 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 17:16 IST — Upload Document: search for the supplier (PARTIAL)
+
+- **REQUEST (owner):** a proper search of suppliers in the upload dialog; the field was plain text.
+- **CHANGED:** the field has suggestions from 2 characters and a value help. It searches supplier number, name and city, and asks for the usual ways of writing (as typed, capitals, first letters capital). The name with the city stands beside the number. The upload stores number and name, at most 80 characters. A text that is not in the list is still accepted.
+- **SOURCE:** `MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp`, the list of the purchase order screens, through the existing `searchPurchasing` (`field='supplier'`), so no new function and no role change in the app. At most 100 SAP rows per search; each supplier once.
+- **FILES:** `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js`, `service.cds` (comment), `UploadDrawingDialog.fragment.xml`, `MaintenanceOrderDetail.controller.js`, both `i18n*.properties`, tests, `e2e-coverage-matrix.md`. No database change, no SAP write.
+- **TEST DECISION:** TEST ADDED and TEST UPDATED — `maintenanceOrderExternalOperation.test.js`, `maintenanceOrderDetailController.test.js`, `verifyMaintenanceActions.e2e.js`.
+- **TOOLS:** `cds-mcp` could not compile the model and `ui5-mcp` found no data for the UI5 version; existing patterns used.
+- **VALIDATION:** full Jest with coverage exit 0: 468/468 suites, 6,078 passed, 13 skipped, lines 98.64%; unit only exit 0: 415 suites, 5,433 passed, lines 98.12% (statements 96.55%, branches 84.81%, functions 95.39%); `npm run test:e2e:sap-free` 15/15 suites, simulated answers; ESLint, `ui5lint`, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the search in real SAP, and whether maintenance users may use this SAP service (it was used only by purchasing so far). Committed on `stable`, not deployed. **ROLLBACK:** `git revert`.
+- **NEXT:** the owner tries the search in the local app (read-only).
+
+### 2026-12-29 17:11 IST — Maintenance order: "Drawings" is now "Documents", and an upload belongs to its order only (PARTIAL)
+
+- **REQUEST (owner):** the uploads are general documents and photos. Rename the section, link an upload to its order only, and to the equipment only by a tick box.
+- **CHANGED, texts:** "Documents" and "Upload Document" in the section, the dialog, the messages and the server errors. Names inside the code, the service and the database (`SupplierDrawing`, `uploadDrawing`) are unchanged.
+- **CHANGED, link:** new tick box "Also show on other orders for this equipment" (`linkEquipment`, off by default). When `TDWO` allows `PMAUFK`, the document is linked to the order, and to the equipment only when ticked. While SAP does not allow it, the equipment is linked instead, as before.
+- **CHANGED, message:** the warning after such an upload says that other orders for the equipment show the document and that the SAP administrator can allow the link.
+- **REPEAT:** a repeat after a refused file with another choice creates a document of its own, because the links are set when SAP creates the document.
+- **FILES:** `DmsDocumentAdapter.js`, `drawingUpload.js`, `drawingValidator.js`, `service.cds`, `service.js`, `MaintenanceOrderDetail.controller.js`, `UploadDrawingDialog.fragment.xml`, both `i18n*.properties`, tests, `system-metadata.md`, `e2e-coverage-matrix.md`. No database change.
+- **TEST DECISION:** TEST ADDED and TEST UPDATED — `maintenanceOrderSapDrawings.test.js`, `supplierDrawing.test.js`, `maintenanceOrderDetailController.test.js`, `dmsDocumentAdapterErrors.test.js`, `maintenanceOrderService.test.js`, `duplicateProtectionWmPm.test.js`, `verifyMaintenanceActions.e2e.js`.
+- **VALIDATION:** full Jest with coverage exit 0: 468/468 suites, 6,075 passed, 13 skipped, lines 98.64%; unit only exit 0: 415 suites, 5,430 passed, lines 98.12% (statements 96.55%, branches 84.81%, functions 95.38%); `npm run test:e2e:sap-free` 15/15 suites, 144 cases, simulated answers; upload dialog and warning checked on screenshots; ESLint, `ui5lint`, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the order link in real SAP (blocked, see the entry below). Committed on `stable`, not deployed. **ROLLBACK:** `git revert`.
+- **FINDING, not changed:** the upload form still requires supplier, tag number and revision, also for a photo.
+- **NEXT:** the SAP administrator allows `PMAUFK` for `ZPM`.
+
+### 2026-12-29 17:03 IST — IW32 shows no document on order 4000058197: SAP does not allow the link (BLOCKED)
+
+- **REQUEST:** find why linked documents are not visible in IW32 for order `4000058197`, fix it, and prove it in IW32.
+- **ROOT CAUSE, CONFIRMED (READ-ONLY, owner's sign-in, `DS4`, client 220):** no document is linked to the order. `TDWO` does not allow `PMAUFK` for `ZPM`, so the app sends only the equipment link. `DRAD` has no `PMAUFK` link in the client, and `BAPI_DOCUMENT_GETOBJECTDOCS` for the order answers `No assignments found`.
+- **TRACE:** upload from the local app at 16:56 IST; SAP document `ZPM` `KCDTEST29DEC-01`, version `00`, with its file; `DRAD` link to equipment `10002374` only; the audit log says "Not attached to the order in SAP".
+- **NO OTHER ROUTE TODAY:** the attachment to the order (`PM_DMS_GOS_ATTACH_ENABLED`, off) failed in SAP with `SO 444` on 2026-12-11.
+- **CHANGED:** `docs/abap/system-metadata.md` and this file. No code, no SAP change.
+- **UNKNOWN:** whether IW32 needs another setting; the screen check gave no answer (it did not find the working `EQUI` screen either).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `maintenanceOrderSapDrawings.test.js` (link sent only when `TDWO` allows it).
+- **SECOND UPLOAD (WRITE, by the owner in the local app, 17:05 IST):** document `KCDTEST29DEC-02` saved with its file, order link again not made; the read-only check run shortly before still said `ZPM on an order: NOT ALLOWED`. The owner's "go" for one upload is used up.
+- **NEXT:** the SAP administrator allows `PMAUFK` for `ZPM`; read-only check; link `KCDTEST29DEC-02` to the order with a new written "go"; read back; the owner checks IW32.
 
 ### 2026-12-29 16:37 IST — Drawings (0) on the maintenance order: ZPM documents of the equipment are listed, uploads link to the order when SAP allows it — PARTIAL (committed on `stable`, not deployed)
 

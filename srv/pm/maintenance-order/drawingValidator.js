@@ -31,6 +31,7 @@ function validateDrawingUpload(input = {}) {
     const description = String(input.description || '').trim();
     const supplier = String(input.supplier || '').trim();
     const fileName = String(input.fileName || '').trim();
+    const linkEquipment = input.linkEquipment === true && equipment !== '';
     const rawBase64 = String(input.contentBase64 || '').trim();
 
     if (!maintenanceOrder) throw _badRequest('Maintenance Order number is required.');
@@ -60,6 +61,7 @@ function validateDrawingUpload(input = {}) {
     return {
         maintenanceOrder,
         equipment,
+        linkEquipment,
         tagNumber,
         documentNumber,
         revision,

@@ -177,7 +177,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 read = await adapter.readPlants(orders);
             } catch (err) {
                 if (err.status === 401) throw err; // opens the SAP password prompt
-                throw Object.assign(new Error('The plants of the maintenance orders could not be read from SAP, so no drawings are shown. Try again.'),
+                throw Object.assign(new Error('The plants of the maintenance orders could not be read from SAP, so no documents are shown. Try again.'),
                     { status: 503, statusCode: 503, $sanitize: false, cause: err });
             }
             const visible = new Set(read.rows
@@ -263,9 +263,9 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('getDrawingContent', run(async (data, req) => {
             const { SupplierDrawing } = getDrawingEntities();
             const id = String(data.drawingId || '').trim();
-            if (!id) throw Object.assign(new Error('Drawing ID is required.'), { status: 400, $sanitize: false });
+            if (!id) throw Object.assign(new Error('Document ID is required.'), { status: 400, $sanitize: false });
             const row = await SELECT.one.from(SupplierDrawing).where({ ID: id });
-            if (!row || row.status === UPLOADING) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+            if (!row || row.status === UPLOADING) throw Object.assign(new Error('Document not found.'), { status: 404, $sanitize: false });
             await assertOrderPlants(req.user, row.maintenanceOrder);
             const action = String(data.mode || '').toUpperCase() === 'PREVIEW' ? 'PREVIEWED' : 'DOWNLOADED';
             await recordAudit({
@@ -314,12 +314,12 @@ class MaintenanceOrderService extends cds.ApplicationService {
             const id = String(data.drawingId || '').trim();
             const decision = String(data.decision || '').trim().toUpperCase();
             const comment = String(data.comment || '').trim();
-            if (!id) throw Object.assign(new Error('Drawing ID is required.'), { status: 400, $sanitize: false });
+            if (!id) throw Object.assign(new Error('Document ID is required.'), { status: 400, $sanitize: false });
             if (decision !== 'APPROVED' && decision !== 'REJECTED') {
                 throw Object.assign(new Error('Decision must be APPROVED or REJECTED.'), { status: 400, $sanitize: false });
             }
             const existing = await SELECT.one.from(SupplierDrawing).where({ ID: id });
-            if (!existing || existing.status === UPLOADING) throw Object.assign(new Error('Drawing not found.'), { status: 404, $sanitize: false });
+            if (!existing || existing.status === UPLOADING) throw Object.assign(new Error('Document not found.'), { status: 404, $sanitize: false });
             await assertOrderPlants(req.user, existing.maintenanceOrder);
 
             const now = new Date().toISOString();
@@ -338,7 +338,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 revision: existing.revision,
                 action: decision,
                 actor,
-                comment: comment || `Drawing ${decision.toLowerCase()}`
+                comment: comment || `Document ${decision.toLowerCase()}`
             });
             const updated = await SELECT.one.from(SupplierDrawing).where({ ID: id });
             return toSummary(updated);

@@ -203,7 +203,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         Object.assign(c, { _oUploadDrawingDialog: { open: jest.fn() } });
         data['/order'] = { maintenanceOrder: '4000001', createdByUser: 'E2EUSER' };
         c.onOpenUploadDrawing();
-        expect(data['/drawingForm']).toMatchObject({ maintenanceOrder: '4000001', supplier: '' });
+        expect(data['/drawingForm']).toMatchObject({ maintenanceOrder: '4000001', supplier: '', linkEquipment: false });
     });
 
     test('a drawing that could not be attached to the order gives a warning, not plain success', async () => {
@@ -218,7 +218,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         client.post.mockResolvedValue({ documentNumber: 'DOC-9', orderAttached: true });
         c.onConfirmUploadDrawing();
         await settle();
-        expect(toast.show).toHaveBeenCalledWith('Drawing uploaded successfully.');
+        expect(toast.show).toHaveBeenCalledWith('Document uploaded successfully.');
         expect(box.warning).toHaveBeenCalledTimes(1);
     });
 
@@ -246,6 +246,43 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(second).toBe(first);
         expect(reopened).not.toBe(first);
         expect(client.post.mock.calls[0][1].input).not.toHaveProperty('idempotencyKey');
+    });
+
+    test('upload: the supplier is searched and picked; number and name are sent, a typed text goes as it is', async () => {
+        const { c, data } = open();
+        Object.assign(c, { _loadDrawings: jest.fn(), _oUploadDrawingDialog: { open: jest.fn(), close: jest.fn() }, _openSelectDialog: jest.fn() });
+        data['/order'] = { maintenanceOrder: '4000001', functionalLocation: 'FL1' };
+        const supplier = { code: '10300001', name: 'Acme Pumps, Surat' };
+        client.get.mockResolvedValue({ value: [supplier] });
+        client.post.mockResolvedValue({ orderAttached: true });
+        c.onOpenUploadDrawing();
+        c.onValueHelpDocumentSupplier();
+        await settle();
+        const [title, list, pick, search] = c._openSelectDialog.mock.calls[0];
+        expect([title, list]).toEqual(['Select Supplier', [supplier]]);
+        await search("O'Neil");
+        expect(decodeURIComponent(client.get.mock.calls[1][0])).toContain("/searchPurchasing(field='supplier',query='O''Neil')");
+        pick(supplier);
+        expect([data['/drawingForm/supplier'], data['/drawingSupplierName']]).toEqual(['10300001', 'Acme Pumps, Surat']);
+
+        const send = () => { data['/drawingForm'] = { tagNumber: 'T', revision: 'A', contentBase64: 'QQ==', supplier: data['/drawingForm/supplier'] }; c.onConfirmUploadDrawing(); };
+        send();
+        await settle();
+        c.onLiveChangeDocumentSupplier(); // another text is typed: the name of the picked number must not stay
+        data['/drawingForm/supplier'] = 'Local workshop';
+        send();
+        await settle();
+        expect(client.post.mock.calls.map(([, body]) => body.input.supplier)).toEqual(['10300001 Acme Pumps, Surat', 'Local workshop']);
+    });
+
+    test('upload: a supplier list SAP refuses is explained, not shown as empty', async () => {
+        const { c } = open();
+        c._openSelectDialog = jest.fn();
+        client.get.mockRejectedValue(new Error('no authorization'));
+        c.onValueHelpDocumentSupplier();
+        await settle();
+        expect(toast.show).toHaveBeenCalledWith('no authorization');
+        expect(c._openSelectDialog).not.toHaveBeenCalled();
     });
 
     describe('search for a material of a component', () => {

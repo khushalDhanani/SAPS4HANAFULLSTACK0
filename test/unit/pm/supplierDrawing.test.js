@@ -38,6 +38,14 @@ describe('Supplier Drawing Upload Validator', () => {
         expect(dwg.mimeType).toBe('application/acad');
     });
 
+    test('the equipment is linked only when asked for with true, and only when there is one', () => {
+        const link = (more) => validateDrawingUpload({ maintenanceOrder: '1', tagNumber: 'T', revision: 'A', supplier: 'S', fileName: 'a.pdf', contentBase64: validBase64, ...more }).linkEquipment;
+        expect(link({ equipment: '10000001', linkEquipment: true })).toBe(true);
+        expect(link({ equipment: '10000001' })).toBe(false);
+        expect(link({ equipment: '10000001', linkEquipment: 'false' })).toBe(false);
+        expect(link({ equipment: ' ', linkEquipment: true })).toBe(false);
+    });
+
     test('rejects unsupported file formats with 400', () => {
         expect(() => validateDrawingUpload({
             maintenanceOrder: '4000056006',

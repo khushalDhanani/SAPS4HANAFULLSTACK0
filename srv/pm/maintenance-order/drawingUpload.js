@@ -35,7 +35,7 @@ async function storedDrawing(id) {
 
 function notRecorded(documentNumber, what, cause) {
     return Object.assign(
-        new Error(`${what} ${documentNumber}, but the app could not record it, so the upload is NOT confirmed. Check it in SAP before uploading the drawing again.`),
+        new Error(`${what} ${documentNumber}, but the app could not record it, so the upload is NOT confirmed. Check it in SAP before uploading the document again.`),
         { status: 502, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber, cause });
 }
 
@@ -67,7 +67,7 @@ async function attachToOrder(dms, valid, row, log) {
     }
 }
 
-async function upload({ id, canRepeat, valid, actor, dms, log }) {
+async function upload({ id, canRepeat, valid, linkEquipment, actor, dms, log }) {
     const { finished, unfinished } = await storedDrawing(id);
     if (finished) return finished;
 
@@ -80,7 +80,8 @@ async function upload({ id, canRepeat, valid, actor, dms, log }) {
             documentVersion: valid.revision,
             description,
             equipment: valid.equipment,
-            maintenanceOrder: valid.maintenanceOrder
+            maintenanceOrder: valid.maintenanceOrder,
+            linkEquipment
         });
         row = {
             ID: id,
@@ -150,19 +151,21 @@ async function upload({ id, canRepeat, valid, actor, dms, log }) {
 }
 
 /** Creates the SAP document, checks in the file and records the drawing. A repeat with the same key continues where it stopped. */
-function uploadDrawing(req, { valid, dms, log }) {
+function uploadDrawing(req, { valid: input, dms, log }) {
+    const { linkEquipment, ...valid } = input;
     const actor = req.user?.id || 'anonymous';
     const flow = 'PM_DRW_UPLOAD';
     const key = req.headers?.['idempotency-key'] === undefined ? null : resolveIdempotencyKey(req, { flow, log });
-    const id = drawingIdFor(actor, key);
+    // The links are set when SAP creates the document, so a repeat with another choice needs a document of its own.
+    const id = drawingIdFor(actor, key && linkEquipment ? `${key}|EQUI` : key);
     return withOptionalIdempotency(req, {
         flow,
         userId: actor,
-        payload: valid,
+        payload: input,
         log,
         extractDocumentNumber: (drawing) => drawing?.documentNumber,
         formatReplay: async (documentNumber) => (await storedDrawing(id)).finished || { documentNumber },
-        run: () => upload({ id, canRepeat: key !== null, valid, actor, dms, log })
+        run: () => upload({ id, canRepeat: key !== null, valid, linkEquipment, actor, dms, log })
     });
 }
 
