@@ -42,6 +42,41 @@ function containsWhere(query, fields) {
     return fit.map(([name], i) => `${i === 0 ? 'AND (' : 'OR'} ${name} LIKE '${escaped}'${i === fit.length - 1 ? ' )' : ''}`);
 }
 const MAX_TOP = 200;
+// Value helps for the purchasing data of an external operation: entity set, then code and name with their lengths.
+const PURCHASING_VH_BASE = '/sap/opu/odata/sap/C_PURCHASEORDER_FS_SRV';
+const PURCHASING_LISTS = new Map([
+    ['materialGroup', ['I_MaterialGroup', { MaterialGroup: 9, MaterialGroup_Text: 20 }]],
+    ['purchasingGroup', ['C_PurchasingGroupValueHelp', { PurchasingGroup: 3, PurchasingGroupName: 18 }]],
+    ['purchasingOrganization', ['C_PurchasingOrgValueHelp', { PurchasingOrganization: 4, PurchasingOrganizationName: 20 }]],
+    ['costElement', ['I_GLAccountStdVH', { GLAccount: 10, GLAccount_Text: 20 }]]
+]);
+
+/**
+ * Purchasing fields of BAPI_ALM_ORDER_OPERATION for an external operation. Without them SAP refuses it
+ * ("Operation carried out externally: Enter material group", 2026-12-29).
+ */
+function _purchasingFields(input) {
+    const refuse = (message) => { throw Object.assign(new Error(message), { status: 400, $sanitize: false }); };
+    const code = (value) => String(value ?? '').trim().toUpperCase();
+    const costElement = code(input.costElement);
+    const quantity = Number(input.quantity);
+    const fields = {
+        MATL_GROUP: code(input.materialGroup),
+        PUR_GROUP: code(input.purchasingGroup),
+        PURCH_ORG: code(input.purchasingOrganization),
+        COST_ELEMENT: /^\d+$/.test(costElement) ? costElement.padStart(10, '0') : costElement,
+        QUANTITY: quantity,
+        BASE_UOM: code(input.unit)
+    };
+    if (Object.values(fields).some((v) => !v) || !(quantity > 0)) {
+        refuse('Material Group, Purchasing Group, Purchasing Organization, Cost Element, Unit, and a positive Quantity are required for an external operation.');
+    }
+    if (input.price === undefined || input.price === null || input.price === '') return fields;
+    const price = Number(input.price);
+    const currency = code(input.currency);
+    if (!(price > 0) || Number(price.toFixed(2)) !== price || !currency) refuse('The price must be greater than 0, with at most two decimals, and needs a currency.');
+    return { ...fields, PRICE: price.toFixed(2), PRICE_UNIT: 1, CURRENCY: currency };
+}
 const STATUS_SCAN_PAGE = 5000;
 const STATUS_SCAN_PARALLEL = 4;
 const ORDER_KEY_CHUNK = 50;
@@ -773,6 +808,24 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Searches one list for the purchasing data of an external operation (READ-ONLY), as the signed-in SAP user.
+     * @param {string} field - key of PURCHASING_LISTS
+     */
+    async searchPurchasing(field, query = '') {
+        const list = PURCHASING_LISTS.get(field);
+        if (!list) throw Object.assign(new Error('Unknown purchasing list.'), { status: 400, $sanitize: false });
+        const [set, lengths] = list;
+        const [code, name] = Object.keys(lengths);
+        const q = String(query || '').trim();
+        const filter = q ? `&$filter=${encodeURIComponent(searchFilter(q, lengths))}` : '';
+        const res = await this.client.get(`${PURCHASING_VH_BASE}/${set}?$select=${code},${name}&$top=100${filter}&$format=json`);
+        // Only a cost element has padding zeros (purchasing group 001 is a code of its own), and it comes once per company code.
+        const shown = (value) => (field === 'costElement' ? _stripNumericZeros(value) : String(value || '').trim());
+        const byCode = new Map((res?.data?.d?.results || []).map((r) => [shown(r[code]), String(r[name] || '').trim()]));
+        return [...byCode].filter(([c]) => c).map(([c, n]) => ({ code: c, name: n }));
+    }
+
+    /**
      * Searches SAP Equipment (READ-ONLY) via EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject.
      */
     async searchEquipment(query = '', plant = '') {
@@ -1293,6 +1346,9 @@ class MaintenanceOrderAdapter {
         if (!orderNo || !operation || !controlKey || !workCenter || !plant || !description) {
             throw Object.assign(new Error('Order, Operation, Control Key, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
         }
+        if (controlKey === 'PM03') {
+            throw Object.assign(new Error('External services (PM03) cannot be added here yet. Add this operation in SAP.'), { status: 400, $sanitize: false });
+        }
 
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
         const bapiPayload = {
@@ -1306,7 +1362,8 @@ class MaintenanceOrderAdapter {
                     CONTROL_KEY: controlKey,
                     WORK_CNTR: workCenter,
                     PLANT: plant,
-                    DESCRIPTION: description.slice(0, 40)
+                    DESCRIPTION: description.slice(0, 40),
+                    ...(controlKey === 'PM02' ? _purchasingFields(input) : {})
                 }
             ]
         };

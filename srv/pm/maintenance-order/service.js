@@ -118,6 +118,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('getValueHelps', run((data) => adapter.getValueHelps(data.plant)));
         this.on('searchPlants', run((data) => adapter.searchPlants(data.query)));
         this.on('searchWorkCenters', run((data) => adapter.searchWorkCenters(data.query, data.plant)));
+        this.on('searchPurchasing', run((data) => adapter.searchPurchasing(data.field, data.query)));
         this.on('searchEquipment', run((data) => adapter.searchEquipment(data.query, data.plant)));
         this.on('searchFunctionalLocations', run((data) => adapter.searchFunctionalLocations(data.query, data.plant)));
         this.on('searchNotifications', run((data) => adapter.searchNotifications(data.query)));

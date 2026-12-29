@@ -6,8 +6,9 @@ sap.ui.define([
     "saps4hana/fiori/modules/pm/PmValueHelp",
     "sap/ui/core/Fragment",
     "saps4hana/fiori/service/ODataClient",
-    "saps4hana/fiori/service/WriteKeys"
-], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient, WriteKeys) {
+    "saps4hana/fiori/service/WriteKeys",
+    "saps4hana/fiori/modules/pm/maintenance-order/controller/ExternalOperation"
+], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient, WriteKeys, ExternalOperation) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -16,7 +17,7 @@ sap.ui.define([
         return "'" + encodeURIComponent(String(sVal || "").trim().replace(/'/g, "''")) + "'";
     }
 
-    return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail", {
+    return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail", Object.assign({}, ExternalOperation, {
         onInit: function () {
             this._orderId = "";
             this._oWriteKeys = new WriteKeys(this.newIdempotencyKey.bind(this, "pm-add-"));
@@ -34,6 +35,8 @@ sap.ui.define([
                 preview: { url: "", fileName: "", isImage: false, isPdf: false },
                 errorText: "",
                 opForm: {},
+                opNames: {},
+                purchasingSuggestions: {},
                 compForm: {},
                 ccForm: {},
                 drawingForm: {},
@@ -52,6 +55,13 @@ sap.ui.define([
                     { code: "KG", name: "Kilogram" },
                     { code: "L", name: "Liter" },
                     { code: "M", name: "Meter" }
+                ],
+                // Units on the external operations in SAP (read READ-ONLY on 2026-12-29); others can be typed.
+                opUnits: [
+                    { code: "H", name: "Hour" },
+                    { code: "EA", name: "Each" },
+                    { code: "LE", name: "Activity unit" },
+                    { code: "NOS", name: "Numbers" }
                 ],
                 itemCategories: [
                     { code: "L", name: "Stock item" },
@@ -305,13 +315,13 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
             oModel.setProperty("/opBusy", false);
-            oModel.setProperty("/opForm", {
+            oModel.setProperty("/opForm", this._initExternalOperation({
                 operation: this._nextOperationNumber(),
                 controlKey: "PM01",
                 workCenter: oOrder.mainWorkCenter || "",
                 plant: oOrder.maintenancePlant || oOrder.maintenancePlanningPlant || "",
                 description: ""
-            });
+            }));
             if (!this._oAddOpDlg) {
                 this._oAddOpDlg = Fragment.load({
                     id: this.getView().getId(),
@@ -336,19 +346,21 @@ sap.ui.define([
                 MessageToast.show(this.getText("maintOrderUiOperationFieldsAreRequired", null, "Operation, Control Key, Work Center, Plant, and Description are required."));
                 return;
             }
+            var oPurchasing = this._readPurchasing(oForm);
+            if (!oPurchasing) { return; }
             var sOrderId = this._orderId;
             var sId = sOrderId + "|operation";
             var sKey = this._oWriteKeys.get(sId);
             oModel.setProperty("/opBusy", true);
             ODataClient.post(BASE_PATH + "/addOperation", {
-                input: {
+                input: Object.assign({
                     maintenanceOrder: this._orderId,
                     operation: String(oForm.operation).trim(),
                     controlKey: String(oForm.controlKey).trim(),
                     workCenter: String(oForm.workCenter).trim(),
                     plant: String(oForm.plant).trim(),
                     description: String(oForm.description).trim()
-                }
+                }, oPurchasing)
             }, { "Idempotency-Key": sKey }).then(function (oUpdated) {
                 this._oWriteKeys.saved(sId, sKey);
                 oModel.setProperty("/opBusy", false);
@@ -476,12 +488,16 @@ sap.ui.define([
 
         onSelectControlKey: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
-            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/opForm/controlKey", oItem.getKey()); }
+            if (oItem) {
+                this.getView().getModel("pmOrderDetail").setProperty("/opForm/controlKey", oItem.getKey());
+                this.onControlKeyChange();
+            }
         },
         onValueHelpControlKey: function () {
             var aList = this.getView().getModel("pmOrderDetail").getProperty("/controlKeys") || [];
             this._openSelectDialog(this.getText("maintOrderUiSelectControlKey", null, "Select Control Key"), aList, function (oSel) {
                 this.getView().getModel("pmOrderDetail").setProperty("/opForm/controlKey", oSel.code);
+                this.onControlKeyChange();
             }.bind(this));
         },
 
@@ -991,5 +1007,5 @@ sap.ui.define([
         onCloseDrawingAudit: function () {
             if (this._oDrawingAuditDialog) { this._oDrawingAuditDialog.close(); }
         }
-    });
+    }));
 });

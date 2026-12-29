@@ -167,6 +167,42 @@ const CASES = [
         }
     },
     {
+        name: 'External operation: PM02 shows the purchasing fields with proposals and names, and sends them once; PM03 is refused here',
+        answers: { addOperation: order('CRTD', { operations: [...order().operations, { ...operation20, controlKey: 'PM02' }] }) },
+        run: async (s, net) => {
+            const errs = [];
+            const key = async (value) => { await input(s, 'pmAddOpCtrlKey').fill(value); await input(s, 'pmAddOpCtrlKey').press('Tab'); await s.settle(); };
+            await click(s, 'pmAddOperationBtn');
+            same(errs, 'purchasing group with PM01', await shown(s, 'pmAddOpPurchGroup'), false);
+            await input(s, 'pmAddOpDesc').fill('New seal');
+            await key('PM03');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests with PM03', net.writes.length, 0);
+            await key('PM02');
+            same(errs, 'proposals', await Promise.all(['MaterialGroup', 'PurchGroup', 'PurchOrg', 'CostElement', 'Qty', 'Unit', 'Price'].map((f) => input(s, `pmAddOp${f}`).inputValue())),
+                ['SERV', '', 'AE01', '609000', '1', '', '']);
+            if (!/Services/.test(await ui(s, 'pmAddOpMaterialGroup').innerText())) errs.push('the name of the material group is not shown');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests without a purchasing group', net.writes.length, 0);
+            await input(s, 'pmAddOpPurchGroup').pressSequentially('13');
+            await s.page.locator('.sapMSuggestionsPopover, .sapMPopover').getByText('Buyer A').first().click({ timeout: 5000 });
+            same(errs, 'purchasing group chosen', await input(s, 'pmAddOpPurchGroup').inputValue(), '131');
+            await input(s, 'pmAddOpUnit').fill('H');
+            await input(s, 'pmAddOpUnit').press('Tab');
+            await input(s, 'pmAddOpPrice').fill('99.5');
+            await input(s, 'pmAddOpPrice').press('Tab');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests', net.writes.map((w) => w.body), [{ input: {
+                maintenanceOrder: ORDER, operation: '0020', controlKey: 'PM02', workCenter: 'MECH', plant: '1120', description: 'New seal',
+                quantity: 1, unit: 'H', materialGroup: 'SERV', purchasingGroup: '131', purchasingOrganization: 'AE01', costElement: '609000', price: 99.5, currency: 'INR'
+            } }]);
+            if (await shown(s, 'pmAddOperationDialog')) errs.push('the dialog is still open');
+            await click(s, 'pmAddOperationBtn');
+            same(errs, 'purchasing group in a new dialog', await shown(s, 'pmAddOpPurchGroup'), false);
+            return errs;
+        }
+    },
+    {
         name: 'Operation refused by SAP: the input stays, and sending again uses the same key',
         answers: { addOperation: REFUSED },
         run: async (s, net) => {
@@ -432,6 +468,7 @@ const CASES = [
 const read = (name, c, net) => {
     if (name === 'getDetail') return net.order;
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
+    if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }] };
     return { value: name === 'listDrawings' ? c.drawings || [] : [] };
 };
 

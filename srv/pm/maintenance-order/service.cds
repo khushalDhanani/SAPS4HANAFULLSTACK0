@@ -162,12 +162,21 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     action   createOrder(input: CreateMaintenanceOrderInput)                                    returns MaintenanceOrderItem;
 
     type AddOperationInput {
-        maintenanceOrder : String(12);
-        operation        : String(4);
-        controlKey       : String(4);
-        workCenter       : String(8);
-        plant            : String(4);
-        description      : String(40);
+        maintenanceOrder       : String(12);
+        operation              : String(4);
+        controlKey             : String(4);
+        workCenter             : String(8);
+        plant                  : String(4);
+        description            : String(40);
+        // Only for an external operation (PM02); price and currency are optional.
+        materialGroup          : String(9);
+        purchasingGroup        : String(3);
+        purchasingOrganization : String(4);
+        costElement            : String(10);
+        quantity               : Decimal(13, 3);
+        unit                   : String(3);
+        price                  : Decimal(11, 2);
+        currency               : String(5);
     };
 
     type AddComponentInput {
@@ -255,6 +264,15 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         'MaintenanceViewer'
     ])
     function searchWorkCenters(query: String(40), plant: String(4))                             returns array of ValueHelpOption;
+
+    // Read-only: codes and names for materialGroup, purchasingGroup, purchasingOrganization or costElement.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchPurchasing(field: String(30), query: String(40))                             returns array of ValueHelpOption;
 
     @(requires: [
         'Viewer',

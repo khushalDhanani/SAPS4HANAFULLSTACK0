@@ -9,7 +9,7 @@ const DmsAdapter = require('../../srv/integration/s4hana/pm/maintenance-order/Dm
 
 const METHODS = ['list', 'getMetrics', 'getDetail', 'create', 'addOperation', 'addComponent', 'releaseOrder', 'scheduleOrder', 'tecoOrder',
     'maintainAccountAssignment', 'getValueHelps', 'searchPlants', 'searchWorkCenters', 'searchEquipment', 'searchFunctionalLocations',
-    'searchNotifications', 'searchMaterials', 'searchStorageLocations', 'searchCostCenters'];
+    'searchNotifications', 'searchMaterials', 'searchStorageLocations', 'searchCostCenters', 'searchPurchasing'];
 const mockOrder = Object.fromEntries(METHODS.map((m) => [m, jest.fn()]));
 const mockDms = { createDocumentInfoRecord: jest.fn(), checkInOriginalFile: jest.fn(), attachToMaintenanceOrderGos: jest.fn() };
 OrderAdapter.mockImplementation(() => mockOrder);
@@ -50,7 +50,8 @@ describe('Integration: MaintenanceOrderService', () => {
         ['searchNotifications', { query: 'a' }, 'searchNotifications', ['a']],
         ['searchMaterials', { query: 'a', plant: '1120', maintenanceOrder: '4000057846', scope: 'ORDER' }, 'searchMaterials', ['a', '1120', '4000057846', 'ORDER']],
         ['searchStorageLocations', { query: 'a', plant: '1120' }, 'searchStorageLocations', ['a', '1120']],
-        ['searchCostCenters', { query: 'a', controllingArea: '1000' }, 'searchCostCenters', ['a', '1000']]
+        ['searchCostCenters', { query: 'a', controllingArea: '1000' }, 'searchCostCenters', ['a', '1000']],
+        ['searchPurchasing', { field: 'materialGroup', query: 'a' }, 'searchPurchasing', ['materialGroup', 'a']]
     ])('%s hands its input to the SAP adapter', async (event, data, method, args) => {
         await send(event, data);
         expect(mockOrder[method]).toHaveBeenCalledTimes(1);

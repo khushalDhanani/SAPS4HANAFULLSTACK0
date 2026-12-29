@@ -1928,3 +1928,14 @@ T001L plant 1110 (61 rows; WM-managed ones per T320 marked by the matrix tool):
 | 1110 | UG01 | UGS Tank Farm |  |  |
 
 Reading (CONFIRMED): sandbox run 07:51 UTC posted TO 1037289 but `BAPI_GOODSMVT_CREATE` refused the 311 to CS02 with "Transfer posting with WM only possible if both storage locs subject to HU" — CS02 has `XHUPF = X` (HU-managed, partner HU01) while CS01 does not. The sandbox tool now only offers receiving storage locations whose `T001L-XHUPF` equals the issuing one. Reservation 525874 / TR 1000801 / TO 1037289 remain in SAP with 1 KG staged in 921/TRANSFER and no goods movement.
+
+## `BAPI_ALM_ORDER_MAINTAIN`: external operations
+
+*Read READ-ONLY on 2026-12-29 (`RFC_GET_FUNCTION_INTERFACE`, `DD03L`, `T430`, `BAPI_ALM_ORDER_GET_DETAIL`, `API_MAINTENANCEORDER;v=2`).*
+
+- `IT_OPERATION` has the structure `BAPI_ALM_ORDER_OPERATION`. Purchasing fields: `MATL_GROUP` CHAR 9, `PUR_GROUP` CHAR 3, `PURCH_ORG` CHAR 4, `COST_ELEMENT` CHAR 10 (stored with leading zeros), `QUANTITY` QUAN 13, `BASE_UOM` UNIT 3, `PRICE` CURR 11, `PRICE_UNIT` DEC 5, `CURRENCY` CUKY 5, `VENDOR_NO` CHAR 10.
+- `T430`: `PM02` (external) and `PM03` (external, services) have `LIEF=+`; `PM03` also has `SERVICE=X`. `PM01`, `PM05` and `PM07` have no `LIEF`.
+- All 10 `PM02` operations: purchasing organization `AE01`, cost element `609000`, quantity 1, currency `INR`, price unit 1; unit `H` or `EA`; 3 have a price.
+- Create proven on 2026-12-29 in the test system: `PM02` with material group, purchasing group, purchasing organization, cost element, quantity and unit, without price. On a released order SAP created the purchase requisition at once.
+- All 111 `PM03` operations: no cost element, quantity 1, `INR`. The four orders read hold `BASE_UOM` `LE`, one row in `ET_SERVICEOUTLINE` and one or more in `ET_SERVICELINES` (`BAPI_ALM_SRV_SERVICE_LINE`), each with quantity, unit, gross price, material group and `GL_ACCOUNT`. How the BAPI creates these lines is not proven.
+- Plants `2100` and `2120` use purchasing organization `AS01`; plants `1110` to `1160` use `AE01`.

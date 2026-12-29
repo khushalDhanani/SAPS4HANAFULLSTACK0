@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
+
 - **Release `3e10f310` runs on the server (`2026-12-29 15:09 IST`) — PARTIAL:** it holds the maintenance order changes and BC-41, BC-42. Version, health, log and pages were checked READ-ONLY; a real component in SAP was not. Details in the Changes Log.
 
 - **Maintenance order: components only after release, Partners removed, "Plant Materials" is the default (`2026-12-29 14:43 IST`) — PARTIAL (deployed with `3e10f310`):** proven with simulated SAP answers; the reads behind the material search were measured in SAP, READ-ONLY. Details in the Changes Log.
@@ -202,6 +204,39 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 15:34 IST — External operation `PM02`: created and read back in SAP — PASS for the SAP create
+
+- **WRITE, with the owner's "go" and typed confirmation:** one operation on order `4000058197` in the test system `DS4` ("Pre-Test", client role `T`), sent through the app's own `addOperation`: `PM02`, plant `1120`, work center `MECH`, "TEST external operation", `SERV`, `131`, `AE01`, `609000`, 1 `H`, no price.
+- **RESULT:** SAP saved it. Read back: operation `0020`, status `REL`, all purchasing values as sent, `INR`, price unit 1. SAP created purchase requisition `10046475`.
+- **LEFT IN SAP:** the test operation and the purchase requisition; the owner decides whether to remove them in SAP.
+- **FILES:** `docs/abap/system-metadata.md`, this file. **TEST DECISION:** EXISTING TEST SUFFICIENT, `maintenanceOrderExternalOperation.test.js` holds the payload that was sent; no code changed.
+- **NOT VERIFIED:** the dialog against the real SAP (only with simulated answers); an operation with a price; the text search of the four lists; users without purchasing rights.
+- **NEXT:** commit after the owner's approval, then release and a check of the dialog on the live page; after that `PM03`.
+
+### 2026-12-29 15:29 IST — External operation `PM02` with purchasing data — PARTIAL (no live create yet)
+
+- **WHY:** SAP refused external operations ("Enter material group"), because the app sent no purchasing data; see the entry below with the first READ-ONLY check.
+- **SAP, second READ-ONLY check (owner's sign-in):** the lists of `C_PURCHASEORDER_FS_SRV` answer in under 0.3 s. Existing operations use quantity 1, `INR` and price unit 1. `PM03` operations hold service lines (`ET_SERVICELINES`). Field list in `docs/abap/system-metadata.md`, "external operations".
+- **CHANGE, server:** `addOperation` sends `MATL_GROUP`, `PUR_GROUP`, `PURCH_ORG`, `COST_ELEMENT`, `QUANTITY`, `BASE_UOM` and, with a price, `PRICE`, `PRICE_UNIT` 1 and `CURRENCY` for `PM02`; missing or wrong values are refused before SAP. `PM03` is refused. New function `searchPurchasing(field, query)` with the roles of the other searches; no new table read.
+- **CHANGE, screen:** the "Add Operation" dialog shows these fields for `PM02` only, with value help, suggestions and names; `SERV`, `AE01`, `609000`, quantity 1 are proposed, purchasing group and unit are chosen by the user, price is optional. New file `ExternalOperation.js`, because the page controller is near 1,000 lines.
+- **FILES:** `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js`, `srv/pm/maintenance-order/service.cds`, `service.js`, `MaintenanceOrderDetail.controller.js`, `ExternalOperation.js`, `AddOperationDialog.fragment.xml`, both i18n files, `docs/abap/system-metadata.md`, `docs/e2e-coverage-matrix.md`, tests.
+- **FOUND ON THE WAY:** the first version removed leading zeros from group codes such as `001`; fixed, with a test.
+- **TEST DECISION:** TEST ADDED (`maintenanceOrderExternalOperation.test.js`, one browser case) and TEST UPDATED (service, roles, controller).
+- **TESTED:** full Jest 467 suites, 6,006 passed, 13 skipped, lines 98.63 %; unit only, lint and secret scan: see the validation line below; 15 of 15 SAP-free browser suites, 140 cases, simulated answers.
+- **TOOLS:** `ui5-mcp` API lookup failed; existing fragments, ui5lint and the browser suites were used instead.
+- **NOT VERIFIED:** a create in SAP; the text search of the four lists (only the exact code was read live); the lists for a user without purchasing rights. **ASSUMPTIONS:** SAP may ask for more data than the existing operations show; only the live create proves it. **ROLLBACK:** revert the change; no database change.
+- **NEXT:** the owner's written "go" for one `PM02` create, naming environment, order, purchasing group and unit. Then `PM03`.
+- **VALIDATION:** full suite exit 0 with the repo thresholds (statements 97.32%, branches 85.98%, functions 98.26%, lines 98.63%). Unit only: 413 suites, 5,370 passed, 13 skipped, 0 failed (statements 96.54%, branches 84.79%, functions 95.37%, lines 98.13%); line gate above 98% met. This unit run exited 1, because it was started without `--coverageThreshold='{}'`: the full-suite threshold for functions in `srv/authorization` (90%) reads 88.59% with unit tests alone. ESLint and ui5lint without findings, secret scan 0 (tracked files only), accessibility 4 of 4, `git diff --check` clean.
+
+### 2026-12-29 15:21 IST — External operation (item 2): cause and SAP fields found — In Progress (no code changed)
+
+- **ERROR (owner, order `4000058197`, live app):** "Operation carried out externally: Enter material group; Error during processing of BAPI methods". The control key used was not named.
+- **CAUSE:** `MaintenanceOrderAdapter.addOperation` sends no purchasing data, and the dialog has no fields for it.
+- **SAP, READ-ONLY (owner's sign-in):** `IT_OPERATION` of `BAPI_ALM_ORDER_MAINTAIN` is `BAPI_ALM_ORDER_OPERATION` with `MATL_GROUP` (CHAR 9), `PUR_GROUP` (3), `PURCH_ORG` (4), `COST_ELEMENT` (10), `QUANTITY`, `BASE_UOM`, `PRICE`, `PRICE_UNIT`, `CURRENCY`, `VENDOR_NO`. In `T430`, `PM02` and `PM03` have `LIEF=+`; `PM03` also has `SERVICE=X`. All 10 `PM02` and 111 `PM03` operations in SAP have a material group, purchasing group and purchasing organization; cost element `609000` is on all 10 `PM02` and on no `PM03` operation; 3 of 10 and 106 of 111 have a price.
+- **OWNER'S DECISIONS:** both keys, `PM02` first, `PM03` refused with a clear message until its service lines are proven; `SERV`, `AE01` and, for `PM02`, `609000` prefilled and changeable, purchasing group chosen by the user; price optional.
+- **OPEN:** how SAP stores the service lines of `PM03`; whether the lists of `C_PURCHASEORDER_FS_SRV` answer for the value helps; units and currency in use. **TEST DECISION:** TEST NOT POSSIBLE — no code changed yet. **ROLLBACK:** none needed.
+- **NEXT:** the owner runs the second READ-ONLY check; then tests, server, dialog. The live create needs the owner's written "go".
 
 ### 2026-12-29 15:13 IST — Live pages of release `3e10f310` checked, display only — PARTIAL (component save not tested)
 

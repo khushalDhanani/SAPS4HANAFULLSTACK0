@@ -1,6 +1,7 @@
 <core:FragmentDefinition
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
+    xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"
     xmlns:f="sap.ui.layout.form">
     <Dialog
         id="pmAddOperationDialog"
@@ -22,6 +23,9 @@
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpControlKey"
+                        valueState="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.formatControlKeyState'}"
+                        valueStateText="{i18n>maintOrderUiExternalServiceNotPossible}"
+                        change=".onControlKeyChange"
                         showSuggestion="true"
                         startSuggestion="0"
                         suggestionItemSelected=".onSelectControlKey"
@@ -71,6 +75,125 @@
 
                     <Label text="{i18n>maintOrderUiDescription}" required="true" />
                     <Input id="pmAddOpDesc" value="{pmOrderDetail>/opForm/description}" placeholder="{i18n>maintOrderUiOperationShortText}" maxLength="40" />
+
+                    <Label text="{i18n>maintOrderUiMaterialGroup}" required="true" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+                    <Input
+                        id="pmAddOpMaterialGroup"
+                        app:field="materialGroup"
+                        value="{pmOrderDetail>/opForm/materialGroup}"
+                        description="{pmOrderDetail>/opNames/materialGroup}"
+                        fieldWidth="40%"
+                        maxLength="9"
+                        visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpPurchasing"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="1"
+                        suggest=".onSuggestPurchasing"
+                        liveChange=".onLiveChangePurchasing"
+                        change=".onControlKeyChange"
+                        suggestionItemSelected=".onSelectPurchasing"
+                        suggestionItems="{pmOrderDetail>/purchasingSuggestions/materialGroup}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
+                    <Label text="{i18n>maintOrderUiPurchasingGroup}" required="true" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+                    <Input
+                        id="pmAddOpPurchGroup"
+                        app:field="purchasingGroup"
+                        value="{pmOrderDetail>/opForm/purchasingGroup}"
+                        description="{pmOrderDetail>/opNames/purchasingGroup}"
+                        fieldWidth="40%"
+                        maxLength="3"
+                        visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpPurchasing"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="1"
+                        suggest=".onSuggestPurchasing"
+                        liveChange=".onLiveChangePurchasing"
+                        change=".onControlKeyChange"
+                        suggestionItemSelected=".onSelectPurchasing"
+                        suggestionItems="{pmOrderDetail>/purchasingSuggestions/purchasingGroup}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
+                    <Label text="{i18n>maintOrderUiPurchasingOrg}" required="true" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+                    <Input
+                        id="pmAddOpPurchOrg"
+                        app:field="purchasingOrganization"
+                        value="{pmOrderDetail>/opForm/purchasingOrganization}"
+                        description="{pmOrderDetail>/opNames/purchasingOrganization}"
+                        fieldWidth="40%"
+                        maxLength="4"
+                        visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpPurchasing"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="1"
+                        suggest=".onSuggestPurchasing"
+                        liveChange=".onLiveChangePurchasing"
+                        change=".onControlKeyChange"
+                        suggestionItemSelected=".onSelectPurchasing"
+                        suggestionItems="{pmOrderDetail>/purchasingSuggestions/purchasingOrganization}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
+                    <Label text="{i18n>maintOrderUiCostElement}" required="true" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+                    <Input
+                        id="pmAddOpCostElement"
+                        app:field="costElement"
+                        value="{pmOrderDetail>/opForm/costElement}"
+                        description="{pmOrderDetail>/opNames/costElement}"
+                        fieldWidth="40%"
+                        maxLength="10"
+                        visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpPurchasing"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="1"
+                        suggest=".onSuggestPurchasing"
+                        liveChange=".onLiveChangePurchasing"
+                        change=".onControlKeyChange"
+                        suggestionItemSelected=".onSelectPurchasing"
+                        suggestionItems="{pmOrderDetail>/purchasingSuggestions/costElement}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
+                    <Label text="{i18n>maintOrderUiQuantity}" required="true" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+                    <Input id="pmAddOpQty" value="{pmOrderDetail>/opForm/quantity}" type="Number" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+
+                    <Label text="{i18n>maintOrderUiUnit}" required="true" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+                    <Input
+                        id="pmAddOpUnit"
+                        value="{pmOrderDetail>/opForm/unit}"
+                        maxLength="3"
+                        visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpOpUnit"
+                        showSuggestion="true"
+                        startSuggestion="0"
+                        suggestionItemSelected=".onSelectOpUnit"
+                        suggestionItems="{pmOrderDetail>/opUnits}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+
+                    <Label text="{i18n>maintOrderUiPricePerUnit}" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
+                    <Input id="pmAddOpPrice" value="{pmOrderDetail>/opForm/price}" description="{pmOrderDetail>/opForm/currency}" type="Number" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isExternalOperation'}" />
                 </f:content>
             </f:SimpleForm>
         </content>

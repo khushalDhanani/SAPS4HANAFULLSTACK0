@@ -277,6 +277,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'pm',
     readOData: Object.freeze(['API_MAINTENANCEORDER_V2', 'EAM_ORDER_MONITOR', 'EAM_OBJPG_TECHNICALOBJECT_SRV', 'API_MAINTNOTIFICATION']),
     writeOData: Object.freeze([]),
+    optionalOData: Object.freeze(['C_PURCHASEORDER_FS_SRV']), // value helps for external operations
     rfcFunctions: Object.freeze([
       'BAPI_ALM_ORDER_MAINTAIN', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE',
       'BAPI_DOCUMENT_CREATE2', 'BAPI_DOCUMENT_GETDETAIL2', 'BAPI_DOCUMENT_SETSTATUS',

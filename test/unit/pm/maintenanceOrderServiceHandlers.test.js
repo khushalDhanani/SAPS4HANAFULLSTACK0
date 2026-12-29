@@ -31,6 +31,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             getValueHelps: jest.fn(async (plant) => ({ plant, orderTypes: ['PM01'] })),
             searchPlants: jest.fn(async (q) => [{ code: '1120', query: q }]),
             searchWorkCenters: jest.fn(async (q, p) => [{ code: 'MECH', query: q, plant: p }]),
+            searchPurchasing: jest.fn(async (f, q) => [{ code: 'SERV', field: f, query: q }]),
             searchEquipment: jest.fn(async (q, p) => [{ code: 'EQ1', query: q, plant: p }]),
             searchFunctionalLocations: jest.fn(async (q, p) => [{ code: 'FL1', query: q, plant: p }]),
             searchNotifications: jest.fn(async (q) => [{ code: '10050001', query: q }]),
@@ -164,6 +165,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             .resolves.toEqual([{ code: '8300000264', query: '8300', plant: '1120', maintenanceOrder: '4000056006', scope: 'ORDER' }]);
         await expect(tx.send('searchMaterials', { query: '8300', plant: '1130' })).rejects.toMatchObject({ status: 403 });
         await expect(tx.send('searchMaterials', { query: '8300', maintenanceOrder: '4000099999' })).rejects.toMatchObject({ status: 403 });
+        await expect(tx.send('searchPurchasing', { field: 'materialGroup', query: 'S' })).resolves.toEqual([{ code: 'SERV', field: 'materialGroup', query: 'S' }]);
         await expect(tx.send('searchStorageLocations', { query: '0001', plant: '1120' })).resolves.toEqual([{ code: '0001', query: '0001', plant: '1120' }]);
         await expect(tx.send('searchCostCenters', { query: 'CC', controllingArea: '1000' })).resolves.toEqual([{ code: 'CC1', query: 'CC', controllingArea: '1000' }]);
     });
