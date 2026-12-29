@@ -1519,7 +1519,8 @@ async function syncAllSapUsersAndRoles({
         lastCursorKey: nextCursorKey,
         lastRunAt: nowIso,
         lastSuccessAt: nowIso,
-        lastFullSyncAt: isFullSnapshot ? nowIso : (prevState && prevState.lastFullSyncAt) || nowIso,
+        // HTTP cannot see locks: counting it as a full sync would postpone the RFC full sync that clears them.
+        lastFullSyncAt: isFullSnapshot && transport !== 'http_userservice' ? nowIso : (prevState && prevState.lastFullSyncAt) || null,
         lastLockVerifiedAt: transport === 'http_userservice' ? ((prevState && prevState.lastLockVerifiedAt) || null) : nowIso,
         lastStatus: statusLabel,
         lastTransport: transport,

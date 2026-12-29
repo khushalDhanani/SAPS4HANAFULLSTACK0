@@ -5,8 +5,8 @@ const LOG = require('../../../../common/logger')('dms-document-adapter');
 const { todayYMD } = require('../../../../common/dateUtils');
 const { RfcClient } = require('../../RfcClient');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
+const { DOCUMENT_TYPE: DEFAULT_DOC_TYPE, equipmentLink, orderLink, orderLinkAllowed, isLinkedToOrder, listOrderDocuments, readOrderDocumentFile } = require('./orderDocuments');
 
-const DEFAULT_DOC_TYPE = 'ZPM'; // Verified in SAP TDWAT: ZPM = Plant Maintenance
 const DEFAULT_DOC_PART = '000';
 const DEFAULT_STORAGE_CAT = 'DMS_C1_ST';
 const DRAO_CHUNK_SIZE = 2550;
@@ -52,6 +52,20 @@ class DmsDocumentAdapter {
         return this.rfc;
     }
 
+    /** ZPM documents linked in SAP to the order or its equipment. */
+    listOrderDocuments(input) {
+        return listOrderDocuments(this._getRfc(), input);
+    }
+
+    readOrderDocumentFile(order, file) {
+        return readOrderDocumentFile(this._getRfc(), order, file);
+    }
+
+    /** Read back from SAP: is the document linked to the maintenance order itself? */
+    isLinkedToOrder(input) {
+        return isLinkedToOrder(this._getRfc(), input);
+    }
+
     _safeRollback(call) {
         return require('../bapiRollback').safeRollback(call, LOG);
     }
@@ -83,7 +97,7 @@ class DmsDocumentAdapter {
 
     /**
      * Creates a Document Info Record (DIR) in SAP DMS via BAPI_DOCUMENT_CREATE2.
-     * Links Equipment (EQUI) when provided (verified in TDWO for DRW).
+     * Links the equipment (EQUI), and the maintenance order (PMAUFK) once SAP allows that link for the document type (TDWO).
      * When documentNumber is omitted, attempts SAP internal numbering first and
      * falls back to a collision-free DRW-YYYYMMDD-<8HEX> number if external-only.
      */
@@ -93,7 +107,8 @@ class DmsDocumentAdapter {
         documentPart = DEFAULT_DOC_PART,
         documentVersion = '00',
         description = '',
-        equipment = ''
+        equipment = '',
+        maintenanceOrder = ''
     }) {
         const docType = String(documentType || DEFAULT_DOC_TYPE).trim().toUpperCase().slice(0, 3);
         const docNum = String(documentNumber || '').trim().toUpperCase().slice(0, 25);
@@ -102,15 +117,17 @@ class DmsDocumentAdapter {
         const desc = String(description || docNum || 'Supplier Drawing').trim().slice(0, 40);
         const eq = String(equipment || '').trim();
 
-        const objectLinks = [];
-        if (eq) {
-            objectLinks.push({
-                OBJECTTYPE: 'EQUI',
-                OBJECTKEY: /^\d+$/.test(eq) ? eq.padStart(18, '0') : eq
+        const rfc = this._getRfc();
+        const objectLinks = eq ? [equipmentLink(eq)] : [];
+        if (maintenanceOrder) {
+            const allowed = await orderLinkAllowed(rfc, docType).catch((err) => {
+                if (err?.status === 401) throw err;
+                LOG.warn(`Document type ${docType}: not known whether SAP allows a link to the order, so none is sent: ${err?.message || err}`);
+                return false;
             });
+            if (allowed) objectLinks.push(orderLink(maintenanceOrder));
         }
 
-        const rfc = this._getRfc();
         // Kept outside the session: once COMMIT was sent, SAP may hold the document, so no second create may follow.
         let committing = '';
         const attemptCreate = (candidateDocNum) => rfc.session(async (call) => {

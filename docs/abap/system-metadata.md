@@ -1928,3 +1928,36 @@ T001L plant 1110 (61 rows; WM-managed ones per T320 marked by the matrix tool):
 | 1110 | UG01 | UGS Tank Farm |  |  |
 
 Reading (CONFIRMED): sandbox run 07:51 UTC posted TO 1037289 but `BAPI_GOODSMVT_CREATE` refused the 311 to CS02 with "Transfer posting with WM only possible if both storage locs subject to HU" — CS02 has `XHUPF = X` (HU-managed, partner HU01) while CS01 does not. The sandbox tool now only offers receiving storage locations whose `T001L-XHUPF` equals the issuing one. Reservation 525874 / TR 1000801 / TO 1037289 remain in SAP with 1 KG staged in 921/TRANSFER and no goods movement.
+
+## `BAPI_ALM_ORDER_MAINTAIN`: external operations
+
+*Read READ-ONLY on 2026-12-29 (`RFC_GET_FUNCTION_INTERFACE`, `DD03L`, `T430`, `BAPI_ALM_ORDER_GET_DETAIL`, `API_MAINTENANCEORDER;v=2`).*
+
+- `IT_OPERATION` has the structure `BAPI_ALM_ORDER_OPERATION`. Purchasing fields: `MATL_GROUP` CHAR 9, `PUR_GROUP` CHAR 3, `PURCH_ORG` CHAR 4, `COST_ELEMENT` CHAR 10 (stored with leading zeros), `QUANTITY` QUAN 13, `BASE_UOM` UNIT 3, `PRICE` CURR 11, `PRICE_UNIT` DEC 5, `CURRENCY` CUKY 5, `VENDOR_NO` CHAR 10.
+- `T430`: `PM02` (external) and `PM03` (external, services) have `LIEF=+`; `PM03` also has `SERVICE=X`. `PM01`, `PM05` and `PM07` have no `LIEF`.
+- All 10 `PM02` operations: purchasing organization `AE01`, cost element `609000`, quantity 1, currency `INR`, price unit 1; unit `H` or `EA`; 3 have a price.
+- Create proven on 2026-12-29 in the test system: `PM02` with material group, purchasing group, purchasing organization, cost element, quantity and unit, without price. On a released order SAP created the purchase requisition at once.
+- All 111 `PM03` operations: no cost element, quantity 1, `INR`. The four orders read hold `BASE_UOM` `LE`, one row in `ET_SERVICEOUTLINE` and one or more in `ET_SERVICELINES` (`BAPI_ALM_SRV_SERVICE_LINE`), each with quantity, unit, gross price, material group and `GL_ACCOUNT`. How the BAPI creates these lines is not proven.
+- Plants `2100` and `2120` use purchasing organization `AS01`; plants `1110` to `1160` use `AE01`.
+
+## `BAPI_RESERVATION_CREATE1`: transfer reservations (movement type 301)
+
+*Read READ-ONLY on 2026-12-29 (`TFDIR`, `RFC_GET_FUNCTION_INTERFACE`, `DD03L`, `RKPF`, `RESB`, `$metadata` of `UI_RESERVATION_HDR_MNG_V2`).*
+
+- Remote-enabled, as is `BAPI_RESERVATION_GETDETAIL1` (import `RESERVATION`). Import: `RESERVATIONHEADER` (`BAPI2093_RES_HEAD`), optional `TESTRUN`, `ATPCHECK`, `CALCHECK`. Tables: `RESERVATIONITEMS` (`BAPI2093_RES_ITEM`), `PROFITABILITYSEGMENT`, `RETURN`. Export: `RESERVATION`.
+- Header fields for a transfer: `RES_DATE` DATS 8, `MOVE_TYPE` CHAR 3, `MOVE_PLANT` CHAR 4, `MOVE_STLOC` CHAR 4; also `ORDERID` CHAR 12.
+- Item fields: `MATERIAL` CHAR 18, `MATERIAL_LONG` CHAR 40, `PLANT` CHAR 4, `STGE_LOC` CHAR 4, `ENTRY_QNT` QUAN 13, `ENTRY_UOM` UNIT 3, `REQ_DATE` DATS 8, `ITEM_TEXT` CHAR 50, `GR_RCPT` CHAR 12, `UNLOAD_PT` CHAR 25, `MOVEMENT` CHAR 1.
+- The app fills it in `srv/integration/s4hana/pm/maintenance-order/gatePass.js`. Existing 301 reservations carry no order number, so the item text `PM order <order number>` is the only link to the order; the app finds an open request by it. Proven in `DS4`, client 220, on 2026-12-29 with the owner's "go": reservation `558904` for order `4000058196` (one item, 4 M, from `1120`/`HS01` to `1520`/`FB01`), saved and read back with `XWAOK` `X` and the item text. Unlike the older ones its `XCALE` is empty.
+- Order components in `RESB` (47 rows of orders `4000050000` to `4000099999`, READ-ONLY, 2026-12-29): `BDART` is `AR`, `POSTP` is `L`; an issue has `BWART` `261` and `SHKZG` `H`, a return `262` and `S`; `XWAOK` is `X` once the order is released. All open components of released orders are in plant `1520`, so `WERKS` is the plant that uses the part, not the one that sends it.
+- Three existing 301 reservations to plant `1520`: `XCALE` and `XWAOK` are `X`, `UMWRK` and `UMLGO` are filled in header and items; order, item text and goods recipient are empty.
+- `UI_RESERVATION_HDR_MNG_V2` works with drafts (`CreateDraft`, `C_ReservationDocTP_F4839Activate`); its header set is marked as not creatable.
+
+## Document type `ZPM`: drawings of maintenance orders
+
+*Read READ-ONLY on 2026-12-29 in `DS4`, client 220 (`TDWAT`, `TDWA`, `TDWO`, `DRAW`, `DRAD`, `AFIH`, `RFC_GET_FUNCTION_INTERFACE`, `BAPI_DOCUMENT_GETDETAIL2`).*
+
+- `TDWAT` names `ZPM` "Plant Maintenance". `TDWO` allows links from `ZPM` to `EQUI`, `IFLOT`, `IMPTT`, `INET`, `IRLOT`, `NMQMEL`, `PMQMEL`, `QMQMEL` and `SMQMEL`. **`PMAUFK` (maintenance order) is not allowed for `ZPM`**; the object type exists for other document types, but `DRAD` holds no `PMAUFK` link at all.
+- 10 `ZPM` documents, 4 with a link, all to `EQUI`. `DRAD-OBJKY` for `EQUI` is the equipment with leading zeros, 18 characters. Equipment `10000001` of order `4000056007` has two.
+- The app reads the links to the order (`PMAUFK`) and its equipment (`EQUI`) in `srv/integration/s4hana/pm/maintenance-order/orderDocuments.js`. An upload links the order too as soon as `TDWO` allows it. The `PMAUFK` key (order number with leading zeros, 12 characters) is **INFERRED**: no such link exists to compare with.
+- `BAPI_DOCUMENT_GETDETAIL2` with `GETDOCFILES` returns the files in `DOCUMENTFILES` (`DOCFILE`, `WSAPPLICATION`, `STORAGECATEGORY`, `FILE_ID`, `CREATED_BY`). `APPLICATION_ID` and `FILE_ID` there are `LO_OBJID` and `PH_OBJID` in `CVAPI_DOC_FILE`.
+- `CVAPI_DOC_CHECKOUTVIEW` with `PF_CONTENT_PROVIDE` `TBL` returns the content in `PTX_CONTENT` (`ORBLK`, 2550 bytes per row) when `PT_FILES` names the file with both ids. `ORLN` is the real length; the last row is filled up beyond it. Without `PT_FILES` the answer has no error and no content. Proven with a JPEG of 109,751 bytes. `CVAPI_DOC_GETDETAIL` refuses a call from the app (SAP note 2295840).

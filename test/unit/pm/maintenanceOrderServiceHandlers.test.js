@@ -24,6 +24,8 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             readPlants: jest.fn(async (orders) => ({ rows: await Promise.all(orders.map((o) => mockAdapter.getDetail(o))), refused: [] })),
             addOperation: jest.fn(async (input) => ({ ok: true, op: input.description })),
             addComponent: jest.fn(async (input) => ({ ok: true, mat: input.product })),
+            readGatePass: jest.fn(async () => ({ reservation: '', items: [{ item: '0001', plant: '1520', reason: '' }] })),
+            createGatePass: jest.fn(async () => ({ reservation: '536300' })),
             releaseOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'REL' })),
             scheduleOrder: jest.fn(async (id) => ({ maintenanceOrder: id, scheduled: true })),
             tecoOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'TECO' })),
@@ -31,6 +33,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             getValueHelps: jest.fn(async (plant) => ({ plant, orderTypes: ['PM01'] })),
             searchPlants: jest.fn(async (q) => [{ code: '1120', query: q }]),
             searchWorkCenters: jest.fn(async (q, p) => [{ code: 'MECH', query: q, plant: p }]),
+            searchPurchasing: jest.fn(async (f, q) => [{ code: 'SERV', field: f, query: q }]),
             searchEquipment: jest.fn(async (q, p) => [{ code: 'EQ1', query: q, plant: p }]),
             searchFunctionalLocations: jest.fn(async (q, p) => [{ code: 'FL1', query: q, plant: p }]),
             searchNotifications: jest.fn(async (q) => [{ code: '10050001', query: q }]),
@@ -47,7 +50,10 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
                 documentVersion: '00'
             })),
             checkInOriginalFile: jest.fn(async () => ({ ok: true })),
-            attachToMaintenanceOrderGos: jest.fn(async () => ({ ok: true }))
+            attachToMaintenanceOrderGos: jest.fn(async () => ({ ok: true })),
+            isLinkedToOrder: jest.fn(async () => false),
+            listOrderDocuments: jest.fn(async () => [{ documentNumber: '5', documentPart: '000', revision: '00', linkedTo: 'EQUIPMENT' }]),
+            readOrderDocumentFile: jest.fn(async () => ({ fileName: 'a.pdf', content: Buffer.from('%PDF') }))
         };
 
         jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter', () => {
@@ -114,6 +120,34 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
         });
     });
 
+    describe('gate pass request', () => {
+        const ORDER = { maintenanceOrder: '4000056006' };
+        const INPUT = { ...ORDER, sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'FB01', items: ['0001'] };
+        const send = (event, user = user1120, data = ORDER) => service.tx({ user }).send(event, data);
+        beforeEach(() => { mockAdapter.createGatePass.mockClear(); });
+
+        test('reads the order again, for a user of the sending plant without plant 1520', async () => {
+            await expect(send('getGatePass')).resolves.toMatchObject({ items: [{ item: '0001' }] });
+            await expect(send('requestGatePass', user1120, { input: INPUT })).resolves.toEqual({ reservation: '536300' });
+            expect(mockAdapter.readGatePass).toHaveBeenLastCalledWith(expect.objectContaining(ORDER));
+            expect(mockAdapter.createGatePass).toHaveBeenCalledWith('4000056006', expect.objectContaining({ reservation: '' }), expect.objectContaining(INPUT));
+        });
+
+        test('a sending plant outside the user\'s plants is refused before SAP', async () => {
+            mockAdapter.readGatePass.mockClear();
+            await expect(send('requestGatePass', user1120, { input: { ...INPUT, sendingPlant: '1130' } })).rejects.toMatchObject({ status: 403, message: expect.stringContaining('1130') });
+            expect(mockAdapter.readGatePass).not.toHaveBeenCalled();
+            expect(mockAdapter.createGatePass).not.toHaveBeenCalled();
+        });
+
+        test.each([['getGatePass', (o) => o], ['requestGatePass', (o) => ({ input: { ...INPUT, ...o } })]])('%s is refused for an order of another plant and for an order that is not released', async (event, data) => {
+            await expect(send(event, user1120, data({ maintenanceOrder: '4000099999' }))).rejects.toMatchObject({ status: 403 });
+            mockAdapter.getDetail.mockResolvedValueOnce({ systemStatusText: 'CRTD', statusState: 'Warning', componentsAllowed: false });
+            await expect(send(event, adminAll, data(ORDER))).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/Release the order first.*no gate pass can be requested/) });
+            expect(mockAdapter.createGatePass).not.toHaveBeenCalled();
+        });
+    });
+
     test('getDetail, addOperation, addComponent, and order lifecycle actions enforce plant scope', async () => {
         const tx = service.tx({ user: user1120 });
 
@@ -164,6 +198,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             .resolves.toEqual([{ code: '8300000264', query: '8300', plant: '1120', maintenanceOrder: '4000056006', scope: 'ORDER' }]);
         await expect(tx.send('searchMaterials', { query: '8300', plant: '1130' })).rejects.toMatchObject({ status: 403 });
         await expect(tx.send('searchMaterials', { query: '8300', maintenanceOrder: '4000099999' })).rejects.toMatchObject({ status: 403 });
+        await expect(tx.send('searchPurchasing', { field: 'materialGroup', query: 'S' })).resolves.toEqual([{ code: 'SERV', field: 'materialGroup', query: 'S' }]);
         await expect(tx.send('searchStorageLocations', { query: '0001', plant: '1120' })).resolves.toEqual([{ code: '0001', query: '0001', plant: '1120' }]);
         await expect(tx.send('searchCostCenters', { query: 'CC', controllingArea: '1000' })).resolves.toEqual([{ code: 'CC1', query: 'CC', controllingArea: '1000' }]);
     });
@@ -222,6 +257,12 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
         });
         expect(filtered.length).toBe(1);
         expect(filtered[0].ID).toBe(uploaded1.ID);
+
+        // Documents linked in SAP: shown for the user's plant, except those uploaded here
+        await expect(tx1120.send('listSapDrawings', { maintenanceOrder: '4000056006' })).resolves.toMatchObject([{ documentNumber: '5' }]);
+        await expect(tx1120.send('getSapDrawingContent', { maintenanceOrder: '4000056006', documentNumber: '5', documentPart: '000', revision: '00', fileId: 'F' }))
+            .resolves.toMatchObject({ mimeType: 'application/pdf', contentBase64: 'JVBERg==' });
+        await expect(tx1120.send('listSapDrawings', {})).rejects.toMatchObject({ status: 400 });
 
         // 5. getDrawingContent: validation + PREVIEW / DOWNLOADED audit
         await expect(tx1120.send('getDrawingContent', { drawingId: '' })).rejects.toMatchObject({ status: 400 });

@@ -33,7 +33,7 @@ Live READ-ONLY probes against the connected S/4HANA 2024 Private Cloud system co
    - One timer in the server process (disabled under the test profile). Production runs one instance (ADR-0005).
    - Configuration env vars:
      - `SAP_SYNC_INTERVAL_SEC` (default `120`; set `0` to disable background polling)
-     - `SAP_SYNC_FULL_INTERVAL_MS` (default `300000` / 5 min full `USR02`+`AGR_USERS`+`AGR_1252` reconcile between `USH02` delta checks)
+     - `SAP_SYNC_FULL_INTERVAL_MS` (default `300000` / 5 min full `USR02`+`AGR_USERS`+`AGR_1252` reconcile between `USH02` delta checks; an HTTP fallback run does not count as a full sync, because it cannot see locks or expiry)
      - `SAP_SYNC_HTTP_CONCURRENCY` (default `10`, max `20`; page size `200` on `/iwfnd/USERSERVICE` HTTP fallback)
      - `SAP_SYNC_ALLOW_HTTP_FALLBACK` (default `true`; set `false` to require NW RFC SDK strictly)
      - `APP_STRICT_SAP_ROLES` (default `true`; keeps unmapped users at zero access)

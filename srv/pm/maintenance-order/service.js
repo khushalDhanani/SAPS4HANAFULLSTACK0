@@ -6,8 +6,8 @@ const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance
 const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
 const { rejectWithSapError } = require('../../common/sapRequestError');
 const { isUnrestricted, findPlantOutside, assertOrderInScope } = require('./orderPlantScope');
-const { validateDrawingUpload } = require('./drawingValidator');
-const { uploadDrawing, UPLOADING } = require('./drawingUpload');
+const { validateDrawingUpload, MIME_BY_EXT } = require('./drawingValidator');
+const { uploadDrawing, drawingIdFor, UPLOADING } = require('./drawingUpload');
 const { withOptionalIdempotency, alreadySaved } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-order-service');
 
@@ -80,21 +80,21 @@ class MaintenanceOrderService extends cds.ApplicationService {
             run: () => add(input)
         });
         // Read for every user, administrators too. The errors name no order as a property: that would mark the request as maybe saved.
-        const assertComponentsAllowed = async (maintenanceOrder) => {
+        const assertComponentsAllowed = async (maintenanceOrder, refused = 'no component can be added') => {
             const refuse = (status, message) => Object.assign(new Error(message), { status, statusCode: status, $sanitize: false });
             const order = await adapter.getDetail(maintenanceOrder).catch((err) => {
                 if (err.status >= 400 && err.status < 500) throw err;
-                LOG.warn(`Status of maintenance order ${maintenanceOrder} not read before adding a component: ${err?.message || err}`);
+                LOG.warn(`Status of maintenance order ${maintenanceOrder} not read before a change of its components: ${err?.message || err}`);
                 return null;
             });
             if (!order?.systemStatusText) {
                 throw refuse(503, `The status of maintenance order ${maintenanceOrder} could not be read from SAP; nothing was posted (NOT posted). Try again.`);
             }
-            if (order.componentsAllowed) return;
+            if (order.componentsAllowed) return order;
             if (['Success', 'Error'].includes(order.statusState)) {
-                throw refuse(409, `Maintenance order ${maintenanceOrder} has the status "${order.statusLabel}", so no component can be added. Nothing was posted.`);
+                throw refuse(409, `Maintenance order ${maintenanceOrder} has the status "${order.statusLabel}", so ${refused}. Nothing was posted.`);
             }
-            throw refuse(409, `Release the order first: maintenance order ${maintenanceOrder} is not released, so no component can be added. Nothing was posted.`);
+            throw refuse(409, `Release the order first: maintenance order ${maintenanceOrder} is not released, so ${refused}. Nothing was posted.`);
         };
         this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
@@ -111,6 +111,25 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 return adapter.addComponent(i);
             });
         }));
+        const readGatePass = async (maintenanceOrder, user) => {
+            await assertOrderPlants(user, maintenanceOrder);
+            return adapter.readGatePass(await assertComponentsAllowed(maintenanceOrder, 'no gate pass can be requested'));
+        };
+        this.on('getGatePass', run((data, req) => readGatePass(data.maintenanceOrder, req.user)));
+        this.on('requestGatePass', run(async (data, req) => {
+            const input = data.input || data;
+            // The parts leave the sending plant; plant 1520 only receives, so the user needs no right for it here.
+            assertCreatePlants({ maintenancePlanningPlant: input.sendingPlant, maintenancePlant: input.sendingPlant }, req.user);
+            return withOptionalIdempotency(req, {
+                flow: 'PM_ORD_GATE_PASS',
+                userId: req.user?.id || 'anonymous',
+                payload: input,
+                log: LOG,
+                extractDocumentNumber: (res) => res?.reservation,
+                formatReplay: (reservation) => ({ reservation }),
+                run: async () => adapter.createGatePass(input.maintenanceOrder, await readGatePass(input.maintenanceOrder, req.user), input)
+            });
+        }));
         this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));
         this.on('tecoOrder', inOrderPlant((data) => adapter.tecoOrder(data.maintenanceOrder)));
@@ -118,6 +137,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('getValueHelps', run((data) => adapter.getValueHelps(data.plant)));
         this.on('searchPlants', run((data) => adapter.searchPlants(data.query)));
         this.on('searchWorkCenters', run((data) => adapter.searchWorkCenters(data.query, data.plant)));
+        this.on('searchPurchasing', run((data) => adapter.searchPurchasing(data.field, data.query)));
         this.on('searchEquipment', run((data) => adapter.searchEquipment(data.query, data.plant)));
         this.on('searchFunctionalLocations', run((data) => adapter.searchFunctionalLocations(data.query, data.plant)));
         this.on('searchNotifications', run((data) => adapter.searchNotifications(data.query)));
@@ -199,6 +219,45 @@ class MaintenanceOrderService extends cds.ApplicationService {
             }
             const rows = await newestRows(q, 'Drawing list');
             return orderFilter ? rows : filterRowsByOrderPlantScope(req.user, rows);
+        }));
+
+        // Apart from listDrawings, so the uploads stay visible when SAP does not answer.
+        const readDrawingOrder = async (data, user) => {
+            const maintenanceOrder = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
+            if (!maintenanceOrder) throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
+            const order = await adapter.getDetail(maintenanceOrder);
+            await assertOrderInScope(user, async () => order, maintenanceOrder);
+            return { maintenanceOrder, equipment: order.equipment };
+        };
+        this.on('listSapDrawings', run(async (data, req) => {
+            const order = await readDrawingOrder(data, req.user);
+            const documents = await dmsAdapter.listOrderDocuments(order);
+            if (!documents.length) return [];
+            const { SupplierDrawing } = getDrawingEntities();
+            const uploads = await SELECT.from(SupplierDrawing).columns('documentNumber', 'dmsDocumentPart', 'dmsDocumentVersion')
+                .where({ maintenanceOrder: { in: storedOrderNumbers(order.maintenanceOrder) }, status: { '!=': UPLOADING } });
+            const known = new Set(uploads.map((u) => `${u.documentNumber}|${u.dmsDocumentPart}|${u.dmsDocumentVersion}`));
+            return documents
+                .filter((d) => !known.has(`${d.documentNumber}|${d.documentPart}|${d.revision}`))
+                .map((d) => ({ ...d, equipment: d.linkedTo === 'EQUIPMENT' ? order.equipment : '' }));
+        }));
+        this.on('getSapDrawingContent', run(async (data, req) => {
+            const order = await readDrawingOrder(data, req.user);
+            const { documentNumber, documentPart, revision, fileId } = data;
+            const { fileName, content } = await dmsAdapter.readOrderDocumentFile(order, { documentNumber, documentPart, revision, fileId });
+            const fileExtension = (/\.([A-Za-z0-9]{1,16})$/.exec(fileName)?.[1] || '').toUpperCase();
+            const action = String(data.mode || '').toUpperCase() === 'PREVIEW' ? 'PREVIEWED' : 'DOWNLOADED';
+            await recordAudit({
+                drawingId: drawingIdFor('SAP', [documentNumber, documentPart, revision].join('|')),
+                maintenanceOrder: order.maintenanceOrder,
+                tagNumber: '',
+                documentNumber,
+                revision,
+                action,
+                actor: req.user?.id || 'anonymous',
+                comment: `${action === 'PREVIEWED' ? 'Previewed' : 'Downloaded'} ${fileName}`.slice(0, 255)
+            });
+            return { fileName, mimeType: MIME_BY_EXT[fileExtension] || 'application/octet-stream', fileExtension, contentBase64: content.toString('base64') };
         }));
 
         this.on('getDrawingContent', run(async (data, req) => {

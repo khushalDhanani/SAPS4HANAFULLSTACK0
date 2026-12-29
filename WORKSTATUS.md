@@ -8,7 +8,17 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Maintenance order: components only after release, Partners removed, "Plant Materials" is the default (`2026-12-29 14:43 IST`) — PARTIAL (committed on `stable`, not deployed):** proven with simulated SAP answers; the reads behind the material search were measured in SAP, READ-ONLY. Details in the Changes Log.
+- **HTTP fallback sync no longer postpones the RFC full sync (`2026-12-29 16:09 IST`) — PARTIAL (committed on `stable`, not deployed):** a user unlocked in SAP could stay blocked in the app. Details in the Changes Log.
+
+- **Drawings on the maintenance order come from SAP too (`2026-12-29 16:37 IST`) — PARTIAL (committed on `stable`, not deployed, reading proven with SAP, the page with real SAP not):** `ZPM` documents of the equipment are listed. A link to the order itself waits for the SAP administrator. Details in the Changes Log.
+
+- **"Request Gate Pass" on the maintenance order (`2026-12-29 16:12 IST`) — PARTIAL (first version committed on `stable`, correction committed on `stable`; not deployed; one reservation proven in the SAP test system):** one 301 reservation to plant `1520` for the chosen parts from one sending plant. Do not release `794668f5` without the correction. The dialog is proven with simulated SAP answers only. Details in the Changes Log.
+
+- **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
+
+- **Release `3e10f310` runs on the server (`2026-12-29 15:09 IST`) — PARTIAL:** it holds the maintenance order changes and BC-41, BC-42. Version, health, log and pages were checked READ-ONLY; a real component in SAP was not. Details in the Changes Log.
+
+- **Maintenance order: components only after release, Partners removed, "Plant Materials" is the default (`2026-12-29 14:43 IST`) — PARTIAL (deployed with `3e10f310`):** proven with simulated SAP answers; the reads behind the material search were measured in SAP, READ-ONLY. Details in the Changes Log.
 
 - **Review of the notification fixes: a notification could get lost, BC-41, and late answers changed the next form, BC-42, both fixed (`2026-12-29 12:57 IST`) — PARTIAL (committed in `e1eb74ac`, in `main` with PR #150; server state not checked):** release `d85c7b6a` still has BC-41. Until the next release: after a connection error check SAP, then press Reset. Details in the Changes Log.
 - **Release `d85c7b6a` runs on the server (`2026-12-29 12:36 IST`) — PASS (display only):** BC-38 and BC-40 work there; the code of BC-37 and BC-39 is there, its unclear SAP answer was not provoked. Details in the Changes Log.
@@ -151,8 +161,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Push and release the maintenance order changes of 2026-12-29 (Partners removed, components locked until release, "Plant Materials" as the default); committed on `stable`.
-- Check that `e1eb74ac` (BC-41, BC-42; in `main`, PR #150) runs on the server; the last checked release is `d85c7b6a`.
+- Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
 
 **2. Owner decides**
 
@@ -201,6 +210,144 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 16:37 IST — Drawings (0) on the maintenance order: ZPM documents of the equipment are listed, uploads link to the order when SAP allows it — PARTIAL (committed on `stable`, not deployed)
+
+- **ROOT CAUSE:** the page read only the app's own table, so a document created in `CV01N` never appeared. A failed read also showed 0. An upload was linked in SAP to the equipment only.
+- **SAP, READ-ONLY (owner's sign-in, `DS4`, client 220):** `ZPM` is the right type. `TDWO` does not allow a link from `ZPM` to a maintenance order (`PMAUFK`). Details in `docs/abap/system-metadata.md`.
+- **OWNER'S DECISIONS:** show the documents of the equipment, and link to the order as well.
+- **CHANGED, reading:** new function `listSapDrawings` (same roles and plant check as `listDrawings`) with `orderDocuments.js`: `ZPM` documents linked to the order or its equipment, one row per file, without deleted ones and without what `listDrawings` shows. SAP and the app's list are read apart; when one fails, the other stays, the reason is shown and the section shows no number.
+- **CHANGED, opening:** Preview and Download work for SAP documents too (`getSapDrawingContent`). Only a document linked to the order or its equipment is opened; each opening is written to the drawing audit log. Incomplete content is an error.
+- **CHANGED, upload:** the document is linked to the order too when `TDWO` allows `PMAUFK`; the link is read back from SAP before the upload counts as attached. Until then the warning after an upload stays.
+- **NEEDED IN SAP (administrator):** allow object type `PMAUFK` for document type `ZPM`. The app needs no change or restart for it.
+- **KNOWN LIMITS:** all orders of one equipment show the same documents; documents without a link cannot be matched to an order; newest 50 documents; files over 10 MB are opened in SAP. Users need display rights for `DRAD`, `DRAW` and `TDWO`; whether they have them is **Not verified**.
+- **TOOLS:** `cds-mcp` could not compile the model and `ui5-mcp` found no data for the UI5 version; existing patterns in the repository were used.
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderSapDrawings.test.js`, cases in `maintenanceOrderService.test.js` and two in `verifyMaintenanceActions.e2e.js`; TEST UPDATED — `maintenanceOrderServiceHandlers.test.js`, `duplicateProtectionWmPm.test.js`, `roleDefinitions.test.js`.
+- **VALIDATION, with opening of files:** full Jest with coverage exit 0: 468/468 suites, 6,071 passed, 13 skipped, lines 98.64%; unit only exit 0: 415 suites, 5,428 passed, lines 98.12% (statements 96.54%, branches 84.81%, functions 95.38%); `npm run test:e2e:sap-free` 15/15 suites, 144 cases, simulated answers; ESLint, `ui5lint`, secret scan and `git diff --check` clean.
+- **VALIDATION, list and link only:** full Jest with coverage exit 0: 468/468 suites, 6,059 passed, 13 skipped, lines 98.64%; unit only exit 0: 415 suites, 5,417 passed, lines 98.11%; `npm run test:e2e:sap-free` 15/15 suites, 144 cases, simulated answers; ESLint, `ui5lint`, secret scan and `git diff --check` clean. After the full runs only the layout of the error message changed; the 29 cases of the order page were repeated. The first full run failed in 2 tests of `detailPageLateAnswer.test.js` (updated): a slow SAP answer for the previous order could reach the next order's page; fixed in the controller.
+- **READ-ONLY check of the new code (owner's sign-in, `DS4`, client 220):** `listOrderDocuments` returned both documents of order `4000056007` with their files in 1.5 seconds. `CVAPI_DOC_CHECKOUTVIEW` without `PT_FILES` answered without an error and without content; with both file ids it returned the complete JPEG (109,751 bytes).
+- **READ-ONLY proof of the finished server code (same system):** `RESULT: PASS`: both documents listed, both files opened completely (109,751 and 80,609 bytes), a document of another equipment refused with 404. `PMAUFK` is still missing for `ZPM`.
+- **ROLLBACK:** `git revert`; no database change, no SAP write. **NEXT:** the owner opens order `4000056007` in the local app; release on the owner's approval; `PMAUFK` for `ZPM` in SAP, then one test upload with a written "go".
+
+### 2026-12-29 16:20 IST — Gate pass (item 4): reservation created and read back in the SAP test system — PARTIAL (committed on `stable`, not deployed)
+
+- **WRITE (owner's written "go", confirmed again in the script):** one 301 reservation in `DS4`, client 220, through the app's own adapter: `558904` for order `4000058196`, item `0001`, 4 M of material `8000003302`, from `1120`/`HS01` to `1520`/`FB01`.
+- **READ-BACK:** movement type, both plants and locations, quantity, unit, date and item text are as sent; goods movement is allowed (`XWAOK`). `XCALE` is empty, on the older reservations it is `X`; its effect for Stores is **Not verified**.
+- **STAYS IN SAP:** the test reservation is open. Stores must use or delete it.
+- **NOT VERIFIED:** the dialog against real SAP; a request with several parts; a user with fewer SAP rights; the goods movement and the printed gate pass from this reservation.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `maintenanceOrderGatePass.test.js`; no code changed. **NEXT:** release on the owner's approval.
+
+### 2026-12-29 16:12 IST — Gate pass (item 4): one sending plant, parts can be deselected — PARTIAL (committed on `stable`, not deployed)
+
+- **OWNER'S DECISIONS:** one sending plant and storage location for all parts, `1120` / `HS01` filled in and changeable; all open parts are selected and can be deselected. This replaces the design in the entry of 15:55 and unblocks the entry below.
+- **CHANGED:** `requestGatePass` takes sending plant, sending location (optional), receiving location and the item numbers of the chosen parts. The server reads the order again and refuses when a chosen part is no longer open. The plant check of the user covers the plants of the order and the sending plant, not `1520`. Batches are no longer sent. The wrong warning about double demand is removed.
+- **OWN CHOICE, to be confirmed by the owner:** a part that the order uses in another plant than `1520` is listed but not sent.
+- **KNOWN LIMITS:** deselected parts of an order can be requested only when its first reservation is finished or deleted; the app does not check the stock of the sending plant.
+- **FILES:** `gatePass.js`, `MaintenanceOrderAdapter.js`, `service.cds`, `service.js`, `GatePass.js`, `GatePassDialog.fragment.xml`, both `i18n` files, E2E matrix, `system-metadata.md`.
+- **TEST DECISION:** TEST UPDATED — `maintenanceOrderGatePass.test.js`, `maintenanceOrderServiceHandlers.test.js`, `duplicateProtectionWmPm.test.js`, the gate pass cases in `verifyMaintenanceActions.e2e.js`.
+- **VALIDATION:** full Jest with coverage exit 0: 467/467 suites, 6,044 passed, 13 skipped, lines 98.64%; unit only exit 0: 414 suites, 5,407 passed, lines 98.13%; `npm run test:e2e:sap-free` 15/15 suites, 142 cases, simulated answers; ESLint, `ui5lint`, `npm run scan:secrets`, `git diff --check` exit 0. A first full run failed (207 Jest tests and several browser cases) because Docker restarted and took the test database with it; both were repeated.
+- **READ-ONLY check of the new rules (`DS4`, client 220):** 8 orders have open released components in `1520`; the four that were read show their components as sendable, with quantities and units.
+- **NEXT:** the owner's written "go" for one reservation in the test system; then release on the owner's approval.
+
+### 2026-12-29 16:09 IST — HTTP fallback sync postponed the RFC full sync, so a SAP lock could stay in the app — PARTIAL (committed on `stable`, not deployed)
+
+- **WHY:** a user unlocked in SAP got "Your SAP user account is locked, expired, non-dialog, or deleted." at sign-in. The owner approved the fix ("Fix it").
+- **ROOT CAUSE:** `syncAllSapUsersAndRoles` wrote `lastFullSyncAt` after an HTTP fallback run as well. HTTP cannot see locks and keeps the stored `LOCKED` status. On the development Mac two backends share one database: `cds watch` (RFC) and `saps4hana-backend-dev` (no `node-rfc`, HTTP only). The HTTP runs kept the time fresh, so the RFC backend ran no full sync after 2026-12-29 10:01 UTC and relied on the `USH02` changes alone.
+- **CHANGE:** `srv/authorization/userRoleSync.js`: only an RFC full sync sets `lastFullSyncAt`; without one it stays empty, which makes the next RFC run a full sync. `docs/architecture/sap-user-role-sync.md` says so.
+- **NOT CHANGED:** the check at sign-in, the roles, the data model, the SAP reads and their fields. No SAP write.
+- **TEST DECISION:** TEST ADDED in `test/unit/auth/authorization/userRoleSyncFullCycle.test.js`; it fails on the old code.
+- **VALIDATION:** the new test passes. Unit suites: 413 of 414 passed, 5,406 tests passed, 13 skipped, 1 failed; unit-only coverage lines 98.13%, statements 96.54%, branches 84.83%, functions 95.31% (the last three are below 98%). `npm run test:coverage`: 466 of 467 suites, 6,043 tests passed, 13 skipped, 1 failed, so exit code 1; lines 98.64%, statements 97.32%, branches 86.01%, functions 98.25%. ESLint, secret scan, hygiene and documentation tests (59) and `git diff --check` pass.
+- **THE ONE FAILURE is not from this change:** `namesForScreenReaders.test.js` reports "CheckBox : would be read with two names" in `GatePassDialog.fragment.xml`, which another session was editing at the same time. On `HEAD` with only this change that test passes (98 of 98).
+- **LIVE CHECK (development system, database read-only, 2026-12-29 10:47 UTC):** after a Docker restart the HTTP runs at 10:41:32 and 10:46:06 UTC no longer moved `lastFullSyncAt`, and the RFC backend ran `rfc_full` at 10:46:52 UTC: status `ok`, 283 users, nobody revoked. It was the first since 10:01 UTC. The user of the report is `ACTIVE`, written by `RFC_FULL`.
+- **SECOND TEST RUN:** 2026-12-29 16:18 IST, with the other session's gate pass changes of that moment in the folder: unit 414 suites, 5,407 tests passed, 13 skipped, lines 98.13%, statements 96.54%, branches 84.83%, functions 95.31%; `npm run test:coverage` exit code 0, 467 suites, 6,044 passed, 13 skipped, lines 98.64%, statements 97.32%, branches 86.02%, functions 98.25%; ESLint passes. The failure above is gone.
+- **NOT VERIFIED:** a real sign-in, the server.
+- **ROLLBACK:** `git revert`; no data affected.
+- **NEXT:** the owner approves push, pull requests and deployment; then check one sign-in on the server.
+
+### 2026-12-29 16:07 IST — Gate pass (item 4): with real orders the button has nothing to send — Blocked (owner's decision; no code changed)
+
+- **READ-ONLY check (owner's sign-in, `DS4`, client 220):** 47 component rows on orders `4000050000` to `4000099999`. 39 are in plant `1520`, among them all 19 that are released and open. 8 are in another plant: 6 on orders that are not released, 2 are returns (movement type 262).
+- **FAULT IN THE DESIGN:** the design took the plant of a component as the sending plant and leaves out what is "already in plant `1520`". In these orders `1520` is the plant where the part is used, so every real component would be left out. The sending plant is not on the order.
+- **ALSO WRONG:** the warning about double demand. The order reserves in `1520`, the 301 reservation takes from the sending plant.
+- **PROVEN:** item category `L`, goods issue `H` and the other codes the rules use are filled in SAP as expected.
+- **TEST DECISION:** TEST NOT POSSIBLE, no behavior changed. **NOT DONE:** no reservation was created. **NEXT:** the owner says how the sending plant is chosen; then change `gatePass.js`, dialog and tests. Do not release `794668f5` before that.
+
+### 2026-12-29 15:55 IST — Gate pass (item 4): "Request Gate Pass" built — PARTIAL (committed on `stable`, not deployed, not tried with SAP)
+
+- **WHAT:** a button in the Components section of a released maintenance order. Its dialog lists all components with their open quantity, names the ones that are not sent and why (already in `1520`, no stock material, nothing open), warns that Stores sees the demand twice, and creates one reservation with movement type 301 to plant `1520`. Receiving location `FB01` is filled in and can be changed. Design approved by the owner ("Yes, build it").
+- **SERVER:** `getGatePass` (read) and `requestGatePass` (write) read order and components from SAP themselves. Refused, with nothing posted: an order that is not released, a plant outside the user's plants, an open request of the same order (found by the item text `PM order <number>`), nothing to send. Duplicate protection as flow `PM_ORD_GATE_PASS`. The reservation is read back; an unclear SAP answer is reported as not confirmed, with the number.
+- **RIGHTS:** `requestGatePass` belongs to the existing right `pmCreateOrder` (`Admin`, `MaintenanceUser`). No role gets another right. The checksum of `srv/auth/permissions.json` in `permissionsMatchCds.test.js` is updated on purpose for this. The user needs no right for plant `1520`, which only receives.
+- **FILES:** `gatePass.js` (new), `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js`, `service.cds`, `service.js`, `permissions.json`, two seed files, `GatePass.js` and `GatePassDialog.fragment.xml` (new), detail view and controller, both `i18n` files, E2E matrix, runbook `unresolved-sap-writes.md`, `system-metadata.md`.
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderGatePass.test.js`, two browser cases, cases in `maintenanceOrderServiceHandlers.test.js` and `duplicateProtectionWmPm.test.js`; TEST UPDATED — `roleDefinitions.test.js`, `permissionsMatchCds.test.js`, `maintenanceOrderExternalOperation.test.js`.
+- **ASSUMPTIONS (not proven):** SAP accepts the chosen fields of `BAPI_RESERVATION_CREATE1` together; a normal user may read `RESB` and create reservations; the search for an open request in `RESB` is fast enough.
+- **KNOWN LIMIT:** two users who send for the same order in the same second can both pass the check for an open request (comment in `gatePass.js`).
+- **VALIDATION:** full Jest with coverage exit 0: 467/467 suites, 6,034 passed, 13 skipped, lines 98.64%; unit only exit 0: 414 suites, 5,397 passed, lines 98.12%; `npm run test:e2e:sap-free` 15/15 suites, 142 cases, simulated answers; ESLint, `ui5lint`, `npm run scan:secrets`, `git diff --check` exit 0. An earlier run of the order suite against `localhost:4004` failed only because that server was restarting; repeated on the private test server, 27/27 pass.
+- **NEXT:** the owner's written "go" for one reservation in the test system, with a released order that has stock components outside `1520`; then release on the owner's approval.
+
+### 2026-12-29 15:47 IST — Gate pass (item 4): interface to create the 301 reservation found — In Progress (no code changed)
+
+- **READ-ONLY check (owner's sign-in, test system):** `BAPI_RESERVATION_CREATE1` is remote-enabled and has all fields for a 301 transfer with items; details in `docs/abap/system-metadata.md`. The draft service `UI_RESERVATION_HDR_MNG_V2` is not needed.
+- **NOT PROVEN:** a create with this function, also with `TESTRUN`; whether SAP accepts an order number on a 301 reservation (existing ones have none), so the item text is the planned place for it.
+- **TEST DECISION:** TEST NOT POSSIBLE, no behavior changed. **NEXT:** the owner approves the design; then build with tests; then a written "go" for one reservation.
+
+### 2026-12-29 15:45 IST — Gate pass (item 4): what it is in SAP — In Progress (no code changed)
+
+- **OWNER'S ANSWERS:** parts go from other plants to the fabrication plant `1520`; all components of the order; "find a program of ZGATEPASS".
+- **READ-ONLY check in the test system (owner's sign-in; `TADIR`, `TSTC`, `TFDIR`, `DD03L`, `RKPF`, `RESB`, source by `RPY_PROGRAM_READ` and `RPY_FUNCTIONMODULE_READ_NEW`):**
+  - CONFIRMED: no program or transaction is named `ZGATEPASS`. `ZMM_GATEPASS` is a SmartForm; the programs of `ZGATEENTRY` and `ZGATEENTRY_DNR` print it from a gate entry (`ZTGATE_HEADER`, `ZTGATE_ITEM`). `ZGATEPASS_H` and `ZGATEPASS_I` are the structures of that form.
+  - CONFIRMED: a gate entry holds vehicle, driver and transporter, and takes a purchase order, a material document, a subcontracting document or a return delivery. The sources read hold no reservation, no movement type 301 and no maintenance order.
+  - CONFIRMED: 17 reservations 301 to `1520` (2026-05-08 to 2026-11-04), none with an order number. Receiving locations: `FB01` 6, `HS01` 4, `MT01` 4, `MT02` 3; four of the five newest go to `FB01`, and those five come from plant `1120`.
+  - INFERRED: reservation 301, then the goods movement by Stores, then the gate entry with that material document, then the printed gate pass.
+  - NOT READ: `ZMM_GATEENTRY` (SAP refused the source). UNKNOWN: the interface to create a reservation (`UI_RESERVATION_HDR_MNG_V2` is only a candidate) and how to link a reservation to the order.
+- **TEST DECISION:** TEST NOT POSSIBLE, no behavior changed. **OWNER'S DECISIONS (same day):** the button creates one 301 reservation, the gate entry and the printed pass stay in SAP; receiving location `FB01` proposed and changeable; the double demand is allowed with a clear warning before sending. **NEXT:** READ-ONLY check of the create interface.
+
+### 2026-12-29 15:34 IST — External operation `PM02`: created and read back in SAP — PASS for the SAP create
+
+- **WRITE, with the owner's "go" and typed confirmation:** one operation on order `4000058197` in the test system `DS4` ("Pre-Test", client role `T`), sent through the app's own `addOperation`: `PM02`, plant `1120`, work center `MECH`, "TEST external operation", `SERV`, `131`, `AE01`, `609000`, 1 `H`, no price.
+- **RESULT:** SAP saved it. Read back: operation `0020`, status `REL`, all purchasing values as sent, `INR`, price unit 1. SAP created purchase requisition `10046475`.
+- **LEFT IN SAP:** the test operation and the purchase requisition; the owner decides whether to remove them in SAP.
+- **FILES:** `docs/abap/system-metadata.md`, this file. **TEST DECISION:** EXISTING TEST SUFFICIENT, `maintenanceOrderExternalOperation.test.js` holds the payload that was sent; no code changed.
+- **NOT VERIFIED:** the dialog against the real SAP (only with simulated answers); an operation with a price; the text search of the four lists; users without purchasing rights.
+- **NEXT:** commit after the owner's approval, then release and a check of the dialog on the live page; after that `PM03`.
+
+### 2026-12-29 15:29 IST — External operation `PM02` with purchasing data — PARTIAL (no live create yet)
+
+- **WHY:** SAP refused external operations ("Enter material group"), because the app sent no purchasing data; see the entry below with the first READ-ONLY check.
+- **SAP, second READ-ONLY check (owner's sign-in):** the lists of `C_PURCHASEORDER_FS_SRV` answer in under 0.3 s. Existing operations use quantity 1, `INR` and price unit 1. `PM03` operations hold service lines (`ET_SERVICELINES`). Field list in `docs/abap/system-metadata.md`, "external operations".
+- **CHANGE, server:** `addOperation` sends `MATL_GROUP`, `PUR_GROUP`, `PURCH_ORG`, `COST_ELEMENT`, `QUANTITY`, `BASE_UOM` and, with a price, `PRICE`, `PRICE_UNIT` 1 and `CURRENCY` for `PM02`; missing or wrong values are refused before SAP. `PM03` is refused. New function `searchPurchasing(field, query)` with the roles of the other searches; no new table read.
+- **CHANGE, screen:** the "Add Operation" dialog shows these fields for `PM02` only, with value help, suggestions and names; `SERV`, `AE01`, `609000`, quantity 1 are proposed, purchasing group and unit are chosen by the user, price is optional. New file `ExternalOperation.js`, because the page controller is near 1,000 lines.
+- **FILES:** `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js`, `srv/pm/maintenance-order/service.cds`, `service.js`, `MaintenanceOrderDetail.controller.js`, `ExternalOperation.js`, `AddOperationDialog.fragment.xml`, both i18n files, `docs/abap/system-metadata.md`, `docs/e2e-coverage-matrix.md`, tests.
+- **FOUND ON THE WAY:** the first version removed leading zeros from group codes such as `001`; fixed, with a test.
+- **TEST DECISION:** TEST ADDED (`maintenanceOrderExternalOperation.test.js`, one browser case) and TEST UPDATED (service, roles, controller).
+- **TESTED:** full Jest 467 suites, 6,006 passed, 13 skipped, lines 98.63 %; unit only, lint and secret scan: see the validation line below; 15 of 15 SAP-free browser suites, 140 cases, simulated answers.
+- **TOOLS:** `ui5-mcp` API lookup failed; existing fragments, ui5lint and the browser suites were used instead.
+- **NOT VERIFIED:** a create in SAP; the text search of the four lists (only the exact code was read live); the lists for a user without purchasing rights. **ASSUMPTIONS:** SAP may ask for more data than the existing operations show; only the live create proves it. **ROLLBACK:** revert the change; no database change.
+- **NEXT:** the owner's written "go" for one `PM02` create, naming environment, order, purchasing group and unit. Then `PM03`.
+- **VALIDATION:** full suite exit 0 with the repo thresholds (statements 97.32%, branches 85.98%, functions 98.26%, lines 98.63%). Unit only: 413 suites, 5,370 passed, 13 skipped, 0 failed (statements 96.54%, branches 84.79%, functions 95.37%, lines 98.13%); line gate above 98% met. This unit run exited 1, because it was started without `--coverageThreshold='{}'`: the full-suite threshold for functions in `srv/authorization` (90%) reads 88.59% with unit tests alone. ESLint and ui5lint without findings, secret scan 0 (tracked files only), accessibility 4 of 4, `git diff --check` clean.
+
+### 2026-12-29 15:21 IST — External operation (item 2): cause and SAP fields found — In Progress (no code changed)
+
+- **ERROR (owner, order `4000058197`, live app):** "Operation carried out externally: Enter material group; Error during processing of BAPI methods". The control key used was not named.
+- **CAUSE:** `MaintenanceOrderAdapter.addOperation` sends no purchasing data, and the dialog has no fields for it.
+- **SAP, READ-ONLY (owner's sign-in):** `IT_OPERATION` of `BAPI_ALM_ORDER_MAINTAIN` is `BAPI_ALM_ORDER_OPERATION` with `MATL_GROUP` (CHAR 9), `PUR_GROUP` (3), `PURCH_ORG` (4), `COST_ELEMENT` (10), `QUANTITY`, `BASE_UOM`, `PRICE`, `PRICE_UNIT`, `CURRENCY`, `VENDOR_NO`. In `T430`, `PM02` and `PM03` have `LIEF=+`; `PM03` also has `SERVICE=X`. All 10 `PM02` and 111 `PM03` operations in SAP have a material group, purchasing group and purchasing organization; cost element `609000` is on all 10 `PM02` and on no `PM03` operation; 3 of 10 and 106 of 111 have a price.
+- **OWNER'S DECISIONS:** both keys, `PM02` first, `PM03` refused with a clear message until its service lines are proven; `SERV`, `AE01` and, for `PM02`, `609000` prefilled and changeable, purchasing group chosen by the user; price optional.
+- **OPEN:** how SAP stores the service lines of `PM03`; whether the lists of `C_PURCHASEORDER_FS_SRV` answer for the value helps; units and currency in use. **TEST DECISION:** TEST NOT POSSIBLE — no code changed yet. **ROLLBACK:** none needed.
+- **NEXT:** the owner runs the second READ-ONLY check; then tests, server, dialog. The live create needs the owner's written "go".
+
+### 2026-12-29 15:13 IST — Live pages of release `3e10f310` checked, display only — PARTIAL (component save not tested)
+
+- **WHAT:** READ-ONLY check in the owner's Chrome with the owner's sign-in. The release lock, the "Plant Materials" default, the material search and the removed Partners section work on four real orders. Table in `egm-reviews/BROWSER_CHECK_2026-12-28.md`, eighth check. No save was sent; no error in the server log.
+- **SEARCH TIME:** 1.1 to 2.5 s with reads one after the other; the longest, "bearing", is near the 3 s limit.
+- **OPEN:** one click on "Order & BOM" had no effect once; two repeats worked, cause unknown.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `verifyMaintenanceActions` (documentation only).
+- **NOT VERIFIED:** adding a component in SAP; the search with a normal maintenance user (rights on `MARA`, `MARC`). **ASSUMPTIONS:** none. **NEXT:** the live test, after the owner's written "go".
+
+### 2026-12-29 15:09 IST — Release `3e10f310` deployed — PARTIAL (pages and SAP save not checked)
+
+- **WHAT:** PR #151 (`stable` into `development`) and PR #152 (`development` into `main`), both merged by the owner. CI on `main` passed; the deployment ended at 15:08 IST. It holds `2638ed42` (maintenance order changes). The server ran `7d16d750` before, so BC-41 and BC-42 were already there.
+- **SERVER (READ-ONLY):** `/opt/sap` is at `3e10f310`, the app is healthy without a restart, the new code is in the container, backup of 15:06 IST present, database container untouched, no error in the log about one minute after the start.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `verifyMaintenanceActions` (documentation only).
+- **NOT VERIFIED:** the pages in the browser, the material search in SAP through the app, a component on a released order. **ASSUMPTIONS:** none. **ROLLBACK:** revert the release; no database change. **NEXT:** the live test, after the owner's written "go".
 
 ### 2026-12-29 14:52 IST — Maintenance order: six fixes from the second review, material search — PARTIAL (committed on `stable`, not deployed)
 

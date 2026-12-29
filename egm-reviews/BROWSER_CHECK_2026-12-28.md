@@ -106,6 +106,25 @@ New, **fixed in the code (2026-12-29 11:30 IST); committed on `stable`, not depl
 | BC-41 | High | Create notification | Connection lost on create, then "Create notification" on another equipment: the form keeps the old key, the server answers with the first notification as if it were the new one, and the second is never created | Confirmed with simulated answers (two requests, one key) and on the server code with a simulated SAP. Older than BC-40, also in release `d85c7b6a`. Fixed in the code on 2026-12-29, not on the server yet |
 | BC-42 | Low | Create notification, create maintenance order | SAP answers late, after the next form was started: the answer leaves the page or turns Create off for the new input. Names beside the codes stay or come back after Reset | Confirmed with simulated answers. Fixed in the code on 2026-12-29, not on the server yet |
 
+## Eighth check on the server, 2026-12-29 15:13 IST
+
+READ-ONLY, release `3e10f310`, owner's Chrome and sign-in, plant 1120. Add, Release and TECO were not pressed. The server log shows no error
+and no write request to SAP.
+
+| Step | Result on the server |
+| --- | --- |
+| Order `4000058196`, created | Release shown; "Add Component" disabled with "Release the order first"; "Add Operation" enabled |
+| Order `4000058197`, released | "Add Component" enabled, no reason text, no Release button |
+| Order `4000056428`, technically completed | No Release, no "Add Operation", no "Add Component" |
+| Order `4000052375`, completed and locked | "Locked" in red, no change buttons, no lone reason text |
+| Partners | Gone on all four orders |
+| Material search, "Plant Materials" (default) | Empty 1.2 s, "bearing" 2.5 s, `8000004122` 1.4 s, "pipe" while typing 1.1 s; no search after two letters |
+| Material search, "Order & BOM" | The two components of the order, 1.6 s |
+| Value help without a plant | "Select a plant first", no search; the red field clears after the plant is typed |
+
+Open: one click on "Order & BOM" right after the plant was typed had no effect; the search still used "Plant Materials". Two repeats of the
+same steps worked, so the cause is unknown.
+
 ## Seventh check on the server, 2026-12-29 12:36 IST
 
 READ-ONLY, release `d85c7b6a`, owner's Chrome and sign-in. Nothing was saved. BC-38 and BC-40 are fixed on the server. The code of BC-37 and

@@ -1,0 +1,227 @@
+'use strict';
+
+const { MaintenanceOrderAdapter } = require('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
+const { realWriteKeys, realNewIdempotencyKey } = require('../helpers/realBlockSubmit');
+
+const INTERNAL = { maintenanceOrder: '4000001', operation: '20', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'Repair' };
+const EXTERNAL = {
+    ...INTERNAL, controlKey: 'pm02', materialGroup: 'serv', purchasingGroup: '131', purchasingOrganization: 'ae01',
+    costElement: '609000', quantity: 1, unit: 'h'
+};
+
+describe('MaintenanceOrderAdapter: external operation (PM02)', () => {
+    function setup(rows = []) {
+        const client = { get: jest.fn(async (url) => ({ data: { d: /MaintenanceOrder\('/.test(url) ? { MaintenanceOrder: '4000001' } : { results: rows } } })) };
+        const call = jest.fn(async () => ({ RETURN: [] }));
+        const rfc = { session: jest.fn((fn) => fn(call)) };
+        return { client, call, rfc, adapter: new MaintenanceOrderAdapter({ client, rfc }) };
+    }
+    const sent = (call) => call.mock.calls[0][1].IT_OPERATION[0];
+    const BASE = { ACTIVITY: '0020', WORK_CNTR: 'MECH', PLANT: '1120', DESCRIPTION: 'Repair' };
+    const PURCHASING = { MATL_GROUP: 'SERV', PUR_GROUP: '131', PURCH_ORG: 'AE01', COST_ELEMENT: '0000609000', QUANTITY: 1, BASE_UOM: 'H' };
+
+    test('sends the purchasing data, and no price fields without a price', async () => {
+        const { adapter, call } = setup();
+        await adapter.addOperation(EXTERNAL);
+        expect(sent(call)).toEqual({ ...BASE, CONTROL_KEY: 'PM02', ...PURCHASING });
+    });
+
+    test('a price goes with its currency and price unit 1', async () => {
+        const { adapter, call } = setup();
+        await adapter.addOperation({ ...EXTERNAL, price: '1250.5', currency: 'inr' });
+        expect(sent(call)).toEqual({ ...BASE, CONTROL_KEY: 'PM02', ...PURCHASING, PRICE: '1250.50', PRICE_UNIT: 1, CURRENCY: 'INR' });
+    });
+
+    test('an internal operation never carries purchasing data', async () => {
+        const { adapter, call } = setup();
+        await adapter.addOperation({ ...EXTERNAL, controlKey: 'PM01', price: 5, currency: 'INR' });
+        expect(sent(call)).toEqual({ ...BASE, CONTROL_KEY: 'PM01' });
+    });
+
+    test.each([
+        ['material group', { materialGroup: ' ' }], ['purchasing group', { purchasingGroup: '' }],
+        ['purchasing organization', { purchasingOrganization: undefined }], ['cost element', { costElement: '' }], ['unit', { unit: '' }],
+        ['quantity', { quantity: 0 }], ['readable quantity', { quantity: 'abc' }],
+        ['positive price', { price: 0, currency: 'INR' }], ['readable price', { price: 'abc', currency: 'INR' }],
+        ['price with two decimals', { price: 1.005, currency: 'INR' }], ['currency', { price: 5 }]
+    ])('refuses it without a %s, before calling SAP', async (_name, change) => {
+        const { adapter, rfc } = setup();
+        await expect(adapter.addOperation({ ...EXTERNAL, ...change })).rejects.toMatchObject({ status: 400 });
+        expect(rfc.session).not.toHaveBeenCalled();
+    });
+
+    test('refuses external services (PM03) with a clear message, before calling SAP', async () => {
+        const { adapter, rfc } = setup();
+        await expect(adapter.addOperation({ ...EXTERNAL, controlKey: 'pm03' })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/PM03.*Add this operation in SAP/) });
+        expect(rfc.session).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['materialGroup', 'I_MaterialGroup', 'MaterialGroup', 'MaterialGroup_Text'],
+        ['purchasingGroup', 'C_PurchasingGroupValueHelp', 'PurchasingGroup', 'PurchasingGroupName'],
+        ['purchasingOrganization', 'C_PurchasingOrgValueHelp', 'PurchasingOrganization', 'PurchasingOrganizationName'],
+        ['costElement', 'I_GLAccountStdVH', 'GLAccount', 'GLAccount_Text']
+    ])('searches %s in %s by code and name, each code once', async (field, set, code, name) => {
+        const { adapter, client } = setup([{ [code]: '0000609000', [name]: 'Repairs' }, { [code]: '0000609000', [name]: 'Repairs' }, { [code]: 'SERV', [name]: 'Services' }, {}]);
+        // Only a cost element has padding zeros; in the other lists 001 and 1 are different codes.
+        const first = field === 'costElement' ? '609000' : '0000609000';
+        await expect(adapter.searchPurchasing(field, 'er')).resolves.toEqual([{ code: first, name: 'Repairs' }, { code: 'SERV', name: 'Services' }]);
+        const url = decodeURIComponent(client.get.mock.calls[0][0]);
+        expect(url).toContain(`/C_PURCHASEORDER_FS_SRV/${set}?$select=${code},${name}`);
+        expect(url).toContain(`substringof('er',${code}) or substringof('er',${name})`);
+    });
+
+    test('an empty search has no filter; an unknown list is refused', async () => {
+        const { adapter, client } = setup();
+        await adapter.searchPurchasing('materialGroup');
+        expect(client.get.mock.calls[0][0]).not.toContain('$filter');
+        await expect(adapter.searchPurchasing('constructor', 'x')).rejects.toMatchObject({ status: 400 });
+        expect(client.get).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Add Operation dialog: external operation', () => {
+    const MODULE = '../../../app/fiori-app/webapp/modules/pm/maintenance-order/controller/';
+    let Controller;
+    let toast;
+    let client;
+    let valueHelp;
+
+    beforeAll(() => {
+        toast = { show: jest.fn() };
+        client = { get: jest.fn(), post: jest.fn() };
+        valueHelp = { openTableSelectDialog: jest.fn() };
+        let mixin;
+        const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
+        global.sap = { ui: { define: (_deps, factory) => { mixin = factory(toast, valueHelp, client); } } };
+        require(`${MODULE}ExternalOperation.js`);
+        global.sap.ui.define = (_deps, factory) => { Controller = factory(Base, class {}, toast, {}, valueHelp, {}, client, class {}, mixin, {}); };
+        jest.isolateModules(() => require(`${MODULE}MaintenanceOrderDetail.controller.js`));
+    });
+    afterAll(() => { delete global.sap; });
+
+    function open(form = {}) {
+        jest.clearAllMocks();
+        client.get.mockResolvedValue([]);
+        const data = { '/order': { maintenancePlant: '1120', mainWorkCenter: 'MECH' }, '/order/operations': [] };
+        const model = {
+            getProperty: (p) => (p in data ? data[p] : p.split('/').slice(1).reduce((o, k) => o?.[k], { opForm: data['/opForm'], opNames: data['/opNames'] })),
+            setProperty: (p, v) => { const [, a, b] = p.split('/'); if (b && data[`/${a}`]) data[`/${a}`][b] = v; else data[p] = v; }
+        };
+        const c = new Controller();
+        const { WriteKeys, openUnlocked } = realWriteKeys({});
+        Object.assign(c, {
+            _orderId: '4000001', _suggestTimers: {}, _suggestSeq: {}, getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, openUnlocked,
+            newIdempotencyKey: realNewIdempotencyKey(), _loadDetail: jest.fn(), _oAddOpDlg: Promise.resolve({ open: jest.fn(), close: jest.fn() }), _showUpdatedOrder: jest.fn()
+        });
+        c._oWriteKeys = new WriteKeys(c.newIdempotencyKey.bind(c, 'pm-add-'));
+        c._openAddOperation();
+        Object.assign(data['/opForm'], { description: 'Repair' }, form);
+        return { c, data };
+    }
+    const source = (field, params) => ({ getSource: () => ({ data: () => field }), getParameter: (p) => params?.[p] });
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    test('opens with the owner\'s defaults, but leaves purchasing group and unit to the user', () => {
+        expect(open().data['/opForm']).toMatchObject({
+            controlKey: 'PM01', materialGroup: 'SERV', purchasingOrganization: 'AE01', costElement: '609000', purchasingGroup: '', quantity: '1', unit: '', price: '', currency: 'INR'
+        });
+    });
+
+    test('the purchasing fields belong to PM02 only, and PM03 is marked as not possible', () => {
+        const { c } = open();
+        expect(['PM02', ' pm02 ', 'PM01', 'PM03', '', undefined].map((k) => c.isExternalOperation(k))).toEqual([true, true, false, false, false, false]);
+        expect(['pm03', 'PM02', undefined].map((k) => c.formatControlKeyState(k))).toEqual(['Error', 'None', 'None']);
+    });
+
+    test('PM02 sends numbers and leaves out an empty price; PM01 sends no purchasing data', async () => {
+        client.post.mockResolvedValue({});
+        const external = open({ controlKey: 'PM02', purchasingGroup: '131', unit: 'H' });
+        client.post.mockResolvedValue({});
+        external.c.onSubmitAddOperation();
+        expect(client.post.mock.calls[0][1].input).toEqual({
+            maintenanceOrder: '4000001', operation: '0010', controlKey: 'PM02', workCenter: 'MECH', plant: '1120', description: 'Repair',
+            materialGroup: 'SERV', purchasingGroup: '131', purchasingOrganization: 'AE01', costElement: '609000', quantity: 1, unit: 'H'
+        });
+        await settle();
+        const priced = open({ controlKey: 'PM02', purchasingGroup: '131', unit: 'H', price: '99.5' });
+        client.post.mockResolvedValue({});
+        priced.c.onSubmitAddOperation();
+        expect(client.post.mock.calls[0][1].input).toMatchObject({ price: 99.5, currency: 'INR' });
+        await settle();
+        const internal = open();
+        client.post.mockResolvedValue({});
+        internal.c.onSubmitAddOperation();
+        expect(client.post.mock.calls[0][1].input).not.toHaveProperty('materialGroup');
+        await settle();
+    });
+
+    test.each([
+        ['no purchasing group', { controlKey: 'PM02', unit: 'H' }, /purchasing group/i],
+        ['no quantity', { controlKey: 'PM02', unit: 'H', purchasingGroup: '131', quantity: '0' }, /quantity/i],
+        ['a price of 0', { controlKey: 'PM02', unit: 'H', purchasingGroup: '131', price: '0' }, /price/i],
+        ['PM03', { controlKey: 'PM03' }, /PM03/]
+    ])('%s sends nothing and says why', (_name, form, text) => {
+        const { c } = open(form);
+        c.onSubmitAddOperation();
+        expect(client.post).not.toHaveBeenCalled();
+        expect(toast.show).toHaveBeenCalledWith(expect.stringMatching(text));
+    });
+
+    test('choosing PM02 reads the names of the proposed codes; a failed or late answer changes nothing', async () => {
+        const { c, data } = open({ controlKey: 'PM02' });
+        client.get.mockImplementation(async (url) => {
+            if (url.includes("'materialGroup'")) return { value: [{ code: 'SERV2', name: 'Other' }, { code: 'SERV', name: 'Services' }] };
+            if (url.includes("'costElement'")) throw new Error('no access');
+            return [{ code: 'AE01', name: 'Purchasing' }];
+        });
+        c.onControlKeyChange();
+        data['/opForm'].purchasingOrganization = 'AS01';
+        await settle();
+        expect(client.get).toHaveBeenCalledTimes(3);
+        expect(data['/opNames']).toEqual({ materialGroup: 'Services' });
+        data['/opForm'].controlKey = 'PM01';
+        c.onControlKeyChange();
+        expect(client.get).toHaveBeenCalledTimes(3);
+    });
+
+    test('a suggestion fills code and name, typing drops the name, and the search names its field', async () => {
+        const { c, data } = open();
+        c.onSelectPurchasing(source('purchasingGroup', { selectedItem: { getKey: () => '131', getAdditionalText: () => 'Buyer' } }));
+        c.onSelectPurchasing(source('purchasingGroup', {}));
+        expect([data['/opForm'].purchasingGroup, data['/opNames'].purchasingGroup]).toEqual(['131', 'Buyer']);
+        c.onLiveChangePurchasing(source('purchasingGroup'));
+        expect(data['/opNames'].purchasingGroup).toBe('');
+        c._debouncedSuggest = jest.fn();
+        c.onSuggestPurchasing(source('purchasingGroup', { suggestValue: '13' }));
+        const [key, fetch, target] = c._debouncedSuggest.mock.calls[0];
+        await fetch();
+        expect([key, target]).toEqual(['purchasingGroup', '/purchasingSuggestions/purchasingGroup']);
+        expect(client.get).toHaveBeenCalledWith("/odata/v4/maintenance-order/searchPurchasing(field='purchasingGroup',query='13')");
+    });
+
+    test('the value help fills code and name, and says when SAP refuses the list', async () => {
+        const { c, data } = open();
+        client.get.mockResolvedValue({ value: [{ code: '131', name: 'Buyer' }] });
+        c.onValueHelpPurchasing(source('purchasingGroup'));
+        await settle();
+        const [, title, list, confirm] = valueHelp.openTableSelectDialog.mock.calls[0];
+        expect([title, list]).toEqual(['Select Purchasing Group', [{ code: '131', name: 'Buyer' }]]);
+        confirm(list[0]);
+        expect([data['/opForm'].purchasingGroup, data['/opNames'].purchasingGroup]).toEqual(['131', 'Buyer']);
+        client.get.mockRejectedValue(new Error('no access'));
+        c.onValueHelpPurchasing(source('costElement'));
+        await settle();
+        expect(toast.show).toHaveBeenCalledWith('no access');
+    });
+
+    test('the unit comes from the list of units for operations', () => {
+        const { c, data } = open();
+        c.onSelectOpUnit(source('', { selectedItem: { getKey: () => 'H' } }));
+        c.onSelectOpUnit(source('', {}));
+        expect(data['/opForm'].unit).toBe('H');
+        c.onValueHelpOpUnit();
+        valueHelp.openTableSelectDialog.mock.calls[0][3]({ code: 'EA' });
+        expect(data['/opForm'].unit).toBe('EA');
+    });
+});
