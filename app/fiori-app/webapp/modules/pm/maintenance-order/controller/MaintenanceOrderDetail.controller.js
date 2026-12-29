@@ -44,6 +44,8 @@ sap.ui.define([
                 drawingForm: {},
                 drawingFilters: { tagNumber: "", searchQuery: "" },
                 drawings: [],
+                drawingsBusy: false,
+                drawingsError: "",
                 drawingAudit: [],
                 controlKeys: [
                     { code: "PM01", name: "Plant maintenance - internal" },
@@ -99,6 +101,10 @@ sap.ui.define([
                 var oModel = this.getView().getModel("pmOrderDetail");
                 oModel.setProperty("/order", { operations: [], components: [] });
                 oModel.setProperty("/drawings", []);
+                oModel.setProperty("/drawingsError", "");
+                oModel.setProperty("/drawingsBusy", false);
+                this._pSapDrawings = null;
+                this._iDrawingsRequest = (this._iDrawingsRequest || 0) + 1; // drawings still on their way belong to the previous order
             }
             this._orderId = sOrderId;
             this._loadDetail();
@@ -755,25 +761,52 @@ sap.ui.define([
             }.bind(this));
         },
 
-        _loadDrawings: function () {
+        /**
+         * The uploads of this app and the documents linked in SAP, read apart: one that fails does not hide the other.
+         * @param {boolean} [bKeepSap] true: only the filter or an upload's status changed, SAP is not read again
+         */
+        _loadDrawings: function (bKeepSap) {
             if (!this._orderId) { return; }
             var oModel = this.getView().getModel("pmOrderDetail");
             var oFilters = oModel.getProperty("/drawingFilters") || {};
-            var sUrl = BASE_PATH + "/listDrawings(maintenanceOrder=" + encodeODataString(this._orderId) +
-                ",tagNumber=" + encodeODataString(oFilters.tagNumber || "") +
-                ",status='',searchQuery=" + encodeODataString(oFilters.searchQuery || "") + ")";
+            var sOrder = encodeODataString(this._orderId);
             var iRequest = this._iDrawingsRequest = (this._iDrawingsRequest || 0) + 1;
-            ODataClient.get(sUrl).then(function (aRes) {
-                if (iRequest !== this._iDrawingsRequest) { return; } // answer for another order or filter
-                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
-                oModel.setProperty("/drawings", aList);
-            }.bind(this)).catch(function () {
-                if (iRequest === this._iDrawingsRequest) { oModel.setProperty("/drawings", []); }
+            var toList = function (aRes) { return Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []); };
+            if (!bKeepSap || !this._pSapDrawings) {
+                this._pSapDrawings = ODataClient.get(BASE_PATH + "/listSapDrawings(maintenanceOrder=" + sOrder + ")").then(toList);
+            }
+            var pSap = this._pSapDrawings;
+            var sSearch = String(oFilters.searchQuery || "").trim().toUpperCase();
+            var fnMatches = function (oDrawing) { // the uploads are filtered by the server; SAP documents have no tag number
+                return !oFilters.tagNumber && [oDrawing.documentNumber, oDrawing.description, oDrawing.fileName].some(function (sValue) {
+                    return String(sValue || "").toUpperCase().indexOf(sSearch) !== -1;
+                });
+            };
+            var aParts = [[], []];
+            var aErrors = [];
+            var fnRead = function (iPart, pList) {
+                return pList.then(function (aList) { aParts[iPart] = aList; }, function (oErr) {
+                    aErrors.push((oErr && oErr.message) || this.getText("maintOrderDrawingsNotRead", null, "The drawings could not be read."));
+                    if (iPart === 1 && this._pSapDrawings === pSap) { this._pSapDrawings = null; }
+                }.bind(this)).then(function () {
+                    if (iRequest !== this._iDrawingsRequest) { return; } // answer for another order or filter
+                    oModel.setProperty("/drawings", aParts[0].concat(aParts[1].filter(fnMatches)));
+                    oModel.setProperty("/drawingsError", aErrors.join(" "));
+                }.bind(this));
+            }.bind(this);
+            oModel.setProperty("/drawingsBusy", true);
+            Promise.all([
+                fnRead(0, ODataClient.get(BASE_PATH + "/listDrawings(maintenanceOrder=" + sOrder +
+                    ",tagNumber=" + encodeODataString(oFilters.tagNumber || "") +
+                    ",status='',searchQuery=" + encodeODataString(oFilters.searchQuery || "") + ")").then(toList)),
+                fnRead(1, pSap)
+            ]).then(function () {
+                if (iRequest === this._iDrawingsRequest) { oModel.setProperty("/drawingsBusy", false); }
             }.bind(this));
         },
 
         onFilterDrawings: function () {
-            this._loadDrawings();
+            this._loadDrawings(true);
         },
 
         onOpenUploadDrawing: function () {
@@ -858,8 +891,15 @@ sap.ui.define([
             if (this._oUploadDrawingDialog) { this._oUploadDrawingDialog.close(); }
         },
 
-        _fetchDrawingBlob: function (sId, sMode) {
-            return ODataClient.get(BASE_PATH + "/getDrawingContent(drawingId=" + sId + ",mode=" + encodeODataString(sMode) + ")")
+        /** An upload is kept by this app (ID), any other drawing in SAP (fileId). */
+        _fetchDrawingBlob: function (oDrawing, sMode) {
+            var sCall = oDrawing.ID
+                ? "/getDrawingContent(drawingId=" + oDrawing.ID
+                : "/getSapDrawingContent(maintenanceOrder=" + encodeODataString(this._orderId) +
+                    ["documentNumber", "documentPart", "revision", "fileId"].map(function (sField) {
+                        return "," + sField + "=" + encodeODataString(oDrawing[sField]);
+                    }).join("");
+            return ODataClient.get(BASE_PATH + sCall + ",mode=" + encodeODataString(sMode) + ")")
                 .then(function (oData) {
                     var oRes = oData && oData.value ? oData.value : oData;
                     var sBin = atob(oRes.contentBase64 || "");
@@ -872,14 +912,14 @@ sap.ui.define([
 
         onPreviewDrawing: function (oEvent) {
             var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
-            var sId = oCtx && oCtx.getProperty("ID");
-            if (!sId) { return; }
+            var oDrawing = oCtx && oCtx.getObject();
+            if (!oDrawing || !(oDrawing.ID || oDrawing.fileId)) { return; }
             var oModel = this.getView().getModel("pmOrderDetail");
             oModel.setProperty("/previewBusy", true);
             oModel.setProperty("/preview", { url: "", fileName: "", isImage: false, isPdf: false });
 
             var fnOpen = function () {
-                this._fetchDrawingBlob(sId, "PREVIEW").then(function (oFile) {
+                this._fetchDrawingBlob(oDrawing, "PREVIEW").then(function (oFile) {
                     var sExt = String(oFile.ext || "").toUpperCase();
                     var bImg = ["PNG", "JPG", "JPEG", "GIF", "TIF", "TIFF"].indexOf(sExt) !== -1;
                     var bPdf = sExt === "PDF";
@@ -936,9 +976,9 @@ sap.ui.define([
 
         onDownloadDrawing: function (oEvent) {
             var oCtx = oEvent.getSource().getBindingContext("pmOrderDetail");
-            var sId = oCtx && oCtx.getProperty("ID");
-            if (!sId) { return; }
-            this._fetchDrawingBlob(sId, "DOWNLOAD").then(function (oFile) {
+            var oDrawing = oCtx && oCtx.getObject();
+            if (!oDrawing || !(oDrawing.ID || oDrawing.fileId)) { return; }
+            this._fetchDrawingBlob(oDrawing, "DOWNLOAD").then(function (oFile) {
                 var oLink = document.createElement("a");
                 oLink.href = oFile.url;
                 oLink.download = oFile.fileName || "drawing";
@@ -959,7 +999,7 @@ sap.ui.define([
                 MessageToast.show(sDecision === "APPROVED"
                     ? this.getText("maintOrderUiDrawingApproved", null, "Drawing approved.")
                     : this.getText("maintOrderUiDrawingRejected", null, "Drawing rejected."));
-                this._loadDrawings();
+                this._loadDrawings(true);
             }.bind(this)).catch(function (oErr) {
                 MessageToast.show((oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiReviewFailed", null, "Review failed."));
             }.bind(this));

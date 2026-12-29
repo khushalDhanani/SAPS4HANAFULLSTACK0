@@ -10,6 +10,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 - **HTTP fallback sync no longer postpones the RFC full sync (`2026-12-29 16:09 IST`) — PARTIAL (committed on `stable`, not deployed):** a user unlocked in SAP could stay blocked in the app. Details in the Changes Log.
 
+- **Drawings on the maintenance order come from SAP too (`2026-12-29 16:37 IST`) — PARTIAL (committed on `stable`, not deployed, reading proven with SAP, the page with real SAP not):** `ZPM` documents of the equipment are listed. A link to the order itself waits for the SAP administrator. Details in the Changes Log.
+
 - **"Request Gate Pass" on the maintenance order (`2026-12-29 16:12 IST`) — PARTIAL (first version committed on `stable`, correction committed on `stable`; not deployed; one reservation proven in the SAP test system):** one 301 reservation to plant `1520` for the chosen parts from one sending plant. Do not release `794668f5` without the correction. The dialog is proven with simulated SAP answers only. Details in the Changes Log.
 
 - **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
@@ -208,6 +210,24 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 16:37 IST — Drawings (0) on the maintenance order: ZPM documents of the equipment are listed, uploads link to the order when SAP allows it — PARTIAL (committed on `stable`, not deployed)
+
+- **ROOT CAUSE:** the page read only the app's own table, so a document created in `CV01N` never appeared. A failed read also showed 0. An upload was linked in SAP to the equipment only.
+- **SAP, READ-ONLY (owner's sign-in, `DS4`, client 220):** `ZPM` is the right type. `TDWO` does not allow a link from `ZPM` to a maintenance order (`PMAUFK`). Details in `docs/abap/system-metadata.md`.
+- **OWNER'S DECISIONS:** show the documents of the equipment, and link to the order as well.
+- **CHANGED, reading:** new function `listSapDrawings` (same roles and plant check as `listDrawings`) with `orderDocuments.js`: `ZPM` documents linked to the order or its equipment, one row per file, without deleted ones and without what `listDrawings` shows. SAP and the app's list are read apart; when one fails, the other stays, the reason is shown and the section shows no number.
+- **CHANGED, opening:** Preview and Download work for SAP documents too (`getSapDrawingContent`). Only a document linked to the order or its equipment is opened; each opening is written to the drawing audit log. Incomplete content is an error.
+- **CHANGED, upload:** the document is linked to the order too when `TDWO` allows `PMAUFK`; the link is read back from SAP before the upload counts as attached. Until then the warning after an upload stays.
+- **NEEDED IN SAP (administrator):** allow object type `PMAUFK` for document type `ZPM`. The app needs no change or restart for it.
+- **KNOWN LIMITS:** all orders of one equipment show the same documents; documents without a link cannot be matched to an order; newest 50 documents; files over 10 MB are opened in SAP. Users need display rights for `DRAD`, `DRAW` and `TDWO`; whether they have them is **Not verified**.
+- **TOOLS:** `cds-mcp` could not compile the model and `ui5-mcp` found no data for the UI5 version; existing patterns in the repository were used.
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderSapDrawings.test.js`, cases in `maintenanceOrderService.test.js` and two in `verifyMaintenanceActions.e2e.js`; TEST UPDATED — `maintenanceOrderServiceHandlers.test.js`, `duplicateProtectionWmPm.test.js`, `roleDefinitions.test.js`.
+- **VALIDATION, with opening of files:** full Jest with coverage exit 0: 468/468 suites, 6,071 passed, 13 skipped, lines 98.64%; unit only exit 0: 415 suites, 5,428 passed, lines 98.12% (statements 96.54%, branches 84.81%, functions 95.38%); `npm run test:e2e:sap-free` 15/15 suites, 144 cases, simulated answers; ESLint, `ui5lint`, secret scan and `git diff --check` clean.
+- **VALIDATION, list and link only:** full Jest with coverage exit 0: 468/468 suites, 6,059 passed, 13 skipped, lines 98.64%; unit only exit 0: 415 suites, 5,417 passed, lines 98.11%; `npm run test:e2e:sap-free` 15/15 suites, 144 cases, simulated answers; ESLint, `ui5lint`, secret scan and `git diff --check` clean. After the full runs only the layout of the error message changed; the 29 cases of the order page were repeated. The first full run failed in 2 tests of `detailPageLateAnswer.test.js` (updated): a slow SAP answer for the previous order could reach the next order's page; fixed in the controller.
+- **READ-ONLY check of the new code (owner's sign-in, `DS4`, client 220):** `listOrderDocuments` returned both documents of order `4000056007` with their files in 1.5 seconds. `CVAPI_DOC_CHECKOUTVIEW` without `PT_FILES` answered without an error and without content; with both file ids it returned the complete JPEG (109,751 bytes).
+- **READ-ONLY proof of the finished server code (same system):** `RESULT: PASS`: both documents listed, both files opened completely (109,751 and 80,609 bytes), a document of another equipment refused with 404. `PMAUFK` is still missing for `ZPM`.
+- **ROLLBACK:** `git revert`; no database change, no SAP write. **NEXT:** the owner opens order `4000056007` in the local app; release on the owner's approval; `PMAUFK` for `ZPM` in SAP, then one test upload with a written "go".
 
 ### 2026-12-29 16:20 IST — Gate pass (item 4): reservation created and read back in the SAP test system — PARTIAL (committed on `stable`, not deployed)
 

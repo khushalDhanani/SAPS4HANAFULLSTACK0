@@ -39,7 +39,19 @@ function notRecorded(documentNumber, what, cause) {
         { status: 502, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber, cause });
 }
 
-async function attachToOrder(dms, valid, documentNumber, log) {
+async function attachToOrder(dms, valid, row, log) {
+    const documentNumber = row.documentNumber;
+    try {
+        if (await dms.isLinkedToOrder({
+            documentType: row.dmsDocumentType,
+            documentNumber,
+            documentPart: row.dmsDocumentPart,
+            documentVersion: row.dmsDocumentVersion,
+            maintenanceOrder: valid.maintenanceOrder
+        })) return true;
+    } catch (err) {
+        log.warn(`[maintenance-order] The link of SAP document ${documentNumber} to the order was not read back:`, err?.message || err);
+    }
     if (String(process.env.PM_DMS_GOS_ATTACH_ENABLED || '').trim().toLowerCase() !== 'true') return false;
     try {
         await dms.attachToMaintenanceOrderGos({
@@ -67,7 +79,8 @@ async function upload({ id, canRepeat, valid, actor, dms, log }) {
             documentNumber: valid.documentNumber,
             documentVersion: valid.revision,
             description,
-            equipment: valid.equipment
+            equipment: valid.equipment,
+            maintenanceOrder: valid.maintenanceOrder
         });
         row = {
             ID: id,
@@ -104,7 +117,7 @@ async function upload({ id, canRepeat, valid, actor, dms, log }) {
         throw err;
     }
 
-    const orderAttached = await attachToOrder(dms, valid, row.documentNumber, log);
+    const orderAttached = await attachToOrder(dms, valid, row, log);
     const done = {
         ...row,
         ...valid,
@@ -153,4 +166,4 @@ function uploadDrawing(req, { valid, dms, log }) {
     });
 }
 
-module.exports = { uploadDrawing, UPLOADING };
+module.exports = { uploadDrawing, drawingIdFor, UPLOADING };

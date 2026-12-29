@@ -45,6 +45,7 @@ let piList;
 let piGet;
 beforeEach(async () => {
   checkIn = jest.spyOn(DmsAdapter.prototype, 'checkInOriginalFile').mockResolvedValue({ ok: true });
+  jest.spyOn(DmsAdapter.prototype, 'isLinkedToOrder').mockResolvedValue(false);
   piList = jest.spyOn(PackingInstructionAdapter.prototype, 'list').mockResolvedValue({ Items: [{ PackingInstructionNumber: '55', PackingInstructionSystemUUID: UUID }] });
   piGet = jest.spyOn(PackingInstructionAdapter.prototype, 'get').mockResolvedValue({ PackingInstructionNumber: '55', PackingInstructionSystemUUID: UUID });
   await cds.db.run(cds.ql.DELETE.from(DRAWING));

@@ -413,6 +413,21 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         orderAttached      : Boolean; // uploadDrawing only: false = the file is in DMS, but not on the order
     };
 
+    /** A document kept in SAP and linked there to the order or its equipment; not an upload of this app for the order. */
+    type SapDrawing {
+        documentType   : String(3);
+        documentNumber : String(25);
+        documentPart   : String(3);
+        revision       : String(2);
+        linkedTo       : String(10); // ORDER | EQUIPMENT
+        equipment      : String(18);
+        description    : String(40);
+        status         : String(2);
+        fileName       : String(255); // empty: the document has no file
+        fileId         : String(32); // empty: nothing to open
+        uploadedBy     : String(12);
+    };
+
     type SupplierDrawingContent {
         ID            : UUID;
         fileName      : String(255);
@@ -457,6 +472,27 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
                           tagNumber: String(40),
                           status: String(20),
                           searchQuery: String(100))                                             returns array of SupplierDrawingSummary;
+
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function listSapDrawings(maintenanceOrder: String(12))                                      returns array of SapDrawing;
+
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getSapDrawingContent(maintenanceOrder: String(12),
+                                  documentNumber: String(25),
+                                  documentPart: String(3),
+                                  revision: String(2),
+                                  fileId: String(32),
+                                  mode: String(16))                                             returns SupplierDrawingContent;
 
     @(requires: [
         'Viewer',

@@ -50,7 +50,10 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
                 documentVersion: '00'
             })),
             checkInOriginalFile: jest.fn(async () => ({ ok: true })),
-            attachToMaintenanceOrderGos: jest.fn(async () => ({ ok: true }))
+            attachToMaintenanceOrderGos: jest.fn(async () => ({ ok: true })),
+            isLinkedToOrder: jest.fn(async () => false),
+            listOrderDocuments: jest.fn(async () => [{ documentNumber: '5', documentPart: '000', revision: '00', linkedTo: 'EQUIPMENT' }]),
+            readOrderDocumentFile: jest.fn(async () => ({ fileName: 'a.pdf', content: Buffer.from('%PDF') }))
         };
 
         jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter', () => {
@@ -254,6 +257,12 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
         });
         expect(filtered.length).toBe(1);
         expect(filtered[0].ID).toBe(uploaded1.ID);
+
+        // Documents linked in SAP: shown for the user's plant, except those uploaded here
+        await expect(tx1120.send('listSapDrawings', { maintenanceOrder: '4000056006' })).resolves.toMatchObject([{ documentNumber: '5' }]);
+        await expect(tx1120.send('getSapDrawingContent', { maintenanceOrder: '4000056006', documentNumber: '5', documentPart: '000', revision: '00', fileId: 'F' }))
+            .resolves.toMatchObject({ mimeType: 'application/pdf', contentBase64: 'JVBERg==' });
+        await expect(tx1120.send('listSapDrawings', {})).rejects.toMatchObject({ status: 400 });
 
         // 5. getDrawingContent: validation + PREVIEW / DOWNLOADED audit
         await expect(tx1120.send('getDrawingContent', { drawingId: '' })).rejects.toMatchObject({ status: 400 });

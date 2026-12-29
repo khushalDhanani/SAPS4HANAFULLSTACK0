@@ -76,5 +76,6 @@ function validateDrawingUpload(input = {}) {
 module.exports = {
     ALLOWED_EXTENSIONS,
     MAX_FILE_BYTES,
+    MIME_BY_EXT,
     validateDrawingUpload
 };

@@ -6,8 +6,8 @@ const MaintenanceOrderAdapter = require('../../integration/s4hana/pm/maintenance
 const DmsDocumentAdapter = require('../../integration/s4hana/pm/maintenance-order/DmsDocumentAdapter');
 const { rejectWithSapError } = require('../../common/sapRequestError');
 const { isUnrestricted, findPlantOutside, assertOrderInScope } = require('./orderPlantScope');
-const { validateDrawingUpload } = require('./drawingValidator');
-const { uploadDrawing, UPLOADING } = require('./drawingUpload');
+const { validateDrawingUpload, MIME_BY_EXT } = require('./drawingValidator');
+const { uploadDrawing, drawingIdFor, UPLOADING } = require('./drawingUpload');
 const { withOptionalIdempotency, alreadySaved } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-order-service');
 
@@ -219,6 +219,45 @@ class MaintenanceOrderService extends cds.ApplicationService {
             }
             const rows = await newestRows(q, 'Drawing list');
             return orderFilter ? rows : filterRowsByOrderPlantScope(req.user, rows);
+        }));
+
+        // Apart from listDrawings, so the uploads stay visible when SAP does not answer.
+        const readDrawingOrder = async (data, user) => {
+            const maintenanceOrder = String(data.maintenanceOrder || '').trim().replace(/^0+/, '');
+            if (!maintenanceOrder) throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
+            const order = await adapter.getDetail(maintenanceOrder);
+            await assertOrderInScope(user, async () => order, maintenanceOrder);
+            return { maintenanceOrder, equipment: order.equipment };
+        };
+        this.on('listSapDrawings', run(async (data, req) => {
+            const order = await readDrawingOrder(data, req.user);
+            const documents = await dmsAdapter.listOrderDocuments(order);
+            if (!documents.length) return [];
+            const { SupplierDrawing } = getDrawingEntities();
+            const uploads = await SELECT.from(SupplierDrawing).columns('documentNumber', 'dmsDocumentPart', 'dmsDocumentVersion')
+                .where({ maintenanceOrder: { in: storedOrderNumbers(order.maintenanceOrder) }, status: { '!=': UPLOADING } });
+            const known = new Set(uploads.map((u) => `${u.documentNumber}|${u.dmsDocumentPart}|${u.dmsDocumentVersion}`));
+            return documents
+                .filter((d) => !known.has(`${d.documentNumber}|${d.documentPart}|${d.revision}`))
+                .map((d) => ({ ...d, equipment: d.linkedTo === 'EQUIPMENT' ? order.equipment : '' }));
+        }));
+        this.on('getSapDrawingContent', run(async (data, req) => {
+            const order = await readDrawingOrder(data, req.user);
+            const { documentNumber, documentPart, revision, fileId } = data;
+            const { fileName, content } = await dmsAdapter.readOrderDocumentFile(order, { documentNumber, documentPart, revision, fileId });
+            const fileExtension = (/\.([A-Za-z0-9]{1,16})$/.exec(fileName)?.[1] || '').toUpperCase();
+            const action = String(data.mode || '').toUpperCase() === 'PREVIEW' ? 'PREVIEWED' : 'DOWNLOADED';
+            await recordAudit({
+                drawingId: drawingIdFor('SAP', [documentNumber, documentPart, revision].join('|')),
+                maintenanceOrder: order.maintenanceOrder,
+                tagNumber: '',
+                documentNumber,
+                revision,
+                action,
+                actor: req.user?.id || 'anonymous',
+                comment: `${action === 'PREVIEWED' ? 'Previewed' : 'Downloaded'} ${fileName}`.slice(0, 255)
+            });
+            return { fileName, mimeType: MIME_BY_EXT[fileExtension] || 'application/octet-stream', fileExtension, contentBase64: content.toString('base64') };
         }));
 
         this.on('getDrawingContent', run(async (data, req) => {

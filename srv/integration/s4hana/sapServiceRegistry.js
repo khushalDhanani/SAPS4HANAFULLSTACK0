@@ -283,9 +283,12 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
       'BAPI_DOCUMENT_CREATE2', 'BAPI_DOCUMENT_GETDETAIL2', 'BAPI_DOCUMENT_SETSTATUS',
       // Supplier drawing upload: original into DMS, attachment on the order (DmsDocumentAdapter)
       'CVAPI_DOC_CHECKIN', 'SO_FOLDER_ROOT_ID_GET', 'SO_DOCUMENT_INSERT_API1', 'BINARY_RELATION_CREATE_COMMIT',
+      'CVAPI_DOC_CHECKOUTVIEW', // file of a drawing kept in SAP (orderDocuments.js)
       'BAPI_RESERVATION_CREATE1' // gate pass request (gatePass.js)
     ]),
-    tables: Object.freeze(['JEST', 'TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT'])
+    tables: Object.freeze(['JEST', 'TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT',
+      'DRAD', 'DRAW', 'TDWO' // drawings linked in SAP (orderDocuments.js)
+    ])
   }),
   MaintenanceNotificationService: Object.freeze({
     module: 'pm',

@@ -5,7 +5,7 @@
  * Changes on the maintenance order page (pm/maintenance-orders/{orderId}), write guard on. Every answer of
  * /odata/v4/maintenance-order is MOCKED, so this proves the screen only, never SAP:
  * release, schedule and technical completion (question, one request, result, refusal, not read back), cost center,
- * operation, component, drawing upload and review, a completed order that offers no change, and the create form with a late answer.
+ * operation, component, drawings from SAP, drawing upload and review, a completed order that offers no change, and the create form with a late answer.
  */
 
 const { openHash } = require('../support/screenCheck');
@@ -459,6 +459,42 @@ const CASES = [
             return errs;
         }
     },
+    {
+        name: 'Drawings: documents in SAP are listed and counted with the uploads; all can be opened, only uploads reviewed',
+        drawings: [drawing('PENDING')],
+        sapDrawings: { value: [{ documentNumber: '5000000007', revision: '00', linkedTo: 'EQUIPMENT', equipment: '10000001', description: 'E2E pump GA', status: 'WR', documentPart: '000', fileName: 'pump.png', fileId: 'F1' }] },
+        sapContent: { fileName: 'pump.png', mimeType: 'image/png', fileExtension: 'PNG', contentBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' },
+        run: async (s, net) => {
+            const errs = [];
+            const table = ui(s, 'pmOrderDrawingsTable');
+            await table.getByText('5000000007').waitFor({ timeout: 5000 });
+            const text = await table.innerText();
+            ['DOC-1', 'E2E pump GA', 'pump.png', 'In SAP, linked to the equipment'].filter((t) => !text.includes(t)).forEach((t) => errs.push(`not shown: ${t}`));
+            same(errs, 'Approve buttons', await table.getByRole('button', { name: 'Approve', exact: true }).count(), 1);
+            if (!(await s.page.locator('body').innerText()).includes('Drawings (2)')) errs.push('the section does not count both');
+            if (await shown(s, 'pmOrderDrawingsError')) errs.push('an error is shown');
+            const row = table.locator('tr', { hasText: '5000000007' });
+            const [file] = await Promise.all([s.page.waitForEvent('download', { timeout: 5000 }), row.getByRole('button', { name: 'Download', exact: true }).click()]);
+            same(errs, 'downloaded file', file.suggestedFilename(), 'pump.png');
+            await row.getByRole('button', { name: 'Preview', exact: true }).click();
+            await s.page.locator('.sapMDialog img[src^="blob:"], .sapMDialog [style*="blob:"]').first().waitFor({ state: 'attached', timeout: 5000 });
+            same(errs, 'files read from SAP', net.reads.getSapDrawingContent, 2);
+            return errs;
+        }
+    },
+    {
+        name: 'Drawings: SAP cannot be read: the reason and the uploads are shown, and no number',
+        drawings: [drawing('PENDING')],
+        sapDrawings: { failed: { status: 403, code: 'SAP_TABLE_NOT_AUTHORIZED', message: 'E2E simulated: not authorized to read SAP table DRAD' } },
+        run: async (s) => {
+            const errs = [];
+            await ui(s, 'pmOrderDrawingsError').waitFor({ timeout: 5000 });
+            if (!(await ui(s, 'pmOrderDrawingsError').innerText()).includes('table DRAD')) errs.push('the reason is missing');
+            if (!(await ui(s, 'pmOrderDrawingsTable').innerText()).includes('DOC-1')) errs.push('the upload is not shown');
+            if (/Drawings \(\d+\)/.test(await s.page.locator('body').innerText())) errs.push('a number is shown although the list is not complete');
+            return errs;
+        }
+    },
     ...[['Approve', 'APPROVED'], ['Reject', 'REJECTED']].map(([button, decision]) => ({
         name: `Drawing: ${button} sends one decision and the list is read again`,
         drawings: [drawing('PENDING')],
@@ -517,6 +553,8 @@ const read = (name, c, net) => {
     if (name === 'getDetail') return net.order;
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
     if (name === 'getGatePass') return c.gatePass;
+    if (name === 'getSapDrawingContent') return c.sapContent;
+    if (name === 'listSapDrawings') return c.sapDrawings || { value: [] };
     if (name === 'searchPlants' && c.gatePass) return { value: [{ code: '1120', name: 'Main plant' }] };
     if (name === 'searchStorageLocations') return { value: [{ code: 'FB01', name: 'Fabrication' }, { code: 'MT01', name: 'Maintenance' }] };
     if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }] };

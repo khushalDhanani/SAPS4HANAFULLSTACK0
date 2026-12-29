@@ -1951,3 +1951,13 @@ Reading (CONFIRMED): sandbox run 07:51 UTC posted TO 1037289 but `BAPI_GOODSMVT_
 - Order components in `RESB` (47 rows of orders `4000050000` to `4000099999`, READ-ONLY, 2026-12-29): `BDART` is `AR`, `POSTP` is `L`; an issue has `BWART` `261` and `SHKZG` `H`, a return `262` and `S`; `XWAOK` is `X` once the order is released. All open components of released orders are in plant `1520`, so `WERKS` is the plant that uses the part, not the one that sends it.
 - Three existing 301 reservations to plant `1520`: `XCALE` and `XWAOK` are `X`, `UMWRK` and `UMLGO` are filled in header and items; order, item text and goods recipient are empty.
 - `UI_RESERVATION_HDR_MNG_V2` works with drafts (`CreateDraft`, `C_ReservationDocTP_F4839Activate`); its header set is marked as not creatable.
+
+## Document type `ZPM`: drawings of maintenance orders
+
+*Read READ-ONLY on 2026-12-29 in `DS4`, client 220 (`TDWAT`, `TDWA`, `TDWO`, `DRAW`, `DRAD`, `AFIH`, `RFC_GET_FUNCTION_INTERFACE`, `BAPI_DOCUMENT_GETDETAIL2`).*
+
+- `TDWAT` names `ZPM` "Plant Maintenance". `TDWO` allows links from `ZPM` to `EQUI`, `IFLOT`, `IMPTT`, `INET`, `IRLOT`, `NMQMEL`, `PMQMEL`, `QMQMEL` and `SMQMEL`. **`PMAUFK` (maintenance order) is not allowed for `ZPM`**; the object type exists for other document types, but `DRAD` holds no `PMAUFK` link at all.
+- 10 `ZPM` documents, 4 with a link, all to `EQUI`. `DRAD-OBJKY` for `EQUI` is the equipment with leading zeros, 18 characters. Equipment `10000001` of order `4000056007` has two.
+- The app reads the links to the order (`PMAUFK`) and its equipment (`EQUI`) in `srv/integration/s4hana/pm/maintenance-order/orderDocuments.js`. An upload links the order too as soon as `TDWO` allows it. The `PMAUFK` key (order number with leading zeros, 12 characters) is **INFERRED**: no such link exists to compare with.
+- `BAPI_DOCUMENT_GETDETAIL2` with `GETDOCFILES` returns the files in `DOCUMENTFILES` (`DOCFILE`, `WSAPPLICATION`, `STORAGECATEGORY`, `FILE_ID`, `CREATED_BY`). `APPLICATION_ID` and `FILE_ID` there are `LO_OBJID` and `PH_OBJID` in `CVAPI_DOC_FILE`.
+- `CVAPI_DOC_CHECKOUTVIEW` with `PF_CONTENT_PROVIDE` `TBL` returns the content in `PTX_CONTENT` (`ORBLK`, 2550 bytes per row) when `PT_FILES` names the file with both ids. `ORLN` is the real length; the last row is filled up beyond it. Without `PT_FILES` the answer has no error and no content. Proven with a JPEG of 109,751 bytes. `CVAPI_DOC_GETDETAIL` refuses a call from the app (SAP note 2295840).
