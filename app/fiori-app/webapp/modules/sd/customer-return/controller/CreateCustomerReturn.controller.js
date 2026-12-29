@@ -143,6 +143,7 @@ sap.ui.define([
             if (oModel) {
                 oModel.setData(this._createInitialData());
                 this._sItemsReferenceDoc = "";
+                this.trackInput(oModel);
             }
         },
 

@@ -47,6 +47,8 @@ sap.ui.define([], function () {
                             template: oMessageTemplate
                         }
                     });
+                    // Its own model first: "/" is no valid path in the view's OData model.
+                    this._oMessagePopover.setModel(new JSONModel([]));
                     this.getView().addDependent(this._oMessagePopover);
                 }
 

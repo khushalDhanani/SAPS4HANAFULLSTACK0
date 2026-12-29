@@ -9,11 +9,11 @@ const { withoutLiterals } = require('../../../srv/common/filterUtils');
 const { CustomerInvoiceAdapter } = require('../../../srv/integration/s4hana/sd/customer-invoice/CustomerInvoiceAdapter');
 const { CustomerReturnAdapter } = require('../../../srv/integration/s4hana/sd/customer-return/CustomerReturnAdapter');
 
-const TERM = "Divi's Labs";
+const TERM = "Sample's Labs";
 
 describe('withoutLiterals', () => {
   test.each([
-    ["/E?$filter=substringof('Divi''s Labs',SoldToPartyFullName) and X eq 'E'", "/E?$filter=substringof('…',SoldToPartyFullName) and X eq '…'"],
+    ["/E?$filter=substringof('Sample''s Labs',SoldToPartyFullName) and X eq 'E'", "/E?$filter=substringof('…',SoldToPartyFullName) and X eq '…'"],
     ['/E?%24filter=substringof%28%27Divi%27%27s+Labs%27%2C+Customer%29', '/E?%24filter=substringof%28\'…\'%2C+Customer%29'],
     ['/E?$top=5', '/E?$top=5'],
     [undefined, '']
@@ -34,7 +34,7 @@ describe('SD adapters log no search term', () => {
 
   const client = () => ({ get: jest.fn().mockResolvedValue({ data: { d: { __count: '0', results: [] } } }), post: jest.fn() });
   const expectTermOnlySentToSap = (http) => {
-    expect(decodeURIComponent(http.get.mock.calls[0][0].replace(/\+/g, ' '))).toContain("Divi''s Labs");
+    expect(decodeURIComponent(http.get.mock.calls[0][0].replace(/\+/g, ' '))).toContain("Sample''s Labs");
     expect(logged.join('\n')).toContain('GET ');
     expect(logged.join('\n')).not.toMatch(/Divi/);
   };

@@ -111,6 +111,7 @@ sap.ui.define([
             var oModel = SalesOrderModel.createInitialModel(sUser);
             oModel.setProperty("/idempotencyKey", _newIdempotencyKey("sd-so-"));
             this.getView().setModel(oModel, "newOrder");
+            this.trackInput(oModel);
             SalesOrderModel.updateStatus(oModel);
 
             if (this._oMessagePopover) {
@@ -205,6 +206,7 @@ sap.ui.define([
                 aNotSent = aFields.filter(function (sField) { return oModel.getProperty("/modifiedFields/" + sField); });
             }).then(function (sOrderId) {
                 BusyIndicator.hide();
+                that.getOwnerComponent().setUnsavedInput(null);
                 var sSuccessMsg = (typeof that.getText === "function" && that.getText("msgOrderCreatedInApproval", [sOrderId])) ||
                     ("Sales Order " + sOrderId + " has been successfully created in SAP S/4HANA (Approval Status: In Approval via SAP Flexible Workflow WS02000006). An authorized approver must release the order before an outbound delivery can be created.");
                 if (aNotSent.length) {

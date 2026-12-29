@@ -52,14 +52,14 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     const sapState = {
       users: [
         { username: 'DISPATCH1', fullName: 'Dispatcher One', userType: 'A', uflag: 0, isLocked: false, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true },
-        { username: 'KISHANSHIYAL', fullName: 'Kishan Shiyal', userType: 'A', uflag: 0, isLocked: false, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true },
+        { username: 'CAROLWHITE', fullName: 'Carol White', userType: 'A', uflag: 0, isLocked: false, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true },
         { username: 'LOCK_ME', fullName: 'Locked User', userType: 'A', uflag: 64, isLocked: true, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true },
         { username: 'EXPIRED_1', fullName: 'Expired User', userType: 'A', uflag: 0, isLocked: false, validFrom: '20250101', validTo: '20251231', lifecycleVerified: true },
         { username: 'BATCH_SYS', fullName: 'Batch System', userType: 'B', uflag: 0, isLocked: false, validFrom: '20260101', validTo: '99991231', lifecycleVerified: true }
       ],
       roles: new Map([
         ['DISPATCH1', [{ name: 'Z_SD_DISPATCH', validFrom: '20260101', validTo: '99991231' }]],
-        ['KISHANSHIYAL', [{ name: 'ZPP_MANAGER_1130', validFrom: '20260101', validTo: '99991231' }]],
+        ['CAROLWHITE', [{ name: 'ZPP_MANAGER_1130', validFrom: '20260101', validTo: '99991231' }]],
         ['LOCK_ME', [{ name: 'Z_SD_DISPATCH', validFrom: '20260101', validTo: '99991231' }]],
         ['EXPIRED_1', [{ name: 'Z_PURCHASE_GROUP_L1', validFrom: '20260101', validTo: '99991231' }]],
         ['BATCH_SYS', [{ name: 'Z_SALES_GROUP_L1', validFrom: '20260101', validTo: '99991231' }]]
@@ -111,8 +111,8 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
       { dimension: 'PLANT', code: '1130', status: 'REVOKED', source: 'SAP_SYNC' },
       { dimension: 'WAREHOUSE', code: 'W01', status: 'ACTIVE', source: 'SAP_SYNC' }
     ]);
-    // Unmapped user KISHANSHIYAL strictly receives 0 roles (no Viewer fallback!)
-    expect(await readEffectiveUserRoles(db, 'KISHANSHIYAL')).toEqual([]);
+    // Unmapped user CAROLWHITE strictly receives 0 roles (no Viewer fallback!)
+    expect(await readEffectiveUserRoles(db, 'CAROLWHITE')).toEqual([]);
     // Locked, expired, and non-dialog users receive 0 roles
     expect(await readEffectiveUserRoles(db, 'LOCK_ME')).toEqual([]);
     expect(await readEffectiveUserRoles(db, 'EXPIRED_1')).toEqual([]);
@@ -175,7 +175,7 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     expect((await readSapUserDirectoryEntry(db, 'DISPATCH1')).directoryStatus).toBe('LOCKED');
     expect(await readEffectiveUserRoles(db, 'DISPATCH1')).toEqual([]);
     // Other users untouched (not deleted by partial delta run)
-    expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).existsInSap).toBeTruthy();
+    expect((await readSapUserDirectoryEntry(db, 'CAROLWHITE')).existsInSap).toBeTruthy();
     expect(await retainedIds()).toEqual(['aud-keep', 'aud-old', 'att-keep', 'att-old', 'att-uncertain']); // delta runs purge nothing
 
     // Delete DISPATCH1 from SAP & remove role on full sync -> marked DELETED + SAP_SYNC roles/scopes revoked
@@ -188,7 +188,7 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     const deletedRow = await readSapUserDirectoryEntry(db, 'DISPATCH1');
     expect(deletedRow).toMatchObject({ fullName: '', email: '', validFrom: '', validTo: '', sapProfiles: '', capabilitiesSummary: '' });
     expect(isSapUserLifecycleBlocked(deletedRow)).toBe(true);
-    expect((await readSapUserDirectoryEntry(db, 'KISHANSHIYAL')).fullName).toBe('Kishan Shiyal');
+    expect((await readSapUserDirectoryEntry(db, 'CAROLWHITE')).fullName).toBe('Carol White');
     expect(await retainedIds()).toEqual(['aud-keep', 'aud-old', 'att-keep', 'att-old', 'att-uncertain']); // a full sync purges nothing either
     await purgeExpiredRecords({ db, now: new Date('2026-12-08T10:10:00Z') });
     expect(await retainedIds()).toEqual(['aud-keep', 'att-keep', 'att-uncertain']);

@@ -45,7 +45,7 @@ describe('Unit: Sales Inquiry Adapter', () => {
                     SalesInquiry: '100003',
                     CustomerPurchaseOrderDate: '2025-12-26',
                     to_SDDocumentPartnerCard: [
-                        { PartnerFunction: 'WE', Customer: '10083', FullName: 'Bajaj Healthcare' }
+                        { PartnerFunction: 'WE', Customer: '10083', FullName: 'Sample Healthcare' }
                     ]
                 });
             })
@@ -312,7 +312,7 @@ describe('Unit: Sales Inquiry Adapter', () => {
     test('getCustomerDefaults caches customer master data on subsequent queries', async () => {
         const adapter = new salesInquiryAdapter.SalesInquiryAdapter();
         const mockCustRun = jest.fn().mockResolvedValue([
-            { Customer: '10083', CustomerName: 'Bajaj Healthcare', CityName: 'Surat', Country: 'IN' }
+            { Customer: '10083', CustomerName: 'Sample Healthcare', CityName: 'Surat', Country: 'IN' }
         ]);
         const mockInqRun = jest.fn().mockResolvedValue([
             { TransactionCurrency: 'INR', SalesOffice: 'SO10', SalesGroup: '100' }
@@ -332,13 +332,13 @@ describe('Unit: Sales Inquiry Adapter', () => {
         };
 
         const res1 = await adapter.getCustomerDefaults('10083', '1000', '10', '52');
-        expect(res1.CustomerName).toBe('Bajaj Healthcare');
+        expect(res1.CustomerName).toBe('Sample Healthcare');
         expect(res1.City).toBe('Surat');
         expect(mockCustRun).toHaveBeenCalledTimes(1);
 
         // Second call should hit customerMasterCache without calling I_Customer_VH again
         const res2 = await adapter.getCustomerDefaults('10083', '1000', '10', '52');
-        expect(res2.CustomerName).toBe('Bajaj Healthcare');
+        expect(res2.CustomerName).toBe('Sample Healthcare');
         expect(mockCustRun).toHaveBeenCalledTimes(1); // Still 1!
 
         // clearCache resets and causes a fresh query

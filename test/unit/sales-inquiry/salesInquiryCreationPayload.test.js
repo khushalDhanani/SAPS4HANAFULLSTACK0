@@ -33,11 +33,11 @@ describe('Unit: Sales Inquiry Creation Payload Contract Validation', () => {
                 DistributionChannel: '10',
                 OrganizationDivision: '52',
                 SoldToParty: '10135',
-                CustomerName: "Divi's Laboratories Limited",
+                CustomerName: "Sample's Laboratories Limited",
                 CustomerCity: 'Hyderabad',       // Invalid backend field
                 CustomerCountry: 'IN',           // Invalid backend field
                 ShipToParty: '10135',
-                ShipToPartyName: "Divi's Laboratories Limited", // Invalid backend field
+                ShipToPartyName: "Sample's Laboratories Limited", // Invalid backend field
                 PurchaseOrderByCustomer: 'PO-TEST',
                 CustomerPurchaseOrderDate: '2026-09-07',
                 SalesInquiryDate: '2026-09-07',
@@ -81,7 +81,7 @@ describe('Unit: Sales Inquiry Creation Payload Contract Validation', () => {
         expect(sanitized.header.DistributionChannel).toBe('10');
         expect(sanitized.header.OrganizationDivision).toBe('52');
         expect(sanitized.header.SoldToParty).toBe('10135');
-        expect(sanitized.header.CustomerName).toBe("Divi's Laboratories Limited");
+        expect(sanitized.header.CustomerName).toBe("Sample's Laboratories Limited");
         expect(sanitized.header.ShipToParty).toBe('10135');
         expect(sanitized.header.PurchaseOrderByCustomer).toBe('PO-TEST');
         expect(sanitized.header.TransactionCurrency).toBe('INR');
@@ -104,7 +104,7 @@ describe('Unit: Sales Inquiry Creation Payload Contract Validation', () => {
                 DistributionChannel: '10',
                 OrganizationDivision: '52',
                 SoldToParty: '10135',
-                CustomerName: "Divi's Laboratories Limited",
+                CustomerName: "Sample's Laboratories Limited",
                 CustomerCity: 'Hyderabad',
                 ShipToParty: '10135',
                 PurchaseOrderByCustomer: 'PO-999',

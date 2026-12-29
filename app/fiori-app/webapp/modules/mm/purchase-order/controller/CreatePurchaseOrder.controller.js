@@ -68,6 +68,7 @@ sap.ui.define([
             // One key per form: resubmits after an error reuse it, so the server never creates a second PO.
             oModel.setProperty("/idempotencyKey", "mm-po-" + (typeof uid === "function" ? uid() : Date.now().toString(36)));
             this.getView().setModel(oModel, "newPO");
+            this.trackInput(oModel);
             PurchaseOrderModel.updateStatus(oModel);
             if (this._oMessagePopover) {
                 this._oMessagePopover.close();
@@ -154,6 +155,7 @@ sap.ui.define([
             }, oModel.getProperty("/idempotencyKey"))
                 .then(function (sNewPO) {
                     BusyIndicator.hide();
+                    that.getOwnerComponent().setUnsavedInput(null);
                     MessageToast.show(that.getText("poMsgCreatedSuccess", [sNewPO], "Purchase Order Created: " + sNewPO));
                     that.onNavBack();
                 })

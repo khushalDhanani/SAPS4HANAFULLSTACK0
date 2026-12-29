@@ -1,4 +1,4 @@
-const { verifyGitignore, getTrackedFiles, SECRET_RULES, scanFile, localSecretValues, findLocalValues } = require('../../../tools/scan-secrets');
+const { verifyGitignore, getTrackedFiles, SECRET_RULES, scanFile, localSecretValues, findLocalValues, findUserNamesInTables } = require('../../../tools/scan-secrets');
 
 describe('Release Automation: Secret Scanner Unit Tests', () => {
   it('fails closed when git ls-files fails', () => {
@@ -116,6 +116,16 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
     expect(rule).toBeDefined();
     ['"USNAM":"SOMEPERSON"', "ERNAM: 'SOMEPERSON'", 'BNAME = "someperson"'].forEach((v) => expect(rule.regex.test(v)).toBe(true));
     ['"USNAM":"SAP_USER_07"', "ERNAM: 'KHUSHAL'", "USNAM: 'TESTUSER'", 'USNAM: row.USNAM', "['ERNAM', 'ERDAT']"].forEach((v) => expect(rule.regex.test(v)).toBe(false));
+  });
+
+  it('detects a real name in the user column of a Markdown table, the form that got past this scanner', () => {
+    const table = (...names) => ['| BNAME | USTYP |', '|---|---|', ...names.map((n) => `| ${n} | A |`)].join('\n');
+    const lines = (file, text) => findUserNamesInTables(file, text).map((f) => f.line);
+    expect(lines('docs/x.md', table('SAP_USER_07', 'SOMEPERSON', '`OTHERPERSON`', 'KHUSHAL', ''))).toEqual([4, 5]);
+    expect(findUserNamesInTables('docs/x.md', table('SOMEPERSON'))[0].snippet).toBe('');
+    expect(lines('docs/x.md', '| Field | Type |\n|---|---|\n| BNAME | CHAR |')).toEqual([]);
+    expect(lines('docs/x.md', `${table('SAP_USER_1')}\n\n| Field | Type |\n| --- | --- |\n| MATNR | CHAR |`)).toEqual([]);
+    expect(lines('srv/x.js', table('SOMEPERSON'))).toEqual([]);
   });
 
   it('detects private network addresses and not public ones', () => {

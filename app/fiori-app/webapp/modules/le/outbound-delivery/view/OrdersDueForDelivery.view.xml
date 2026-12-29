@@ -45,7 +45,7 @@
                         header="{i18n>ordersDueKpiReady}"
                         subheader="{= (${ordersDueView>/readyOrdersCount} !== '-' &amp;&amp; ${ordersDueView>/readyOrdersCount} !== undefined) ? (${ordersDueView>/readyOrdersCount} + ' orders (' + ${ordersDueView>/readyCount} + ' lines)') : ${i18n>ordersDueKpiReadySub} }">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiReadyOrdersVal"
                                 value="{ordersDueView>/readyCount}"
                                 icon="sap-icon://accept"
@@ -59,7 +59,7 @@
                         header="{i18n>ordersDueKpiInApproval}"
                         subheader="{= (${ordersDueView>/inApprovalOrdersCount} !== '-' &amp;&amp; ${ordersDueView>/inApprovalOrdersCount} !== undefined) ? (${ordersDueView>/inApprovalOrdersCount} + ' orders (' + ${ordersDueView>/inApprovalCount} + ' lines)') : ${i18n>ordersDueKpiInApprovalSub} }">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiInApprovalOrdersVal"
                                 value="{ordersDueView>/inApprovalCount}"
                                 icon="sap-icon://pending"
@@ -73,7 +73,7 @@
                         header="{i18n>ordersDueKpiTotal}"
                         subheader="{= (${ordersDueView>/distinctOrdersCount} !== '-' &amp;&amp; ${ordersDueView>/distinctOrdersCount} !== undefined) ? (${ordersDueView>/distinctOrdersCount} + ' orders (' + ${ordersDueView>/totalCount} + ' lines)') : ${i18n>ordersDueKpiTotalSub} }">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiDueOrdersVal"
                                 value="{ordersDueView>/totalCount}"
                                 icon="sap-icon://shipping-status"
@@ -87,7 +87,7 @@
                         header="{i18n>ordersDueKpiShippingPoints}"
                         subheader="{i18n>ordersDueKpiShippingPointsSub}">
                         <TileContent>
-                            <NumericContent
+                            <NumericContent truncateValueTo="10"
                                 id="kpiShippingPointsVal"
                                 value="{ordersDueView>/shippingPointCount}"
                                 icon="sap-icon://map-fill"

@@ -121,7 +121,7 @@ const MockBaseController = {
         function Controller() {
             this.getText = (_key, _args, fallback) => fallback;
             this.blockSubmitIfNotConfirmed = require('../helpers/realBlockSubmit').realBlockSubmit();
-            this.onNavBack = this.initCodeNames = jest.fn();
+            this.onNavBack = this.initCodeNames = this.trackInput = jest.fn();
             if (proto) {
                 Object.assign(this, proto);
             }
@@ -186,7 +186,7 @@ describe("CreateSalesOrder Controller", () => {
 
         controller.getView = jest.fn().mockReturnValue(mockView);
         controller.getOwnerComponent = jest.fn().mockReturnValue({
-            getRouter: () => mockRouter,
+            getRouter: () => mockRouter, setUnsavedInput: jest.fn(),
             getModel: (name) => {
                 if (name === "auth") {
                     return new MockJSONModel({ user: { username: "sales_rep" } });
@@ -455,7 +455,7 @@ describe("CreateSalesOrder Controller", () => {
 
         mockSalesOrderService.getCustomerDefaults.mockResolvedValueOnce({
             Customer: "10629",
-            CustomerName: "SUN PHARMACEUTICAL INDUSTRIES LTD.",
+            CustomerName: "EXAMPLE PHARMACEUTICAL INDUSTRIES LTD.",
             validForSalesArea: false,
             maintainedSalesAreasSummary: "1000 10 00",
             salesAreaError: "Sold-to party 10629 not maintained for sales area 1000 10 52"
@@ -484,7 +484,7 @@ describe("CreateSalesOrder Controller", () => {
 
         mockSalesOrderService.getCustomerDefaults.mockResolvedValueOnce({
             Customer: "10135",
-            CustomerName: "Divis Laboratories Limited",
+            CustomerName: "Sample Laboratories Limited",
             validForSalesArea: true,
             PaymentTerms: "PT01"
         });

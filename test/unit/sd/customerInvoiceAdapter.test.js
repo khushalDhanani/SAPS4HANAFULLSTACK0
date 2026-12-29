@@ -41,7 +41,7 @@ describe('Unit: CustomerInvoiceAdapter', () => {
         BillingDocumentType: 'ZDOM',
         BillingDocumentTypeName: 'Domestic Billing',
         SoldToParty: '10358',
-        SoldToPartyFullName: 'R L Fine Chem Pvt Ltd',
+        SoldToPartyFullName: 'Example Fine Chem Pvt Ltd',
         SDDocumentCategory: 'M',
         AccountingTransferStatus: 'C',
         AccountingDocument: '9000000100',
@@ -121,7 +121,7 @@ describe('Unit: CustomerInvoiceAdapter', () => {
       [{ anyText: ['a', 'b'] }, `(${text('a')} or ${text('b')})`],
       [{ allText: ['a', 'b'], anyText: [] }, `${text('a')} and ${text('b')}`],
       // A term longer than a field is not compared with it: SAP would refuse the whole read (HTTP 400).
-      [{ anyText: ["Divi's"] }, "((substringof('Divi''s',BillingDocument) or substringof('Divi''s',SoldToParty) or substringof('Divi''s',SoldToPartyFullName)))"],
+      [{ anyText: ["Sample's"] }, "((substringof('Sample''s',BillingDocument) or substringof('Sample''s',SoldToParty) or substringof('Sample''s',SoldToPartyFullName)))"],
       [{ allText: ['Laboratories Limited'] }, "(substringof('Laboratories Limited',SoldToPartyFullName))"],
       [{ allText: ['x'.repeat(81)] }, "BillingDocument eq ''"]
     ])('%j', (criteria, expected) => {

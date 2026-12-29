@@ -27,7 +27,7 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
             const oSelected = {
                 getCells: () => [
                     { getTitle: () => "10082" },
-                    { getText: () => "Bajaj Healthcare Limited" },
+                    { getText: () => "Sample Healthcare Limited" },
                     { getText: () => "Mumbai" }
                 ]
             };
@@ -36,7 +36,7 @@ describe('CreateCustomerReturn Controller — value help & items', () => {
             });
 
             expect(createModel.getProperty("/SoldToParty")).toBe("10082");
-            expect(createModel.getProperty("/SoldToPartyName")).toBe("Bajaj Healthcare Limited");
+            expect(createModel.getProperty("/SoldToPartyName")).toBe("Sample Healthcare Limited");
         });
 
         test("onMaterialValueHelp opens dialog, searches, and sets material on active item context", async () => {

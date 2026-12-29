@@ -8,7 +8,14 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Secret scan finds SAP user names in tables (`2026-12-29 10:25 IST`) — PARTIAL (committed on `stable`; CI pending):** `npm run scan:secrets`, which CI also runs, now reads the user columns of Markdown tables. Details in the Changes Log.
+- **Real names out of the test data (`2026-12-29 10:22 IST`) — PARTIAL (committed on `stable`; Git history is open):** company and person names in tests and one code comment are replaced with invented ones, and the SAP users in `docs/abap/system-metadata.md` with neutral labels. Details in the Changes Log.
+- **Tile subtitles are no longer cut off (`2026-12-29 10:12 IST`) — PARTIAL (committed on `stable`, not deployed):** they wrap to a second line on the dashboard and the list screens. This closes BC-26 in the code. Details in the Changes Log.
+- **Password expiry email with 60 days checked (`2026-12-29 10:08 IST`) — PASS (read-only):** the first daily email after the change went out on 2026-12-29 at 10:00 for 236 users, without an error. Details in the Changes Log.
+- **Count tiles show every digit, the dashboard has no empty cell (`2026-12-29 10:01 IST`) — PARTIAL (committed on `stable`, not deployed):** tiles cut every count above 9,999 to four digits (24810 showed as 2481). Two real customer names are out of two message texts. Details in the Changes Log.
+- **State of the create screen fixes (`2026-12-29 10:01 IST`):** committed by the owner on `stable` as `3b1611e4`, pushed with the tile fix. PR #136 was merged into `development` without them; its CI passed on `69bb2e72`. This replaces "not committed" and "CI result pending" in the two lines below.
 - **CI of PR #136 repaired (`2026-12-29 09:57 IST`) — PARTIAL (CI result pending at the time of writing):** `node-forge` 1.4.5 to 1.5.0. Details in the Changes Log.
+- **Leaving a create screen asks before input is lost (`2026-12-29 09:52 IST`) — PARTIAL (not committed, not deployed):** purchase order, inquiry, sales order and customer return ask on browser Back, on the menu and when the tab is closed. The sales order form lists its missing entries again. Details in the Changes Log.
 - **Faults BC-26, BC-30 and BC-31 fixed (`2026-12-29 09:34 IST`) — PARTIAL (all tests pass; committed on `stable`, not deployed):** no menu label over the page title, total tiles keep their number during a search, type lists stay closed until the user types. Details in the Changes Log.
 - **Faults BC-28 and BC-29 fixed (`2026-12-28 17:51 IST`) — PARTIAL (committed on `stable`, not deployed):** net value tiles on customer returns show the full amount; the search of six lists sends one request on Enter instead of one per letter. Details in the Changes Log.
 - **Changed screens tried on the server (`2026-12-28 17:44 IST`) — PARTIAL (read-only, `fbc0a5f8`):** the fixes that were tried work; BC-17 is closed (customer defaults 0.3 to 0.5 s). Four new faults, two of them High: wrong net value tiles on customer returns (BC-28), slow customer name search (BC-29). This replaces "not tried" in the lines below. Details in the Changes Log.
@@ -119,6 +126,12 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Secret scan, next step (`2026-12-29 10:25 IST`):** pull request into `development` (owner's approval); CI then runs the new check.
+- **Real names, next step (`2026-12-29 10:22 IST`):** pull requests into `development` and `main` (owner's approval); the owner decides whether to make the public repository private, because the Git history keeps the old names.
+- **Tile subtitles, next step (`2026-12-29 10:12 IST`):** they go out with the tile fix and the create screen fixes by pull request (owner's approval); then check the tiles on the server.
+- **Password expiry email (`2026-12-29 10:08 IST`):** the check planned for 2026-12-29 after 10:00 is done; nothing is left to do.
+- **Tiles and create screens, next step (`2026-12-29 10:01 IST`):** open a new pull request from `stable` into `development` (owner's approval), deploy, then check on the server. This replaces the next line.
+- **Create screens, next step (`2026-12-29 09:52 IST`):** commit and push (owner's approval), then deploy with BC-26 and BC-28 to BC-31 by pull request (owner's approval) and check on the server.
 - **Browser check, next step (`2026-12-29 09:34 IST`):** deploy the fixes of BC-26, BC-30 and BC-31 with BC-28 and BC-29 by pull request (owner's approval) and check the screens on the server. This replaces "BC-26, BC-30 and BC-31 stay open" in the next line.
 - **Browser check, next step (`2026-12-28 17:51 IST`):** deploy the fixes of BC-28 and BC-29 (pull requests need the owner's approval), then measure a customer name search on the server. BC-26, BC-30 and BC-31 stay open. This replaces the order in the next line.
 - **Browser check, next step (`2026-12-28 17:44 IST`):** fix BC-28 and BC-29, then BC-26, BC-30 and BC-31. Not tried yet on the server: BC-05, BC-07, BC-09, BC-16. This replaces the next line.
@@ -219,6 +232,66 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Changes Log
 
+### 2026-12-29 10:25 IST — Secret scan finds SAP user names in Markdown tables — PARTIAL (committed on `stable`; CI pending)
+
+- **CAUSE:** the rule "Real name in an SAP user field" knows only a field name followed by a colon or equals sign and a quoted name. A table with a user column passed it, so the list in the metadata document stayed unnoticed after the change of 2026-11-02.
+- **CHANGE:** `tools/scan-secrets.js` reads Markdown tables: a value in a column USNAM, ERNAM, AENAM, BNAME or UNAME must be a neutral label or one of the names the old rule accepts. The report gives file and line, never the name.
+- **ALSO CHECKED, no change needed:** private network addresses in tests are sample values; no host name of the SAP system was found. Technical SAP texts in error messages were seen only in a development run; CAP replaces the text of 5xx errors in production.
+- **LIMIT:** names in running text, in columns with another heading and in test files are still not found.
+- **TEST DECISION:** TEST ADDED (`scanSecrets.test.js`).
+- **VALIDATION:** the new check reports 177 lines on the document as of `4cc69654` and none on the current one. The first full run had one failing test: the scan reported this log entry, because it quoted the form the old rule looks for; the entry was reworded. Second run: `npm run test:coverage` exit 0, 463 suites, 5,880 tests passed, 13 skipped. ESLint, secret scan and `git diff --check` clean.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:23 IST — SAP users in the metadata document replaced with neutral labels — PARTIAL (committed on `stable`; Git history is open)
+
+- **CHANGE:** in section A6 of `docs/abap/system-metadata.md`, 177 users now have the labels `SAP_USER_30` to `SAP_USER_206`, the same kind as in the change of 2026-11-02. Types, dates and profiles are unchanged. The summary sentence below no longer names examples. The mapping is not stored anywhere. This closes the open finding of the next entry for the current files.
+- **OPEN:** older commits in the public Git history still contain the IDs. Rewriting the history needs a force push and is not done; making the repository private is the owner's decision.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — document tests and secret scan.
+- **VALIDATION:** each of the 177 IDs was searched for in the whole repository after the change. Left are only the ordinary word "DEEP" and the SAP standard user TMSADM in general SAP documentation and a profile name. The user column of the reservation tables in the same document holds only neutral labels. Document tests 83 passed, secret scan and `git diff --check` clean.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:22 IST — Real names replaced in test data; tile check covers more dashboard sections — PARTIAL (committed on `stable`)
+
+- **WHY:** tests used names of customers, a supplier, contact persons and SAP users as sample data, and one code comment named a user. The repository is public. This continues the owner's change of 2026-11-02 (`a90e6dcb`), which replaced user names with neutral labels.
+- **CHANGE:** invented names in 33 test files, and the name removed from a comment in `UserManagementAdapter.js`. No program logic changed. Names with an apostrophe stay names with an apostrophe, because the search tests need it. Customer numbers are unchanged.
+- **B18:** also checks the subtitles in the dashboard sections Procurement, Warehouse and Maintenance at 1,280 and 375 pixels; this closes most of the open check of the subtitle entry. The Administration tiles have no subtitle.
+- **OPEN FINDING, not changed:** section A6 of `docs/abap/system-metadata.md` still lists SAP users by their real ID. The change of 2026-11-02 replaced only some of them. Replaced names also remain in the Git history.
+- **TEST DECISION:** TEST UPDATED (sample data and B18).
+- **VALIDATION:** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 29 of 29, run before the last replacements in unit and integration tests. ESLint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** names that do not look like names were not searched for; the list of user IDs in the document was compared with tests and code, and no match of a real ID is left. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:12 IST — Tile subtitles wrap instead of being cut off (last part of BC-26) — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** UI5 keeps a tile subtitle on one line. The tiles of the list screens are always 176 pixels wide, so 13 subtitles on six screens were cut off at every window width; on phones also those of the dashboard. The smaller phone font in `style.css` never reached the text inside the subtitle.
+- **CHANGE:** `style.css` only: subtitles may wrap, and the existing phone font now applies to the text. No text was changed.
+- **TEST DECISION:** TEST UPDATED (B18 also checks the dashboard, its section Sales and six list screens at 1,280 and 375 pixels: no subtitle cut off, none over the figure). It fails on the old code on all eight screens and passes on the new code.
+- **VALIDATION:** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 29 of 29. ESLint, UI5 lint, secret scan and `git diff --check` clean. No JavaScript of the app changed, so the unit-only coverage was not measured again.
+- **LIMIT:** on a phone, UI5 hides the icon of a dashboard tile when the count has five digits, because both do not fit; the number is shown in full. This comes with the tile fix of today; before it, the last digit was missing instead.
+- **NOT VERIFIED:** the screens on the server; the tiles of Procurement, Warehouse, Maintenance and Administration at phone width. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:08 IST — First password expiry email with 60 days checked on the server — PASS (read-only)
+
+- **CHECKED (READ-ONLY, server log and app database, no SAP call by hand):** the server uses `SAP_PASSWORD_EXPIRATION_DAYS` 60. The daily run of 2026-12-29 10:00 IST has the status `ok`; the log says "Password expiry notification sent for 236 users".
+- **RESULT:** 283 users read from SAP: 221 expired, 15 expire within 14 days, 37 valid, 10 exempt. All 236 messages (221 and 15) are marked as sent at the first attempt; none is waiting or failed. For all 273 stored users the expiry date is exactly 60 days after the last password change. The run of 2026-12-28 reported 215 users.
+- **NOT VERIFIED:** the email in the recipient's mailbox; the log proves only that the mail server accepted it.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** none for this item.
+
+### 2026-12-29 10:01 IST — Count tiles cut large numbers, empty cell on the dashboard (rest of BC-26) — PARTIAL (committed on `stable`, not deployed)
+
+- **FAULT:** every count tile without a limit of its own showed only the first four digits: 24810 appeared as 2481, without any sign that a digit is missing. Same cause as BC-28, which was fixed for the net value tiles only. Measured before the change on the dashboard and six list screens.
+- **CHANGE:** `truncateValueTo="10"` on the 43 number tiles that lacked it, in seven views. One CSS rule in `style.css`: a hidden tile takes no cell in the dashboard grid. The hidden tile "Create Inquiry" left a gap in the section Sales.
+- **BC-26:** the gap is probably the "tile without icon and figure" of the browser check (INFERRED). No tile on the dashboard lacks its icon, and no subtitle is cut off there at 1,280, 1,440 and 1,920 pixels. On the list screens some subtitles are cut off, for example "Posting errors or blo…" on customer invoices; not changed.
+- **TEST DECISION:** TEST ADDED (browser case B18 with simulated counts: all digits on the overview and in Sales, no empty cell).
+- **VALIDATION:** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 29 of 29. The same measurement after the change shows 24810 on every measured tile, inside the tile at 1,280 pixels. ESLint, UI5 lint, secret scan and `git diff --check` clean. B18 was not run against the old code; the measurement before the change shows the fault. The unit-only coverage was not measured again: only two message texts changed in JavaScript.
+- **NOT VERIFIED:** the screens on the server with real counts. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:01 IST — Two real customer names removed from message texts — PARTIAL (committed on `stable`, not deployed)
+
+- **CHANGE:** the warning "Customer Sales Area Mismatch" of the sales order and inquiry forms named two real customers as examples, whether or not they fit the chosen sales area. The examples are gone; the rest of the text is unchanged. Files: `CreateSalesOrderPartnerManager.js`, `CreateSalesInquiryCustomerManager.js`.
+- **OPEN:** seven test files still use the same names as sample data; not changed.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — the sales order and inquiry unit suites; no test asserts the example text. Validation and next step: see the entry above. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+
 ### 2026-12-29 09:57 IST — CI of PR #136: node-forge 1.5.0 closes new security advisories — PARTIAL (CI result pending)
 
 - **CAUSE:** the job "Static checks, performance & smoke tests" stopped at "Dependency Vulnerability Audit" (run 52446494674): new advisories of severity high for `node-forge` up to 1.4.6. The package comes with `@sap-cloud-sdk/connectivity` through `jks-js`. The application code is not the cause.
@@ -227,6 +300,25 @@ Entries that are not in this file any more are in Git history (last commit with 
 - **VALIDATION:** `npm run scan:dependencies` passes for both packages, no high finding. `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped; it ran with a not yet committed change of the create screens in the working copy.
 - **NOT VERIFIED:** CI on the pushed commit; a live SAP connection with the new version. PR #135 targets `main`, which its own check refuses; it is not needed once this change reaches `main`.
 - **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** read the CI result of PR #136.
+
+### 2026-12-29 09:52 IST — Leaving a create screen asks before input is lost — PARTIAL (not committed, not deployed)
+
+- **CAUSE:** only the Cancel button asked. Browser Back, the menu and every other link left the form at once, and the form starts empty when it is opened again.
+- **CHANGE:** one guard in `Component.js` for all ways out. Navigation inside the app waits for the answer. On browser Back the address is put back first and the page stays; "OK" then goes back. When the tab is closed or reloaded, the browser itself asks. Login is never held back. `BaseController.trackInput` takes the form content at the user's first click or key and compares it on leaving; defaults from SAP, messages and status texts do not count.
+- **SCOPE:** purchase order, sales inquiry, sales order, customer return. The two maintenance create screens keep their input between visits, so Back loses nothing there; they are not changed.
+- **FILES:** `Component.js`, `BaseController.js`, the four create controllers, `CreateCustomerReturnSubmitter.js`, `unsavedInputGuard.test.js` (new), `BaseController.test.js` and test helpers, `verifyNegativeUi.e2e.js` (B17; B13 and B16 now leave their filled form by loading an empty page).
+- **TEST DECISION:** TEST ADDED (6 tests of the guard, 4 of the tracking, B17 for each of the four forms).
+- **VALIDATION (both entries of this time):** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %, statements 97.27 %, branches 85.82 %, functions 98.25 %). Unit tests only: 410 suites, 5,257 passed, lines 98.12 % (limit 98 %). Browser suite "Negative UI": 28 of 28. ESLint, UI5 lint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the screens on the server; the browser's own question on closing the tab (only the event handler is tested); the suites that need SAP. In a closing question (about 0.3 seconds) a second Back stays on the form without a new question.
+- **LIMIT:** if defaults from SAP arrive after the user's first click, the question can appear without own input. After "Cancel" in a question opened from the menu, the menu can still mark the other entry (INFERRED, not tested).
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** owner's approval to commit.
+
+### 2026-12-29 09:52 IST — Sales order form: missing entries are listed again, and the form resets — PARTIAL (not committed, not deployed)
+
+- **FAULT (found by B17, also in the committed code):** "Create" with missing entries threw `Invalid path: /` instead of opening the message list. Opened again, the form threw the same error and did not reset or load its defaults.
+- **CAUSE:** the message list was attached to the page before it had its own model, so it used the page's OData model, where "/" is no valid path.
+- **CHANGE:** one line in `CreateSalesOrderMessages.js`: the list gets its own model first. Inquiry and purchase order use a named model and do not have the fault.
+- **TEST DECISION:** TEST ADDED (B17 submits the empty form, opens it again and fails on any uncaught page error). Validation, open checks and next step: see the entry above. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
 
 ### 2026-12-29 09:34 IST — Complete test run for BC-26, BC-30 and BC-31 — PARTIAL (committed on `stable`, not deployed)
 

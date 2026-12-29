@@ -92,7 +92,8 @@ describe('BaseController Unit Tests', () => {
         
         mockOwnerComponent = {
             getRouter: jest.fn(() => mockRouter),
-            getModel: jest.fn()
+            getModel: jest.fn(),
+            setUnsavedInput: jest.fn()
         };
         
         controller.getOwnerComponent = jest.fn(() => mockOwnerComponent);
@@ -107,6 +108,52 @@ describe('BaseController Unit Tests', () => {
         expect(leave).not.toHaveBeenCalled();
         options.onClose(answer);
         expect(leave).toHaveBeenCalledTimes(times);
+        expect(mockOwnerComponent.setUnsavedInput.mock.calls).toEqual(times ? [[null]] : []);
+    });
+
+    describe('trackInput', () => {
+        let data;
+        let events;
+        let hasInput;
+        beforeEach(() => {
+            data = { header: { Supplier: '' }, items: [{ Material: '', errors: {} }], errorCount: 0 };
+            events = {};
+            controller.getView = () => ({ attachBrowserEvent: (name, handler) => { events[name] = handler; } });
+            controller.trackInput({ getData: () => data });
+            hasInput = mockOwnerComponent.setUnsavedInput.mock.calls[0][0];
+        });
+
+        it('defaults that arrive before the first action, messages and status texts are no input', () => {
+            expect(hasInput()).toBe(false);
+            data.header.Supplier = 'DEFAULT';
+            expect(hasInput()).toBe(false);
+            events['pointerdown keydown']();
+            data.items[0].errors.Material = 'required';
+            data.header.StatusText = 'Incomplete';
+            data.errorCount = 1;
+            expect(hasInput()).toBe(false);
+        });
+
+        it('a value set by a dialog or a new line after the first action is input', () => {
+            events['pointerdown keydown']();
+            data.items.push({ Material: 'M1' });
+            events['pointerdown keydown'](); // a later action does not move the starting point
+            expect(hasInput()).toBe(true);
+        });
+
+        it('typed text counts before it reaches the model; opening the form again starts clean', () => {
+            events.input();
+            expect(hasInput()).toBe(true);
+            controller.trackInput({ getData: () => data });
+            expect(mockOwnerComponent.setUnsavedInput.mock.calls[1][0]()).toBe(false);
+        });
+
+        it('a form without header is compared as a whole', () => {
+            data = { SoldToParty: '' };
+            events['pointerdown keydown']();
+            data.SoldToParty = 'C1';
+            expect(hasInput()).toBe(true);
+        });
     });
 
     describe('Navigation (onNavBack)', () => {

@@ -123,7 +123,7 @@ describe('app/fiori-app RoleRights UI modules', () => {
       approveChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'APPROVED' }),
       rejectChangeRequest: jest.fn().mockResolvedValue({ id: 'chg-1', status: 'REJECTED' }),
       getSapUsers: jest.fn().mockResolvedValue([
-        { principalId: 'KISHANSHIYAL', username: 'KISHANSHIYAL', fullName: 'Kishan Shiyal', userType: 'A', directoryStatus: 'ACTIVE', syncSource: 'RFC_FULL' },
+        { principalId: 'CAROLWHITE', username: 'CAROLWHITE', fullName: 'Carol White', userType: 'A', directoryStatus: 'ACTIVE', syncSource: 'RFC_FULL' },
         { principalId: 'LOCKED1', username: 'LOCKED1', fullName: 'Locked User', userType: 'A', directoryStatus: 'LOCKED', syncSource: 'RFC_FULL' }
       ]),
       getSapSyncStates: jest.fn().mockResolvedValue([{ id: 'sap-user-sync', lastStatus: 'ok', lastTransport: 'rfc_full', usersScanned: 2 }]),
@@ -257,10 +257,10 @@ describe('app/fiori-app RoleRights UI modules', () => {
     expect(vm.getProperty('/auditLogs')).toHaveLength(1);
     // UX search & filter handlers for SAP directory, user roles, and user scopes
     expect(vm.getProperty('/sapUsers')).toHaveLength(2);
-    vm.setProperty('/sapDirectoryFilter/search', 'kishan');
+    vm.setProperty('/sapDirectoryFilter/search', 'carol');
     ctrl.onFilterSapUsers();
     expect(vm.getProperty('/sapUsers')).toHaveLength(1);
-    expect(vm.getProperty('/sapUsers')[0].principalId).toBe('KISHANSHIYAL');
+    expect(vm.getProperty('/sapUsers')[0].principalId).toBe('CAROLWHITE');
     ctrl.onClearSapUserFilters();
     expect(vm.getProperty('/sapUsers')).toHaveLength(2);
     vm.setProperty('/sapDirectoryFilter/status', 'LOCKED');
@@ -281,9 +281,9 @@ describe('app/fiori-app RoleRights UI modules', () => {
     ctrl.onClearUserScopeFilters();
     expect(vm.getProperty('/userScopes')).toHaveLength(1);
 
-    await ctrl.onSelectPrincipalSuggestion({ getParameter: () => ({ getKey: () => 'KISHANSHIYAL' }) });
-    expect(vm.getProperty('/userForm/principalId')).toBe('KISHANSHIYAL');
-    expect(vm.getProperty('/userScopeForm/principalId')).toBe('KISHANSHIYAL');
+    await ctrl.onSelectPrincipalSuggestion({ getParameter: () => ({ getKey: () => 'CAROLWHITE' }) });
+    expect(vm.getProperty('/userForm/principalId')).toBe('CAROLWHITE');
+    expect(vm.getProperty('/userScopeForm/principalId')).toBe('CAROLWHITE');
     expect(await ctrl.onTriggerSapSync()).toBe(true);
     expect(svcMock.triggerSapSync).toHaveBeenCalledWith({ mode: 'full' });
 

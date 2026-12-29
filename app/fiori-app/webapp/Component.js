@@ -1,6 +1,7 @@
 sap.ui.define([
     "sap/ui/core/UIComponent",
     "sap/m/MessageToast",
+    "sap/m/MessageBox",
     "saps4hana/fiori/model/models",
     "saps4hana/fiori/service/AuthService",
     "saps4hana/fiori/modules/mm/purchase-order/service/PurchaseOrderService",
@@ -12,7 +13,7 @@ sap.ui.define([
     "saps4hana/fiori/service/SapPasswordPrompt",
     "sap/ui/security/Security",
     "sap/base/security/URLListValidator"
-], function (UIComponent, MessageToast, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt, Security, URLListValidator) {
+], function (UIComponent, MessageToast, MessageBox, models, AuthService, PurchaseOrderService, SalesInquiryService, SalesOrderService, CustomerInvoiceService, ThemeService, ODataClient, SapPasswordPrompt, Security, URLListValidator) {
     "use strict";
 
     // Defensive normalization for UI5 MessageToast dock validation issue (SAP DINC0487249)
@@ -125,6 +126,7 @@ sap.ui.define([
             // setup routing and route guard
             var oRouter = this.getRouter();
             this._guardRoutes(oRouter);
+            this._guardUnsavedInput(oRouter);
             oRouter.attachRouteMatched(this._onRouteMatched, this);
             // An unknown address: open the dashboard's own route, which loads its figures (the bypassed target does not).
             oRouter.attachBypassed(function () { oRouter.navTo(this._sLandingRoute, {}, true); }, this);
@@ -210,6 +212,78 @@ sap.ui.define([
                 }
                 return fnParse.apply(oRouter, arguments);
             };
+        },
+
+        /**
+         * Set by the create screens (BaseController.trackInput).
+         *
+         * @param {function():boolean|null} fnHasInput tells whether the open form has unsaved input; null: saved or discarded
+         */
+        setUnsavedInput: function (fnHasInput) {
+            this._fnHasUnsavedInput = fnHasInput;
+        },
+
+        _hasUnsavedInput: function () {
+            return Boolean(this._fnHasUnsavedInput && this._fnHasUnsavedInput());
+        },
+
+        /**
+         * Asks before unsaved input of a create screen is lost, however the user leaves it. The app's own navigation is
+         * held back in navTo(). Browser Back has already changed the address when the router sees it, so the address is
+         * put back first; the page itself never changes. Login stays open: the session may have ended.
+         *
+         * @param {sap.ui.core.routing.Router} oRouter
+         */
+        _guardUnsavedInput: function (oRouter) {
+            var that = this;
+            var sShownHash = "";
+            var fnNavTo = oRouter.navTo;
+            oRouter.navTo = function (sRoute) {
+                var aArgs = arguments;
+                if (!that._hasUnsavedInput() || sRoute === "login") {
+                    return fnNavTo.apply(oRouter, aArgs);
+                }
+                that._confirmLeave(function () { fnNavTo.apply(oRouter, aArgs); });
+                return oRouter;
+            };
+            var fnParse = oRouter.parse;
+            oRouter.parse = function (sHash) {
+                if (sHash !== "login" && that._hasUnsavedInput()) {
+                    if (sHash !== sShownHash) {
+                        window.location.hash = "/" + sShownHash;
+                        that._confirmLeave(function () { window.history.go(-1); });
+                    }
+                    return undefined;
+                }
+                that.setUnsavedInput(null);
+                sShownHash = sHash;
+                return fnParse.apply(oRouter, arguments);
+            };
+            // Back out of the app, reload or closing the tab: only the browser can ask.
+            window.addEventListener("beforeunload", function (oEvent) {
+                if (that._hasUnsavedInput()) {
+                    oEvent.preventDefault();
+                }
+            });
+        },
+
+        /** Asks once at a time; fnLeave runs only after the user agreed to lose the input. */
+        _confirmLeave: function (fnLeave) {
+            if (this._bAskingToLeave) return;
+            this._bAskingToLeave = true;
+            var that = this;
+            var oBundle = this.getModel("i18n").getResourceBundle();
+            MessageBox.confirm(oBundle.getText("discardConfirmMsg"), {
+                title: oBundle.getText("discardConfirmTitle"),
+                closeOnNavigation: false,
+                onClose: function (sAction) {
+                    that._bAskingToLeave = false;
+                    if (sAction === MessageBox.Action.OK) {
+                        that.setUnsavedInput(null);
+                        fnLeave();
+                    }
+                }
+            });
         },
 
         /** Tells the user the page is not open to their roles and replaces the hash by the dashboard. */
