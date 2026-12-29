@@ -21,7 +21,9 @@
  * prefilled type field does not open its list by itself, but does when the user types (answers mocked); B17 browser Back and the menu ask before unsaved input
  * of a create screen is lost, and an untouched form is left without a question;
  * B18 dashboard tiles show all digits of a count, a hidden tile leaves no empty cell (answers mocked),
- *     and no tile subtitle is cut off on the dashboard and the six list screens, at desktop and phone width.
+ *     and no tile subtitle is cut off on the dashboard and the six list screens, at desktop and phone width;
+ * B19 a purchase order or inquiry that does not exist gives one clear message, never a status or a text about the
+ *     items service (404 answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -613,8 +615,11 @@ async function b17BackAsksBeforeInputIsLost(baseUrl, form) {
         await answer('Cancel');
         if (!typed || await input.inputValue() !== typed) errors.push('the input is lost after "Cancel"');
         await page.locator('[id$="--sideNavOverview-a"]').click();
+        const marked = () => page.locator('.sapTntSideNavigation').first().evaluate((node) => window.sap.ui.require('sap/ui/core/Element').closestTo(node).getSelectedKey());
         await at('Menu after typing', form.hash, true);
         await answer('Cancel');
+        const entry = await marked();
+        if (entry !== form.hash.split('/')[0]) errors.push(`after "Cancel" the menu marks "${entry}"`);
         await page.goBack();
         await at('Back once more', form.hash, true);
         await answer('OK');
@@ -664,6 +669,39 @@ async function b18DashboardTiles(baseUrl) {
     }
 }
 
+async function b19MissingDocument(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        const box = page.locator('.sapMMessageBox:visible');
+        for (const [service, message] of [['purchase-order', 'This Purchase Order was not found in SAP.'], ['sales-inquiry', 'Sales Inquiry 9999999 not found']]) {
+            const part = `--b\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\n\r\nHTTP/1.1 404 Not Found\r\n`
+                + `Content-Type: application/json\r\nOData-Version: 4.0\r\n\r\n${JSON.stringify({ error: { code: '404', message } })}\r\n--b--\r\n`;
+            await page.route(`**/odata/v4/${service}/$batch`, (route) => route.fulfill({
+                status: 200, headers: { 'Content-Type': 'multipart/mixed; boundary=b', 'OData-Version': '4.0' }, body: part
+            }));
+        }
+        const check = async (hash, expected) => {
+            await openHash(session, hash);
+            await box.first().waitFor({ timeout: 15000 });
+            const text = (await box.allInnerTexts()).join(' | ');
+            if (await box.count() !== 1 || !expected.test(text)) errors.push(`#/${hash}: message is "${text.replace(/\s+/g, ' ')}"`);
+            const wrong = await page.getByText(/Release Completed \(Approved\)|^Complete$|items service|service is currently/i).filter({ visible: true }).allInnerTexts();
+            if (wrong.length) errors.push(`#/${hash}: the page also says ${JSON.stringify(wrong)}`);
+        };
+        await check('sd/sales-inquiries/9999999', /9999999 not found/);
+        await box.locator('button:visible').first().click({ timeout: 5000 });
+        await check('mm/purchase-orders/9999999999', /Purchase Order not found/);
+        await box.locator('button:visible').first().click({ timeout: 5000 });
+        await page.waitForFunction(() => !/9999999999/.test(window.location.hash), null, { timeout: 5000 })
+            .catch(() => errors.push('the empty purchase order page stays open after the message'));
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
 async function verifyNegativeUi(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
@@ -684,7 +722,8 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B15 The focus stays in the dashboard after a section change', run: () => b15FocusStaysInDashboard(baseUrl) }])
         .concat([{ name: 'B16 A prefilled type field does not open its list by itself', run: () => b16TypeListStaysClosed(baseUrl) }])
         .concat(LEAVE_FORMS.map((form) => ({ name: `B17 Back asks before input is lost: ${form.hash}`, run: () => b17BackAsksBeforeInputIsLost(baseUrl, form) })))
-        .concat([{ name: 'B18 Tiles: all digits, no empty cell, whole subtitles', run: () => b18DashboardTiles(baseUrl) }]);
+        .concat([{ name: 'B18 Tiles: all digits, no empty cell, whole subtitles', run: () => b18DashboardTiles(baseUrl) }])
+        .concat([{ name: 'B19 A document that does not exist gives one clear message', run: () => b19MissingDocument(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

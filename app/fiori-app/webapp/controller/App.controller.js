@@ -64,12 +64,18 @@ sap.ui.define([
             if (oRouter) {
                 oRouter.attachRouteMatched(this._onRouteMatched, this);
             }
+            this.getOwnerComponent().attachEvent("leaveCancelled", this._restoreSideNavKey, this);
 
             // Immediately synchronize shell for direct load / browser refresh
             this._syncInitialShellState();
 
             // Apply official SAPUI5 compact density class to the root view
             this.getView().addStyleClass(this.getOwnerComponent().getContentDensityClass());
+        },
+
+        /** The menu marks the pressed entry itself; when the user stays on the page, the page's own entry is marked again. */
+        _restoreSideNavKey: function () {
+            this._oShellModel.setProperty("/sideNavKey", this._getSideNavKey(this._sCurrentRoute, this._oLastArgs));
         },
 
         _onRouteMatched: function (oEvent) {
