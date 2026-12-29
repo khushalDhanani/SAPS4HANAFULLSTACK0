@@ -335,6 +335,44 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     expect(await readEffectiveUserRoles(db, 'HTTP_USER')).toEqual(['Viewer']);
   });
 
+  test('an HTTP fallback sync does not postpone the next RFC full sync, so an unlock in SAP clears the block', async () => {
+    const env = { APP_USER_ROLE_SOURCE: 'database', S4_SYSTEM_NAME: 'DS4', S4_CLIENT: '220' };
+    const user = { username: 'UNLOCK_ME', fullName: 'Unlock Me', userType: 'A', validFrom: '', validTo: '', lifecycleVerified: true };
+    let uflag = 64;
+    const rfcReader = {
+      isRfcAvailable: () => true,
+      // The change history gives the cursor only: the unlock itself is not in it.
+      readUserMasterDeltaViaRfc: async (cursor) => cursor ? [] : [{ username: 'UNLOCK_ME', lockedAt: '20261229100000', historyKey: '["k"]' }],
+      readAllUsersViaRfc: async () => [{ ...user, uflag, isLocked: uflag !== 0 }],
+      readUserRolesViaRfc: async () => new Map()
+    };
+    const httpReader = {
+      isRfcAvailable: () => false,
+      readAllUsersAndRolesViaHttp: async () => ({
+        users: [{ ...user, userType: '', uflag: 0, isLocked: false, lifecycleVerified: false }],
+        rolesByUser: new Map()
+      })
+    };
+    const syncAt = (reader, time) => syncAllSapUsersAndRoles({ db, reader, env, now: new Date(`2026-12-29T${time}Z`) });
+    const readState = () => db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState'));
+
+    // The very first run over HTTP is not a full sync either.
+    await syncAt(httpReader, '09:58:00');
+    expect((await readState()).lastFullSyncAt).toBeNull();
+
+    expect((await syncAt(rfcReader, '10:00:00')).transport).toBe('rfc_full');
+    const { lastFullSyncAt } = await readState();
+    expect(isSapUserLifecycleBlocked(await readSapUserDirectoryEntry(db, 'UNLOCK_ME'))).toBe(true);
+
+    uflag = 0;
+    await syncAt(httpReader, '10:04:00');
+    expect((await readState()).lastFullSyncAt).toBe(lastFullSyncAt);
+    expect(isSapUserLifecycleBlocked(await readSapUserDirectoryEntry(db, 'UNLOCK_ME'))).toBe(true);
+
+    expect((await syncAt(rfcReader, '10:06:00')).transport).toBe('rfc_full');
+    expect(isSapUserLifecycleBlocked(await readSapUserDirectoryEntry(db, 'UNLOCK_ME'))).toBe(false);
+  });
+
   test('aborts full sync without marking users DELETED when SAP user count drops sharply (M5)', async () => {
     resetSharedAuthorizationCache();
     const cache = getSharedAuthorizationCache();

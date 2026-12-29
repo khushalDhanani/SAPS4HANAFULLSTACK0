@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **HTTP fallback sync no longer postpones the RFC full sync (`2026-12-29 16:09 IST`) — PARTIAL (committed on `stable`, not deployed):** a user unlocked in SAP could stay blocked in the app. Details in the Changes Log.
+
 - **"Request Gate Pass" on the maintenance order (`2026-12-29 16:12 IST`) — PARTIAL (first version committed on `stable`, correction committed on `stable`; not deployed; one reservation proven in the SAP test system):** one 301 reservation to plant `1520` for the chosen parts from one sending plant. Do not release `794668f5` without the correction. The dialog is proven with simulated SAP answers only. Details in the Changes Log.
 
 - **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
@@ -226,6 +228,21 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - **VALIDATION:** full Jest with coverage exit 0: 467/467 suites, 6,044 passed, 13 skipped, lines 98.64%; unit only exit 0: 414 suites, 5,407 passed, lines 98.13%; `npm run test:e2e:sap-free` 15/15 suites, 142 cases, simulated answers; ESLint, `ui5lint`, `npm run scan:secrets`, `git diff --check` exit 0. A first full run failed (207 Jest tests and several browser cases) because Docker restarted and took the test database with it; both were repeated.
 - **READ-ONLY check of the new rules (`DS4`, client 220):** 8 orders have open released components in `1520`; the four that were read show their components as sendable, with quantities and units.
 - **NEXT:** the owner's written "go" for one reservation in the test system; then release on the owner's approval.
+
+### 2026-12-29 16:09 IST — HTTP fallback sync postponed the RFC full sync, so a SAP lock could stay in the app — PARTIAL (committed on `stable`, not deployed)
+
+- **WHY:** a user unlocked in SAP got "Your SAP user account is locked, expired, non-dialog, or deleted." at sign-in. The owner approved the fix ("Fix it").
+- **ROOT CAUSE:** `syncAllSapUsersAndRoles` wrote `lastFullSyncAt` after an HTTP fallback run as well. HTTP cannot see locks and keeps the stored `LOCKED` status. On the development Mac two backends share one database: `cds watch` (RFC) and `saps4hana-backend-dev` (no `node-rfc`, HTTP only). The HTTP runs kept the time fresh, so the RFC backend ran no full sync after 2026-12-29 10:01 UTC and relied on the `USH02` changes alone.
+- **CHANGE:** `srv/authorization/userRoleSync.js`: only an RFC full sync sets `lastFullSyncAt`; without one it stays empty, which makes the next RFC run a full sync. `docs/architecture/sap-user-role-sync.md` says so.
+- **NOT CHANGED:** the check at sign-in, the roles, the data model, the SAP reads and their fields. No SAP write.
+- **TEST DECISION:** TEST ADDED in `test/unit/auth/authorization/userRoleSyncFullCycle.test.js`; it fails on the old code.
+- **VALIDATION:** the new test passes. Unit suites: 413 of 414 passed, 5,406 tests passed, 13 skipped, 1 failed; unit-only coverage lines 98.13%, statements 96.54%, branches 84.83%, functions 95.31% (the last three are below 98%). `npm run test:coverage`: 466 of 467 suites, 6,043 tests passed, 13 skipped, 1 failed, so exit code 1; lines 98.64%, statements 97.32%, branches 86.01%, functions 98.25%. ESLint, secret scan, hygiene and documentation tests (59) and `git diff --check` pass.
+- **THE ONE FAILURE is not from this change:** `namesForScreenReaders.test.js` reports "CheckBox : would be read with two names" in `GatePassDialog.fragment.xml`, which another session was editing at the same time. On `HEAD` with only this change that test passes (98 of 98).
+- **LIVE CHECK (development system, database read-only, 2026-12-29 10:47 UTC):** after a Docker restart the HTTP runs at 10:41:32 and 10:46:06 UTC no longer moved `lastFullSyncAt`, and the RFC backend ran `rfc_full` at 10:46:52 UTC: status `ok`, 283 users, nobody revoked. It was the first since 10:01 UTC. The user of the report is `ACTIVE`, written by `RFC_FULL`.
+- **SECOND TEST RUN:** 2026-12-29 16:18 IST, with the other session's gate pass changes of that moment in the folder: unit 414 suites, 5,407 tests passed, 13 skipped, lines 98.13%, statements 96.54%, branches 84.83%, functions 95.31%; `npm run test:coverage` exit code 0, 467 suites, 6,044 passed, 13 skipped, lines 98.64%, statements 97.32%, branches 86.02%, functions 98.25%; ESLint passes. The failure above is gone.
+- **NOT VERIFIED:** a real sign-in, the server.
+- **ROLLBACK:** `git revert`; no data affected.
+- **NEXT:** the owner approves push, pull requests and deployment; then check one sign-in on the server.
 
 ### 2026-12-29 16:07 IST — Gate pass (item 4): with real orders the button has nothing to send — Blocked (owner's decision; no code changed)
 
