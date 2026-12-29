@@ -108,14 +108,13 @@
                         <OverflowToolbar id="tableToolbar">
                             <Title
                                 id="tableTitle"
-                                text="{= 'Sales Inquiries (' + (${salesInquiriesView>/totalCount} || '0') + ')' }"
+                                text="{= 'Sales Inquiries (' + (${salesInquiriesView>/displayCount} || '0') + ')' }"
                                 level="H4" />
                             <ToolbarSpacer />
                             <SearchField
                                 id="searchInquiries"
                                 width="18rem"
                                 search=".onSearch"
-                                liveChange=".onSearch"
                                 placeholder="{i18n>salesInquiriesSearchPlaceholder}">
                                 <layoutData>
                                     <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="8rem" />

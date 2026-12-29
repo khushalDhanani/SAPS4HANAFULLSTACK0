@@ -316,6 +316,8 @@ sap.ui.define([
             }
 
             oBinding.filter(aFilters);
+            // A prefilled field that has the focus opens its list as soon as entries arrive, so its list is read only on typing.
+            if (oBinding.isSuspended()) oBinding.resume();
         }
     };
 });

@@ -34,7 +34,7 @@ sap.ui.define([], function () {
             },
 
             onSearch: function (oEvent) {
-                var sQuery = oEvent.getParameter("query") || oEvent.getParameter("newValue") || "";
+                var sQuery = oEvent.getParameter("query") || "";
                 var oViewModel = this.getView().getModel("customerReturnsView");
                 if (oViewModel) {
                     oViewModel.setProperty("/searchQuery", sQuery.trim());

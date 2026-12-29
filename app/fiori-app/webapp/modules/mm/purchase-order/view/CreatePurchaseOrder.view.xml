@@ -73,7 +73,7 @@
                                     valueStateText="{newPO>/errors/PurchaseOrderType/text}"
                                     description="{newPO>/header/PurchaseOrderTypeText}"
                                     change=".onDocTypeChange" liveChange=".onDocTypeLiveChange" suggestionItemSelected=".onDocTypeSelect"
-                                    showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/DocumentTypeVH', filters: [{path: 'PurchasingDocumentType', operator: 'StartsWith', value1: 'Z'}], templateShareable: false}">
+                                    showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: '/DocumentTypeVH', suspended: true, filters: [{path: 'PurchasingDocumentType', operator: 'StartsWith', value1: 'Z'}], templateShareable: false}">
                                     <suggestionItems>
                                         <core:ListItem key="{PurchasingDocumentType}" text="{PurchasingDocumentType}" additionalText="{PurchasingDocumentType_Text}" />
                                     </suggestionItems>

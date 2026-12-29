@@ -472,3 +472,8 @@
         width: 100% !important;
     }
 }
+
+/* Takes the focus only from code when the section changes (Dashboard.controller.js), so it shows no focus frame. */
+.dashboardSections:focus {
+    outline: none;
+}

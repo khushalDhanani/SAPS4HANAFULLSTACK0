@@ -79,6 +79,24 @@ describe('Unit: Dashboard Controller load vs. sign-in timing & sections', () => 
             expect(oViewModel.getProperty('/selectedTab')).toBe('overview');
         });
 
+        test('a section change keeps the focus in the page; the same section or a focus in the menu is left alone', () => {
+            const controller = setupController(makeAuthModel(true));
+            const oDom = { contains: jest.fn(() => true), setAttribute: jest.fn(), focus: jest.fn() };
+            controller.byId = (id) => (id === 'dashboardSections' ? { getDomRef: () => oDom } : null);
+            global.document = { activeElement: {} };
+            try {
+                controller._onDashboardMatched(matched('sd'));
+                expect(oDom.setAttribute).toHaveBeenCalledWith('tabindex', '-1');
+                expect(oDom.focus).toHaveBeenCalledTimes(1);
+                controller._onDashboardMatched(matched('sd'));
+                oDom.contains.mockReturnValue(false);
+                controller._onDashboardMatched(matched('pm'));
+                expect(oDom.focus).toHaveBeenCalledTimes(1);
+            } finally {
+                delete global.document;
+            }
+        });
+
         test('the Administrator section opens only for the Admin role', () => {
             const controller = setupController(makeAuthModel(true));
             const oViewModel = controller.getView().getModel('dashboardView');

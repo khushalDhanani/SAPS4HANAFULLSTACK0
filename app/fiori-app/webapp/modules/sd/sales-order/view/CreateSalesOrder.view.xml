@@ -73,7 +73,7 @@
                                     valueState="{newOrder>/errors/SalesOrderType/state}"
                                     valueStateText="{newOrder>/errors/SalesOrderType/text}"
                                     change=".onOrderTypeChange" suggestionItemSelected=".onOrderTypeSelect"
-                                    showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesOrder>/SalesOrderTypeVH', templateShareable: false}">
+                                    showValueHelp="true" showSuggestion="true" filterSuggests="false" suggest=".onSuggest" valueHelpRequest=".onValueHelpRequest" suggestionItems="{path: 'salesOrder>/SalesOrderTypeVH', suspended: true, templateShareable: false}">
                                     <suggestionItems>
                                         <core:ListItem key="{salesOrder>SalesOrderType}" text="{salesOrder>SalesOrderType}" additionalText="{salesOrder>SalesOrderTypeName}" />
                                     </suggestionItems>

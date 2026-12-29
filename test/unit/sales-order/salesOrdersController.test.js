@@ -204,6 +204,7 @@ describe("SalesOrders Controller", () => {
         // Wait for async metrics load
         await new Promise(process.nextTick);
         expect(viewModel.getProperty("/openCount")).toBe(42);
+        expect(viewModel.getProperty("/totalCount")).toBe(150);
         expect(viewModel.getProperty("/customerCount")).toBe(88);
     });
 
@@ -239,7 +240,7 @@ describe("SalesOrders Controller", () => {
         expect(controller.formatter.approvalStatusIcon("")).toBe("");
     });
 
-    test("onUpdateFinished updates totalCount from binding $count parameter without scraping loaded rows", () => {
+    test("onUpdateFinished updates displayCount from binding $count parameter without scraping loaded rows", () => {
         controller.onInit();
 
         const mockEvent = {
@@ -253,13 +254,14 @@ describe("SalesOrders Controller", () => {
         controller.onUpdateFinished(mockEvent);
 
         const viewModel = mockView.getModel("salesOrdersView");
-        expect(viewModel.getProperty("/totalCount")).toBe(3);
+        expect(viewModel.getProperty("/displayCount")).toBe(3);
+        expect(viewModel.getProperty("/totalCount")).toBe("-");
     });
 
-    test("onUpdateFinished replaces an earlier totalCount with '-' when $count parameter is absent", () => {
+    test("onUpdateFinished replaces an earlier displayCount with '-' when $count parameter is absent", () => {
         controller.onInit();
         const viewModel = mockView.getModel("salesOrdersView");
-        viewModel.setProperty("/totalCount", 42);
+        viewModel.setProperty("/displayCount", 42);
 
         const mockEvent = {
             getSource: () => ({}),
@@ -268,7 +270,7 @@ describe("SalesOrders Controller", () => {
 
         controller.onUpdateFinished(mockEvent);
 
-        expect(viewModel.getProperty("/totalCount")).toBe("-");
+        expect(viewModel.getProperty("/displayCount")).toBe("-");
     });
 
     test("_loadServerMetrics handles server errors by setting '-'", async () => {
@@ -280,6 +282,7 @@ describe("SalesOrders Controller", () => {
 
         const viewModel = mockView.getModel("salesOrdersView");
         expect(viewModel.getProperty("/openCount")).toBe("-");
+        expect(viewModel.getProperty("/totalCount")).toBe("-");
         expect(viewModel.getProperty("/customerCount")).toBe("-");
     });
 

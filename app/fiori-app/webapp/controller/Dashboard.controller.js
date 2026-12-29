@@ -134,13 +134,30 @@ sap.ui.define([
             }
         },
 
+        /**
+         * When the section with the focus is hidden, UI5 moves the focus to the first menu entry, whose label then covers
+         * the page title. The focus goes to the container of all sections instead, which stays visible.
+         */
+        _keepFocusInPage: function () {
+            var oDom = this.byId("dashboardSections").getDomRef();
+            if (oDom && oDom.contains(document.activeElement)) {
+                oDom.setAttribute("tabindex", "-1");
+                oDom.focus({ preventScroll: true });
+            }
+        },
+
         _onDashboardMatched: function (oEvent) {
             var sSection = oEvent ? oEvent.getParameter("arguments").section : "";
             var bAllowed = sSection === "user-master" ? AuthService.hasAnyRole(["Admin"]) :
                 sSection === "sap-logs" ? AuthService.hasAnyRole(["Admin", "SapLogsReader"]) :
                 // A module section opens only when the user may open at least one of its pages (auth>/section, audit step 5).
                 (SECTIONS.indexOf(sSection) !== -1 && this.getOwnerComponent().getModel("auth").getProperty("/section/" + sSection) === true);
-            this.getView().getModel("dashboardView").setProperty("/selectedTab", bAllowed ? sSection : "overview");
+            var oViewModel = this.getView().getModel("dashboardView");
+            var sTab = bAllowed ? sSection : "overview";
+            if (oViewModel.getProperty("/selectedTab") !== sTab) {
+                this._keepFocusInPage();
+            }
+            oViewModel.setProperty("/selectedTab", sTab);
             if (sSection === "user-master" && bAllowed && !this._bAdminUsersLoaded) {
                 this._loadAdminUsers();
             }

@@ -84,12 +84,6 @@ sap.ui.define([], function () {
                 this._applyFilters();
             },
 
-            onLiveSearch: function (oEvent) {
-                var sQuery = oEvent.getParameter("newValue");
-                this.getView().getModel("customerInvoicesView").setProperty("/searchQuery", sQuery);
-                this._applyFilters();
-            },
-
             _applyFilters: function () {
                 var oTable = this.byId("tblCustomerInvoices");
                 if (!oTable) return;
