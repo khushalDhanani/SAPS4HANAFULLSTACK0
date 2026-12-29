@@ -16,7 +16,9 @@
  * name beside each code (answers mocked); B12 the three create screens read and show the name of a code, and the inquiry
  * hides the fields this app cannot send (answers mocked); B13 a return takes over the lines of its reference document and
  * shows names beside its codes, and a handling unit filter has a selection dialog (answers mocked); B14 typing in a list search
- * sends nothing, Enter and the clear button send one request each (answers mocked).
+ * sends nothing, Enter and the clear button send one request each, and the total tile keeps its number (answers mocked);
+ * B15 after a section change of the dashboard the focus stays in the page, so no menu label covers the title; B16 a
+ * prefilled type field does not open its list by itself, but does when the user types (answers mocked).
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -459,9 +461,9 @@ async function b13TakeOverAndFilterDialog(baseUrl) {
 }
 
 const SEARCH_LISTS = [
-    { hash: 'mm/purchase-orders', service: 'purchase-order', set: 'PurchaseOrders', field: 'searchField' },
-    { hash: 'sd/sales-orders', service: 'sales-order', set: 'SalesOrders', field: 'searchOrders' },
-    { hash: 'sd/sales-inquiries', service: 'sales-inquiry', set: 'SalesInquiries', field: 'searchInquiries' },
+    { hash: 'mm/purchase-orders', service: 'purchase-order', set: 'PurchaseOrders', field: 'searchField', total: 'kpiTotalOrders' },
+    { hash: 'sd/sales-orders', service: 'sales-order', set: 'SalesOrders', field: 'searchOrders', total: 'kpiTotalOrders' },
+    { hash: 'sd/sales-inquiries', service: 'sales-inquiry', set: 'SalesInquiries', field: 'searchInquiries', total: 'kpiTotalInquiries' },
     { hash: 'sd/invoices', service: 'customer-invoice', set: 'CustomerInvoices', field: 'searchInvoices' },
     { hash: 'sd/returns', service: 'customer-return', set: 'CustomerReturns', field: 'searchCustomerReturns' },
     { hash: 'le/orders-due', service: 'outbound-delivery', set: 'OrdersDueForDelivery', field: 'searchOrdersDue', plant: 'inputPlant' }
@@ -472,6 +474,9 @@ async function b14OneRequestPerSearch(baseUrl) {
     try {
         const { page } = session;
         const errors = [];
+        const totals = { totalCount: 777, totalOrdersCount: 777, totalInquiriesCount: 777, openOrdersCount: 5, openInquiriesCount: 5 };
+        await page.route('**/dashboard/getDashboardMetrics*', (route) => route.fulfill({ json: { value: JSON.stringify(totals) } }));
+        await page.route(/getSales(Order|Inquiry)Metrics/, (route) => route.fulfill({ json: totals }));
         for (const list of SEARCH_LISTS) {
             let sent = [];
             await mockBatch(page, list.service, (url) => {
@@ -495,8 +500,61 @@ async function b14OneRequestPerSearch(baseUrl) {
             await expectSent('typing', 0, false);
             await input.press('Enter');
             await expectSent('Enter', 1, true);
+            if (list.total && !(await page.locator(`[id$="--${list.total}"]:visible`).innerText()).includes('777')) errors.push(`${list.hash}: the total tile follows the search`);
             await page.locator(`[id$="--${list.field}-reset"]:visible`).click();
             await expectSent('clear button', 1, false);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+async function b15FocusStaysInDashboard(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        for (const hash of ['dashboard', 'dashboard/user-master', 'dashboard/sap-logs', 'dashboard']) {
+            await openHash(session, hash);
+            const focused = await page.evaluate(() => document.activeElement.id);
+            if (focused.includes('--sideNav')) errors.push(`#/${hash}: the focus is on the menu entry ${focused}`);
+        }
+        return errors;
+    } finally {
+        await session.close();
+    }
+}
+
+const TYPE_FORMS = [
+    { hash: 'mm/purchase-orders/create', service: 'purchase-order', set: 'DocumentTypeVH', field: 'inDocType', keys: ['PurchasingDocumentType', 'PurchasingDocumentType_Text'] },
+    { hash: 'sd/sales-orders/create', service: 'sales-order', set: 'SalesOrderTypeVH', field: 'inOrderType', keys: ['SalesOrderType', 'SalesOrderTypeName'] }
+];
+
+async function b16TypeListStaysClosed(baseUrl) {
+    const session = await openSession({ baseUrl });
+    try {
+        const { page } = session;
+        const errors = [];
+        for (const form of TYPE_FORMS) {
+            await mockBatch(page, form.service, (url) => ({ value: url.startsWith(form.set) ? [{ [form.keys[0]]: 'ZDOM', [form.keys[1]]: 'Domestic' }] : [] }));
+            // The answer comes after the field has the focus, as on a slow line.
+            await page.route(`**/odata/v4/${form.service}/$batch*`, async (route) => {
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+                return route.fallback();
+            });
+            await openHash(session, form.hash);
+            await page.waitForTimeout(1500);
+            const input = page.locator(`[id$="--${form.field}-inner"]`);
+            const list = page.locator('.sapMSuggestionsPopover:visible');
+            await input.focus();
+            if (await input.inputValue() !== 'ZDOM') errors.push(`${form.hash}: the type is not prefilled, so this case proves nothing`);
+            if (await list.count()) errors.push(`${form.hash}: the list opened by itself`);
+            await input.press('End');
+            await input.press('Backspace');
+            await page.waitForTimeout(2500);
+            if (!await list.count()) errors.push(`${form.hash}: no list after typing`);
+            await page.keyboard.press('Escape');
         }
         return errors;
     } finally {
@@ -520,7 +578,9 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B11 Names beside the codes on display pages', run: () => b11NamesBesideCodes(baseUrl) }])
         .concat(CODE_NAME_FORMS.map((f) => ({ name: `B12 Names beside the codes: ${f.hash}`, run: () => b12NamesOnCreateForms(baseUrl, f) })))
         .concat([{ name: 'B13 Return takes over its reference; filter dialog of handling units', run: () => b13TakeOverAndFilterDialog(baseUrl) }])
-        .concat([{ name: 'B14 A list search sends one request, not one per letter', run: () => b14OneRequestPerSearch(baseUrl) }]);
+        .concat([{ name: 'B14 A list search sends one request, not one per letter', run: () => b14OneRequestPerSearch(baseUrl) }])
+        .concat([{ name: 'B15 The focus stays in the dashboard after a section change', run: () => b15FocusStaysInDashboard(baseUrl) }])
+        .concat([{ name: 'B16 A prefilled type field does not open its list by itself', run: () => b16TypeListStaysClosed(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

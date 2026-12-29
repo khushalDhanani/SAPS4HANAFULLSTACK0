@@ -35,6 +35,7 @@ sap.ui.define([
 
             var oViewModel = new JSONModel({
                 totalCount: "-",
+                displayCount: "-",
                 supplierCount: "-",
                 sortProperty: this._sCurrentSortProperty,
                 sortDescending: this._bCurrentSortDescending
@@ -127,7 +128,7 @@ sap.ui.define([
             var oKpis = this.calculateKpiMetrics(oTable, oEvent);
             var oViewModel = this.getView().getModel("viewModel");
             if (oViewModel) {
-                oViewModel.setProperty("/totalCount", oKpis.totalCount);
+                oViewModel.setProperty("/displayCount", oKpis.totalCount);
             }
         },
 
@@ -158,12 +159,11 @@ sap.ui.define([
                     } else {
                         oViewModel.setProperty("/supplierCount", "-");
                     }
-                    if (oMetrics && oMetrics.totalCount != null) {
-                        oViewModel.setProperty("/totalCount", oMetrics.totalCount);
-                    }
+                    oViewModel.setProperty("/totalCount", oMetrics && oMetrics.totalCount != null ? oMetrics.totalCount : "-");
                 })
                 .catch(function () {
                     oViewModel.setProperty("/supplierCount", "-");
+                    oViewModel.setProperty("/totalCount", "-");
                 });
         },
 

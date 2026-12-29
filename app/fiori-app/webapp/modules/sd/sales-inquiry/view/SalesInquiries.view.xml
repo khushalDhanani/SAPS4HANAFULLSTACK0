@@ -108,7 +108,7 @@
                         <OverflowToolbar id="tableToolbar">
                             <Title
                                 id="tableTitle"
-                                text="{= 'Sales Inquiries (' + (${salesInquiriesView>/totalCount} || '0') + ')' }"
+                                text="{= 'Sales Inquiries (' + (${salesInquiriesView>/displayCount} || '0') + ')' }"
                                 level="H4" />
                             <ToolbarSpacer />
                             <SearchField

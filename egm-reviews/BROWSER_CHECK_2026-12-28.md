@@ -33,6 +33,8 @@ READ-ONLY, version `fbc0a5f8`, owner's Chrome and sign-in, window 1,920 pixels w
 | BC-12 | Open as before (SAP Basis or ABAP) |
 
 New faults. BC-28 and BC-29 are **fixed in the code (2026-12-28 17:51 IST); on `stable`, not deployed**:
+BC-26, BC-30 and BC-31 are **fixed in the code (2026-12-29 09:28 IST); committed on `stable`, not deployed**. The cause of BC-31 is found: the field is
+prefilled and has the focus, so UI5 opens its list when the entries arrive. The sales order form had the same fault.
 
 | ID | Severity | Screen | Actual | Cause |
 | --- | --- | --- | --- | --- |

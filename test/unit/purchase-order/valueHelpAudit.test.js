@@ -197,7 +197,7 @@ describe('Unit: Value Help Deduplication and Context Scoping', () => {
 
     describe('2b. Suggestion filter never searches the material unit column', () => {
         it('applySuggestionFilter searches key / description for MaterialVH but not MaterialBaseUnit (SAP rejects contains() on a unit)', () => {
-            const oBinding = { getPath: () => '/MaterialVH', filter: jest.fn() };
+            const oBinding = { getPath: () => '/MaterialVH', filter: jest.fn(), isSuspended: () => false };
             const oInput = { getBinding: (sName) => (sName === 'suggestionRows' ? oBinding : null) };
 
             ValueHelpService.applySuggestionFilter(oInput, '4000000001', []);
@@ -210,7 +210,7 @@ describe('Unit: Value Help Deduplication and Context Scoping', () => {
         });
 
         it('applySuggestionFilter still searches the info column for value helps that allow it', () => {
-            const oBinding = { getPath: () => '/PlantVH', filter: jest.fn() };
+            const oBinding = { getPath: () => '/PlantVH', filter: jest.fn(), isSuspended: () => false };
             const oInput = { getBinding: (sName) => (sName === 'suggestionItems' ? oBinding : null) };
 
             ValueHelpService.applySuggestionFilter(oInput, '11', []);
@@ -244,7 +244,7 @@ describe('Unit: Value Help Deduplication and Context Scoping', () => {
         });
 
         it('applySuggestionFilter searches key and description for SalesInquiryTypeVH without non-existent Classification filter', () => {
-            const oBinding = { getPath: () => '/SalesInquiryTypeVH', filter: jest.fn() };
+            const oBinding = { getPath: () => '/SalesInquiryTypeVH', filter: jest.fn(), isSuspended: () => false };
             const oInput = { getBinding: (sName) => (sName === 'suggestionItems' ? oBinding : null) };
 
             ValueHelpService.applySuggestionFilter(oInput, 'IN', []);
@@ -256,7 +256,7 @@ describe('Unit: Value Help Deduplication and Context Scoping', () => {
         });
 
         it('applySuggestionFilter searches key and description for SalesOrderTypeVH without non-existent Language key filter', () => {
-            const oBinding = { getPath: () => '/SalesOrderTypeVH', filter: jest.fn() };
+            const oBinding = { getPath: () => '/SalesOrderTypeVH', filter: jest.fn(), isSuspended: () => false };
             const oInput = { getBinding: (sName) => (sName === 'suggestionItems' ? oBinding : null) };
 
             ValueHelpService.applySuggestionFilter(oInput, 'OR', []);
@@ -265,6 +265,15 @@ describe('Unit: Value Help Deduplication and Context Scoping', () => {
             const aPaths = innerFilters(oBinding.filter.mock.calls[0][0][0]).map((f) => f.sPath);
             expect(aPaths).toEqual(['SalesOrderType', 'SalesOrderTypeName']);
             expect(aPaths).not.toContain('Language key');
+        });
+
+        it('applySuggestionFilter reads a suspended list only now, after the filter is set', () => {
+            const calls = [];
+            const oBinding = { getPath: () => '/SalesOrderTypeVH', filter: () => calls.push('filter'), isSuspended: () => true, resume: () => calls.push('resume') };
+
+            ValueHelpService.applySuggestionFilter({ getBinding: () => oBinding }, 'OR', []);
+
+            expect(calls).toEqual(['filter', 'resume']);
         });
     });
 });

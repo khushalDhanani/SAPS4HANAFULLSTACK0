@@ -40,6 +40,7 @@ sap.ui.define([
         onInit: function () {
             var oViewModel = new JSONModel({
                 totalCount: "-",
+                displayCount: "-",
                 openCount: "-",
                 customerCount: "-"
             });
@@ -73,7 +74,7 @@ sap.ui.define([
             var oKpis = this.calculateKpiMetrics(oTable, oEvent);
             var oViewModel = this.getView().getModel("salesInquiriesView");
             if (oViewModel) {
-                oViewModel.setProperty("/totalCount", oKpis.totalCount);
+                oViewModel.setProperty("/displayCount", oKpis.totalCount);
             }
         },
 
@@ -91,12 +92,11 @@ sap.ui.define([
                     } else {
                         oViewModel.setProperty("/openCount", "-");
                     }
-                    if (data && data.totalInquiriesCount != null) {
-                        oViewModel.setProperty("/totalCount", data.totalInquiriesCount);
-                    }
+                    oViewModel.setProperty("/totalCount", data && data.totalInquiriesCount != null ? data.totalInquiriesCount : "-");
                 })
                 .catch(function () {
                     oViewModel.setProperty("/openCount", "-");
+                    oViewModel.setProperty("/totalCount", "-");
                 });
 
             var pCustomerMetrics = ODataClient.get("/odata/v4/dashboard/getDashboardMetrics()")

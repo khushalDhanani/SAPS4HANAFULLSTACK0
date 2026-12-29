@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Faults BC-26, BC-30 and BC-31 fixed (`2026-12-29 09:34 IST`) — PARTIAL (all tests pass; committed on `stable`, not deployed):** no menu label over the page title, total tiles keep their number during a search, type lists stay closed until the user types. Details in the Changes Log.
 - **Faults BC-28 and BC-29 fixed (`2026-12-28 17:51 IST`) — PARTIAL (committed on `stable`, not deployed):** net value tiles on customer returns show the full amount; the search of six lists sends one request on Enter instead of one per letter. Details in the Changes Log.
 - **Changed screens tried on the server (`2026-12-28 17:44 IST`) — PARTIAL (read-only, `fbc0a5f8`):** the fixes that were tried work; BC-17 is closed (customer defaults 0.3 to 0.5 s). Four new faults, two of them High: wrong net value tiles on customer returns (BC-28), slow customer name search (BC-29). This replaces "not tried" in the lines below. Details in the Changes Log.
 - **All browser check fixes up to `392469cd` are deployed (`2026-12-28 17:34 IST`) — PARTIAL (runs on the server as `fbc0a5f8`; not tried there with real data):** the owner merged PR #133 and #134; CI and deployment passed. This replaces "not deployed" in the lines of 2026-12-28 below. Still open: BC-12, BC-26 and parts of BC-17 and BC-24.
@@ -117,6 +118,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Browser check, next step (`2026-12-29 09:34 IST`):** deploy the fixes of BC-26, BC-30 and BC-31 with BC-28 and BC-29 by pull request (owner's approval) and check the screens on the server. This replaces "BC-26, BC-30 and BC-31 stay open" in the next line.
 - **Browser check, next step (`2026-12-28 17:51 IST`):** deploy the fixes of BC-28 and BC-29 (pull requests need the owner's approval), then measure a customer name search on the server. BC-26, BC-30 and BC-31 stay open. This replaces the order in the next line.
 - **Browser check, next step (`2026-12-28 17:44 IST`):** fix BC-28 and BC-29, then BC-26, BC-30 and BC-31. Not tried yet on the server: BC-05, BC-07, BC-09, BC-16. This replaces the next line.
 - **Browser check, next step (`2026-12-28 17:34 IST`):** everything named "deploy" in the next line is deployed: try the changed screens on the server READ-ONLY and measure the customer defaults (BC-17).
@@ -215,6 +217,40 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 09:34 IST — Complete test run for BC-26, BC-30 and BC-31 — PARTIAL (committed on `stable`, not deployed)
+
+- **RESULT:** this closes the open checks named in the three entries of 2026-12-29 09:28 IST.
+- **FAULT FOUND:** the first complete run had 3 failing tests in `test/unit/admin/adminDashboardDetailPane.test.js`. The stand-in for screen controls had no `getDomRef`, which the fix of BC-26 calls; every real UI5 control has it. The smaller test selection run before did not include `test/unit/admin`.
+- **CHANGE:** one line in `test/unit/admin/adminDashboardListHelper.js`; no application code changed.
+- **TEST DECISION:** TEST UPDATED.
+- **VALIDATION:** `npm run test:coverage` exit 0: 462 suites, 5,869 tests passed, 13 skipped (lines 98.63 %, statements 97.27 %, branches 85.82 %, functions 98.25 %). Unit tests only: 409 suites, 5,247 passed, 13 skipped, lines 98.12 % (limit 98 %). Browser suite "Negative UI": 24 of 24, run before the change of the test helper.
+- **NOT VERIFIED:** the screens on the server. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** deploy by pull request (owner's approval), then check the screens on the server.
+
+### 2026-12-29 09:28 IST — BC-31: a prefilled type field no longer opens its list by itself — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** "Type" (purchase order) and "Order Type" (sales order) are prefilled and get the focus when the form opens. UI5 opens the list of such a field as soon as its entries arrive, so it depended on the speed of the answer.
+- **CHANGE:** both lists are read only when the user types (`suspended` in the two views; `applySuggestionFilter` starts the read). The selection dialog is not affected.
+- **FILES:** `CreatePurchaseOrder.view.xml`, `CreateSalesOrder.view.xml`, `ValueHelpService.js`, `valueHelpAudit.test.js`, `materialSelection.test.js`, `verifyNegativeUi.e2e.js` (B16).
+- **TEST DECISION:** TEST ADDED (one unit test, B16). B16 fails on the old code for both forms and passes on the new code.
+- **VALIDATION (all three entries of this time):** unit tests of purchase order, sales order, inquiry, dashboard and frontend: 1,299 tests, 1,298 passed; the one failure was a missing mock reset in the test, corrected, that file then passed 10 of 10. Browser cases B1 to B8 and B14 to B16 pass; `git diff --check`, ESLint, UI5 lint and secret scan clean.
+- **NOT VERIFIED:** the complete suite with coverage, the unit-only coverage gate and the browser cases B9 to B13. That run was stopped on 2026-12-28 before it ended and was not started again. On 2026-12-29 Docker is not running on the development Mac, and the test database needs it; only the document tests, which use no database, were run without it. Also not verified: the screens on the server.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** run the missing checks, then the owner's approval to commit.
+
+### 2026-12-29 09:28 IST — BC-30: the total tile keeps its number during a search — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the tile and the title of the list shared one number, and each search overwrote it. This concerned purchase orders, sales orders and inquiries.
+- **CHANGE:** the tile shows only the total read by the server and "-" when it cannot be read; the title shows the number found. The title of the purchase order list now has that number too.
+- **FILES:** controllers and views of the three lists, three unit test files, `verifyNegativeUi.e2e.js` (B14).
+- **TEST DECISION:** TEST UPDATED. B14 fails on the old code for all three lists and passes on the new code. Validation, open checks and next step: see the BC-31 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+
+### 2026-12-29 09:28 IST — BC-26: no menu label over the page title after a section change — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the dashboard hides the section that holds the focus. UI5 then moves the focus to the first menu entry, and a focused entry of the narrow menu opens its label over the page.
+- **CHANGE:** before the section changes, the focus goes to the container of all sections. A focus in the menu itself stays there.
+- **FILES:** `Dashboard.controller.js`, `Dashboard.view.xml`, `style.css`, two dashboard test files, `verifyNegativeUi.e2e.js` (B15).
+- **TEST DECISION:** TEST ADDED (one unit test, B15). B15 fails on the old code and passes on the new code. Validation, open checks and next step: see the BC-31 entry. **ASSUMPTIONS:** none. **ROLLBACK:** revert.
+- **LIMIT:** the other parts of BC-26 (a tile without icon and figure, subtitles cut off) are not changed.
 
 ### 2026-12-28 17:51 IST — BC-29: a list search sends one request, not one per letter — PARTIAL (committed on `stable`, not deployed)
 

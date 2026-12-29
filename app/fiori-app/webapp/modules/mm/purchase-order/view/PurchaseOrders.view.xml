@@ -210,7 +210,7 @@
                         <OverflowToolbar id="tableToolbar">
                             <Title
                                 id="tableTitle"
-                                text="{i18n>tableTitle}"
+                                text="{= ${i18n>tableTitle} + ' (' + ${viewModel>/displayCount} + ')' }"
                                 level="H2" />
                             <ToolbarSpacer />
                             <SearchField
