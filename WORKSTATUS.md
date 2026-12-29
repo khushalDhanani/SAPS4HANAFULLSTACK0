@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **"Request Gate Pass" on the maintenance order (`2026-12-29 15:55 IST`) — PARTIAL (committed on `stable`, not deployed, no reservation created in SAP yet):** one 301 reservation to plant `1520` for all open stock components. Proven with simulated SAP answers only. Details in the Changes Log.
+- **"Request Gate Pass" on the maintenance order (`2026-12-29 16:12 IST`) — PARTIAL (first version committed on `stable`, correction committed on `stable`; not deployed; one reservation proven in the SAP test system):** one 301 reservation to plant `1520` for the chosen parts from one sending plant. Do not release `794668f5` without the correction. The dialog is proven with simulated SAP answers only. Details in the Changes Log.
 
 - **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
 
@@ -206,6 +206,34 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 16:20 IST — Gate pass (item 4): reservation created and read back in the SAP test system — PARTIAL (committed on `stable`, not deployed)
+
+- **WRITE (owner's written "go", confirmed again in the script):** one 301 reservation in `DS4`, client 220, through the app's own adapter: `558904` for order `4000058196`, item `0001`, 4 M of material `8000003302`, from `1120`/`HS01` to `1520`/`FB01`.
+- **READ-BACK:** movement type, both plants and locations, quantity, unit, date and item text are as sent; goods movement is allowed (`XWAOK`). `XCALE` is empty, on the older reservations it is `X`; its effect for Stores is **Not verified**.
+- **STAYS IN SAP:** the test reservation is open. Stores must use or delete it.
+- **NOT VERIFIED:** the dialog against real SAP; a request with several parts; a user with fewer SAP rights; the goods movement and the printed gate pass from this reservation.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `maintenanceOrderGatePass.test.js`; no code changed. **NEXT:** release on the owner's approval.
+
+### 2026-12-29 16:12 IST — Gate pass (item 4): one sending plant, parts can be deselected — PARTIAL (committed on `stable`, not deployed)
+
+- **OWNER'S DECISIONS:** one sending plant and storage location for all parts, `1120` / `HS01` filled in and changeable; all open parts are selected and can be deselected. This replaces the design in the entry of 15:55 and unblocks the entry below.
+- **CHANGED:** `requestGatePass` takes sending plant, sending location (optional), receiving location and the item numbers of the chosen parts. The server reads the order again and refuses when a chosen part is no longer open. The plant check of the user covers the plants of the order and the sending plant, not `1520`. Batches are no longer sent. The wrong warning about double demand is removed.
+- **OWN CHOICE, to be confirmed by the owner:** a part that the order uses in another plant than `1520` is listed but not sent.
+- **KNOWN LIMITS:** deselected parts of an order can be requested only when its first reservation is finished or deleted; the app does not check the stock of the sending plant.
+- **FILES:** `gatePass.js`, `MaintenanceOrderAdapter.js`, `service.cds`, `service.js`, `GatePass.js`, `GatePassDialog.fragment.xml`, both `i18n` files, E2E matrix, `system-metadata.md`.
+- **TEST DECISION:** TEST UPDATED — `maintenanceOrderGatePass.test.js`, `maintenanceOrderServiceHandlers.test.js`, `duplicateProtectionWmPm.test.js`, the gate pass cases in `verifyMaintenanceActions.e2e.js`.
+- **VALIDATION:** full Jest with coverage exit 0: 467/467 suites, 6,044 passed, 13 skipped, lines 98.64%; unit only exit 0: 414 suites, 5,407 passed, lines 98.13%; `npm run test:e2e:sap-free` 15/15 suites, 142 cases, simulated answers; ESLint, `ui5lint`, `npm run scan:secrets`, `git diff --check` exit 0. A first full run failed (207 Jest tests and several browser cases) because Docker restarted and took the test database with it; both were repeated.
+- **READ-ONLY check of the new rules (`DS4`, client 220):** 8 orders have open released components in `1520`; the four that were read show their components as sendable, with quantities and units.
+- **NEXT:** the owner's written "go" for one reservation in the test system; then release on the owner's approval.
+
+### 2026-12-29 16:07 IST — Gate pass (item 4): with real orders the button has nothing to send — Blocked (owner's decision; no code changed)
+
+- **READ-ONLY check (owner's sign-in, `DS4`, client 220):** 47 component rows on orders `4000050000` to `4000099999`. 39 are in plant `1520`, among them all 19 that are released and open. 8 are in another plant: 6 on orders that are not released, 2 are returns (movement type 262).
+- **FAULT IN THE DESIGN:** the design took the plant of a component as the sending plant and leaves out what is "already in plant `1520`". In these orders `1520` is the plant where the part is used, so every real component would be left out. The sending plant is not on the order.
+- **ALSO WRONG:** the warning about double demand. The order reserves in `1520`, the 301 reservation takes from the sending plant.
+- **PROVEN:** item category `L`, goods issue `H` and the other codes the rules use are filled in SAP as expected.
+- **TEST DECISION:** TEST NOT POSSIBLE, no behavior changed. **NOT DONE:** no reservation was created. **NEXT:** the owner says how the sending plant is chosen; then change `gatePass.js`, dialog and tests. Do not release `794668f5` before that.
 
 ### 2026-12-29 15:55 IST — Gate pass (item 4): "Request Gate Pass" built — PARTIAL (committed on `stable`, not deployed, not tried with SAP)
 

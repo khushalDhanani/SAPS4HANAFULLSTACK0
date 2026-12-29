@@ -1942,11 +1942,12 @@ Reading (CONFIRMED): sandbox run 07:51 UTC posted TO 1037289 but `BAPI_GOODSMVT_
 
 ## `BAPI_RESERVATION_CREATE1`: transfer reservations (movement type 301)
 
-*Read READ-ONLY on 2026-12-29 (`TFDIR`, `RFC_GET_FUNCTION_INTERFACE`, `DD03L`, `RKPF`, `RESB`, `$metadata` of `UI_RESERVATION_HDR_MNG_V2`). No create was run.*
+*Read READ-ONLY on 2026-12-29 (`TFDIR`, `RFC_GET_FUNCTION_INTERFACE`, `DD03L`, `RKPF`, `RESB`, `$metadata` of `UI_RESERVATION_HDR_MNG_V2`).*
 
 - Remote-enabled, as is `BAPI_RESERVATION_GETDETAIL1` (import `RESERVATION`). Import: `RESERVATIONHEADER` (`BAPI2093_RES_HEAD`), optional `TESTRUN`, `ATPCHECK`, `CALCHECK`. Tables: `RESERVATIONITEMS` (`BAPI2093_RES_ITEM`), `PROFITABILITYSEGMENT`, `RETURN`. Export: `RESERVATION`.
 - Header fields for a transfer: `RES_DATE` DATS 8, `MOVE_TYPE` CHAR 3, `MOVE_PLANT` CHAR 4, `MOVE_STLOC` CHAR 4; also `ORDERID` CHAR 12.
-- Item fields: `MATERIAL` CHAR 18, `MATERIAL_LONG` CHAR 40, `PLANT` CHAR 4, `STGE_LOC` CHAR 4, `ENTRY_QNT` QUAN 13, `ENTRY_UOM` UNIT 3, `REQ_DATE` DATS 8, `ITEM_TEXT` CHAR 50, `GR_RCPT` CHAR 12, `UNLOAD_PT` CHAR 25, `MOVEMENT` CHAR 1, `BATCH` CHAR 10.
-- The app fills it in `srv/integration/s4hana/pm/maintenance-order/gatePass.js`. Existing 301 reservations carry no order number, so the item text `PM order <order number>` is the only link to the order; the app finds an open request by it. Which fields SAP accepts together is not proven until the first create.
+- Item fields: `MATERIAL` CHAR 18, `MATERIAL_LONG` CHAR 40, `PLANT` CHAR 4, `STGE_LOC` CHAR 4, `ENTRY_QNT` QUAN 13, `ENTRY_UOM` UNIT 3, `REQ_DATE` DATS 8, `ITEM_TEXT` CHAR 50, `GR_RCPT` CHAR 12, `UNLOAD_PT` CHAR 25, `MOVEMENT` CHAR 1.
+- The app fills it in `srv/integration/s4hana/pm/maintenance-order/gatePass.js`. Existing 301 reservations carry no order number, so the item text `PM order <order number>` is the only link to the order; the app finds an open request by it. Proven in `DS4`, client 220, on 2026-12-29 with the owner's "go": reservation `558904` for order `4000058196` (one item, 4 M, from `1120`/`HS01` to `1520`/`FB01`), saved and read back with `XWAOK` `X` and the item text. Unlike the older ones its `XCALE` is empty.
+- Order components in `RESB` (47 rows of orders `4000050000` to `4000099999`, READ-ONLY, 2026-12-29): `BDART` is `AR`, `POSTP` is `L`; an issue has `BWART` `261` and `SHKZG` `H`, a return `262` and `S`; `XWAOK` is `X` once the order is released. All open components of released orders are in plant `1520`, so `WERKS` is the plant that uses the part, not the one that sends it.
 - Three existing 301 reservations to plant `1520`: `XCALE` and `XWAOK` are `X`, `UMWRK` and `UMLGO` are filled in header and items; order, item text and goods recipient are empty.
 - `UI_RESERVATION_HDR_MNG_V2` works with drafts (`CreateDraft`, `C_ReservationDocTP_F4839Activate`); its header set is marked as not creatable.

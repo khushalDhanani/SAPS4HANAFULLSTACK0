@@ -111,24 +111,25 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 return adapter.addComponent(i);
             });
         }));
-        // The components' own plants are checked; plant 1520 only receives, so the user needs no right for it here.
         const readGatePass = async (maintenanceOrder, user) => {
             await assertOrderPlants(user, maintenanceOrder);
-            const order = await assertComponentsAllowed(maintenanceOrder, 'no gate pass can be requested');
-            const request = await adapter.readGatePass(order);
-            request.items.filter((i) => !i.reason).forEach((i) => assertCreatePlants({ maintenancePlanningPlant: i.plant, maintenancePlant: i.plant }, user));
-            return request;
+            return adapter.readGatePass(await assertComponentsAllowed(maintenanceOrder, 'no gate pass can be requested'));
         };
         this.on('getGatePass', run((data, req) => readGatePass(data.maintenanceOrder, req.user)));
-        this.on('requestGatePass', run(async (data, req) => withOptionalIdempotency(req, {
-            flow: 'PM_ORD_GATE_PASS',
-            userId: req.user?.id || 'anonymous',
-            payload: { maintenanceOrder: data.maintenanceOrder, storageLocation: data.storageLocation },
-            log: LOG,
-            extractDocumentNumber: (res) => res?.reservation,
-            formatReplay: (reservation) => ({ reservation }),
-            run: async () => adapter.createGatePass(data.maintenanceOrder, await readGatePass(data.maintenanceOrder, req.user), data.storageLocation)
-        })));
+        this.on('requestGatePass', run(async (data, req) => {
+            const input = data.input || data;
+            // The parts leave the sending plant; plant 1520 only receives, so the user needs no right for it here.
+            assertCreatePlants({ maintenancePlanningPlant: input.sendingPlant, maintenancePlant: input.sendingPlant }, req.user);
+            return withOptionalIdempotency(req, {
+                flow: 'PM_ORD_GATE_PASS',
+                userId: req.user?.id || 'anonymous',
+                payload: input,
+                log: LOG,
+                extractDocumentNumber: (res) => res?.reservation,
+                formatReplay: (reservation) => ({ reservation }),
+                run: async () => adapter.createGatePass(input.maintenanceOrder, await readGatePass(input.maintenanceOrder, req.user), input)
+            });
+        }));
         this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));
         this.on('tecoOrder', inOrderPlant((data) => adapter.tecoOrder(data.maintenanceOrder)));

@@ -277,26 +277,29 @@ const CASES = [
         }
     },
     {
-        name: 'Gate pass: names what is sent and what is not, warns about the double demand, sends once and shows the reservation',
+        name: 'Gate pass: proposes plant and locations, sends the selected parts once and shows the reservation',
         order: order('REL', { components: [component10] }),
-        gatePass: { reservation: '', receivingPlant: '1520', storageLocation: 'FB01', items: [
-            { item: '0001', material: 'E2E-MAT', description: 'Bearing', quantity: 2.5, unit: 'KG', plant: '1120', storageLocation: 'HS01', reason: '' },
-            { item: '0002', material: 'E2E-HERE', description: 'Plate', quantity: 1, unit: 'EA', plant: '1520', storageLocation: 'FB01', reason: 'PLANT' }
+        gatePass: { reservation: '', receivingPlant: '1520', sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'FB01', items: [
+            { item: '0001', material: 'E2E-MAT', description: 'Bearing', quantity: 2.5, unit: 'KG', plant: '1520', storageLocation: 'FB01', reason: '' },
+            { item: '0002', material: 'E2E-STOCK', description: 'Bolt', quantity: 4, unit: 'EA', plant: '1520', storageLocation: 'FB01', reason: '' },
+            { item: '0003', material: 'E2E-ELSE', description: 'Plate', quantity: 1, unit: 'EA', plant: '1130', storageLocation: '', reason: 'PLANT' }
         ] },
         answers: { requestGatePass: { reservation: '536300' } },
         run: async (s, net) => {
             const errs = [];
             await click(s, 'pmGatePassBtn');
             const text = await ui(s, 'pmGatePassDialog').innerText();
-            [/E2E-MAT/, /2\.5 KG/, /1120 HS01/, /Will be requested/, /already in plant 1520/, /demand twice/, /Fabrication/].filter((r) => !r.test(text)).forEach((r) => errs.push(`the dialog does not show ${r}`));
-            same(errs, 'location', await input(s, 'pmGatePassLocation').inputValue(), 'FB01');
+            [/E2E-MAT/, /2\.5 KG/, /not used in plant 1520/, /already in stock there/, /Fabrication/, /Main plant/].filter((r) => !r.test(text)).forEach((r) => errs.push(`the dialog does not show ${r}`));
+            const boxes = ui(s, 'pmGatePassTable').locator('tbody [role="checkbox"]');
+            same(errs, 'selected parts', await boxes.evaluateAll((l) => l.map((b) => [b.getAttribute('aria-checked'), b.getAttribute('aria-disabled') === 'true'])), [['true', false], ['true', false], ['false', true]]);
+            await boxes.nth(1).click();
             await input(s, 'pmGatePassLocation').fill('');
             await click(s, 'pmGatePassSubmitBtn');
             same(errs, 'requests without a location', net.writes.length, 0);
             await input(s, 'pmGatePassLocation').fill('MT01');
             await input(s, 'pmGatePassLocation').press('Tab');
             await click(s, 'pmGatePassSubmitBtn');
-            same(errs, 'requests', net.writes.map((w) => [w.action, w.body]), [['requestGatePass', { maintenanceOrder: ORDER, storageLocation: 'MT01' }]]);
+            same(errs, 'requests', net.writes.map((w) => [w.action, w.body]), [['requestGatePass', { input: { maintenanceOrder: ORDER, sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'MT01', items: ['0001'] } }]]);
             if (net.writes[0] && !net.writes[0].key) errs.push('no Idempotency-Key');
             if (!/536300/.test(await s.page.locator('.sapMMessageBox').last().innerText())) errs.push('the reservation number is not shown');
             return errs;
@@ -514,6 +517,7 @@ const read = (name, c, net) => {
     if (name === 'getDetail') return net.order;
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
     if (name === 'getGatePass') return c.gatePass;
+    if (name === 'searchPlants' && c.gatePass) return { value: [{ code: '1120', name: 'Main plant' }] };
     if (name === 'searchStorageLocations') return { value: [{ code: 'FB01', name: 'Fabrication' }, { code: 'MT01', name: 'Maintenance' }] };
     if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }] };
     return { value: name === 'listDrawings' ? c.drawings || [] : [] };

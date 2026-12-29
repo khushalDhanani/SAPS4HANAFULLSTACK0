@@ -187,8 +187,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         unit            : String(3);
         plant           : String(4);
         storageLocation : String(4);
-        batch           : String(10);
-        // Why it cannot be sent: PLANT (already in the receiving plant), CATEGORY (no stock item), DONE (nothing open); else empty.
+        // Why it cannot be sent: PLANT (not used in the receiving plant), CATEGORY (no stock item), DONE (nothing open); else empty.
         reason          : String(8);
     };
 
@@ -196,8 +195,21 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         // The open 301 reservation of this order, if there is one.
         reservation     : String(10);
         receivingPlant  : String(4);
-        storageLocation : String(4);
+        // Proposals the user can change.
+        sendingPlant           : String(4);
+        sendingStorageLocation : String(4);
+        storageLocation        : String(4);
         items           : many GatePassItem;
+    };
+
+    type GatePassInput {
+        maintenanceOrder       : String(12);
+        sendingPlant           : String(4);
+        sendingStorageLocation : String(4);
+        // Receiving storage location in plant 1520.
+        storageLocation        : String(4);
+        // Item numbers of the chosen components.
+        items                  : many String(4);
     };
 
     type GatePassResult {
@@ -227,7 +239,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     ])
     action   addComponent(input: AddComponentInput)                                             returns MaintenanceOrderDetail;
 
-    // Read-only: the components a gate pass request would send to plant 1520.
+    // Read-only: the components a gate pass request can send to plant 1520.
     @(requires: [
         'Viewer',
         'Admin',
@@ -236,12 +248,12 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     ])
     function getGatePass(maintenanceOrder: String(12))                                          returns GatePassRequest;
 
-    // One 301 reservation to plant 1520 for all open stock components.
+    // One 301 reservation from the sending plant to plant 1520 for the chosen components.
     @(requires: [
         'Admin',
         'MaintenanceUser'
     ])
-    action   requestGatePass(maintenanceOrder: String(12), storageLocation: String(4))          returns GatePassResult;
+    action   requestGatePass(input: GatePassInput)                                              returns GatePassResult;
 
     @(requires: [
         'Admin',

@@ -1417,8 +1417,8 @@ class MaintenanceOrderAdapter {
     }
 
     /** Creates the 301 reservation for a gate pass. See gatePass.js. */
-    async createGatePass(maintenanceOrder, request, storageLocation) {
-        return gatePass.createGatePass(this.rfc || new RfcClient(), maintenanceOrder, request, storageLocation);
+    async createGatePass(maintenanceOrder, request, input) {
+        return gatePass.createGatePass(this.rfc || new RfcClient(), maintenanceOrder, request, input);
     }
 
     async _callOrderFunctionImport(maintenanceOrder, functionImport, contextLabel, extraQuery = '') {

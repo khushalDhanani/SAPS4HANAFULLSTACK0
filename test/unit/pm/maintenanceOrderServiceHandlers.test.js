@@ -24,7 +24,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             readPlants: jest.fn(async (orders) => ({ rows: await Promise.all(orders.map((o) => mockAdapter.getDetail(o))), refused: [] })),
             addOperation: jest.fn(async (input) => ({ ok: true, op: input.description })),
             addComponent: jest.fn(async (input) => ({ ok: true, mat: input.product })),
-            readGatePass: jest.fn(async () => ({ reservation: '', items: [{ plant: '1120', reason: '' }, { plant: '1520', reason: 'PLANT' }] })),
+            readGatePass: jest.fn(async () => ({ reservation: '', items: [{ item: '0001', plant: '1520', reason: '' }] })),
             createGatePass: jest.fn(async () => ({ reservation: '536300' })),
             releaseOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'REL' })),
             scheduleOrder: jest.fn(async (id) => ({ maintenanceOrder: id, scheduled: true })),
@@ -119,22 +119,28 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
 
     describe('gate pass request', () => {
         const ORDER = { maintenanceOrder: '4000056006' };
+        const INPUT = { ...ORDER, sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'FB01', items: ['0001'] };
         const send = (event, user = user1120, data = ORDER) => service.tx({ user }).send(event, data);
         beforeEach(() => { mockAdapter.createGatePass.mockClear(); });
 
-        test('reads again what is sent, for a user of the sending plant without plant 1520', async () => {
-            await expect(send('getGatePass')).resolves.toMatchObject({ items: [{ plant: '1120' }, { plant: '1520' }] });
-            await expect(send('requestGatePass', user1120, { ...ORDER, storageLocation: 'FB01' })).resolves.toEqual({ reservation: '536300' });
+        test('reads the order again, for a user of the sending plant without plant 1520', async () => {
+            await expect(send('getGatePass')).resolves.toMatchObject({ items: [{ item: '0001' }] });
+            await expect(send('requestGatePass', user1120, { input: INPUT })).resolves.toEqual({ reservation: '536300' });
             expect(mockAdapter.readGatePass).toHaveBeenLastCalledWith(expect.objectContaining(ORDER));
-            expect(mockAdapter.createGatePass).toHaveBeenCalledWith('4000056006', expect.objectContaining({ reservation: '' }), 'FB01');
+            expect(mockAdapter.createGatePass).toHaveBeenCalledWith('4000056006', expect.objectContaining({ reservation: '' }), expect.objectContaining(INPUT));
         });
 
-        test.each(['getGatePass', 'requestGatePass'])('%s is refused for another plant and for an order that is not released', async (event) => {
-            await expect(send(event, user1120, { maintenanceOrder: '4000099999' })).rejects.toMatchObject({ status: 403 });
-            mockAdapter.readGatePass.mockResolvedValueOnce({ items: [{ plant: '1130', reason: '' }] });
-            await expect(send(event)).rejects.toMatchObject({ status: 403 });
+        test('a sending plant outside the user\'s plants is refused before SAP', async () => {
+            mockAdapter.readGatePass.mockClear();
+            await expect(send('requestGatePass', user1120, { input: { ...INPUT, sendingPlant: '1130' } })).rejects.toMatchObject({ status: 403, message: expect.stringContaining('1130') });
+            expect(mockAdapter.readGatePass).not.toHaveBeenCalled();
+            expect(mockAdapter.createGatePass).not.toHaveBeenCalled();
+        });
+
+        test.each([['getGatePass', (o) => o], ['requestGatePass', (o) => ({ input: { ...INPUT, ...o } })]])('%s is refused for an order of another plant and for an order that is not released', async (event, data) => {
+            await expect(send(event, user1120, data({ maintenanceOrder: '4000099999' }))).rejects.toMatchObject({ status: 403 });
             mockAdapter.getDetail.mockResolvedValueOnce({ systemStatusText: 'CRTD', statusState: 'Warning', componentsAllowed: false });
-            await expect(send(event, adminAll)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/Release the order first.*no gate pass can be requested/) });
+            await expect(send(event, adminAll, data(ORDER))).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/Release the order first.*no gate pass can be requested/) });
             expect(mockAdapter.createGatePass).not.toHaveBeenCalled();
         });
     });

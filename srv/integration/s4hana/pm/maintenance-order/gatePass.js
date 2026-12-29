@@ -5,9 +5,10 @@ const { todayYMD } = require('../../../../common/dateUtils');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const { safeRollback } = require('../bapiRollback');
 
-// Owner's decisions (2026-12-29): parts go to the fabrication plant 1520; FB01 is proposed and can be changed.
+// Owner's decisions (2026-12-29): parts go to the fabrication plant 1520. The order names only the plant that uses a part,
+// so the user names one sending plant for the request; the other values are proposals too.
 const RECEIVING_PLANT = '1520';
-const PROPOSED_LOCATION = 'FB01';
+const PROPOSAL = { sendingPlant: '1120', sendingStorageLocation: 'HS01', storageLocation: 'FB01' };
 const MOVEMENT_TYPE = '301';
 
 const text = (value) => String(value ?? '').trim();
@@ -40,11 +41,11 @@ function toItem(row, names) {
     let reason = '';
     // SHKZG 'H' = goods issue; a by-product comes back into stock and is not sent.
     if (!material || text(row.POSTP) !== 'L' || text(row.SHKZG) !== 'H') reason = 'CATEGORY';
-    else if (plant === RECEIVING_PLANT) reason = 'PLANT';
+    else if (plant !== RECEIVING_PLANT) reason = 'PLANT';
     else if (text(row.KZEAR) || quantity <= 0) reason = 'DONE';
     return {
         item: text(row.RSPOS), material, description: names.get(material) || '', quantity: Math.max(quantity, 0), unit: text(row.MEINS),
-        plant, storageLocation: text(row.LGORT), batch: text(row.CHARG), reason
+        plant, storageLocation: text(row.LGORT), reason
     };
 }
 
@@ -57,30 +58,38 @@ async function readGatePass(rfc, order) {
     const orderNo = orderNumber(order.maintenanceOrder);
     const names = new Map((order.components || []).map((c) => [withoutZeros(c.product), c.description]));
     const rows = await rfc.readTable('RESB',
-        ['RSPOS', 'MATNR', 'WERKS', 'LGORT', 'CHARG', 'BDMNG', 'ENMNG', 'MEINS', 'POSTP', 'SHKZG', 'KZEAR', 'XLOEK'],
+        ['RSPOS', 'MATNR', 'WERKS', 'LGORT', 'BDMNG', 'ENMNG', 'MEINS', 'POSTP', 'SHKZG', 'KZEAR', 'XLOEK'],
         [`AUFNR = '${/^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo}'`]);
     return {
         reservation: await openReservation(rfc, orderNo),
         receivingPlant: RECEIVING_PLANT,
-        storageLocation: PROPOSED_LOCATION,
+        ...PROPOSAL,
         items: rows.filter((r) => !text(r.XLOEK)).map((r) => toItem(r, names))
     };
 }
 
 /**
- * Creates one 301 reservation for every component without a reason: BAPI_RESERVATION_CREATE1, commit, read-back.
+ * Creates one 301 reservation for the chosen components: BAPI_RESERVATION_CREATE1, commit, read-back.
  * shortcut: two users who send in the same second can both pass the check for an open request; add a lock if that happens.
  * @param {object} request - from readGatePass, read in the same request
+ * @param {{sendingPlant: string, sendingStorageLocation?: string, storageLocation: string, items: string[]}} input - items = item numbers
  */
-async function createGatePass(rfc, maintenanceOrder, request, storageLocation) {
+async function createGatePass(rfc, maintenanceOrder, request, input) {
     const orderNo = orderNumber(maintenanceOrder);
-    const location = text(storageLocation).toUpperCase();
-    if (!/^[A-Z0-9_-]{1,4}$/.test(location)) throw refuse(400, `A receiving storage location in plant ${RECEIVING_PLANT} is required.`);
+    const [sendingPlant, sendingLocation, location] = [input.sendingPlant, input.sendingStorageLocation, input.storageLocation].map((v) => text(v).toUpperCase());
+    const code = /^[A-Z0-9_-]{1,4}$/;
+    if (!code.test(sendingPlant) || sendingPlant === RECEIVING_PLANT) throw refuse(400, `A sending plant other than ${RECEIVING_PLANT} is required.`);
+    if (sendingLocation && !code.test(sendingLocation)) throw refuse(400, 'The sending storage location is not valid.');
+    if (!code.test(location)) throw refuse(400, `A receiving storage location in plant ${RECEIVING_PLANT} is required.`);
     if (request.reservation) {
         throw refuse(409, `Maintenance order ${orderNo} already has the open gate pass reservation ${request.reservation}. Nothing was posted.`);
     }
-    const items = request.items.filter((i) => !i.reason);
-    if (!items.length) throw refuse(409, `Maintenance order ${orderNo} has no component that can be sent to plant ${RECEIVING_PLANT}. Nothing was posted.`);
+    const chosen = new Set(input.items || []);
+    if (!chosen.size) throw refuse(400, 'Choose at least one component. Nothing was posted.');
+    const items = request.items.filter((i) => !i.reason && chosen.has(i.item));
+    if (items.length !== chosen.size) {
+        throw refuse(409, `The components of maintenance order ${orderNo} have changed in SAP. Open the request again. Nothing was posted.`);
+    }
 
     const today = todayYMD().replace(/-/g, '');
     const payload = {
@@ -89,9 +98,8 @@ async function createGatePass(rfc, maintenanceOrder, request, storageLocation) {
             const material = /^\d+$/.test(i.material) ? i.material.padStart(18, '0') : i.material;
             return {
                 [material.length > 18 ? 'MATERIAL_LONG' : 'MATERIAL']: material,
-                PLANT: i.plant,
-                ...(i.storageLocation ? { STGE_LOC: i.storageLocation } : {}),
-                ...(i.batch ? { BATCH: i.batch } : {}),
+                PLANT: sendingPlant,
+                ...(sendingLocation ? { STGE_LOC: sendingLocation } : {}),
                 ENTRY_QNT: i.quantity,
                 ENTRY_UOM: i.unit,
                 REQ_DATE: today,
