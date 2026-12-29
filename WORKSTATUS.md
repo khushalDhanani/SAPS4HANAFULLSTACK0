@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Text fields of the create forms stop at the length SAP takes (`2026-12-29 11:36 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 fields on returns, delivery without reference, purchase order and sales order. Details in the Changes Log.
 - **CI split of the browser tests measured on GitHub (`2026-12-29 11:34 IST`) — PASS (one run):** pull request run 143 s, before 243 to 298 s. This replaces "not tried on GitHub" below. Details in the Changes Log.
 - **Unknown inquiry without the label "Open", BC-36 (`2026-12-29 11:30 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
 - **Release `44d3c001` runs on the server (`2026-12-29 11:29 IST`) — PASS (display only):** the menu fix and the fixes BC-32 and BC-33 work there. One small rest of BC-34 is open as BC-36 (Low). Not deployed: logo (BC-35) and the CI split. Details in the Changes Log.
@@ -138,6 +139,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Field lengths, next step (`2026-12-29 11:36 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **CI browser tests (`2026-12-29 11:34 IST`):** job times compared; nothing left to do. This replaces the line of 11:18 below.
 - **BC-36, next step (`2026-12-29 11:30 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Server, next step (`2026-12-29 11:29 IST`):** the check of `44d3c001` is done. The owner decides on fixing BC-36; then pull request into `development` with the logo and the CI split. This replaces the lines below on missing documents and the menu fix.
@@ -253,6 +255,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:36 IST — Create forms: plain text fields stop at the length SAP takes — PARTIAL (committed on `stable`, not deployed)
+
+- **FOUND:** after the server check of `44d3c001` the length limits of all create forms were compared. 14 fields took any number of characters: five on the return form, seven in the dialog "delivery without reference", and the item text of purchase order and sales order (the latter is hidden).
+- **CORRECTION to the log of that check:** the field Sales Organization on the sales order form already stops at four characters. The three 502 lines arose because the test script set the value past that limit; a user cannot type it.
+- **CHANGE:** `maxLength` on the 14 fields. Lengths: the same fields on the sales order form, `srv/sd/customer-return/service.cds` and the SAP metadata in `srv/external/` (item text and material 40, customer reference 35).
+- **NOT LIMITED ON PURPOSE:** fields with suggestions, because they also take a name to search for; number fields; the inquiry item text, because SAP metadata says 10 there and 40 for orders.
+- **TEST DECISION:** TEST ADDED (`uiConsistency.test.js`: every plain text field of a create form has a limit).
+- **VALIDATION:** the new test names exactly the 14 fields on the old pages and passes on the new. `npm run test:coverage` exit 0: 463 suites, 5,889 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 31 of 31. ESLint, UI5 lint, secret scan and `git diff --check` clean. Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **NOT VERIFIED:** on the server; what SAP did with a longer text before (refused or cut). **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 11:34 IST — CI split of the browser tests measured on GitHub — PASS (one run)
 
