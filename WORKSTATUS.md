@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Browser tests in CI split into three groups (`2026-12-29 11:18 IST`) — PARTIAL (not committed, not tried on GitHub):** the suite "Negative UI paths" runs in four parallel parts in its own job. Details in the Changes Log.
 - **Logo readable in the dark themes, BC-35 (`2026-12-29 11:09 IST`) — PARTIAL (committed on `stable`, not deployed);** sorting, filter windows and user list checked on the server without a fault. Details in the Changes Log.
 - **Faults BC-32, BC-33 and BC-34 fixed (`2026-12-29 11:02 IST`) — PARTIAL (committed on `stable`, not deployed):** a document that does not exist gives one clear message; no purchase order without data is shown as approved. Details in the Changes Log.
 - **Third browser check on the server (`2026-12-29 10:54 IST`) — PARTIAL (display only, `9f5c1f68`):** lists, details and "Back" work on six more screens. Three new faults, open: BC-32 (High), BC-33 and BC-34 (Low), all for documents that do not exist. Details in `egm-reviews/BROWSER_CHECK_2026-12-28.md`.
@@ -134,6 +135,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **CI browser tests, next step (`2026-12-29 11:18 IST`):** pull request into `development` (owner's approval), then compare the job times on GitHub.
 - **Logo, next step (`2026-12-29 11:09 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Missing documents, next step (`2026-12-29 11:02 IST`):** pull request into `development` together with the menu fix (owner's approval), then repeat the check on the server. This replaces the next line.
 - **Browser check, next step (`2026-12-29 10:54 IST`):** the owner decides on fixing BC-32, BC-33 and BC-34.
@@ -245,6 +247,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:18 IST — CI: "Negative UI paths" runs in four parallel parts in its own job — PARTIAL (not committed, not tried on GitHub)
+
+- **REQUEST:** the owner asked for a shorter `Browser E2E other` job and approved the plan.
+- **CAUSE (four GitHub runs of 2026-12-29, `52458196853`, `52457402655`, `52454209493`, `52453570622`):** the job took 236 to 288 s. "Negative UI paths" ran its cases one after another for 200 to 245 s; every other suite of the job ended after 49 to 66 s. On 2026-12-22 the job took 85 s; the browser check cases came after that.
+- **CHANGE:** `verifyNegativeUi.e2e.js` deals its cases out to four parts, `runAllE2E.js` registers the parts, and `ci.yml` has a third group `negative-ui`. The case code and its waiting times are unchanged. The required check `browser-e2e-sap-free` keeps its name and waits for all groups. Three documents name three groups.
+- **TEST DECISION:** TEST ADDED (`e2eRunner.test.js`: every case runs in exactly one part, parts of equal size).
+- **VALIDATION (local, no SAP):** all three browser groups exit 0: `negative-ui` 31 of 31 cases in 62 s while `other` ran beside it (6 of 6 suites, 29 s), then `role-matrix` 3 of 3. The first browser run failed in every case: Playwright's browser build 1200 is not installed on this Mac; the runs above used the installed build 1260, set from outside the repository. `npm run test:coverage` exit 0: 463 suites, 5,888 tests passed, 13 skipped; lines 98.63 %, functions 98.26 %, statements 97.27 % and branches 85.83 % (the last two below 98 %, inside the limits of the repository). ESLint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the job times and the stability of the parts on GitHub (estimate: `negative-ui` 110 to 130 s, whole run about 2.5 minutes). Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **ASSUMPTIONS:** a GitHub machine runs four parts at once without unstable cases, as it does for the role matrix. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval), then compare the job times on GitHub.
 
 ### 2026-12-29 11:09 IST — Fourth browser check, and BC-35: the logo is readable in the dark themes — PARTIAL (committed on `stable`, not deployed)
 

@@ -728,9 +728,12 @@ async function b20LogoReadable(baseUrl) {
     }
 }
 
-async function verifyNegativeUi(options = {}) {
-    const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
-    console.log('\n=== Negative UI paths (READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===');
+// Parallel parts for the runner. The cases are dealt out in turn, so a new case needs no assignment.
+const PARTS = 4;
+const SHARDS = Array.from({ length: PARTS }, (_, part) => ({ name: `Negative UI paths, part ${part + 1}`, part }));
+
+/** The cases of one part (0 to PARTS - 1); without a part, all cases. */
+function negativeUiCases(baseUrl, part) {
     const cases = [{ name: 'B1 signed-out deep link redirects to login', run: () => b1SignedOut(baseUrl) }]
         .concat(CREATE_SCREENS.map((s) => ({ name: `B2 ${s.name}: empty double submit`, run: () => b2EmptySubmit(baseUrl, s) })))
         .concat(FAILING_LISTS.map((l) => ({ name: `B3 ${l.name}`, run: () => b3ListFailure(baseUrl, l) })))
@@ -751,6 +754,16 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B18 Tiles: all digits, no empty cell, whole subtitles', run: () => b18DashboardTiles(baseUrl) }])
         .concat([{ name: 'B19 A document that does not exist gives one clear message', run: () => b19MissingDocument(baseUrl) }])
         .concat([{ name: 'B20 The logo is readable in every theme', run: () => b20LogoReadable(baseUrl) }]);
+    return part === undefined ? cases : cases.filter((_, i) => i % PARTS === part);
+}
+
+async function verifyNegativeUi(options = {}) {
+    const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
+    const { part } = options;
+    // Parts run at the same time: the label keeps their lines apart in the log.
+    const label = part === undefined ? '' : `part ${part + 1}: `;
+    console.log(`\n=== Negative UI paths ${label}(READ-ONLY, write guard on; B3 uses a mocked 500, not SAP) ===`);
+    const cases = negativeUiCases(baseUrl, part);
     const errors = [];
     const details = [];
     for (const c of cases) {
@@ -760,7 +773,7 @@ async function verifyNegativeUi(options = {}) {
         } catch (err) {
             errs = [`${err.name}: ${err.message.split('\n')[0]}`];
         }
-        console.log(`  [${errs.length ? 'FAIL' : 'PASS'}] ${c.name}`);
+        console.log(`  [${errs.length ? 'FAIL' : 'PASS'}] ${label}${c.name}`);
         errs.forEach((e) => console.log(`      - ${e}`));
         details.push({ case: c.name, status: errs.length ? 'FAIL' : 'PASS', errors: errs });
         errs.forEach((e) => errors.push(`${c.name}: ${e}`));
@@ -772,4 +785,4 @@ if (require.main === module) {
     verifyNegativeUi().then((r) => process.exit(r.status === 'PASS' ? 0 : 1));
 }
 
-module.exports = { verifyNegativeUi };
+module.exports = { verifyNegativeUi, negativeUiCases, SHARDS };

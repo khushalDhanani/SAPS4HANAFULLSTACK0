@@ -13,7 +13,7 @@ const { verifyMmScreens } = require('./mm/verifyMmScreens.e2e');
 const { verifySdScreens } = require('./sd/verifySdScreens.e2e');
 const { verifyLeScreens } = require('./le/verifyLeScreens.e2e');
 const { verifyWmScreens } = require('./wm/verifyWmScreens.e2e');
-const { verifyNegativeUi } = require('./negative/verifyNegativeUi.e2e');
+const { verifyNegativeUi, SHARDS: NEGATIVE_UI_SHARDS } = require('./negative/verifyNegativeUi.e2e');
 const { verifyAdministrationMenu } = require('./negative/verifyAdministrationMenu.e2e');
 const { verifyRoleRightsScreens } = require('./admin/verifyRoleRightsScreens.e2e');
 const { verifySapPasswordPrompt } = require('./shell/verifySapPasswordPrompt.e2e');
@@ -136,7 +136,7 @@ async function runSuitesAndSummarize(options) {
     { name: 'LE screens', file: 'le/verifyLeScreens.e2e.js', fn: verifyLeScreens },
     { name: 'WM screens', file: 'wm/verifyWmScreens.e2e.js', fn: verifyWmScreens },
     // Tier B negative paths (write guard on; list failures use a mocked 500, not SAP)
-    { name: 'Negative UI paths', file: 'negative/verifyNegativeUi.e2e.js', fn: verifyNegativeUi, sapFree: true },
+    ...NEGATIVE_UI_SHARDS.map((s) => ({ name: s.name, file: 'negative/verifyNegativeUi.e2e.js', fn: (o) => verifyNegativeUi({ ...o, part: s.part }), sapFree: true })),
     { name: 'Administration menu (isolated server)', file: 'negative/verifyAdministrationMenu.e2e.js', fn: verifyAdministrationMenu, sapFree: true },
     { name: 'Roles & Rights admin UI (isolated server)', file: 'admin/verifyRoleRightsScreens.e2e.js', fn: verifyRoleRightsScreens, sapFree: true },
     { name: 'SAP password prompt after a restart (mocked)', file: 'shell/verifySapPasswordPrompt.e2e.js', fn: verifySapPasswordPrompt, sapFree: true },
