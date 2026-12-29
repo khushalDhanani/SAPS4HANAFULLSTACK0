@@ -8,7 +8,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Maintenance order: components only after release, Partners removed, "Plant Materials" is the default (`2026-12-29 14:43 IST`) — PARTIAL (committed on `stable`, not deployed):** proven with simulated SAP answers; the reads behind the material search were measured in SAP, READ-ONLY. Details in the Changes Log.
+- **Release `3e10f310` runs on the server (`2026-12-29 15:09 IST`) — PARTIAL:** it holds the maintenance order changes and BC-41, BC-42. Version, health, log and pages were checked READ-ONLY; a real component in SAP was not. Details in the Changes Log.
+
+- **Maintenance order: components only after release, Partners removed, "Plant Materials" is the default (`2026-12-29 14:43 IST`) — PARTIAL (deployed with `3e10f310`):** proven with simulated SAP answers; the reads behind the material search were measured in SAP, READ-ONLY. Details in the Changes Log.
 
 - **Review of the notification fixes: a notification could get lost, BC-41, and late answers changed the next form, BC-42, both fixed (`2026-12-29 12:57 IST`) — PARTIAL (committed in `e1eb74ac`, in `main` with PR #150; server state not checked):** release `d85c7b6a` still has BC-41. Until the next release: after a connection error check SAP, then press Reset. Details in the Changes Log.
 - **Release `d85c7b6a` runs on the server (`2026-12-29 12:36 IST`) — PASS (display only):** BC-38 and BC-40 work there; the code of BC-37 and BC-39 is there, its unclear SAP answer was not provoked. Details in the Changes Log.
@@ -151,8 +153,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Push and release the maintenance order changes of 2026-12-29 (Partners removed, components locked until release, "Plant Materials" as the default); committed on `stable`.
-- Check that `e1eb74ac` (BC-41, BC-42; in `main`, PR #150) runs on the server; the last checked release is `d85c7b6a`.
+- Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
 
 **2. Owner decides**
 
@@ -201,6 +202,21 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 15:13 IST — Live pages of release `3e10f310` checked, display only — PARTIAL (component save not tested)
+
+- **WHAT:** READ-ONLY check in the owner's Chrome with the owner's sign-in. The release lock, the "Plant Materials" default, the material search and the removed Partners section work on four real orders. Table in `egm-reviews/BROWSER_CHECK_2026-12-28.md`, eighth check. No save was sent; no error in the server log.
+- **SEARCH TIME:** 1.1 to 2.5 s with reads one after the other; the longest, "bearing", is near the 3 s limit.
+- **OPEN:** one click on "Order & BOM" had no effect once; two repeats worked, cause unknown.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `verifyMaintenanceActions` (documentation only).
+- **NOT VERIFIED:** adding a component in SAP; the search with a normal maintenance user (rights on `MARA`, `MARC`). **ASSUMPTIONS:** none. **NEXT:** the live test, after the owner's written "go".
+
+### 2026-12-29 15:09 IST — Release `3e10f310` deployed — PARTIAL (pages and SAP save not checked)
+
+- **WHAT:** PR #151 (`stable` into `development`) and PR #152 (`development` into `main`), both merged by the owner. CI on `main` passed; the deployment ended at 15:08 IST. It holds `2638ed42` (maintenance order changes). The server ran `7d16d750` before, so BC-41 and BC-42 were already there.
+- **SERVER (READ-ONLY):** `/opt/sap` is at `3e10f310`, the app is healthy without a restart, the new code is in the container, backup of 15:06 IST present, database container untouched, no error in the log about one minute after the start.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: `verifyMaintenanceActions` (documentation only).
+- **NOT VERIFIED:** the pages in the browser, the material search in SAP through the app, a component on a released order. **ASSUMPTIONS:** none. **ROLLBACK:** revert the release; no database change. **NEXT:** the live test, after the owner's written "go".
 
 ### 2026-12-29 14:52 IST — Maintenance order: six fixes from the second review, material search — PARTIAL (committed on `stable`, not deployed)
 
