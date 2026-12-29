@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Unknown inquiry without the label "Open", BC-36 (`2026-12-29 11:30 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
+- **Release `44d3c001` runs on the server (`2026-12-29 11:29 IST`) — PASS (display only):** the menu fix and the fixes BC-32 and BC-33 work there. One small rest of BC-34 is open as BC-36 (Low). Not deployed: logo (BC-35) and the CI split. Details in the Changes Log.
 - **Browser tests in CI split into three groups (`2026-12-29 11:18 IST`) — PARTIAL (committed on `stable`, not tried on GitHub):** the suite "Negative UI paths" runs in four parallel parts in its own job. Details in the Changes Log.
 - **Logo readable in the dark themes, BC-35 (`2026-12-29 11:09 IST`) — PARTIAL (committed on `stable`, not deployed);** sorting, filter windows and user list checked on the server without a fault. Details in the Changes Log.
 - **Faults BC-32, BC-33 and BC-34 fixed (`2026-12-29 11:02 IST`) — PARTIAL (committed on `stable`, not deployed):** a document that does not exist gives one clear message; no purchase order without data is shown as approved. Details in the Changes Log.
@@ -135,6 +137,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **BC-36, next step (`2026-12-29 11:30 IST`):** pull request into `development` (owner's approval), then check it on the server.
+- **Server, next step (`2026-12-29 11:29 IST`):** the check of `44d3c001` is done. The owner decides on fixing BC-36; then pull request into `development` with the logo and the CI split. This replaces the lines below on missing documents and the menu fix.
 - **CI browser tests, next step (`2026-12-29 11:18 IST`):** pull request into `development` (owner's approval), then compare the job times on GitHub.
 - **Logo, next step (`2026-12-29 11:09 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Missing documents, next step (`2026-12-29 11:02 IST`):** pull request into `development` together with the menu fix (owner's approval), then repeat the check on the server. This replaces the next line.
@@ -247,6 +251,23 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:30 IST — BC-36: an inquiry that does not exist no longer shows the label "Open" — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the label turned every status except B and C into "Open", also a missing one.
+- **CHANGE:** `SalesInquiryDetail.view.xml`: the label shows only when an inquiry is loaded. The other detail pages were read; none has a header status that is made up without data.
+- **TEST DECISION:** TEST UPDATED (browser case B19 also refuses "Open").
+- **VALIDATION:** B19 fails on the old page ("the page also says Open") and passes on the new. `npm run test:coverage` exit 0: 463 suites, 5,888 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 31 of 31. ESLint, UI5 lint, secret scan and `git diff --check` clean. Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **NOT VERIFIED:** on the server. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 11:29 IST — Server check of release `44d3c001` — PASS (display only); new finding BC-36
+
+- **DEPLOYED:** pull requests #140 and #141 merged; deploy job finished 2026-12-29 11:25 IST. The three containers run, the app is healthy, backups of 11:23 exist, no error in the log after the start.
+- **CHECKED (READ-ONLY, the owner's Chrome and sign-in; nothing saved):** unknown purchase order, maintenance order, packing instruction and inquiry; a real purchase order and a real inquiry; leave question and menu mark on the sales order form. All work.
+- **FINDING:** BC-36 (Low): an inquiry that does not exist shows the label "Open" beside the title. Not fixed.
+- **LOG:** the "not found" lines and three 502 lines come from this check: the test word in the field Sales Organization is longer than SAP allows, and the read was refused.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: the document, hygiene and coverage-matrix unit suites (documents only): 83 of 83 pass, secret scan clean.
+- **NOT VERIFIED:** saving on any screen; users with fewer rights. **ASSUMPTIONS:** none. **NEXT:** the owner decides on BC-36.
 
 ### 2026-12-29 11:18 IST — CI: "Negative UI paths" runs in four parallel parts in its own job — PARTIAL (committed on `stable`, not tried on GitHub)
 

@@ -82,6 +82,24 @@ Only the purchase orders and the user list offer sorting. New fault, **fixed in 
 | --- | --- | --- | --- | --- |
 | BC-35 | Low | Header, both dark themes | The logo is black on dark and cannot be read | Confirmed: the field behind the logo takes the theme's colour (`style.css:38`) |
 
+## Fifth check on the server, 2026-12-29 11:29 IST
+
+READ-ONLY, release `44d3c001`, owner's Chrome and sign-in. Nothing was saved. BC-32 and BC-33 are fixed on the server; of BC-34 one small rest is left.
+
+| Step | Result on the server |
+| --- | --- |
+| Unknown purchase order | "Purchase Order not found.", then away from the empty page; no "Approved" |
+| Unknown maintenance order, unknown packing instruction | One clear "not found" message without technical text |
+| Unknown inquiry, opened after a real one | One message; the data of the earlier inquiry is gone |
+| Real purchase order and real inquiry | Open as before, the order with its release status |
+| Leave question on the sales order form | "Cancel" keeps the input and the menu marks the open page again; "OK" leaves |
+
+New, **fixed in the code (2026-12-29 11:30 IST); committed on `stable`, not deployed**:
+
+| ID | Severity | Screen | Actual | Cause |
+| --- | --- | --- | --- | --- |
+| BC-36 | Low | Inquiry detail | An inquiry that does not exist shows the label "Open" beside the title | Confirmed: every status except B and C becomes "Open", also a missing one (`SalesInquiryDetail.view.xml:41`) |
+
 ## High
 
 | ID | Screen | Steps | Expected | Actual | Cause |
