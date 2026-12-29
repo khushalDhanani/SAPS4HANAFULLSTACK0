@@ -65,6 +65,23 @@ New faults. All three are **fixed in the code (2026-12-29 11:02 IST); committed 
 | BC-33 | Low | Maintenance order and packing instruction detail | The message is technical: "Resource not found for segment 'MaintenanceOrderType'", or the SAP address of the request | Confirmed: the 404 answer of SAP is passed on; the clear text in both adapters is only used for an empty answer (`MaintenanceOrderAdapter.js:616`, `PackingInstructionAdapter.js:132`) |
 | BC-34 | Low | Inquiry detail | Besides the correct "not found" dialog the page says "Line items service is currently unavailable" | Seen; the text is the default in `SalesInquiryDetail.view.xml:204` |
 
+## Fourth check on the server, 2026-12-29 11:09 IST
+
+READ-ONLY, version `9f5c1f68`, owner's Chrome and sign-in. Nothing was saved, locked or exported. This closes the sorting part of NC-4.
+
+| Step | Result on the server |
+| --- | --- |
+| Filter window, maintenance orders | Plant, order type, work center, priority, and type with priority: every row shown fits, in 1.4 to 2.7 s; an unknown plant gives an empty list |
+| Filter window, notifications and installed equipment | Priority and plant: every row shown fits; "Clear Filters" brings all rows back |
+| User list | All seven columns sort in both directions (283 users); search, "no match" text and clearing work |
+| Dark theme `sap_fiori_3_dark` | Texts on 18 screens have enough contrast (at least 3 to 1); the logo does not |
+
+Only the purchase orders and the user list offer sorting. New fault, **fixed in the code (2026-12-29 11:09 IST); committed on `stable`, not deployed**:
+
+| ID | Severity | Screen | Actual | Cause |
+| --- | --- | --- | --- | --- |
+| BC-35 | Low | Header, both dark themes | The logo is black on dark and cannot be read | Confirmed: the field behind the logo takes the theme's colour (`style.css:38`) |
+
 ## High
 
 | ID | Screen | Steps | Expected | Actual | Cause |
